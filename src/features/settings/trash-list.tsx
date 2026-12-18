@@ -42,7 +42,7 @@ import { deleteTransactions, restoreTransactions } from "@/features/money/action
 import { MoneyReadouts } from "@/features/money/readouts";
 import { deletePage, deletePageForever, deleteRow, deleteRowForever, restorePage, restoreRow } from "@/features/pages/actions";
 import { deleteDatabaseForever, restoreDatabase } from "@/features/pages/doc-actions";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import { showLimit } from "@/features/plan/limits";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
 import { deleteTask, deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
@@ -169,7 +169,7 @@ export function TrashView({
     if (result?.ok) return true;
     setHidden((prev) => new Set([...prev].filter((id) => id !== i.id)));
     // The reason from the server, such as a parent in the trash or a taken name
-    if (!showLimit(result)) toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
     return false;
   }
 
@@ -185,7 +185,7 @@ export function TrashView({
           onClick: () =>
             void (async () => {
               const result = await revert(i.id).catch(() => null);
-              if (!result?.ok) return toast.error(result?.message ?? BLAD_ZAPISU);
+              if (!result?.ok) return toast.error(result?.message ?? SAVE_ERROR);
               const { id } = await logEntry;
               if (id) await forgetRestore(id).catch(() => undefined);
             })(),
@@ -487,7 +487,7 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
     if (pending) return;
     if (!matches) return setError("Wpisz dokładnie słowo OPRÓŻNIJ.");
     setPending(true);
-    const result = await emptyTrash(before).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+    const result = await emptyTrash(before).catch(() => ({ ok: false as const, message: SAVE_ERROR }));
     setPending(false);
     if (!result.ok) return setError(result.message);
     toast.success(`Kosz opróżniony: ${itemCount(items.length)} usunięto na zawsze`);

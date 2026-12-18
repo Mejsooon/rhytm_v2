@@ -7,19 +7,19 @@ import { ICON_KEYWORDS, searchIcons } from "./page-icons";
 const ALL = ["arrow-up", "arrow-down", "book-open", "book", "rocket", "table"];
 
 describe("ICON_KEYWORDS", () => {
-  it("nazwy bez duplikatów, w poprawnym formacie", () => {
-    const nazwy = ICON_KEYWORDS.map(([n]) => n);
-    expect(new Set(nazwy).size).toBe(nazwy.length);
-    for (const n of nazwy) expect(parseIcon(`lucide:${n}#0`)).toEqual({ kind: "lucide", name: n, color: 0 });
+  it("names are unique and well formed", () => {
+    const names = ICON_KEYWORDS.map(([n]) => n);
+    expect(new Set(names).size).toBe(names.length);
+    for (const n of names) expect(parseIcon(`lucide:${n}#0`)).toEqual({ kind: "lucide", name: n, color: 0 });
   });
 });
 
 describe("searchIcons", () => {
-  it("puste zapytanie → polecane, potem reszta zestawu bez powtórzeń", () => {
+  it("an empty query → recommended ones, then the rest of the set without repeats", () => {
     expect(searchIcons("  ", ALL)).toEqual([...ICON_KEYWORDS.map(([n]) => n), "arrow-up", "arrow-down"]);
   });
 
-  it("polskie słowa (bez wielkości liter i polskich znaków) idą przed nazwą z całego zestawu", () => {
+  it("Polish words (ignoring case and diacritics) come before names from the whole set", () => {
     expect(searchIcons("książ", ALL)).toEqual(["book-open", "book"]);
     expect(searchIcons("KSIAZ", ALL)).toEqual(["book-open", "book"]);
     expect(searchIcons("arrow", ALL)).toEqual(["arrow-up", "arrow-down"]);
@@ -28,10 +28,10 @@ describe("searchIcons", () => {
 });
 
 describe("emoji-pl.json", () => {
-  it("każde emoji mieści się w zapisie ikony, ma polską nazwę i nie powtarza się", () => {
-    const wszystkie = emoji.grupy.flatMap((g) => g.emoji);
-    expect(wszystkie.length).toBeGreaterThan(1800);
-    expect(new Set(wszystkie.map(([znak]) => znak)).size).toBe(wszystkie.length);
-    expect(wszystkie.filter(([znak, nazwa]) => !nazwa || !ICON_FORMAT.test(`emoji:${znak}`))).toEqual([]);
+  it("every emoji fits the icon record, has a Polish name and does not repeat", () => {
+    const all = emoji.groups.flatMap((g) => g.emoji);
+    expect(all.length).toBeGreaterThan(1800);
+    expect(new Set(all.map(([char]) => char)).size).toBe(all.length);
+    expect(all.filter(([char, name]) => !name || !ICON_FORMAT.test(`emoji:${char}`))).toEqual([]);
   });
 });

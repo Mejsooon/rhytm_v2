@@ -1,7 +1,7 @@
-// Zapis ikony strony, wiersza i wyróżnienia (r. 20): `lucide:<nazwa>#<kolor 0–5>`, `emoji:<znak>`, `own:<ścieżka>` albo pusty.
-// Te same formaty sprawdza baza (pages_icon_format, page_rows_icon_format).
+// The stored icon of a page, row and callout: `lucide:<name>#<color 0–5>`, `emoji:<character>`, `own:<path>` or empty.
+// The database checks the same formats (pages_icon_format, page_rows_icon_format).
 
-// Kolory ikon Lucide; numer na liście trafia do zapisu
+// The index on this list is stored
 export const ICON_COLORS: { color: string; name: string }[] = [
   { color: "#3f3f46", name: "Grafitowy" },
   { color: "#3f7350", name: "Zielony" },
@@ -15,17 +15,18 @@ export type Icon = { kind: "lucide"; name: string; color: number } | { kind: "em
 
 export const ICON_FORMAT = /^(lucide:[a-z0-9]+(-[a-z0-9]+)*(#[0-5])?|emoji:.{1,32}|own:[0-9a-f-]{36}\/[0-9a-f-]{36}\.png)?$/u;
 
-// Dawny kolor strony → najbliższy kolor ikony; reszta grafitowa
-const DAWNE_KOLORY: Record<string, number> = { "#5b3b8c": 4, "#0e7490": 2, "#9a3412": 3, "#2f5239": 1, "#2643a8": 2 };
+// Old page color → the closest icon color; the rest are graphite
+const LEGACY_COLORS: Record<string, number> = { "#5b3b8c": 4, "#0e7490": 2, "#9a3412": 3, "#2f5239": 1, "#2643a8": 2 };
 
-// null = brak ikony albo zapis, którego nie znamy. `pageColor`: kolor strony sprzed 16.12, dla ikon zapisanych bez koloru.
+// null = no icon or an unknown format. `pageColor`: the page color from before 16.12.2026, for icons stored without a
+// color.
 export function parseIcon(text: string | null | undefined, pageColor?: string): Icon | null {
   if (!text || !ICON_FORMAT.test(text)) return null;
-  const tresc = text.slice(text.indexOf(":") + 1);
-  if (text.startsWith("emoji:")) return { kind: "emoji", char: tresc };
-  if (text.startsWith("own:")) return { kind: "own", path: tresc };
-  const [name, color] = tresc.split("#");
-  return { kind: "lucide", name, color: color === undefined ? (DAWNE_KOLORY[pageColor?.toLowerCase() ?? ""] ?? 0) : Number(color) };
+  const content = text.slice(text.indexOf(":") + 1);
+  if (text.startsWith("emoji:")) return { kind: "emoji", char: content };
+  if (text.startsWith("own:")) return { kind: "own", path: content };
+  const [name, color] = content.split("#");
+  return { kind: "lucide", name, color: color === undefined ? (LEGACY_COLORS[pageColor?.toLowerCase() ?? ""] ?? 0) : Number(color) };
 }
 
 export function formatIcon(icon: Icon | null): string {

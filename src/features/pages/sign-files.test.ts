@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ storage: { from
 
 import { signFiles } from "./sign-files";
 
-it("adresy na godzinę z podanego bucketu, bez plików, których nie ma; błąd magazynu leci dalej", async () => {
+it("hour-long addresses from the given bucket, without missing files; a storage error is passed on", async () => {
   from.mockReturnValue({ createSignedUrls });
   createSignedUrls.mockResolvedValue({ data: [{ path: "u/a.png", signedUrl: "https://s/a" }, { path: "u/b.png", signedUrl: "", error: "brak" }], error: null });
   expect(await signFiles("page-images", ["u/a.png", "u/b.png"])).toEqual({ "u/a.png": "https://s/a" });

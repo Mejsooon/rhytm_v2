@@ -1,4 +1,5 @@
-// Dawne strony Książek i Projektów: ich wiersze są w nowych modułach, więc strony nie ma nigdzie na ekranie, a adres prowadzi do modułu
+// The old Books and Projects pages: their rows are in the new modules, so the page appears nowhere and its address
+// leads to the module
 export const MOVED_PAGES: Record<string, string | undefined> = { books: "/nauka", projects: "/projekty" };
-// Filtr .or() bez tych stron. Samo not.in odcięłoby też strony bez szablonu (null).
+// An .or() filter without those pages. not.in alone would also drop pages without a template (null).
 export const NOT_MOVED = "template_key.is.null,template_key.not.in.(books,projects)";

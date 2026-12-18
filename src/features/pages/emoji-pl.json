@@ -1,7 +1,7 @@
 {
-  "zrodlo": "emojibase-data 18.0.0 (pl), licencja MIT, Copyright (c) Miles Johnson, https://github.com/milesj/emojibase/blob/master/LICENSE",
-  "grupy": [
-    { "nazwa": "Przedmioty", "emoji": [
+  "source": "emojibase-data 18.0.0 (pl), licencja MIT, Copyright (c) Miles Johnson, https://github.com/milesj/emojibase/blob/master/LICENSE",
+  "groups": [
+    { "name": "Przedmioty", "emoji": [
       ["📱","telefon komórkowy","smartfon komóra komórka"],
       ["💻","laptop","komputer notebook osobisty wyświetlacz"],
       ["🖥️","komputer","monitor biuro biurkowy ekran stacjonarny wyświetlacz"],
@@ -253,7 +253,7 @@
       ["🕚","godzina 11:00","czas dwudziesta trzecia jedenasta zegar"],
       ["🕦","godzina 11:30","czas dwudziesta trzecia trzydzieści jedenasta trzydzieści zegar"]
     ] },
-    { "nazwa": "Dom i ubrania", "emoji": [
+    { "name": "Dom i ubrania", "emoji": [
       ["🏠","dom","mieszkanie budynek mieszkalny"],
       ["🏡","dom z ogrodem","ogród budynek drzewo"],
       ["🛋️","kanapa i lampa","salon hotel wypoczynek"],
@@ -329,7 +329,7 @@
       ["🧽","gąbka","mycie myć myć się porowata porowaty sprzątanie sprzątać wchłanianie wsiąka wsiąkać"],
       ["🧯","gaśnica","gasić ogień pożar ugasić zgasić"]
     ] },
-    { "nazwa": "Jedzenie", "emoji": [
+    { "name": "Jedzenie", "emoji": [
       ["🍎","czerwone jabłko","owoc jedzenie słodkie"],
       ["🥑","awokado","jedzenie owoc roślina"],
       ["🥕","marchew","warzywo jedzenie marchewka"],
@@ -462,7 +462,7 @@
       ["🫙","słoik","pojemnik przechowywanie przyprawa pusty sos słój zapas"],
       ["🏺","amfora","dzban puchar stągiew waza wodnik zodiak"]
     ] },
-    { "nazwa": "Sport i podróże", "emoji": [
+    { "name": "Sport i podróże", "emoji": [
       ["🏃","biegnąca osoba","bieganie biegacz biegaczka maraton pośpiech sport szybko w ruchu"],
       ["🚲","rower","pojazd rowerek"],
       ["🏋️","osoba podnosząca ciężary","siłownia atleta atletka ciężarowiec ciężarów podnoszenie siłowy sport sztanga trening zawody"],
@@ -702,7 +702,7 @@
       ["🀄","madżong: czerwony smok","gra kafelek mahjong"],
       ["🎴","gra karciana hanafuda","japońska karta kwiat"]
     ] },
-    { "nazwa": "Natura", "emoji": [
+    { "name": "Natura", "emoji": [
       ["🌱","sadzonka","rozwój kiełek młoda pęd roślina roślinka"],
       ["🌳","drzewo liściaste","roślina"],
       ["🌸","kwiat wiśni","kwiatek kwitnąca wiśnia sakura wiśnia"],
@@ -909,7 +909,7 @@
       ["☄️","kometa","kosmos meteoryt ogon"],
       ["🌊","fala","fale hokusai kanagawa morze obraz ocean tsunami wielka fala"]
     ] },
-    { "nazwa": "Buźki i symbole", "emoji": [
+    { "name": "Buźki i symbole", "emoji": [
       ["😀","szeroko uśmiechnięta twarz","haha hehe roześmiana buźka"],
       ["😂","twarz ze łzami radości","śmiech absurd buźka haha hehe lol płacz wesoły łzy łzy radości śmieszne"],
       ["😍","uśmiechnięta twarz z oczami w kształcie serca","zakochany buźka kocham miłość zachwyt"],
@@ -1312,7 +1312,7 @@
       ["🔳","biały kwadratowy przycisk","czarny figura geometryczna obramowanie"],
       ["🔲","czarny kwadratowy przycisk","biały figura geometryczna obramowanie"]
     ] },
-    { "nazwa": "Ludzie", "emoji": [
+    { "name": "Ludzie", "emoji": [
       ["👋","machająca dłoń","cześć halo hej machać pa papa powitanie pożegnanie ręka witaj"],
       ["🤚","wzniesiony grzbiet dłoni","cześć powitanie pozdrowienie pożegnanie stop uniesiona dłoń"],
       ["🖐️","uniesiona otwarta dłoń","cześć hej machać otwarta dłoń wszystkie palce palce rozpostarte palce ręka"],
@@ -1651,7 +1651,7 @@
       ["👣","ślady stóp","odciski stóp stopy"],
       ["🫆","odcisk palca","bezpieczeństwo tożsamość"]
     ] },
-    { "nazwa": "Flagi", "emoji": [
+    { "name": "Flagi", "emoji": [
       ["🏁","flaga w szachownicę","flaga w kratkę sport wyścigi"],
       ["🚩","flaga trójkątna","chorągiewka czerwona flaga słupek trójkątna chorągiewka"],
       ["🎌","skrzyżowane flagi","japońskie japońskie flagi uroczystość"],

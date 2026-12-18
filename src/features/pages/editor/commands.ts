@@ -1,4 +1,3 @@
-// Działania na blokach wspólne dla menu „/”, menu uchwytu, paska i skrótów klawiszy.
 import type { PartialBlock } from "@blocknote/core";
 import { toast } from "sonner";
 
@@ -8,55 +7,56 @@ import { isTextBlock, itemType } from "./menu";
 
 type Block = NonNullable<ReturnType<Editor["getBlock"]>>;
 type Partial = PartialBlock<Editor["schema"]["blockSchema"], Editor["schema"]["inlineContentSchema"], Editor["schema"]["styleSchema"]>;
-const blok = (type: string, props: Record<string, unknown> = {}, id?: string) => ({ ...(id && { id }), type, props }) as Partial;
+const block = (type: string, props: Record<string, unknown> = {}, id?: string) => ({ ...(id && { id }), type, props }) as Partial;
 
-// BlockNote trzyma stan listy zwijanej w localStorage, a bez wpisu ją zwija; u nas nowa jest rozwinięta
-export function openToggle(id: string, tylkoNowa = false) {
+// BlockNote keeps the state of a toggle list in localStorage and collapses it without an entry; here a new one starts
+// open
+export function openToggle(id: string, onlyNew = false) {
   try {
-    if (!tylkoNowa || localStorage.getItem(`toggle-${id}`) === null) localStorage.setItem(`toggle-${id}`, "true");
+    if (!onlyNew || localStorage.getItem(`toggle-${id}`) === null) localStorage.setItem(`toggle-${id}`, "true");
   } catch {
-    // Brak miejsca albo zablokowane dane strony: lista zostaje zwinięta
+    // No space or blocked site data: the list stays collapsed
   }
 }
 
 export const isEmptyText = (b: Block): boolean => isTextBlock(b.type) && !(b.content as string | unknown[] | undefined)?.length;
 
-// „Zamień na”: treść i to, co pod blokiem, zostaje
+// The text and the nested blocks stay
 export function turnInto(ed: Editor, id: string, item: string) {
   const { type, props } = itemType(item);
   if (type === "toggleListItem") openToggle(id);
-  ed.updateBlock(id, blok(type, props));
+  ed.updateBlock(id, block(type, props));
 }
 
-// Wstawia blok wybrany w menu „/”: pusty blok z tekstem zamienia, pod niepustym dokłada. Zwraca id nowego bloku.
+// An empty text block is converted, a non-empty one gets a new block below. Returns the id of the new block.
 export async function insertItem(ed: Editor, host: EditorHost, at: string, item: string): Promise<string | null> {
-  const [rodzaj, widok = "table"] = item.split(":");
-  const { type, props } = itemType(rodzaj);
+  const [kind, view = "table"] = item.split(":");
+  const { type, props } = itemType(kind);
   if (type === "page") {
     const ref = await host.createSubpage();
     if (!ref) return null;
     props.ref = ref;
   }
-  if (type === "database") props.ref = host.createDatabase(widok as DatabaseView);
-  // Po czekaniu na serwer blok mógł zniknąć
-  const obok = ed.getBlock(at) ?? ed.document.at(-1)!;
-  const tekst = isTextBlock(type);
-  const id = isEmptyText(obok) ? obok.id : crypto.randomUUID();
+  if (type === "database") props.ref = host.createDatabase(view as DatabaseView);
+  // The block may have disappeared while waiting for the server
+  const anchor = ed.getBlock(at) ?? ed.document.at(-1)!;
+  const isText = isTextBlock(type);
+  const id = isEmptyText(anchor) ? anchor.id : crypto.randomUUID();
   ed.transact(() => {
     if (type === "toggleListItem") openToggle(id);
-    if (id === obok.id) ed.updateBlock(id, blok(type, props));
-    else ed.insertBlocks([blok(type, props, id)], obok, "after");
-    if (tekst) return ed.setTextCursorPosition(id, "start");
-    // Pod blokiem bez tekstu zawsze jest gdzie pisać dalej
-    const nastepny = ed.getNextBlock(id);
-    if (nastepny && isTextBlock(nastepny.type)) ed.setTextCursorPosition(nastepny, "start");
-    else ed.setTextCursorPosition(ed.insertBlocks([blok("paragraph")], id, "after")[0], "start");
+    if (id === anchor.id) ed.updateBlock(id, block(type, props));
+    else ed.insertBlocks([block(type, props, id)], anchor, "after");
+    if (isText) return ed.setTextCursorPosition(id, "start");
+    // There is always a place to write below a block without text
+    const next = ed.getNextBlock(id);
+    if (next && isTextBlock(next.type)) ed.setTextCursorPosition(next, "start");
+    else ed.setTextCursorPosition(ed.insertBlocks([block("paragraph")], id, "after")[0], "start");
   });
   if (type === "page") host.openPage(props.ref as string);
   return id;
 }
 
-// Kopia bloku z nowymi id; każda baza w środku dostaje własną kopię danych
+// A copy with new ids; every database inside gets its own copy of the data
 function copy(b: Block, host: EditorHost): Partial {
   const id = crypto.randomUUID();
   if (b.type === "toggleListItem") openToggle(id);
@@ -71,21 +71,21 @@ export function duplicate(ed: Editor, host: EditorHost, id: string) {
 export function remove(ed: Editor, id: string) {
   const b = ed.getBlock(id);
   if (!b) return;
-  const [przed, po, nad] = [ed.getPrevBlock(id)?.id, ed.getNextBlock(id)?.id, ed.getParentBlock(id)?.id];
+  const [before, after, parent] = [ed.getPrevBlock(id)?.id, ed.getNextBlock(id)?.id, ed.getParentBlock(id)?.id];
   ed.removeBlocks([id]);
   toast(b.type === "database" ? "Usunięto bazę danych, jest w Koszu" : b.type === "page" ? "Usunięto podstronę, jest w Koszu" : "Usunięto blok", {
     action: {
       label: "Cofnij",
       onClick: () => {
-        // Blok wrócił już przez Ctrl+Z
+        // The block already returned through Ctrl+Z
         if (ed.getBlock(id)) return;
-        const dawny = b as Partial;
-        const jedyny = ed.document.length === 1 && ed.document[0].type === "paragraph" && isEmptyText(ed.document[0]) ? ed.document[0] : null;
-        if (po && ed.getBlock(po)) ed.insertBlocks([dawny], po, "before");
-        else if (przed && ed.getBlock(przed)) ed.insertBlocks([dawny], przed, "after");
-        else if (nad && ed.getBlock(nad)) ed.updateBlock(nad, { children: [dawny] });
-        else if (jedyny) ed.replaceBlocks([jedyny], [dawny]);
-        else ed.insertBlocks([dawny], ed.document.at(-1)!, "after");
+        const replacement = b as Partial;
+        const onlyBlock = ed.document.length === 1 && ed.document[0].type === "paragraph" && isEmptyText(ed.document[0]) ? ed.document[0] : null;
+        if (after && ed.getBlock(after)) ed.insertBlocks([replacement], after, "before");
+        else if (before && ed.getBlock(before)) ed.insertBlocks([replacement], before, "after");
+        else if (parent && ed.getBlock(parent)) ed.updateBlock(parent, { children: [replacement] });
+        else if (onlyBlock) ed.replaceBlocks([onlyBlock], [replacement]);
+        else ed.insertBlocks([replacement], ed.document.at(-1)!, "after");
       },
     },
   });

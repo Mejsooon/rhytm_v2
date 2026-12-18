@@ -16,7 +16,7 @@ import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { Wynik } from "@/features/sport/sport-readouts";
 import { cn } from "@/lib/utils";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { setHabitArchived, undoHabitArchive } from "./actions";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
 import { HABIT_PALETTE } from "./habit-icon";
@@ -75,8 +75,8 @@ export function HabitsArchive({
   if (stillListed.length < hidden.length) setHidden(stillListed);
 
   const rows = archived.filter((row) => !stillListed.some((item) => item.id === row.h.id));
-  const query = bezOgonkow(search.trim());
-  const visible = rows.filter((row) => bezOgonkow(row.h.name).includes(query));
+  const query = foldText(search.trim());
+  const visible = rows.filter((row) => foldText(row.h.name).includes(query));
   const activeCount = data.habits.length - archived.length + stillListed.filter((item) => item.restored).length;
   const isFull = plan === "free" && activeCount >= LIMIT_INFO.habits.limit;
   // A week counts as 7 days, as on the dashboard

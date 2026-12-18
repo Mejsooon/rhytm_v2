@@ -1,5 +1,3 @@
-// Typy pól silnika stron: wartości, formatowanie, konwersja i daty względne.
-// Czyste funkcje bez bazy i UI — zapis do bazy robią RPC z Etapu 6.
 import {
   Calendar,
   CaseSensitive,
@@ -28,14 +26,13 @@ export type FieldType =
   | "recurring"
   | "renewal";
 
-// Cykl Kwoty cyklicznej i Daty odnowienia (spec Subscriptions, D1: tylko miesiąc i rok)
 export type Cycle = "month" | "year";
 
-// Wartość Kwoty cyklicznej: kwota w zł i cykl, w którym ją płacimy
+// The amount in zloty and the cycle it is paid in
 export type RecurringValue = { amount: number; cycle: Cycle };
 
-// Stała rola opcji i kolumny z szablonu „Filmy i seriale” (oraz „Dodano”): po niej działają „+1” i „Koniec sezonu”,
-// więc zmiana nazwy niczego nie psuje
+// A fixed role of options and columns from the films template (and "Dodano"): next episode and end of season rely on
+// it, so renaming breaks nothing
 export const OPTION_ROLES = ["series", "watching"] as const;
 export type OptionRole = (typeof OPTION_ROLES)[number];
 export const FIELD_ROLES = ["kind", "status", "season", "episode", "added"] as const;
@@ -49,30 +46,29 @@ export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 export type FieldConfig = {
   options?: FieldOption[];
   number_format?: NumberFormat;
-  // Liczba: sama liczba, pasek albo pierścień; kolor to numer z NUMBER_COLORS (page-model)
+  // color is an index into NUMBER_COLORS (page-model)
   show?: "num" | "bar" | "ring";
   color?: number;
-  // Pełne wypełnienie paska; brak = największa w kolumnie (procenty: 100)
+  // A full bar; missing = the largest in the column (percentages: 100)
   max?: number;
-  // „Pod kolumną”; brak = suma dla kwot, nic dla reszty
+  // Below the column; missing = a sum for amounts, nothing for the rest
   sum?: "none" | "sum" | "avg";
-  // Kolumna z szablonu, którą rozpoznaje program
   role?: FieldRole;
   show_in_calendar?: boolean;
   empty_label?: string;
-  // Stała kolumna strony systemowej Subskrypcji: bez zmiany typu i usuwania
+  // A fixed column of the system Subscriptions page: its type cannot change and it cannot be deleted
   system?: boolean;
-  // Id opcji, którą dostaje nowy wiersz (Select / Status; z makiet szablonów)
+  // Id of the option a new row gets (select / Status)
   default_option?: string;
-  // Kwota cykliczna: cykl nowej kwoty (domyślnie miesiąc)
+  // Recurring amount: the cycle of a new amount (a month by default)
   default_cycle?: Cycle;
-  // Data odnowienia: pole Kwota cykliczna, z którego bierze się cykl wiersza
+  // Renewal date: the recurring amount field the row cycle comes from
   cycle_field_id?: string;
-  // Data odnowienia: własny cykl, gdy brak (albo zły) cycle_field_id
+  // Renewal date: its own cycle when cycle_field_id is missing or wrong
   cycle?: Cycle;
-  // Data odnowienia: pole Checkbox „Aktywna”; brak = wiersz zawsze aktywny
+  // Renewal date: the checkbox field that says the row is active; missing = always active
   active_field_id?: string;
-  // Checkbox: nowy wiersz dostaje zaznaczone (ustawia szablon)
+  // Checkbox: a new row starts checked (set by the template)
   default_checked?: boolean;
 };
 
@@ -85,11 +81,10 @@ export type PageField = {
   isTitle: boolean;
 };
 
-// Sekret to szyfrogram {v, g, iv, ct}; serwer i tabela nigdy nie widzą tekstu jawnego
+// Secret is a ciphertext {v, g, iv, ct}; the server and the table never see plain text
 export type CellValue = string | number | boolean | SecretValue | RecurringValue | null;
 
-// Ikony nagłówków i etykiety z makiet (AddField). Icon to ikona lucide z makiet (web);
-// icon to dawny znak, który zostaje dla telefonu (mobile/ czyta go bez zmian wyglądu).
+// Icon is the lucide icon of the web designs; icon is the old sign kept for the phone
 export const FIELD_TYPE_META: Record<
   FieldType,
   { icon: string; Icon: LucideIcon; label: string }
@@ -107,8 +102,7 @@ export const FIELD_TYPE_META: Record<
   renewal: { icon: "↻", Icon: Calendar, label: "Data odnowienia" },
 };
 
-// 8 kolorów kategorii (spec 3.1), przydzielanych opcjom po kolei
-export const PALETA = [
+export const PALETTE = [
   "#0070f3",
   "#15803d",
   "#7c3aed",
@@ -119,8 +113,8 @@ export const PALETA = [
   "#525252",
 ];
 
-// Kolory opcji z makiety Stron: [tło, tekst, kropka]; w bazie zapisuje się kropka
-export const PAL: readonly (readonly [string, string, string])[] = [
+// [background, text, dot]; the database stores the dot color
+export const OPTION_TONES: readonly (readonly [string, string, string])[] = [
   ["#ecf5ee", "#2f5239", "#3f7350"],
   ["#fdf4d7", "#7a5a06", "#d4a20c"],
   ["#f4f4f5", "#52525b", "#a1a1aa"],
@@ -131,40 +125,36 @@ export const PAL: readonly (readonly [string, string, string])[] = [
   ["#fdecec", "#b42318", "#dc2626"],
 ];
 
-// Kolor opcji na miejscu `index` w nowej kolumnie Wybór albo Status
 export function optionColor(type: "select" | "status", index: number): string {
-  const nr = type === "status" ? (index < 3 ? index : [7, 3, 4, 5, 6][(index - 3) % 5]) : [3, 4, 5, 6, 0, 1][index % 6];
-  return PAL[nr][2];
+  const tone = type === "status" ? (index < 3 ? index : [7, 3, 4, 5, 6][(index - 3) % 5]) : [3, 4, 5, 6, 0, 1][index % 6];
+  return OPTION_TONES[tone][2];
 }
 
-// Liczba dni od 1970-01-01 dla poprawnej daty ISO albo null (bez strefy czasowej)
-function dniOdEpoki(iso: string): number | null {
+function daysSinceEpoch(iso: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return null;
-  const r = Number(m[1]);
-  const mies = Number(m[2]);
-  const dz = Number(m[3]);
-  const t = Date.UTC(r, mies - 1, dz);
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const t = Date.UTC(year, month - 1, day);
   const d = new Date(t);
   if (
-    d.getUTCFullYear() !== r ||
-    d.getUTCMonth() !== mies - 1 ||
-    d.getUTCDate() !== dz
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
   ) {
     return null;
   }
   return Math.round(t / 86_400_000);
 }
 
-// Liczba z tekstu: przecinek lub kropka, tylko skończone wartości
-function parsujLiczbe(s: string): number | null {
+function toNumber(s: string): number | null {
   const t = s.trim().replace(",", ".");
   if (t === "") return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
 
-// Czy to obiekt {amount, cycle} (kształt wartości Kwoty cyklicznej)
 export function isRecurringValue(raw: unknown): raw is RecurringValue {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return false;
   const o = raw as Record<string, unknown>;
@@ -175,85 +165,83 @@ export function isRecurringValue(raw: unknown): raw is RecurringValue {
   );
 }
 
-// „5 255,28”: 2 miejsca, przecinek, tysiące oddzielone twardą spacją, bez „zł”
 export function formatMoney(n: number): string {
-  // NaN i nieskończoność nie są kwotą: pokazujemy zero zamiast „NaN,undefined”
+  // NaN and infinity are not amounts: show zero instead of "NaN,undefined"
   if (!Number.isFinite(n)) return "0,00";
-  const [calkowite, ulamek] = Math.abs(n).toFixed(2).split(".");
-  const grupy = calkowite.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
-  // Minus tylko wtedy, gdy po zaokrągleniu do grosza zostaje coś poza zerem (bez „-0,00”)
-  const ujemna = n < 0 && (calkowite !== "0" || ulamek !== "00");
-  return `${ujemna ? "-" : ""}${grupy},${ulamek}`;
+  const [whole, fraction] = Math.abs(n).toFixed(2).split(".");
+  const thousands = whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  // A minus only when something other than zero remains after rounding to a cent (no "-0,00")
+  const negative = n < 0 && (whole !== "0" || fraction !== "00");
+  return `${negative ? "-" : ""}${thousands},${fraction}`;
 }
 
-// k-te wystąpienie serii od kotwicy (k ≥ 0): zawsze liczone od kotwicy, dzień obcięty do długości miesiąca
+// The k-th occurrence counted from the anchor (k ≥ 0), never from the previous one; the day is cut to the month length
 export function addCycle(anchor: string, cycle: Cycle, k: number): string {
-  if (dniOdEpoki(anchor) === null) return anchor;
-  const [r, m, d] = anchor.split("-").map(Number);
-  const razem = r * 12 + (m - 1) + k * (cycle === "month" ? 1 : 12);
-  const rok = Math.floor(razem / 12);
-  const mies = razem % 12;
-  const dniWMiesiacu = new Date(Date.UTC(rok, mies + 1, 0)).getUTCDate();
-  const dzien = Math.min(d, dniWMiesiacu);
-  return `${String(rok).padStart(4, "0")}-${String(mies + 1).padStart(2, "0")}-${String(dzien).padStart(2, "0")}`;
+  if (daysSinceEpoch(anchor) === null) return anchor;
+  const [y, m, d] = anchor.split("-").map(Number);
+  const totalMonths = y * 12 + (m - 1) + k * (cycle === "month" ? 1 : 12);
+  const year = Math.floor(totalMonths / 12);
+  const month = totalMonths % 12;
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const day = Math.min(d, daysInMonth);
+  return `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-// Następne odnowienie: kotwica, gdy jest dziś lub później, inaczej najbliższe k ≥ 1 z terminem ≥ dziś
+// The anchor when it is today or later, otherwise the nearest k ≥ 1 due today or later
 export function nextRenewal(anchor: string, cycle: Cycle, today: string): string {
-  if (dniOdEpoki(anchor) === null || dniOdEpoki(today) === null) return anchor;
+  if (daysSinceEpoch(anchor) === null || daysSinceEpoch(today) === null) return anchor;
   if (anchor >= today) return anchor;
-  const krok = cycle === "month" ? 1 : 12;
-  const [ra, ma] = anchor.split("-").map(Number);
-  const [rt, mt] = today.split("-").map(Number);
-  // Przybliżenie z różnicy miesięcy, potem dosunięcie do pierwszego terminu ≥ dziś
-  let k = Math.max(1, Math.floor((rt * 12 + mt - (ra * 12 + ma)) / krok) - 1);
+  const step = cycle === "month" ? 1 : 12;
+  const [anchorYear, anchorMonth] = anchor.split("-").map(Number);
+  const [todayYear, todayMonth] = today.split("-").map(Number);
+  // An estimate from the difference in months, then moved to the first date due today or later
+  let k = Math.max(1, Math.floor((todayYear * 12 + todayMonth - (anchorYear * 12 + anchorMonth)) / step) - 1);
   while (addCycle(anchor, cycle, k) < today) k += 1;
   return addCycle(anchor, cycle, k);
 }
 
-// Wszystkie wystąpienia serii (k ≥ 0) w zakresie [from, to]; przed kotwicą nic
 export function renewalDates(anchor: string, cycle: Cycle, from: string, to: string): string[] {
-  if (dniOdEpoki(anchor) === null || anchor > to || from > to) return [];
-  const krok = cycle === "month" ? 1 : 12;
-  const [ra, ma] = anchor.split("-").map(Number);
-  const [rf, mf] = from.split("-").map(Number);
-  let k = anchor < from ? Math.max(0, Math.floor((rf * 12 + mf - (ra * 12 + ma)) / krok) - 1) : 0;
-  const wynik: string[] = [];
+  if (daysSinceEpoch(anchor) === null || anchor > to || from > to) return [];
+  const step = cycle === "month" ? 1 : 12;
+  const [anchorYear, anchorMonth] = anchor.split("-").map(Number);
+  const [fromYear, fromMonth] = from.split("-").map(Number);
+  let k = anchor < from ? Math.max(0, Math.floor((fromYear * 12 + fromMonth - (anchorYear * 12 + anchorMonth)) / step) - 1) : 0;
+  const dates: string[] = [];
   for (let d = addCycle(anchor, cycle, k); d <= to && k < 10_000; d = addCycle(anchor, cycle, ++k)) {
-    if (d >= from) wynik.push(d);
+    if (d >= from) dates.push(d);
   }
-  return wynik;
+  return dates;
 }
 
-// Cykl wiersza dla pola Data odnowienia: wartość kwoty z cycle_field_id, potem default_cycle tego pola,
-// potem własny cycle. Odwołanie do pola, którego nie ma albo które nie jest Kwotą cykliczną, to brak odwołania
+// The cycle of a row for a renewal date field: the value from cycle_field_id, then default_cycle of that field, then
+// its own cycle. A reference to a missing field or to one that is not a recurring amount counts as no reference
 export function rowCycle(
   renewal: PageField,
   fields: PageField[],
   values: Record<string, unknown>,
 ): Cycle {
   const id = renewal.config.cycle_field_id;
-  const kwota = id ? fields.find((f) => f.id === id && f.type === "recurring") : undefined;
-  if (kwota) {
-    const v = normalizeValue(kwota, values[kwota.id]);
-    return isRecurringValue(v) ? v.cycle : (kwota.config.default_cycle ?? "month");
+  const amountField = id ? fields.find((f) => f.id === id && f.type === "recurring") : undefined;
+  if (amountField) {
+    const v = normalizeValue(amountField, values[amountField.id]);
+    return isRecurringValue(v) ? v.cycle : (amountField.config.default_cycle ?? "month");
   }
   return renewal.config.cycle ?? "month";
 }
 
-// Czy wiersz jest aktywny dla pola Data odnowienia (active_field_id wskazuje Checkbox i wartość to true;
-// brak odwołania albo odwołanie do pola innego typu to „zawsze aktywny”)
+// active_field_id points to a checkbox and the value is true; no reference, or one to a field of another type, means
+// always active
 export function rowActive(
   renewal: PageField,
   fields: PageField[],
   values: Record<string, unknown>,
 ): boolean {
   const id = renewal.config.active_field_id;
-  const pole = id ? fields.find((f) => f.id === id && f.type === "checkbox") : undefined;
-  return pole ? values[pole.id] === true : true;
+  const field = id ? fields.find((f) => f.id === id && f.type === "checkbox") : undefined;
+  return field ? values[field.id] === true : true;
 }
 
-// Zwraca wartość poprawnego typu albo null; niczego nie zgaduje (checkbox tylko boolean)
+// Returns a value of the right type or null and guesses nothing (checkbox only from a boolean)
 export function normalizeValue(field: PageField, raw: unknown): CellValue {
   switch (field.type) {
     case "text":
@@ -264,40 +252,39 @@ export function normalizeValue(field: PageField, raw: unknown): CellValue {
     }
     case "number": {
       if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
-      if (typeof raw === "string") return parsujLiczbe(raw);
+      if (typeof raw === "string") return toNumber(raw);
       return null;
     }
     case "checkbox":
       return typeof raw === "boolean" ? raw : null;
     case "rating": {
       const n =
-        typeof raw === "number" ? raw : typeof raw === "string" ? parsujLiczbe(raw) : null;
+        typeof raw === "number" ? raw : typeof raw === "string" ? toNumber(raw) : null;
       return n !== null && Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
     }
     case "date":
     case "renewal":
-      return typeof raw === "string" && dniOdEpoki(raw) !== null ? raw : null;
+      return typeof raw === "string" && daysSinceEpoch(raw) !== null ? raw : null;
     case "recurring": {
-      // Obiekt {amount, cycle} albo goła liczba / tekst („43,5”) z cyklem domyślnym pola
+      // An {amount, cycle} object, or a bare number or text ("43,5") with the default cycle of the field
       let amount: number | null = null;
       let cycle: Cycle = field.config.default_cycle ?? "month";
       if (isRecurringValue(raw)) {
         amount = raw.amount;
         cycle = raw.cycle;
       } else if (typeof raw === "number") amount = Number.isFinite(raw) ? raw : null;
-      else if (typeof raw === "string") amount = parsujLiczbe(raw);
+      else if (typeof raw === "string") amount = toNumber(raw);
       if (amount === null || amount < 0 || amount > 1_000_000_000) return null;
-      // Nowy obiekt tylko z dwoma kluczami, kwota do 2 miejsc
       return { amount: Math.round(amount * 100) / 100, cycle };
     }
     case "secret":
-      // Nowy obiekt tylko z czterema kluczami: nic dodatkowego (np. tekst jawny) nie trafia do bazy
+      // A new object with four keys only: nothing extra (such as plain text) reaches the database
       return isSecretValue(raw) ? { v: 1, g: raw.g, iv: raw.iv, ct: raw.ct } : null;
     case "select":
     case "status": {
       if (typeof raw !== "string") return null;
-      const opcje = field.config.options ?? [];
-      return opcje.some((o) => o.id === raw) ? raw : null;
+      const options = field.config.options ?? [];
+      return options.some((o) => o.id === raw) ? raw : null;
     }
   }
 }

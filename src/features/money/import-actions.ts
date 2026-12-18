@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -90,14 +90,14 @@ export async function importStatement(
 ): Promise<ActionResult & { importId?: string; count?: number }> {
   const { supabase, userId } = await authenticate();
   const parsed = importRowsSchema.safeParse(rows);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  if (!idSchema.safeParse(importId).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
+  if (!idSchema.safeParse(importId).success) return { ok: false, message: SAVE_ERROR };
   const { count: alreadySaved, error: checkError } = await supabase
     .from("money_transactions")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("import_id", importId);
-  if (checkError) return { ok: false, message: BLAD_ZAPISU };
+  if (checkError) return { ok: false, message: SAVE_ERROR };
   if (alreadySaved) {
     refresh();
     return { ok: true, importId, count: alreadySaved };
@@ -107,7 +107,7 @@ export async function importStatement(
     supabase.from("money_accounts").select("id").eq("user_id", userId).is("archived_at", null).is("deleted_at", null),
     supabase.from("money_categories").select("id").eq("user_id", userId).is("deleted_at", null),
   ]);
-  if (profile.error || accounts.error || categories.error) return { ok: false, message: BLAD_ZAPISU };
+  if (profile.error || accounts.error || categories.error) return { ok: false, message: SAVE_ERROR };
   const today = todayIso(safeTimezone(profile.data?.timezone));
   if (parsed.data.some((r) => r.date > today)) return { ok: false, message: INVALID_DATE };
   const activeIds = new Set(accounts.data.map((a) => a.id));
@@ -120,7 +120,7 @@ export async function importStatement(
   }
   // A dialog open since yesterday: today's renewal is saved before the statement
   const synced = await syncRenewals(supabase, userId, today).catch(() => ({ ok: false }));
-  if (!synced.ok) return { ok: false, message: BLAD_ZAPISU };
+  if (!synced.ok) return { ok: false, message: SAVE_ERROR };
 
   const { error } = await supabase.from("money_transactions").insert(
     parsed.data.map((r) => {
@@ -142,7 +142,7 @@ export async function importStatement(
       };
     }),
   );
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true, importId, count: parsed.data.length };
 }
@@ -150,9 +150,9 @@ export async function importStatement(
 // For good, because soft-deleted ones would count as duplicates and the same file would not go in
 export async function undoImport(importId: string): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
-  if (!idSchema.safeParse(importId).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!idSchema.safeParse(importId).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.from("money_transactions").delete().eq("user_id", userId).eq("import_id", importId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true };
 }

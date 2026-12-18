@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import { rowIdsSchema } from "@/features/pages/schemas";
 import { MAX_ROWS, rowKey } from "./statement";
 
@@ -120,7 +120,7 @@ export const importRowsSchema = z
         categoryId: idSchema.nullable(),
         transferAccountId: idSchema.nullable(),
       })
-      .refine((r) => r.key === rowKey(r.date, r.amount, r.description), BLAD_ZAPISU)
+      .refine((r) => r.key === rowKey(r.date, r.amount, r.description), SAVE_ERROR)
       .refine((r) => r.amount > 0 || r.categoryId !== null || r.transferAccountId !== null, "Wybierz kategorię."),
   )
   .min(1, "Zaznacz co najmniej jedną transakcję.")

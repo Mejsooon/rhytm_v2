@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import type { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import { limitResult, type LimitKind } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
@@ -59,7 +59,7 @@ const KOMUNIKATY: Record<string, string> = {
   points_out_of_range: "Skrócenie wyjazdu usunie punkty planu. Zaznacz zgodę.",
   refund_too_big: "Zwroty nie mogą być większe niż zapłacona kwota.",
 };
-const zBazy = (error: { message: string }): Blad => limitResult(error) ?? { ok: false, message: KOMUNIKATY[error.message] ?? BLAD_ZAPISU };
+const zBazy = (error: { message: string }): Blad => limitResult(error) ?? { ok: false, message: KOMUNIKATY[error.message] ?? SAVE_ERROR };
 
 async function zaloguj() {
   const supabase = await createClient();
@@ -89,7 +89,7 @@ async function zmien<S extends z.ZodType>(
 ): Promise<TripResult> {
   const { supabase, userId } = await zaloguj();
   const parsed = schema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   if (!idSchema.safeParse(tripId).success) return { ok: false, message: BRAK_WYJAZDU };
   try {
     const przed = await loadSnapshot(supabase, tripId);
@@ -100,7 +100,7 @@ async function zmien<S extends z.ZodType>(
     odswiez();
     return { ok: true, undo: przed.snapshot };
   } catch {
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
   }
 }
 
@@ -137,7 +137,7 @@ const toSamo = (a: string, b: string) => nameKey(a).includes(nameKey(b)) || name
 export async function createTrip(input: NewTripInput): Promise<TripResult> {
   const { supabase, userId } = await zaloguj();
   const parsed = newTripSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const t = parsed.data;
   try {
     const { today } = await loadTripProfile(supabase, userId);
@@ -162,13 +162,13 @@ export async function createTrip(input: NewTripInput): Promise<TripResult> {
     odswiez();
     return { ok: true, id: w.id, undo: w.undo };
   } catch {
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
   }
 }
 
 export async function undoCreateTrip(undo: Json): Promise<ActionResult> {
   const { supabase } = await zaloguj();
-  if (!createUndoSchema.safeParse(undo).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!createUndoSchema.safeParse(undo).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("undo_create_trip", { p_undo: undo });
   if (error) return zBazy(error);
   odswiez();
@@ -294,7 +294,7 @@ export async function deleteBookingForever(id: string): Promise<ActionResult> {
 // „Cofnij” każdej zmiany na stronie wyjazdu: przywraca stan zwrócony w undo
 export async function undoTrip(snapshot: Json): Promise<ActionResult> {
   const { supabase } = await zaloguj();
-  if (!snapshotSchema.safeParse(snapshot).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!snapshotSchema.safeParse(snapshot).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("trip_restore", { p_snapshot: snapshot });
   if (error) return zBazy(error);
   odswiez();
@@ -469,7 +469,7 @@ export async function payBooking(tripId: string, bookingId: string): Promise<Tri
     if (left === 0) return null;
     const today = await dzis();
     const { konto } = await kontoIKategoria(supabase, userId, today);
-    if (!konto) return { ok: false, message: BLAD_ZAPISU };
+    if (!konto) return { ok: false, message: SAVE_ERROR };
     const reszta = { up_to: gross / 100, date: today, account_id: konto, description: paidIn ? `${bookingName(b.title)}, reszta` : b.title };
     const { error } = await supabase.rpc("save_trip_booking", { p: { id: dane, add: [reszta] } });
     return error && zBazy(error);
@@ -503,7 +503,7 @@ export async function addTripExpense(tripId: string, input: ExpenseInput): Promi
     const { konto, kategoria } = await kontoIKategoria(supabase, userId, today);
     if (w.accountId !== undefined && !(await kontoAktywne(supabase, userId, w.accountId))) return { ok: false, message: "Wybierz aktywne konto." };
     const account_id = w.accountId ?? konto;
-    if (!account_id || !kategoria) return { ok: false, message: BLAD_ZAPISU };
+    if (!account_id || !kategoria) return { ok: false, message: SAVE_ERROR };
     const { error } = await supabase.from("money_transactions").upsert({
       id: w.id, user_id: userId, kind: "expense", date: w.date ?? today, description: w.description, amount: w.amount / 100, category_id: kategoria, account_id, trip_id: tripId, outside: !stan.trip.inMoney,
     });

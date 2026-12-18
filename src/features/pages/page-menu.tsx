@@ -26,13 +26,10 @@ import { formatIcon, parseIcon } from "./icons";
 import type { PageSummary } from "./load-pages";
 import type { PagesStore } from "./use-pages-store";
 
-// Skrót po prawej (.mi-sc)
-const SKROT = "ml-auto text-xs tracking-[0.06em] text-muted-foreground";
+const SHORTCUT = "ml-auto text-xs tracking-[0.06em] text-muted-foreground";
 
-// Menu strony (S2PageMenu.dc.html, S2Sidebar.dc.html): na webie dymek 240 px przy „⋯” strony w pasku bocznym
-// (w nagłówku strony go nie ma), z ikonami lucide 16 px jak makieta.
-// Kolejność: „Przenieś w górę / w dół” (NWSidebar, obok przeciągania — WCAG 2.5.7).
-// `pages` to cała lista w kolejności (dla „Przenieś wyżej / niżej”), `store` — optymistyczne zmiany.
+// Moving up and down works next to dragging (WCAG 2.5.7). `pages` is the whole list in order, `store` holds the
+// optimistic changes.
 export function PageMenu({
   page,
   pages,
@@ -47,113 +44,112 @@ export function PageMenu({
   triggerClassName?: string;
 }) {
   const router = useRouter();
-  const sciezka = usePathname();
-  const [otwarte, setOtwarte] = React.useState(false);
-  const [widok, setWidok] = React.useState<"menu" | "ikony">("menu");
-  const [usuwanie, setUsuwanie] = React.useState(false);
+  const pathname = usePathname();
+  const [open, setOpen] = React.useState(false);
+  const [view, setView] = React.useState<"menu" | "icons">("menu");
+  const [deleting, setDeleting] = React.useState(false);
 
-  const tytul = page.title.trim() === "" ? "Nowa strona" : page.title;
-  // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe)
-  const sekcja = pages.filter((p) => p.favorite === page.favorite);
-  const indeks = sekcja.findIndex((p) => p.id === page.id);
+  const title = page.title.trim() === "" ? "Nowa strona" : page.title;
+  // Moving up and down stays within the section (favorites or the rest)
+  const section = pages.filter((p) => p.favorite === page.favorite);
+  const index = section.findIndex((p) => p.id === page.id);
 
-  function zmienOtwarcie(nowe: boolean) {
-    setOtwarte(nowe);
-    // Po zamknięciu następne otwarcie zaczyna od listy pozycji
-    if (!nowe) setWidok("menu");
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) setView("menu");
   }
 
-  function przenies(kierunek: -1 | 1) {
-    const sasiad = sekcja[indeks + kierunek];
-    if (indeks < 0 || sasiad === undefined) return;
-    // Zamiana miejscami z sąsiadem z tej samej sekcji w pełnej kolejności stron
+  function move(direction: -1 | 1) {
+    const neighbor = section[index + direction];
+    if (index < 0 || neighbor === undefined) return;
+    // Swaps with the neighbor from the same section in the full page order
     const ids = pages.map((p) => p.id);
     const a = ids.indexOf(page.id);
-    const b = ids.indexOf(sasiad.id);
+    const b = ids.indexOf(neighbor.id);
     [ids[a], ids[b]] = [ids[b], ids[a]];
     void store.reorder(ids);
   }
 
-  const ikony = {
-    nazwa: <Pencil size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
-    ikona: <Smile size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
-    dalej: <ChevronRight size={14} aria-hidden="true" className="flex-none text-muted-foreground" />,
-    ulubione: <Star size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
-    usun: <Trash2 size={16} aria-hidden="true" className="flex-none" />,
+  const icons = {
+    name: <Pencil size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
+    icon: <Smile size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
+    more: <ChevronRight size={14} aria-hidden="true" className="flex-none text-muted-foreground" />,
+    favorites: <Star size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
+    remove: <Trash2 size={16} aria-hidden="true" className="flex-none" />,
   };
 
-  const zawartosc =
-    widok === "ikony" ? (
+  const content =
+    view === "icons" ? (
       <IconPicker
-        // Ikona sprzed 16.12 nie ma koloru w zapisie: dostaje najbliższy do koloru strony
+        // An icon from before 16.12.2026 has no stored color: it gets the one closest to the page color
         value={formatIcon(parseIcon(page.icon, page.color))}
-        onPick={(ikona, opcje) => {
-          if (!opcje?.keepOpen) zmienOtwarcie(false);
-          if (ikona !== page.icon) void store.setIcon(page.id, ikona);
+        onPick={(icon, options) => {
+          if (!options?.keepOpen) changeOpen(false);
+          if (icon !== page.icon) void store.setIcon(page.id, icon);
         }}
-        onClose={() => zmienOtwarcie(false)}
+        onClose={() => changeOpen(false)}
       />
     ) : (
-      <div role="menu" aria-label={`Strona ${tytul}`}>
+      <div role="menu" aria-label={`Strona ${title}`}>
         <button
           type="button"
           role="menuitem"
           className={MENU_ITEM}
           onClick={() => {
-            zmienOtwarcie(false);
+            changeOpen(false);
             onRename();
           }}
         >
-          {ikony.nazwa}
+          {icons.name}
           <span className="flex-1">Zmień nazwę</span>
-          <span className={SKROT}>F2</span>
+          <span className={SHORTCUT}>F2</span>
         </button>
         <button
           type="button"
           role="menuitem"
           className={MENU_ITEM}
-          onClick={() => setWidok("ikony")}
+          onClick={() => setView("icons")}
         >
-          {ikony.ikona}
+          {icons.icon}
           <span className="flex-1">Zmień ikonę</span>
-          {ikony.dalej}
+          {icons.more}
         </button>
         <button
           type="button"
           role="menuitem"
           className={MENU_ITEM}
           onClick={() => {
-            zmienOtwarcie(false);
+            changeOpen(false);
             void store.setFavorite(page.id, !page.favorite);
           }}
         >
-          {/* Gwiazdka to tylko ikona (aria-hidden) — nazwa pozycji bez „★” */}
-          {ikony.ulubione}
+          {/* The star is only an icon (aria-hidden), so the item name has no "★" */}
+          {icons.favorites}
           <span className="flex-1">
             {page.favorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
           </span>
         </button>
         {(
           [
-            ["Przenieś w górę", ChevronUp, -1, indeks <= 0],
-            ["Przenieś w dół", ChevronDown, 1, indeks < 0 || indeks >= sekcja.length - 1],
+            ["Przenieś w górę", ChevronUp, -1, index <= 0],
+            ["Przenieś w dół", ChevronDown, 1, index < 0 || index >= section.length - 1],
           ] as const
-        ).map(([nazwa, Ikona, kierunek, wylaczone]) => (
+        ).map(([name, Icon, direction, disabled]) => (
           <button
-            key={nazwa}
+            key={name}
             type="button"
             role="menuitem"
-            // aria-disabled (nie disabled): pozycja zostaje w kolejności klawiatury, jak w makiecie
-            aria-disabled={wylaczone}
+            // aria-disabled instead of disabled: the item stays in the keyboard order
+            aria-disabled={disabled}
             className={cn(MENU_ITEM, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
             onClick={() => {
-              if (wylaczone) return;
-              zmienOtwarcie(false);
-              przenies(kierunek);
+              if (disabled) return;
+              changeOpen(false);
+              move(direction);
             }}
           >
-            <Ikona size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
-            <span className="flex-1">{nazwa}</span>
+            <Icon size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
+            <span className="flex-1">{name}</span>
           </button>
         ))}
         <div className={MENU_SEPARATOR} />
@@ -162,22 +158,22 @@ export function PageMenu({
           role="menuitem"
           className={cn(MENU_ITEM, MENU_ITEM_DANGER)}
           onClick={() => {
-            zmienOtwarcie(false);
-            setUsuwanie(true);
+            changeOpen(false);
+            setDeleting(true);
           }}
         >
-          {ikony.usun}
+          {icons.remove}
           <span className="flex-1">Usuń stronę</span>
         </button>
       </div>
     );
 
-  const przycisk = (
+  const button = (
     <button
       type="button"
-      aria-label={`Menu strony ${tytul}`}
+      aria-label={`Menu strony ${title}`}
       aria-haspopup="menu"
-      aria-expanded={otwarte}
+      aria-expanded={open}
       className={
         triggerClassName ??
         "flex size-6 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent text-foreground outline-none hover:bg-accent focus-visible:shadow-focus aria-expanded:bg-accent"
@@ -190,25 +186,24 @@ export function PageMenu({
   return (
     <>
       <ActionPopover
-        trigger={przycisk}
-        open={otwarte}
-        onOpenChange={zmienOtwarcie}
-        // Menu 240 px (.pop, padding 4 px); okienko ikon ma własny rozmiar, ramkę i cień
-        width={widok === "ikony" ? undefined : 240}
-        className={widok === "menu" ? "p-1" : "border-0 bg-transparent p-0 shadow-none"}
-        ariaLabel={`Menu strony ${tytul}`}
+        trigger={button}
+        open={open}
+        onOpenChange={changeOpen}
+        width={view === "icons" ? undefined : 240}
+        className={view === "menu" ? "p-1" : "border-0 bg-transparent p-0 shadow-none"}
+        ariaLabel={`Menu strony ${title}`}
       >
-        {zawartosc}
+        {content}
       </ActionPopover>
       <DeletePageDialog
         page={page}
-        open={usuwanie}
-        onOpenChange={setUsuwanie}
-        // Usuwana strona jest otwarta: przechodzimy na /dzis, zanim wróci odpowiedź. Nawigacja wypiera
-        // trwającą akcję z kolejki routera, więc odświeżona trasa (404 usuniętej strony) się nie pokaże
+        open={deleting}
+        onOpenChange={setDeleting}
+        // The deleted page is open: go to /dzis before the response arrives. Navigation pushes the pending action out
+        // of the router queue, so the refreshed route (404 of the deleted page) does not show
         onDeleteStart={() => {
-          // Podstrony idą do Kosza razem ze stroną
-          if ([page.id, ...page.children].some((id) => sciezka === `/strony/${id}`)) router.replace("/dzis");
+          // Subpages go to the trash with the page
+          if ([page.id, ...page.children].some((id) => pathname === `/strony/${id}`)) router.replace("/dzis");
         }}
         onDeleted={() => store.removeLocal(page.id)}
       />

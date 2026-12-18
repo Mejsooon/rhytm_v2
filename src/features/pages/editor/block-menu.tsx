@@ -7,17 +7,15 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Drawing, ItemIcon } from "./block-icon";
 import { blockName, COLORS, isTextBlock, itemOf, TEXT_ITEMS } from "./menu";
 
-// Siatka 8 kolorów; ta sama w menu bloku i na pasku zaznaczenia
 export const colorStyle = (kind: "text" | "background", c: (typeof COLORS)[number]) => (kind === "text" ? { color: c.text } : { background: c.background });
 
 type Props = {
   type: string;
   props: Record<string, unknown>;
-  // Miejsce menu względem edytora
   x: number;
   y: number;
   onClose: () => void;
-  // Menu już zniknęło i oddało fokus
+  // The menu is gone and has returned focus
   onClosed: () => void;
   onTurn: (item: string) => void;
   onColor: (prop: "textColor" | "backgroundColor", color: string) => void;
@@ -26,36 +24,36 @@ type Props = {
   onRemove: () => void;
 };
 
-// Menu bloku otwierane uchwytem. Podstrony menu („Zamień na”, „Kolor”) podmieniają listę w tym samym okienku, jak w makiecie.
+// The submenu pages replace the list in the same popover
 export function BlockMenu({ type, props, x, y, onClose, onClosed, onTurn, onColor, onDuplicate, onCopyLink, onRemove }: Props) {
-  const [strona, setStrona] = useState<"" | "turn" | "color">("");
-  const srodek = useRef<HTMLDivElement>(null);
-  const pierwsza = useRef(true);
-  // Po podmianie listy fokus przechodzi na jej pierwszą pozycję
+  const [page, setPage] = useState<"" | "turn" | "color">("");
+  const contentRef = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  // When the list is replaced, focus moves to its first item
   useEffect(() => {
-    if (pierwsza.current) pierwsza.current = false;
-    else srodek.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
-  }, [strona]);
+    if (first.current) first.current = false;
+    else contentRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
+  }, [page]);
 
-  const przejdz = (dokad: "" | "turn" | "color") => (e: Event) => {
+  const goTo = (target: "" | "turn" | "color") => (e: Event) => {
     e.preventDefault();
-    setStrona(dokad);
+    setPage(target);
   };
-  const siatka = (kind: "text" | "background", prop: "textColor" | "backgroundColor", etykieta: string) => (
+  const grid = (kind: "text" | "background", prop: "textColor" | "backgroundColor", label: string) => (
     <>
-      <span className="dx-k">{etykieta}</span>
+      <span className="dx-k">{label}</span>
       <div
         className="dx-sw"
         role="group"
-        aria-label={etykieta}
-        // Menu chodzi strzałkami ↑↓; w siatce działają też ←→
+        aria-label={label}
+        // The menu moves with ↑↓; in the grid ←→ work too
         onKeyDown={(e) => {
-          const obok = e.key === "ArrowRight" ? document.activeElement?.nextElementSibling : e.key === "ArrowLeft" ? document.activeElement?.previousElementSibling : null;
-          if (obok instanceof HTMLElement) obok.focus();
+          const neighbor = e.key === "ArrowRight" ? document.activeElement?.nextElementSibling : e.key === "ArrowLeft" ? document.activeElement?.previousElementSibling : null;
+          if (neighbor instanceof HTMLElement) neighbor.focus();
         }}
       >
         {COLORS.map((c) => (
-          <DropdownMenuItem key={c.id} role="menuitemradio" aria-checked={(props[prop] ?? "default") === c.id} aria-label={`${etykieta}: ${c.name}`} title={c.name} style={colorStyle(kind, c)} onSelect={() => onColor(prop, c.id)}>
+          <DropdownMenuItem key={c.id} role="menuitemradio" aria-checked={(props[prop] ?? "default") === c.id} aria-label={`${label}: ${c.name}`} title={c.name} style={colorStyle(kind, c)} onSelect={() => onColor(prop, c.id)}>
             {kind === "text" ? "A" : ""}
           </DropdownMenuItem>
         ))}
@@ -72,13 +70,13 @@ export function BlockMenu({ type, props, x, y, onClose, onClosed, onTurn, onColo
           e.preventDefault();
           onClosed();
         }}>
-        <div className="dx-pl" ref={srodek}>
-          {strona === "" && (
+        <div className="dx-pl" ref={contentRef}>
+          {page === "" && (
             <>
               <span className="dx-k">{blockName(type, props)}</span>
               {isTextBlock(type) && (
                 <>
-                  <DropdownMenuItem className="dx-o" onSelect={przejdz("turn")}>
+                  <DropdownMenuItem className="dx-o" onSelect={goTo("turn")}>
                     <i>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M4 8h14l-4-4M20 16H6l4 4" />
@@ -86,7 +84,7 @@ export function BlockMenu({ type, props, x, y, onClose, onClosed, onTurn, onColo
                     </i>
                     Zamień na<em>›</em>
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="dx-o" onSelect={przejdz("color")}>
+                  <DropdownMenuItem className="dx-o" onSelect={goTo("color")}>
                     <i>A</i>Kolor<em>›</em>
                   </DropdownMenuItem>
                 </>
@@ -116,27 +114,27 @@ export function BlockMenu({ type, props, x, y, onClose, onClosed, onTurn, onColo
               </DropdownMenuItem>
             </>
           )}
-          {strona !== "" && (
-            <DropdownMenuItem className="dx-o" aria-label={`${strona === "turn" ? "Zamień na" : "Kolor bloku"}: wróć`} onSelect={przejdz("")}>
+          {page !== "" && (
+            <DropdownMenuItem className="dx-o" aria-label={`${page === "turn" ? "Zamień na" : "Kolor bloku"}: wróć`} onSelect={goTo("")}>
               <i>‹</i>
-              {strona === "turn" ? "Zamień na" : "Kolor bloku"}
+              {page === "turn" ? "Zamień na" : "Kolor bloku"}
             </DropdownMenuItem>
           )}
-          {strona === "turn" &&
+          {page === "turn" &&
             TEXT_ITEMS.map((x) => {
-              const ten = itemOf(type, props) === x.id;
+              const isCurrent = itemOf(type, props) === x.id;
               return (
-                <DropdownMenuItem key={x.id} className="dx-o" role="menuitemradio" aria-checked={ten} onSelect={() => onTurn(x.id)}>
+                <DropdownMenuItem key={x.id} className="dx-o" role="menuitemradio" aria-checked={isCurrent} onSelect={() => onTurn(x.id)}>
                   <ItemIcon item={x} />
                   {x.name}
-                  <em>{ten && "✓"}</em>
+                  <em>{isCurrent && "✓"}</em>
                 </DropdownMenuItem>
               );
             })}
-          {strona === "color" && (
+          {page === "color" && (
             <>
-              {siatka("text", "textColor", "Tekst")}
-              {siatka("background", "backgroundColor", "Tło")}
+              {grid("text", "textColor", "Tekst")}
+              {grid("background", "backgroundColor", "Tło")}
             </>
           )}
         </div>

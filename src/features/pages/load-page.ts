@@ -1,4 +1,3 @@
-// Strona z dokumentem, bazami danych (kolumny i wiersze) i podstronami. Tak samo treść wiersza: jego bazy i podstrony.
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -10,11 +9,9 @@ import type { PageRow } from "./table-model";
 
 export type LoadedDatabase = {
   id: string;
-  // Pusty = bez tytułu
   title: string;
-  // Nowa baza, która pyta „Od czego zacząć?” (r. 15)
   fresh: boolean;
-  // content.settings tak, jak leży w bazie; czyta readSettings
+  // content.settings as stored; read by readSettings
   settings: unknown;
   fields: PageField[];
   rows: PageRow[];
@@ -26,31 +23,30 @@ export type LoadedPage = {
   page: {
     id: string;
     title: string;
-    // Zapis z icons.ts
     icon: string;
-    // Kolor strony sprzed 16.12: tylko dla ikon zapisanych bez koloru
+    // The page color from before 16.12.2026: only for icons stored without a color
     color: string;
     favorite: boolean;
-    // Numer okładki 1–5
+    // Cover number 1–5
     cover: number | null;
     narrow: boolean;
     parent: { id: string; title: string } | null;
-    // Wiersz nadrzędnej strony, w którego treści jest ta podstrona
+    // The row of the parent page whose body holds this subpage
     rowId: string | null;
   };
   doc: DocBlock[];
   version: number;
   databases: LoadedDatabase[];
-  // Żywe strony, do których prowadzą bloki „Strona”
+  // Live pages that page blocks lead to
   subpages: SubpageInfo[];
   today: IsoDate;
 };
 
-type Klient = Awaited<ReturnType<typeof createClient>>;
-const PACZKA = 1000;
+type Client = Awaited<ReturnType<typeof createClient>>;
+const BATCH = 1000;
 
-// Adres modułu: dla strony systemowej (Hasła, Subskrypcje) i dla dawnej strony Książek albo Projektów, także ukrytej i w Koszu;
-// null dla każdej innej
+// The module address: for a system page (Passwords, Subscriptions) and for an old Books or Projects page, also a hidden
+// or trashed one; null for any other
 export async function movedPageHref(id: string): Promise<string | null> {
   if (!idSchema.safeParse(id).success) return null;
   const supabase = await createClient();
@@ -59,55 +55,55 @@ export async function movedPageHref(id: string): Promise<string | null> {
   return MOVED_PAGES[data?.template_key ?? ""] ?? null;
 }
 
-// Żywe bazy strony (rowId null) albo treści jednego wiersza, po kolei. null = błąd odczytu.
-async function loadDatabases(supabase: Klient, pageId: string, rowId: string | null): Promise<LoadedDatabase[] | null> {
-  const zapytanie = supabase.from("page_blocks").select("id, content").eq("page_id", pageId).eq("type", "table").is("deleted_at", null).order("position").order("created_at");
-  const { data: bloki, error } = await (rowId ? zapytanie.eq("row_id", rowId) : zapytanie.is("row_id", null));
+// Live databases of the page (rowId null) or of one row body, in order. null = a read error.
+async function loadDatabases(supabase: Client, pageId: string, rowId: string | null): Promise<LoadedDatabase[] | null> {
+  const query = supabase.from("page_blocks").select("id, content").eq("page_id", pageId).eq("type", "table").is("deleted_at", null).order("position").order("created_at");
+  const { data: blocks, error } = await (rowId ? query.eq("row_id", rowId) : query.is("row_id", null));
   if (error) return null;
-  if (!bloki.length) return [];
-  const ids = bloki.map((b) => b.id);
+  if (!blocks.length) return [];
+  const ids = blocks.map((b) => b.id);
 
-  const pola = new Map<string, PageField[]>(ids.map((id) => [id, []]));
-  const wiersze = new Map<string, PageRow[]>(ids.map((id) => [id, []]));
-  const { data: kolumny, error: bladPol } = await supabase.from("page_fields").select("id, block_id, name, type, config, position, is_title").in("block_id", ids).order("position");
-  if (bladPol) return null;
-  for (const p of kolumny) {
-    pola.get(p.block_id)!.push({ id: p.id, name: p.name, type: p.type as FieldType, config: p.config as FieldConfig, position: p.position, isTitle: p.is_title });
+  const fields = new Map<string, PageField[]>(ids.map((id) => [id, []]));
+  const rowsByBlock = new Map<string, PageRow[]>(ids.map((id) => [id, []]));
+  const { data: columns, error: fieldsError } = await supabase.from("page_fields").select("id, block_id, name, type, config, position, is_title").in("block_id", ids).order("position");
+  if (fieldsError) return null;
+  for (const p of columns) {
+    fields.get(p.block_id)!.push({ id: p.id, name: p.name, type: p.type as FieldType, config: p.config as FieldConfig, position: p.position, isTitle: p.is_title });
   }
-  // Paczkami, bo PostgREST domyślnie tnie wynik do 1000
-  for (let od = 0; ; od += PACZKA) {
-    const { data, error: bladWierszy } = await supabase
+  // In batches, because PostgREST cuts a result to 1000 by default
+  for (let offset = 0; ; offset += BATCH) {
+    const { data, error: rowsError } = await supabase
       .from("page_rows")
       .select("id, block_id, values, position, deleted_at, updated_at, parent_id, body, body_version, icon")
       .in("block_id", ids)
       .is("deleted_at", null)
       .order("position")
       .order("id")
-      .range(od, od + PACZKA - 1);
-    if (bladWierszy) return null;
-    for (const w of data) {
-      wiersze.get(w.block_id)!.push({
-        id: w.id,
-        values: (w.values ?? {}) as Record<string, unknown>,
-        position: w.position,
-        deletedAt: w.deleted_at,
-        updatedAt: w.updated_at,
-        parentId: w.parent_id,
-        body: rowDoc(w.body),
-        bodyVersion: w.body_version,
-        icon: w.icon,
+      .range(offset, offset + BATCH - 1);
+    if (rowsError) return null;
+    for (const row of data) {
+      rowsByBlock.get(row.block_id)!.push({
+        id: row.id,
+        values: (row.values ?? {}) as Record<string, unknown>,
+        position: row.position,
+        deletedAt: row.deleted_at,
+        updatedAt: row.updated_at,
+        parentId: row.parent_id,
+        body: rowDoc(row.body),
+        bodyVersion: row.body_version,
+        icon: row.icon,
       });
     }
-    if (data.length < PACZKA) break;
+    if (data.length < BATCH) break;
   }
 
-  return bloki.map((b) => {
+  return blocks.map((b) => {
     const content = (b.content ?? {}) as { title?: unknown; fresh?: unknown; settings?: unknown };
-    return { id: b.id, title: typeof content.title === "string" ? content.title : "", fresh: content.fresh === true, settings: content.settings, fields: pola.get(b.id)!, rows: wiersze.get(b.id)! };
+    return { id: b.id, title: typeof content.title === "string" ? content.title : "", fresh: content.fresh === true, settings: content.settings, fields: fields.get(b.id)!, rows: rowsByBlock.get(b.id)! };
   });
 }
 
-// null dla cudzej, usuniętej, systemowej albo nieistniejącej strony
+// null for a foreign, deleted, system or missing page
 export async function loadPage(id: string): Promise<LoadedPage | null> {
   if (!idSchema.safeParse(id).success) return null;
   const supabase = await createClient();
@@ -116,7 +112,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [stronaRes, profilRes, databases, podstronyRes] = await Promise.all([
+  const [pageRes, profileRes, databases, subpagesRes] = await Promise.all([
     supabase
       .from("pages")
       .select("id, title, icon, favorite, color, description, cover, narrow, body, body_version, parent_id, row_id")
@@ -129,62 +125,63 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
     loadDatabases(supabase, id, null),
     supabase.from("pages").select("id, title, icon, color, parent_id, row_id, deleted_at").eq("user_id", user.id).eq("is_system", false).is("deleted_at", null).order("created_at"),
   ]);
-  const strona = stronaRes.data;
-  if (stronaRes.error || !strona || !databases || podstronyRes.error) return null;
-  const strony = podstronyRes.data;
-  const wlasne = strony.filter((s) => s.parent_id === id && s.row_id === null);
-  const nadrzedna = strony.find((s) => s.id === strona.parent_id);
+  const page = pageRes.data;
+  if (pageRes.error || !page || !databases || subpagesRes.error) return null;
+  const pages = subpagesRes.data;
+  const ownPages = pages.filter((s) => s.parent_id === id && s.row_id === null);
+  const parentPage = pages.find((s) => s.id === page.parent_id);
 
   return {
     page: {
-      id: strona.id,
-      title: strona.title,
-      icon: strona.icon,
-      color: strona.color,
-      favorite: strona.favorite,
-      cover: strona.cover,
-      narrow: strona.narrow,
-      parent: nadrzedna ? { id: nadrzedna.id, title: nadrzedna.title } : null,
-      rowId: strona.row_id,
+      id: page.id,
+      title: page.title,
+      icon: page.icon,
+      color: page.color,
+      favorite: page.favorite,
+      cover: page.cover,
+      narrow: page.narrow,
+      parent: parentPage ? { id: parentPage.id, title: parentPage.title } : null,
+      rowId: page.row_id,
     },
-    doc: pageDoc(strona.body, strona.description, databases.map((d) => d.id), wlasne.map((s) => s.id)),
-    version: strona.body_version,
+    doc: pageDoc(page.body, page.description, databases.map((d) => d.id), ownPages.map((s) => s.id)),
+    version: page.body_version,
     databases,
-    subpages: strony.map(({ id: ids, title, icon, color }) => ({ id: ids, title, icon, color })),
-    today: todayIso(safeTimezone(profilRes.data?.timezone)),
+    subpages: pages.map(({ id: subpageId, title, icon, color }) => ({ id: subpageId, title, icon, color })),
+    today: todayIso(safeTimezone(profileRes.data?.timezone)),
   };
 }
 
-// Droga do wiersza z ?wiersz=: wiersze, w których leży jego baza, od zewnętrznego. [] = nie ma go na tej stronie.
+// The path to the row from the `?wiersz=` address: the rows whose bodies hold its database, outermost first. [] = it is not on this
+// page.
 export async function rowPath(pageId: string, rowId: string): Promise<{ databaseId: string; rowId: string }[]> {
   const supabase = await createClient();
-  const droga: { databaseId: string; rowId: string }[] = [];
-  let szukany: string | null = rowId;
-  while (szukany && droga.length < 20) {
-    if (!idSchema.safeParse(szukany).success) return [];
+  const path: { databaseId: string; rowId: string }[] = [];
+  let wanted: string | null = rowId;
+  while (wanted && path.length < 20) {
+    if (!idSchema.safeParse(wanted).success) return [];
     const { data } = await supabase
       .from("page_rows")
       .select("block_id, page_blocks!inner(page_id, row_id, deleted_at)")
-      .eq("id", szukany)
+      .eq("id", wanted)
       .is("deleted_at", null)
       .maybeSingle();
-    const blok = data?.page_blocks as { page_id: string; row_id: string | null; deleted_at: string | null } | undefined;
-    if (!data || !blok || blok.deleted_at || blok.page_id !== pageId) return [];
-    droga.unshift({ databaseId: data.block_id, rowId: szukany });
-    szukany = blok.row_id;
+    const block = data?.page_blocks as { page_id: string; row_id: string | null; deleted_at: string | null } | undefined;
+    if (!data || !block || block.deleted_at || block.page_id !== pageId) return [];
+    path.unshift({ databaseId: data.block_id, rowId: wanted });
+    wanted = block.row_id;
   }
-  return droga;
+  return path;
 }
 
-// Bazy i własne podstrony z treści wiersza; czytane przy otwarciu wiersza. null = błąd albo nie ma wiersza.
+// Read when the row is opened. null = an error or no such row.
 export async function loadRowContent(rowId: string): Promise<{ databases: LoadedDatabase[]; pages: string[] } | null> {
   if (!idSchema.safeParse(rowId).success) return null;
   const supabase = await createClient();
-  const { data: wiersz } = await supabase.from("page_rows").select("page_blocks!inner(page_id)").eq("id", rowId).maybeSingle();
-  if (!wiersz) return null;
-  const [databases, strony] = await Promise.all([
-    loadDatabases(supabase, wiersz.page_blocks.page_id, rowId),
+  const { data: row } = await supabase.from("page_rows").select("page_blocks!inner(page_id)").eq("id", rowId).maybeSingle();
+  if (!row) return null;
+  const [databases, pages] = await Promise.all([
+    loadDatabases(supabase, row.page_blocks.page_id, rowId),
     supabase.from("pages").select("id").eq("row_id", rowId).is("deleted_at", null).order("created_at"),
   ]);
-  return databases && !strony.error ? { databases, pages: strony.data.map((s) => s.id) } : null;
+  return databases && !pages.error ? { databases, pages: pages.data.map((s) => s.id) } : null;
 }

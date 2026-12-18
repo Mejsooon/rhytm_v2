@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { getSess
 
 import { rowImageError, uploadRowImage } from "./row-images";
 
-const plik = (type: string, size = 10) => {
+const file = (type: string, size = 10) => {
   const f = new File(["x"], "x", { type });
   Object.defineProperty(f, "size", { value: size });
   return f;
@@ -18,21 +18,21 @@ beforeEach(() => {
   upload.mockResolvedValue({ error: null });
 });
 
-it("odrzuca nie-zdjęcia, SVG i pliki ponad 5 MB", async () => {
-  expect(rowImageError(plik("application/pdf"))).toBe("Tu dodasz tylko zdjęcie.");
-  expect(rowImageError(plik("image/svg+xml"))).toBe("Zdjęcie musi być w formacie PNG, JPG, WebP albo GIF.");
-  expect(rowImageError(plik("image/png", 7.2 * MB))).toBe("Zdjęcie ma 7,2 MB, a limit to 5 MB.");
-  expect(rowImageError(plik("image/png", 5 * MB + 1))).toBe("Zdjęcie ma 5,1 MB, a limit to 5 MB.");
-  expect(rowImageError(plik("image/gif", 5 * MB))).toBeNull();
-  expect((await uploadRowImage(plik("image/svg+xml"))).ok).toBe(false);
+it("rejects non-images, SVG and files over 5 MB", async () => {
+  expect(rowImageError(file("application/pdf"))).toBe("Tu dodasz tylko zdjęcie.");
+  expect(rowImageError(file("image/svg+xml"))).toBe("Zdjęcie musi być w formacie PNG, JPG, WebP albo GIF.");
+  expect(rowImageError(file("image/png", 7.2 * MB))).toBe("Zdjęcie ma 7,2 MB, a limit to 5 MB.");
+  expect(rowImageError(file("image/png", 5 * MB + 1))).toBe("Zdjęcie ma 5,1 MB, a limit to 5 MB.");
+  expect(rowImageError(file("image/gif", 5 * MB))).toBeNull();
+  expect((await uploadRowImage(file("image/svg+xml"))).ok).toBe(false);
   expect(upload).not.toHaveBeenCalled();
 });
 
-it("wysyła do folderu użytkownika pod losową nazwą; bez sesji i przy błędzie oddaje komunikat", async () => {
-  const w = await uploadRowImage(plik("image/jpeg"));
-  expect(w.ok && w.path).toMatch(/^u1\/[0-9a-f-]{36}\.jpg$/);
+it("uploads to the user's folder under a random name; returns a message without a session and on error", async () => {
+  const result = await uploadRowImage(file("image/jpeg"));
+  expect(result.ok && result.path).toMatch(/^u1\/[0-9a-f-]{36}\.jpg$/);
   upload.mockResolvedValue({ error: { message: "x" } });
-  expect((await uploadRowImage(plik("image/jpeg"))).ok).toBe(false);
+  expect((await uploadRowImage(file("image/jpeg"))).ok).toBe(false);
   getSession.mockResolvedValue({ data: { session: null } });
-  expect((await uploadRowImage(plik("image/jpeg"))).ok).toBe(false);
+  expect((await uploadRowImage(file("image/jpeg"))).ok).toBe(false);
 });

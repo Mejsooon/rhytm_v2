@@ -5,10 +5,10 @@ const { signFiles } = vi.hoisted(() => ({ signFiles: vi.fn() }));
 vi.mock("./sign-files", () => ({ signFiles }));
 
 import { PageIcon } from "./page-icon";
-import { ICON_KEYWORDS, IKONY_POLECANE } from "./page-icons";
+import { ICON_KEYWORDS, RECOMMENDED_ICONS } from "./page-icons";
 
-const UZYTKOWNIK = "a1000000-0000-4000-8000-000000000001";
-const plik = (n: number) => `${UZYTKOWNIK}/b1000000-0000-4000-8000-00000000000${n}.png`;
+const USER = "a1000000-0000-4000-8000-000000000001";
+const file = (n: number) => `${USER}/b1000000-0000-4000-8000-00000000000${n}.png`;
 
 describe("PageIcon", () => {
   beforeEach(() => {
@@ -16,7 +16,7 @@ describe("PageIcon", () => {
     signFiles.mockImplementation(async (_: string, paths: string[]) => Object.fromEntries(paths.map((p) => [p, `https://x.test/${p}`])));
   });
 
-  it("brak ikony i nieznany zapis to dokument; `empty` zastępuje go innym elementem albo niczym", () => {
+  it("no icon or an unknown record is a document; `empty` replaces it with another element or nothing", () => {
     const { container, rerender } = render(<PageIcon icon="" />);
     expect(container.querySelector("svg.lucide-file-text")).not.toBeNull();
     rerender(<PageIcon icon="📚" />);
@@ -25,41 +25,41 @@ describe("PageIcon", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("Lucide w kolorze z zapisu, dawna ikona w najbliższym do koloru strony", () => {
+  it("Lucide in the recorded color, an old icon in the color closest to the page color", () => {
     const { container, rerender } = render(<PageIcon icon="lucide:rocket#2" />);
     expect(container.querySelector("svg.lucide-rocket")).toHaveAttribute("stroke", "#2643a8");
     rerender(<PageIcon icon="lucide:rocket" pageColor="#5b3b8c" />);
     expect(container.querySelector("svg.lucide-rocket")).toHaveAttribute("stroke", "#6d4bb3");
   });
 
-  it("emoji rysuje się jako tekst", () => {
+  it("emoji is drawn as text", () => {
     const { container } = render(<PageIcon icon="emoji:🛒" />);
     expect(container.querySelector("text")).toHaveTextContent("🛒");
   });
 
-  it("własne ikony proszą o adresy jedną paczką, a pamiętanego adresu nie pobierają drugi raz", async () => {
+  it("own icons ask for their addresses in one batch and do not fetch a remembered one again", async () => {
     const { container, unmount } = render(
       <>
-        <PageIcon icon={`own:${plik(1)}`} />
-        <PageIcon icon={`own:${plik(2)}`} />
-        <PageIcon icon={`own:${plik(1)}`} />
+        <PageIcon icon={`own:${file(1)}`} />
+        <PageIcon icon={`own:${file(2)}`} />
+        <PageIcon icon={`own:${file(1)}`} />
       </>,
     );
     await waitFor(() => expect(container.querySelectorAll("img")).toHaveLength(3));
-    expect(signFiles).toHaveBeenCalledExactlyOnceWith("page-icons", [plik(1), plik(2)]);
+    expect(signFiles).toHaveBeenCalledExactlyOnceWith("page-icons", [file(1), file(2)]);
     unmount();
-    const drugi = render(<PageIcon icon={`own:${plik(1)}`} />);
-    expect(drugi.container.querySelector("img")).toHaveAttribute("src", `https://x.test/${plik(1)}`);
+    const second = render(<PageIcon icon={`own:${file(1)}`} />);
+    expect(second.container.querySelector("img")).toHaveAttribute("src", `https://x.test/${file(1)}`);
     await new Promise((r) => setTimeout(r, 20));
     expect(signFiles).toHaveBeenCalledTimes(1);
   });
 
-  it("każda nazwa z ICON_KEYWORDS ma wpis w IKONY_POLECANE", () => {
-    for (const [nazwa] of ICON_KEYWORDS) expect(IKONY_POLECANE[nazwa], nazwa).toBeDefined();
-    expect(Object.keys(IKONY_POLECANE).length).toBe(ICON_KEYWORDS.length);
+  it("every name in ICON_KEYWORDS has an entry in RECOMMENDED_ICONS", () => {
+    for (const [name] of ICON_KEYWORDS) expect(RECOMMENDED_ICONS[name], name).toBeDefined();
+    expect(Object.keys(RECOMMENDED_ICONS).length).toBe(ICON_KEYWORDS.length);
   });
 
-  it("nazwy z prototypu Object (lucide:constructor, lucide:to-string) renderują się bez błędu", () => {
+  it("names from the Object prototype (lucide:constructor, lucide:to-string) render without an error", () => {
     for (const icon of ["lucide:constructor", "lucide:to-string", "lucide:has-own-property"]) {
       const { container, unmount } = render(<PageIcon icon={icon} size={16} />);
       expect(container.querySelector("svg")).not.toBeNull();

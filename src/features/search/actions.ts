@@ -17,7 +17,7 @@ import { BOOK_STATUS, COURSE_STATUS, type BookStatus, type Course } from "@/feat
 import { loadModules } from "@/features/modules/load-modules";
 import { withoutRemovedModules } from "@/features/modules/model";
 import { MOVED_PAGES, NOT_MOVED } from "@/features/pages/catalog";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { rowsLabel } from "@/features/pages/rows-label";
 import { loadProjectCount } from "@/features/projects/load-projects";
 import { PROJECT_STATUS, type ProjectStatus } from "@/features/projects/model";
@@ -69,10 +69,10 @@ export async function searchAll(q: string): Promise<SearchResult> {
 
   // Quoted value for .or(), so commas and brackets in the query do not break the filter: \ goes before \ and "
   const quotedPattern = `"${pattern.replace(/[\\"]/g, (char) => `\\${char}`)}"`;
-  const matchesLearn = ["nauka", "ksiazki", "kursy"].some((name) => name.includes(bezOgonkow(query)));
-  const matchesProjects = "projekty".includes(bezOgonkow(query));
-  const matchesTravel = ["podroze", "wyjazdy"].some((name) => name.includes(bezOgonkow(query)));
-  const matchesFood = ["odzywianie", "przepisy"].some((name) => name.includes(bezOgonkow(query)));
+  const matchesLearn = ["nauka", "ksiazki", "kursy"].some((name) => name.includes(foldText(query)));
+  const matchesProjects = "projekty".includes(foldText(query));
+  const matchesTravel = ["podroze", "wyjazdy"].some((name) => name.includes(foldText(query)));
+  const matchesFood = ["odzywianie", "przepisy"].some((name) => name.includes(foldText(query)));
 
   const [
     profileResult, pagesResult, fieldsResult, blocksResult, habitsResult, sportResult, templatesResult, exercisesResult, booksResult, coursesResult, learnCount,
@@ -304,7 +304,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
   const pageItems: SearchItem[] = [];
   // The system page is called "Subskrypcje" and the module "Pieniądze": both names find it
   const moneyHidden = fields.some(({ page_blocks: { pages: p } }) => p.is_system && p.template_key === "subscriptions" && p.hidden);
-  if ((!moneyHidden && "pieniadze".includes(bezOgonkow(query))) || (pagesResult.data ?? []).some((p) => p.is_system && p.template_key === "subscriptions")) {
+  if ((!moneyHidden && "pieniadze".includes(foldText(query))) || (pagesResult.data ?? []).some((p) => p.is_system && p.template_key === "subscriptions")) {
     moduleItems.push({ title: "Pieniądze", meta: "moduł", href: "/pieniadze" });
   }
   if (matchesLearn) moduleItems.push({ title: "Nauka", meta: learnCount > 0 ? `${learnCount} w toku` : "moduł", href: "/nauka" });

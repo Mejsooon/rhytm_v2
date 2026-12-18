@@ -1,7 +1,8 @@
 "use client";
 
-// Wspólny stan ekranu strony: silniki baz danych (także tych z treści wierszy), podstrony i stos otwartych wierszy.
-// Silniki żyją tak długo jak ekran, więc baza przeżywa przesunięcie bloku i zamknięcie panelu z niezapisaną zmianą.
+// Shared state of the page screen: database engines (also from row bodies), subpages and the stack of open rows.
+// Engines live as long as the screen, so a database survives moving its block and closing the panel with an unsaved
+// change.
 import { createContext, startTransition, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -12,319 +13,320 @@ import { cloneDatabase, createDatabase, createSubpage, openRowContent } from "./
 import { createDocStore, type DocStore } from "./doc-store";
 import { hasContent, type DocBlock } from "./doc-model";
 import type { LoadedDatabase, LoadedPage, SubpageInfo } from "./load-page";
-import { BLAD_ZAPISU } from "./messages";
+import { SAVE_ERROR } from "./messages";
 import { DATABASE_FAILED, PAGE_EVENT, type PageEventDetail } from "./page-event";
 import { newView, type ViewLayout } from "./page-model";
 
-// Wiersz otwarty w panelu; `focusName`: nowy wiersz, kursor od razu w nazwie
+// `focusName`: a new row, the cursor goes straight to the name
 export type OpenRow = { databaseId: string; rowId: string; focusName?: boolean };
-// Gdzie leży dokument: rowId null = treść strony
+// Where the document is: rowId null = the page content
 export type Place = { rowId: string | null };
 
-type Kontekst = {
+type PageContextValue = {
   pageId: string;
   today: string;
   doc: DocStore;
-  // Silnik bazy; undefined = bazy nie ma (usunięta albo z innej strony)
+  // undefined = no such database (deleted or from another page)
   engine(id: string): DatabaseEngine | undefined;
   newDatabase(place: Place, layout: ViewLayout): string;
   copyDatabase(place: Place, from: string): string;
-  // Kopia jeszcze powstaje: nie ma własnych wierszy, więc nie ma czego pokazać
+  // A copy still being created: it has no rows of its own, so there is nothing to show
   copying(id: string): boolean;
-  // Zmiana bloku z pominięciem edytora, którego już nie ma na ekranie (zdjęcie wgrane po zamknięciu panelu)
+  // Changes a block without the editor, which is no longer on screen (an image uploaded after the panel closed)
   patchBlock(place: Place, blockId: string, props: Record<string, unknown>): void;
   newSubpage(place: Place): Promise<string | null>;
   subpage(id: string): SubpageInfo | null;
-  // Wczytuje bazy z treści wiersza; zwraca ich id i własne podstrony tego wiersza. null = błąd (komunikat już był).
+  // Loads the databases of a row body; returns their ids and the row's own subpages. null = an error (the message was
+  // already shown).
   loadRow(rowId: string): Promise<{ databases: string[]; pages: string[] } | null>;
-  // Zapisuje wszystko, co czeka na tym ekranie: przed kopią strony i przeniesieniem do Kosza
+  // Saves everything waiting on this screen: before copying the page and moving it to the trash
   saveAll(): Promise<void>;
-  // Stos: ostatni jest na wierzchu, poprzednie to droga powrotu
+  // A stack: the last one is on top, the earlier ones are the way back
   panel: OpenRow[];
-  // Wiersz z bazy na stronie zastępuje stos, a z bazy wewnątrz wiersza dokłada się na wierzch
+  // A row of a database on the page replaces the stack, one from a database inside a row goes on top
   openRow(row: OpenRow): void;
-  // Wejście z adresu: od wiersza na stronie do wiersza w bazie z jego treści
+  // Entry from an address: from a row on the page to a row of a database in its body
   openPath(rows: OpenRow[]): Promise<void>;
-  // Zastępuje wierzch stosu: poprzedni, następny, nadrzędny, podwiersz
+  // Replaces the top of the stack: previous, next, parent, child
   replaceRow(row: OpenRow): void;
   back(): void;
   closePanel(): void;
-  // Id widocznych wierszy bazy po kolei, z rozwiniętymi podwierszami: podaje je widok bazy, a czyta panel („2 z 9”, strzałki)
+  // Ids of the visible rows of a database in order, with open children: the database view reports them and the panel
+  // reads them
   order(databaseId: string): readonly string[];
   reportOrder(databaseId: string, ids: readonly string[]): void;
 };
-const PageContext = createContext<Kontekst | null>(null);
-export function usePageContext(): Kontekst {
-  const k = useContext(PageContext);
-  if (!k) throw new Error("usePageContext poza ekranem strony");
-  return k;
+const PageContext = createContext<PageContextValue | null>(null);
+export function usePageContext(): PageContextValue {
+  const value = useContext(PageContext);
+  if (!value) throw new Error("usePageContext poza ekranem strony");
+  return value;
 }
 
-const pokazBlad = (w: { message: string; limit?: LimitKind } | null) => {
-  if (!w?.limit || !showLimit({ ok: false, limit: w.limit })) toast.error(w?.message ?? BLAD_ZAPISU, { id: "strona-blad" });
+const showError = (failure: { message: string; limit?: LimitKind } | null) => {
+  if (!failure?.limit || !showLimit({ ok: false, limit: failure.limit })) toast.error(failure?.message ?? SAVE_ERROR, { id: "page-error" });
 };
 
 export function PageProvider({ data, children }: { data: LoadedPage; children: ReactNode }) {
   const router = useRouter();
-  const odswiez = useEffectEvent(() => startTransition(() => router.refresh()));
+  const refresh = useEffectEvent(() => startTransition(() => router.refresh()));
   const [subpages, setSubpages] = useState(() => new Map(data.subpages.map((s) => [s.id, s])));
   const [panel, setPanel] = useState<OpenRow[]>([]);
-  const [kolejnosc, setKolejnosc] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
+  const [orders, setOrders] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
 
-  const [rejestr] = useState(() => {
-    const silniki = new Map<string, DatabaseEngine>();
-    // Baza z treści wiersza → id wiersza: po zmianach na serwerze czyta się ją przez ten wiersz
-    const wiersze = new Map<string, string>();
-    const powstajace = new Set<Promise<unknown>>();
-    const kopie = new Set<string>();
-    // Numer zestawu silników: jego zmiana odświeża bloki, które na nie czekają
-    let nr = 0;
-    const sluchacze = new Set<() => void>();
+  const [registry] = useState(() => {
+    const engines = new Map<string, DatabaseEngine>();
+    // Database from a row body → row id: after server changes it is read through that row
+    const parentRows = new Map<string, string>();
+    const creating = new Set<Promise<unknown>>();
+    const copies = new Set<string>();
+    // The version of the engine set: a change refreshes the blocks waiting for engines
+    let version = 0;
+    const listeners = new Set<() => void>();
     return {
-      silniki,
-      wiersze,
-      powstajace,
-      kopie,
-      zmieniony() {
-        nr += 1;
-        sluchacze.forEach((f) => f());
+      engines,
+      rows: parentRows,
+      creating,
+      copies,
+      bump() {
+        version += 1;
+        listeners.forEach((f) => f());
       },
-      numer: () => nr,
+      getVersion: () => version,
       subscribe(f: () => void) {
-        sluchacze.add(f);
-        return () => void sluchacze.delete(f);
+        listeners.add(f);
+        return () => void listeners.delete(f);
       },
     };
   });
-  const zestaw = useSyncExternalStore(rejestr.subscribe, rejestr.numer, rejestr.numer);
+  const engineVersion = useSyncExternalStore(registry.subscribe, registry.getVersion, registry.getVersion);
 
-  const [staly] = useState(() => {
-    const { silniki, wiersze, powstajace, kopie } = rejestr;
-    const doc = createDocStore(data, () => Promise.allSettled([...powstajace]));
+  const [stable] = useState(() => {
+    const { engines, rows, creating, copies } = registry;
+    const doc = createDocStore(data, () => Promise.allSettled([...creating]));
 
-    function dodaj(db: LoadedDatabase, rowId: string | null, gotowa?: Promise<boolean>) {
-      if (rowId) wiersze.set(db.id, rowId);
-      const pobierz = rowId ? () => void wczytajWiersz(rowId) : () => odswiezStrone();
-      silniki.set(db.id, createDatabaseStore(db, data.today, pobierz, gotowa));
+    function add(db: LoadedDatabase, rowId: string | null, ready?: Promise<boolean>) {
+      if (rowId) rows.set(db.id, rowId);
+      const reload = rowId ? () => void loadRow(rowId) : () => refreshPage();
+      engines.set(db.id, createDatabaseStore(db, data.today, reload, ready));
     }
-    // Ustawiane po renderze, bo router żyje w komponencie
-    let odswiezStrone = () => {};
-    for (const db of data.databases) dodaj(db, null);
+    // Set after the render, because the router lives in the component
+    let refreshPage = () => {};
+    for (const db of data.databases) add(db, null);
 
-    async function wczytajWiersz(rowId: string) {
-      // Wiersz dopiero powstaje: nie ma jeszcze czego czytać
-      await Promise.allSettled([...powstajace, ...[...silniki.values()].map((s) => s.idle())]);
-      const w = await openRowContent(rowId).catch(() => ({ ok: false as const, message: "Nie udało się wczytać treści wiersza." }));
-      if (!w.ok) {
-        pokazBlad(w);
+    async function loadRow(rowId: string) {
+      // The row is still being created: there is nothing to read yet
+      await Promise.allSettled([...creating, ...[...engines.values()].map((s) => s.idle())]);
+      const result = await openRowContent(rowId).catch(() => ({ ok: false as const, message: "Nie udało się wczytać treści wiersza." }));
+      if (!result.ok) {
+        showError(result);
         return null;
       }
-      for (const db of w.databases) {
-        const jest = silniki.get(db.id);
-        if (jest) jest.adopt(db);
-        else dodaj(db, rowId);
+      for (const db of result.databases) {
+        const existing = engines.get(db.id);
+        if (existing) existing.adopt(db);
+        else add(db, rowId);
       }
-      rejestr.zmieniony();
-      return { databases: w.databases.map((d) => d.id), pages: w.pages };
+      registry.bump();
+      return { databases: result.databases.map((d) => d.id), pages: result.pages };
     }
 
-    // Nowy wiersz, do którego trafia baza albo podstrona, musi być w bazie wcześniej niż ona
-    const wierszeZapisane = () => Promise.allSettled([...silniki.values()].map((s) => s.idle()));
-    // `db`: pusta baza do pokazania od razu; kopia (samo id) czeka na dane z serwera
-    function zaloz(db: LoadedDatabase | string, place: Place, akcja: () => Promise<{ ok: true } | { ok: false; message: string; limit?: LimitKind }>) {
+    // A new row that receives a database or subpage must be saved before them
+    const rowsSaved = () => Promise.allSettled([...engines.values()].map((s) => s.idle()));
+    // `db`: an empty database to show at once; a copy (the id alone) waits for server data
+    function create(db: LoadedDatabase | string, place: Place, action: () => Promise<{ ok: true } | { ok: false; message: string; limit?: LimitKind }>) {
       const id = typeof db === "string" ? db : db.id;
-      const gotowa = Promise.allSettled([...powstajace, ...(place.rowId ? [wierszeZapisane()] : [])])
-        .then(akcja)
+      const ready = Promise.allSettled([...creating, ...(place.rowId ? [rowsSaved()] : [])])
+        .then(action)
         .catch(() => null)
-        .then((w) => {
-          powstajace.delete(gotowa);
-          if (w?.ok) return true;
-          silniki.delete(id);
-          kopie.delete(id);
-          rejestr.zmieniony();
+        .then((result) => {
+          creating.delete(ready);
+          if (result?.ok) return true;
+          engines.delete(id);
+          copies.delete(id);
+          registry.bump();
           window.dispatchEvent(new CustomEvent(DATABASE_FAILED, { detail: id }));
-          pokazBlad(w);
+          showError(result);
           return false;
         });
-      powstajace.add(gotowa);
-      if (typeof db === "string") kopie.add(id);
-      else dodaj(db, place.rowId, gotowa);
-      rejestr.zmieniony();
-      return gotowa;
+      creating.add(ready);
+      if (typeof db === "string") copies.add(id);
+      else add(db, place.rowId, ready);
+      registry.bump();
+      return ready;
     }
 
     return {
       doc,
-      odswiez: () => odswiezStrone(),
-      ustawOdswiezanie(f: () => void) {
-        odswiezStrone = f;
+      refresh: () => refreshPage(),
+      setRefresh(f: () => void) {
+        refreshPage = f;
       },
-      loadRow: wczytajWiersz,
+      loadRow,
       newDatabase(place: Place, layout: ViewLayout): string {
         const id = crypto.randomUUID();
         const fieldId = crypto.randomUUID();
         const fields = [{ id: fieldId, name: "Nazwa", type: "text" as const, config: {}, position: 0, isTitle: true }];
-        const widok = newView(layout);
-        const settings = { version: 2 as const, views: [widok], active_view_id: widok.id, column_widths: {} };
-        void zaloz({ id, title: "", fresh: true, settings, fields, rows: [] }, place, () => createDatabase({ id, pageId: data.page.id, rowId: place.rowId, fieldId, settings }));
+        const view = newView(layout);
+        const settings = { version: 2 as const, views: [view], active_view_id: view.id, column_widths: {} };
+        void create({ id, title: "", fresh: true, settings, fields, rows: [] }, place, () => createDatabase({ id, pageId: data.page.id, rowId: place.rowId, fieldId, settings }));
         return id;
       },
       copyDatabase(place: Place, from: string): string {
         const id = crypto.randomUUID();
-        const gotowa = zaloz(id, place, async () => {
-          silniki.get(from)?.actions.flushBody();
-          await silniki.get(from)?.idle();
+        const ready = create(id, place, async () => {
+          engines.get(from)?.actions.flushBody();
+          await engines.get(from)?.idle();
           return cloneDatabase({ from, id, pageId: data.page.id, rowId: place.rowId });
         });
-        void gotowa.then((ok) => {
+        void ready.then((ok) => {
           if (!ok) return;
-          if (place.rowId) void wczytajWiersz(place.rowId);
-          else odswiezStrone();
+          if (place.rowId) void loadRow(place.rowId);
+          else refreshPage();
         });
         return id;
       },
       patchBlock({ rowId }: Place, blockId: string, props: Record<string, unknown>) {
-        const zmien = (b: DocBlock): DocBlock => ({ ...b, ...(b.id === blockId && { props: { ...b.props, ...props } }), ...(b.children && { children: b.children.map(zmien) }) });
-        if (!rowId) return doc.setDoc(doc.get().doc.map(zmien));
-        for (const s of silniki.values()) {
-          const wiersz = s.get().rows.find((r) => r.id === rowId);
-          if (wiersz) s.actions.setBody(rowId, wiersz.body.map(zmien));
+        const update = (b: DocBlock): DocBlock => ({ ...b, ...(b.id === blockId && { props: { ...b.props, ...props } }), ...(b.children && { children: b.children.map(update) }) });
+        if (!rowId) return doc.setDoc(doc.get().doc.map(update));
+        for (const s of engines.values()) {
+          const row = s.get().rows.find((r) => r.id === rowId);
+          if (row) s.actions.setBody(rowId, row.body.map(update));
         }
       },
-      rowsSaved: wierszeZapisane,
+      rowsSaved,
     };
   });
   useLayoutEffect(() => {
-    staly.ustawOdswiezanie(() => odswiez());
-  }, [staly]);
+    stable.setRefresh(() => refresh());
+  }, [stable]);
 
-  // Nowe dane z serwera po odświeżeniu
-  const [zrodlo, setZrodlo] = useState(data);
-  if (zrodlo !== data) {
-    setZrodlo(data);
+  const [source, setSource] = useState(data);
+  if (source !== data) {
+    setSource(data);
     setSubpages(new Map([...subpages, ...data.subpages.map((s) => [s.id, s] as const)].filter(([id]) => data.subpages.some((s) => s.id === id) || subpages.get(id)?.title === "")));
   }
   useLayoutEffect(() => {
-    if (data.databases.length || rejestr.silniki.size) {
-      let nowe = false;
+    if (data.databases.length || registry.engines.size) {
+      let added = false;
       for (const db of data.databases) {
-        const jest = rejestr.silniki.get(db.id);
-        if (jest) jest.adopt(db);
+        const existing = registry.engines.get(db.id);
+        if (existing) existing.adopt(db);
         else {
-          rejestr.silniki.set(db.id, createDatabaseStore(db, data.today, staly.odswiez));
-          nowe = true;
+          registry.engines.set(db.id, createDatabaseStore(db, data.today, stable.refresh));
+          added = true;
         }
       }
-      if (nowe) rejestr.zmieniony();
+      if (added) registry.bump();
     }
-    staly.doc.adopt(data);
-  }, [data, rejestr, staly]);
+    stable.doc.adopt(data);
+  }, [data, registry, stable]);
 
-  // Nazwa i ikona podstrony zmienione na jej własnym ekranie
+  // The name and icon of a subpage changed on its own screen
   useEffect(() => {
-    const zmiana = (e: Event) => {
+    const onPageEvent = (e: Event) => {
       const { id, ...patch } = (e as CustomEvent<PageEventDetail>).detail;
       setSubpages((s) => (s.has(id) ? new Map(s).set(id, { ...s.get(id)!, ...patch }) : s));
     };
-    window.addEventListener(PAGE_EVENT, zmiana);
-    return () => window.removeEventListener(PAGE_EVENT, zmiana);
+    window.addEventListener(PAGE_EVENT, onPageEvent);
+    return () => window.removeEventListener(PAGE_EVENT, onPageEvent);
   }, []);
 
-  // Ukrycie karty, zamknięcie i wyjście ze strony (także do <Activity>) zapisują ostatnie znaki
-  const wyjscie = useEffectEvent(() => {
-    const zapisy = [staly.doc.leave(), ...[...rejestr.silniki.values()].map((s) => s.leave())];
-    // Inne ekrany (Kalendarz, pasek, ⌘K) mają pobrać nowe dane
-    void Promise.all(zapisy).then((z) => z.some(Boolean) && odswiez());
+  // Hiding the tab, closing it and leaving the page (also into <Activity>) save the last characters
+  const onLeave = useEffectEvent(() => {
+    const saves = [stable.doc.leave(), ...[...registry.engines.values()].map((s) => s.leave())];
+    // Other screens (Calendar, the sidebar, ⌘K) should fetch new data
+    void Promise.all(saves).then((results) => results.some(Boolean) && refresh());
   });
   useEffect(() => {
-    const zapisz = () => {
-      staly.doc.flush();
-      rejestr.silniki.forEach((s) => s.actions.flushBody());
+    const flushAll = () => {
+      stable.doc.flush();
+      registry.engines.forEach((s) => s.actions.flushBody());
     };
-    const ukryta = () => document.visibilityState === "hidden" && zapisz();
-    // Zamknięcie karty z czymś niezapisanym: zapis rusza od razu, a przeglądarka pyta, czy na pewno wyjść
-    const zamykana = (e: BeforeUnloadEvent) => {
-      if (!staly.doc.unsaved() && ![...rejestr.silniki.values()].some((s) => s.unsaved())) return;
-      zapisz();
+    const onHidden = () => document.visibilityState === "hidden" && flushAll();
+    // Closing the tab with something unsaved: the save starts at once, and the browser asks whether to leave
+    const onClosing = (e: BeforeUnloadEvent) => {
+      if (!stable.doc.unsaved() && ![...registry.engines.values()].some((s) => s.unsaved())) return;
+      flushAll();
       e.preventDefault();
     };
-    document.addEventListener("visibilitychange", ukryta);
-    window.addEventListener("pagehide", zapisz);
-    window.addEventListener("beforeunload", zamykana);
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", flushAll);
+    window.addEventListener("beforeunload", onClosing);
     return () => {
-      document.removeEventListener("visibilitychange", ukryta);
-      window.removeEventListener("pagehide", zapisz);
-      window.removeEventListener("beforeunload", zamykana);
-      wyjscie();
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", flushAll);
+      window.removeEventListener("beforeunload", onClosing);
+      onLeave();
     };
-  }, [rejestr, staly]);
+  }, [registry, stable]);
   useLayoutEffect(() => () => setPanel([]), []);
 
   const pageId = data.page.id;
-  const wartosc = useMemo(
-    (): Kontekst => ({
+  const value = useMemo(
+    (): PageContextValue => ({
       pageId,
       today: data.today,
-      doc: staly.doc,
-      // `zestaw` w zależnościach: nowa funkcja po każdej zmianie rejestru, żeby bloki zapytały o bazę jeszcze raz
-      engine: (id) => (zestaw >= 0 ? rejestr.silniki.get(id) : undefined),
-      newDatabase: staly.newDatabase,
-      copyDatabase: staly.copyDatabase,
-      copying: (id) => zestaw >= 0 && rejestr.kopie.has(id) && !rejestr.silniki.has(id),
-      patchBlock: staly.patchBlock,
+      doc: stable.doc,
+      // `engineVersion` in the dependencies: a new function after every registry change, so that blocks ask for the
+      // database again
+      engine: (id) => (engineVersion >= 0 ? registry.engines.get(id) : undefined),
+      newDatabase: stable.newDatabase,
+      copyDatabase: stable.copyDatabase,
+      copying: (id) => engineVersion >= 0 && registry.copies.has(id) && !registry.engines.has(id),
+      patchBlock: stable.patchBlock,
       async newSubpage({ rowId }) {
-        if (rowId) await staly.rowsSaved();
-        const w = await createSubpage(pageId, rowId).catch(() => null);
-        if (!w?.ok) {
-          pokazBlad(w);
+        if (rowId) await stable.rowsSaved();
+        const result = await createSubpage(pageId, rowId).catch(() => null);
+        if (!result?.ok) {
+          showError(result);
           return null;
         }
-        setSubpages((s) => new Map(s).set(w.id, { id: w.id, title: "", icon: "", color: "#71717a" }));
-        return w.id;
+        setSubpages((s) => new Map(s).set(result.id, { id: result.id, title: "", icon: "", color: "#71717a" }));
+        return result.id;
       },
       subpage: (id) => subpages.get(id) ?? null,
-      loadRow: staly.loadRow,
+      loadRow: stable.loadRow,
       async saveAll() {
-        staly.doc.flush();
-        for (const s of rejestr.silniki.values()) s.actions.flushBody();
-        await Promise.all([staly.doc.idle(), ...[...rejestr.silniki.values()].map((s) => s.idle())]);
+        stable.doc.flush();
+        for (const s of registry.engines.values()) s.actions.flushBody();
+        await Promise.all([stable.doc.idle(), ...[...registry.engines.values()].map((s) => s.idle())]);
       },
       panel,
-      openRow: (row) => setPanel((stos) => (rejestr.wiersze.get(row.databaseId) === stos.at(-1)?.rowId && stos.length ? [...stos, row] : [row])),
+      openRow: (row) => setPanel((stack) => (registry.rows.get(row.databaseId) === stack.at(-1)?.rowId && stack.length ? [...stack, row] : [row])),
       async openPath(rows) {
-        for (const r of rows.slice(0, -1)) if (!(await staly.loadRow(r.rowId))) return;
+        for (const r of rows.slice(0, -1)) if (!(await stable.loadRow(r.rowId))) return;
         setPanel(rows);
       },
-      replaceRow: (row) => setPanel((stos) => [...stos.slice(0, -1), row]),
-      back: () => setPanel((stos) => stos.slice(0, -1)),
+      replaceRow: (row) => setPanel((stack) => [...stack.slice(0, -1), row]),
+      back: () => setPanel((stack) => stack.slice(0, -1)),
       closePanel: () => setPanel([]),
-      order: (id) => kolejnosc.get(id) ?? [],
-      reportOrder: (id, ids) => setKolejnosc((k) => (k.get(id)?.join() === ids.join() ? k : new Map(k).set(id, ids))),
+      order: (id) => orders.get(id) ?? [],
+      reportOrder: (id, ids) => setOrders((current) => (current.get(id)?.join() === ids.join() ? current : new Map(current).set(id, ids))),
     }),
-    [pageId, data.today, staly, rejestr, subpages, panel, kolejnosc, zestaw],
+    [pageId, data.today, stable, registry, subpages, panel, orders, engineVersion],
   );
-  return <PageContext value={wartosc}>{children}</PageContext>;
+  return <PageContext value={value}>{children}</PageContext>;
 }
 
-const nic = () => () => {};
-// Stan bazy z jej czynnościami; null = bazy nie ma
+const noop = () => () => {};
 export function useDatabase(id: string): DatabaseStore | null {
-  const silnik = usePageContext().engine(id);
-  return useSyncExternalStore(silnik?.subscribe ?? nic, () => silnik?.get() ?? null, () => silnik?.get() ?? null);
+  const engine = usePageContext().engine(id);
+  return useSyncExternalStore(engine?.subscribe ?? noop, () => engine?.get() ?? null, () => engine?.get() ?? null);
 }
 export function useDoc() {
   const { doc } = usePageContext();
   return useSyncExternalStore(doc.subscribe, doc.get, doc.get);
 }
-// Poprzednie wiersze tak długo, jak różnią się tylko treścią: pisanie w panelu nie rysuje wtedy tabeli od nowa
+// The previous rows as long as they differ only in their bodies: typing in the panel then does not redraw the table
 export function useStableRows(store: DatabaseStore): DatabaseStore {
   const [rows, setRows] = useState(store.rows);
-  const tylkoTresc =
+  const onlyBodyChanged =
     rows.length === store.rows.length &&
     rows.every((r, i) => {
       const n = store.rows[i];
       return r === n || (r.id === n.id && r.values === n.values && r.position === n.position && r.parentId === n.parentId && r.icon === n.icon && hasContent(r.body) === hasContent(n.body));
     });
-  if (rows !== store.rows && !tylkoTresc) setRows(store.rows);
+  if (rows !== store.rows && !onlyBodyChanged) setRows(store.rows);
   return useMemo(() => ({ ...store, rows }), [store, rows]);
 }

@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 
 export { idSchema };
 
@@ -29,9 +29,9 @@ export const projectInputSchema = z.object({
   series: z
     .object({
       days: z
-        .array(integer(1, 7, BLAD_ZAPISU))
+        .array(integer(1, 7, SAVE_ERROR))
         .min(1, NO_DAYS)
-        .refine((d) => new Set(d).size === d.length, BLAD_ZAPISU),
+        .refine((d) => new Set(d).size === d.length, SAVE_ERROR),
       startMin: integer(0, 1439, BAD_TIME),
     })
     .nullable(),
@@ -55,9 +55,9 @@ export const projectChangeSchema = z.discriminatedUnion("kind", [
 
 // freeSlots gives at most 14
 export const slotsSchema = z
-  .array(z.object({ date: isoDateSchema, startMin: integer(0, 1440 - 120, BLAD_ZAPISU) }))
-  .min(1, BLAD_ZAPISU)
-  .max(14, BLAD_ZAPISU);
+  .array(z.object({ date: isoDateSchema, startMin: integer(0, 1440 - 120, SAVE_ERROR) }))
+  .min(1, SAVE_ERROR)
+  .max(14, SAVE_ERROR);
 
 export const taskStatusSchema = z.enum(["todo", "doing", "done"]);
 const taskBlockSchema = z

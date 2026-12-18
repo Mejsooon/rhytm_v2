@@ -14,17 +14,17 @@ import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
 import { MOVED_PAGES } from "./catalog";
 import {
-  BLAD_ZAPISU,
-  IMPORT_HASLA,
-  MODUL_JUZ_JEST,
-  SEJF_ZABLOKOWANY,
-  SEJF_ZMIENIL_SIE,
-  SEKRET_ZA_DLUGI,
-  TRESC_ZMIENIONA,
-  WIERSZA_NIE_MA,
-  WPIS_ZMIENIONY,
-  ZA_DUZO_OPCJI,
-  ZA_DUZO_WIERSZY,
+  SAVE_ERROR,
+  NO_PASSWORDS_IMPORT,
+  MODULE_EXISTS,
+  VAULT_LOCKED,
+  VAULT_CHANGED,
+  SECRET_TOO_LONG,
+  BODY_CHANGED,
+  ROW_GONE,
+  ROW_CHANGED,
+  TOO_MANY_OPTIONS,
+  TOO_MANY_ROWS,
 } from "./messages";
 import type { CellValue, FieldConfig, FieldOption, FieldType, PageField } from "./fields";
 import {
@@ -56,29 +56,29 @@ import type { TableRow } from "./table-model";
 import { z } from "zod";
 import { limitResult, type LimitKind } from "@/features/plan/limits";
 
-const BRAK_STRONY = "Nie znaleziono strony.";
-const BRAK_BLOKU = "Nie znaleziono bloku.";
-const BRAK_WIERSZA = "Nie znaleziono wiersza.";
-const SEKRET_TYP = "Nie można zmienić typu pola Sekret.";
-const BEZ_TYTULU = "Bez tytułu";
+const PAGE_NOT_FOUND = "Nie znaleziono strony.";
+const BLOCK_NOT_FOUND = "Nie znaleziono bloku.";
+const ROW_NOT_FOUND = "Nie znaleziono wiersza.";
+const SECRET_TYPE = "Nie można zmienić typu pola Sekret.";
+const UNTITLED = "Bez tytułu";
 
-// code: stale_generation = zapis Sekretu z inną generacją sejfu (klient blokuje sejf po kodzie, nie po treści);
-// conflict = wiersz zmienił się lub zniknął w innej karcie (nie zgadza się wersja `expected`);
-// stale = ekran strony pokazuje nieaktualne wiersze albo kolumny, klient pobiera dane od nowa
-type Blad = { ok: false; message: string; code?: "stale_generation" | "conflict" | "stale"; limit?: LimitKind };
-const NIEAKTUALNE: Blad = { ok: false, message: WPIS_ZMIENIONY, code: "stale" };
-const BEZ_WIERSZA: Blad = { ok: false, message: WIERSZA_NIE_MA, code: "stale" };
+// code: stale_generation = a Secret saved with another vault generation (the client locks the vault by the code, not by
+// the text); conflict = the row changed or disappeared in another tab (the `expected` version does not match); stale =
+// the page screen shows outdated rows or columns and the client fetches the data again
+type Failure = { ok: false; message: string; code?: "stale_generation" | "conflict" | "stale"; limit?: LimitKind };
+const STALE: Failure = { ok: false, message: ROW_CHANGED, code: "stale" };
+const MISSING_ROW: Failure = { ok: false, message: ROW_GONE, code: "stale" };
 
-// expected = updated_at z bazy (tekst, bo data w JS gubi mikrosekundy); strict = nieznane pole lub opcja to błąd, nie pominięcie
+// expected = updated_at from the database (text, because a JS date loses microseconds); strict = an unknown field or
+// option is an error instead of being skipped
 type RowWrite = { expected?: string; strict?: boolean };
-const wersjaSchema = z.string().min(1).max(64).optional();
-// UPDATE nie dotknął żadnego wiersza: z `expected` to konflikt wersji, bez niego wiersza nie ma
-const brakZapisu = (expected?: string): Blad =>
-  expected === undefined ? { ok: false, message: BRAK_WIERSZA } : { ok: false, message: WPIS_ZMIENIONY, code: "conflict" };
+const versionSchema = z.string().min(1).max(64).optional();
+// The UPDATE touched no row: with `expected` that is a version conflict, without it the row does not exist
+const notUpdated = (expected?: string): Failure =>
+  expected === undefined ? { ok: false, message: ROW_NOT_FOUND } : { ok: false, message: ROW_CHANGED, code: "conflict" };
 
-// ---------- Strony ----------
 
-export async function renamePage(id: string, title: string): Promise<{ ok: true } | Blad> {
+export async function renamePage(id: string, title: string): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -86,21 +86,21 @@ export async function renamePage(id: string, title: string): Promise<{ ok: true 
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(id);
-  const tytul = pageTitleSchema.safeParse(title);
+  const parsedTitle = pageTitleSchema.safeParse(title);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-  if (!tytul.success) return { ok: false, message: tytul.error.issues[0].message };
+  if (!parsedTitle.success) return { ok: false, message: parsedTitle.error.issues[0].message };
 
   const { error } = await supabase
     .from("pages")
-    .update({ title: tytul.data.trim() })
+    .update({ title: parsedTitle.data.trim() })
     .eq("id", id)
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function setPageIcon(id: string, icon: string): Promise<{ ok: true } | Blad> {
+export async function setPageIcon(id: string, icon: string): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -108,21 +108,21 @@ export async function setPageIcon(id: string, icon: string): Promise<{ ok: true 
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(id);
-  const ikona = pageIconSchema.safeParse(icon);
+  const parsedIcon = pageIconSchema.safeParse(icon);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-  if (!ikona.success) return { ok: false, message: ikona.error.issues[0].message };
+  if (!parsedIcon.success) return { ok: false, message: parsedIcon.error.issues[0].message };
 
   const { error } = await supabase
     .from("pages")
-    .update({ icon: ikona.data })
+    .update({ icon: parsedIcon.data })
     .eq("id", id)
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function setFavorite(id: string, on: boolean): Promise<{ ok: true } | Blad> {
+export async function setFavorite(id: string, on: boolean): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -130,64 +130,63 @@ export async function setFavorite(id: string, on: boolean): Promise<{ ok: true }
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(id);
-  if (!idOk.success || !z.boolean().safeParse(on).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!idOk.success || !z.boolean().safeParse(on).success) return { ok: false, message: SAVE_ERROR };
 
   const { error } = await supabase
     .from("pages")
     .update({ favorite: on })
     .eq("id", id)
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function reorderPages(ids: string[]): Promise<{ ok: true } | Blad> {
+export async function reorderPages(ids: string[]): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const lista = z.array(idSchema).max(500).safeParse(ids);
-  if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
+  const parsedIds = z.array(idSchema).max(500).safeParse(ids);
+  if (!parsedIds.success) return { ok: false, message: parsedIds.error.issues[0].message };
 
-  const { error } = await supabase.rpc("reorder_pages", { p_ids: lista.data });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  const { error } = await supabase.rpc("reorder_pages", { p_ids: parsedIds.data });
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// Przeniesienie strony między sekcjami sidebaru: ulubione i pełna kolejność jednym wywołaniem (jedna transakcja)
+// Favorites and the full order in one call, so in one transaction
 export async function movePage(
   ids: string[],
   pageId: string,
   favorite: boolean,
-): Promise<{ ok: true } | Blad> {
+): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const dane = z
+  const parsed = z
     .object({ ids: z.array(idSchema).max(500), pageId: idSchema, favorite: z.boolean() })
-    .refine((d) => d.ids.includes(d.pageId), { message: BLAD_ZAPISU })
+    .refine((d) => d.ids.includes(d.pageId), { message: SAVE_ERROR })
     .safeParse({ ids, pageId, favorite });
-  if (!dane.success) return { ok: false, message: dane.error.issues[0].message };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const { error } = await supabase.rpc("move_page", {
-    p_ids: dane.data.ids,
-    p_page_id: dane.data.pageId,
-    p_favorite: dane.data.favorite,
+    p_ids: parsed.data.ids,
+    p_page_id: parsed.data.pageId,
+    p_favorite: parsed.data.favorite,
   });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// Usunięcie to deleted_at = now(); „Cofnij” woła restorePage
-export async function deletePage(id: string): Promise<{ ok: true } | Blad> {
+export async function deletePage(id: string): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -202,13 +201,13 @@ export async function deletePage(id: string): Promise<{ ok: true } | Blad> {
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", id)
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// Liczba żywych wierszy w żywych tabelach strony (okno potwierdzenia usunięcia czyta ją na świeżo)
-export async function countPageRows(pageId: string): Promise<{ ok: true; count: number } | Blad> {
+// The delete confirmation reads this fresh
+export async function countPageRows(pageId: string): Promise<{ ok: true; count: number } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -225,12 +224,12 @@ export async function countPageRows(pageId: string): Promise<{ ok: true; count: 
     .is("deleted_at", null)
     .eq("page_blocks.page_id", pageId)
     .is("page_blocks.deleted_at", null);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   return { ok: true, count: count ?? 0 };
 }
 
-// `naKoniec` (przywrócenie z kosza): strona wraca na koniec listy w pasku bocznym; „Cofnij” zostawia stare miejsce
-export async function restorePage(id: string, naKoniec = false): Promise<{ ok: true } | Blad> {
+// `atEnd` (restoring from the trash) puts the page at the end of the sidebar list; undo keeps its old place
+export async function restorePage(id: string, atEnd = false): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -241,8 +240,8 @@ export async function restorePage(id: string, naKoniec = false): Promise<{ ok: t
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
 
   let position: number | undefined;
-  if (naKoniec) {
-    const { data: ostatnia, error: bladPozycji } = await supabase
+  if (atEnd) {
+    const { data: last, error: positionError } = await supabase
       .from("pages")
       .select("position")
       .eq("user_id", user.id)
@@ -250,8 +249,8 @@ export async function restorePage(id: string, naKoniec = false): Promise<{ ok: t
       .order("position", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (bladPozycji) return { ok: false, message: BLAD_ZAPISU };
-    position = (ostatnia?.position ?? -1) + 1;
+    if (positionError) return { ok: false, message: SAVE_ERROR };
+    position = (last?.position ?? -1) + 1;
   }
 
   const { error } = await supabase
@@ -259,16 +258,16 @@ export async function restorePage(id: string, naKoniec = false): Promise<{ ok: t
     .update(position === undefined ? { deleted_at: null } : { deleted_at: null, position })
     .eq("id", id)
     .eq("user_id", user.id);
-  // 23505: indeks pages_one_module_per_kind — żywy moduł tego rodzaju już jest
-  if (error?.code === "23505") return { ok: false, message: MODUL_JUZ_JEST };
+  // 23505: index pages_one_module_per_kind, a live module of this kind already exists
+  if (error?.code === "23505") return { ok: false, message: MODULE_EXISTS };
   if (error?.message === "parent_in_trash") return { ok: false, message: `Najpierw przywróć „${error.details || "Nowa strona"}”.` };
-  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// „Usuń na zawsze” z kosza: tylko to, co już leży w koszu (strona kaskadą zabiera bloki, pola i wiersze)
-export async function deletePageForever(id: string): Promise<{ ok: true } | Blad> {
+// Only what is already in the trash; the page cascades to its blocks, fields and rows
+export async function deletePageForever(id: string): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -284,12 +283,12 @@ export async function deletePageForever(id: string): Promise<{ ok: true } | Blad
     .eq("id", id)
     .eq("user_id", user.id)
     .not("deleted_at", "is", null);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function deleteRowForever(id: string): Promise<{ ok: true } | Blad> {
+export async function deleteRowForever(id: string): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -305,17 +304,16 @@ export async function deleteRowForever(id: string): Promise<{ ok: true } | Blad>
     .eq("id", id)
     .eq("user_id", user.id)
     .not("deleted_at", "is", null);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// ---------- Pola ----------
 
 export async function updateField(
   fieldId: string,
   patch: { name?: string; config?: FieldConfig },
-): Promise<{ ok: true } | Blad> {
+): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -325,32 +323,32 @@ export async function updateField(
   const idOk = idSchema.safeParse(fieldId);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
 
-  const zmiany: { name?: string; config?: Json } = {};
+  const changes: { name?: string; config?: Json } = {};
   if (patch?.name !== undefined) {
-    const nazwa = fieldNameSchema.safeParse(patch.name);
-    if (!nazwa.success) return { ok: false, message: nazwa.error.issues[0].message };
-    zmiany.name = nazwa.data;
+    const parsedName = fieldNameSchema.safeParse(patch.name);
+    if (!parsedName.success) return { ok: false, message: parsedName.error.issues[0].message };
+    changes.name = parsedName.data;
   }
   if (patch?.config !== undefined) {
     const config = fieldConfigSchema.safeParse(patch.config);
-    if (!config.success) return { ok: false, message: BLAD_ZAPISU };
-    zmiany.config = config.data as Json;
+    if (!config.success) return { ok: false, message: SAVE_ERROR };
+    changes.config = config.data as Json;
   }
-  if (Object.keys(zmiany).length === 0) return { ok: false, message: BLAD_ZAPISU };
+  if (Object.keys(changes).length === 0) return { ok: false, message: SAVE_ERROR };
 
   const { error } = await supabase
     .from("page_fields")
-    .update(zmiany)
+    .update(changes)
     .eq("id", fieldId)
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   return { ok: true };
 }
 
 export async function reorderFields(
   blockId: string,
   ids: string[],
-): Promise<{ ok: true } | Blad> {
+): Promise<{ ok: true } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -358,24 +356,23 @@ export async function reorderFields(
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(blockId);
-  const lista = z.array(idSchema).max(200).safeParse(ids);
-  if (!idOk.success || !lista.success) return { ok: false, message: BLAD_ZAPISU };
+  const parsedIds = z.array(idSchema).max(200).safeParse(ids);
+  if (!idOk.success || !parsedIds.success) return { ok: false, message: SAVE_ERROR };
 
   const { error } = await supabase.rpc("reorder_fields", {
     p_block_id: blockId,
-    p_ids: lista.data,
+    p_ids: parsedIds.data,
   });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   return { ok: true };
 }
 
-// ---------- Wiersze ----------
 
 export async function addRow(
   blockId: string,
   values: Record<string, unknown>,
   opts?: Pick<RowWrite, "strict">,
-): Promise<{ ok: true; row: TableRow } | Blad> {
+): Promise<{ ok: true; row: TableRow } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -383,38 +380,38 @@ export async function addRow(
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(blockId);
-  const wartosci = rowValuesSchema.safeParse(values ?? {});
-  if (!idOk.success || !wartosci.success) return { ok: false, message: BLAD_ZAPISU };
+  const parsedValues = rowValuesSchema.safeParse(values ?? {});
+  if (!idOk.success || !parsedValues.success) return { ok: false, message: SAVE_ERROR };
 
-  const { data: pola, error: bladPol } = await supabase
+  const { data: fields, error: fieldsError } = await supabase
     .from("page_fields")
     .select("id, name, type, config, position, is_title")
     .eq("block_id", blockId);
-  if (bladPol) return { ok: false, message: BLAD_ZAPISU };
+  if (fieldsError) return { ok: false, message: SAVE_ERROR };
 
-  // Sekret: serwer sprawdza tylko kształt i generation aktywnego sejfu, niczego nie odszyfrowuje
-  const maSekret = (pola ?? []).some(
-    (p) => p.type === "secret" && wartosci.data[p.id] !== null && wartosci.data[p.id] !== undefined,
+  // Secret: the server checks only the shape and the generation of the active vault and decrypts nothing
+  const hasSecret = (fields ?? []).some(
+    (p) => p.type === "secret" && parsedValues.data[p.id] !== null && parsedValues.data[p.id] !== undefined,
   );
-  let sejf: { status: string; generation: number } | null = null;
-  if (maSekret) {
-    const { data: wierszSejfu, error: bladSejfu } = await supabase
+  let vault: { status: string; generation: number } | null = null;
+  if (hasSecret) {
+    const { data: vaultRow, error: vaultError } = await supabase
       .from("vaults")
       .select("status, generation")
       .eq("user_id", user.id)
       .maybeSingle();
-    if (bladSejfu) return { ok: false, message: BLAD_ZAPISU };
-    sejf = wierszSejfu;
+    if (vaultError) return { ok: false, message: SAVE_ERROR };
+    vault = vaultRow;
   }
 
-  if (opts?.strict && Object.keys(wartosci.data).some((k) => !(pola ?? []).some((p) => p.id === k))) {
-    return { ok: false, message: WPIS_ZMIENIONY };
+  if (opts?.strict && Object.keys(parsedValues.data).some((k) => !(fields ?? []).some((p) => p.id === k))) {
+    return { ok: false, message: ROW_CHANGED };
   }
 
-  // Wartości przez normalizeValue; puste pole tytułowe dostaje etykietę (empty_label)
-  const nowe: Record<string, CellValue> = {};
-  for (const p of pola ?? []) {
-    const pole: PageField = {
+  // An empty title field gets its label (empty_label)
+  const nextValues: Record<string, CellValue> = {};
+  for (const p of fields ?? []) {
+    const field: PageField = {
       id: p.id,
       name: p.name,
       type: p.type as FieldType,
@@ -422,46 +419,46 @@ export async function addRow(
       position: p.position,
       isTitle: p.is_title,
     };
-    if (!(p.id in wartosci.data) && !pole.isTitle) continue;
-    const surowaSekret = wartosci.data[p.id];
-    if (pole.type === "secret" && surowaSekret !== null && surowaSekret !== undefined) {
-      // String i każdy inny kształt niż SecretValue to próba zapisu jawnego tekstu
-      if (!isSecretValue(surowaSekret) || sejf === null) return { ok: false, message: SEJF_ZABLOKOWANY };
-      // ct ponad 8192 znaki odrzuca też strażnik w bazie; tu z dokładnym komunikatem
-      if (surowaSekret.ct.length > 8192) return { ok: false, message: SEKRET_ZA_DLUGI };
-      // Złe g przy istniejącym wierszu sejfu (także po resecie) = zmiana w innej karcie
-      if (surowaSekret.g !== sejf.generation) return { ok: false, message: SEJF_ZMIENIL_SIE, code: "stale_generation" };
-      if (sejf.status !== "active") return { ok: false, message: SEJF_ZABLOKOWANY };
+    if (!(p.id in parsedValues.data) && !field.isTitle) continue;
+    const rawSecret = parsedValues.data[p.id];
+    if (field.type === "secret" && rawSecret !== null && rawSecret !== undefined) {
+      // A string or any shape other than SecretValue is an attempt to save plain text
+      if (!isSecretValue(rawSecret) || vault === null) return { ok: false, message: VAULT_LOCKED };
+      // The database guard also rejects a ct over 8192 characters; here the message is exact
+      if (rawSecret.ct.length > 8192) return { ok: false, message: SECRET_TOO_LONG };
+      // A wrong g while the vault row exists (also after a reset) = changed in another tab
+      if (rawSecret.g !== vault.generation) return { ok: false, message: VAULT_CHANGED, code: "stale_generation" };
+      if (vault.status !== "active") return { ok: false, message: VAULT_LOCKED };
     }
-    let v = normalizeValue(pole, wartosci.data[p.id]);
-    // strict: opcja, której pole już nie ma, nie może po cichu zamienić się w puste
-    if (opts?.strict && v === null && (pole.type === "select" || pole.type === "status") && typeof wartosci.data[p.id] === "string") {
-      return { ok: false, message: WPIS_ZMIENIONY };
+    let v = normalizeValue(field, parsedValues.data[p.id]);
+    // strict: an option the field no longer has must not silently turn into an empty value
+    if (opts?.strict && v === null && (field.type === "select" || field.type === "status") && typeof parsedValues.data[p.id] === "string") {
+      return { ok: false, message: ROW_CHANGED };
     }
-    if (pole.isTitle && v === null) v = pole.config.empty_label ?? BEZ_TYTULU;
-    nowe[p.id] = v;
+    if (field.isTitle && v === null) v = field.config.empty_label ?? UNTITLED;
+    nextValues[p.id] = v;
   }
 
-  const { data: ostatni, error: bladPozycji } = await supabase
+  const { data: last, error: positionError } = await supabase
     .from("page_rows")
     .select("position")
     .eq("block_id", blockId)
     .order("position", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (bladPozycji) return { ok: false, message: BLAD_ZAPISU };
+  if (positionError) return { ok: false, message: SAVE_ERROR };
 
   const { data, error } = await supabase
     .from("page_rows")
     .insert({
       block_id: blockId,
       user_id: user.id,
-      values: nowe as Json,
-      position: (ostatni?.position ?? -1) + 1,
+      values: nextValues as Json,
+      position: (last?.position ?? -1) + 1,
     })
     .select("id, values, position, deleted_at, updated_at")
     .single();
-  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   return {
     ok: true,
     row: {
@@ -474,13 +471,13 @@ export async function addRow(
   };
 }
 
-// Zmienia tylko podane komórki; wartości przez normalizeValue (błędny typ → null),
-// pusty tytuł → empty_label pola, nieznane klucze są pomijane
+// Changes only the given cells; a value of the wrong type becomes null, an empty title gets empty_label, unknown keys
+// are skipped
 export async function updateRow(
   rowId: string,
   values: Record<string, unknown>,
   opts?: RowWrite,
-): Promise<{ ok: true; updatedAt: string } | Blad> {
+): Promise<{ ok: true; updatedAt: string } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -488,49 +485,49 @@ export async function updateRow(
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(rowId);
-  const wartosci = rowValuesSchema.safeParse(values);
-  const wersja = wersjaSchema.safeParse(opts?.expected);
-  if (!idOk.success || !wartosci.success || !wersja.success) return { ok: false, message: BLAD_ZAPISU };
+  const parsedValues = rowValuesSchema.safeParse(values);
+  const parsedVersion = versionSchema.safeParse(opts?.expected);
+  if (!idOk.success || !parsedValues.success || !parsedVersion.success) return { ok: false, message: SAVE_ERROR };
 
-  const { data: wiersz, error: bladWiersza } = await supabase
+  const { data: row, error: rowError } = await supabase
     .from("page_rows")
     .select("block_id, values")
     .eq("id", rowId)
     .eq("user_id", user.id)
     .maybeSingle();
-  if (bladWiersza) return { ok: false, message: BLAD_ZAPISU };
-  if (!wiersz) return { ok: false, message: BRAK_WIERSZA };
+  if (rowError) return { ok: false, message: SAVE_ERROR };
+  if (!row) return { ok: false, message: ROW_NOT_FOUND };
 
-  const { data: pola, error: bladPol } = await supabase
+  const { data: fields, error: fieldsError } = await supabase
     .from("page_fields")
     .select("id, name, type, config, position, is_title")
-    .eq("block_id", wiersz.block_id);
-  if (bladPol) return { ok: false, message: BLAD_ZAPISU };
+    .eq("block_id", row.block_id);
+  if (fieldsError) return { ok: false, message: SAVE_ERROR };
 
-  // Sekret: serwer sprawdza tylko kształt i generation aktywnego sejfu, niczego nie odszyfrowuje
-  const maSekret = Object.entries(wartosci.data).some(
-    ([klucz, w]) =>
-      w !== null && w !== undefined && (pola ?? []).some((f) => f.id === klucz && f.type === "secret"),
+  // Secret: the server checks only the shape and the generation of the active vault and decrypts nothing
+  const hasSecret = Object.entries(parsedValues.data).some(
+    ([key, value]) =>
+      value !== null && value !== undefined && (fields ?? []).some((f) => f.id === key && f.type === "secret"),
   );
-  let sejf: { status: string; generation: number } | null = null;
-  if (maSekret) {
-    const { data: wierszSejfu, error: bladSejfu } = await supabase
+  let vault: { status: string; generation: number } | null = null;
+  if (hasSecret) {
+    const { data: vaultRow, error: vaultError } = await supabase
       .from("vaults")
       .select("status, generation")
       .eq("user_id", user.id)
       .maybeSingle();
-    if (bladSejfu) return { ok: false, message: BLAD_ZAPISU };
-    sejf = wierszSejfu;
+    if (vaultError) return { ok: false, message: SAVE_ERROR };
+    vault = vaultRow;
   }
 
-  const nowe = { ...((wiersz.values ?? {}) as Record<string, unknown>) };
-  for (const [klucz, surowa] of Object.entries(wartosci.data)) {
-    const p = (pola ?? []).find((f) => f.id === klucz);
+  const nextValues = { ...((row.values ?? {}) as Record<string, unknown>) };
+  for (const [key, raw] of Object.entries(parsedValues.data)) {
+    const p = (fields ?? []).find((f) => f.id === key);
     if (!p) {
-      if (opts?.strict) return { ok: false, message: WPIS_ZMIENIONY };
+      if (opts?.strict) return { ok: false, message: ROW_CHANGED };
       continue;
     }
-    const pole: PageField = {
+    const field: PageField = {
       id: p.id,
       name: p.name,
       type: p.type as FieldType,
@@ -538,38 +535,38 @@ export async function updateRow(
       position: p.position,
       isTitle: p.is_title,
     };
-    if (pole.type === "secret" && surowa !== null && surowa !== undefined) {
-      // String i każdy inny kształt niż SecretValue to próba zapisu jawnego tekstu
-      if (!isSecretValue(surowa) || sejf === null) return { ok: false, message: SEJF_ZABLOKOWANY };
-      // ct ponad 8192 znaki odrzuca też strażnik w bazie; tu z dokładnym komunikatem
-      if (surowa.ct.length > 8192) return { ok: false, message: SEKRET_ZA_DLUGI };
-      // Złe g przy istniejącym wierszu sejfu (także po resecie) = zmiana w innej karcie
-      if (surowa.g !== sejf.generation) return { ok: false, message: SEJF_ZMIENIL_SIE, code: "stale_generation" };
-      if (sejf.status !== "active") return { ok: false, message: SEJF_ZABLOKOWANY };
+    if (field.type === "secret" && raw !== null && raw !== undefined) {
+      // A string or any shape other than SecretValue is an attempt to save plain text
+      if (!isSecretValue(raw) || vault === null) return { ok: false, message: VAULT_LOCKED };
+      // The database guard also rejects a ct over 8192 characters; here the message is exact
+      if (raw.ct.length > 8192) return { ok: false, message: SECRET_TOO_LONG };
+      // A wrong g while the vault row exists (also after a reset) = changed in another tab
+      if (raw.g !== vault.generation) return { ok: false, message: VAULT_CHANGED, code: "stale_generation" };
+      if (vault.status !== "active") return { ok: false, message: VAULT_LOCKED };
     }
-    let v = normalizeValue(pole, surowa);
-    // strict: opcja, której pole już nie ma, nie może po cichu zamienić się w puste
-    if (opts?.strict && v === null && (pole.type === "select" || pole.type === "status") && typeof surowa === "string") {
-      return { ok: false, message: WPIS_ZMIENIONY };
+    let v = normalizeValue(field, raw);
+    // strict: an option the field no longer has must not silently turn into an empty value
+    if (opts?.strict && v === null && (field.type === "select" || field.type === "status") && typeof raw === "string") {
+      return { ok: false, message: ROW_CHANGED };
     }
-    if (pole.isTitle && v === null) v = pole.config.empty_label ?? BEZ_TYTULU;
-    nowe[klucz] = v;
+    if (field.isTitle && v === null) v = field.config.empty_label ?? UNTITLED;
+    nextValues[key] = v;
   }
 
-  // Wersja sprawdzana w samym UPDATE: zero wierszy z `expected` = wiersz zmieniony lub usunięty gdzie indziej
-  let zapis = supabase
+  // The version is checked in the UPDATE itself: zero rows with `expected` = the row was changed or deleted elsewhere
+  let update = supabase
     .from("page_rows")
-    .update({ values: nowe as Json })
+    .update({ values: nextValues as Json })
     .eq("id", rowId)
     .eq("user_id", user.id);
-  if (wersja.data !== undefined) zapis = zapis.eq("updated_at", wersja.data);
-  const { data: zapisany, error } = await zapis.select("updated_at").maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!zapisany) return brakZapisu(wersja.data);
-  return { ok: true, updatedAt: zapisany.updated_at as string };
+  if (parsedVersion.data !== undefined) update = update.eq("updated_at", parsedVersion.data);
+  const { data: updated, error } = await update.select("updated_at").maybeSingle();
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (!updated) return notUpdated(parsedVersion.data);
+  return { ok: true, updatedAt: updated.updated_at as string };
 }
 
-export async function deleteRow(rowId: string, expected?: string): Promise<{ ok: true; updatedAt: string } | Blad> {
+export async function deleteRow(rowId: string, expected?: string): Promise<{ ok: true; updatedAt: string } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -577,25 +574,25 @@ export async function deleteRow(rowId: string, expected?: string): Promise<{ ok:
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(rowId);
-  const wersja = wersjaSchema.safeParse(expected);
+  const parsedVersion = versionSchema.safeParse(expected);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-  if (!wersja.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsedVersion.success) return { ok: false, message: SAVE_ERROR };
 
-  let zapis = supabase
+  let update = supabase
     .from("page_rows")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", rowId)
     .eq("user_id", user.id);
-  if (wersja.data !== undefined) zapis = zapis.eq("updated_at", wersja.data);
-  const { data, error } = await zapis.select("updated_at").maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!data) return brakZapisu(wersja.data);
+  if (parsedVersion.data !== undefined) update = update.eq("updated_at", parsedVersion.data);
+  const { data, error } = await update.select("updated_at").maybeSingle();
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (!data) return notUpdated(parsedVersion.data);
   return { ok: true, updatedAt: data.updated_at as string };
 }
 
-// Przed przywróceniem subskrypcji zapisuje zaległe odnowienia, inaczej następny zapis dopisałby okres w koszu.
-// false = nie udało się, więc wiersza nie wolno przywrócić.
-async function zapiszOdnowieniaPrzed(
+// Saves overdue renewals before a subscription is restored, otherwise the next save would add a period spent in the
+// trash. false = it failed, so the row must not be restored.
+async function saveRenewalsBefore(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   ids: string[],
@@ -609,25 +606,25 @@ async function zapiszOdnowieniaPrzed(
     .eq("page_blocks.pages.template_key", "subscriptions")
     .limit(1);
   if (error) return false;
-  return (data ?? []).length === 0 || zapiszOdnowienia(supabase, userId);
+  return (data ?? []).length === 0 || saveRenewals(supabase, userId);
 }
 
-// Zaległe odnowienia sprzed zmiany w module Pieniądze; false = nie udało się, więc bez zmiany
-async function zapiszOdnowienia(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<boolean> {
-  const { data: profil, error: bladProfilu } = await supabase
+// Overdue renewals from before a change in the Money module; false = it failed, so nothing may change
+async function saveRenewals(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<boolean> {
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", userId)
     .maybeSingle();
-  if (bladProfilu) return false;
-  // Zapisane odnowienia i zmieniona lista zmieniają oba ekrany Pieniędzy i licznik w pasku bocznym
+  if (profileError) return false;
+  // Saved renewals and the changed list affect both Money screens and the sidebar counter
   revalidatePath("/", "layout");
   revalidatePath("/pieniadze");
   revalidatePath("/pieniadze/subskrypcje");
-  return (await syncRenewals(supabase, userId, todayIso(safeTimezone(profil?.timezone)))).ok;
+  return (await syncRenewals(supabase, userId, todayIso(safeTimezone(profile?.timezone)))).ok;
 }
 
-export async function restoreRow(rowId: string, expected?: string): Promise<{ ok: true; updatedAt: string } | Blad> {
+export async function restoreRow(rowId: string, expected?: string): Promise<{ ok: true; updatedAt: string } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -635,43 +632,43 @@ export async function restoreRow(rowId: string, expected?: string): Promise<{ ok
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(rowId);
-  const wersja = wersjaSchema.safeParse(expected);
+  const parsedVersion = versionSchema.safeParse(expected);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-  if (!wersja.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsedVersion.success) return { ok: false, message: SAVE_ERROR };
 
-  if (!(await zapiszOdnowieniaPrzed(supabase, user.id, [rowId]))) return { ok: false, message: BLAD_ZAPISU };
+  if (!(await saveRenewalsBefore(supabase, user.id, [rowId]))) return { ok: false, message: SAVE_ERROR };
 
-  let zapis = supabase
+  let update = supabase
     .from("page_rows")
     .update({ deleted_at: null })
     .eq("id", rowId)
     .eq("user_id", user.id);
-  if (wersja.data !== undefined) zapis = zapis.eq("updated_at", wersja.data);
-  const { data, error } = await zapis.select("updated_at").maybeSingle();
-  if (error) return bladPrzywrocenia(error);
-  if (!data) return brakZapisu(wersja.data);
+  if (parsedVersion.data !== undefined) update = update.eq("updated_at", parsedVersion.data);
+  const { data, error } = await update.select("updated_at").maybeSingle();
+  if (error) return restoreError(error);
+  if (!data) return notUpdated(parsedVersion.data);
   return { ok: true, updatedAt: data.updated_at as string };
 }
 
-// Podwiersz nie wraca, gdy jego nadrzędny jest w Koszu (strażnik w bazie); details to nazwa nadrzędnego
-function bladPrzywrocenia(error: { message?: string; details?: string | null }): Blad {
-  // Wiersz wraca razem z bazami ze swojej treści, a te liczą się do planu
+// A child does not return while its parent is in the trash (database guard); details is the parent name
+function restoreError(error: { message?: string; details?: string | null }): Failure {
+  // A row returns together with the databases of its body, and those count towards the plan
   const limit = limitResult(error);
   if (limit) return limit;
-  return { ok: false, message: error.message === "parent_in_trash" ? `Najpierw przywróć wiersz „${error.details || "Bez nazwy"}”.` : BLAD_ZAPISU };
+  return { ok: false, message: error.message === "parent_in_trash" ? `Najpierw przywróć wiersz „${error.details || "Bez nazwy"}”.` : SAVE_ERROR };
 }
 
-// Import CSV w jednej akcji: nowe pola na końcu, nowe opcje wyboru, potem wiersze po ostatnim.
-// W wierszach klucz „new:<indeks>” wskazuje nowe pole (kolejność newFields); pola Sekret są pomijane.
-// newOptions: klucz = id istniejącego pola wyboru albo „new:<indeks>”.
-// Bez transakcji: przy błędzie po pierwszym zapisie akcja sprząta po sobie (best effort) — kasuje wstawione
-// wiersze i pola utworzone w tym wywołaniu oraz przywraca dawne opcje rozszerzonych pól.
+// CSV import in one action: new fields at the end, new select options, then rows after the last one. In rows the key
+// "new:<index>" points to a new field (order of newFields); Secret fields are skipped. newOptions: key = id of an
+// existing select field or "new:<index>". No transaction: on an error after the first write the action cleans up after
+// itself (best effort), so it deletes the inserted rows and the fields created in this call and restores the previous
+// options of extended fields.
 export async function importCsvRows(
   blockId: string,
   newFields: { name: string; type: FieldType }[],
   rows: Record<string, unknown>[],
   newOptions: Record<string, FieldOption[]> = {},
-): Promise<{ ok: true; fieldIds: string[]; count: number } | Blad> {
+): Promise<{ ok: true; fieldIds: string[]; count: number } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -679,87 +676,87 @@ export async function importCsvRows(
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(blockId);
-  const nowePola = importNewFieldsSchema.safeParse(newFields ?? []);
-  const wiersze = importRowsSchema.safeParse(rows ?? []);
-  const opcje = importOptionsSchema.safeParse(newOptions ?? {});
+  const parsedNewFields = importNewFieldsSchema.safeParse(newFields ?? []);
+  const parsedRows = importRowsSchema.safeParse(rows ?? []);
+  const parsedOptions = importOptionsSchema.safeParse(newOptions ?? {});
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-  if (!wiersze.success) return { ok: false, message: wiersze.error.issues[0].message };
-  if (!nowePola.success || !opcje.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsedRows.success) return { ok: false, message: parsedRows.error.issues[0].message };
+  if (!parsedNewFields.success || !parsedOptions.success) return { ok: false, message: SAVE_ERROR };
 
-  const { data: blok, error: bladBloku } = await supabase
+  const { data: block, error: blockError } = await supabase
     .from("page_blocks")
     .select("type, page_id")
     .eq("id", blockId)
     .eq("user_id", user.id)
     .is("deleted_at", null)
     .maybeSingle();
-  if (bladBloku) return { ok: false, message: BLAD_ZAPISU };
-  if (!blok || blok.type !== "table") return { ok: false, message: BRAK_BLOKU };
+  if (blockError) return { ok: false, message: SAVE_ERROR };
+  if (!block || block.type !== "table") return { ok: false, message: BLOCK_NOT_FOUND };
 
-  // Strona systemowa (Hasła) ma stałe kolumny i nie przyjmuje importu
-  const { data: strona, error: bladStrony } = await supabase
+  // A system page (Passwords) has fixed columns and takes no import
+  const { data: page, error: pageError } = await supabase
     .from("pages")
     .select("is_system, template_key")
-    .eq("id", blok.page_id)
+    .eq("id", block.page_id)
     .eq("user_id", user.id)
     .is("deleted_at", null)
     .maybeSingle();
-  if (bladStrony) return { ok: false, message: BLAD_ZAPISU };
-  if (!strona) return { ok: false, message: BRAK_STRONY };
-  if (strona.is_system && strona.template_key === "passwords") return { ok: false, message: IMPORT_HASLA };
+  if (pageError) return { ok: false, message: SAVE_ERROR };
+  if (!page) return { ok: false, message: PAGE_NOT_FOUND };
+  if (page.is_system && page.template_key === "passwords") return { ok: false, message: NO_PASSWORDS_IMPORT };
 
-  const { data: istniejace, error: bladPol } = await supabase
+  const { data: existingFields, error: fieldsError } = await supabase
     .from("page_fields")
     .select("id, name, type, config, position, is_title")
     .eq("block_id", blockId);
-  if (bladPol) return { ok: false, message: BLAD_ZAPISU };
+  if (fieldsError) return { ok: false, message: SAVE_ERROR };
 
-  // Subskrypcje: zaległe odnowienia zapisują się przed importem, inaczej objęłyby też zaimportowane wiersze
-  if (strona.is_system && strona.template_key === "subscriptions" && !(await zapiszOdnowienia(supabase, user.id))) {
-    return { ok: false, message: BLAD_ZAPISU };
+  // Subscriptions: overdue renewals are saved before the import, otherwise they would include the imported rows
+  if (page.is_system && page.template_key === "subscriptions" && !(await saveRenewals(supabase, user.id))) {
+    return { ok: false, message: SAVE_ERROR };
   }
 
-  const pola: PageField[] = [];
-  const kluczePol: string[] = [];
-  let ostatniaPozycjaPola = -1;
-  // Ślad zapisów do wycofania przy błędzie
-  const stareConfigi: { id: string; config: Json }[] = [];
-  const noweIds: string[] = [];
-  const wstawioneIds: string[] = [];
-  const wycofaj = async () => {
-    if (wstawioneIds.length > 0) {
-      await supabase.from("page_rows").delete().in("id", wstawioneIds).eq("user_id", user.id);
+  const fields: PageField[] = [];
+  const fieldKeys: string[] = [];
+  let lastFieldPosition = -1;
+  // What to take back on an error
+  const previousConfigs: { id: string; config: Json }[] = [];
+  const newIds: string[] = [];
+  const insertedIds: string[] = [];
+  const rollBack = async () => {
+    if (insertedIds.length > 0) {
+      await supabase.from("page_rows").delete().in("id", insertedIds).eq("user_id", user.id);
     }
-    if (noweIds.length > 0) {
-      await supabase.from("page_fields").delete().in("id", noweIds).eq("user_id", user.id);
+    if (newIds.length > 0) {
+      await supabase.from("page_fields").delete().in("id", newIds).eq("user_id", user.id);
     }
-    for (const s of stareConfigi) {
+    for (const s of previousConfigs) {
       await supabase.from("page_fields").update({ config: s.config }).eq("id", s.id).eq("user_id", user.id);
     }
   };
-  for (const p of istniejace ?? []) {
-    ostatniaPozycjaPola = Math.max(ostatniaPozycjaPola, p.position);
+  for (const p of existingFields ?? []) {
+    lastFieldPosition = Math.max(lastFieldPosition, p.position);
     let config = p.config as FieldConfig;
-    const dodatkowe = opcje.data[p.id];
-    if ((p.type === "select" || p.type === "status") && dodatkowe && dodatkowe.length > 0) {
-      // Nowe opcje dochodzą na koniec, bez duplikatów id i do limitu 100
-      const stare = config.options ?? [];
-      const doDodania = dodatkowe.filter((o) => !stare.some((s) => s.id === o.id)).slice(0, 100 - stare.length);
-      if (doDodania.length > 0) {
-        stareConfigi.push({ id: p.id, config: p.config });
-        config = { ...config, options: [...stare, ...doDodania] };
-        const { error: bladOpcji } = await supabase
+    const additional = parsedOptions.data[p.id];
+    if ((p.type === "select" || p.type === "status") && additional && additional.length > 0) {
+      // New options go at the end, without duplicate ids and up to the limit of 100
+      const existingOptions = config.options ?? [];
+      const toAdd = additional.filter((o) => !existingOptions.some((s) => s.id === o.id)).slice(0, 100 - existingOptions.length);
+      if (toAdd.length > 0) {
+        previousConfigs.push({ id: p.id, config: p.config });
+        config = { ...config, options: [...existingOptions, ...toAdd] };
+        const { error: optionsError } = await supabase
           .from("page_fields")
           .update({ config: config as Json })
           .eq("id", p.id)
           .eq("user_id", user.id);
-        if (bladOpcji) {
-          await wycofaj();
-          return { ok: false, message: BLAD_ZAPISU };
+        if (optionsError) {
+          await rollBack();
+          return { ok: false, message: SAVE_ERROR };
         }
       }
     }
-    pola.push({
+    fields.push({
       id: p.id,
       name: p.name,
       type: p.type as FieldType,
@@ -767,34 +764,34 @@ export async function importCsvRows(
       position: p.position,
       isTitle: p.is_title,
     });
-    kluczePol.push(p.id);
+    fieldKeys.push(p.id);
   }
 
-  for (let i = 0; i < nowePola.data.length; i++) {
-    const nowe = nowePola.data[i];
+  for (let i = 0; i < parsedNewFields.data.length; i++) {
+    const newField = parsedNewFields.data[i];
     const config: FieldConfig =
-      (nowe.type === "select" || nowe.type === "status") && opcje.data[`new:${i}`]
-        ? { options: opcje.data[`new:${i}`] }
+      (newField.type === "select" || newField.type === "status") && parsedOptions.data[`new:${i}`]
+        ? { options: parsedOptions.data[`new:${i}`] }
         : {};
     const { data, error } = await supabase
       .from("page_fields")
       .insert({
         block_id: blockId,
         user_id: user.id,
-        name: nowe.name,
-        type: nowe.type,
+        name: newField.name,
+        type: newField.type,
         config: config as Json,
-        position: ostatniaPozycjaPola + 1 + i,
+        position: lastFieldPosition + 1 + i,
         is_title: false,
       })
       .select("id, name, type, config, position, is_title")
       .single();
     if (error || !data) {
-      await wycofaj();
-      return { ok: false, message: BLAD_ZAPISU };
+      await rollBack();
+      return { ok: false, message: SAVE_ERROR };
     }
-    noweIds.push(data.id);
-    pola.push({
+    newIds.push(data.id);
+    fields.push({
       id: data.id,
       name: data.name,
       type: data.type as FieldType,
@@ -802,89 +799,86 @@ export async function importCsvRows(
       position: data.position,
       isTitle: data.is_title,
     });
-    kluczePol.push(`new:${i}`);
+    fieldKeys.push(`new:${i}`);
   }
 
-  const { data: ostatni, error: bladPozycji } = await supabase
+  const { data: last, error: positionError } = await supabase
     .from("page_rows")
     .select("position")
     .eq("block_id", blockId)
     .order("position", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (bladPozycji) {
-    await wycofaj();
-    return { ok: false, message: BLAD_ZAPISU };
+  if (positionError) {
+    await rollBack();
+    return { ok: false, message: SAVE_ERROR };
   }
-  const pierwsza = (ostatni?.position ?? -1) + 1;
+  const firstPosition = (last?.position ?? -1) + 1;
 
-  // Wartości przez normalizeValue; puste komórki nie są zapisywane, pusty tytuł dostaje etykietę pola
-  const doWstawienia: { block_id: string; user_id: string; values: Json; position: number }[] = [];
-  for (let r = 0; r < wiersze.data.length; r++) {
-    const surowy = wiersze.data[r];
-    const wartosci: Record<string, CellValue> = {};
-    for (let i = 0; i < pola.length; i++) {
-      const pole = pola[i];
-      if (pole.type === "secret") continue;
-      let v = normalizeValue(pole, surowy[kluczePol[i]]);
-      // Kolumna bez mapowania (brak klucza w wierszu) dostaje wartość domyślną pola, jak w „Nowy wiersz”
-      if (!(kluczePol[i] in surowy)) {
-        const domyslna = pole.config.default_option;
+  const toInsert: { block_id: string; user_id: string; values: Json; position: number }[] = [];
+  for (let r = 0; r < parsedRows.data.length; r++) {
+    const rawRow = parsedRows.data[r];
+    const cells: Record<string, CellValue> = {};
+    for (let i = 0; i < fields.length; i++) {
+      const field = fields[i];
+      if (field.type === "secret") continue;
+      let v = normalizeValue(field, rawRow[fieldKeys[i]]);
+      // A column without a mapping (no key in the row) gets the field default, as a new row does
+      if (!(fieldKeys[i] in rawRow)) {
+        const defaultOption = field.config.default_option;
         if (
-          (pole.type === "select" || pole.type === "status") &&
-          domyslna !== undefined &&
-          (pole.config.options ?? []).some((o) => o.id === domyslna)
+          (field.type === "select" || field.type === "status") &&
+          defaultOption !== undefined &&
+          (field.config.options ?? []).some((o) => o.id === defaultOption)
         ) {
-          v = domyslna;
+          v = defaultOption;
         }
-        if (pole.type === "checkbox" && pole.config.default_checked === true) v = true;
+        if (field.type === "checkbox" && field.config.default_checked === true) v = true;
       }
-      if (pole.isTitle && v === null) v = pole.config.empty_label ?? BEZ_TYTULU;
-      if (v !== null) wartosci[pole.id] = v;
+      if (field.isTitle && v === null) v = field.config.empty_label ?? UNTITLED;
+      if (v !== null) cells[field.id] = v;
     }
-    doWstawienia.push({ block_id: blockId, user_id: user.id, values: wartosci as Json, position: pierwsza + r });
+    toInsert.push({ block_id: blockId, user_id: user.id, values: cells as Json, position: firstPosition + r });
   }
-  for (let od = 0; od < doWstawienia.length; od += 500) {
+  for (let offset = 0; offset < toInsert.length; offset += 500) {
     const { data, error } = await supabase
       .from("page_rows")
-      .insert(doWstawienia.slice(od, od + 500))
+      .insert(toInsert.slice(offset, offset + 500))
       .select("id");
     if (error || !data) {
-      await wycofaj();
-      return { ok: false, message: BLAD_ZAPISU };
+      await rollBack();
+      return { ok: false, message: SAVE_ERROR };
     }
-    for (const w of data) wstawioneIds.push(w.id);
+    for (const row of data) insertedIds.push(row.id);
   }
-  return { ok: true, fieldIds: noweIds, count: doWstawienia.length };
+  return { ok: true, fieldIds: newIds, count: toInsert.length };
 }
 
-// ---------- Ustawienia tabeli ----------
 
-// Widoki i szerokości kolumn bazy; pozostałe klucze content.settings (dawne stopki i karty) zostają
-export async function saveTableSettings(blockId: string, settings: StoredSettings): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
+// Other keys of content.settings (old footers and cards) stay
+export async function saveTableSettings(blockId: string, settings: StoredSettings): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
   const idOk = idSchema.safeParse(blockId);
-  const nowe = storedSettingsSchema.safeParse(settings);
-  if (!idOk.success) return { ok: false, message: BLAD_ZAPISU };
-  if (!nowe.success) return { ok: false, message: nowe.error.issues[0].message };
+  const parsed = storedSettingsSchema.safeParse(settings);
+  if (!idOk.success) return { ok: false, message: SAVE_ERROR };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const { data: blok, error: bladOdczytu } = await supabase.from("page_blocks").select("type, content").eq("id", blockId).eq("user_id", user.id).maybeSingle();
-  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-  if (blok?.type !== "table") return { ok: false, message: BRAK_BLOKU };
-  const tresc = (blok.content ?? {}) as Record<string, unknown>;
+  const { data: block, error: readError } = await supabase.from("page_blocks").select("type, content").eq("id", blockId).eq("user_id", user.id).maybeSingle();
+  if (readError) return { ok: false, message: SAVE_ERROR };
+  if (block?.type !== "table") return { ok: false, message: BLOCK_NOT_FOUND };
+  const content = (block.content ?? {}) as Record<string, unknown>;
   const { error } = await supabase
     .from("page_blocks")
-    .update({ content: { ...tresc, settings: { ...((tresc.settings ?? {}) as object), ...nowe.data } } as Json })
+    .update({ content: { ...content, settings: { ...((content.settings ?? {}) as object), ...parsed.data } } as Json })
     .eq("id", blockId)
     .eq("user_id", user.id);
-  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+  return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }
 
-// ---------- Bazy danych w Stronach (database-store) ----------
 
-type Klient = Awaited<ReturnType<typeof createClient>>;
+type Client = Awaited<ReturnType<typeof createClient>>;
 
-async function zalogowany() {
+async function signedIn() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -893,7 +887,7 @@ async function zalogowany() {
   return { supabase, user };
 }
 
-async function polaBloku(supabase: Klient, blockId: string): Promise<PageField[] | null> {
+async function blockFields(supabase: Client, blockId: string): Promise<PageField[] | null> {
   const { data, error } = await supabase
     .from("page_fields")
     .select("id, name, type, config, position, is_title")
@@ -903,309 +897,310 @@ async function polaBloku(supabase: Klient, blockId: string): Promise<PageField[]
   return data.map((p) => ({ id: p.id, name: p.name, type: p.type as FieldType, config: p.config as FieldConfig, position: p.position, isTitle: p.is_title }));
 }
 
-// Wartości wszystkich wierszy bloku, także z Kosza: zmiana i usunięcie kolumny czyszczą i je
-async function wartosciBloku(supabase: Klient, blockId: string): Promise<{ id: string; values: Record<string, unknown> }[] | null> {
-  const wszystkie: { id: string; values: Record<string, unknown> }[] = [];
-  for (let od = 0; ; od += 1000) {
+// Values of every row of the block, also from the trash: changing or deleting a column clears those too
+async function blockValues(supabase: Client, blockId: string): Promise<{ id: string; values: Record<string, unknown> }[] | null> {
+  const all: { id: string; values: Record<string, unknown> }[] = [];
+  for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase
       .from("page_rows")
       .select("id, values")
       .eq("block_id", blockId)
       .order("id", { ascending: true })
-      .range(od, od + 999);
+      .range(offset, offset + 999);
     if (error || !data) return null;
-    wszystkie.push(...data.map((w) => ({ id: w.id, values: (w.values ?? {}) as Record<string, unknown> })));
-    if (data.length < 1000) return wszystkie;
+    all.push(...data.map((row) => ({ id: row.id, values: (row.values ?? {}) as Record<string, unknown> })));
+    if (data.length < 1000) return all;
   }
 }
 
-// Wartości do zapisu po normalizeValue; null = kolumna albo opcja już nie istnieje albo wartość nie pasuje
-function sprawdzoneWartosci(pola: PageField[], values: Record<string, unknown>): Record<string, CellValue> | null {
-  const wynik: Record<string, CellValue> = {};
-  for (const [id, surowa] of Object.entries(values)) {
-    const pole = pola.find((p) => p.id === id);
-    if (!pole || pole.type === "secret") return null;
-    const v = normalizeValue(pole, surowa);
-    const pusta = surowa === null || surowa === undefined || surowa === "";
-    if (v === null && !pusta) return null;
-    wynik[id] = v;
+// null = the column or option no longer exists, or the value does not fit
+function checkValues(fields: PageField[], values: Record<string, unknown>): Record<string, CellValue> | null {
+  const checkedRow: Record<string, CellValue> = {};
+  for (const [id, raw] of Object.entries(values)) {
+    const field = fields.find((p) => p.id === id);
+    if (!field || field.type === "secret") return null;
+    const v = normalizeValue(field, raw);
+    const empty = raw === null || raw === undefined || raw === "";
+    if (v === null && !empty) return null;
+    checkedRow[id] = v;
   }
-  return wynik;
+  return checkedRow;
 }
 
-// Nazwy stron w kolejności adresów (blok Link); gdy się nie uda, nazwą jest domena bez końcówki
-export async function fetchLinkTitles(urls: string[]): Promise<{ ok: true; titles: string[] } | Blad> {
-  await zalogowany();
-  const lista = linksSchema.safeParse(urls);
-  if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
-  return { ok: true, titles: await linkTitles(lista.data) };
+// Page names in the order of the addresses (Link block); on failure the name is the domain without its suffix
+export async function fetchLinkTitles(urls: string[]): Promise<{ ok: true; titles: string[] } | Failure> {
+  await signedIn();
+  const parsedUrls = linksSchema.safeParse(urls);
+  if (!parsedUrls.success) return { ok: false, message: parsedUrls.error.issues[0].message };
+  return { ok: true, titles: await linkTitles(parsedUrls.data) };
 }
 
-// Komórki wielu wierszy naraz ({id wiersza: {id pola: wartość | null}}); pozostałe komórki zostają
-export async function setRowValues(blockId: string, values: Record<string, Record<string, unknown>>): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
+// Cells of many rows at once ({row id: {field id: value | null}}); the other cells stay
+export async function setRowValues(blockId: string, values: Record<string, Record<string, unknown>>): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
   const id = idSchema.safeParse(blockId);
-  const dane = z.record(idSchema, rowValuesSchema).safeParse(values);
-  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
-  const wiersze = Object.entries(dane.data);
-  if (wiersze.length > 500) return { ok: false, message: ZA_DUZO_WIERSZY };
+  const parsed = z.record(idSchema, rowValuesSchema).safeParse(values);
+  if (!id.success || !parsed.success) return { ok: false, message: SAVE_ERROR };
+  const entries = Object.entries(parsed.data);
+  if (entries.length > 500) return { ok: false, message: TOO_MANY_ROWS };
 
-  const pola = await polaBloku(supabase, id.data);
-  if (!pola) return { ok: false, message: BLAD_ZAPISU };
-  const zapis: Record<string, Record<string, CellValue>> = {};
-  for (const [rowId, v] of wiersze) {
-    const sprawdzone = sprawdzoneWartosci(pola, v);
-    if (!sprawdzone) return NIEAKTUALNE;
-    zapis[rowId] = sprawdzone;
+  const fields = await blockFields(supabase, id.data);
+  if (!fields) return { ok: false, message: SAVE_ERROR };
+  const checkedValues: Record<string, Record<string, CellValue>> = {};
+  for (const [rowId, v] of entries) {
+    const checked = checkValues(fields, v);
+    if (!checked) return STALE;
+    checkedValues[rowId] = checked;
   }
-  const { error } = await supabase.rpc("set_row_values", { p_block_id: id.data, p_values: zapis as Json });
-  if (error?.message === "row_missing") return BEZ_WIERSZA;
-  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+  const { error } = await supabase.rpc("set_row_values", { p_block_id: id.data, p_values: checkedValues as Json });
+  if (error?.message === "row_missing") return MISSING_ROW;
+  return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }
 
-// Nowa opcja Wyboru albo Statusu, wybrana od razu w podanych wierszach. Baza dopisuje ją do opcji, które ma teraz;
-// `option` w wyniku to opcja wybrana, czyli istniejąca, gdy nazwa już była.
-export async function addOption(fieldId: string, option: FieldOption, rowIds: string[]): Promise<{ ok: true; option: FieldOption } | Blad> {
-  const { supabase } = await zalogowany();
-  const dane = z.object({ fieldId: idSchema, option: columnOptionSchema, rowIds: z.array(idSchema).max(500) }).safeParse({ fieldId, option, rowIds });
-  if (!dane.success) return { ok: false, message: BLAD_ZAPISU };
-  const d = dane.data;
+// A new select or Status option, chosen at once in the given rows. The database appends it to the options it has now;
+// `option` in the result is the one chosen, so an existing one when the name was already there.
+export async function addOption(fieldId: string, option: FieldOption, rowIds: string[]): Promise<{ ok: true; option: FieldOption } | Failure> {
+  const { supabase } = await signedIn();
+  const parsed = z.object({ fieldId: idSchema, option: columnOptionSchema, rowIds: z.array(idSchema).max(500) }).safeParse({ fieldId, option, rowIds });
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const d = parsed.data;
   const { data, error } = await supabase.rpc("add_field_option", { p_field_id: d.fieldId, p_option: d.option, p_row_ids: d.rowIds });
-  if (error?.message === "options_limit") return { ok: false, message: ZA_DUZO_OPCJI, code: "stale" };
-  if (error?.message === "field_changed") return NIEAKTUALNE;
-  if (error?.message === "row_missing") return BEZ_WIERSZA;
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error?.message === "options_limit") return { ok: false, message: TOO_MANY_OPTIONS, code: "stale" };
+  if (error?.message === "field_changed") return STALE;
+  if (error?.message === "row_missing") return MISSING_ROW;
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
   return { ok: true, option: data as unknown as FieldOption };
 }
 
-// Nowy wiersz albo podwiersz na końcu, z id z przeglądarki
-export async function insertRow(blockId: string, row: { id: string; parentId: string | null; values: Record<string, unknown> }): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
+// The id comes from the browser
+export async function insertRow(blockId: string, row: { id: string; parentId: string | null; values: Record<string, unknown> }): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
   const id = idSchema.safeParse(blockId);
-  const dane = newRowSchema.safeParse(row);
-  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
-  const pola = await polaBloku(supabase, id.data);
-  if (!pola) return { ok: false, message: BLAD_ZAPISU };
-  const values = sprawdzoneWartosci(pola, dane.data.values);
-  if (!values) return NIEAKTUALNE;
-  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: [{ id: dane.data.id, parent_id: dane.data.parentId, values }] as Json });
-  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+  const parsed = newRowSchema.safeParse(row);
+  if (!id.success || !parsed.success) return { ok: false, message: SAVE_ERROR };
+  const fields = await blockFields(supabase, id.data);
+  if (!fields) return { ok: false, message: SAVE_ERROR };
+  const values = checkValues(fields, parsed.data.values);
+  if (!values) return STALE;
+  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: [{ id: parsed.data.id, parent_id: parsed.data.parentId, values }] as Json });
+  return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }
 
-// Kopie wierszy razem z treścią i bazami z niej; wartości bierze z bazy, a nową nazwę (title) z przeglądarki.
-// `bodies`: treść tych kopii, w których bazy dostały nowe id.
+// Copies of rows with their body and its databases; values come from the database, and the new name (title) from the
+// browser. `bodies`: bodies of the copies whose databases got new ids.
 export async function copyRows(
   blockId: string,
   copies: { from: string; id: string; parentId: string | null; position: number; title?: string }[],
-): Promise<{ ok: true; bodies: Record<string, DocBlock[]> } | Blad> {
-  const { supabase } = await zalogowany();
+): Promise<{ ok: true; bodies: Record<string, DocBlock[]> } | Failure> {
+  const { supabase } = await signedIn();
   const id = idSchema.safeParse(blockId);
-  const dane = rowCopiesSchema.safeParse(copies);
-  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
-  const tytul = (await polaBloku(supabase, id.data))?.find((p) => p.isTitle);
-  if (!tytul) return { ok: false, message: BLAD_ZAPISU };
+  const parsed = rowCopiesSchema.safeParse(copies);
+  if (!id.success || !parsed.success) return { ok: false, message: SAVE_ERROR };
+  const titleColumn = (await blockFields(supabase, id.data))?.find((p) => p.isTitle);
+  if (!titleColumn) return { ok: false, message: SAVE_ERROR };
 
-  // Po 200, bo lista id idzie w adresie zapytania
-  const zrodla = new Map<string, { values: Json; body: Json; icon: string }>();
-  for (let od = 0; od < dane.data.length; od += 200) {
+  // In batches of 200, because the id list goes into the request address
+  const sources = new Map<string, { values: Json; body: Json; icon: string }>();
+  for (let offset = 0; offset < parsed.data.length; offset += 200) {
     const { data, error } = await supabase
       .from("page_rows")
       .select("id, values, body, icon")
       .eq("block_id", id.data)
       .is("deleted_at", null)
-      .in("id", dane.data.slice(od, od + 200).map((k) => k.from));
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    for (const w of data ?? []) zrodla.set(w.id, w);
+      .in("id", parsed.data.slice(offset, offset + 200).map((copy) => copy.from));
+    if (error) return { ok: false, message: SAVE_ERROR };
+    for (const row of data ?? []) sources.set(row.id, row);
   }
-  if (dane.data.some((k) => !zrodla.has(k.from))) return BEZ_WIERSZA;
-  // Baza z Kosza albo usunięta na zawsze nie ma kopii: jej blok zostaje w treści tak jak w oryginale
-  const wTresci = [...zrodla.values()].flatMap((w) => [...docRefs(rowDoc(w.body))]);
-  const { data: zywe, error: bladBaz } = wTresci.length ? await supabase.from("page_blocks").select("id").in("id", wTresci).is("deleted_at", null) : { data: [], error: null };
-  if (bladBaz) return { ok: false, message: BLAD_ZAPISU };
+  if (parsed.data.some((copy) => !sources.has(copy.from))) return MISSING_ROW;
+  // A database in the trash or deleted for good has no copy: its block stays in the body as in the original
+  const inBody = [...sources.values()].flatMap((source) => [...docRefs(rowDoc(source.body))]);
+  const { data: live, error: databasesError } = inBody.length ? await supabase.from("page_blocks").select("id").in("id", inBody).is("deleted_at", null) : { data: [], error: null };
+  if (databasesError) return { ok: false, message: SAVE_ERROR };
   const bodies: Record<string, DocBlock[]> = {};
-  const bazy: { from: string; id: string; rowId: string }[] = [];
-  const wiersze = dane.data.map((k) => {
-    const { values, body: surowa, icon } = zrodla.get(k.from)!;
-    let body: Json = surowa;
-    const doc = structuredClone(rowDoc(surowa));
+  const databases: { from: string; id: string; rowId: string }[] = [];
+  const newRows = parsed.data.map((copy) => {
+    const { values, body: rawBody, icon } = sources.get(copy.from)!;
+    let body: Json = rawBody;
+    const doc = structuredClone(rowDoc(rawBody));
     for (const b of eachBlock(doc)) {
-      if (b.type !== "database" || !zywe?.some((z) => z.id === b.props?.ref)) continue;
+      if (b.type !== "database" || !live?.some((d) => d.id === b.props?.ref)) continue;
       const id = crypto.randomUUID();
-      bazy.push({ from: b.props!.ref as string, id, rowId: k.id });
+      databases.push({ from: b.props!.ref as string, id, rowId: copy.id });
       b.props!.ref = id;
-      bodies[k.id] = doc;
+      bodies[copy.id] = doc;
       body = doc as unknown as Json;
     }
-    return { id: k.id, parent_id: k.parentId, position: k.position, body, icon, values: { ...(values as Record<string, Json>), ...(k.title !== undefined && { [tytul.id]: k.title }) } };
+    return { id: copy.id, parent_id: copy.parentId, position: copy.position, body, icon, values: { ...(values as Record<string, Json>), ...(copy.title !== undefined && { [titleColumn.id]: copy.title }) } };
   });
-  const { data: blok } = bazy.length ? await supabase.from("page_blocks").select("page_id").eq("id", id.data).maybeSingle() : { data: null };
-  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: wiersze as Json });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  for (const b of bazy) {
-    const { error: bladKopii } = await supabase.rpc("clone_page_database", { p_from: b.from, p_id: b.id, p_page_id: blok?.page_id ?? "", p_row_id: b.rowId });
-    if (!bladKopii) continue;
-    // Wszystko albo nic: kopie wierszy znikają razem z bazami, które już powstały
-    await supabase.rpc("purge_page_rows", { p_block_id: id.data, p_ids: wiersze.map((w) => w.id), p_field_ids: [] });
-    return limitResult(bladKopii) ?? { ok: false, message: BLAD_ZAPISU };
+  const { data: block } = databases.length ? await supabase.from("page_blocks").select("page_id").eq("id", id.data).maybeSingle() : { data: null };
+  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: newRows as Json });
+  if (error) return { ok: false, message: SAVE_ERROR };
+  for (const b of databases) {
+    const { error: copyError } = await supabase.rpc("clone_page_database", { p_from: b.from, p_id: b.id, p_page_id: block?.page_id ?? "", p_row_id: b.rowId });
+    if (!copyError) continue;
+    // All or nothing: the copied rows go away with the databases that were already created
+    await supabase.rpc("purge_page_rows", { p_block_id: id.data, p_ids: newRows.map((r) => r.id), p_field_ids: [] });
+    return limitResult(copyError) ?? { ok: false, message: SAVE_ERROR };
   }
   return { ok: true, bodies };
 }
 
-// Do Kosza razem z podwierszami
-export async function deletePageRows(ids: string[]): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
-  const lista = rowIdsSchema.safeParse(ids);
-  if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
-  const { error } = await supabase.rpc("delete_page_rows", { p_ids: lista.data });
-  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+// Children go to the trash too
+export async function deletePageRows(ids: string[]): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
+  const parsedIds = rowIdsSchema.safeParse(ids);
+  if (!parsedIds.success) return { ok: false, message: parsedIds.error.issues[0].message };
+  const { error } = await supabase.rpc("delete_page_rows", { p_ids: parsedIds.data });
+  return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }
 
-// Z Kosza: wiersz nadrzędny wraca z podwierszami usuniętymi razem z nim (r. 16)
-export async function restorePageRows(ids: string[]): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
-  const lista = rowIdsSchema.safeParse(ids);
-  if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
-  const { error } = await supabase.rpc("restore_page_rows", { p_ids: lista.data });
-  return error ? bladPrzywrocenia(error) : { ok: true };
+// A parent returns with the children deleted together with it
+export async function restorePageRows(ids: string[]): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
+  const parsedIds = rowIdsSchema.safeParse(ids);
+  if (!parsedIds.success) return { ok: false, message: parsedIds.error.issues[0].message };
+  const { error } = await supabase.rpc("restore_page_rows", { p_ids: parsedIds.data });
+  return error ? restoreError(error) : { ok: true };
 }
 
-// „Cofnij” dodania, kopii i importu: wiersze i kolumny znikają na zawsze, a istniejące kolumny tracą opcje z importu
-export async function purgePageRows(blockId: string, rowIds: string[], fieldIds: string[] = [], options: Record<string, string[]> = {}): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
-  const dane = z
+// Undo of adding, copying and importing: rows and columns disappear for good, and existing columns lose the options
+// from the import
+export async function purgePageRows(blockId: string, rowIds: string[], fieldIds: string[] = [], options: Record<string, string[]> = {}): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
+  const parsed = z
     .object({ blockId: idSchema, rowIds: z.array(idSchema).max(5000), fieldIds: z.array(idSchema).max(100), options: z.record(idSchema, z.array(z.string().max(64)).max(100)) })
     .safeParse({ blockId, rowIds, fieldIds, options });
-  if (!dane.success) return { ok: false, message: BLAD_ZAPISU };
-  const d = dane.data;
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const d = parsed.data;
   const { error } = await supabase.rpc("purge_page_rows", { p_block_id: d.blockId, p_ids: d.rowIds, p_field_ids: d.fieldIds });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (Object.keys(d.options).length === 0) return { ok: true };
-  for (const p of (await polaBloku(supabase, d.blockId)) ?? []) {
+  for (const p of (await blockFields(supabase, d.blockId)) ?? []) {
     if (!d.options[p.id]) continue;
     const config = { ...p.config, options: p.config.options?.filter((o) => !d.options[p.id].includes(o.id)) };
-    const { error: bladOpcji } = await supabase.from("page_fields").update({ config: config as Json }).eq("id", p.id).eq("user_id", user.id);
-    if (bladOpcji) return { ok: false, message: BLAD_ZAPISU };
+    const { error: optionsError } = await supabase.from("page_fields").update({ config: config as Json }).eq("id", p.id).eq("user_id", user.id);
+    if (optionsError) return { ok: false, message: SAVE_ERROR };
   }
   return { ok: true };
 }
 
-// Treść wiersza z wersją; zapis ze starą wersją wraca z kodem conflict. removed / restored: bazy i podstrony, które zniknęły
-// z treści albo do niej wróciły (do Kosza i z Kosza).
-export async function saveRowBody(rowId: string, body: DocBlock[], version: number, removed: string[], restored: string[]): Promise<{ ok: true; version: number } | Blad> {
-  const { supabase } = await zalogowany();
+// A save with an old version returns the code conflict. removed / restored: databases and subpages that left the body
+// or returned to it (to the trash and back).
+export async function saveRowBody(rowId: string, body: DocBlock[], version: number, removed: string[], restored: string[]): Promise<{ ok: true; version: number } | Failure> {
+  const { supabase } = await signedIn();
   const id = idSchema.safeParse(rowId);
-  const tresc = rowBodySchema.safeParse(body);
+  const content = rowBodySchema.safeParse(body);
   const refs = z.tuple([refsSchema, refsSchema]).safeParse([removed, restored]);
-  if (!id.success || !refs.success || !Number.isInteger(version)) return { ok: false, message: BLAD_ZAPISU };
-  if (!tresc.success) return { ok: false, message: tresc.error.issues[0].message };
+  if (!id.success || !refs.success || !Number.isInteger(version)) return { ok: false, message: SAVE_ERROR };
+  if (!content.success) return { ok: false, message: content.error.issues[0].message };
   const { data, error } = await supabase.rpc("save_row_body", {
     p_row_id: id.data,
-    p_body: tresc.data as unknown as Json,
+    p_body: content.data as unknown as Json,
     p_version: version,
     p_removed: refs.data[0],
     p_restored: refs.data[1],
   });
-  if (error?.message === "body_conflict") return { ok: false, message: TRESC_ZMIENIONA, code: "conflict" };
-  if (error?.code === "P0002") return BEZ_WIERSZA;
-  if (error || typeof data !== "number") return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error?.message === "body_conflict") return { ok: false, message: BODY_CHANGED, code: "conflict" };
+  if (error?.code === "P0002") return MISSING_ROW;
+  if (error || typeof data !== "number") return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   return { ok: true, version: data };
 }
 
-// Kolumna sprzed zmiany: wartości (także wierszy z Kosza) i ustawienia tabeli, null = ustawienia się nie zmieniły
+// The column before the change: values (also of trashed rows) and table settings, null = the settings did not change
 export type ColumnUndo = {
   field: Pick<PageField, "id" | "name" | "type" | "config" | "position">;
   values: Record<string, unknown>;
   settings: Record<string, unknown> | null;
 };
-const bezTytulu = ({ id, name, type, config, position }: PageField) => ({ id, name, type, config, position });
+const fieldRecord = ({ id, name, type, config, position }: PageField) => ({ id, name, type, config, position });
 
-// Nowa kolumna; Status od razu ma pierwszą opcję we wszystkich wierszach (r. 14)
-export async function addColumn(blockId: string, fieldId: string, draft: ColumnDraft, position: number): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
+// A Status column sets its first option in every row at once
+export async function addColumn(blockId: string, fieldId: string, draft: ColumnDraft, position: number): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
   const ids = z.object({ blockId: idSchema, fieldId: idSchema, position: z.number().int().min(0).max(100_000) }).safeParse({ blockId, fieldId, position });
   const d = columnDraftSchema.safeParse(draft);
-  if (!ids.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!ids.success) return { ok: false, message: SAVE_ERROR };
   if (!d.success) return { ok: false, message: d.error.issues[0].message };
-  const pole = fieldFromDraft(d.data, fieldId, position);
+  const field = fieldFromDraft(d.data, fieldId, position);
   const values: Record<string, CellValue> = {};
-  const pierwsza = pole.type === "status" ? pole.config.options?.[0]?.id : undefined;
-  if (pierwsza) {
-    const wiersze = await wartosciBloku(supabase, blockId);
-    if (!wiersze) return { ok: false, message: BLAD_ZAPISU };
-    for (const w of wiersze) values[w.id] = pierwsza;
+  const firstOption = field.type === "status" ? field.config.options?.[0]?.id : undefined;
+  if (firstOption) {
+    const rows = await blockValues(supabase, blockId);
+    if (!rows) return { ok: false, message: SAVE_ERROR };
+    for (const row of rows) values[row.id] = firstOption;
   }
-  const { error } = await supabase.rpc("restore_field", { p_block_id: blockId, p_field: bezTytulu(pole) as Json, p_values: values as Json, p_settings: null });
-  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+  const { error } = await supabase.rpc("restore_field", { p_block_id: blockId, p_field: fieldRecord(field) as Json, p_values: values as Json, p_settings: null });
+  return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }
 
-async function stanKolumny(supabase: Klient, blockId: string, fieldId: string) {
-  if (!idSchema.safeParse(blockId).success || !idSchema.safeParse(fieldId).success) return { ok: false as const, message: BLAD_ZAPISU };
-  const [pola, wiersze, { data: blok }] = await Promise.all([
-    polaBloku(supabase, blockId),
-    wartosciBloku(supabase, blockId),
+async function columnState(supabase: Client, blockId: string, fieldId: string) {
+  if (!idSchema.safeParse(blockId).success || !idSchema.safeParse(fieldId).success) return { ok: false as const, message: SAVE_ERROR };
+  const [fields, rows, { data: block }] = await Promise.all([
+    blockFields(supabase, blockId),
+    blockValues(supabase, blockId),
     supabase.from("page_blocks").select("content").eq("id", blockId).maybeSingle(),
   ]);
-  if (!pola || !wiersze || !blok) return { ok: false as const, message: BLAD_ZAPISU };
-  const pole = pola.find((p) => p.id === fieldId);
-  if (!pole) return { ok: false as const, message: "Tej kolumny już nie ma. Odśwież stronę.", code: "stale" as const };
-  if (pole.type === "secret") return { ok: false as const, message: SEKRET_TYP };
-  const ustawienia = ((blok.content as Record<string, unknown> | null)?.settings ?? {}) as Record<string, unknown>;
-  return { ok: true as const, pole, pola, wiersze, ustawienia };
+  if (!fields || !rows || !block) return { ok: false as const, message: SAVE_ERROR };
+  const field = fields.find((p) => p.id === fieldId);
+  if (!field) return { ok: false as const, message: "Tej kolumny już nie ma. Odśwież stronę.", code: "stale" as const };
+  if (field.type === "secret") return { ok: false as const, message: SECRET_TYPE };
+  const settings = ((block.content as Record<string, unknown> | null)?.settings ?? {}) as Record<string, unknown>;
+  return { ok: true as const, field, fields, rows, settings };
 }
 
-// Zmiana kolumny: nazwa, typ, ustawienia i wartości w jednym poleceniu bazy (r. 10)
-export async function saveColumn(blockId: string, fieldId: string, draft: ColumnDraft): Promise<{ ok: true; undo: ColumnUndo } | Blad> {
-  const { supabase } = await zalogowany();
+// The name, type, settings and values change in one database command
+export async function saveColumn(blockId: string, fieldId: string, draft: ColumnDraft): Promise<{ ok: true; undo: ColumnUndo } | Failure> {
+  const { supabase } = await signedIn();
   const d = columnDraftSchema.safeParse(draft);
   if (!d.success) return { ok: false, message: d.error.issues[0].message };
-  const stan = await stanKolumny(supabase, blockId, fieldId);
-  if (!stan.ok) return stan;
-  // Opcja dodana w innej karcie po otwarciu okienka zniknęłaby razem z wartościami
+  const state = await columnState(supabase, blockId, fieldId);
+  if (!state.ok) return state;
+  // An option added in another tab after the popover opened would disappear together with its values
   const { known, options } = d.data;
-  if (known && stan.pole.config.options?.some((o) => !known.includes(o.id) && !options.some((x) => x.id === o.id))) return NIEAKTUALNE;
+  if (known && state.field.config.options?.some((o) => !known.includes(o.id) && !options.some((x) => x.id === o.id))) return STALE;
 
-  const plan = planColumnChange(stan.pole, d.data, stan.wiersze);
-  const przed = readSettings(stan.ustawienia, stan.pola);
-  const poZmianie = settingsAfterChange(przed, stan.pole, plan.field);
+  const plan = planColumnChange(state.field, d.data, state.rows);
+  const before = readSettings(state.settings, state.fields);
+  const changedSettings = settingsAfterChange(before, state.field, plan.field);
   const { error } = await supabase.rpc("restore_field", {
     p_block_id: blockId,
-    p_field: bezTytulu(plan.field) as Json,
+    p_field: fieldRecord(plan.field) as Json,
     p_values: plan.values as Json,
-    p_settings: poZmianie && ({ ...stan.ustawienia, ...storedSettings(poZmianie) } as unknown as Json),
+    p_settings: changedSettings && ({ ...state.settings, ...storedSettings(changedSettings) } as unknown as Json),
   });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  const zmienione = stan.wiersze.filter((w) => w.id in plan.values);
+  if (error) return { ok: false, message: SAVE_ERROR };
+  const changed = state.rows.filter((row) => row.id in plan.values);
   return {
     ok: true,
-    undo: { field: bezTytulu(stan.pole), values: Object.fromEntries(zmienione.map((w) => [w.id, w.values[fieldId] ?? null])), settings: poZmianie && stan.ustawienia },
+    undo: { field: fieldRecord(state.field), values: Object.fromEntries(changed.map((row) => [row.id, row.values[fieldId] ?? null])), settings: changedSettings && state.settings },
   };
 }
 
-// Usunięcie kolumny; w undo są wartości wszystkich wierszy, także z Kosza
-export async function deleteColumn(blockId: string, fieldId: string): Promise<{ ok: true; undo: ColumnUndo } | Blad> {
-  const { supabase } = await zalogowany();
-  const stan = await stanKolumny(supabase, blockId, fieldId);
-  if (!stan.ok) return stan;
-  if (stan.pole.isTitle) return { ok: false, message: "Kolumny z nazwą wiersza nie da się usunąć." };
+// undo holds the values of every row, also from the trash
+export async function deleteColumn(blockId: string, fieldId: string): Promise<{ ok: true; undo: ColumnUndo } | Failure> {
+  const { supabase } = await signedIn();
+  const state = await columnState(supabase, blockId, fieldId);
+  if (!state.ok) return state;
+  if (state.field.isTitle) return { ok: false, message: "Kolumny z nazwą wiersza nie da się usunąć." };
   const { error } = await supabase.rpc("delete_field", { p_field_id: fieldId });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  const pelne = stan.wiersze.filter((w) => fieldId in w.values);
-  return { ok: true, undo: { field: bezTytulu(stan.pole), values: Object.fromEntries(pelne.map((w) => [w.id, w.values[fieldId]])), settings: stan.ustawienia } };
+  if (error) return { ok: false, message: SAVE_ERROR };
+  const filled = state.rows.filter((row) => fieldId in row.values);
+  return { ok: true, undo: { field: fieldRecord(state.field), values: Object.fromEntries(filled.map((row) => [row.id, row.values[fieldId]])), settings: state.settings } };
 }
 
-// „Cofnij” zmiany albo usunięcia kolumny.
-// shortcut: wartości kolumny wracają przez przeglądarkę, więc kolumna z ponad 4 MB tekstu się nie cofnie (limit akcji); wtedy trzymać je w bazie
-export async function restoreColumn(blockId: string, undo: ColumnUndo): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
+// Undo of changing or deleting a column. shortcut: the column values travel through the browser, so a column with over
+// 4 MB of text cannot be undone (action limit); keep them in the database when that happens
+export async function restoreColumn(blockId: string, undo: ColumnUndo): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
   const id = idSchema.safeParse(blockId);
-  const dane = columnUndoSchema.safeParse(undo);
-  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
-  const { field, values, settings } = dane.data;
+  const parsed = columnUndoSchema.safeParse(undo);
+  if (!id.success || !parsed.success) return { ok: false, message: SAVE_ERROR };
+  const { field, values, settings } = parsed.data;
   const { error } = await supabase.rpc("restore_field", { p_block_id: id.data, p_field: field as Json, p_values: values, p_settings: settings as Json | null });
-  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+  return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }
 
-// Import CSV z gotowego planu (importPlan): nowe kolumny, nowe opcje, wiersze. Przy błędzie sprząta po sobie.
+// CSV import from a ready plan (importPlan): new columns, new options, rows. Cleans up after itself on an error.
 export async function importRows(
   blockId: string,
   input: {
@@ -1214,44 +1209,44 @@ export async function importRows(
     columns: string[];
     rows: { id: string; parentId: string | null; position: number; cells: unknown[] }[];
   },
-): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
+): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
   const id = idSchema.safeParse(blockId);
-  const dane = importSchema.safeParse(input);
-  if (!id.success) return { ok: false, message: BLAD_ZAPISU };
-  if (!dane.success) return { ok: false, message: dane.error.issues[0].message };
-  const { fields, options, columns, rows } = dane.data;
+  const parsed = importSchema.safeParse(input);
+  if (!id.success) return { ok: false, message: SAVE_ERROR };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { fields, options, columns, rows } = parsed.data;
 
-  const [obecne, { data: zapisane, error: bladWierszy }] = await Promise.all([
-    polaBloku(supabase, id.data),
+  const [current, { data: saved, error: rowsError }] = await Promise.all([
+    blockFields(supabase, id.data),
     supabase.from("page_rows").select("id").eq("block_id", id.data).eq("id", rows[0].id),
   ]);
-  if (!obecne || bladWierszy) return { ok: false, message: BLAD_ZAPISU };
-  // Ponowienie po zerwanej odpowiedzi: wiersze wchodzą na końcu i wszystkie naraz, więc pierwszy znaczy, że jest już cały import
-  if (zapisane?.some((w) => w.id === rows[0].id)) return { ok: true };
-  for (const p of obecne) options[p.id] &&= options[p.id].filter((o) => !p.config.options?.some((x) => x.id === o.id));
-  const pola: PageField[] = [
-    ...obecne.map((p) => (options[p.id] ? { ...p, config: { ...p.config, options: [...(p.config.options ?? []), ...options[p.id]].slice(0, 100) } } : p)),
-    ...fields.filter((f) => !obecne.some((p) => p.id === f.id)).map((f) => ({ ...f, isTitle: false })),
+  if (!current || rowsError) return { ok: false, message: SAVE_ERROR };
+  // Retry after a lost response: the rows go in last and all at once, so the first one means the whole import is there
+  if (saved?.some((row) => row.id === rows[0].id)) return { ok: true };
+  for (const p of current) options[p.id] &&= options[p.id].filter((o) => !p.config.options?.some((x) => x.id === o.id));
+  const allFields: PageField[] = [
+    ...current.map((p) => (options[p.id] ? { ...p, config: { ...p.config, options: [...(p.config.options ?? []), ...options[p.id]].slice(0, 100) } } : p)),
+    ...fields.filter((f) => !current.some((p) => p.id === f.id)).map((f) => ({ ...f, isTitle: false })),
   ];
-  const kolumny = columns.flatMap((c) => pola.find((p) => p.id === c && p.type !== "secret") ?? []);
-  if (kolumny.length !== columns.length) return NIEAKTUALNE;
-  const tytul = obecne.find((p) => p.isTitle);
-  const wiersze = rows.map((r) => {
+  const orderedFields = columns.flatMap((c) => allFields.find((p) => p.id === c && p.type !== "secret") ?? []);
+  if (orderedFields.length !== columns.length) return STALE;
+  const titleColumn = current.find((p) => p.isTitle);
+  const records = rows.map((r) => {
     const values: Record<string, CellValue> = {};
-    kolumny.forEach((p, i) => {
+    orderedFields.forEach((p, i) => {
       const v = normalizeValue(p, r.cells[i]);
       if (v !== null) values[p.id] = v;
     });
-    if (tytul) values[tytul.id] ??= tytul.config.empty_label ?? BEZ_TYTULU;
+    if (titleColumn) values[titleColumn.id] ??= titleColumn.config.empty_label ?? UNTITLED;
     return { id: r.id, parent_id: r.parentId, position: r.position, values };
   });
 
-  const doZmiany = obecne.filter((p) => options[p.id]);
-  const wycofaj = async (): Promise<Blad> => {
+  const toChange = current.filter((p) => options[p.id]);
+  const rollBack = async (): Promise<Failure> => {
     if (fields.length) await supabase.rpc("purge_page_rows", { p_block_id: id.data, p_ids: [], p_field_ids: fields.map((f) => f.id) });
-    for (const p of doZmiany) await supabase.from("page_fields").update({ config: p.config as Json }).eq("id", p.id).eq("user_id", user.id);
-    return { ok: false, message: BLAD_ZAPISU };
+    for (const p of toChange) await supabase.from("page_fields").update({ config: p.config as Json }).eq("id", p.id).eq("user_id", user.id);
+    return { ok: false, message: SAVE_ERROR };
   };
   if (fields.length) {
     const { error } = await supabase
@@ -1260,48 +1255,46 @@ export async function importRows(
         fields.map((f) => ({ id: f.id, block_id: id.data, user_id: user.id, name: f.name, type: f.type, config: f.config as Json, position: f.position, is_title: false })),
         { onConflict: "id", ignoreDuplicates: true },
       );
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) return { ok: false, message: SAVE_ERROR };
   }
-  for (const p of doZmiany) {
-    const config = pola.find((x) => x.id === p.id)!.config;
+  for (const p of toChange) {
+    const config = allFields.find((x) => x.id === p.id)!.config;
     const { error } = await supabase.from("page_fields").update({ config: config as Json }).eq("id", p.id).eq("user_id", user.id);
-    if (error) return wycofaj();
+    if (error) return rollBack();
   }
-  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: wiersze as Json });
-  return error ? wycofaj() : { ok: true };
+  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: records as Json });
+  return error ? rollBack() : { ok: true };
 }
 
-// ---------- Kosz ----------
 
 export type TrashData = {
-  // subpages: podstrony usunięte razem ze stroną (bez osobnych wpisów)
+  // subpages: deleted together with the page (no entries of their own)
   pages: { id: string; title: string; subpages: number; deletedAt: string }[];
   databases: { id: string; title: string; pageTitle: string; rows: number; deletedAt: string }[];
-  // children: podwiersze usunięte razem z wierszem (bez osobnych wpisów)
-  // module: wiersz modułu (hasło, subskrypcja) zamiast zwykłej bazy danych
+  // children: deleted together with the row (no entries of their own); module: a module row (password, subscription)
+  // instead of a regular database
   rows: { id: string; title: string; pageTitle: string; children: number; module?: string | null; deletedAt: string }[];
   learn: { kind: "book" | "course"; id: string; title: string; detail: string; deletedAt: string }[];
-  // inside: wpisy, które znikną razem z pozycją
+  // inside: entries that will go away with this one
   projects: { kind: "project" | "task"; id: string; title: string; detail: string; inside?: number; deletedAt: string }[];
   travel: { kind: "trip" | "point" | "booking"; id: string; title: string; detail: string; inside?: number; deletedAt: string }[];
   food: { kind: "recipe" | "product"; id: string; title: string; detail: string; deletedAt: string }[];
   habits: { id: string; title: string; inside: number; deletedAt: string }[];
-  // start „RRRR-MM-DDTGG:MM:SS”; series: blok cykliczny
+  // start "YYYY-MM-DDTHH:MM:SS"; series: a recurring block
   blocks: { id: string; title: string; category: string; inside: number; start: string; durationMin: number; series: boolean; deletedAt: string }[];
-  // amount ze znakiem, w złotych; category: kategoria wydatku albo rodzaj
+  // amount is signed, in zloty; category: the expense category or the kind
   transactions: { id: string; title: string; amount: number; category: string; deletedAt: string }[];
 };
 
-// Usunięte strony, usunięte wiersze z żywych tabel żywych stron, książki, kursy, projekty i zadania żywych projektów,
-// wyjazdy, punkty planu i rezerwacje (także z usuniętego wyjazdu), przepisy i produkty, od najnowszych. Bez dawnych stron Książek i Projektów i ich wierszy: to samo jest w nowych modułach.
-export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
+// Newest first. Without the old Books and Projects pages and their rows: the new modules have the same data.
+export async function loadTrash(): Promise<({ ok: true } & TrashData) | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [stronyRes, bazyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes, przepisyRes, produktyRes, wyjazdyRes, punktyRes, rezerwacjeRes, migawkiRes, transakcjeRes] = await Promise.all([
+  const [pagesRes, databasesRes, rowsRes, booksRes, coursesRes, projectsRes, tasksRes, recipesRes, productsRes, tripsRes, pointsRes, bookingsRes, snapshotsRes, transactionsRes] = await Promise.all([
     supabase
       .from("pages")
       .select("id, title, deleted_at, template_key, parent_id, row_id")
@@ -1331,7 +1324,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(500),
-    // Zadania usuniętego projektu wracają razem z nim, a usunięte osobno pokażą się po jego przywróceniu
+    // Tasks of a deleted project return with it, and ones deleted on their own show up after it is restored
     supabase
       .from("project_tasks")
       .select("id, title, deleted_at, projects!inner(title)")
@@ -1375,14 +1368,14 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(500),
-    // Nawyki i bloki leżą w Koszu jako migawka (trash_items); z bloku potrzebny jest tylko termin
+    // Habits and blocks sit in the trash as a snapshot (trash_items); a block needs only its time
     supabase
       .from("trash_items")
       .select("id, kind, title, detail, inside, deleted_at, start:payload->block->>start_local, duration:payload->block->>duration_min, recurrence:payload->block->recurrence")
       .eq("user_id", user.id)
       .order("deleted_at", { ascending: false })
       .limit(500),
-    // Bez odnowień (usuniętego nie wolno skasować, bo synchronizacja zapisałaby je od nowa)
+    // Without renewals (a deleted one must not be erased, because the sync would save it again)
     supabase
       .from("money_transactions")
       .select("id, kind, description, amount, deleted_at, money_categories(name), trips(deleted_at), trip_bookings(deleted_at)")
@@ -1392,61 +1385,61 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .order("deleted_at", { ascending: false })
       .limit(500),
   ]);
-  if (stronyRes.error || bazyRes.error || wierszeRes.error || ksiazkiRes.error || kursyRes.error) return { ok: false, message: BLAD_ZAPISU };
-  // Błąd pozostałych modułów chowa tylko ich pozycje
-  for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Kosz: nie udało się wczytać Projektów", w.error);
-  for (const w of [przepisyRes, produktyRes]) if (w.error) console.error("Kosz: nie udało się wczytać Odżywiania", w.error);
-  for (const w of [wyjazdyRes, punktyRes, rezerwacjeRes]) if (w.error) console.error("Kosz: nie udało się wczytać Podróży", w.error);
-  if (migawkiRes.error) console.error("Kosz: nie udało się wczytać nawyków i bloków", migawkiRes.error);
-  if (transakcjeRes.error) console.error("Kosz: nie udało się wczytać transakcji", transakcjeRes.error);
-  const migawki = (migawkiRes.data ?? []) as unknown as {
+  if (pagesRes.error || databasesRes.error || rowsRes.error || booksRes.error || coursesRes.error) return { ok: false, message: SAVE_ERROR };
+  // An error in the other modules hides only their entries
+  for (const res of [projectsRes, tasksRes]) if (res.error) console.error("Kosz: nie udało się wczytać Projektów", res.error);
+  for (const res of [recipesRes, productsRes]) if (res.error) console.error("Kosz: nie udało się wczytać Odżywiania", res.error);
+  for (const res of [tripsRes, pointsRes, bookingsRes]) if (res.error) console.error("Kosz: nie udało się wczytać Podróży", res.error);
+  if (snapshotsRes.error) console.error("Kosz: nie udało się wczytać nawyków i bloków", snapshotsRes.error);
+  if (transactionsRes.error) console.error("Kosz: nie udało się wczytać transakcji", transactionsRes.error);
+  const snapshots = (snapshotsRes.data ?? []) as unknown as {
     id: string; kind: string; title: string; detail: string; inside: number; deleted_at: string; start: string | null; duration: string | null; recurrence: unknown;
   }[];
 
-  // Podstrona usunięta razem z nadrzędną (ten sam deleted_at) nie ma własnego wpisu, liczy się przy tej na górze
-  const usuniete = (stronyRes.data ?? []).filter((s) => !MOVED_PAGES[s.template_key ?? ""]);
-  // Podstrona z treści usuniętego wiersza wraca razem z nim, więc też nie ma wpisu
-  // To samo z podstroną w wierszu usuniętej bazy: sam wiersz jest wtedy żywy.
-  // shortcut: pierwsze 200 takich podstron, bo id idą w adresie zapytania; reszta dostanie w Koszu własny wpis
-  const wiersze = usuniete.flatMap((s) => s.row_id ?? []).slice(0, 200);
-  const { data: wBazach } = wiersze.length ? await supabase.from("page_rows").select("id, page_blocks!inner(deleted_at)").eq("user_id", user.id).in("id", wiersze) : { data: [] };
-  const zWierszem = (s: (typeof usuniete)[number]) =>
-    wierszeRes.data.some((w) => w.id === s.row_id && w.deleted_at === s.deleted_at) || !!wBazach?.some((w) => w.id === s.row_id && w.page_blocks.deleted_at === s.deleted_at);
-  const podstrony = new Map<string, number>();
-  const glowne = usuniete.filter((s) => {
-    let gora = s;
+  // A subpage deleted with its parent (the same deleted_at) has no entry of its own and is counted at the top one
+  const deleted = (pagesRes.data ?? []).filter((s) => !MOVED_PAGES[s.template_key ?? ""]);
+  // A subpage from the body of a deleted row returns with that row, so it has no entry either. The same goes for a
+  // subpage in a row of a deleted database: the row itself is live then. shortcut: the first 200 such subpages, because
+  // the ids go into the request address; the rest get their own entry in the trash
+  const rowIds = deleted.flatMap((s) => s.row_id ?? []).slice(0, 200);
+  const { data: parentRows } = rowIds.length ? await supabase.from("page_rows").select("id, page_blocks!inner(deleted_at)").eq("user_id", user.id).in("id", rowIds) : { data: [] };
+  const returnsWithRow = (s: (typeof deleted)[number]) =>
+    rowsRes.data.some((w) => w.id === s.row_id && w.deleted_at === s.deleted_at) || !!parentRows?.some((w) => w.id === s.row_id && w.page_blocks.deleted_at === s.deleted_at);
+  const subpageCounts = new Map<string, number>();
+  const topLevel = deleted.filter((s) => {
+    let top = s;
     for (;;) {
-      const nad = usuniete.find((n) => n.id === gora.parent_id && n.deleted_at === s.deleted_at);
-      if (!nad) break;
-      gora = nad;
+      const parent = deleted.find((n) => n.id === top.parent_id && n.deleted_at === s.deleted_at);
+      if (!parent) break;
+      top = parent;
     }
-    if (gora !== s) podstrony.set(gora.id, (podstrony.get(gora.id) ?? 0) + 1);
-    return gora === s && !zWierszem(s);
+    if (top !== s) subpageCounts.set(top.id, (subpageCounts.get(top.id) ?? 0) + 1);
+    return top === s && !returnsWithRow(s);
   });
 
   return {
     ok: true,
-    pages: glowne.map((s) => ({ id: s.id, title: s.title, subpages: podstrony.get(s.id) ?? 0, deletedAt: s.deleted_at ?? "" })),
-    databases: (bazyRes.data ?? []).map((b) => ({ id: b.id, title: b.title ?? "", pageTitle: b.page_title, rows: b.rows, deletedAt: b.deleted_at })),
-    rows: (wierszeRes.data ?? []).map((w) => ({ id: w.id, title: w.title?.trim() ? w.title : "Bez nazwy", pageTitle: w.page_title, children: w.children, module: w.module, deletedAt: w.deleted_at })),
+    pages: topLevel.map((s) => ({ id: s.id, title: s.title, subpages: subpageCounts.get(s.id) ?? 0, deletedAt: s.deleted_at ?? "" })),
+    databases: (databasesRes.data ?? []).map((database) => ({ id: database.id, title: database.title ?? "", pageTitle: database.page_title, rows: database.rows, deletedAt: database.deleted_at })),
+    rows: (rowsRes.data ?? []).map((r) => ({ id: r.id, title: r.title?.trim() ? r.title : "Bez nazwy", pageTitle: r.page_title, children: r.children, module: r.module, deletedAt: r.deleted_at })),
     learn: [
-      ...(ksiazkiRes.data ?? []).map((k) => ({
+      ...(booksRes.data ?? []).map((b) => ({
         kind: "book" as const,
-        id: k.id,
-        title: k.title,
-        detail: ["Książka", k.author, k.status === "drop" ? "porzucona" : ""].filter(Boolean).join(" · "),
-        deletedAt: k.deleted_at ?? "",
+        id: b.id,
+        title: b.title,
+        detail: ["Książka", b.author, b.status === "drop" ? "porzucona" : ""].filter(Boolean).join(" · "),
+        deletedAt: b.deleted_at ?? "",
       })),
-      ...(kursyRes.data ?? []).map((k) => ({
+      ...(coursesRes.data ?? []).map((c) => ({
         kind: "course" as const,
-        id: k.id,
-        title: k.title,
-        detail: `Kurs · ${k.platform}`,
-        deletedAt: k.deleted_at ?? "",
+        id: c.id,
+        title: c.title,
+        detail: `Kurs · ${c.platform}`,
+        deletedAt: c.deleted_at ?? "",
       })),
     ],
     projects: [
-      ...(projektyRes.data ?? []).map((p) => ({
+      ...(projectsRes.data ?? []).map((p) => ({
         kind: "project" as const,
         id: p.id,
         title: p.title,
@@ -1454,31 +1447,31 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         inside: p.project_tasks?.[0]?.count ?? 0,
         deletedAt: p.deleted_at ?? "",
       })),
-      ...(zadaniaRes.data ?? []).map((z) => ({
+      ...(tasksRes.data ?? []).map((t) => ({
         kind: "task" as const,
-        id: z.id,
-        title: z.title,
-        detail: `Zadanie · Projekt · ${z.projects.title}`,
-        deletedAt: z.deleted_at ?? "",
+        id: t.id,
+        title: t.title,
+        detail: `Zadanie · Projekt · ${t.projects.title}`,
+        deletedAt: t.deleted_at ?? "",
       })),
     ],
     travel: [
-      ...(wyjazdyRes.data ?? []).map((w) => ({
+      ...(tripsRes.data ?? []).map((t) => ({
         kind: "trip" as const,
-        id: w.id,
-        title: w.title,
-        detail: `Wyjazd · ${rangeText(w.start_date, w.end_date, true)}`,
-        inside: (w.trip_points?.[0]?.count ?? 0) + (w.trip_bookings?.[0]?.count ?? 0),
-        deletedAt: w.deleted_at ?? "",
+        id: t.id,
+        title: t.title,
+        detail: `Wyjazd · ${rangeText(t.start_date, t.end_date, true)}`,
+        inside: (t.trip_points?.[0]?.count ?? 0) + (t.trip_bookings?.[0]?.count ?? 0),
+        deletedAt: t.deleted_at ?? "",
       })),
-      ...(punktyRes.data ?? []).map((p) => ({
+      ...(pointsRes.data ?? []).map((p) => ({
         kind: "point" as const,
         id: p.id,
         title: p.title,
         detail: `Punkt planu · Podróż · ${p.trips.title}, dzień ${p.day}`,
         deletedAt: p.deleted_at ?? "",
       })),
-      ...(rezerwacjeRes.data ?? []).map((r) => ({
+      ...(bookingsRes.data ?? []).map((r) => ({
         kind: "booking" as const,
         id: r.id,
         title: r.title,
@@ -1487,14 +1480,14 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       })),
     ],
     food: [
-      ...(przepisyRes.data ?? []).map((p) => ({
+      ...(recipesRes.data ?? []).map((p) => ({
         kind: "recipe" as const,
         id: p.id,
         title: p.name,
         detail: `Przepis · ${p.time_min} min · ${plPlural(p.servings, "porcja", "porcje", "porcji")}`,
         deletedAt: p.deleted_at ?? "",
       })),
-      ...(produktyRes.data ?? []).map((p) => ({
+      ...(productsRes.data ?? []).map((p) => ({
         kind: "product" as const,
         id: p.id,
         title: p.name,
@@ -1502,8 +1495,8 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         deletedAt: p.deleted_at ?? "",
       })),
     ],
-    habits: migawki.filter((m) => m.kind === "habit").map((m) => ({ id: m.id, title: m.title, inside: m.inside, deletedAt: m.deleted_at })),
-    blocks: migawki
+    habits: snapshots.filter((m) => m.kind === "habit").map((m) => ({ id: m.id, title: m.title, inside: m.inside, deletedAt: m.deleted_at })),
+    blocks: snapshots
       .filter((m) => m.kind === "block")
       .map((m) => ({
         id: m.id,
@@ -1515,8 +1508,8 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         series: m.recurrence !== null,
         deletedAt: m.deleted_at,
       })),
-    // Zapłata usunięta razem z wyjazdem albo rezerwacją wraca z nimi, więc nie ma własnego wpisu
-    transactions: (transakcjeRes.data ?? [])
+    // A payment deleted with a trip or booking returns with it, so it has no entry of its own
+    transactions: (transactionsRes.data ?? [])
       .filter((t) => t.trips?.deleted_at !== t.deleted_at && t.trip_bookings?.deleted_at !== t.deleted_at)
       .map((t) => ({
         id: t.id,

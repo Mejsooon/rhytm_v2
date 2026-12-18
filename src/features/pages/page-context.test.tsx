@@ -11,42 +11,42 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), dismi
 import type { LoadedPage } from "./load-page";
 import { PageProvider, usePageContext } from "./page-context";
 import { DATABASE_FAILED } from "./page-event";
-import { strona, zakupy } from "./test-data";
+import { pageWith, shoppingDatabase } from "./test-data";
 
-const baza = zakupy();
-let dane: LoadedPage;
-const ekran = () => renderHook(() => usePageContext(), { wrapper: ({ children }: { children: ReactNode }) => <PageProvider data={dane}>{children}</PageProvider> });
+const database = shoppingDatabase();
+let data: LoadedPage;
+const renderContext = () => renderHook(() => usePageContext(), { wrapper: ({ children }: { children: ReactNode }) => <PageProvider data={data}>{children}</PageProvider> });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  dane = strona(baza);
+  data = pageWith(database);
 });
 
-it("kopia bazy nie pokazuje wierszy oryginału: do czasu własnych danych nie ma czego zmieniać", async () => {
+it("a copied database does not show the rows of the original: until its own data arrives there is nothing to change", async () => {
   cloneDatabase.mockResolvedValue({ ok: true });
-  const { result, rerender } = ekran();
+  const { result, rerender } = renderContext();
   let id = "";
-  act(() => void (id = result.current.copyDatabase({ rowId: null }, baza.id)));
+  act(() => void (id = result.current.copyDatabase({ rowId: null }, database.id)));
   expect(result.current.copying(id)).toBe(true);
   expect(result.current.engine(id)).toBeUndefined();
   await waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(result.current.copying(id)).toBe(true);
 
-  dane = strona(baza, { ...baza, id });
+  data = pageWith(database, { ...database, id });
   rerender();
   expect(result.current.copying(id)).toBe(false);
-  expect(result.current.engine(id)?.get().rows).toHaveLength(baza.rows.length);
+  expect(result.current.engine(id)?.get().rows).toHaveLength(database.rows.length);
 });
 
-it("baza, która nie powstała, mówi edytorowi, żeby zabrał jej blok", async () => {
+it("a database that was not created tells the editor to remove its block", async () => {
   createDatabase.mockResolvedValue({ ok: false, message: "Błąd" });
-  const zabrane = vi.fn();
-  window.addEventListener(DATABASE_FAILED, zabrane);
-  const { result } = ekran();
+  const removedBlocks = vi.fn();
+  window.addEventListener(DATABASE_FAILED, removedBlocks);
+  const { result } = renderContext();
   let id = "";
   act(() => void (id = result.current.newDatabase({ rowId: null }, "table")));
-  await waitFor(() => expect(zabrane).toHaveBeenCalledOnce());
-  expect((zabrane.mock.calls[0][0] as CustomEvent).detail).toBe(id);
+  await waitFor(() => expect(removedBlocks).toHaveBeenCalledOnce());
+  expect((removedBlocks.mock.calls[0][0] as CustomEvent).detail).toBe(id);
   expect(result.current.engine(id)).toBeUndefined();
-  window.removeEventListener(DATABASE_FAILED, zabrane);
+  window.removeEventListener(DATABASE_FAILED, removedBlocks);
 });

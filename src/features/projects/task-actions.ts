@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -52,7 +52,7 @@ async function loadProject(id: string): Promise<Loaded | { ok: false; message: s
   const { supabase, userId } = await authenticate();
   if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
   const data = await loadProjects(supabase, userId, id).catch(() => null);
-  if (!data) return { ok: false, message: BLAD_ZAPISU };
+  if (!data) return { ok: false, message: SAVE_ERROR };
   const p = data.projects[0];
   return p ? { ok: true, supabase, userId, p, data } : { ok: false, message: PROJECT_NOT_FOUND };
 }
@@ -61,7 +61,7 @@ async function loadTask(id: string): Promise<(Loaded & { task: Task }) | { ok: f
   const { supabase, userId } = await authenticate();
   if (!idSchema.safeParse(id).success) return { ok: false, message: TASK_NOT_FOUND };
   const { data, error } = await supabase.from("project_tasks").select("project_id").eq("id", id).eq("user_id", userId).is("deleted_at", null).maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: TASK_NOT_FOUND };
   const loaded = await loadProject(data.project_id);
   if (!loaded.ok) return loaded;
@@ -112,7 +112,7 @@ async function saveChange({ supabase, p }: Loaded, id: string, change: SaveChang
   const { data, error } = await supabase.rpc("save_project", { p_id: p.id, p_expected: null, p_change: change as Json });
   if (error) {
     const blockGone = ["block_not_found", "block_recurring"].includes(error.message);
-    return { ok: false, message: blockGone ? BLOCK_CHANGED : error.message === "project_not_found" ? PROJECT_NOT_FOUND : BLAD_ZAPISU };
+    return { ok: false, message: blockGone ? BLOCK_CHANGED : error.message === "project_not_found" ? PROJECT_NOT_FOUND : SAVE_ERROR };
   }
   refresh();
   return { ok: true, id, undo: data, updatedAt: (data as { tasks_after: Record<string, string> }).tasks_after[id] };
@@ -123,7 +123,7 @@ export async function addTask(projectId: string, i: TaskInput): Promise<SaveResu
   const loaded = await loadProject(projectId);
   if (!loaded.ok) return loaded;
   const parsed = taskInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const n = parsed.data;
   const message = taskError(n, n.block, loaded.p, loaded.data, null);
   if (message) return { ok: false, message };
@@ -143,17 +143,17 @@ export async function saveTask(id: string, i: TaskInput, seen: { updatedAt: stri
   if (!loaded.ok) return loaded;
   const { task } = loaded;
   const parsed = taskInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const n = parsed.data;
   const parsedSeen = taskSeenSchema.safeParse(seen);
-  if (!parsedSeen.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsedSeen.success) return { ok: false, message: SAVE_ERROR };
   if (parsedSeen.data.updatedAt !== task.updatedAt) return { ok: false, message: "Zadanie zmieniło się w innym oknie. Odśwież stronę." };
   const slotChanged = !sameSlot(n.block, parsedSeen.data.block);
   if (slotChanged && !sameSlot(task.block, parsedSeen.data.block)) return { ok: false, message: BLOCK_CHANGED };
   const message = taskError(n, slotChanged ? n.block : null, loaded.p, loaded.data, task);
   if (message) return { ok: false, message };
   const blocks = slotChanged ? await blockOps(loaded, task, task.block, n.block) : [];
-  if (!blocks) return { ok: false, message: BLAD_ZAPISU };
+  if (!blocks) return { ok: false, message: SAVE_ERROR };
   // Only the changed fields: a check from Today during the save has to stay
   const before = columns(task);
   const changed = Object.fromEntries(Object.entries(columns(n)).filter(([k, v]) => v !== before[k as keyof typeof before]));
@@ -167,7 +167,7 @@ export async function setTaskStatus(id: string, to: TaskStatus): Promise<SaveRes
   const loaded = await loadTask(id);
   if (!loaded.ok) return loaded;
   const status = taskStatusSchema.safeParse(to);
-  if (!status.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!status.success) return { ok: false, message: SAVE_ERROR };
   if (status.data === loaded.task.status) return { ok: true, id, updatedAt: loaded.task.updatedAt };
   return saveChange(loaded, id, { tasks: [{ id, status: status.data }], log: statusLog(loaded.p, loaded.task, { ...loaded.task, status: status.data }) });
 }
@@ -178,7 +178,7 @@ export async function deleteTask(id: string): Promise<SaveResult> {
   const blocks: BlockOp[] = [];
   for (const b of loaded.task.future) {
     const ops = await blockOps(loaded, loaded.task, b, null);
-    if (!ops) return { ok: false, message: BLAD_ZAPISU };
+    if (!ops) return { ok: false, message: SAVE_ERROR };
     blocks.push(...ops);
   }
   return saveChange(loaded, id, { delete_tasks: [id], blocks, log: [`usunięto: ${loaded.task.title}`] });
@@ -196,7 +196,7 @@ export async function restoreTask(id: string): Promise<ActionResult> {
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: TASK_NOT_FOUND };
   refresh();
   return { ok: true };
@@ -214,7 +214,7 @@ export async function deleteTaskForever(id: string): Promise<ActionResult> {
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: TASK_NOT_FOUND };
   refresh();
   return { ok: true };

@@ -1,7 +1,7 @@
 "use client";
 
-// Baza danych w treści strony albo wiersza (CMDatabase): tytuł, zakładki widoków, pasek narzędzi i otwarty widok.
-// Na jednym ekranie bywa kilka baz naraz, także w panelu wiersza, więc wszystko szuka się tu od `ekran`, a nie w całym dokumencie.
+// One screen may hold several databases, also in the row panel, so everything here is looked up from `root` instead of
+// the whole document.
 import { useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Search } from "lucide-react";
@@ -29,124 +29,127 @@ import { FilterButton, FilterChips } from "./filter-button";
 import { ImportDialog } from "./import-dialog";
 import { ListView } from "./list-view";
 import { NoMatch, PageGrid } from "./page-grid";
-import { NARZEDZIE } from "./parts";
+import { TOOL } from "./parts";
 import { StartBox } from "./start-box";
 import { useKeepFocus } from "./use-keep-focus";
 import { ViewTabs } from "./view-tabs";
 import { SortButton, ViewSettings } from "./view-tools";
 
-const PUSTY: ReadonlySet<string> = new Set();
+const EMPTY: ReadonlySet<string> = new Set();
 
 export function DatabaseView({ id }: { id: string }) {
   const { copying } = usePageContext();
   const store = useDatabase(id);
-  // Blok bez id i kopia bez danych czekają na serwer (r. 13)
+  // A block without an id and a copy without data wait for the server
   if (!id || copying(id)) return <div role="status" aria-busy="true" className="h-24 py-2 text-[14px] leading-5 text-[#6b6b73]">Kopiuję bazę danych…</div>;
   if (!store) return <div className="py-2 text-[14px] leading-5 text-[#6b6b73]">Tej bazy danych nie ma albo jest w Koszu.</div>;
-  return <Baza key={id} pelny={store} />;
+  return <DatabaseContent key={id} full={store} />;
 }
 
-function Baza({ pelny }: { pelny: DatabaseStore }) {
+function DatabaseContent({ full }: { full: DatabaseStore }) {
   const ctx = usePageContext();
-  // Pisanie treści w panelu zmienia wiersze przy każdym znaku: wszystko poza okładkami kart dostaje wtedy poprzednie
-  const store = useStableRows(pelny);
+  // Typing a body in the panel changes the rows with every character: everything except card covers then gets the
+  // previous ones
+  const store = useStableRows(full);
   const { id, fields, rows, settings, today } = store;
   const [query, setQuery] = useState("");
-  const [szukanie, setSzukanie] = useState(false);
-  const [expanded, setExpanded] = useState(PUSTY);
-  // Zaznaczenie należy do widoku, w którym powstało: zmiana widoku je czyści
-  const [zaznaczone, setZaznaczone] = useState({ widok: settings.active_view_id, ids: PUSTY });
-  const [okienko, setOkienko] = useState<"filtr" | "ustawienia" | "import" | null>(null);
-  const ekran = useRef<HTMLElement>(null);
-  const poleSzukania = useRef<HTMLInputElement>(null);
-  useKeepFocus(ekran);
-  // cacheComponents trzyma opuszczony ekran w <Activity>, więc okienka zamykamy przy wyjściu
-  useLayoutEffect(() => () => setOkienko(null), []);
+  const [searching, setSearching] = useState(false);
+  const [expanded, setExpanded] = useState(EMPTY);
+  // The selection belongs to the view it was made in: changing the view clears it
+  const [selection, setSelection] = useState({ view: settings.active_view_id, ids: EMPTY });
+  const [openPopover, setOpenPopover] = useState<"filter" | "settings" | "import" | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  useKeepFocus(root);
+  // cacheComponents keeps a left screen in <Activity>, so popovers are closed on leaving
+  useLayoutEffect(() => () => setOpenPopover(null), []);
 
-  const widok = activeLayout(settings, fields);
-  // W dużej bazie litery w polu szukania pojawiają się od razu, a wynik chwilę później
-  const szukane = useDeferredValue(query);
+  const layout = activeLayout(settings, fields);
+  // In a large database the typed letters show at once and the result a moment later
+  const deferredQuery = useDeferredValue(query);
   const { filters, sort } = settings;
-  const tree = useMemo(() => visibleTree(fields, rows, { query: szukane, filters, sort, expanded, today }), [fields, rows, szukane, filters, sort, expanded, today]);
+  const tree = useMemo(() => visibleTree(fields, rows, { query: deferredQuery, filters, sort, expanded, today }), [fields, rows, deferredQuery, filters, sort, expanded, today]);
   const { grouping } = settings;
-  const grouped = useMemo(() => (widok === "table" ? groupRows(tree, fields, grouping) : null), [widok, tree, fields, grouping]);
-  // Wiersze na ekranie: przy grupowaniu bez schowanych i zwiniętych grup
-  const widoczne = grouped?.tree ?? tree;
-  const selected = zaznaczone.widok === settings.active_view_id ? zaznaczone.ids : PUSTY;
-  const odznacz = () => setZaznaczone({ widok: "", ids: PUSTY });
-  const bodies = useMemo(() => new Map(pelny.rows.map((r) => [r.id, r.body])), [pelny.rows]);
+  const grouped = useMemo(() => (layout === "table" ? groupRows(tree, fields, grouping) : null), [layout, tree, fields, grouping]);
+  // Rows on screen: with grouping, without hidden and collapsed groups
+  const visible = grouped?.tree ?? tree;
+  const selected = selection.view === settings.active_view_id ? selection.ids : EMPTY;
+  const clear = () => setSelection({ view: "", ids: EMPTY });
+  const bodies = useMemo(() => new Map(full.rows.map((r) => [r.id, r.body])), [full.rows]);
 
-  const zglos = useEffectEvent((order: readonly string[]) => ctx.reportOrder(id, order));
-  useEffect(() => zglos(widoczne.order), [widoczne.order]);
+  const reportOrder = useEffectEvent((order: readonly string[]) => ctx.reportOrder(id, order));
+  useEffect(() => reportOrder(visible.order), [visible.order]);
 
-  // Otwarty podwiersz jest widoczny w tabeli, także gdy jego wiersz nadrzędny był zwinięty, a dodany w panelu rozwija swój wiersz
-  const wierzch = ctx.panel.at(-1);
-  const otwarty = wierzch?.databaseId === id ? wierzch.rowId : null;
-  const ilePodwierszy = otwarty ? childrenOf(otwarty, rows).length : 0;
-  const [poprzednio, setPoprzednio] = useState<{ otwarty: string | null; ilePodwierszy: number }>({ otwarty: null, ilePodwierszy: 0 });
-  if (poprzednio.otwarty !== otwarty || poprzednio.ilePodwierszy !== ilePodwierszy) {
-    setPoprzednio({ otwarty, ilePodwierszy });
-    const rozwin = poprzednio.otwarty !== otwarty ? rows.find((r) => r.id === otwarty)?.parentId : ilePodwierszy > poprzednio.ilePodwierszy ? otwarty : null;
-    if (rozwin && !expanded.has(rozwin)) setExpanded(new Set(expanded).add(rozwin));
+  // An open child is visible in the table also when its parent was collapsed, and one added in the panel expands its
+  // parent
+  const top = ctx.panel.at(-1);
+  const openRowId = top?.databaseId === id ? top.rowId : null;
+  const childCount = openRowId ? childrenOf(openRowId, rows).length : 0;
+  const [previousOpen, setPreviousOpen] = useState<{ openRowId: string | null; childCount: number }>({ openRowId: null, childCount: 0 });
+  if (previousOpen.openRowId !== openRowId || previousOpen.childCount !== childCount) {
+    setPreviousOpen({ openRowId, childCount });
+    const toExpand = previousOpen.openRowId !== openRowId ? rows.find((r) => r.id === openRowId)?.parentId : childCount > previousOpen.childCount ? openRowId : null;
+    if (toExpand && !expanded.has(toExpand)) setExpanded(new Set(expanded).add(toExpand));
   }
 
-  const otworz = (rowId: string) => ctx.openRow({ databaseId: id, rowId });
-  // Wiersz z wartościami z filtra widoku (r. 18)
-  const dodaj = (nowy: { name?: string; values?: Record<string, CellValue> }) => store.addRow({ ...nowy, values: { ...valuesFromFilters(filters, fields), ...nowy.values } });
-  const nowyWiersz = (values: Record<string, CellValue> = {}) => ctx.openRow({ databaseId: id, rowId: dodaj({ values }).id, focusName: true });
+  const openRow = (rowId: string) => ctx.openRow({ databaseId: id, rowId });
+  // The row gets the values from the view filter
+  const addRow = (draft: { name?: string; values?: Record<string, CellValue> }) => store.addRow({ ...draft, values: { ...valuesFromFilters(filters, fields), ...draft.values } });
+  const newRow = (values: Record<string, CellValue> = {}) => ctx.openRow({ databaseId: id, rowId: addRow({ values }).id, focusName: true });
 
-  const schowajSzukanie = () => {
+  const hideSearch = () => {
     setQuery("");
-    setSzukanie(false);
+    setSearching(false);
   };
-  // Inny widok zaczyna bez szukania
-  const otworzWidok = (patch: Partial<TableSettings>) => {
-    schowajSzukanie();
+  // Another view starts without a search
+  const openView = (patch: Partial<TableSettings>) => {
+    hideSearch();
     store.setSettings(patch);
   };
-  const dolozKolumne = (layout: ViewLayout) => {
-    const brakuje = neededColumn(layout, fields);
-    if (brakuje) void store.addField(brakuje, `Dodano kolumnę „${brakuje.name}”, bo ten widok jej potrzebuje`);
+  const addNeededColumn = (layout: ViewLayout) => {
+    const missing = neededColumn(layout, fields);
+    if (missing) void store.addField(missing, `Dodano kolumnę „${missing.name}”, bo ten widok jej potrzebuje`);
   };
-  const wyczysc = () => {
+  const clearSearchAndFilters = () => {
     setQuery("");
     store.setSettings({ filters: [] });
   };
-  const wspolne = { store, tree, panelRowId: otwarty, onOpen: otworz };
+  const shared = { store, tree, panelRowId: openRowId, onOpen: openRow };
 
   return (
     <section
-      ref={ekran}
+      ref={root}
       tabIndex={-1}
       aria-label={`Baza danych: ${store.title || "bez nazwy"}`}
-      // Linki i zaznaczony tekst nie mają zaczynać przeciągania w edytorze
+      // Links and selected text must not start a drag in the editor
       onDragStart={(e) => e.preventDefault()}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.defaultPrevented || !selected.size) return;
         e.preventDefault();
-        odznacz();
+        clear();
       }}
-      // Edytor przy zaznaczonym bloku chowa kursor i łamie długie słowa; pola bazy mają swoje. Style edytora dla p, a, td i table
-      // są poza warstwami Tailwinda, stąd `!` przy klasach w tabeli i <div> zamiast <p>.
+      // With a block selected the editor hides the cursor and breaks long words; database fields need their own. The
+      // editor styles for p, a, td and table are outside the Tailwind layers, hence `!` on table classes and <div>
+      // instead of <p>.
       className="min-w-0 text-[14px] leading-5 wrap-normal text-[#18181b] caret-[#18181b] outline-none"
     >
-      {!settings.hide_title && <Tytul store={store} />}
+      {!settings.hide_title && <Title store={store} />}
       <div className="flex min-h-[42px] flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
         <ViewTabs
           store={store}
-          onOpen={otworzWidok}
+          onOpen={openView}
           onAdd={(layout) => {
-            otworzWidok(addView(settings, layout));
-            dolozKolumne(layout);
+            openView(addView(settings, layout));
+            addNeededColumn(layout);
           }}
-          onSettings={() => setOkienko("ustawienia")}
+          onSettings={() => setOpenPopover("settings")}
         />
         <div className="ml-auto flex items-center gap-0.5">
-          <FilterButton store={store} open={okienko === "filtr"} onOpenChange={(o) => setOkienko(o ? "filtr" : null)} />
+          <FilterButton store={store} open={openPopover === "filter"} onOpenChange={(o) => setOpenPopover(o ? "filter" : null)} />
           <SortButton store={store} />
-          {szukanie && (
+          {searching && (
             <input
-              ref={poleSzukania}
+              ref={searchInput}
               value={query}
               placeholder="Szukaj"
               aria-label="Szukaj w bazie"
@@ -155,7 +158,7 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
                 if (e.key !== "Escape") return;
                 e.preventDefault();
                 e.stopPropagation();
-                schowajSzukanie();
+                hideSearch();
               }}
               className="h-[30px] w-[170px] min-w-0 border-0 border-b border-[#3f7350] bg-transparent px-2 text-[14px] text-[#18181b] outline-none placeholder:text-[#6b6b73]"
             />
@@ -164,13 +167,13 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
             type="button"
             aria-label="Szukaj"
             title="Szukaj"
-            aria-expanded={szukanie}
+            aria-expanded={searching}
             onClick={() => {
-              if (szukanie) return schowajSzukanie();
-              flushSync(() => setSzukanie(true));
-              poleSzukania.current?.focus();
+              if (searching) return hideSearch();
+              flushSync(() => setSearching(true));
+              searchInput.current?.focus();
             }}
-            className={NARZEDZIE}
+            className={TOOL}
           >
             <Search aria-hidden="true" className="size-4" />
           </button>
@@ -178,80 +181,80 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
             store={store}
             tree={tree}
             grouped={grouped}
-            open={okienko === "ustawienia"}
-            onOpenChange={(o) => setOkienko(o ? "ustawienia" : null)}
+            open={openPopover === "settings"}
+            onOpenChange={(o) => setOpenPopover(o ? "settings" : null)}
             onLayout={(layout) => {
               store.setSettings(changeLayout(settings, layout));
-              dolozKolumne(layout);
+              addNeededColumn(layout);
             }}
-            onImport={() => setOkienko("import")}
+            onImport={() => setOpenPopover("import")}
           />
-          <button type="button" onClick={() => nowyWiersz()} className="ml-1.5 h-[30px] flex-none cursor-pointer rounded-[6px] border-0 bg-[#18181b] px-3 text-[14px] leading-5 text-white outline-none hover:bg-[#333338] focus-visible:shadow-focus">
+          <button type="button" onClick={() => newRow()} className="ml-1.5 h-[30px] flex-none cursor-pointer rounded-[6px] border-0 bg-[#18181b] px-3 text-[14px] leading-5 text-white outline-none hover:bg-[#333338] focus-visible:shadow-focus">
             Nowy
           </button>
         </div>
       </div>
-      <FilterChips store={store} onOpen={() => setOkienko("filtr")} />
+      <FilterChips store={store} onOpen={() => setOpenPopover("filter")} />
       {store.fresh && rows.length === 0 && <StartBox store={store} />}
 
-      {widok === "table" ? (
+      {layout === "table" ? (
         <PageGrid
-          {...wspolne}
+          {...shared}
           grouped={grouped}
           expanded={expanded}
           onExpanded={setExpanded}
           selected={selected}
-          onSelected={(ids) => setZaznaczone({ widok: settings.active_view_id, ids })}
-          onAdd={(name, values) => dodaj({ name, values })}
-          onClearSearch={wyczysc}
+          onSelected={(ids) => setSelection({ view: settings.active_view_id, ids })}
+          onAdd={(name, values) => addRow({ name, values })}
+          onClearSearch={clearSearchAndFilters}
         />
-      ) : widok === "calendar" ? (
-        <CalendarView {...wspolne} onNew={nowyWiersz} />
+      ) : layout === "calendar" ? (
+        <CalendarView {...shared} onNew={newRow} />
       ) : rows.length > 0 && !tree.nodes.length ? (
-        <NoMatch onClear={wyczysc} />
-      ) : widok === "board" ? (
-        <BoardView {...wspolne} onNew={nowyWiersz} />
-      ) : widok === "cards" ? (
-        <CardsView {...wspolne} bodies={bodies} onNew={() => nowyWiersz()} />
+        <NoMatch onClear={clearSearchAndFilters} />
+      ) : layout === "board" ? (
+        <BoardView {...shared} onNew={newRow} />
+      ) : layout === "cards" ? (
+        <CardsView {...shared} bodies={bodies} onNew={() => newRow()} />
       ) : (
-        <ListView {...wspolne} onNew={() => nowyWiersz()} />
+        <ListView {...shared} onNew={() => newRow()} />
       )}
-      {widok === "table" && rows.length > 0 && tree.narrowed && (
+      {layout === "table" && rows.length > 0 && tree.narrowed && (
         <div role="status" className="truncate pt-2 font-mono text-[11.5px] leading-5 text-[#6b6b73]">
           {`widoczne ${tree.nodes.length} z ${tree.total}`}
         </div>
       )}
-      {widok === "table" && <BulkBar store={store} ids={selected} tree={widoczne} base={ekran} panel={ctx.panel.length > 0} onClear={odznacz} />}
-      <ImportDialog store={store} open={okienko === "import"} onOpenChange={(o) => setOkienko(o ? "import" : null)} />
+      {layout === "table" && <BulkBar store={store} ids={selected} tree={visible} base={root} panel={ctx.panel.length > 0} onClear={clear} />}
+      <ImportDialog store={store} open={openPopover === "import"} onOpenChange={(o) => setOpenPopover(o ? "import" : null)} />
     </section>
   );
 }
 
-// Tytuł bazy: zapis po Enterze i wyjściu z pola, Esc zostawia poprzedni
-function Tytul({ store }: { store: DatabaseStore }) {
-  const [szkic, setSzkic] = useState<string | null>(null);
-  const zapisz = () => {
-    if (szkic === null) return;
-    setSzkic(null);
-    if (szkic.trim() !== store.title) void store.setDatabase({ title: szkic.trim() });
+// Saves on Enter and on leaving the field, Esc keeps the previous title
+function Title({ store }: { store: DatabaseStore }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const save = () => {
+    if (draft === null) return;
+    setDraft(null);
+    if (draft.trim() !== store.title) void store.setDatabase({ title: draft.trim() });
   };
   return (
     <input
-      value={szkic ?? store.title}
+      value={draft ?? store.title}
       maxLength={200}
       aria-label="Nazwa bazy danych"
       placeholder={store.fresh ? "Nowa baza danych" : "Baza danych"}
-      onChange={(e) => setSzkic(e.target.value)}
-      onBlur={zapisz}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={save}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
         if (e.key === "Enter") {
           e.preventDefault();
-          zapisz();
-        } else if (e.key === "Escape" && szkic !== null) {
+          save();
+        } else if (e.key === "Escape" && draft !== null) {
           e.preventDefault();
           e.stopPropagation();
-          setSzkic(null);
+          setDraft(null);
         }
       }}
       className="block h-9 w-full truncate border-0 bg-transparent p-0 font-[family-name:var(--font-dm-sans)] text-[21px] leading-9 font-semibold tracking-[-.015em] text-[#18181b] outline-none placeholder:text-[#737373]"

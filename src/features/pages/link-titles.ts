@@ -1,5 +1,5 @@
-// Nazwy stron z linków (r. 23). Adres podaje użytkownik, a łączy się serwer, więc każde połączenie, także po przekierowaniu,
-// idzie wyłącznie na publiczny adres IP sprawdzony po DNS. Bez ciasteczek i danych użytkownika.
+// Page names from links. The user gives the address and the server connects, so every connection, also after a
+// redirect, goes only to a public IP address checked after DNS. No cookies or user data.
 import "server-only";
 
 import { lookup as dnsLookup } from "node:dns/promises";
@@ -10,44 +10,45 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
 import { linkHref, linkName } from "./page-model";
 
 const LIMIT_MS = 4000;
-const LIMIT_WSZYSTKICH_MS = 20_000;
-// Tytuł i znaczniki og: stoją na początku; dalej nie szukamy
-const LIMIT_BAJTOW = 128 * 1024;
-const PRZEKIEROWANIA = 3;
-const NARAZ = 5;
+const TOTAL_TIMEOUT_MS = 20_000;
+// The title and og: tags are at the start; nothing is searched further on
+const MAX_BYTES = 128 * 1024;
+const MAX_REDIRECTS = 3;
+const CONCURRENCY = 5;
 
-// Sieci prywatne, lokalne, zarezerwowane i dokumentacyjne (rejestry IANA); metadane chmury to 169.254.169.254
-const zablokowane = new BlockList();
-for (const [siec, maska] of [
+// Private, local, reserved and documentation networks (IANA registries); cloud metadata is 169.254.169.254
+const blocked = new BlockList();
+for (const [network, prefix] of [
   ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
   ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15],
   ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
-] as const) zablokowane.addSubnet(siec, maska, "ipv4");
-// Z IPv6 publiczne jest tylko 2000::/3 (poza nim loopback, fc00::/7, fe80::/10, ff00::/8, ::ffff:0:0/96 i 64:ff9b::/96);
-// w środku wypadają Teredo i inne specjalne, dokumentacja oraz 6to4, który może prowadzić na prywatny IPv4
-const publiczne6 = new BlockList();
-publiczne6.addSubnet("2000::", 3, "ipv6");
-for (const [siec, maska] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) zablokowane.addSubnet(siec, maska, "ipv6");
+] as const) blocked.addSubnet(network, prefix, "ipv4");
+// Of IPv6 only 2000::/3 is public (outside it: loopback, fc00::/7, fe80::/10, ff00::/8, ::ffff:0:0/96 and
+// 64:ff9b::/96); inside it, Teredo and other special ranges, documentation and 6to4, which may lead to a private IPv4,
+// drop out
+const public6 = new BlockList();
+public6.addSubnet("2000::", 3, "ipv6");
+for (const [network, prefix] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) blocked.addSubnet(network, prefix, "ipv6");
 
 export function isPublicAddress(ip: string): boolean {
-  const wersja = isIP(ip);
-  if (wersja === 4) return !zablokowane.check(ip, "ipv4");
-  return wersja === 6 && publiczne6.check(ip, "ipv6") && !zablokowane.check(ip, "ipv6");
+  const version = isIP(ip);
+  if (version === 4) return !blocked.check(ip, "ipv4");
+  return version === 6 && public6.check(ip, "ipv6") && !blocked.check(ip, "ipv6");
 }
 
-type Adres = { address: string; family: number };
-// Publiczne adresy hosta; gdy choć jeden jest prywatny, host odpada cały
-async function sprawdzoneAdresy(host: string): Promise<Adres[] | null> {
-  const wersja = isIP(host);
-  const adresy = wersja ? [{ address: host, family: wersja }] : await dnsLookup(host, { all: true });
-  return adresy.length > 0 && adresy.every((a) => isPublicAddress(a.address)) ? adresy : null;
+type Address = { address: string; family: number };
+// When even one address is private, the whole host is refused
+async function checkedAddresses(host: string): Promise<Address[] | null> {
+  const family = isIP(host);
+  const addresses = family ? [{ address: host, family }] : await dnsLookup(host, { all: true });
+  return addresses.length > 0 && addresses.every((a) => isPublicAddress(a.address)) ? addresses : null;
 }
 
-function odpowiedz(url: URL, adresy: Adres[], signal: AbortSignal): Promise<IncomingMessage> {
-  // Gniazdo dostaje wyłącznie sprawdzony adres: drugie pytanie DNS mogłoby dać już inny
-  const lookup: LookupFunction = (_host, opcje, gotowe) => (opcje.all ? gotowe(null, adresy) : gotowe(null, adresy[0].address, adresy[0].family));
-  return new Promise((ok, blad) => {
-    const zapytanie = (url.protocol === "https:" ? httpsRequest : httpRequest)(
+function fetchResponse(url: URL, addresses: Address[], signal: AbortSignal): Promise<IncomingMessage> {
+  // The socket gets only the checked address: a second DNS query could return another one
+  const lookup: LookupFunction = (_host, options, callback) => (options.all ? callback(null, addresses) : callback(null, addresses[0].address, addresses[0].family));
+  return new Promise((ok, error) => {
+    const request = (url.protocol === "https:" ? httpsRequest : httpRequest)(
       url,
       {
         agent: false,
@@ -57,93 +58,93 @@ function odpowiedz(url: URL, adresy: Adres[], signal: AbortSignal): Promise<Inco
       },
       ok,
     );
-    zapytanie.on("error", blad);
-    zapytanie.end();
+    request.on("error", error);
+    request.end();
   });
 }
 
-async function pobierzTytul(adres: string, signal: AbortSignal): Promise<string | null> {
-  let url = new URL(adres);
-  for (let i = 0; i <= PRZEKIEROWANIA; i++) {
+async function fetchTitle(address: string, signal: AbortSignal): Promise<string | null> {
+  let url = new URL(address);
+  for (let i = 0; i <= MAX_REDIRECTS; i++) {
     if (!/^https?:$/.test(url.protocol) || !["", "80", "443"].includes(url.port) || url.username || url.password) return null;
-    const adresy = await sprawdzoneAdresy(url.hostname.replace(/^\[|\]$/g, ""));
-    if (!adresy || signal.aborted) return null;
-    const odp = await odpowiedz(url, adresy, signal);
+    const addresses = await checkedAddresses(url.hostname.replace(/^\[|\]$/g, ""));
+    if (!addresses || signal.aborted) return null;
+    const response = await fetchResponse(url, addresses, signal);
     try {
-      const { location, "content-type": typ = "", "content-encoding": kodowanie = "identity" } = odp.headers;
-      if ([301, 302, 303, 307, 308].includes(odp.statusCode ?? 0) && location) {
+      const { location, "content-type": type = "", "content-encoding": encoding = "identity" } = response.headers;
+      if ([301, 302, 303, 307, 308].includes(response.statusCode ?? 0) && location) {
         url = new URL(location, url);
         continue;
       }
-      if (odp.statusCode !== 200 || !/^(text\/html|application\/xhtml\+xml)\s*(;|$)/i.test(typ) || kodowanie !== "identity") return null;
-      const czesci: Buffer[] = [];
-      let bajty = 0;
-      for await (const czesc of odp as AsyncIterable<Buffer>) {
-        czesci.push(czesc);
-        bajty += czesc.length;
-        if (bajty >= LIMIT_BAJTOW) break;
+      if (response.statusCode !== 200 || !/^(text\/html|application\/xhtml\+xml)\s*(;|$)/i.test(type) || encoding !== "identity") return null;
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of response as AsyncIterable<Buffer>) {
+        chunks.push(chunk);
+        size += chunk.length;
+        if (size >= MAX_BYTES) break;
       }
-      return readTitle(Buffer.concat(czesci), typ, url.pathname === "/");
+      return readTitle(Buffer.concat(chunks), type, url.pathname === "/");
     } finally {
-      odp.destroy();
+      response.destroy();
     }
   }
   return null;
 }
 
-// Tytuł z HTML: strona główna ma nazwę serwisu, podstrona swój tytuł. Najwyżej 120 znaków, null = nie ma.
-export function readTitle(dane: Uint8Array, contentType: string, glowna: boolean): string | null {
-  dane = dane.subarray(0, LIMIT_BAJTOW);
-  const poczatek = new TextDecoder("latin1").decode(dane.subarray(0, 4096));
-  const zestaw = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ?? /<meta[^>]{0,300}charset\s*=\s*["']?([\w-]+)/i.exec(poczatek)?.[1] ?? "utf-8";
+// A home page is named after the site, a subpage after its own title. At most 120 characters, null = none.
+export function readTitle(bytes: Uint8Array, contentType: string, isHome: boolean): string | null {
+  bytes = bytes.subarray(0, MAX_BYTES);
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 4096));
+  const charset = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ?? /<meta[^>]{0,300}charset\s*=\s*["']?([\w-]+)/i.exec(head)?.[1] ?? "utf-8";
   let html: string;
   try {
-    html = new TextDecoder(zestaw).decode(dane);
+    html = new TextDecoder(charset).decode(bytes);
   } catch {
-    html = new TextDecoder().decode(dane);
+    html = new TextDecoder().decode(bytes);
   }
   const meta: Record<string, string> = {};
-  for (const [znacznik] of html.matchAll(/<meta\s[^>]{1,2000}>/gi)) {
-    const klucz = /\b(?:property|name)\s*=\s*["']?(og:site_name|og:title)\b/i.exec(znacznik)?.[1].toLowerCase();
-    const tresc = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(znacznik);
-    if (klucz && tresc) meta[klucz] ??= czysty(tresc[1] ?? tresc[2]);
+  for (const [tag] of html.matchAll(/<meta\s[^>]{1,2000}>/gi)) {
+    const key = /\b(?:property|name)\s*=\s*["']?(og:site_name|og:title)\b/i.exec(tag)?.[1].toLowerCase();
+    const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+    if (key && content) meta[key] ??= cleanText(content[1] ?? content[2]);
   }
-  const title = czysty(/<title[^>]{0,200}>([^<]{0,2000})/i.exec(html)?.[1] ?? "");
-  const [serwis, strona] = [meta["og:site_name"], meta["og:title"]];
-  return (glowna ? serwis || strona || title : strona || title || serwis) || null;
+  const title = cleanText(/<title[^>]{0,200}>([^<]{0,2000})/i.exec(html)?.[1] ?? "");
+  const [siteName, pageTitle] = [meta["og:site_name"], meta["og:title"]];
+  return (isHome ? siteName || pageTitle || title : pageTitle || title || siteName) || null;
 }
 
-const ENCJE: Record<string, string> = {
+const ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", middot: "·", bull: "•", laquo: "«", raquo: "»",
   lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", bdquo: "„", copy: "©", reg: "®", trade: "™", oacute: "ó", Oacute: "Ó", eacute: "é", uuml: "ü", ouml: "ö", auml: "ä",
 };
-function czysty(tekst: string): string {
-  const znak = (kod: number) => (kod > 0 && kod <= 0x10ffff ? String.fromCodePoint(kod) : "");
-  const bez = tekst.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(\w{2,8}));/gi, (calosc, hex?: string, dzies?: string, nazwa?: string) =>
-    nazwa ? (ENCJE[nazwa] ?? calosc) : znak(hex ? Number.parseInt(hex, 16) : Number(dzies)),
+function cleanText(text: string): string {
+  const char = (code: number) => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "");
+  const decoded = text.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|(\w{2,8}));/gi, (whole, hex?: string, decimal?: string, entity?: string) =>
+    entity ? (ENTITIES[entity] ?? whole) : char(hex ? Number.parseInt(hex, 16) : Number(decimal)),
   );
-  // Znaki sterujące i niewidoczne (w tym zmieniające kierunek tekstu) to odstęp
-  return [...bez.replace(/[\p{Cc}\p{Cf}\p{Cs}\s]+/gu, " ").trim()].slice(0, 120).join("").trim();
+  // Control and invisible characters (also ones that change the text direction) become a space
+  return [...decoded.replace(/[\p{Cc}\p{Cf}\p{Cs}\s]+/gu, " ").trim()].slice(0, 120).join("").trim();
 }
 
-// Nazwy w kolejności adresów; gdy strony nie da się odczytać, nazwą jest domena bez końcówki
-export async function linkTitles(adresy: string[]): Promise<string[]> {
-  const wynik = adresy.map(linkName);
-  // Testy e2e nie łączą się z cudzymi stronami
-  if (process.env.LINKS_DISABLED === "1") return wynik;
-  const koniec = AbortSignal.timeout(LIMIT_WSZYSTKICH_MS);
-  let nastepny = 0;
-  const pracownik = async () => {
-    for (let i = nastepny++; i < adresy.length && !koniec.aborted; i = nastepny++) {
-      const href = linkHref(adresy[i]);
+// Names in the order of the addresses; when a page cannot be read, the name is the domain without its suffix
+export async function linkTitles(urls: string[]): Promise<string[]> {
+  const result = urls.map(linkName);
+  // e2e tests do not connect to other people's sites
+  if (process.env.LINKS_DISABLED === "1") return result;
+  const timeout = AbortSignal.timeout(TOTAL_TIMEOUT_MS);
+  let next = 0;
+  const worker = async () => {
+    for (let i = next++; i < urls.length && !timeout.aborted; i = next++) {
+      const href = linkHref(urls[i]);
       if (!href) continue;
-      const signal = AbortSignal.any([koniec, AbortSignal.timeout(LIMIT_MS)]);
-      // Odpowiedzi DNS nie da się przerwać, więc limit czasu pilnuje też z zewnątrz
-      const zaPozno = new Promise<null>((ok) => signal.addEventListener("abort", () => ok(null), { once: true }));
-      const tytul = await Promise.race([pobierzTytul(href, signal).catch(() => null), zaPozno]);
-      if (tytul) wynik[i] = tytul;
+      const signal = AbortSignal.any([timeout, AbortSignal.timeout(LIMIT_MS)]);
+      // A DNS response cannot be aborted, so the time limit is also enforced from outside
+      const tooLate = new Promise<null>((ok) => signal.addEventListener("abort", () => ok(null), { once: true }));
+      const title = await Promise.race([fetchTitle(href, signal).catch(() => null), tooLate]);
+      if (title) result[i] = title;
     }
   };
-  await Promise.all(Array.from({ length: Math.min(NARAZ, adresy.length) }, pracownik));
-  return wynik;
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, urls.length) }, worker));
+  return result;
 }

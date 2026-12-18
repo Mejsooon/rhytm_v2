@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { formatDatePl, todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { normalizeValue, type CellValue } from "@/features/pages/fields";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import { limitResult } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
@@ -78,7 +78,7 @@ async function checkAccount(supabase: SupabaseClient<Database>, userId: string, 
     .eq("user_id", userId)
     .is("deleted_at", null)
     .maybeSingle();
-  if (error) return BLAD_ZAPISU;
+  if (error) return SAVE_ERROR;
   return data && (data.archived_at === null || accountId === currentAccountId) ? null : "Wybierz aktywne konto.";
 }
 
@@ -100,7 +100,7 @@ async function saveChange(
     p_remind: remind,
     p_account: accountId,
   });
-  if (error) return { ok: false, message: error.message === "row_not_found" ? NO_SUBSCRIPTION : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.message === "row_not_found" ? NO_SUBSCRIPTION : SAVE_ERROR };
   refresh();
 
   // The moment of the change from the database's clock, because renewals' created_at is compared with it; without it
@@ -123,15 +123,15 @@ async function saveChange(
 export async function addSubscription(input: SubInput): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = subInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const s = parsed.data;
   const loaded = await loadAndSyncRenewals(supabase, userId);
-  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded) return { ok: false, message: SAVE_ERROR };
   if (s.next <= loaded.today) return { ok: false, message: dateError(loaded.today) };
   const { titleField, amountField, renewalField, categoryField, activeField } = subscriptionFields(loaded.data.fields);
   const kind = categoryField ? normalizeValue(categoryField, s.kindId) : null;
   // A kind outside the field's options (deleted in another tab) is an error, not a silently missing kind
-  if (!titleField || !amountField || !renewalField || kind !== s.kindId) return { ok: false, message: BLAD_ZAPISU };
+  if (!titleField || !amountField || !renewalField || kind !== s.kindId) return { ok: false, message: SAVE_ERROR };
   const accountError = await checkAccount(supabase, userId, s.accountId, null);
   if (accountError) return { ok: false, message: accountError };
 
@@ -149,7 +149,7 @@ export async function addSubscription(input: SubInput): Promise<ActionResult> {
     p_remind: s.remind,
     p_account: s.accountId,
   });
-  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true, id: data };
 }
@@ -157,10 +157,10 @@ export async function addSubscription(input: SubInput): Promise<ActionResult> {
 export async function updateSubscription(rowId: string, input: SubInput): Promise<ActionResult & { undo?: SubUndo }> {
   const { supabase, userId } = await authenticate();
   const parsed = subInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const s = parsed.data;
   const loaded = await loadAndSyncRenewals(supabase, userId);
-  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded) return { ok: false, message: SAVE_ERROR };
   const sub = loaded.data.subs.find((x) => x.rowId === rowId);
   if (!sub) return { ok: false, message: NO_SUBSCRIPTION };
   // The saved date stays as the anchor of renewals, so it must be in the future also when only the cycle changes
@@ -169,7 +169,7 @@ export async function updateSubscription(rowId: string, input: SubInput): Promis
   const { titleField, amountField, renewalField, categoryField } = subscriptionFields(loaded.data.fields);
   const kind = categoryField ? normalizeValue(categoryField, s.kindId) : null;
   // A kind outside the field's options (deleted in another tab) is an error, not a silently missing kind
-  if (!titleField || !amountField || !renewalField || kind !== s.kindId) return { ok: false, message: BLAD_ZAPISU };
+  if (!titleField || !amountField || !renewalField || kind !== s.kindId) return { ok: false, message: SAVE_ERROR };
   const accountError = await checkAccount(supabase, userId, s.accountId, sub.accountId);
   if (accountError) return { ok: false, message: accountError };
 
@@ -185,10 +185,10 @@ export async function updateSubscription(rowId: string, input: SubInput): Promis
 
 export async function setSubscriptionActive(rowId: string, active: boolean): Promise<ActionResult & { undo?: SubUndo }> {
   const { supabase, userId } = await authenticate();
-  if (typeof active !== "boolean") return { ok: false, message: BLAD_ZAPISU };
+  if (typeof active !== "boolean") return { ok: false, message: SAVE_ERROR };
   const loaded = await loadAndSyncRenewals(supabase, userId);
   const activeField = loaded && subscriptionFields(loaded.data.fields).activeField;
-  if (!loaded || !activeField) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded || !activeField) return { ok: false, message: SAVE_ERROR };
   const sub = loaded.data.subs.find((x) => x.rowId === rowId);
   if (!sub) return { ok: false, message: NO_SUBSCRIPTION };
   return saveChange(supabase, userId, loaded.data, sub, { [activeField.id]: active }, sub.remind, sub.accountId);
@@ -196,9 +196,9 @@ export async function setSubscriptionActive(rowId: string, active: boolean): Pro
 
 export async function setSubscriptionRemind(rowId: string, remind: boolean): Promise<ActionResult & { undo?: SubUndo }> {
   const { supabase, userId } = await authenticate();
-  if (typeof remind !== "boolean") return { ok: false, message: BLAD_ZAPISU };
+  if (typeof remind !== "boolean") return { ok: false, message: SAVE_ERROR };
   const loaded = await loadAndSyncRenewals(supabase, userId);
-  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded) return { ok: false, message: SAVE_ERROR };
   const sub = loaded.data.subs.find((x) => x.rowId === rowId);
   if (!sub) return { ok: false, message: NO_SUBSCRIPTION };
   return saveChange(supabase, userId, loaded.data, sub, {}, remind, sub.accountId);
@@ -208,10 +208,10 @@ export async function setSubscriptionRemind(rowId: string, remind: boolean): Pro
 export async function undoSubscription(undo: SubUndo): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = subUndoSchema.safeParse(undo);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const u = parsed.data;
   const loaded = await loadData(supabase, userId);
-  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded) return { ok: false, message: SAVE_ERROR };
   if (!loaded.data.rows.some((r) => r.id === u.rowId)) return { ok: false, message: NO_SUBSCRIPTION };
 
   const fields = loaded.data.fields.filter((f) => f.id in u.values);
@@ -222,7 +222,7 @@ export async function undoSubscription(undo: SubUndo): Promise<ActionResult> {
     p_account: u.accountId,
     p_at: u.at,
   });
-  if (error) return { ok: false, message: error.message === "row_not_found" ? NO_SUBSCRIPTION : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.message === "row_not_found" ? NO_SUBSCRIPTION : SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -231,13 +231,13 @@ export async function undoSubscription(undo: SubUndo): Promise<ActionResult> {
 export async function undoAddSubscription(rowId: string): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const loaded = await loadData(supabase, userId);
-  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded) return { ok: false, message: SAVE_ERROR };
   // Only a row of the module's table, never of another page
   if (!loaded.data.rows.some((r) => r.id === rowId)) return { ok: false, message: NO_SUBSCRIPTION };
   const { error: renewalsError } = await supabase.from("money_transactions").delete().eq("user_id", userId).eq("subscription_row_id", rowId);
-  if (renewalsError) return { ok: false, message: BLAD_ZAPISU };
+  if (renewalsError) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.from("page_rows").delete().eq("id", rowId).eq("block_id", loaded.data.blockId).eq("user_id", userId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -246,14 +246,14 @@ export async function undoAddSubscription(rowId: string): Promise<ActionResult> 
 export async function deleteSubscription(rowId: string): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const loaded = await loadAndSyncRenewals(supabase, userId);
-  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded) return { ok: false, message: SAVE_ERROR };
   if (!loaded.data.subs.some((x) => x.rowId === rowId)) return { ok: false, message: NO_SUBSCRIPTION };
   const { error } = await supabase
     .from("page_rows")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", rowId)
     .eq("user_id", userId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -261,9 +261,9 @@ export async function deleteSubscription(rowId: string): Promise<ActionResult> {
 // It is a profile setting and no subscription changes, so renewals are not saved
 export async function setTodayRenewals(on: boolean): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
-  if (typeof on !== "boolean") return { ok: false, message: BLAD_ZAPISU };
+  if (typeof on !== "boolean") return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.from("profiles").update({ today_show_renewals: on }).eq("user_id", userId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true };
 }

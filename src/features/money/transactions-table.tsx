@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { paymentText } from "@/features/travel/model";
 import { cn } from "@/lib/utils";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions } from "./actions";
 import { dayMonth, formatMoney, type MoneyData, type Tx } from "./model";
 
@@ -57,12 +57,12 @@ export function TransactionsTable({
   const signedAmount = (t: Tx) => (t.kind === "expense" ? -t.amount : t.amount);
 
   const category = data.categories.find((c) => c.id === filter.categoryId);
-  const query = bezOgonkow(filter.query.trim());
+  const query = foldText(filter.query.trim());
   const matching = data.txs.filter(
     (t) =>
       (!category || t.categoryId === category.id) &&
       (filter.kind === "all" || t.kind === filter.kind) &&
-      (query === "" || bezOgonkow(describeTx(t)).includes(query)),
+      (query === "" || foldText(describeTx(t)).includes(query)),
   );
   const sum = matching.filter((t) => t.kind === "expense" || t.kind === "income").reduce((a, t) => a + signedAmount(t), 0);
 

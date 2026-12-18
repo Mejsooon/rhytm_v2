@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { dayMonth, formatMoney, inDays, formatAmount, reminderText } from "./model";
 import { SUB_KINDS, subsTotals, type Subscription } from "./subscriptions";
 
@@ -98,12 +98,12 @@ export function SubsList({
   const [sort, setSort] = useState({ k: "date", dir: 1 });
   const [kindOpen, setKindOpen] = useState(false);
 
-  const query = bezOgonkow(f.query.trim());
+  const query = foldText(f.query.trim());
   const [, , inTab] = TABS.find(([k]) => k === f.tab)!;
   const shown = subs.filter(
     (s) =>
       inTab(s) &&
-      (query === "" || bezOgonkow(s.name).includes(query)) &&
+      (query === "" || foldText(s.name).includes(query)) &&
       (f.kinds.length === 0 || f.kinds.includes(s.kind.label)) &&
       (f.kind === null || s.kind.label === f.kind),
   );

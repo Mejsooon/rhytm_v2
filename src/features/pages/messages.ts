@@ -1,29 +1,26 @@
-// Wspólny komunikat błędu zapisu w funkcji stron (toasty i akcje serwera)
-export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-// Przywrócenie z Kosza dawnej strony „Strony WWW”, gdy na koncie jest już druga taka (jedna żywa na konto)
-export const MODUL_JUZ_JEST = "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.";
+// Restoring an old catalog page while the account already has another one (one live per account)
+export const MODULE_EXISTS = "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.";
 
-// Zapis Sekretu odrzucony, bo sejf ma już inną generację (zmiana w innej karcie)
-export const SEJF_ZMIENIL_SIE = "Sejf zmienił się w innej karcie. Odblokuj go ponownie.";
-// Zapis Sekretu bez odblokowanego sejfu (nie ma czym zaszyfrować)
-export const SEJF_ZABLOKOWANY = "Nie zapisano. Sejf musi być odblokowany.";
-// Zapis Sekretu odrzucony, bo szyfrogram przekracza 8192 znaki (limit także w bazie)
-export const SEKRET_ZA_DLUGI = "Nie zapisano. Tekst jest za długi.";
+// The vault already has another generation (changed in another tab)
+export const VAULT_CHANGED = "Sejf zmienił się w innej karcie. Odblokuj go ponownie.";
+// The vault is locked, so there is nothing to encrypt with
+export const VAULT_LOCKED = "Nie zapisano. Sejf musi być odblokowany.";
+// The ciphertext exceeds 8192 characters (the database has the same limit)
+export const SECRET_TOO_LONG = "Nie zapisano. Tekst jest za długi.";
 
-// Zapis wiersza z nieaktualną wersją (zmieniony lub usunięty w innej karcie)
-export const WPIS_ZMIENIONY = "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie.";
+// The row version is outdated (changed or deleted in another tab)
+export const ROW_CHANGED = "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie.";
 
-// Strony użytkownika
-export const WIERSZA_NIE_MA = "Tego wiersza już nie ma. Odśwież stronę.";
-export const TRESC_ZMIENIONA = "Ta treść zmieniła się w innej karcie. Skopiuj swój tekst i odśwież stronę.";
+export const ROW_GONE = "Tego wiersza już nie ma. Odśwież stronę.";
+export const BODY_CHANGED = "Ta treść zmieniła się w innej karcie. Skopiuj swój tekst i odśwież stronę.";
 
-export const STRONY_NIE_MA = "Tej strony już nie ma. Odśwież ekran.";
-export const STRONA_ZMIENIONA = "Ta strona zmieniła się w innej karcie. Skopiuj swój tekst i odśwież stronę.";
+export const PAGE_GONE = "Tej strony już nie ma. Odśwież ekran.";
+export const PAGE_CHANGED = "Ta strona zmieniła się w innej karcie. Skopiuj swój tekst i odśwież stronę.";
 
-export const ZA_DUZO_OPCJI = "Kolumna może mieć najwyżej 100 opcji.";
+export const TOO_MANY_OPTIONS = "Kolumna może mieć najwyżej 100 opcji.";
 
-// Akcje na wielu wierszach naraz (limit 500) i import CSV (limit 5000 wierszy)
-export const ZA_DUZO_WIERSZY = "Zaznacz najwyżej 500 wierszy naraz.";
-export const IMPORT_ZA_DUZO = "Plik ma za dużo wierszy. Maksymalnie 5000.";
-export const IMPORT_HASLA = "Do strony Hasła nie można importować CSV.";
+export const TOO_MANY_ROWS = "Zaznacz najwyżej 500 wierszy naraz.";
+export const IMPORT_TOO_LARGE = "Plik ma za dużo wierszy. Maksymalnie 5000.";
+export const NO_PASSWORDS_IMPORT = "Do strony Hasła nie można importować CSV.";

@@ -10,11 +10,11 @@ import type { DocBlock } from "../doc-model";
 import { BlockContext, type BlockContextValue, type EditorHost } from "./host";
 import { docImages, downloadImage, ImagePreview } from "./image-preview";
 
-const zdjecie = (id: string, url: string, name = "", caption = ""): DocBlock => ({ id, type: "image", props: { url, name, caption } });
+const imageBlock = (id: string, url: string, name = "", caption = ""): DocBlock => ({ id, type: "image", props: { url, name, caption } });
 const doc: DocBlock[] = [
-  zdjecie("a", "img:u/a.png", "Ogród.png", "Ogród"),
-  { id: "lista", type: "toggleListItem", children: [zdjecie("b", "img:u/b.jpg", "", "Rzut")] },
-  zdjecie("puste", ""),
+  imageBlock("a", "img:u/a.png", "Ogród.png", "Ogród"),
+  { id: "lista", type: "toggleListItem", children: [imageBlock("b", "img:u/b.jpg", "", "Rzut")] },
+  imageBlock("puste", ""),
 ];
 const host = { imageUrl: vi.fn(async (path: string) => `https://pliki.test/${path}`) } as unknown as EditorHost;
 const fetchMock = vi.fn();
@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-it("strzałki przechodzą między wgranymi zdjęciami, także wciętymi; Esc zamyka", async () => {
+it("arrows move between uploaded images, also nested ones; Esc closes", async () => {
   const u = userEvent.setup();
   const onClose = vi.fn();
   render(
@@ -37,20 +37,20 @@ it("strzałki przechodzą między wgranymi zdjęciami, także wciętymi; Esc zam
   await u.keyboard("{ArrowLeft}");
   expect(screen.getByAltText("Ogród")).toBeTruthy();
   await u.keyboard("{ArrowRight}");
-  const rzut = await screen.findByAltText("Rzut");
-  expect(rzut.getAttribute("src")).toBe("https://pliki.test/u/b.jpg");
+  const image = await screen.findByAltText("Rzut");
+  expect(image.getAttribute("src")).toBe("https://pliki.test/u/b.jpg");
   expect((screen.getByRole("button", { name: "Następne zdjęcie" }) as HTMLButtonElement).disabled).toBe(true);
 
-  fireEvent.load(rzut);
-  await u.click(rzut);
+  fireEvent.load(image);
+  await u.click(image);
   expect(screen.getByText("150%")).toBeTruthy();
-  await u.click(rzut);
+  await u.click(image);
   expect(screen.getByText("100%")).toBeTruthy();
   await u.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledOnce();
 });
 
-it("pobiera pod nazwą pliku, bez nazwy pod „zdjecie”, a błąd mówi, że się nie udało", async () => {
+it("downloads under the file name, without one as \"zdjecie\", and an error says it failed", async () => {
   await downloadImage(host, { path: "u/a.png", name: "Ogród.png" });
   await downloadImage(host, { path: "u/b.jpg", name: "" });
   expect(saveFile.mock.calls.map(([, name]) => name)).toEqual(["Ogród.png", "zdjecie.jpg"]);

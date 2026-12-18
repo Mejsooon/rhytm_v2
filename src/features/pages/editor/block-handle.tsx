@@ -8,12 +8,11 @@ import { isEmptyText } from "./commands";
 import { useBlockContext } from "./host";
 import { blockName } from "./menu";
 
-// „+” i uchwyt na lewym marginesie bloku pod wskaźnikiem
 export function BlockHandle() {
   const editor = useBlockNoteEditor() as unknown as Editor;
   const { openMenu } = useBlockContext();
-  const boczne = useExtension(SideMenuExtension);
-  const ukosnik = useExtension(SuggestionMenu);
+  const sideMenu = useExtension(SideMenuExtension);
+  const slashMenu = useExtension(SuggestionMenu);
   const id = useExtensionState(SideMenuExtension, { selector: (s) => s?.blockId });
   const b = id === undefined ? undefined : editor.getBlock(id);
   if (!b) return null;
@@ -24,9 +23,9 @@ export function BlockHandle() {
         aria-label="Dodaj blok niżej"
         title="Dodaj blok niżej"
         onClick={() => {
-          const nowy = isEmptyText(b) && b.type !== "codeBlock" ? b : editor.insertBlocks([{ type: "paragraph" }], b, "after")[0];
-          editor.setTextCursorPosition(nowy, "end");
-          ukosnik.openSuggestionMenu("/", { deleteTriggerCharacter: true });
+          const isEmpty = isEmptyText(b) && b.type !== "codeBlock" ? b : editor.insertBlocks([{ type: "paragraph" }], b, "after")[0];
+          editor.setTextCursorPosition(isEmpty, "end");
+          slashMenu.openSuggestionMenu("/", { deleteTriggerCharacter: true });
         }}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -40,8 +39,8 @@ export function BlockHandle() {
         title="Kliknij: menu bloku. Przeciągnij: przenieś."
         aria-haspopup="menu"
         draggable
-        onDragStart={(e) => boczne.blockDragStart(e.nativeEvent, b.id)}
-        onDragEnd={() => boczne.blockDragEnd()}
+        onDragStart={(e) => sideMenu.blockDragStart(e.nativeEvent, b.id)}
+        onDragEnd={() => sideMenu.blockDragEnd()}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           openMenu(b.id, r.left - 22, r.bottom);

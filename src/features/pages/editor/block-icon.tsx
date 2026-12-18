@@ -1,7 +1,6 @@
 import { itemType, type MenuItem } from "./menu";
 
-// Rysunki z makiety (CMEditor, SV): siatka 24, kreska 2
-const RYSUNKI: Record<string, React.ReactNode> = {
+const DRAWINGS: Record<string, React.ReactNode> = {
   table: <><rect width="18" height="16" x="3" y="4" rx="2" /><path d="M3 10h18M3 15h18M9 10v10" /></>,
   board: <><rect width="18" height="16" x="3" y="4" rx="2" /><path d="M9 4v16M15 4v16" /></>,
   cards: <><rect width="7" height="7" x="4" y="4" rx="1" /><rect width="7" height="7" x="13" y="4" rx="1" /><rect width="7" height="7" x="4" y="13" rx="1" /><rect width="7" height="7" x="13" y="13" rx="1" /></>,
@@ -22,12 +21,11 @@ const RYSUNKI: Record<string, React.ReactNode> = {
 export function Drawing({ name, size = 17, stroke = 2 }: { name: string; size?: number; stroke?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {RYSUNKI[name]}
+      {DRAWINGS[name]}
     </svg>
   );
 }
 
-// Znak pozycji menu: litera tam, gdzie mówi więcej (H1, 1.), inaczej rysunek
 export function ItemIcon({ item }: { item: MenuItem }) {
   if (item.sign) return <i>{item.sign}</i>;
   return (

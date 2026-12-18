@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { catalogMeta, PARTIE, type CatalogItem } from "./library";
 import { FERR, FLD, LBL, POLE, SportDialog, SwitchRow } from "./sport-dialog";
 import { RequiredRpe, WYL } from "./steps";
@@ -79,7 +79,7 @@ export function ExercisePickDialog({
   // Nazwa nowego ćwiczenia; zajętej nie proponujemy
   const nazwa = catalog.some((p) => p.name.toLowerCase() === szukane) ? "" : q.trim();
   const wTreningu = new Set(inWorkout.map((n) => n.toLowerCase()));
-  const lista = catalog.filter((p) => !p.hidden && (filtr === "Wszystkie" || p.group === filtr) && bezOgonkow(p.name).includes(bezOgonkow(szukane)));
+  const lista = catalog.filter((p) => !p.hidden && (filtr === "Wszystkie" || p.group === filtr) && foldText(p.name).includes(foldText(szukane)));
 
   return (
     <SportDialog

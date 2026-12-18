@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { Json } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { VaultMaterial } from "./crypto";
 import { updatedAtSchema, vaultMaterialSchema } from "./schemas";
 import { vaultSettingsSchema, type VaultSettings } from "./settings";
@@ -29,14 +29,14 @@ export async function createVault(
   if (!user) redirect("/logowanie");
 
   const material = vaultMaterialSchema.safeParse(m);
-  if (!material.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!material.success) return { ok: false, message: SAVE_ERROR };
 
   const { data: existing, error: readError } = await supabase
     .from("vaults")
     .select("status, generation")
     .eq("user_id", user.id)
     .maybeSingle();
-  if (readError) return { ok: false, message: BLAD_ZAPISU };
+  if (readError) return { ok: false, message: SAVE_ERROR };
   if (existing && existing.status === "active") return { ok: false, message: VAULT_EXISTS };
 
   if (!existing) {
@@ -49,7 +49,7 @@ export async function createVault(
       wrap_iv: material.data.wrap_iv,
     });
     // A race of two tabs: the unique user_id rejects the second INSERT
-    if (error) return { ok: false, message: error.code === "23505" ? VAULT_EXISTS : BLAD_ZAPISU };
+    if (error) return { ok: false, message: error.code === "23505" ? VAULT_EXISTS : SAVE_ERROR };
     return { ok: true, generation: 1 };
   }
 
@@ -67,7 +67,7 @@ export async function createVault(
     .eq("status", "reset")
     .select("generation")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!recreated) return { ok: false, message: VAULT_EXISTS };
   return { ok: true, generation: recreated.generation };
 }
@@ -85,7 +85,7 @@ export async function rewrapVault(
 
   const material = vaultMaterialSchema.safeParse(m);
   const expected = updatedAtSchema.safeParse(expectedUpdatedAt);
-  if (!material.success || !expected.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!material.success || !expected.success) return { ok: false, message: SAVE_ERROR };
 
   const { data, error } = await supabase
     .from("vaults")
@@ -100,7 +100,7 @@ export async function rewrapVault(
     .eq("updated_at", expected.data)
     .select("updated_at")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   // No row matches: the vault was changed (another tab, a password change) or reset
   if (!data) return { ok: false, message: OTHER_TAB };
   return { ok: true, updated_at: data.updated_at };
@@ -116,7 +116,7 @@ export async function resetVault(): Promise<{ ok: true; cleared: number } | Fail
   if (!user) redirect("/logowanie");
 
   const { data, error } = await supabase.rpc("reset_vault");
-  if (error || typeof data !== "number") return { ok: false, message: BLAD_ZAPISU };
+  if (error || typeof data !== "number") return { ok: false, message: SAVE_ERROR };
   return { ok: true, cleared: data };
 }
 
@@ -130,7 +130,7 @@ export async function countSecrets(): Promise<{ ok: true; passwords: number; not
 
   const { data, error } = await supabase.rpc("count_vault_secrets");
   const counts = z.object({ passwords: z.number().int().min(0), notes: z.number().int().min(0) }).safeParse(data);
-  if (error || !counts.success) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !counts.success) return { ok: false, message: SAVE_ERROR };
   return { ok: true, ...counts.data };
 }
 
@@ -142,7 +142,7 @@ export async function saveVaultSettings(patch: Partial<VaultSettings>): Promise<
   if (!user) redirect("/logowanie");
 
   const parsed = vaultSettingsSchema.safeParse(patch);
-  if (!parsed.success || Object.keys(parsed.data).length === 0) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success || Object.keys(parsed.data).length === 0) return { ok: false, message: SAVE_ERROR };
 
   const { lockMin, clearClipboard, askOnReveal } = parsed.data;
   // Fields with an undefined value do not go into the query
@@ -150,6 +150,6 @@ export async function saveVaultSettings(patch: Partial<VaultSettings>): Promise<
     .from("profiles")
     .update({ vault_lock_min: lockMin, vault_clear_clipboard: clearClipboard, vault_ask_on_reveal: askOnReveal })
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   return { ok: true };
 }

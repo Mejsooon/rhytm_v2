@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { limitResult } from "@/features/plan/limits";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -76,7 +76,7 @@ async function loadBook(
 ): Promise<{ ok: true; state: StoredBook } | { ok: false; message: string }> {
   if (!idSchema.safeParse(id).success) return { ok: false, message: BOOK_NOT_FOUND };
   const { data, error } = await supabase.from("learn_books").select(COLUMNS).eq("id", id).eq("user_id", userId).is("deleted_at", null).maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: BOOK_NOT_FOUND };
   return { ok: true, state: data };
 }
@@ -94,7 +94,7 @@ const toInput = (s: StoredBook): BookInput => ({
 // progress percentage, a deleted genre
 async function checkBook(supabase: SupabaseClient<Database>, userId: string, input: BookInput, stored: StoredBook | null) {
   const parsed = bookInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const book = parsed.data;
   const author = book.author === "" && stored?.author !== "" ? NO_AUTHOR : book.author;
   if (book.title.length > MAX_TITLE && book.title !== stored?.title) return { ok: false as const, message: `Tytuł może mieć maksymalnie ${MAX_TITLE} znaków.` };
@@ -112,7 +112,7 @@ async function checkBook(supabase: SupabaseClient<Database>, userId: string, inp
       ? supabase.from("learn_genres").select("id").eq("id", book.genreId!).eq("user_id", userId).is("deleted_at", null).maybeSingle()
       : null,
   ]);
-  if (today === null || genre?.error) return { ok: false as const, message: BLAD_ZAPISU };
+  if (today === null || genre?.error) return { ok: false as const, message: SAVE_ERROR };
   // The saved date may stay as it was, also before 2000 or in the future (imported books)
   if (book.finishedOn !== null && book.finishedOn !== stored?.finished_on && (book.finishedOn > today || book.finishedOn < "2000-01-01")) return { ok: false as const, message: BAD_DATE };
   if (genre && !genre.data) return { ok: false as const, message: "Wybierz gatunek z listy." };
@@ -147,7 +147,7 @@ export async function addBook(input: BookInput): Promise<ActionResult & { id?: s
   const checked = await checkBook(supabase, userId, input, null);
   if (!checked.ok) return checked;
   const { data, error } = await supabase.from("learn_books").insert({ user_id: userId, ...checked.columns }).select("id").single();
-  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true, id: data.id };
 }
@@ -171,7 +171,7 @@ async function persistBook(
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: BOOK_NOT_FOUND };
   refresh();
   return { ok: true, undo: toUndo(stored.state) };
@@ -189,14 +189,14 @@ export async function patchBook(id: string, p: Partial<Pick<BookInput, "status" 
 
 export async function finishBook(id: string, i: { rating: number; finishedOn: IsoDate; note: string }) {
   const parsed = finishInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   return persistBook(id, (state) => ({ ...toInput(state), status: "read", ...parsed.data }));
 }
 
 export async function undoBook(u: BookUndo): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = bookUndoSchema.safeParse(u);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const book = parsed.data;
   const { data, error } = await supabase
     .from("learn_books")
@@ -209,7 +209,7 @@ export async function undoBook(u: BookUndo): Promise<ActionResult> {
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: BOOK_NOT_FOUND };
   refresh();
   return { ok: true };
@@ -224,7 +224,7 @@ async function setDeletion(id: string, deletedAt: string | null): Promise<Action
   const { data, error } = await (deletedAt === null ? request.not("deleted_at", "is", null) : request.is("deleted_at", null))
     .select("id")
     .maybeSingle();
-  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: BOOK_NOT_FOUND };
   refresh(true);
   return { ok: true };
@@ -250,7 +250,7 @@ export async function deleteBookForever(id: string): Promise<ActionResult> {
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: BOOK_NOT_FOUND };
   refresh(true);
   return { ok: true };
@@ -260,9 +260,9 @@ export async function deleteBookForever(id: string): Promise<ActionResult> {
 export async function setBookGoal(n: number): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const goal = bookGoalSchema.safeParse(n);
-  if (!goal.success) return { ok: false, message: goal.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!goal.success) return { ok: false, message: goal.error.issues[0]?.message ?? SAVE_ERROR };
   const { data, error } = await supabase.from("learn_settings").update({ book_goal: goal.data }).eq("user_id", userId).select("user_id").maybeSingle();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -276,20 +276,20 @@ export async function saveGenre(i: {
 }): Promise<ActionResult & { id?: string; before?: Genre }> {
   const { supabase, userId } = await authenticate();
   const parsed = genreInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const g = parsed.data;
   // The name is unique in the database, but "bez gatunku" is a screen label, not a row
   if (g.name.toLowerCase() === "bez gatunku") return { ok: false, message: GENRE_TAKEN };
 
   if (g.id === null) {
     const { data: last, error: positionError } = await supabase.from("learn_genres").select("position").eq("user_id", userId).order("position", { ascending: false }).limit(1).maybeSingle();
-    if (positionError) return { ok: false, message: BLAD_ZAPISU };
+    if (positionError) return { ok: false, message: SAVE_ERROR };
     const { data, error } = await supabase
       .from("learn_genres")
       .insert({ user_id: userId, name: g.name, color: g.color, position: (last?.position ?? -1) + 1 })
       .select("id")
       .single();
-    if (error || !data) return { ok: false, message: error?.code === "23505" ? GENRE_TAKEN : BLAD_ZAPISU };
+    if (error || !data) return { ok: false, message: error?.code === "23505" ? GENRE_TAKEN : SAVE_ERROR };
     refresh();
     return { ok: true, id: data.id };
   }
@@ -301,7 +301,7 @@ export async function saveGenre(i: {
     .eq("user_id", userId)
     .is("deleted_at", null)
     .maybeSingle();
-  if (readError) return { ok: false, message: BLAD_ZAPISU };
+  if (readError) return { ok: false, message: SAVE_ERROR };
   if (!previous) return { ok: false, message: GENRE_NOT_FOUND };
   const { data: saved, error } = await supabase
     .from("learn_genres")
@@ -311,7 +311,7 @@ export async function saveGenre(i: {
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: error.code === "23505" ? GENRE_TAKEN : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.code === "23505" ? GENRE_TAKEN : SAVE_ERROR };
   if (!saved) return { ok: false, message: GENRE_NOT_FOUND };
   refresh();
   return { ok: true, id: g.id, before: { id: previous.id, name: previous.name, color: previous.color } };
@@ -325,7 +325,7 @@ async function setGenreDeletion(id: string, deletedAt: string | null): Promise<A
   const { data, error } = await (deletedAt === null ? request.not("deleted_at", "is", null) : request.is("deleted_at", null))
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: error.code === "23505" ? GENRE_TAKEN : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.code === "23505" ? GENRE_TAKEN : SAVE_ERROR };
   if (!data) return { ok: false, message: GENRE_NOT_FOUND };
   refresh();
   return { ok: true };

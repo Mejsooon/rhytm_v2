@@ -1,11 +1,9 @@
-// Rodzaje bloków w menu „/” i „Zamień na”: nazwa, znak, skrót przy pisaniu i słowa do szukania (makieta CMEditor).
 
 export type DatabaseView = "table" | "board" | "cards" | "list" | "calendar";
 
-// `sign`: litera zamiast rysunku; `key`: wpisany na początku linii zamienia blok
+// `sign`: a letter instead of a drawing; `key`: typed at the start of a line converts the block
 export type MenuItem = { id: string; name: string; sign?: string; key: string; words: string };
 
-// Bloki z tekstem; kolejność z makiety
 export const TEXT_ITEMS: MenuItem[] = [
   { id: "paragraph", name: "Tekst", sign: "T", key: "", words: "zwykly akapit text paragraph" },
   { id: "h1", name: "Nagłówek 1", sign: "H1", key: "#", words: "heading tytul duzy" },
@@ -37,7 +35,6 @@ const GROUPS: { name: string; items: MenuItem[] }[] = [
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 
-// Pozycje menu „/” po kolei, każda z nazwą grupy. Bez ogonków, po polsku i po angielsku.
 export function searchMenu(query: string): (MenuItem & { group: string })[] {
   const q = norm(query.trim());
   return GROUPS.flatMap((g) =>
@@ -47,15 +44,14 @@ export function searchMenu(query: string): (MenuItem & { group: string })[] {
   );
 }
 
-// „Nagłówek 2” to heading z level 2, reszta nazywa się jak typ bloku
+// "Nagłówek 2" is a heading of level 2, other ids are the block type
 export const itemType = (id: string): { type: string; props: Record<string, unknown> } => (/^h[1-3]$/.test(id) ? { type: "heading", props: { level: Number(id[1]) } } : { type: id, props: {} });
 export const itemOf = (type: string, props: Record<string, unknown>): string => (type === "heading" ? `h${props.level}` : type);
-// Nazwa bloku nad menu i w etykiecie uchwytu
 export const blockName = (type: string, props: Record<string, unknown>): string =>
   type === "database" ? "Baza danych" : ([...TEXT_ITEMS, PAGE, DIVIDER, IMAGE, BOOKMARK].find((x) => x.id === itemOf(type, props))?.name ?? "Blok");
 export const isTextBlock = (type: string): boolean => TEXT_ITEMS.some((x) => itemType(x.id).type === type);
 
-// 8 kolorów tekstu i tła; `id` to nazwa koloru w BlockNote i w zapisanym dokumencie
+// `id` is the color name in BlockNote and in the saved document
 export const COLORS: { id: string; name: string; text: string; background: string }[] = [
   { id: "default", name: "Domyślny", text: "#18181b", background: "#fff" },
   { id: "gray", name: "Szary", text: "#6b6b73", background: "#f0f0ee" },

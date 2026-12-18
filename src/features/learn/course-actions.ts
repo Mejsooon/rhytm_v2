@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
 import { limitResult } from "@/features/plan/limits";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -72,7 +72,7 @@ function refresh() {
 }
 
 const courseError = (error: { message: string }) =>
-  error.message === "course_changed" ? COURSE_CHANGED : error.message === "course_not_found" ? COURSE_NOT_FOUND : BLAD_ZAPISU;
+  error.message === "course_changed" ? COURSE_CHANGED : error.message === "course_not_found" ? COURSE_NOT_FOUND : SAVE_ERROR;
 
 
 const localMoment = (date: IsoDate, min: number) =>
@@ -88,10 +88,10 @@ const blocksStart = (plan: BlockPlan, title: string, t: Now) => ({
 export async function addCourse(i: CourseInput): Promise<CourseResult & { id?: string }> {
   const { supabase, userId } = await authenticate();
   const parsed = courseInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const course = parsed.data;
   const now = await loadNow(supabase, userId);
-  if (!now) return { ok: false, message: BLAD_ZAPISU };
+  if (!now) return { ok: false, message: SAVE_ERROR };
   if (course.due !== null && course.due < now.today) return { ok: false, message: DATE_FROM_TODAY };
 
   const { data, error } = await supabase.rpc("save_learn_course", {
@@ -154,7 +154,7 @@ async function persistCourse(id: string, patch: (stored: Course) => CourseChange
   if (!idSchema.safeParse(id).success) return { ok: false, message: COURSE_NOT_FOUND };
   for (let attempt = 1; ; attempt++) {
     const loaded = await loadCourse(supabase, userId, id).catch(() => "error" as const);
-    if (loaded === "error") return { ok: false, message: BLAD_ZAPISU };
+    if (loaded === "error") return { ok: false, message: SAVE_ERROR };
     if (!loaded) return { ok: false, message: COURSE_NOT_FOUND };
     const { stored, now } = loaded;
     if (seen !== undefined && seen !== stored.updatedAt) return { ok: false, message: COURSE_CHANGED };
@@ -206,7 +206,7 @@ async function persistCourse(id: string, patch: (stored: Course) => CourseChange
 // seenUpdatedAt: the course version visible on the screen (updatedAt from the data or from the previous result)
 export async function changeCourse(id: string, ch: CourseChange, seenUpdatedAt?: string): Promise<CourseResult> {
   const parsed = courseChangeSchema.safeParse(ch);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   return persistCourse(id, () => parsed.data, seenUpdatedAt);
 }
 
@@ -219,7 +219,7 @@ export async function completeNext(id: string): Promise<CourseResult> {
 export async function undoCourse(undo: Json): Promise<ActionResult & { updatedAt?: string }> {
   const { supabase } = await authenticate();
   const parsed = courseUndoSchema.safeParse(undo);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("undo_learn_course", { p_undo: undo });
   if (error) return limitResult(error) ?? { ok: false, message: courseError(error) };
   refresh();
@@ -230,11 +230,11 @@ export async function undoCourse(undo: Json): Promise<ActionResult & { updatedAt
 export async function dropLessonTime(ids: string[]): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = logIdsSchema.safeParse(ids);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   // In batches, because the ids go in the request address; repeating after an error breaks nothing
   for (let from = 0; from < parsed.data.length; from += 100) {
     const { error } = await supabase.from("learn_lesson_log").delete().eq("user_id", userId).in("id", parsed.data.slice(from, from + 100));
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) return { ok: false, message: SAVE_ERROR };
   }
   refresh();
   return { ok: true };
@@ -245,7 +245,7 @@ export async function restoreCourse(id: string): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   if (!idSchema.safeParse(id).success) return { ok: false, message: COURSE_NOT_FOUND };
   const { data, error } = await supabase.from("learn_courses").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id").maybeSingle();
-  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: COURSE_NOT_FOUND };
   refresh();
   return { ok: true };
@@ -263,7 +263,7 @@ export async function deleteCourseForever(id: string): Promise<ActionResult> {
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: COURSE_NOT_FOUND };
   refresh();
   return { ok: true };
@@ -272,9 +272,9 @@ export async function deleteCourseForever(id: string): Promise<ActionResult> {
 export async function setLearnGoal(hours: number): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const goal = learnGoalSchema.safeParse(hours);
-  if (!goal.success) return { ok: false, message: goal.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!goal.success) return { ok: false, message: goal.error.issues[0]?.message ?? SAVE_ERROR };
   const { data, error } = await supabase.from("profiles").update({ learn_goal_hours: goal.data }).eq("user_id", userId).select("user_id").maybeSingle();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -304,7 +304,7 @@ export async function saveTerm(i: {
 }): Promise<ActionResult & { id?: string; before?: Term }> {
   const { supabase, userId } = await authenticate();
   const parsed = termInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const t = parsed.data;
   const [now, course, previous] = await Promise.all([
     loadNow(supabase, userId),
@@ -320,7 +320,7 @@ export async function saveTerm(i: {
           .is("deleted_at", null)
           .maybeSingle(),
   ]);
-  if (!now || course.error || previous?.error) return { ok: false, message: BLAD_ZAPISU };
+  if (!now || course.error || previous?.error) return { ok: false, message: SAVE_ERROR };
   if (!course.data) return { ok: false, message: COURSE_NOT_FOUND };
   if (previous && !previous.data) return { ok: false, message: TERM_NOT_FOUND };
   // Editing may keep a past date
@@ -337,7 +337,7 @@ export async function saveTerm(i: {
     .insert({ user_id: userId, course_id: t.courseId, name: t.name, date: t.date, start_min: t.startMin })
     .select("id")
     .single();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true, id: data.id };
 }
@@ -354,7 +354,7 @@ async function updateTerm(
   const { data, error } = await (columns.deleted_at === null ? request.not("deleted_at", "is", null) : request.is("deleted_at", null))
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: TERM_NOT_FOUND };
   refresh();
   return { ok: true };
@@ -364,7 +364,7 @@ async function updateTerm(
 export async function undoTerm(before: Term): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = termInputSchema.safeParse(before);
-  if (!parsed.success || parsed.data.id === null) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success || parsed.data.id === null) return { ok: false, message: SAVE_ERROR };
   const t = parsed.data;
   return updateTerm(supabase, userId, parsed.data.id, { name: t.name, date: t.date, start_min: t.startMin });
 }

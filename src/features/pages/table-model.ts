@@ -1,24 +1,21 @@
-// Kształt wierszy i ustawień baz danych w Stronach (jak w bazie)
 import type { DocBlock } from "./doc-model";
 
-// Wiersz tabeli; tyle wystarcza Subskrypcjom i CSV
+// A table row; these fields are enough for Subscriptions and CSV
 export type TableRow = {
   id: string;
   values: Record<string, unknown>;
   position: number;
   deletedAt: string | null;
-  // Ostatnia zmiana wiersza (page_rows.updated_at); brak w wierszach tworzonych po stronie klienta
+  // page_rows.updated_at; missing in rows created on the client
   updatedAt?: string | null;
 };
 
-// Wiersz strony użytkownika
 export type PageRow = TableRow & {
-  // Wiersz nadrzędny; null = wiersz główny
+  // null = a top-level row
   parentId: string | null;
-  // Treść i jej wersja (save_row_body odrzuca zapis ze starą)
+  // save_row_body rejects a save with an old version
   body: DocBlock[];
   bodyVersion: number;
-  // Zapis z icons.ts; pusty = brak
   icon: string;
 };
 
@@ -34,28 +31,26 @@ export type FilterCond = {
     | "lte"
     | "contains"
     | "not_contains"
-    // Liczba równa value
     | "equals"
     | "before"
     | "after"
     | "empty"
     | "not_empty"
-    // Data od dziś do dziś+N dni (value: liczba dni)
+    // A date from today to today + N days (value: the number of days)
     | "within_days"
-    // Rok daty równy rokowi dziś
     | "this_year"
-    // Wybór spoza listy value
+    // An option outside the value list
     | "not_in"
-    // Tekst różny od value (bez wielkości liter); puste odrzucone
+    // Text other than value (ignoring case); empty ones are rejected
     | "not_equals";
   value?: unknown;
 };
 
-// Grupowanie tabeli; klucze grup opisuje RowGroup (group-model)
+// RowGroup (group-model) describes the group keys
 export type Grouping = {
   field_id: string;
   dir: "asc" | "desc";
-  // Kolejność ustawiona ręcznie; pusta = według `dir`
+  // An order set by hand; empty = by `dir`
   order: string[];
   hidden: string[];
   collapsed: string[];
@@ -64,38 +59,39 @@ export type Grouping = {
 
 export type ViewLayout = "table" | "board" | "cards" | "list" | "calendar";
 
-// Widok bazy (r. 16): każdy ma własny układ, filtr, sortowanie i ukryte kolumny
+// Every view has its own layout, filter, sorting and hidden columns
 export type TableView = {
   id: string;
   name: string;
-  // Własna ikona (zapis z icons.ts); pusta = ikona układu
+  // Empty = the layout icon
   icon: string;
   layout: ViewLayout;
   filters: FilterCond[];
   sort: SortKey[];
   hidden_field_ids: string[];
-  // Kolumna Tablicy i Kalendarza; null = pierwsza pasująca
+  // The column of the board and calendar; null = the first suitable one
   group_by: string | null;
   date_field: string | null;
-  // Nazwa bazy nad zakładkami schowana w tym widoku; sama nazwa zostaje zapisana
+  // The database name above the tabs is hidden in this view; the name itself stays stored
   hide_title: boolean;
-  // Tylko w układzie Tabela; Tablica grupuje po `group_by`
+  // Only in the table layout; the board groups by `group_by`
   grouping: Grouping | null;
 };
 export type ViewState = Omit<TableView, "id" | "name" | "icon">;
 
-// Ustawienia bazy na ekranie: stan otwartego widoku rozłożony na wierzchu, a obok wszystkie widoki.
-// Zmieniaj je przez applySettings (page-model), bo tylko ona trzyma jedno z drugim w zgodzie.
+// Database settings on screen: the state of the open view spread on top, next to all the views. Change them through
+// applySettings (page-model), because only it keeps the two in step.
 export type TableSettings = ViewState & {
   views: TableView[];
   active_view_id: string;
-  // Szerokości kolumn w px (id pola → szerokość); brak wpisu = domyślna
+  // Column widths in px; a missing entry = the default
   column_widths: Record<string, number>;
 };
-// To, co leży w bazie (content.settings). Bez `version` to zapis sprzed 16.12, czyta go readSettings.
+// As stored in the database (content.settings). Without `version` it is a record from before 16.12.2026, read by
+// readSettings.
 export type StoredSettings = Pick<TableSettings, "views" | "active_view_id" | "column_widths"> & { version: 2 };
 
-// Ustawienia, jakie budują szablony: dawny zapis z jednym widokiem
+// The settings templates build: the old format with one view
 export type StoredTableSettings = {
   sort: SortKey[];
   filters: FilterCond[];
@@ -105,7 +101,7 @@ export type StoredTableSettings = {
   column_widths: Record<string, number>;
 };
 
-// Tekst do porównań: małe litery bez polskich znaków diakrytycznych (ł nie rozkłada się w NFD)
-export function bezOgonkow(t: string): string {
+// Text for comparisons: lower case without Polish diacritics ("ł" does not decompose in NFD)
+export function foldText(t: string): string {
   return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 }

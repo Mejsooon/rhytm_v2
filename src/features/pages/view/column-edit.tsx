@@ -1,7 +1,5 @@
 "use client";
 
-// Okienko kolumny po kliknięciu nagłówka (CMPageColumnEdit, CMPageNumber): nazwa, typ, opcje, ustawienia liczby i daty,
-// a bez zmian: sortowanie, przesuwanie, ukrycie i usunięcie
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, EyeOff, Trash2, X } from "lucide-react";
@@ -30,17 +28,17 @@ import {
   type PageField,
 } from "../page-model";
 import type { DatabaseStore } from "../database-store";
-import { BLAD, CalendarSwitch, Chips, FLD, FORMATY, LBL, opisTypu, PODPOWIEDZ, POLE, PRZYCISK, STOPKA } from "./column-new";
+import { ERROR, CalendarSwitch, Chips, FLD, FORMATS, LBL, typeHint, HINT, INPUT, BUTTON, FOOTER } from "./column-new";
 import { TypeIcon } from "./parts";
 
-const POZYCJA = "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-2 text-left text-[13.5px] text-[#18181b] outline-none hover:bg-black/[.04] focus-visible:bg-black/[.06] [&>svg]:size-3.5 [&>svg]:flex-none [&>svg]:text-[#6b6b73]";
-const KRESKA = "my-1.5 h-px bg-black/[.07]";
-const POD_TABELA = [
+const MENU_ITEM = "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-2 text-left text-[13.5px] text-[#18181b] outline-none hover:bg-black/[.04] focus-visible:bg-black/[.06] [&>svg]:size-3.5 [&>svg]:flex-none [&>svg]:text-[#6b6b73]";
+const DIVIDER = "my-1.5 h-px bg-black/[.07]";
+const FOOTER_OPTIONS = [
   { id: "none" as const, label: "Nic" },
   { id: "sum" as const, label: "Suma" },
   { id: "avg" as const, label: "Średnia" },
 ];
-const JAKO = [
+const SHOW_AS = [
   { id: "num" as const, label: "Liczba" },
   { id: "bar" as const, label: "Pasek" },
   { id: "ring" as const, label: "Pierścień" },
@@ -49,43 +47,43 @@ const JAKO = [
 export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; field: PageField; onClose: () => void }) {
   const { fields, rows, settings } = store;
   const [draft, setDraft] = useState(() => draftOf(field));
-  const [typy, setTypy] = useState(false);
-  const [proba, setProba] = useState(false);
-  const opcjeRef = useRef<HTMLDivElement>(null);
+  const [showTypes, setShowTypes] = useState(false);
+  const [tried, setTried] = useState(false);
+  const optionsRef = useRef<HTMLDivElement>(null);
 
-  const bledy = proba ? draftErrors(draft, fields, field.id) : {};
-  const zmieniona = draftChanged(draft, field);
-  const wybor = draft.type === "select" || draft.type === "status";
+  const errors = tried ? draftErrors(draft, fields, field.id) : {};
+  const changed = draftChanged(draft, field);
+  const hasOptions = draft.type === "select" || draft.type === "status";
   const plan = planColumnChange(field, draft, rows);
-  const poZmianie = (r: (typeof rows)[number]) => (r.id in plan.values ? plan.values[r.id] : r.values[field.id]);
-  const ostrzezenie = typy ? "" : changeWarning(field, draft, rows);
-  const widoczne = visibleFields(fields, settings);
-  const miejsce = widoczne.findIndex((f) => f.id === field.id);
-  const [rosnaco, malejaco] = sortLabels(field);
+  const valueAfterChange = (r: (typeof rows)[number]) => (r.id in plan.values ? plan.values[r.id] : r.values[field.id]);
+  const warning = showTypes ? "" : changeWarning(field, draft, rows);
+  const visible = visibleFields(fields, settings);
+  const position = visible.findIndex((f) => f.id === field.id);
+  const [ascending, descending] = sortLabels(field);
   const sort = settings.sort.find((k) => k.field_id === field.id)?.dir;
-  const hint = draft.type !== field.type && !typy ? opisTypu(draft.type) : "";
-  // Największa wartość po zmianie, gdy pasek ma się liczyć do niej
-  const najwieksza =
+  const hint = draft.type !== field.type && !showTypes ? typeHint(draft.type) : "";
+  // The largest value after the change, when the bar is measured against it
+  const largest =
     draft.type === "number" && draft.show !== "num"
       ? columnMax({ ...plan.field, config: { ...plan.field.config, max: undefined } }, rows.map((r) => (r.id in plan.values ? { ...r, values: { ...r.values, [field.id]: plan.values[r.id] } } : r)))
       : 0;
 
-  const zmien = (patch: Partial<ColumnDraft>) => {
-    setProba(false);
+  const change = (patch: Partial<ColumnDraft>) => {
+    setTried(false);
     setDraft({ ...draft, ...patch });
   };
-  const zapisz = () => {
-    if (!zmieniona) return onClose();
-    if (Object.keys(draftErrors(draft, fields, field.id)).length) return setProba(true);
+  const save = () => {
+    if (!changed) return onClose();
+    if (Object.keys(draftErrors(draft, fields, field.id)).length) return setTried(true);
     void store.saveField(field.id, draft);
     onClose();
   };
   const enter = (e: React.KeyboardEvent) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    zapisz();
+    save();
   };
-  const sortuj = (dir: "asc" | "desc") => {
+  const toggleSort = (dir: "asc" | "desc") => {
     store.setSettings({ sort: sort === dir ? [] : [{ field_id: field.id, dir }] });
     onClose();
   };
@@ -94,8 +92,8 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
     <div className="flex flex-col gap-3">
       <label className={FLD}>
         <span className={LBL}>Nazwa kolumny</span>
-        <Input value={draft.name} maxLength={60} aria-label="Nazwa edytowanej kolumny" aria-invalid={!!bledy.name} onChange={(e) => zmien({ name: e.target.value })} onKeyDown={enter} className={POLE} />
-        <Blad>{bledy.name}</Blad>
+        <Input value={draft.name} maxLength={60} aria-label="Nazwa edytowanej kolumny" aria-invalid={!!errors.name} onChange={(e) => change({ name: e.target.value })} onKeyDown={enter} className={INPUT} />
+        <FieldError>{errors.name}</FieldError>
       </label>
 
       <div className={FLD}>
@@ -105,9 +103,9 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
         ) : (
           <button
             type="button"
-            aria-expanded={typy}
+            aria-expanded={showTypes}
             aria-label={`Typ: ${typeLabel(draft.type)}`}
-            onClick={() => setTypy(!typy)}
+            onClick={() => setShowTypes(!showTypes)}
             className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-[6px] border border-black/10 bg-white px-2.5 text-left text-[14px] text-[#18181b] outline-none focus-visible:shadow-focus"
           >
             <TypeIcon type={draft.type} className="text-[#6b6b73]" />
@@ -115,7 +113,7 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
             <ChevronDown aria-hidden="true" className="size-3.5 text-[#6b6b73]" />
           </button>
         )}
-        {typy && (
+        {showTypes && (
           <div role="radiogroup" aria-label="Typ kolumny" className="flex flex-col">
             {COLUMN_TYPES.map((t) => (
               <button
@@ -124,11 +122,11 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
                 role="radio"
                 aria-checked={draft.type === t.type}
                 onClick={() => {
-                  setTypy(false);
-                  setProba(false);
+                  setShowTypes(false);
+                  setTried(false);
                   setDraft(draftWithType(draft, t.type, field, rows));
                 }}
-                className={POZYCJA}
+                className={MENU_ITEM}
               >
                 <TypeIcon type={t.type} />
                 {t.label}
@@ -139,29 +137,29 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
         )}
       </div>
 
-      {draft.type === "number" && !typy && (
+      {draft.type === "number" && !showTypes && (
         <>
           <div className={FLD}>
             <span className={LBL}>Format</span>
-            <Chips label="Format liczby" value={draft.format} options={FORMATY} onChange={(f) => setDraft(draftWithFormat(draft, f))} />
+            <Chips label="Format liczby" value={draft.format} options={FORMATS} onChange={(f) => setDraft(draftWithFormat(draft, f))} />
           </div>
           <div className={FLD}>
             <span className={LBL}>Pod kolumną</span>
-            <Chips label="Podsumowanie pod kolumną" value={draft.sum} options={POD_TABELA.filter((s) => s.id !== "sum" || draft.format !== "percent")} onChange={(sum) => zmien({ sum })} />
+            <Chips label="Podsumowanie pod kolumną" value={draft.sum} options={FOOTER_OPTIONS.filter((s) => s.id !== "sum" || draft.format !== "percent")} onChange={(sum) => change({ sum })} />
           </div>
           <div className={FLD}>
             <span className={LBL}>Pokaż jako</span>
             <div role="radiogroup" aria-label="Pokaż jako" className="grid grid-cols-3 gap-1.5">
-              {JAKO.map((j) => (
+              {SHOW_AS.map((j) => (
                 <button
                   key={j.id}
                   type="button"
                   role="radio"
                   aria-checked={draft.show === j.id}
-                  onClick={() => zmien({ show: j.id })}
+                  onClick={() => change({ show: j.id })}
                   className="flex h-[58px] cursor-pointer flex-col items-center justify-between gap-1.5 rounded-[6px] border border-black/10 bg-white px-1 pt-2.5 pb-2 text-[12.5px] leading-4 text-[#18181b] outline-none focus-visible:shadow-focus aria-checked:border-[#18181b] aria-checked:shadow-[inset_0_0_0_1px_#18181b]"
                 >
-                  <Wzor show={j.id} color={NUMBER_COLORS[draft.color].color} />
+                  <Sample show={j.id} color={NUMBER_COLORS[draft.color].color} />
                   {j.label}
                 </button>
               ))}
@@ -179,7 +177,7 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
                       role="radio"
                       aria-checked={draft.color === i}
                       aria-label={k.name}
-                      onClick={() => zmien({ color: i })}
+                      onClick={() => change({ color: i })}
                       className="size-6 cursor-pointer rounded-[4px] border-0 outline-none focus-visible:shadow-focus aria-checked:shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#18181b]"
                       style={{ background: k.color }}
                     />
@@ -189,10 +187,10 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
               <div className={FLD}>
                 <span className={LBL}>Pełne wypełnienie to</span>
                 <div role="radiogroup" aria-label="Pełne wypełnienie" className="-mx-1.5">
-                  <Radio on={draft.max === ""} onClick={() => zmien({ max: "" })}>
+                  <Radio on={draft.max === ""} onClick={() => change({ max: "" })}>
                     {draft.format === "percent" ? "100%" : "Największa w kolumnie"}
                   </Radio>
-                  <Radio on={draft.max !== ""} onClick={() => draft.max === "" && zmien({ max: String(najwieksza || 100).replace(".", ",") })}>
+                  <Radio on={draft.max !== ""} onClick={() => draft.max === "" && change({ max: String(largest || 100).replace(".", ",") })}>
                     Własna liczba
                   </Radio>
                 </div>
@@ -202,46 +200,46 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
                       value={draft.max.trim()}
                       inputMode="decimal"
                       aria-label="Pełne wypełnienie, liczba"
-                      aria-invalid={!!bledy.max}
-                      // Spacja zamiast pustego: „Własna liczba” zostaje wybrana, gdy pole jest wyczyszczone
-                      onChange={(e) => zmien({ max: e.target.value || " " })}
+                      aria-invalid={!!errors.max}
+                      // A space instead of an empty text: the custom number stays chosen when the field is cleared
+                      onChange={(e) => change({ max: e.target.value || " " })}
                       onKeyDown={enter}
-                      className={cn(POLE, "pr-9 tabular-nums")}
+                      className={cn(INPUT, "pr-9 tabular-nums")}
                     />
                     <i className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[12.5px] text-[#6b6b73] not-italic">{NUMBER_FORMAT_META[draft.format].unit.trim()}</i>
                   </span>
                 )}
-                {draft.max === "" && draft.format !== "percent" && <span className="text-[12px] leading-4 text-[#52525b]">Teraz to {formatNumber(najwieksza, draft.format)}.</span>}
-                <Blad>{bledy.max}</Blad>
+                {draft.max === "" && draft.format !== "percent" && <span className="text-[12px] leading-4 text-[#52525b]">Teraz to {formatNumber(largest, draft.format)}.</span>}
+                <FieldError>{errors.max}</FieldError>
               </div>
             </>
           )}
         </>
       )}
 
-      {wybor && !typy && (
+      {hasOptions && !showTypes && (
         <div className={FLD}>
           <span className={LBL}>Opcje · {draft.options.length}</span>
-          <div ref={opcjeRef} className="-m-[3px] flex max-h-[230px] flex-col gap-1 overflow-auto p-[3px]">
+          <div ref={optionsRef} className="-m-[3px] flex max-h-[230px] flex-col gap-1 overflow-auto p-[3px]">
             {draft.options.map((o, i) => (
               <span key={o.id} className="flex items-center gap-2">
                 <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: o.color || "#a1a1aa" }} />
                 <Input
-                  data-fokus=""
+                  data-focus=""
                   value={o.label}
                   maxLength={60}
                   aria-label={`Opcja ${i + 1}`}
-                  onChange={(e) => zmien({ options: draft.options.map((x) => (x.id === o.id ? { ...x, label: e.target.value } : x)) })}
+                  onChange={(e) => change({ options: draft.options.map((x) => (x.id === o.id ? { ...x, label: e.target.value } : x)) })}
                   onKeyDown={enter}
-                  className={cn(POLE, "h-8 min-w-0 flex-1 px-2")}
+                  className={cn(INPUT, "h-8 min-w-0 flex-1 px-2")}
                 />
                 <span title="Ile wierszy ma tę opcję" className="min-w-3.5 text-right text-[12px] text-[#6b6b73] tabular-nums">
-                  {rows.filter((r) => poZmianie(r) === o.id).length}
+                  {rows.filter((r) => valueAfterChange(r) === o.id).length}
                 </span>
                 <button
                   type="button"
                   aria-label={`Usuń opcję: ${o.label || i + 1}`}
-                  onClick={() => zmien({ options: draft.options.filter((x) => x.id !== o.id) })}
+                  onClick={() => change({ options: draft.options.filter((x) => x.id !== o.id) })}
                   className="grid size-7 flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-[#6b6b73] outline-none hover:bg-[rgba(180,35,24,.08)] hover:text-[#b42318] focus-visible:shadow-focus"
                 >
                   <X aria-hidden="true" className="size-[13px]" />
@@ -253,58 +251,58 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
             type="button"
             onClick={() => {
               flushSync(() => {
-                setProba(false);
+                setTried(false);
                 setDraft(withNewOption(draft));
               });
-              [...(opcjeRef.current?.querySelectorAll("input") ?? [])].at(-1)?.focus();
+              [...(optionsRef.current?.querySelectorAll("input") ?? [])].at(-1)?.focus();
             }}
-            className={cn(POZYCJA, "text-[#52525b]")}
+            className={cn(MENU_ITEM, "text-[#52525b]")}
           >
             + Dodaj opcję
           </button>
-          <Blad>{bledy.options}</Blad>
+          <FieldError>{errors.options}</FieldError>
         </div>
       )}
 
-      {draft.type === "date" && !typy && <CalendarSwitch on={draft.calendar} onChange={(calendar) => zmien({ calendar })} />}
-      {hint && <span className={PODPOWIEDZ}>{hint}</span>}
-      {ostrzezenie && (
-        <span role="status" className={cn(PODPOWIEDZ, "bg-[#fdf6dc] text-[#7a5a06]")}>
-          {ostrzezenie}
+      {draft.type === "date" && !showTypes && <CalendarSwitch on={draft.calendar} onChange={(calendar) => change({ calendar })} />}
+      {hint && <span className={HINT}>{hint}</span>}
+      {warning && (
+        <span role="status" className={cn(HINT, "bg-[#fdf6dc] text-[#7a5a06]")}>
+          {warning}
         </span>
       )}
 
-      {zmieniona ? (
-        <div className={cn(STOPKA, "-bottom-3 -mx-3 -mb-3 p-3")}>
-          <Button variant="outline" className={cn(PRZYCISK, "border-black/10 bg-white hover:bg-[#f6f6f6]")} onClick={onClose}>
+      {changed ? (
+        <div className={cn(FOOTER, "-bottom-3 -mx-3 -mb-3 p-3")}>
+          <Button variant="outline" className={cn(BUTTON, "border-black/10 bg-white hover:bg-[#f6f6f6]")} onClick={onClose}>
             Anuluj
           </Button>
-          <Button className={cn(PRZYCISK, "shadow-none")} onClick={zapisz}>
+          <Button className={cn(BUTTON, "shadow-none")} onClick={save}>
             Zapisz
           </Button>
         </div>
       ) : (
-        !typy && (
+        !showTypes && (
           <div className="-mx-1.5 -mb-1.5 flex flex-col border-t border-black/[.07] pt-1.5">
-            <button type="button" aria-pressed={sort === "asc"} className={POZYCJA} onClick={() => sortuj("asc")}>
+            <button type="button" aria-pressed={sort === "asc"} className={MENU_ITEM} onClick={() => toggleSort("asc")}>
               <ArrowUp aria-hidden="true" />
-              {rosnaco}
+              {ascending}
               {sort === "asc" && <Check aria-hidden="true" className="ml-auto text-[#2f5239]!" />}
             </button>
-            <button type="button" aria-pressed={sort === "desc"} className={POZYCJA} onClick={() => sortuj("desc")}>
+            <button type="button" aria-pressed={sort === "desc"} className={MENU_ITEM} onClick={() => toggleSort("desc")}>
               <ArrowDown aria-hidden="true" />
-              {malejaco}
+              {descending}
               {sort === "desc" && <Check aria-hidden="true" className="ml-auto text-[#2f5239]!" />}
             </button>
-            <span className={KRESKA} />
-            {miejsce > 0 && (
-              <button type="button" className={POZYCJA} onClick={() => void store.moveField(field.id, miejsce - 1)}>
+            <span className={DIVIDER} />
+            {position > 0 && (
+              <button type="button" className={MENU_ITEM} onClick={() => void store.moveField(field.id, position - 1)}>
                 <ArrowLeft aria-hidden="true" />
                 Przesuń w lewo
               </button>
             )}
-            {miejsce < widoczne.length - 1 && (
-              <button type="button" className={POZYCJA} onClick={() => void store.moveField(field.id, miejsce + 1)}>
+            {position < visible.length - 1 && (
+              <button type="button" className={MENU_ITEM} onClick={() => void store.moveField(field.id, position + 1)}>
                 <ArrowRight aria-hidden="true" />
                 Przesuń w prawo
               </button>
@@ -313,7 +311,7 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
               <>
                 <button
                   type="button"
-                  className={POZYCJA}
+                  className={MENU_ITEM}
                   onClick={() => {
                     onClose();
                     store.setSettings({ hidden_field_ids: [...settings.hidden_field_ids, field.id] }, `Ukryto kolumnę „${field.name}”, dane zostają`);
@@ -322,10 +320,10 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
                   <EyeOff aria-hidden="true" />
                   Ukryj kolumnę
                 </button>
-                <span className={KRESKA} />
+                <span className={DIVIDER} />
                 <button
                   type="button"
-                  className={cn(POZYCJA, "text-[#b42318] [&>svg]:text-[#b42318]")}
+                  className={cn(MENU_ITEM, "text-[#b42318] [&>svg]:text-[#b42318]")}
                   onClick={() => {
                     onClose();
                     void store.deleteField(field.id);
@@ -343,9 +341,9 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
   );
 }
 
-function Blad({ children }: { children?: string }) {
+function FieldError({ children }: { children?: string }) {
   return children ? (
-    <span role="alert" className={BLAD}>
+    <span role="alert" className={ERROR}>
       {children}
     </span>
   ) : null;
@@ -353,15 +351,14 @@ function Blad({ children }: { children?: string }) {
 
 function Radio({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={POZYCJA}>
+    <button type="button" role="radio" aria-checked={on} onClick={onClick} className={MENU_ITEM}>
       <i aria-hidden="true" className={cn("size-3.5 flex-none rounded-full", on ? "border-4 border-[#18181b]" : "border border-[#8a8a86]")} />
       {children}
     </button>
   );
 }
 
-// Próbka w „Pokaż jako”: 42, pasek i pierścień wypełnione w 65%
-function Wzor({ show, color }: { show: "num" | "bar" | "ring"; color: string }) {
+function Sample({ show, color }: { show: "num" | "bar" | "ring"; color: string }) {
   if (show === "num") return <span className="font-mono text-[13px] leading-[18px]">42</span>;
   if (show === "bar") {
     return (
@@ -370,6 +367,6 @@ function Wzor({ show, color }: { show: "num" | "bar" | "ring"; color: string }) 
       </span>
     );
   }
-  const maska = "radial-gradient(closest-side,transparent 60%,#000 62%)";
-  return <span aria-hidden="true" className="size-4 rounded-full" style={{ background: `conic-gradient(${color} 65%,rgba(0,0,0,.1) 0)`, WebkitMask: maska, mask: maska }} />;
+  const mask = "radial-gradient(closest-side,transparent 60%,#000 62%)";
+  return <span aria-hidden="true" className="size-4 rounded-full" style={{ background: `conic-gradient(${color} 65%,rgba(0,0,0,.1) 0)`, WebkitMask: mask, mask }} />;
 }

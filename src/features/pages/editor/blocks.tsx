@@ -30,32 +30,31 @@ import { Drawing } from "./block-icon";
 import { useBlockContext } from "./host";
 import { docImages, downloadImage, ImagePreview, useImageUrl, type PageImage } from "./image-preview";
 
-export const ZLY_ADRES = "To nie wygląda na adres strony.";
-const kolory = { textColor: defaultProps.textColor, backgroundColor: defaultProps.backgroundColor };
+export const BAD_ADDRESS = "To nie wygląda na adres strony.";
+const colorProps = { textColor: defaultProps.textColor, backgroundColor: defaultProps.backgroundColor };
 
-// ---------- Wyróżnienie ----------
 
-function IkonaWyroznienia({ value, onPick }: { value: string; onPick: (icon: string) => void }) {
+function CalloutIcon({ value, onPick }: { value: string; onPick: (icon: string) => void }) {
   const { host } = useBlockContext();
-  const [otwarte, setOtwarte] = useState(false);
-  // Ukryty ekran (Activity) nie odmontowuje się, a okienko rysuje się w body
-  useLayoutEffect(() => () => setOtwarte(false), []);
+  const [open, setOpen] = useState(false);
+  // A hidden screen (Activity) does not unmount, and the popover renders in body
+  useLayoutEffect(() => () => setOpen(false), []);
   return (
-    <Popover open={otwarte} onOpenChange={setOtwarte}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className="dx-ci" contentEditable={false} aria-label="Zmień ikonę wyróżnienia">
           {host.renderIcon(value, 20)}
         </button>
       </PopoverTrigger>
-      {/* Okienko ikon ma własną ramkę i cień */}
+      {/* The icon popover has its own frame and shadow */}
       <PopoverContent align="start" className="w-auto border-0 bg-transparent p-0 shadow-none">
         {host.renderIconPicker({
           value,
           onPick: (icon) => {
             onPick(icon || "emoji:💡");
-            setOtwarte(false);
+            setOpen(false);
           },
-          onClose: () => setOtwarte(false),
+          onClose: () => setOpen(false),
         })}
       </PopoverContent>
     </Popover>
@@ -63,13 +62,13 @@ function IkonaWyroznienia({ value, onPick }: { value: string; onPick: (icon: str
 }
 
 const callout = createReactBlockSpec(
-  { type: "callout", propSchema: { ...kolory, icon: { default: "emoji:💡" } }, content: "inline" },
+  { type: "callout", propSchema: { ...colorProps, icon: { default: "emoji:💡" } }, content: "inline" },
   {
     meta: { isolating: false },
     experimental_keyboard: { emptyEnterResets: true },
     render: ({ block, editor, contentRef }) => (
       <>
-        <IkonaWyroznienia value={block.props.icon} onPick={(icon) => editor.updateBlock(block.id, { props: { icon } })} />
+        <CalloutIcon value={block.props.icon} onPick={(icon) => editor.updateBlock(block.id, { props: { icon } })} />
         <p ref={contentRef} />
       </>
     ),
@@ -77,10 +76,10 @@ const callout = createReactBlockSpec(
   },
 );
 
-// ---------- Zdjęcie ----------
 
-// Wciśnięcie myszy zaznaczyłoby blok i przewinęło stronę, a klik trafiłby obok przycisku. Edytor nasłuchuje poza Reactem.
-const bezZaznaczania = (el: HTMLElement | null) => {
+// A mouse press would select the block and scroll the page, so the click would miss the button. The editor listens
+// outside React.
+const withoutSelecting = (el: HTMLElement | null) => {
   if (!el) return;
   const stop = (e: MouseEvent) => {
     e.preventDefault();
@@ -90,30 +89,30 @@ const bezZaznaczania = (el: HTMLElement | null) => {
   return () => el.removeEventListener("mousedown", stop);
 };
 
-function Zdjecie({ id, url, name, caption, images, onCaption }: { id: string; url: string; name: string; caption: string; images: () => PageImage[]; onCaption: (v: string) => void }) {
+function Picture({ id, url, name, caption, images, onCaption }: { id: string; url: string; name: string; caption: string; images: () => PageImage[]; onCaption: (v: string) => void }) {
   const { host, uploading, upload } = useBlockContext();
   const path = url.startsWith(IMG) ? url.slice(IMG.length) : "";
   const [src, onError] = useImageUrl(path);
-  const [podglad, setPodglad] = useState(false);
-  // Ukryty ekran (Activity) nie odmontowuje się, a podgląd rysuje się w body
-  useLayoutEffect(() => () => setPodglad(false), []);
+  const [preview, setPreview] = useState(false);
+  // A hidden screen (Activity) does not unmount, and the preview renders in body
+  useLayoutEffect(() => () => setPreview(false), []);
 
   if (!path) {
-    const trwa = uploading.has(id);
+    const isUploading = uploading.has(id);
     return (
-      <label className="dx-dr" aria-busy={trwa}>
+      <label className="dx-dr" aria-busy={isUploading}>
         <Drawing name="image" size={20} stroke={1.8} />
-        <span role="status">{trwa ? "Wgrywam zdjęcie…" : "Dodaj zdjęcie"}</span>
-        {!trwa && <small>z dysku · do 5 MB</small>}
+        <span role="status">{isUploading ? "Wgrywam zdjęcie…" : "Dodaj zdjęcie"}</span>
+        {!isUploading && <small>z dysku · do 5 MB</small>}
         <input
           type="file"
           accept={IMAGE_ACCEPT}
           aria-label="Plik zdjęcia"
-          disabled={trwa}
+          disabled={isUploading}
           onChange={(e) => {
-            const plik = e.target.files?.[0];
+            const file = e.target.files?.[0];
             e.target.value = "";
-            if (plik) upload(id, plik);
+            if (file) upload(id, file);
           }}
         />
       </label>
@@ -123,18 +122,18 @@ function Zdjecie({ id, url, name, caption, images, onCaption }: { id: string; ur
     <figure>
       {src ? (
         <>
-          {/* Podpisany adres z magazynu: next/image nie ma tu czego zmniejszać ani zapamiętać */}
+          {/* A signed storage address: next/image has nothing to shrink or cache here */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={caption} draggable={false} onError={onError} onDoubleClick={() => setPodglad(true)} />
-          <div className="dx-im" ref={bezZaznaczania}>
-            <button type="button" aria-label="Powiększ zdjęcie" title="Powiększ · dwuklik" onClick={() => setPodglad(true)}>
+          <img src={src} alt={caption} draggable={false} onError={onError} onDoubleClick={() => setPreview(true)} />
+          <div className="dx-im" ref={withoutSelecting}>
+            <button type="button" aria-label="Powiększ zdjęcie" title="Powiększ · dwuklik" onClick={() => setPreview(true)}>
               <ZoomIn aria-hidden="true" />
             </button>
             <button type="button" aria-label="Pobierz zdjęcie" title="Pobierz" onClick={() => void downloadImage(host, { path, name })}>
               <Download aria-hidden="true" />
             </button>
           </div>
-          {podglad && <ImagePreview images={images()} start={id} onClose={() => setPodglad(false)} />}
+          {preview && <ImagePreview images={images()} start={id} onClose={() => setPreview(false)} />}
         </>
       ) : (
         <div className="dx-dr" role="status">
@@ -151,7 +150,7 @@ const image = createReactBlockSpec(
   { type: "image", propSchema: { url: { default: "" }, caption: { default: "" }, name: { default: "" } }, content: "none" },
   {
     render: ({ block, editor }) => (
-      <Zdjecie
+      <Picture
         id={block.id}
         url={block.props.url}
         name={block.props.name}
@@ -160,19 +159,18 @@ const image = createReactBlockSpec(
         onCaption={(caption) => editor.updateBlock(block.id, { props: { caption } })}
       />
     ),
-    // Adres zdjęcia jest prywatny, na zewnątrz idzie sam podpis
+    // The image address is private, so only the caption leaves the editor
     toExternalHTML: ({ block }) => (block.props.caption ? <p>{block.props.caption}</p> : null),
   },
 );
 
-// ---------- Link z podglądem ----------
 
 function Link({ id, url, title, onUrl, onTitle }: { id: string; url: string; title: string; onUrl: (v: string) => void; onTitle: (v: string) => void }) {
   const { host, focusField } = useBlockContext();
-  const [tekst, setTekst] = useState("");
-  const pole = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focusField === id) pole.current?.focus();
+    if (focusField === id) input.current?.focus();
   }, [focusField, id]);
 
   if (!url) {
@@ -180,30 +178,30 @@ function Link({ id, url, title, onUrl, onTitle }: { id: string; url: string; tit
       <label className="dx-dr">
         <Drawing name="bookmark" size={20} stroke={1.8} />
         <input
-          ref={pole}
+          ref={input}
           placeholder="Wklej adres i Enter"
           aria-label="Adres strony"
-          value={tekst}
+          value={text}
           maxLength={2000}
-          onChange={(e) => setTekst(e.target.value)}
+          onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            const href = linkHref(tekst);
-            if (!href || !isLink(tekst)) return void toast.error(ZLY_ADRES, { id: "strony-blok" });
-            onUrl(tekst.trim());
-            // Tytuł dochodzi po chwili; bez niego karta pokazuje domenę
+            const href = linkHref(text);
+            if (!href || !isLink(text)) return void toast.error(BAD_ADDRESS, { id: "pages-block" });
+            onUrl(text.trim());
+            // The title comes a moment later; without it the card shows the domain
             void host.linkTitle(href).then((t) => t && onTitle(t), () => {});
           }}
         />
       </label>
     );
   }
-  const kafel = favicon(url);
+  const tile = favicon(url);
   return (
     <a href={linkHref(url) ?? undefined} target="_blank" rel="noopener noreferrer" className="dx-lk" draggable={false}>
-      <span className="dx-fv" style={{ background: kafel.color }} aria-hidden="true">
-        {kafel.letter}
+      <span className="dx-fv" style={{ background: tile.color }} aria-hidden="true">
+        {tile.letter}
       </span>
       <span>
         <b>{title || linkDomain(url)}</b>
@@ -222,7 +220,7 @@ const bookmark = createReactBlockSpec(
         url={block.props.url}
         title={block.props.title}
         onUrl={(url) => editor.updateBlock(block.id, { props: { url } })}
-        // Poza cofaniem: Ctrl+Z po wpisaniu adresu ma wrócić do pola, a nie tylko zabrać tytuł
+        // Outside undo: Ctrl+Z after typing an address should return to the field, not just remove the title
         onTitle={(title) =>
           editor.getBlock(block.id) &&
           editor.transact((tr) => {
@@ -243,14 +241,13 @@ const bookmark = createReactBlockSpec(
   },
 );
 
-// ---------- Strona ----------
 
-function Strona({ id }: { id: string }) {
+function PageBlock({ id }: { id: string }) {
   const { host } = useBlockContext();
-  const strona = host.pageInfo(id);
-  if (!strona) {
+  const page = host.pageInfo(id);
+  if (!page) {
     return (
-      <span className="dx-pg brak">
+      <span className="dx-pg missing">
         <Drawing name="page" size={18} stroke={1.8} />
         Strona jest w Koszu albo już jej nie ma
       </span>
@@ -258,30 +255,30 @@ function Strona({ id }: { id: string }) {
   }
   return (
     <button type="button" className="dx-pg" onClick={() => host.openPage(id)}>
-      {strona.icon ? host.renderIcon(strona.icon, 20) : <Drawing name="page" size={18} stroke={1.8} />}
-      <span>{strona.title || "Nowa strona"}</span>
+      {page.icon ? host.renderIcon(page.icon, 20) : <Drawing name="page" size={18} stroke={1.8} />}
+      <span>{page.title || "Nowa strona"}</span>
     </button>
   );
 }
 
 const page = createReactBlockSpec(
   { type: "page", propSchema: { ref: { default: "" } }, content: "none" },
-  { render: ({ block }) => <Strona id={block.props.ref} />, toExternalHTML: ({ block }) => <TytulStrony id={block.props.ref} /> },
+  { render: ({ block }) => <PageBlock id={block.props.ref} />, toExternalHTML: ({ block }) => <PageTitle id={block.props.ref} /> },
 );
-function TytulStrony({ id }: { id: string }) {
+function PageTitle({ id }: { id: string }) {
   return <p>{useBlockContext().host.pageInfo(id)?.title ?? ""}</p>;
 }
 
-// ---------- Baza danych ----------
 
-function Baza({ blockId, refId }: { blockId: string; refId: string }): ReactNode {
+function Db({ blockId, refId }: { blockId: string; refId: string }): ReactNode {
   const { host } = useBlockContext();
   return (
-    // tabIndex: klik obok pól bazy zabiera fokus z tekstu, więc Backspace nie kasuje liter przy dawnym kursorze
+    // tabIndex: a click next to the database fields takes focus away from the text, so Backspace does not delete
+    // letters at the old cursor
     <div
       className="dx-db"
       tabIndex={-1}
-      // Przeciąganie wewnątrz bazy (wiersze, kolumny): edytor ma nie pokazywać miejsca upuszczenia
+      // Dragging inside the database (rows, columns): the editor must not show a drop place
       onDragStart={(e) => e.currentTarget.classList.add("bn-drag-exclude")}
       onDragEnd={(e) => e.currentTarget.classList.remove("bn-drag-exclude")}
     >
@@ -292,36 +289,35 @@ function Baza({ blockId, refId }: { blockId: string; refId: string }): ReactNode
 
 const database = createReactBlockSpec(
   { type: "database", propSchema: { ref: { default: "" }, from: { default: "" } }, content: "none" },
-  { render: ({ block }) => <Baza blockId={block.id} refId={block.props.ref} />, toExternalHTML: () => <p>Baza danych</p> },
+  { render: ({ block }) => <Db blockId={block.id} refId={block.props.ref} />, toExternalHTML: () => <p>Baza danych</p> },
 )();
-// Zdarzenia z wnętrza bazy należą do niej, a nie do edytora (blok przeciągany nad bazą przekazuje DocEditor)
-const rysujBaze = database.implementation.render!;
-database.implementation.render = function (this: ThisParameterType<typeof rysujBaze>, block, editor) {
-  const widok = rysujBaze.call(this as never, block, editor);
-  return Object.assign(widok, { stopEvent: () => true });
+// Events from inside the database belong to it, not to the editor (DocEditor passes on a block dragged over a database)
+const renderDatabaseBlock = database.implementation.render!;
+database.implementation.render = function (this: ThisParameterType<typeof renderDatabaseBlock>, block, editor) {
+  const rendered = renderDatabaseBlock.call(this as never, block, editor);
+  return Object.assign(rendered, { stopEvent: () => true });
 };
 
-// ---------- Schemat ----------
 
-// Kod dostaje kolory jak reszta bloków z tekstem, cytat po Enterze w pustym wraca do akapitu
-const kod = createCodeBlockSpec();
-const cytat = createQuoteBlockSpec();
-// Pole wyboru bierze nazwę z tekstu zadania; w pustym zostaje „Zadanie”
-const zadanie = createCheckListItemBlockSpec();
-const rysujZadanie = zadanie.implementation.render!;
-zadanie.implementation.render = function (this: ThisParameterType<typeof rysujZadanie>, block, editor) {
-  const widok = rysujZadanie.call(this as never, block, editor);
-  widok.contentDOM!.id = `zadanie-${block.id}`;
-  const pole = widok.dom.querySelector("input")!;
-  pole.setAttribute("aria-label", "Zadanie");
-  pole.setAttribute("aria-labelledby", widok.contentDOM!.id);
-  return widok;
+// Code gets colors like other text blocks, and a quote returns to a paragraph after Enter in an empty one
+const code = createCodeBlockSpec();
+const quote = createQuoteBlockSpec();
+// The checkbox takes its name from the task text; an empty one keeps "Zadanie"
+const task = createCheckListItemBlockSpec();
+const renderTask = task.implementation.render!;
+task.implementation.render = function (this: ThisParameterType<typeof renderTask>, block, editor) {
+  const rendered = renderTask.call(this as never, block, editor);
+  rendered.contentDOM!.id = `zadanie-${block.id}`;
+  const input = rendered.dom.querySelector("input")!;
+  input.setAttribute("aria-label", "Zadanie");
+  input.setAttribute("aria-labelledby", rendered.contentDOM!.id);
+  return rendered;
 };
-const kolorTekstu = (type: "textColor" | "backgroundColor") =>
+const colorSpec = (type: "textColor" | "backgroundColor") =>
   createStyleSpec(
     { type, propSchema: "string" },
     {
-      // Bez `parse`: kolory z obcych stron nie wchodzą do dokumentu
+      // No `parse`: colors from other sites do not enter the document
       render: () => {
         const dom = document.createElement("span");
         return { dom, contentDOM: dom };
@@ -335,11 +331,11 @@ export const schema = BlockNoteSchema.create({
     heading: createHeadingBlockSpec({ levels: [1, 2, 3], allowToggleHeadings: false }),
     bulletListItem: createBulletListItemBlockSpec(),
     numberedListItem: createNumberedListItemBlockSpec(),
-    checkListItem: zadanie,
+    checkListItem: task,
     toggleListItem: createToggleListItemBlockSpec(),
     callout: callout(),
-    quote: { ...cytat, implementation: { ...cytat.implementation, experimental_keyboard: { emptyEnterResets: true } } },
-    codeBlock: { ...kod, config: { ...kod.config, propSchema: { ...kod.config.propSchema, ...kolory } } },
+    quote: { ...quote, implementation: { ...quote.implementation, experimental_keyboard: { emptyEnterResets: true } } },
+    codeBlock: { ...code, config: { ...code.config, propSchema: { ...code.config.propSchema, ...colorProps } } },
     divider: createDividerBlockSpec(),
     image: image(),
     bookmark: bookmark(),
@@ -347,6 +343,6 @@ export const schema = BlockNoteSchema.create({
     database,
   },
   inlineContentSpecs: defaultInlineContentSpecs,
-  styleSpecs: { ...defaultStyleSpecs, textColor: kolorTekstu("textColor"), backgroundColor: kolorTekstu("backgroundColor") },
+  styleSpecs: { ...defaultStyleSpecs, textColor: colorSpec("textColor"), backgroundColor: colorSpec("backgroundColor") },
 });
 export type Editor = typeof schema.BlockNoteEditor;
