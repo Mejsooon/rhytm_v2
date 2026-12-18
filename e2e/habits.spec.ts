@@ -104,7 +104,8 @@ test.describe("nawyki i sen (web)", () => {
       if (wczoraj.slice(0, 7) !== dzis.slice(0, 7)) {
         await web.getByRole("button", { name: "Poprzedni miesiąc" }).click();
       }
-      return web.locator(`button[data-day="${wczoraj}"]`);
+      // The streamed page is briefly in the DOM twice, once hidden
+      return web.locator(`button[data-day="${wczoraj}"]:visible`);
     };
 
     // Klik w dzień tylko go wybiera, status zmienia się w panelu obok

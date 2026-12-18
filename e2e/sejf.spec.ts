@@ -36,14 +36,17 @@ function pilnujSekretow(page: Page, sekrety: string[]) {
       tresc: bufor ? bufor.toString("utf8") + bufor.toString("latin1") : "",
     });
   });
+  // One assertion for the whole log: an expect() per request and secret form made ~72 000 steps, up to 4 minutes in CI
   function sprawdzZadania() {
+    const leaks: string[] = [];
     for (const z of zadania) {
       for (const h of zakazane) {
-        expect(z.url, `adres ${z.url} zawiera hasło`).not.toContain(h);
-        expect(z.naglowki, `nagłówki ${z.metoda} ${z.url} zawierają hasło`).not.toContain(h);
-        expect(z.tresc, `treść ${z.metoda} ${z.url} zawiera hasło`).not.toContain(h);
+        if (z.url.includes(h)) leaks.push(`adres ${z.url} zawiera hasło`);
+        if (z.naglowki.includes(h)) leaks.push(`nagłówki ${z.metoda} ${z.url} zawierają hasło`);
+        if (z.tresc.includes(h)) leaks.push(`treść ${z.metoda} ${z.url} zawiera hasło`);
       }
     }
+    expect(leaks, "hasło wyszło w żądaniu").toEqual([]);
   }
   // Trwałe magazyny przeglądarki (localStorage z historią dostępu i licznikiem prób, sessionStorage, cookie)
   async function sprawdzMagazyny() {
@@ -74,8 +77,8 @@ test.describe("sejf", () => {
   test("Hasła: ustawienie, dodanie, podgląd, edycja z „Cofnij”, kopiowanie, blokada i odblokowanie — bez haseł w żądaniach", async ({
     page,
   }, info) => {
-    // PBKDF2 600 000 iteracji ×3 (ustawienie, złe i dobre hasło) + zapisy; w CI zwykle 1,2–2 min, na wolnej maszynie dłużej
-    test.setTimeout(240_000);
+    // PBKDF2 600 000 iteracji ×3 (ustawienie, złe i dobre hasło) + zapisy
+    test.setTimeout(120_000);
 
     // Unikalne hasła; hasło sekretu ma polskie znaki i znaki zmieniane przez kodowanie URL,
     // więc sprawdzamy też formy zakodowane (URL, JSON, \uXXXX)
@@ -279,7 +282,7 @@ test.describe("sejf", () => {
 
   test("Hasła: wpis sprzed przebudowy odblokowuje się i odczytuje, a reset czyści sekrety i zostawia wpis", async ({ page }, info) => {
     // PBKDF2 w przeglądarce ×2 (odblokowanie, ponowne ustawienie)
-    test.setTimeout(240_000);
+    test.setTimeout(120_000);
 
     const sufiks = randomBytes(6).toString("hex");
     const haslo = `Stare-Hasło ${sufiks}!Ąę7`;
