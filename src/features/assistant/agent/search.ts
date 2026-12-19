@@ -1,9 +1,11 @@
+// Not used by any answer yet: the separate request that searches the web, and the check that keeps private data out of it
 import "server-only";
 
 import { gateway, generateText, isStepCount } from "ai";
 
 import { plain, words } from "@/features/food/library";
-import type { Account } from "./account";
+import type { ProjectsData } from "@/features/projects/model";
+import type { CalendarInput } from "../context/calendar";
 
 export type WebPage = { url: string; title: string; date: string | null; text: string };
 export type Search = (query: string) => Promise<{ pages: WebPage[]; usd: number }>;
@@ -21,10 +23,10 @@ const phrase = (text: string) => ` ${plain(text).split(/[^a-z0-9]+/).filter(Bool
 
 // Names that only this person uses: projects, tasks and blocks. Not courses, books and places, because they are topics
 // everybody can look up.
-export function privateNames({ calendar, projects }: Pick<Account, "calendar" | "projects">): string[] {
-  const titles = [...(calendar?.blocks ?? []).map((b) => b.title), ...(projects?.data.projects ?? []).flatMap((p) => p.tasks.map((t) => t.title))];
+export function privateNames({ calendar, projects }: { calendar?: Pick<CalendarInput, "blocks">; projects?: ProjectsData }): string[] {
+  const titles = [...(calendar?.blocks ?? []).map((b) => b.title), ...(projects?.projects ?? []).flatMap((p) => p.tasks.map((t) => t.title))];
   return [
-    ...(projects?.data.projects ?? []).map((p) => p.title),
+    ...(projects?.projects ?? []).map((p) => p.title),
     ...titles.filter((t) => words(t).length > 1),
     // A capital letter inside a title is a person or a company; CCNA and SQL are topics
     ...titles.flatMap((t) => t.trim().split(/\s+/).slice(1)).filter((w) => /^\p{Lu}\p{Ll}{2,}/u.test(w)),

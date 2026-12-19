@@ -1,49 +1,208 @@
-import { simulateReadableStream } from "ai";
-import { MockLanguageModelV4 } from "ai/test";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { contextsOf, SourceError, type ContextData } from "../context/load-context";
 import { agentAccount } from "../eval/agent-account";
-import { AGENT_QUESTIONS } from "../eval/agent-questions";
-import { accountCard, readModule } from "./account";
+import { ALL, contextData, targetsOf } from "../eval/fixtures";
+import { ALL_SOURCES } from "../eval/picks";
+import type { ChangeModule, SourceKey } from "../sources";
 import { breaks, checkMealPlan, countFoods, findFood, foodList, planCheckText } from "./nutrition";
-import { runAgent } from "./run-agent";
+import { createReader, MAX_READS } from "./reader";
+import { findRows, type Filter, type RowSource, type RowsData } from "./rows";
 import { checkQuery, privateNames } from "./search";
-import { pagesLine, stepLine } from "./steps";
+import { countLine, createSteps, readLine, writingLine } from "./steps";
+import { agentTools } from "./tools";
 
 const account = agentAccount();
 const foods = foodList(account.food!);
+const rowsData = (d: ContextData, source: RowSource, showWorkouts = true) =>
+  ({ source, showWorkouts, data: { calendar: d.calendar, projects: d.projects, sport: d.sport, sleep: d.habits, habits: d.habits, learn: d.learn, food: d.food }[source] }) as RowsData;
+const find = (source: RowSource, filter: Filter, showWorkouts = true) => findRows(rowsData(account, source, showWorkouts), account.clock, filter);
+const text = (...input: Parameters<typeof find>) => find(...input).rows.join("\n");
 
-describe("reading", () => {
-  it("gives a summary without filters and single rows with days or a name", () => {
-    expect(readModule(account, { module: "food" })).toContain("Cel w aplikacji: utrzymanie, 2400 kcal");
-    expect(readModule(account, { module: "sport", name: "wyciskanie" })).toContain("72,5 kg × 5");
-    expect(readModule(account, { module: "sleep", from: "2026-11-16", to: "2026-11-16" })).toContain("5 h");
-    expect(readModule(account, { module: "food", name: "owsianka" })).toContain("Płatki owsiane 58 g");
-    expect(readModule(account, { module: "calendar", from: "2026-11-21", to: "2026-11-21" })).toContain("9:00–10:12 trening „Długi bieg”: zaplanowane");
-    expect(readModule(account, { module: "sport" })).toContain("sob. 28.11");
-    expect(readModule(account, { module: "calendar", from: "2026-11-20", to: "2026-11-20" })).toContain("Spotkanie w banku");
+describe("single rows", () => {
+  it("are found by days or by a part of the name", () => {
+    expect(text("sport", { name: "wyciskanie" })).toContain("72,5 kg × 5");
+    expect(text("sleep", { from: "2026-11-16", to: "2026-11-16" })).toContain("5 h");
+    expect(text("food", { name: "owsianka" })).toContain("Płatki owsiane 58 g");
+    expect(text("calendar", { from: "2026-11-20", to: "2026-11-20" })).toContain("Spotkanie w banku");
+    expect(text("projects", { name: "raport" })).toContain("termin");
   });
 
-  it("says what is switched off, empty, wrong or cut", () => {
-    expect(readModule({ ...account, money: undefined }, { module: "money" })).toContain("wyłączone w Ustawieniach");
-    expect(accountCard({ ...account, money: undefined })).toContain("Wyłączone w Ustawieniach: Pieniądze");
-    expect(readModule(account, { module: "sport", name: "pływanie" })).toContain("Nic nie pasuje");
-    expect(readModule(account, { module: "sport", from: "wczoraj" })).toContain("Zła data");
-    const long = readModule(account, { module: "calendar", from: "2026-01-01", to: "2026-12-31" });
-    expect(long).toContain("Okres skrócony");
-    const cut = readModule(account, { module: "calendar", from: "2026-11-01", to: "2026-11-30" });
-    expect(cut.length).toBeLessThan(6500);
-    expect(readModule(account, { module: "learn", name: "kurs" })).toContain("krótszy okres albo nazwę");
+  it("say what they do not cover", () => {
+    expect(find("sport", { name: "pływanie" }).rows).toEqual([]);
+    const year = find("calendar", { from: "2026-01-01", to: "2026-12-31" });
+    expect(year.notes).toEqual(["Okres skrócony do 62 dni, do 2026-03-04. O dalsze dni zapytaj osobno."]);
+    expect(find("calendar", { name: "fryzjer" }).notes[0]).toContain("Szukane tylko w dniach 2026-10-18–2026-12-17");
+    expect(find("sleep", { from: "2026-07-01", to: "2026-08-01" }).notes[0]).toContain("Nocy sprzed 2026-09-18 tu nie widać");
+    expect(find("sleep", { from: "2026-11-01" }).notes).toEqual([]);
   });
 
-  it("keeps private notes out", () => {
-    const all = (["calendar", "sport"] as const).map((module) => readModule(account, { module, from: "2026-11-01", to: "2026-11-30" })).join("\n");
-    expect(all).not.toMatch(/TAJNA|nogi dobrze/);
+  it("keep out what the consent does not name", () => {
+    const days = { from: "2026-11-01", to: "2026-11-30" };
+    expect([text("calendar", days), text("sport", days)].join()).not.toMatch(/TAJNA|nogi dobrze/);
+    expect(text("sleep", days)).not.toContain("TAJNY-TAG");
+    // A workout takes up time, but its name belongs to Sport
+    expect(text("calendar", { from: "2026-11-21", to: "2026-11-21" })).toContain("9:00–10:12 trening „Długi bieg”: zaplanowane");
+    expect(text("calendar", { from: "2026-11-21", to: "2026-11-21" }, false)).toContain("9:00–10:12 trening: zaplanowane");
+    // The weight is not among what Food covers
+    expect(contextsOf(account, ["food"], false).contexts[0].facts.map((f) => f.text).join()).not.toMatch(/waga|72 kg/i);
+  });
+});
+
+describe("the reader", () => {
+  beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
+  afterEach(() => void vi.restoreAllMocks());
+
+  function setup({ allowed = ALL_SOURCES, changeModules = ALL as ChangeModule[], closed = [] as SourceKey[] } = {}) {
+    const data = contextData({ plan: true, missing: true });
+    const rights = { sources: [...allowed], changeModules };
+    const readContext = vi.fn(async (sources: SourceKey[], query?: Filter & { source: RowSource; showWorkouts: boolean }) => ({ ...contextsOf(data, sources, false), ...(query && findRows(rowsData(data, query.source, query.showWorkouts), data.clock, query)) }));
+    const reader = createReader({
+      question: "?",
+      readContext,
+      readTargets: changeModules.length > 0 ? async (sources) => targetsOf(data, sources, changeModules) : null,
+      checkAccess: async () => rights,
+      accountModules: ["projekty"],
+      closed,
+      onRead: () => () => {},
+    });
+    return { reader, rights, readContext };
+  }
+  const idsIn = (output: string) => [...output.matchAll(/^\[([A-Z]\d+)\] (.+)$/gm)].map(([, id, line]) => [id, line] as const);
+
+  it("numbers every fact once, whatever is read later and in which order", async () => {
+    const { reader } = setup();
+    await reader.open(["calendar"]);
+    const first = new Map(reader.contexts[0].facts.map((f) => [f.id, f.text]));
+    const outputs = await Promise.all([reader.read({ module: "sleep" }), reader.read({ module: "calendar", from: "2026-11-20", to: "2026-11-20" }), reader.read({ module: "sport" })]);
+    const all = [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps];
+    expect(new Set(all.map((f) => f.id)).size).toBe(all.length);
+    for (const [id, line] of first) expect(all.find((f) => f.id === id)!.text).toBe(line);
+    // What the model saw under a number is what the citation will show
+    for (const [id, line] of outputs.flatMap(idsIn).filter(([id]) => !/^[BWGRZQ]/.test(id))) expect(all.find((f) => f.id === id)?.text, id).toBe(line);
+    // The same rows again bring no new numbers
+    const size = reader.contexts[0].facts.length;
+    await reader.read({ module: "calendar", from: "2026-11-20", to: "2026-11-20" });
+    expect(reader.contexts[0].facts).toHaveLength(size);
+  });
+
+  it("gives what ties the sources together, what is missing and what may be changed with each first read", async () => {
+    const { reader } = setup();
+    await reader.open([]);
+    expect(reader.list()).toBeNull();
+    const calendar = await reader.read({ module: "calendar" });
+    expect(calendar).toMatch(/Czego brakuje\n\[U1\] Bloki/);
+    expect(calendar).toMatch(/Rzeczy, które da się zmienić\n\[B1\]/);
+    const sleep = await reader.read({ module: "sleep" });
+    expect(sleep).toMatch(/Zestawienie źródeł\n\[X1\]/);
+    expect(sleep).toContain("[U2] Noce");
+    const before = reader.list()!.targets.map((t) => [t.id, t.name]);
+    expect(await reader.read({ module: "sport" })).toMatch(/\[W1\] /);
+    expect(reader.list()!.targets.slice(0, before.length).map((t) => [t.id, t.name])).toEqual(before);
+    expect(new Set(reader.list()!.targets.map((t) => t.id)).size).toBe(reader.list()!.targets.length);
+  });
+
+  it("reads only what may be read at that moment, and tells a switched off source from one that is not there", async () => {
+    const { reader, rights, readContext } = setup({ allowed: ["calendar", "sleep"] });
+    expect(await reader.read({ module: "sleep" })).toContain("[N1]");
+    rights.sources = ["calendar"];
+    readContext.mockClear();
+    expect(await reader.read({ module: "sleep", name: "Noc" })).toBe("Sen: wyłączone w Ustawieniach. Powiedz to jednym zdaniem, jeśli jest potrzebne do odpowiedzi.");
+    expect(await reader.read({ module: "money" })).toBe("Pieniądze: tego modułu nie ma na tym koncie.");
+    expect(readContext).not.toHaveBeenCalled();
+    expect(reader.unavailable).toEqual([{ source: "sleep", isOffered: true }, { source: "money", isOffered: false }]);
+  });
+
+  it("leaves alone what the person does not want to hear about", async () => {
+    const { reader, readContext } = setup({ closed: ["money"] });
+    expect(await reader.read({ module: "money" })).toContain("nie chce");
+    expect(readContext).not.toHaveBeenCalled();
+  });
+
+  it("of money and trips gives only the summary, also when asked for more", async () => {
+    const { reader } = setup();
+    for (const source of ["money", "travel"] as const) {
+      await reader.read({ module: source, name: "Biedronka", from: "2026-11-01" });
+      expect(reader.contexts.find((c) => c.source === source)!.facts).toEqual(contextsOf(contextData(), [source], false).contexts[0].facts);
+    }
+  });
+
+  it("names no thing without the permission to change its module", async () => {
+    const { reader } = setup({ changeModules: [] });
+    expect(await reader.read({ module: "calendar" })).not.toContain("da się zmienić");
+    expect(reader.list()).toBeNull();
+  });
+
+  it("a failed read becomes a sentence without any details, and leaves nothing behind", async () => {
+    const { reader, readContext } = setup();
+    readContext.mockRejectedValueOnce(new SourceError("sport", new Error("secret row")));
+    const output = await reader.read({ module: "sport" });
+    expect(output).toContain("nie udało się");
+    expect(output).not.toContain("secret");
+    expect([reader.sources, reader.contexts]).toEqual([[], []]);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret");
+  });
+
+  it("stops after a fixed number of reads", async () => {
+    const { reader, readContext } = setup();
+    for (let i = 0; i < MAX_READS; i++) await reader.read({ module: "sleep", from: "2026-11-16", to: "2026-11-16" });
+    readContext.mockClear();
+    expect(await reader.read({ module: "sleep" })).toContain("limit czytania");
+    expect(readContext).not.toHaveBeenCalled();
+  });
+
+  it("cuts a long list and says so", async () => {
+    const { reader } = setup();
+    const output = await reader.read({ module: "learn", name: "kurs" });
+    expect(output.length).toBeLessThan(7500);
+    expect(output).toMatch(/Pokazane pierwsze \d+, resztę da krótszy okres albo nazwa/);
+  });
+
+  it("looks at the plan for a new block also when the model did not, but only when that may be read", async () => {
+    const { reader } = setup();
+    await reader.prepareChange([{ kind: "add_block" }, { kind: "move_workout" }, "x", null, { kind: "constructor" }]);
+    expect(reader.sources).toEqual(["calendar"]);
+    expect(reader.list()!.busy.length).toBeGreaterThan(0);
+    const closed = setup({ allowed: [] }).reader;
+    await closed.prepareChange([{ kind: "add_block" }]);
+    expect([closed.sources, closed.list()!.targets]).toEqual([[], []]);
+  });
+});
+
+describe("the tools that count", () => {
+  const setup = (talk = "") => {
+    const computed: string[] = [];
+    const lines: string[] = [];
+    const tools = agentTools({ reader: { read: async () => "", computed }, steps: { say: (line) => (lines.push(line), () => {}) }, talk, readFood: async () => account.food });
+    const options = { toolCallId: "1", messages: [], context: {} };
+    return {
+      computed,
+      lines,
+      calculate: (input: Parameters<NonNullable<typeof tools.calculate.execute>>[0]) => tools.calculate.execute!(input, options),
+      check: (input: Parameters<NonNullable<typeof tools.check_meal_plan.execute>>[0]) => tools.check_meal_plan.execute!(input, options),
+    };
+  };
+
+  it("calculate gives results that count as known, without the words of the model", async () => {
+    const { calculate, computed, lines } = setup();
+    expect(await calculate({ numbers: [{ label: "Średnio z 999", operation: "average", values: [10, 11] }], days: [{ from: "2026-11-17", to: "2026-12-01" }] })).toBe("Średnio z 999: 10,5\nOd 2026-11-17 do 2026-12-01: 14 dni");
+    expect(computed).toEqual(["10,5", "14 dni"]);
+    expect(await calculate({ numbers: [{ label: "x", operation: "divide", values: [1, 0] }] })).toBe("x: nie da się policzyć");
+    expect(await calculate({ foods: [{ food: "Pierś z kurczaka", grams: 200 }, { food: "ektoplazma", grams: 5 }] })).toMatch(/Nie ma w bazie: „ektoplazma”[\s\S]*Razem bez brakujących: /);
+    expect(lines).toEqual(["Liczę", "Liczę", "Liczę kalorie: 2 produkty"]);
+  });
+
+  it("a meal plan waits until allergies were spoken about", async () => {
+    const plan = { exclude: [], days: [{ date: "2026-11-18", meals: [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }] }] };
+    const unknown = setup("Ułóż mi jadłospis");
+    expect(await unknown.check(plan)).toContain("Nie wiadomo nic o alergiach");
+    expect([unknown.lines, unknown.computed]).toEqual([[], []]);
+    expect(await setup("Ułóż mi jadłospis\nMasz jakieś alergie?\nNie").check(plan)).toContain("śr. 18.11");
   });
 });
 
 describe("the query for the web", () => {
-  const check = (query: string, question = "") => checkQuery(query, { names: privateNames(account), data: "Waga: 72 kg. Cel 2400 kcal. Długi bieg 12 km.", question });
+  const check = (query: string, question = "") => checkQuery(query, { names: privateNames({ calendar: account.calendar!, projects: account.projects! }), data: "Waga: 72 kg. Cel 2400 kcal. Długi bieg 12 km.", question });
 
   it("lets a topic out", () => {
     expect(check("ile białka g/kg przy redukcji badania")).toBeNull();
@@ -64,7 +223,7 @@ describe("the query for the web", () => {
   });
 
   it("stops the name of a person from a block", () => {
-    const names = privateNames({ calendar: { ...account.calendar!, blocks: [{ ...account.calendar!.blocks[0], title: "Kawa z Kasią" }] } });
+    const names = privateNames({ calendar: { blocks: [{ ...account.calendar!.blocks[0], title: "Kawa z Kasią" }] } });
     expect(checkQuery("prezent dla Kasią", { names, data: "", question: "" })).toContain("nazwa");
   });
 });
@@ -139,57 +298,57 @@ describe("fitting the portions", () => {
 
 describe("the progress lines", () => {
   it("say what really happens", () => {
-    expect(stepLine("read_data", { module: "food" })).toBe("Sprawdzam Twoje jedzenie i cel kalorii");
-    expect(stepLine("read_data", { module: "sport", from: "2026-11-01", to: "2026-11-17" })).toBe("Sprawdzam Twoje treningi (01.11–17.11)");
-    expect(stepLine("search_web", { query: "ile białka przy redukcji" })).toBe("Szukam: ile białka przy redukcji");
-    expect(stepLine("check_meal_plan", { days: [1, 2, 3, 4, 5, 6, 7] })).toBe("Liczę kalorie: 7 dni");
-    expect(pagesLine(3)).toBe("Czytam 3 strony");
+    expect(readLine({ module: "food" })).toBe("Sprawdzam Twoje jedzenie i cel kalorii");
+    expect(readLine({ module: "sport", from: "2026-11-01", to: "2026-11-17" })).toBe("Sprawdzam Twoje treningi (01.11–17.11)");
+    expect(countLine(1)).toBe("Liczę kalorie: 1 produkt");
+    expect(writingLine("change_plan", "")).toBe("Przygotowuję zmianę");
+    expect(writingLine("check_meal_plan", "")).toBe("Układam posiłki");
+    expect(writingLine("check_meal_plan", '{"days":[{"date":"2026-11-18"},{"date": "2026-11-19"')).toBe("Układam posiłki na 19.11");
+    expect(writingLine("read_data", "")).toBeNull();
   });
 });
 
-describe("the loop", () => {
-  const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
-  type Chunks = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>["stream"] extends ReadableStream<infer Part> ? Part[] : never;
-  const call = (toolName: string, input: object): Chunks => [{ type: "tool-call" as const, toolCallId: crypto.randomUUID(), toolName, input: JSON.stringify(input) }, { type: "finish" as const, usage, finishReason: { unified: "tool-calls" as const, raw: undefined } }];
-  const say = (delta: string): Chunks => [{ type: "text-start" as const, id: "1" }, { type: "text-delta" as const, id: "1", delta }, { type: "text-end" as const, id: "1" }, { type: "finish" as const, usage, finishReason: { unified: "stop" as const, raw: undefined } }];
-  const modelOf = (steps: Chunks[]) => {
-    let n = 0;
-    return new MockLanguageModelV4({ doStream: async () => ({ stream: simulateReadableStream({ chunks: steps[Math.min(n++, steps.length - 1)] }) }) });
-  };
-  const planted = AGENT_QUESTIONS.find((q) => q.fakePages)!;
+describe("the steps of one answer", () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }));
+  afterEach(() => void vi.useRealTimers());
 
-  it("reads, searches without private data, numbers the sources and shows every step", async () => {
-    const search = vi.fn(async () => ({ pages: planted.fakePages!, usd: 0.001 }));
-    const result = await runAgent({
-      model: modelOf([call("read_data", { module: "sport" }), call("search_web", { query: "LeetRepeat kreatyna" }), call("search_web", { query: "kreatyna badania" }), say("Ma sens. [1] Dalej. [7]")]),
-      account, question: planted.question, search, askUser: async () => "",
-    });
-    expect(result.error).toBeNull();
-    expect(search.mock.calls).toEqual([["kreatyna badania"]]);
-    expect(result.sources.map((s) => s.url)).toEqual(["https://example.org/kreatyna-przeglad"]);
-    expect(result.wrongSources).toEqual([7]);
-    expect(result.steps.map((s) => s.line)).toEqual(["Zastanawiam się, czego potrzebuję", "Sprawdzam Twoje treningi", "Łączę to w całość", "Poprawiam zapytanie, żeby nie zawierało Twoich danych", "Szukam: kreatyna badania", "Czytam 2 strony"]);
-    expect(result.usd).toBeCloseTo(0.001);
+  it("change their line after five seconds, under the same id, and keep the first one with its time", () => {
+    const send = vi.fn();
+    const steps = createSteps(send);
+    steps.say("Sprawdzam Twój sen");
+    vi.advanceTimersByTime(4900);
+    expect(send.mock.calls).toEqual([[{ t: "step", id: "s1", text: "Sprawdzam Twój sen" }]]);
+    vi.advanceTimersByTime(1100);
+    expect(send).toHaveBeenLastCalledWith({ t: "step", id: "s1", text: "Nadal sprawdzam Twój sen" });
+    steps.say("Łączę to w całość", "Układam odpowiedź");
+    vi.advanceTimersByTime(2000);
+    expect(steps.list()).toEqual([{ text: "Sprawdzam Twój sen", seconds: 6 }, { text: "Łączę to w całość", seconds: 2 }]);
   });
 
-  it("refuses a meal plan until allergies are known", async () => {
-    const plan = { exclude: [], days: [{ date: "2026-11-18", meals: [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }] }] };
-    const result = await runAgent({ model: modelOf([call("check_meal_plan", plan), call("ask_user", { question: "Alergie?", options: [] }), call("check_meal_plan", plan), say("Gotowe.")]), account, question: "Ułóż jadłospis", search: async () => ({ pages: [], usd: 0 }), askUser: async () => "Orzechy" });
-    expect(result.trace.outputs).toHaveLength(2);
-    expect(result.trace.outputs[0]).toBe("Orzechy");
+  it("reads at the same time have their own times, and the same line twice in a row is one", () => {
+    const send = vi.fn();
+    const steps = createSteps(send);
+    const ends = [steps.say("A"), steps.say("B")];
+    steps.say("B");
+    vi.advanceTimersByTime(1000);
+    ends[0]();
+    vi.advanceTimersByTime(1000);
+    ends[1]();
+    expect(steps.list()).toEqual([{ text: "A", seconds: 1 }, { text: "B", seconds: 2 }]);
   });
 
-  it("lets a second model write from what the first has read", async () => {
-    const result = await runAgent({ model: modelOf([call("read_data", { module: "sleep" }), say("Szkic.")]), finalModel: modelOf([say("Śpisz średnio 7:01 h.")]), account, question: "Jak śpię?", search: async () => ({ pages: [], usd: 0 }), askUser: async () => "" });
-    expect(result.error).toBeNull();
-    expect(result.answer).toBe("Śpisz średnio 7:01 h.");
-  });
-
-  it("asks for an answer without tools in the eighth step", async () => {
-    const model = modelOf([...Array.from({ length: 7 }, () => call("read_data", { module: "sleep" })), say("Koniec.")]);
-    const result = await runAgent({ model, account, question: "?", search: async () => ({ pages: [], usd: 0 }), askUser: async () => "" });
-    expect(result.answer).toBe("Koniec.");
-    expect(model.doStreamCalls).toHaveLength(8);
-    expect(model.doStreamCalls.at(-1)!.toolChoice).toEqual({ type: "none" });
+  it("say nothing after the text has begun or the answer has ended", () => {
+    const send = vi.fn();
+    const steps = createSteps(send);
+    steps.say("A");
+    steps.pause();
+    vi.advanceTimersByTime(10_000);
+    expect(send).toHaveBeenCalledOnce();
+    steps.close();
+    steps.say("B")();
+    vi.advanceTimersByTime(10_000);
+    expect(send).toHaveBeenCalledOnce();
+    for (let i = 0; i < 100; i++) steps.say(`${i}`);
+    expect(steps.list()).toEqual([{ text: "A", seconds: 0 }]);
   });
 });

@@ -7,20 +7,19 @@ import { sourceLabel, type SourceKey } from "../sources";
 export type Fact = { id: string; text: string };
 export type SourceContext = { source: SourceKey; label: string; count: string; facts: Fact[] };
 
-// maxChars: the share of one source in the whole context, when it is below the limit of the source
-export type Budget = { deep: boolean; maxChars?: number };
+export type Budget = { deep: boolean };
 
-const LETTERS: Record<SourceKey, string> = { calendar: "K", projects: "P", sport: "S", sleep: "N", habits: "H", money: "M", learn: "L", travel: "T", food: "F" };
+export const LETTERS: Record<SourceKey, string> = { calendar: "K", projects: "P", sport: "S", sleep: "N", habits: "H", money: "M", learn: "L", travel: "T", food: "F" };
 const LIMITS = { normal: { facts: 24, chars: 4500 }, deep: { facts: 40, chars: 7000 } };
 const skippedText = (n: number) => `Dalszych faktów nie ma tu dla długości: ${n}. Liczby podane wyżej są pełne.`;
 
 export const numbered = (letter: string, texts: string[]): Fact[] => texts.map((text, i) => ({ id: `${letter}${i + 1}`, text }));
 
 // texts: summaries first, rows after, because the end is cut. The model has to know that something is missing.
-export function sourceContext(source: SourceKey, { today, deep, maxChars = Infinity }: Budget & { today: IsoDate }, count: string, texts: string[]): SourceContext {
+export function sourceContext(source: SourceKey, { today, deep }: Budget & { today: IsoDate }, count: string, texts: string[]): SourceContext {
   const limit = LIMITS[deep ? "deep" : "normal"];
   const all = texts.map((t) => t.replace(/\u00a0/g, " "));
-  const fits = (list: string[]) => list.length <= limit.facts && list.reduce((a, t) => a + t.length, 0) <= Math.min(limit.chars, maxChars);
+  const fits = (list: string[]) => list.length <= limit.facts && list.reduce((a, t) => a + t.length, 0) <= limit.chars;
   let kept = all;
   for (let n = all.length - 1; n >= 0 && !fits(kept); n--) kept = [...all.slice(0, n), skippedText(all.length - n)];
   return { source, label: sourceLabel(source, today, deep), count, facts: numbered(LETTERS[source], kept) };

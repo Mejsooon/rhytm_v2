@@ -646,6 +646,38 @@ describe("sources, ratings and deleting", () => {
   });
 });
 
+describe("the counter of a question", () => {
+  const start = async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy", [], "pro", { ...USAGE, deep: 6 });
+    await write(hook, "Ułóż mi tydzień");
+    return { stream, usage: () => [hook.result.current.usage.question, hook.result.current.usage.deep], messages: () => hook.result.current.conversation!.messages };
+  };
+
+  it("moves to the stronger answers, and comes back there when the answer fails", async () => {
+    const { stream, usage, messages } = await start();
+    await stream.send(started("a"), { t: "step", id: "s1", text: "Sprawdzam Twój kalendarz" });
+    expect(usage()).toEqual([5, 6]);
+    // The screen does not draw the steps yet, and they are no citations
+    expect(messages().at(-1)).toMatchObject({ text: "", details: null });
+    await stream.send({ t: "strong", used: 7, max: 30 });
+    expect(usage()).toEqual([4, 7]);
+    await stream.send({ t: "error", code: "provider", refunded: true });
+    expect(usage()).toEqual([4, 6]);
+  });
+
+  it("is the one of questions when the switch was on but none was left", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy", [], "ultra", { ...USAGE, deep: 99 });
+    act(() => hook.result.current.setDeep(true));
+    await write(hook, "Cały miesiąc?");
+    await stream.send(started("a", { deep: false }));
+    expect([hook.result.current.usage.question, hook.result.current.usage.deep]).toEqual([5, 99]);
+  });
+});
+
 describe("a deep question", () => {
   it("is asked once and turns itself off, but a refusal turns it on again", async () => {
     post.mockResolvedValueOnce(json({ code: "busy" }, 409));

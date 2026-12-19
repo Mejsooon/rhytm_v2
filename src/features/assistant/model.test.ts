@@ -1,12 +1,13 @@
 import type * as Ai from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { streamText, generateText, doStream, doGenerate } = vi.hoisted(() => ({ streamText: vi.fn(), generateText: vi.fn(), doStream: vi.fn(), doGenerate: vi.fn() }));
 vi.mock("ai", async (original) => ({ ...(await original<object>()), streamText, generateText }));
 
+import { agentTools } from "./agent/tools";
 import { buildMessages } from "./instructions";
-import { chooseSources, streamAnswer, type AnswerPart } from "./model";
+import { chooseRoute, streamAnswer, type AnswerPart } from "./model";
 
 const ask = (question = "Co jutro?", deep = false) => ({
   deep,
@@ -40,11 +41,11 @@ it("asks only providers that keep nothing and run in the European Union, and giv
     const options = streamText.mock.calls.at(-1)![0];
     expect(options).toMatchObject({
       model,
-      maxOutputTokens: deep ? 4000 : 3000,
+      maxOutputTokens: deep ? 10_000 : 6000,
       timeout: deep ? 120_000 : 60_000,
       maxRetries: 1,
       reasoning: "low",
-      providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } },
+      providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" }, caching: "auto" } },
     });
     expect(options).not.toHaveProperty("tools");
     expect(options).not.toHaveProperty("temperature");
@@ -102,6 +103,99 @@ it("the mock names the change that the question describes", async () => {
   expect(await named("Usuń Nauka do testu", false)).toBeUndefined();
 });
 
+describe("the loop", () => {
+  const read = vi.fn();
+  const tools = () => agentTools({ reader: { read, computed: [] }, steps: { say: () => () => {} }, talk: "", readFood: async () => null });
+  const readCall = (module = "sleep", toolCallId = "1") => ({ type: "tool-call", toolCallId, toolName: "read_data", input: JSON.stringify({ module }) });
+  const say = (text: string) => [{ type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: text }, { type: "text-end", id: "1" }, finish("stop")];
+  beforeEach(() => void read.mockReset().mockResolvedValue("[N1] średnio 7 h"));
+
+  it("reads with the tools and answers in the next step; the tokens of all steps are counted", async () => {
+    reply(readCall("sleep", "1"), readCall("sport", "2"), finish("tool-calls"));
+    reply(...say("Śpisz 7 h."));
+    const beforeStep = vi.fn(async () => {});
+    expect(await collect({ ...ask(), canChange: true, tools: tools(), beforeStep })).toEqual([{ type: "step" }, { type: "text", text: "Śpisz 7 h." }, { type: "finish", reason: "stop", model: "anthropic/claude-haiku-5.5", inputTokens: 14, outputTokens: 6 }]);
+    expect(read.mock.calls.map(([input]) => input.module)).toEqual(["sleep", "sport"]);
+    expect(beforeStep).toHaveBeenCalledOnce();
+    expect(doStream.mock.calls[0][0].tools.map((t: { name: string }) => t.name).sort()).toEqual(["calculate", "change_plan", "check_meal_plan", "read_data"]);
+    expect(JSON.stringify(doStream.mock.calls[1][0].prompt)).toContain("średnio 7 h");
+  });
+
+  it("the stronger model may change the plan, unless the person asked for a deep analysis", async () => {
+    reply(finish("stop"));
+    await collect({ ...ask(), strong: true, canChange: true });
+    expect(streamText.mock.calls[0][0]).toMatchObject({ model: "anthropic/claude-sonnet-5.5", timeout: 120_000, tools: { change_plan: {} } });
+  });
+
+  it("has at most eight steps, and the last one cannot use a tool", async () => {
+    for (let i = 0; i < 7; i++) reply(readCall(), finish("tool-calls"));
+    reply(...say("Koniec."));
+    expect((await collect({ ...ask(), tools: tools() })).at(-2)).toEqual({ type: "text", text: "Koniec." });
+    expect(doStream).toHaveBeenCalledTimes(8);
+    expect(doStream.mock.calls.map(([o]) => o.toolChoice.type)).toEqual([...Array(7).fill("auto"), "none"]);
+  });
+
+  it("stops using tools when it is late", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    read.mockImplementationOnce(async () => (clock.mockReturnValue(36_000), "x"));
+    reply(readCall(), finish("tool-calls"));
+    reply(...say("Tak."));
+    await collect({ ...ask(), tools: tools() });
+    expect(doStream.mock.calls[1][0].toolChoice).toEqual({ type: "none" });
+  });
+
+  it("ends with a change, also one that does not fit the schema or comes together with a read", async () => {
+    reply(readCall(), toolCall({ changes: [{ kind: "drop_table" }] }, "2"), finish("tool-calls"));
+    expect(await collect({ ...ask(), canChange: true, tools: tools() })).toContainEqual({ type: "change", operations: [{ kind: "drop_table" }] });
+    expect(doStream).toHaveBeenCalledOnce();
+  });
+
+  it("sends nothing more once reading is no longer allowed, and throws that error", async () => {
+    reply(readCall(), finish("tool-calls"));
+    await expect(collect({ ...ask(), tools: tools(), beforeStep: async () => Promise.reject(new Error("consent")) })).rejects.toThrow("consent");
+    expect(doStream).toHaveBeenCalledOnce();
+  });
+
+  it("passes the text on as it comes, also after a tool", async () => {
+    reply(readCall(), finish("tool-calls"));
+    let go = (): void => {};
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    doStream.mockResolvedValueOnce({
+      stream: new ReadableStream({
+        async start(controller) {
+          for (const chunk of [{ type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: "Raz " }]) controller.enqueue(chunk);
+          await gate;
+          for (const chunk of [{ type: "text-delta", id: "1", delta: "dwa." }, { type: "text-end", id: "1" }, finish("stop")]) controller.enqueue(chunk);
+          controller.close();
+        },
+      }),
+    });
+    const parts = streamAnswer({ ...ask(), tools: tools() });
+    expect((await parts.next()).value).toEqual({ type: "step" });
+    // The rest of the stream is still shut
+    expect((await parts.next()).value).toEqual({ type: "text", text: "Raz " });
+    go();
+    expect((await parts.next()).value).toEqual({ type: "text", text: "dwa." });
+    for await (const part of parts) void part;
+  });
+
+  it("names the day of a long plan that is being written", async () => {
+    const delta = (text: string) => ({ type: "tool-input-delta", id: "1", delta: text });
+    reply({ type: "tool-input-start", id: "1", toolName: "check_meal_plan" }, delta('{"days":[{"da'), delta('te":"2026-11-18","meals":['), delta(']},{"date":"2026-11-19"'), { type: "tool-input-end", id: "1" }, finish("stop"));
+    const writing = (await collect({ ...ask(), tools: tools() })).filter((p) => p.type === "writing");
+    expect(writing.map((p) => p.input)).toEqual(["", '"date":"2026-11-18"', '"date":"2026-11-19"']);
+  });
+
+  it("the mock reads with the real tool", async () => {
+    vi.stubEnv("ASSISTANT_MOCK", "1");
+    read.mockResolvedValue("Sport\n[S1] 3 biegi");
+    const parts = await collect({ ...ask("Co mam? [doczytaj sport] [doczytaj hasla]"), tools: tools() });
+    expect(read).toHaveBeenCalledExactlyOnceWith({ module: "sport" });
+    expect(parts[0]).toEqual({ type: "step" });
+    expect(parts.map((p) => (p.type === "text" ? p.text : "")).join("")).toContain("Doczytane: [S1].");
+  });
+});
+
 it("throws on a provider error, also in the middle, and logs nothing", async () => {
   doStream.mockRejectedValueOnce(new Error("x"));
   await expect(collect(ask())).rejects.toThrow();
@@ -131,18 +225,18 @@ it("the mock cites the first fact, fails only on its own question and is off in 
 it("chooses sources with the same providers, from the questions and names of sources only", async () => {
   const chosen = (text: string) => doGenerate.mockResolvedValueOnce({ content: [{ type: "text", text }], finishReason: { unified: "stop", raw: "" }, usage, warnings: [] });
   const input = { question: "W czym przesadzam? Wybierz money.", previousQuestion: "Ile spałem?", previousSources: ["sleep" as const], max: 4, deep: false };
-  chosen('{"sources":["sleep"]}');
-  expect(await chooseSources(input)).toEqual({ sources: ["sleep"], usage: { model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 } });
+  chosen('{"sources":["sleep"],"strong":true,"web":false}');
+  expect(await chooseRoute(input)).toEqual({ sources: ["sleep"], strong: true, web: false, usage: { model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 } });
   const options = generateText.mock.calls[0][0];
   expect(options).toMatchObject({ model: "anthropic/claude-haiku-5.5", timeout: 3000, maxRetries: 0, providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } } });
   expect(options.prompt).toContain(input.question);
   expect(options.instructions).not.toContain("przesadzam");
   expect(options.prompt).toContain(input.previousQuestion);
-  for (const text of ['{"sources":["passwords"]}', "Nie wiem", ""]) {
+  for (const text of ['{"sources":["passwords"],"strong":false,"web":false}', '{"sources":["sleep"]}', "Nie wiem", ""]) {
     chosen(text);
-    await expect(chooseSources(input)).rejects.toThrow();
+    await expect(chooseRoute(input)).rejects.toThrow();
   }
   vi.stubEnv("ASSISTANT_MOCK", "1");
-  await expect(chooseSources(input)).rejects.toThrow("Mock");
-  expect(generateText).toHaveBeenCalledTimes(4);
+  await expect(chooseRoute(input)).rejects.toThrow("Mock");
+  expect(generateText).toHaveBeenCalledTimes(5);
 });

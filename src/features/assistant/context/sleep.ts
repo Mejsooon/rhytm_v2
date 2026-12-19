@@ -8,7 +8,7 @@ const MIN_NIGHTS = 10;
 const clockText = (t: string) => t.replace(/^0/, "");
 
 // How the night felt, tags and wake-ups stay out: the consent names hours and notes
-export function sleepContext(d: HabitsPageData, { deep, maxChars }: Budget): SourceContext {
+export function sleepContext(d: HabitsPageData, { deep }: Budget): SourceContext {
   const days = periodDays(deep) as 14 | 30;
   const { avg, metGoal, nights, avgSleptAt } = sleepSummary(d.sleepLogs, d.today, days, d.sleepGoalMin);
   const saved = sleepStats(d.sleepLogs, d.today, days, d.sleepGoalMin).bars.flatMap((b) => (b.minutes === null ? [] : [{ date: b.date, minutes: b.minutes, log: nightLog(d.sleepLogs, b.date)! }]));
@@ -19,7 +19,7 @@ export function sleepContext(d: HabitsPageData, { deep, maxChars }: Budget): Sou
     return `${equal.length > 1 ? many : one}: ${listed(equal, 7)}, ${hours(minutes)}${equal.length > 1 ? " każda" : ""}.`;
   };
 
-  return sourceContext("sleep", { today: d.today, deep, maxChars }, nightsText(nights), [
+  return sourceContext("sleep", { today: d.today, deep }, nightsText(nights), [
     ...(nights < MIN_NIGHTS ? [`Za mało danych do wniosku: ${nights} z ${MIN_NIGHTS} nocy.`] : []),
     ...(avg !== null && avgSleptAt !== null
       ? [

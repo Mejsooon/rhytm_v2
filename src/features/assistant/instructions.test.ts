@@ -24,7 +24,7 @@ describe("buildMessages", () => {
   });
 
   it("says that no source was picked", () => {
-    expect(last({ contexts: [], links: [] })).toContain("Do tego pytania nie dobrano żadnych danych.");
+    expect(last({ contexts: [], links: [] })).toContain("Do tego pytania nie wczytano jeszcze żadnych danych.");
   });
 
   it("sends history before the question, only as user and assistant", () => {

@@ -3,7 +3,9 @@ import type { ModelMessage } from "ai";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { addDays } from "@/features/calendar/view-range";
 import type { Operation } from "./changes/operations";
+import type { AgentTools } from "./agent/tools";
 import type { AnswerPart } from "./model";
+import { SOURCES, type SourceKey } from "./sources";
 
 // What e2e can ask for: "przesuń <name> [na jutro] [na 18:00]", "usuń <name>", "odhacz <name>", and a question with
 // "lepiej" and the name of a thing ("Czy <name> lepiej zrobić o 18:00?"), which gives a proposal. The name has to be
@@ -21,19 +23,28 @@ function mockOperation(prompt: string, question: string): Operation | null {
   return { kind, targets: [id], date: /jutro/i.test(question) ? addDays(today, 1) : undefined, start: /\d{1,2}:\d{2}/.exec(question)?.[0] };
 }
 
-// A question with "brak" or "bez terminu" names the first gap.
+// A question with "brak" or "bez terminu" names the first gap. "[doczytaj sport]" reads the summary of that source with the
+// real tool in a step of its own, and the answer cites its first fact too.
 // The answer of ASSISTANT_MOCK=1: the same for the same question
-export async function* mockAnswer(messages: ModelMessage[], canChange: boolean): AsyncGenerator<AnswerPart> {
+export async function* mockAnswer(messages: ModelMessage[], canChange: boolean, tools?: AgentTools): AsyncGenerator<AnswerPart> {
   const prompt = String(messages.at(-1)?.content);
   const question = prompt.slice(prompt.lastIndexOf("Pytanie:\n"));
   if (question.includes("[błąd]")) throw new Error("Mock provider error");
   const operation = canChange ? mockOperation(prompt, question) : null;
   const gap = /brak|bez terminu/i.test(question) ? prompt.match(/^\[(U\d+)\]/m)?.[1] : undefined;
+  const read: string[] = [];
+  for (const [, module] of question.matchAll(/\[doczytaj ([a-z]+)\]/g)) {
+    if (!tools || !Object.hasOwn(SOURCES, module)) continue;
+    // An execute can also give its result in parts, which this one never does
+    const output = (await tools.read_data.execute!({ module: module as SourceKey }, { toolCallId: "mock", messages: [], context: {} })) as string;
+    yield { type: "step" };
+    read.push(output.match(/^\[([A-Z]\d+)\]/m)?.[0] ?? output);
+  }
   const id = prompt.match(/\[([A-Z]\d+)\]/)?.[1];
   const off = /^Danych z tych źródeł nie ma: (.+)\.$/m.exec(prompt)?.[1];
   const text = operation
     ? "Tak będzie spokojniej."
-    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]${gap ? ` Czegoś tu brakuje. [${gap}]` : ""}` : "To jest próbna odpowiedź bez żadnych danych."}${off ? ` Tego nie widzę: ${off}.` : ""} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
+    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]${gap ? ` Czegoś tu brakuje. [${gap}]` : ""}` : "To jest próbna odpowiedź bez żadnych danych."}${read.length > 0 ? ` Doczytane: ${read.join(" ")}.` : ""}${off ? ` Tego nie widzę: ${off}.` : ""} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
   for (const word of text.split(/(?<= )/)) {
     await new Promise((resolve) => setTimeout(resolve, 40));
     yield { type: "text", text: word };

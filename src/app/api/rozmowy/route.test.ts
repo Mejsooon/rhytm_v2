@@ -4,11 +4,11 @@ import type { AnswerPart } from "@/features/assistant/model";
 import type { AnswerEvent } from "@/features/assistant/write-answer";
 import { memorySupabase, type Hook } from "@/test-utils/memory-supabase";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), chooseSources: vi.fn(), loadContext: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), chooseRoute: vi.fn(), loadContext: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.session }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.secret }));
 vi.mock("next/server", () => ({ after: mocks.after }));
-vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer, chooseSources: mocks.chooseSources }));
+vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer, chooseRoute: mocks.chooseRoute }));
 vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), startContext: (db: unknown, userId: string, _certain: unknown, options: unknown) => (sources: string[]) => mocks.loadContext(db, userId, sources, options) }));
 
 import { SourceError } from "@/features/assistant/context/load-context";
@@ -105,7 +105,7 @@ beforeEach(() => {
     links: [],
   }));
   // The questions of these tests say nothing about a source, so only the pinned ones are read
-  mocks.chooseSources.mockResolvedValue({ sources: [], usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
+  mocks.chooseRoute.mockResolvedValue({ sources: [], usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
   model();
 });
 afterEach(() => {
@@ -229,8 +229,10 @@ describe("a question", () => {
     const events = await answered(ASK);
     const start = events[0] as Extract<AnswerEvent, { t: "start" }>;
     expect(start).toMatchObject({ t: "start", conversationId: TALK, title: "Tydzień", used: 3, max: 30 });
-    expect(events.slice(1, -1).map((e) => e.t)).toEqual(["delta", "cite", "delta"]);
-    expect(events[2]).toEqual({ t: "cite", id: "K1", source: "Kalendarz", text: "23 bloki z 14 dni" });
+    expect(events[1]).toEqual({ t: "step", id: "s1", text: "Zastanawiam się, czego potrzebuję" });
+    const shown = events.slice(1, -1).filter((e) => e.t !== "step");
+    expect(shown.map((e) => e.t)).toEqual(["delta", "cite", "delta"]);
+    expect(shown[1]).toEqual({ t: "cite", id: "K1", source: "Kalendarz", text: "23 bloki z 14 dni" });
     const text = "Masz 23 bloki. [[K1]] Reszta wolna.";
     expect(events.flatMap((e) => (e.t === "delta" ? [e.text] : [])).join("")).toBe(text);
     expect(events.at(-1)).toMatchObject({
@@ -270,6 +272,76 @@ describe("a question", () => {
     expect(request().kind).toBe("deep");
     expect(mocks.streamAnswer.mock.calls[0][0].deep).toBe(true);
     expect((messages().at(-1)!.details as { period: string }).period).toMatch(/^\d{1,2}\.\d{1,2}–\d{1,2}\.\d{1,2}$/);
+  });
+
+  it("a deep analysis is there on Pro too; with none left it becomes an ordinary question that says so", async () => {
+    tables.profiles[0].plan = "pro";
+    expect((await answered({ ...ASK, deep: true }))[0]).toMatchObject({ t: "start", deep: true });
+    expect(request().kind).toBe("deep");
+    rpc.mockResolvedValueOnce({ data: { ok: false, reason: "limit", used: 30, max: 30 }, error: null });
+    const events = await answered({ ...ASK, deep: true });
+    expect(events[0]).toMatchObject({ t: "start", deep: false });
+    expect(rpc.mock.calls.slice(-2).map(([, args]) => args.p_kind)).toEqual(["deep", "question"]);
+    expect(tables.assistant_requests.map((r) => [r.kind, r.status])).toEqual([["deep", "done"], ["question", "done"]]);
+    expect(messages().at(-1)).toMatchObject({ deep: false, text: expect.stringContaining("Mocniejsze odpowiedzi na ten miesiąc są wykorzystane") });
+    expect(mocks.streamAnswer.mock.lastCall![0]).toMatchObject({ deep: false, strong: false });
+  });
+
+  it("both counters used up: refused, and the reply says which one", async () => {
+    tables.profiles[0].plan = "pro";
+    rpc.mockResolvedValueOnce({ data: { ok: false, reason: "limit", used: 30, max: 30 }, error: null }).mockResolvedValueOnce({ data: { ok: false, reason: "limit", used: 300, max: 300 }, error: null });
+    const response = await call({ ...ASK, deep: true });
+    expect([response.status, await response.json()]).toEqual([429, { code: "limit", used: 300, max: 300, kind: "question" }]);
+    expect(messages()).toHaveLength(4);
+  });
+
+  describe("that needs the stronger model", () => {
+    const reserve = () => rpc.getMockImplementation() as (name: string, args: Row) => Promise<unknown>;
+    // As in the database
+    function upgrades(replies: ("ok" | "none" | "error" | "lost")[]) {
+      const original = reserve();
+      rpc.mockImplementation(async (name: string, args: Row) => {
+        if (name !== "upgrade_assistant_request") return original(name, args);
+        const reply = replies.shift();
+        const row = tables.assistant_requests.find((r) => r.id === args.p_id && r.user_id === args.p_user && r.status === "reserved");
+        if (reply === "ok" || reply === "lost") row!.kind = "deep";
+        return reply === "ok" ? { data: { ok: true, used: 7, max: 30 }, error: null } : reply === "none" ? { data: { ok: false }, error: null } : { data: null, error: { code: "57014" } };
+      });
+    }
+    beforeEach(() => {
+      tables.profiles[0].plan = "pro";
+      mocks.chooseRoute.mockResolvedValue({ sources: ["calendar"], strong: true, web: false, usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
+    });
+    const kinds = () => tables.assistant_requests.map((r) => [r.kind, r.status]);
+
+    it("takes from one counter only, the one of the model that answered", async () => {
+      upgrades(["ok"]);
+      expect(await answered(ASK)).toContainEqual({ t: "strong", used: 7, max: 30 });
+      expect([kinds(), mocks.streamAnswer.mock.lastCall![0].strong]).toEqual([[["deep", "done"]], true]);
+    });
+
+    it("stays an ordinary question when none is left", async () => {
+      upgrades(["none"]);
+      await answered(ASK);
+      expect([kinds(), mocks.streamAnswer.mock.lastCall![0].strong]).toEqual([[["question", "done"]], false]);
+    });
+
+    it("a lost reply is asked for again, and when it stays unknown the question goes back to its counter", async () => {
+      upgrades(["lost", "ok"]);
+      await answered(ASK);
+      expect(kinds()).toEqual([["deep", "done"]]);
+      tables.assistant_requests = [];
+      upgrades(["lost", "error"]);
+      await answered(ASK);
+      expect([kinds(), mocks.streamAnswer.mock.lastCall![0].strong]).toEqual([[["question", "done"]], false]);
+    });
+
+    it("a failure gives back the stronger one", async () => {
+      upgrades(["ok"]);
+      model([new Error("x")]);
+      expect((await answered(ASK)).at(-1)).toEqual({ t: "error", code: "provider", refunded: true });
+      expect(kinds()).toEqual([["deep", "refunded"]]);
+    });
   });
 
   it("two tabs at once: one is answered, the other is busy", async () => {

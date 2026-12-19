@@ -1,5 +1,7 @@
-// Which sources one question needs. A small model decides, without any data; code adds what is certain: the pins, a module
-// called by its name and the modules of a command. What is picked is never more than what the settings allow.
+// The way one question goes: which sources are read before the answer starts, and whether the stronger model writes it. A
+// small model decides, without any data; code adds what is certain: the pins, a module
+// called by its name and the modules of a command. What is picked is never more than what the settings allow, and the
+// model that answers can read the rest by itself.
 import { readRequest } from "./answer-text";
 import { isFillAny } from "./changes/gaps";
 import { KIND_INFO, type Kind } from "./changes/operations";
@@ -100,10 +102,13 @@ export type PickInput = {
   deep: boolean;
   // The question before, the sources its answer really read and whether it came with a card
   previous: { question: string | null; sources: SourceKey[]; hasCard: boolean } | null;
-  askModel: (input: ChooseInput) => Promise<{ sources: SourceKey[]; usage: ModelUsage }>;
+  askModel: (input: ChooseInput) => Promise<RouteAnswer>;
 };
+// strong: a plan, food or a comparison that the ordinary model does badly. web: it cannot be answered well without the
+// internet; nothing searches it yet.
+export type RouteAnswer = { sources: SourceKey[]; strong: boolean; web: boolean; usage: ModelUsage };
 // unavailable: the question needs it, but it may not be read. The pinned sources come first.
-export type Picked = { sources: SourceKey[]; unavailable: SourceKey[]; usage: ModelUsage | null };
+export type Picked = { sources: SourceKey[]; unavailable: SourceKey[]; strong: boolean; web: boolean; usage: ModelUsage | null };
 
 export async function pickSources({ question, pinned, allowed, deep, previous, askModel }: PickInput): Promise<Picked> {
   const text = plain(question);
@@ -117,9 +122,12 @@ export async function pickSources({ question, pinned, allowed, deep, previous, a
 
   let chosen: SourceKey[];
   let usage: ModelUsage | null = null;
+  // Without the choice of the model the cheaper one answers
+  let strong = false;
   try {
     const answer = await askModel({ question, previousQuestion: previous?.question ?? null, previousSources: before, max, deep });
     ({ usage } = answer);
+    strong = answer.strong || answer.web;
     chosen = answer.sources.filter((s) => ALL.includes(s));
   } catch {
     // Never the error itself: it can quote the question
@@ -134,5 +142,5 @@ export async function pickSources({ question, pinned, allowed, deep, previous, a
   const wanted = unique([...needed, ...modules]).filter((s) => !pins.includes(s));
   const added = wanted.filter(isAllowed).slice(0, Math.max(max - pins.length, MIN_PICKED));
   const sources = [...pins, ...added];
-  return { sources, unavailable: (sources.length > 0 ? needed : wanted).filter((s) => !isAllowed(s)), usage };
+  return { sources, unavailable: (sources.length > 0 ? needed : wanted).filter((s) => !isAllowed(s)), strong, web: false, usage };
 }

@@ -9,6 +9,7 @@ import type { Database } from "@/types/database";
 import { loadConversationChanges, type ChangeView } from "./changes/change-store";
 import type { Card } from "./changes/decide";
 import { ABANDONED_AFTER_MS } from "./limits";
+import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
 
 type Db = SupabaseClient<Database>;
@@ -21,6 +22,8 @@ const detailsSchema = z.object({
   unverified: z.array(z.string()),
   // Only a deep analysis, for example "18.10–16.11"
   period: z.string().optional(),
+  // What was done before the answer, in order
+  steps: z.array(z.object({ text: z.string(), seconds: z.number() })).optional().catch(undefined),
   // The card under the answer as it was made; its present state is in assistant_changes
   change: z.object({ id: z.string(), card: z.looseObject({ type: z.enum(["change", "choice", "fill"]) }) as unknown as z.ZodType<Card> }).optional().catch(undefined),
   // Where a refused change can be allowed, for example Settings
@@ -72,7 +75,7 @@ export function toMessage(row: MessageRow, now = Date.now()): Message {
 const MAX_PREVIEW_CHARS = 160;
 
 function previewOf({ role, text }: Pick<MessageRow, "role" | "text">): string {
-  const plain = (role === "user" ? text : text.replace(/ *\[\[[^\]]*\]\]/g, "")).replace(/\s+/g, " ").trim();
+  const plain = (role === "user" ? text : plainAnswer(text)).replace(/\s+/g, " ").trim();
   return `${role === "user" ? "Ty: " : ""}${[...plain].slice(0, MAX_PREVIEW_CHARS).join("")}`;
 }
 

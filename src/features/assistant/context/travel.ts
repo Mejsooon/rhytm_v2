@@ -4,7 +4,7 @@ import { nightsText } from "@/features/travel/list-model";
 import { dayPoints, rangeText, tripDays, whenText, type PlanRow, type TravelData } from "@/features/travel/model";
 import { clean, listed, sourceContext, time, type Budget, type SourceContext } from "./facts";
 
-export function travelContext(d: TravelData, { deep, maxChars }: Budget): SourceContext {
+export function travelContext(d: TravelData, { deep }: Budget): SourceContext {
   const trips = d.trips
     .filter((t) => t.state !== "past")
     .sort((a, b) => a.trip.start.localeCompare(b.trip.start))
@@ -15,7 +15,7 @@ export function travelContext(d: TravelData, { deep, maxChars }: Budget): Source
     return `${r.startMin === null ? "" : `${time(r.startMin)}${end} `}${clean(r.title)}`;
   };
 
-  return sourceContext("travel", { today: d.today, deep, maxChars }, plPlural(trips.length, "wyjazd", "wyjazdy", "wyjazdów"), [
+  return sourceContext("travel", { today: d.today, deep }, plPlural(trips.length, "wyjazd", "wyjazdy", "wyjazdów"), [
     `${trips.some((t) => t.state === "now") ? "Trwające i nadchodzące" : "Nadchodzące"} wyjazdy: ${trips.length}.`,
     ...trips.map(
       ({ trip, nights, plan }) =>

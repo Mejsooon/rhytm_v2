@@ -39,7 +39,7 @@ export function projectsContext(d: ProjectsData, o: Budget & { blocks: TodayBloc
   const late = tasks.filter((t) => t.due !== null && t.due < today);
   const undated = tasks.filter((t) => t.due === null);
 
-  return sourceContext("projects", { today, deep: o.deep, maxChars: o.maxChars }, plPlural(active.length, "projekt", "projekty", "projektów"), [
+  return sourceContext("projects", { today, deep: o.deep }, plPlural(active.length, "projekt", "projekty", "projektów"), [
     `Projekty w toku: ${active.length}. Planowane: ${count("plan")}, wstrzymane: ${count("hold")}, zrobione: ${count("done")}.`,
     // Their names are in the facts about what is missing (changes/gaps.ts)
     `Otwarte zadania w projektach w toku: ${tasks.length}, po terminie: ${late.length}, bez terminu: ${undated.length}.`,

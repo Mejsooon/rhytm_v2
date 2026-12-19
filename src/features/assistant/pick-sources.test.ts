@@ -6,7 +6,7 @@ import type { SourceKey } from "./sources";
 
 const askModel = vi.fn<PickInput["askModel"]>();
 const usage = { model: "m", inputTokens: 300, outputTokens: 10 };
-const says = (...sources: SourceKey[]) => askModel.mockResolvedValue({ sources, usage });
+const says = (...sources: SourceKey[]) => askModel.mockResolvedValue({ sources, strong: false, web: false, usage });
 const pick = (question: string, o: Partial<PickInput> = {}) => pickSources({ question, pinned: [], allowed: ALL_SOURCES, deep: false, previous: null, askModel, ...o });
 const picked = async (question: string, o: Partial<PickInput> = {}) => (await pick(question, o)).sources.sort();
 const after = (question: string, sources: SourceKey[], hasCard = false) => ({ previous: { question, sources, hasCard } });
@@ -19,7 +19,7 @@ beforeEach(() => {
 
 it("the model decides, also when a word of the question points elsewhere", async () => {
   says("projects");
-  expect(await pick("Ile godzin spędziłem nad projektem Sen i marzenia?")).toEqual({ sources: ["projects"], unavailable: [], usage });
+  expect(await pick("Ile godzin spędziłem nad projektem Sen i marzenia?")).toEqual({ sources: ["projects"], unavailable: [], strong: false, web: false, usage });
   says();
   expect(await picked("Jaki jest kurs euro?")).toEqual([]);
 });
@@ -27,6 +27,16 @@ it("the model decides, also when a word of the question points elsewhere", async
 it("the model gets the questions and only the previous sources that may be read", async () => {
   await pick("Rozwiń", { allowed: ["calendar", "sleep"], ...after("Ile spałem i wydałem?", ["sleep", "money"]) });
   expect(askModel).toHaveBeenCalledExactlyOnceWith({ question: "Rozwiń", previousQuestion: "Ile spałem i wydałem?", previousSources: ["sleep"], max: 4, deep: false });
+});
+
+it("the model also says whether the stronger one answers; without its choice the cheaper one does", async () => {
+  askModel.mockResolvedValue({ sources: ["food"], strong: true, web: false, usage });
+  expect(await pick("Ułóż mi jadłospis na tydzień")).toMatchObject({ sources: ["food"], strong: true, web: false });
+  // Nothing searches the web yet, but such a question still needs the better model
+  askModel.mockResolvedValue({ sources: [], strong: false, web: true, usage });
+  expect(await pick("Co mówią badania o kreatynie?")).toMatchObject({ strong: true, web: false });
+  askModel.mockRejectedValue(new Error("timeout"));
+  expect(await pick("Ułóż mi jadłospis na tydzień")).toMatchObject({ strong: false, web: false });
 });
 
 it("a module called by its name is added to the choice of the model", async () => {
@@ -97,9 +107,9 @@ describe("what may not be read", () => {
   it("is never picked, only named", async () => {
     const allowed: SourceKey[] = ["calendar", "sport"];
     says("sleep", "sport", "passwords" as SourceKey);
-    expect(await pick("Czy śpię lepiej, kiedy biegam?", { allowed, pinned: ["money", "calendar"] })).toEqual({ sources: ["calendar", "sport"], unavailable: ["sleep"], usage });
+    expect(await pick("Czy śpię lepiej, kiedy biegam?", { allowed, pinned: ["money", "calendar"] })).toEqual({ sources: ["calendar", "sport"], unavailable: ["sleep"], strong: false, web: false, usage });
     says("money");
-    expect(await pick("Ile mam na koncie?", { allowed })).toEqual({ sources: [], unavailable: ["money"], usage });
+    expect(await pick("Ile mam na koncie?", { allowed })).toEqual({ sources: [], unavailable: ["money"], strong: false, web: false, usage });
     // A guess from the command is not worth a word, unless nothing else is left
     says();
     expect(await pick("Przesuń fryzjera na 17", { allowed: ["calendar"] })).toMatchObject({ sources: ["calendar"], unavailable: [] });
@@ -127,7 +137,7 @@ describe("after a failure of the model", () => {
   });
 
   it("private sources of the answer before are not carried over", async () => {
-    expect(await pick("W czym przesadzam?", after("Ile biegałem i spałem?", ["sport", "sleep"]))).toEqual({ sources: ["calendar", "projects", "sport"], unavailable: [], usage: null });
+    expect(await pick("W czym przesadzam?", after("Ile biegałem i spałem?", ["sport", "sleep"]))).toEqual({ sources: ["calendar", "projects", "sport"], unavailable: [], strong: false, web: false, usage: null });
   });
 });
 

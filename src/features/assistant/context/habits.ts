@@ -12,7 +12,7 @@ export function checksOf(d: Pick<HabitsPageData, "checks">): Checks {
 }
 
 // 30 days also without the deep analysis
-export function habitsContext(d: HabitsPageData, { deep, maxChars }: Budget): SourceContext {
+export function habitsContext(d: HabitsPageData, { deep }: Budget): SourceContext {
   const { today } = d;
   const checks = checksOf(d);
   const rows = d.habits.flatMap((h) => {
@@ -31,7 +31,7 @@ export function habitsContext(d: HabitsPageData, { deep, maxChars }: Budget): So
   const withRate = (rate: number) => listed(ranked.filter((r) => r.rate === rate).map((r) => `${r.name} (${r.rateText})`), 5);
   const [worst, best] = [Math.min(...rates), Math.max(...rates)];
 
-  return sourceContext("habits", { today, deep, maxChars }, plPlural(rows.length, "nawyk", "nawyki", "nawyków"), [
+  return sourceContext("habits", { today, deep }, plPlural(rows.length, "nawyk", "nawyki", "nawyków"), [
     `Aktywne nawyki: ${rows.length}. Odhaczenia z 30 dni razem z dzisiejszym.`,
     ...(rates.length > 1 && best > worst ? [`Najlepiej idzie: ${withRate(best)}. Najsłabiej: ${withRate(worst)}.`] : []),
     ...rows.map(({ h, schedule, name, rateText, counts }) => {

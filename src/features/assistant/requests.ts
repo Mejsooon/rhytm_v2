@@ -51,6 +51,23 @@ export async function linkRequest(id: string, userId: string, conversationId: st
   if (error) console.error("Assistant: request not linked", error.code);
 }
 
+const upgradeSchema = z.union([z.object({ ok: z.literal(true), used: z.number(), max: z.number() }), z.object({ ok: z.literal(false) })]);
+
+// Moves a reserved question to the counter of stronger answers. "none" = the month has no more of them. "failed" = it is
+// not known whether it was moved, so it is put back on the counter of questions. Never throws.
+export async function upgradeRequest(id: string, userId: string): Promise<{ used: number; max: number } | "none" | "failed"> {
+  // A repeated call is safe, so a lost reply is asked for again
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const { data, error } = await secretClient().rpc("upgrade_assistant_request", { p_user: userId, p_id: id });
+    const reply = upgradeSchema.safeParse(data);
+    if (!error && reply.success) return reply.data.ok ? { used: reply.data.used, max: reply.data.max } : "none";
+    console.error("Assistant: request not upgraded", { attempt, code: error?.code });
+  }
+  const { error } = await secretClient().from("assistant_requests").update({ kind: "question" }).eq("id", id).eq("user_id", userId).eq("status", "reserved");
+  if (error) console.error("Assistant: kind of the request not known", error.code);
+  return "failed";
+}
+
 // Never throws. Only a reserved row changes, so a repeated call is safe; when every try fails, the next question refunds it.
 export async function finishRequest(id: string, userId: string, status: "done" | "refunded", usage: Spent | null = null): Promise<void> {
   const values = { status, model: usage?.model ?? null, input_tokens: usage?.inputTokens ?? null, output_tokens: usage?.outputTokens ?? null, finished_at: new Date().toISOString() };

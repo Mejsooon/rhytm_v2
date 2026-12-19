@@ -14,7 +14,7 @@ const round = (km: number) => Math.round(km * 10) / 10;
 const summary = (s: ReturnType<typeof stats>) =>
   [runsText(s.runs), `${formatKm(s.km)} km`, ...(s.paceS === null ? [] : [pace(s.paceS)]), plPlural(s.gym, "trening siłowy", "treningi siłowe", "treningów siłowych")].join(", ");
 
-export function sportContext(d: SportData, { deep, maxChars }: Budget): SourceContext {
+export function sportContext(d: SportData, { deep }: Budget): SourceContext {
   const { today, profile } = d;
   const current: Range = { from: deep ? addDays(today, -29) : `${today.slice(0, 7)}-01`, to: today };
   const previous: Range = deep ? { from: addDays(today, -59), to: addDays(today, -30) } : periodRange("month", shiftPeriod("month", today, -1), profile.weekStart);
@@ -69,7 +69,7 @@ export function sportContext(d: SportData, { deep, maxChars }: Budget): SourceCo
     return `${shortDay(i.date)} ${time(i.startMin)}: ${details.join(", ")}.`;
   };
 
-  return sourceContext("sport", { today, deep, maxChars }, plPlural(done.length, "trening", "treningi", "treningów"), [
+  return sourceContext("sport", { today, deep }, plPlural(done.length, "trening", "treningi", "treningów"), [
     `Biegi ${label(current)}: ${now.runs === 0 ? "brak" : runs}.`,
     `Siłownia ${label(current)}: ${plPlural(now.gym, "trening", "treningi", "treningów")}, ${plPlural(sets, "zrobiona seria", "zrobione serie", "zrobionych serii")}.`,
     ...(others.length > 0 ? [`Inne aktywności ${label(current)}: ${others.length} (${listed([...new Set(others.map((i) => clean(i.title)))], 5)}).`] : []),
