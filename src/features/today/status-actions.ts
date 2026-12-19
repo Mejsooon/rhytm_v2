@@ -166,12 +166,15 @@ export async function moveOccurrence(input: {
   // The move counter is read before the change, because a one-off block changes the date in its key
   const { data: row } = await supabase
     .from("block_statuses")
-    .select("moves")
+    .select("moves, moved_at")
     .eq("block_id", data.blockId)
     .eq("occurrence_date", data.date)
     .maybeSingle();
-  const moves = (row?.moves ?? 0) + 1;
   const now = new Date().toISOString();
+  // Only a later day counts, as in changeOccurrence
+  const isLater = data.to.date > occurrence.date;
+  const moves = (row?.moves ?? 0) + (isLater ? 1 : 0);
+  const movedAt = isLater ? now : (row?.moved_at ?? null);
 
   if (data.scope === "all") {
     const result = await changeOccurrence({
@@ -193,7 +196,7 @@ export async function moveOccurrence(input: {
         reason: null,
         decided_at: null,
         moves,
-        moved_at: now,
+        moved_at: movedAt,
       },
       ON_OCCURRENCE,
     );
@@ -283,7 +286,7 @@ export async function moveOccurrence(input: {
       reason: null,
       decided_at: now,
       moves,
-      moved_at: now,
+      moved_at: movedAt,
     },
     ON_OCCURRENCE,
   );
@@ -666,6 +669,7 @@ export async function restoreOccurrence(input: {
       date: data.date,
       scope: "this",
       patch: data.to,
+      undo: true,
     });
     if (!result.ok) return result;
   }

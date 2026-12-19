@@ -821,6 +821,40 @@ describe("changeOccurrence — statuses follow the block", () => {
   });
 });
 
+describe("changeOccurrence — counting what is put off", () => {
+  const oneOff = { ...block, recurrence: null, start_local: "2026-12-08T08:00:00" };
+  const weekly = { ...block, recurrence: { freq: "weekly" }, start_local: "2026-12-01T08:00:00" };
+  const move = async (single: object, input: Omit<Parameters<typeof changeOccurrence>[0], "blockId" | "date">, moves: number | null = 2) => {
+    tables.blocks = fakeTable({ data: [{ id: block.id }], single });
+    tables.block_statuses = fakeTable({ single: moves === null ? null : { moves } });
+    expect((await changeOccurrence({ blockId: block.id, date: "2026-12-08", ...input })).ok).toBe(true);
+    return { counted: tables.block_statuses.upsert.mock.calls.map((args: unknown[]) => args[0]), updated: tables.block_statuses.update.mock.calls.map((args: object[]) => args[0]).filter((x: object) => "moves" in x) };
+  };
+  const row = (occurrence_date: string, moves: number) => ({ block_id: block.id, user_id: "u1", occurrence_date, moves, moved_at: expect.any(String) });
+
+  it("a one-off block or one day of a series on a later day adds one, and leaves the status alone", async () => {
+    // Exactly these columns: a status in the row would overwrite the decision
+    expect(await move(oneOff, { scope: "all", patch: { date: "2026-12-10" } })).toEqual({ counted: [row("2026-12-10", 3)], updated: [] });
+    expect(await move(weekly, { scope: "this", patch: { date: "2026-12-10" } }, null)).toEqual({ counted: [row("2026-12-08", 1)], updated: [] });
+  });
+
+  it.each([
+    ["an earlier day", oneOff, { scope: "all" as const, patch: { date: "2026-12-07" } }],
+    ["another hour", oneOff, { scope: "all" as const, patch: { date: "2026-12-08", startMin: 600 } }],
+    ["a whole series", weekly, { scope: "all" as const, patch: { date: "2026-12-10" } }],
+    ["a block that becomes a series", oneOff, { scope: "all" as const, patch: { date: "2026-12-10", recurrence: { freq: "weekly" as const } } }],
+    ["an undo to a later day", oneOff, { scope: "all" as const, patch: { date: "2026-12-10" }, undo: true }],
+  ])("%s does not count", async (_, single, input) => {
+    expect(await move(single, input)).toEqual({ counted: [], updated: [] });
+  });
+
+  it("an undo takes one back, never below zero", async () => {
+    const undo = { scope: "all" as const, patch: { date: "2026-12-07" }, undo: true };
+    expect(await move(oneOff, undo)).toEqual({ counted: [], updated: [{ moves: 1 }] });
+    expect(await move(oneOff, undo, 0)).toEqual({ counted: [], updated: [] });
+  });
+});
+
 describe("loadMoveBusy", () => {
   afterEach(() => {
     vi.useRealTimers();

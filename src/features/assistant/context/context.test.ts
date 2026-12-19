@@ -107,7 +107,7 @@ describe("calendarContext", () => {
   });
 
   it("says nothing about moved blocks when there are none", () => {
-    expect(JSON.stringify(c)).not.toContain("przekładane");
+    expect(JSON.stringify(c)).not.toContain("przełożone");
   });
 
   it("never has block notes or workout names", () => {

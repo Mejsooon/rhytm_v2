@@ -243,6 +243,11 @@ describe("moveOccurrence", () => {
     );
   });
 
+  it("another hour on the same day is not counted", async () => {
+    expect((await moveOccurrence({ blockId: B1, date: "2026-12-08", to: { date: "2026-12-08", startMin: 1200 }, scope: "all" })).ok).toBe(true);
+    expect(tables.block_statuses.upsert).toHaveBeenCalledWith(expect.objectContaining({ moves: 2, moved_at: null, status: null }), expect.anything());
+  });
+
   it("changeOccurrence error → the same message, without moves", async () => {
     changeOccurrence.mockResolvedValue({ ok: false, message: "Blok nie może przechodzić przez północ." });
     const result = await moveOccurrence({
@@ -676,6 +681,7 @@ describe("restoreOccurrence", () => {
       date: "2026-12-09",
       scope: "this",
       patch: { date: "2026-12-07", startMin: 480, durationMin: 60 },
+      undo: true,
     });
     expect(tables.block_statuses.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ occurrence_date: "2026-12-07", status: "missed", moves: 0 }),

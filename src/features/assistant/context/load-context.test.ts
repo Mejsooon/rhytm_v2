@@ -81,7 +81,7 @@ describe("loadContext", () => {
   it("reads the moves of blocks by the day of the move, only for the calendar", async () => {
     const moves = fakeTable({ data: [{ moves: 3, blocks: { title: "Siłownia" } }, { moves: 1, blocks: { title: "Siłownia" } }, { moves: 2, blocks: { title: "Nauka" } }] });
     from.mockReturnValueOnce(moves);
-    expect(texts((await load(["calendar"])).contexts[0])).toContain("Najczęściej przekładane bloki z ostatnich 30 dni: „Siłownia” 4 razy, „Nauka” 2 razy.");
+    expect(texts((await load(["calendar"])).contexts[0])).toContain("Bloki przełożone na późniejszy dzień, ostatnio w ciągu 30 dni: „Siłownia” co najmniej 4 razy, „Nauka” co najmniej 2 razy.");
     expect(from).toHaveBeenCalledExactlyOnceWith("block_statuses");
     expect(moves.eq).toHaveBeenCalledWith("user_id", "u1");
     expect(moves.gte).toHaveBeenCalledWith("moved_at", "2026-10-18T15:05:00.000Z");

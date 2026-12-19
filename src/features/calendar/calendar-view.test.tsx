@@ -667,6 +667,7 @@ describe("CalendarView — dragging", () => {
       date: "2026-11-19",
       scope: "all",
       patch: { date: "2026-11-18", startMin: 480 },
+      undo: true,
     });
     expect(screen.getByTestId("block-b1:2026-11-18").style.top).toBe("384px");
   });
@@ -693,6 +694,7 @@ describe("CalendarView — dragging", () => {
       date: "2026-11-19",
       scope: "all",
       patch: { date: "2026-11-18", startMin: 480 },
+      undo: true,
     });
   });
 
@@ -780,6 +782,7 @@ describe("CalendarView — dragging", () => {
       date: "2026-11-18",
       scope: "all",
       patch: { durationMin: 60 },
+      undo: true,
     });
   });
 
