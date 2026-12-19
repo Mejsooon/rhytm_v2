@@ -50,13 +50,14 @@ export type PlannedChange = {
 };
 
 export type Context = {
-  afterCard: boolean;
+  lastCard: readonly string[];
   targets: Target[];
   past: Past[];
   busy: Busy[];
   clock: SportClock;
   sources: readonly SourceKey[];
   changeModules: readonly ChangeModule[];
+  question: string;
   list: Operation[];
   // "Całą serię", "w środy"
   repeats: boolean;
@@ -72,6 +73,8 @@ const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const quoted = (name: string) => `„${name}”`;
 // "dziś", "jutro", "czw. 19.11"
 export const dayText = (date: IsoDate, today: IsoDate) => (date === today ? "dziś" : date === addDays(today, 1) ? "jutro" : shortDay(date));
+// After "od"
+const fromDayText = (date: IsoDate, today: IsoDate) => dayText(date, today).replace("jutro", "jutra");
 export const whenText = (s: Slot, today: IsoDate) => `${dayText(s.date, today)} ${time(s.startMin)}`;
 export const spanText = (s: Slot, today: IsoDate) => `${whenText(s, today)}–${endTime(s.startMin + s.durationMin)}`;
 // "W piątek", and with the date when it is farther than the coming week
@@ -163,7 +166,7 @@ const slotFields = (a: Slot, b: Slot): Fields => ({ day: changed(a.date, b.date)
 const dayNumber = (value: IsoDate | number) => (typeof value === "string" ? Date.parse(value) / 86_400_000 : value);
 
 // Every value of the message belongs to this change, and every new value of the change is in the message.
-// siblings: other days of the same thing in the same card ("dziś i wczoraj")
+// siblings: all days of the same thing in the card ("dziś i wczoraj"); each has to be named then
 export function confirms(fields: Fields, { values, verb }: Pick<Reading, "values" | "verb">, siblings: IsoDate[] = []): boolean {
   const way = /^(?:skr|zmniej)/.test(verb ?? "") ? -1 : /^(?:wyd|przedl|zwie|doda|dopi)/.test(verb ?? "") ? 1 : null;
   const named = new Set<Field>();
@@ -189,7 +192,7 @@ export function confirms(fields: Fields, { values, verb }: Pick<Reading, "values
   // "Z piątku" names the old day, not the new one
   const isNamed = (field: Field, p: Pair) => named.has(field) && (p.before === p.after || values.some((v) => v.role !== "from" && (v.field === field || (field === "length" && v.role === "end") || (field === "hour" && v.sign !== undefined))));
   const all = Object.entries(fields) as [Field, Pair][];
-  if (!fits || all.some(([field, p]) => p.named && !isNamed(field, p))) return false;
+  if (!fits || all.some(([field, p]) => (p.named || (field === "day" && siblings.length > 1)) && !isNamed(field, p))) return false;
   // "Skróć do 2 h" must not make it longer
   if (way !== null && [fields.length, fields.km].some((p) => p && p.before !== null && p.before !== p.after && Math.sign(Number(p.after) - Number(p.before)) !== way)) return false;
   const { hour } = fields;
@@ -210,13 +213,13 @@ export function deleteBlock(t: BlockTarget, scope: "this" | "following", { clock
   const rest = scope === "following" ? t.rest : null;
   const before: Slot = rest ? { date: rest.from, startMin: rest.startMin, durationMin: rest.durationMin } : t.slot;
   return {
-    op: { kind: "delete_block", name: t.name, blockId: t.blockId, date: rest?.from ?? t.origDate, scope, before },
+    op: { kind: "delete_block", name: t.name, blockId: t.blockId, date: rest?.from ?? t.origDate, scope, ...(t.repeats !== null && { series: true }), before },
     title: rest ? "Seria usunięta" : "Blok usunięty",
     openTitle: rest ? "Usunąć serię?" : "Usunąć blok?",
     // Only a whole block goes to the Trash; one day of a series does not
     row: [t.name, rest ? `${t.repeats} ${time(before.startMin)}` : whenText(before, today), t.repeats === null ? "w Koszu" : "usunięte"],
     text: rest
-      ? `${quoted(t.name)}: usuwam serię od ${dayText(before.date, today)}. Zrobione bloki zostają w historii.`
+      ? `${quoted(t.name)}: usuwam serię od ${fromDayText(before.date, today)}. Zrobione bloki zostają w historii.`
       : `${quoted(t.name)}: usuwam ${spanText(before, today)}.${t.repeats === null ? "" : " Reszta serii zostaje."}`,
     link: calendarLink(before.date),
     key: `block:${t.blockId}:${t.origDate}`,
@@ -251,11 +254,11 @@ export function changeBlock(o: Operation, t: BlockTarget, scope: "this" | "follo
 
   const longer = slot.durationMin > base.durationMin;
   return {
-    op: { kind: resize ? "resize_block" : "move_block", name: t.name, blockId: t.blockId, date: rest ? base.date : t.origDate, scope, before: base, after: slot },
+    op: { kind: resize ? "resize_block" : "move_block", name: t.name, blockId: t.blockId, date: rest ? base.date : t.origDate, scope, ...(t.repeats !== null && { series: true }), before: base, after: slot },
     title: `${rest ? "Seria" : "Blok"} ${resize ? (longer ? "wydłużon" : "skrócon") : "przesunięt"}${rest ? "a" : "y"}`,
     openTitle: `${resize ? (longer ? "Wydłużyć" : "Skrócić") : "Przesunąć"} ${rest ? "serię" : "blok"}?`,
     row: [t.name, shown(base), shown(slot)],
-    text: `${quoted(t.name)}: zamiast ${shown(base)} ustawiam ${shown(slot)}${rest ? `, od ${dayText(base.date, today)}` : ""}.${!rest && t.repeats ? " Reszta serii zostaje." : ""}`,
+    text: `${quoted(t.name)}: zamiast ${shown(base)} ustawiam ${shown(slot)}${rest ? `, od ${fromDayText(base.date, today)}` : ""}.${!rest && t.repeats ? " Reszta serii zostaje." : ""}`,
     link: calendarLink(slot.date),
     key: `block:${t.blockId}:${t.origDate}`,
     slot,

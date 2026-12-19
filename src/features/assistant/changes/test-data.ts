@@ -75,7 +75,7 @@ export const decisionInput = (question: string, operations: unknown, o: Partial<
   ...plan(),
   question,
   operations,
-  afterCard: false,
+  lastCard: [],
   sources: ALL,
   changeModules: ALL,
   ...o,

@@ -25,12 +25,30 @@ export function sameWord(a: string, b: string): boolean {
   return same >= 3 && ((SIMPLE.test(x) && SIMPLE.test(y)) || CHANGES_TO.some(([p, q]) => (p.test(x) && q.test(y)) || (p.test(y) && q.test(x))));
 }
 export const wordsOf = (text: string) => plain(text).match(/[\p{L}\p{N}]+/gu) ?? [];
-const FILLERS = new Set(
-  "na do z ze od w we o u i a oraz prosze dzieki dziekuje hej czesc ok okej dobra dobrze super mi sobie moj moja moje moja mojego mojej moim to ten ta te tego tej ja go je jeszcze tylko tez takze jednak nowy nowa nowe nowego kalendarz kalendarza kalendarzu planu planie".split(" "),
-);
+const FILLERS = new Set("na do z ze od w we o u i a oraz prosze dzieki dziekuje hej czesc ok okej dobra dobrze super mi sobie moj moja moje mojego mojej moim to ten ta te tego tej ja go je jeszcze tylko tez takze jednak".split(" "));
+// Words without a meaning only next to some kinds. A habit: "też we wtorek" adds a day, "o 2 razy" is a difference.
+const KIND_FILLERS = (kind: Kind) => (word: string) =>
+  kind === "change_habit" ? FILLERS.has(word) && !/^(?:tez|takze|jeszcze|o)$/.test(word) : FILLERS.has(word) || (kind !== "add_task" && /^(?:kalendarz[au]?|planu|planie)$/.test(word)) || (/^(?:add_block|plan_)/.test(kind) && /^now(?:y|a|e|ego)$/.test(word));
+
+// A word together with the preposition before it ("z danielem"): the ending tells who it is then
+const LINKS = /^(?:z|ze|do|dla|od|u|o|na|w|we|po|za|przed|pod|nad)$/;
+export const tokensOf = (text: string) => withLinks(wordsOf(text));
+const withLinks = (words: string[]) => words.map((w, i) => (i > 0 && LINKS.test(words[i - 1]) ? `${words[i - 1].replace(/^(z|w)e$/, "$1")} ${w}` : w));
+const bare = (token: string) => token.slice(token.indexOf(" ") + 1);
+// "Daniela" can be Daniel or Daniela, so a linked word of a name needs the same preposition and the same form
+const isCalled = (token: string, nameToken: string) => (nameToken.includes(" ") ? token === nameToken : sameWord(bare(token), nameToken));
+// "Nauka" in "Nauka do kolokwium": a thing is not called only by what follows
+export function isMain(name: string, tokens: string[]): boolean {
+  const all = tokensOf(name);
+  const end = all.findIndex((t, i) => i > 0 && LINKS.test(t));
+  return tokens.some((t) => (end === -1 ? all : all.slice(0, end)).some((x) => isCalled(t, x)));
+}
+// A new title is written as in the message; only its first word may be in another case ("dodaj naukę")
+export const inTitle = (title: string, token: string) => wordsOf(title).some((w, i) => (i === 0 ? sameWord(w, bare(token)) : w === bare(token)));
+export const hasTitle = (title: string, tokens: string[]) => wordsOf(title).every((w, i) => tokens.some((t) => (i === 0 ? sameWord(w, bare(t)) : w === bare(t))));
 export const isFiller = (word: string) => FILLERS.has(word);
 // The words of a list that are in a name
-export const namedBy = (name: string, words: string[]) => words.filter((w) => w.length > 2 && !FILLERS.has(w) && wordsOf(name).some((n) => sameWord(w, n)));
+export const namedBy = (name: string, words: string[]) => words.filter((w) => bare(w).length > 2 && !FILLERS.has(bare(w)) && tokensOf(name).some((n) => isCalled(w, n)));
 
 // What a thing or its value may be called, besides its name
 const KIND_WORDS: Partial<Record<Kind, RegExp>> = {
@@ -38,13 +56,14 @@ const KIND_WORDS: Partial<Record<Kind, RegExp>> = {
   resize_block: /^(?:blok\w{0,3}|dlugosc)$/,
   add_block: /^blok\w{0,3}$/,
   move_workout: /^(?:trening\w{0,3}|godzine)$/,
+  plan_run: /^spokojn(?:y|ego)$/,
   plan_gym: /^(?:trening\w{0,3}|silowni\w?|szablon\w{0,2})$/,
   change_distance: /^(?:trening\w{0,3}|dystans\w{0,2})$/,
-  check_habit: /^(?:nawyk\w{0,2}|jako|zrobion[ayeo])$/,
+  check_habit: /^(?:nawyk\w{0,2}|jako|zrobion[ayeo]|zrobil[ae]m)$/,
   uncheck_habit: /^(?:nawyk\w{0,2}|odhaczenie)$/,
   change_habit: /^nawyk\w{0,2}$/,
   add_task: /^(?:zadanie|projek\w{1,3})$/,
-  complete_task: /^(?:zadanie|jako|zrobion[ayeo]|ukonczon[ayeo]|gotow[ayeo])$/,
+  complete_task: /^(?:zadanie|jako|zrobion[ayeo]|zrobil[ae]m|ukonczon[ayeo]|gotow[ayeo])$/,
   change_task_due: /^(?:termin|zadani[ea])$/,
   change_project_due: /^(?:termin|projek\w{1,3})$/,
 };
@@ -58,8 +77,8 @@ const COMMANDS: [string, string, string, Kind[]][] = [
   ["przesun|przenies|przeloz|odloz|przestaw|przerzuc|przepisz", "przesuniesz|przeniesiesz|przelozysz|odlozysz|przestawisz|przerzucisz|przepiszesz", "przesunac|przeniesc|przelozyc|odlozyc|przestawic|przerzucic|przepisac", MOVES],
   ["dodaj|wstaw|wpisz|zaplanuj|zapisz|dopisz|zarezerwuj", "dodasz|wstawisz|wpiszesz|zaplanujesz|zapiszesz|dopiszesz|zarezerwujesz", "dodac|wstawic|wpisac|zaplanowac|zapisac|dopisac|zarezerwowac", [...ADDS, "resize_block", "change_distance"]],
   ["wrzuc", "wrzucisz", "wrzucic", [...MOVES, ...ADDS]],
-  ["skroc|zmniejsz", "skrocisz|zmniejszysz", "skrocic|zmniejszyc", ["resize_block", "change_distance", "change_habit"]],
-  ["wydluz|przedluz|zwieksz", "wydluzysz|przedluzysz|zwiekszysz", "wydluzyc|przedluzyc|zwiekszyc", ["resize_block", "change_distance", "change_habit"]],
+  ["skroc|zmniejsz", "skrocisz|zmniejszysz", "skrocic|zmniejszyc", ["resize_block", "change_distance"]],
+  ["wydluz|przedluz|zwieksz", "wydluzysz|przedluzysz|zwiekszysz", "wydluzyc|przedluzyc|zwiekszyc", ["resize_block", "change_distance"]],
   ["zmien|ustaw", "zmienisz|ustawisz", "zmienic|ustawic", [...MOVES, "resize_block", "change_distance", "change_habit"]],
   ["odhacz|oznacz|zaznacz|zakoncz|ukoncz|zalicz", "odhaczysz|oznaczysz|zaznaczysz|zakonczysz|ukonczysz|zaliczysz", "odhaczyc|oznaczyc|zaznaczyc|zakonczyc|ukonczyc|zaliczyc", ["check_habit", "complete_task"]],
   ["odznacz|cofnij", "odznaczysz|cofniesz", "odznaczyc|cofnac", ["uncheck_habit"]],
@@ -75,7 +94,7 @@ const FORMS = COMMANDS.map(([imperative, future, infinitive, kinds]) => ({
   patterns: [
     { asks: false, pattern: new RegExp(`\\b()()(${imperative})\\b`) },
     { asks: true, pattern: new RegExp(`(?:\\bczy )?\\b()()(${future})\\b`) },
-    { asks: true, pattern: new RegExp(`(?:\\bczy )?\\b(mozesz|moglbys|moglabys|potrafisz|da sie)\\b(.*?)\\b(${infinitive})\\b`) },
+    { asks: true, pattern: new RegExp(`(?:\\bczy )?\\b(mozesz|moglbys|moglabys|da sie)\\b(.*?)\\b(${infinitive})\\b`) },
     { asks: false, pattern: new RegExp(`\\b(chcee|chcialbym|chcialabym|prosze|musze)\\b(.*?)\\b(${infinitive})\\b`) },
     { asks: false, pattern: new RegExp(`\\b(chcee|chcialbym|chcialabym),? zebys\\b(.*?)\\b(${past(infinitive)})\\b`) },
   ],
@@ -245,26 +264,29 @@ export function prepare(question: string, names: string[]): string {
 // words: all of the message; own: those that name the thing; typed: it is only called by its type ("trening"); left: words nobody understands
 export type Reading = { asked: boolean; verb: string | null; values: Value[]; words: string[]; own: string[]; typed: boolean; left: string[] };
 
-// names: of the thing and of a new title
-export function readMessage(text: string, kind: Kind, names: string[], allNames: string[], today: IsoDate): Reading {
+// name: of the thing; title: of a new one
+export function readMessage(text: string, kind: Kind, { name, title }: { name?: string; title?: string }, allNames: string[], today: IsoDate): Reading {
   const command = findCommand(text, kind);
   const { values, rest } = readValues(command?.rest ?? text, today, kind === "change_habit");
-  const marks = names.map((n) => mark(allNames, n));
-  const unmark = (word: string) => (word.startsWith("§") ? wordsOf(allNames[Number(word.slice(1))]) : [word]);
-  const words = (text.match(/§\d+|[\p{L}\p{N}]+/gu) ?? []).flatMap(unmark);
+  const isFree = KIND_FILLERS(kind);
+  const split = (part: string) => withLinks(part.match(/§\d+|[\p{L}\p{N}]+|\?/gu) ?? []);
+  const unmark = (token: string) => (bare(token).startsWith("§") ? tokensOf(allNames[Number(bare(token).slice(1))]) : [token]);
+  const isOwn = (token: string) => (name !== undefined && tokensOf(name).some((n) => isCalled(token, n))) || (title !== undefined && inTitle(title, token));
+  const words = split(text).flatMap(unmark);
   const own: string[] = [];
   const left: string[] = [];
   let typed = false;
-  for (const word of rest.match(/§\d+|[\p{L}\p{N}]+|\?/gu) ?? []) {
+  for (const token of split(rest)) {
+    const word = bare(token);
     const isType = KIND_WORDS[kind]?.test(word) === true;
-    if (marks.includes(word)) own.push(...unmark(word));
-    else if (names.some((n) => wordsOf(n).some((x) => sameWord(word, x))) && (isType || !/^(?:zadanie|projekt|nawyk|blok)$/.test(word))) own.push(word);
-    else if (!isType && !FILLERS.has(word) && !(word === "?" && command?.asks)) left.push(word);
+    if (word.startsWith("§") && [name, title].includes(allNames[Number(word.slice(1))])) own.push(...unmark(token));
+    else if (isOwn(token) && (isType || !/^(?:zadanie|projekt|nawyk|blok)$/.test(word))) own.push(token);
+    else if (!isType && !isFree(word) && !(word === "?" && command?.asks)) left.push(word);
     typed ||= isType && /^(?:blok|trening|silowni|szablon|zadani|projek|nawyk|termin)/.test(word);
   }
   // "Mama mówi: przesuń", "kiedy przesuniesz": what stands before the command in its part of the sentence. A colon is
   // not a border.
-  const lead = wordsOf(readValues(command?.before.split(/[,.!?;\n]/).at(-1) ?? "", today, false).rest);
-  const asked = command !== null && (command.asks || !text.includes("?")) && lead.every((w) => FILLERS.has(w) || own.includes(w) || allNames.some((n) => wordsOf(n).some((x) => sameWord(w, x))) || KIND_WORDS[kind]?.test(w));
-  return { asked, verb: command?.verb ?? null, values, words, own: own.filter((w) => w.length > 2 && !FILLERS.has(w)), typed, left };
+  const lead = split(readValues(command?.before.split(/[,.!?;\n]/).at(-1) ?? "", today, false).rest);
+  const asked = command !== null && (command.asks || !text.includes("?")) && lead.every((t) => isFree(bare(t)) || bare(t).startsWith("§") || isOwn(t) || KIND_WORDS[kind]?.test(bare(t)));
+  return { asked, verb: command?.verb ?? null, values, words, own, typed, left };
 }

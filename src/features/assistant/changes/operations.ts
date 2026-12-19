@@ -67,11 +67,11 @@ export const KIND_INFO: Record<Kind, { module: ChangeModule; target: TargetType 
 // assistant_changes.ops; never sent to the browser or the model. `name` went through clean(), so compare it with
 // clean(current name).
 // `date` of a block is the ORIGINAL date of the occurrence. scope "following": this day of the series and all later
-// ones; `before` and `after` are then the time of the series itself on that first day.
+// ones; `before` and `after` are then the time of the series itself on that first day. series: the block repeats.
 export type ResolvedOp =
-  | { kind: "move_block" | "resize_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; before: Slot; after: Slot }
+  | { kind: "move_block" | "resize_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; series?: true; before: Slot; after: Slot }
   | { kind: "add_block"; name: string; after: Slot }
-  | { kind: "delete_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; before: Slot }
+  | { kind: "delete_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; series?: true; before: Slot }
   | { kind: "move_workout"; name: string; target: SportTarget; before: Slot; after: Slot }
   | { kind: "plan_run"; name: string; after: Slot; km: number | null }
   | { kind: "plan_gym"; name: string; templateId: string; after: Slot }
@@ -83,3 +83,32 @@ export type ResolvedOp =
   | { kind: "complete_task"; name: string; projectId: string; taskId: string; before: "todo" | "doing" }
   | { kind: "change_task_due"; name: string; projectId: string; taskId: string; before: IsoDate | null; after: IsoDate }
   | { kind: "change_project_due"; name: string; projectId: string; before: IsoDate | null; after: IsoDate };
+
+// What an operation is about, the same before and after it: a moved one-off block gets another date, a day of a series
+// and a workout from a template keep the day they were planned for. New things have no key to come back to.
+export function thingKey(op: ResolvedOp): string {
+  switch (op.kind) {
+    case "move_block":
+    case "resize_block":
+    case "delete_block":
+      return op.series ? `block:${op.blockId}:${op.date}` : `block:${op.blockId}`;
+    case "move_workout":
+      return "sessionId" in op.target ? `workout:${op.target.sessionId}` : `workout:${op.target.templateId}:${op.target.date}`;
+    case "change_distance":
+      return `workout:${op.sessionId}`;
+    case "plan_gym":
+      return `workout:${op.templateId}:${op.after.date}`;
+    case "check_habit":
+    case "uncheck_habit":
+    case "change_habit":
+    case "pause_habit":
+      return `habit:${op.habitId}`;
+    case "complete_task":
+    case "change_task_due":
+      return `task:${op.taskId}`;
+    case "change_project_due":
+      return `project:${op.projectId}`;
+    default:
+      return `new:${op.name}`;
+  }
+}

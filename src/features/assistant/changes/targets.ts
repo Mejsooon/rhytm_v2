@@ -48,6 +48,8 @@ export type WorkoutTarget = {
   key: string;
   target: SportTarget;
   templateId: string | null;
+  // The template day it was planned for
+  planDay: IsoDate | null;
   slot: Slot;
   km: number | null;
   // Only with a saved end does the length follow the distance (extendRun)
@@ -65,7 +67,7 @@ export type TargetType = Target["type"];
 // block, the key of SportItem of a workout
 export type Busy = Slot & { key: string; name: string | null; source: "calendar" | "sport" };
 
-// Today's things that have ended or are decided: they cannot be changed, but the message may be about them
+// Today's things that were missed or ended without a decision: they cannot be changed, but the message may be about them
 export type Past = { type: "block" | "workout"; name: string; slot: Slot };
 
 export type TargetList = { targets: Target[]; past: Past[]; lines: string[]; busy: Busy[]; clock: SportClock };
@@ -148,6 +150,7 @@ const workoutTargets = (c: CalendarInput, clock: SportClock): Omit<WorkoutTarget
       key: i.key,
       target: i.sessionId ? { sessionId: i.sessionId } : { templateId: i.templateId!, date: i.date },
       templateId: i.templateId,
+      planDay: i.sessionId ? (i.templateDate ?? null) : i.date,
       slot: { date: i.date, startMin: i.startMin, durationMin: i.durationMin },
       km: i.distanceKm,
       hasEnd: i.endLocal !== null,
@@ -156,9 +159,9 @@ const workoutTargets = (c: CalendarInput, clock: SportClock): Omit<WorkoutTarget
 
 function pastToday({ blocks, workouts }: Pick<TargetInput, "blocks" | "workouts">, clock: SportClock): Past[] {
   return [
-    ...(blocks ? occurrencesOf(blocks, clock) : []).filter((b) => b.day === clock.today && !isAhead(b.status)).map((b): Past => ({ type: "block", name: clean(b.title), slot: { date: b.day, startMin: b.startMin, durationMin: b.durationMin } })),
+    ...(blocks ? occurrencesOf(blocks, clock) : []).filter((b) => b.day === clock.today && (b.status === "missed" || b.status === "pending")).map((b): Past => ({ type: "block", name: clean(b.title), slot: { date: b.day, startMin: b.startMin, durationMin: b.durationMin } })),
     ...(workouts?.sport ?? [])
-      .filter((i) => i.date === clock.today && !["planned", "live"].includes(sportStatus(i, clock)))
+      .filter((i) => i.date === clock.today && ["missed", "toConfirm"].includes(sportStatus(i, clock)))
       .map((i): Past => ({ type: "workout", name: workoutName(i), slot: { date: i.date, startMin: i.startMin, durationMin: i.durationMin } })),
   ];
 }

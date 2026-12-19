@@ -195,7 +195,7 @@ describe("decide: which thing", () => {
     const operation = { kind: "move_workout", targets: [idOf(p.targets, "klatka", "2026-11-20")], start: "19:00" } satisfies Partialed;
     expect(run("Przesuń siłownię na 19", operation, p).outcome).toBe("choice");
     expect(run("Przesuń siłownię klatka na 19", operation, p).outcome).toBe("done");
-    expect(run("I siłownię w piątek na 19", operation, { ...p, afterCard: true }).outcome).toBe("done");
+    expect(run("I siłownię w piątek na 19", operation, { ...p, lastCard: ["block:fryzjer"] }).outcome).toBe("done");
   });
 
   it("says what is in the way of an option", () => {
@@ -205,15 +205,15 @@ describe("decide: which thing", () => {
 
   it("takes the thing from the conversation after a card", () => {
     const operation = { kind: "move_block", targets: [id("Fryzjer")], start: "12:00" } satisfies Partialed;
-    expect(run("a jednak na 12", operation, { afterCard: true })).toMatchObject({ outcome: "done" });
+    expect(run("a jednak na 12", operation, { lastCard: ["block:fryzjer"] })).toMatchObject({ outcome: "done" });
     expect(run("a jednak na 12", operation)).toMatchObject({ outcome: "proposal", requested: false });
-    expect(run("a jednak na 13", operation, { afterCard: true })).toMatchObject({ outcome: "proposal", requested: true });
+    expect(run("a jednak na 13", operation, { lastCard: ["block:fryzjer"] })).toMatchObject({ outcome: "proposal", requested: true });
   });
 });
 
 describe("decide: a taken slot", () => {
   it("offers the times from the mockup", () => {
-    const d = run("I siłownię w piątek na 16", { kind: "move_workout", targets: [id("Siłownia — klatka", "2026-11-20")], start: "16:00" }, { afterCard: true });
+    const d = run("I siłownię w piątek na 16", { kind: "move_workout", targets: [id("Siłownia — klatka", "2026-11-20")], start: "16:00" }, { lastCard: ["block:fryzjer"] });
     expect(d).toMatchObject({
       outcome: "choice",
       requested: true,
