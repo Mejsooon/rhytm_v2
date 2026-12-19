@@ -16,8 +16,8 @@ import type { CardRow, Link } from "./planned-change";
 export const MAX_FILL_ROWS = 10;
 
 export type GapKind = "due" | "blocks" | "habits" | "nights";
-// min: the first day that a date may have. suggested: shown, never chosen for the person.
-type FillRow = { label: string; detail: string; min?: IsoDate; suggested?: { value: IsoDate; label: string } };
+// date: the day of the row, which the screen calls "dziś" or "wczoraj" as long as it is. min: the first day that a date may have. suggested: shown, never chosen for the person.
+export type FillRow = { label: string; date?: IsoDate; detail: string; min?: IsoDate; suggested?: { value: IsoDate; label: string } };
 // What fills a row in depends on gap only. total: with the rows that did not fit
 export type FillCard = { type: "fill"; gap: GapKind; modules: ChangeModule[]; title: string; rows: FillRow[]; total: number };
 

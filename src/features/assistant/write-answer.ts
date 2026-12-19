@@ -12,6 +12,7 @@ import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } fr
 import { decide, type Decision } from "./changes/decide";
 import { runDecision, storeFill, type Outcome } from "./changes/execute";
 import { buildGaps, gapOfAnswer, wishedGap, type Gap } from "./changes/gaps";
+import { plain } from "./changes/request";
 import { loadTargets, type TargetList } from "./changes/targets";
 import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
@@ -20,7 +21,7 @@ import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { buildMessages, changesFor, isOff, MAX_OUTPUT_TOKENS } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
 import { chooseSources, streamAnswer, type ModelUsage } from "./model";
-import { certainSources, pickSources, PRIVATE } from "./pick-sources";
+import { certainSources, leftOut, pickSources, PRIVATE } from "./pick-sources";
 import { finishRequest, refundRequest } from "./requests";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { MODULES, SOURCES, type ChangeModule, type SourceKey } from "./sources";
@@ -183,9 +184,10 @@ export async function writeAnswer(input: Input): Promise<void> {
     });
     // An earlier answer about private data goes along only when this question is about it too. With nothing picked
     // ("jesteś pewien?") the question is about the answer right before it.
+    const closed = leftOut(plain(question.text));
     const readable = allowed.filter((s) => !PRIVATE.includes(s) || sources.includes(s));
     const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today)).filter(
-      (row, i, all) => row.role !== "assistant" || (sources.length === 0 && i === all.length - 1) || row.sources.every((s) => (readable as string[]).includes(s)),
+      (row, i, all) => row.role !== "assistant" || (!row.sources.some((s) => (closed as string[]).includes(s)) && sources.length === 0 && i === all.length - 1) || row.sources.every((s) => (readable as string[]).includes(s)),
     );
     const history = historyForModel(rows, allowed);
     const gaps = buildGaps({ ...gapInput, question: question.text });
@@ -218,7 +220,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     // "Nie teraz" holds for this conversation, until the person asks for it
     const declined = changes.flatMap(({ card, state }) => (card.type === "fill" && state === "declined" ? [card.gap] : []));
     const mayFill = ({ module }: Gap) => access.changeModules.includes(module);
-    const wished = request.isUndo ? null : wishedGap(question.text, gaps);
+    const wished = request.isUndo ? null : wishedGap(question.text, gaps, declined);
     // Then code writes the sentence, as over every card that was asked for
     const isHeld = request.isHeld || (wished !== null && mayFill(wished));
     let sent = "";
@@ -251,10 +253,11 @@ export async function writeAnswer(input: Input): Promise<void> {
     const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources, changeModules: access.changeModules });
     // The last change that came about; "cofnij to" without a name is about it
     const canUndo = changes.findLast((c) => c.appliedAt !== null)?.canUndo ?? false;
-    const isFree = !request.isUndo && (!decision || (decision.outcome === "refusal" && wished !== null));
+    // A request for something else keeps its own answer
+    const isFree = !request.isUndo && (wished !== null ? !decision || decision.outcome === "refusal" : !decision && !request.isWish);
     const gap = isFree ? gapOfAnswer(gaps, { cited, wished, declined }) : null;
     const isFillable = gap !== null && mayFill(gap);
-    const text = isFillable && (wished || request.isWish) ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo });
+    const text = isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo });
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {

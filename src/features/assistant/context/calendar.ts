@@ -10,7 +10,8 @@ import { buildTodayBlocks, type TodayBlock } from "@/features/today/status-model
 import { clean, day, hours, listed, namedDay, periodDays, share, sourceContext, time, WITH_PARTIAL, type Budget, type SourceContext } from "./facts";
 
 export type CalendarInput = Pick<CalendarData, "blocks" | "exceptions" | "tasks" | "statuses" | "categories" | "sport"> & { moved?: MovedBlock[] };
-// moves: how many times to a later day, over all days of a series
+// moves: how many times to a later day, over all days of a series and since the beginning: only the day of the last move
+// is known
 export type MovedBlock = { title: string; moves: number };
 
 // Days ahead: the plan and free windows
@@ -76,7 +77,7 @@ export function calendarContext(c: CalendarInput, { today, nowMin, deep, maxChar
         ]
       : []),
     ...(moved.size > 0
-      ? [`Bloki przełożone na późniejszy dzień, ostatnio w ciągu ${MOVED_DAYS} dni: ${listed([...moved].sort((a, b) => b[1] - a[1]).map(([title, n]) => `„${title}” co najmniej ${n === 1 ? "1 raz" : `${n} razy`}`), 8)}.`]
+      ? [`Bloki przełożone na późniejszy dzień, liczone łącznie od początku, a nie z ostatnich dni: ${listed([...moved].sort((a, b) => b[1] - a[1]).map(([title, n]) => `„${title}” co najmniej ${n === 1 ? "1 raz" : `${n} razy`}`), 8)}.`]
       : []),
     ...days.map((date) => {
       const start = date === today ? Math.max(420, Math.ceil(nowMin / 15) * 15) : 420;

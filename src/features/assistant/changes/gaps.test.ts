@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { makeProject, makeTask, projectsData } from "@/features/projects/test-data";
 import { calendarInput, habit, habitsData, night } from "../context/test-data";
-import { buildGaps, wishedGap, type GapInput } from "./gaps";
+import { buildGaps, gapOfAnswer, wishedGap, type GapInput } from "./gaps";
 import { block, status } from "./test-data";
 
 const clock = { today: "2026-11-17", nowMin: 960 };
 const gaps = (o: Partial<GapInput>) => buildGaps({ clock, question: "", calendar: null, projects: null, habits: null, sleepLogs: null, ...o });
 const labels = (o: Partial<GapInput>) => gaps(o).flatMap((g) => g.form.card.rows.map((r) => r.label));
-const calendar = (blocks: Parameters<typeof block>[], o: object = {}) => ({ ...calendarInput([]), statusSince: "2026-11-01", blocks: blocks.map((b) => block(...b)), ...o });
+const calendar = (blocks: Parameters<typeof block>[], o: object = {}) => ({ ...calendarInput([]), statusSince: "2026-11-01", asksToConfirm: true, blocks: blocks.map((b) => block(...b)), ...o });
 const project = (o: Parameters<typeof makeProject>[0]) => makeProject({ start: "2026-11-01", due: "2026-12-10", milestones: [], tasks: [], ...o });
 
 describe("due dates", () => {
@@ -32,6 +32,14 @@ describe("due dates", () => {
     expect(gap.form.card.rows[3]).toEqual({ label: "Bez", detail: "Fanaberia · bez terminu", min: "2026-11-17", suggested: { value: "2026-12-10", label: "termin projektu: czw. 10.12" } });
     expect(gap.form.card.rows[4].suggested).toBeUndefined();
     expect(JSON.stringify(gap.form.ops)).not.toContain("2026-12-10");
+  });
+
+  it("an overdue project with fixed blocks says that they come back", () => {
+    const series = { blockId: "s", days: [1], startMin: 600, until: "2026-11-10", ended: true } as never;
+    const rows = (o: object) => gaps({ projects: projectsData({ today: clock.today, projects: [project({ title: "Dom", due: "2026-11-10", ...o })] }) })[0].form.card.rows[0].detail;
+    expect(rows({ series })).toBe("cały projekt · po terminie, wt. 10.11 · w Kalendarzu wrócą jego stałe bloki");
+    expect(rows({})).not.toContain("wrócą");
+    expect(rows({ series, due: null })).not.toContain("wrócą");
   });
 
   it("at most ten rows, and the fact still knows how many there are", () => {
@@ -60,6 +68,13 @@ describe("blocks", () => {
     expect(labels({ ...night, clock: { today: "2026-11-17", nowMin: 60 } })).toEqual(["Nocny", "Wczoraj"]);
   });
 
+  it("with the question after a block switched off, they get a card only on a plain wish", () => {
+    const all = gaps({ calendar: { ...calendar([["a", "Wczoraj", "2026-11-16T10:00", 60]]), asksToConfirm: false } });
+    const answer = { cited: ["U1"], declined: [] };
+    expect(gapOfAnswer(all, { ...answer, wished: null })).toBeNull();
+    expect(gapOfAnswer(all, { ...answer, wished: wishedGap("Potwierdź bloki", all) })?.kind).toBe("blocks");
+  });
+
   it("a moved day keeps its original date as the key", () => {
     const c = calendar([["a", "Joga", "2026-11-09T10:00", 60, { freq: "weekly", until: "2026-11-16" }]], {
       statuses: [status("a", "2026-11-09", "done")],
@@ -74,11 +89,11 @@ describe("habits", () => {
     habits: [habit("m", "Medytacja"), habit("c", "Czytanie"), habit("w", "Joga", { type: "times_per_week", timesPerWeek: 3 }), habit("f", "Piątki", { type: "weekdays", weekdays: [5] }), habit("n", "Nowy", { validFrom: "2026-11-17" })],
     checks: [{ habitId: "c", date: "2026-11-16" }],
   });
-  const days = (o: Partial<GapInput>) => gaps({ habits, ...o }).flatMap((g) => g.form.card.rows.map((r) => `${r.label} ${r.detail}`));
+  const days = (o: Partial<GapInput>) => gaps({ habits, ...o }).flatMap((g) => g.form.card.rows.map((r) => `${r.label} ${r.date}`));
 
   it("planned on that day and not ticked; today's only from the afternoon on or when asked about", () => {
-    const yesterday = ["Medytacja pon. 16.11"];
-    const today = ["Medytacja wt. 17.11", "Czytanie wt. 17.11", "Nowy wt. 17.11"];
+    const yesterday = ["Medytacja 2026-11-16"];
+    const today = ["Medytacja 2026-11-17", "Czytanie 2026-11-17", "Nowy 2026-11-17"];
     expect(days({})).toEqual([...today, ...yesterday]);
     expect(days({ clock: { ...clock, nowMin: 600 } })).toEqual(yesterday);
     expect(days({ clock: { ...clock, nowMin: 600 }, question: "Których nawyków nie mam dziś odhaczonych?" })).toEqual([...today, ...yesterday]);
@@ -117,6 +132,11 @@ describe("a plain wish to fill in", () => {
     ["Uzupełnijmy brakujące noce", "nights"],
     ["Odhacz wczorajsze nawyki", "habits"],
   ])("%s", (question, kind) => expect(wishedGap(question, all)?.kind).toBe(kind));
-  it.each(["Nie chcę uzupełniać terminów", "Jak uzupełnić sen?", "Zapisz sen 23:30-7:00", "Ustaw termin zadania Umowa na piątek", "Ile śpię?", "Kiedy mam potwierdzić bloki?", "Dodaj blok nauka jutro o 17"])("not: %s", (question) => expect(wishedGap(question, all)).toBeNull());
+  it.each(["Nie chcę uzupełniać terminów", "Jak uzupełnić sen?", "Zapisz sen 23:30-7:00", "Ustaw termin zadania Umowa na piątek", "Ile śpię?", "Kiedy mam potwierdzić bloki?", "Dodaj blok nauka jutro o 17", "Dodaj blok sen jutro wieczorem", "Dopisz sen do kalendarza", "Dodaj zadanie: ustalić terminy", "Dodaj zadanie zapisać daty urodzin", "Potwierdź spotkanie na cały dzień", "Przesuń fryzjera na 18", "Zaplanuj sen i uzupełnij noce", "Uzupełnij opis projektu"])("not: %s", (question) => expect(wishedGap(question, all)).toBeNull());
+  it.each(["Uzupełnij braki", "Tak, uzupełnijmy", "Wypełnij to", "uzupelnijmy to prosze"])("%s: the first gap that was not put off", (question) => {
+    expect(wishedGap(question, all)?.kind).toBe("due");
+    expect(wishedGap(question, all, ["due", "blocks"])?.kind).toBe("habits");
+    expect(wishedGap(question, all, ["due", "blocks", "habits", "nights"])).toBeNull();
+  });
   it("nothing is missing there", () => expect(wishedGap("Uzupełnijmy terminy", [{ kind: "nights" }])).toBeNull());
 });

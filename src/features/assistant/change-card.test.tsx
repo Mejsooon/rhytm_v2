@@ -250,7 +250,7 @@ describe("the card to fill in", () => {
   const fill = (card: Partial<FillCard>, o: Partial<ChangeView> = {}) => proposal({ text: "", card: { type: "fill", gap: "due", modules: ["projects"], title: "Uzupełnij terminy", total: 2, rows: [], ...card }, ...o });
   const dates = (o: Partial<ChangeView> = {}) =>
     fill({ rows: [{ label: "Umowa", detail: "Fanaberia · bez terminu", min: "2026-11-17", suggested: { value: "2026-11-30", label: "termin projektu: pon. 30.11" } }, { label: "Makieta", detail: "Fanaberia · bez terminu", min: "2026-11-25" }] }, o);
-  const saved = change({ kind: "proposal", card: { ...CARD, title: "Terminy zapisane", openTitle: "Uzupełnij terminy", rows: [["Umowa", "bez terminu", "pon. 30.11"]] } });
+  const saved = change({ kind: "proposal", isFilled: true, card: { ...CARD, title: "Terminy zapisane", openTitle: "Uzupełnij terminy", rows: [["Umowa", "bez terminu", "pon. 30.11"]] } });
   const picker = (name: string) => screen.getByRole("button", { name: new RegExp(`^Termin: ${name}`) });
 
   it("a hint is shown but not chosen; only what was picked is sent, once, and then it is the usual card", async () => {
@@ -268,22 +268,26 @@ describe("the card to fill in", () => {
     });
     expect(changes.applyFill).toHaveBeenCalledExactlyOnceWith("c1", [{ row: 0, value: "2026-11-30" }]);
     expect(picker("Makieta")).toBeDisabled();
-    expect(card("Uzupełnij terminy")).not.toHaveTextContent("zastosowane");
+    expect(card("Uzupełnij terminy")).not.toHaveTextContent("zapisane");
     await act(async () => reply({ ok: true, change: saved }));
     expect(card("Terminy zapisane")).toHaveFocus();
-    expect(card("Terminy zapisane")).toHaveTextContent("zastosowane");
+    expect(card("Terminy zapisane")).toHaveTextContent("zapisane");
     expect(button("Cofnij")).toBeEnabled();
-    expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Terminy zapisane, zastosowane");
+    expect(screen.queryByRole("button", { name: "Odpowiedz jeszcze raz" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edytuj" })).toBeNull();
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Terminy zapisane");
   });
 
   it("one date for all skips a row where it is too early, and a date can be cleared", async () => {
     open(talk([dates()]));
-    await click("Ustaw wszystkie na jeden dzień");
+    await click("Ustaw wszystkie puste na jeden dzień");
     await click("20");
     expect(button("Zapisz (1)")).toBeEnabled();
-    await click("Ustaw wszystkie na jeden dzień");
+    await click("Ustaw wszystkie puste na jeden dzień");
     await click("26");
     expect(button("Zapisz (2)")).toBeEnabled();
+    // What was already chosen stays
+    expect(picker("Umowa")).toHaveAccessibleName(/wybrany 20\.11\.2026/);
     await userEvent.click(picker("Umowa"));
     await click("Wyczyść");
     expect(button("Zapisz (1)")).toBeEnabled();
@@ -315,8 +319,8 @@ describe("the card to fill in", () => {
   });
 
   it("blocks take one of three decisions, a second click takes it back", async () => {
-    open(talk([fill({ gap: "blocks", modules: ["calendar"], title: "Potwierdź bloki", rows: [{ label: "Nauka", detail: "pon. 16.11, 8:00–9:00" }] })]));
-    const group = screen.getByRole("radiogroup", { name: "Nauka, pon. 16.11, 8:00–9:00" });
+    open(talk([fill({ gap: "blocks", modules: ["calendar"], title: "Potwierdź bloki", rows: [{ label: "Nauka", date: "2026-11-16", detail: "8:00–9:00" }] })]));
+    const group = screen.getByRole("radiogroup", { name: "Nauka, wczoraj, 8:00–9:00" });
     await userEvent.click(within(group).getByRole("radio", { name: "Niezrobione" }));
     expect(button("Zapisz (1)")).toBeEnabled();
     await userEvent.click(within(group).getByRole("radio", { name: "Niezrobione" }));
@@ -327,8 +331,9 @@ describe("the card to fill in", () => {
   });
 
   it("habits are ticked with the keyboard", async () => {
-    open(talk([fill({ gap: "habits", modules: ["habits"], title: "Odhacz nawyki", rows: [{ label: "Medytacja", detail: "pon. 16.11" }] })]));
-    screen.getByRole("checkbox", { name: "Odhacz: Medytacja, pon. 16.11" }).focus();
+    open(talk([fill({ gap: "habits", modules: ["habits"], title: "Odhacz nawyki", rows: [{ label: "Medytacja", date: "2026-11-17", detail: "" }, { label: "Medytacja", date: "2026-11-15", detail: "" }] })]));
+    screen.getByRole("checkbox", { name: "Odhacz: Medytacja, dziś" }).focus();
+    expect(screen.getByRole("checkbox", { name: "Odhacz: Medytacja, niedz. 15.11" })).not.toBeChecked();
     await userEvent.keyboard(" ");
     await click("Zapisz (1)");
     expect(changes.applyFill).toHaveBeenCalledWith("c1", [{ row: 0, value: true }]);

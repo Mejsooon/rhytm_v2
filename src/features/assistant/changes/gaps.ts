@@ -23,13 +23,14 @@ const AFTERNOON = 720;
 const MORNING = 300;
 
 // sentence: what code says over the card when the person asked for it
-export type Gap = Fact & { kind: GapKind; module: ChangeModule; sentence: string; form: FillForm };
+// isQuiet: a card only when the person asks for it
+export type Gap = Fact & { kind: GapKind; module: ChangeModule; sentence: string; isQuiet: boolean; form: FillForm };
 
 // null = the source was not read
 export type GapInput = {
   clock: SportClock;
   question: string;
-  calendar: Pick<CalendarData, "blocks" | "exceptions" | "tasks" | "statuses" | "statusSince"> | null;
+  calendar: Pick<CalendarData, "blocks" | "exceptions" | "tasks" | "statuses" | "statusSince"> & { asksToConfirm: boolean } | null;
   projects: ProjectsData | null;
   habits: Pick<HabitsPageData, "habits" | "checks"> | null;
   sleepLogs: SleepLog[] | null;
@@ -51,7 +52,7 @@ const names = (rows: Row[]) => listed(rows.map((r) => r.named), MAX_FILL_ROWS);
 // Overdue first, the oldest at the top; then without a date, started tasks first
 function dueGaps({ projects, today }: ProjectsData): Found {
   const isOpen = (due: string | null): due is null => due === null || due < today;
-  const rowOf = (p: Project, o: { name: string; due: string | null; milestoneTo?: string; isProject: boolean }, op: FillTemplate, weight: number) => {
+  const rowOf = (p: Project, o: { name: string; due: string | null; milestoneTo?: string; isProject: boolean; hasSeries?: boolean }, op: FillTemplate, weight: number) => {
     const min = p.start && p.start > today ? p.start : today;
     const suggested = [
       ...(o.milestoneTo ? [{ value: o.milestoneTo, label: "koniec kamienia" }] : []),
@@ -66,7 +67,7 @@ function dueGaps({ projects, today }: ProjectsData): Found {
       named: o.isProject ? `projekt „${clean(o.name, 40)}”` : `„${clean(o.name, 40)}” (${where})`,
       row: {
         label: clean(o.name),
-        detail: `${where} · ${o.due ? `po terminie, ${dateText(o.due, today)}` : "bez terminu"}`,
+        detail: `${where} · ${o.due ? `po terminie, ${dateText(o.due, today)}` : "bez terminu"}${o.due && o.hasSeries ? " · w Kalendarzu wrócą jego stałe bloki" : ""}`,
         min,
         ...(suggested && { suggested: { ...suggested, label: `${suggested.label}: ${dateText(suggested.value, today)}` } }),
       },
@@ -80,7 +81,7 @@ function dueGaps({ projects, today }: ProjectsData): Found {
         .map((t) =>
           rowOf(p, { name: t.title, due: t.due, milestoneTo: p.milestones.find((m) => m.id === t.milestoneId)?.to, isProject: false }, { kind: "change_task_due", name: clean(t.title), projectId: p.id, taskId: t.id, before: t.due }, t.status === "doing" ? 0 : 1),
         ),
-      ...(isOpen(p.due) ? [rowOf(p, { name: p.title, due: p.due, isProject: true }, { kind: "change_project_due", name: clean(p.title), projectId: p.id, before: p.due }, 2)] : []),
+      ...(isOpen(p.due) ? [rowOf(p, { name: p.title, due: p.due, isProject: true, hasSeries: p.series !== null }, { kind: "change_project_due", name: clean(p.title), projectId: p.id, before: p.due }, 2)] : []),
     ])
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.weight - b.weight);
   const part = (label: string, list: typeof rows) => {
@@ -105,10 +106,10 @@ function blockGaps(c: NonNullable<GapInput["calendar"]>, clock: SportClock): Fou
     .filter((b) => b.status === "pending" && minuteOf({ date: b.day, startMin: b.startMin }) + b.durationMin <= now)
     .sort((a, b) => b.day.localeCompare(a.day) || b.startMin - a.startMin)
     .map((b): Row => {
-      const when = `${dateText(b.day, clock.today)}, ${time(b.startMin)}–${endTime(b.startMin + b.durationMin)}`;
+      const hours = `${time(b.startMin)}–${endTime(b.startMin + b.durationMin)}`;
       return {
-        named: `„${clean(b.title, 40)}” ${when}`,
-        row: { label: clean(b.title), detail: `${when}${b.tasksTotal > 0 ? ` · zadania ${b.tasksDone} z ${b.tasksTotal}` : ""}` },
+        named: `„${clean(b.title, 40)}” ${dateText(b.day, clock.today)}, ${hours}`,
+        row: { label: clean(b.title), date: b.day, detail: `${hours}${b.tasksTotal > 0 ? ` · zadania ${b.tasksDone} z ${b.tasksTotal}` : ""}` },
         op: { kind: "confirm_block", name: clean(b.title), block: b.blockId, date: b.origDate, at: { date: b.day, startMin: b.startMin, durationMin: b.durationMin } },
       };
     });
@@ -124,7 +125,7 @@ function habitGaps(d: NonNullable<GapInput["habits"]>, { today, nowMin }: SportC
       .filter((h) => isPlanned(h, date) && canCheck(h, date, today) && archivedSince(h, today) === null && !checks.get(h.id)?.has(date))
       .map((h): Row => ({
         named: `„${clean(h.name, 40)}” (${date === today ? "dziś" : "wczoraj"})`,
-        row: { label: clean(h.name), detail: dateText(date, today) },
+        row: { label: clean(h.name), date, detail: "" },
         op: { kind: "check_habit", name: clean(h.name), habitId: h.id, date },
       })),
   );
@@ -152,28 +153,34 @@ export function buildGaps({ clock, question, calendar, projects, habits, sleepLo
     .map(({ kind, rows, text, link }, i) => {
       const { module, title, sentence } = KINDS[kind];
       const shown = rows.slice(0, MAX_FILL_ROWS);
-      return { id: `U${i + 1}`, text, kind, module, sentence, form: { card: { type: "fill", gap: kind, modules: [module], title, rows: shown.map((r) => r.row), total: rows.length }, ops: shown.map((r) => r.op), link } };
+      return { id: `U${i + 1}`, text, kind, module, sentence, isQuiet: kind === "blocks" && calendar?.asksToConfirm === false, form: { card: { type: "fill", gap: kind, modules: [module], title, rows: shown.map((r) => r.row), total: rows.length }, ops: shown.map((r) => r.op), link } };
     });
 }
 
 const MAX_WISH_WORDS = 10;
-const FILL = "(?:uzupeln|wypeln|dopisz|wpisz|zapisz|ustaw|ustal|nadaj|dodaj)\\w*";
 const WISHES: Record<GapKind, RegExp> = {
-  due: new RegExp(`\\b${FILL}\\b.*\\b(?:terminy|terminow|daty|dat)\\b`),
-  blocks: /\b(?:potwierdz|rozlicz|uzupeln)\w*\b.*\b(?:blok(?:i|ow)|dzien|dni|tydzien)\b/,
+  due: /\b(?:uzupeln|wypeln|ustaw|ustal|nadaj|wpisz)\w*\b.*\b(?:terminy|terminow|daty|dat)\b/,
+  blocks: /\b(?:potwierdz|rozlicz|uzupeln)\w*\b.*\bblok(?:i|ow)\b/,
   habits: /\b(?:odhacz|uzupeln|zaznacz)\w*\b.*\bnawyk(?:i|ow)\b/,
-  nights: new RegExp(`\\b${FILL}\\b.*\\b(?:sen|snu|noc|noce|nocy)\\b`),
+  nights: /\b(?:uzupeln|wypeln|wpisz)\w*\b.*\b(?:sen|snu|noc|noce|nocy)\b/,
 };
+// A question, a refusal, a value, the name of a new thing
+const NOT_A_WISH = /[\d:„"]|\b(?:nie|jak|czemu|dlaczego|ile|kiedy|co|ktor\w*)\b|\b(?:dodaj|dopisz|zapisz|zapisac|wstaw|wrzuc|zaplanuj|zarezerwuj|utworz|stworz|przesun|now(?:y|e|a|ego))\w*\b|\bkalendarz/;
+// "Uzupełnij braki", "tak, uzupełnijmy", "wypełnij to"
+const FILL_ANY = /^(?:(?:tak|ok|okej|dobrze|dobra|jasne|prosze|chcee?|to|je|mi) )*(?:uzupeln|wypeln)\w*(?: (?:to|je|te|wszystko|braki|brakujace|dane|rzeczy|teraz|prosze|razem))*$/;
 
-// "Uzupełnijmy terminy", "potwierdź wczorajsze bloki": a plain wish to fill in, without any value of its own
-export function wishedGap<T extends Pick<Gap, "kind">>(question: string, gaps: T[]): T | null {
+export const isFillAny = (question: string) => FILL_ANY.test(wordsOf(question).join(" "));
+
+// "Uzupełnijmy terminy", "potwierdź wczorajsze bloki": a plain wish to fill in, without any value of its own. Without the
+// name of a kind it is about the first one that was not put off.
+export function wishedGap<T extends Pick<Gap, "kind">>(question: string, gaps: T[], declined: GapKind[] = []): T | null {
   const text = plain(question);
-  if (/\d|\b(?:nie|jak|czemu|dlaczego|ile|kiedy|co|ktor\w*)\b/.test(text) || wordsOf(text).length > MAX_WISH_WORDS) return null;
-  return gaps.find(({ kind }) => WISHES[kind].test(text)) ?? null;
+  if (NOT_A_WISH.test(text) || wordsOf(text).length > MAX_WISH_WORDS) return null;
+  return gaps.find(({ kind }) => (isFillAny(question) ? !declined.includes(kind) : WISHES[kind].test(text))) ?? null;
 }
 
 // The one gap that an answer gets a card for. cited: what the model named, in the order of its text. A wish wins also
 // over "Nie teraz", which holds for the kinds in declined.
 export function gapOfAnswer(gaps: Gap[], { cited, wished, declined }: { cited: string[]; wished: Gap | null; declined: GapKind[] }): Gap | null {
-  return wished ?? cited.flatMap((id) => gaps.filter((g) => g.id === id)).find((g) => !declined.includes(g.kind)) ?? null;
+  return wished ?? cited.flatMap((id) => gaps.filter((g) => g.id === id)).find((g) => !g.isQuiet && !declined.includes(g.kind)) ?? null;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 // The fields of the card "Uzupełnij". What is chosen here is kept by the card, so that it survives a failed save.
+import { useEffect, useState } from "react";
+
 import { DatePicker } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,6 +13,9 @@ import { hhmm, parseHour } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import type { BlockDecision, FillCard, FilledRow } from "./changes/fill";
 import { hours } from "./context/facts";
+import { addDays } from "@/features/calendar/view-range";
+import { shortDay } from "@/features/sport/week-model";
+import { localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 
 type Night = { sleptAt: string; wokeAt: string };
@@ -37,7 +42,22 @@ export function readDraft(draft: Draft): { values: FilledRow[]; isBroken: boolea
   };
 }
 
-export function FillRows({ card, draft, onChange, disabled, clock }: { card: FillCard; draft: Draft; onChange: (draft: Draft) => void; disabled: boolean; clock: Pick<ChatClock, "today" | "weekStart"> }) {
+// The day of the screen goes stale in a window left open past midnight, and then "dziś" would name another day
+function useToday({ today, timezone }: Pick<ChatClock, "today" | "timezone">) {
+  const [shown, setShown] = useState(today);
+  useEffect(() => {
+    const look = () => setShown(localDate(new Date().toISOString(), timezone));
+    const timer = setInterval(look, 30_000);
+    window.addEventListener("focus", look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", look);
+    };
+  }, [timezone]);
+  return shown;
+}
+
+export function FillRows({ card, draft, onChange, disabled, clock }: { card: FillCard; draft: Draft; onChange: (draft: Draft) => void; disabled: boolean; clock: ChatClock }) {
   const { gap, rows } = card;
   const set = (row: number, value: Draft[number] | null) => {
     const next = { ...draft };
@@ -45,20 +65,23 @@ export function FillRows({ card, draft, onChange, disabled, clock }: { card: Fil
     else next[row] = value;
     onChange(next);
   };
+  const today = useToday(clock);
+  const dayText = (date: string) => (date === today ? "dziś" : date === addDays(today, -1) ? "wczoraj" : shortDay(date));
   // A card can be older than today
-  const firstDay = (min = "") => (min > clock.today ? min : clock.today);
-  const dates = { today: clock.today, weekStart: clock.weekStart, max: `${Number(clock.today.slice(0, 4)) + 2}${clock.today.slice(4)}`, size: "sm" as const };
+  const firstDay = (min = "") => (min > today ? min : today);
+  const dates = { today, weekStart: clock.weekStart, max: `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`, size: "sm" as const };
 
   return (
     // The card around it is the named group already
     <fieldset role="none" disabled={disabled} className="m-0 min-w-0 border-0 p-0">
       {gap === "due" && rows.length > 1 && (
         <div className="flex min-h-10 items-center justify-between gap-2.5 border-t border-border bg-[#fafaf9] px-3.5 py-1.5 text-[12.5px] text-[#52525b]">
-          Jeden termin dla wszystkich
-          <DatePicker {...dates} ariaLabel="Ustaw wszystkie na jeden dzień" placeholder="Wszystkie na…" value={null} min={firstDay()} onChange={(date) => date && onChange(Object.fromEntries(rows.flatMap((r, i) => (date >= firstDay(r.min) ? [[i, date]] : []))))} />
+          Jeden termin dla wszystkich pustych
+          <DatePicker {...dates} ariaLabel="Ustaw wszystkie puste na jeden dzień" placeholder="Wszystkie na…" value={null} min={firstDay()} onChange={(date) => date && onChange({ ...Object.fromEntries(rows.flatMap((r, i) => (date >= firstDay(r.min) ? [[i, date]] : []))), ...draft })} />
         </div>
       )}
-      {rows.map(({ label, detail, min, suggested }, i) => {
+      {rows.map(({ label, date: day, detail: text, min, suggested }, i) => {
+        const detail = [day && dayText(day), text].filter(Boolean).join(", ");
         const value = draft[i];
         const name = `${label}, ${detail}`;
         const night = value !== undefined && typeof value === "object" ? value : NO_NIGHT;

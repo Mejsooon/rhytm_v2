@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { applyChange, applyFill, chooseChange, declineChange, redoChange, refreshChange, undoChange, type ChangeResult } from "./change-actions";
-import { isWorking, spoken } from "./card-texts";
+import { isWorking, spoken, titleOf } from "./card-texts";
 import type { ChangeState, ChangeView } from "./change-store";
 import type { FilledRow } from "./fill";
 
@@ -45,7 +45,7 @@ export function useChange(change: ChangeView, { onResult, reload, say }: { onRes
     }
     if (result.change) onResult(result.change, result.ok ? result.made : undefined);
     if (!result.ok) setProblem({ message: result.message, isConflict: result.conflict !== undefined, state: result.change?.state ?? state });
-    else if (typeof kind === "object") say(spoken(result.change));
+    else if (typeof kind === "object") say(titleOf(result.change));
     else say(typeof kind === "number" && card.type === "choice" ? [card.options[result.change.chosen ?? kind].text, result.made && spoken(result.made)].filter(Boolean).join(" ") : CLICKS[kind as keyof typeof CLICKS].said);
     // The change that the option made is known only from the database: an earlier click made it, or it was left half done
     if (typeof kind === "number" && result.change && result.change.state !== "open" && !(result.ok && result.made)) await reload();

@@ -1,3 +1,4 @@
+import { shortDay } from "@/features/sport/week-model";
 import type { ChangeState, ChangeView } from "./changes/change-store";
 import { repeatsChange } from "./repeats-change";
 import type { SourceKey } from "./sources";
@@ -25,7 +26,7 @@ function changeLine({ card, state, chosen }: ChangeView, day: string): string {
     card.type === "choice"
       ? `${card.title} ${chosen === null ? card.options.map((o) => o.label).join(" / ") : `Wybrane: ${card.options[chosen]?.label}`}`
       : card.type === "fill"
-        ? `${card.title}: ${card.rows.map((r) => `${r.label} (${r.detail})`).join(", ")}`
+        ? `${card.title}: ${card.rows.map((r) => `${r.label} (${[r.date && shortDay(r.date), r.detail].filter(Boolean).join(", ")})`).join(", ")}`
         : `${state === "applied" ? card.title : card.openTitle} ${card.rows.map(([name, before, after]) => `${name}${before && ` z: ${before}`}${after && ` na: ${after}`}`).join(", ")}`;
   return `(Karta w aplikacji z dnia ${day}: ${what}; ${STATE_TEXT[state]})`;
 }

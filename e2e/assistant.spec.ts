@@ -150,8 +150,12 @@ test.describe("assistant: Rozmowy", () => {
     await ask(page, "Co mam jutro w kalendarzu?");
     await expect(chat.getByText("Tego nie widzę: Kalendarz (wyłączone w Ustawieniach).").last()).toBeVisible({ timeout: 15_000 });
     await expect(chat.getByRole("link", { name: "Otwórz Ustawienia" }).last()).toBeVisible();
-    const last = await admin.from("assistant_messages").select("sources, details").eq("user_id", userId).eq("role", "assistant").order("seq", { ascending: false }).limit(1).single();
-    expect(last.data).toMatchObject({ sources: [], details: { counts: [] } });
+    // The text is on the screen before the row is saved
+    const last = async () => (await admin.from("assistant_messages").select("status, sources, details").eq("user_id", userId).eq("role", "assistant").order("seq", { ascending: false }).limit(1).single()).data;
+    await expect.poll(async () => (await last())?.status, { timeout: 15_000 }).toBe("done");
+    const answer = (await last())!;
+    expect(answer.sources).not.toContain("calendar");
+    expect((answer.details as { counts: [string, string][] }).counts.map(([source]) => source)).not.toContain("calendar");
 
     // A consent withdrawn in another window does not come back from a screen that still shows it
     await page.goto("/ustawienia/asystent");

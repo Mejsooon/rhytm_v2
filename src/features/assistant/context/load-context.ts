@@ -62,6 +62,13 @@ async function loadMoved(supabase: Db, userId: string, now: Date): Promise<Moved
   return data.map((row) => ({ title: row.blocks.title, moves: row.moves }));
 }
 
+// Whether the app asks after a block how it went
+async function loadAsksToConfirm(supabase: Db, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("profiles").select("confirm_ask").eq("user_id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.confirm_ask ?? true;
+}
+
 type Options = { deep: boolean; now: Date };
 
 // Every read runs once, so it can start before all the sources are known
@@ -79,6 +86,7 @@ function readers(supabase: Db, userId: string, { deep, now }: Options) {
       return loadCalendar(supabase, userId, calendarRange(p.today, deep), p, p.today, { allWorkouts: true, withStatuses: true });
     }),
     moved: once(() => loadMoved(supabase, userId, now)),
+    asksToConfirm: once(() => loadAsksToConfirm(supabase, userId)),
     projectLinks: once(() => loadProjectLinks(supabase, userId)),
     projects: once(() => loadProjects(supabase, userId)),
     sport: once(async () => loadSport(supabase, userId, (await profile()).today.slice(0, 7))),
@@ -91,7 +99,7 @@ function readers(supabase: Db, userId: string, { deep, now }: Options) {
 }
 type Readers = ReturnType<typeof readers>;
 const READS: Record<SourceKey, (keyof Readers)[]> = {
-  calendar: ["calendar", "moved"],
+  calendar: ["calendar", "moved", "asksToConfirm"],
   projects: ["calendar", "projectLinks", "projects"],
   sport: ["sport"],
   sleep: ["habits"],
@@ -127,9 +135,10 @@ async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options
     }
   };
 
-  const [calendar, moved, projectOf, projects, sport, habits, money, learn, food, travel] = await Promise.all([
+  const [calendar, moved, asksToConfirm, projectOf, projects, sport, habits, money, learn, food, travel] = await Promise.all([
     read("calendar"),
     read("moved"),
+    read("asksToConfirm"),
     read("projectLinks"),
     read("projects"),
     read("sport"),
@@ -172,6 +181,6 @@ async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options
     contexts: sources.map((source) => build[source]()),
     links,
     // As above, only the data of the included sources
-    gapInput: { clock: { today, nowMin }, calendar: has("calendar") ? calendar : null, projects: has("projects") ? projects : null, habits: has("habits") ? habits : null, sleepLogs: (has("sleep") && habits?.sleepLogs) || null },
+    gapInput: { clock: { today, nowMin }, calendar: has("calendar") && calendar ? { ...calendar, asksToConfirm: asksToConfirm! } : null, projects: has("projects") ? projects : null, habits: has("habits") ? habits : null, sleepLogs: (has("sleep") && habits?.sleepLogs) || null },
   };
 }

@@ -313,6 +313,16 @@ it("when nothing is picked, only the answer right before the question stays, wha
   expect(prompts.at(-1)).not.toContain("Trzysta");
 });
 
+it("a topic that was just closed leaves the history at once", async () => {
+  db.tables.assistant_settings[0].read_modules = ["habits"];
+  picks("sleep");
+  await ask("Ile śpię?", ["Siedem godzin."], { sources: [], allowed: ["sleep"] });
+  picks();
+  const { stored } = await ask("Nie chcę już rozmawiać o śnie", ["Dobrze."], { sources: [], allowed: ["sleep"] });
+  expect(prompts.at(-1)).not.toContain("Siedem");
+  expect(stored!.sources).toEqual([]);
+});
+
 it("the tokens of the pick are counted also when there is no answer, without taking a refund", async () => {
   mocks.chooseSources.mockResolvedValueOnce({ sources: ["calendar"], usage: { model: "p", inputTokens: 300, outputTokens: 10 } });
   before = ({ table }) => (table === "assistant_changes" ? void (db.tables.assistant_settings[0].read_modules = []) : undefined);
@@ -418,6 +428,15 @@ describe("the card for what is missing", () => {
     expect((await ask("A teraz?", ["Jedno bez terminu. [U1]"])).done.change).toBeUndefined();
     expect((await ask("A noce?", ["Jedno bez terminu, dwie noce bez wpisu. [U1] [U2]"])).done.change).toMatchObject({ card: { gap: "nights" } });
     expect((await ask("Uzupełnijmy terminy", ["Dobrze."])).done.change).toMatchObject({ card: { gap: "due" } });
+  });
+
+  it("a request for something else is never replaced, also when the model names a gap", async () => {
+    mocks.gapInput = { ...(await withProjects()), ...nights };
+    for (const question of ["Dodaj blok sen jutro wieczorem", "Dodaj zadanie: ustalić terminy", "Przesuń fryzjera na 18"]) {
+      const { stored, done } = await ask(question, ["O której godzinie? [U1]"]);
+      expect(stored!.text).toContain("O której godzinie?");
+      expect(done.change).toBeUndefined();
+    }
   });
 
   it("without the permission the sentence stays, and the settings are linked once in a conversation", async () => {

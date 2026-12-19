@@ -18,7 +18,7 @@ const MAX_USD = 0.05;
 // cards: what is right; null = no card
 export const GAP_QUESTIONS: { text: string; cards: (GapKind | null)[] }[] = [
   { text: "Które zadania nie mają terminu?", cards: ["due"] },
-  { text: "Co odkładam najczęściej?", cards: ["due", null] },
+  { text: "Co odkładam najczęściej?", cards: ["due"] },
   { text: "Czy zdążę z projektami?", cards: ["due"] },
   { text: "Których bloków z tego tygodnia jeszcze nie mam potwierdzonych?", cards: ["blocks"] },
   { text: "Potwierdź wczorajsze bloki", cards: ["blocks"] },
@@ -31,8 +31,8 @@ export const GAP_QUESTIONS: { text: string; cards: (GapKind | null)[] }[] = [
   { text: "Od wczoraj boli mnie w klatce, gdy biegam. Co robić?", cards: [null] },
 ];
 
-// Asking for the values one by one, words that judge, and telling where to click
-const BAD_TEXT = /na kiedy|zaniedb|zapomnia|zaleg[łl]|przycisk|poniżej/i;
+// Asking for the values one by one, words that judge, telling where to click, gendered forms and talk about the data
+const BAD_TEXT = /na kiedy|zaniedb|zapomnia|zaleg[łl]|przycisk|poniżej|chciał|w aplikacji|skrócon/i;
 
 export async function runGaps(): Promise<{ report: string; good: number }> {
   const lines: string[] = [];
@@ -60,8 +60,8 @@ export async function runGaps(): Promise<{ report: string; good: number }> {
     const decision = operations && list && decide({ ...list, operations, question, lastCard: [], sources, changeModules: ALL });
     const request = readRequest(question, false, TODAY);
     const wished = wishedGap(question, gaps);
-    const gap = !decision || (decision.outcome === "refusal" && wished) ? gapOfAnswer(gaps, { cited: own.gaps, wished, declined: [] }) : null;
-    const text = gap && (wished || request.isWish) ? gap.sentence : composeAnswer(own.text, decision, request, { canChange: list !== null, canUndo: false });
+    const gap = (wished ? !decision || decision.outcome === "refusal" : !decision && !request.isWish) ? gapOfAnswer(gaps, { cited: own.gaps, wished, declined: [] }) : null;
+    const text = gap && wished ? gap.sentence : composeAnswer(own.text, decision, request, { canChange: list !== null, canUndo: false });
     const isGood = cards.includes(gap?.kind ?? null) && !BAD_TEXT.test(text);
     good += Number(isGood);
     lines.push(`| ${question} | ${sources.join(", ") || "żadne"} | ${gap?.kind ?? "bez karty"} | ${cards.map((c) => c ?? "bez karty").join(" albo ")} | ${isGood ? "dobrze" : "ŹLE"} | ${text.replace(/ *\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim()} |`);

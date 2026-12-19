@@ -181,7 +181,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
             <IconAction label="Słaba odpowiedź" aria-pressed={rating === "down"} onClick={() => void chat.rate(id, rating === "down" ? null : "down")}>
               <ThumbsDown size={14} aria-hidden="true" />
             </IconAction>
-            {isLast && onAgain && !repeatsChange([message]) && (
+            {isLast && onAgain && !repeatsChange([message], change && [change]) && (
               <IconAction label="Odpowiedz jeszcze raz" onClick={onAgain}>
                 <RotateCw size={14} aria-hidden="true" />
               </IconAction>

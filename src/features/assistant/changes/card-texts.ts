@@ -7,14 +7,14 @@ export type Tone = "ok" | "warn" | "gray";
 
 export const isWorking = ({ state }: Pick<ChangeView, "state">) => state === "applying" || state === "undoing";
 
-export function statusOf({ card, kind, state, chosen }: ChangeView): [text: string, tone: Tone] {
+export function statusOf({ card, kind, state, chosen, isFilled }: ChangeView): [text: string, tone: Tone] {
   switch (state) {
     case "applying":
       return ["zapisuję…", "gray"];
     case "undoing":
       return ["cofam…", "gray"];
     case "applied":
-      return [kind === "choice" ? "wybrane" : kind === "proposal" ? "zastosowane" : "zrobione", "ok"];
+      return [isFilled ? "zapisane" : kind === "choice" ? "wybrane" : kind === "proposal" ? "zastosowane" : "zrobione", "ok"];
     case "declined":
       return kind === "choice" && chosen !== null ? ["wybrane", "ok"] : ["nic się nie zmieniło", "gray"];
     case "undone":

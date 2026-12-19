@@ -1,6 +1,7 @@
 // Which sources one question needs. A small model decides, without any data; code adds what is certain: the pins, a module
 // called by its name and the modules of a command. What is picked is never more than what the settings allow.
 import { readRequest } from "./answer-text";
+import { isFillAny } from "./changes/gaps";
 import { KIND_INFO, type Kind } from "./changes/operations";
 import { findCommand, plain, prepare, readValues } from "./changes/request";
 import type { ModelUsage } from "./model";
@@ -55,7 +56,8 @@ const PUT_OFF = /\b(?:odklad\w*|przeklad\w*|przesuwa\w*|przelozon\w*|przesunie(?
 const unique = (list: SourceKey[]) => [...new Set(list)];
 const matching = (list: [SourceKey, RegExp][], text: string) => list.filter(([, pattern]) => pattern.test(text)).map(([source]) => source);
 const byWords = (text: string): SourceKey[] => [...ALL.filter((source) => WORDS[source].test(text)), ...(PUT_OFF.test(text) ? FALLBACK : [])];
-const leftOut = (text: string) => (text.match(LEFT_OUT) ?? []).flatMap((part) => matching(LEFT_OUT_NAMES, part));
+// On text from plain(): private sources that the person does not want to hear about
+export const leftOut = (text: string) => (text.match(LEFT_OUT) ?? []).flatMap((part) => matching(LEFT_OUT_NAMES, part));
 
 // The modules that the commands of the message can be about. What a thing is called says little: "obiad i zakupy" is a
 // block, "czytanie" a habit.
@@ -109,7 +111,9 @@ export async function pickSources({ question, pinned, allowed, deep, previous, a
   const excluded = leftOut(text);
   const isAllowed = (s: SourceKey) => allowed.includes(s);
   const before = (previous?.sources ?? []).filter(isAllowed);
-  const { modules, isAboutCard } = ofCommands(question, previous?.hasCard ?? false);
+  const { modules, isAboutCard: isOfCard } = ofCommands(question, previous?.hasCard ?? false);
+  // "Tak, uzupełnijmy" is about what the last answer found missing
+  const isAboutCard = isOfCard || isFillAny(question);
 
   let chosen: SourceKey[];
   let usage: ModelUsage | null = null;

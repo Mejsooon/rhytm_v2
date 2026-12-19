@@ -102,9 +102,11 @@ async function ask(request: Request): Promise<Response> {
     const { data, error } = await (body.kind === "edit" ? messages.eq("id", body.messageId) : messages).order("seq", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(`Assistant message: ${error.code}`);
     if (!data) return refuse(404, "missing");
-    const later = await supabase.from("assistant_messages").select("details").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "assistant").gt("seq", data.seq);
+    const later = await supabase.from("assistant_messages").select("id, details").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "assistant").gt("seq", data.seq);
     if (later.error) throw new Error(`Assistant answers: ${later.error.code}`);
-    if (repeatsChange(later.data)) return refuse(409, "changed");
+    const cards = await supabase.from("assistant_changes").select("message_id, state, applied_at").eq("conversation_id", body.conversationId).eq("user_id", user.id);
+    if (cards.error) throw new Error(`Assistant cards: ${cards.error.code}`);
+    if (repeatsChange(later.data, cards.data.map((c) => ({ messageId: c.message_id, state: c.state, appliedAt: c.applied_at })))) return refuse(409, "changed");
   }
   if (body.deep && access.plan !== "ultra") return refuse(403, "deep");
 

@@ -91,8 +91,8 @@ describe("loadContext", () => {
   it("reads the moves of blocks by the day of the move, only for the calendar", async () => {
     const moves = fakeTable({ data: [{ moves: 3, blocks: { title: "Siłownia" } }, { moves: 1, blocks: { title: "Siłownia" } }, { moves: 2, blocks: { title: "Nauka" } }] });
     from.mockReturnValueOnce(moves);
-    expect(texts((await load(["calendar"])).contexts[0])).toContain("Bloki przełożone na późniejszy dzień, ostatnio w ciągu 30 dni: „Siłownia” co najmniej 4 razy, „Nauka” co najmniej 2 razy.");
-    expect(from).toHaveBeenCalledExactlyOnceWith("block_statuses");
+    expect(texts((await load(["calendar"])).contexts[0])).toContain("Bloki przełożone na późniejszy dzień, liczone łącznie od początku, a nie z ostatnich dni: „Siłownia” co najmniej 4 razy, „Nauka” co najmniej 2 razy.");
+    expect(from).toHaveBeenCalledWith("block_statuses");
     expect(moves.eq).toHaveBeenCalledWith("user_id", "u1");
     expect(moves.gte).toHaveBeenCalledWith("moved_at", "2026-10-18T15:05:00.000Z");
     from.mockClear();
@@ -147,6 +147,15 @@ describe("loadContext", () => {
 
   it("works without any source", async () => {
     expect(await load([])).toMatchObject({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.", contexts: [], links: [] });
+  });
+
+  it("knows whether the app asks after a block, and asks by default", async () => {
+    const asks = async () => (await load(["calendar"])).gapInput.calendar?.asksToConfirm;
+    expect(await asks()).toBe(true);
+    const profiles = fakeTable({ single: { confirm_ask: false } });
+    from.mockImplementation(((name: string) => (name === "profiles" ? profiles : table)) as never);
+    expect(await asks()).toBe(false);
+    from.mockImplementation(() => table);
   });
 
   it("looks for what is missing only in the included sources, also when a read brought more", async () => {

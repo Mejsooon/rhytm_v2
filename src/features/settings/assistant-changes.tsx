@@ -32,13 +32,13 @@ function titleOf(change: ChangeView, { timezone, today }: Clock): string {
   return `${cardTitle(change)} · ${rowsText(card.rows.map(([name, before, after]) => [name, dated(before), dated(after)]))}`;
 }
 
-function detailsOf({ state, kind, appliedAt, createdAt }: ChangeView, { timezone, today, clock }: Clock): string {
+function detailsOf({ state, kind, appliedAt, createdAt, isFilled }: ChangeView, { timezone, today, clock }: Clock): string {
   if (state === "undone") return "cofnięte · wróciło jak było";
   if (state === "applying") return "zapisuję…";
   if (state === "undoing") return "cofam…";
   const { today: date, nowMin } = localClock(timezone, new Date(appliedAt ?? createdAt));
   const when = date >= today ? `dziś, ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}` : shortDay(date);
-  return `${when} · ${state === "failed" ? "nie udało się do końca" : kind === "proposal" ? "propozycja, zastosowana przez Ciebie" : "na Twoją prośbę"}`;
+  return `${when} · ${state === "failed" ? "nie udało się do końca" : isFilled ? "uzupełnione przez Ciebie" : kind === "proposal" ? "propozycja, zastosowana przez Ciebie" : "na Twoją prośbę"}`;
 }
 
 function ChangeRow({ change, clock, ...callbacks }: { change: ChangeView; clock: Clock } & Parameters<typeof useChange>[1]) {

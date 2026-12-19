@@ -141,6 +141,18 @@ describe("refusals write nothing", () => {
     await refused({ kind: "again", conversationId: TALK, lastMessageId: id(4) }, 500, { code: "server" });
   });
 
+  it("a card to fill in holds the question only once it was saved", async () => {
+    tables.assistant_messages[3].details = { change: { id: "c", card: { type: "fill" } } };
+    const card = { id: "c", user_id: tables.assistant_messages[3].user_id, conversation_id: TALK, message_id: id(4), state: "applying", applied_at: null as string | null };
+    tables.assistant_changes = [card];
+    await refused({ kind: "again", conversationId: TALK }, 409, { code: "changed" });
+    Object.assign(card, { state: "undone", applied_at: "2026-11-17T15:00:00Z" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(3), text: "Trzecie" }, 409, { code: "changed" });
+    expect(rpc).not.toHaveBeenCalled();
+    Object.assign(card, { state: "open", applied_at: null });
+    await answered({ kind: "again", conversationId: TALK });
+  });
+
   it("answering again and editing, when that would repeat a change", async () => {
     const change = { change: { id: "c", card: { type: "change" } } };
     tables.assistant_messages[3].details = change;

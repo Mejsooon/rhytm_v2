@@ -16,7 +16,7 @@ import { setBlockStatus } from "@/features/today/status-actions";
 import { applyChange, applyFill, chooseChange, declineChange, listChanges, redoChange, refreshChange, undoChange } from "./change-actions";
 import { loadConversationChanges, loadLastCardKeys, loadRow, type Db } from "./change-store";
 import { storeFill } from "./execute";
-import type { FilledRow, GapKind } from "./fill";
+import { dateText, type FilledRow, type GapKind } from "./fill";
 import { buildGaps } from "./gaps";
 import { NOW, planDb, SAT, TODAY, uid, USER } from "./test-plan";
 
@@ -36,7 +36,7 @@ afterEach(() => void vi.useRealTimers());
 
 const clock = { today: TODAY, nowMin: 960 };
 async function gapOf(kind: GapKind) {
-  const [calendar, projects, habits] = [await loadCalendar(supabase(), USER, { from: "2026-11-04", to: "2026-11-24" }, undefined, TODAY, { withStatuses: true }), await loadProjects(supabase(), USER), await loadHabitsPage(supabase(), USER)];
+  const [calendar, projects, habits] = [{ ...(await loadCalendar(supabase(), USER, { from: "2026-11-04", to: "2026-11-24" }, undefined, TODAY, { withStatuses: true })), asksToConfirm: true }, await loadProjects(supabase(), USER), await loadHabitsPage(supabase(), USER)];
   return buildGaps({ clock, question: "", calendar, projects, habits, sleepLogs: habits.sleepLogs }).find((g) => g.kind === kind)!;
 }
 let cards = 0;
@@ -44,7 +44,7 @@ async function store(kind: GapKind) {
   const { form } = await gapOf(kind);
   const { id } = await storeFill(supabase(), USER, form, { id: uid(`card${++cards}`), conversationId: "c1", messageId: "m1" });
   const at = (text: string) => {
-    const row = form.card.rows.findIndex((r) => `${r.label} ${r.detail}`.includes(text));
+    const row = form.card.rows.findIndex((r) => `${r.label} ${r.date ? dateText(r.date, TODAY) : ""} ${r.detail}`.includes(text));
     if (row < 0) throw new Error(`No row: ${text} in ${JSON.stringify(form.card.rows)}`);
     return row;
   };
@@ -198,6 +198,62 @@ describe("what has changed since the card was made", () => {
     vi.setSystemTime(NOW.getTime() + 2 * 86_400_000);
     expect(await applyFill(nights.id, [{ row: nights.at("15/16.11"), value: { sleptAt: "23:00", wokeAt: "07:00" } }])).toMatchObject({ ok: true });
     expect(await applyFill(habits.id, [{ row: habits.at("Medytacja pon. 16.11"), value: true }])).toMatchObject({ ok: false, message: expect.stringContaining("„Medytacja”: Odhaczenie") });
+  });
+});
+
+describe("undoing when one thing can no longer go back", () => {
+  it("a deleted task is named first, and then the rest goes back", async () => {
+    db.all("project_tasks").push({ ...undated("Umowa"), id: uid("Extra"), title: "Extra" });
+    const { id, at } = await store("due");
+    await applyFill(id, [{ row: at("Umowa"), value: SAT }, { row: at("Extra"), value: SAT }]);
+    undated("Extra").deleted_at = "2026-11-17T16:00:00Z";
+    const changed = db.plan();
+    const question = "„Extra”: tego już nie ma. Reszta wróci.";
+    expect(await undoChange(id)).toMatchObject({ ok: false, message: question, conflict: question, change: { state: "applied" } });
+    expect(db.plan()).toEqual(changed);
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { state: "undone", note: expect.stringContaining("„Extra”") } });
+    expect([undated("Umowa").due_on, undated("Extra").due_on]).toEqual([null, SAT]);
+  });
+
+  it("a deleted block", async () => {
+    const { id, at } = await store("blocks");
+    const [gone, kept] = [at("Praca pon. 16.11"), at("Nauka niedz. 15.11")];
+    await applyFill(id, [{ row: gone, value: "done" }, { row: kept, value: "done" }]);
+    db.trashBlock(uid("Praca"));
+    const decided = () => db.all("block_statuses").find((s) => s.block_id === uid("Nauka") && s.occurrence_date === "2026-11-15")?.status;
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("„Praca”: tego już nie ma") });
+    expect(decided()).toBe("done");
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { state: "undone" } });
+    expect(decided()).toBeNull();
+    expect(db.all("trash_items")).toHaveLength(1);
+  });
+
+  it("a project saved again whose old date has passed keeps its date", async () => {
+    const project = db.all("projects")[0];
+    Object.assign(project, { due_on: "2026-11-10" });
+    const { id, at } = await store("due");
+    await applyFill(id, [{ row: at("Umowa"), value: SAT }, { row: at("cały projekt"), value: "2026-12-01" }]);
+    Object.assign(project, { description: "Nowy", updated_at: "2026-11-17T16:00:00+00:00" });
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringMatching(/Poprzedni termin projektu „Fanaberia” już minął.*Reszta wróci\.$/) });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect([undated("Umowa").due_on, project.due_on]).toEqual([null, "2026-12-01"]);
+  });
+
+  it("when nothing can go back, nothing is called undone", async () => {
+    const { id, at } = await store("due");
+    await applyFill(id, [{ row: at("Umowa"), value: SAT }]);
+    undated("Umowa").deleted_at = "2026-11-17T16:00:00Z";
+    for (const force of [false, true]) expect(await undoChange(id, { force })).toMatchObject({ ok: false, message: expect.stringContaining("Nie da się cofnąć"), change: { state: "applied" } });
+  });
+
+  it("an undo cut in the middle ends as undone, without the gone thing", async () => {
+    db.all("project_tasks").push({ ...undated("Umowa"), id: uid("Extra"), title: "Extra" });
+    const { id, at } = await store("due");
+    await applyFill(id, [{ row: at("Umowa"), value: SAT }, { row: at("Extra"), value: SAT }]);
+    undated("Extra").deleted_at = "2026-11-17T16:00:00Z";
+    await undoChange(id, { force: true });
+    Object.assign(db.all("assistant_changes")[0], { state: "undoing", state_at: new Date(NOW.getTime() - 370_000).toISOString() });
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
   });
 });
 

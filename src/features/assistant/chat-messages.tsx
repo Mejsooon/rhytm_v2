@@ -87,7 +87,7 @@ export function ChatMessages({
                     <Bubble>{message.text}</Bubble>
                     <div className={ACTIONS}>
                       <CopyAction text={message.text} say={chat.say} />
-                      {consented && !repeatsChange(messages.slice(i)) && (
+                      {consented && !repeatsChange(messages.slice(i), changes) && (
                         <IconAction label="Edytuj" disabled={!canAsk} onClick={() => onEdit(message.id)}>
                           <Pencil size={14} aria-hidden="true" />
                         </IconAction>

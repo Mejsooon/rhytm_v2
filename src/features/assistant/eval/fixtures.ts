@@ -180,7 +180,7 @@ export function buildContext(sources: SourceKey[], deep: boolean, variant: Varia
     gaps: buildGaps({
       clock,
       question: "",
-      calendar: has("calendar") ? { ...calendar, statusSince: "2026-10-01" } : null,
+      calendar: has("calendar") ? { ...calendar, statusSince: "2026-10-01", asksToConfirm: true } : null,
       projects: has("projects") ? projectsData({ projects: projectsList }) : null,
       habits: has("habits") ? habits : null,
       sleepLogs: has("sleep") ? habits.sleepLogs : null,

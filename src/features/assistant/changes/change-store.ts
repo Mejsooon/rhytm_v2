@@ -52,6 +52,8 @@ export type ChangeView = {
   canUndo: boolean;
   // Older than 30 days: its operations are gone and no button can work
   isExpired: boolean;
+  // Made of the values that the person put on the card "Uzupełnij"
+  isFilled?: true;
 };
 
 const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, message_id, created_at, state_at, applied_at";
@@ -92,6 +94,7 @@ export function toView(row: ChangeRow): ChangeView {
     appliedAt: row.applied_at,
     canUndo: isUndoable(row),
     isExpired: row.ops.length === 0,
+    ...(row.card.fill && card.type === "change" && { isFilled: true as const }),
   };
 }
 
