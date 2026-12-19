@@ -1,0 +1,49 @@
+import type { IsoDate } from "@/components/controls/calendar-math";
+import type { AccountModule } from "@/features/modules/model";
+import { monthNameOf } from "@/features/sport/stats-model";
+
+export type ReadModule = "calendar" | "projects" | "sport" | "habits" | "money" | "learn" | "travel" | "food";
+
+// What one consent covers. account: the module must also be on the account; null = every account has it.
+export const MODULES: Record<ReadModule, { label: string; description: string; account: AccountModule | null }> = {
+  calendar: { label: "Kalendarz i Dziś", description: "Bloki, plan i wykonanie, zadania w blokach", account: null },
+  projects: { label: "Projekty", description: "Zadania, kamienie, terminy i czas", account: "projekty" },
+  sport: { label: "Sport", description: "Biegi, treningi siłowe, plan tygodnia", account: null },
+  habits: { label: "Nawyki i sen", description: "Odhaczenia, serie, godziny snu i notatki snu. To dane o zdrowiu", account: null },
+  money: { label: "Pieniądze", description: "Wydatki według kategorii i limity, bez numerów kont", account: "pieniadze" },
+  learn: { label: "Nauka", description: "Kursy, książki, terminy egzaminów", account: "nauka" },
+  travel: { label: "Podróże", description: "Wyjazdy i plan dni, bez rezerwacji i kwot", account: "podroze" },
+  food: { label: "Odżywianie", description: "Posiłki, kalorie i makro", account: "odzywianie" },
+};
+
+// The keys match the checks in the assistant migration (a test compares them). "month" = the name of the current month;
+// short: the name in citations.
+export const SOURCES = {
+  calendar: { module: "calendar", short: "Kalendarz", period: "14 dni", deepPeriod: "30 dni", description: "bloki: plan i wykonanie", color: "#3f3f46" },
+  projects: { module: "projects", short: "Projekty", period: null, deepPeriod: null, description: "terminy, zadania, bloki z 14 dni", color: "#3f7350" },
+  sport: { module: "sport", short: "Sport", period: "month", deepPeriod: "30 dni", description: "biegi, siłownia, plan tygodnia", color: "#c2410c" },
+  sleep: { module: "habits", short: "Sen", period: "14 nocy", deepPeriod: "30 nocy", description: "godziny, pora zaśnięcia, notatki", color: "#6d4bb3" },
+  habits: { module: "habits", short: "Nawyki", period: "30 dni", deepPeriod: "30 dni", description: "odhaczenia i serie", color: "#0e7490" },
+  money: { module: "money", short: "Pieniądze", period: "month", deepPeriod: "month", description: "wydatki według kategorii, limity", color: "#a16207" },
+  learn: { module: "learn", short: "Nauka", period: null, deepPeriod: null, description: "kursy, książki, terminy", color: "#2643a8" },
+  travel: { module: "travel", short: "Podróże", period: null, deepPeriod: null, description: "wyjazdy i plan dni", color: "#be185d" },
+  food: { module: "food", short: "Odżywianie", period: "tydzień", deepPeriod: "30 dni", description: "posiłki, makro, cel kcal", color: "#4d7c0f" },
+} as const satisfies Record<string, { module: ReadModule; short: string; period: string | null; deepPeriod: string | null; description: string; color: string }>;
+
+export type SourceKey = keyof typeof SOURCES;
+
+export function sourceLabel(source: SourceKey, today: IsoDate, deep: boolean): string {
+  const { short, period, deepPeriod } = SOURCES[source];
+  const shown = deep ? deepPeriod : period;
+  if (shown === null) return short;
+  return `${short} · ${shown === "month" ? monthNameOf(today) : shown}`;
+}
+
+// Texts straight from the database: an unknown module allows nothing
+export function allowedSources(readModules: readonly string[], accountModules: readonly string[]): SourceKey[] {
+  return (Object.keys(SOURCES) as SourceKey[]).filter((key) => {
+    const { module } = SOURCES[key];
+    const { account } = MODULES[module];
+    return readModules.includes(module) && (account === null || accountModules.includes(account));
+  });
+}

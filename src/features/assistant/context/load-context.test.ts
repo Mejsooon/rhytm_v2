@@ -1,0 +1,139 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { loadCalendar } from "@/features/calendar/load-calendar";
+import { loadHabitsPage } from "@/features/habits/load-habits";
+import { entry, foodData } from "@/features/food/test-data";
+import { loadFood } from "@/features/food/load-food";
+import { addDays } from "@/features/calendar/view-range";
+import { loadLearn } from "@/features/learn/load-learn";
+import { learnData, makeBook } from "@/features/learn/test-data";
+import { loadMoney } from "@/features/money/load-money";
+import { moneyData } from "@/features/money/test-data";
+import { loadProjects } from "@/features/projects/load-projects";
+import { makeProject, makeTasks, projectsData } from "@/features/projects/test-data";
+import { loadSport } from "@/features/sport/load-sport";
+import { run, sportData } from "@/features/sport/sport-test-data";
+import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
+import { lisbon, travelData } from "@/features/travel/test-data";
+import { fakeTable } from "@/test-utils/fake-supabase";
+import type { Database } from "@/types/database";
+import { SOURCES, type SourceKey } from "../sources";
+import { loadContext, SourceError } from "./load-context";
+import { calendarInput, habit, habitsData, night, texts, TODAY } from "./test-data";
+
+const ALL = Object.keys(SOURCES) as SourceKey[];
+const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+const back = (i: number) => addDays(TODAY, -i);
+
+vi.mock("@/features/calendar/load-calendar", async (original) => ({ ...(await original<object>()), loadCalendar: vi.fn() }));
+vi.mock("@/features/habits/load-habits", () => ({ loadHabitsPage: vi.fn() }));
+vi.mock("@/features/money/load-money", () => ({ loadMoney: vi.fn() }));
+vi.mock("@/features/projects/load-projects", () => ({ loadProjects: vi.fn() }));
+vi.mock("@/features/sport/load-sport", () => ({ loadSport: vi.fn() }));
+vi.mock("@/features/food/load-food", () => ({ loadFood: vi.fn() }));
+vi.mock("@/features/learn/load-learn", async (original) => ({ readAllPages: (await original<typeof import("@/features/learn/load-learn")>()).readAllPages, loadLearn: vi.fn() }));
+vi.mock("@/features/travel/load-travel", () => ({ loadTravel: vi.fn(), loadTripProfile: vi.fn() }));
+
+const now = new Date("2026-11-17T15:05:00Z");
+const table = fakeTable();
+const from = vi.fn(() => table);
+const supabase = { from } as unknown as SupabaseClient<Database>;
+const load = (sources: Parameters<typeof loadContext>[2], deep = false) => loadContext(supabase, "u1", sources, { deep, now });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  const profile = { timezone: "Europe/Warsaw", today: TODAY, nowMin: 965, weekStart: "mon" as const, clock: "24" as const, currency: "zł" };
+  vi.mocked(loadTripProfile).mockResolvedValue(profile);
+  vi.mocked(loadCalendar).mockResolvedValue({ ...calendarInput([["x", "2026-11-16T10:00", 90, "done"]]), statusSince: TODAY, profile });
+  vi.mocked(loadHabitsPage).mockResolvedValue(habitsData({ sleepLogs: [night(TODAY, "23:00", "07:00")] }));
+  vi.mocked(loadMoney).mockResolvedValue(moneyData());
+  vi.mocked(loadProjects).mockResolvedValue(projectsData());
+  vi.mocked(loadSport).mockResolvedValue(sportData());
+});
+
+describe("loadContext", () => {
+  it("returns contexts in the given order and the time in the profile's zone", async () => {
+    const { header, contexts, links } = await load(["sleep", "money", "habits", "sport"]);
+    expect(header).toBe("Dziś jest wtorek, 17 listopada 2026, godzina 16:05.");
+    expect(contexts.map((c) => c.source)).toEqual(["sleep", "money", "habits", "sport"]);
+    expect(contexts[1].facts[0].id).toBe("M1");
+    expect(links).toEqual([]);
+  });
+
+  it("runs only the needed loaders and the shared ones once", async () => {
+    await load(["sleep", "habits"]);
+    expect(loadHabitsPage).toHaveBeenCalledTimes(1);
+    for (const other of [loadCalendar, loadMoney, loadProjects, loadSport]) expect(other).not.toHaveBeenCalled();
+
+    await load(["calendar", "projects"], true);
+    expect(loadCalendar).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(loadCalendar).mock.calls[0][2]).toEqual({ from: "2026-10-19", to: "2026-11-24" });
+    expect(loadHabitsPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts project hours from the user's own links", async () => {
+    from.mockReturnValueOnce(fakeTable({ data: [{ block_id: "x", project_id: "v3" }] }));
+    const { contexts } = await load(["projects"]);
+    expect(texts(contexts[0])).toContain("Projekt „rhytm v3”: w ostatnich 14 dniach 1:30 h w zrobionych blokach (razem z częściowymi) z 16 h planu (8 h tygodniowo).");
+  });
+
+  it("relates only sources that are included, although their data is already read", async () => {
+    const days = ["10", "11", "12", "13", "14", "15"];
+    vi.mocked(loadHabitsPage).mockResolvedValue(habitsData({ sleepLogs: days.map((x, i) => night(`2026-11-${x}`, "23:00", i < 3 ? "05:00" : "07:00")) }));
+    vi.mocked(loadCalendar).mockResolvedValue({ ...calendarInput(days.map((x) => [x, `2026-11-${x}T10:00`, 60, "done"])), statusSince: TODAY, profile: await loadTripProfile(supabase, "u1") });
+    expect((await load(["projects", "sleep"])).links).toEqual([]);
+    expect((await load(["calendar", "habits"])).links).toEqual([]);
+    expect((await load(["calendar", "sleep"])).links.map((f) => f.id)).toEqual(["X1"]);
+  });
+
+  it.each([[false, 24000], [true, 30000]])("nine full sources share one budget and keep their summaries (deep: %s)", async (deep, total) => {
+    const long = "Bardzo długa nazwa, która ma dokładnie tyle znaków, ile zmieści się w jednym tytule";
+    const profile = await loadTripProfile(supabase, "u1");
+    vi.mocked(loadCalendar).mockResolvedValue({
+      ...calendarInput(many(37, (i) => i - 7).flatMap((i) => many(8, (h): Parameters<typeof calendarInput>[0][number] => [`${i}:${h}`, `${back(i)}T${String(7 + 2 * h).padStart(2, "0")}:00`, 45, i > 0 ? "done" : undefined, "work", long]))),
+      statusSince: TODAY,
+      profile,
+    });
+    vi.mocked(loadProjects).mockResolvedValue(projectsData({ projects: many(4, (i) => makeProject({ id: `p${i}`, title: long, due: addDays(TODAY, i), tasks: makeTasks(20, { title: long }) })) }));
+    vi.mocked(loadSport).mockResolvedValue(sportData({ items: many(60, (i) => run(`r${i}`, back(i), { title: long, startMin: 420, distanceKm: 5, durationS: 1500 })) }));
+    vi.mocked(loadHabitsPage).mockResolvedValue(
+      habitsData({ habits: many(20, (i) => habit(`h${i}`, long)), checks: many(30, (i) => ({ habitId: "h0", date: back(i) })), sleepLogs: many(30, (i) => night(back(i), i % 2 ? "23:00" : "01:00", "07:00", long.repeat(3))) }),
+    );
+    const money = moneyData();
+    vi.mocked(loadMoney).mockResolvedValue({ ...money, categories: many(40, (i) => ({ ...money.categories[0], id: `c${i}`, name: long })), limits: many(40, (i) => ({ categoryId: `c${i}`, month: "2026-11", amount: 1000 })) });
+    vi.mocked(loadLearn).mockResolvedValue(learnData({ books: many(40, (i) => makeBook({ id: `b${i}`, title: long, author: long, status: "now" })) }));
+    vi.mocked(loadFood).mockResolvedValue(foodData({ entries: many(30, (i) => entry(back(i), "br", "ow", 1, "eaten")) }));
+    const trip = lisbon();
+    vi.mocked(loadTravel).mockResolvedValue(travelData([{ ...trip, points: many(5, (i) => i + 1).flatMap((day) => many(12, (i) => ({ ...trip.points[0], id: `${day}:${i}`, day, title: long }))) }]));
+
+    const { contexts, links } = await load(ALL, deep);
+    const size = [...contexts.flatMap((c) => c.facts), ...links].reduce((a, f) => a + f.text.length, 0);
+    expect(size).toBeLessThanOrEqual(total);
+    expect(links.length).toBeGreaterThan(0);
+
+    const summaries: Record<SourceKey, number> = { calendar: 13, projects: 9, sport: 8, sleep: 3, habits: 2, money: 4, learn: 3, travel: 2, food: 4 };
+    for (const c of contexts) {
+      const alone = (await load([c.source], deep)).contexts[0];
+      expect(texts(c).slice(0, summaries[c.source]), c.source).toEqual(texts(alone).slice(0, summaries[c.source]));
+      expect(c.facts.length, c.source).toBeGreaterThan(summaries[c.source]);
+    }
+    expect(texts(contexts[0]).at(-1)).toMatch(/^Lista jest skrócona/);
+  });
+
+  it("works without any source", async () => {
+    expect(await load([])).toEqual({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.", contexts: [], links: [] });
+  });
+
+  it("a failed loader throws an error with the name of the source", async () => {
+    vi.mocked(loadHabitsPage).mockRejectedValue(new Error("database"));
+    const error = await load(["money", "sleep", "habits"]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SourceError);
+    expect(error).toMatchObject({ source: "sleep", cause: new Error("database") });
+  });
+
+  it("failed project links stop the answer instead of giving 0 hours", async () => {
+    from.mockReturnValueOnce(fakeTable({ error: { message: "links" } }));
+    await expect(load(["projects"])).rejects.toMatchObject({ source: "projects" });
+  });
+});

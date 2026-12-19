@@ -303,6 +303,50 @@ export function longestStreak(
   return { value, unit };
 }
 
+// Checked and expected days of the last `days` days (today included) by today's schedule type; X per week expects X / 7
+// a day. null = nothing was expected
+export function successCounts(habit: Habit, checks: Checks, today: IsoDate, days: number): { done: number; expected: number } | null {
+  const current = scheduleOn(habit, today);
+  if (current === null) return null;
+  const checked = checks.get(habit.id) ?? new Set<IsoDate>();
+
+  if (current.type === "times_per_week") {
+    const perWeek = current.timesPerWeek ?? 0;
+    if (perWeek === 0) return null;
+    // The start of the current run of X per week versions: go back from today's version while the previous one is X per
+    // week too (versions are ascending by validFrom)
+    let runStart = current.validFrom;
+    for (let i = habit.schedules.length - 1; i >= 0; i--) {
+      const version = habit.schedules[i];
+      if (version.validFrom > current.validFrom) continue; // skip future versions
+      if (version.type !== "times_per_week") break;
+      runStart = version.validFrom;
+    }
+    // Days from the start of the run including today, at most `days` (days when the habit did not exist or had another
+    // schedule type are no penalty)
+    let windowDays = 0;
+    let count = 0;
+    for (let i = 0; i < days; i++) {
+      const d = addDays(today, -i);
+      if (d < runStart) break;
+      windowDays++;
+      if (checked.has(d)) count++;
+    }
+    const expected = (perWeek * windowDays) / 7;
+    return { done: count, expected };
+  }
+
+  let planned = 0;
+  let done = 0;
+  for (let i = 0; i < days; i++) {
+    const d = addDays(today, -i);
+    if (!isPlanned(habit, d)) continue;
+    planned++;
+    if (checked.has(d)) done++;
+  }
+  return planned === 0 ? null : { done, expected: planned };
+}
+
 // In whole percent, today included
 export function successRate(
   habit: Habit,
@@ -328,41 +372,8 @@ export function successRate(
     return expected === 0 ? null : Math.min(100, Math.round((count / expected) * 100));
   }
 
-  if (current.type === "times_per_week") {
-    const perWeek = current.timesPerWeek ?? 0;
-    if (perWeek === 0) return null;
-    // The start of the current run of X per week versions: go back from today's version while the previous one is X per
-    // week too (versions are ascending by validFrom)
-    let runStart = current.validFrom;
-    for (let i = habit.schedules.length - 1; i >= 0; i--) {
-      const version = habit.schedules[i];
-      if (version.validFrom > current.validFrom) continue; // skip future versions
-      if (version.type !== "times_per_week") break;
-      runStart = version.validFrom;
-    }
-    // Days from the start of the run including today, at most `days` (days when the habit did not exist or had another
-    // schedule type are no penalty)
-    let windowDays = 0;
-    let count = 0;
-    for (let i = 0; i < days; i++) {
-      const d = addDays(today, -i);
-      if (d < runStart) break;
-      windowDays++;
-      if (checked.has(d)) count++;
-    }
-    const expected = (perWeek * windowDays) / 7;
-    return Math.min(100, Math.round((count / expected) * 100));
-  }
-
-  let planned = 0;
-  let done = 0;
-  for (let i = 0; i < days; i++) {
-    const d = addDays(today, -i);
-    if (!isPlanned(habit, d)) continue;
-    planned++;
-    if (checked.has(d)) done++;
-  }
-  return planned === 0 ? null : Math.round((done / planned) * 100);
+  const counts = successCounts(habit, checks, today, days);
+  return counts && Math.min(100, Math.round((counts.done / counts.expected) * 100));
 }
 
 export const successRate30 = (habit: Habit, checks: Checks, today: IsoDate) =>

@@ -1,0 +1,124 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { idSchema } from "@/features/calendar/schemas";
+import { readAllPages } from "@/features/learn/load-learn";
+import type { Database } from "@/types/database";
+import { ABANDONED_AFTER_MS } from "./limits";
+import type { SourceKey } from "./sources";
+
+type Db = SupabaseClient<Database>;
+
+const detailsSchema = z.object({
+  citations: z.record(z.string(), z.object({ source: z.string(), text: z.string() })),
+  // What the answer was given this time: [source, for example "23 bloki"]
+  counts: z.array(z.tuple([z.string() as z.ZodType<SourceKey>, z.string()])),
+  suggestions: z.array(z.string()),
+  unverified: z.array(z.string()),
+  // Only a deep analysis, for example "18.10–16.11"
+  period: z.string().optional(),
+});
+export type AnswerDetails = z.infer<typeof detailsSchema>;
+
+export type MessageStatus = "pending" | "done" | "stopped" | "error";
+export type Message = {
+  id: string;
+  role: "user" | "assistant";
+  status: MessageStatus;
+  text: string;
+  deep: boolean;
+  // Also sources known only from earlier answers; to show what was used, take details.counts
+  sources: SourceKey[];
+  // null for the user's messages and for answers without text
+  details: AnswerDetails | null;
+  rating: "up" | "down" | null;
+  createdAt: string;
+};
+export type ConversationSummary = { id: string; title: string; sources: SourceKey[]; lastMessageAt: string; preview: string; isNew: boolean };
+export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[] };
+export type AssistantUsage = { question: number; deep: number; plan: number; resetsOn: IsoDate };
+
+export const MESSAGE_COLUMNS = "id, role, status, text, deep, sources, details, rating, created_at";
+type MessageRow = Pick<Database["public"]["Tables"]["assistant_messages"]["Row"], "id" | "role" | "status" | "text" | "deep" | "sources" | "details" | "rating" | "created_at">;
+
+// The function that wrote it was killed
+const currentStatus = ({ status, created_at }: Pick<MessageRow, "status" | "created_at">, now: number) =>
+  (status === "pending" && now - Date.parse(created_at) > ABANDONED_AFTER_MS ? "error" : status) as MessageStatus;
+
+export function toMessage(row: MessageRow, now = Date.now()): Message {
+  const details = detailsSchema.safeParse(row.details);
+  return {
+    id: row.id,
+    role: row.role as Message["role"],
+    status: currentStatus(row, now),
+    text: row.text,
+    deep: row.deep,
+    sources: row.sources as SourceKey[],
+    details: details.success ? details.data : null,
+    rating: row.rating as Message["rating"],
+    createdAt: row.created_at,
+  };
+}
+
+const MAX_PREVIEW_CHARS = 160;
+
+function previewOf({ role, text }: Pick<MessageRow, "role" | "text">): string {
+  const plain = (role === "user" ? text : text.replace(/ *\[\[[^\]]*\]\]/g, "")).replace(/\s+/g, " ").trim();
+  return `${role === "user" ? "Ty: " : ""}${[...plain].slice(0, MAX_PREVIEW_CHARS).join("")}`;
+}
+
+// Newest first. Throws on a read error.
+export async function loadConversations(supabase: Db, userId: string): Promise<ConversationSummary[]> {
+  const rows = await readAllPages((first, last) =>
+    supabase
+      .from("assistant_conversations")
+      .select("id, title, sources, last_message_at, opened_at, assistant_messages(role, status, text)")
+      .eq("user_id", userId)
+      .order("last_message_at", { ascending: false })
+      .order("id", { ascending: true })
+      .order("seq", { referencedTable: "assistant_messages", ascending: false })
+      // Two, because an unfinished or failed answer has no text and the question is shown instead
+      .limit(2, { referencedTable: "assistant_messages" })
+      .range(first, last),
+  );
+  return rows.map((c) => {
+    const last = c.assistant_messages[0];
+    const shown = c.assistant_messages.find((m) => m.text);
+    return {
+      id: c.id,
+      title: c.title,
+      sources: c.sources as SourceKey[],
+      lastMessageAt: c.last_message_at,
+      preview: shown ? previewOf(shown) : "",
+      isNew: last?.role === "assistant" && last.status === "done" && Date.parse(c.last_message_at) > Date.parse(c.opened_at),
+    };
+  });
+}
+
+// null = there is no such conversation on this account. Throws on a read error.
+export async function loadConversation(supabase: Db, userId: string, id: string): Promise<Conversation | null> {
+  if (!idSchema.safeParse(id).success) return null;
+  const [conversation, messages] = await Promise.all([
+    supabase.from("assistant_conversations").select("id, title, sources").eq("id", id).eq("user_id", userId).maybeSingle(),
+    readAllPages((first, last) =>
+      supabase.from("assistant_messages").select(MESSAGE_COLUMNS).eq("conversation_id", id).eq("user_id", userId).order("seq", { ascending: true }).range(first, last),
+    ),
+  ]);
+  if (conversation.error) throw new Error(conversation.error.message);
+  if (!conversation.data) return null;
+  const { title, sources } = conversation.data;
+  const now = Date.now();
+  return { id, title, sources: sources as SourceKey[], messages: messages.map((m) => toMessage(m, now)) };
+}
+
+const usageSchema = z.object({ question: z.number(), deep: z.number(), plan: z.number() });
+
+// Requests used this month; the limits are in ASSISTANT_LIMITS. Throws on a read error.
+export async function loadUsage(supabase: Db, now = new Date()): Promise<AssistantUsage> {
+  const { data, error } = await supabase.rpc("assistant_usage");
+  if (error) throw new Error(error.message);
+  // The database counts months in Polish time for everyone
+  const [year, month] = todayIso("Europe/Warsaw", now).split("-").map(Number);
+  return { ...usageSchema.parse(data), resetsOn: new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10) };
+}

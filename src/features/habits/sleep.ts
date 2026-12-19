@@ -148,7 +148,7 @@ export function sleepSummary(
   const sleptTimes = bars.flatMap((b) => (b.minutes !== null && byDate.has(b.date) ? [byDate.get(b.date)!.sleptAt] : []));
   const regularity = sleepRegularity(sleptTimes);
   const srOffset = sleptTimes.length === 0 ? null : sleptTimes.map(bedtimeOffset).reduce((a, b) => a + b, 0) / sleptTimes.length;
-  const avgSleptAt = srOffset === null ? null : Math.round((srOffset + 720) % 1440);
+  const avgSleptAt = srOffset === null ? null : Math.round(srOffset + 720) % 1440;
   const avgWokeAt = avgSleptAt === null || avg === null ? null : (avgSleptAt + avg) % 1440;
   return { avg, metGoal, nights: sleptTimes.length, regularity, avgSleptAt, avgWokeAt };
 }

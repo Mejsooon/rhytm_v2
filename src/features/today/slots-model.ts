@@ -19,7 +19,7 @@ function timeText(min: number, clock: "24" | "12"): string {
   return formatClockTime(Math.floor(min / 60), min % 60, clock);
 }
 
-function gaps(busy: Busy[], day: IsoDate, fromMin: number, toMin: number): [number, number][] {
+export function gaps(busy: Busy[], day: IsoDate, fromMin: number, toMin: number): [number, number][] {
   const taken = busy
     .filter((b) => b.day === day)
     .sort((a, b) => a.startMin - b.startMin);
