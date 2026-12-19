@@ -116,6 +116,28 @@ test.describe("assistant: Rozmowy", () => {
     await expect(notFound(page)).toBeVisible();
   });
 
+  test("a module switched off in the settings is not read any more, also in an old conversation", async ({ page }, info) => {
+    const { email, password, userId, admin } = await createAccount(info, { consent: true });
+    await signIn(page, email, password);
+    await page.goto("/rozmowy");
+    // A suggestion that comes with the calendar
+    const question = "Jak minął mi tydzień?";
+    await page.getByRole("button", { name: question }).click();
+    const chat = page.getByRole("region", { name: question });
+    await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible({ timeout: 15_000 });
+    const conversationUrl = page.url();
+
+    await page.getByRole("link", { name: "Ustawienia asystenta" }).click();
+    await expect(page).toHaveURL(/\/ustawienia\/asystent$/);
+    await page.getByRole("switch", { name: "Może czytać: Kalendarz i Dziś" }).click();
+    await expect.poll(async () => (await admin.from("assistant_settings").select("read_modules").eq("user_id", userId)).data).toEqual([{ read_modules: [] }]);
+
+    await page.goto(conversationUrl);
+    await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible();
+    await ask(page, "A teraz?");
+    await expect(chat.getByText("To jest próbna odpowiedź bez żadnych danych.")).toBeVisible({ timeout: 15_000 });
+  });
+
   test("the used limit turns the field off and offers the plans", async ({ page }, info) => {
     const { email, password, userId, admin } = await createAccount(info, { consent: true });
     const used = await admin.from("assistant_requests").insert(Array.from({ length: 30 }, () => ({ user_id: userId, kind: "question", status: "done" })));

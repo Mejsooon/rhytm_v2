@@ -16,7 +16,7 @@ import { FirstRun } from "./first-run";
 import { ASSISTANT_LIMITS } from "./limits";
 import type { ChatData } from "./load-chat";
 import type { Conversation } from "./load-conversations";
-import { ASSISTANT_SETTINGS_HREF, ASSISTANT_SETTINGS_READY } from "./settings-ready";
+import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { allowedSources } from "./sources";
 import { useAssistantChat, type AssistantChat } from "./use-assistant-chat";
 
@@ -92,14 +92,12 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
       <ModuleHeader
         title="Rozmowy"
         webAction={
-          ASSISTANT_SETTINGS_READY && (
-            <Button asChild variant="outline">
-              <Link href={ASSISTANT_SETTINGS_HREF}>
-                <Settings aria-hidden="true" />
-                Ustawienia asystenta
-              </Link>
-            </Button>
-          )
+          <Button asChild variant="outline">
+            <Link href={ASSISTANT_SETTINGS_HREF}>
+              <Settings aria-hidden="true" />
+              Ustawienia asystenta
+            </Link>
+          </Button>
         }
       />
       <div className="grid min-h-0 flex-1 grid-cols-[272px_minmax(0,1fr)]">

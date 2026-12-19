@@ -266,6 +266,20 @@ describe("switching conversations", () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Tej rozmowy już nie ma.");
   });
 
+  it("the history deleted in the settings is not shown again under an old address", async () => {
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    window.history.replaceState(null, "", "/rozmowy");
+    hook.rerender({ conversations: [], usage: USAGE });
+    get.mockImplementation(async () => json({ code: "missing" }, 404));
+    const later = Date.now() + 60_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    window.history.replaceState(null, "", "/rozmowy/a");
+    hook.rerender({ conversations: [], usage: USAGE });
+    await settle();
+    clock.mockRestore();
+    expect(hook.result.current.conversation).toBeNull();
+  });
+
   it("a failed load can be tried again", async () => {
     get.mockRejectedValueOnce(new TypeError("offline"));
     const hook = await chatOn("/rozmowy/a", [entry("a")]);

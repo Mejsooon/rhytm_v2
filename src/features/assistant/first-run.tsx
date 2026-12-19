@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { AccountModule } from "@/features/modules/model";
 import { saveConsent } from "./actions";
-import { ASSISTANT_SETTINGS_HREF, ASSISTANT_SETTINGS_READY } from "./settings-ready";
-import { MODULES, type ReadModule } from "./sources";
+import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
+import { DATA_DESTINATION, MODULES, offeredModules, type ReadModule } from "./sources";
 
 function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -37,10 +37,7 @@ function Row({ label, description, descriptionId, children }: { label: string; d
 
 // The consent: nothing is chosen in advance. onStarted gets what was saved.
 export function FirstRun({ accountModules, onStarted }: { accountModules: AccountModule[]; onStarted: (modules: ReadModule[]) => void }) {
-  const offered = (Object.keys(MODULES) as ReadModule[]).filter((key) => {
-    const { account } = MODULES[key];
-    return account === null || accountModules.includes(account);
-  });
+  const offered = offeredModules(accountModules);
   const [chosen, setChosen] = useState<ReadModule[]>([]);
   // A choice that was left without saving is not a choice
   useLayoutEffect(() => () => setChosen([]), []);
@@ -64,7 +61,7 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
         <Card title="Kto odpowiada">
           <Row
             label="Model rhytm"
-            description="Pytanie i potrzebny do niego wycinek danych trafiają do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto."
+            description={DATA_DESTINATION}
           />
         </Card>
         <Card
@@ -94,13 +91,9 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
         <div className="flex items-center gap-2">
           <p className="m-0 flex-1 text-[12.5px] leading-[18px] text-[#52525b]">
             Hasła nigdy nie trafiają do asystenta. Zgody zmienisz w{" "}
-            {ASSISTANT_SETTINGS_READY ? (
-              <Link href={ASSISTANT_SETTINGS_HREF} className="text-brand-foreground underline underline-offset-2">
-                Ustawieniach
-              </Link>
-            ) : (
-              "Ustawieniach"
-            )}
+            <Link href={ASSISTANT_SETTINGS_HREF} className="text-brand-foreground underline underline-offset-2">
+              Ustawieniach
+            </Link>
             .
           </p>
           <Button asChild variant="ghost">
