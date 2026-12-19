@@ -6,8 +6,8 @@ import { z } from "zod";
 import { idSchema } from "@/features/calendar/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadAccess, type Access } from "../access";
-import { advance, isOverLimit, loadRecentRows, loadRow, MAX_APPLIED_PER_DAY, toView, type ChangeRow, type ChangeState, type ChangeView, type Db } from "./change-store";
-import { runApply, runChoice, runUndo, settle, type Outcome } from "./execute";
+import { advance, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db } from "./change-store";
+import { refusal, runApply, runChoice, runUndo, settle, type Outcome } from "./execute";
 
 // change: the card as it is now, so that the screen need not reload it; null = there is no such change.
 // conflict: what was changed later; undoChange with force undoes it anyway. made: of chooseChange, the change it made.
@@ -15,8 +15,6 @@ export type ChangeResult = { ok: true; change: ChangeView; made?: ChangeView } |
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const NO_CHANGE = "Nie znaleziono tej zmiany.";
-const CHANGES_OFF = "Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. Nic się nie zmieniło.";
-const LIMIT = `Dziś jest już ${MAX_APPLIED_PER_DAY} zmian, więcej zrobisz jutro. Nic się nie zmieniło.`;
 const PROGRESS = "Ta zmiana właśnie się zapisuje. Poczekaj chwilę.";
 
 type Ready = { supabase: Db; userId: string; access: Access; row: ChangeRow };
@@ -53,14 +51,10 @@ async function withRow(id: string, from: ChangeState[], done: ChangeState, run: 
   }
 }
 
-// The consent that counts is the one at the click, not the one at the question
-const isAllowed = ({ access, row }: Ready, modules = row.card.modules) => modules.every((module) => access.changeModules.includes(module));
-
-async function apply(ready: Ready): Promise<ChangeResult> {
-  const { supabase, userId, access, row } = ready;
+async function apply({ supabase, userId, access, row }: Ready): Promise<ChangeResult> {
   if (row.kind === "choice") return refused("Wybierz jedną z odpowiedzi.", row);
-  if (!isAllowed(ready)) return refused(CHANGES_OFF, row);
-  if (await isOverLimit(supabase, userId)) return refused(LIMIT, row);
+  const message = await refusal(supabase, userId, access, row);
+  if (message) return refused(message, row);
   return toResult(await runApply(supabase, userId, row, access.sources));
 }
 
@@ -84,12 +78,11 @@ export async function declineChange(id: string): Promise<ChangeResult> {
 
 // A button of a choice card
 export async function chooseChange(id: string, optionIndex: number): Promise<ChangeResult> {
-  return withRow(id, ["open", "declined"], "applied", async (ready) => {
-    const { supabase, userId, access, row } = ready;
+  return withRow(id, ["open", "declined"], "applied", async ({ supabase, userId, access, row }) => {
     if (row.kind !== "choice" || !z.number().int().min(0).max(9).safeParse(optionIndex).success) return refused("Nie ma takiej odpowiedzi.", row);
     const isChange = row.card.type === "choice" && row.card.options[optionIndex]?.card;
-    if (isChange && !isAllowed(ready)) return refused(CHANGES_OFF, row);
-    if (isChange && (await isOverLimit(supabase, userId))) return refused(LIMIT, row);
+    const message = isChange ? await refusal(supabase, userId, access, row) : null;
+    if (message) return refused(message, row);
     const { outcome, child } = await runChoice(supabase, userId, row, optionIndex, access.sources);
     const result = toResult(outcome);
     return result.ok && child ? { ...result, made: toView(child) } : result;

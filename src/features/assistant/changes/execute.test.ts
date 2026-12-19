@@ -697,6 +697,18 @@ describe("a decision", () => {
     expect(db.all("assistant_changes")).toHaveLength(1);
   });
 
+  it("done without the permission or over the limit only waits for a click", async () => {
+    const done: Decision = { outcome: "done", requested: true, text: "Dodaję.", card: cardOf([OPS.add]), ops: [OPS.add] };
+    const start = db.plan();
+    const settings = db.all("assistant_settings")[0];
+    Object.assign(settings, { change_modules: ["sport"] });
+    expect(await runDecision(supabase(), USER, done, o)).toMatchObject({ ok: false, message: expect.stringContaining("wyłączone"), row: { state: "open" } });
+    Object.assign(settings, { change_modules: ["calendar"] });
+    for (let i = 0; i < 100; i++) db.all("assistant_changes").push({ id: `x${i}`, user_id: USER, applied_at: NOW.toISOString() });
+    expect(await runDecision(supabase(), USER, done, o)).toMatchObject({ ok: false, message: expect.stringContaining("100"), row: { state: "open" } });
+    expect(db.plan()).toEqual(start);
+  });
+
   it("done on a plan that changed meanwhile waits for a click with the reason", async () => {
     db.trashBlock(uid("Fryzjer"));
     const done: Decision = { outcome: "done", requested: true, text: "Przesuwam.", card: cardOf([OPS.moveOneOff]), ops: [OPS.moveOneOff] };

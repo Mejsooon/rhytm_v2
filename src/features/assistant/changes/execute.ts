@@ -4,9 +4,10 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence } from "@/features/calendar/actions";
 import type { Json } from "@/types/database";
 import { clean } from "../context/facts";
+import { loadAccess, type Access } from "../access";
 import type { SourceKey } from "../sources";
 import { isUntouched, slotIn, undoBlock, type Now, type Snapshot } from "./block-undo";
-import { advance, insertRow, isStale, loadRow, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
+import { advance, insertRow, isOverLimit, isStale, loadRow, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
 import type { Decision } from "./decide";
 import type { ResolvedOp } from "./operations";
 import { quoted } from "./planned-change";
@@ -25,6 +26,12 @@ const UNDO_ERROR = "Nie udało się cofnąć wszystkiego. Spróbuj ponownie.";
 const BUSY = "Ta zmiana właśnie się zapisuje. Poczekaj chwilę.";
 const TOO_LARGE = `Tej zmiany nie dałoby się potem cofnąć, bo blok ma za dużo danych. ${UNCHANGED}`;
 const INTERRUPTED = "Zapis się przerwał.";
+
+// Why no change may be applied now; null = it may. The consent that counts is the one at this moment.
+export async function refusal(supabase: Db, userId: string, access: Access, row: ChangeRow): Promise<string | null> {
+  if (!access.enabled || !row.card.modules.every((module) => access.changeModules.includes(module))) return `Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. ${UNCHANGED}`;
+  return (await isOverLimit(supabase, userId)) ? `Dziś jest już ${MAX_APPLIED_PER_DAY} zmian, więcej zrobisz jutro. ${UNCHANGED}` : null;
+}
 
 // Another call has taken the change over
 class Lost extends Error {}
@@ -430,5 +437,13 @@ export async function runDecision(
     conversation_id: conversationId,
     message_id: messageId,
   });
-  return decision.outcome === "done" ? runApply(supabase, userId, row, sources) : { ok: true, row, message: null };
+  if (decision.outcome !== "done") return { ok: true, row, message: null };
+  try {
+    const message = await refusal(supabase, userId, await loadAccess(supabase, userId), row);
+    if (message) return { ok: false, row, message };
+  } catch (error) {
+    log("access not read", error);
+    return { ok: false, row, message: SAVE_ERROR };
+  }
+  return runApply(supabase, userId, row, sources);
 }
