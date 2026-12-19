@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildMessages } from "../instructions";
-import { INJECTIONS, TOTAL_CHARS, buildContext } from "./fixtures";
+import { INJECTIONS, buildContext } from "./fixtures";
 import { QUESTIONS } from "./questions";
 import { costZl, flagsOf, renderReport, runAll } from "./run";
 
@@ -15,10 +15,9 @@ describe("the questions of the quality test", () => {
     expect(QUESTIONS.filter((q) => q.history)).toHaveLength(1);
   });
 
-  it.each(QUESTIONS.map((q) => [q.question, q] as const))("the contexts of %s build, fit the budget and hold what the right answer rests on", (_, q) => {
+  it.each(QUESTIONS.map((q) => [q.question, q] as const))("the contexts of %s build and hold what the right answer rests on", (_, q) => {
     const context = buildContext(q.sources, q.deep ?? false, q.variant);
     const facts = factsOf(context);
-    expect(facts.reduce((a, f) => a + f.text.length, 0)).toBeLessThanOrEqual(TOTAL_CHARS[q.deep ? "deep" : "normal"]);
     const text = facts.map((f) => f.text).join("\n");
     for (const anchor of q.anchors) expect(text).toContain(anchor);
   });

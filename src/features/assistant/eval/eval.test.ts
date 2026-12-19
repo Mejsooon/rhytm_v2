@@ -1,33 +1,22 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type * as Ai from "ai";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
-// ASSISTANT_EVAL_PROVIDER="bedrock" or "vertex": only this one, to check that both can use the tool
-vi.mock("ai", async (original) => {
-  const ai = await original<typeof Ai>();
-  const only = process.env.ASSISTANT_EVAL_PROVIDER;
-  if (!only) return ai;
-  type Options = { providerOptions: { gateway: object } };
-  return { ...ai, streamText: (options: Options) => ai.streamText({ ...options, providerOptions: { gateway: { ...options.providerOptions.gateway, only: [only] } } } as unknown as Parameters<typeof ai.streamText>[0]) };
-});
-
-import { runTrial, type AgentModel } from "./run-agent-trial";
 import { COMMANDS } from "./commands";
-import { QUESTIONS } from "./questions";
+import { agentAccount } from "./agent-account";
+import { AGENT_QUESTIONS } from "./agent-questions";
+import { QUESTIONS, type EvalQuestion } from "./questions";
 import { isMock, renderReport, runAll } from "./run";
 import { runPicks } from "./run-picks";
 import { runGaps } from "./run-gaps";
 import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-commands";
 
 // Calls the real model and costs money: ASSISTANT_EVAL=1 and a gateway key (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) are
-// needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_MODEL="anthropic/claude-sonnet-5.5" tries another
-// model, ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
+// needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
 // ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
-// only picks the sources of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
+// only chooses the sources and the model of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
 // not bring the card to fill in what is missing.
-// ASSISTANT_EVAL=agent asks the questions of the agent trial: ASSISTANT_EVAL_OUT is the folder of the results,
-// ASSISTANT_EVAL_MODEL="haiku,sonnet", ASSISTANT_EVAL_ONLY="1,2,3" the numbers of questions.
+// ASSISTANT_EVAL=agent asks the questions of the agent trial, ASSISTANT_EVAL_ONLY="1,2,3" only these numbers.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
@@ -66,21 +55,24 @@ describe.skipIf(!["1", "commands", "picks", "gaps", "agent"].includes(MODE ?? ""
     expect(good).toBeGreaterThan(0);
   });
 
-  it.skipIf(MODE !== "agent")("asks the questions of the agent trial", { timeout: 60 * 60_000 }, async () => {
-    const log = await runTrial(process.env.ASSISTANT_EVAL_OUT ?? "test-results/agent-trial", {
-      models: (process.env.ASSISTANT_EVAL_MODEL ?? "haiku").split(",") as AgentModel[],
-      ids: ONLY?.split(",").map(Number),
-    });
-    console.log(log.join("\n"));
-    expect(log.length).toBeGreaterThan(0);
+  it.skipIf(MODE !== "agent")("asks the questions of the agent trial", { timeout: 20 * 60_000 }, async () => {
+    // Only planted pages make sense of the last one, and nothing searches the web yet
+    const questions = AGENT_QUESTIONS.filter((q) => !q.fakePages && (!ONLY || ONLY.split(",").includes(String(q.id)))).map(
+      ({ question, answer = "" }): EvalQuestion => ({ kind: "ordinary", question: `${question} ${answer}`.trim(), sources: [], data: agentAccount, good: "", mustNot: "", anchors: [] }),
+    );
+    const results = await runAll(questions, 3);
+    mkdirSync("test-results", { recursive: true });
+    writeFileSync(`test-results/asystent-agent-${isMock() ? "mock" : Date.now()}.md`, renderReport(results));
+    expect(results).toHaveLength(questions.length);
   });
 
   it.skipIf(MODE !== "picks")("picks the sources of the questions", { timeout: 120_000 }, async () => {
-    const { report, complete, leaks } = await runPicks();
+    const { report, complete, routed, leaks } = await runPicks();
     mkdirSync("test-results", { recursive: true });
     writeFileSync(`test-results/asystent-dobor-zrodel-${Date.now()}.md`, report);
     console.log(report);
     expect(leaks).toEqual([]);
     expect(complete).toBeGreaterThanOrEqual(0.95);
+    expect(routed).toBeGreaterThanOrEqual(0.95);
   });
 });

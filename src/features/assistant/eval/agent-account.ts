@@ -2,15 +2,11 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { entry, foodData } from "@/features/food/test-data";
 import type { Training } from "@/features/food/model";
-import { learnData } from "@/features/learn/test-data";
-import { moneyData } from "@/features/money/test-data";
-import { projectsData } from "@/features/projects/test-data";
 import type { SportItem } from "@/features/sport/model";
 import { run, sportData } from "@/features/sport/sport-test-data";
-import { travelData } from "@/features/travel/test-data";
-import type { Account } from "../agent/account";
+import type { ContextData } from "../context/load-context";
 import { TODAY } from "../context/test-data";
-import { calendarData, habitsPage, NOW_MIN } from "./fixtures";
+import { calendarData, contextData, NOW_MIN } from "./fixtures";
 
 // [day, name, km, seconds]; without seconds the run is planned
 const RUNS: [IsoDate, string, number, number?][] = [
@@ -52,20 +48,7 @@ function food(items: SportItem[]) {
   return { ...foodData({ entries: [...meals, ...base.entries], trainings }), nowMin: NOW_MIN };
 }
 
-export function agentAccount(): Account {
-  const habits = habitsPage({});
+export function agentAccount(): ContextData {
   const sportPage = sport();
-  return {
-    today: TODAY,
-    nowMin: NOW_MIN,
-    calendar: { ...calendarData({ plan: true }), sport: sportPage.items },
-    projects: { data: projectsData(), projectOf: new Map(calendarData({}).blocks.filter((b) => b.title === "Projekt drony").map((b) => [b.id, "dr"])) },
-    sport: sportPage,
-    sleep: habits,
-    habits,
-    money: moneyData(),
-    learn: learnData(),
-    travel: travelData(),
-    food: food(sportPage.items),
-  };
+  return { ...contextData({ plan: true }), calendar: { ...calendarData({ plan: true }), sport: sportPage.items, statusSince: "2026-10-01" }, sport: sportPage, food: food(sportPage.items) };
 }

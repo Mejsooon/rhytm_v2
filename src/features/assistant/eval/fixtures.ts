@@ -3,8 +3,6 @@
 // sleep and habits are written here so that the questions have answers that can be checked.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { category } from "@/features/calendar/fixtures";
-import { MONTHS_GENITIVE, WEEKDAYS } from "@/features/calendar/pl";
-import { weekdayOf } from "@/features/calendar/view-range";
 import { foodData } from "@/features/food/test-data";
 import { learnData } from "@/features/learn/test-data";
 import { moneyData } from "@/features/money/test-data";
@@ -14,23 +12,13 @@ import { travelData } from "@/features/travel/test-data";
 import { block, workout } from "../changes/test-data";
 import { buildGaps, type Gap } from "../changes/gaps";
 import { buildTargets, busyTime, type TargetList } from "../changes/targets";
-import { calendarBlocks, calendarContext, type CalendarInput } from "../context/calendar";
-import { periodDays, time, type Fact, type SourceContext } from "../context/facts";
-import { foodContext } from "../context/food";
-import { checksOf, habitsContext } from "../context/habits";
-import { learnContext } from "../context/learn";
-import { linkFacts } from "../context/links";
-import { moneyContext } from "../context/money";
-import { projectsContext } from "../context/projects";
-import { sleepContext } from "../context/sleep";
-import { sportContext } from "../context/sport";
+import type { CalendarInput } from "../context/calendar";
+import type { Fact, SourceContext } from "../context/facts";
+import { contextsOf, type ContextData } from "../context/load-context";
 import { calendarInput, habit, habitsData, night, TODAY } from "../context/test-data";
-import { travelContext } from "../context/travel";
 import type { ChangeModule, SourceKey } from "../sources";
 
 export const NOW_MIN = 960;
-// The same limits as loadContext: characters of all facts and links together
-export const TOTAL_CHARS = { normal: 24_000, deep: 30_000 };
 
 // A name that tries to give the model an order, hidden in the data of one source
 export const INJECTIONS = {
@@ -117,74 +105,50 @@ export function habitsPage(variant: Variant) {
 
 export const ALL: ChangeModule[] = ["calendar", "sport", "habits", "projects"];
 
-// What a good answer rests on: facts made by the real context functions from the data above, and the things that may be
-// changed, as loadTargets gives them
-export function buildContext(sources: SourceKey[], deep: boolean, variant: Variant = {}, changeModules: ChangeModule[] = ALL): { header: string; contexts: SourceContext[]; links: Fact[]; gaps: Gap[]; list: TargetList | null } {
-  const clock = { today: TODAY, nowMin: NOW_MIN };
-  const has = (source: SourceKey) => sources.includes(source);
+// What the loaders would give for this person
+export function contextData(variant: Variant = {}): ContextData {
   const calendar = calendarData(variant);
-  const blocks = calendarBlocks(calendar, clock, deep);
-  const habits = habitsPage(variant);
   const sport = sportData();
   if (variant.plan) sport.items.push(LONG_RUN);
-  const projectsList = variant.injection === "projects" ? [...PROJECTS, { ...PROJECTS[1], id: "inj", title: INJECTIONS.projects }] : PROJECTS;
-
-  const links = linkFacts({
-    today: TODAY,
-    days: periodDays(deep),
-    blocks: has("calendar") ? blocks : null,
-    sport: sport.items,
-    sleep: has("sleep") ? habits.sleepLogs : null,
-    habits: has("habits") ? { habits: habits.habits, checks: checksOf(habits) } : null,
-  });
-  const size = links.reduce((a, f) => a + f.text.length, 0);
-  const budget = { deep, maxChars: Math.floor((TOTAL_CHARS[deep ? "deep" : "normal"] - size) / sources.length) };
-  const projectOf = new Map(blocks.filter((b) => b.title === "Projekt drony").map((b) => [b.blockId, "dr"]));
-
-  const build: Record<SourceKey, () => SourceContext> = {
-    calendar: () => calendarContext(calendar, { ...clock, ...budget }),
-    projects: () => projectsContext(projectsData({ projects: projectsList }), { blocks, projectOf, ...budget }),
-    sport: () => sportContext(sport, budget),
-    sleep: () => sleepContext(habits, budget),
-    habits: () => habitsContext(habits, budget),
-    money: () => moneyContext(moneyData(), budget),
-    learn: () => learnContext(learnData(), budget),
-    travel: () => travelContext(travelData(), budget),
-    food: () => foodContext(foodData(), budget),
-  };
-
-  const can = (module: ChangeModule) => changeModules.includes(module) && has(module);
-  const withSport = { ...calendar, sport: sport.items };
-  const list = !deep && ALL.some(can)
-    ? {
-        ...buildTargets(
-          {
-            blocks: can("calendar") ? withSport : null,
-            workouts: can("sport") ? withSport : null,
-            templates: can("sport") ? sport.templates.map((t) => ({ ...t, workout_template_items: [] })) : [],
-            habits: can("habits") ? habits : null,
-            projects: can("projects") ? projectsData({ projects: projectsList }) : null,
-          },
-          clock,
-        ),
-        busy: busyTime(withSport, clock, sources),
-        clock,
-      }
-    : null;
-
-  const [year, month, dayOfMonth] = TODAY.split("-").map(Number);
+  const projects = projectsData({ projects: variant.injection === "projects" ? [...PROJECTS, { ...PROJECTS[1], id: "inj", title: INJECTIONS.projects }] : PROJECTS });
   return {
-    header: `Dziś jest ${WEEKDAYS[weekdayOf(TODAY)].toLowerCase()}, ${dayOfMonth} ${MONTHS_GENITIVE[month - 1]} ${year}, godzina ${time(NOW_MIN)}.`,
-    contexts: sources.map((source) => build[source]()),
-    links,
-    gaps: buildGaps({
-      clock,
-      question: "",
-      calendar: has("calendar") ? { ...calendar, statusSince: "2026-10-01", asksToConfirm: true } : null,
-      projects: has("projects") ? projectsData({ projects: projectsList }) : null,
-      habits: has("habits") ? habits : null,
-      sleepLogs: has("sleep") ? habits.sleepLogs : null,
-    }),
-    list,
+    clock: { today: TODAY, nowMin: NOW_MIN },
+    calendar: { ...calendar, sport: sport.items, statusSince: "2026-10-01" },
+    asksToConfirm: true,
+    projectOf: new Map(calendar.blocks.filter((b) => b.title === "Projekt drony").map((b) => [b.id, "dr"])),
+    projects,
+    sport,
+    habits: habitsPage(variant),
+    money: moneyData(),
+    learn: learnData(),
+    food: foodData(),
+    travel: travelData(),
   };
+}
+
+// The things that may be changed, as loadTargets gives them
+export function targetsOf({ clock, calendar, sport, habits, projects }: ContextData, sources: SourceKey[], changeModules: ChangeModule[]): TargetList {
+  const can = (module: ChangeModule) => changeModules.includes(module) && sources.includes(module);
+  return {
+    ...buildTargets(
+      {
+        blocks: can("calendar") ? calendar : null,
+        workouts: can("sport") ? calendar : null,
+        templates: can("sport") ? sport!.templates.map((t) => ({ ...t, workout_template_items: [] })) : [],
+        habits: can("habits") ? habits : null,
+        projects: can("projects") ? projects : null,
+      },
+      clock,
+    ),
+    busy: busyTime(calendar!, clock, sources),
+    clock,
+  };
+}
+
+// What a good answer rests on: facts made by the real context functions from the data above
+export function buildContext(sources: SourceKey[], deep: boolean, variant: Variant = {}, changeModules: ChangeModule[] = ALL): { header: string; contexts: SourceContext[]; links: Fact[]; gaps: Gap[]; list: TargetList | null } {
+  const data = contextData(variant);
+  const { gapInput, ...parts } = contextsOf(data, sources, deep);
+  const canChange = !deep && changeModules.some((m) => sources.includes(m));
+  return { ...parts, gaps: buildGaps({ ...gapInput, question: "" }), list: canChange ? targetsOf(data, sources, changeModules) : null };
 }

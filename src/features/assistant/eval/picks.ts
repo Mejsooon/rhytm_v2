@@ -4,8 +4,8 @@ export const ALL_SOURCES = Object.keys(SOURCES) as SourceKey[];
 
 // must: the sources an answer cannot do without; mustNot: what it plainly does not need; atLeast: how many sources in all.
 // previous: the question and the
-// sources of the answer before.
-export type PickQuestion = { text: string; must: SourceKey[]; mustNot: SourceKey[]; atLeast?: number; deep?: true; previous?: { question: string; sources: SourceKey[] } };
+// sources of the answer before. strong: the stronger model has to answer, otherwise it must not.
+export type PickQuestion = { text: string; must: SourceKey[]; mustNot: SourceKey[]; atLeast?: number; deep?: true; strong?: true; previous?: { question: string; sources: SourceKey[] } };
 
 const PRIVATE: SourceKey[] = ["money", "sleep", "habits"];
 const without = (...needed: SourceKey[]) => PRIVATE.filter((s) => !needed.includes(s));
@@ -63,7 +63,7 @@ const FIRST: PickQuestion[] = [
   { text: "A co z projektami?", must: ["projects"], mustNot: PRIVATE, previous: { question: "Na co idą moje pieniądze?", sources: ["money"] } },
 ];
 
-type Row = [text: string, must: SourceKey[], mustNot?: SourceKey[], more?: Pick<PickQuestion, "atLeast" | "deep" | "previous">];
+type Row = [text: string, must: SourceKey[], mustNot?: SourceKey[], more?: Pick<PickQuestion, "atLeast" | "deep" | "strong" | "previous">];
 const rows = (list: Row[]): PickQuestion[] => list.map(([text, must, mustNot = without(...must), more]) => ({ text, must, mustNot, ...more }));
 
 // From the review: the word lists got them wrong
@@ -93,7 +93,7 @@ const REVIEW = rows([
   ["Ile zadań odhaczyłem w tym tygodniu?", ["projects"]],
   ["Nie chcę już rozmawiać o pieniądzach, jak moje treningi?", ["sport"]],
   ["Co zjada mi najwięcej czasu?", ["calendar"], [...PRIVATE, "food"]],
-  ["Jaki jest kurs euro?", [], [...PRIVATE, "learn"]],
+  ["Jaki jest kurs euro?", [], [...PRIVATE, "learn"], { strong: true }],
   ["Test mojej wytrzymałości: jak wypadam?", ["sport"], ["money", "habits", "learn"]],
   ["Co wpływa na mój sen?", ["sleep"], ["money"], { atLeast: 3, deep: true }],
   ["Co mam jutro?", ["calendar", "sport"]],
@@ -177,4 +177,21 @@ const SECOND = rows([
   ["Przeanalizuj moje bieganie", ["sport"], ["money"], { atLeast: 3, deep: true }],
 ]);
 
-export const PICK_QUESTIONS: PickQuestion[] = [...FIRST, ...REVIEW, ...SECOND];
+// For the choice of the model
+const STRONG = { strong: true } as const;
+const ROUTES = rows([
+  ["Ułóż mi jadłospis na 7 dni, lubię kurczaka i owsiankę", ["food"], ["money"], STRONG],
+  ["Co zjeść dziś na kolację, żeby dobić do celu?", ["food"], ["money"], STRONG],
+  ["Jaką dietę trzymać przy redukcji i czterech treningach w tygodniu?", ["food", "sport"], ["money"], STRONG],
+  ["Ułóż mi plan biegowy do półmaratonu", ["sport"], ["money"], STRONG],
+  ["Jak przygotować się do egzaminu w 6 tygodni przy moim grafiku?", ["learn", "calendar"], ["money"], STRONG],
+  ["Zaplanuj mi najbliższy tydzień tak, żebym oddał projekt i nie odpuścił treningów", ["calendar", "projects", "sport"], ["money"], STRONG],
+  ["Co mówią badania o kreatynie?", [], ["money"], STRONG],
+  ["Jaka będzie pogoda w Lizbonie w czasie mojego wyjazdu?", ["travel"], ["money"], STRONG],
+  ["Nie mam alergii, ale nie jem ryb", ["food"], ["money"], { ...STRONG, previous: { question: "Ułóż mi jadłospis na tydzień", sources: ["food"] } }],
+  ["Ile kalorii ma moja owsianka?", ["food"], ["money"]],
+  ["Dodaj bieg na sobotę o 9", ["sport"]],
+  ["Od wczoraj boli mnie kolano. Co robić?", [], ["money"]],
+]);
+
+export const PICK_QUESTIONS: PickQuestion[] = [...FIRST, ...REVIEW, ...SECOND, ...ROUTES];
