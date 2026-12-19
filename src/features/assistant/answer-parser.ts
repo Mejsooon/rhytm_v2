@@ -9,63 +9,151 @@ const MAX_SUGGESTIONS = 3;
 const MAX_SUGGESTION_CHARS = 40;
 
 const ID = "[A-Z]\\d+";
-const BETWEEN = "[ ,;–-]+";
-const MARKER = `\\[+ *${ID}(?:${BETWEEN}${ID})* *\\]+`;
-// Markers next to each other, with the spaces around them
-const MARKERS = new RegExp(`( *)((?:${MARKER} *)+)`, "gi");
-// Any beginning of MARKER at the end of the text
-const OPEN_MARKER = new RegExp(`\\[+ *(?:${ID}${BETWEEN})*(?:[A-Z]\\d*)? *$`, "i");
-// A last line that is, or may still become, a suggestion or a bare heading sign
-const OPEN_LINE = /(^|\n) *(?:>|>>.*|#+ *)$/;
-const SUGGESTION = /^ *>>(.*)$/;
+const BETWEEN = "(?:[\\s,;/.–-]|i|oraz)";
+const MARKER = `\\[+\\s*${ID}(?:${BETWEEN}+${ID})*${BETWEEN}*\\]`;
+// The sticky patterns read the buffer at one position. The ones that end with $ match what the next chunk may still
+// complete.
+const marker = new RegExp(MARKER, "iy");
+const markerStart = new RegExp(`\\[+\\s*(?:(?:${ID}${BETWEEN}+)*[A-Z]?\\d*|(?:${ID}${BETWEEN}*)+or?a?)$`, "iy");
+const suggestion = /(?:[-*•] ?)?>>/y;
+const suggestionStart = /(?:[-*•] ?)?>?$/y;
+const heading = /#+(?: |(?=\n))/y;
+const headingStart = /#+$/y;
+const stars = /\*+/y;
+const plainText = /[^ \n*[]+/y;
+const PUNCTUATION = /^[.,;:!?)…”]/;
 
-// All that can be shown of the answer so far. What the next characters could still change is left out, so a longer
-// answer only adds to the end of this text.
-function visible(raw: string, known: ReadonlyMap<string, Citation>): string {
-  const plain = raw.replace(/\r/g, "").replace(/\t/g, " ").replace(/\*+$/, "").replace(/\*{2,}/g, "");
-  return plain
-    .replace(OPEN_LINE, "$1")
-    .replace(/^ *>>.*\n/gm, "")
-    .replace(/^ *#+ */gm, "")
-    .replace(OPEN_MARKER, "")
-    .replace(MARKERS, (run: string, before: string, _markers: string, offset: number, whole: string) => {
-      const ids = new Set(run.toUpperCase().match(new RegExp(ID, "g")));
-      const shown = [...ids].filter((id) => known.has(id)).map((id) => `[[${id}]]`);
-      const next = whole[offset + run.length] ?? "";
-      const after = run.endsWith(" ") && !/[.,;:!?)…”]/.test(next) ? " " : "";
-      if (shown.length > 0) return `${before}${shown.join("")}${after}`;
-      return before && !/[\s.,;:!?)…”]/.test(next) ? " " : after;
-    })
-    .replace(/ {2,}/g, " ")
-    .replace(/^ | $/gm, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
+const suggestionMarkers = new RegExp(`${MARKER}\\]*`, "gi");
+const suggestionText = (line: string) => line.replace(/\*{2,}/g, "").replace(suggestionMarkers, " ").replace(/ +/g, " ").trim();
 
-// Feed it with the streamed answer: push returns the text to add on the screen, with citations as [[K3]]
+// Feed it with the streamed answer: push returns the text to add on the screen, with citations as [[K3]]. The text
+// from end() starts with all that push returned and can be longer by a last star.
 export function createAnswerParser(contexts: SourceContext[], links: Fact[]) {
   const known = new Map<string, Citation>([
     ...contexts.flatMap((c) => c.facts.map((f): [string, Citation] => [f.id, { source: SOURCES[c.source].short, text: f.text }])),
     ...links.map((f): [string, Citation] => [f.id, { source: "Zestawienie", text: f.text }]),
   ]);
-  let raw = "";
-  let shown = "";
+  const citations: Record<string, Citation> = {};
+  const suggestions: string[] = [];
+  // Received but not decided yet
+  let buffer = "";
+  let text = "";
+  // Waiting for the next visible character, so that a removed marker or line leaves no gap
+  let space = false;
+  let newlines = 0;
+  let lineStart = true;
+  // The ids of the neighbouring markers; null after any other character
+  let run: Set<string> | null = null;
+  let afterMarker = false;
+
+  const show = (part: string) => {
+    if (text !== "") text += newlines > 0 ? "\n".repeat(Math.min(newlines, 2)) : space ? " " : "";
+    text += part;
+    space = false;
+    newlines = 0;
+  };
+  const showPlain = (part: string) => {
+    if (run && PUNCTUATION.test(part)) space = false;
+    run = null;
+    show(part);
+  };
+  const showMarkers = (found: string) => {
+    const before = run;
+    run = new Set(before);
+    for (const id of found.toUpperCase().match(new RegExp(ID, "g"))!) {
+      if (!known.has(id) || run.has(id)) continue;
+      if (run.size > 0) space = false;
+      run.add(id);
+      citations[id] = known.get(id)!;
+      show(`[[${id}]]`);
+    }
+  };
+
+  // Moves everything that the next characters cannot change from the buffer to the text
+  const read = (final: boolean) => {
+    let at = 0;
+    const take = (pattern: RegExp): string | null => {
+      pattern.lastIndex = at;
+      const found = pattern.exec(buffer)?.[0] ?? null;
+      if (found !== null) at += found.length;
+      return found;
+    };
+    const matches = (pattern: RegExp) => {
+      pattern.lastIndex = at;
+      return pattern.test(buffer);
+    };
+
+    while (at < buffer.length) {
+      const char = buffer[at];
+      const closing = afterMarker && char === "]";
+      afterMarker = closing;
+      if (closing) {
+        // The model doubled the brackets itself
+        at++;
+      } else if (char === " ") {
+        space = true;
+        at++;
+      } else if (char === "\n") {
+        newlines++;
+        space = false;
+        run = null;
+        lineStart = true;
+        at++;
+      } else if (lineStart && matches(suggestion)) {
+        const end = buffer.indexOf("\n", at);
+        if (end === -1 && !final) break;
+        take(suggestion);
+        const line = suggestionText(buffer.slice(at, end === -1 ? undefined : end));
+        if (line && line.length <= MAX_SUGGESTION_CHARS && suggestions.length < MAX_SUGGESTIONS) suggestions.push(line);
+        at = end === -1 ? buffer.length : end + 1;
+      } else if (lineStart && (matches(suggestionStart) || matches(headingStart))) {
+        if (!final) break;
+        at = buffer.length;
+      } else if (lineStart && take(heading) !== null) {
+        space = false;
+      } else if (char === "*") {
+        const found = take(stars)!;
+        if (at === buffer.length && !final) {
+          at -= found.length;
+          break;
+        }
+        if (found.length === 1) {
+          lineStart = false;
+          showPlain(found);
+        }
+      } else if (char === "[") {
+        const found = take(marker);
+        if (found !== null) {
+          showMarkers(found);
+          afterMarker = true;
+        } else if (matches(markerStart)) {
+          if (!final) break;
+          at = buffer.length;
+        } else {
+          // "[[" belongs to the known markers only
+          if (!text.endsWith("[") || space || newlines > 0) showPlain(char);
+          at++;
+        }
+        lineStart = false;
+      } else {
+        lineStart = false;
+        showPlain(take(plainText)!);
+      }
+    }
+    buffer = buffer.slice(at);
+  };
 
   return {
     push(chunk: string): string {
-      raw += chunk;
-      const text = visible(raw, known);
-      const added = text.slice(shown.length);
-      shown = text;
-      return added;
+      const before = text.length;
+      const clean = chunk.replace(/\r/g, "").replace(/[ \t\u00a0\u202f]+/g, " ");
+      buffer += buffer.endsWith(" ") && clean.startsWith(" ") ? clean.slice(1) : clean;
+      read(false);
+      return text.slice(before);
     },
     end(): ParsedAnswer {
-      const cited = [...shown.matchAll(/\[\[([A-Z]\d+)\]\]/g)].flatMap(([, id]) => (known.has(id) ? [[id, known.get(id)!]] : []));
-      const suggestions = raw.split(/\r?\n/).flatMap((line) => {
-        const text = line.replace(/\*{2,}/g, "").match(SUGGESTION)?.[1].replace(MARKERS, " ").trim();
-        return text && text.length <= MAX_SUGGESTION_CHARS ? [text] : [];
-      });
-      return { text: shown, citations: Object.fromEntries(cited), suggestions: suggestions.slice(0, MAX_SUGGESTIONS) };
+      read(true);
+      return { text, citations, suggestions };
     },
   };
 }

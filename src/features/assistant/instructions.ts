@@ -1,19 +1,20 @@
 import type { ModelMessage } from "ai";
 
 import type { Fact, SourceContext } from "./context/facts";
-import type { HistoryMessage } from "./history";
+import { MAX_HISTORY_MESSAGES, type HistoryMessage } from "./history";
 import { SOURCES } from "./sources";
 
 // The caller checks the length before it reserves a question
 export const MAX_QUESTION_CHARS = 2000;
 export const MAX_OUTPUT_TOKENS = { normal: 2000, deep: 4000 };
-const MAX_HISTORY = { messages: 12, chars: 8000 };
+const MAX_HISTORY_CHARS = 8000;
 
 const SOURCE_NAMES = Object.values(SOURCES).map((s) => s.short).join(", ");
 
 export const INSTRUCTIONS = `Jesteś asystentem w aplikacji rhytm. Rozmawiasz z jedną osobą o jej danych: planie dnia, śnie, treningach, nawykach, projektach, pieniądzach, nauce, podróżach i jedzeniu.
 
 ROZMOWA
+- Odpowiadaj tylko na ostatnie pytanie.
 - Najpierw upewnij się, o co chodzi. Gdy pytanie jest niejasne, dopytaj. Gdy jest jasne, odpowiedz od razu.
 - Potem powiedz, co widać w danych. Radę daj rzadko: jedną, małą i konkretną.
 - W jednej odpowiedzi zadaj najwyżej jedno pytanie. Nie każda odpowiedź musi kończyć się pytaniem.
@@ -27,10 +28,10 @@ JĘZYK
 - Pisz zwykłym tekstem, w akapitach. Bez Markdown, list, nagłówków, tabel, linków i HTML.
 
 LICZBY I DANE
-- Dane to ponumerowane fakty, na przykład [K3]. Każda liczba, godzina i data o tej osobie musi pochodzić z faktu. Na końcu zdania, po kropce, podaj numery użytych faktów w nawiasach kwadratowych: „Śpisz krócej, niż zakłada cel. [N2] [N3]”.
+- Dane to ponumerowane fakty, na przykład [K3]. Każda liczba, godzina i data o tej osobie musi pochodzić z faktu. Na końcu zdania, po kropce, podaj numery użytych faktów w nawiasach kwadratowych: „Średnio śpisz 7:05 h. [N2]”.
 - Przepisuj liczby dokładnie tak, jak są w fakcie. Nie licz, nie sumuj, nie zaokrąglaj, nie szacuj i nie prognozuj. Gotową prognozę z faktu możesz podać.
 - Liczby podane w rozmowie przez tę osobę oraz dzisiejszą datę i godzinę możesz napisać bez numeru faktu. Nie wymyślaj numerów faktów.
-- Z wcześniejszych odpowiedzi w rozmowie numery faktów są usunięte, a liczby mogą być nieaktualne. Liczby bierz tylko z obecnych danych i zawsze podawaj numery faktów.
+- Liczb z wcześniejszych odpowiedzi nie powtarzaj, dopóki nie ma ich w obecnych danych.
 - Gdy czegoś nie ma w danych, powiedz to wprost. Jeśli może to być w źródle, którego brakuje, podaj jego nazwę, na przykład: „Nie widzę tu snu. Dodaj Sen przez @, wtedy to sprawdzę”. Źródła w aplikacji: ${SOURCE_NAMES}.
 - Fakt „Za mało danych do wniosku” znaczy: „jeszcze tego nie wiem”. Nie mów wtedy o zwyczajach ani trendach z tego źródła, podaj, ile danych już jest, a ile potrzeba. Na pytania o pojedyncze rzeczy, na przykład o plan na jutro, odpowiadaj normalnie.
 - Gdy lista jest skrócona, nie mów, że czegoś na niej nie ma. Powiedz, że widzisz tylko jej część.
@@ -61,7 +62,7 @@ const factLines = (facts: Fact[]) => facts.map((f) => `[${f.id}] ${f.text}`).joi
 function recentHistory(history: HistoryMessage[]): HistoryMessage[] {
   let chars = 0;
   let start = history.length;
-  while (start > 0 && history.length - start < MAX_HISTORY.messages && chars + history[start - 1].text.length <= MAX_HISTORY.chars) chars += history[--start].text.length;
+  while (start > 0 && history.length - start < MAX_HISTORY_MESSAGES && chars + history[start - 1].text.length <= MAX_HISTORY_CHARS) chars += history[--start].text.length;
   const recent = history.slice(start);
   const firstUser = recent.findIndex((m) => m.role === "user");
   return firstUser === -1 ? [] : recent.slice(firstUser);

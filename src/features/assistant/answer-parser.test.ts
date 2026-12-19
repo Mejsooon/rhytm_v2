@@ -56,6 +56,57 @@ describe("createAnswerParser", () => {
     expect(textOf("Masz [K99, K3] plan")).toBe("Masz [[K3]] plan");
   });
 
+  it.each([
+    ["Tak.\n\u00a0>> Co dalej?"],
+    ["Tak.\n- >> Co dalej?"],
+    ["Tak.\n* >> Co dalej?\n"],
+    ["Tak.\n • >>Co dalej?"],
+  ])("finds the suggestion in %j", (answer) => {
+    for (const chunks of [[answer], [...answer]]) expect(parse(chunks)).toMatchObject({ shown: "Tak.", text: "Tak.", suggestions: ["Co dalej?"] });
+  });
+
+  it.each(["[K3 i N1]", "[K3 oraz N1]", "[K3/N1]", "[K3,\nN1.]", "[K3–N1]", "[k3; n1]"])("reads the ids of %j", (marker) => {
+    for (const chunks of [[`a ${marker} b`], [...`a ${marker} b`]]) expect(parse(chunks)).toMatchObject({ shown: "a [[K3]][[N1]] b", text: "a [[K3]][[N1]] b" });
+  });
+
+  it("keeps single stars and a hash without a space", () => {
+    for (const text of ["To *kursywa*", "Ocena 5*", "#1 miejsce", "- punkt", "* punkt"]) {
+      expect(textOf(text)).toBe(text);
+      expect(parse([...text]).text).toBe(text);
+    }
+  });
+
+  it("never lets a forged marker through", () => {
+    expect(textOf("[[K[A1]99]]")).not.toContain("[[");
+  });
+
+  it("gives one result for random answers, whatever the chunks", () => {
+    const parts = ["[", "]", "[[", "K3", "K99", "N1", "3", ",", " i ", "oraz", "/", " ", "  ", "\n", ">", ">>", "#", "-", "*", "**", ".", "a", "żó", ")", "\r\n", "\u00a0", "•"];
+    let seed = 1;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let i = 0; i < 5000; i++) {
+      const answer = Array.from({ length: 1 + random(14) }, () => parts[random(parts.length)]).join("");
+      const letters = parse([...answer]);
+      const cut = random(answer.length + 1);
+      const halves = parse([answer.slice(0, cut), answer.slice(cut)]);
+      const whole = parse([answer]);
+      // The same characters are shown on the way, too
+      expect([letters, halves], JSON.stringify(answer)).toEqual([whole, whole]);
+      expect(whole.text.startsWith(whole.shown), JSON.stringify(answer)).toBe(true);
+    }
+  });
+
+  it.each([
+    ["spaces", " ".repeat(20000)],
+    ["prose in one line", "Masz wolne jutro. ".repeat(1200)],
+    ["open brackets", "[".repeat(20000)],
+    ["a suggestion", `>>${"a ".repeat(10000)}`],
+  ])("stays fast for 20,000 characters of %s", (_, answer) => {
+    const start = performance.now();
+    parse(answer.match(/[\s\S]{1,4}/g)!);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
   it("drops a marker cut off by the end of the answer", () => {
     expect(parse(["Masz 17 z 21 [K3, N"])).toMatchObject({ shown: "Masz 17 z 21", text: "Masz 17 z 21", citations: {} });
   });

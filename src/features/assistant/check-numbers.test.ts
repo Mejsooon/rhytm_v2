@@ -19,12 +19,26 @@ describe("unverifiedNumbers", () => {
     ["12 km", "12,0 km"],
     ["o 7", "7:00–9:00"],
     ["20 listopada i 20.11", "termin 20.11.2026"],
+    ["od 4 do 17 listopada", "(4.11–17.11)"],
+    ["między 4 a 17 listopada", "(4.11–17.11)"],
+    ["od 4 do 17.11", "(4.11–17.11)"],
+    ["17 i 18 listopada", "17.11, 18.11"],
+    ["noc z 15.11 na 16.11", "noc 15/16.11"],
+    ["noc z 30.11 na 1.12", "noc 30/01.12"],
+    ["17.11.2026", "Dziś jest wtorek, 17 listopada 2026"],
+    ["7 godzin i 5 minut", "7:05 h"],
+    ["7 h 5 min", "7:05 h"],
+    ["7:00 h", "7 h"],
     ["Masz 81 na 100", "17 z 100 (81%)"],
   ])("treats %s as the same as %s", (answer, fact) => {
     expect(check(answer, fact)).toEqual([]);
   });
 
   it.each([
+    ["o 23:00", "23 bloki"],
+    ["o 7:00", "7 bloków"],
+    ["5,12 km", "bieg 5.12"],
+    ["1,5 km", "termin 1.5"],
     ["1,05 km", "1,5 km"],
     ["1.10", "1.1"],
     ["7:05", "7:50"],
@@ -41,6 +55,8 @@ describe("unverifiedNumbers", () => {
 
   it("does not flag the emergency phone numbers from the instructions", () => {
     expect(check("Zadzwoń pod 112 albo 116 123.")).toEqual([]);
+    for (const unit of ["zł", "km", "kg", "min", "kcal", "h"]) expect(check(`Masz 112 ${unit}.`)).toEqual(["112"]);
+    expect(check("To 112%.")).toEqual(["112%"]);
   });
 
   it("returns each number once, at most five", () => {
