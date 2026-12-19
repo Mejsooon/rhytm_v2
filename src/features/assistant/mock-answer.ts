@@ -52,6 +52,8 @@ export async function* mockAnswer(messages: ModelMessage[], canChange: boolean, 
     yield { type: "step" };
     read.push(output.match(/^\[([A-Z]\d+)\]/m)?.[0] ?? output);
   }
+  // The lines of the steps come 0.4 s apart, and the first word ends them: a real model is never this fast
+  if (read.length > 0) await new Promise((resolve) => setTimeout(resolve, 2000));
   const pages = [...prompt.matchAll(/^\[(E\d+)\]/gm)].map(([, page]) => `[${page}]`);
   if (pages.length > 0) read.push(`dorosłej osobie zaleca się 7–9 godzin snu. ${pages.join(" ")} Więcej na https://made-up.example/x`);
   const id = prompt.match(/\[([A-Z]\d+)\]/)?.[1];

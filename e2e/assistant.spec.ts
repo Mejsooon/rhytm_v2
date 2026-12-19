@@ -128,7 +128,7 @@ test.describe("assistant: Rozmowy", () => {
     await page.goto("/rozmowy");
     // Without a model the words choose the calendar; the mock reads the other source with the real tool
     const question = "Co mam jutro w planie? [doczytaj sleep]";
-    // The mock works for less than a second, so every line that the screen showed is written down
+    // The mock works for about two seconds, so every line that the screen showed is written down
     await page.evaluate(() => {
       const shown: string[] = [];
       Object.assign(window, { shownSteps: shown });
