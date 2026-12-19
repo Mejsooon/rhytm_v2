@@ -4,12 +4,12 @@ import { condition, conditionTip, currentMilestone, daysBetween, dm, milestoneSt
 import { plPlural } from "@/features/sport/model";
 import type { TodayBlock } from "@/features/today/status-model";
 import { isDone } from "./calendar";
-import { clean, hours, periodDays, sourceContext, type SourceContext } from "./facts";
+import { clean, hours, periodDays, sourceContext, WITH_PARTIAL, type Budget, type SourceContext } from "./facts";
 
 const byDue = (a: { due: IsoDate | null }, b: { due: IsoDate | null }) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
 
 // blocks: from calendarBlocks; projectOf: the project id of a linked block
-export function projectsContext(d: ProjectsData, o: { blocks: TodayBlock[]; projectOf: Map<string, string>; deep: boolean }): SourceContext {
+export function projectsContext(d: ProjectsData, o: Budget & { blocks: TodayBlock[]; projectOf: Map<string, string> }): SourceContext {
   const { today } = d;
   const days = periodDays(o.deep);
   const active = d.projects.filter((p) => p.status === "wip").sort(byDue);
@@ -33,11 +33,11 @@ export function projectsContext(d: ProjectsData, o: { blocks: TodayBlock[]; proj
     const started = condition(p, today).from;
     const plans = Array.from({ length: days }, (_, i) => (started !== null && started <= addDays(today, -i) ? planFor(p, addDays(today, -i)) : null));
     const plan = plans.every((x) => x !== null) ? ` z ${hours(plans.reduce((a, x) => a + x, 0) / 7)} planu (${p.planHours} h tygodniowo)` : `, plan ${p.planHours} h tygodniowo`;
-    return `Projekt „${clean(p.title)}”: w ostatnich ${days} dniach ${hours(list.reduce((a, b) => a + b.durationMin, 0))} w zrobionych blokach${plan}.`;
+    return `Projekt „${clean(p.title)}”: w ostatnich ${days} dniach ${hours(list.reduce((a, b) => a + b.durationMin, 0))} w zrobionych blokach ${WITH_PARTIAL}${plan}.`;
   };
   const tasks = active.flatMap((p) => p.tasks.filter((t) => t.status !== "done").map((t) => ({ ...t, project: p.title }))).sort(byDue);
 
-  return sourceContext("projects", { today, deep: o.deep }, plPlural(active.length, "projekt", "projekty", "projektów"), [
+  return sourceContext("projects", { today, deep: o.deep, maxChars: o.maxChars }, plPlural(active.length, "projekt", "projekty", "projektów"), [
     `Projekty w toku: ${active.length}. Planowane: ${count("plan")}, wstrzymane: ${count("hold")}, zrobione: ${count("done")}.`,
     ...active.flatMap((p) => [state(p), worked(p)]),
     ...tasks.map((t) => `Zadanie „${clean(t.title)}” (${clean(t.project)}): ${t.due ? `termin ${due(t.due)}` : "bez terminu"}${t.status === "doing" ? ", w trakcie" : ""}.`),

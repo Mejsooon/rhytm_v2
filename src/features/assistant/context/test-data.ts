@@ -24,7 +24,6 @@ export function calendarInput(rows: BlockInput[], o: Partial<CalendarInput> = {}
     statuses: rows.flatMap(([blockId, start, , status]): BlockStatusRow[] =>
       status ? [{ blockId, date: start.slice(0, 10), status, reason: null, moves: 0, movedAt: null, decidedAt: null }] : [],
     ),
-    statusSince: "2026-11-01",
     categories: [category("work", "Praca", "#000000"), category("home", "Dom", "#000000")],
     sport: [],
     ...o,

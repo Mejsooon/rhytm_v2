@@ -67,26 +67,34 @@ describe("calendarContext", () => {
   it("counts statuses, the share, times of day, hours and categories", () => {
     expect(c.count).toBe("6 bloków");
     expect(texts(c).slice(0, 6)).toEqual([
-      "Za mało danych do wniosku: 3 z 20 zrobionych bloków.",
+      "Za mało danych do wniosku: 3 z 20 zrobionych bloków (razem z częściowymi).",
       "Ostatnie 14 dni (4.11–17.11): 6 bloków. Zrobione: 2, częściowo: 1, niezrobione: 1, bez potwierdzenia: 1, dziś jeszcze w planie lub w trakcie: 1.",
       "Udział zrobionych (razem z częściowymi) w rozliczonych blokach: 3 z 4 (75%). Bloki bez potwierdzenia się nie liczą.",
-      "Zrobione według godziny startu: przed 12:00 2 z 2 (100%), od 12:00 do 18:00 1 z 1 (100%), po 18:00 0 z 1 (0%).",
-      "Czas w rozliczonych blokach: 5 h, z tego zrobione 3 h.",
-      "Zrobione według kategorii: Praca 2:30 h z 2:30 h (bloki: 2 z 2), Dom 0 h z 2 h (bloki: 0 z 1), bez kategorii 0:30 h z 0:30 h (bloki: 1 z 1).",
+      "Zrobione (razem z częściowymi) według godziny startu: przed 12:00 2 z 2 (100%), od 12:00 do 18:00 1 z 1 (100%), od 18:00 0 z 1 (0%).",
+      "Czas w rozliczonych blokach: 5 h, z tego zrobione (razem z częściowymi) 3 h.",
+      "Zrobione (razem z częściowymi) według kategorii: Praca 2:30 h z 2:30 h (bloki: 2 z 2), Dom 0 h z 2 h (bloki: 0 z 1), bez kategorii 0:30 h z 0:30 h (bloki: 1 z 1).",
     ]);
+  });
+
+  it("an old block that nobody confirmed is not done", () => {
+    const rows = Array.from({ length: 25 }, (_, i): Parameters<typeof calendarInput>[0][number] => [`o${i}`, `2026-11-${String(4 + (i % 10)).padStart(2, "0")}T08:00`, 30]);
+    const t = texts(calendarContext(calendarInput(rows), { ...clock, deep: false }));
+    expect(t[0]).toBe("Za mało danych do wniosku: 0 z 20 zrobionych bloków (razem z częściowymi).");
+    expect(t[1]).toContain("Zrobione: 0, częściowo: 0, niezrobione: 0, bez potwierdzenia: 25,");
+    expect(t[2]).toMatch(/^Wolne dziś/);
   });
 
   it("finds free windows around blocks and workouts", () => {
     const free = texts(c).filter((t) => t.startsWith("Wolne"));
     expect(free).toHaveLength(8);
-    expect(free[0]).toBe("Wolne dziś (wt. 17.11), bez bloków i treningów, co najmniej 60 min, do 22:00: 16:00–18:00, 19:00–20:00, 21:00–22:00.");
-    expect(free[1]).toBe("Wolne jutro (śr. 18.11), między 7:00 a 22:00: 7:00–9:00, 11:00–22:00.");
+    expect(free[0]).toBe("Wolne dziś (wt. 17.11) do 22:00, okna co najmniej 60 min bez bloków i treningów: 16:00–18:00, 19:00–20:00, 21:00–22:00.");
+    expect(free[1]).toBe("Wolne jutro (śr. 18.11) od 7:00 do 22:00, okna co najmniej 60 min bez bloków i treningów: 7:00–9:00, 11:00–22:00.");
   });
 
   it("a workout past midnight takes the next morning, a window under an hour does not count", () => {
     const sport = [workout({ date: "2026-11-18", startMin: 1380, durationMin: 600, planned: true })];
     const free = texts(calendarContext(calendarInput([["x", "2026-11-19T09:30", 720]], { sport }), { ...clock, deep: false })).filter((t) => t.startsWith("Wolne czw."));
-    expect(free).toEqual(["Wolne czw. 19.11, między 7:00 a 22:00: brak."]);
+    expect(free).toEqual(["Wolne czw. 19.11 od 7:00 do 22:00: brak okna co najmniej 60 min bez bloków i treningów."]);
   });
 
   it("lists upcoming blocks with times", () => {
@@ -123,13 +131,13 @@ describe("projectsContext", () => {
 
   it("compares hours with the plan only when the plan of the whole period is known", () => {
     // 90 + 60 min; plan 8 h a week for 14 days
-    expect(t).toContain("Projekt „rhytm v3”: w ostatnich 14 dniach 2:30 h w zrobionych blokach z 16 h planu (8 h tygodniowo).");
-    expect(t).toContain("Projekt „Projekt z baz danych — drony”: w ostatnich 14 dniach 0 h w zrobionych blokach, plan 4 h tygodniowo.");
+    expect(t).toContain("Projekt „rhytm v3”: w ostatnich 14 dniach 2:30 h w zrobionych blokach (razem z częściowymi) z 16 h planu (8 h tygodniowo).");
+    expect(t).toContain("Projekt „Projekt z baz danych — drony”: w ostatnich 14 dniach 0 h w zrobionych blokach (razem z częściowymi), plan 4 h tygodniowo.");
   });
 
   it("does not count a plan from days on hold", () => {
     const resumed = makeProject({ id: "r", title: "R", start: "2026-09-01", resumedOn: "2026-11-10", planHistory: [{ from: "2026-09-01", h: 3 }] });
-    expect(texts(projectsContext(projectsData({ projects: [resumed] }), { ...opts, blocks: [] }))).toContain("Projekt „R”: w ostatnich 14 dniach 0 h w zrobionych blokach, plan 3 h tygodniowo.");
+    expect(texts(projectsContext(projectsData({ projects: [resumed] }), { ...opts, blocks: [] }))).toContain("Projekt „R”: w ostatnich 14 dniach 0 h w zrobionych blokach (razem z częściowymi), plan 3 h tygodniowo.");
   });
 
   it("lists open tasks from the nearest date", () => {
@@ -152,18 +160,26 @@ describe("sportContext", () => {
   it("sums the month up to today and compares it with the previous one", () => {
     expect(c.label).toBe("Sport · listopad");
     expect(c.count).toBe("4 treningi");
-    expect(t.slice(0, 4)).toEqual([
+    expect(t.slice(0, 5)).toEqual([
       // (2035 + 4212) s / 18.4 km
       "Biegi 1.11–17.11: 2 biegi, 18,4 km, średnie tempo 5:40 min/km, najdłuższy 12,0 km (niedz. 15.11).",
-      "Siłownia 1.11–17.11: 2 treningi, 4 zrobione serie. Niezrobione treningi z planu: 0.",
+      "Siłownia 1.11–17.11: 2 treningi, 4 zrobione serie.",
+      "Niezrobione treningi z planu 1.11–17.11: brak.",
       "Te same dni miesiąc wcześniej (1.10–17.10): 1 bieg, 10,0 km, tempo 5:00 min/km, 0 treningów siłowych. Teraz o 8,4 km więcej.",
       "Cały poprzedni miesiąc (1.10–31.10): 2 biegi, 15,0 km, tempo 5:00 min/km, 0 treningów siłowych.",
     ]);
   });
 
+  it("counts missed workouts of each kind apart from the gym", () => {
+    const missed = [run("m1", "2026-11-03", { planned: true }), run("m2", "2026-11-04", { planned: true }), run("m3", "2026-11-05", { planned: true, kind: "other", title: "Joga" })];
+    const list = texts(sportContext({ ...base, items: [...missed, ...base.items] }, { deep: false }));
+    expect(list[1]).toBe("Siłownia 1.11–17.11: 2 treningi, 4 zrobione serie.");
+    expect(list).toContain("Niezrobione treningi z planu 1.11–17.11: biegi 2, inne aktywności 1.");
+  });
+
   it("gives goals and the plan of this week", () => {
-    expect(t).toContain("Cel tygodnia 16.11–22.11, Bieg: 25 km, zrobione 0 km, w planie 10 km, brakuje 15 km ponad plan.");
-    expect(t).toContain("Cel tygodnia 16.11–22.11, Treningi: 3, zrobione 0, w planie 2, brakuje 1 ponad plan.");
+    expect(t).toContain("Cel tygodnia 16.11–22.11, Bieg: 25 km, zrobione 0 km, w planie 10 km, po wykonaniu planu zabraknie 15 km do celu.");
+    expect(t).toContain("Cel tygodnia 16.11–22.11, Treningi: 3, zrobione 0, w planie 2, po wykonaniu planu zabraknie 1 do celu.");
     expect(t).toContain("Plan tygodnia: wt. 17.11 16:00 Spokojny, 10,0 km (Zaplanowane); czw. 19.11 15:00 Push (Zaplanowane).");
   });
 
@@ -182,7 +198,7 @@ describe("sportContext", () => {
     expect(deep.label).toBe("Sport · 30 dni");
     // 19.10–17.11 and 19.9–18.10
     expect(texts(deep)[0]).toContain("Biegi 19.10–17.11: 3 biegi, 23,4 km");
-    expect(texts(deep)[2]).toBe("Poprzednie 30 dni (19.09–18.10): 1 bieg, 10,0 km, tempo 5:00 min/km, 0 treningów siłowych. Teraz o 13,4 km więcej.");
+    expect(texts(deep)[3]).toBe("Poprzednie 30 dni (19.09–18.10): 1 bieg, 10,0 km, tempo 5:00 min/km, 0 treningów siłowych. Teraz o 13,4 km więcej.");
   });
 });
 
@@ -202,6 +218,10 @@ describe("sleepContext", () => {
     ]);
     expect(JSON.stringify(c)).not.toMatch(/TAJN/);
     expect(sleepContext(habitsData({ sleepLogs }), { deep: true }).count).toBe("4 noce");
+  });
+
+  it("an average at midnight is 0:00", () => {
+    expect(texts(sleepContext(habitsData({ sleepLogs: [night("2026-11-16", "23:59", "07:00"), night(TODAY, "00:00", "07:00")] }), { deep: false }))[1]).toContain("średnia pora zaśnięcia 0:00.");
   });
 
   it("ten nights are enough, none gives only the lack of data", () => {
@@ -227,6 +247,28 @@ describe("habitsContext", () => {
       // 3 × 30 / 7
       "Nawyk „Joga”: 3× w tygodniu, odhaczone 5 razy, plan na ten czas ok. 12,9 (39%), obecna seria 1 tyg.",
     ]);
+  });
+});
+
+describe("habitsContext with little or too much data", () => {
+  const facts = (habits: Parameters<typeof habitsData>[0] = {}) => texts(habitsContext(habitsData(habits), { deep: false }));
+  const dates = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `2026-11-${String(from + i).padStart(2, "0")}`);
+
+  it("above the plan there is no percentage", () => {
+    const checks = [...dates(1, 17).map((date) => ({ habitId: "b", date })), { habitId: "a", date: TODAY }];
+    const t = facts({ habits: [habit("a", "Czytanie"), habit("b", "Joga", { type: "times_per_week", timesPerWeek: 3 })], checks });
+    expect(t[1]).toBe("Najlepiej idzie: Joga (plan przekroczony). Najsłabiej: Czytanie (3%).");
+    expect(t[3]).toContain("odhaczone 17 razy, plan na ten czas ok. 12,9 (plan przekroczony)");
+  });
+
+  it("ranks only habits with a week of days or two weeks of a weekly goal", () => {
+    const old = [habit("a", "Stary"), habit("b", "Drugi")];
+    const checks = [{ habitId: "a", date: TODAY }, { habitId: "new", date: TODAY }];
+    expect(facts({ habits: [...old, habit("new", "Nowy", { validFrom: "2026-11-12" })], checks })[1]).toBe("Najlepiej idzie: Stary (3%). Najsłabiej: Drugi (0%).");
+    expect(facts({ habits: [...old, habit("new", "Nowy", { validFrom: "2026-11-11" })], checks })[1]).toContain("Najlepiej idzie: Nowy (14%)");
+    const weekly = (validFrom: string) => habit("new", "Nowy", { type: "times_per_week", timesPerWeek: 5, validFrom });
+    expect(facts({ habits: [...old, weekly("2026-11-05")], checks })[1]).not.toContain("Nowy");
+    expect(facts({ habits: [...old, weekly("2026-11-04")], checks })[1]).toContain("Nowy");
   });
 });
 
@@ -267,14 +309,27 @@ describe("learnContext", () => {
     expect(texts(c)).toEqual([
       "Kursy w trakcie: 3. Książki w czytaniu: 2.",
       "Nauka w ostatnich 7 dniach: 3:20 h (kursy 2 h, czytanie 1:20 h). Cel 5 h tygodniowo, brakuje 1:40 h.",
-      "Najbliższy egzamin: „Test modułu 7” (Sieci komputerowe — CCNA 1), 19.11.2026 17:00, za 2 dni.",
+      "Najbliższy termin lub egzamin: „Test modułu 7” (Sieci komputerowe — CCNA 1), 19.11.2026 17:00, za 2 dni.",
       "Kurs „Jr Penetration Tester”: 14 z 32 lekcji (44%), zostało ok. 13:30 h z ok. 24 h, termin 31.01.2027 (za 75 dni).",
       "Kurs „Python od podstaw”: 41 z 64 lekcji (64%), zostało ok. 7:40 h z ok. 21:20 h, bez terminu.",
       "Kurs „Sieci komputerowe — CCNA 1”: 6 z 17 lekcji (35%), zostało ok. 11 h z ok. 17 h, termin 20.12.2026 (za 33 dni).",
       "Książka „Atomic Habits” (James Clear): strona 142 z 320 (44%).",
       "Książka „Hacking: The Art of Exploitation” (Jon Erickson): strona 96 z 488 (20%).",
-      "Późniejszy egzamin: „Test modułu 8” (Sieci komputerowe — CCNA 1), 09.12.2026, za 22 dni.",
+      "Późniejszy termin lub egzamin: ukończenie kursu „Matematyka dyskretna”, 23.11.2026, za 6 dni.",
+      "Późniejszy termin lub egzamin: „Test modułu 8” (Sieci komputerowe — CCNA 1), 09.12.2026, za 22 dni.",
+      "Późniejszy termin lub egzamin: ukończenie kursu „Sieci komputerowe — CCNA 1”, 20.12.2026, za 33 dni.",
+      "Późniejszy termin lub egzamin: ukończenie kursu „Jr Penetration Tester”, 31.01.2027, za 75 dni.",
     ]);
+  });
+});
+
+describe("learnContext on the day of an exam", () => {
+  it("a term that has already started is not the nearest one", () => {
+    const nearest = (nowMin: number) => texts(learnContext(learnData({ today: "2026-11-19", nowMin }), { deep: false }))[2];
+    expect(nearest(1020)).toBe("Najbliższy termin lub egzamin: „Test modułu 7” (Sieci komputerowe — CCNA 1), 19.11.2026 17:00, dziś.");
+    expect(nearest(1021)).toContain("ukończenie kursu „Matematyka dyskretna”, 23.11.2026");
+    // Without an hour it lasts all day
+    expect(texts(learnContext(learnData({ today: "2026-12-09", nowMin: 1300 }), { deep: false }))[2]).toContain("„Test modułu 8”");
   });
 });
 
@@ -323,11 +378,16 @@ describe("travelContext", () => {
     expect(c.count).toBe("2 wyjazdy");
     expect(texts(c).slice(0, 5)).toEqual([
       "Nadchodzące wyjazdy: 2.",
-      "Wyjazd „Lizbona”: 12–16.02.2027, 4 noce, za 87 dni. Dni bez planu: 1 z 5.",
-      "Wyjazd „Tatry”: 21–23.03.2027, 2 noce, za 124 dni. Dni bez planu: 3 z 3.",
+      "Wyjazd „Lizbona”: 12–16.02.2027, 4 noce, za 87 dni. Dni bez punktów w planie: 1 z 5 (rezerwacji tu nie widać).",
+      "Wyjazd „Tatry”: 21–23.03.2027, 2 noce, za 124 dni. Dni bez punktów w planie: 3 z 3 (rezerwacji tu nie widać).",
       "„Lizbona”, dzień 1 (pt. 12.02): 10:20 Przylot, transfer metrem do Baixa; 15:00 Zameldowanie, spacer po Alfamie; 20:00–22:00 Kolacja: Time Out Market.",
       "„Lizbona”, dzień 2 (sob. 13.02): 9:00–11:30 Belém: klasztor Hieronimitów; 13:00 Pastéis de Belém; 17:30 Zachód słońca w Miradouro da Senhora do Monte.",
     ]);
+  });
+
+  it("says that a trip is in progress", () => {
+    const now = travelData(undefined, { today: "2027-02-13" });
+    expect(texts(travelContext(now, { deep: false }))[0]).toBe("Trwające i nadchodzące wyjazdy: 2.");
   });
 
   it("never has bookings, codes, amounts or past trips", () => {

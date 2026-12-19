@@ -42,14 +42,14 @@ describe("sleep and blocks", () => {
     const blocks = [done(10), missed(10), missed(11), done(12), done(13), done(13, 800), done(14), todayBlock(d(15), 600, 60, "partial"), missed(15), todayBlock(d(9), 600, 60, "pending"), missed(16)];
     expect(links({ sleep, blocks })[0]).toEqual({
       id: "X1",
-      text: "W dni po nocy krótszej niż 6:30 h zrobione bloki to 2 z 4 (50%, dni: 3), w dni po dłuższej 4 z 5 (80%, dni: 3).",
+      text: "W dni po nocy krótszej niż 6:30 h zrobione bloki (razem z częściowymi) to 2 z 4 (50%, dni: 3), w dni po nocy 6:30 h lub dłuższej 4 z 5 (80%, dni: 3).",
     });
   });
 
   it("compares bedtime after late evenings, also past midnight", () => {
     const sleep = [night(d(11), "00:00", "07:00"), night(d(12), "00:30", "07:00"), night(d(13), "23:30", "07:00"), night(d(14), "22:30", "07:00"), night(d(15), "22:00", "07:00"), night(d(16), "23:00", "07:00")];
     const late = [done(10, 1140), done(11, 1200), done(12, 1260)];
-    const late3 = "Po dniach, w których ostatni zrobiony blok skończył się o 20:00 lub później, średnia pora zaśnięcia to 0:00 (3 noce), po pozostałych dniach 22:30 (3 noce).";
+    const late3 = "Po dniach, w których ostatni zrobiony (także częściowo) blok skończył się o 20:00 lub później, średnia pora zaśnięcia to 0:00 (3 noce), po pozostałych dniach 22:30 (3 noce).";
     // A missed evening block did not happen
     expect(links({ sleep, blocks: [...late, done(13, 1139), missed(14, 1260)] }).map((f) => f.text)).toContain(late3);
     // Nobody knows whether an unconfirmed one did: the day drops out and the group is too small
@@ -71,7 +71,7 @@ describe("habits and blocks", () => {
     const checks = new Map([["a", new Set([10, 11, 12, 13, 17].map(d))], ["b", new Set<string>()], ["w", new Set([d(14)])]]);
     const blocks = [done(11), done(12), missed(12), done(13), missed(10), done(14), missed(15), missed(16), done(17)];
     expect(links({ habits: { habits, checks }, blocks })).toEqual([
-      { id: "X1", text: "W dni ze wszystkimi zaplanowanymi nawykami odhaczonymi zrobione bloki to 3 z 4 (75%, dni: 3), w pozostałe dni 1 z 4 (25%, dni: 4)." },
+      { id: "X1", text: "W dni ze wszystkimi zaplanowanymi nawykami odhaczonymi zrobione bloki (razem z częściowymi) to 3 z 4 (75%, dni: 3), w pozostałe dni 1 z 4 (25%, dni: 4)." },
     ]);
   });
 });

@@ -2,13 +2,13 @@ import { addDays } from "@/features/calendar/view-range";
 import { dayTarget, dayTotals, foodIndex, MEALS, type FoodData } from "@/features/food/model";
 import { thousands } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
-import { day, namedDay, percent, sourceContext, type SourceContext } from "./facts";
+import { day, namedDay, percent, sourceContext, type Budget, type SourceContext } from "./facts";
 
 const kcal = (n: number) => `${thousands(Math.round(n))} kcal`;
 const grams = (n: number) => `${Math.round(n)} g`;
 
 // Names of products and recipes stay out
-export function foodContext(d: FoodData, { deep }: { deep: boolean }): SourceContext {
+export function foodContext(d: FoodData, { deep, maxChars }: Budget): SourceContext {
   const { today } = d;
   const length = deep ? 30 : 7;
   const from = addDays(today, 1 - length);
@@ -38,7 +38,7 @@ export function foodContext(d: FoodData, { deep }: { deep: boolean }): SourceCon
   };
   const fromRecipes = logged.flatMap((x) => x.eaten).filter((e) => e.recipeId !== null);
 
-  return sourceContext("food", { today, deep }, plPlural(logged.length, "dzień", "dni", "dni"), [
+  return sourceContext("food", { today, deep, maxChars }, plPlural(logged.length, "dzień", "dni", "dni"), [
     `Ostatnie ${length} dni (${day(from)}–${day(today)}): jedzenie zapisane w ${plPlural(logged.length, "dniu", "dniach", "dniach")}, zjedzone posiłki: ${logged.reduce((a, x) => a + x.meals, 0)}, pozycje bez potwierdzenia: ${days.reduce((a, x) => a + x.totals.pending.length, 0)}.`,
     ...(finished.length > 0 ? averages() : []),
     ...(fromRecipes.length > 0

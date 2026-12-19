@@ -7,6 +7,9 @@ import { sourceLabel, type SourceKey } from "../sources";
 export type Fact = { id: string; text: string };
 export type SourceContext = { source: SourceKey; label: string; count: string; facts: Fact[] };
 
+// maxChars: the share of one source in the whole context, when it is below the limit of the source
+export type Budget = { deep: boolean; maxChars?: number };
+
 const LETTERS: Record<SourceKey, string> = { calendar: "K", projects: "P", sport: "S", sleep: "N", habits: "H", money: "M", learn: "L", travel: "T", food: "F" };
 const LIMITS = { normal: { facts: 24, chars: 4500 }, deep: { facts: 40, chars: 7000 } };
 const skippedText = (n: number) => `Lista jest skrócona, pominięte dalsze pozycje: ${n}.`;
@@ -14,13 +17,13 @@ const skippedText = (n: number) => `Lista jest skrócona, pominięte dalsze pozy
 export const numbered = (letter: string, texts: string[]): Fact[] => texts.map((text, i) => ({ id: `${letter}${i + 1}`, text }));
 
 // texts: summaries first, rows after, because the end is cut. The model has to know that something is missing.
-export function sourceContext(source: SourceKey, o: { today: IsoDate; deep: boolean }, count: string, texts: string[]): SourceContext {
-  const limit = LIMITS[o.deep ? "deep" : "normal"];
+export function sourceContext(source: SourceKey, { today, deep, maxChars = Infinity }: Budget & { today: IsoDate }, count: string, texts: string[]): SourceContext {
+  const limit = LIMITS[deep ? "deep" : "normal"];
   const all = texts.map((t) => t.replace(/\u00a0/g, " "));
-  const fits = (list: string[]) => list.length <= limit.facts && list.reduce((a, t) => a + t.length, 0) <= limit.chars;
+  const fits = (list: string[]) => list.length <= limit.facts && list.reduce((a, t) => a + t.length, 0) <= Math.min(limit.chars, maxChars);
   let kept = all;
   for (let n = all.length - 1; n >= 0 && !fits(kept); n--) kept = [...all.slice(0, n), skippedText(all.length - n)];
-  return { source, label: sourceLabel(source, o.today, o.deep), count, facts: numbered(LETTERS[source], kept) };
+  return { source, label: sourceLabel(source, today, deep), count, facts: numbered(LETTERS[source], kept) };
 }
 
 // Text typed by the user: one line, without the characters that mark facts and tags
@@ -45,4 +48,6 @@ export const share = (part: number, all: number) => `${part} z ${all} (${percent
 export const day = (date: IsoDate) => shortDay(date).split(" ")[1];
 // "dziś (wt. 17.11)", "czw. 19.11"
 export const namedDay = (date: IsoDate, today: IsoDate) => (date === today ? `dziś (${shortDay(date)})` : date === addDays(today, 1) ? `jutro (${shortDay(date)})` : shortDay(date));
+// Partial blocks count as done, as on Today
+export const WITH_PARTIAL = "(razem z częściowymi)";
 export const periodDays = (deep: boolean) => (deep ? 30 : 14);

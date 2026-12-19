@@ -26,6 +26,9 @@ import { travelContext } from "./travel";
 
 type Db = SupabaseClient<Database>;
 
+// Characters of all facts and links together; every source gets an equal part
+const TOTAL_CHARS = { normal: 24_000, deep: 30_000 };
+
 // The answer must not be given without the data of this source
 export class SourceError extends Error {
   constructor(
@@ -80,31 +83,35 @@ export async function loadContext(
   ]);
   const blocks = calendar && calendarBlocks(calendar, { today, nowMin }, deep);
 
+  // One read can serve two sources, so the data goes in only when its own source is included
+  const links = linkFacts({
+    today,
+    days: periodDays(deep),
+    blocks: has("calendar") ? blocks : null,
+    sport: sport && sport.items,
+    sleep: has("sleep") && habits ? habits.sleepLogs : null,
+    habits: has("habits") && habits ? { habits: habits.habits, checks: checksOf(habits) } : null,
+  });
+  const size = links.reduce((a, f) => a + f.text.length, 0);
+  const budget = { deep, maxChars: Math.floor((TOTAL_CHARS[deep ? "deep" : "normal"] - size) / sources.length) };
+
   // read() gave data for every included source, or threw
   const build: Record<SourceKey, () => SourceContext> = {
-    calendar: () => calendarContext(calendar!, { today, nowMin, deep }),
-    projects: () => projectsContext(projects!, { blocks: blocks!, projectOf: projectOf!, deep }),
-    sport: () => sportContext(sport!, { deep }),
-    sleep: () => sleepContext(habits!, { deep }),
-    habits: () => habitsContext(habits!, { deep }),
-    money: () => moneyContext(money!, { deep }),
-    learn: () => learnContext(learn!, { deep }),
-    travel: () => travelContext(travel!, { deep }),
-    food: () => foodContext(food!, { deep }),
+    calendar: () => calendarContext(calendar!, { today, nowMin, ...budget }),
+    projects: () => projectsContext(projects!, { blocks: blocks!, projectOf: projectOf!, ...budget }),
+    sport: () => sportContext(sport!, budget),
+    sleep: () => sleepContext(habits!, budget),
+    habits: () => habitsContext(habits!, budget),
+    money: () => moneyContext(money!, budget),
+    learn: () => learnContext(learn!, budget),
+    travel: () => travelContext(travel!, budget),
+    food: () => foodContext(food!, budget),
   };
 
   const [year, month, dayOfMonth] = today.split("-").map(Number);
   return {
     header: `Dziś jest ${WEEKDAYS[weekdayOf(today)].toLowerCase()}, ${dayOfMonth} ${MONTHS_GENITIVE[month - 1]} ${year}, godzina ${time(nowMin)}.`,
     contexts: sources.map((source) => build[source]()),
-    // One read can serve two sources, so the data goes in only when its own source is included
-    links: linkFacts({
-      today,
-      days: periodDays(deep),
-      blocks: has("calendar") ? blocks : null,
-      sport: sport && sport.items,
-      sleep: has("sleep") && habits ? habits.sleepLogs : null,
-      habits: has("habits") && habits ? { habits: habits.habits, checks: checksOf(habits) } : null,
-    }),
+    links,
   };
 }

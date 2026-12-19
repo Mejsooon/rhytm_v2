@@ -1,11 +1,11 @@
 import { formatMoney, inMonth, monthStats, previousMonth, type MoneyData } from "@/features/money/model";
 import { subsTotals } from "@/features/money/subscriptions";
 import { plPlural } from "@/features/sport/model";
-import { clean, day, percent, sourceContext, type SourceContext } from "./facts";
+import { clean, day, percent, sourceContext, type Budget, type SourceContext } from "./facts";
 
 // Only sums: names of transactions, accounts and subscriptions, income and balances stay out. Always the current month,
 // because the limits are monthly.
-export function moneyContext(d: MoneyData, { deep }: { deep: boolean }): SourceContext {
+export function moneyContext(d: MoneyData, { deep, maxChars }: Budget): SourceContext {
   const s = monthStats(d);
   const money = (cents: number) => formatMoney(cents, d.currency, cents % 100 ? 2 : 0);
   const before = previousMonth(d.month);
@@ -16,7 +16,7 @@ export function moneyContext(d: MoneyData, { deep }: { deep: boolean }): SourceC
   // Expenses without a category, or with a deleted one
   const uncategorized = s.spent - s.byCategory.reduce((a, c) => a + c.spent, 0);
 
-  return sourceContext("money", { today: d.today, deep }, plPlural(rows.length, "kategoria", "kategorie", "kategorii"), [
+  return sourceContext("money", { today: d.today, deep, maxChars }, plPlural(rows.length, "kategoria", "kategorie", "kategorii"), [
     `Wydane ${inMonth(d.month)} (${day(`${d.month}-01`)}–${day(d.today)}): ${money(s.spent)}.`,
     before < d.firstMonth
       ? `Brak zapisanych wydatków ${inMonth(before)}.`
