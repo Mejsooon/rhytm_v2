@@ -32,9 +32,9 @@ it("the model gets the questions and only the previous sources that may be read"
 it("the model also says whether the stronger one answers; without its choice the cheaper one does", async () => {
   askModel.mockResolvedValue({ sources: ["food"], strong: true, web: false, usage });
   expect(await pick("Ułóż mi jadłospis na tydzień")).toMatchObject({ sources: ["food"], strong: true, web: false });
-  // Nothing searches the web yet, but such a question still needs the better model
+  // Whether it may search is for the settings, so this is told apart
   askModel.mockResolvedValue({ sources: [], strong: false, web: true, usage });
-  expect(await pick("Co mówią badania o kreatynie?")).toMatchObject({ strong: true, web: false });
+  expect(await pick("Co mówią badania o kreatynie?")).toMatchObject({ strong: false, web: true });
   askModel.mockRejectedValue(new Error("timeout"));
   expect(await pick("Ułóż mi jadłospis na tydzień")).toMatchObject({ strong: false, web: false });
 });

@@ -6,7 +6,7 @@ import type { Database } from "@/types/database";
 import { allowedSources, changeableModules, offeredModules, type ChangeModule, type SourceKey } from "./sources";
 
 // Grows with every change of what the consent text promises; an older consent has to be given again
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 
 export type Access = {
   enabled: boolean;
@@ -21,16 +21,21 @@ export type Access = {
   sources: SourceKey[];
   // What it may change, only among the modules it may read. Empty without a current consent
   changeModules: ChangeModule[];
+  // It may search the web. false without a current consent
+  webSearch: boolean;
 };
 
 export const hasConsent = ({ consentedAt, consentVersion }: Pick<Access, "consentedAt" | "consentVersion">) =>
   consentedAt !== null && (consentVersion ?? 0) >= CONSENT_VERSION;
 
+// Given to an older text, so it has to be given again
+export const isOutdated = (access: Pick<Access, "consentedAt" | "consentVersion">) => access.consentedAt !== null && !hasConsent(access);
+
 // Throws on a read error: loadModules returns every module then, and here that would open data without a consent
 export async function loadAccess(supabase: SupabaseClient<Database>, userId: string): Promise<Access> {
   const [profile, settings] = await Promise.all([
     supabase.from("profiles").select("assistant_enabled, plan, modules").eq("user_id", userId).maybeSingle(),
-    supabase.from("assistant_settings").select("consented_at, consent_version, read_modules, change_modules").eq("user_id", userId).maybeSingle(),
+    supabase.from("assistant_settings").select("consented_at, consent_version, read_modules, change_modules, web_search").eq("user_id", userId).maybeSingle(),
   ]);
   const error = profile.error ?? settings.error;
   if (error) throw new Error(`Assistant access: ${error.code}`);
@@ -50,5 +55,6 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
     accountModules,
     sources: allowedSources(readable, accountModules),
     changeModules: changeableModules(readable).filter((key) => settings.data?.change_modules.includes(key)),
+    webSearch: hasConsent(consent) && settings.data?.web_search === true,
   };
 }

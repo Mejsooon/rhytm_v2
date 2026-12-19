@@ -88,3 +88,35 @@ describe("unverifiedNumbers", () => {
     expect(check("3, 3, 03, 4, 5, 6, 7, 8")).toEqual(["3", "4", "5", "6", "7"]);
   });
 });
+
+describe("numbers from the web", () => {
+  const page = (id: string, text: string, date: string | null = null) => ({ id, text, date, title: "" });
+  const pages = [page("E1", "Protein intake of 1.6 g/kg, up to 2,200 kcal, study of 12 people.", "2026-05-04"), page("E2", "Egzamin trwa 120 minut. Updated on March 3, 2027.")];
+  const check = (answer: string, counted: string[] = []) => unverifiedNumbers(answer, [{ id: "K1", text: "Waga 72 kg" }], [], { pages, counted });
+
+  it("need the page that has them in the same sentence", () => {
+    expect(check("Egzamin trwa 120 minut. [[E2]]")).toEqual([]);
+    expect(check("Egzamin trwa 120 minut.")).toEqual(["120"]);
+    expect(check("Egzamin trwa 120 minut. [[E1]]")).toEqual(["120"]);
+    expect(check("Egzamin jest trudny. [[E2]] Trwa 120 minut.")).toEqual(["120"]);
+    expect(check("Egzamin trwa 90 minut. [[E2]]")).toEqual(["90"]);
+    // Calling it general knowledge does not help when a page is named
+    expect(check("Ogólnie zaleca się 5 g. [[E1]]")).toEqual(["5"]);
+  });
+
+  it("are read in the way that pages write them", () => {
+    expect(check("To 1,6 g i 2200 kcal, strona z 4.05.2026. [[E1]]")).toEqual([]);
+    expect(check("Zmiana wchodzi 3 marca 2027. [[E2]]")).toEqual([]);
+  });
+
+  it("in a table belong to the sentence under it", () => {
+    const table = "| Egzamin | Czas |\n|---|---|\n| A | 120 min |";
+    expect(check(`${table}\n\nTak podaje organizator. [[E2]]`)).toEqual([]);
+    expect(check(`${table}\n\nTak jest.`)).toEqual(["120"]);
+  });
+
+  it("counted with one of them need a page too", () => {
+    expect(check("Dla Ciebie to 115,2 g. [[E1]]", ["115,2"])).toEqual([]);
+    expect(check("Dla Ciebie to 115,2 g.", ["115,2"])).toEqual(["115,2"]);
+  });
+});

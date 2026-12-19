@@ -29,7 +29,7 @@ import type { ChatData } from "./load-chat";
 import type { AnswerDetails, AssistantUsage, Message } from "./load-conversations";
 import type { AnswerEvent } from "./write-answer";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [] };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 2, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false };
 const usage: AssistantUsage = { question: 16, deep: 12, plan: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", deep: false, sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
@@ -73,6 +73,38 @@ describe("answers", () => {
     const badge = within(thread).getByRole("button", { name: "Sen" });
     act(() => badge.focus());
     await waitFor(() => expect(screen.getByRole("tooltip")).toHaveTextContent("Sen14 nocyśrednio 7:05"));
+  });
+
+  it("a page from the web: a badge and one line under the answer, both safe links that the app wrote", async () => {
+    const url = "https://www.who.int/sen?x=1&y=2#a";
+    const citations = { E1: { source: "who.int", text: "Sen dorosłych", url, date: "2026-05-04" }, E2: { source: "evil", text: "Zła", url: "javascript:alert(1)", date: null }, E3: { source: "a.org", text: "Niewskazana", url: "https://a.org", date: null } };
+    open([message("q", "user", "Ile spać?"), message("a", "assistant", "Od 7 godzin. [[E1]] Tak. [[E1]] Nie. [[E2]]", { details: details({ citations, unverified: ["5"] }) })]);
+    const thread = screen.getByRole("region", { name: "Wiadomości" });
+    const links = within(thread).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual(["who.int", "who.int", "Sen dorosłych"]);
+    for (const a of links) {
+      expect(a.getAttribute("href")).toBe(url);
+      expect(a).toHaveAttribute("target", "_blank");
+      expect(a.getAttribute("rel")!.split(" ").sort()).toEqual(["nofollow", "noopener", "noreferrer"]);
+    }
+    expect(within(thread).getByRole("region", { name: "Źródła" })).toHaveTextContent("Sen dorosłych · who.int · 4.05.2026");
+    expect(thread).toHaveTextContent("Tej liczby nie ma w Twoich danych ani we wskazanym źródle: 5.");
+    await user.click(screen.getAllByRole("button", { name: "Kopiuj" }).at(-1)!);
+    expect(await navigator.clipboard.readText()).toBe(`Od 7 godzin. Tak. Nie.\n\nŹródła:\nSen dorosłych, ${url}`);
+  });
+
+  it("shows what was asked on the web also over a failed answer", async () => {
+    open([message("q", "user", "Ile spać?"), message("a", "assistant", "", { status: "error", details: details({ steps: [{ text: "Szukam: „ile snu”", seconds: 1 }] }) })]);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Sprawdzono 1 rzecz/ }));
+    expect(screen.getByText("Szukam: „ile snu”")).toBeInTheDocument();
+  });
+
+  it("pages that the text does not point to are named as only found", () => {
+    open([message("q", "user", "Ile spać?"), message("a", "assistant", "Różnie.", { details: details({ pages: [{ url: "https://a.org/x", title: "Sen", date: null }] }) })]);
+    const found = screen.getByRole("region", { name: "Znalezione strony" });
+    expect(found).toHaveTextContent("Asystent nie wskazał, co pochodzi z której strony.");
+    expect(within(found).getByRole("link", { name: "Sen" })).toHaveAttribute("href", "https://a.org/x");
   });
 
   it("tells and unfolds what was used", async () => {

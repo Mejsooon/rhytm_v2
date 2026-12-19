@@ -8,6 +8,8 @@ export type LiveStep = { id: string; text: string; now?: string; at: number; isC
 // The model thinks or writes: nothing else goes on at the same time, and nothing is checked. A test compares this with
 // the lines of the server.
 const ALONE = /^(?:Zastanawiam|Łączę|Układam|Przygotowuję)/;
+// It comes after the search, so it adds up, and it counts as checked
+const READS_PAGES = /^Czytam \d/;
 // Reads that start together come one right after another. Only the last of the lines that came is known to be going on,
 // the server does not say when the others end.
 const TOGETHER_MS = 150;
@@ -28,7 +30,7 @@ function totalSeconds(steps: Step[]): number {
   let total = 0;
   let together = 0;
   for (const { text, seconds } of steps) {
-    if (ALONE.test(text)) {
+    if (ALONE.test(text) || READS_PAGES.test(text)) {
       total += together + seconds;
       together = 0;
     } else together = Math.max(together, seconds);

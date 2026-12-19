@@ -4,12 +4,13 @@ import type { Hook } from "@/test-utils/memory-supabase";
 import type { AgentTools } from "./agent/tools";
 import type { AnswerPart, ModelUsage } from "./model";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), streamAnswer: vi.fn(), chooseRoute: vi.fn(), gapInput: {} as object, finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })), upgradeRequest: vi.fn() }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), streamAnswer: vi.fn(), chooseRoute: vi.fn(), searchWeb: vi.fn(), gapInput: {} as object, finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })), upgradeRequest: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("./model", () => ({ streamAnswer: mocks.streamAnswer, chooseRoute: mocks.chooseRoute }));
+vi.mock("./agent/search", () => ({ searchWeb: mocks.searchWeb }));
 vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, refundRequest: mocks.refundRequest, upgradeRequest: mocks.upgradeRequest }));
 vi.mock("./context/load-context", async (original) => ({
   ...(await original<object>()),
@@ -23,6 +24,7 @@ import { ALL_SOURCES } from "./eval/picks";
 import { MAX_OUTPUT_TOKENS } from "./instructions";
 import type { ChangeModule, SourceKey } from "./sources";
 import { writeAnswer, type AnswerEvent } from "./write-answer";
+import { MOCK_PAGES } from "./agent/mock-pages";
 
 const TALK = "c0000000-0000-4000-8000-000000000001";
 const ALL: (SourceKey & ChangeModule)[] = ["calendar", "sport", "habits", "projects"];
@@ -48,7 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
-type Asked = { instructions: string; messages: { content: string }[]; strong?: boolean; canChange: boolean; tools: AgentTools; beforeStep: () => Promise<void>; onUsage: (usage: ModelUsage) => void };
+type Asked = { instructions: string; messages: { content: string }[]; strong?: boolean; canChange: boolean; tools: AgentTools; beforeStep: () => Promise<void>; onUsage: (usage: ModelUsage) => void; extraUsd: () => number };
 type Say = string | ((asked: Asked) => unknown) | { operations: unknown[] } | { step: true };
 let seq = 0;
 // One question with what the model answers; a function runs in the middle of the stream
@@ -685,5 +687,145 @@ describe("the card for what is missing", () => {
     expect(stored!.details).not.toHaveProperty("change");
     expect(done).toMatchObject({ t: "done", message: { text: "Dwie noce są bez wpisu." } });
     expect(done.change).toBeUndefined();
+  });
+});
+
+describe("the web", () => {
+  const options = { toolCallId: "1", messages: [], context: {} };
+  const outputs: string[] = [];
+  const search = (query = "ile snu potrzebuje dorosły") => async ({ tools }: Asked) => void outputs.push((await tools.search_web!.execute!({ query }, options)) as string);
+  const read = (module: SourceKey) => async ({ tools }: Asked) => void outputs.push((await tools.read_data.execute!({ module }, options)) as string);
+  const WEB_OFF = "Szukanie w internecie jest wyłączone w Ustawieniach, więc to wiedza ogólna, bez sprawdzenia w sieci.";
+  const route = (o: object = {}) => mocks.chooseRoute.mockResolvedValue({ sources: [], strong: false, web: true, usage: { model: "p", inputTokens: 300, outputTokens: 10 }, ...o });
+  const none = { sources: [] as SourceKey[] };
+  const asked = () => mocks.streamAnswer.mock.lastCall![0] as Asked;
+  const switchWeb = (on: boolean) => void (db.tables.assistant_settings[0].web_search = on);
+
+  beforeEach(() => {
+    outputs.length = 0;
+    switchWeb(true);
+    db.tables.profiles[0].plan = "free";
+    db.tables.profiles[0].display_name = "Jan Kowalczyk";
+    Object.assign(db.client, { auth: { getUser: async () => ({ data: { user: { id: USER, email: "jkowalczyk@example.org" } }, error: null }) } });
+    mocks.searchWeb.mockReset().mockResolvedValue({ pages: MOCK_PAGES, usd: 0.002, usage: { model: "p", inputTokens: 40, outputTokens: 2 } });
+    route();
+  });
+
+  it("an answer with its sources: the app adds the links, the steps keep the query, the cost counts", async () => {
+    const { stored, done, shown } = await ask("Ile powinno się spać?", [search(), ({ extraUsd }) => expect(extraUsd()).toBe(0.002), { step: true }, "Od 7 do 9 godzin. [E1] Więcej na https://evil.example/x."], none);
+    expect(mocks.searchWeb).toHaveBeenCalledExactlyOnceWith("ile snu potrzebuje dorosły", undefined);
+    expect(shown).toBe("Od 7 do 9 godzin. [[E1]] Więcej na.");
+    const cited = { source: "example.org", text: MOCK_PAGES[0].title, url: MOCK_PAGES[0].url, date: "2026-05-04" };
+    expect(stored).toMatchObject({ text: shown, sources: [], details: { citations: { E1: cited }, unverified: [] } });
+    expect(stored!.details).not.toHaveProperty("pages");
+    expect(events).toContainEqual({ t: "cite", id: "E1", ...cited });
+    // Read back through the schema
+    expect(done.message.details!.citations.E1).toEqual(cited);
+    expect(done.message.details!.steps!.map((s) => s.text)).toEqual(["Zastanawiam się, czego potrzebuję", "Układam odpowiedź", "Szukam: „ile snu potrzebuje dorosły”", "Czytam 2 strony"]);
+    expect(mocks.finishRequest).toHaveBeenLastCalledWith("r", USER, "done", { model: "m", inputTokens: 341, outputTokens: 13 });
+  });
+
+  it("a page that nobody found gets no link, a number without its page is named, and unused pages are shown as such", async () => {
+    const { stored } = await ask("Ile powinno się spać?", [search(), { step: true }, "Od 7 do 9 godzin. [E7]"], none);
+    expect(stored).toMatchObject({ text: "Od 7 do 9 godzin.", details: { citations: {}, unverified: ["7", "9"], pages: MOCK_PAGES.map(({ url, title, date }) => ({ url, title, date })) } });
+  });
+
+  it("the search is there only with the switch on, and only for a question that needs it or for the stronger model", async () => {
+    const hasSearch = () => "search_web" in asked().tools;
+    await ask("Ile powinno się spać?", ["Tak."], none);
+    expect(hasSearch()).toBe(true);
+    expect(asked().instructions).toContain("search_web");
+    route({ web: false });
+    await ask("Co jutro?", ["Nic."], none);
+    expect(hasSearch()).toBe(false);
+    await ask("Co jutro?", ["Nic."], { ...none, deep: true });
+    expect(hasSearch()).toBe(true);
+    switchWeb(false);
+    for (const deep of [false, true]) {
+      route();
+      await ask("Ile powinno się spać?", ["Tak."], { ...none, deep });
+      expect(hasSearch()).toBe(false);
+      expect(asked().instructions).not.toContain("Narzędzie search_web");
+    }
+    // A consent to an older text
+    switchWeb(true);
+    db.tables.assistant_settings[0].consent_version = 1;
+    await ask("Ile powinno się spać?", ["Tak."], none);
+    expect(mocks.searchWeb).not.toHaveBeenCalled();
+  });
+
+  it("with the switch off the answer comes from general knowledge, says so once and links to the settings", async () => {
+    switchWeb(false);
+    db.tables.profiles[0].plan = "pro";
+    const { stored, shown } = await ask("Ile powinno się spać?", ["Ogólnie zaleca się 7–9 godzin."], none);
+    expect([stored!.text, shown]).toEqual(Array(2).fill(`Ogólnie zaleca się 7–9 godzin.\n\n${WEB_OFF}`));
+    expect(stored!.details).toMatchObject({ link: { href: "/ustawienia/asystent" } });
+    // No stronger answer is spent on a search that cannot be made
+    expect(mocks.upgradeRequest).not.toHaveBeenCalled();
+    route({ web: false });
+    expect((await ask("Co jutro?", ["Nic."], none)).stored!.text).toBe("Nic.");
+  });
+
+  it("a question for the web takes a stronger answer, and without one left the ordinary model searches", async () => {
+    db.tables.profiles[0].plan = "pro";
+    mocks.upgradeRequest.mockResolvedValueOnce({ used: 1, max: 30 });
+    await ask("Ile powinno się spać?", ["Tak."], none);
+    expect(asked().strong).toBe(true);
+    mocks.upgradeRequest.mockResolvedValueOnce("none");
+    await ask("Ile powinno się spać?", [search(), "Tak."], none);
+    expect(asked().strong).toBe(false);
+    expect(mocks.searchWeb).toHaveBeenCalledOnce();
+  });
+
+  it("switched off while the answer is made: nothing leaves", async () => {
+    const { stored } = await ask("Ile powinno się spać?", [() => switchWeb(false), search(), "Nie wiem."], none);
+    expect(mocks.searchWeb).not.toHaveBeenCalled();
+    expect(outputs[0]).toContain("wyłączone");
+    expect(stored!.text).toContain(WEB_OFF);
+  });
+
+  it("names of the whole account and of the person never leave, and neither does what earlier answers said", async () => {
+    await ask("Ile śpię?", ["Średnio 412 minut."], none);
+    mocks.gapInput = {};
+    for (const query of ["fryzjer fanaberii", "umowa wzór", "Kowalczyk sen", "sen 412 minut"]) await ask("Ile powinno się spać?", [search(query), "Tak."], none);
+    expect(mocks.searchWeb).not.toHaveBeenCalled();
+    expect(outputs).toHaveLength(4);
+    before = ({ table }) => (table === "habits" ? "57014" : undefined);
+    await ask("Ile powinno się spać?", [search(), "Tak."], none);
+    expect(mocks.searchWeb).not.toHaveBeenCalled();
+  });
+
+  it("the queries of an answer that failed or was stopped are stored and shown too", async () => {
+    const line = "Szukam: „ile snu potrzebuje dorosły”";
+    const failed = await ask("Ile powinno się spać?", [search(), () => { throw new Error("x"); }], none);
+    expect(failed.stored).toMatchObject({ status: "error", text: "" });
+    const stop = () => Object.assign(db.tables.assistant_messages.at(-1)!, { status: "stopped" });
+    const stopped = await ask("Ile powinno się spać?", [search(), stop, "Tak."], none);
+    expect(stopped.stored).toMatchObject({ status: "stopped", text: "" });
+    for (const { stored, done } of [failed, stopped]) {
+      expect(JSON.stringify(stored!.details)).toContain(line);
+      expect(JSON.stringify((done as unknown as { steps: object[] }).steps)).toContain(line);
+    }
+    // Nothing left, nothing to show
+    expect((await ask("Ile powinno się spać?", [() => { throw new Error("x"); }], none)).stored!.details).toEqual({});
+  });
+
+  it("after a search nothing private is opened, and reading first stays possible", async () => {
+    route({ sources: ["calendar"] });
+    const allowed: SourceKey[] = [...ALL, "sleep"];
+    const { stored } = await ask("Czy dobrze śpię?", [read("sleep"), search(), read("habits"), read("projects"), "Tak."], { ...none, allowed });
+    expect(outputs[0]).toContain("[N1]");
+    expect(outputs[2]).toContain("nie da się już czytać prywatnych");
+    expect(stored!.sources).toEqual(["calendar", "sleep", "projects"]);
+  });
+
+  it("a page can cause no change: a plain request becomes a proposal, and the card for what is missing stays", async () => {
+    const id = await idOf("Fryzjer");
+    const { done, stored } = await ask("Przesuń fryzjera na 18 i sprawdź, ile spać", [search(), { step: true }, "Śpi się 7–9 godzin. [E1]", { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+    expect(done.change).toMatchObject({ state: "open" });
+    expect(stored!.text).toMatch(/^Śpi się 7–9 godzin\. \[\[E1\]\]\n\n.*to tylko propozycja\..*Nic się jeszcze nie zmieniło\.$/);
+    expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+    mocks.gapInput = { projects: await loadProjects(db.client as never, USER) };
+    expect((await ask("Co mówią badania o odkładaniu?", [search("badania o prokrastynacji"), { step: true }, "Jedno zadanie nie ma terminu. [U1]"])).done.change).toMatchObject({ card: { type: "fill" }, state: "open" });
   });
 });

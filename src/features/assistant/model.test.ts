@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { streamText, generateText, doStream, doGenerate } = vi.hoisted(() => ({ streamText: vi.fn(), generateText: vi.fn(), doStream: vi.fn(), doGenerate: vi.fn() }));
 vi.mock("ai", async (original) => ({ ...(await original<object>()), streamText, generateText }));
 
+import { writingLine } from "./agent/steps";
 import { agentTools } from "./agent/tools";
 import { buildMessages } from "./instructions";
 import { chooseRoute, streamAnswer, type AnswerPart } from "./model";
@@ -105,7 +106,7 @@ it("the mock names the change that the question describes", async () => {
 
 describe("the loop", () => {
   const read = vi.fn();
-  const tools = () => agentTools({ reader: { read, computed: [], use: () => {}, take: (text) => text }, steps: { say: () => () => {} }, talk: [], isKnown: () => true, readFood: async () => null });
+  const tools = () => agentTools({ reader: { read, computed: [], use: () => {}, take: (text) => text, useWeb: () => null, addPages: () => [] }, steps: { say: () => () => {} }, talk: [], isKnown: () => true, readFood: async () => null });
   const readCall = (module = "sleep", toolCallId = "1") => ({ type: "tool-call", toolCallId, toolName: "read_data", input: JSON.stringify({ module }) });
   const say = (text: string) => [{ type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: text }, { type: "text-end", id: "1" }, finish("stop")];
   beforeEach(() => void read.mockReset().mockResolvedValue("[N1] średnio 7 h"));
@@ -179,6 +180,15 @@ describe("the loop", () => {
     expect(sentTo(1)).not.toContain(LIMIT);
   });
 
+  it("what a search has cost counts into the money for one question", async () => {
+    let paid = 0;
+    read.mockImplementation(async () => ((paid = 0.16), "x"));
+    reply(readCall(), cost(1_000, 100));
+    reply(...say("Tak."));
+    await collect({ ...ask(), strong: true, tools: tools(), extraUsd: () => paid });
+    expect(sentTo(1)).toContain(LIMIT);
+  });
+
   it("guesses the next step before it starts, and leaves it no more than what is left", async () => {
     read.mockResolvedValueOnce("a".repeat(100_000));
     reply(readCall(), cost(20_000, 100));
@@ -247,9 +257,21 @@ describe("the loop", () => {
 
   it("names the day of a long plan that is being written", async () => {
     const delta = (text: string) => ({ type: "tool-input-delta", id: "1", delta: text });
-    reply({ type: "tool-input-start", id: "1", toolName: "check_meal_plan" }, delta('{"days":[{"da'), delta('te":"2026-11-18","meals":['), delta(']},{"date":"2026-11-19"'), { type: "tool-input-end", id: "1" }, finish("stop"));
+    reply({ type: "tool-input-start", id: "1", toolName: "check_meal_plan" }, delta('{"dayCount":2,"days":[{"da'), delta('te":"2026-11-18","meals":['), delta(']},{"date":"2026-11-19"'), { type: "tool-input-end", id: "1" }, finish("stop"));
     const writing = (await collect({ ...ask(), tools: tools() })).filter((p) => p.type === "writing");
-    expect(writing.map((p) => p.input)).toEqual(["", '"date":"2026-11-18"', '"date":"2026-11-19"']);
+    expect(writing.map((p) => writingLine("check_meal_plan", p.input))).toEqual(["Układam posiłki", "Układam posiłki: śr. 18.11, 1 z 2", "Układam posiłki: czw. 19.11, 2 z 2"]);
+  });
+
+  it("the mock searches with the real tool, and only a question that asks for it is one for the web", async () => {
+    vi.stubEnv("ASSISTANT_MOCK", "1");
+    const search = vi.fn(async () => ({ pages: [], usd: 0, usage: null }));
+    const web = { names: async () => ({ person: [], projects: [], plan: [], topics: [] }), isAllowed: async () => true, search, onFound: () => {} };
+    const page = { id: "E1", url: "https://example.org/x", title: "Sen", date: null, text: "x" };
+    const own = agentTools({ reader: { read, computed: [], use: () => {}, take: (text) => text, useWeb: () => null, addPages: () => [page] }, steps: { say: () => () => {} }, talk: [], isKnown: () => true, readFood: async () => null, web });
+    const parts = await collect({ ...ask("Ile spać? [szukaj ile snu]"), tools: own });
+    expect(search).toHaveBeenCalledExactlyOnceWith("ile snu", undefined);
+    expect(parts.map((p) => (p.type === "text" ? p.text : "")).join("")).toContain("[E1]");
+    expect(await chooseRoute({ question: "Ile? [szukaj ile snu]", previousQuestion: null, previousSources: [], max: 4, deep: false })).toMatchObject({ web: true });
   });
 
   it("the mock reads with the real tool", async () => {

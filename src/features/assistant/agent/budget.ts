@@ -6,6 +6,8 @@ export const PRICES: Record<string, { in: number; out: number }> = {
   "anthropic/claude-haiku-5.5": { in: 0.11, out: 0.55 },
   "anthropic/claude-sonnet-5.5": { in: 2.2, out: 11 },
 };
+// What a search counts when its request failed: a little more than one in the trial, with the fee of the paid time
+export const FAILED_USD = 0.006;
 // Of the input price: what comes from the prompt cache, and what is written to it
 const CACHE_READ = 0.1;
 const CACHE_WRITE = 1.25;

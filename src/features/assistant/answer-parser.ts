@@ -1,8 +1,10 @@
 import type { Fact, SourceContext } from "./context/facts";
 import { SOURCES } from "./sources";
+import { siteName, type WebSource } from "./web-source";
 
 // source: the short name shown in the citation
-export type Citation = { source: string; text: string };
+// url, date: of a page from the web; source is then its site and text its title
+export type Citation = { source: string; text: string; url?: string; date?: string | null };
 // gaps: the cited facts about what is missing, the first one first. They get no marker in the text.
 export type ParsedAnswer = { text: string; citations: Record<string, Citation>; suggestions: string[]; gaps: string[] };
 
@@ -33,12 +35,14 @@ const suggestionText = (line: string) => line.replace(/\*{2,}/g, "").replace(sug
 // The facts are looked up at the moment they are cited, so the lists may grow while the answer comes.
 // Feed it with the streamed answer: push returns the text to add on the screen, with citations as [[K3]]. The text
 // from end() starts with all that push returned and can be longer by a last star.
-export function createAnswerParser(contexts: SourceContext[], links: Fact[], gapFacts: Fact[] = []) {
+export function createAnswerParser(contexts: SourceContext[], links: Fact[], gapFacts: Fact[] = [], pages: readonly (WebSource & { id: string })[] = []) {
   const citation = (id: string): Citation | null => {
     for (const { source, facts } of contexts) {
       const fact = facts.find((f) => f.id === id);
       if (fact) return { source: SOURCES[source].short, text: fact.text };
     }
+    const page = pages.find((p) => p.id === id);
+    if (page) return { source: siteName(page.url), text: page.title, url: page.url, date: page.date };
     const link = links.find((f) => f.id === id);
     return link ? { source: "Zestawienie", text: link.text } : null;
   };
@@ -158,7 +162,7 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[], gap
             at -= word.length - found.index;
             break;
           }
-          // The model has no pages to point to, so an address is made up. What closes the sentence stays.
+          // The app writes the sources, so an address in the text is made up or comes from a page. What closes the sentence stays.
           const end = /[.,;:!?)…”|]*$/.exec(word)![0].replace(found[0].startsWith("(") ? ")" : "", "");
           if (end) {
             space = false;

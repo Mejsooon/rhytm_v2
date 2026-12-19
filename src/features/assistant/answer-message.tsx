@@ -6,7 +6,7 @@ import { Check, Copy, Layers, RotateCw, ThumbsDown, ThumbsUp } from "lucide-reac
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
-import { AnswerBody } from "./answer-body";
+import { AnswerBody, AnswerSources } from "./answer-body";
 import { AnswerSteps, LiveSteps } from "./answer-steps";
 import { CARD_LINK, ChangeCard, textOver } from "./change-card";
 import type { ChangeView } from "./changes/change-store";
@@ -14,6 +14,7 @@ import type { ChatClock } from "./conversation-groups";
 import { plainAnswer } from "./plain-answer";
 import { repeatsChange } from "./repeats-change";
 import type { AssistantChat, ChatMessage } from "./use-assistant-chat";
+import { citedPages } from "./web-source";
 
 // Inside a .group/message
 export const ACTIONS = "flex gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100";
@@ -68,6 +69,8 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
   const text = textOver(message.text, change);
   const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
   const unverified = details?.unverified ?? [];
+  const cited = citedPages(text, details?.citations ?? {});
+  const pages = cited.length > 0 ? cited : (details?.pages ?? []);
   const finished = message.status === "done";
   const isWorking = !finished && !message.text;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -102,9 +105,10 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
       {!finished && !isWorking && <div aria-hidden="true" className="h-7" />}
       {finished && (
         <>
+          {pages.length > 0 && <AnswerSources pages={pages} cited={cited.length > 0} />}
           {unverified.length > 0 && (
             <p className="m-0 text-[12.5px] leading-[18px] text-muted-foreground">
-              {`${unverified.length === 1 ? "Tej liczby" : "Tych liczb"} nie ma w Twoich danych: ${unverified.join(", ")}.`}
+              {`${unverified.length === 1 ? "Tej liczby" : "Tych liczb"} nie ma w Twoich danych${pages.length > 0 ? " ani we wskazanym źródle" : ""}: ${unverified.join(", ")}.`}
             </p>
           )}
           {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} />}
@@ -114,7 +118,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
             </Link>
           )}
           <div className={cn(ACTIONS, "-ml-1.5", isLast && !picked ? "opacity-100" : "absolute top-full left-0 mt-0.5")}>
-            <CopyAction text={plainAnswer(text)} say={chat.say} />
+            <CopyAction text={[plainAnswer(text), ...(pages.length > 0 ? [`${cited.length > 0 ? "Źródła" : "Znalezione strony"}:\n${pages.map((p) => `${p.title}, ${p.url}`).join("\n")}`] : [])].join("\n\n")} say={chat.say} />
             <IconAction label="Dobra odpowiedź" aria-pressed={rating === "up"} onClick={() => void chat.rate(id, rating === "up" ? null : "up")}>
               <ThumbsUp size={14} aria-hidden="true" />
             </IconAction>

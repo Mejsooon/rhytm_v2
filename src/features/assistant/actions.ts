@@ -99,7 +99,7 @@ export async function deleteAllConversations(): Promise<ActionResult> {
   return finish(await supabase.from("assistant_conversations").delete().eq("user_id", userId), DELETE_ERROR);
 }
 
-type Decision = "same" | "changed" | { consent_version?: number; read_modules?: ReadModule[]; change_modules: ChangeModule[] };
+type Decision = "same" | "changed" | { consent_version?: number; read_modules?: ReadModule[]; change_modules?: ChangeModule[]; web_search?: boolean };
 
 // decide gets the stored consent and says what to write. A second look only after somebody else has written in between.
 async function writeConsent(decide: (access: Access) => Decision): Promise<ActionResult> {
@@ -134,10 +134,10 @@ const sameList = (a: readonly string[] | null, b: readonly string[] | null) => (
 // An empty list is a consent to talk without any data. before: what the screen showed, null = no consent, and then it
 // also told where the data goes. The write happens only when that is still true, so a window opened earlier can neither
 // bring back a withdrawn consent nor switch a module on again. allowChanges: only with a new consent, the chosen modules
-// may also be changed; later saveChangeModules decides.
-export async function saveConsent(readModules: ReadModule[], before: ReadModule[] | null, allowChanges = false): Promise<ActionResult> {
-  const [parsed, parsedBefore, parsedChanges] = [modulesSchema.safeParse(readModules), modulesSchema.nullable().safeParse(before), z.boolean().safeParse(allowChanges)];
-  if (!parsed.success || !parsedBefore.success || !parsedChanges.success) return { ok: false, message: SAVE_ERROR };
+// may also be changed; later saveChangeModules decides. allowWeb: the same for the search, and later saveWebSearch.
+export async function saveConsent(readModules: ReadModule[], before: ReadModule[] | null, allowChanges = false, allowWeb = false): Promise<ActionResult> {
+  const [parsed, parsedBefore, parsedAllowed] = [modulesSchema.safeParse(readModules), modulesSchema.nullable().safeParse(before), z.tuple([z.boolean(), z.boolean()]).safeParse([allowChanges, allowWeb])];
+  if (!parsed.success || !parsedBefore.success || !parsedAllowed.success) return { ok: false, message: SAVE_ERROR };
 
   return writeConsent((access) => {
     // Modules that are not on the account are on no screen
@@ -146,10 +146,12 @@ export async function saveConsent(readModules: ReadModule[], before: ReadModule[
     const next = visible(parsed.data)!;
     const current = hasConsent(access) ? visible(access.readModules) : null;
     const changeable = changeableModules(next);
-    const changes = parsedBefore.data === null ? (parsedChanges.data ? changeable : []) : access.changeModules.filter((key) => changeable.includes(key));
-    if (sameList(current, next) && sameList(access.changeModules, changes)) return "same";
+    const isNew = parsedBefore.data === null;
+    const changes = isNew ? (parsedAllowed.data[0] ? changeable : []) : access.changeModules.filter((key) => changeable.includes(key));
+    const web = isNew ? parsedAllowed.data[1] : access.webSearch;
+    if (sameList(current, next) && sameList(access.changeModules, changes) && access.webSearch === web) return "same";
     if (!sameList(current, visible(parsedBefore.data))) return "changed";
-    return { consent_version: CONSENT_VERSION, read_modules: next, change_modules: changes };
+    return { consent_version: CONSENT_VERSION, read_modules: next, change_modules: changes, web_search: web };
   });
 }
 
@@ -169,7 +171,18 @@ export async function saveChangeModules(changeModules: ChangeModule[], before: C
   });
 }
 
+// before: what the screen showed, so a window opened earlier does not switch the search on again. Only with a consent.
+export async function saveWebSearch(on: boolean, before: boolean): Promise<ActionResult> {
+  const parsed = z.tuple([z.boolean(), z.boolean()]).safeParse([on, before]);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  return writeConsent((access) => {
+    if (!hasConsent(access)) return "changed";
+    if (access.webSearch === on) return "same";
+    return access.webSearch === before ? { web_search: on } : "changed";
+  });
+}
+
 export async function withdrawConsent(): Promise<ActionResult> {
   const { supabase, userId } = await session();
-  return finish(await supabase.from("assistant_settings").update({ consented_at: null, read_modules: [], change_modules: [] }).eq("user_id", userId), SAVE_ERROR);
+  return finish(await supabase.from("assistant_settings").update({ consented_at: null, read_modules: [], change_modules: [], web_search: false }).eq("user_id", userId), SAVE_ERROR);
 }

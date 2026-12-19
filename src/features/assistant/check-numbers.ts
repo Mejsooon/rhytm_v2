@@ -54,16 +54,39 @@ const MARKERS_AFTER = /(?<=[.!?…][*”"»)]*)\s*((?:\[\[[^[\]]*\]\]\s*)+)/g;
 // "1." at the start of a line of a list
 const LIST_NUMBER = /^ *\d+[.)] /gm;
 
-const aboutPerson = (answer: string) => answer.replace(MARKERS_AFTER, " $1\n").split(SENTENCE_END).filter((sentence) => !GENERAL.test(sentence) || PERSONAL.test(sentence) || sentence.includes("[[")).join("\n");
+const sentencesOf = (answer: string) => answer.replace(MARKERS_AFTER, " $1\n").split(SENTENCE_END).filter((sentence) => !GENERAL.test(sentence) || PERSONAL.test(sentence) || sentence.includes("[["));
+
+const ENGLISH_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
+const monthOf = (name: string) => ENGLISH_MONTHS.split("|").findIndex((m) => m.toLowerCase() === name.toLowerCase()) + 1;
+// Pages write 1.6 g, 2,000 kcal, 2026-05-04 and May 4, 2026, and the answer writes all of it in Polish
+function webKeys(text: string): string[] {
+  const dated = text
+    .replace(/(\d{4})-(\d\d)-(\d\d)/g, "$3.$2.$1")
+    .replace(new RegExp(`(${ENGLISH_MONTHS}) (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})`, "gi"), (_, month: string, day: string, year: string) => `${day}.${monthOf(month)}.${year}`)
+    .replace(new RegExp(`(\\d{1,2}) (${ENGLISH_MONTHS}) (\\d{4})`, "gi"), (_, day: string, month: string, year: string) => `${day}.${monthOf(month)}.${year}`);
+  return [dated, dated.replace(/(\d),(?=\d{3}(?!\d))/g, "$1"), dated.replace(/(\d)\.(?=\d)/g, "$1,")].flatMap(keysIn);
+}
+
+// pages: what was found on the web. counted: results made with a number from there
+type FromWeb = { pages: readonly { id: string; text: string; title: string; date: string | null }[]; counted: readonly string[] };
+const pagesIn = (text: string) => [...text.matchAll(/\[\[(E\d+)\]\]/g)].map(([, id]) => id);
 
 // The numbers of the answer that the model could not have read anywhere. texts: the header of the data and what the
-// user wrote.
-export function unverifiedNumbers(answer: string, facts: Fact[], texts: string[]): string[] {
+// user wrote. A number from the web is known only in a sentence that points to a page with that number.
+export function unverifiedNumbers(answer: string, facts: Fact[], texts: string[], { pages, counted }: FromWeb = { pages: [], counted: [] }): string[] {
   const known = new Set([...facts.map((f) => f.text), ...texts].flatMap(keysIn));
+  const ofPage = new Map(pages.map((p) => [p.id, new Set(webKeys(`${p.title} ${p.date ?? ""} ${p.text}`))]));
+  const ofCounted = new Set(counted.flatMap(keysIn));
   const found = new Map<string, string>();
-  for (const number of numbersIn(aboutPerson(answer.replace(LIST_NUMBER, "")).replace(/\[\[[^[\]]*\]\]/g, "|").replace(EMERGENCY, "|"))) {
-    const key = keyOf(number);
-    if (!known.has(key) && !found.has(key)) found.set(key, number);
-  }
+  const sentences = sentencesOf(answer.replace(LIST_NUMBER, ""));
+  const isRow = (sentence: string) => sentence.trimStart().startsWith("|");
+  sentences.forEach((sentence, i) => {
+    // The sources of a table stand in the sentence under it
+    const cited = [...pagesIn(sentence), ...(isRow(sentence) ? pagesIn(sentences.slice(i).find((s) => !isRow(s)) ?? "") : [])].flatMap((id) => ofPage.get(id) ?? []);
+    for (const number of numbersIn(sentence.replace(/\[\[[^[\]]*\]\]/g, "|").replace(EMERGENCY, "|"))) {
+      const key = keyOf(number);
+      if (!known.has(key) && !cited.some((page) => page.has(key)) && !(cited.length > 0 && ofCounted.has(key)) && !found.has(key)) found.set(key, number);
+    }
+  });
   return [...found.values()].slice(0, MAX_NUMBERS);
 }

@@ -358,19 +358,20 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     } else if (event.t === "error") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
-      const { code, refunded } = event;
+      const { code, refunded, steps } = event;
       if (refunded) {
         const { kind } = current;
         set({ usage: { ...state.usage, [kind]: Math.max(0, state.usage[kind] - 1) } });
       }
-      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: null, steps: undefined, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
+      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: steps ? { ...NO_DETAILS, steps } : null, steps: undefined, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
     } else if (!current.stopped) {
       patchMessage(key, messageId, (m) => {
         if (event.t === "step") return { ...m, steps: addStep(m.steps ?? [], event) };
         if (event.t === "replace") return { ...m, text: event.text };
         if (event.t === "delta") return { ...m, text: m.text + event.text, steps: endSteps(m.steps ?? []) };
         const details = m.details ?? NO_DETAILS;
-        return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source: event.source, text: event.text } } } };
+        const { source, text, url, date } = event;
+        return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source, text, ...(url && { url, date }) } } } };
       });
     }
   }

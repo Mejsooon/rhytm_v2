@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countLine, FIRST_STEP, JOIN_STEP, planLine, readLine, WRITE_STEP, writingLine } from "./agent/steps";
+import { countLine, FIRST_STEP, JOIN_STEP, pagesLine, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
 import { SOURCES, type SourceKey } from "./sources";
 import { addStep, currentText, endSteps, secondsLabel, stepsLabel, type LiveStep } from "./step-lines";
 
@@ -37,6 +37,10 @@ describe("the folded row", () => {
     const label = (n: number) => stepsLabel((Object.keys(SOURCES) as SourceKey[]).slice(0, n).map((module) => ({ text: readLine({ module }) })));
     expect([1, 2, 4, 5].map(label)).toEqual(["Sprawdzono 1 rzecz", "Sprawdzono 2 rzeczy", "Sprawdzono 4 rzeczy", "Sprawdzono 5 rzeczy"]);
     expect(stepsLabel([{ text: FIRST_STEP, seconds: 1 }, ...reads, thought, reads[0], thought])).toBe("Sprawdzono 2 rzeczy · 7 s");
+  });
+
+  it("a search and reading its pages follow each other, so their times add up", () => {
+    expect(stepsLabel([{ text: searchLine("ile snu"), seconds: 2 }, { text: pagesLine(5), seconds: 4 }, thought])).toBe("Sprawdzono 2 rzeczy · 8 s");
   });
 
   it("never says that something was checked when nothing was", () => {

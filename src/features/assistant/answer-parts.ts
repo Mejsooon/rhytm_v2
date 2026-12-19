@@ -1,7 +1,9 @@
 import { isTableRule, tableCells } from "./plain-answer";
+import { isWebUrl } from "./web-source";
 
-type Citations = Record<string, { source: string; text: string }>;
-export type AnswerPart = string | { bold: string } | { source: string; facts: string[] };
+type Citations = Record<string, { source: string; text: string; url?: string }>;
+// url: a page from the web, already checked
+export type AnswerPart = string | { bold: string } | { source: string; facts: string[]; url?: string };
 export type AnswerBlock =
   | { type: "text"; parts: AnswerPart[] }
   // start: the number of the first item, null = a list with dots
@@ -36,8 +38,9 @@ function inline(text: string, citations: Citations, open: boolean): AnswerPart[]
       continue;
     }
     if (!Object.hasOwn(citations, id)) continue;
-    const { source, text: fact } = citations[id];
-    if (typeof last !== "object" || !("source" in last) || last.source !== source) parts.push({ source, facts: [fact] });
+    const { source, text: fact, url } = citations[id];
+    const page = url && isWebUrl(url) ? url : undefined;
+    if (typeof last !== "object" || !("source" in last) || last.source !== source || last.url !== page) parts.push({ source, facts: [fact], ...(page && { url: page }) });
     else if (!last.facts.includes(fact)) last.facts.push(fact);
   }
   return parts;

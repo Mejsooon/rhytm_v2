@@ -1,21 +1,35 @@
+import type { ComponentProps } from "react";
+import { ArrowUpRight } from "lucide-react";
+
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { answerBlocks, type AnswerPart } from "./answer-parts";
+import { siteName, webDate, type WebSource } from "./web-source";
 
 // A click must not close the tooltip
 const keepOpen = (e: { preventDefault: () => void }) => e.preventDefault();
 
-function Citation({ source, facts }: { source: string; facts: string[] }) {
+// The page learns nothing about the app, and search engines give it no credit
+export const WebLink = ({ url, ...props }: { url: string } & Omit<ComponentProps<"a">, "href" | "target" | "rel">) => <a {...props} href={url} target="_blank" rel="noopener noreferrer nofollow" />;
+
+const BADGE =
+  "mr-0.5 ml-1.5 inline-flex h-5 items-center rounded-[5px] border-0 bg-[#f0f0ee] px-1.5 align-[1px] text-[11.5px] leading-5 font-medium text-[#3f3f46] no-underline outline-none hover:bg-[#e7e7e4] focus-visible:bg-[#e7e7e4] focus-visible:shadow-focus";
+
+function Citation({ source, facts, url }: { source: string; facts: string[]; url?: string }) {
   return (
     <Tooltip>
-      <TooltipTrigger
-        type="button"
-        onPointerDown={keepOpen}
-        onClick={keepOpen}
-        className="mr-0.5 ml-1.5 inline-flex h-5 cursor-default items-center rounded-[5px] border-0 bg-[#f0f0ee] px-1.5 align-[1px] text-[11.5px] leading-5 font-medium text-[#3f3f46] outline-none hover:bg-[#e7e7e4] focus-visible:bg-[#e7e7e4] focus-visible:shadow-focus"
-      >
-        {source}
-      </TooltipTrigger>
+      {url ? (
+        <TooltipTrigger asChild>
+          <WebLink url={url} className={cn(BADGE, "gap-1")}>
+            {source}
+            <ArrowUpRight size={11} aria-hidden="true" />
+          </WebLink>
+        </TooltipTrigger>
+      ) : (
+        <TooltipTrigger type="button" onPointerDown={keepOpen} onClick={keepOpen} className={cn(BADGE, "cursor-default")}>
+          {source}
+        </TooltipTrigger>
+      )}
       <TooltipContent
         align="start"
         sideOffset={6}
@@ -113,5 +127,26 @@ export function AnswerBody({ text, citations, open }: { text: string; citations:
         );
       })}
     </div>
+  );
+}
+
+// Under the answer. cited: the text points to them; otherwise they are only what was found.
+export function AnswerSources({ pages, cited }: { pages: WebSource[]; cited: boolean }) {
+  const title = cited ? "Źródła" : "Znalezione strony";
+  return (
+    <section aria-label={title} className="flex flex-col gap-1 border-t border-border pt-2.5 text-[12.5px] leading-[18px]">
+      <b className="font-medium text-[#3f3f46]">{title}</b>
+      {!cited && <p className="m-0 text-muted-foreground">Asystent nie wskazał, co pochodzi z której strony. Warto to sprawdzić.</p>}
+      <ol className="m-0 flex list-none flex-col gap-1 p-0">
+        {pages.map(({ url, title, date }) => (
+          <li key={url} className="min-w-0 break-words text-muted-foreground">
+            <WebLink url={url} className="rounded-sm text-[#3f3f46] underline decoration-black/20 underline-offset-2 outline-none hover:decoration-current focus-visible:shadow-focus">
+              {title}
+            </WebLink>
+            {` · ${[siteName(url), ...(date ? [webDate(date)] : [])].join(" · ")}`}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

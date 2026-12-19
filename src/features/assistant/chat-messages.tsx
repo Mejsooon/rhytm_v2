@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ACTIONS, AnswerMessage, Bubble, CopyAction, IconAction } from "./answer-message";
+import { AnswerSteps } from "./answer-steps";
 import { dayTitle, localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
@@ -91,22 +92,25 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : problem ? (
-                  <div
-                    role="alert"
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg border py-2.5 pr-2.5 pl-3.5 text-[13px] leading-[19px]",
-                      message.status === "error" ? "border-[rgba(180,35,24,.2)] bg-[#fef6f5] text-[#7a271a]" : "border-border bg-[#fafaf9] text-[#52525b]",
-                    )}
-                  >
-                    <p className="m-0 flex-1">{problem}</p>
-                    {consented && (
-                      <Button type="button" variant="outline" size="sm" disabled={!canAsk} onClick={() => {
-                          chat.retry();
-                          focusField();
-                        }} className="text-[13.5px] text-foreground">
-                        Spróbuj ponownie
-                      </Button>
-                    )}
+                  <div className="flex flex-col gap-2">
+                    {message.details?.steps && <AnswerSteps message={message} clock={clock} />}
+                    <div
+                      role="alert"
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg border py-2.5 pr-2.5 pl-3.5 text-[13px] leading-[19px]",
+                        message.status === "error" ? "border-[rgba(180,35,24,.2)] bg-[#fef6f5] text-[#7a271a]" : "border-border bg-[#fafaf9] text-[#52525b]",
+                      )}
+                    >
+                      <p className="m-0 flex-1">{problem}</p>
+                      {consented && (
+                        <Button type="button" variant="outline" size="sm" disabled={!canAsk} onClick={() => {
+                            chat.retry();
+                            focusField();
+                          }} className="text-[13.5px] text-foreground">
+                          Spróbuj ponownie
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={

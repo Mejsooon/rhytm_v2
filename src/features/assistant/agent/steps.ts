@@ -1,6 +1,7 @@
 // What the person sees while the answer is being made. Every line comes from a real call; the model writes none of them.
 import { dm } from "@/features/projects/model";
 import { plPlural } from "@/features/sport/model";
+import { shortDay } from "@/features/sport/week-model";
 import { clean } from "../context/facts";
 import type { SourceKey } from "../sources";
 
@@ -28,12 +29,18 @@ export function readLine({ module, from, to, name }: { module: SourceKey; from?:
 export const countLine = (foods: number) => (foods > 0 ? `Liczę kalorie: ${plPlural(foods, "produkt", "produkty", "produktów")}` : "Liczę");
 export const planLine = (days: number) => `Sprawdzam jadłospis: ${plPlural(days, "dzień", "dni", "dni")}`;
 
+// The whole query, also after a reload: the person sees everything that left
+export const searchLine = (query: string) => `Szukam: „${query}”`;
+// While the model reads what was found
+export const pagesLine = (pages: number) => `Czytam ${plPlural(pages, "stronę", "strony", "stron")}`;
+
 // While the model is still writing the input of a tool. input: the JSON so far. null = the call will tell for itself
 export function writingLine(tool: string, input: string): string | null {
   if (tool === "change_plan") return CHANGE_STEP;
   if (tool !== "check_meal_plan") return null;
-  const date = [...input.matchAll(/"date"\s*:\s*"(\d{4}-\d\d-\d\d)"/g)].at(-1)?.[1];
-  return date ? `Układam posiłki na ${dm(date)}` : "Układam posiłki";
+  const dates = [...input.matchAll(/"date"\s*:\s*"(\d{4}-\d\d-\d\d)"/g)].map(([, date]) => date);
+  const all = Number(/"dayCount"\s*:\s*(\d+)/.exec(input)?.[1] ?? 0);
+  return dates.length > 0 ? `Układam posiłki: ${shortDay(dates.at(-1)!)}${all > 1 && all >= dates.length ? `, ${dates.length} z ${all}` : ""}` : "Układam posiłki";
 }
 
 export type Step = { text: string; seconds: number };
@@ -43,6 +50,8 @@ export type StepEvent = { t: "step"; id: string; text: string };
 const LONG_MS = 5000;
 // Of one answer, as stored with it
 const MAX_STEPS = 40;
+
+const stillText = (text: string) => `Nadal ${text[0].toLowerCase()}${text.slice(1)}`;
 
 // send: the same id with another text means that the line changes, not that a new one comes
 export function createSteps(send: (event: StepEvent) => void) {
@@ -57,19 +66,28 @@ export function createSteps(send: (event: StepEvent) => void) {
   };
   return {
     // A new line, which ends the one before unless that one ends by itself. later: what it says after a while.
-    // The result ends the line.
-    say(text: string, later = `Nadal ${text[0].toLowerCase()}${text.slice(1)}`): () => void {
+    // isKept: stored also above the limit of lines. The result ends the line.
+    say(text: string, later = stillText(text), isKept = false): () => void {
       clearTimeout(timer);
       const now = performance.now();
       const before = last();
       if (before?.text === text && before.end === null) return () => void (before.end ??= performance.now());
-      if (isClosed || steps.length >= MAX_STEPS) return () => {};
+      if (isClosed || (steps.length >= MAX_STEPS && !isKept)) return () => {};
       const step = { text, start: now, end: null as number | null };
       steps.push(step);
       const id = `s${steps.length}`;
       send({ t: "step", id, text });
       timer = setTimeout(() => send({ t: "step", id, text: later }), LONG_MS);
       return () => void (step.end ??= performance.now());
+    },
+    // The line that is going on says something new. Only its first text is stored.
+    change(text: string): void {
+      const step = last();
+      if (isClosed || !step || step.end !== null) return;
+      clearTimeout(timer);
+      const id = `s${steps.length}`;
+      send({ t: "step", id, text });
+      timer = setTimeout(() => send({ t: "step", id, text: stillText(text) }), LONG_MS);
     },
     // The text of the answer has begun, or nothing more comes
     pause,

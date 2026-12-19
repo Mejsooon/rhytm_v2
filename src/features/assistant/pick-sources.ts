@@ -105,7 +105,7 @@ export type PickInput = {
   askModel: (input: ChooseInput) => Promise<RouteAnswer>;
 };
 // strong: a plan, food or a comparison that the ordinary model does badly. web: it cannot be answered well without the
-// internet; nothing searches it yet.
+// internet, and then the stronger one answers too, but only when the settings allow a search.
 export type RouteAnswer = { sources: SourceKey[]; strong: boolean; web: boolean; usage: ModelUsage };
 // unavailable: the question needs it, but it may not be read. The pinned sources come first.
 export type Picked = { sources: SourceKey[]; unavailable: SourceKey[]; strong: boolean; web: boolean; usage: ModelUsage | null };
@@ -124,10 +124,10 @@ export async function pickSources({ question, pinned, allowed, deep, previous, a
   let usage: ModelUsage | null = null;
   // Without the choice of the model the cheaper one answers
   let strong = false;
+  let web = false;
   try {
     const answer = await askModel({ question, previousQuestion: previous?.question ?? null, previousSources: before, max, deep });
-    ({ usage } = answer);
-    strong = answer.strong || answer.web;
+    ({ usage, strong, web } = answer);
     chosen = answer.sources.filter((s) => ALL.includes(s));
   } catch {
     // Never the error itself: it can quote the question
@@ -142,5 +142,5 @@ export async function pickSources({ question, pinned, allowed, deep, previous, a
   const wanted = unique([...needed, ...modules]).filter((s) => !pins.includes(s));
   const added = wanted.filter(isAllowed).slice(0, Math.max(max - pins.length, MIN_PICKED));
   const sources = [...pins, ...added];
-  return { sources, unavailable: (sources.length > 0 ? needed : wanted).filter((s) => !isAllowed(s)), strong, web: false, usage };
+  return { sources, unavailable: (sources.length > 0 ? needed : wanted).filter((s) => !isAllowed(s)), strong, web, usage };
 }

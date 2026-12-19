@@ -5,7 +5,17 @@ import { addDays } from "@/features/calendar/view-range";
 import type { Operation } from "./changes/operations";
 import type { AgentTools } from "./agent/tools";
 import type { AnswerPart } from "./model";
+import type { RouteAnswer } from "./pick-sources";
 import { SOURCES, type SourceKey } from "./sources";
+
+export const isMock = () => process.env.ASSISTANT_MOCK === "1" && process.env.VERCEL_ENV !== "production";
+
+const SEARCH = /\[szukaj ([^\]]+)\]/;
+// Only "[szukaj …]" is a question for the web; of the others nothing is known, as after a failure
+export function mockRoute(question: string): RouteAnswer {
+  if (!SEARCH.test(question)) throw new Error("Mock chooses nothing");
+  return { sources: [], strong: false, web: true, usage: { model: "mock", inputTokens: 0, outputTokens: 0 } };
+}
 
 // What e2e can ask for: "przesuń <name> [na jutro] [na 18:00]", "usuń <name>", "odhacz <name>", and a question with
 // "lepiej" and the name of a thing ("Czy <name> lepiej zrobić o 18:00?"), which gives a proposal. The name has to be
@@ -24,7 +34,8 @@ function mockOperation(prompt: string, question: string): Operation | null {
 }
 
 // A question with "brak" or "bez terminu" names the first gap. "[doczytaj sport]" reads the summary of that source with the
-// real tool in a step of its own, and the answer cites its first fact too.
+// real tool in a step of its own, and the answer cites its first fact too. "[szukaj ile snu]" does the same with the search,
+// which finds the pages of mock-pages.ts.
 // The answer of ASSISTANT_MOCK=1: the same for the same question
 export async function* mockAnswer(messages: ModelMessage[], canChange: boolean, tools?: AgentTools): AsyncGenerator<AnswerPart> {
   const prompt = String(messages.at(-1)?.content);
@@ -39,6 +50,13 @@ export async function* mockAnswer(messages: ModelMessage[], canChange: boolean, 
     const output = (await tools.read_data.execute!({ module: module as SourceKey }, { toolCallId: "mock", messages: [], context: {} })) as string;
     yield { type: "step" };
     read.push(output.match(/^\[([A-Z]\d+)\]/m)?.[0] ?? output);
+  }
+  const query = SEARCH.exec(question)?.[1];
+  if (query && tools?.search_web) {
+    const output = (await tools.search_web.execute!({ query }, { toolCallId: "mock", messages: [], context: {} })) as string;
+    yield { type: "step" };
+    const found = [...output.matchAll(/^\[(E\d+)\]/gm)].map(([, page]) => `[${page}]`);
+    read.push(found.length > 0 ? `dorosłej osobie zaleca się 7–9 godzin snu. ${found.join(" ")} Więcej na https://made-up.example/x` : output);
   }
   const id = prompt.match(/\[([A-Z]\d+)\]/)?.[1];
   const off = /^Danych z tych źródeł nie ma: (.+)\.$/m.exec(prompt)?.[1];

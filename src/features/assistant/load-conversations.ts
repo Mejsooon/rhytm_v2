@@ -11,11 +11,17 @@ import type { Card } from "./changes/decide";
 import { ABANDONED_AFTER_MS } from "./limits";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
+import { isWebUrl } from "./web-source";
 
 type Db = SupabaseClient<Database>;
 
+const webUrl = z.string().refine(isWebUrl);
+const webDay = z.iso.date().nullish().catch(null);
 const detailsSchema = z.object({
-  citations: z.record(z.string(), z.object({ source: z.string(), text: z.string() })),
+  // url, date: of a page from the web
+  citations: z.record(z.string(), z.object({ source: z.string(), text: z.string(), url: webUrl.optional().catch(undefined), date: webDay })),
+  // Pages that were found, when the text points to none of them
+  pages: z.array(z.object({ url: webUrl, title: z.string(), date: webDay })).optional().catch(undefined),
   // What the answer was given this time: [source, for example "23 bloki"]
   counts: z.array(z.tuple([z.string() as z.ZodType<SourceKey>, z.string()])),
   suggestions: z.array(z.string()),
@@ -40,7 +46,7 @@ export type Message = {
   deep: boolean;
   // Also sources known only from earlier answers; to show what was used, take details.counts
   sources: SourceKey[];
-  // null for the user's messages and for answers without text
+  // null for the user's messages. An answer without text has only the steps, when it asked something on the web
   details: AnswerDetails | null;
   rating: "up" | "down" | null;
   createdAt: string;

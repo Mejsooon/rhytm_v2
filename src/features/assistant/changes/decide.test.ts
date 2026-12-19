@@ -13,6 +13,24 @@ const labels = (d: Decision) => (d.outcome === "choice" ? d.card.options.map((x)
 // Plain JSON that the database takes and the screen can show
 const isPlain = (value: unknown) => expect(JSON.parse(JSON.stringify(value))).toEqual(value);
 
+it("after a search every change is at most a proposal, also a plain request", () => {
+  const requests: [string, Partialed | Partialed[]][] = [
+    ["Przesuń fryzjera na 12", { kind: "move_block", targets: [id("Fryzjer")], start: "12:00" }],
+    ["Odhacz medytację", { kind: "check_habit", targets: [id("Medytacja")] }],
+    ["Dodaj blok nauka w sobotę o 16", { kind: "add_block", title: "Nauka", date: "2026-11-21", start: "16:00" }],
+    ["Odhacz medytację i telefon", [{ kind: "check_habit", targets: [id("Medytacja")] }, { kind: "check_habit", targets: [id("telefon")] }]],
+  ];
+  for (const [question, operations] of requests) {
+    expect(run(question, operations).outcome).toBe("done");
+    const after = run(question, operations, { hasUsedWeb: true });
+    expect(after).toMatchObject({ outcome: "proposal", requested: true });
+    expect(after.text).toContain("Nic się jeszcze nie zmieniło.");
+  }
+  // The question of the e2e test
+  expect(run("Przesuń Fryzjer na 12:00 [szukaj ile snu potrzebuje dorosły]", { kind: "move_block", targets: [id("Fryzjer")], start: "12:00" }, { hasUsedWeb: true }).outcome).toBe("proposal");
+  expect(run("Usuń fryzjera", { kind: "delete_block", targets: [id("Fryzjer")] }, { hasUsedWeb: true }).outcome).toBe("choice");
+});
+
 describe("decide: done", () => {
   it("moves the run from the mockup", () => {
     const d = run("Przesuń czwartkowy bieg na jutro na 7:30", { kind: "move_workout", targets: [id("Bieg")], date: "2026-11-18", start: "07:30" });
@@ -366,6 +384,20 @@ describe("decide: always a question", () => {
     const d = run("Przesuń całą serię nauki na 8", { kind: "move_block", targets: [idOf(p.targets, "Nauka", "2026-11-17")], start: "08:00", series: true }, p);
     expect(labels(d)).toEqual(["Całą serię", "Zostaw 18:00"]);
     expect(d).toMatchObject({ ops: [[{ date: "2026-11-18", scope: "following", after: { date: "2026-11-18", startMin: 480 } }], []] });
+  });
+
+  it("reads an hour that the model took for a day, and leaves out the day of the series that it only looked at", () => {
+    const asked = (operation: Partial<Operation>, question = "Przesuń jogę na 19 na stałe") => run(question, { kind: "move_block", targets: [id("Joga", "2026-11-18")], series: true, ...operation });
+    const right = asked({ start: "19:00" });
+    expect(right).toMatchObject({ outcome: "choice", card: { title: "O której „Joga”?" } });
+    // "Na 19" as 19.11, which the model really sent
+    expect(asked({ date: "2026-11-19" })).toEqual(right);
+    // The next day of the series
+    expect(asked({ start: "19:00", date: "2026-11-23" })).toEqual(right);
+    // Another day, or one that the message names
+    expect(asked({ start: "19:00", date: "2026-11-20" })).toMatchObject({ outcome: "refusal" });
+    expect(asked({ start: "19:00", date: "2026-11-23" }, "Przesuń jogę na poniedziałek na 19 na stałe")).toMatchObject({ outcome: "refusal" });
+    expect(asked({ date: "2026-11-21" })).toMatchObject({ outcome: "refusal" });
   });
 
   it("does not move a whole series to another day", () => {

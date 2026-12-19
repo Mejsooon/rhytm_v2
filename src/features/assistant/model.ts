@@ -7,7 +7,7 @@ import { BUDGET, canAffordAnswer, roomForTools, stepUsd, tokensOf } from "./agen
 import type { AgentTools } from "./agent/tools";
 import { operationsSchema } from "./changes/operations";
 import { MAX_OUTPUT_TOKENS } from "./instructions";
-import { mockAnswer } from "./mock-answer";
+import { isMock, mockAnswer, mockRoute } from "./mock-answer";
 import type { ChooseInput, RouteAnswer } from "./pick-sources";
 import { SOURCES, type SourceKey } from "./sources";
 
@@ -20,13 +20,12 @@ export const MAX_STEPS = 8;
 // Not toolChoice "none": the gateway gets it together with the tools, and what it makes of them for a provider that has
 // no such choice cannot be seen from here. So the tools stay, and from this moment they only say this.
 const LIMIT = "To był limit czytania i liczenia. Odpowiedz teraz z tego, co już jest.";
-const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, calculate ani check_meal_plan.)` };
+const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, search_web, calculate ani check_meal_plan.)` };
 // Of the descriptions and schemas of the tools
 const TOOL_TOKENS = 2500;
 const CHOOSE_TIMEOUT_MS = 3000;
 // When no provider meets all three conditions, the request fails instead of going elsewhere
 const GATEWAY = { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } as const;
-const isMock = () => process.env.ASSISTANT_MOCK === "1" && process.env.VERCEL_ENV !== "production";
 
 export type ModelUsage = { model: string; inputTokens: number | null; outputTokens: number | null };
 // operations: what the model pointed at, not checked yet, also when it does not fit the schema; decide() has to read it.
@@ -49,6 +48,8 @@ type ModelInput = {
   beforeStep?: () => Promise<void>;
   // After every step, of all the steps so far
   onUsage?: (usage: ModelUsage) => void;
+  // What the tools have paid for elsewhere so far, which is the search
+  extraUsd?: () => number;
   // Only the quality test asks for fewer
   maxSteps?: number;
   abortSignal?: AbortSignal;
@@ -61,7 +62,7 @@ const CHANGE_PLAN = tool({
 });
 
 // Throws on a provider error and on a timeout. The last part is "finish", and at most one "change" comes before it.
-export async function* streamAnswer({ instructions, messages, deep, strong = deep, canChange = false, tools, beforeStep, onUsage, maxSteps = MAX_STEPS, abortSignal }: ModelInput): AsyncGenerator<AnswerPart> {
+export async function* streamAnswer({ instructions, messages, deep, strong = deep, canChange = false, tools, beforeStep, onUsage, extraUsd = () => 0, maxSteps = MAX_STEPS, abortSignal }: ModelInput): AsyncGenerator<AnswerPart> {
   if (isMock()) {
     yield* mockAnswer(messages, canChange, tools);
     return;
@@ -88,7 +89,7 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
     ]),
   ) as unknown as AgentTools;
   const firstInput = TOOL_TOKENS + tokensOf(instructions.length + JSON.stringify(messages).length);
-  const usdOf = (steps: readonly { usage: LanguageModelUsage }[]) => steps.reduce((a, { usage }) => a + stepUsd(model, usage), 0);
+  const usdOf = (steps: readonly { usage: LanguageModelUsage }[]) => steps.reduce((a, { usage }) => a + stepUsd(model, usage), extraUsd());
   // The last step again with what it wrote and what the tools gave
   const inputAfter = (steps: readonly { usage: LanguageModelUsage }[]) => {
     const last = steps.at(-1)?.usage;
@@ -156,7 +157,10 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
       call.input += part.delta;
       // Once for every day of a long plan
       const day = [...call.input.slice(-200).matchAll(/"date"\s*:\s*"[\d-]{10}"/g)].at(-1)?.[0];
-      if (day && day !== call.day) yield { type: "writing", tool: call.tool, input: (call.day = day) };
+      if (day && day !== call.day) {
+        call.day = day;
+        yield { type: "writing", tool: call.tool, input: call.input };
+      }
     } else if (part.type === "tool-call" && part.toolName === "change_plan") {
       const changes = (part.input as { changes?: unknown } | null)?.changes;
       operations = [...(operations ?? []), ...(Array.isArray(changes) ? changes : [part.input])];
@@ -200,12 +204,12 @@ ZASADY
 STRONG I WEB
 - strong = true tylko wtedy, gdy trzeba coś ułożyć albo doradzić na dłużej: jadłospis, dieta, co zjeść, plan treningowy, plan na kilka dni lub tygodni, przygotowanie do egzaminu albo zawodów, porównanie co najmniej trzech źródeł naraz. Także wtedy, gdy web = true. Ciąg dalszy takiej rozmowy („bez ryb”, „nie mam alergii”) też jest strong.
 - strong = false przy zwykłym pytaniu o to, co jest albo było w danych, o jeden dzień, jedną liczbę albo jedną rzecz, przy prośbie o zmianę w planie (przesuń, dodaj, usuń, odhacz), przy rozmowie i przy sprawach zdrowia. Przy wątpliwości false.
-- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości.`;
+- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości, albo gdy ktoś wprost prosi o sprawdzenie w sieci. Przy objawach, bólu i innych sprawach zdrowia zawsze false.`;
 
 // Which way a question goes, with the sources it needs, also ones that may not be read: the caller keeps those only to say
 // so. Only the questions and names of sources leave, never any data. Throws on every failure, and then the caller has its own answer.
 export async function chooseRoute({ question, previousQuestion, previousSources, max, deep }: ChooseInput): Promise<RouteAnswer> {
-  if (isMock()) throw new Error("Mock chooses nothing");
+  if (isMock()) return mockRoute(question);
   const { output, totalUsage } = await generateText({
     model: MODELS.normal,
     instructions: CHOOSE(max, deep),

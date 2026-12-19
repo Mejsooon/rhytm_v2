@@ -57,13 +57,15 @@ export function readRequest(question: string, hasLastCard: boolean, today: IsoDa
 }
 
 // text: all that the model wrote. decision: null = it named no change. canUndo: the last change of the conversation.
-export function composeAnswer(text: string, decision: Decision | null, { isWish, isUndo }: { isWish: boolean; isUndo: boolean }, { canChange, canUndo }: { canChange: boolean; canUndo: boolean }): string {
+export function composeAnswer(text: string, decision: Decision | null, { isWish, isUndo }: { isWish: boolean; isUndo: boolean }, { canChange, canUndo, hasUsedWeb = false }: { canChange: boolean; canUndo: boolean; hasUsedWeb?: boolean }): string {
   if (isUndo && (!decision || decision.outcome === "refusal")) return canUndo ? UNDO_BUTTON : NOTHING_TO_UNDO;
   if (!decision) {
     if (!isWish || SAYS_NO.test(text)) return text;
     return text.includes("?") ? `${text}\n\n${NOT_YET}` : canChange ? UNCLEAR : NOT_HERE;
   }
   if (decision.outcome === "refusal" && !decision.requested) return [text, decision.text].filter(Boolean).join("\n\n");
+  // The person asked for a change and gets only a proposal, so the reason for that is said too
+  if (hasUsedWeb && decision.requested && decision.outcome === "proposal" && text) return `${text}\n\n${decision.text}`;
   // A proposal and a choice that nobody asked for keep the reason; the card says the rest
   return decision.requested && decision.outcome !== "proposal" ? decision.text : text || decision.text;
 }

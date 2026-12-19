@@ -13,7 +13,7 @@ export const MODULES: Record<ReadModule, { label: string; description: string; a
   money: { label: "Pieniądze", description: "Wydatki według kategorii i limity, bez numerów kont", account: "pieniadze" },
   learn: { label: "Nauka", description: "Kursy, książki, terminy egzaminów", account: "nauka" },
   travel: { label: "Podróże", description: "Wyjazdy i plan dni, bez rezerwacji i kwot", account: "podroze" },
-  food: { label: "Odżywianie", description: "Posiłki, kalorie i makro", account: "odzywianie" },
+  food: { label: "Odżywianie", description: "Posiłki, kalorie, makro i cel, przepisy i produkty", account: "odzywianie" },
 };
 
 export type ChangeModule = "calendar" | "sport" | "habits" | "projects";
@@ -30,7 +30,16 @@ export const CHANGES: Record<ChangeModule, string> = {
 export const changeableModules = (modules: readonly ReadModule[]) => (Object.keys(CHANGES) as ChangeModule[]).filter((key) => modules.includes(key));
 
 // Part of the consent: a change needs a new CONSENT_VERSION
-export const DATA_DESTINATION = "Pytanie i potrzebny do niego wycinek danych trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
+export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
+
+// What is new in the text since the version before, for people who have agreed to that one
+export const CONSENT_NEWS = "Nowe w zgodzie: szukanie w internecie, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
+
+// Part of the consent too
+export const WEB_SEARCH = {
+  label: "Szukaj w internecie",
+  description: "Do wyszukiwarki trafia tylko ogólne pytanie, bez Twoich danych. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.",
+};
 
 // What the account can let the assistant read
 export const offeredModules = (accountModules: readonly AccountModule[]) =>

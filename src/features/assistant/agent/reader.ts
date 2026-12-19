@@ -13,7 +13,8 @@ import { factLines, type Unavailable } from "../instructions";
 import { MODULES, SOURCES, type SourceKey } from "../sources";
 import { PRIVATE } from "../pick-sources";
 import { ROW_SOURCES, type RowSource } from "./rows";
-import { checkQuery } from "./search";
+import { checkQuery, type PrivateNames } from "./query";
+import type { WebPage } from "./search";
 
 type Loaded = { header: string; contexts: SourceContext[]; links: Fact[]; gapInput: Omit<GapInput, "question">; rows?: string[]; notes?: string[] };
 type Input = {
@@ -30,6 +31,12 @@ type Input = {
 };
 const isRowSource = (source: SourceKey): source is RowSource => (ROW_SOURCES as readonly SourceKey[]).includes(source);
 export type ReadInput = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?: string };
+
+// id: E1, E2…, next to the LETTERS of the sources
+export type ReadPage = WebPage & { id: string };
+export const MAX_SEARCHES = 3;
+// About the most that the pages of one search take
+const SEARCH_CHARS = 6000;
 
 // Of one answer, so that a model that keeps reading ends with an answer
 export const MAX_READS = 20;
@@ -52,14 +59,18 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
   const unavailable: Unavailable[] = [];
   // Results of calculations, which count as known numbers
   const computed: string[] = [];
+  // Counted with a number from the web, so a sentence with one of them needs a page as its source
+  const computedFromWeb: string[] = [];
+  const pages: ReadPage[] = [];
+  let searches = 0;
   let list: TargetList | null = null;
   let reads = 0;
   // Given to the model, with what is held for the reads on their way
   let chars = 0;
   const onTheirWay = new Set<Promise<unknown>>();
   let hasUsedWeb = false;
-  // After a search nothing private may be read: a page could have asked for it
-  const isClosed = (source: SourceKey) => closed.includes(source) || (hasUsedWeb && PRIVATE.includes(source));
+  // After a search nothing private may be opened: a page could have asked for it
+  const isClosed = (source: SourceKey) => closed.includes(source) || (hasUsedWeb && PRIVATE.includes(source) && !sources.includes(source));
 
   // The same text keeps its number. Returns only what is new or asked for again.
   const add = (facts: Fact[], letter: string, texts: string[]): Fact[] =>
@@ -122,7 +133,7 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
 
   return {
     // Live: the parser of the answer looks citations up here while the text comes
-    sources, contexts, links, gaps, unavailable, computed,
+    sources, contexts, links, gaps, unavailable, computed, computedFromWeb, pages,
     list: () => list,
 
     // What the question plainly needs, read before the model starts. The caller has checked that it may be read.
@@ -174,10 +185,11 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
     },
 
     // The output of another tool. results: its numbers, which count as known from now on
-    take(text: string, results: string[]): string {
+    take(text: string, results: string[], resultsFromWeb: string[] = []): string {
       if (chars + text.length > MAX_TOTAL_CHARS) return ENOUGH;
       chars += text.length;
       computed.push(...results);
+      computedFromWeb.push(...resultsFromWeb);
       return text;
     },
     // Something of it is in the answer, although it was not read as a module
@@ -186,13 +198,29 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
     },
     isClosed,
 
-    // Before a query leaves for the web, which nothing sends yet. null = it may; otherwise the reason for the model
-    useWeb(query: string, names: string[]): string | null {
-      const data = [...contexts.flatMap((c) => c.facts), ...links, ...gaps].map((f) => f.text).concat(computed, list?.lines ?? []).join("\n");
+    // Right before a query leaves for the web, without any await in between. null = it may; otherwise the reason for the
+    // model. talk: the conversation before this question, which repeats what earlier answers read
+    useWeb(query: string, names: PrivateNames, talk: readonly string[]): string | null {
+      if (searches >= MAX_SEARCHES) return `To były już ${MAX_SEARCHES} wyszukiwania. Odpowiedz z tego, co już jest.`;
+      if (chars + SEARCH_CHARS > MAX_TOTAL_CHARS) return ENOUGH;
+      const data = [...contexts.flatMap((c) => c.facts), ...links, ...gaps].map((f) => f.text).concat(computed, list?.lines ?? [], talk).join("\n");
       const reason = checkQuery(query, { names, data, question });
-      if (reason === null) hasUsedWeb = true;
-      return reason;
+      if (reason !== null) return reason;
+      hasUsedWeb = true;
+      searches++;
+      chars += SEARCH_CHARS;
+      return null;
     },
+    hasUsedWeb: () => hasUsedWeb,
+    // A page found twice keeps its number
+    addPages: (found: WebPage[]): ReadPage[] =>
+      found.map((page) => {
+        const known = pages.find((p) => p.url === page.url);
+        if (known) return known;
+        const added = { ...page, id: `E${pages.length + 1}` };
+        pages.push(added);
+        return added;
+      }),
 
     // For a change that names no existing thing: what is already in the plan then, also when the model did not look
     async prepareChange(operations: unknown[]): Promise<void> {
