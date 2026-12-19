@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { todayIso } from "@/components/controls/calendar-math";
+import { hasAssistant } from "@/features/assistant/load-chat";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import type { BlockRow, ExceptionRow } from "@/features/calendar/occurrences";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
@@ -74,9 +75,11 @@ export async function searchAll(q: string): Promise<SearchResult> {
   const matchesTravel = ["podroze", "wyjazdy"].some((name) => name.includes(foldText(query)));
   const matchesFood = ["odzywianie", "przepisy"].some((name) => name.includes(foldText(query)));
 
+  const matchesChat = "rozmowy".includes(foldText(query));
+
   const [
     profileResult, pagesResult, fieldsResult, blocksResult, habitsResult, sportResult, templatesResult, exercisesResult, booksResult, coursesResult, learnCount,
-    projectsResult, tasksResult, projectCount, recipesResult, recipeCount, tripsResult, pointsResult, bookingsResult,
+    projectsResult, tasksResult, projectCount, recipesResult, recipeCount, tripsResult, pointsResult, bookingsResult, showsChat,
   ] =
     await Promise.all([
       supabase
@@ -232,6 +235,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .or(`title.ilike.${quotedPattern},code.ilike.${quotedPattern}`)
         .order("created_at", { ascending: false })
         .limit(LIMIT),
+      matchesChat && hasAssistant(supabase, user.id).catch(() => false),
     ]);
 
   if (
@@ -326,6 +330,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
       meta: recipeCount > 0 ? plPlural(recipeCount, "przepis", "przepisy", "przepisów") : "moduł",
       href: "/odzywianie",
     });
+  if (showsChat) moduleItems.push({ title: "Rozmowy", meta: "asystent", href: "/rozmowy" });
   for (const p of pagesResult.data ?? []) {
     if (p.is_system) {
       if (p.template_key !== "subscriptions") moduleItems.push({ title: p.title, meta: "moduł", href: "/hasla" });

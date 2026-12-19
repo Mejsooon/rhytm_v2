@@ -1,0 +1,124 @@
+"use client";
+
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { MessageCircleQuestionMark, Settings } from "lucide-react";
+
+import { ModuleHeader } from "@/components/shell/module-header";
+import { Button } from "@/components/ui/button";
+import { hasConsent } from "./access";
+import { ChatComposer } from "./chat-composer";
+import { ChatMessages } from "./chat-messages";
+import { ConversationList } from "./conversation-list";
+import { FirstRun } from "./first-run";
+import type { ChatData } from "./load-chat";
+import type { Conversation } from "./load-conversations";
+import { ASSISTANT_SETTINGS_HREF, ASSISTANT_SETTINGS_READY } from "./settings-ready";
+import { allowedSources } from "./sources";
+import { useAssistantChat, type AssistantChat } from "./use-assistant-chat";
+
+const ReceiveContext = createContext<((conversation: Conversation) => void) | null>(null);
+
+// What /rozmowy/<id> renders. The chat itself is in the layout, so it stays mounted when a new conversation gets its
+// address in the middle of an answer.
+export function LoadedConversation({ conversation }: { conversation: Conversation }) {
+  const receive = useContext(ReceiveContext);
+  useLayoutEffect(() => receive?.(conversation), [receive, conversation]);
+  return null;
+}
+
+// In place of the messages
+function NoMessages({ chat }: { chat: AssistantChat }) {
+  if (chat.openId) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+        {chat.loadFailed ? (
+          <>
+            <p role="alert" className="m-0">
+              Nie udało się wczytać rozmowy.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={chat.reload}>
+              Spróbuj ponownie
+            </Button>
+          </>
+        ) : (
+          <p role="status" className="m-0">
+            Wczytuję rozmowę…
+          </p>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+      <span aria-hidden="true" className="mb-1 grid size-10 place-items-center rounded-[10px] border border-border bg-white text-[#3f3f46] shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+        <MessageCircleQuestionMark size={17} />
+      </span>
+      <h2 className="m-0 font-[family-name:var(--font-dm-sans)] text-base leading-6 font-medium">O czym chcesz pomyśleć?</h2>
+      <p className="m-0 max-w-[420px] text-sm leading-5 text-muted-foreground">Asystent widzi tylko dane, które dołożysz przez „@”. Najpierw dopyta, potem coś zauważy.</p>
+    </div>
+  );
+}
+
+export function ChatScreen({ data, children }: { data: ChatData; children: ReactNode }) {
+  const { access, clock } = data;
+  const chat = useAssistantChat(data);
+  const { openId, conversation } = chat;
+  const consented = hasConsent(access);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const [started, setStarted] = useState(false);
+  const title = conversation?.title ?? chat.entries.find((e) => e.id === openId)?.title ?? (openId ? "Rozmowa" : "Nowa rozmowa");
+
+  return (
+    <div className="flex h-dvh min-h-0 flex-col bg-white">
+      <ModuleHeader
+        title="Rozmowy"
+        webAction={
+          ASSISTANT_SETTINGS_READY && (
+            <Button asChild variant="outline">
+              <Link href={ASSISTANT_SETTINGS_HREF}>
+                <Settings aria-hidden="true" />
+                Ustawienia asystenta
+              </Link>
+            </Button>
+          )
+        }
+      />
+      <div className="grid min-h-0 flex-1 grid-cols-[272px_minmax(0,1fr)]">
+        <ConversationList
+          entries={chat.entries}
+          openId={openId}
+          clock={clock}
+          onOpen={chat.open}
+          onNew={() => {
+            chat.openNew();
+            fieldRef.current?.focus();
+          }}
+        />
+        <section aria-label={title} className="flex min-h-0 flex-col">
+          {!consented && !openId ? (
+            <FirstRun
+              accountModules={access.accountModules}
+              onStarted={(modules) => {
+                setStarted(true);
+                chat.openNew(allowedSources(modules, access.accountModules).slice(0, 2));
+              }}
+            />
+          ) : (
+            <>
+              {(openId || conversation) && (
+                <div className="flex min-h-14 items-center gap-2 border-b border-border py-2 pr-4 pl-7">
+                  <h2 className="m-0 min-w-0 flex-1 truncate font-[family-name:var(--font-dm-sans)] text-[15px] leading-[22px] font-semibold">{title}</h2>
+                </div>
+              )}
+              {conversation ? <ChatMessages chat={chat} /> : <NoMessages chat={chat} />}
+              {/* Without a consent old conversations can still be read */}
+              {consented && <ChatComposer chat={chat} fieldRef={fieldRef} autoFocus={started} />}
+            </>
+          )}
+        </section>
+      </div>
+      <ReceiveContext value={chat.receive}>{children}</ReceiveContext>
+    </div>
+  );
+}

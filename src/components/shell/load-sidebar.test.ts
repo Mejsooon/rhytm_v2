@@ -62,7 +62,14 @@ describe("loadSidebar", () => {
 
   it("new account: no counts and no pinned habits (zeros are hidden)", async () => {
     const result = await loadSidebar(fakeDb({}) as never, "u1", NOW);
-    expect(result).toEqual({ counts: {}, pinned: [], habits: [], today: "2026-12-03" });
+    expect(result).toEqual({ counts: {}, pinned: [], habits: [], today: "2026-12-03", assistant: false });
+  });
+
+  it("the assistant: only with the column set; an old database without it means no", async () => {
+    const load = (profile: Parameters<typeof fakeTable>[0]) => loadSidebar(fakeDb({ profiles: fakeTable(profile) }) as never, "u1", NOW);
+    expect((await load({ single: { assistant_enabled: true } })).assistant).toBe(true);
+    expect((await load({ single: { assistant_enabled: false } })).assistant).toBe(false);
+    expect((await load({ single: null, error: { code: "42703" } })).assistant).toBe(false);
   });
 
   it("today and the week use the profile time zone", async () => {

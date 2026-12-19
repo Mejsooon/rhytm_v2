@@ -37,7 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AccountPopover, type SidebarUser } from "./account-popover";
 import type { SidebarData } from "./load-sidebar";
-import { NAV_MODULES } from "./nav-items";
+import { CHAT_ITEM, NAV_MODULES } from "./nav-items";
 import { SECTIONS_COOKIE, SectionList, SectionToggle } from "./sidebar-section";
 
 const ITEM =
@@ -76,6 +76,7 @@ export function AppSidebar({
   today = new Date().toISOString().slice(0, 10) as IsoDate,
   closedSections = NO_CLOSED,
   modules = MODULE_KEYS,
+  assistant = false,
 }: {
   user: SidebarUser;
   pages?: PageSummary[];
@@ -88,6 +89,8 @@ export function AppSidebar({
   // Closed sections from the cookie: "moduly", "strony"
   closedSections?: string[];
   modules?: AccountModule[];
+  // The account may use the assistant
+  assistant?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -257,9 +260,10 @@ export function AppSidebar({
       active ? "bg-black/5 text-foreground" : "text-[rgba(24,24,27,.68)] hover:bg-black/[.04] hover:text-foreground",
     );
   const countOf = (key: string) => (counts as Record<string, number | string | undefined>)[key];
-  const topModules = NAV_MODULES.slice(0, NAV_MODULES.findIndex((m) => m.key === "pieniadze"));
+  const moneyIndex = NAV_MODULES.findIndex((m) => m.key === "pieniadze");
+  const topModules = [...NAV_MODULES.slice(0, moneyIndex), ...(assistant ? [CHAT_ITEM] : [])];
   const onAccount = (key: string) => !(MODULE_KEYS as string[]).includes(key) || (modules as string[]).includes(key);
-  const accountModules = NAV_MODULES.slice(topModules.length).filter((m) => onAccount(m.key));
+  const accountModules = NAV_MODULES.slice(moneyIndex).filter((m) => onAccount(m.key));
 
   if (collapsed) {
     return (

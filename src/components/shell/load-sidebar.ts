@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { hasAssistant } from "@/features/assistant/load-chat";
 import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
@@ -28,6 +29,8 @@ export type SidebarData = {
   habits: { id: string; name: string; pinned: boolean; doneToday: boolean; scheduledToday: boolean }[] | null;
   // today in the user's time zone
   today: IsoDate;
+  // The account has the assistant (false also after a failed read)
+  assistant: boolean;
 };
 
 export async function loadSidebar(
@@ -53,7 +56,7 @@ export async function loadSidebar(
   const today = todayIso(profile.timezone, now);
   const weekEnd = addDays(weekStart(today, profile.weekStart), 6);
 
-  const [calendar, habitsRes, versionsRes, checksRes, subscriptions, passwordsRes, learnCount, projectCount, recipeCount, tripCount] = await Promise.all([
+  const [calendar, habitsRes, versionsRes, checksRes, subscriptions, passwordsRes, learnCount, projectCount, recipeCount, tripCount, assistant] = await Promise.all([
     loadCalendar(supabase, userId, { from: today, to: weekEnd }, profile, today, { allWorkouts: true }).catch(
       () => null,
     ),
@@ -90,6 +93,7 @@ export async function loadSidebar(
       console.error("Pasek: nie udało się policzyć wyjazdów", e);
       return 0;
     }),
+    hasAssistant(supabase, userId).catch(() => false),
   ]);
 
   if (calendar) {
@@ -178,5 +182,5 @@ export async function loadSidebar(
   if (tripCount > 0) counts.podroze = tripCount;
   if (recipeCount > 0) counts.odzywianie = recipeCount;
 
-  return { counts, pinned, habits, today };
+  return { counts, pinned, habits, today, assistant };
 }

@@ -73,7 +73,7 @@ async function Shell({
     loadPlan(supabase, user.id),
     loadModules(supabase, user.id),
     // The counts are an extra: an unexpected error must not take down the whole app
-    loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], habits: null, today: undefined })),
+    loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], habits: null, today: undefined, assistant: false })),
   ]);
   // Read on the server so that a collapsed sidebar does not flash after a reload
   const cookieStore = await cookies();
@@ -99,6 +99,7 @@ async function Shell({
           pinned={sidebar.pinned}
           habits={sidebar.habits}
           today={sidebar.today}
+          assistant={sidebar.assistant}
           closedSections={closed}
         />
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">

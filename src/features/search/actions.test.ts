@@ -69,6 +69,12 @@ describe("searchAll", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it("finds Rozmowy only on an account with the assistant", async () => {
+    expect(await searchAll("rozm")).toEqual({ ok: true, groups: [] });
+    tables.profiles = fakeTable({ single: { assistant_enabled: true } });
+    expect(await searchAll("rozm")).toEqual({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Rozmowy", meta: "asystent", href: "/rozmowy" }] }] });
+  });
+
   it("a query that is too long is an error without requests", async () => {
     const result = await searchAll("a".repeat(81));
     expect(result.ok).toBe(false);

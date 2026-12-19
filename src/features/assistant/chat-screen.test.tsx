@@ -1,0 +1,128 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { saveConsent, openConversation, toast } = vi.hoisted(() => ({ saveConsent: vi.fn(), openConversation: vi.fn(), toast: { error: vi.fn() } }));
+vi.mock("./actions", () => ({ saveConsent, openConversation, stopAnswer: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
+
+import type { Access } from "./access";
+import { ChatScreen, LoadedConversation } from "./chat-screen";
+import type { ChatData } from "./load-chat";
+import type { ConversationSummary } from "./load-conversations";
+
+const access: Access = { enabled: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [] };
+const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-17T15:24:00Z", preview: "Tekst", isNew: false, ...rest });
+const data = (rest: Partial<ChatData> = {}): ChatData => ({
+  access,
+  conversations: [],
+  usage: { question: 0, deep: 0, plan: 0, resetsOn: "2027-01-01" },
+  clock: { timezone: "Europe/Warsaw", today: "2026-12-17", weekStart: "mon", clock: "24" },
+  ...rest,
+});
+const post = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", "/rozmowy");
+  openConversation.mockResolvedValue({ ok: true });
+  post.mockReturnValue(new Promise(() => {}));
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") return post(JSON.parse(init.body as string));
+    return Promise.resolve(new Response(JSON.stringify({ conversation: { id: url.split("/").at(-1), title: "Rozmowa a", sources: [], messages: [] }, usage: data().usage })));
+  });
+});
+
+describe("first run", () => {
+  const first = data({ access: { ...access, consentedAt: null, consentVersion: null } });
+
+  it("offers only modules of the account, nothing chosen, and saves exactly the chosen ones", async () => {
+    const user = userEvent.setup();
+    saveConsent.mockResolvedValue({ ok: true });
+    const { rerender } = render(<ChatScreen data={first}>{null}</ChatScreen>);
+    const switches = screen.getAllByRole("switch");
+    expect(switches.map((s) => s.getAttribute("aria-label"))).toEqual(["Kalendarz i Dziś", "Projekty", "Sport", "Nawyki i sen", "Pieniądze"].map((name) => `Może czytać: ${name}`));
+    for (const s of switches) expect(s).not.toBeChecked();
+    expect(screen.queryByRole("textbox", { name: "Wiadomość" })).toBeNull();
+
+    await user.click(screen.getByRole("switch", { name: /Pieniądze/ }));
+    await user.click(screen.getByRole("switch", { name: /Nawyki/ }));
+    expect(screen.getByText("Co może czytać · 2 z 5")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zacznij" }));
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"]);
+
+    // The action refreshes the layout; the new conversation starts with the first two allowed sources
+    rerender(<ChatScreen data={data()}>{null}</ChatScreen>);
+    await user.type(screen.getByRole("textbox", { name: "Wiadomość" }), "Jak spałem?{Enter}");
+    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak spałem?", sources: ["sleep", "habits"], deep: false });
+  });
+
+  it("all at once, back to none, and a start without data", async () => {
+    const user = userEvent.setup();
+    saveConsent.mockResolvedValue({ ok: true });
+    render(<ChatScreen data={first}>{null}</ChatScreen>);
+    await user.click(screen.getByRole("button", { name: "Zaznacz wszystkie" }));
+    for (const s of screen.getAllByRole("switch")) expect(s).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
+    await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  it("declining leads to the today screen and saves nothing", async () => {
+    const user = userEvent.setup();
+    render(<ChatScreen data={first}>{null}</ChatScreen>);
+    await user.click(screen.getAllByRole("switch")[0]);
+    expect(screen.getByRole("link", { name: "Nie teraz" })).toHaveAttribute("href", "/dzis");
+    expect(saveConsent).not.toHaveBeenCalled();
+  });
+
+  it("a failed save keeps the choices", async () => {
+    const user = userEvent.setup();
+    saveConsent.mockResolvedValue({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
+    render(<ChatScreen data={first}>{null}</ChatScreen>);
+    await user.click(screen.getAllByRole("switch")[0]);
+    await user.click(screen.getByRole("button", { name: "Zacznij" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
+    expect(screen.getAllByRole("switch")[0]).toBeChecked();
+  });
+
+  it("an older consent has to be given again, and old conversations stay readable", () => {
+    window.history.replaceState(null, "", "/rozmowy/a");
+    render(
+      <ChatScreen data={{ ...first, conversations: [entry("a")] }}>
+        <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], messages: [{ id: "q", role: "user", status: "done", text: "Dawne pytanie", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-01T00:00:00Z" }] }} />
+      </ChatScreen>,
+    );
+    expect(screen.getByText("Dawne pytanie")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Wiadomość" })).toBeNull();
+  });
+});
+
+describe("the list", () => {
+  it("names the time and a new answer, opens on click and marks the open one", async () => {
+    const user = userEvent.setup();
+    render(<ChatScreen data={data({ conversations: [entry("a", { isNew: true }), entry("b", { lastMessageAt: "2026-12-14T10:00:00Z" })] })}>{null}</ChatScreen>);
+    const list = screen.getByRole("complementary", { name: "Rozmowy" });
+    expect(within(list).getByRole("link", { name: "Rozmowa b, pon." })).not.toHaveAttribute("aria-current");
+    await user.click(within(list).getByRole("link", { name: "Rozmowa a, 16:24, nowa odpowiedź" }));
+    expect(window.location.pathname).toBe("/rozmowy/a");
+    expect(within(list).getByRole("link", { name: "Rozmowa a, 16:24" })).toHaveAttribute("aria-current", "page");
+    expect(openConversation).toHaveBeenCalledExactlyOnceWith("a");
+
+    await user.click(screen.getByRole("button", { name: "Nowa rozmowa" }));
+    expect(window.location.pathname).toBe("/rozmowy");
+    expect(screen.getByRole("textbox", { name: "Wiadomość" })).toHaveFocus();
+  });
+
+  it("tells an empty list from a search without results", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<ChatScreen data={data()}>{null}</ChatScreen>);
+    expect(screen.getByText("Tu pojawią się Twoje rozmowy.")).toBeInTheDocument();
+    unmount();
+    render(<ChatScreen data={data({ conversations: [entry("a")] })}>{null}</ChatScreen>);
+    await user.type(screen.getByRole("textbox", { name: "Szukaj w rozmowach" }), "sen");
+    expect(screen.getByText("Brak rozmów z „sen”.")).toBeInTheDocument();
+  });
+});

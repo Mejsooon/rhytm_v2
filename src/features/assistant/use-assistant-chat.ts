@@ -1,0 +1,436 @@
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import { openConversation, stopAnswer } from "./actions";
+import { ABANDONED_AFTER_MS } from "./limits";
+import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, Message } from "./load-conversations";
+import { plainAnswer } from "./plain-answer";
+import type { SourceKey } from "./sources";
+import type { AnswerEvent } from "./write-answer";
+
+// failure: known only to the tab that asked; after a reload an error has no details
+export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean } };
+export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[] };
+// editing: the question that this text will replace
+export type Draft = { text: string; editing: string | null };
+// null ids: the server has not confirmed the question yet
+export type RunningAnswer = { conversationId: string | null; messageId: string | null; deep: boolean };
+
+type State = {
+  openId: string | null;
+  // Also a new conversation before the server gives it an id, under NEW
+  conversations: Record<string, ChatConversation & { loadedAt: number }>;
+  failedLoads: Record<string, true>;
+  entries: ConversationSummary[];
+  usage: AssistantUsage;
+  running: RunningAnswer | null;
+  drafts: Record<string, Draft>;
+  newSources: SourceKey[];
+};
+type Run = { key: string; messageId: string | null; deep: boolean; stopRequested: boolean; stopped: boolean; ended: boolean };
+// text: goes back to the field when the question is refused, null = it was not typed there.
+// messages: everything above the new answer, so the last one is the question
+type Question = { text: string | null; deep: boolean; body: object; messages: ChatMessage[] };
+type Loaded = { conversation: Conversation; usage: AssistantUsage };
+
+const NEW = "new";
+const HOME = "/rozmowy";
+const POLL_MS = 3000;
+// A conversation opened again sooner than this is not read once more
+const FRESH_MS = 5000;
+const NO_DRAFT: Draft = { text: "", editing: null };
+const NO_DETAILS: AnswerDetails = { citations: {}, counts: [], suggestions: [], unverified: [] };
+
+const OFFLINE = "Brak połączenia. Sprawdź internet i spróbuj ponownie.";
+const MISSING = "Tej rozmowy już nie ma.";
+const REFUSED: Record<string, string> = {
+  busy: "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę.",
+  limit: "Limit pytań na ten miesiąc jest wykorzystany.",
+  consent: "Najpierw wybierz, co asystent może czytać.",
+  deep: "Głęboka analiza jest w planie Ultra.",
+  missing: MISSING,
+  session: "Sesja wygasła. Zaloguj się ponownie.",
+  server: "Nie udało się wysłać wiadomości. Spróbuj ponownie.",
+};
+
+// null = the answer has no problem
+export function answerProblem({ status, failure }: ChatMessage): string | null {
+  if (status === "stopped") return "Odpowiedź zatrzymana.";
+  if (status !== "error") return null;
+  if (!failure) return "Nie udało się dokończyć odpowiedzi. Twoja wiadomość została.";
+  const what = failure.code === "provider" ? "Nie udało się połączyć z modelem." : "Nie udało się wczytać danych.";
+  return `${what} Twoja wiadomość została${failure.refunded ? ", a pytanie nie odjęło się od limitu." : ". Pytanie policzyło się do limitu."}`;
+}
+
+const idFromPath = (path: string) => /^\/rozmowy\/([^/]+)$/.exec(path)?.[1] ?? null;
+
+// The complete lines of every chunk. Throws when the connection breaks or a line is not JSON.
+async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<AnswerEvent[]> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let rest = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const lines = (rest + decoder.decode(value, { stream: true })).split("\n");
+    rest = lines.pop()!;
+    yield lines.filter(Boolean).map((line) => JSON.parse(line) as AnswerEvent);
+  }
+}
+
+// "missing" = no such conversation, null = it could not be read now
+async function fetchConversation(id: string): Promise<Loaded | "missing" | null> {
+  try {
+    const response = await fetch(`/api/rozmowy/${id}`);
+    if (response.status === 404) return "missing";
+    return response.ok ? ((await response.json()) as Loaded) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Outside React, because an answer outlives the conversation on screen, and the screen itself when <Activity> hides it
+function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void) {
+  let state: State = { ...initial, conversations: {}, failedLoads: {}, running: null, drafts: {}, newSources: [] };
+  const listeners = new Set<() => void>();
+  const loading = new Set<string>();
+  let visible = false;
+  let syncedEntries = initial.entries;
+  let run: Run | null = null;
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let localIds = 0;
+
+  function set(change: Partial<State>) {
+    state = { ...state, ...change };
+    listeners.forEach((listener) => listener());
+  }
+  const without = <T,>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+  const viewKey = () => state.openId ?? NEW;
+  const draftOf = (key: string) => state.drafts[key] ?? NO_DRAFT;
+  const setDraft = (key: string, draft: Draft) => set({ drafts: { ...state.drafts, [key]: draft } });
+  const isOnScreen = (id: string) => visible && state.openId === id;
+  const isRunning = (messageId: string | null) => state.running !== null && state.running.messageId === messageId;
+
+  const local = (role: Message["role"], text: string, deep: boolean): ChatMessage => ({
+    id: `local-${++localIds}`, role, status: role === "user" ? "done" : "pending", text, deep, sources: [], details: null, rating: null, createdAt: new Date().toISOString(),
+  });
+
+  function patchMessage(key: string, id: string, change: (message: ChatMessage) => ChatMessage) {
+    const conversation = state.conversations[key];
+    if (!conversation) return;
+    set({ conversations: { ...state.conversations, [key]: { ...conversation, messages: conversation.messages.map((m) => (m.id === id ? change(m) : m)) } } });
+  }
+  function toTop(entry: ConversationSummary) {
+    set({ entries: [entry, ...state.entries.filter((e) => e.id !== entry.id)] });
+  }
+  function markOpened(id: string) {
+    set({ entries: state.entries.map((e) => (e.id === id ? { ...e, isNew: false } : e)) });
+    void openConversation(id).catch(() => null);
+  }
+
+  // A finished answer, from the stream or found while polling
+  function answered(id: string, message: ChatMessage) {
+    const conversation = state.conversations[id];
+    if (!conversation) return;
+    const { title, sources } = conversation;
+    toTop({ id, title, sources, lastMessageAt: new Date().toISOString(), preview: plainAnswer(message.text), isNew: !isOnScreen(id) });
+    if (isOnScreen(id)) markOpened(id);
+  }
+
+  function forget(id: string) {
+    set({ entries: state.entries.filter((e) => e.id !== id), conversations: without(state.conversations, id) });
+    toast.error(MISSING);
+    if (state.openId !== id) return;
+    set({ openId: null });
+    if (visible) window.history.replaceState(null, "", HOME);
+  }
+
+  function showLoaded(id: string, { conversation: { title, sources, messages }, usage }: Loaded, until: number) {
+    const failures = new Map(state.conversations[id]?.messages.map((m) => [m.id, m.failure]));
+    set({
+      usage,
+      failedLoads: without(state.failedLoads, id),
+      conversations: { ...state.conversations, [id]: { title, sources, loadedAt: Date.now(), messages: messages.map((m) => (failures.get(m.id) ? { ...m, failure: failures.get(m.id) } : m)) } },
+    });
+    const last = messages.at(-1);
+    // A running answer of this tab is the only one, so any other pending answer is an abandoned one
+    if (last?.status === "pending" && !run) {
+      set({ running: { conversationId: id, messageId: last.id, deep: last.deep } });
+      poll(id, last.id, until);
+    } else if (state.running?.conversationId === id) {
+      set({ running: null });
+      if (last?.role === "assistant" && last.status === "done") answered(id, last);
+    }
+  }
+
+  function poll(id: string, messageId: string, until: number) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(() => {
+      if (!isRunning(messageId)) return;
+      if (Date.now() < until) return void load(id, until);
+      set({ running: null });
+      patchMessage(id, messageId, (m) => ({ ...m, status: "error", text: "" }));
+    }, POLL_MS);
+  }
+
+  async function load(id: string, until = Date.now() + ABANDONED_AFTER_MS) {
+    if (loading.has(id)) return;
+    loading.add(id);
+    const known = state.conversations[id];
+    const loaded = await fetchConversation(id);
+    loading.delete(id);
+    // Changed in the meantime (a new question, a stop): what is on screen is newer
+    if (state.conversations[id] !== known) return;
+    if (loaded === "missing") {
+      if (state.running?.conversationId === id) set({ running: null });
+      forget(id);
+    } else if (loaded) showLoaded(id, loaded, until);
+    else if (!known) set({ failedLoads: { ...state.failedLoads, [id]: true } });
+    else if (state.running?.conversationId === id && state.running.messageId) poll(id, state.running.messageId, until);
+  }
+
+  // The address and the list both lead here, so it may be called twice for one click
+  function show(id: string | null) {
+    if (id !== state.openId) set({ openId: id, drafts: without(state.drafts, viewKey()) });
+    if (id === null) return;
+    if (state.entries.some((e) => e.id === id && e.isNew)) markOpened(id);
+    if (run?.key === id) return;
+    const known = state.conversations[id];
+    if (!known || Date.now() - known.loadedAt > FRESH_MS) void load(id);
+  }
+
+  async function stopNow(id: string, messageId: string) {
+    if (run?.messageId === messageId) run.stopped = true;
+    run = null;
+    set({ running: null });
+    patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: null }));
+    const result = await stopAnswer(messageId).catch(() => null);
+    // Finished a moment earlier, or not stopped at all
+    if (!result?.ok) void load(id);
+  }
+
+  function onEvent(current: Run, question: Question, event: AnswerEvent) {
+    if (event.t === "start") {
+      const { conversationId: id, title, userMessageId, messageId } = event;
+      const { [current.key]: conversation, ...others } = state.conversations;
+      const messages = [...conversation.messages.slice(0, -2), { ...conversation.messages.at(-2)!, id: userMessageId }, { ...conversation.messages.at(-1)!, id: messageId }];
+      const drafts = without(state.drafts, current.key);
+      const isFirst = current.key === NEW;
+      const onScreen = visible && viewKey() === current.key;
+      // What was typed since goes along with a conversation that gets its id
+      if (!isFirst || onScreen) drafts[id] = draftOf(current.key);
+      current.key = id;
+      current.messageId = messageId;
+      set({
+        conversations: { ...others, [id]: { ...conversation, title, messages } },
+        running: { conversationId: id, messageId, deep: current.deep },
+        usage: { ...state.usage, [current.deep ? "deep" : "question"]: event.used },
+        drafts,
+        ...(isFirst && { newSources: [] }),
+        ...(isFirst && onScreen && { openId: id }),
+      });
+      toTop({ id, title, sources: conversation.sources, lastMessageAt: new Date().toISOString(), preview: `Ty: ${messages.at(-2)!.text}`, isNew: false });
+      // Not router.replace: the answer has to survive the new address
+      if (isFirst && onScreen) window.history.replaceState(null, "", `${HOME}/${id}`);
+      if (current.stopRequested) void stopNow(id, messageId);
+      return;
+    }
+    const { key, messageId } = current;
+    if (!messageId) return;
+    if (event.t === "done") {
+      current.ended = true;
+      if (isRunning(messageId)) set({ running: null });
+      patchMessage(key, messageId, () => event.message);
+      answered(key, event.message);
+    } else if (event.t === "error") {
+      current.ended = true;
+      if (isRunning(messageId)) set({ running: null });
+      const { code, refunded } = event;
+      if (refunded) {
+        const kind = question.deep ? "deep" : "question";
+        set({ usage: { ...state.usage, [kind]: Math.max(0, state.usage[kind] - 1) } });
+      }
+      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: null, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
+    } else if (!current.stopped) {
+      patchMessage(key, messageId, (m) => {
+        if (event.t === "delta") return { ...m, text: m.text + event.text };
+        const details = m.details ?? NO_DETAILS;
+        return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source: event.source, text: event.text } } } };
+      });
+    }
+  }
+
+  async function ask(key: string, question: Question) {
+    const { deep } = question;
+    const before = state.conversations[key];
+    const draft = draftOf(key);
+    const current: Run = { key, messageId: null, deep, stopRequested: false, stopped: false, ended: false };
+    run = current;
+    set({
+      running: { conversationId: key === NEW ? null : key, messageId: null, deep },
+      drafts: question.text === null ? state.drafts : without(state.drafts, key),
+      conversations: {
+        ...state.conversations,
+        [key]: {
+          title: before?.title ?? question.messages.at(-1)!.text,
+          sources: before?.sources ?? state.newSources,
+          loadedAt: Date.now(),
+          messages: [...question.messages, local("assistant", "", deep)],
+        },
+      },
+    });
+
+    function takeBack(message: string) {
+      run = null;
+      const typed = draftOf(key).text;
+      const text = question.text ?? "";
+      set({
+        running: null,
+        conversations: before ? { ...state.conversations, [key]: before } : without(state.conversations, key),
+        ...(question.text !== null && { drafts: { ...state.drafts, [key]: { text: typed ? `${text}\n${typed}` : text, editing: draft.editing } } }),
+      });
+      toast.error(message);
+    }
+
+    let response: Response;
+    try {
+      response = await fetch("/api/rozmowy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(question.body) });
+    } catch {
+      // Not known whether the question has arrived. A new conversation has no id to ask about.
+      const loaded = key === NEW ? null : await fetchConversation(key);
+      const knownIds = new Set(before?.messages.map((m) => m.id));
+      if (!loaded || loaded === "missing" || loaded.conversation.messages.every((m) => knownIds.has(m.id))) return takeBack(OFFLINE);
+      run = null;
+      return showLoaded(key, loaded, Date.now() + ABANDONED_AFTER_MS);
+    }
+    if (!response.ok) {
+      const { code, used } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number };
+      if (code === "limit" && used !== undefined) set({ usage: { ...state.usage, [deep ? "deep" : "question"]: used } });
+      takeBack(REFUSED[code ?? "server"] ?? REFUSED.server);
+      if (code === "consent") refresh();
+      return;
+    }
+    // Without a session the proxy answers with the sign-in page
+    if (!response.body || !response.headers.get("content-type")?.startsWith("application/x-ndjson")) return takeBack(REFUSED.session);
+
+    try {
+      for await (const events of readEvents(response.body)) for (const event of events) onEvent(current, question, event);
+    } catch {
+      // Handled below like a stream without its last event
+    }
+    if (run === current) run = null;
+    if (current.ended || current.stopped) return;
+    if (current.messageId) void load(current.key);
+    else takeBack(REFUSED.server);
+  }
+
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    getState: () => state,
+    show,
+    setVisible(value: boolean) {
+      visible = value;
+    },
+    // <Activity> runs effects again with the old props, and those must not bring an old list back
+    // pathId and not openId, which on a return still names the conversation that was left
+    sync(entries: ConversationSummary[], usage: AssistantUsage, pathId: string | null) {
+      if (entries === syncedEntries) return;
+      syncedEntries = entries;
+      set({ usage, entries: entries.map((e) => (e.id === pathId ? { ...e, isNew: false } : e)) });
+    },
+    receive(conversation: Conversation) {
+      if (!state.conversations[conversation.id]) showLoaded(conversation.id, { conversation, usage: state.usage }, Date.now() + ABANDONED_AFTER_MS);
+    },
+    open(id: string) {
+      if (id !== state.openId) window.history.pushState(null, "", `${HOME}/${id}`);
+      show(id);
+    },
+    openNew(sources: SourceKey[] = []) {
+      if (window.location.pathname !== HOME) window.history.pushState(null, "", HOME);
+      show(null);
+      set({ newSources: sources });
+    },
+    reload() {
+      if (!state.openId) return;
+      set({ failedLoads: without(state.failedLoads, state.openId) });
+      void load(state.openId);
+    },
+    setNewSources: (newSources: SourceKey[]) => set({ newSources }),
+    setDraft: (text: string) => setDraft(viewKey(), { ...draftOf(viewKey()), text }),
+    edit(messageId: string) {
+      const message = state.conversations[viewKey()]?.messages.find((m) => m.id === messageId);
+      if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId });
+    },
+    cancelEdit: () => setDraft(viewKey(), NO_DRAFT),
+    // text: a suggestion sent at once instead of the typed text
+    send({ text: suggestion, sources, deep = false }: { text?: string; sources?: SourceKey[]; deep?: boolean } = {}) {
+      const key = viewKey();
+      const { text: typed, editing } = draftOf(key);
+      const text = (suggestion ?? typed).trim();
+      if (!text || state.running) return;
+      const messages = state.conversations[key]?.messages ?? [];
+      const edited = suggestion === undefined ? messages.findIndex((m) => m.id === editing) : -1;
+      if (edited >= 0) {
+        void ask(key, { text, deep, body: { kind: "edit", conversationId: key, messageId: editing, text, deep }, messages: [...messages.slice(0, edited), { ...messages[edited], text }] });
+        return;
+      }
+      if (sources) set({ newSources: sources });
+      void ask(key, {
+        text,
+        deep,
+        body: { kind: "new", ...(key !== NEW && { conversationId: key }), text, sources: key === NEW ? state.newSources : [], deep },
+        // The server deletes failed answers too
+        messages: [...messages.filter((m) => m.role === "user" || m.status === "done"), local("user", text, deep)],
+      });
+    },
+    again({ deep = false }: { deep?: boolean } = {}) {
+      const key = viewKey();
+      const messages = state.conversations[key]?.messages ?? [];
+      const last = messages.findLastIndex((m) => m.role === "user");
+      if (state.running || last < 0) return;
+      void ask(key, { text: null, deep, body: { kind: "again", conversationId: key, deep }, messages: messages.slice(0, last + 1) });
+    },
+    stop() {
+      const { running } = state;
+      if (running?.conversationId && running.messageId) void stopNow(running.conversationId, running.messageId);
+      else if (run) run.stopRequested = true;
+    },
+  };
+}
+
+// The chat of one account: the list, the open conversation and at most one running answer. Needs the address
+// /rozmowy or /rozmowy/<id>.
+export function useAssistantChat({ conversations, usage }: { conversations: ConversationSummary[]; usage: AssistantUsage }) {
+  const pathId = idFromPath(usePathname());
+  const { refresh } = useRouter();
+  const [chat] = useState(() => createChat({ openId: pathId, entries: conversations, usage }, refresh));
+  const state = useSyncExternalStore(chat.subscribe, chat.getState, chat.getState);
+
+  // Order matters: show() needs the visible screen and the current list
+  useLayoutEffect(() => {
+    chat.setVisible(true);
+    return () => chat.setVisible(false);
+  }, [chat]);
+  useLayoutEffect(() => chat.sync(conversations, usage, pathId), [chat, conversations, usage, pathId]);
+  useLayoutEffect(() => chat.show(pathId), [chat, pathId]);
+
+  const { openId, newSources } = state;
+  const key = openId ?? NEW;
+  return {
+    ...chat,
+    openId,
+    newSources,
+    entries: state.entries,
+    usage: state.usage,
+    running: state.running,
+    // null = a new conversation without a question, or one that is still loading
+    conversation: (state.conversations[key] ?? null) as ChatConversation | null,
+    loadFailed: key in state.failedLoads,
+    draft: state.drafts[key] ?? NO_DRAFT,
+  };
+}
+export type AssistantChat = ReturnType<typeof useAssistantChat>;
