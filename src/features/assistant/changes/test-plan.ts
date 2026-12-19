@@ -305,6 +305,8 @@ export function planDb({ before }: { before?: Hook } = {}) {
       for (const row of rows) {
         // Written rows are copies, and the size of jsonb is checked
         for (const key of Object.keys(row)) row[key] = structuredClone(row[key]);
+        // numeric(6,2)
+        if (table === "runs" && row.distance_km) row.distance_km = Math.round(Number(row.distance_km) * 100) / 100;
         if (table === "assistant_changes" && ["undo", "after"].some((key) => JSON.stringify(row[key] ?? null).length > 500_000)) return "23514";
         if (table === "sport_sessions" && op === "insert" && row.template_date && all(table).some((x) => x.template_id === row.template_id && x.template_date === row.template_date)) return "23505";
       }

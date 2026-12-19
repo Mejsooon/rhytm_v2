@@ -261,13 +261,14 @@ export async function runApply(supabase: Db, userId: string, row: ChangeRow, sou
       await write({ undo, after }).catch((error: { code?: string }) => {
         // Too large to keep: undoing will ask first
         if (error.code !== "23514") throw error;
-        return write({ undo, after: null });
+        return write({ undo, after: { ...NOTHING, items: after.items } });
       });
     }
   } catch (error) {
     if (error instanceof Lost) return { ok: false, row: current, message: BUSY };
     if (!(error instanceof Stop)) log("failed", error);
-    return rollBack(env, current, undo, after, error instanceof Stop ? error.message : "Nie udało się zapisać zmiany.", i);
+    // Without the last look, when only saving it has failed
+    return rollBack(env, current, undo, { ...after, items: after.items.slice(0, i) }, error instanceof Stop ? error.message : "Nie udało się zapisać zmiany.", true);
   }
   return finish(env, current);
 }
@@ -287,6 +288,27 @@ const onlyOf = (undo: Undo, ops: ResolvedOp[], indexes: number[]): Undo => ({
   blocks: Object.fromEntries(Object.entries(undo.blocks).filter(([id]) => indexes.some((i) => undo.items[i].seriesBlock === id || (ops[i] as { blockId?: string }).blockId === id))),
 });
 
+// The operations that can be in the plan: the one after the last saved look may have been cut, those behind it have never
+// started, so a difference there is the user's.
+function begun(all: ResolvedOp[], undo: Undo, after: After): { ops: ResolvedOp[]; undo: Undo } {
+  const indexes = [...all.keys()].slice(0, after.items.length + 1);
+  return { ops: indexes.map((i) => all[i]), undo: onlyOf(undo, all, indexes) };
+}
+
+// When the cut operation shares a block with an earlier one, the look at that block is from before it: useless, unless
+// the block is still the same
+function withoutCut(ops: ResolvedOp[], undo: Undo, after: After, present: Present): After {
+  const cut = after.items.length;
+  if (cut >= ops.length) return after;
+  const { blocks } = onlyOf(undo, ops, [cut]);
+  const now = toAfter(present).blocks;
+  const isSame = (was: Snapshot | null, is: Snapshot | null) => (was && is ? isUntouched(was, is) : was === is);
+  return { ...after, blocks: Object.fromEntries(Object.entries(after.blocks).filter(([id, was]) => !(id in blocks) || isSame(was, now[id]))) };
+}
+
+// Can later edits of this operation be told from the change?
+const isKnown = (ops: ResolvedOp[], undo: Undo, after: After, i: number) => i < after.items.length && Object.keys(onlyOf(undo, ops, [i]).blocks).every((id) => id in after.blocks);
+
 // Every operation on its own
 const judgeEach = (env: Env, ops: ResolvedOp[], undo: Undo, after: After, present: Present): Promise<Verdict[]> =>
   Promise.all(ops.map((op, i) => judge(env, [op], onlyOf(undo, ops, [i]), { ...after, items: after.items.slice(i, i + 1) }, { ...present, items: [present.items[i]] })));
@@ -299,24 +321,24 @@ async function leftIn(env: Env, ops: ResolvedOp[], undo: Undo, after: After): Pr
 const leftText = (names: string[]) => `W planie zostało: ${names.join(", ")}.`;
 
 // Takes back what surely comes from the change alone; the rest stays and is named, and can be undone with a question.
-// failedAt: the operation that has just failed, so what it left behind is ours too.
-async function rollBack(env: Env, row: ChangeRow, undo: Undo, known: After, reason: string, failedAt?: number): Promise<Outcome> {
-  const ops = row.ops as StoredOp[];
+// isFresh: the cut operation has failed just now, so what it left behind is ours too.
+async function rollBack(env: Env, row: ChangeRow, saved: Undo, known: After, reason: string, isFresh = false): Promise<Outcome> {
+  const { ops, undo } = begun(row.ops as StoredOp[], saved, known);
   let left: string[];
+  let after = known;
   try {
     for (const [i, op] of ops.entries()) await findCreated(env, op, undo, i);
     const present = await readPresent(env, ops, undo);
-    const after = { ...known };
-    if (failedAt !== undefined) {
-      const { blocks } = onlyOf(undo, ops, [failedAt]);
-      const own = new Set([...Object.keys(blocks), undo.items[failedAt].id, ...(undo.items[failedAt].made ?? [])]);
-      after.items = [...known.items.slice(0, failedAt), present.items[failedAt]];
-      after.blocks = { ...known.blocks, ...Object.fromEntries(Object.entries(toAfter(present).blocks).filter(([id]) => own.has(id))) };
-    }
+    if (isFresh) {
+      const cut = known.items.length;
+      const own = new Set([...Object.keys(onlyOf(undo, ops, [cut]).blocks), undo.items[cut].id, ...(undo.items[cut].made ?? [])]);
+      const look = toAfter(present);
+      after = { items: [...known.items, look.items[cut]], blocks: { ...known.blocks, ...Object.fromEntries(Object.entries(look.blocks).filter(([id]) => own.has(id))) } };
+    } else after = withoutCut(ops, undo, known, present);
     const verdicts = await judgeEach(env, ops, undo, after, present);
     const take = [...ops.keys()].filter((i) => {
       const [op, v] = [ops[i], verdicts[i]];
-      const isOurs = (i < after.items.length && v.edits.length === 0) || (!isBlockOp(op) && isUnfinished(op, present.items[i], undo.items[i]));
+      const isOurs = (isKnown(ops, undo, after, i) && v.edits.length === 0) || (!isBlockOp(op) && isUnfinished(op, present.items[i], undo.items[i]));
       return !v.isBack && !v.blocked && isOurs;
     });
     await carryBack(env, take.map((i) => ops[i]), onlyOf(undo, ops, take), { blocks: after.blocks, items: take.map((i) => after.items[i] ?? present.items[i]) }, false);
@@ -329,16 +351,15 @@ async function rollBack(env: Env, row: ChangeRow, undo: Undo, known: After, reas
   }
   const isLeft = left.length > 0;
   const message = sentences(reason, isLeft ? `${leftText(left)} Sprawdź to albo kliknij „Cofnij”.` : "Wszystko jest tak, jak było.");
-  return release(env, row, { state: !isLeft && row.applied_at ? "undone" : "failed", undo, card: noted(row, message), ...(isLeft && { applied_at: row.applied_at ?? new Date().toISOString() }) }, message);
+  return release(env, row, { state: !isLeft && row.applied_at ? "undone" : "failed", undo, ...(!isFresh && { after }), card: noted(row, message), ...(isLeft && { applied_at: row.applied_at ?? new Date().toISOString() }) }, message);
 }
 
 // Undoing on request --------------------------------------------------------------------------------------------------
 
 export async function runUndo(supabase: Db, userId: string, row: ChangeRow, force: boolean): Promise<Outcome> {
-  const ops = row.ops as StoredOp[];
-  const undo = row.undo as unknown as Undo | null;
-  const after = (row.after as unknown as After | null) ?? NOTHING;
-  if (ops.length === 0 || !undo) return { ok: false, row, message: "Zmianę da się cofnąć tylko przez 30 dni." };
+  let after = (row.after as unknown as After | null) ?? NOTHING;
+  if (row.ops.length === 0 || !row.undo) return { ok: false, row, message: "Zmianę da się cofnąć tylko przez 30 dni." };
+  const { ops, undo } = begun(row.ops as StoredOp[], row.undo as unknown as Undo, after);
   let env: Env;
   let claimed: ChangeRow;
   try {
@@ -352,11 +373,13 @@ export async function runUndo(supabase: Db, userId: string, row: ChangeRow, forc
   }
   const stop = async (message: string, conflict?: string): Promise<Outcome> => ({ ...(await release(env, claimed, { state: row.state }, message)), ...(conflict !== undefined && { conflict }) });
   try {
-    const verdict = await judge(env, ops, undo, after, await readPresent(env, ops, undo));
+    const present = await readPresent(env, ops, undo);
+    after = withoutCut(ops, undo, after, present);
+    const verdict = await judge(env, ops, undo, after, present);
     if (verdict.blocked) return await stop(sentences("Nie da się cofnąć.", verdict.blocked));
-    const isKnown = after.items.length === ops.length;
-    if (!force && !verdict.isBack && (!isKnown || verdict.edits.length > 0)) {
-      const conflict = [...(isKnown ? [] : ["nie wiadomo, czy coś jeszcze się potem zmieniło"]), ...verdict.edits].join("; ");
+    const isAllKnown = ops.every((_, i) => isKnown(ops, undo, after, i));
+    if (!force && !verdict.isBack && (!isAllKnown || verdict.edits.length > 0)) {
+      const conflict = [...(isAllKnown ? [] : ["nie wiadomo, czy coś jeszcze się potem zmieniło"]), ...verdict.edits].join("; ");
       return await stop(`Po tej zmianie mogły dojść następne: ${conflict}.`, conflict);
     }
   } catch (error) {
@@ -372,8 +395,11 @@ export async function runUndo(supabase: Db, userId: string, row: ChangeRow, forc
     // What is back already is passed over the next time. When the plan cannot be read, settle() says it later.
     const left = await leftIn(env, ops, undo, after).catch(() => null);
     if (!left) return { ok: false, row: claimed, message: sentences(UNDO_ERROR, LATER) };
-    const message = sentences("Nie udało się cofnąć wszystkiego.", failure.message, leftText(left), "Kliknij „Cofnij” jeszcze raz.");
-    return release(env, claimed, { state: "failed", card: noted(row, message) }, message);
+    if (left.length > 0) {
+      const message = sentences("Nie udało się cofnąć wszystkiego.", failure.message, leftText(left), "Kliknij „Cofnij” jeszcze raz.");
+      return release(env, claimed, { state: "failed", card: noted(row, message) }, message);
+    }
+    // All went back and only the answer was lost
   }
   const saved = await release(env, claimed, { state: "undone" }, `Plan jest już cofnięty, ale karta jeszcze tego nie wie. ${LATER}`);
   return saved.row.state === "undone" ? { ok: true, row: saved.row, message: null } : saved;
@@ -433,24 +459,24 @@ export async function settle(supabase: Db, userId: string, row: ChangeRow): Prom
     const child = stored && (await settle(supabase, userId, stored));
     return child?.state === "applying" ? row : settleChoice(supabase, userId, row, child, `${INTERRUPTED} ${UNCHANGED}`);
   }
-  const ops = row.ops as StoredOp[];
-  const undo = row.undo as unknown as Undo | null;
-  const after = (row.after as unknown as After | null) ?? NOTHING;
+  const saved = (row.after as unknown as After | null) ?? NOTHING;
   const env = await loadEnv(supabase, userId);
   const claimed = await advance(supabase, userId, row, {});
   if (!claimed) return row;
   const finishAs = async (patch: RowPatch) => (await advance(supabase, userId, claimed, patch)) ?? claimed;
 
   // The state to go back to is saved before anything changes
-  if (!undo) return finishAs({ state: row.applied_at ? "undone" : "failed", card: noted(row, `${INTERRUPTED} ${UNCHANGED}`) });
+  if (!row.undo) return finishAs({ state: row.applied_at ? "undone" : "failed", card: noted(row, `${INTERRUPTED} ${UNCHANGED}`) });
+  const { ops, undo } = begun(row.ops as StoredOp[], row.undo as unknown as Undo, saved);
+  for (const [i, op] of ops.entries()) await findCreated(env, op, undo, i);
+  const present = await readPresent(env, ops, undo);
+  const after = withoutCut(ops, undo, saved, present);
   if (row.state === "undoing") {
     const left = await leftIn(env, ops, undo, after);
     if (left.length === 0) return finishAs({ state: "undone", card: noted(row, null) });
     return finishAs({ state: "failed", card: noted(row, `Cofanie się przerwało. ${leftText(left)} Kliknij „Cofnij” jeszcze raz.`) });
   }
-  for (const [i, op] of ops.entries()) await findCreated(env, op, undo, i);
-  const present = await readPresent(env, ops, undo);
-  if (ops.every((op, i) => i < after.items.length || isOpDone(op, i, undo, present, true))) return finishAs({ state: "applied", applied_at: new Date().toISOString(), undo, card: noted(row, null) });
+  if (ops.length === row.ops.length && ops.every((op, i) => i < after.items.length || isOpDone(op, i, undo, present, true))) return finishAs({ state: "applied", applied_at: new Date().toISOString(), undo, after, card: noted(row, null) });
   return (await rollBack(env, claimed, undo, after, INTERRUPTED)).row;
 }
 
@@ -462,11 +488,13 @@ export async function runDecision(
   supabase: Db,
   userId: string,
   decision: Decision,
-  { conversationId, messageId, busy, sources }: { conversationId: string; messageId: string; busy: Busy[]; sources: readonly SourceKey[] },
+  { id, conversationId, messageId, busy, sources }: { id?: string; conversationId: string; messageId: string; busy: Busy[]; sources: readonly SourceKey[] },
 ): Promise<Outcome | null> {
   if (decision.outcome === "refusal") return null;
   const known = withClashes(busy);
   const row = await insertRow(supabase, userId, {
+    // Known before, so that the saved answer can name its card
+    ...(id && { id }),
     kind: decision.outcome === "done" ? "request" : decision.outcome,
     card: { ...decision.card, text: decision.text },
     ops: decision.outcome === "choice" ? decision.ops.map(known) : known(decision.ops),

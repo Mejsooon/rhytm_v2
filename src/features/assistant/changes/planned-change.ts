@@ -134,7 +134,8 @@ function readKm(km: number | null | undefined): number | null {
   if (km == null) return null;
   // The range of the run dialogs
   if (!(km >= 0.1 && km <= 100)) throw new Refusal("Dystans musi być między 0,1 a 100 km.");
-  return km;
+  // As the database keeps it
+  return Math.round(km * 100) / 100;
 }
 
 function readTitle(title: string | null | undefined, max: number, what: string): string {

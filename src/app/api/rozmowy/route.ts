@@ -157,7 +157,7 @@ async function ask(request: Request): Promise<Response> {
   const write = async () => {
     try {
       if (!conversation) await linkRequest(reservation.id, user.id, target.id);
-      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, send });
+      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, changeModules: access.changeModules, send });
     } finally {
       controller?.close();
     }

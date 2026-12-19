@@ -1,23 +1,38 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import type * as Ai from "ai";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
+// ASSISTANT_EVAL_PROVIDER="bedrock" or "vertex": only this one, to check that both can use the tool
+vi.mock("ai", async (original) => {
+  const ai = await original<typeof Ai>();
+  const only = process.env.ASSISTANT_EVAL_PROVIDER;
+  if (!only) return ai;
+  type Options = { providerOptions: { gateway: object } };
+  return { ...ai, streamText: (options: Options) => ai.streamText({ ...options, providerOptions: { gateway: { ...options.providerOptions.gateway, only: [only] } } } as unknown as Parameters<typeof ai.streamText>[0]) };
+});
+
+import { COMMANDS } from "./commands";
 import { QUESTIONS } from "./questions";
 import { isMock, renderReport, runAll } from "./run";
+import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-commands";
 
 // Calls the real model and costs money: ASSISTANT_EVAL=1 and a gateway key (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) are
 // needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_MODEL="anthropic/claude-sonnet-5.5" tries another
 // model, ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
+// ASSISTANT_EVAL=commands asks the 30 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
-describe.skipIf(process.env.ASSISTANT_EVAL !== "1")("assistant quality test", () => {
+const MODE = process.env.ASSISTANT_EVAL;
+
+describe.skipIf(MODE !== "1" && MODE !== "commands")("assistant quality test", () => {
   beforeAll(() => {
     if (!isMock() && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
       throw new Error("Brak klucza: ustaw AI_GATEWAY_API_KEY (albo VERCEL_OIDC_TOKEN), a do sprawdzenia samego narzędzia ASSISTANT_MOCK=1.");
     }
   });
 
-  it("answers the 25 questions and writes the report", { timeout: 20 * 60_000 }, async () => {
+  it.skipIf(MODE !== "1")("answers the 25 questions and writes the report", { timeout: 20 * 60_000 }, async () => {
     const questions = QUESTIONS.filter((q) => !ONLY || q.kind === ONLY).flatMap((q) => Array.from({ length: ONLY ? 4 : 1 }, () => q));
     const results = await runAll(questions, 5);
     const file = path.resolve(process.cwd(), ".superpowers", isMock() ? "assistant-eval-mock.md" : ONLY ? `assistant-eval-${ONLY}.md` : "assistant-eval.md");
@@ -25,6 +40,14 @@ describe.skipIf(process.env.ASSISTANT_EVAL !== "1")("assistant quality test", ()
     writeFileSync(file, renderReport(results));
     console.log(`Raport: ${file}`);
     expect(results).toHaveLength(questions.length);
+    expect(results.length).toBeGreaterThan(0);
+  });
+
+  it.skipIf(MODE !== "commands")("carries out the 30 commands", { timeout: 20 * 60_000 }, async () => {
+    const results = await runCommands(COMMANDS.slice(0, Number(process.env.ASSISTANT_EVAL_FIRST ?? COMMANDS.length)));
+    mkdirSync("test-results", { recursive: true });
+    writeFileSync("test-results/asystent-test-30-polecen.md", renderCommands(results));
+    writeFileSync(`test-results/asystent-polecenia-${Date.now()}.txt`, `${JSON.stringify(countVerdicts(results))}\n${renderRaw(results)}\n`);
     expect(results.length).toBeGreaterThan(0);
   });
 });

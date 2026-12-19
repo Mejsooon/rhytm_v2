@@ -559,7 +559,7 @@ describe("all or nothing", () => {
   it("an after state too large to keep: the change stays, and undoing asks", async () => {
     const start = db.plan();
     const id = await store([OPS.moveOneOff]);
-    before = ({ table, values }) => (table === "assistant_changes" && (values as { after?: unknown })?.after ? "23514" : undefined);
+    before = ({ table, values }) => (table === "assistant_changes" && Object.keys((values as { after?: { blocks: object } })?.after?.blocks ?? {}).length > 0 ? "23514" : undefined);
     expect(await applyChange(id)).toMatchObject({ ok: true, change: { state: "applied" } });
     expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.any(String) });
     expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
@@ -994,6 +994,101 @@ describe("found by the review", () => {
     expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", canUndo: true } });
     expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
     expect(db.all("runs")[0].distance_km).toBe(6);
+  });
+
+  const DELETE_MON = { ...OPS.deleteDay, date: MON, before: slot(MON, 19, 60) };
+  const isStudyOn = (date: string) => db.occurrences(date).some((o) => o.startsWith("Nauka"));
+
+  it("N1: two days of one series, cut after the second is gone from the plan: nothing is called back that is not", async () => {
+    const start = db.plan();
+    const id = await store([OPS.moveDay, DELETE_MON, OPS.check]);
+    await dieAt(id, "tasks", "delete");
+    expect(isStudyOn(MON)).toBe(false);
+    later();
+    const { change } = await refreshChange(id);
+    if (change?.note?.includes("tak, jak było")) expect(db.plan()).toEqual(start);
+    else expect(change).toMatchObject({ state: "failed", canUndo: true, note: expect.stringContaining("„Nauka”") });
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.any(String) });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("N1: two days of one series, both done before the function died", async () => {
+    const start = db.plan();
+    const id = await apply([OPS.moveDay, DELETE_MON]);
+    const { blocks } = stored().after as { blocks: Record<string, { exceptions: { occurrence_date: string }[] }> };
+    const [look] = Object.values(blocks);
+    // The saved look is the one after the first operation
+    look.exceptions = look.exceptions.filter((e) => e.occurrence_date !== MON);
+    Object.assign(stored(), { state: "applying", applied_at: null, after: { blocks, items: [null] } });
+    later();
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "applied" } });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("N1: cut before the second wrote anything, the first is taken back alone", async () => {
+    const start = db.plan();
+    const id = await store([OPS.moveDay, DELETE_MON]);
+    await dieAt(id, "block_exceptions", "insert", 2);
+    later();
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", canUndo: false } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("N2: undoing a cut card leaves alone what it never reached", async () => {
+    const id = await store([OPS.moveOneOff, OPS.moveRun]);
+    await dieAt(id, "tasks", "update");
+    await moveSession({ sessionId: uid("Bieg") }, SAT, "10:00");
+    later();
+    const { change } = await refreshChange(id);
+    expect(change).toMatchObject({ state: "failed", canUndo: true });
+    expect(change?.note).not.toContain("Bieg");
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect(db.occurrences(FRI)).toContain(`Fryzjer ${FRI} 15:30 45`);
+    expect(db.all("sport_sessions")[0].start_local).toBe(`${SAT}T10:00:00`);
+  });
+
+  it("N2: the same when the look was too large to keep", async () => {
+    const id = await store([OPS.moveDay, OPS.moveOneOff, OPS.moveRun]);
+    let isDead = false;
+    before = ({ table, op, values }) => {
+      if (table === "assistant_changes" && Object.keys((values as { after?: { blocks: object } })?.after?.blocks ?? {}).length > 0) return "23514";
+      return (isDead ||= table === "tasks" && op === "update" && db.all("blocks")[0].start_local === `${SAT}T12:00:00`) ? "dead" : undefined;
+    };
+    db.failRpc(() => (isDead ? "dead" : undefined));
+    await applyChange(id);
+    before = undefined;
+    db.failRpc(null);
+    await moveSession({ sessionId: uid("Bieg") }, SAT, "10:00");
+    later();
+    expect((await refreshChange(id)).change).toMatchObject({ state: "failed", note: expect.stringContaining("„Nauka”, „Fryzjer”.") });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect([db.occurrences(THU).includes(`Nauka ${THU} 19:00 60`), db.occurrences(FRI).includes(`Fryzjer ${FRI} 15:30 45`)]).toEqual([true, true]);
+    expect(db.all("sport_sessions")[0].start_local).toBe(`${SAT}T10:00:00`);
+  });
+
+  it.each([["plan_run", "run", { date: SAT, start: "12:00", km: 21.0975 }], ["change_distance", "distance", { km: 21.0975 }]] as const)("N3: %s with a half marathon is applied", async (kind, _name, operation) => {
+    const ALL = ["calendar", "sport", "habits", "projects"] as const;
+    const list = await loadTargets(supabase(), USER, { sources: [...ALL], changeModules: [...ALL], now: new Date() });
+    const target = kind === "change_distance" ? list.targets.find((t) => "slot" in t && t.type === "workout" && t.slot.date === THU) : undefined;
+    const decision = decide({ ...list, question: "Bieg 21,0975 km", operations: [{ kind, ...operation, targets: target && [target.id] }], lastCard: [], sources: ALL, changeModules: ALL });
+    expect(decision.outcome).toBe("proposal");
+    const proposed = (await runDecision(supabase(), USER, decision, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL }))!;
+    expect(await applyChange(proposed.row.id)).toMatchObject({ ok: true });
+    expect(db.all("runs").some((r) => r.distance_km === 21.1)).toBe(true);
+  });
+
+  it("N4: an undo that worked and lost its answer is undone", async () => {
+    const start = db.plan();
+    const id = await apply([OPS.moveOneOff]);
+    const { rpc } = db.client;
+    db.client.rpc = async (name, args) => {
+      const result = await rpc(name, args);
+      return name === "undo_block_changes" ? { data: null, error: { code: "timeout", message: "" } } : result;
+    };
+    expect(await undoChange(id)).toMatchObject({ ok: true, change: { state: "undone", note: null } });
+    expect(db.plan()).toEqual(start);
   });
 
   it("M2: the permission comes from the operations, not from the card", async () => {

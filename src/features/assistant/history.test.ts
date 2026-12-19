@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { historyForModel, type StoredMessage } from "./history";
+import type { ChangeView } from "./changes/change-store";
+import { historyForModel, withChanges, type StoredMessage } from "./history";
 
 const message = (role: string, text: string, o: Partial<StoredMessage> = {}): StoredMessage => ({ role, text, status: "done", sources: [], ...o });
 
@@ -32,5 +33,34 @@ describe("historyForModel", () => {
     const start = performance.now();
     historyForModel(rows, []);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe("withChanges", () => {
+  const view = (o: Partial<ChangeView> = {}): ChangeView => ({
+    id: "c", kind: "request", state: "applied", text: "„Fryzjer”: zamiast pt. 20.11 15:30 ustawiam jutro 12:00.", note: null, chosen: null, messageId: "m1", createdAt: "2026-11-17T15:00:00Z", appliedAt: null, canUndo: true,
+    card: { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [["Fryzjer", "pt. 20.11 15:30", "jutro 12:00"]], link: { href: "/", label: "" } },
+    ...o,
+  });
+  const told = (change: ChangeView, text = change.text) => withChanges([message("assistant", text, { id: "m1" })], [change], () => "17.11")[0].text;
+
+  it("tells the present state of a card instead of the old sentence", () => {
+    expect(told(view())).toBe("(Karta w aplikacji z dnia 17.11: Blok przesunięty Fryzjer z: pt. 20.11 15:30 na: jutro 12:00; zrobione)");
+    expect(told(view({ state: "undone" }))).toMatch(/^\(.*Przesunąć blok\? .*; cofnięte\)$/);
+    expect(told(view({ state: "failed", note: "Termin jest zajęty." }))).toContain("nie udało się. Termin jest zajęty.");
+    for (const state of ["undone", "failed", "open", "declined"] as const) expect(told(view({ state }))).not.toMatch(/ustawiam|przesunięty|zrobione/);
+  });
+
+  it("keeps the reason of a proposal, and tells the options and the answer of a choice", () => {
+    expect(told(view({ kind: "proposal", state: "open" }), "Będzie spokojniej.")).toMatch(/^Będzie spokojniej\.\n\(Karta .*czeka na decyzję, nic się jeszcze nie zmieniło\)$/);
+    const option = (label: string) => ({ label, note: null, text: "", card: null });
+    const card: ChangeView["card"] = { type: "choice", modules: ["calendar"], title: "Kiedy „Fryzjer”?", options: [option("16:00"), option("Zostaw")] };
+    expect(told(view({ kind: "choice", state: "open", card }))).toContain("Kiedy „Fryzjer”? 16:00 / Zostaw; czeka");
+    expect(told(view({ kind: "choice", state: "declined", card, chosen: 1 }))).toContain("Wybrane: Zostaw; odrzucone");
+  });
+
+  it("leaves other messages alone", () => {
+    const rows = [message("user", "a", { id: "m1" }), message("assistant", "b", { id: "m2" })];
+    expect(withChanges(rows, [view()], () => "")).toEqual(rows);
   });
 });

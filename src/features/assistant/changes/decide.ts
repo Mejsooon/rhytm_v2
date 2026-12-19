@@ -444,7 +444,7 @@ export function decide(input: DecisionInput): Decision {
   let requested = hasCommand(plain(input.question));
   try {
     const parsed = operationsSchema.safeParse(input.operations);
-    if (!parsed.success) throw new Refusal(Array.isArray(input.operations) && input.operations.length > MAX_OPERATIONS ? `Naraz da się zrobić najwyżej ${plPlural(MAX_OPERATIONS, "zmianę", "zmiany", "zmian")}.` : undefined);
+    if (!parsed.success) throw new Refusal(Array.isArray(input.operations) && input.operations.length > MAX_OPERATIONS ? `Naraz da się zrobić najwyżej ${plPlural(MAX_OPERATIONS, "zmianę", "zmiany", "zmian")}.` : "Nie udało się odczytać tej zmiany. Opisz ją jeszcze raz, prostszym zdaniem.");
     const list = parsed.data;
     const readings = readOperations(list, input);
     requested = readings.every((r) => r.asked);

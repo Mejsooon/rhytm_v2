@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { loadConversation, loadConversations, loadUsage } from "./load-conversations";
+import { loadConversation, loadConversations, loadUsage, toMessage } from "./load-conversations";
 
 const ID = "c0000000-0000-4000-8000-000000000001";
 const client = (tables: Record<string, ReturnType<typeof fakeTable>>) => ({ from: (name: string) => tables[name] }) as never;
@@ -34,6 +34,15 @@ it("an answer pending for over 3 minutes is an error, and damaged details do not
   const conversation = await loadConversation(client({ assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: messages }), "u1", ID);
   expect(conversation!.messages.map((m) => m.status)).toEqual(["pending", "error", "done", "done"]);
   expect(conversation!.messages.map((m) => m.details)).toEqual([null, null, details, null]);
+});
+
+it("the card of an answer is read back, and a damaged one is left out", () => {
+  const details = { citations: {}, counts: [], suggestions: [], unverified: [] };
+  const row = (more: object) => ({ id: "m", role: "assistant", status: "done", text: "x", deep: false, sources: [], details: { ...details, ...more }, rating: null, created_at: ago(1) });
+  const change = { id: "c", card: { type: "choice", modules: ["calendar"], title: "Kiedy?", options: [] } };
+  const link = { href: "/ustawienia/asystent", label: "Otwórz Ustawienia" };
+  expect(toMessage(row({ change, link })).details).toEqual({ ...details, change, link });
+  expect(toMessage(row({ change: { id: 1 }, link: { href: "javascript:alert(1)", label: "x" } })).details).toEqual(details);
 });
 
 it("no conversation for a bad or unknown id", async () => {

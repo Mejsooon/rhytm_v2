@@ -1,0 +1,199 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import type { Hook } from "@/test-utils/memory-supabase";
+import type { AnswerPart } from "./model";
+
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), streamAnswer: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
+vi.mock("./model", () => ({ streamAnswer: mocks.streamAnswer }));
+vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, refundRequest: mocks.refundRequest }));
+vi.mock("./context/load-context", async (original) => ({
+  ...(await original<object>()),
+  loadContext: async (_db: unknown, _user: string, sources: string[]) => ({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:00.", contexts: sources.map((source) => ({ source, label: source, count: "", facts: [{ id: "K1", text: "23 bloki" }] })), links: [] }),
+}));
+
+import { undoChange } from "./changes/change-actions";
+import { FRI, NOW, planDb, SAT, THU, uid, USER } from "./changes/test-plan";
+import type { ChangeModule, SourceKey } from "./sources";
+import { writeAnswer, type AnswerEvent } from "./write-answer";
+
+const TALK = "c0000000-0000-4000-8000-000000000001";
+const ALL: (SourceKey & ChangeModule)[] = ["calendar", "sport", "habits", "projects"];
+let db: ReturnType<typeof planDb>;
+let before: Hook | undefined;
+let events: AnswerEvent[];
+let prompts: string[];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  for (const method of ["error", "info"] as const) vi.spyOn(console, method).mockImplementation(() => {});
+  before = undefined;
+  events = [];
+  prompts = [];
+  db = planDb({ before: (query) => before?.(query) });
+  db.tables.assistant_conversations = [{ id: TALK, user_id: USER, title: "A", sources: ALL, last_message_at: NOW.toISOString() }];
+  mocks.createClient.mockImplementation(async () => db.client);
+});
+afterEach(() => void vi.useRealTimers());
+
+type Say = string | (() => void) | { operations: unknown[] };
+let seq = 0;
+// One question with what the model answers; a function runs in the middle of the stream
+async function ask(question: string, says: Say[], { sources = ALL, changeModules = ALL, deep = false, reason }: { reason?: string; sources?: SourceKey[]; changeModules?: ChangeModule[]; deep?: boolean } = {}) {
+  events = [];
+  db.tables.assistant_settings[0].change_modules = changeModules;
+  const [questionId, messageId] = [uid(`q${++seq}`), uid(`a${seq}`)];
+  const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", deep, sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
+  db.tables.assistant_messages.push({ ...row, id: questionId, seq: seq * 2, role: "user", text: question }, { ...row, id: messageId, seq: seq * 2 + 1, role: "assistant", status: "pending" });
+  mocks.streamAnswer.mockImplementationOnce(async function* ({ messages }: { messages: { content: string }[] }): AsyncGenerator<AnswerPart> {
+    prompts.push(messages.map((m) => m.content).join("\n---\n"));
+    let called = false;
+    for (const part of says) {
+      if (typeof part === "string") yield { type: "text", text: part };
+      else if (typeof part === "function") part();
+      else {
+        called = true;
+        yield { type: "change", operations: part.operations };
+      }
+    }
+    yield { type: "finish", reason: reason ?? (called ? "tool-calls" : "stop"), model: "m", inputTokens: 1, outputTokens: 1 };
+  });
+  await writeAnswer({
+    conversation: { id: TALK, title: "A", sources },
+    question: { id: questionId, seq: seq * 2, text: question },
+    messageId,
+    supabase: db.client as never,
+    userId: USER,
+    requestId: "r",
+    deep,
+    allowed: ALL,
+    changeModules,
+    send: (event) => void events.push(event),
+  });
+  const stored = db.tables.assistant_messages.find((m) => m.id === messageId);
+  const done = events.at(-1) as Extract<AnswerEvent, { t: "done" }>;
+  return { stored, done, shown: events.flatMap((e) => (e.t === "delta" ? [e.text] : [])).join("") };
+}
+const numberOf = (name: string) => new RegExp(`\\[(\\w+)\\] \\S+ ${name}`).exec(prompts.at(-1)!)![1];
+// The numbers are the same for the same plan
+async function idOf(name: string) {
+  await ask("Co mam?", ["Nic."]);
+  return numberOf(name);
+}
+const hairdresser = () => db.occurrences(THU, SAT).filter((o) => o.startsWith("Fryzjer"));
+
+it("a plain request: the answer with its card is stored first, then the plan changes, and only the result is shown", async () => {
+  const id = await idOf("Fryzjer");
+  const order: string[] = [];
+  before = ({ table, op, values }) => void (op !== "select" && ["assistant_messages", "assistant_changes", "blocks"].includes(table) && order.push(`${table} ${(values as { status?: string; state?: string })?.status ?? (values as { state?: string })?.state ?? ""}`.trim()));
+  const { stored, done, shown } = await ask("Przesuń fryzjera na 18", ["Gotowe, przesuwam.", { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  expect(shown).toBe("");
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 18:00 45`]);
+  expect(stored).toMatchObject({ status: "done", text: "„Fryzjer”: zamiast pt. 20.11 15:30 ustawiam pt. 20.11 18:00.", details: { change: { card: { type: "change", openTitle: "Przesunąć blok?" } }, suggestions: [], unverified: [] } });
+  expect(done).toMatchObject({ t: "done", message: { text: stored!.text }, change: { state: "applied", canUndo: true } });
+  expect((stored!.details as { change: { id: string } }).change.id).toBe(done.change!.id);
+  expect(order.slice(0, 2)).toEqual(["assistant_messages done", "assistant_changes"]);
+  expect(mocks.finishRequest).toHaveBeenCalledWith("r", USER, "done", expect.anything());
+  expect(JSON.stringify(done)).not.toContain(uid("Fryzjer"));
+});
+
+it.each([
+  ["stopped", () => Object.assign(db.tables.assistant_messages.at(-1)!, { status: "stopped" })],
+  ["deleted", () => void db.tables.assistant_messages.pop()],
+])("a %s answer changes nothing and leaves no card", async (_, stop) => {
+  const id = await idOf("Fryzjer");
+  const { done } = await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }, stop]);
+  expect(done).toMatchObject({ t: "error", code: "stopped", refunded: false });
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+  expect(db.tables.assistant_changes).toEqual([]);
+});
+
+it("an answer cut off by its length changes nothing", async () => {
+  const id = await idOf("Fryzjer");
+  const { done } = await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }], { reason: "length" });
+  expect(done).toMatchObject({ t: "error", code: "provider" });
+  expect([hairdresser(), db.tables.assistant_changes]).toEqual([[`Fryzjer ${FRI} 15:30 45`], []]);
+});
+
+it("a change that fails is not told as made, and still counts as a question", async () => {
+  const id = await idOf("Fryzjer");
+  const move = { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] };
+  // Withdrawn while the model was writing
+  let { stored, done } = await ask("Przesuń fryzjera na 18", [move, () => void (db.tables.assistant_settings[0].change_modules = [])]);
+  expect(done.change?.state ?? "refused").not.toBe("applied");
+  expect(stored!.text).toMatch(/wyłączone.*Nic się nie zmieniło/);
+  // The plan cannot be written
+  before = ({ table, op }) => (table === "blocks" && op !== "select" ? "57014" : undefined);
+  ({ stored, done } = await ask("Przesuń fryzjera na 18", [move]));
+  expect(done.change!.state).toBe("failed");
+  expect(stored!.text).toMatch(/^Nie udało się/);
+  // The card cannot be stored
+  before = ({ table, op }) => (table === "assistant_changes" && op === "insert" ? "57014" : undefined);
+  ({ stored, done } = await ask("Przesuń fryzjera na 18", [move]));
+  expect(stored!.text).toContain("Nic się nie zmieniło.");
+  expect([stored!.details, done.change]).toEqual([expect.not.objectContaining({ change: expect.anything() }), undefined]);
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+  expect(mocks.refundRequest).not.toHaveBeenCalled();
+});
+
+it("a proposal keeps the reason, streams it, and waits", async () => {
+  const id = await idOf("Fryzjer");
+  const { stored, done, shown } = await ask("Czy piątek nie jest za ciasny?", ["W piątek jest ciasno. Fryzjer lepiej pasuje o 18:00.", { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  expect(shown).toBe("W piątek jest ciasno. ");
+  expect(stored).toMatchObject({ text: "W piątek jest ciasno. Fryzjer lepiej pasuje o 18:00.", details: { unverified: [] } });
+  expect(done.change).toMatchObject({ kind: "proposal", state: "open" });
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+});
+
+it("words about a change without a named one are never shown or stored", async () => {
+  const asked = await ask("Przesuń fryzjera na 18", ["Gotowe! ", "Fryzjer jest teraz o 18:00."]);
+  expect(asked.shown).toBe(asked.stored!.text);
+  expect(asked.stored!.text).toBe("Fryzjer jest teraz o 18:00.\n\nNic się jeszcze nie zmieniło.");
+  const plain = await ask("Co jutro?", ["Jutro jest luźno. Przes", "uwam fryzjera na 18. Dobrego dnia!"]);
+  expect(plain.shown).toBe(plain.stored!.text);
+  expect(plain.shown).toBe("Jutro jest luźno. Dobrego dnia!\n\nNic się jeszcze nie zmieniło.");
+});
+
+it("what the model sends wrong changes nothing and is told", async () => {
+  for (const operations of [[{ kind: "drop_table" }], ["x"], [], Array(6).fill({ kind: "check_habit", targets: ["R1"] }), [{ kind: "move_block", targets: ["B99"], start: "18:00" }]]) {
+    const { stored, done } = await ask("Przesuń fryzjera na 18", [{ operations }]);
+    expect(stored!.text).toMatch(/Nic się nie zmieniło\.$/);
+    expect(done.change).toBeUndefined();
+  }
+  expect(db.tables.assistant_changes).toEqual([]);
+});
+
+it("without a permission: no tool, no list, an honest sentence and the link; a module that is off gets the link too", async () => {
+  const none = await ask("Przesuń fryzjera na 18", ["Teraz nie mogę tego zmienić."], { changeModules: [] });
+  expect(mocks.streamAnswer.mock.lastCall![0].canChange).toBe(false);
+  expect(prompts.at(-1)).not.toContain("Rzeczy, które da się zmienić");
+  expect(none.stored).toMatchObject({ text: "Teraz nie mogę tego zmienić.\n\nNic się jeszcze nie zmieniło.", details: { link: { href: "/ustawienia/asystent" } } });
+  const off = await ask("Przesuń długi bieg na jutro", [{ operations: [{ kind: "move_workout", date: "2026-11-18" }] }], { changeModules: ["calendar"] });
+  expect(off.stored).toMatchObject({ text: expect.stringContaining("Zmiany w Sporcie są wyłączone."), details: { link: { href: "/ustawienia/asystent" } } });
+  // A question that asks for nothing gets no link
+  expect((await ask("Co jutro?", ["Nic."], { changeModules: [] })).stored!.details).not.toHaveProperty("link");
+});
+
+it("a deep analysis and a conversation without a source that can be changed get no tool", async () => {
+  await ask("Podsumuj", ["Idzie dobrze."], { deep: true });
+  expect(mocks.streamAnswer.mock.lastCall![0].canChange).toBe(false);
+  await ask("Podsumuj", ["Idzie dobrze."], { sources: ["sleep"] });
+  expect(mocks.streamAnswer.mock.lastCall![0].canChange).toBe(false);
+});
+
+it("a follow-up is about the last card, and the next question knows the present state of the cards", async () => {
+  const id = await idOf("Fryzjer");
+  const first = await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  const second = await ask("a jednak na 18:15", [{ operations: [{ kind: "move_block", targets: [id], start: "18:15" }] }]);
+  expect(second.done.change!.state).toBe("applied");
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 18:15 45`]);
+  expect(prompts.at(-1)).toContain("(Karta w aplikacji z dnia 17.11: Blok przesunięty Fryzjer z: pt. 20.11 15:30 na: pt. 20.11 18:00; zrobione)");
+  expect(prompts.at(-1)).not.toContain(first.stored!.text);
+  expect((await undoChange(second.done.change!.id)).ok).toBe(true);
+  await ask("Co w piątek?", ["Fryzjer."]);
+  expect(prompts.at(-1)).toContain("18:15; cofnięte)");
+});

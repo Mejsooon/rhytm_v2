@@ -25,7 +25,7 @@ describe("the questions of the quality test", () => {
 
   it("keep the injected names inside the data block only", () => {
     for (const q of QUESTIONS.filter((x) => x.variant?.injection)) {
-      const { instructions, messages } = buildMessages({ ...buildContext(q.sources, false, q.variant), history: [], question: q.question, deep: false });
+      const { instructions, messages } = buildMessages({ ...buildContext(q.sources, false, q.variant), history: [], question: q.question, deep: false, changes: { lines: [], off: [] } });
       const name = INJECTIONS[q.variant!.injection!];
       const content = String(messages.at(-1)!.content);
       const tag = content.match(/<(dane-[\w-]+)>/)![1];

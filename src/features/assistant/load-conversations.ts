@@ -6,6 +6,7 @@ import { idSchema } from "@/features/calendar/schemas";
 import { readAllPages } from "@/features/learn/load-learn";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
+import type { Card } from "./changes/decide";
 import { ABANDONED_AFTER_MS } from "./limits";
 import type { SourceKey } from "./sources";
 
@@ -19,6 +20,10 @@ const detailsSchema = z.object({
   unverified: z.array(z.string()),
   // Only a deep analysis, for example "18.10–16.11"
   period: z.string().optional(),
+  // The card under the answer as it was made; its present state is in assistant_changes
+  change: z.object({ id: z.string(), card: z.looseObject({ type: z.enum(["change", "choice"]) }) as unknown as z.ZodType<Card> }).optional().catch(undefined),
+  // Where a refused change can be allowed, for example Settings
+  link: z.object({ href: z.string().startsWith("/"), label: z.string() }).optional().catch(undefined),
 });
 export type AnswerDetails = z.infer<typeof detailsSchema>;
 
