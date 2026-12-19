@@ -1,8 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-18 (kod przechodzi na angielski; `money`).
+Ostatnia aktualizacja: 2026-12-19 (asystent: spec i plan).
 
 ## Następny krok (start w nowym czacie)
+
+**W toku (19.12): asystent w aplikacji.** Spec `specs/2026-12-19-asystent-wdrozenie-design.md`, plan etapu 1 `plans/2026-12-19-asystent-rozmowy.md`, gałąź `docs/assistant-spec`. Czeka na akceptację Mejsona, kodu jeszcze nie ma.
 
 **W toku (18.12): przenoszenie i zaznaczanie w Stronach** (spec `specs/2026-12-18-strony-przenoszenie-design.md`). Część 1, wiersze: gałąź `feat/pages-move-rows` z migracją `20270102100000_move_page_rows.sql`, która idzie PRZED scaleniem kodu (uruchamia Mejson). Część 2, bloki: gałąź `feat/pages-select-blocks` od części 1, bez migracji. Makiety asystenta to osobny temat.
 

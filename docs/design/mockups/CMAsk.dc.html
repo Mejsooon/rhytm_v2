@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Asystent — tryb „Zapytaj” (komponent)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* tryb „Zapytaj”: obrys pod kursorem, dymek rozmowy przy klikniętym miejscu (18.12) */
+.ak{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--ok:#3f7350;--mono:"Geist Mono",ui-monospace,monospace;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b}
+.ak *{box-sizing:border-box}.ak button,.ak textarea{font:inherit}
+body.ak-on main [data-ak-t]{cursor:help}
+/* w trybie „Zapytaj” dymki po najechaniu milkną, żeby nie zasłaniały obrysu i dymka rozmowy */
+body.ak-on main [role="tooltip"],body.ak-on main .ro-tip,body.ak-on main .pf-tip,body.ak-on main .pf-gtip,body.ak-on main .cmp-tip,body.ak-on main .sg-tip,body.ak-on main .tip{display:none!important}
+.ak-hl{position:fixed;z-index:70;pointer-events:none;border-radius:12px;box-shadow:0 0 0 2px #3f7350,0 0 0 6px rgba(63,115,80,.14);transition:top .12s,left .12s,width .12s,height .12s}
+.ak-hl.row{border-radius:6px}
+.ak-hl>span{position:absolute;left:-2px;top:-26px;display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:5px 5px 5px 0;background:#3f7350;color:#fff;font-size:12px;font-weight:500;white-space:nowrap}
+.ak-hl.pin>span{display:none}.ak-hl:not(.pin){box-shadow:0 0 0 2px #3f7350,0 0 0 6px rgba(63,115,80,.14)}.ak-hl.pin{box-shadow:0 0 0 2px rgba(63,115,80,.55)}.ak-hl.dn>span{top:auto;bottom:-26px;border-radius:0 5px 5px 5px}
+.ak-bar{position:fixed;left:50%;bottom:20px;z-index:71;display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 14px;border-radius:8px;background:#18181b;color:#fafafa;font-size:13px;box-shadow:0 12px 30px rgba(0,0,0,.25);transform:translateX(-50%);white-space:nowrap;animation:ak-up .25s cubic-bezier(.16,1,.3,1) both}
+.ak-bar i{width:8px;height:8px;border-radius:2px;background:#7fbf94}.ak-bar .k{font-family:var(--mono);font-size:11px;color:#a1a1aa}
+.ak-bar button{height:28px;padding:0 10px;border:0;border-radius:6px;background:rgba(255,255,255,.12);color:#fafafa;cursor:pointer}.ak-bar button:hover{background:rgba(255,255,255,.2)}
+@keyframes ak-up{from{opacity:0;transform:translate(-50%,8px)}}
+.ak-bb{position:fixed;z-index:72;width:384px;display:flex;flex-direction:column;max-height:min(560px,calc(100vh - 32px));background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 24px 48px -16px rgba(16,24,40,.28);animation:ak-in .22s cubic-bezier(.16,1,.3,1) both}
+@keyframes ak-in{from{opacity:0;transform:translateY(6px) scale(.98)}}
+.ak-h{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 14px;border-bottom:1px solid var(--bd)}
+.ak-cx{display:inline-flex;align-items:center;gap:6px;min-width:0;height:24px;padding:0 8px;border-radius:5px;background:#eef4ef;color:#1d3527;font-size:12.5px;font-weight:500}.ak-cx b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ak-cx i{flex:none;width:7px;height:7px;border-radius:2px;background:#3f7350}
+.ak-h .sp{flex:1}
+.ak-x{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:#6b6b73;cursor:pointer}.ak-x:hover{background:rgba(0,0,0,.05);color:#18181b}
+.ak-b{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:14px}
+.ak-m{max-width:100%;font-size:14px;line-height:21px}.ak-m.u{align-self:flex-end;max-width:86%;padding:7px 12px;border-radius:12px;background:#f4f4f2}
+.ak-m.a p{margin:0}.ak-m.a p+p{margin-top:8px}
+.ak-src{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:#6b6b73}.ak-src svg{flex:none}
+.ak-fu{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:#2f5239}.ak-fu::after{content:"";flex:1;height:1px;background:rgba(63,115,80,.25)}
+.ak-ty{align-self:flex-start;font-size:14px;background:linear-gradient(90deg,#a1a1aa 0%,#a1a1aa 40%,#18181b 50%,#a1a1aa 60%,#a1a1aa 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ak-sh 1.6s linear infinite}@keyframes ak-sh{from{background-position:100% 0}to{background-position:-100% 0}}
+@keyframes ak-d{50%{opacity:.25;transform:translateY(-2px)}}
+.ak-e{display:flex;flex-direction:column;gap:6px}.ak-e .kk{font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#6b6b73}
+.ak-sg{display:flex;flex-wrap:wrap;gap:6px}.ak-sg button{height:30px;padding:0 12px;border:1px solid var(--inp);border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04);font-size:13px;color:#3f3f46;cursor:pointer;text-align:left}.ak-sg button:hover{background:#f6f6f4}
+.ak-in{display:flex;flex-direction:column;margin:0 10px;border:1px solid var(--inp);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}.ak-tb{display:flex;align-items:center;gap:6px;padding:4px 6px 6px 10px}.ak-tb .sp{flex:1}.ak-cxs{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:220px;padding:0 8px;border:1px solid var(--bd);border-radius:6px;background:#fafaf9;font-size:12px;font-weight:500;color:#3f3f46;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.ak-cxs i{flex:none;width:7px;height:7px;border-radius:2px;background:#3f7350}.ak-q{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#6b6b73;white-space:nowrap}.ak-q i{width:13px;height:13px;border-radius:50%;background:conic-gradient(#3f7350 var(--p),rgba(63,115,80,.18) 0)}.ak-q.full i{background:#b42318}.ak-in:focus-within{border-color:#a1a1aa;box-shadow:0 0 0 3px rgba(24,24,27,.06)}
+.ak-in textarea{width:100%;height:48px;max-height:120px;padding:10px 12px 2px;border:0;outline:0;resize:none;background:none;font-size:14px;line-height:20px;color:#18181b}.ak-in textarea::placeholder{color:#6b6b73}.ak-in textarea:disabled{background:none}
+.ak-go{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:#18181b;color:#fff;cursor:pointer}.ak-go:disabled{background:#d4d4d8;cursor:default}
+.ak-f{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px 10px;font-size:12px;color:#6b6b73}.ak-f a{flex:none;color:#2f5239;font-weight:500;text-decoration:none}.ak-f a:hover{text-decoration:underline}.ak-f .q{font-family:var(--mono);font-size:11px}
+.ak-lm{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:10px;background:#fafaf9;border:1px solid var(--bd)}.ak-lm b{font-weight:500}.ak-lm p{margin:0;font-size:13px;line-height:19px;color:#52525b}
+.ak-lm .bar{display:block;height:6px;border-radius:2px;background:rgba(180,35,24,.15)}.ak-lm .bar>i{display:block;height:100%;width:100%;border-radius:2px;background:#b42318}
+.ak-lm .op{display:flex;flex-direction:column;gap:6px}.ak-lm a{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--inp);border-radius:8px;background:#fff;color:#18181b;text-decoration:none}.ak-lm a:hover{background:#f6f6f4}.ak-lm a small{display:block;font-size:12px;color:#6b6b73}.ak-lm a em{font-style:normal;font-family:var(--mono);font-size:11px;color:#2f5239}
+.ak-lm a em{flex:none;white-space:nowrap}
+/* karta zmiany jak w Rozmowach, w wersji do dymku */
+.ak-z{margin-top:10px;border:1px solid var(--inp);border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}.ak-z:focus{outline:0}.ak-z:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.ak-zh{display:flex;align-items:center;gap:8px;padding:9px 12px}.ak-zh b{flex:1;min-width:0;font-size:13.5px;font-weight:500}.ak-zs{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;background:#f0f0ee;font-size:11.5px;font-weight:500;color:#52525b}.ak-zs.ok{background:#eef4ef;color:#2f5239}
+.ak-zr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:8px 12px;border-top:1px solid var(--bd);font-size:13px}.ak-zr>span:first-child{flex:1 1 auto}.ak-zv{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;white-space:nowrap}.ak-zv em{font-style:normal;color:#6b6b73}.ak-zv svg{color:#6b6b73}.ak-zv strong{font-weight:500;color:#1d3527}
+.ak-z.off .ak-zr{opacity:.6}.ak-z.off strong{text-decoration:line-through;font-weight:400}
+.ak-zf{display:flex;justify-content:flex-end;gap:6px;padding:8px;border-top:1px solid var(--bd);background:#fafaf9}.ak-zf button{height:30px;padding:0 11px;border:1px solid var(--inp);border-radius:6px;background:#fff;font-size:13px;font-weight:500;color:#18181b;cursor:pointer}.ak-zf button:hover{background:#f6f6f4}.ak-zf button.p{border-color:#18181b;background:#18181b;color:#fff}.ak-zf button.p:hover{background:#2c2c31}
+@media (prefers-reduced-motion:reduce){.ak-bar,.ak-bb,.ak-ty i{animation:none}.ak-hl{transition:none}}
+</style>
+</helmet>
+<div class="ak">
+  <sc-if value="{{pinOn}}" hint-placeholder-val="{{false}}"><div class="{{pin.c}}" style="{{pin.s}}" aria-hidden="true"><span></span></div></sc-if>
+  <sc-if value="{{hlOn}}" hint-placeholder-val="{{false}}"><div class="{{hlC}}" style="{{hlS}}" aria-hidden="true"><span>Zapytaj o: {{hlT}}</span></div></sc-if>
+  <sc-if value="{{barOn}}" hint-placeholder-val="{{false}}"><div class="ak-bar" role="status"><i></i>Kliknij to, o co chcesz zapytać<span class="k">Esc kończy</span><button type="button" onClick="{{off}}">Zakończ</button></div></sc-if>
+  <sc-if value="{{bbOn}}" hint-placeholder-val="{{false}}"><div class="ak-bb" style="{{bbS}}" role="dialog" aria-label="Pytanie o: {{cxT}}">
+    <div class="ak-h"><span class="ak-cx" title="{{cxD}}"><i></i><b>{{cxT}}</b></span><span class="sp"></span><a class="ak-x" href="CMChat.dc.html" title="Otwórz w Rozmowach" aria-label="Otwórz w Rozmowach"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a><button type="button" class="ak-x" aria-label="Zamknij" onClick="{{close}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="ak-b" id="ak-b">
+      <sc-if value="{{empty}}" hint-placeholder-val="{{true}}"><div class="ak-e"><span class="kk">Na przykład</span><div class="ak-sg"><sc-for list="{{sugs}}" as="s" hint-placeholder-count="3"><button type="button" onClick="{{s.go}}">{{s.t}}</button></sc-for></div></div></sc-if>
+      <sc-for list="{{msgs}}" as="m" hint-placeholder-count="2"><div class="{{m.c}}"><sc-if value="{{m.u}}" hint-placeholder-val="{{false}}">{{m.t}}</sc-if><sc-if value="{{m.a}}" hint-placeholder-val="{{true}}"><sc-for list="{{m.ps}}" as="p" hint-placeholder-count="2"><p>{{p}}</p></sc-for><sc-if value="{{m.zOn}}" hint-placeholder-val="{{false}}"><div class="{{m.z.c}}" role="group" aria-label="{{m.z.t}}" tabindex="-1" data-akz="{{m.z.id}}"><div class="ak-zh"><b>{{m.z.t}}</b><span class="{{m.z.stC}}">{{m.z.st}}</span></div><sc-for list="{{m.z.rows}}" as="r" hint-placeholder-count="1"><div class="ak-zr"><span>{{r.n}}</span><span class="ak-zv"><em>{{r.x}}</em><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="na"><path d="M5 12h14M13 6l6 6-6 6"/></svg><strong>{{r.y}}</strong></span></div></sc-for><sc-if value="{{m.z.f}}" hint-placeholder-val="{{true}}"><div class="ak-zf"><sc-for list="{{m.z.btns}}" as="b" hint-placeholder-count="1"><button type="button" class="{{b.c}}" onClick="{{b.go}}">{{b.t}}</button></sc-for></div></sc-if></div></sc-if><sc-if value="{{m.src}}" hint-placeholder-val="{{true}}"><span class="ak-src" title="Źródła danych tej odpowiedzi"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>{{m.src}}</span></sc-if><sc-if value="{{m.fu}}" hint-placeholder-val="{{false}}"><span class="ak-fu"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.3 2 1.3 0 3-.5 4.3-1.4a.5.5 0 0 1 .4.4V15a1 1 0 0 1-.4.8A8 8 0 0 1 15 17c-2.5 0-4.5-2-7-2a8 8 0 0 0-4 1"/></svg><b style="font-weight: 500">Ustalenie</b>{{m.fu}}</span></sc-if></sc-if></div></sc-for>
+      <sc-if value="{{typing}}" hint-placeholder-val="{{false}}"><span class="ak-ty" role="status">Czytam dane: {{cxT}}…</span></sc-if>
+      <sc-if value="{{lim}}" hint-placeholder-val="{{false}}"><div class="ak-lm" role="alert"><b>{{limT}}</b><span class="bar"><i></i></span><p>{{limD}}</p><div class="op"><a href="CMSettingsAssistant.dc.html"><span><b>Podłącz ChatGPT Plus</b><small>Pytania liczą się wtedy w Twoim planie ChatGPT</small></span><em>2 min</em></a><a href="CMSettingsPlan.dc.html"><span><b>Przejdź na Pro</b><small>Bez limitu rhytm i 300 pytań miesięcznie do naszego modelu</small></span><em>19 zł / mies.</em></a></div></div></sc-if>
+    </div>
+    <div class="ak-in"><textarea id="ak-q" rows="2" placeholder="{{ph}}" aria-label="Pytanie albo prośba" value="{{q}}" disabled="{{lim}}" onInput="{{onQ}}" onKeyDown="{{qKey}}"></textarea><div class="ak-tb"><span class="sp"></span><span class="{{qC}}" style="{{qS}}" title="{{quota}}"><i></i>{{qN}}</span><button type="button" class="ak-go" aria-label="Wyślij" disabled="{{noSend}}" onClick="{{send}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>
+    <div class="ak-f"><a href="CMChat.dc.html">Otwórz w Rozmowach</a></div>
+  </div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"on":{"editor":"boolean","default":true},"limit":{"editor":"boolean","default":false},"demo":{"editor":"string","default":""},"act":{"editor":"boolean","default":false},"onToggle":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1200,"height":800}}'>
+// Co asystent „widzi” w klikniętym miejscu i jak zaczyna. Na makiecie odpowiedzi są zapisane; w aplikacji pisze je model
+// z instrukcją rhytm: najpierw pyta, potem zauważa, rad daje mało, jedno pytanie naraz, bez pochwał na zapas.
+const CTX = [
+  // Kalendarz: blok albo wolne miejsce na siatce
+  [/^Siłownia — nogi/, { d: 'śr. 18.11 · 18:30–20:00', src: 'bloki i treningi z tego tygodnia', sugs: ['Czy to dobry dzień na nogi?', 'Ile mam przerwy po biegu?', 'Przesuń na 17:00'], rx: /\b17\b/,
+    act: { ps: ['Gotowe. Skończysz o 18:30 i zostaje Ci wolny wieczór.'], z: { k: 'done', set: [{ cal: { mv: { w2: { s: 17, e: 18.5 } } } }, { cal: { mv: { w2: null } } }], t: 'Blok przesunięty', rows: [['Siłownia — nogi', '18:30–20:00', '17:00–18:30']] } },
+    a: ['Dziś biegniesz 10 km, a nogi są jutro wieczorem, więc masz ponad dobę przerwy.', 'Jak zwykle czujesz się na nogach dzień po biegu?'] }],
+  [/^Wolne/, { d: 'wolne miejsce', src: 'bloki z tego tygodnia, projekty', sugs: ['Co tu się zmieści?', 'Lepiej zostawić wolne?', 'Wstaw tu godzinę na drony'], rx: /dron/i,
+    act: (t) => { const m = /· (\S+) (\d+)\.11, (\d+):00/.exec(t), h = +m[3]; return { ps: ['Gotowe. Do terminu 20.11 zostały 2 zadania.'], z: { k: 'done', set: [{ cal: { add: { id: 'akn', d: m[2] - 16, s: h, e: h + 1, t: 'Drony', c: 'Projekty', pr: 'dr', st: 'plan', tasks: [], one: true } } }, { cal: {} }], t: 'Blok dodany', rows: [['Drony', 'wolne', m[1] + ' ' + h + ':00–' + (h + 1) + ':00']] } }; },
+    a: ['Na drony było w tym tygodniu 1,5 h z planowanych 4 h, a termin jest w piątek.', 'Chcesz wypełnić to miejsce, czy zostawić sobie oddech?'] }],
+  // Dziś: wiersze osi dnia, nawyk i cały przebieg dnia; liczby bloków są te same co w CMTodayFlow (BL)
+  [/^Nauka do kolokwium/, { d: 'blok 18:30–20:00 · 0 z 4 zadań', src: '4 zadania, bloki z 30 dni', sugs: ['Czy to się zmieści?', 'Od czego zacząć?', 'Przesuń na 20:00'], rx: /\b20\b/,
+    act: { ps: ['Gotowe. Skończysz o 21:30, akurat przed „Czytaniem”.'], z: { k: 'done', set: [{ mvd: { 4: 20 }, cal: { mv: { b5: { s: 20, e: 21.5 } } } }, { mvd: { 4: null }, cal: { mv: { b5: null } } }], t: 'Blok przesunięty', rows: [['Nauka do kolokwium', '18:30–20:00', '20:00–21:30']] } },
+    a: ['Na 1,5 h masz 4 zadania: rozdział 3, listę 2, fiszki i próbny test. Po 18:00 kończysz 61% bloków.', 'Które z nich musi być gotowe dziś?'] }],
+  [/^Bieg 10 km/, { d: 'trwa · 16:00–17:00', src: 'blok i 3 zadania', sugs: ['Ile mi jeszcze zostało?', 'Co po biegu?', 'Przedłuż o 15 minut'], rx: /15 min/,
+    act: { ps: ['Gotowe. Do „Nauki do kolokwium” zostanie 1 h 15 min.'], z: { k: 'done', set: [{ ends: { 3: 17.25 }, sec: 900, cal: { mv: { b4: { e: 17.25 } } } }, { ends: { 3: null }, sec: -900, cal: { mv: { b4: null } } }], t: 'Blok przedłużony', rows: [['Bieg 10 km', 'do 17:00', 'do 17:15']] } },
+    a: ['Rozgrzewka zrobiona, przed Tobą 8 km i rozciąganie. Blok kończy się o 17:00.', 'Jak się biegnie?'] }],
+  [/^Czytanie$/, { d: 'blok 21:30–22:00', src: 'bloki z 30 dni', sugs: ['Czy to dobra pora?', 'Jak często to przekładam?', 'Przenieś na jutro'], rx: /jutro/,
+    act: { ps: ['Gotowe. Nawyk „Czytanie 20 min” zostaje na dziś, możesz go zrobić poza blokiem.'], z: { k: 'done', set: [{ mvd: { 5: 'jutro' }, cal: { mv: { b6: { d: 2 } } } }, { mvd: { 5: null }, cal: { mv: { b6: null } } }], t: 'Blok przeniesiony', rows: [['Czytanie', 'dziś 21:30', 'jutro 21:30']] } },
+    a: ['Nawyk idzie dobrze: 86% z 30 dni. Blok wypada pół godziny przed porą na odłożenie telefonu.', 'Wolisz czytać w łóżku, czy wcześniej, od razu po nauce?'] }],
+  [/^Czytanie 20 min/, { d: 'nawyk · 21:30', src: '30 dni nawyku', sugs: ['Kiedy wypada najczęściej?', 'Czy seria jest zagrożona?', 'Odhacz na dziś'], rx: /odhacz/i,
+    act: { ps: ['Gotowe.'], z: { k: 'done', set: [{ hb: { 1: true } }, { hb: { 1: false } }], t: 'Nawyk odhaczony', rows: [['Czytanie 20 min', 'do zrobienia', 'zrobione']] } },
+    a: ['Seria ma 6 dni, a dziś nawyk jeszcze czeka. Zwykle robisz go po 21:30.', 'Coś dziś może go zatrzymać?'] }],
+  [/^Przebieg dnia|^Odczyt dnia/, { d: '6 bloków, 5 nawyków', src: '6 bloków, 5 nawyków', sugs: ['Czy zdążę ze wszystkim?', 'Co mogę dziś odpuścić?'],
+    a: ['Po biegu zostają 2 bloki, razem 2 h. Do 23:30 się zmieszczą.', 'Na co masz dziś jeszcze siłę: na naukę czy raczej na spokojny wieczór?'],
+    next: { ps: ['Po 18:00 kończysz 61% bloków, a jutro o 13:30, zaraz po wykładzie, masz wolne. Mogę przenieść tam naukę.'], z: { k: 'prop', set: [{ mvd: { 4: 'jutro' } }, { mvd: { 4: null } }], t: 'Propozycja na dziś', rows: [['Nauka do kolokwium', 'dziś 18:30', 'jutro 13:30']] } } }],
+  [/drony/i, { d: 'termin 20.11 · 3 z 5 zadań', src: '5 zadań, 6 bloków z 14 dni', sugs: ['Zdążę do 20.11?', 'Co mnie blokuje?', 'Przesuń termin na wtorek 24.11'], rx: /24|wtor/i,
+    act: { ps: ['Gotowe. Przy obecnym tempie to nadal za mało: prognoza to 1.12.'], z: { k: 'done', set: [{ dr: { due: '24.11.2026' } }, { dr: { due: '20.11.2026' } }], t: 'Termin przesunięty', rows: [['Termin projektu', 'pt. 20.11', 'wt. 24.11']] } },
+    a: ['Do terminu 20.11 zostały 3 dni i 2 zadania. Przy obecnym tempie, jednym zadaniu tygodniowo, skończysz około 1.12. W tym tygodniu było na nie 1,5 h z planowanych 4 h.', 'Zanim coś policzę: co jest teraz trudniejsze, znaleźć czas czy ruszyć z implementacją?'] }],
+  [/rhytm v3/i, { d: '14 z 24 zadań · termin 15.12', src: '24 zadania, 9 bloków z 14 dni', sugs: ['Czy dowiozę przed świętami?', 'Dlaczego mam mało godzin?', 'Dodaj 2 h w czwartek po południu'], rx: /czwart/i,
+    act: { ps: ['Gotowe. W czwartek od 16:00 było wolne.'], z: { k: 'done', t: 'Blok dodany', rows: [['rhytm v3', 'wolne', 'czw. 16:00–18:00']] } },
+    a: ['Tempo jest dobre: 13 zadań w 14 dni, w tym rytmie skończysz około 6.12. Godzin w blokach jest za to mało, 2,5 h z 8 h planu.', 'Robisz te zadania poza blokami, czy plan 8 h jest po prostu za duży?'] }],
+  [/Fanaberia/i, { d: 'klient · termin 30.11', src: '4 zadania, 0 bloków w tym tygodniu', sugs: ['Czemu stoi?', 'Ile zostało pracy?'], a: ['W tym tygodniu 0 h z 3 h planu, a do terminu 12 dni.', 'Czekasz na coś od klienta, czy to zadanie po prostu przegrywa z innymi?'] }],
+  [/Wymaga uwagi/i, { d: '1 projekt zagrożony', src: 'prognozy 3 projektów w toku', sugs: ['Co z tym zrobić?', 'Dlaczego zagrożony?'], a: ['Zagrożony jest jeden: drony, prognoza 1.12 przy terminie 20.11. Reszta idzie z zapasem.', 'Ten termin da się przesunąć, czy jest sztywny jak oddanie projektu na studiach?'] }],
+  [/Czas w tygodniu/i, { d: '4 h z 15 h planu', src: 'bloki z 16–18.11', sugs: ['Na co idzie mój czas?', 'Czy plan jest realny?'],
+    next: { ps: ['Czyli 15 h było na wyrost. Mogę na ten tydzień zejść do tego, co zwykle się udaje.'], z: { k: 'prop', t: 'Propozycja na ten tydzień', rows: [['Plan godzin', '15 h', '10 h']] } }, a: ['Od poniedziałku 4 h w blokach z 15 h planu. Najwięcej dostał rhytm v3, Fanaberia nic.', 'Plan 15 h ustalałeś na spokojny tydzień. Ten był spokojny?'] }],
+  [/Oś czasu/i, { d: '6 projektów, lis–lut', src: 'daty startu, terminy i prognozy', sugs: ['Gdzie się nakładają?', 'Co zacząć w styczniu?'], a: ['W końcu listopada nakładają się trzy terminy: drony 20.11, Fanaberia 30.11 i kamień „Makiety Data Design” w rhytm v3 24.11.', 'Który z nich jest dla Ciebie najważniejszy, gdyby nie dało się zdążyć ze wszystkimi?'] }],
+  [/Najbliższe terminy/i, { d: '5 terminów', src: 'terminy zadań i kamieni', sugs: ['Co jest najpilniejsze?'], a: ['Najbliższe trzy wypadają w ciągu 12 dni.', 'Chcesz je ułożyć w Kalendarzu, czy najpierw zdecydować, co odpuścić?'] }],
+  [/Odczyt|portfel/i, { d: '8 projektów', src: 'wszystkie projekty i bloki z 14 dni', sugs: ['Jak idzie mi w tym miesiącu?', 'Czy biorę za dużo?'], a: ['W toku są 4 projekty, jeden zagrożony, a w tym tygodniu 4 h z 15 h planu. Zwykle masz w toku dwa naraz.', 'Te cztery naraz to Twój wybór, czy tak wyszło?'] }],
+  [/./, { d: '', src: 'to, co widać w tej sekcji', sugs: ['Co tu widać?', 'Co się zmieniło od zeszłego tygodnia?'], a: ['Widzę to samo co Ty w tej sekcji.', 'Czego tu szukasz: chcesz zrozumieć, co się dzieje, czy coś zmienić?'] }]
+];
+// druga odpowiedź: zapisuje ustalenie i mówi, kiedy wróci
+const NEXT = [['Dobrze, to brzmi jak sprawa czasu, nie motywacji.', 'Zapiszę to jako ustalenie. W poniedziałek zapytam, jak poszło, i porównam z blokami z tego tygodnia.'], 'wrócę do tego pon. 23.11'];
+// prośba o zmianę: wprost robi się od razu, przy usuwaniu asystent zawsze pyta, a gdy nie wie co i na kiedy, dopytuje
+const CMD = /^(przesuń|przenieś|przełóż|zmień|dodaj|wstaw|odłóż|ustaw|przedłuż|odhacz)/i, DEL = /^(usuń|skasuj)/i;
+const actOf = (c, t) => typeof c.act === 'function' ? c.act(t) : c.act;
+const ctxOf = (t) => (CTX.find(([r]) => r.test(t)) || CTX[CTX.length - 1])[1];
+
+class Component extends DCLogic {
+  componentDidMount() {
+    // nasłuch w fazie przechwytywania: w trybie klik w sekcję otwiera dymek zamiast swojej akcji
+    this._mv = (e) => { if (!this.props.on) return; const t = this.pick(e.target), s = this.state || {}; if ((s.hl && s.hl.el) !== t) this.setState({ hl: t ? this.box(t) : null }); };
+    this._ck = (e) => { if (!this.props.on || e.target.closest('.ak-bb,.ak-bar,header.top,nav.sb')) return; const t = this.pick(e.target); if (!t) return; e.preventDefault(); e.stopPropagation(); this.open(t); };
+    this._ky = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); if (this.props.onToggle) this.props.onToggle(); return; } if (e.key === 'Escape' && this.props.on) { e.stopPropagation(); if (this.state && this.state.bb) this.setState({ bb: null }); else if (this.props.onToggle) this.props.onToggle(); } };
+    this._sc = (ev) => { const s = this.state || {}; if (s.bb && s.bb.el) { const vis = (x) => x.isConnected && x.getBoundingClientRect().height > 8, same = (x) => vis(x) && this.label(x).t === s.bb.t, el = same(s.bb.el) ? s.bb.el : Array.from(document.querySelectorAll('main .lg>li, main tbody tr, main [data-ak-n]')).find(same); this.setState({ bb: Object.assign({}, s.bb, el ? { el, gone: false, r: this.box(el), y0: ev === 'act' ? (s.bb.y0 === undefined ? s.bb.r : s.bb.y0) : undefined } : { gone: true }) }); } if (s.hl) this.setState({ hl: null }); };
+    if (this.props.on) setTimeout(() => this.quiet(true), 300);
+    document.addEventListener('mousemove', this._mv, true); document.addEventListener('click', this._ck, true); document.addEventListener('keydown', this._ky, true); window.addEventListener('scroll', this._sc, true);
+    // plansza z otwartym dymkiem: przykład z pytaniem i odpowiedzią
+    if (this.props.demo) setTimeout(() => { const has = (q) => Array.from(document.querySelectorAll(q)).find((x) => x.textContent.includes(this.props.demo)), t = Array.from(document.querySelectorAll('main [data-ak-n]')).find((x) => x.getAttribute('data-ak-n').includes(this.props.demo)) || has('main .lg>li') || has('main tbody tr') || has('main section'); if (t) { this.open(t); setTimeout(this._sc, 900); if (!this.props.limit) { const c = ctxOf(this.label(t).t), ac = this.props.act === true || this.props.act === 'true'; this.setState({ msgs: ac ? [{ u: true, t: c.sugs[2] }, Object.assign({ a: true }, actOf(c, this.label(t).t))] : [{ u: true, t: c.sugs[0] }, { a: true, ps: c.a, src: c.src }] }); } else this.setState({ msgs: [] }); } }, 700);
+  }
+  // podpowiedzi przeglądarki (atrybut title) też milkną na czas trybu i wracają po wyjściu
+  quiet(on) { document.querySelectorAll(on ? 'main [title]' : 'main [data-ak-title]').forEach((e) => { if (on) { e.setAttribute('data-ak-title', e.getAttribute('title')); e.removeAttribute('title'); } else { e.setAttribute('title', e.getAttribute('data-ak-title')); e.removeAttribute('data-ak-title'); } }); }
+  componentDidUpdate(p) { if (p.on && !this.props.on) { document.body.classList.remove('ak-on'); this.quiet(false); this.setState({ hl: null, bb: null }); } if (!p.on && this.props.on) { document.body.classList.add('ak-on'); this.quiet(true); } }
+  componentWillUnmount() { this.quiet(false); document.removeEventListener('mousemove', this._mv, true); document.removeEventListener('click', this._ck, true); document.removeEventListener('keydown', this._ky, true); window.removeEventListener('scroll', this._sc, true); clearTimeout(this._t); document.body.classList.remove('ak-on'); }
+  // wiersz tabeli albo listy jest dokładniejszy niż cała sekcja
+  pick(el) { if (!el || !el.closest || el.closest('.ak-bb,.ak-bar,header.top,nav.sb,[role="dialog"],.menu')) return null; const ev = el.closest('main [data-ak-n]'); if (ev) return ev.getAttribute('data-ak-n') ? ev : null; return el.closest('main tbody tr, main .lg>li, main .pf-at, main .up>li, main .pf-gr') || el.closest('main section'); }
+  label(t) { if (t.hasAttribute('data-ak-n')) return { row: false, t: t.getAttribute('data-ak-n').slice(0, 48) }; const row = t.matches('tr,li,.pf-at,.pf-gr'); if (row) { const n = ['.lg-n b', '.nm', '.pf-at-n', '.pf-gn b', '.up-n b', 'td b', 'td'].map((q) => t.querySelector(q)).find(Boolean); return { row, t: (n ? (n.matches('.nm') ? n.firstChild : n).textContent : t.textContent).trim().split('\n')[0].slice(0, 48) }; } const id = t.getAttribute('aria-labelledby'), h = id && document.getElementById(id), b = h && h.querySelector('b'); return { row, t: (b ? b.textContent : h ? h.textContent : t.getAttribute('aria-label') || 'Ta sekcja').replace(/^[:\s\d·]+/, '').trim() }; }
+  box(t) { const r = t.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, el: t }; }
+  open(t) { const l = this.label(t); clearTimeout(this._t); this.setState({ hl: null, q: '', typing: false, msgs: [], bb: { t: l.t, row: l.row, el: t, r: this.box(t) } }); setTimeout(() => { const q = document.getElementById('ak-q'); if (q) q.focus({ preventScroll: true }); }, 80); }
+  renderVals() {
+    const P = this.props || {}, st = this.state || {}, on = P.on === true || P.on === 'true', lim = P.limit === true || P.limit === 'true', bb = st.bb, hl = st.hl;
+    if (on) document.body.classList.add('ak-on');
+    const c = bb ? ctxOf(bb.t) : null, msgs = st.msgs || [], turns = msgs.filter((m) => m.u).length;
+    // karta zmiany: stan (cofnięta, zastosowana…) trzyma wiadomość
+    const card = (m, i) => { const z = m.z; if (!z) return null; const s = z.s || '', on = s === 'ok' || (z.k === 'done' && !s), off = s === 'undo' || s === 'no';
+      const to = (v) => () => { if (z.set && P.onAct && v !== 'no') { P.onAct(z.set[v === 'undo' ? 1 : 0]); setTimeout(() => this._sc('act'), 700); } this.setState({ msgs: msgs.map((x) => x === m ? Object.assign({}, m, { z: Object.assign({}, z, { s: v }) }) : x) }); setTimeout(() => { const e = document.querySelector('[data-akz="' + i + '"]'); if (e) e.focus({ preventScroll: true }); }, 40); }, B = (t, v, p) => ({ t, c: p ? 'p' : '', go: to(v) });
+      return { id: String(i), t: z.t, c: 'ak-z' + (off ? ' off' : ''), rows: z.rows.map(([n, x, y]) => ({ n, x, y })), f: true, stC: 'ak-zs' + (on ? ' ok' : ''),
+        st: on ? (z.k === 'prop' ? 'zastosowane' : 'zrobione') : s === 'undo' ? 'cofnięte' : s === 'no' ? 'nic nie zmieniłem' : z.k === 'del' ? 'czekam na wybór' : 'nic jeszcze nie zmieniłem',
+        btns: on ? [B('Cofnij', 'undo')] : s === 'undo' ? [B('Przywróć zmianę', 'ok')] : s === 'no' ? [B(z.k === 'del' ? 'Jednak usuń' : 'Jednak zastosuj', 'ok')] : z.k === 'del' ? [B('Nie usuwaj', 'no'), B('Przenieś do Kosza', 'ok')] : [B('Nie teraz', 'no'), B('Zastosuj', 'ok', true)] }; };
+    const cmd = (q) => DEL.test(q) ? { ps: ['Przy usuwaniu zawsze pytam.'], z: { k: 'del', t: 'Usunąć?', rows: [[bb.t, 'teraz', 'Kosz, 30 dni']] } } : CMD.test(q) ? (c.act && (c.sugs[2] === q || c.rx.test(q)) ? actOf(c, bb.t) : { ps: ['Nic jeszcze nie zmieniłem. Co dokładnie zmienić i na kiedy?'] }) : null;
+    const ask = (q) => { q = String(q || '').trim(); if (!q || lim || st.typing) return; const n = turns; this.setState({ msgs: msgs.concat([{ u: true, t: q }]), q: '', typing: true }); clearTimeout(this._t); this._t = setTimeout(() => { const s = this.state || {}, r = cmd(q); if (r && r.z && r.z.set && P.onAct) { P.onAct(r.z.set[0]); setTimeout(() => this._sc('act'), 700); } this.setState({ typing: false, msgs: (s.msgs || []).concat([cmd(q) ? Object.assign({ a: true }, cmd(q)) : n && c.next ? Object.assign({ a: true }, c.next) : n ? { a: true, ps: NEXT[0], src: '', fu: NEXT[1].replace('wrócę do tego ', '· wrócę ') } : { a: true, ps: c.a, src: c.src }]) }); setTimeout(() => { const b = document.getElementById('ak-b'); if (b) b.scrollTop = b.scrollHeight; }, 30); }, 900); };
+    // dymek obok klikniętego miejsca: z prawej, a gdy brak miejsca, z lewej albo pod spodem
+    let bbS = '';
+    if (bb) { const r = bb.y0 || bb.r, W = innerWidth, H = innerHeight, w = 384, hh = 440; let x = r.x + r.w + 12, y = r.y; if (x + w > W - 16) x = r.x - w - 12; if (x < 16 || bb.row) { x = Math.min(Math.max(16, r.x + r.w - w - 24), W - w - 16); y = r.y + r.h + 10; } if (y + hh > H - 16) y = Math.max(16, (bb.row ? r.y - hh - 10 : H - hh - 16)); bbS = 'left:' + Math.round(x) + 'px;top:' + Math.round(Math.max(16, y)) + 'px'; }
+    return {
+      ...(() => { const bx = (h, pin) => ({ c: 'ak-hl' + (h.el && h.el.matches('tr,li,.pf-at,.pf-gr,[data-ak-n]') ? ' row' : '') + (h.y < 40 ? ' dn' : '') + (pin ? ' pin' : ''), s: 'left:' + Math.round(h.x) + 'px;top:' + Math.round(h.y) + 'px;width:' + Math.round(h.w) + 'px;height:' + Math.round(h.h) + 'px' }), hov = hl && (!bb || hl.el !== bb.el) ? hl : null, hb = hov ? bx(hov) : null;
+        return { pinOn: on && !!bb && !bb.gone, pin: bb ? bx(bb.r, true) : { c: '', s: '' }, hlOn: on && !!hov, hlC: hb ? hb.c : '', hlS: hb ? hb.s : '', hlT: hov ? this.label(hov.el).t : '' }; })(),
+      barOn: on && !bb, off: () => P.onToggle && P.onToggle(),
+      bbOn: on && !!bb, bbS, cxT: bb ? bb.t : '', cxD: c ? c.d : '', close: () => this.setState({ bb: null }),
+      empty: !msgs.length && !lim, sugs: c ? c.sugs.map((t) => ({ t, go: () => ask(t) })) : [],
+      msgs: msgs.map((m, i) => ({ z: card(m, i), zOn: !!m.z, c: 'ak-m ' + (m.u ? 'u' : 'a'), u: !!m.u, a: !m.u, t: m.t || '', ps: m.ps || [], src: m.src || '', fu: m.fu || '' })),
+      typing: !!st.typing, lim, limT: 'Limit pytań na ten tydzień wykorzystany', limD: 'Plan Free ma 30 pytań tygodniowo przez podłączone konto albo 30 w miesiącu do modelu rhytm. Kolejne pytania od poniedziałku 23.11.',
+      q: st.q || '', onQ: (e) => this.setState({ q: e.target.value }), qKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(e.target.value); } }, send: () => ask(st.q), noSend: lim || !(st.q || '').trim(), ph: lim ? 'Kolejne pytania od poniedziałku' : 'Zapytaj albo poproś o zmianę',
+      qN: (lim ? 30 : 14 + turns) + ' / 30', qC: 'ak-q' + (lim ? ' full' : ''), qS: '--p:' + Math.round((lim ? 30 : 14 + turns) / 30 * 100) + '%', quota: lim ? 'ChatGPT Plus · 30 z 30 w tym tyg.' : 'ChatGPT Plus · ' + (14 + turns) + ' z 30 w tym tyg.'
+    };
+  }
+}
+</script>
+</body>
+</html>

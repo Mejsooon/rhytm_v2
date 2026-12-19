@@ -531,6 +531,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* przełącznik „Zapytaj”, ten sam co w Projektach */
+.ak-sw{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+.ak-sw:hover{background:#fafaf9}.ak-sw:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.ak-tr{position:relative;flex:none;width:30px;height:18px;border-radius:999px;background:#d4d4d8;transition:background .2s}.ak-tr i{position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.ak-sw[aria-checked="true"]{border-color:rgba(63,115,80,.45);background:#eef4ef;color:#1d3527}.ak-sw[aria-checked="true"] .ak-tr{background:#3f7350}.ak-sw[aria-checked="true"] .ak-tr i{transform:translateX(12px)}
+.ak-sw .ak-k{margin-left:2px}.ak-sw[aria-checked="true"] .ak-k{border-color:rgba(63,115,80,.3);background:#fff;color:#2f5239}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -545,19 +551,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMCalendar.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
     <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">3/5</span></a>
+    <a href="CMChat.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Rozmowy</a>
     <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span><a href="CMHabits.dc.html" aria-label="Przypnij nawyk" title="Przypnij nawyk" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -578,7 +577,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>rhytm</span><span aria-hidden="true">/</span><b>Kalendarz</b></div>
       <div class="acts">
-        <a href="#" class="btn" style="color: #52525b; font-weight: 400"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj w kalendarzu</a>
+        <sc-if value="{{isGrid}}" hint-placeholder-val="{{true}}"><button type="button" class="ak-sw" role="switch" aria-checked="{{akP}}" title="Tryb „Zapytaj”: kliknij blok albo wolne miejsce, żeby zapytać o niego asystenta" onClick="{{akTog}}"><span class="ak-tr" aria-hidden="true"><i></i></span>Zapytaj<span class="kbd ak-k">Ctrl J</span></button></sc-if><a href="#" class="btn" style="color: #52525b; font-weight: 400"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj w kalendarzu</a>
         <button type="button" class="btn ic g" aria-label="Powiadomienia" style="width: 34px; padding: 0; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button>
         <button type="button" class="btn p" onClick="{{newBlock}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj blok</button>
       </div>
@@ -618,8 +617,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <div class="hrs" aria-hidden="true"><sc-for list="{{hours}}" as="h" hint-placeholder-count="16"><span class="hl num">{{h}}</span></sc-for></div>
               <sc-for list="{{cols}}" as="c" hint-placeholder-count="7"><div class="{{c.cc}}">
                 <sc-if value="{{c.hasPast}}" hint-placeholder-val="{{false}}"><div class="past" style="{{c.pastS}}"></div></sc-if>
-                <sc-for list="{{c.cells}}" as="x" hint-placeholder-count="16"><div class="{{x.cls}}" onClick="{{x.click}}" onDragOver="{{x.over}}" onDragLeave="{{x.leave}}" onDrop="{{x.drop}}"></div></sc-for>
-                <sc-for list="{{c.evs}}" as="e" hint-placeholder-count="3"><button type="button" class="{{e.cls}}" style="{{e.s}}" draggable="true" onDragStart="{{e.ds}}" onDragEnd="{{dragEnd}}" onClick="{{e.open}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}">
+                <sc-for list="{{c.cells}}" as="x" hint-placeholder-count="16"><div class="{{x.cls}}" data-ak-n="{{x.akn}}" onClick="{{x.click}}" onDragOver="{{x.over}}" onDragLeave="{{x.leave}}" onDrop="{{x.drop}}"></div></sc-for>
+                <sc-for list="{{c.evs}}" as="e" hint-placeholder-count="3"><button type="button" class="{{e.cls}}" style="{{e.s}}" data-ak-n="{{e.t}}" draggable="true" onDragStart="{{e.ds}}" onDragEnd="{{dragEnd}}" onClick="{{e.open}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}">
                   <b><sc-if value="{{e.isLive}}" hint-placeholder-val="{{false}}"><span class="pulse" aria-hidden="true"></span></sc-if><sc-if value="{{e.isOk}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{e.isNo}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></sc-if><sc-if value="{{e.isPend}}" hint-placeholder-val="{{false}}"><span class="dot" style="background: #e2b93b" aria-hidden="true"></span></sc-if><sc-if value="{{e.isWo}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></sc-if><span class="tt">{{e.t}}</span></b>
                   <sc-if value="{{e.tall}}" hint-placeholder-val="{{true}}"><small class="num">{{e.tm}}</small></sc-if><sc-if value="{{e.rsz}}" hint-placeholder-val="{{false}}"><span class="rsz" title="Przeciągnij, żeby zmienić długość" onMouseDown="{{e.rs}}"></span></sc-if>
                 </button></sc-for>
@@ -886,9 +885,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </div>
   </sc-if>
 
+<dc-import name="CMAsk" on="{{akOn}}" limit="{{akLim}}" demo="{{akDemo}}" act="{{akAct}}" on-act="{{akDo}}" on-toggle="{{akTog}}" hint-size="0,0"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","newblock","scope","category","renewal","delete","project","trip","tasks"],"default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","newblock","scope","category","renewal","delete","project","trip","tasks"],"default":""},"ask":{"editor":"enum","options":["","on","act"],"default":""},"askAt":{"editor":"string","default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -931,7 +931,7 @@ class Component extends DCLogic {
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const P = this.props || {};
@@ -1022,7 +1022,7 @@ class Component extends DCLogic {
     ];
 
     const DN = [0, 1, 2, 3, 4, 5, 6].map((k) => k + (TW ? 1 + 7 * TW : 16));
-    const mv = st.mv || {}, del = st.del || {}, tk = st.tk || {}, added = st.added || [], ed = st.ed || {}, tkF = st.tkF || {};
+    const mv = st.mv || (P.ask === 'act' ? { w2: { s: 17, e: 18.5 } } : {}), del = st.del || {}, tk = st.tk || {}, added = st.added || [], ed = st.ed || {}, tkF = st.tkF || {};
     const back = st.back || {}; // pojedyncze pominięte bloki przywrócone z Kalendarza
     const snap = () => ({ pin: st.pin || {}, ptd: st.ptd || {}, adt: st.adt || {}, back, mv, del, ed, added, re, ps, cats });
     // wybrany wpis całodniowy: termin kursu, data ze Stron albo odnowienie
@@ -1064,7 +1064,7 @@ class Component extends DCLogic {
     const zadW = (n) => n + ' ' + (n === 1 ? 'zadanie' : n % 10 >= 2 && n % 10 <= 4 && (n < 10 || n > 20) ? 'zadania' : 'zadań');
     const ptSub = (x, id) => { const w = ptAt(x); return 'do ' + x.due + (w && w.id !== id ? (gone(w) ? ' · niezrobione ' : ' · teraz ') + WD[w.d] + ' ' + DN[w.d] + '.11' : ''); };
     const ptTog = (x, dn) => ({ ptd: Object.assign({}, ptd, { [x.id]: !dn }), toast: '„' + x.t + '” ' + (dn ? 'znów do zrobienia' : 'zrobione') + ', w projekcie też', last: snap() });
-    const cand = own.concat(wo ? WO : []), all = cand.filter((b) => !isSk(b, DN[b.d])).concat(showSk ? cand.filter((b) => isSk(b, DN[b.d])).map((b) => Object.assign({}, b, { st: 'skip', skp: true })) : [], TB);
+    const cand = own.concat(wo ? WO.map((b) => Object.assign({}, b, mv[b.id] || {})) : []), all = cand.filter((b) => !isSk(b, DN[b.d])).concat(showSk ? cand.filter((b) => isSk(b, DN[b.d])).map((b) => Object.assign({}, b, { st: 'skip', skp: true })) : [], TB);
     const fmt = (x) => { const h = Math.floor(x + 1e-6), m = Math.round((x - h) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
     const durF = (x) => { const h = Math.floor(x + 1e-6), m = Math.round((x - h) * 60); return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m ? m + ' min' : ''); };
     const WD = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
@@ -1141,7 +1141,7 @@ class Component extends DCLogic {
       for (let h = H0; h < H1; h++) {
         const key = d + '-' + h;
         cells.push({
-          cls: 'cell' + (over === key ? ' ov' : ''),
+          cls: 'cell' + (over === key ? ' ov' : ''), akn: TW || d < TODAY || (d === TODAY && h < NOW) ? '' : 'Wolne · ' + WD[d] + ' ' + DN[d] + '.11, ' + h + ':00',
           click: () => openNew(DN[d], h, h + 1),
           over: (e) => { if (e && e.preventDefault) e.preventDefault(); if (st.over !== key) set({ over: key }); },
           leave: () => {},
@@ -1512,7 +1512,7 @@ class Component extends DCLogic {
       set({ bd: null, sc: null, nb: null });
     };
 
-    const last = st.last;
+    const last = st.last, akOn = st.ak !== undefined ? !!st.ak : !!P.ask;
     const undo = () => set(Object.assign({}, last || {}, { toast: null, last: null, open: null, mo: null }));
 
     return {
@@ -1542,6 +1542,9 @@ class Component extends DCLogic {
       demoCat: () => set({ view: view === 'agenda' ? 'week' : view, bd: NEWB, cd: { name: 'Angielski', color: '#be185d', fromBd: true }, sc: null, pk: null }),
       demoRenew: () => set({ view: 'week', re: true, rn: { i: 0 }, open: null, bd: null, sc: null, cd: null }),
       demoDel: () => set({ view: 'week', del: Object.assign({}, del, { f3: false }), open: 'f3', rn: null, bd: null, sc: null, cd: null }),
+      // tryb „Zapytaj”: zmiana z dymku od razu przestawia blok na siatce
+      akOn: akOn && (view === 'week' || view === 'day'), akP: akOn ? 'true' : 'false', akLim: false, akAct: P.ask === 'act', akDemo: st.akSeen ? '' : (P.askAt || ''), akTog: () => set({ ak: !akOn, akSeen: true, open: null }),
+      akDo: (o) => { const c = o.cal; if (c) set({ open: null, mv: Object.assign({}, mv, c.mv || {}), added: added.filter((b) => b.id !== 'akn').concat(c.add ? [c.add] : []) }); },
       toastOn: !!st.toast, toast: st.toast || '', undo
     };
   }
