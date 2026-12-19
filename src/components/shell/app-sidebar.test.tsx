@@ -158,6 +158,23 @@ describe("AppSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
   });
 
+  it("Rozmowy shows only with the assistant, also in the rail, and stays current inside a conversation", () => {
+    pathname = "/rozmowy/c1";
+    const { rerender } = render(<AppSidebar user={account} />);
+    expect(screen.queryByRole("link", { name: "Rozmowy" })).toBeNull();
+    rerender(<AppSidebar user={account} assistant />);
+    const link = screen.getByRole("link", { name: "Rozmowy" });
+    expect(link).toHaveAttribute("href", "/rozmowy");
+    expect(link).toHaveAttribute("aria-current", "page");
+    inOrder(screen.getByRole("link", { name: "Nawyki i sen" }), link, screen.getByText("Przypięte nawyki"));
+    rerender(
+      <SidebarStateProvider initialCollapsed>
+        <AppSidebar user={account} assistant />
+      </SidebarStateProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Rozmowy" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("the pages group shows without pages too; \"+\" asks the shell for a new page, also in the rail", async () => {
     const onNewPage = vi.fn();
     window.addEventListener("rhytm:new-page", onNewPage);

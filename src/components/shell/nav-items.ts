@@ -5,6 +5,7 @@ import {
   Folder,
   GraduationCap,
   Lock,
+  MessageCircle,
   Plane,
   Sun,
   SquareCheck,
@@ -31,3 +32,6 @@ export const NAV_MODULES: {
   { key: "podroze", label: "Podróże", href: "/podroze", icon: Plane },
   { key: "odzywianie", label: "Odżywianie", href: "/odzywianie", icon: Apple },
 ];
+
+// Outside NAV_MODULES, because only some accounts have the assistant
+export const CHAT_ITEM = { key: "rozmowy", label: "Rozmowy", href: "/rozmowy", icon: MessageCircle };

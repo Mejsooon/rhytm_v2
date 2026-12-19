@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { hasConsent, loadAccess } from "@/features/assistant/access";
 import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
+import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
 import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant/requests";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
 import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
@@ -16,15 +17,34 @@ export const maxDuration = 170;
 const text = z.string().trim().min(1).max(MAX_QUESTION_CHARS);
 const deep = z.boolean().default(false);
 const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
+// The last message that the window knows. Without it (an older client) nothing is compared.
+const lastMessageId = idSchema.optional();
+// What the screen shows, so a source removed a moment ago is never read. Without it (an older client) the stored ones count.
+const sources = z.array(z.enum(sourceKeys)).max(20).optional();
 const bodySchema = z.discriminatedUnion("kind", [
-  // sources: only for a new conversation, an existing one has its own
-  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources: z.array(z.enum(sourceKeys)).max(20).default([]) }),
-  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep }),
-  z.object({ kind: z.literal("again"), conversationId: idSchema, deep }),
+  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources }),
+  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep, sources, lastMessageId }),
+  z.object({ kind: z.literal("again"), conversationId: idSchema, deep, sources, lastMessageId }),
 ]);
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const refuse = (status: number, code: string, more: object = {}) => Response.json({ code, ...more }, { status, headers: NO_STORE });
+
+// The list and the counter: after a lost connection it tells whether a new conversation was stored
+export async function GET(): Promise<Response> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return refuse(401, "session");
+  try {
+    const [access, conversations, usage] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase)]);
+    return access.enabled ? Response.json({ conversations, usage }, { headers: NO_STORE }) : refuse(404, "missing");
+  } catch {
+    console.error("Assistant conversations not read");
+    return refuse(500, "server");
+  }
+}
 
 // One question to the assistant. The answer comes as JSON lines (AnswerEvent) and is stored also when the browser leaves.
 export async function POST(request: Request): Promise<Response> {
@@ -61,6 +81,20 @@ async function ask(request: Request): Promise<Response> {
     if (!data) return refuse(404, "missing");
     conversation = { ...data, sources: data.sources as SourceKey[] };
   }
+  if (body.kind !== "new" && body.lastMessageId) {
+    // Both delete messages, so never ones that the user has not seen. Before the check below: an edited question that
+    // is gone is a change too.
+    const { data, error } = await supabase
+      .from("assistant_messages")
+      .select("id")
+      .eq("conversation_id", body.conversationId)
+      .eq("user_id", user.id)
+      .order("seq", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(`Assistant last message: ${error.code}`);
+    if (data?.id !== body.lastMessageId) return refuse(409, "stale");
+  }
   if (body.kind !== "new") {
     const messages = supabase.from("assistant_messages").select("id").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "user");
     const { data, error } = await (body.kind === "edit" ? messages.eq("id", body.messageId) : messages).limit(1).maybeSingle();
@@ -76,11 +110,15 @@ async function ask(request: Request): Promise<Response> {
     return refuse(404, "missing");
   }
 
+  const asked = body.sources && [...new Set(body.sources)].filter((s) => access.sources.includes(s));
+  const rememberSources = conversation && asked && asked.join() !== conversation.sources.join();
+  if (conversation && asked) conversation.sources = asked;
+
   let stored: StoredQuestion | null = null;
   try {
     const question: Ask =
       body.kind === "new"
-        ? { kind: "new", text: body.text, conversation, newSources: [...new Set(body.sources)].filter((s) => access.sources.includes(s)) }
+        ? { kind: "new", text: body.text, conversation, newSources: asked ?? [] }
         : body.kind === "edit"
           ? { kind: "edit", text: body.text, conversation: conversation!, messageId: body.messageId }
           : { kind: "again", conversation: conversation! };
@@ -90,6 +128,10 @@ async function ask(request: Request): Promise<Response> {
     if (!stored) await finishRequest(reservation.id, user.id, "refunded");
   }
   if (!stored) return refuse(404, "missing");
+  if (rememberSources) {
+    const { error } = await supabase.from("assistant_conversations").update({ sources: asked }).eq("id", stored.conversation.id).eq("user_id", user.id);
+    if (error) console.error("Assistant: sources not remembered", error.code);
+  }
 
   let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
   const stream = new ReadableStream<Uint8Array>({
