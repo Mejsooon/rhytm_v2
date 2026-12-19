@@ -2,15 +2,18 @@
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { MessageCircleQuestionMark, Settings } from "lucide-react";
+import { MessageCircleQuestionMark, Settings, Trash2 } from "lucide-react";
 
+import { ConfirmDialog } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { hasConsent } from "./access";
+import { IconAction } from "./answer-message";
 import { ChatComposer } from "./chat-composer";
 import { ChatMessages } from "./chat-messages";
 import { ConversationList } from "./conversation-list";
 import { FirstRun } from "./first-run";
+import { ASSISTANT_LIMITS } from "./limits";
 import type { ChatData } from "./load-chat";
 import type { Conversation } from "./load-conversations";
 import { ASSISTANT_SETTINGS_HREF, ASSISTANT_SETTINGS_READY } from "./settings-ready";
@@ -69,6 +72,11 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
   const [started, setStarted] = useState(false);
   // The open conversation in which the consent form was asked for
   const [consentFor, setConsentFor] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Next keeps the left screen in <Activity>, and a question about deleting must not wait there
+  useLayoutEffect(() => () => setDeletingId(null), []);
+  // The question that is being answered may be the last one, so the notice waits for its end
+  const limited = chat.usage.question >= ASSISTANT_LIMITS[access.plan].question && !chat.running;
   const title = conversation?.title ?? chat.entries.find((e) => e.id === openId)?.title ?? (openId ? "Rozmowa" : "Nowa rozmowa");
 
   return (
@@ -115,11 +123,28 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
               {(openId || conversation) && (
                 <div className="flex min-h-14 items-center gap-2 border-b border-border py-2 pr-4 pl-7">
                   <h2 className="m-0 min-w-0 flex-1 truncate font-[family-name:var(--font-dm-sans)] text-[15px] leading-[22px] font-semibold">{title}</h2>
+                  {openId && conversation && (
+                    <IconAction label="Usuń rozmowę" aria-haspopup="dialog" className="size-[30px]" onClick={() => setDeletingId(openId)}>
+                      <Trash2 size={15} aria-hidden="true" />
+                    </IconAction>
+                  )}
                 </div>
               )}
-              {conversation ? <ChatMessages chat={chat} consented={consented} /> : <NoMessages chat={chat} />}
+              {conversation ? (
+                <ChatMessages
+                  conversation={conversation}
+                  chat={chat}
+                  clock={clock}
+                  consented={consented}
+                  canAsk={!chat.running && !limited}
+                  onEdit={(id) => {
+                    chat.edit(id);
+                    fieldRef.current?.focus();
+                  }}
+                />
+              ) : <NoMessages chat={chat} />}
               {consented ? (
-                <ChatComposer chat={chat} fieldRef={fieldRef} autoFocus={started} />
+                <ChatComposer chat={chat} access={access} clock={clock} limited={limited} fieldRef={fieldRef} autoFocus={started} />
               ) : (
                 // Old conversations can still be read, and a typed question waits in the draft
                 <div className="px-7 pt-1 pb-[18px]">
@@ -135,6 +160,19 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
           )}
         </section>
       </div>
+      <ConfirmDialog
+        open={deletingId !== null}
+        onOpenChange={() => setDeletingId(null)}
+        title="Usunąć rozmowę na zawsze?"
+        description={`„${title}” zniknie i nie trafi do Kosza. Tego nie da się cofnąć.`}
+        confirmLabel="Usuń rozmowę"
+        onConfirm={() => {
+          if (deletingId) void chat.remove(deletingId);
+          setDeletingId(null);
+          // After the dialog has given the focus back to its button, which is gone by then
+          setTimeout(() => fieldRef.current?.focus());
+        }}
+      />
       <ReceiveContext value={chat.receive}>{children}</ReceiveContext>
     </div>
   );

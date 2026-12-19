@@ -352,3 +352,13 @@
   }
 }
 
+
+/* Shimmer while the assistant reads the data (CMChat shm) */
+@keyframes assistant-reading {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

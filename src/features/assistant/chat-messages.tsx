@@ -1,48 +1,122 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { plainAnswer } from "./plain-answer";
-import { answerProblem, type AssistantChat } from "./use-assistant-chat";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Pencil } from "lucide-react";
 
-export function ChatMessages({ chat, consented }: { chat: AssistantChat; consented: boolean }) {
-  const { conversation, running, openId } = chat;
-  if (!conversation) return null;
+import { Button } from "@/components/ui/button";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { ACTIONS, AnswerMessage, CopyAction, IconAction } from "./answer-message";
+import { dayTitle, localDate, readingText } from "./chat-texts";
+import type { ChatClock } from "./conversation-groups";
+import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
+
+// Closer to the bottom than this counts as being there
+const BOTTOM_PX = 40;
+
+// canAsk: no answer is running and the limit is not used up. onEdit also moves the focus.
+export function ChatMessages({
+  conversation: { messages, sources },
+  chat,
+  clock,
+  consented,
+  canAsk,
+  onEdit,
+}: {
+  conversation: ChatConversation;
+  chat: AssistantChat;
+  clock: ChatClock;
+  consented: boolean;
+  canAsk: boolean;
+  onEdit: (messageId: string) => void;
+}) {
+  const { running, openId } = chat;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const shownId = useRef(openId);
+  const asking = running !== null && running.messageId === null && running.conversationId === openId;
+
+  // New text moves the view only when the end is in sight; an own question and another conversation always do
+  useLayoutEffect(() => {
+    if (asking || shownId.current !== openId) atBottom.current = true;
+    shownId.current = openId;
+    const box = boxRef.current;
+    if (box && atBottom.current) box.scrollTop = box.scrollHeight;
+  }, [messages, openId, asking]);
+  // The field below grows and takes the place from the messages
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-7 pt-7 pb-5">
-      <div className="mx-auto flex max-w-[720px] flex-col gap-[22px] text-sm leading-[22px]">
-        {conversation.messages.map((message) => {
-          const problem = answerProblem(message);
-          if (problem) {
+    <div
+      ref={boxRef}
+      // For scrolling with the keyboard
+      tabIndex={0}
+      role="region"
+      aria-label="Wiadomości"
+      onScroll={(e) => {
+        const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+        atBottom.current = scrollHeight - scrollTop - clientHeight < BOTTOM_PX;
+      }}
+      className="min-h-0 flex-1 overflow-auto px-7 pt-7 pb-5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--brand)]"
+    >
+      <TooltipProvider>
+        <div className="mx-auto flex max-w-[720px] flex-col gap-[22px] text-sm leading-[22px]">
+          {messages.map((message, i) => {
+            const isNewDay = i === 0 || localDate(messages[i - 1].createdAt, clock.timezone) !== localDate(message.createdAt, clock.timezone);
+            const problem = answerProblem(message);
             return (
-              <div key={message.id} role="alert" className="flex items-center gap-3 rounded-lg border border-border bg-[#fafaf9] py-2.5 pr-2.5 pl-3.5 text-[13px] text-[#52525b]">
-                <p className="m-0 flex-1">{problem}</p>
-                {consented && (
-                  <Button type="button" variant="outline" size="sm" disabled={running !== null} onClick={() => chat.again({ deep: message.deep })}>
-                    Spróbuj ponownie
-                  </Button>
+              <div key={message.id} className="flex flex-col gap-[22px]">
+                {isNewDay && <div className="self-center text-xs leading-5 text-muted-foreground">{dayTitle(message.createdAt, clock)}</div>}
+                {message.role === "user" ? (
+                  <div className="group/message flex flex-row-reverse items-center gap-2">
+                    <div className="max-w-[80%] min-w-0 rounded-xl bg-[#f4f4f2] px-3.5 py-2 break-words whitespace-pre-wrap">{message.text}</div>
+                    <div className={ACTIONS}>
+                      <CopyAction text={message.text} say={chat.say} />
+                      {consented && (
+                        <IconAction label="Edytuj" disabled={!canAsk} onClick={() => onEdit(message.id)}>
+                          <Pencil size={14} aria-hidden="true" />
+                        </IconAction>
+                      )}
+                    </div>
+                  </div>
+                ) : problem ? (
+                  <div
+                    role="alert"
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg border py-2.5 pr-2.5 pl-3.5 text-[13px] leading-[19px]",
+                      message.status === "error" ? "border-[rgba(180,35,24,.2)] bg-[#fef6f5] text-[#7a271a]" : "border-border bg-[#fafaf9] text-[#52525b]",
+                    )}
+                  >
+                    <p className="m-0 flex-1">{problem}</p>
+                    {consented && (
+                      <Button type="button" variant="outline" size="sm" disabled={!canAsk} onClick={() => chat.again({ deep: message.deep })} className="text-[13.5px] text-foreground">
+                        Spróbuj ponownie
+                      </Button>
+                    )}
+                  </div>
+                ) : message.text ? (
+                  <AnswerMessage message={message} chat={chat} clock={clock} isLast={i === messages.length - 1} canAsk={consented && canAsk} />
+                ) : (
+                  <span
+                    role="status"
+                    className="animate-[assistant-reading_1.6s_linear_infinite] self-start bg-[linear-gradient(90deg,#a1a1aa_0%,#a1a1aa_40%,#18181b_50%,#a1a1aa_60%,#a1a1aa_100%)] bg-[length:200%_100%] bg-clip-text text-transparent motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted-foreground"
+                  >
+                    {readingText(sources, message.deep)}
+                  </span>
                 )}
               </div>
             );
-          }
-          if (message.role === "user") {
-            return (
-              <p key={message.id} className="m-0 max-w-[80%] self-end rounded-xl bg-[#f4f4f2] px-3.5 py-2 whitespace-pre-wrap">
-                {message.text}
-              </p>
-            );
-          }
-          return (
-            <p key={message.id} className="m-0 whitespace-pre-wrap">
-              {plainAnswer(message.text)}
-            </p>
-          );
-        })}
-        {running && running.conversationId === openId && (
-          <span role="status" className="text-muted-foreground">
-            Czytam…
-          </span>
-        )}
-      </div>
+          })}
+        </div>
+      </TooltipProvider>
     </div>
   );
 }
