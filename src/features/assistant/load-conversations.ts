@@ -6,6 +6,7 @@ import { idSchema } from "@/features/calendar/schemas";
 import { readAllPages } from "@/features/learn/load-learn";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
+import { loadConversationChanges, type ChangeView } from "./changes/change-store";
 import type { Card } from "./changes/decide";
 import { ABANDONED_AFTER_MS } from "./limits";
 import type { SourceKey } from "./sources";
@@ -42,7 +43,8 @@ export type Message = {
   createdAt: string;
 };
 export type ConversationSummary = { id: string; title: string; sources: SourceKey[]; lastMessageAt: string; preview: string; isNew: boolean };
-export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[] };
+// changes: the cards as they are now, the oldest first
+export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[]; changes: ChangeView[] };
 export type AssistantUsage = { question: number; deep: number; plan: number; resetsOn: IsoDate };
 
 export const MESSAGE_COLUMNS = "id, role, status, text, deep, sources, details, rating, created_at";
@@ -102,20 +104,41 @@ export async function loadConversations(supabase: Db, userId: string): Promise<C
   });
 }
 
+// The cards of answers without a row: the function was killed before the change, or has not come to it yet
+function cardsWithoutRow(messages: Message[], changes: ChangeView[], now: number): ChangeView[] {
+  const known = new Set(changes.map((c) => c.id));
+  return messages.flatMap(({ id: messageId, details, createdAt }) => {
+    const change = details?.change;
+    if (!change || known.has(change.id)) return [];
+    const { id, card } = change;
+    const isRecent = now - Date.parse(createdAt) < ABANDONED_AFTER_MS;
+    return [{
+      id, card, messageId, createdAt,
+      kind: card.type === "choice" ? "choice" : "request",
+      state: isRecent ? "applying" : "failed",
+      text: "",
+      note: isRecent ? null : "Ta zmiana nie doszła do skutku. Nic się nie zmieniło. Napisz o niej jeszcze raz.",
+      chosen: null, appliedAt: null, canUndo: false, isExpired: false,
+    }];
+  });
+}
+
 // null = there is no such conversation on this account. Throws on a read error.
 export async function loadConversation(supabase: Db, userId: string, id: string): Promise<Conversation | null> {
   if (!idSchema.safeParse(id).success) return null;
-  const [conversation, messages] = await Promise.all([
+  const [conversation, rows, stored] = await Promise.all([
     supabase.from("assistant_conversations").select("id, title, sources").eq("id", id).eq("user_id", userId).maybeSingle(),
     readAllPages((first, last) =>
       supabase.from("assistant_messages").select(MESSAGE_COLUMNS).eq("conversation_id", id).eq("user_id", userId).order("seq", { ascending: true }).range(first, last),
     ),
+    loadConversationChanges(supabase, userId, id),
   ]);
   if (conversation.error) throw new Error(conversation.error.message);
   if (!conversation.data) return null;
   const { title, sources } = conversation.data;
   const now = Date.now();
-  return { id, title, sources: sources as SourceKey[], messages: messages.map((m) => toMessage(m, now)) };
+  const messages = rows.map((m) => toMessage(m, now));
+  return { id, title, sources: sources as SourceKey[], messages, changes: [...stored, ...cardsWithoutRow(messages, stored, now)] };
 }
 
 export type HistorySummary = { count: number; oldest: IsoDate | null };

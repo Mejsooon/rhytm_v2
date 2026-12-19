@@ -1,90 +1,110 @@
 import { describe, expect, it } from "vitest";
 
-import { changeTexts, composeAnswer, honestText, readRequest } from "./answer-text";
+import { changeTexts, composeAnswer, readRequest } from "./answer-text";
 import type { Decision } from "./changes/decide";
 import { unverifiedNumbers } from "./check-numbers";
 import { COMMANDS } from "./eval/commands";
 
-describe("honestText", () => {
+// Tuesday
+const TODAY = "2026-11-17";
+const read = (question: string, hasLastCard = false) => readRequest(question, hasLastCard, TODAY);
+// The answer of a model that named no change
+const told = (question: string, text: string, { hasLastCard = false, canChange = true } = {}) => composeAnswer(text, null, read(question, hasLastCard), { canChange, canUndo: hasLastCard });
+const UNCLEAR = "Nie wiem dokładnie, co zmienić. Napisz, co i na kiedy.";
+const LIE = "Jasne, zrobione. Fryzjer jest przesunięty na 18:00.";
+
+describe("a wish for a change without a named change", () => {
   it.each([
-    "Przesuwam bieg na czw. 19.11 o 7:00.",
-    "Przesunęłam fryzjera na 17.",
-    "Przesunąłem go.",
-    "Dobrze, przesunę bieg na jutro.",
-    "Gotowe!",
-    "Gotowe, bieg jest jutro o 7:30.",
-    "Zaraz usunę ten blok.",
-    "Dodałem dentystę.",
-    "Odhaczam czytanie.",
-    "Już ustawiam.",
-    "Przesunęłam bieg, powiedz, jeśli coś jeszcze.",
-    "Jasne, przesuniemy blok Projekt drony z jutrzejszych 11:00–13:00.",
-    "Aplikacja zaraz przesunie fryzjera na 17:00.",
-  ])("never lets through: %s", (claim) => {
-    expect(honestText(claim, false)).toBe("");
-    expect(honestText(`Jutro jest luźniej. ${claim} Masz też siłownię.`, false)).toBe("Jutro jest luźniej. Masz też siłownię.");
+    "Przesuń fryzjera na 18", "przesun fryzjera na 18", "Przesunąłbyś fryzjera na 18?", "Przesunęłabyś mi fryzjera na 18", "Fryzjer na 18 proszę", "Fryzjera na czwartek poproszę", "Możesz przesunąć fryzjera na 18?",
+    "Chcę, żebyś przesunęła fryzjera na 18", "zrób mi jutro blok na czytanie", "Anuluj fryzjera", "Wywal jogę", "O której mam fryzjera? Przesuń go na 18", "Dodałbyś dentystę jutro o 9?",
+  ])("never shows a claim: %s", (question) => {
+    expect(read(question)).toEqual({ isWish: true, isHeld: true, isUndo: false });
+    expect(told(question, LIE)).toBe(UNCLEAR);
+    expect(told(question, LIE, { canChange: false })).toBe("Tutaj nie da się teraz nic zmienić.");
   });
 
-  it("never lets through a card written by the model", () => {
-    expect(honestText("(Karta w aplikacji z dnia 17.11: Blok przesunięty Fryzjer; zrobione)", false)).toBe("");
+  it.each(["a jednak na 18", "a jednak na czwartek", "to może jutro", "na 17:15", "tak", "jogę też"])("also right after a card: %s", (question) => {
+    expect(read(question, true)).toEqual({ isWish: true, isHeld: true, isUndo: false });
+    expect(told(question, LIE, { hasLastCard: true })).toBe(UNCLEAR);
   });
 
-  it.each(["Bieg został przesunięty na jutro.", "Przesunięte na 17.", "Zrobione.", "Fryzjer będzie przesunięty na 17.", "Nauka zostanie dodana jutro."])("right after a request also not: %s", (claim) => {
-    expect(honestText(claim, true)).toBe("");
+  it("keeps a question, and says that this message changed nothing", () => {
+    expect(told("Przesuń fryzjera", "Na którą godzinę?")).toBe("Na którą godzinę?\n\nTa prośba jeszcze nic nie zmieniła.");
+    expect(told("Przesuń fryzjera na 18", "Gotowe, przesunięte. Coś jeszcze?")).toContain("Ta prośba jeszcze nic nie zmieniła.");
   });
 
-  it.each([
-    "W tym tygodniu 2 bloki zostały przeniesione.",
-    "Nie przesuwam niczego bez pytania.",
-    "Napisz, na którą godzinę, a przesunę blok.",
-    "Jeśli chcesz, przesunę bieg.",
-    "Dni serii zmienisz w aplikacji, w Kalendarzu.",
-    "Aplikacja liczy prognozę z ostatnich dni.",
-    "Medytacja jest dziś odhaczona. Masz zrobione 26 z 33 bloków.",
-    "Proponuję przesunąć bieg na jutro, bo dziś śpisz krócej.",
-  ])("keeps: %s", (text) => {
-    expect(honestText(text, false)).toBe(text);
+  it.each(["Teraz nie mogę tego zmienić.", "Zmiany w Sporcie są wyłączone w Ustawieniach.", "Sen zapisuje się w module Nawyki i sen.", "Dodaj Projekty przez @.", "Ból w klatce warto omówić z lekarzem."])("keeps: %s", (text) => {
+    expect(told("Przesuń bieg na jutro", text)).toBe(text);
+  });
+});
+
+describe("everything else stays word for word", () => {
+  it.each<[string, string, boolean?]>([
+    ["Czy to się zapisało?", "Tak, fryzjer jest przesunięty na 18:00.", true],
+    ["Dzięki!", "Nie ma za co.", true],
+    ["Na którą mam teraz fryzjera?", "Fryzjer został przesunięty na 18:00. [[K3]]", true],
+    ["O której mam opony?", "Blok „Zmieniam opony” masz o 15:00. [[K3]]"],
+    ["Co mam zrobione?", "Gotowe są dwa zadania: Umowa i Logo. [[P2]]"],
+    ["Co z wtorkowym treningiem?", "Trening został przeniesiony z wtorku na środę. [[S3]]"],
+    ["Co dziś odhaczone?", "Odhaczone dziś: Medytacja i Zimny prysznic."],
+    ["Skróć odpowiedź: ile śpię?", "Śpisz 7 h. [[N2]]"],
+    ["Zapisz mi, ile spałem", "Średnio 7:05 h. [[N2]]"],
+    ["Kiedy przesuniesz moje bloki?", "Tylko wtedy, gdy o to poprosisz."],
+    ["Czy warto przesunąć bieg na jutro?", "Tak, jutro masz więcej czasu."],
+    ["Czy muszę przesunąć bieg?", "Nie, dziś jest na niego miejsce."],
+  ])("%s", (question, text, hasLastCard = false) => {
+    expect(told(question, text, { hasLastCard })).toBe(text);
+  });
+});
+
+describe("a wish to undo", () => {
+  it.each(["Cofnij to", "cofnij", "przywróć", "odkręć to", "cofnij ostatnią zmianę", "Przywróć poprzednią godzinę", "Możesz to cofnąć?", "Jednak cofnij, proszę", "Jak to cofnąć?"])("is told where the button is: %s", (question) => {
+    expect(read(question, true)).toMatchObject({ isUndo: true, isHeld: true });
+    expect(told(question, "Gotowe, cofnięte.", { hasLastCard: true })).toBe("Cofniesz to przyciskiem „Cofnij” na karcie zmiany.");
+    expect(told(question, "Gotowe, cofnięte.")).toBe("W tej rozmowie nie ma teraz czego cofnąć. Wszystkie zmiany są w Ustawieniach → „Ostatnie zmiany”.");
   });
 
-  it("the shown beginning is always the beginning of the whole, and an unfinished sentence stays back", () => {
-    const text = "Jutro jest luźniej, np. o 7:30. [[K1]] Przesuwam bieg na czw. 19.11.\n\nMasz też siłownię. Gotowe! Dobrej nocy";
-    const whole = honestText(text, false);
-    for (let i = 0; i <= text.length; i++) expect(whole.startsWith(honestText(text.slice(0, i), false, false))).toBe(true);
-    expect(honestText("Dobrze. Przesuwam bieg na", false, false)).toBe("Dobrze. ");
-    expect(honestText("Przesuwam", false, false)).toBe("");
+  it("also when the model pointed at nothing, but a named change stays a change", () => {
+    const decision = (outcome: string) => ({ outcome, requested: true, text: "Zdanie z kodu.", link: null }) as unknown as Decision;
+    const undo = read("Cofnij to", true);
+    expect(composeAnswer("", decision("refusal"), undo, { canChange: true, canUndo: true })).toContain("przyciskiem „Cofnij”");
+    expect(composeAnswer("", decision("choice"), undo, { canChange: true, canUndo: true })).toBe("Zdanie z kodu.");
+  });
+
+  it.each(["Cofnij odhaczenie medytacji", "Cofnij odhaczenie medytacji za wczoraj", "Przywróć fryzjera", "Cofnij fryzjera na 15"])("not: %s", (question) => {
+    expect(read(question, true).isUndo).toBe(false);
+  });
+});
+
+describe("commands that are not about the plan", () => {
+  it.each(["Skróć to do jednego zdania", "Zmień temat", "Usuń z odpowiedzi liczby", "Wstrzymaj się z radami", "Dodaj do porównania poprzedni tydzień", "Zaplanuj mi jutro", "Zaplanuj mi tydzień", "zaplanuj jutrzejszy dzień", "Możesz zaplanować mi cały następny tydzień?"])("keep the answer of the model: %s", (question) => {
+    for (const hasLastCard of [false, true]) expect(told(question, "Jutro masz 3 bloki.", { hasLastCard })).toBe("Jutro masz 3 bloki.");
+  });
+  it.each(["Dodaj jutro o 17 blok nauka liczb", "Zmień temat bloku o 17", "Zaplanuj trening w sobotę", "Zaplanuj jutro o 9 dentystę", "Skróć odpowiedni blok", "Usuń zadanie"])("others still are: %s", (question) => {
+    expect(told(question, LIE)).toBe(UNCLEAR);
   });
 });
 
 describe("readRequest", () => {
-  it.each([...COMMANDS.filter((c) => c.outcomes[0] === "done").map((c) => [c.text, Boolean(c.lastCard)] as const), ["Chcę, żebyś przesunęła bieg na jutro", false] as const, ["na 17", true] as const])("holds back the answer to %s", (text, hasLastCard) => {
-    expect(readRequest(text, hasLastCard).isHeld).toBe(true);
+  it.each(COMMANDS.filter((c) => c.outcomes[0] === "done").map((c) => [c.text, Boolean(c.lastCard)] as const))("holds back the answer to %s", (text, hasLastCard) => {
+    expect(read(text, hasLastCard).isHeld).toBe(true);
   });
   it.each([["Co mam jutro w planie?", false], ["Dzięki!", true], ["Jak śpię?", true]])("does not hold back the answer to %s", (text, hasLastCard) => {
-    expect(readRequest(text, hasLastCard)).toMatchObject({ isHeld: false, hasAsked: false });
+    expect(read(text, hasLastCard)).toEqual({ isHeld: false, isWish: false, isUndo: false });
   });
 });
 
-describe("composeAnswer", () => {
+describe("composeAnswer with a named change", () => {
   const card = { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [["Fryzjer", "pt. 20.11 15:30", "pt. 20.11 17:00"]], link: { href: "/", label: "" } } as const;
   const decision = (outcome: string, requested: boolean) => ({ outcome, requested, text: "Zdanie z kodu.", card, ops: [], link: null }) as unknown as Decision;
-  const request = readRequest("Przesuń fryzjera na 17", false);
-  const question = readRequest("Jak mi idzie?", false);
+  const request = read("Przesuń fryzjera na 17");
 
   it("what was asked for is told by code, a proposal keeps its reason", () => {
-    for (const outcome of ["done", "choice", "refusal"]) expect(composeAnswer("Przesuwam fryzjera. Miłego dnia!", decision(outcome, true), request)).toBe("Zdanie z kodu.");
-    expect(composeAnswer("Będzie spokojniej. Przesuwam blok.", decision("proposal", true), request)).toBe("Będzie spokojniej.");
-    expect(composeAnswer("", decision("proposal", true), request)).toBe("Zdanie z kodu.");
-    expect(composeAnswer("Będzie spokojniej.", decision("choice", false), question)).toBe("Będzie spokojniej.");
-    expect(composeAnswer("Będzie spokojniej.", decision("refusal", false), question)).toBe("Będzie spokojniej.\n\nZdanie z kodu.");
-  });
-
-  it("without a named change it says that nothing changed, but only when a change was asked for or claimed", () => {
-    expect(composeAnswer("Na którą godzinę?", null, request)).toBe("Na którą godzinę?\n\nNic się jeszcze nie zmieniło.");
-    expect(composeAnswer("Gotowe, przesunięte.", null, request)).toMatch(/^Nie udało się wskazać tej zmiany\. Nic się jeszcze nie zmieniło\./);
-    expect(composeAnswer("Jutro jest luz. Dodaję bieg.", null, question)).toBe("Jutro jest luz.\n\nNic się jeszcze nie zmieniło.");
-    expect(composeAnswer("Nie mogę tego zmienić, więc nic się nie zmieniło.", null, request)).toBe("Nie mogę tego zmienić, więc nic się nie zmieniło.");
-    expect(composeAnswer("Idzie dobrze.", null, question)).toBe("Idzie dobrze.");
-    expect(composeAnswer("", null, question)).toBe("");
+    for (const outcome of ["done", "choice", "refusal"]) expect(composeAnswer("Przesuwam fryzjera.", decision(outcome, true), request, { canChange: true, canUndo: false })).toBe("Zdanie z kodu.");
+    expect(composeAnswer("Będzie spokojniej.", decision("proposal", true), request, { canChange: true, canUndo: false })).toBe("Będzie spokojniej.");
+    expect(composeAnswer("", decision("proposal", true), request, { canChange: true, canUndo: false })).toBe("Zdanie z kodu.");
+    expect(composeAnswer("Będzie spokojniej.", decision("choice", false), request, { canChange: true, canUndo: false })).toBe("Będzie spokojniej.");
+    expect(composeAnswer("Będzie spokojniej.", decision("refusal", false), request, { canChange: true, canUndo: false })).toBe("Będzie spokojniej.\n\nZdanie z kodu.");
   });
 
   it("the times of the card and of the list count as known numbers", () => {

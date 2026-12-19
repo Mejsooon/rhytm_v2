@@ -27,9 +27,9 @@ export type Snapshot = {
 export type Now = { snapshot: Snapshot | null; inTrash: boolean };
 // part: the second half of a series that the change split off. after: undefined = it was not saved, so nothing is known
 // about later edits. projectDue: of the project whose fixed block it is
-export type BlockStates = { before: Snapshot; after: Snapshot | null | undefined; now: Now; part: { after: Snapshot | null | undefined; now: Now } | null; projectDue?: IsoDate | null };
+type BlockStates = { before: Snapshot; after: Snapshot | null | undefined; now: Now; part: { after: Snapshot | null | undefined; now: Now } | null; projectDue?: IsoDate | null };
 
-export type BlockUndo =
+type BlockUndo =
   // It must not be undone, also when the user insists: the result would be a double or wrong plan
   | { blocked: string }
   // edits: what the user changed later and undoing concerns; restore: null = it is already as before

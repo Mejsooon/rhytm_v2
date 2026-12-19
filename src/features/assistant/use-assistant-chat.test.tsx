@@ -17,6 +17,7 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useRouter: () => ({ refresh }) }));
 vi.mock("./actions", () => ({ stopAnswer, openConversation, setConversationSources, rateAnswer, deleteConversation }));
 
+import type { ChangeView } from "./changes/change-store";
 import type { Conversation, ConversationSummary, Message } from "./load-conversations";
 import type { Plan } from "@/features/plan/limits";
 import { answerProblem, useAssistantChat, type AssistantChat } from "./use-assistant-chat";
@@ -28,7 +29,7 @@ const details = { citations: {}, counts: [], suggestions: [], unverified: [] };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", deep: false, sources: [], details: role === "user" ? null : details, rating: null, createdAt: "2026-12-19T10:00:00Z", ...rest,
 });
-const talk = (id: string, messages = [message(`${id}-q`, "user", "Pytanie"), message(`${id}-a`, "assistant", "Odpowiedź")]): Conversation => ({ id, title: `Rozmowa ${id}`, sources: [], messages });
+const talk = (id: string, messages = [message(`${id}-q`, "user", "Pytanie"), message(`${id}-a`, "assistant", "Odpowiedź")]): Conversation => ({ id, title: `Rozmowa ${id}`, sources: [], messages, changes: [] });
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-19T10:00:00Z", preview: "Odpowiedź", isNew: false, ...rest });
 const started = (conversationId: string, rest: object = {}): AnswerEvent => ({ t: "start", conversationId, title: `Rozmowa ${conversationId}`, userMessageId: "q1", messageId: "a1", used: 5, max: 30, ...rest });
 
@@ -142,6 +143,64 @@ describe("a new question", () => {
     await write(hook, "Drugie");
     expect(post).toHaveBeenCalledWith({ kind: "new", conversationId: "a", text: "Drugie", sources: [], deep: false });
     expect(texts(hook.result.current)?.map((m) => m[2])).toEqual(["Pierwsze", "Drugie", ""]);
+  });
+});
+
+describe("cards of changes", () => {
+  const card: ChangeView["card"] = { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [], link: { href: "/", label: "" } };
+  const change = (id: string, messageId: string, state: ChangeView["state"] = "applied"): ChangeView => ({ id, messageId, state, card, kind: "request", text: "", note: null, chosen: null, createdAt: "", appliedAt: null, canUndo: state === "applied", isExpired: false });
+
+  it("a change carried out with the answer shows its card and refreshes the other screens", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    get.mockResolvedValue(saved({ ...talk("a"), changes: [change("c0", "a-a")] }));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    await write(hook, "Przesuń");
+    // A click on an older card while the answer is being written
+    act(() => hook.result.current.putChanges(change("c0", "a-a", "undone")));
+    refresh.mockClear();
+    await stream.send(started("a"), { t: "done", message: message("a1", "assistant", "Gotowe"), change: change("c1", "a1") });
+    expect(hook.result.current.conversation?.changes.map((c) => [c.id, c.state])).toEqual([["c0", "undone"], ["c1", "applied"]]);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(hook.result.current.announcement).toBe("Asystent odpowiedział: Gotowe Blok przesunięty, zrobione");
+  });
+
+  it("refreshes the other screens when another window has changed a known card, and only then", async () => {
+    const reply = (state: ChangeView["state"]) => get.mockImplementation(async () => saved({ ...talk("a"), changes: [change("c0", "a-a", state)] }));
+    reply("applied");
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    await settle();
+    expect(refresh).not.toHaveBeenCalled();
+    reply("undone");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    await settle();
+    expect(hook.result.current.conversation?.changes[0].state).toBe("undone");
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("a refused question does not bring an undone card back", async () => {
+    post.mockResolvedValue(json({ code: "busy" }, 409));
+    get.mockResolvedValue(saved({ ...talk("a"), changes: [change("c0", "a-a")] }));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    act(() => {
+      hook.result.current.setDraft("Dalej");
+      hook.result.current.send();
+      hook.result.current.putChanges(change("c0", "a-a", "undone"));
+    });
+    await settle();
+    expect(hook.result.current.draft.text).toBe("Dalej");
+    expect(hook.result.current.conversation?.changes[0].state).toBe("undone");
+  });
+
+  it("an edit that would repeat a change comes back as a new question with the reason", async () => {
+    post.mockResolvedValue(json({ code: "changed" }, 409));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    act(() => hook.result.current.edit("a-q"));
+    await write(hook, "Przesuń jutro");
+    await settle();
+    expect(hook.result.current.draft).toMatchObject({ text: "Przesuń jutro", editing: null });
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("kartę zmiany"));
   });
 });
 

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { hasConsent, loadAccess } from "@/features/assistant/access";
 import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
 import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
+import { repeatsChange } from "@/features/assistant/repeats-change";
 import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant/requests";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
 import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
@@ -96,10 +97,13 @@ async function ask(request: Request): Promise<Response> {
     if (data?.id !== body.lastMessageId) return refuse(409, "stale");
   }
   if (body.kind !== "new") {
-    const messages = supabase.from("assistant_messages").select("id").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "user");
-    const { data, error } = await (body.kind === "edit" ? messages.eq("id", body.messageId) : messages).limit(1).maybeSingle();
+    const messages = supabase.from("assistant_messages").select("seq").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "user");
+    const { data, error } = await (body.kind === "edit" ? messages.eq("id", body.messageId) : messages).order("seq", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(`Assistant message: ${error.code}`);
     if (!data) return refuse(404, "missing");
+    const later = await supabase.from("assistant_messages").select("details").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "assistant").gt("seq", data.seq);
+    if (later.error) throw new Error(`Assistant answers: ${later.error.code}`);
+    if (repeatsChange(later.data)) return refuse(409, "changed");
   }
   if (body.deep && access.plan !== "ultra") return refuse(403, "deep");
 

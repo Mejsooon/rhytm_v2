@@ -3,6 +3,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { deleteConversation, openConversation, rateAnswer, setConversationSources, stopAnswer } from "./actions";
+import { spoken } from "./changes/card-texts";
+import type { ChangeView } from "./changes/change-store";
 import type { Plan } from "@/features/plan/limits";
 import { MAX_QUESTION_CHARS } from "./instructions";
 import { ABANDONED_AFTER_MS, ASSISTANT_LIMITS } from "./limits";
@@ -14,7 +16,7 @@ import type { AnswerEvent } from "./write-answer";
 
 // failure: known only to the tab that asked; after a reload an error has no details
 export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean } };
-export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[] };
+export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[]; changes: ChangeView[] };
 // editing: the question that this text will replace; deep: only for the next question
 export type Draft = { text: string; editing: string | null; deep: boolean };
 // null ids: the server has not confirmed the question yet
@@ -64,6 +66,7 @@ const REFUSED: Record<string, string> = {
   consent: "Najpierw wybierz, co asystent może czytać.",
   deep: "Głęboka analiza jest w planie Ultra.",
   stale: "Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.",
+  changed: "Ta wiadomość ma już kartę zmiany, więc nie da się jej powtórzyć. Napisz nową.",
   missing: MISSING,
   session: "Sesja wygasła. Zaloguj się ponownie.",
   server: "Nie udało się wysłać wiadomości. Spróbuj ponownie.",
@@ -153,6 +156,14 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     if (!conversation) return;
     set({ conversations: { ...state.conversations, [key]: { ...conversation, messages: conversation.messages.map((m) => (m.id === id ? change(m) : m)) } } });
   }
+  // The known cards of one conversation, and new ones at the end
+  function mergeChanges(id: string, changes: ChangeView[]) {
+    const conversation = state.conversations[id];
+    if (!conversation) return;
+    const fresh = new Map(changes.map((c) => [c.id, c]));
+    const known = conversation.changes.map((c) => fresh.get(c.id) ?? c);
+    set({ conversations: { ...state.conversations, [id]: { ...conversation, changes: [...known, ...changes.filter((c) => !conversation.changes.some((k) => k.id === c.id))] } } });
+  }
   function say(announcement: string) {
     clearTimeout(sayTimer);
     set({ announcement });
@@ -168,13 +179,13 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
   }
 
   // A finished answer, from the stream or found while polling
-  function answered(id: string, message: ChatMessage) {
+  function answered(id: string, message: ChatMessage, change?: ChangeView) {
     const conversation = state.conversations[id];
     if (!conversation) return;
     const { title, sources } = conversation;
     toTop({ id, title, sources, lastMessageAt: new Date().toISOString(), preview: plainAnswer(message.text), isNew: !isOnScreen(id) });
     if (isOnScreen(id)) markOpened(id);
-    say(`Asystent odpowiedział: ${plainAnswer(message.text)}`);
+    say(`Asystent odpowiedział: ${[plainAnswer(message.text), change && spoken(change)].filter(Boolean).join(" ")}`);
   }
 
   function forget(id: string) {
@@ -209,13 +220,14 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     if (unsavedSources.get(id) === change) unsavedSources.delete(id);
   }
 
-  function showLoaded(id: string, { conversation: { title, sources: loadedSources, messages }, usage }: Loaded, until: number) {
+  function showLoaded(id: string, { conversation: { title, sources: loadedSources, messages, changes }, usage }: Loaded, until: number) {
     const sources = (unsavedSources.has(id) && state.conversations[id]?.sources) || loadedSources;
+    const known = state.conversations[id]?.changes;
     const failures = new Map(state.conversations[id]?.messages.map((m) => [m.id, m.failure]));
     set({
       usage,
       failedLoads: without(state.failedLoads, id),
-      conversations: { ...state.conversations, [id]: { title, sources, loadedAt: Date.now(), messages: messages.map((m) => (failures.get(m.id) ? { ...m, failure: failures.get(m.id) } : m)) } },
+      conversations: { ...state.conversations, [id]: { title, sources, loadedAt: Date.now(), changes, messages: messages.map((m) => (failures.get(m.id) ? { ...m, failure: failures.get(m.id) } : m)) } },
     });
     const last = messages.at(-1);
     // A running answer of this tab is the only one, so any other pending answer is an abandoned one
@@ -224,8 +236,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       poll(id, last.id, until);
     } else if (state.running?.conversationId === id) {
       set({ running: null });
-      if (last?.role === "assistant" && last.status === "done") answered(id, last);
+      if (last?.role === "assistant" && last.status === "done") answered(id, last, changes.findLast((c) => c.messageId === last.id));
     }
+    // Carried out or undone elsewhere since: the other screens show the old plan. A card that is new here was open before.
+    if (known && changes.some((c) => c.state !== (known.find((k) => k.id === c.id)?.state ?? "open"))) refresh();
   }
 
   function poll(id: string, messageId: string, until: number) {
@@ -326,7 +340,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
       patchMessage(key, messageId, () => event.message);
-      answered(key, event.message);
+      if (event.change) {
+        mergeChanges(key, [event.change]);
+        // Carried out behind the back of Next, so the other screens still show the old plan
+        if (event.change.state !== "open") refresh();
+      }
+      answered(key, event.message, event.change);
     } else if (event.t === "error") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
@@ -363,6 +382,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
           title: before?.title ?? text,
           sources: before?.sources ?? state.newSources,
           loadedAt: Date.now(),
+          changes: before?.changes ?? [],
           messages: [...question.messages, local("assistant", "", deep)],
         },
       },
@@ -384,7 +404,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       };
       set({
         running: null,
-        conversations: before ? { ...state.conversations, [key]: { ...before, sources: state.conversations[key]?.sources ?? before.sources } } : without(state.conversations, key),
+        conversations: before ? { ...state.conversations, [key]: { ...before, sources: state.conversations[key]?.sources ?? before.sources, changes: state.conversations[key]?.changes ?? before.changes } } : without(state.conversations, key),
         drafts: { ...state.drafts, [key]: returned[from] },
       });
       if (message) toast.error(message);
@@ -441,6 +461,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         // Without it the load has already told that the conversation is gone
         if (state.conversations[key]) toast.error(state.conversations[key] === shown ? OFFLINE : REFUSED.stale);
         return;
+      }
+      if (key !== NEW && code === "changed") {
+        takeBack(REFUSED.changed);
+        // The next try is a new question. The buttons that led here are gone after the reload.
+        if (!current.stopped) setDraft(key, { ...draftOf(key), editing: null });
+        return loadAgain(key);
       }
       takeBack(deep && code === "limit" ? DEEP_LIMIT : (REFUSED[code ?? "server"] ?? REFUSED.server), code !== "limit" && code !== "deep");
       // The screen still shows an older consent or plan
@@ -510,6 +536,17 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     // Another window could have changed the conversation
     refreshOpen() {
       if (state.openId && state.conversations[state.openId] && !state.running && !run) void load(state.openId);
+    },
+    // From a click on a card of any conversation. made: the change that the chosen option made
+    putChanges(change: ChangeView, made?: ChangeView) {
+      const found = Object.entries(state.conversations).flatMap(([id, { changes }]) => changes.filter((c) => c.id === change.id).map(({ state: before }) => ({ id, before })))[0];
+      if (found) mergeChanges(found.id, made ? [change, made] : [change]);
+      // The other screens show the old plan
+      if (change.state !== found?.before) refresh();
+    },
+    // Also finds cards that this window has not seen. Not during an answer, which is newer than the database.
+    async reloadChanges() {
+      if (state.openId && !state.running && !run) await loadAgain(state.openId);
     },
     // allowed: what may be read now, undefined = everything
     setAccess(plan: Plan, allowed: SourceKey[] | undefined) {

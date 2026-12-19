@@ -38,7 +38,7 @@ describe("historyForModel", () => {
 
 describe("withChanges", () => {
   const view = (o: Partial<ChangeView> = {}): ChangeView => ({
-    id: "c", kind: "request", state: "applied", text: "„Fryzjer”: zamiast pt. 20.11 15:30 ustawiam jutro 12:00.", note: null, chosen: null, messageId: "m1", createdAt: "2026-11-17T15:00:00Z", appliedAt: null, canUndo: true,
+    id: "c", kind: "request", state: "applied", text: "„Fryzjer”: zamiast pt. 20.11 15:30 ustawiam jutro 12:00.", note: null, chosen: null, messageId: "m1", createdAt: "2026-11-17T15:00:00Z", appliedAt: null, canUndo: true, isExpired: false,
     card: { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [["Fryzjer", "pt. 20.11 15:30", "jutro 12:00"]], link: { href: "/", label: "" } },
     ...o,
   });
@@ -47,7 +47,8 @@ describe("withChanges", () => {
   it("tells the present state of a card instead of the old sentence", () => {
     expect(told(view())).toBe("(Karta w aplikacji z dnia 17.11: Blok przesunięty Fryzjer z: pt. 20.11 15:30 na: jutro 12:00; zrobione)");
     expect(told(view({ state: "undone" }))).toMatch(/^\(.*Przesunąć blok\? .*; cofnięte\)$/);
-    expect(told(view({ state: "failed", note: "Termin jest zajęty." }))).toContain("nie udało się. Termin jest zajęty.");
+    // The note can name a thing from a source that is not attached
+    expect(told(view({ state: "failed", note: "Masz już „Randka”." }))).toMatch(/; nie udało się\)$/);
     for (const state of ["undone", "failed", "open", "declined"] as const) expect(told(view({ state }))).not.toMatch(/ustawiam|przesunięty|zrobione/);
   });
 
@@ -57,6 +58,12 @@ describe("withChanges", () => {
     const card: ChangeView["card"] = { type: "choice", modules: ["calendar"], title: "Kiedy „Fryzjer”?", options: [option("16:00"), option("Zostaw")] };
     expect(told(view({ kind: "choice", state: "open", card }))).toContain("Kiedy „Fryzjer”? 16:00 / Zostaw; czeka");
     expect(told(view({ kind: "choice", state: "declined", card, chosen: 1 }))).toContain("Wybrane: Zostaw; odrzucone");
+  });
+
+  it("says that a card without a row changed nothing", () => {
+    const row = message("assistant", "W piątek masz wolne.", { id: "m1", details: { change: { id: "c" } } });
+    expect(withChanges([row], [], () => "")[0].text).toBe("(zmiana nie doszła do skutku)");
+    expect(withChanges([{ ...row, details: {} }], [], () => "")[0].text).toBe("W piątek masz wolne.");
   });
 
   it("leaves other messages alone", () => {

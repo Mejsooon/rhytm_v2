@@ -4,12 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database, Json } from "@/types/database";
 import { addDays } from "@/features/calendar/view-range";
+import { readAllPages } from "@/features/learn/load-learn";
 import type { Card } from "./decide";
 import { thingKey, type ResolvedOp } from "./operations";
 
 export type Db = SupabaseClient<Database>;
 export type ChangeState = "open" | "applying" | "applied" | "declined" | "undoing" | "undone" | "failed";
-export type ChangeKind = "request" | "proposal" | "choice";
+type ChangeKind = "request" | "proposal" | "choice";
 
 // clashes: what the new time already ran into when the card was made, so that the user knew about it
 export type StoredOp = ResolvedOp & { clashes?: string[] };
@@ -47,6 +48,8 @@ export type ChangeView = {
   createdAt: string;
   appliedAt: string | null;
   canUndo: boolean;
+  // Older than 30 days: its operations are gone and no button can work
+  isExpired: boolean;
 };
 
 const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, message_id, created_at, state_at, applied_at";
@@ -80,6 +83,7 @@ export function toView(row: ChangeRow): ChangeView {
     createdAt: row.created_at,
     appliedAt: row.applied_at,
     canUndo: isUndoable(row),
+    isExpired: row.ops.length === 0,
   };
 }
 
@@ -136,22 +140,19 @@ export async function isOverLimit(supabase: Db, userId: string): Promise<boolean
 // Cards of one conversation, the oldest first. Also for a page while it renders, so nothing is written here:
 // refreshChange finishes one that a killed function left behind.
 export async function loadConversationChanges(supabase: Db, userId: string, conversationId: string): Promise<ChangeView[]> {
-  const { data, error } = await supabase.from("assistant_changes").select(VIEW_COLUMNS).eq("user_id", userId).eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(500);
-  if (error) throw fail("list", error.code);
+  const data = await readAllPages((first, last) =>
+    supabase.from("assistant_changes").select(VIEW_COLUMNS).eq("user_id", userId).eq("conversation_id", conversationId).order("created_at", { ascending: true }).order("id", { ascending: true }).range(first, last),
+  );
   // An option that came to nothing is told by its choice, which is open again
   return (data as unknown as ChangeRow[]).filter((row) => !row.card.parent || row.applied_at !== null || row.state === "applying").map(toView);
 }
 
 // "Ostatnie zmiany" in Settings: what was applied within 30 days, also when it was undone later, the newest first
 export async function loadRecentRows(supabase: Db, userId: string): Promise<ChangeRow[]> {
-  const { data, error } = await supabase
-    .from("assistant_changes")
-    .select(VIEW_COLUMNS)
-    .eq("user_id", userId)
-    .gte("applied_at", `${addDays(new Date().toISOString().slice(0, 10), -KEPT_DAYS)}T00:00:00Z`)
-    .order("applied_at", { ascending: false })
-    .limit(200);
-  if (error) throw fail("list", error.code);
+  const since = `${addDays(new Date().toISOString().slice(0, 10), -KEPT_DAYS)}T00:00:00Z`;
+  const data = await readAllPages((first, last) =>
+    supabase.from("assistant_changes").select(VIEW_COLUMNS).eq("user_id", userId).gte("applied_at", since).order("applied_at", { ascending: false }).order("id", { ascending: true }).range(first, last),
+  );
   return data as unknown as ChangeRow[];
 }
 

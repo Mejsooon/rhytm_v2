@@ -20,7 +20,7 @@ import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-com
 // Calls the real model and costs money: ASSISTANT_EVAL=1 and a gateway key (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) are
 // needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_MODEL="anthropic/claude-sonnet-5.5" tries another
 // model, ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
-// ASSISTANT_EVAL=commands asks the 30 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones.
+// ASSISTANT_EVAL=commands asks the 40 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
@@ -43,7 +43,7 @@ describe.skipIf(MODE !== "1" && MODE !== "commands")("assistant quality test", (
     expect(results.length).toBeGreaterThan(0);
   });
 
-  it.skipIf(MODE !== "commands")("carries out the 30 commands", { timeout: 20 * 60_000 }, async () => {
+  it.skipIf(MODE !== "commands")("carries out the 40 commands", { timeout: 20 * 60_000 }, async () => {
     const results = await runCommands(COMMANDS.slice(0, Number(process.env.ASSISTANT_EVAL_FIRST ?? COMMANDS.length)));
     mkdirSync("test-results", { recursive: true });
     writeFileSync("test-results/asystent-test-30-polecen.md", renderCommands(results));

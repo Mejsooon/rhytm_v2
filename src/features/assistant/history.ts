@@ -1,8 +1,9 @@
 import type { ChangeState, ChangeView } from "./changes/change-store";
+import { repeatsChange } from "./repeats-change";
 import type { SourceKey } from "./sources";
 
 // A row of assistant_messages. Users can edit their own rows, so role, status and sources can be anything.
-export type StoredMessage = { role: string; status: string; text: string; sources: string[]; id?: string };
+export type StoredMessage = { role: string; status: string; text: string; sources: string[]; id?: string; details?: unknown };
 export type HistoryMessage = { role: "user" | "assistant"; text: string };
 
 export const MAX_HISTORY_MESSAGES = 12;
@@ -17,13 +18,14 @@ const STATE_TEXT: Record<ChangeState, string> = {
   failed: "nie udało się",
 };
 
-// The card in one line, as it is now. day: of the card, because its texts say "dziś" and "jutro"
-export function changeLine({ card, state, chosen, note }: ChangeView, day: string): string {
+// The card in one line, as it is now, without its note: that can name a thing from a source that is not attached.
+// day: of the card, because its texts say "dziś" and "jutro"
+function changeLine({ card, state, chosen }: ChangeView, day: string): string {
   const what =
     card.type === "choice"
       ? `${card.title} ${chosen === null ? card.options.map((o) => o.label).join(" / ") : `Wybrane: ${card.options[chosen]?.label}`}`
       : `${state === "applied" ? card.title : card.openTitle} ${card.rows.map(([name, before, after]) => `${name}${before && ` z: ${before}`}${after && ` na: ${after}`}`).join(", ")}`;
-  return `(Karta w aplikacji z dnia ${day}: ${what}; ${[STATE_TEXT[state], note].filter(Boolean).join(". ")})`;
+  return `(Karta w aplikacji z dnia ${day}: ${what}; ${STATE_TEXT[state]})`;
 }
 
 // The sentence over a card is from the moment of the question, so the model gets the cards instead. Only the reason of a
@@ -31,7 +33,8 @@ export function changeLine({ card, state, chosen, note }: ChangeView, day: strin
 export function withChanges<T extends StoredMessage>(messages: T[], changes: ChangeView[], dayOf: (createdAt: string) => string): T[] {
   return messages.map((m) => {
     const own = m.id === undefined || m.role !== "assistant" ? [] : changes.filter((c) => c.messageId === m.id);
-    if (own.length === 0) return m;
+    // A card without a row: the function died before the change
+    if (own.length === 0) return m.role === "assistant" && repeatsChange([{ details: m.details }]) ? { ...m, text: "(zmiana nie doszła do skutku)" } : m;
     const reason = own[0].kind === "proposal" && m.text !== own[0].text ? [m.text] : [];
     return { ...m, text: [...reason, ...own.map((c) => changeLine(c, dayOf(c.createdAt)))].join("\n") };
   });

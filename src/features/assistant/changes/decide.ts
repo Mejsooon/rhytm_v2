@@ -39,7 +39,7 @@ import { endTime, type BlockTarget, type Busy, type HabitTarget, type Past, type
 // title: after the change; openTitle: before it, or when it did not happen
 export type ChangeCard = { type: "change"; modules: ChangeModule[]; title: string; openTitle: string; rows: CardRow[]; link: Link };
 // text: the sentence after picking this option; card: of the change it makes, null = everything stays as it is
-export type CardOption = { label: string; note: string | null; text: string; card: ChangeCard | null };
+type CardOption = { label: string; note: string | null; text: string; card: ChangeCard | null };
 export type ChoiceCard = { type: "choice"; modules: ChangeModule[]; title: string; options: CardOption[] };
 export type Card = ChangeCard | ChoiceCard;
 
@@ -137,7 +137,7 @@ function pointsTo(t: Target, o: Operation, reading: Reading, c: Context): { sure
   return { sure: false, ask: slot && isOut(slot) ? [...same, t] : [t, ...same] };
 }
 
-// [right after what is there, a later one on the half hour], on the same day
+// [right after what is there, rounded up to 5 minutes; a later one on the half hour], on the same day
 function freeStarts(slot: Slot, busy: Busy[], without: ReadonlySet<string>): number[] {
   // Not later than 23:00, unless the person asked for a late hour
   const latestEnd = Math.max(1380, Math.min(1440, slot.startMin + slot.durationMin));
@@ -150,7 +150,7 @@ function freeStarts(slot: Slot, busy: Busy[], without: ReadonlySet<string>): num
     return null;
   };
   const midnight = minuteOf({ date: slot.date, startMin: 0 });
-  const first = find(slot.startMin, (clash) => minuteOf(clash) + clash.durationMin - midnight);
+  const first = find(slot.startMin, (clash) => Math.ceil((minuteOf(clash) + clash.durationMin - midnight) / 5) * 5);
   if (first === null) return [];
   const later = find((Math.floor(first / 30) + 1) * 30, (_, min) => min + 30);
   return later === null ? [first] : [first, later];
@@ -432,6 +432,16 @@ const choiceOf = ({ title, text, options }: Question, kind: Kind, requested: boo
   ops: options.map((x) => (x.change ? [x.change.op] : [])),
 });
 
+const doneText = (changes: PlannedChange[]): string => {
+  if (changes.length === 1) return changes[0].text;
+  const places = changes.filter((x) => x.slot).length;
+  if (places > 1) return "Nowe terminy nie nakładają się na nic innego.";
+  return `To ${plPlural(changes.length, "zmiana", "zmiany", "zmian")} naraz, da się je cofnąć jednym kliknięciem.`;
+};
+
+// One day of a repeated block, or one workout of a template
+const isOneOfSeries = (op: ResolvedOp) => ("series" in op && op.series === true && op.scope === "this") || (op.kind === "move_workout" && "templateId" in op.target);
+
 function checkPairs(changes: PlannedChange[]): void {
   for (const [i, a] of changes.entries())
     for (const b of changes.slice(i + 1)) {
@@ -464,8 +474,10 @@ export function decide(input: DecisionInput): Decision {
     const card = cardOf(changes);
     const ops = changes.map((x) => x.op);
     const notes = changes.flatMap((x) => [clashText(x, input.clock.today) ?? [], x.pastMidnight ? `${quoted(x.op.name)}: koniec wypada po północy.` : []].flat());
-    if (requested && notes.length === 0 && changes.every((x) => !x.doubt)) return { outcome: "done", requested: true, text: changes.map((x) => x.text).join(" "), card, ops };
-    if (c.repeats && changes.some((x) => x.slot)) notes.push("Zmieni się tylko ten jeden dzień.");
+    if (requested && notes.length === 0 && changes.every((x) => !x.doubt)) return { outcome: "done", requested: true, text: doneText(changes), card, ops };
+    // "Codziennie" of a card with several changes may be about a habit
+    const days = !c.repeats ? [] : changes.filter((x) => x.slot && (changes.length === 1 || isOneOfSeries(x.op)));
+    if (days.length > 0) notes.push(days.length > 1 ? "Zmienią się tylko te dni." : changes.length === 1 ? "Zmieni się tylko ten jeden dzień." : `${quoted(days[0].op.name)}: zmieni się tylko ten jeden dzień.`);
     return { outcome: "proposal", requested, text: [...notes, ...(requested ? ["Sprawdź, czy o to chodzi."] : []), NOT_YET].join(" "), card, ops };
   } catch (e) {
     if (e instanceof Refusal) return { outcome: "refusal", requested, text: e.text, link: e.link };

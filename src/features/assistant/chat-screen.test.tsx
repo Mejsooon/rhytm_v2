@@ -32,7 +32,7 @@ beforeEach(() => {
   post.mockReturnValue(new Promise(() => {}));
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return post(JSON.parse(init.body as string));
-    return Promise.resolve(new Response(JSON.stringify({ conversation: { id: url.split("/").at(-1), title: "Rozmowa a", sources: [], messages: [] }, usage: data().usage })));
+    return Promise.resolve(new Response(JSON.stringify({ conversation: { id: url.split("/").at(-1), title: "Rozmowa a", sources: [], changes: [], messages: [] }, usage: data().usage })));
   });
 });
 
@@ -116,7 +116,7 @@ describe("first run", () => {
     window.history.replaceState(null, "", "/rozmowy/a");
     render(
       <ChatScreen data={{ ...first, conversations: [entry("a")] }}>
-        <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], messages: [{ id: "q", role: "user", status: "done", text: "Dawne pytanie", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-01T00:00:00Z" }] }} />
+        <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], changes: [], messages: [{ id: "q", role: "user", status: "done", text: "Dawne pytanie", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-01T00:00:00Z" }] }} />
       </ChatScreen>,
     );
     expect(screen.getByText("Dawne pytanie")).toBeInTheDocument();
@@ -134,6 +134,7 @@ describe("a consent refused in an open conversation", () => {
           id: "a",
           title: "Rozmowa a",
           sources: [],
+          changes: [],
           messages: [
             { id: "q", role: "user", status: "done", text: "Pytanie", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
             { id: "e", role: "assistant", status: "error", text: "", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },

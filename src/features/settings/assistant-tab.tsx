@@ -1,6 +1,6 @@
 "use client";
 
-// The assistant settings tab: who answers, the limit, what it may read and change, and the history.
+// The assistant settings tab: who answers, the limit, what it may read and change, what it changed, and the history.
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,11 +13,14 @@ import { Button } from "@/components/ui/button";
 import { deleteAllConversations, saveChangeModules, saveConsent, withdrawConsent } from "@/features/assistant/actions";
 import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
+import type { ChangeView } from "@/features/assistant/changes/change-store";
+import type { ChatClock } from "@/features/assistant/conversation-groups";
 import { changeableModules, CHANGES, DATA_DESTINATION, MODULES, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
 import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
+import { RecentChanges } from "./assistant-changes";
 import { useAutosave, useTrackSave } from "./autosave";
 import { BTN_DNG, BTN_S, Foot, Pill, Row, RowError, RowIcon, Section, Toggle } from "./section";
 
@@ -325,7 +328,7 @@ function History({ count, oldest }: HistorySummary) {
   }
 
   return (
-    <Section testId="assistant-history-card" nr="06" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
+    <Section testId="assistant-history-card" nr="07" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
       <RowError>{error}</RowError>
       <Row
         title="Zapisane rozmowy"
@@ -367,6 +370,8 @@ export function AssistantTab({
   offered,
   allowed,
   changes,
+  recent,
+  clock,
   history,
 }: {
   plan: Plan;
@@ -377,6 +382,9 @@ export function AssistantTab({
   allowed: ReadModule[] | null;
   // Only modules from allowed
   changes: ChangeModule[];
+  // What was changed within 30 days, the newest first
+  recent: ChangeView[];
+  clock: Pick<ChatClock, "timezone" | "today" | "clock">;
   history: HistorySummary;
 }) {
   return (
@@ -384,6 +392,7 @@ export function AssistantTab({
       <Providers />
       <Limit plan={plan} usage={usage} />
       <Permissions offered={offered} allowed={allowed} changes={changes} />
+      <RecentChanges changes={recent} clock={clock} />
       <History {...history} />
     </>
   );

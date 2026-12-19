@@ -108,6 +108,23 @@ export const overlap = (a: Slot, b: Slot) => minuteOf(a) < minuteOf(b) + b.durat
 export const firstClash = (slot: Slot, busy: Busy[], without: ReadonlySet<string>): Busy | null =>
   busy.filter((b) => !without.has(b.key) && overlap(b, slot)).sort((a, b) => minuteOf(a) - minuteOf(b))[0] ?? null;
 
+// The sentence over the card: what the card does not show. True before the change and after it.
+// own: the keys and the old time of the thing itself
+function placeText(slot: Slot, c: Context, own?: { keys: string[]; before: Slot }): string {
+  const { today } = c.clock;
+  const without = new Set([...c.moved, ...(own?.keys ?? [])]);
+  const clash = clashText({ slot, clash: firstClash(slot, c.busy, without) }, today);
+  if (clash) return clash;
+  const end = slot.startMin + slot.durationMin;
+  const isOver = own !== undefined && overlap(slot, own.before);
+  const free = `${onDayText(slot.date, today)} od ${time(slot.startMin)} do ${endTime(end)} ${isOver ? "nie masz nic innego" : "masz wolne"}`;
+  if (end >= 1440) return `${free}.`;
+  const next = c.busy.filter((b) => !without.has(b.key) && b.date === slot.date && b.startMin >= end).sort((a, b) => a.startMin - b.startMin)[0];
+  // Until the change its own old time may still be later that day
+  const isLater = own !== undefined && own.before.date === slot.date && own.before.startMin >= end;
+  return `${free}, potem ${next ? `${next.name === null ? "masz coś" : quoted(next.name)} o ${time(next.startMin)}` : `już nic ${isLater ? "innego " : ""}w planie`}.`;
+}
+
 // Reading the operation -----------------------------------------------------------------------------------------------
 
 export function readDate(text: string | null | undefined, today: IsoDate): IsoDate | null {
@@ -117,7 +134,7 @@ export function readDate(text: string | null | undefined, today: IsoDate): IsoDa
   return text;
 }
 
-export function readStart(text: string | null | undefined): number | null {
+function readStart(text: string | null | undefined): number | null {
   if (!text) return null;
   const m = /^(\d{1,2}):([0-5]\d)(?::00)?$/.exec(text.trim());
   if (!m || Number(m[1]) > 23) throw new Refusal("Nie wiem, o którą godzinę chodzi.");
@@ -220,8 +237,10 @@ export function deleteBlock(t: BlockTarget, scope: "this" | "following", { clock
     // Only a whole block goes to the Trash; one day of a series does not
     row: [t.name, rest ? `${t.repeats} ${time(before.startMin)}` : whenText(before, today), t.repeats === null ? "w Koszu" : "usunięte"],
     text: rest
-      ? `${quoted(t.name)}: usuwam serię od ${fromDayText(before.date, today)}. Zrobione bloki zostają w historii.`
-      : `${quoted(t.name)}: usuwam ${spanText(before, today)}.${t.repeats === null ? "" : " Reszta serii zostaje."}`,
+      ? `Usuwam serię od ${fromDayText(before.date, today)}. Zrobione bloki zostają w historii.`
+      : t.repeats === null
+        ? "Usuwam blok, trafi do Kosza."
+        : "Usuwam tylko ten dzień. Reszta serii zostaje.",
     link: calendarLink(before.date),
     key: `block:${t.blockId}:${t.origDate}`,
     ...NO_SLOT,
@@ -259,7 +278,9 @@ export function changeBlock(o: Operation, t: BlockTarget, scope: "this" | "follo
     title: `${rest ? "Seria" : "Blok"} ${resize ? (longer ? "wydłużon" : "skrócon") : "przesunięt"}${rest ? "a" : "y"}`,
     openTitle: `${resize ? (longer ? "Wydłużyć" : "Skrócić") : "Przesunąć"} ${rest ? "serię" : "blok"}?`,
     row: [t.name, shown(base), shown(slot)],
-    text: `${quoted(t.name)}: zamiast ${shown(base)} ustawiam ${shown(slot)}${rest ? `, od ${fromDayText(base.date, today)}` : ""}.${!rest && t.repeats ? " Reszta serii zostaje." : ""}`,
+    text: rest
+      ? `Zmieniam serię od ${fromDayText(base.date, today)}. Wcześniejsze dni zostają bez zmian.`
+      : `${placeText(slot, c, { keys: [`${t.blockId}:${t.origDate}`], before: base })}${t.repeats ? " Reszta serii zostaje." : ""}`,
     link: calendarLink(slot.date),
     key: `block:${t.blockId}:${t.origDate}`,
     slot,
@@ -272,7 +293,6 @@ export function changeBlock(o: Operation, t: BlockTarget, scope: "this" | "follo
 
 function changeDistance(o: Operation, t: WorkoutTarget, c: Context): PlannedChange {
   if (t.workout !== "run" || !("sessionId" in t.target)) throw new Refusal();
-  const { today } = c.clock;
   const km = readKm(o.km);
   if (km === null) throw new Refusal("Podaj nowy dystans w kilometrach.");
   if (km === t.km) throw alreadySo(t.name, `${formatKm(km)} km`);
@@ -285,7 +305,7 @@ function changeDistance(o: Operation, t: WorkoutTarget, c: Context): PlannedChan
     title: "Dystans zmieniony",
     openTitle: "Zmienić dystans?",
     row: [t.name, shown(t.km, t.slot.durationMin), shown(km, durationMin)],
-    text: `${quoted(t.name)}, ${whenText(t.slot, today)}: ustawiam ${formatKm(km)} km${t.km === null ? "" : ` zamiast ${formatKm(t.km)} km`}.`,
+    text: placeText(slot, c, { keys: [t.key], before: t.slot }),
     link: sportLink(slot.date),
     key: `workout:${t.key}`,
     slot,
@@ -311,7 +331,7 @@ export function moveWorkout(o: Operation, t: WorkoutTarget, c: Context): Planned
     title: run ? "Bieg przesunięty" : "Trening przesunięty",
     openTitle: run ? "Przesunąć bieg?" : "Przesunąć trening?",
     row: [t.name, whenText(t.slot, today), whenText(slot, today)],
-    text: `${quoted(t.name)}: zamiast ${whenText(t.slot, today)} ustawiam ${whenText(slot, today)}.`,
+    text: placeText(slot, c, { keys: [t.key], before: t.slot }),
     link: sportLink(slot.date),
     key: `workout:${t.key}`,
     slot,
@@ -349,7 +369,7 @@ function addBlock(o: Operation, c: Context): PlannedChange {
     title: "Blok dodany",
     openTitle: "Dodać blok?",
     row: [name, "", when],
-    text: `${quoted(name)}: dodaję na ${when}.`,
+    text: placeText(place.slot, c),
     link: calendarLink(place.slot.date),
     key: null,
     ...place,
@@ -366,7 +386,7 @@ function planRun(o: Operation, c: Context): PlannedChange {
     title: "Bieg zaplanowany",
     openTitle: "Zaplanować bieg?",
     row: ["Bieg", "", when],
-    text: `Planuję bieg: ${when}.`,
+    text: placeText(place.slot, c),
     link: sportLink(place.slot.date),
     key: null,
     ...place,
@@ -383,7 +403,7 @@ function planGym(o: Operation, t: TemplateTarget, c: Context): PlannedChange {
     title: "Trening zaplanowany",
     openTitle: "Zaplanować trening?",
     row: [t.name, "", when],
-    text: `${quoted(t.name)}: planuję na ${when}.`,
+    text: placeText(place.slot, c),
     link: sportLink(place.slot.date),
     key: `template:${t.templateId}:${place.slot.date}`,
     ...place,
@@ -395,7 +415,7 @@ export const pauseHabit = (t: HabitTarget): PlannedChange => ({
   title: "Nawyk wstrzymany",
   openTitle: "Wstrzymać nawyk?",
   row: [t.name, scheduleText(t.schedule), "archiwum"],
-  text: `${quoted(t.name)}: przenoszę do archiwum. Historia zostaje.`,
+  text: "Przenoszę nawyk do archiwum. Historia zostaje.",
   link: HABITS_LINK,
   key: `habit:${t.habitId}`,
   ...NO_SLOT,
@@ -420,7 +440,7 @@ function changeHabit(o: Operation, t: HabitTarget): PlannedChange {
     title: "Nawyk zmieniony",
     openTitle: "Zmienić nawyk?",
     row: [t.name, scheduleText(t.schedule), scheduleText(after)],
-    text: `${quoted(t.name)}: od dziś ${scheduleText(after)} zamiast ${scheduleText(t.schedule)}. Historia zostaje.`,
+    text: `Od dziś ${times === 1 ? "cel to raz w tygodniu" : times !== null ? `cel to ${times} razy w tygodniu` : after.type === "daily" ? "codziennie" : `w dni: ${scheduleText(after)}`}. Historia zostaje.`,
     link: HABITS_LINK,
     key: `habit:${t.habitId}`,
     ...NO_SLOT,
@@ -443,7 +463,7 @@ function checkHabit(o: Operation, t: HabitTarget, c: Context): PlannedChange {
     title: check ? "Nawyk odhaczony" : "Odhaczenie cofnięte",
     openTitle: check ? "Odhaczyć nawyk?" : "Cofnąć odhaczenie?",
     row: [t.name, state(!check), state(check)],
-    text: `${quoted(t.name)}: ${check ? "odhaczam" : "cofam odhaczenie"}, ${on}.`,
+    text: check ? `Odhaczam na ${on}.` : `Cofam odhaczenie z ${date === today ? "dzisiaj" : on}.`,
     link: HABITS_LINK,
     key: `habit:${t.habitId}:${date}`,
     ...NO_SLOT,
@@ -456,7 +476,7 @@ const completeTask = (t: TaskTarget): PlannedChange => ({
   title: "Zadanie zrobione",
   openTitle: "Oznaczyć zadanie jako zrobione?",
   row: [t.name, t.status === "doing" ? "w toku" : "do zrobienia", "zrobione"],
-  text: `${quoted(t.name)}: oznaczam jako zrobione.`,
+  text: `Oznaczam jako zrobione w projekcie ${quoted(t.project)}.`,
   link: projectLink(t.projectId),
   key: `task:${t.taskId}`,
   ...NO_SLOT,
@@ -481,7 +501,7 @@ function changeDue(o: Operation, t: TaskTarget | ProjectTarget, c: Context): Pla
       title: "Zadanie dodane",
       openTitle: "Dodać zadanie?",
       row: [name, "", `${t.name}, ${dueText(due)}`],
-      text: `${quoted(name)}: dodaję do projektu ${quoted(t.name)}, ${due === null ? "" : "termin "}${dueText(due)}.`,
+      text: `Dodaję do projektu ${quoted(t.name)}.`,
       link: projectLink(t.projectId),
       key: null,
       ...NO_SLOT,
@@ -498,7 +518,7 @@ function changeDue(o: Operation, t: TaskTarget | ProjectTarget, c: Context): Pla
     title: "Termin zmieniony",
     openTitle: "Zmienić termin?",
     row: [t.name, dueText(t.due), dueText(due)],
-    text: `${quoted(t.name)}: ustawiam termin ${dueText(due)}${t.due === null ? "" : ` zamiast ${dueText(t.due)}`}.`,
+    text: t.type === "task" ? `Ustawiam nowy termin w projekcie ${quoted(t.project)}.` : "Ustawiam nowy termin całego projektu.",
     link: projectLink(t.projectId),
     key: t.type === "task" ? `task:${t.taskId}` : `project:${t.projectId}`,
     ...NO_SLOT,

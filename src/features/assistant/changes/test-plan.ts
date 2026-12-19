@@ -18,6 +18,10 @@ export const [TODAY, WED, THU, FRI, SAT, MON] = ["2026-11-17", "2026-11-18", "20
 const block = (name: string, start: string, duration_min: number, recurrence: object | null = null): Row => ({
   id: uid(name), user_id: USER, title: name, category_id: null, note: null, start_local: `${start}:00`, duration_min, timezone: "Europe/Warsaw", recurrence, remind: false, created_at: "2026-11-01T10:00:00+00:00", updated_at: "2026-11-01T10:00:00+00:00",
 });
+// Postgres tells two inserts of one millisecond apart
+let inserts = 0;
+const nextInsertTime = () => new Date().toISOString().replace("Z", `${String(inserts++).padStart(6, "0")}Z`);
+
 export const task = (id: string, on: string, date: string, o: Row = {}): Row => ({ id: uid(id), user_id: USER, title: id, block_id: uid(on), occurrence_date: date, due_date: date, done: false, done_at: null, position: 0, project_task_id: null, created_at: null, ...o });
 export const decision = (on: string, date: string, status: string | null, o: Row = {}): Row => ({ block_id: uid(on), user_id: USER, occurrence_date: date, status, reason: null, moves: 0, moved_at: null, decided_at: status && "2026-11-16T20:00:00+00:00", ...o });
 export const exception = (on: string, date: string, start: string | null, o: Row = {}): Row => ({
@@ -316,7 +320,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
       ...(table === "block_exceptions" && { new_start_local: null, new_duration_min: null, new_title: null, trip_id: null }),
       ...(table === "blocks" && { created_at: now(), updated_at: now() }),
       ...(table === "sport_sessions" && session("x", TODAY, "00:00", { id: crypto.randomUUID() })),
-      ...(table === "assistant_changes" && { state: "open", undo: null, after: null, applied_at: null, created_at: new Date().toISOString() }),
+      ...(table === "assistant_changes" && { state: "open", undo: null, after: null, applied_at: null, created_at: nextInsertTime() }),
       ...(table === "habit_checks" && { minutes: null }),
     }),
     embed: (table, columns, row): Row => {

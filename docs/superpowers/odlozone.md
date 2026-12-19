@@ -187,3 +187,11 @@ Reszta:
 - Wczytywanie danych do pytania nie ma limitu czasu. Przy głębokiej analizie na bardzo wolnej bazie funkcja mogłaby zostać zabita po opłaceniu modelu, a pytanie wróciłoby za darmo. Poprawka: błąd „source”, gdy wczytywanie trwa ponad 40 s.
 - Gdy model zakończy się błędem po samym „myśleniu”, bez tekstu, zużyte tokeny nie są zapisywane przy zwrocie.
 - Wolne miejsce małego źródła nie przechodzi na większe przy dzieleniu limitu danych.
+
+## Asystent, etap 2, 2026-12-19
+
+- „Przesuń bieg na jutro i skróć do 5 km”: zmienia się pierwsza rzecz, a o drugiej nikt nie mówi.
+- Zmiana zrobiona ręcznie między sprawdzeniem konfliktu a samym cofnięciem (ułamek sekundy) nie jest zauważona.
+- Nieudana zmiana też blokuje „Odpowiedz jeszcze raz”.
+- Dzielenie serii od jej pierwszego dnia w Kalendarzu gubi statusy (stary błąd `changeOccurrence`, asystent go omija).
+- Limit 100 zmian dziennie da się lekko przekroczyć równoległymi kliknięciami.

@@ -428,6 +428,16 @@ describe("sentences of doubt", () => {
     expect(d.text).toContain("Zmieni się tylko ten jeden dzień.");
   });
 
+  it("on a card with several changes says it only of days that repeat", () => {
+    const two = plan(calendar({ sport: [...WORKOUTS, workout(`t:nogi:${SAT}`, SAT, 600, { title: "Siłownia — nogi", durationMin: 60 })] }));
+    const text = (question: string, ...operations: Op[]) => decide({ ...decisionInput(question, operations), ...two }).text;
+    const legs = on(two, "move_workout", "nogi", { start: "12:00" }, SAT);
+    // "Every day" is about the habit here
+    expect(text("Odhacz medytację codziennie i przesuń fryzjera na 12", habit("check_habit", "Medytacja"), move("Fryzjer", { start: "12:00" }, two))).not.toContain("Zmieni");
+    expect(text("Codziennie?", gym({ start: "18:00" }, two), legs)).toContain("Zmienią się tylko te dni.");
+    expect(text("Codziennie?", habit("check_habit", "Medytacja"), legs)).toContain("„Siłownia — nogi”: zmieni się tylko ten jeden dzień.");
+  });
+
   it("puts the named thing first", () => {
     const d = decide(decisionInput("Przesuń fryzjera na 8", [move("rhytm — kod", { start: "08:00" })]));
     expect(d.outcome === "choice" && d.card.options[0].label).toBe("Fryzjer, pt. 20.11 15:30");

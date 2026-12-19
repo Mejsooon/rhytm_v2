@@ -6,7 +6,7 @@ import { loadTripProfile } from "@/features/travel/load-travel";
 import type { Database, Json } from "@/types/database";
 import { hasConsent, loadAccess } from "./access";
 import { createAnswerParser } from "./answer-parser";
-import { changeTexts, composeAnswer, honestText, readRequest } from "./answer-text";
+import { changeTexts, composeAnswer, readRequest } from "./answer-text";
 import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } from "./changes/change-store";
 import { decide, type Decision } from "./changes/decide";
 import { runDecision, type Outcome } from "./changes/execute";
@@ -57,7 +57,7 @@ const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
 async function loadHistory({ supabase, userId, conversation, question }: Input) {
   const { data, error } = await supabase
     .from("assistant_messages")
-    .select("id, role, status, text, sources")
+    .select("id, role, status, text, sources, details")
     .eq("conversation_id", conversation.id)
     .eq("user_id", userId)
     .lt("seq", question.seq)
@@ -98,12 +98,16 @@ const errorInfo = (error: unknown) => {
 const CARD_ERROR = "Nie udało się przygotować tej zmiany. Nic się nie zmieniło. Spróbuj ponownie.";
 const SETTINGS = { href: ASSISTANT_SETTINGS_HREF, label: "Otwórz Ustawienia" };
 
-// The sentence that was right before the change is wrong when nothing came of it. A failed save is only logged: the
-// card, or its absence, still tells the truth.
+// The sentence that was right before the change is wrong when nothing came of it. When every try fails, the card, or
+// its absence, still tells the truth.
 async function correctAnswer({ supabase, userId }: Input, message: Message, text: string, details: AnswerDetails): Promise<Message> {
-  const { data, error } = await supabase.from("assistant_messages").update({ text, details }).eq("id", message.id).eq("user_id", userId).select(MESSAGE_COLUMNS).maybeSingle();
-  if (error) console.error("Assistant: answer not corrected", error.code);
-  return data ? toMessage(data) : { ...message, text, details };
+  for (let attempt = 1; ; attempt++) {
+    const { data, error } = await supabase.from("assistant_messages").update({ text, details }).eq("id", message.id).eq("user_id", userId).select(MESSAGE_COLUMNS).maybeSingle();
+    if (data) return toMessage(data);
+    if (error) console.error("Assistant: answer not corrected", { attempt, code: error.code });
+    if (!error || attempt === 3) return { ...message, text, details };
+    await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+  }
 }
 
 // Writes the pending answer and finishes the reservation on every path. It does not know whether the browser still
@@ -156,10 +160,8 @@ export async function writeAnswer(input: Input): Promise<void> {
       ...contexts.flatMap((c) => c.facts.map((f) => [f.id, { source: SOURCES[c.source].short as string, text: f.text }] as const)),
       ...links.map((f) => [f.id, { source: "Zestawienie", text: f.text }] as const),
     ]);
-    const request = readRequest(question.text, lastCard.length > 0);
+    const request = readRequest(question.text, lastCard.length > 0, profile.today);
     let sent = "";
-    // All that the parser gave; only finished sentences that claim no change go to the screen
-    let read = "";
     const show = (text: string) => {
       if (!text) return;
       for (const [, id] of text.matchAll(MARKERS)) {
@@ -175,8 +177,8 @@ export async function writeAnswer(input: Input): Promise<void> {
     for await (const part of streamAnswer({ instructions, messages, deep, canChange })) {
       if (part.type === "text") {
         hasOutput = true;
-        read += parser.push(part.text);
-        if (!request.isHeld) show(honestText(read, request.isRequest, false).slice(sent.length));
+        const added = parser.push(part.text);
+        if (!request.isHeld) show(added);
       } else if (part.type === "change") operations = part.operations;
       else {
         usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
@@ -187,12 +189,14 @@ export async function writeAnswer(input: Input): Promise<void> {
 
     const { text: own, citations, suggestions } = parser.end();
     const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources, changeModules: access.changeModules });
-    const text = composeAnswer(own, decision, request);
+    // The last change that came about; "cofnij to" without a name is about it
+    const canUndo = changes.findLast((c) => c.appliedAt !== null)?.canUndo ?? false;
+    const text = composeAnswer(own, decision, request, { canChange, canUndo });
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {
-      // With a card nothing more is shown before its result is known
-      if (!decision) show(text.slice(sent.length));
+      // With a card the held back text waits for the result
+      if (!decision || !request.isHeld) show(text.slice(sent.length));
       const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
       const details: AnswerDetails = {
         citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
@@ -204,8 +208,10 @@ export async function writeAnswer(input: Input): Promise<void> {
       if (decision && decision.outcome !== "refusal") {
         change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources };
         details.change = { id: change.id, card: decision.card };
+      } else if (request.isUndo) {
+        if (!canUndo) details.link = SETTINGS;
       } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
-      else if (!decision && !list && !deep && request.hasAsked && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
+      else if (!decision && !list && !deep && request.isWish && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: used, details });
     }
   } catch (error) {

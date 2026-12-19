@@ -301,19 +301,23 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 delete from public.assistant_changes;
 insert into public.assistant_changes (user_id, conversation_id, kind, state, card, ops, undo, after, created_at, applied_at)
-select '00000000-0000-0000-0000-00000000000b', v.conversation::uuid, 'request', 'applied', jsonb_build_object('title', v.title),
+select '00000000-0000-0000-0000-00000000000b', v.conversation::uuid, 'request', v.state, jsonb_build_object('title', v.title),
   '[1]', '{}', '{}', now() - v.created, now() - v.applied
 from (values
-  ('old, in a conversation', 'c0000000-0000-0000-0000-00000000000b', interval '40 days', interval '31 days'),
-  ('old, alone', null, interval '40 days', interval '31 days'),
-  ('old, never applied', null, interval '31 days', null),
-  ('applied lately', null, interval '40 days', interval '29 days')
-) as v (title, conversation, created, applied);
+  ('old, in a conversation', 'c0000000-0000-0000-0000-00000000000b', interval '40 days', interval '31 days', 'applied'),
+  ('old, alone', null, interval '40 days', interval '31 days', 'applied'),
+  ('old, never applied', null, interval '31 days', null, 'open'),
+  ('applied lately', null, interval '40 days', interval '29 days', 'applied'),
+  ('new, alone, never applied', null, interval '1 hour', null, 'declined'),
+  ('new, alone, running', null, interval '1 minute', null, 'applying'),
+  ('new, open in a conversation', 'c0000000-0000-0000-0000-00000000000b', interval '1 hour', null, 'open')
+) as v (title, conversation, created, applied, state);
 select lives_ok($$select public.purge_trash()$$, 'the purge runs');
 select results_eq(
   $$select c.card ->> 'title', c.ops, c.undo, c.after from public.assistant_changes as c order by 1$$,
-  $$values ('applied lately'::text, '[1]'::jsonb, '{}'::jsonb, '{}'::jsonb), ('old, in a conversation', '[]', null, null)$$,
-  'after 30 days only the card of an existing conversation stays'
+  $$values ('applied lately'::text, '[1]'::jsonb, '{}'::jsonb, '{}'::jsonb), ('new, alone, running', '[1]', '{}', '{}'),
+    ('new, open in a conversation', '[1]', '{}', '{}'), ('old, in a conversation', '[]', null, null)$$,
+  'a card without a conversation stays only when it was applied within 30 days or is running'
 );
 
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000b';

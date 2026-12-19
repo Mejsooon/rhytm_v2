@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import Link from "next/link";
 import { Check, ChevronRight, Copy, Database, Layers, RotateCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,14 +9,20 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { answerParagraphs } from "./answer-parts";
+import { CARD_LINK, ChangeCard, textOver } from "./change-card";
+import type { ChangeView } from "./changes/change-store";
 import { localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { plainAnswer } from "./plain-answer";
+import { repeatsChange } from "./repeats-change";
 import { SOURCES, sourceLabel } from "./sources";
 import type { AssistantChat, ChatMessage } from "./use-assistant-chat";
 
 // Inside a .group/message
 export const ACTIONS = "flex gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100";
+
+// Of the user
+export const Bubble = ({ children }: { children: ReactNode }) => <div className="max-w-[80%] min-w-0 rounded-xl bg-[#f4f4f2] px-3.5 py-2 break-words whitespace-pre-wrap">{children}</div>;
 
 export function IconAction({ label, className, ...props }: { label: string } & ComponentProps<"button">) {
   return (
@@ -129,12 +136,15 @@ function UsedSources({ message, clock }: { message: ChatMessage; clock: ChatCloc
   );
 }
 
-export function AnswerMessage({ message, chat, clock, isLast, onAgain }: { message: ChatMessage; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
-  const { id, text, details, rating, deep } = message;
+// cards: the card of this answer, and after a choice also the change that the option made
+export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, onAgain }: { message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
+  const { id, details, rating, deep } = message;
+  const text = textOver(message.text, change);
+  const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
   const unverified = details?.unverified ?? [];
   const finished = message.status === "done";
   const sourceCount = details?.counts.length ?? 0;
-  return (
+  const answer = (
     <div className="group/message relative flex flex-col gap-2">
       {deep && finished && (
         <span className="inline-flex items-center gap-1.5 text-[12.5px] leading-[18px] font-medium text-brand-foreground">
@@ -156,8 +166,14 @@ export function AnswerMessage({ message, chat, clock, isLast, onAgain }: { messa
               {`${unverified.length === 1 ? "Tej liczby" : "Tych liczb"} nie ma w Twoich danych: ${unverified.join(", ")}.`}
             </p>
           )}
+          {change && <ChangeCard change={change} above={text} chat={chat} />}
+          {details?.link && (
+            <Link href={details.link.href} className={CARD_LINK}>
+              {details.link.label}
+            </Link>
+          )}
           <UsedSources message={message} clock={clock} />
-          <div className={cn(ACTIONS, "-ml-1.5", isLast ? "opacity-100" : "absolute top-full left-0 mt-0.5")}>
+          <div className={cn(ACTIONS, "-ml-1.5", isLast && !picked ? "opacity-100" : "absolute top-full left-0 mt-0.5")}>
             <CopyAction text={plainAnswer(text)} say={chat.say} />
             <IconAction label="Dobra odpowiedź" aria-pressed={rating === "up"} onClick={() => void chat.rate(id, rating === "up" ? null : "up")}>
               <ThumbsUp size={14} aria-hidden="true" />
@@ -165,7 +181,7 @@ export function AnswerMessage({ message, chat, clock, isLast, onAgain }: { messa
             <IconAction label="Słaba odpowiedź" aria-pressed={rating === "down"} onClick={() => void chat.rate(id, rating === "down" ? null : "down")}>
               <ThumbsDown size={14} aria-hidden="true" />
             </IconAction>
-            {isLast && onAgain && (
+            {isLast && onAgain && !repeatsChange([message]) && (
               <IconAction label="Odpowiedz jeszcze raz" onClick={onAgain}>
                 <RotateCw size={14} aria-hidden="true" />
               </IconAction>
@@ -174,5 +190,19 @@ export function AnswerMessage({ message, chat, clock, isLast, onAgain }: { messa
         </>
       )}
     </div>
+  );
+
+  if (!picked) return answer;
+  return (
+    <>
+      {answer}
+      <div className="flex flex-row-reverse">
+        <Bubble>{picked.label}</Bubble>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="m-0 break-words">{picked.text}</p>
+        {made && <ChangeCard change={made} above={picked.text} chat={chat} />}
+      </div>
+    </>
   );
 }

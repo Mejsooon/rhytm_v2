@@ -19,7 +19,7 @@ describe("decide: done", () => {
     expect(d).toEqual({
       outcome: "done",
       requested: true,
-      text: "„Bieg regeneracyjny”: zamiast czw. 19.11 7:00 ustawiam jutro 7:30.",
+      text: "Jutro od 7:30 do 8:10 masz wolne, potem „rhytm — kod” o 9:00.",
       card: {
         type: "change",
         modules: ["sport"],
@@ -39,6 +39,44 @@ describe("decide: done", () => {
       ],
     });
     isPlain(d);
+  });
+
+  it.each<[string, Partialed | Partialed[], string, Partial<DecisionInput>?]>([
+    ["Przesuń fryzjera na 12", { kind: "move_block", targets: [id("Fryzjer")], start: "12:00" }, "W piątek od 12:00 do 12:45 masz wolne, potem „Siłownia — klatka” o 17:00."],
+    // Over its own old time, so "free" would not be true yet
+    ["Przesuń fryzjera o pół godziny wcześniej", { kind: "move_block", targets: [id("Fryzjer")], start: "15:00" }, "W piątek od 15:00 do 15:45 nie masz nic innego, potem „Siłownia — klatka” o 17:00."],
+    ["Skróć jutrzejszy kod rhytm do 2 godzin", { kind: "resize_block", targets: [id("rhytm — kod")], minutes: 120 }, "Jutro od 9:00 do 11:00 nie masz nic innego, potem „Spacer” o 14:00."],
+    ["Dodaj blok nauka w sobotę o 16", { kind: "add_block", title: "Nauka", date: "2026-11-21", start: "16:00" }, "W sobotę od 16:00 do 17:00 masz wolne, potem już nic w planie."],
+    ["Dodaj blok nauka na 24.11 o 16", { kind: "add_block", title: "Nauka", date: "2026-11-24", start: "16:00" }, "We wtorek 24.11 od 16:00 do 17:00 masz wolne, potem już nic w planie."],
+    ["Zaplanuj bieg 8 km na sobotę o 9", { kind: "plan_run", km: 8, date: "2026-11-21", start: "09:00" }, "W sobotę od 9:00 do 10:00 masz wolne, potem już nic w planie."],
+    ["Odhacz medytację", { kind: "check_habit", targets: [id("Medytacja")] }, "Odhaczam na dziś."],
+    ["Cofnij wczorajsze odhaczenie medytacji", { kind: "uncheck_habit", targets: [id("Medytacja")], date: "2026-11-16" }, "Cofam odhaczenie z wczoraj."],
+    ["Ustaw medytację na 4 razy w tygodniu", { kind: "change_habit", targets: [id("Medytacja")], timesPerWeek: 4 }, "Od dziś cel to 4 razy w tygodniu. Historia zostaje."],
+    ["Ustaw angielski codziennie", { kind: "change_habit", targets: [id("Angielski")], weekdays: [1, 2, 3, 4, 5, 6, 7] }, "Od dziś codziennie. Historia zostaje."],
+    ["Dodaj do Fanaberii zadanie kupić bilety", { kind: "add_task", targets: [idOf(standard.targets.filter((t) => t.type === "project"), "Fanaberia")], title: "Kupić bilety" }, "Dodaję do projektu „Fanaberia”."],
+    ["Oznacz makietę strony jako zrobioną", { kind: "complete_task", targets: [id("Makieta")] }, "Oznaczam jako zrobione w projekcie „Fanaberia”."],
+    ["Odhacz medytację i telefon", [{ kind: "check_habit", targets: [id("Medytacja")] }, { kind: "check_habit", targets: [id("telefon")] }], "To 2 zmiany naraz, da się je cofnąć jednym kliknięciem."],
+    ["Przesuń fryzjera na sobotę na 12 i jogę na 19", [{ kind: "move_block", targets: [id("Fryzjer")], date: "2026-11-21", start: "12:00" }, { kind: "move_block", targets: [id("Joga")], start: "19:00" }], "Nowe terminy nie nakładają się na nic innego."],
+  ])("says what the card does not: %s", (question, operation, text, o) => {
+    expect(run(question, operation, o)).toMatchObject({ text });
+  });
+
+  it("names the next thing only from an attached source", () => {
+    const busy = standard.busy.map((b) => (b.source === "sport" ? { ...b, name: null } : b));
+    expect(run("Przesuń fryzjera na 12", { kind: "move_block", targets: [id("Fryzjer")], start: "12:00" }, { busy }).text).toBe("W piątek od 12:00 do 12:45 masz wolne, potem masz coś o 17:00.");
+  });
+
+  it("the sentence of an option that runs into something does not call it free", () => {
+    const d = run("Wydłuż fryzjera do 2 godzin", { kind: "resize_block", targets: [id("Fryzjer")], minutes: 120 });
+    expect(d).toMatchObject({ outcome: "choice", card: { options: [{ text: "W piątek od 17:00 do 18:30 masz już „Siłownia — klatka”." }, {}] } });
+  });
+
+  it("a free start is a multiple of 5 minutes, also when the thing before it is not", () => {
+    const p = plan(calendar({ blocks: [...BLOCKS, block("dziwny", "Telefon", "2026-11-21T10:00", 23)] }));
+    expect(labels(run("Przesuń fryzjera na sobotę na 10", { kind: "move_block", targets: [idOf(p.targets, "Fryzjer")], date: "2026-11-21", start: "10:00" }, p))).toEqual(["10:25, od razu po", "10:30, z zapasem", "Zostaw pt. 20.11 15:30"]);
+    // Rounding must not run into the next thing
+    const full = plan(calendar({ blocks: [...BLOCKS, block("a", "Telefon", "2026-11-21T10:00", 23), block("b", "Obiad", "2026-11-21T11:08", 60)] }));
+    expect(labels(run("Przesuń fryzjera na sobotę na 10", { kind: "move_block", targets: [idOf(full.targets, "Fryzjer")], date: "2026-11-21", start: "10:00" }, full))[0]).toBe("12:10, od razu po");
   });
 
   it("moves one occurrence of a series by its original date", () => {

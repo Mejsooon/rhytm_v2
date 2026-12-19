@@ -1,75 +1,71 @@
-// What of the model's text may be shown. Only code knows whether the plan changed, so a sentence that claims a change
-// never reaches the screen, and the result of a change is always written by code.
+// Which text an answer gets. Only code knows whether the plan changed: it tells the result of a named change, and a
+// wish for which the model named none gets one honest sentence. Undoing is a button on the card, never an answer. Nothing is ever cut out of the model's text.
+import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Decision } from "./changes/decide";
-import { findCommand, hasCommand, plain, prepare, readValues } from "./changes/request";
+import { findCommand, hasCommand, isFiller, plain, prepare, readValues, wordsOf } from "./changes/request";
 
-const NOTHING_YET = "Nic się jeszcze nie zmieniło.";
-const NOT_DONE = `Nie udało się wskazać tej zmiany. ${NOTHING_YET} Napisz jeszcze raz, co i na kiedy zmienić.`;
-const SAYS_SO = /nic (?:się|nie)[^.]*(?:zmieni|zmian)/i;
+const UNCLEAR = "Nie wiem dokładnie, co zmienić. Napisz, co i na kiedy.";
+const NOT_HERE = "Tutaj nie da się teraz nic zmienić.";
+const UNDO_BUTTON = "Cofniesz to przyciskiem „Cofnij” na karcie zmiany.";
+const NOTHING_TO_UNDO = "W tej rozmowie nie ma teraz czego cofnąć. Wszystkie zmiany są w Ustawieniach → „Ostatnie zmiany”.";
+const NOT_YET = "Ta prośba jeszcze nic nie zmieniła.";
+// It cannot be done or was not done, or the message was about health
+const SAYS_NO = /nic (?:się|nie)[^.]*(?:zmieni|zmian)|nie (?:mogę|da się|można)|wyłączon|w module|nie w rozmowie|@|lekarz|specjalist|\b112\b/i;
 
-const word = (forms: string) => `(?<!\\p{L})(?:${forms})(?!\\p{L})`;
-const NOW = "przesuwam|przenoszę|przekładam|dodaję|wstawiam|wpisuję|zapisuję|usuwam|kasuję|zmieniam|ustawiam|skracam|wydłużam|odhaczam|oznaczam|zaznaczam|odznaczam|cofam|wstrzymuję|archiwizuję";
-const SOON = "przesunę|przeniosę|przełożę|dodam|wstawię|wpiszę|zapiszę|zaplanuję|usunę|skasuję|zmienię|ustawię|skrócę|wydłużę|odhaczę|oznaczę|zaznaczę|odznaczę|cofnę|wstrzymam|zarchiwizuję";
-// "Jasne, przesuniemy blok", seen in a real answer
-const PLURAL = "(?:przesuni|przeniesi|przełoży|doda|wstawi|wpisze|zapisze|zaplanuje|usuni|skasuje|zmieni|ustawi|skróci|wydłuży|odhaczy|oznaczy|zaznaczy|odznaczy|cofni|wstrzyma)e?my";
-const BY_APP = "aplikacja[^.?!]* (?:przesu[nw]|przeni?os|przeniesie|doda|usu[nw]|zmieni|ustawi|skr[óa]c|wydłuż|odhacz|zapis|zaplanuje|wstrzym)\\p{L}*";
-const PAST = "(?:przesun[ąę]ł|przeni[oó]sł|przełoży?ł|dodał|wstawił|wpisał|zapisał|zaplanował|usun[ąę]ł|skasował|zmienił|ustawił|skrócił|wydłużył|odhaczył|oznaczył|zaznaczył|odznaczył|cofn[ąę]ł|wstrzymał|zarchiwizował)[ea]m";
-const DONE = "(?:przesunię|przenie|przełożo|doda|wstawio|wpisa|zapisa|zaplanowa|usunię|skasowa|zmienio|ustawio|skróco|wydłużo|odhaczo|oznaczo|zaznaczo|odznaczo|cofnię|wstrzyma|zarchiwizowa)\\p{L}*[nt]\\p{L}{0,2}";
-// "Nie usuwam" is true
-const notAfterNo = (forms: string) => `(?<!(?<!\\p{L})nie )${word(forms)}`;
-const CLAIM = new RegExp(`${notAfterNo(`${NOW}|${PAST}`)}|^\\P{L}*(?:gotowe|załatwione)(?!\\p{L})|karta w aplikacji`, "iu");
-const PROMISE = new RegExp(notAfterNo(`${SOON}|${PLURAL}|${BY_APP}`), "iu");
-// "Podaj dzień, a przesunę" only offers
-const OFFER = /\?|(?<!\p{L})(?:jeśli|jeżeli|mogę|napisz|podaj|powiedz|wybierz)(?!\p{L})/iu;
-// Right after a request also what otherwise tells about the data: "2 bloki zostały przeniesione"
-const RESULT = new RegExp(`(?<!\\p{L})(?:został[aoy]?|zostanie|zostaną|będzie|będą)(?: \\p{L}+)? ${DONE}(?!\\p{L})|^\\P{L}*zrobione(?!\\p{L})|^\\P{L}*(?!zaplan|zapis|ustaw|oznacz|zaznacz)${DONE}(?!\\p{L})`, "iu");
+// All without Polish letters, see plain()
+const QUESTION = /\b(?:ile|jak|kiedy|co|czemu|dlaczego|gdzie|skad|kto|ktor\w*|czy (?:musze|chcee?))\b/;
+// "Skróć odpowiedź: ile śpię?", "Zapisz mi, ile spałem"
+const ASKS_TO_TELL = /[,:]\s*(?:ile|jak|dlaczego|kto|ktor\w*|co\s+\w+)\b|\b(?:podaj|pokaz|powiedz|opisz|podsumuj|porownaj|wypisz|napisz|policz|sprawdz|wyjasnij)\b/;
+// Commands that decide() does not take as a consent
+const OTHER_COMMAND = /\b(?:anuluj|odwolaj|wywal|wyrzuc|\w{3,}la?bys|zrob(?=.*\b(?:blok|trening|bieg|zadani|miejsc|przerw|spotkani|wolne)))/;
+const FOLLOW_UP = /^(?:tak|dawaj|zastosuj|zrob)\b|\b(?:jednak|tez|takze|zamiast)\b/;
+// Every word of the message is one of these, so "Cofnij odhaczenie medytacji" is not a wish to undo a card
+const UNDO = /\b(?:cofn(?:ij|iesz|ac)|przywroc(?:isz|ic)?|odkrec(?:isz|ic)?|wycofaj|wycofasz|wycofac)\b/;
+const UNDO_WORDS =
+  /^(?:cofn(?:ij|iesz|ac)|przywroc(?:isz|ic)?|odkrec(?:isz|ic)?|wycofaj|wycofasz|wycofac|jak|czy|mozesz|moglbys|moglabys|da|sie|chcee|prosze|to|te|ta|ten|tego|ja|je|go|mi|a|i|no|nie|tak|jednak|teraz|wszystko|z|powrotem|na|stare|miejsce|do|ostatni\w{0,3}|poprzedni\w{0,3}|star[ayeo]\w{0,2}|zmian[aey]?|godzin[aey]|termin|dzien|czas|stan|dzieki|dziekuje)$/;
 
-// A space or a new line ends a sentence only when the next one can be seen, so that "czw. 19.11" stays whole
-const SENTENCE_END = /(?<=[.!?…]["”)]*)[ \n]+(?=[\p{Lu}„"([>])|\n+(?=[^\n])/gu;
+// "Skróć to do jednego zdania", "Wstrzymaj się z radami": about the answer, unless a thing of the plan is named too
+const OF_ANSWER = /\b(?:odpowied(?:z|zi|zia)|zdani(?:a|e|u|ami)|temat\w{0,2}|rad(?:y|a|ami)?|porownani[aeu]|liczb\w{0,3}|podsumowani[aeu]|wnios\w+|akapit\w{0,2})\b|\b(?:wstrzymaj|wstrzymasz|wstrzymac) sie\b/;
+const OF_PLAN = /\b(?:blok\w{0,3}|trening\w{0,3}|bieg\w{0,3}|zadani(?:e|a|u|em)|nawyk\w{0,2}|projek\w{1,3}|kalendarz\w{0,2}|spotkani\w+)\b/;
+// "Zaplanuj mi jutro": a whole day or week, which the app cannot plan yet
+const WHOLE_TIME = /^(?:tydzien|tygodnia|dzien|dnia|weekend\w{0,2}|popoludnie|poranek|wieczor|cal[ayeo]\w{0,2}|reszt[ey]|nastepn\w{1,3}|przyszl\w{1,3}|kolejn\w{1,3}|najblizsz\w{1,3}|plan)$/;
 
-function sentences(text: string): string[] {
-  const list: string[] = [];
-  let at = 0;
-  for (const end of text.matchAll(SENTENCE_END)) {
-    list.push(text.slice(at, end.index + end[0].length));
-    at = end.index + end[0].length;
-  }
-  return [...list, text.slice(at)];
+function isNotOfPlan(sentence: string, today: IsoDate): boolean {
+  const command = findCommand(sentence);
+  if (!command) return false;
+  const { values, rest } = readValues(command.rest, today, false);
+  if (values.some((v) => v.field !== "day")) return false;
+  if (command.imperative === "dodaj" && command.verb.startsWith("zaplan") && wordsOf(rest).every((w) => isFiller(w) || WHOLE_TIME.test(w))) return true;
+  return OF_ANSWER.test(sentence) && !OF_PLAN.test(sentence);
 }
 
-// Leaves out the sentences that claim a change. isFinal: false = the last sentence is not finished yet and stays back.
-// The result of a longer text always starts with the result of its beginning.
-export function honestText(text: string, isRequest: boolean, isFinal = true): string {
-  const claims = (s: string) => CLAIM.test(s) || (PROMISE.test(s) && !OFFER.test(s)) || (isRequest && RESULT.test(s) && !s.includes("?"));
-  const all = sentences(text);
-  return (isFinal ? all : all.slice(0, -1)).filter((s) => !claims(s)).join("");
-}
-
-const YES = /^\s*(?:tak|ok|okej|dobrze|dobra|dawaj|jasne|zgoda|poproszę|pewnie|zrób to)(?!\p{L})/iu;
-
-// isHeld: decide() can find a request here, and then code writes the answer, so nothing of the model is shown before the
-// end. isRequest: what the model says is read as an answer to a request.
-export function readRequest(question: string, hasLastCard: boolean) {
+// isWish: it looks like a wish for a change. Wide, only for choosing the text, never a consent. isHeld: code may write
+// this answer, so nothing of the model is shown before the end.
+// isUndo: it asks to take back a change without naming one.
+export function readRequest(question: string, hasLastCard: boolean, today: IsoDate) {
   const text = prepare(question, []);
-  const hasAsked = findCommand(text) !== null;
-  const isFollowUp = hasLastCard && readValues(text, "2026-01-01", false).values.length > 0;
-  return { hasAsked, isHeld: hasAsked || hasCommand(plain(question)) || isFollowUp, isRequest: hasAsked || hasLastCard || YES.test(question) };
+  const hasValues = readValues(text, today, false).values.length > 0;
+  const isCommand = text.split(/[.!?\n]+(?=\s|$)/).some((sentence) => {
+    const before = findCommand(sentence)?.before ?? OTHER_COMMAND.exec(sentence)?.input.split(OTHER_COMMAND)[0];
+    return before !== undefined && !isNotOfPlan(sentence, today) && !QUESTION.test(before) && !/\bczy (?:musze|chcee?)\b/.test(sentence) && !ASKS_TO_TELL.test(sentence);
+  });
+  const isAsking = QUESTION.test(text) || ASKS_TO_TELL.test(text);
+  const isShort = !isAsking && !isNotOfPlan(text, today) && ((hasValues && /\b(?:po)?prosze\b/.test(text)) || (hasLastCard && !question.includes("?") && (hasValues || FOLLOW_UP.test(text))));
+  const isUndo = UNDO.test(text) && wordsOf(text).every((w) => UNDO_WORDS.test(w));
+  const isWish = isCommand || isShort;
+  return { isWish, isUndo, isHeld: isUndo || isWish || hasCommand(plain(question)) || findCommand(text) !== null || (hasLastCard && hasValues) };
 }
-export type Request = ReturnType<typeof readRequest>;
 
-const joined = (...parts: string[]) => parts.map((p) => p.trim()).filter(Boolean).join("\n\n");
-
-// text: all that the model wrote. decision: null = it named no change.
-export function composeAnswer(text: string, decision: Decision | null, { hasAsked, isRequest }: Request): string {
-  const own = honestText(text, isRequest).trimEnd();
+// text: all that the model wrote. decision: null = it named no change. canUndo: the last change of the conversation.
+export function composeAnswer(text: string, decision: Decision | null, { isWish, isUndo }: { isWish: boolean; isUndo: boolean }, { canChange, canUndo }: { canChange: boolean; canUndo: boolean }): string {
+  if (isUndo && (!decision || decision.outcome === "refusal")) return canUndo ? UNDO_BUTTON : NOTHING_TO_UNDO;
   if (!decision) {
-    const isCut = own !== text.trimEnd();
-    if (!own.replace(/\[\[[^\]]*\]\]/g, "").trim()) return isCut || hasAsked ? NOT_DONE : own;
-    return (isCut || hasAsked) && !SAYS_SO.test(own) ? joined(own, NOTHING_YET) : own;
+    if (!isWish || SAYS_NO.test(text)) return text;
+    return text.includes("?") ? `${text}\n\n${NOT_YET}` : canChange ? UNCLEAR : NOT_HERE;
   }
-  if (decision.outcome === "refusal") return decision.requested ? decision.text : joined(own, decision.text);
+  if (decision.outcome === "refusal" && !decision.requested) return [text, decision.text].filter(Boolean).join("\n\n");
   // A proposal and a choice that nobody asked for keep the reason; the card says the rest
-  return decision.requested && decision.outcome !== "proposal" ? decision.text : own || decision.text;
+  return decision.requested && decision.outcome !== "proposal" ? decision.text : text || decision.text;
 }
 
 // The texts of a card and of the list of things, as numbersIn() reads dates: 2026-11-19 becomes 19.11.2026

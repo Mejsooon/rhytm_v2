@@ -139,6 +139,21 @@ describe("refusals write nothing", () => {
     await refused({ kind: "again", conversationId: TALK, lastMessageId: id(4) }, 500, { code: "server" });
   });
 
+  it("answering again and editing, when that would repeat a change", async () => {
+    const change = { change: { id: "c", card: { type: "change" } } };
+    tables.assistant_messages[3].details = change;
+    await refused({ kind: "again", conversationId: TALK }, 409, { code: "changed" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(3), text: "Trzecie" }, 409, { code: "changed" });
+    // It would delete the later answer with its card
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" }, 409, { code: "changed" });
+    expect(rpc).not.toHaveBeenCalled();
+    // An earlier change stays where it is
+    tables.assistant_messages[3].details = {};
+    tables.assistant_messages[1].details = change;
+    await answered({ kind: "again", conversationId: TALK });
+    expect(messages()).toHaveLength(4);
+  });
+
   it("no session, a form, bad input", async () => {
     await refused(ASK, 415, { code: "input" }, "text/plain");
     for (const body of [null, {}, { ...ASK, text: "  " }, { ...ASK, text: "a".repeat(2001) }, { ...ASK, sources: ["passwords"] }, { kind: "edit", conversationId: TALK, text: "x" }, { kind: "again" }, { ...ASK, conversationId: "1" }]) await refused(body, 400, { code: "input" });

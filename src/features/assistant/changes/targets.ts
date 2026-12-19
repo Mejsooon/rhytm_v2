@@ -35,7 +35,7 @@ export type Schedule = { type: ScheduleType; weekdays: number[]; timesPerWeek: n
 
 // The rest of a series. from: the original date from which every occurrence is still ahead, so that a change of "the
 // whole series" leaves the history alone; left: null = more than the calendar was read for
-export type SeriesRest = { from: IsoDate; startMin: number; durationMin: number; left: number | null };
+type SeriesRest = { from: IsoDate; startMin: number; durationMin: number; left: number | null };
 
 // id: the number the model sees; the rest stays on the server
 export type BlockTarget = { type: "block"; id: string; name: string; blockId: string; origDate: IsoDate; slot: Slot; repeats: string | null; rest: SeriesRest | null; running: boolean };
@@ -208,7 +208,7 @@ function projectTargets(d: ProjectsData): { tasks: Omit<TaskTarget, "id">[]; pro
 // 1440 → "24:00", 1500 → "1:00" of the next day
 export const endTime = (min: number) => time(min > 1440 ? min % 1440 : min);
 
-export type TargetInput = {
+type TargetInput = {
   // null = the module may not be changed or its source is not attached
   blocks: CalendarInput | null;
   workouts: CalendarInput | null;

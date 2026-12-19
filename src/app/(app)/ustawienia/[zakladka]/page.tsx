@@ -10,6 +10,7 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { hasConsent } from "@/features/assistant/access";
 import { loadEnabledAccess } from "@/features/assistant/load-chat";
 import { loadHistorySummary, loadUsage as loadAssistantUsage } from "@/features/assistant/load-conversations";
+import { loadRecentRows, toView } from "@/features/assistant/changes/change-store";
 import { offeredModules } from "@/features/assistant/sources";
 import { AssistantTab } from "@/features/settings/assistant-tab";
 import { AppearanceCard } from "@/features/settings/appearance-card";
@@ -39,6 +40,7 @@ import {
   SettingsTabs,
   type SettingsTabSlug,
 } from "@/features/settings/settings-tabs";
+import { loadTripProfile } from "@/features/travel/load-travel";
 import { getAvatarUrl } from "@/features/profile/avatar-url";
 import { mapHabits } from "@/features/habits/load-habits";
 import { scheduleOn, archivedSince } from "@/features/habits/model";
@@ -357,7 +359,12 @@ async function Assistant() {
 
   const access = await loadEnabledAccess(supabase, user.id);
   if (!access) notFound();
-  const [usage, history] = await Promise.all([loadAssistantUsage(supabase), loadHistorySummary(supabase, user.id)]);
+  const [usage, history, recent, { timezone, today, clock }] = await Promise.all([
+    loadAssistantUsage(supabase),
+    loadHistorySummary(supabase, user.id),
+    loadRecentRows(supabase, user.id),
+    loadTripProfile(supabase, user.id),
+  ]);
   const offered = offeredModules(access.accountModules);
   return (
     <AssistantTab
@@ -367,6 +374,8 @@ async function Assistant() {
       // An older version of the consent counts as none: the assistant reads nothing then
       allowed={hasConsent(access) ? offered.filter((key) => access.readModules.includes(key)) : null}
       changes={access.changeModules}
+      recent={recent.map(toView)}
+      clock={{ timezone, today, clock }}
       history={history}
     />
   );
