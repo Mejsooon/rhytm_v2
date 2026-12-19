@@ -16,6 +16,19 @@ export const MODULES: Record<ReadModule, { label: string; description: string; a
   food: { label: "Odżywianie", description: "Posiłki, kalorie i makro", account: "odzywianie" },
 };
 
+export type ChangeModule = "calendar" | "sport" | "habits" | "projects";
+
+// What the assistant may be allowed to change
+export const CHANGES: Record<ChangeModule, string> = {
+  calendar: "Przesuwa, dodaje i skraca bloki",
+  sport: "Przesuwa i planuje biegi oraz treningi",
+  habits: "Odhacza, zmienia częstotliwość, wstrzymuje nawyk",
+  projects: "Dodaje zadania, zmienia ich stan i terminy",
+};
+
+// The modules of a list that can also be changed
+export const changeableModules = (modules: readonly ReadModule[]) => (Object.keys(CHANGES) as ChangeModule[]).filter((key) => modules.includes(key));
+
 // Part of the consent: a change needs a new CONSENT_VERSION
 export const DATA_DESTINATION = "Pytanie i potrzebny do niego wycinek danych trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
 

@@ -175,6 +175,7 @@ describe("GET /api/eksport", () => {
       "assistant_conversations",
       "assistant_messages",
       "assistant_requests",
+      "assistant_changes",
       "trash_items",
       "notifications",
       "feedback",
