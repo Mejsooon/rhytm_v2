@@ -20,8 +20,8 @@ export const BUDGET = {
 };
 // Less than this is no use for a step with tools
 const MIN_STEP_TOKENS = 3000;
-// Polish text, names and numbers; rather too few, so that the guess is rather too high
-const CHARS_PER_TOKEN = 2.5;
+// Polish text with names and numbers: 2.0 to 2.1 in the paid runs of 2026-12-19
+const CHARS_PER_TOKEN = 2;
 
 export const tokensOf = (chars: number) => Math.ceil(chars / CHARS_PER_TOKEN);
 
@@ -31,6 +31,15 @@ export function stepUsd(model: string, { inputTokens = 0, outputTokens = 0, inpu
   const { cacheReadTokens: read = 0, cacheWriteTokens: written = 0 } = inputTokenDetails;
   return ((inputTokens - read - written + read * CACHE_READ + written * CACHE_WRITE) * price.in + outputTokens * price.out) / 1_000_000;
 }
+
+type PaidStep = { usage: LanguageModelUsage; providerMetadata?: unknown };
+// What the gateway says the step cost, with the prices of the cache; counted from the tokens when it says nothing
+export function paidUsd(model: string, { usage, providerMetadata }: PaidStep): number {
+  const cost = Number((providerMetadata as { gateway?: { cost?: string | number } } | undefined)?.gateway?.cost ?? NaN);
+  return Number.isFinite(cost) ? cost : stepUsd(model, usage);
+}
+// cached and written: the input tokens that came from the prompt cache or went into it
+export type Cost = { usd: number; cached: number; written: number };
 
 // spent: in USD so far; input: the tokens that the next step will probably read. How much the next step may write when it
 // still has tools; null = it has to answer.

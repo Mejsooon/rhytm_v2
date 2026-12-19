@@ -85,12 +85,15 @@ function ofCommands(question: string, hasCard: boolean): { modules: ChangeModule
   return { modules, isAboutCard };
 }
 
-// Known without the model, so it can be read while the model picks. The calendar is needed most often.
-export function certainSources({ question, pinned, allowed }: Pick<PickInput, "question" | "pinned" | "allowed">): SourceKey[] {
+type Certain = Pick<PickInput, "question" | "pinned" | "allowed">;
+// The answer gets these whatever the model picks
+export function namedSources({ question, pinned, allowed }: Certain): SourceKey[] {
   const text = plain(question);
   const excluded = leftOut(text);
-  return unique([...pinned, ...matching(MODULE_NAMES, text), "calendar"]).filter((s) => allowed.includes(s) && !excluded.includes(s));
+  return unique([...pinned, ...matching(MODULE_NAMES, text)]).filter((s) => allowed.includes(s) && !excluded.includes(s));
 }
+// Known without the model, so it can be read while the model picks. The calendar is needed most often, but not always.
+export const certainSources = (input: Certain): SourceKey[] => unique([...namedSources(input), ...(input.allowed.includes("calendar") ? (["calendar"] as const) : [])]);
 
 // previousSources: only those that may be read now; today: for the year in a query
 export type ChooseInput = { question: string; previousQuestions: string[]; today: string; previousSources: SourceKey[]; max: number; deep: boolean };

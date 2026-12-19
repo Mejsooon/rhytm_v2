@@ -79,6 +79,20 @@ describe("unverifiedNumbers", () => {
     expect(check(answer)).toEqual(expected);
   });
 
+  it("general knowledge ends at the next clause", () => {
+    expect(check("Ogólnie zaleca się 8 h, średnia wyszła 6 h.")).toEqual(["6"]);
+    expect(check("Ogólnie przyjmuje się, że potrzeba 7–9 h snu.")).toEqual([]);
+  });
+
+  it("takes a sum, a difference and a double of amounts that were just shown", () => {
+    const fact = "72,5 kg, 70 kg, 446 g";
+    expect(check("Było 72,5 kg, wcześniej 70 kg. Ciężar wzrósł o 2,5 kg.", fact)).toEqual([]);
+    expect(check("Weź podwójną porcję, czyli 892 g.", fact)).toEqual([]);
+    expect(check("Było 72,5 kg, wcześniej 70 kg. Ciężar wzrósł o 3,5 kg.", fact)).toEqual(["3,5"]);
+    expect(check("Było 72,5 kg, wcześniej 70 kg. Przybyło 2,5 km.", fact)).toEqual(["2,5"]);
+    expect(check("Porcja to 892 g.", fact)).toEqual(["892"]);
+  });
+
   it("does not count the numbers of a list, but reads what is in it and in a table", () => {
     expect(check("1. Bieg\n2. Sen\n3) Nauka 45 min")).toEqual(["45"]);
     expect(check("| pn. | 8:00 |\n| wt. | 9:00 |", "8:00")).toEqual(["9:00"]);
@@ -102,6 +116,16 @@ describe("numbers from the web", () => {
     expect(check("Egzamin trwa 90 minut. [[E2]]")).toEqual(["90"]);
     // Calling it general knowledge does not help when a page is named
     expect(check("Ogólnie zaleca się 5 g. [[E1]]")).toEqual(["5"]);
+  });
+
+  it("one source at the end stands for the sentences before it in the same paragraph", () => {
+    expect(check("Przegląd podaje 1,6 g. To dużo. [[E1]]")).toEqual([]);
+    expect(check("Przegląd podaje 1,6 g.\n\nTo dużo. [[E1]]")).toEqual(["1,6"]);
+  });
+
+  it("a sentence that points only to pages takes no number from the data", () => {
+    expect(check("Zaleca się 72 g. [[E1]]")).toEqual(["72"]);
+    expect(check("Zaleca się 1,6 g, a waga to 72 kg. [[E1]] [[K1]]")).toEqual([]);
   });
 
   it("are read in the way that pages write them", () => {

@@ -43,11 +43,45 @@ export function writingLine(tool: string, input: string): string | null {
   return dates.length > 0 ? `Układam posiłki: ${shortDay(dates.at(-1)!)}${all > 1 && all >= dates.length ? `, ${dates.length} z ${all}` : ""}` : "Układam posiłki";
 }
 
+// What the model has in front of it while nobody sees a word yet, with the counts of the sources that were really read
+const THOUGHTS: Record<SourceKey, (count: string) => string> = {
+  calendar: (count) => `Szukam wzorców w planie: ${count}`,
+  projects: (count) => `Porównuję zadania z terminami: ${count}`,
+  sport: (count) => `Zestawiam treningi z celem: ${count}`,
+  sleep: (count) => `Szukam wzorców we śnie: ${count}`,
+  habits: (count) => `Porównuję odhaczenia z planem: ${count}`,
+  money: (count) => `Porównuję wydatki z limitami: ${count}`,
+  learn: (count) => `Porównuję naukę z terminami: ${count}`,
+  travel: (count) => `Zestawiam plan wyjazdów: ${count}`,
+  food: (count) => `Porównuję posiłki z celem: ${count}`,
+};
+// Nothing is said about a source without any entries. The last line is true until the first word.
+function thoughtLines(read: readonly { source: SourceKey; count: string }[]): string[] {
+  const lines = read.flatMap(({ source, count }) => (/^[1-9]/.test(count) ? [THOUGHTS[source](count)] : []));
+  return [...lines, ...(lines.length === 1 || read.length === 0 ? [] : [JOIN_STEP]), WRITE_STEP];
+}
+
+// Every thought is about what was read since the one before. pages: how many were found on the web
+export function thinking(steps: { think: (texts: string[]) => void }, reader: { contexts: readonly { source: SourceKey; count: string }[] }) {
+  const known = new Set<SourceKey>();
+  return (pages = 0) => {
+    const fresh = reader.contexts.filter((c) => !known.has(c.source));
+    const lines = fresh.length > 0 || known.size === 0 ? thoughtLines(fresh) : [JOIN_STEP, WRITE_STEP];
+    fresh.forEach((c) => known.add(c.source));
+    steps.think([...(pages > 0 ? [pagesLine(pages)] : []), ...lines]);
+  };
+}
+
 export type Step = { text: string; seconds: number };
 export type StepEvent = { t: "step"; id: string; text: string };
 
 // Longer than this without anything new, and the line changes to what is still going on
 const LONG_MS = 5000;
+// Reads are often faster than the eye, so the next line waits this long after the one before. Nothing else waits: the
+// work goes on, and the first word of the answer sends at once what is left.
+const GAP_MS = 400;
+// How long one thought stays
+const THOUGHT_MS = 1700;
 // Of one answer, as stored with it
 const MAX_STEPS = 40;
 
@@ -58,13 +92,37 @@ export function createSteps(send: (event: StepEvent) => void) {
   const steps: { text: string; start: number; end: number | null }[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isClosed = false;
+  const waiting: StepEvent[] = [];
+  let waitTimer: ReturnType<typeof setTimeout> | undefined;
+  let shown: { id: string; at: number } | null = null;
+  const sendNow = (event: StepEvent) => {
+    if (event.id !== shown?.id) shown = { id: event.id, at: performance.now() };
+    send(event);
+  };
+  const sendNext = () => {
+    while (waiting.length > 0) {
+      const left = waiting[0].id === shown?.id || shown === null ? 0 : shown.at + GAP_MS - performance.now();
+      if (left > 0) {
+        clearTimeout(waitTimer);
+        waitTimer = setTimeout(sendNext, left);
+        return;
+      }
+      sendNow(waiting.shift()!);
+    }
+  };
+  const emit = (id: string, text: string) => {
+    waiting.push({ t: "step", id, text });
+    sendNext();
+  };
   const last = () => steps.at(-1);
   const pause = () => {
     clearTimeout(timer);
+    clearTimeout(waitTimer);
+    waiting.splice(0).forEach(sendNow);
     const step = last();
     if (step) step.end ??= performance.now();
   };
-  return {
+  const lines = {
     // A new line, which ends the one before unless that one ends by itself. later: what it says after a while.
     // isKept: stored also above the limit of lines. The result ends the line.
     say(text: string, later = stillText(text), isKept = false): () => void {
@@ -76,8 +134,8 @@ export function createSteps(send: (event: StepEvent) => void) {
       const step = { text, start: now, end: null as number | null };
       steps.push(step);
       const id = `s${steps.length}`;
-      send({ t: "step", id, text });
-      timer = setTimeout(() => send({ t: "step", id, text: later }), LONG_MS);
+      emit(id, text);
+      timer = setTimeout(() => emit(id, later), LONG_MS);
       return () => void (step.end ??= performance.now());
     },
     // The line that is going on says something new. Only its first text is stored.
@@ -86,8 +144,22 @@ export function createSteps(send: (event: StepEvent) => void) {
       if (isClosed || !step || step.end !== null) return;
       clearTimeout(timer);
       const id = `s${steps.length}`;
-      send({ t: "step", id, text });
-      timer = setTimeout(() => send({ t: "step", id, text: stillText(text) }), LONG_MS);
+      emit(id, text);
+      timer = setTimeout(() => emit(id, stillText(text)), LONG_MS);
+    },
+    // One line that goes through these texts and stays at the last. Only the first is stored.
+    think([first, ...next]: string[]): void {
+      lines.say(first);
+      const turn = (delay: number) => {
+        const text = next.shift();
+        if (text === undefined) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          lines.change(text);
+          turn(THOUGHT_MS);
+        }, delay);
+      };
+      turn(THOUGHT_MS + waiting.length * GAP_MS);
     },
     // The text of the answer has begun, or nothing more comes
     pause,
@@ -101,5 +173,6 @@ export function createSteps(send: (event: StepEvent) => void) {
       return steps.map(({ text, start, end }, i) => ({ text, seconds: Math.max(0, Math.round(((end ?? steps[i + 1]?.start ?? start) - start) / 100) / 10) }));
     },
   };
+  return lines;
 }
 export type Steps = ReturnType<typeof createSteps>;

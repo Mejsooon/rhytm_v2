@@ -74,8 +74,9 @@ export function sportContext(d: SportData, { deep }: Budget): SourceContext {
     `Siłownia ${label(current)}: ${plPlural(now.gym, "trening", "treningi", "treningów")}, ${plPlural(sets, "zrobiona seria", "zrobione serie", "zrobionych serii")}.`,
     ...(others.length > 0 ? [`Inne aktywności ${label(current)}: ${others.length} (${listed([...new Set(others.map((i) => clean(i.title)))], 5)}).`] : []),
     `Niezrobione treningi z planu ${label(current)}: ${missedKinds.join(", ") || "brak"}.`,
-    `${deep ? "Poprzednie 30 dni" : "Te same dni miesiąc wcześniej"} (${label(compared)}): ${summary(before)}. ${difference === 0 ? "Teraz tyle samo km." : `Teraz o ${formatKm(Math.abs(difference))} km ${difference > 0 ? "więcej" : "mniej"}.`}`,
+    // The whole month first: its first days alone were retold as the month
     ...(deep ? [] : [`Cały poprzedni miesiąc (${label(previous)}): ${summary(stats(doneIn(previous)))}.`]),
+    `${deep ? `Poprzednie 30 dni (${label(compared)})` : `Początek poprzedniego miesiąca, tylko ${label(compared)}, a nie cały miesiąc`}: ${summary(before)}. ${difference === 0 ? "Teraz w tylu samych dniach tyle samo km." : `Teraz w tylu samych dniach o ${formatKm(Math.abs(difference))} km ${difference > 0 ? "więcej" : "mniej"}.`}`,
     ...week.goals.map((g) => {
       const value = (n: number) => `${formatNumber(n)}${g.key === "km" ? " km" : ""}`;
       return `Cel tygodnia ${label(week)}, ${clean(g.label)}: ${value(g.goal)}, zrobione ${value(g.done)}, w planie ${value(g.planned)}, ${g.missing > 0 ? `po wykonaniu planu zabraknie ${value(g.missing)} do celu` : "plan wystarcza na cel"}.`;

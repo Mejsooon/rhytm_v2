@@ -5,18 +5,21 @@ import { createReader } from "../agent/reader";
 import { findRows, type RowsData } from "../agent/rows";
 import { allowedQueries } from "../agent/queries";
 import { searchAll, type Search } from "../agent/search";
-import { createSteps, FIRST_STEP, JOIN_STEP, pagesLine, readLine, searchLine, WRITE_STEP, writingLine } from "../agent/steps";
-import { agentTools } from "../agent/tools";
+import { createSteps, FIRST_STEP, readLine, searchLine, thinking, writingLine } from "../agent/steps";
+import type { Cost } from "../agent/budget";
+import { agentTools, withoutMeals } from "../agent/tools";
 import { decide } from "../changes/decide";
+import { isFillAny } from "../changes/gaps";
 import { unverifiedNumbers } from "../check-numbers";
 import { contextsOf, type ContextData } from "../context/load-context";
 import type { HistoryMessage } from "../history";
-import { buildMessages, changesFor } from "../instructions";
+import { buildMessages, changesFor, hasMeals } from "../instructions";
 import { chooseRoute, streamAnswer, type ModelUsage } from "../model";
 import { pickSources, type PickInput } from "../pick-sources";
 import type { ChangeModule, SourceKey } from "../sources";
 import { ALL, contextData, targetsOf, type Variant } from "./fixtures";
 import { ALL_SOURCES } from "./picks";
+import { weightText } from "../person";
 
 // ASSISTANT_EVAL_MAX_STEPS=2 forces the answer in the second step, to see whether the model then leaves the tools alone
 const MAX_EVAL_STEPS = process.env.ASSISTANT_EVAL_MAX_STEPS ? Number(process.env.ASSISTANT_EVAL_MAX_STEPS) : undefined;
@@ -60,14 +63,19 @@ export async function askAgent({ question, deep = false, history = [], previous 
     closed: [],
     onRead: (read) => steps.say(readLine(read)),
   });
+  const isCommand = isFillAny(question) || readRequest(question, lastCard.length > 0, today).isHeld;
+  const lean = route.strong || route.web || deep ? { hasMeals: hasMeals(question, [...route.sources, ...route.unavailable]), isCommand } : null;
   const queries = search && route.web ? allowedQueries(route.queries, "") : [];
   const endSearch = queries.map((query) => steps.say(searchLine(query), undefined, true));
-  const [{ header }, { pages, usd: searchUsd }] = await Promise.all([reader.open(route.sources), searchAll(queries, search)]);
+  const [{ header }, { pages, usd: searchUsd }] = await Promise.all([reader.open(route.sources, lean === null || isCommand), searchAll(queries, search)]);
   endSearch.forEach((end) => end());
+  const weightKg = allowed.includes("food") && (lean !== null || route.sources.includes("food") || route.sources.includes("sport")) ? (data.food?.weightKg ?? null) : null;
+  const person = [`Dzisiejsza data dla narzędzi: ${today}.`, ...(weightKg === null ? [] : [weightText(weightKg)])].join("\n");
   reader.unavailable.push(...route.unavailable.map((source) => ({ source, isOffered: true })));
   const prompt = buildMessages({
     header,
-    person: `Dzisiejsza data dla narzędzi: ${today}.`,
+    lean,
+    person,
     contexts: reader.contexts,
     links: reader.links,
     gaps: reader.gaps,
@@ -80,7 +88,7 @@ export async function askAgent({ question, deep = false, history = [], previous 
   });
   const facts = () => [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps];
   const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
-  const isKnown = (text: string) => unverifiedNumbers(text, facts(), [header, question, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], null)], { pages, counted: reader.computedFromWeb }).length === 0;
+  const isKnown = (text: string) => unverifiedNumbers(text, facts(), [header, question, person, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], null)], { pages, counted: reader.computedFromWeb }).length === 0;
   const tools = agentTools({
     reader,
     steps,
@@ -98,9 +106,11 @@ export async function askAgent({ question, deep = false, history = [], previous 
   let usage: ModelUsage = { model: "", inputTokens: null, outputTokens: null };
   let modelSteps = 1;
   let error: string | null = null;
-  steps.say(pages.length > 0 ? pagesLine(pages.length) : route.sources.length > 0 ? JOIN_STEP : WRITE_STEP, WRITE_STEP);
+  let cost: Cost = { usd: 0, cached: 0, written: 0 };
+  const think = thinking(steps, reader);
+  think(pages.length);
   try {
-    for await (const part of streamAnswer({ ...prompt, deep, strong: isStrong, canChange, tools, extraUsd: () => searchUsd, maxSteps: MAX_EVAL_STEPS })) {
+    for await (const part of streamAnswer({ ...prompt, deep, strong: isStrong, canChange, tools: lean && !lean.hasMeals ? withoutMeals(tools) : tools, onUsage: (_, paid) => (cost = paid), extraUsd: () => searchUsd, maxSteps: MAX_EVAL_STEPS })) {
       if (part.type === "text") {
         firstWord ??= now();
         steps.pause();
@@ -109,7 +119,7 @@ export async function askAgent({ question, deep = false, history = [], previous 
         parser.push(part.text);
       } else if (part.type === "step") {
         modelSteps++;
-        steps.say(JOIN_STEP, WRITE_STEP);
+        think();
         if (!stepText.trim()) continue;
         hasEarlyText = true;
         firstWord = null;
@@ -128,11 +138,11 @@ export async function askAgent({ question, deep = false, history = [], previous 
     error = cause instanceof Error ? cause.message : String(cause);
   }
   const own = parser.end();
-  if (operations && canChange) await reader.prepareChange(operations);
+  if (operations && canChange) operations = await reader.prepareChange(operations);
   const list = reader.list();
   const decision = !error && operations && list ? decide({ ...list, operations, question, lastCard, sources: reader.sources, changeModules, hasUsedWeb: pages.length > 0 }) : null;
   const request = readRequest(question, lastCard.length > 0, today);
   const text = composeAnswer(own.text, decision, request, { canChange, canUndo: /; zrobione\)$/.test(history.at(-1)?.text ?? "") });
   steps.close();
-  return { isStrong, searchUsd, queries, pages, firstWord, route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: now() };
+  return { cost, person, isStrong, searchUsd, queries, pages, firstWord, route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: now() };
 }

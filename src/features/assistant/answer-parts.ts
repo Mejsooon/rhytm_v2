@@ -56,6 +56,8 @@ function columnWidths(head: string[], first: string[]): (number | null)[] {
   });
 }
 
+// More is never readable, and a row of bars would make the page endless
+const MAX_COLUMNS = 12;
 // The part of Markdown that answers use: paragraphs, bold, flat lists and tables. Everything else, also HTML and links,
 // stays text, and whoever renders it must not read it as HTML. open: the answer is still being written, and then a table
 // shows from its first whole row on, whole rows only.
@@ -84,7 +86,7 @@ export function answerBlocks(text: string, citations: Citations, open = false): 
       const isTable = rows.length > 1 && isTableRule(rows[1]);
       if (isTable || isWriting) {
         endParagraph();
-        const [head = [], ...body] = rows.filter((row) => !isTableRule(row)).map(tableCells);
+        const [head = [], ...body] = rows.filter((row) => !isTableRule(row)).map(tableCells).map((cells, at) => (at === 0 ? cells.slice(0, MAX_COLUMNS) : cells));
         if (isTable && (body.length > 0 || !isWriting)) {
           const cells = (row: string[]) => row.map((cell) => parts(cell, false));
           const last = head.length - 1;

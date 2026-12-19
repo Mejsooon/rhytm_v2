@@ -217,7 +217,7 @@ describe("the loop", () => {
     reply(readCall(), finish("tool-calls"));
     doStream.mockRejectedValueOnce(new Error("x"));
     await expect(collect({ ...ask(), tools: tools(), onUsage })).rejects.toThrow();
-    expect(onUsage.mock.calls).toEqual([[{ model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 }]]);
+    expect(onUsage.mock.calls).toEqual([[{ model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 }, { usd: expect.any(Number), cached: expect.any(Number), written: expect.any(Number) }]]);
   });
 
   it("ends with a change, also one that does not fit the schema or comes together with a read", async () => {

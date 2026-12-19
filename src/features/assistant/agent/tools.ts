@@ -43,10 +43,17 @@ const dayNumber = (date: string) => `${Number(date.slice(8))}.${Number(date.slic
 
 // "Najpierw zapytaj" is not left to the model: in the trial one of them served nuts to a person allergic to them
 const ALLERGIES = /(?<!\p{L})(?:alerg|uczul|nietoleranc)\p{L}*/iu;
-const REPLY = /^\W*(?:nie|tak|brak|żadn\p{L}+|nic|mam|jestem|tylko|unikam)(?!\p{L})/iu;
+// "Nie", "nie mam", "brak", "nic", but not "nie wiem"
+const NONE = /^[^\p{L}]*(?:brak|żadn\p{L}+|nic|nie(?!\s+(?:wiem|pamiętam|jestem pew|mam pew|rozumiem|chcę|teraz)))(?!\p{L})/iu;
+// "Mam", "jestem", "tak", "tylko" say something only with a food next to them
+const FOOD = /(?<!\p{L})(?:orzech|orzesz|migdał|ryb|owoc\p{L}* morza|krewet|skorupiak|mlek|mlecz|laktoz|nabiał|ser|gluten|pszen|celiak|jaj|soj|seler|sezam|gorczyc|łubin|truskaw|cytrus|kiwi|pomidor|kakao|czekolad|mięs|wieprz|wołow|drób|kurczak|wegetar|wegań|wegan|grzyb|strączk|fasol|kukurydz|miód|miod)\p{L}*/iu;
+const saysAllergies = (text: string) => NONE.test(text) || FOOD.test(text);
 // The person has said something about them, or has answered the question about them
 const knowsAllergies = (talk: readonly HistoryMessage[]) =>
-  talk.some(({ role, text }, i) => role === "user" && (ALLERGIES.test(text) || (REPLY.test(text) && talk[i - 1]?.role === "assistant" && talk[i - 1].text.split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ALLERGIES.test(s)))));
+  talk.some(({ role, text }, i) => role === "user" && (ALLERGIES.test(text) || (saysAllergies(text) && talk[i - 1]?.role === "assistant" && talk[i - 1].text.split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ALLERGIES.test(s)))));
+
+// For a question that is not about food: the tool is long and every step sends it again
+export const withoutMeals = (tools: AgentTools): AgentTools => Object.fromEntries(Object.entries(tools).filter(([name]) => name !== "check_meal_plan")) as AgentTools;
 
 // Tools with execute. They only read and count; a change is named with change_plan, which carries nothing out.
 export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWithWeb = isKnown }: Input) {

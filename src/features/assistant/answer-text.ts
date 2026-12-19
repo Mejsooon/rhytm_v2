@@ -71,8 +71,8 @@ export function composeAnswer(text: string, decision: Decision | null, { isWish,
 }
 
 // The end of a sentence with its markers, or of a row of a table
-// "Ok. 5" and "wt. 3" go on
-const WHOLE = /^[\s\S]*(?:[.!?…][*”"»)]*(?:\s?\[\[[A-Z]\d+\]\])*(?=\s+[\p{Lu}*„"|-]|\s*\n|\s*$)|\|(?=\s*\n|\s*$))/u;
+// "Ok. 5", "wt. 3" and "np. Kraków" go on
+const WHOLE = /^[\s\S]*(?:(?<!(?<!\p{L})(?:np|ok|tzn|tj|in|godz|min|pon|pn|wt|śr|czw|pt|sob|niedz|nd|dr|prof|ul|nr|str|ww|tzw|zob|por|św))[.!?…][*”"»)]*(?:\s?\[\[[A-Z]\d+\]\])*(?=\s+[\p{Lu}*„"|-]|\s*\n|\s*$)|\|(?=\s*\n|\s*$))/u;
 // What is complete of an answer that broke off. "" = not even one sentence
 export function wholeSentences(text: string): string {
   // "2." alone in its line is the start of the next point

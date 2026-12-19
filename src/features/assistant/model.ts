@@ -3,7 +3,7 @@ import "server-only";
 import { generateText, hasToolCall, Output, streamText, tool, type LanguageModelUsage, type ModelMessage } from "ai";
 import { z } from "zod";
 
-import { BUDGET, canAffordAnswer, roomForTools, stepUsd, tokensOf } from "./agent/budget";
+import { BUDGET, canAffordAnswer, paidUsd, roomForTools, tokensOf, type Cost } from "./agent/budget";
 import { MAX_QUERIES } from "./agent/queries";
 import type { AgentTools } from "./agent/tools";
 import { operationsSchema } from "./changes/operations";
@@ -49,7 +49,7 @@ type ModelInput = {
   // Before every step after the first: what was read goes out again, so it throws when that is no longer allowed
   beforeStep?: () => Promise<void>;
   // After every step, of all the steps so far
-  onUsage?: (usage: ModelUsage) => void;
+  onUsage?: (usage: ModelUsage, cost: Cost) => void;
   // What the tools have paid for elsewhere so far, which is the search
   extraUsd?: () => number;
   // Only the quality test asks for fewer
@@ -91,7 +91,7 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
     ]),
   ) as unknown as AgentTools;
   const firstInput = TOOL_TOKENS + tokensOf(instructions.length + JSON.stringify(messages).length);
-  const usdOf = (steps: readonly { usage: LanguageModelUsage }[]) => steps.reduce((a, { usage }) => a + stepUsd(model, usage), extraUsd());
+  const usdOf = (steps: readonly { usage: LanguageModelUsage; providerMetadata?: unknown }[]) => steps.reduce((a, step) => a + paidUsd(model, step), extraUsd());
   // The last step again with what it wrote and what the tools gave
   const inputAfter = (steps: readonly { usage: LanguageModelUsage }[]) => {
     const last = steps.at(-1)?.usage;
@@ -139,6 +139,7 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
   let operations: unknown[] | null = null;
   let steps = 0;
   const used = { inputTokens: 0, outputTokens: 0 };
+  const cost: Cost = { usd: 0, cached: 0, written: 0 };
   const writing = new Map<string, { tool: string; input: string; day?: string }>();
   for await (const part of stream) {
     if (part.type === "text-delta") yield { type: "text", text: part.text };
@@ -147,7 +148,10 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
     } else if (part.type === "finish-step") {
       used.inputTokens += part.usage.inputTokens ?? 0;
       used.outputTokens += part.usage.outputTokens ?? 0;
-      onUsage?.({ model, ...used });
+      cost.usd += paidUsd(model, part);
+      cost.cached += part.usage.inputTokenDetails.cacheReadTokens ?? 0;
+      cost.written += part.usage.inputTokenDetails.cacheWriteTokens ?? 0;
+      onUsage?.({ model, ...used }, { ...cost });
     } else if (part.type === "error") throw refusal ?? part.error;
     else if (part.type === "abort") throw new DOMException("Answer timed out", "TimeoutError");
     else if (part.type === "tool-input-start") {

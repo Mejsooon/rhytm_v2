@@ -13,7 +13,7 @@ import { createReader, MAX_READS, MAX_TOTAL_CHARS } from "./reader";
 import { findRows, type Filter, type RowSource, type RowsData } from "./rows";
 import { allowedQueries } from "./queries";
 import { searchAll, searchUsd, toPages } from "./search";
-import { countLine, createSteps, pagesLine, readLine, writingLine } from "./steps";
+import { countLine, createSteps, pagesLine, readLine, writingLine, thinking } from "./steps";
 import { agentTools } from "./tools";
 
 const account = agentAccount();
@@ -95,7 +95,7 @@ describe("the reader", () => {
     await reader.open([]);
     expect(reader.list()).toBeNull();
     const calendar = await reader.read({ module: "calendar" });
-    expect(calendar).toMatch(/Czego brakuje\n\[U1\] Bloki/);
+    expect(calendar).toMatch(/Czego brakuje \(.+\)\n\[U1\] Bloki/);
     expect(calendar).toMatch(/Rzeczy, które da się zmienić\n\[B1\]/);
     const sleep = await reader.read({ module: "sleep" });
     expect(sleep).toMatch(/Zestawienie źródeł\n\[X1\]/);
@@ -279,9 +279,9 @@ describe("the tools that count", () => {
     expect(await unknown.check(plan)).toContain("Nie wiadomo nic o alergiach");
     expect([unknown.lines, unknown.computed]).toEqual([[], []]);
     const asked: HistoryMessage = { role: "assistant", text: "Chętnie. Masz jakieś alergie?" };
-    for (const talk of [[own("Mam alergię na orzechy")], [own("Bez nietolerancji, ułóż jadłospis")], [asked, own("Nie, nic")]]) expect(await setup(talk).check(plan)).toContain("śr. 18.11");
+    for (const talk of [[own("Mam alergię na orzechy")], [own("Bez nietolerancji, ułóż jadłospis")], [asked, own("Nie, nic")], ...["Nie mam", "Brak", "Nic", "Mam, orzechy", "Tak, laktoza", "Jestem weganką", "Nie jem ryb"].map((text) => [asked, own(text)])]) expect(await setup(talk).check(plan)).toContain("śr. 18.11");
     // Not answered, not asked, or another word
-    for (const talk of [[asked, own("A ułóż mi po prostu jadłospis")], [asked], [{ role: "assistant" as const, text: "Uwaga na alergie." }, own("Nie")], [own("Lubię energię z galergii")]]) expect(await setup(talk).check(plan)).toContain("Nie wiadomo nic o alergiach");
+    for (const talk of [[asked, own("A ułóż mi po prostu jadłospis")], [asked], [{ role: "assistant" as const, text: "Uwaga na alergie." }, own("Nie")], ...["Nie wiem", "Nie pamiętam", "Nie jestem pewna", "Mam pytanie o śniadania", "Tak, ułóż", "Jestem po treningu"].map((text) => [asked, own(text)]), [own("Lubię energię z galergii")]]) expect(await setup(talk).check(plan)).toContain("Nie wiadomo nic o alergiach");
   });
 });
 
@@ -468,6 +468,38 @@ describe("the steps of one answer", () => {
     vi.advanceTimersByTime(1000);
     ends[1]();
     expect(steps.list()).toEqual([{ text: "A", seconds: 1 }, { text: "B", seconds: 2 }]);
+  });
+
+  it("what is read at once comes line by line, and the first word of the answer waits for none of them", () => {
+    const send = vi.fn();
+    const steps = createSteps(send);
+    const texts = () => send.mock.calls.map(([event]) => event.text);
+    ["A", "B", "C"].forEach((text) => steps.say(text)());
+    expect(texts()).toEqual(["A"]);
+    vi.advanceTimersByTime(400);
+    expect(texts()).toEqual(["A", "B"]);
+    steps.pause();
+    expect(texts()).toEqual(["A", "B", "C"]);
+    vi.advanceTimersByTime(10_000);
+    expect(texts()).toEqual(["A", "B", "C"]);
+  });
+
+  it("while nobody sees a word, one line goes through what is being compared, with the counts of what was read", () => {
+    const send = vi.fn();
+    const steps = createSteps(send);
+    const contexts = [{ source: "sleep" as const, count: "14 nocy" }, { source: "projects" as const, count: "23 zadania" }, { source: "habits" as const, count: "0 nawyków" }];
+    const think = thinking(steps, { contexts });
+    think();
+    vi.advanceTimersByTime(8000);
+    expect(new Set(send.mock.calls.map(([event]) => event.id))).toEqual(new Set(["s1"]));
+    expect(send.mock.calls.map(([event]) => event.text).slice(0, 4)).toEqual(["Szukam wzorców we śnie: 14 nocy", "Porównuję zadania z terminami: 23 zadania", "Łączę to w całość", "Układam odpowiedź"]);
+    expect(steps.list()).toEqual([{ text: "Szukam wzorców we śnie: 14 nocy", seconds: 8 }]);
+    // The next step says only what is new
+    steps.say("Patrzę na Twój sport");
+    send.mockClear();
+    think(5);
+    vi.advanceTimersByTime(2500);
+    expect(send.mock.calls.map(([event]) => event.text)).toEqual(["Czytam 5 stron", "Łączę to w całość"]);
   });
 
   it("say nothing after the text has begun or the answer has ended", () => {

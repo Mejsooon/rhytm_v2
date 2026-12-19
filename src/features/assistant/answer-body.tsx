@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { answerBlocks, type AnswerPart } from "./answer-parts";
+import { answerBlocks, type AnswerBlock, type AnswerPart } from "./answer-parts";
 import { siteName, webDate, type WebSource } from "./web-source";
 
 // A click must not close the tooltip
@@ -65,6 +65,15 @@ const Parts = ({ parts }: { parts: AnswerPart[] }) =>
     ),
   );
 
+const plainOf = (parts: AnswerPart[]) => parts.map((part) => (typeof part === "string" ? part : "bold" in part ? part.bold : "")).join("").trim();
+// For screen readers: the sentence above the table, or else its first header
+function tableName(blocks: AnswerBlock[], i: number): string {
+  const [before, table] = [blocks[i - 1], blocks[i]];
+  const sentence = before?.type === "text" ? (plainOf(before.parts).split(/(?<=[.!?])\s+|\n/).at(-1) ?? "") : "";
+  const header = table.type === "table" ? plainOf(table.head[0] ?? []) : "";
+  return `Tabela${sentence && sentence.length <= 120 ? `: ${sentence.replace(/[:.]$/, "")}` : header ? `: ${header}` : ""}`;
+}
+
 const CELL = "px-3.5 py-2 text-left align-top break-words first:pl-4 last:pr-4";
 
 // open: the answer is still being written
@@ -100,7 +109,7 @@ export function AnswerBody({ text, citations, open }: { text: string; citations:
         }
         return (
           // Reachable with the keyboard, because a wide table scrolls
-          <div key={i} tabIndex={0} role="region" aria-label="Tabela" className="overflow-x-auto rounded-[10px] border border-border outline-none focus-visible:shadow-focus">
+          <div key={i} tabIndex={0} role="region" aria-label={tableName(blocks, i)} className="overflow-x-auto rounded-[10px] border border-border outline-none focus-visible:shadow-focus">
             <table className="w-full table-fixed border-collapse text-[13px] leading-5 tabular-nums" style={{ minWidth: block.widths.reduce<number>((sum, width) => sum + (width ?? 130), 0) }}>
               <colgroup>
                 {block.widths.map((width, j) => (

@@ -121,6 +121,9 @@ describe("wholeSentences", () => {
     ["Plan:\n| pn. | bieg |\n| wt. | si", "Plan:\n| pn. | bieg |"],
     ["Raz.\n1. Dwa.\n2.", "Raz.\n1. Dwa."],
     ["Raz. To ok. 5 km i", "Raz."],
+    ["Raz. Przesuń np. Siłownię", "Raz."],
+    ["Raz. Blok pt. Długi", "Raz."],
+    ["Jest lepszy postęp. Dalej", "Jest lepszy postęp."],
     ["Warto **spać dłużej. Także w", "Warto **spać dłużej.**"],
     ["Całość. Cała!", "Całość. Cała!"],
   ])("%j", (text, expected) => {

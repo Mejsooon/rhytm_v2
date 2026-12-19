@@ -75,6 +75,12 @@ describe("answerBlocks", () => {
     expect(new Set(seen.map((s) => s.slice(2))).size).toBe(1);
   });
 
+  it("a table has at most 12 columns", () => {
+    const row = `|${"a|".repeat(500)}`;
+    const table = answerBlocks(`${row}\n|${"-|".repeat(500)}\n${row}`, {}, false).find((block) => block.type === "table");
+    expect([table?.head.length, ...(table?.rows ?? []).map((cells) => cells.length)]).toEqual([12, 12]);
+  });
+
   it("lines that only look like a table stay text", () => {
     expect(answerBlocks("|x| to moduł", {})).toEqual([text("|x| to moduł")]);
   });

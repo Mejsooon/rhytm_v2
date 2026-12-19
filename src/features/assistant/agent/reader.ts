@@ -53,9 +53,14 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
   // Counted with a number from the web, so a sentence with one of them needs a page as its source
   const computedFromWeb: string[] = [];
   let list: TargetList | null = null;
+  // The lines about things to change that the model has seen
+  const givenLines = new Set<string>();
+  // Of the sources whose reading is already on the screen
+  const announced = new Map<SourceKey, () => void>();
   let reads = 0;
   // Given to the model, with what is held for the reads on their way
   let chars = 0;
+  let hasGivenTargets = true;
   const onTheirWay = new Set<Promise<unknown>>();
   const isClosed = (source: SourceKey) => closed.includes(source);
 
@@ -75,8 +80,9 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
     const next = await readTargets([...sources]);
     const known = list;
     const ids = new Set(known?.targets.map((t) => t.id));
-    const lines = next.lines.filter((line) => !known?.lines.includes(line));
-    list = known ? { ...next, targets: [...known.targets, ...next.targets.filter((t) => !ids.has(t.id))], lines: [...known.lines, ...lines] } : next;
+    const lines = next.lines.filter((line) => !givenLines.has(line));
+    lines.forEach((line) => givenLines.add(line));
+    list = known ? { ...next, targets: [...known.targets, ...next.targets.filter((t) => !ids.has(t.id))], lines: [...new Set([...known.lines, ...lines])] } : next;
     return lines;
   }
 
@@ -109,9 +115,11 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
       if (links.length > before) parts.push(`Zestawienie źródeł\n${factLines(links.slice(before))}`);
       const missing = buildGaps({ ...all.gapInput, question }).filter((gap) => !gaps.some((g) => g.kind === gap.kind)).map((gap, i) => ({ ...gap, id: `U${gaps.length + i + 1}` }));
       gaps.push(...missing);
-      if (missing.length > 0) parts.push(`Czego brakuje\n${factLines(missing)}`);
+      if (missing.length > 0) parts.push(`Czego brakuje (wspomnij o tym tylko, gdy dotyczy pytania, jednym zdaniem z numerem na U)\n${factLines(missing)}`);
     }
-    if (isFirst) {
+    // Also of a source that was there from the start, when its things were left out then
+    if (isFirst || (!query && !hasGivenTargets)) {
+      hasGivenTargets = true;
       const lines = await addTargets();
       if (lines.length > 0) parts.push(`Rzeczy, które da się zmienić\n${lines.join("\n")}`);
     }
@@ -123,9 +131,18 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
     sources, contexts, links, gaps, unavailable, computed, computedFromWeb,
     list: () => list,
 
+    // These are being read already, and it is certain that the answer gets them
+    announce(certain: readonly SourceKey[]): void {
+      for (const source of certain) if (!announced.has(source)) announced.set(source, onRead({ module: source }));
+    },
     // What the question plainly needs, read before the model starts. The caller has checked that it may be read.
-    async open(chosen: SourceKey[]): Promise<{ header: string }> {
-      const [loaded, targets] = await Promise.all([readContext(chosen), chosen.length > 0 && readTargets ? readTargets(chosen) : null]);
+    // withTargets: also what may be changed; otherwise the model gets it when it reads a module
+    async open(chosen: SourceKey[], withTargets = true): Promise<{ header: string }> {
+      for (const source of chosen) if (!announced.has(source)) announced.set(source, onRead({ module: source }));
+      const [loaded, targets] = await Promise.all([readContext(chosen), chosen.length > 0 && withTargets && readTargets ? readTargets(chosen) : null]);
+      announced.forEach((done) => done());
+      hasGivenTargets = withTargets;
+      targets?.lines.forEach((line) => givenLines.add(line));
       sources.push(...chosen);
       contexts.push(...loaded.contexts.map((c) => ({ ...c, facts: [...c.facts] })));
       links.push(...loaded.links);
@@ -184,8 +201,10 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
     },
     isClosed,
 
-    // For a change that names no existing thing: what is already in the plan then, also when the model did not look
-    async prepareChange(operations: unknown[]): Promise<void> {
+    // For a change that names no existing thing: what is already in the plan then, also when the model did not look.
+    // Returns the operations without the numbers that the model has not seen: it can only have guessed them.
+    async prepareChange(operations: unknown[]): Promise<unknown[]> {
+      const seen = new Set([...givenLines].flatMap((line) => /^\[(\w+)\]/.exec(line)?.[1] ?? []));
       const modules = operations.flatMap((operation) => {
         const { kind } = (operation ?? {}) as Partial<Operation>;
         const info = kind && Object.hasOwn(KIND_INFO, kind) ? KIND_INFO[kind] : null;
@@ -195,6 +214,10 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
       const missing = [...new Set(modules)].filter((m) => !sources.includes(m) && access.sources.includes(m) && !isClosed(m));
       sources.push(...missing);
       if (missing.length > 0 || !list) await addTargets();
+      return operations.map((operation) => {
+        const { targets } = (operation ?? {}) as Partial<Operation>;
+        return Array.isArray(targets) ? { ...(operation as object), targets: targets.filter((id) => seen.has(id)) } : operation;
+      });
     },
   };
 }

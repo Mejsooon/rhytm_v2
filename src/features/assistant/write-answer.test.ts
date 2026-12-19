@@ -584,12 +584,42 @@ describe("the stronger model", () => {
     expect(mocks.upgradeRequest).toHaveBeenCalledOnce();
   });
 
+  it("gets only the rules that the question can need, and the things to change only for a command", async () => {
+    strong();
+    const sent = async (question: string) => {
+      let asked!: Asked;
+      await ask(question, [(a) => void (asked = a), "Gotowe."], none);
+      return { rules: asked.instructions, prompt: prompts.at(-1)!, tools: Object.keys(asked.tools) };
+    };
+    const plan = await sent("Ułóż mi tydzień");
+    expect(plan.rules).not.toContain("JADŁOSPIS");
+    expect(plan.tools).not.toContain("check_meal_plan");
+    expect(plan.prompt).not.toContain("[B1]");
+    // Also when the route did not choose Food
+    expect((await sent("Ułóż mi jadłospis")).rules).toContain("JADŁOSPIS");
+    const command = await sent("Przesuń fryzjera na 18");
+    expect(command.prompt).toContain("[B1]");
+    expect(command.rules.length).toBeGreaterThan(plan.rules.length);
+  });
+
+  it("a number of a thing that the model was never given changes nothing, one that it has read works", async () => {
+    const id = await idOf("Fryzjer");
+    strong();
+    const operation = { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] };
+    const guessed = await ask("Ułóż mi tydzień", ["Lepiej później.", operation]);
+    expect(JSON.stringify(guessed.done.change ?? null)).not.toContain("Fryzjer");
+    const read = ({ tools }: Asked) => tools.read_data.execute!({ module: "calendar" }, { toolCallId: "1", messages: [], context: {} });
+    const known = await ask("Ułóż mi tydzień", [read, "Lepiej później.", operation]);
+    expect(known.done.change).toMatchObject({ state: "open" });
+    expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+  });
+
   it("never says it over a card, after a technical failure, or on a plan that has none", async () => {
+    const id = await idOf("Fryzjer");
     strong();
     mocks.upgradeRequest.mockResolvedValue("failed");
     expect((await ask("Ułóż mi tydzień", ["Gotowe."], none)).stored!.text).toBe("Gotowe.");
     mocks.upgradeRequest.mockReset().mockResolvedValue("none");
-    const id = numberOf("Fryzjer");
     const { stored } = await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }], none);
     expect(stored!.text).not.toContain(OUT);
     mocks.upgradeRequest.mockReset();
@@ -611,6 +641,28 @@ describe("the stronger model", () => {
     await ask("Ułóż mi tydzień", ["Gotowe."], none);
     expect(mocks.upgradeRequest).not.toHaveBeenCalled();
     expect(mocks.refundRequest).toHaveBeenCalledWith("r", USER, "question", expect.anything());
+  });
+});
+
+describe("the weight", () => {
+  const sent = async (o: Parameters<typeof ask>[2], answer = "Dobrze.") => {
+    Object.assign(db.tables.profiles[0], { weight_kg: 72.5, modules: ["projekty", "odzywianie"] });
+    db.tables.assistant_settings[0].read_modules = o?.allowed;
+    const { stored } = await ask("Ile białka jeść?", [answer], o);
+    return { prompt: prompts.at(-1)!, stored: stored! };
+  };
+  const food: SourceKey[] = [...ALL, "food"];
+
+  it("goes to the model with food or sport, and only when Food may be read", async () => {
+    expect((await sent({ sources: ["food"], allowed: food })).prompt).toContain("Waga tej osoby: 72,5 kg.");
+    expect((await sent({ sources: ["sport"], allowed: food })).prompt).toContain("72,5 kg");
+    expect((await sent({ sources: ["calendar"], allowed: food })).prompt).not.toContain("72,5");
+    expect((await sent({ sources: ["sport"], allowed: ALL })).prompt).not.toContain("72,5");
+  });
+
+  it("an answer that repeats it belongs to Food", async () => {
+    expect((await sent({ sources: ["sport"], allowed: food }, "Przy 72,5 kg to dużo.")).stored.sources).toContain("food");
+    expect((await sent({ sources: ["sport"], allowed: food })).stored.sources).not.toContain("food");
   });
 });
 
@@ -790,7 +842,9 @@ describe("the web", () => {
   });
 
   it("a page can cause no change: a plain request becomes a proposal, a suggestion is never a command", async () => {
+    route({ web: false });
     const id = await idOf("Fryzjer");
+    route();
     const { done, stored } = await ask("Przesuń fryzjera na 18 i sprawdź, ile spać", ["Śpi się 7–9 godzin. [E1]", { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
     expect(done.change).toMatchObject({ state: "open" });
     expect(stored!.text).toMatch(/^Śpi się 7–9 godzin\. \[\[E1\]\]\n\n.*to tylko propozycja\..*Nic się jeszcze nie zmieniło\.$/);

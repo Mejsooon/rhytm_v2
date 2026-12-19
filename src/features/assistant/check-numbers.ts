@@ -54,7 +54,33 @@ const MARKERS_AFTER = /(?<=[.!?…][*”"»)]*)\s*((?:\[\[[^[\]]*\]\]\s*)+)/g;
 // "1." at the start of a line of a list
 const LIST_NUMBER = /^ *\d+[.)] /gm;
 
-const sentencesOf = (answer: string) => answer.replace(MARKERS_AFTER, " $1\n").split(SENTENCE_END).filter((sentence) => !GENERAL.test(sentence) || PERSONAL.test(sentence) || sentence.includes("[["));
+// General knowledge ends at the next clause: "Ogólnie zaleca się 8 h, średnia wyszła 6 h"
+const NEXT_CLAUSE = /,\s+(?=\p{L})(?!(?:że|iż|by|aby|żeby)(?!\p{L}))/u;
+const MARKER = /\[\[([^[\]]*)\]\]/g;
+
+// paragraph: which one, because a source at the end of a thought stands for the sentences before it
+type Sentence = { text: string; paragraph: number };
+const sentencesOf = (answer: string): Sentence[] =>
+  answer.split(/\n\s*\n/).flatMap((part, paragraph) =>
+    part.replace(MARKERS_AFTER, " $1\n").split(SENTENCE_END).map((sentence) => {
+      const isGeneral = GENERAL.test(sentence) && !PERSONAL.test(sentence) && !sentence.includes("[[");
+      return { text: isGeneral ? sentence.split(NEXT_CLAUSE).slice(1).join(", ") : sentence, paragraph };
+    }),
+  );
+
+// "72,5 kg": what can be added and subtracted
+const MEASURED = /(?<![\d.,:])(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d+)?|\d+(?:,\d+)?)\s?(kg|g|kcal|zł|km|mm|min|h)(?!\p{L})/gu;
+const measuredIn = (text: string) => [...text.matchAll(MEASURED)].map(([, number, unit]) => ({ key: keyOf(number), value: Number(number.replace(/\s/g, "").replace(",", ".")), unit }));
+type Measured = ReturnType<typeof measuredIn>[number];
+const isClose = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+// The sum or the difference of two amounts that the reader has just seen
+const isCounted = ({ value, unit }: Measured, shown: Measured[]) => {
+  const same = shown.filter((m) => m.unit === unit);
+  return same.some((a, i) => same.some((b, j) => i < j && (isClose(a.value + b.value, value) || isClose(Math.abs(a.value - b.value), value))));
+};
+// How far back the two amounts may stand
+const SHOWN_AMOUNTS = 4;
+const DOUBLE = /(?<!\p{L})(?:podwójn\p{L}+|(?:dwie|2) porcj\p{L}+)/iu;
 
 const ENGLISH_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
 const monthOf = (name: string) => ENGLISH_MONTHS.split("|").findIndex((m) => m.toLowerCase() === name.toLowerCase()) + 1;
@@ -69,23 +95,38 @@ function webKeys(text: string): string[] {
 
 // pages: what was found on the web. counted: results made with a number from there
 type FromWeb = { pages: readonly { id: string; text: string; title: string; date: string | null }[]; counted: readonly string[] };
-const pagesIn = (text: string) => [...text.matchAll(/\[\[(E\d+)\]\]/g)].map(([, id]) => id);
+const markersIn = (text: string) => [...text.matchAll(MARKER)].map(([, id]) => id);
+const isPage = (id: string) => /^E\d+$/.test(id);
 
 // The numbers of the answer that the model could not have read anywhere. texts: the header of the data and what the
-// user wrote. A number from the web is known only in a sentence that points to a page with that number.
+// user wrote. A number from the web is known only where the text points to a page with that number, and a sentence that
+// points only to pages takes none from the data.
 export function unverifiedNumbers(answer: string, facts: Fact[], texts: string[], { pages, counted }: FromWeb = { pages: [], counted: [] }): string[] {
-  const known = new Set([...facts.map((f) => f.text), ...texts].flatMap(keysIn));
+  const written = new Set(texts.flatMap(keysIn));
+  const known = new Set([...facts.map((f) => f.text).flatMap(keysIn), ...written]);
   const ofPage = new Map(pages.map((p) => [p.id, new Set(webKeys(`${p.title} ${p.date ?? ""} ${p.text}`))]));
   const ofCounted = new Set(counted.flatMap(keysIn));
   const found = new Map<string, string>();
   const sentences = sentencesOf(answer.replace(LIST_NUMBER, ""));
-  const isRow = (sentence: string) => sentence.trimStart().startsWith("|");
+  const isRow = ({ text }: Sentence) => text.trimStart().startsWith("|");
+  const shown: Measured[] = [];
   sentences.forEach((sentence, i) => {
-    // The sources of a table stand in the sentence under it
-    const cited = [...pagesIn(sentence), ...(isRow(sentence) ? pagesIn(sentences.slice(i).find((s) => !isRow(s)) ?? "") : [])].flatMap((id) => ofPage.get(id) ?? []);
-    for (const number of numbersIn(sentence.replace(/\[\[[^[\]]*\]\]/g, "|").replace(EMERGENCY, "|"))) {
+    const own = markersIn(sentence.text);
+    const after = sentences.slice(i);
+    // The sources of a table stand in the sentence under it, and one source can stand for a few sentences
+    const next = isRow(sentence) ? after.find((s) => !isRow(s)) : own.length > 0 ? undefined : after.find((s) => s.paragraph === sentence.paragraph && markersIn(s.text).length > 0);
+    const cited = [...own, ...markersIn(next?.text ?? "")].filter(isPage).flatMap((id) => ofPage.get(id) ?? []);
+    const isOnlyOfPages = own.length > 0 && own.every(isPage);
+    const isKnown = (key: string) => (isOnlyOfPages ? written : known).has(key) || cited.some((page) => page.has(key)) || (cited.length > 0 && ofCounted.has(key));
+    const plain = sentence.text.replace(MARKER, "|").replace(EMERGENCY, "|");
+    const amounts = measuredIn(plain);
+    shown.push(...amounts.filter((m) => isKnown(m.key)));
+    for (const number of numbersIn(plain)) {
       const key = keyOf(number);
-      if (!known.has(key) && !cited.some((page) => page.has(key)) && !(cited.length > 0 && ofCounted.has(key)) && !found.has(key)) found.set(key, number);
+      if (isKnown(key) || found.has(key)) continue;
+      const amount = amounts.find((m) => m.key === key);
+      if (amount && (isCounted(amount, shown.slice(-SHOWN_AMOUNTS)) || (DOUBLE.test(plain) && known.has(keyOf(String(amount.value / 2).replace(".", ",")))))) shown.push(amount);
+      else found.set(key, number);
     }
   });
   return [...found.values()].slice(0, MAX_NUMBERS);

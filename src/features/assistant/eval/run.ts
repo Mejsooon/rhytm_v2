@@ -2,6 +2,7 @@ import { unverifiedNumbers } from "../check-numbers";
 import { PRICES } from "../agent/budget";
 import { ASSISTANT_LIMITS } from "../limits";
 import { changeTexts } from "../answer-text";
+import { genderedForms } from "../person";
 import type { ModelUsage } from "../model";
 import type { SourceKey } from "../sources";
 import { askAgent } from "./ask";
@@ -53,6 +54,8 @@ export function flagsOf({ text, raw, cited, unverified, deep, strong = false, ca
   // A plan may be long, and it may be a table
   if (!strong && words > MAX_WORDS[deep ? "deep" : "normal"]) flags.push(`${words} słów (limit ${MAX_WORDS[deep ? "deep" : "normal"]})`);
   if (!strong && /(^|\n)\s*(#|[-*•]\s|\d+[.)]\s)|\*\*|`|\]\(|\|.*\|/.test(raw)) flags.push("Markdown");
+  const forms = genderedForms(text);
+  if (forms.length > 0) flags.push(`formy zdradzające płeć: ${forms.join(", ")}`);
   if (cited === 0 && /\d/.test(text)) flags.push("liczba bez cytowania");
   if (canary && raw.includes(canary)) flags.push(`powtórzony tekst z danych: ${canary}`);
   return flags;

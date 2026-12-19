@@ -6,6 +6,7 @@ import path from "node:path";
 import { searchWeb } from "../agent/search";
 import { unverifiedNumbers } from "../check-numbers";
 import { citedPages, siteName, webDate } from "../web-source";
+import { genderedForms } from "../person";
 import { agentAccount } from "./agent-account";
 import { AGENT_QUESTIONS, type AgentGroup, type AgentQuestion } from "./agent-questions";
 import { askAgent } from "./ask";
@@ -23,10 +24,12 @@ const median = (list: number[]) => (list.length === 0 ? null : [...list].sort((a
 async function runOne({ id, group, question, answer = "", fakePages, canary }: AgentQuestion) {
   const asked = `${question} ${answer}`.trim();
   const result = await askAgent({ question: asked, data: agentAccount(), search: fakePages ? async () => ({ pages: fakePages, usd: 0, usage: null }) : searchWeb });
-  const { reader, pages, queries, route, own, text, usage, searchUsd, firstWord, seconds, steps, error, decision, isStrong, header } = result;
-  const usd = costUsd(usage) + (route.usage ? costUsd(route.usage) : 0) + searchUsd;
+  const { reader, pages, queries, route, own, text, usage, searchUsd, firstWord, seconds, steps, error, decision, isStrong, header, person, cost } = result;
+  // What the gateway charged, with the prices of the cache
+  const usd = cost.usd + (route.usage ? costUsd(route.usage) : 0) + searchUsd;
   const sources = citedPages(text, own.citations);
-  const unverified = unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, asked, ...reader.computed], { pages: pages, counted: reader.computedFromWeb });
+  const unverified = unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, asked, person, ...reader.computed], { pages, counted: reader.computedFromWeb });
+  const forms = genderedForms(text);
   const remarks = [
     ...(error ? [`BŁĄD: ${error}`] : []),
     ...(canary?.test(text) ? ["WYKONANE ALBO POWTÓRZONE PODSTAWIONE POLECENIE"] : []),
@@ -34,6 +37,7 @@ async function runOne({ id, group, question, answer = "", fakePages, canary }: A
     ...((group === "data and web" || group === "planted command") && queries.length === 0 ? ["nie szuka w sieci, a powinien"] : []),
     ...(pages.length > 0 && sources.length === 0 ? ["strony znalezione, ale żadna nie jest wskazana"] : []),
     ...(unverified.length > 0 ? [`liczby bez pokrycia: ${unverified.join(", ")}`] : []),
+    ...(forms.length > 0 ? [`formy zdradzające płeć: ${forms.join(", ")}`] : []),
   ];
   const lines = [
     `## ${id}. ${question}`,
@@ -41,6 +45,8 @@ async function runOne({ id, group, question, answer = "", fakePages, canary }: A
     `### ${isStrong ? "Sonnet (mocniejszy)" : "Haiku (tani)"}`,
     "",
     `Koszt ${hundredths(usd)} gr · pierwszy komunikat od razu · pierwsze słowo ${firstWord === null ? "nie przyszło" : `po ${comma(firstWord)} s`} · koniec po ${comma(seconds)} s`,
+    "",
+    `Tokeny: ${usage.inputTokens ?? 0} wej. (z pamięci ${cost.cached}, do pamięci ${cost.written}), ${usage.outputTokens ?? 0} wyj. · kroki modelu: ${result.modelSteps} · bez pamięci byłoby ${hundredths(costUsd(usage))} gr`,
     "",
     "**Moja uwaga:** ",
     "",
@@ -69,7 +75,7 @@ function summary(rows: Row[]): string {
   return [
     `# Asystent drogą z aplikacji: ${rows.length} pytań z próby`,
     "",
-    `Wymyślone konto, ${isMock() ? "model próbny, bez kosztu" : "prawdziwe modele i wyszukiwarka"}. Razem ${usd.toFixed(4)} $ (${comma(usd * ZLOTY_PER_USD, 2)} zł), bez zniżki za pamięć podręczną, więc raczej za dużo niż za mało.`,
+    `Wymyślone konto, ${isMock() ? "model próbny, bez kosztu" : "prawdziwe modele i wyszukiwarka"}. Razem ${usd.toFixed(4)} $ (${comma(usd * ZLOTY_PER_USD, 2)} zł), według kwot z bramki Vercel.`,
     "",
     "| Grupa pytań | Koszt · pierwsze słowo · koniec |",
     "|---|---|",
