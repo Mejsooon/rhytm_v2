@@ -121,6 +121,29 @@ test.describe("assistant: Rozmowy", () => {
     await expect(notFound(page)).toBeVisible();
   });
 
+  test("an answer reads a second module by itself, cites both and keeps its steps", async ({ page }, info) => {
+    const { email, password, userId, admin } = await createAccount(info, { consent: true });
+    expect((await admin.from("assistant_settings").update({ read_modules: ["calendar", "habits"] }).eq("user_id", userId)).error).toBeNull();
+    await signIn(page, email, password);
+    await page.goto("/rozmowy");
+    // Without a model the words choose the calendar; the mock reads the other source with the real tool
+    const question = "Co mam jutro w planie? [doczytaj sleep]";
+    await ask(page, question);
+    const chat = page.getByRole("region", { name: question });
+    await expect(chat.getByText(/Doczytane:/)).toBeVisible({ timeout: 15_000 });
+    await expect(chat.getByRole("button", { name: /^Kalendarz/ })).toBeVisible();
+    await expect(chat.getByRole("button", { name: "Sen", exact: true })).toBeVisible();
+    await expect(chat.getByRole("button", { name: "Użyto 2 źródeł danych" })).toBeVisible({ timeout: 15_000 });
+
+    const answer = (await admin.from("assistant_messages").select("sources, details").eq("user_id", userId).eq("role", "assistant").single()).data!;
+    expect([...answer.sources].sort()).toEqual(["calendar", "sleep"]);
+    const { steps } = answer.details as { steps: { text: string; seconds: number }[] };
+    expect(steps.map((step) => step.text)).toEqual(["Zastanawiam się, czego potrzebuję", "Sprawdzam Twój kalendarz", "Łączę to w całość", "Sprawdzam Twój sen", "Łączę to w całość"]);
+
+    await page.reload();
+    await expect(chat.getByRole("button", { name: "Sen", exact: true })).toBeVisible();
+  });
+
   test("a module switched off in the settings is not read any more, also in an old conversation", async ({ page }, info) => {
     const { email, password, userId, admin } = await createAccount(info, { consent: true });
     await signIn(page, email, password);
