@@ -50,7 +50,7 @@ Poważniejszy błąd: Haiku 8 z 20, Sonnet 5 z 20. Średnio 1,0 i 10,7 gr za pyt
 
 ## Plan budowy
 
-Migracja `20270105100000_assistant_agent.sql` idzie **przed** kodem i niczego nie usuwa: limit `deep` w Pro 30, zgoda na internet z zapisem w historii zgód, forma zwracania się (`neutral`, `m`, `f`) w profilu.
+Migracja `20270106100000_assistant_agent.sql` idzie **przed** kodem i niczego nie usuwa: limit `deep` w Pro 30, zgoda na internet z zapisem w historii zgód, forma zwracania się (`neutral`, `m`, `f`) w profilu.
 
 1. **`feat/agent-core`:** pętla z narzędziami czytania zamiast gotowego wycinka, wybór modelu, limity, zdarzenia kroków, karty zmian i braków działają dalej, historia i zgody jak dotąd.
 2. **`feat/agent-screen`:** kroki na ekranie na bieżąco, zwinięte po odpowiedzi, także po przeładowaniu; tabele w odpowiedzi; Ustawienia: „Internet”, „Jak się do Ciebie zwracać”, oba liczniki.
