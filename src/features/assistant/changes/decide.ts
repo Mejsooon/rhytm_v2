@@ -10,12 +10,12 @@ import { KIND_INFO, MAX_OPERATIONS, operationsSchema, type Kind, type Operation,
 import {
   changeBlock,
   clashText,
+  confirms,
   dayText,
   deleteBlock,
   firstClash,
   minuteOf,
   moveWorkout,
-  namedBy,
   NOTHING_CHANGED,
   onDayText,
   overlap,
@@ -23,19 +23,17 @@ import {
   planChange,
   quoted,
   readDate,
-  readStart,
   Refusal,
   scheduleText,
   spanText,
   whenText,
-  wordsOf,
   type CardRow,
   type Context,
   type Link,
   type PlannedChange,
 } from "./planned-change";
-import { isNamed, mentions, plain, requestedKinds } from "./request";
-import { endTime, type BlockTarget, type Busy, type HabitTarget, type Slot, type Target, type TargetType, type TemplateTarget, type WorkoutTarget } from "./targets";
+import { findCommand, hasCommand, isFiller, namedBy, plain, prepare, readMessage, readValues, REPEATS, sameWord, wordsOf, type Reading } from "./request";
+import { endTime, type BlockTarget, type Busy, type HabitTarget, type Past, type Slot, type Target, type TargetType, type TemplateTarget, type WorkoutTarget } from "./targets";
 
 // Plain JSON for assistant_changes.card. No ids, except the project in its link; a card is never sent to the model.
 // title: after the change; openTitle: before it, or when it did not happen
@@ -61,6 +59,7 @@ export type DecisionInput = {
   // The previous assistant message had a card of a change
   afterCard: boolean;
   targets: Target[];
+  past: Past[];
   busy: Busy[];
   clock: SportClock;
   sources: readonly SourceKey[];
@@ -80,40 +79,51 @@ const groupOf = (t: Target) => (t.type === "block" ? t.blockId : t.type === "wor
 const busyKey = (t: Target | undefined | null) => (t?.type === "block" ? `${t.blockId}:${t.origDate}` : t?.type === "workout" ? t.key : null);
 const oneOfGroup = (list: Target[]) => list.filter((t, i) => list.findIndex((x) => groupOf(x) === groupOf(t)) === i);
 
-// Words for a thing without its name
-const GENERIC: Record<TargetType, RegExp> = { block: /\bblok/, workout: /\b(?:trening|silown|bieg)/, template: /\b(?:trening|silown|szablon)/, habit: /\bnawyk/, task: /\bzadani/, project: /\bprojekt/ };
+// The kinds of things that the same command could be about
+function rivalTypes({ kind }: Operation, { typed, values }: Reading): TargetType[] {
+  if (kind === "change_task_due" || kind === "change_project_due") return typed ? ["task", "project"] : ["block", "workout", "task", "project"];
+  if (typed || kind === "change_distance") return [KIND_INFO[kind].target!];
+  if (kind === "move_block" || kind === "move_workout") return values.some((v) => v.field === "hour") ? ["block", "workout"] : ["block", "workout", "task", "project"];
+  if (kind === "resize_block") return ["block", "workout"];
+  return kind === "check_habit" || kind === "complete_task" ? ["habit", "task"] : [KIND_INFO[kind].target!];
+}
 
-// Does the message point to this thing? ask: it fits these as well, the nearest first.
-function pointsTo(t: Target, next: Pick<Slot, "date" | "startMin"> | null, c: Context): { sure: boolean; ask: Target[] } {
-  const words = wordsOf(c.question);
-  const own = namedBy(t.name, words);
-  // The message names something else, or names it better, and no other operation is about it
-  const used = new Set(c.list.flatMap((o) => o.targets ?? []).map((id) => c.targets.find((x) => x.id === id)?.name));
-  const better = c.targets.filter((x) => !used.has(x.name) && namedBy(x.name, words).length > own.length);
-  if (better.length > 0) return { sure: false, ask: better.filter((x) => x.type === t.type) };
-  if (own.length === 0) {
-    // "A jednak na 17": the model knows the conversation
-    if (c.afterCard) return { sure: true, ask: [] };
-    // "Przesuń dentystę", and there is no dentist on the list
-    if (!GENERIC[t.type].test(plain(c.question))) return { sure: false, ask: [] };
+// Does the message point to this thing? ask: all that fit, the best first; empty when there is nothing to choose from.
+function pointsTo(t: Target, o: Operation, reading: Reading, c: Context): { sure: boolean; ask: Target[] } {
+  const { typed, values } = reading;
+  // Without the words of a new title
+  const own = namedBy(t.name, reading.own);
+  const types = rivalTypes(o, reading);
+  // The words of a new title are not about another thing
+  const words = reading.words.filter((w) => !wordsOf(o.title ?? "").some((x) => sameWord(w, x)));
+  const used = new Set(c.list.flatMap((x) => x.targets ?? []).map((id) => c.targets.find((x) => x.id === id)?.name));
+  const better = c.targets.filter((x) => types.includes(x.type) && !used.has(x.name) && namedBy(x.name, words).length > own.length);
+  if (better.length > 0) {
+    const same = better.filter((x) => x.type === t.type);
+    return { sure: false, ask: same.length > 0 ? [...same, t] : [] };
   }
-  const fits = c.targets.filter((x) => x.type === t.type && (x.name === t.name || own.every((w) => namedBy(x.name, [w]).length > 0)));
-  const others = (list: Target[]) => (own.length === 0 ? [] : list.filter((x) => x !== t));
-  const slot = slotOf(t);
-  if (!slot) return { sure: fits.length === 1, ask: others(fits) };
+  // "A jednak na 17": the model knows the conversation
+  if (own.length === 0 && c.afterCard && !c.several) return { sure: true, ask: [] };
+  const isOnly = o.kind === "add_task" && c.targets.filter((x) => x.type === "project").length === 1;
+  if (own.length === 0 && !typed && !isOnly) return { sure: false, ask: [] };
 
-  // Days and hours that say which one it is now. The new ones do not, unless another of these things is there.
-  const { dates, times } = c.named;
-  const elsewhere = fits.filter((x) => x !== t).map((x) => slotOf(x)!);
-  const days = [...dates.from, ...dates.any].filter((d) => d !== next?.date || d === slot.date || elsewhere.some((s) => s.date === d));
-  const starts = [...times.from, ...times.any].filter((m) => m !== next?.startMin || m === slot.startMin || elsewhere.some((s) => s.startMin === m));
-  const isMeant = (s: Slot) => (days.length === 0 || days.includes(s.date)) && (starts.length === 0 || starts.includes(s.startMin));
-  // Several operations share the message, so its days may belong to another one
-  if (!isMeant(slot) && !c.several) return { sure: false, ask: [] };
-  const left = (isMeant(slot) ? fits.filter((x) => isMeant(slotOf(x)!)) : fits).sort((a, b) => minuteOf(slotOf(a)!) - minuteOf(slotOf(b)!));
-  // "Przesuń jogę na 8" is about the nearest one of the series
-  const sure = left.length === 1 || (left[0] === t && left.every((x) => groupOf(x) === groupOf(t)));
-  return { sure, ask: sure ? [] : others(left) };
+  const fits = (x: { type: TargetType; name: string }) => types.includes(x.type) && (own.length === 0 ? x.type === t.type : own.every((w) => namedBy(x.name, [w]).length > 0));
+  const slot = slotOf(t);
+  const valuesOf = (s: Slot) => values.filter((v) => v.role !== "by" && (v.field === "day" || v.field === "hour")).map((v) => ({ ...v, hit: v.values.includes(v.field === "day" ? s.date : s.startMin) }));
+  const meant = slot && valuesOf(slot);
+  // A day or an hour that says which one it is now, and this one is on another
+  const isOut = (s: Slot) => valuesOf(s).some((v, i) => !v.hit && (v.role === "from" || (v.role === "any" && meant![i].hit)));
+  // "W czwartek" reads as the new day, but there is such a thing on Thursday already
+  const isInstead = (s: Slot) => valuesOf(s).some((v, i) => v.hit && v.role === "any" && !meant![i].hit);
+  const others = c.targets.filter((x) => x !== t && fits(x));
+  const left = others.filter((x) => !slot || !slotOf(x) || !isOut(slotOf(x)!));
+  const same = left.filter((x) => x.type === t.type);
+  const isMixed = left.length > same.length || (slot !== null && c.past.some((x) => fits(x) && !isOut(x.slot)));
+  const isFirst = slot !== null && same.every((x) => groupOf(x) === groupOf(t) && minuteOf(slotOf(x)!) > minuteOf(slot) && !isInstead(slotOf(x)!));
+  if (!isMixed && (same.length === 0 || isFirst)) return { sure: true, ask: [] };
+  if (own.length === 0 || same.length === 0) return { sure: false, ask: [] };
+  same.sort((a, b) => (slot ? minuteOf(slotOf(a)!) - minuteOf(slotOf(b)!) : 0));
+  return { sure: false, ask: slot && isOut(slot) ? [...same, t] : [t, ...same] };
 }
 
 // [right after what is there, a later one on the half hour], on the same day
@@ -220,7 +230,7 @@ function whichQuestion(o: Operation, candidates: Target[], wholeSeries: boolean,
   if (options.length === 0) throw refusal;
   return {
     title: o.kind === "delete_block" ? "Co usunąć?" : "O którą rzecz chodzi?",
-    text: `Pasuje więcej niż jedna rzecz. Wybierz właściwą. ${NOT_YET}`,
+    text: `Nie wiem na pewno, o którą rzecz chodzi. Wybierz właściwą. ${NOT_YET}`,
     options: [...options, { label: "Żadne z nich", change: null, text: NOTHING_CHANGED }],
   };
 }
@@ -282,29 +292,34 @@ function plannedQuestion(t: TemplateTarget, slot: Slot, c: Context): Question | 
 
 const CHANGES_OFF: Record<ChangeModule, string> = { calendar: "Kalendarzu", sport: "Sporcie", habits: "Nawykach", projects: "Projektach" };
 
-function resolve(o: Operation, c: Context): Resolved {
+function resolve(o: Operation, reading: Reading, c: Context): Resolved {
   const { module, target: type } = KIND_INFO[o.kind];
   if (!c.changeModules.includes(module)) throw new Refusal(`Zmiany w ${CHANGES_OFF[module]} są wyłączone. Włączysz je w Ustawieniach.`, { href: ASSISTANT_SETTINGS_HREF, label: "Otwórz Ustawienia" });
   if (!c.sources.includes(module)) throw new Refusal(`Dodaj ${SOURCES[module].short} przez „@”, wtedy da się to zmienić.`);
-  if (type === null) return withoutClash(o, null, planChange(o, null, c), c);
+  const siblings = c.list.filter((x) => x.kind === o.kind && x.targets?.[0] === o.targets?.[0]).flatMap((x) => x.date ?? c.clock.today);
+  // A new title has to be in the message as a whole
+  const isTitled = o.title == null || type === "block" || wordsOf(o.title).every((w) => reading.words.some((x) => sameWord(w, x)));
+  const proven = (change: PlannedChange, sure: boolean): PlannedChange => ({
+    ...change,
+    doubt: change.doubt || !sure || !isTitled || reading.left.length > 0 || !confirms(change.fields, reading, o.kind === "check_habit" || o.kind === "uncheck_habit" ? siblings : []),
+  });
+  if (type === null) return withoutClash(o, null, proven(planChange(o, null, c), reading.own.length > 0), c);
 
   const things = [...new Set(o.targets ?? [])].map((id) => c.targets.find((t) => t.id === id));
   if (things.length === 0 || !things.every((t) => t !== undefined)) throw new Refusal("Nie widzę tej rzeczy na liście najbliższych dni. Podaj jej nazwę i dzień.");
   if (things.some((t) => t.type !== type)) throw new Refusal();
 
-  const wholeSeries = type === "block" && (o.series === true || c.named.repeats);
+  const wholeSeries = type === "block" && (o.series === true || c.repeats);
   // Any day of a series stands for the whole of it
   const listed = wholeSeries ? oneOfGroup(things) : things;
   if (listed.length > 1) return { question: whichQuestion(o, listed, wholeSeries, c) };
   const [t] = listed;
 
-  const slot = slotOf(t);
-  const next = slot && (o.kind === "move_block" || o.kind === "move_workout") ? { date: readDate(o.date, c.clock.today) ?? slot.date, startMin: readStart(o.start) ?? slot.startMin } : null;
-  const points = pointsTo(t, next, c);
+  const points = pointsTo(t, o, reading, c);
   // The question about deleting already asks "this day or the whole series"
-  const others = wholeSeries || o.kind === "delete_block" ? oneOfGroup([t, ...points.ask]).slice(1) : points.ask;
+  const candidates = wholeSeries || o.kind === "delete_block" ? oneOfGroup(points.ask) : points.ask;
   // Without a request nothing happens by itself, so seeing the thing on the card is enough
-  if (others.length > 0 && c.kinds.has(o.kind)) return { question: whichQuestion(o, [t, ...others], wholeSeries, c) };
+  if (candidates.length > 1 && reading.asked) return { question: whichQuestion(o, candidates, wholeSeries, c) };
 
   if (t.type === "block" && o.kind === "delete_block") return { question: deleteQuestion(t, c) };
   if (t.type === "block" && wholeSeries && t.rest !== null) return { question: seriesQuestion(o, t, c) };
@@ -312,25 +327,52 @@ function resolve(o: Operation, c: Context): Resolved {
   const change = planChange(o, t, c);
   const planned = t.type === "template" ? plannedQuestion(t, change.slot!, c) : null;
   if (planned) return { question: planned };
-  return withoutClash(o, t, { ...change, doubt: change.doubt || !points.sure }, c);
+  return withoutClash(o, t, proven(change, points.sure), c);
 }
 
 // Several changes with a taken slot become a proposal with the sentence about it
 const withoutClash = (o: Operation, t: Target | null, change: PlannedChange, c: Context): Resolved =>
   change.clash && !c.several ? { question: clashQuestion(o, t, change, c) } : { change };
 
-// The part of the message about this one of several operations: "bieg na 7" in "przesuń bieg na 7 i siłownię na 16"
-function ownPart(o: Operation, c: Context): Context {
-  if (!c.several) return c;
-  const { dates, times } = c.named;
-  const shared: Context = { ...c, named: { ...c.named, dates: { ...dates, shared: true }, times: { ...times, shared: true } } };
-  const nameOf = (x: Operation) => x.title ?? c.targets.find((t) => t.id === x.targets?.[0])?.name ?? "";
-  const name = nameOf(o);
-  const parts = c.question.split(/[,;\n]|\.\s|\s(?:i|oraz|a|potem)\s/i).filter((part) => namedBy(name, wordsOf(part)).length > 0);
-  // "Odhacz telefon dziś i wczoraj": one part for two operations
-  if (parts.length !== 1 || c.list.filter((x) => nameOf(x) === name).length > 1) return shared;
-  const own = mentions(parts[0], c.clock.today, c.targets.map((t) => t.name));
-  return { ...shared, question: parts[0], named: { ...own, dates: isNamed(own.dates) ? own.dates : shared.named.dates, times: isNamed(own.times) ? own.times : shared.named.times, repeats: c.named.repeats } };
+const FOLLOW_UPS: Kind[] = ["move_block", "move_workout", "resize_block", "change_distance", "add_block", "plan_run", "plan_gym", "add_task"];
+const isEmpty = (text: string) => wordsOf(text).every((w) => isFiller(w));
+
+// What the message says about every operation. Several operations share it, so each has to have its own part: "bieg na 7"
+// and "siłownię na 16" in "przesuń bieg na 7 i siłownię na 16". complete: no part is left over or belongs to two.
+function readOperations(list: Operation[], { question, targets, afterCard, clock: { today } }: DecisionInput): Reading[] {
+  const namesOf = (o: Operation) => [targets.find((t) => t.id === o.targets?.[0])?.name, o.kind === "plan_run" ? "Bieg" : KIND_INFO[o.kind].target === null || o.kind === "add_task" ? o.title : null].filter((n) => n != null);
+  const names = [...new Set(list.flatMap(namesOf))];
+  const known = new Set(names);
+  const news = list.flatMap((o): unknown[] => [o.date, /^\d{1,2}:\d{2}$/.test(o.start ?? "") ? Number(o.start!.split(":")[0]) * 60 + Number(o.start!.split(":")[1]) : null]);
+  // ", bo o 15 mam spotkanie" may be left out, unless it says something about the plan
+  const text = prepare(question, names).replace(/[,\s]+(?:bo|poniewaz|gdyz|zeby)\s+([^,.;!?\n–—]*)/g, (whole, reason: string) =>
+    hasCommand(reason) || /\b(?:albo|lub|jednak|zostaw|wiem)\b/.test(reason) || targets.some((t) => !known.has(t.name) && namedBy(t.name, wordsOf(reason)).length > 0) || readValues(reason, today, false).values.some((v) => v.values.some((x) => news.includes(x))) ? whole : " ",
+  );
+  const read = (part: string, o: Operation) => readMessage(part, o.kind, namesOf(o), names, today);
+  const whole = list.map((o) => read(text, o));
+  const isOneThing = list.every((o) => o.kind === list[0].kind && o.targets?.[0] !== undefined && o.targets[0] === list[0].targets?.[0]);
+  if (list.length === 1 || isOneThing) return whole.map((r, i) => (r.asked || r.verb !== null || !afterCard || list.length > 1 ? r : { ...r, asked: FOLLOW_UPS.includes(list[i].kind) && r.left.length === 0 && r.values.length > 0 }));
+
+  let command: string | null = null;
+  let group = 0;
+  const parts = text.split(/[,;\n]|\.\s|\s(?:i|oraz|a|potem)\s/).filter((p) => !isEmpty(p)).map((p) => {
+    const found = findCommand(p);
+    if (found) [command, group] = [found.imperative, group + 1];
+    return { text: found || !command ? p : `${command} ${p}`, group, values: readValues(p, today, false).values.filter((v) => v.role !== "from") };
+  });
+  const owners = parts.map((p) => list.flatMap((o, i) => (read(p.text, o).own.length > 0 ? [i] : [])));
+  return list.map((o, i) => {
+    const mine = owners.flatMap((x, k) => (x.length === 1 && x[0] === i ? [parts[k]] : []));
+    if (mine.length !== 1 || owners.some((x) => x.length !== 1)) return { ...whole[i], left: ["?"] };
+    const reading = read(mine[0].text, o);
+    // "Fryzjera i bieg na sobotę": a day or an hour said once counts for the whole command
+    const shared = (["day", "hour"] as const).flatMap((field) => {
+      if (mine[0].values.some((v) => v.field === field)) return [];
+      const rest = parts.filter((p) => p.group === mine[0].group).flatMap((p) => p.values.filter((v) => v.field === field));
+      return rest.filter((v, k) => rest.findIndex((x) => JSON.stringify(x) === JSON.stringify(v)) === k);
+    });
+    return { ...reading, values: [...reading.values, ...shared] };
+  });
 }
 
 function cardOf(changes: PlannedChange[]): ChangeCard {
@@ -368,20 +410,19 @@ function checkPairs(changes: PlannedChange[]): void {
 }
 
 export function decide(input: DecisionInput): Decision {
-  const names = input.targets.map((t) => t.name);
-  const kinds = requestedKinds(input.question, input.afterCard, names);
-  let requested = kinds.size > 0;
+  let requested = hasCommand(plain(input.question));
   try {
     const parsed = operationsSchema.safeParse(input.operations);
     if (!parsed.success) throw new Refusal(Array.isArray(input.operations) && input.operations.length > MAX_OPERATIONS ? `Naraz da się zrobić najwyżej ${plPlural(MAX_OPERATIONS, "zmianę", "zmiany", "zmian")}.` : undefined);
     const list = parsed.data;
-    requested = list.every((o) => kinds.has(o.kind));
+    const readings = readOperations(list, input);
+    requested = readings.every((r) => r.asked);
     const several = list.length > 1;
     const moving = list.filter((o) => o.kind === "move_block" || o.kind === "move_workout" || o.kind === "resize_block" || o.kind === "change_distance");
     const moved = moving.filter((o) => o.targets?.length === 1).flatMap((o) => busyKey(input.targets.find((t) => t.id === o.targets![0])) ?? []);
-    const c: Context = { ...input, list, kinds, several, moved: new Set(several ? moved : []), named: mentions(input.question, input.clock.today, names) };
+    const c: Context = { ...input, list, several, moved: new Set(several ? moved : []), repeats: REPEATS.test(plain(input.question)) };
 
-    const results = list.map((o) => ({ kind: o.kind, ...resolve(o, ownPart(o, c)) }));
+    const results = list.map((o, i) => ({ kind: o.kind, ...resolve(o, readings[i], c) }));
     const changes: PlannedChange[] = [];
     for (const r of results) {
       if (r.question) return choiceOf(r.question, r.kind, requested, several);
@@ -393,6 +434,7 @@ export function decide(input: DecisionInput): Decision {
     const ops = changes.map((x) => x.op);
     const notes = changes.flatMap((x) => [clashText(x, input.clock.today) ?? [], x.pastMidnight ? `${quoted(x.op.name)}: koniec wypada po północy.` : []].flat());
     if (requested && notes.length === 0 && changes.every((x) => !x.doubt)) return { outcome: "done", requested: true, text: changes.map((x) => x.text).join(" "), card, ops };
+    if (c.repeats && changes.some((x) => x.slot)) notes.push("Zmieni się tylko ten jeden dzień.");
     return { outcome: "proposal", requested, text: [...notes, ...(requested ? ["Sprawdź, czy o to chodzi."] : []), NOT_YET].join(" "), card, ops };
   } catch (e) {
     if (e instanceof Refusal) return { outcome: "refusal", requested, text: e.text, link: e.link };

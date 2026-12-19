@@ -7,9 +7,9 @@ import { formatKm, type SportClock } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
 import { time } from "../context/facts";
 import type { ChangeModule, SourceKey } from "../sources";
-import type { Kind, Operation, ResolvedOp } from "./operations";
-import { plain, type Mentions, type Named } from "./request";
-import { endTime, HORIZON_DAYS, type BlockTarget, type Busy, type HabitTarget, type ProjectTarget, type Schedule, type Slot, type Target, type TaskTarget, type TemplateTarget, type WorkoutTarget } from "./targets";
+import type { Operation, ResolvedOp } from "./operations";
+import type { Field, Reading } from "./request";
+import { endTime, HORIZON_DAYS, type BlockTarget, type Busy, type HabitTarget, type Past, type ProjectTarget, type Schedule, type Slot, type Target, type TaskTarget, type TemplateTarget, type WorkoutTarget } from "./targets";
 
 export type Link = { href: string; label: string };
 // [name, before, after]; an empty text = nothing to show there
@@ -41,23 +41,25 @@ export type PlannedChange = {
   // What it changes; two operations of one card must not share it
   key: string | null;
   slot: Slot | null;
-  // The message does not confirm that this is the thing, day, time or amount meant
+  // What the message has to confirm
+  fields: Fields;
+  // Needs a click whatever the message says
   doubt: boolean;
   clash: Busy | null;
   pastMidnight: boolean;
 };
 
 export type Context = {
-  question: string;
   afterCard: boolean;
   targets: Target[];
+  past: Past[];
   busy: Busy[];
   clock: SportClock;
   sources: readonly SourceKey[];
   changeModules: readonly ChangeModule[];
   list: Operation[];
-  named: Mentions;
-  kinds: Set<Kind>;
+  // "Całą serię", "w środy"
+  repeats: boolean;
   several: boolean;
   // Busy keys of the things that the other operations of the card move away
   moved: ReadonlySet<string>;
@@ -149,53 +151,60 @@ function checkSlot(slot: Slot, { clock: { today, nowMin } }: Context, o: { block
   if (o.block && end > 1440) throw new Refusal("Blok nie może przechodzić przez północ.");
 }
 
-// What the message confirms -------------------------------------------------------------------------------------------
+// What has to be named in the message --------------------------------------------------------------------------------
 
-// base: the value when nothing is named
-function confirmed<T>(value: T, base: T, named: Named<T>): boolean {
-  if (named.vague) return false;
-  if (named.shared) return value === base || named.to.has(value) || named.any.has(value);
-  // "Na jutro, nie na piątek" names two, so neither is sure
-  const values = named.to.size > 0 ? named.to : named.any;
-  return values.size > 0 ? values.size === 1 && values.has(value) : value === base;
+// before: null = there was none. named: the message has to name `after`, because it differs from what is there or usual.
+type Pair = { before: IsoDate | number | null; after: IsoDate | number; named: boolean };
+export type Fields = Partial<Record<Field, Pair>>;
+const changed = (before: IsoDate | number | null, after: IsoDate | number): Pair => ({ before, after, named: before !== after });
+const added = (after: IsoDate | number, usual: IsoDate | number | null): Pair => ({ before: null, after, named: after !== usual });
+const slotFields = (a: Slot, b: Slot): Fields => ({ day: changed(a.date, b.date), hour: changed(a.startMin, b.startMin), length: changed(a.durationMin, b.durationMin) });
+
+const dayNumber = (value: IsoDate | number) => (typeof value === "string" ? Date.parse(value) / 86_400_000 : value);
+
+// Every value of the message belongs to this change, and every new value of the change is in the message.
+// siblings: other days of the same thing in the same card ("dziś i wczoraj")
+export function confirms(fields: Fields, { values, verb }: Pick<Reading, "values" | "verb">, siblings: IsoDate[] = []): boolean {
+  const way = /^(?:skr|zmniej)/.test(verb ?? "") ? -1 : /^(?:wyd|przedl|zwie|doda|dopi)/.test(verb ?? "") ? 1 : null;
+  const named = new Set<Field>();
+  const fits = values.every((v) => {
+    const { hour, length } = fields;
+    if (v.role === "end") {
+      named.add("length");
+      return hour !== undefined && length !== undefined && v.values.includes(Number(hour.after) + Number(length.after));
+    }
+    // "O godzinę później" moves, "o godzinę" changes the length
+    const field = v.field === "length" && v.sign !== undefined ? "hour" : v.field;
+    const pair = fields[field];
+    if (!pair) return false;
+    const { before, after } = pair;
+    if (v.role === "from") return before !== null && v.values.includes(before) && (named.add(field), true);
+    // "Dodaj 2 km do biegu"
+    const by = v.role === "by" || (before !== null && /^do[dp]/.test(verb ?? "") && (field === "km" || field === "length"));
+    const sign = v.sign ?? way;
+    const matches = by ? before !== null && sign !== null && Math.abs(dayNumber(after) - dayNumber(before) - sign * Number(v.values[0])) < 0.001 : v.values.includes(after);
+    if (matches) named.add(field);
+    return matches || (v.role === "any" && before !== null && v.values.includes(before)) || (field === "day" && siblings.some((s) => v.values.includes(s)));
+  });
+  // "Z piątku" names the old day, not the new one
+  const isNamed = (field: Field, p: Pair) => named.has(field) && (p.before === p.after || values.some((v) => v.role !== "from" && (v.field === field || (field === "length" && v.role === "end") || (field === "hour" && v.sign !== undefined))));
+  const all = Object.entries(fields) as [Field, Pair][];
+  if (!fits || all.some(([field, p]) => p.named && !isNamed(field, p))) return false;
+  // "Skróć do 2 h" must not make it longer
+  if (way !== null && [fields.length, fields.km].some((p) => p && p.before !== null && p.before !== p.after && Math.sign(Number(p.after) - Number(p.before)) !== way)) return false;
+  const { hour } = fields;
+  if (!hour || hour.before === hour.after) return true;
+  // "Jutro o 0:30" may be the night after; "na 8" for something at 19:00 may be 20:00
+  const [old, now] = [hour.before, Number(hour.after)];
+  const isEvening = values.some((v) => v.bare && v.values.includes(now)) && old !== null && now < 720 && Math.abs(now + 720 - Number(old)) < Math.abs(now - Number(old));
+  return now >= 240 && !isEvening;
 }
-
-// "o godzinę później"; without a direction it is not known which way
-function shifted(value: number, base: number, { named, question }: Context): boolean {
-  if (named.times.vague || named.times.to.size + named.times.any.size > 0) return false;
-  const text = plain(question);
-  const later = /\b(?:pozniej|dalej)\b/.test(text);
-  return later !== /\bwczesniej\b/.test(text) && named.minutes.by.has(later ? value - base : base - value);
-}
-
-const confirmedSlot = (slot: Slot, base: { date: IsoDate; startMin: number | null }, c: Context) =>
-  confirmed(slot.date, base.date, c.named.dates) &&
-  (confirmed<number | null>(slot.startMin, base.startMin, c.named.times) || (base.startMin !== null && shifted(slot.startMin, base.startMin, c)));
-
-const isShorter = (question: string) => /\b(?:skro|zmniej)/.test(plain(question));
-
-function confirmedLength(slot: Slot, base: number, { named, question }: Context): boolean {
-  const { by, to } = named.minutes;
-  if (to.has(slot.durationMin) || named.ends.has(slot.startMin + slot.durationMin)) return true;
-  if (by.size === 0) return to.size + named.ends.size === 0 && slot.durationMin === base;
-  return by.has(isShorter(question) ? base - slot.durationMin : slot.durationMin - base);
-}
-
-// One word in two cases of the Polish declension: "siłownia" and "siłownię", "praca" and "pracy"
-function sameWord(a: string, b: string): boolean {
-  let same = 0;
-  while (same < Math.min(a.length, b.length) && a[same] === b[same]) same++;
-  return same >= 3 && same >= Math.min(a.length, b.length) - 1 && same >= Math.max(a.length, b.length) - 3;
-}
-export const wordsOf = (text: string) => plain(text).match(/[\p{L}\p{N}]{3,}/gu) ?? [];
-// The words of the message that are in the name
-export const namedBy = (name: string, words: string[]) => words.filter((w) => wordsOf(name).some((n) => sameWord(w, n)));
 
 // Changes -------------------------------------------------------------------------------------------------------------
 
 const sameSlot = (a: Slot, b: Slot) => a.date === b.date && a.startMin === b.startMin && a.durationMin === b.durationMin;
 const alreadySo = (name: string, text: string) => new Refusal(`${quoted(name)} już tak jest w planie: ${text}.`);
-const NO_SLOT = { slot: null, clash: null, pastMidnight: false };
+const NO_SLOT = { fields: {}, doubt: false, slot: null, clash: null, pastMidnight: false };
 
 export function deleteBlock(t: BlockTarget, scope: "this" | "following", { clock: { today } }: Context): PlannedChange {
   const rest = scope === "following" ? t.rest : null;
@@ -211,7 +220,6 @@ export function deleteBlock(t: BlockTarget, scope: "this" | "following", { clock
       : `${quoted(t.name)}: usuwam ${spanText(before, today)}.${t.repeats === null ? "" : " Reszta serii zostaje."}`,
     link: calendarLink(before.date),
     key: `block:${t.blockId}:${t.origDate}`,
-    doubt: false,
     ...NO_SLOT,
   };
 }
@@ -251,7 +259,8 @@ export function changeBlock(o: Operation, t: BlockTarget, scope: "this" | "follo
     link: calendarLink(slot.date),
     key: `block:${t.blockId}:${t.origDate}`,
     slot,
-    doubt: !(resize || confirmedSlot(slot, base, c)) || !((!resize && sameLength) || confirmedLength(slot, base.durationMin, c)),
+    fields: slotFields(base, slot),
+    doubt: false,
     clash: firstClash(slot, c.busy, new Set([...c.moved, `${t.blockId}:${t.origDate}`, ...seriesDays.map((d) => `${t.blockId}:${d}`)])),
     pastMidnight: false,
   };
@@ -266,8 +275,6 @@ function changeDistance(o: Operation, t: WorkoutTarget, c: Context): PlannedChan
   // As in extendRun
   const durationMin = t.hasEnd && t.km ? Math.max(1, Math.round((t.slot.durationMin * km) / t.km)) : t.slot.durationMin;
   const slot = { ...t.slot, durationMin };
-  const { by, to } = c.named.km;
-  const difference = t.km === null ? null : Math.round((isShorter(c.question) ? t.km - km : km - t.km) * 1000) / 1000;
   const shown = (distance: number | null, min: number) => (distance === null ? "bez dystansu" : `${formatKm(distance)} km, ${lengthText(min)}`);
   return {
     op: { kind: "change_distance", name: t.name, sessionId: t.target.sessionId, before: { ...t.slot, km: t.km }, after: { ...slot, km } },
@@ -278,7 +285,8 @@ function changeDistance(o: Operation, t: WorkoutTarget, c: Context): PlannedChan
     link: sportLink(slot.date),
     key: `workout:${t.key}`,
     slot,
-    doubt: !(to.has(km) || (difference !== null && by.has(difference))),
+    fields: { day: changed(slot.date, slot.date), hour: changed(slot.startMin, slot.startMin), km: changed(t.km, km) },
+    doubt: false,
     clash: durationMin > t.slot.durationMin ? firstClash(slot, c.busy, new Set([...c.moved, t.key])) : null,
     pastMidnight: slot.startMin + durationMin > 1440,
   };
@@ -303,7 +311,8 @@ export function moveWorkout(o: Operation, t: WorkoutTarget, c: Context): Planned
     link: sportLink(slot.date),
     key: `workout:${t.key}`,
     slot,
-    doubt: !confirmedSlot(slot, t.slot, c),
+    fields: slotFields(t.slot, slot),
+    doubt: false,
     clash: firstClash(slot, c.busy, new Set([...c.moved, t.key])),
     pastMidnight: slot.startMin + slot.durationMin > 1440,
   };
@@ -312,14 +321,15 @@ export function moveWorkout(o: Operation, t: WorkoutTarget, c: Context): Planned
 // The place of a new block, run or workout from a template
 function newSlot(o: Operation, name: string, defaults: { startMin: number | null; durationMin: number }, block: boolean, c: Context) {
   const { today } = c.clock;
-  if (o.series || c.named.repeats) throw new Refusal(`Tu da się dodać tylko pojedynczy ${block ? "blok. Nową serię dodasz w Kalendarzu" : "trening. Stałe dni ustawisz w Sporcie"}.`);
+  if (o.series || c.repeats) throw new Refusal(`Tu da się dodać tylko pojedynczy ${block ? "blok. Nową serię dodasz w Kalendarzu" : "trening. Stałe dni ustawisz w Sporcie"}.`);
   const startMin = readStart(o.start) ?? defaults.startMin;
   if (startMin === null) throw new Refusal(`Podaj godzinę dla: ${quoted(name)}.`);
   const slot: Slot = { date: readDate(o.date, today) ?? today, startMin, durationMin: readMinutes(o.minutes) ?? defaults.durationMin };
   checkSlot(slot, c, { block });
   return {
     slot,
-    doubt: !confirmedSlot(slot, { date: today, startMin: defaults.startMin }, c) || !confirmedLength(slot, defaults.durationMin, c),
+    fields: { day: added(slot.date, today), hour: added(slot.startMin, defaults.startMin), length: added(slot.durationMin, defaults.durationMin) } as Fields,
+    doubt: false,
     clash: firstClash(slot, c.busy, c.moved),
     pastMidnight: slot.startMin + slot.durationMin > 1440,
   };
@@ -339,7 +349,6 @@ function addBlock(o: Operation, c: Context): PlannedChange {
     link: calendarLink(place.slot.date),
     key: null,
     ...place,
-    doubt: place.doubt || namedBy(name, wordsOf(c.question)).length === 0,
   };
 }
 
@@ -357,7 +366,7 @@ function planRun(o: Operation, c: Context): PlannedChange {
     link: sportLink(place.slot.date),
     key: null,
     ...place,
-    doubt: place.doubt || (km === null ? c.named.km.to.size > 0 : !c.named.km.to.has(km)),
+    fields: { ...place.fields, ...(km !== null && { km: added(km, null) }) },
   };
 }
 
@@ -385,11 +394,10 @@ export const pauseHabit = (t: HabitTarget): PlannedChange => ({
   text: `${quoted(t.name)}: przenoszę do archiwum. Historia zostaje.`,
   link: HABITS_LINK,
   key: `habit:${t.habitId}`,
-  doubt: false,
   ...NO_SLOT,
 });
 
-function changeHabit(o: Operation, t: HabitTarget, { named }: Context): PlannedChange {
+function changeHabit(o: Operation, t: HabitTarget): PlannedChange {
   const weekdays = [...new Set(o.weekdays ?? [])].sort((a, b) => a - b);
   const times = o.timesPerWeek ?? null;
   if ((weekdays.length === 0) === (times === null)) throw new Refusal("Podaj dni tygodnia albo ile razy w tygodniu.");
@@ -411,8 +419,8 @@ function changeHabit(o: Operation, t: HabitTarget, { named }: Context): PlannedC
     text: `${quoted(t.name)}: od dziś ${scheduleText(after)} zamiast ${scheduleText(t.schedule)}. Historia zostaje.`,
     link: HABITS_LINK,
     key: `habit:${t.habitId}`,
-    doubt: times !== null ? !named.numbers.has(times) : named.weekdays.size !== weekdays.length || weekdays.some((d) => !named.weekdays.has(d)),
     ...NO_SLOT,
+    fields: times !== null ? { count: { before: t.schedule.timesPerWeek, after: times, named: true } } : { weekdays: { before: null, after: weekdays.join(), named: true } },
   };
 }
 
@@ -434,9 +442,8 @@ function checkHabit(o: Operation, t: HabitTarget, c: Context): PlannedChange {
     text: `${quoted(t.name)}: ${check ? "odhaczam" : "cofam odhaczenie"}, ${on}.`,
     link: HABITS_LINK,
     key: `habit:${t.habitId}:${date}`,
-    // "Wczorajszy" names the day of a check; there is no other day to change it to
-    doubt: !confirmed(date, today, { ...c.named.dates, any: new Set([...c.named.dates.any, ...c.named.dates.from]) }),
     ...NO_SLOT,
+    fields: { day: { before: date, after: date, named: date !== today } },
   };
 }
 
@@ -448,7 +455,6 @@ const completeTask = (t: TaskTarget): PlannedChange => ({
   text: `${quoted(t.name)}: oznaczam jako zrobione.`,
   link: projectLink(t.projectId),
   key: `task:${t.taskId}`,
-  doubt: false,
   ...NO_SLOT,
 });
 
@@ -458,8 +464,11 @@ function changeDue(o: Operation, t: TaskTarget | ProjectTarget, c: Context): Pla
   const start = t.type === "task" ? t.projectStart : t.start;
   if (due !== null && start !== null && due < start) throw new Refusal(`Termin nie może być przed startem projektu (${shortDay(start)}).`);
   const dueText = (date: IsoDate | null) => (date === null ? "bez terminu" : date.slice(0, 4) === today.slice(0, 4) ? dayText(date, today) : `${shortDay(date)}.${date.slice(0, 4)}`);
-  // A far date is more often a mistake, so it waits for a click
-  const doubt = !confirmed(due, null, c.named.dates) || (due !== null && due > addDays(today, HORIZON_DAYS));
+  const named: Pick<PlannedChange, "fields" | "doubt"> = {
+    fields: due === null ? {} : { day: { before: o.kind === "add_task" ? null : t.due, after: due, named: true } },
+    // A far date is more often a mistake, so it waits for a click
+    doubt: due !== null && due > addDays(today, HORIZON_DAYS),
+  };
 
   if (o.kind === "add_task") {
     const name = readTitle(o.title, 200, "zadania");
@@ -471,8 +480,8 @@ function changeDue(o: Operation, t: TaskTarget | ProjectTarget, c: Context): Pla
       text: `${quoted(name)}: dodaję do projektu ${quoted(t.name)}, ${due === null ? "" : "termin "}${dueText(due)}.`,
       link: projectLink(t.projectId),
       key: null,
-      doubt: doubt || namedBy(name, wordsOf(c.question)).length === 0,
       ...NO_SLOT,
+      ...named,
     };
   }
   if (due === null) throw new Refusal(`Podaj nowy termin dla: ${quoted(t.name)}.`);
@@ -488,8 +497,8 @@ function changeDue(o: Operation, t: TaskTarget | ProjectTarget, c: Context): Pla
     text: `${quoted(t.name)}: ustawiam termin ${dueText(due)}${t.due === null ? "" : ` zamiast ${dueText(t.due)}`}.`,
     link: projectLink(t.projectId),
     key: t.type === "task" ? `task:${t.taskId}` : `project:${t.projectId}`,
-    doubt,
     ...NO_SLOT,
+    ...named,
   };
 }
 
@@ -504,7 +513,7 @@ export function planChange(o: Operation, t: Target | null, c: Context): PlannedC
     case "template":
       return planGym(o, t, c);
     case "habit":
-      return o.kind === "pause_habit" ? pauseHabit(t) : o.kind === "change_habit" ? changeHabit(o, t, c) : checkHabit(o, t, c);
+      return o.kind === "pause_habit" ? pauseHabit(t) : o.kind === "change_habit" ? changeHabit(o, t) : checkHabit(o, t, c);
     case "task":
       return o.kind === "complete_task" ? completeTask(t) : changeDue(o, t, c);
     case "project":

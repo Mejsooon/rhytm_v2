@@ -60,8 +60,8 @@ export const PROJECTS = projectsData({
 });
 
 // What loadTargets gives, from the data above
-export function plan(c: CalendarInput = calendar(), clock = CLOCK, sources: SourceKey[] = ALL) {
-  return { ...buildTargets({ blocks: c, workouts: c, templates: TEMPLATES, habits: HABITS, projects: PROJECTS }, clock), busy: busyTime(c, clock, sources), clock };
+export function plan(c: CalendarInput = calendar(), clock = CLOCK, sources: SourceKey[] = ALL, projects = PROJECTS) {
+  return { ...buildTargets({ blocks: c, workouts: c, templates: TEMPLATES, habits: HABITS, projects }, clock), busy: busyTime(c, clock, sources), clock };
 }
 
 // find: part of the name, and the day when several have it

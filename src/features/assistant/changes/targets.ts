@@ -28,6 +28,7 @@ const MAX_LINES = 60;
 const MAX_CHARS = 6000;
 // Things without a day, per kind, so that a full calendar leaves them room
 const MAX_OTHERS = 8;
+const MAX_OTHER_CHARS = 2500;
 
 export type Slot = { date: IsoDate; startMin: number; durationMin: number };
 export type Schedule = { type: ScheduleType; weekdays: number[]; timesPerWeek: number | null };
@@ -64,7 +65,10 @@ export type TargetType = Target["type"];
 // block, the key of SportItem of a workout
 export type Busy = Slot & { key: string; name: string | null; source: "calendar" | "sport" };
 
-export type TargetList = { targets: Target[]; lines: string[]; busy: Busy[]; clock: SportClock };
+// Today's things that have ended or are decided: they cannot be changed, but the message may be about them
+export type Past = { type: "block" | "workout"; name: string; slot: Slot };
+
+export type TargetList = { targets: Target[]; past: Past[]; lines: string[]; busy: Busy[]; clock: SportClock };
 
 // Letters other than those of the facts
 const LETTER: Record<TargetType, string> = { block: "B", workout: "W", template: "G", habit: "R", task: "Z", project: "Q" };
@@ -150,6 +154,15 @@ const workoutTargets = (c: CalendarInput, clock: SportClock): Omit<WorkoutTarget
       running: sportStatus(i, clock) === "live",
     }));
 
+function pastToday({ blocks, workouts }: Pick<TargetInput, "blocks" | "workouts">, clock: SportClock): Past[] {
+  return [
+    ...(blocks ? occurrencesOf(blocks, clock) : []).filter((b) => b.day === clock.today && !isAhead(b.status)).map((b): Past => ({ type: "block", name: clean(b.title), slot: { date: b.day, startMin: b.startMin, durationMin: b.durationMin } })),
+    ...(workouts?.sport ?? [])
+      .filter((i) => i.date === clock.today && !["planned", "live"].includes(sportStatus(i, clock)))
+      .map((i): Past => ({ type: "workout", name: workoutName(i), slot: { date: i.date, startMin: i.startMin, durationMin: i.durationMin } })),
+  ];
+}
+
 export type TemplateInput = Pick<TemplateRow, "id" | "name" | "start_time"> & { workout_template_items: Pick<TemplateItemRow, "sets_count" | "rest_s">[] };
 
 const templateTargets = (templates: TemplateInput[]): Omit<TemplateTarget, "id">[] =>
@@ -223,7 +236,7 @@ function lineOf(t: WithoutId<Target>, today: IsoDate): string {
 }
 
 // The lines for the model, the nearest days first. What does not fit has no number, so it cannot be changed.
-export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList, "targets" | "lines"> {
+export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList, "targets" | "past" | "lines"> {
   const dated: WithoutId<BlockTarget | WorkoutTarget>[] = [...(d.blocks ? blockTargets(d.blocks, clock) : []), ...(d.workouts ? workoutTargets(d.workouts, clock) : [])].sort(
     (a, b) => a.slot.date.localeCompare(b.slot.date) || a.slot.startMin - b.slot.startMin,
   );
@@ -238,7 +251,8 @@ export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList
     return { ...t, id: `${LETTER[t.type]}${n}` } as Target;
   };
   const listed = (list: WithoutId<Target>[]) => list.map(numberOf).map((target) => ({ target, line: `[${target.id}] ${lineOf(target, clock.today)}` }));
-  const kept = listed(others);
+  let otherChars = 0;
+  const kept = listed(others).filter((x) => (otherChars += x.line.length) <= MAX_OTHER_CHARS);
   // Room for the line about what is missing
   let chars = kept.reduce((a, x) => a + x.line.length, 0) + 60;
   const ahead: typeof kept = [];
@@ -247,10 +261,11 @@ export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList
     chars += x.line.length;
     ahead.push(x);
   }
-  const missing = dated.length - ahead.length + groups.reduce((a, g) => a + Math.max(0, g.length - MAX_OTHERS), 0);
+  const missing = dated.length - ahead.length + groups.flat().length - kept.length;
   const all = [...ahead, ...kept];
   return {
     targets: all.map((x) => x.target),
+    past: pastToday(d, clock),
     lines: [...all.map((x) => x.line), ...(missing > 0 ? [`Lista jest skrócona, brakuje na niej: ${plPlural(missing, "pozycja", "pozycje", "pozycji")}.`] : [])],
   };
 }

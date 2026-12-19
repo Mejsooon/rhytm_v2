@@ -168,7 +168,7 @@ describe("decide: which thing", () => {
 
   it("asks when the message names another thing than the model", () => {
     const d = run("Przesuń fryzjera na 8", { kind: "move_block", targets: [id("rhytm — kod")], start: "08:00" });
-    expect(labels(d)).toEqual(["rhytm — kod, jutro 9:00", "Fryzjer, pt. 20.11 15:30", "Żadne z nich"]);
+    expect(labels(d)).toEqual(["Fryzjer, pt. 20.11 15:30", "rhytm — kod, jutro 9:00", "Żadne z nich"]);
     const p = plan(calendar({ sport: [...WORKOUTS, workout("t:nogi:2026-11-18", "2026-11-18", 1080, { title: "Siłownia — nogi" })] }));
     const legs = run("Przesuń siłownię klatka ze środy na 19", { kind: "move_workout", targets: [idOf(p.targets, "nogi", "2026-11-18")], start: "19:00" }, p);
     expect(legs.outcome).toBe("choice");
@@ -176,12 +176,12 @@ describe("decide: which thing", () => {
 
   it("lets the day tell which one", () => {
     expect(run("Przesuń jutrzejszy spacer na 15", { kind: "move_block", targets: [id("Spacer", "2026-11-18")], start: "15:00" })).toMatchObject({ outcome: "done", ops: [{ blockId: "spacer-sr" }] });
-    expect(run("Przesuń spacer ze środy na 15", { kind: "move_block", targets: [id("Spacer", "2026-11-19")], start: "15:00" })).toMatchObject({ outcome: "proposal" });
+    expect(run("Przesuń spacer ze środy na 15", { kind: "move_block", targets: [id("Spacer", "2026-11-19")], start: "15:00" })).toMatchObject({ outcome: "choice", ops: [[{ blockId: "spacer-sr" }], [{ blockId: "spacer-czw" }], []] });
   });
 
   it("does not take Wednesday's walk when there is one on the named day", () => {
     const d = run("Przesuń spacer w czwartek na 15", { kind: "move_block", targets: [id("Spacer", "2026-11-18")], date: "2026-11-19", start: "15:00" });
-    expect(d.outcome).toBe("proposal");
+    expect(d.outcome).toBe("choice");
   });
 
   it("takes the nearest day of a series, but not another one", () => {
