@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ACTIONS, AnswerMessage, CopyAction, IconAction } from "./answer-message";
 import { dayTitle, localDate, readingText } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
+import type { SourceKey } from "./sources";
 import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
 
 // Closer to the bottom than this counts as being there
@@ -21,14 +22,19 @@ export function ChatMessages({
   clock,
   consented,
   canAsk,
+  allowedSources,
   onEdit,
+  focusField,
 }: {
   conversation: ChatConversation;
   chat: AssistantChat;
   clock: ChatClock;
   consented: boolean;
   canAsk: boolean;
+  // What the assistant may read now
+  allowedSources: SourceKey[];
   onEdit: (messageId: string) => void;
+  focusField: () => void;
 }) {
   const { running, openId } = chat;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -97,19 +103,30 @@ export function ChatMessages({
                   >
                     <p className="m-0 flex-1">{problem}</p>
                     {consented && (
-                      <Button type="button" variant="outline" size="sm" disabled={!canAsk} onClick={() => chat.again({ deep: message.deep })} className="text-[13.5px] text-foreground">
+                      <Button type="button" variant="outline" size="sm" disabled={!canAsk} onClick={() => {
+                          chat.retry();
+                          focusField();
+                        }} className="text-[13.5px] text-foreground">
                         Spróbuj ponownie
                       </Button>
                     )}
                   </div>
                 ) : message.text ? (
-                  <AnswerMessage message={message} chat={chat} clock={clock} isLast={i === messages.length - 1} canAsk={consented && canAsk} />
+                  <AnswerMessage message={message} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
+                      consented && canAsk
+                        ? () => {
+                            chat.again();
+                            focusField();
+                          }
+                        : null
+                    }
+                  />
                 ) : (
                   <span
                     role="status"
                     className="animate-[assistant-reading_1.6s_linear_infinite] self-start bg-[linear-gradient(90deg,#a1a1aa_0%,#a1a1aa_40%,#18181b_50%,#a1a1aa_60%,#a1a1aa_100%)] bg-[length:200%_100%] bg-clip-text text-transparent motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted-foreground"
                   >
-                    {readingText(sources, message.deep)}
+                    {readingText(sources.filter((key) => allowedSources.includes(key)), message.deep)}
                   </span>
                 )}
               </div>

@@ -76,7 +76,7 @@ function Citation({ source, facts }: { source: string; facts: string[] }) {
         align="start"
         sideOffset={6}
         // The svg is the arrow, which the mockup does not have
-        className="w-60 rounded-lg border border-border bg-white px-3 py-2.5 text-[12.5px] leading-[18px] text-wrap text-[#3f3f46] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1)] motion-reduce:animate-none [&_svg]:hidden!"
+        className="w-60 rounded-lg border border-border bg-white px-3 py-2.5 text-[12.5px] leading-[18px] wrap-anywhere text-wrap text-[#3f3f46] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1)] motion-reduce:animate-none [&_svg]:hidden!"
       >
         <b className="block font-medium text-foreground">{source}</b>
         {facts.map((fact) => (
@@ -129,7 +129,7 @@ function UsedSources({ message, clock }: { message: ChatMessage; clock: ChatCloc
   );
 }
 
-export function AnswerMessage({ message, chat, clock, isLast, canAsk }: { message: ChatMessage; chat: AssistantChat; clock: ChatClock; isLast: boolean; canAsk: boolean }) {
+export function AnswerMessage({ message, chat, clock, isLast, onAgain }: { message: ChatMessage; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
   const { id, text, details, rating, deep } = message;
   const unverified = details?.unverified ?? [];
   const finished = message.status === "done";
@@ -165,8 +165,8 @@ export function AnswerMessage({ message, chat, clock, isLast, canAsk }: { messag
             <IconAction label="Słaba odpowiedź" aria-pressed={rating === "down"} onClick={() => void chat.rate(id, rating === "down" ? null : "down")}>
               <ThumbsDown size={14} aria-hidden="true" />
             </IconAction>
-            {isLast && canAsk && (
-              <IconAction label="Odpowiedz jeszcze raz" onClick={() => chat.again({ deep })}>
+            {isLast && onAgain && (
+              <IconAction label="Odpowiedz jeszcze raz" onClick={onAgain}>
                 <RotateCw size={14} aria-hidden="true" />
               </IconAction>
             )}

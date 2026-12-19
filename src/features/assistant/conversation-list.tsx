@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type Ref } from "react";
 import Link from "next/link";
 import { MessageCircle, Plus, Search } from "lucide-react";
 
@@ -29,12 +29,14 @@ export function ConversationList({
   entries,
   openId,
   clock,
+  newRef,
   onNew,
   onOpen,
 }: {
   entries: ConversationSummary[];
   openId: string | null;
   clock: ChatClock;
+  newRef: Ref<HTMLButtonElement>;
   onNew: () => void;
   onOpen: (id: string) => void;
 }) {
@@ -46,7 +48,7 @@ export function ConversationList({
   return (
     <aside aria-label="Rozmowy" className="flex min-h-0 flex-col border-r border-border bg-[#fafaf9]">
       <div className="flex flex-col gap-2 px-3 pt-3.5 pb-1.5">
-        <Button type="button" onClick={onNew} className="w-full gap-1.5">
+        <Button ref={newRef} type="button" onClick={onNew} className="w-full gap-1.5">
           <Plus aria-hidden="true" />
           Nowa rozmowa
         </Button>

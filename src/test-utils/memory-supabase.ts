@@ -71,6 +71,11 @@ export function memorySupabase(tables: Record<string, Row[]>, { before, defaults
         max = n;
         return query;
       },
+      // The first page only
+      range: (_first: number, last: number) => {
+        max = last + 1;
+        return query;
+      },
       maybeSingle: () => {
         single = true;
         return query;

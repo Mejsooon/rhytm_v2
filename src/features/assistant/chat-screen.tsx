@@ -65,16 +65,21 @@ function NoMessages({ chat }: { chat: AssistantChat }) {
 
 export function ChatScreen({ data, children }: { data: ChatData; children: ReactNode }) {
   const { access, clock } = data;
-  const chat = useAssistantChat(data);
+  const chat = useAssistantChat({ ...data, plan: access.plan });
   const { openId, conversation } = chat;
   const consented = hasConsent(access);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const newRef = useRef<HTMLButtonElement>(null);
+  // A field that is off or missing cannot take the focus
+  const focusField = () => (fieldRef.current && !fieldRef.current.disabled ? fieldRef : newRef).current?.focus();
   const [started, setStarted] = useState(false);
   // The open conversation in which the consent form was asked for
   const [consentFor, setConsentFor] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // Next keeps the left screen in <Activity>, and a question about deleting must not wait there
   useLayoutEffect(() => () => setDeletingId(null), []);
+  // For example the browser's Back with the dialog open: it must not ask about one conversation and delete another
+  if (deletingId !== null && deletingId !== openId) setDeletingId(null);
   // The question that is being answered may be the last one, so the notice waits for its end
   const limited = chat.usage.question >= ASSISTANT_LIMITS[access.plan].question && !chat.running;
   const title = conversation?.title ?? chat.entries.find((e) => e.id === openId)?.title ?? (openId ? "Rozmowa" : "Nowa rozmowa");
@@ -102,10 +107,11 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
           entries={chat.entries}
           openId={openId}
           clock={clock}
+          newRef={newRef}
           onOpen={chat.open}
           onNew={() => {
             chat.openNew();
-            fieldRef.current?.focus();
+            focusField();
           }}
         />
         <section aria-label={title} className="flex min-h-0 flex-col">
@@ -137,12 +143,16 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                   clock={clock}
                   consented={consented}
                   canAsk={!chat.running && !limited}
+                  allowedSources={access.sources}
                   onEdit={(id) => {
                     chat.edit(id);
-                    fieldRef.current?.focus();
+                    focusField();
                   }}
+                  focusField={focusField}
                 />
-              ) : <NoMessages chat={chat} />}
+              ) : (
+                <NoMessages chat={chat} />
+              )}
               {consented ? (
                 <ChatComposer chat={chat} access={access} clock={clock} limited={limited} fieldRef={fieldRef} autoFocus={started} />
               ) : (
@@ -170,7 +180,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
           if (deletingId) void chat.remove(deletingId);
           setDeletingId(null);
           // After the dialog has given the focus back to its button, which is gone by then
-          setTimeout(() => fieldRef.current?.focus());
+          setTimeout(focusField);
         }}
       />
       <ReceiveContext value={chat.receive}>{children}</ReceiveContext>

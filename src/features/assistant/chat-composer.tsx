@@ -125,7 +125,7 @@ export function ChatComposer({
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   autoFocus: boolean;
 }) {
-  const { draft, running, openId, conversation, usage } = chat;
+  const { draft, deep, running, openId, conversation, usage } = chat;
   const { plan } = access;
   const dataRef = useRef<HTMLButtonElement>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -135,8 +135,9 @@ export function ChatComposer({
 
   const answering = running !== null && running.conversationId === openId;
   const deepLeft = usage.deep < ASSISTANT_LIMITS[plan].deep;
-  const deep = draft.deep && plan === "ultra" && deepLeft;
   const loading = openId !== null && !conversation;
+  // A first question on its way to the server: its sources cannot change any more
+  const starting = openId === null && conversation !== null;
   const chosen = conversation?.sources ?? chat.newSources;
   const attached = chosen.filter((key) => access.sources.includes(key));
   const length = draft.text.trim().length;
@@ -230,11 +231,12 @@ export function ChatComposer({
                       <button
                         type="button"
                         aria-label={`Usuń z rozmowy: ${label}`}
+                        disabled={starting}
                         onClick={() => {
                           toggle(key);
                           focusField();
                         }}
-                        className="grid size-6 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.06] hover:text-foreground focus-visible:shadow-focus"
+                        className="grid size-6 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.06] hover:text-foreground focus-visible:shadow-focus disabled:cursor-default disabled:opacity-45"
                       >
                         <X size={12} aria-hidden="true" />
                       </button>
@@ -263,7 +265,7 @@ export function ChatComposer({
               onChange={(e) => {
                 const { value } = e.target;
                 // Not inside a word, so an e-mail address can be typed
-                if (value.length > draft.text.length && /(^|\s)@$/.test(value)) {
+                if (!loading && !starting && value.length > draft.text.length && /(^|\s)@$/.test(value)) {
                   chat.setDraft(value.slice(0, -1));
                   openList(true);
                 } else chat.setDraft(value);
@@ -281,7 +283,7 @@ export function ChatComposer({
             />
             <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-2">
               <DropdownMenu modal={false} open={listOpen} onOpenChange={openList}>
-                <DropdownMenuTrigger ref={dataRef} type="button" disabled={limited || loading} className={TOOL}>
+                <DropdownMenuTrigger ref={dataRef} type="button" disabled={limited || loading || starting} className={TOOL}>
                   <AtSign size={15} aria-hidden="true" />
                   Dane
                 </DropdownMenuTrigger>

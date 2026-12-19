@@ -12,7 +12,14 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("./actions", () => actions);
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
-vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    window.addEventListener("popstate", listener);
+    return () => window.removeEventListener("popstate", listener);
+  };
+  return { usePathname: () => useSyncExternalStore(subscribe, () => window.location.pathname), useRouter: () => ({ refresh: vi.fn() }) };
+});
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import type { Access } from "./access";
@@ -77,7 +84,7 @@ describe("answers", () => {
   });
 
   it("copies without markers, rates, and repeats only the last answer", async () => {
-    open([...TALK.slice(0, 3), message("a2", "assistant", "Dwa [[K1]].", { details: details() })]);
+    open([...TALK.slice(0, 3), message("a2", "assistant", "Dwa [[K1]].", { details: details() })], { access: { ...access, sources: ["calendar", "sleep"] } });
     expect(screen.getAllByRole("button", { name: "Odpowiedz jeszcze raz" })).toHaveLength(1);
     await user.click(screen.getAllByRole("button", { name: "Kopiuj" }).at(-1)!);
     expect(await navigator.clipboard.readText()).toBe("Dwa.");
@@ -88,9 +95,17 @@ describe("answers", () => {
     await user.click(good);
     expect(actions.rateAnswer).toHaveBeenLastCalledWith("a2", null);
     await user.click(screen.getByRole("button", { name: "Odpowiedz jeszcze raz" }));
-    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", deep: false });
+    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", deep: false, lastMessageId: "a2" });
+    expect(field()).toHaveFocus();
     expect(screen.getByText("Czytam Sen…")).toBeInTheDocument();
   });
+});
+
+it("names only sources that may be read now while it is reading", async () => {
+  open([message("q", "user", "Jak?"), message("a", "assistant", "", { status: "error" })], { access: { ...access, sources: [] } });
+  await user.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+  expect(screen.getByText("Czytam rozmowę…")).toBeInTheDocument();
+  expect(field()).toHaveFocus();
 });
 
 describe("the field", () => {
@@ -107,7 +122,7 @@ describe("the field", () => {
     await user.click(screen.getAllByRole("button", { name: "Edytuj" })[1]);
     expect(screen.getByText("Edytujesz wiadomość. Odpowiedź powstanie od nowa.")).toBeInTheDocument();
     await user.type(field(), "!{Enter}");
-    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "q2", text: "Drugie!", deep: false });
+    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "q2", text: "Drugie!", deep: false, lastMessageId: "a2" });
   });
 
   it("the @ list works with the keyboard; sources without a consent cannot be chosen", async () => {
@@ -130,6 +145,17 @@ describe("the field", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(field()).toHaveFocus();
+  });
+
+  it("the sources cannot be changed between the first question and its start, nor before the conversation is loaded", async () => {
+    open(null);
+    await user.type(field(), "@");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /^Sen/ }));
+    await user.type(field(), "Pytanie{Enter}");
+    expect(screen.getByRole("button", { name: "Dane" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Usuń z rozmowy/ })).toBeDisabled();
+    await user.type(field(), "@");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("an e-mail address does not open the list", async () => {
@@ -171,9 +197,10 @@ describe("the field", () => {
   it("waits for the conversation to load before it can send", async () => {
     window.history.replaceState(null, "", "/rozmowy/a");
     render(<ChatScreen data={{ access, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } }}>{null}</ChatScreen>);
-    await user.type(field(), "Pytanie{Enter}");
+    await user.type(field(), "Pytanie @{Enter}");
+    expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("button", { name: "Wyślij" })).toBeDisabled();
-    expect(field()).toHaveValue("Pytanie");
+    expect(field()).toHaveValue("Pytanie @");
   });
 });
 
@@ -211,6 +238,28 @@ describe("limits", () => {
 });
 
 describe("deleting", () => {
+  it("a dialog left open goes away with its conversation", async () => {
+    open(TALK);
+    await user.click(screen.getByRole("button", { name: "Usuń rozmowę" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("„Drony” zniknie");
+    // The browser's Back
+    window.history.replaceState(null, "", "/rozmowy");
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(actions.deleteConversation).not.toHaveBeenCalled();
+    window.history.replaceState(null, "", "/rozmowy/a");
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    await screen.findByText("Dwa");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("moves the focus to the field, or to a new conversation when the field is off", async () => {
+    open(TALK, { usage: { ...usage, question: 30 } });
+    await user.click(screen.getByRole("button", { name: "Usuń rozmowę" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń rozmowę" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Nowa rozmowa" })).toHaveFocus());
+  });
+
   it("asks first", async () => {
     open(TALK);
     await user.click(screen.getByRole("button", { name: "Usuń rozmowę" }));

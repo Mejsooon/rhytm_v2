@@ -17,11 +17,13 @@ export const maxDuration = 170;
 const text = z.string().trim().min(1).max(MAX_QUESTION_CHARS);
 const deep = z.boolean().default(false);
 const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
+// The last message that the window knows. Without it (an older client) nothing is compared.
+const lastMessageId = idSchema.optional();
 const bodySchema = z.discriminatedUnion("kind", [
   // sources: only for a new conversation, an existing one has its own
   z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources: z.array(z.enum(sourceKeys)).max(20).default([]) }),
-  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep }),
-  z.object({ kind: z.literal("again"), conversationId: idSchema, deep }),
+  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep, lastMessageId }),
+  z.object({ kind: z.literal("again"), conversationId: idSchema, deep, lastMessageId }),
 ]);
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -77,6 +79,20 @@ async function ask(request: Request): Promise<Response> {
     if (error) throw new Error(`Assistant conversation: ${error.code}`);
     if (!data) return refuse(404, "missing");
     conversation = { ...data, sources: data.sources as SourceKey[] };
+  }
+  if (body.kind !== "new" && body.lastMessageId) {
+    // Both delete messages, so never ones that the user has not seen. Before the check below: an edited question that
+    // is gone is a change too.
+    const { data, error } = await supabase
+      .from("assistant_messages")
+      .select("id")
+      .eq("conversation_id", body.conversationId)
+      .eq("user_id", user.id)
+      .order("seq", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(`Assistant last message: ${error.code}`);
+    if (data?.id !== body.lastMessageId) return refuse(409, "stale");
   }
   if (body.kind !== "new") {
     const messages = supabase.from("assistant_messages").select("id").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "user");

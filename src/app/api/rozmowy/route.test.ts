@@ -125,6 +125,19 @@ describe("refusals write nothing", () => {
     expect(mocks.streamAnswer).not.toHaveBeenCalled();
   };
 
+  it("repeating or editing with messages that this window has not seen", async () => {
+    for (const lastMessageId of [id(2), id(50), id(77)]) {
+      await refused({ kind: "again", conversationId: TALK, lastMessageId }, 409, { code: "stale" });
+      await refused({ kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie", lastMessageId }, 409, { code: "stale" });
+    }
+    // The edited question was deleted in another window: the conversation is still there
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(77), text: "Trzecie", lastMessageId: id(77) }, 409, { code: "stale" });
+    expect(rpc).not.toHaveBeenCalled();
+    await refused({ kind: "again", conversationId: TALK, lastMessageId: "x" }, 400, { code: "input" });
+    before = ({ table }) => (table === "assistant_messages" ? "57014" : undefined);
+    await refused({ kind: "again", conversationId: TALK, lastMessageId: id(4) }, 500, { code: "server" });
+  });
+
   it("no session, a form, bad input", async () => {
     await refused(ASK, 415, { code: "input" }, "text/plain");
     for (const body of [null, {}, { ...ASK, text: "  " }, { ...ASK, text: "a".repeat(2001) }, { ...ASK, sources: ["passwords"] }, { kind: "edit", conversationId: TALK, text: "x" }, { kind: "again" }, { ...ASK, conversationId: "1" }]) await refused(body, 400, { code: "input" });
@@ -544,14 +557,34 @@ it("the function ends before its reservation counts as abandoned", () => {
   expect(maxDuration * 1000).toBeLessThan(ABANDONED_AFTER_MS);
 });
 
+it("repeats the question when the last message is the one this window knows", async () => {
+  await answered({ kind: "again", conversationId: TALK, lastMessageId: id(4) });
+  expect(shape().map((m) => m[2])).toEqual(["Pierwsze", "Odpowiedź 1", "Drugie", expect.stringContaining("23 bloki")]);
+});
+
 describe("GET /api/rozmowy", () => {
-  it("needs a session and the assistant, and hides what went wrong", async () => {
+  beforeEach(() => {
+    for (const c of tables.assistant_conversations) c.assistant_messages = [{ role: "assistant", status: "done", text: "Masz 23 bloki. [[K1]]" }];
+    const session = mocks.session.getMockImplementation()!;
+    mocks.session.mockImplementation(async () => ({ ...(await session()), rpc: async () => ({ data: { question: 3, deep: 0, plan: 0 }, error: null }) }));
+  });
+
+  it("gives the account's own conversations and the usage, never stored", async () => {
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
+      usage: { question: 3, deep: 0, plan: 0, resetsOn: expect.stringMatching(/-01$/) },
+    });
+  });
+
+  it("no session, no assistant, a read error", async () => {
+    tables.profiles[0].assistant_enabled = false;
+    expect([(await GET()).status, await (await GET()).json()]).toEqual([404, { code: "missing" }]);
+    before = ({ table }) => (table === "profiles" ? "XX000" : undefined);
+    expect([(await GET()).status, await (await GET()).json()]).toEqual([500, { code: "server" }]);
     user = null;
     expect((await GET()).status).toBe(401);
-    user = { id: ME };
-    before = ({ table }) => (table === "profiles" ? "XX000" : undefined);
-    const response = await GET();
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ code: "server" });
   });
 });
