@@ -74,6 +74,17 @@ describe("autosave", () => {
     expect(values()).toBe("2/9");
   });
 
+  it("server data that came during a failing save is not lost", async () => {
+    let respond!: (result: SaveOutcome) => void;
+    save.mockImplementationOnce(() => new Promise((r) => (respond = r)));
+    const { rerender } = render(tree({ a: 1, b: 1 }));
+    await click("a");
+    await elapse(500);
+    rerender(tree({ a: 7, b: 7 }));
+    await act(async () => respond({ ok: false, message: "Nie wyszło." }));
+    expect(values()).toBe("7/7");
+  });
+
   it("a save exception is an error too", async () => {
     save.mockRejectedValueOnce(new Error("sieć"));
     render(tree({ a: 1, b: 1 }));

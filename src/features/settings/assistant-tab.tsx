@@ -3,6 +3,7 @@
 // The assistant settings tab: who answers, the limit, what it may read and the history.
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
 
@@ -164,9 +165,28 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
 // allowed: null = there is no valid consent. One value for both, so a withdrawal and a switch pressed just before it
 // are saved in their order.
 function ReadAccess({ offered, allowed }: { offered: ReadModule[]; allowed: ReadModule[] | null }) {
-  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null }>({ allowed }, async (patch) =>
-    patch.allowed === undefined ? { ok: true } : patch.allowed === null ? withdrawConsent() : saveConsent(patch.allowed),
-  );
+  const { refresh } = useRouter();
+  // Clicks waiting for one save. before: what the screen showed at the first of them, so the action can refuse when
+  // another window has changed it. During a save that is the list being saved, so the next save builds on it.
+  const waiting = React.useRef<{ before: ReadModule[] | null; withdraw: boolean } | null>(null);
+  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null }>({ allowed }, async (patch) => {
+    const clicks = waiting.current;
+    waiting.current = null;
+    if (!clicks || patch.allowed === undefined) return { ok: true };
+    // No consent, then a module on and straight off again
+    if (patch.allowed === null && !clicks.withdraw) return { ok: true };
+    const result = await (patch.allowed === null ? withdrawConsent() : saveConsent(patch.allowed, clicks.before)).catch(() => null);
+    if (result?.ok) return result;
+    // The reply could have been lost, or another window has changed the consent
+    refresh();
+    return result ?? { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
+  });
+  function change(next: ReadModule[] | null) {
+    const { before, withdraw } = waiting.current ?? { before: value.allowed, withdraw: false };
+    waiting.current = { before, withdraw: withdraw || next === null };
+    // Nothing on, and no consent before this click: there is still none
+    set({ allowed: next?.length === 0 && (before === null || withdraw) ? null : next });
+  }
   const [withdrawing, setWithdrawing] = React.useState(false);
   // Next hides the left route with its state, and the dialog lies above it
   React.useLayoutEffect(() => () => setWithdrawing(false), []);
@@ -190,7 +210,7 @@ function ReadAccess({ offered, allowed }: { offered: ReadModule[]; allowed: Read
           <Toggle
             label={`Może czytać: ${MODULES[key].label}`}
             checked={chosen.includes(key)}
-            onChange={(on) => set({ allowed: offered.filter((k) => (k === key ? on : chosen.includes(k))) })}
+            onChange={(on) => change(offered.filter((k) => (k === key ? on : chosen.includes(k))))}
           />
         </Row>
       ))}
@@ -221,7 +241,7 @@ function ReadAccess({ offered, allowed }: { offered: ReadModule[]; allowed: Read
         destructive={false}
         confirmLabel="Wycofaj zgodę"
         onConfirm={() => {
-          set({ allowed: null });
+          change(null);
           setWithdrawing(false);
         }}
       />

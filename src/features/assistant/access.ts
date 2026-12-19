@@ -10,6 +10,8 @@ export const CONSENT_VERSION = 1;
 
 export type Access = {
   enabled: boolean;
+  // There is a row of assistant_settings, also without a consent
+  hasSettings: boolean;
   plan: Plan;
   consentedAt: string | null;
   consentVersion: number | null;
@@ -36,5 +38,5 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
   const consent = { consentedAt: settings.data?.consented_at ?? null, consentVersion: settings.data?.consent_version ?? null };
   const readModules = settings.data?.read_modules ?? [];
   const accountModules = MODULE_KEYS.filter((key) => modules.includes(key));
-  return { enabled: assistant_enabled === true, plan, ...consent, readModules, accountModules, sources: hasConsent(consent) ? allowedSources(readModules, accountModules) : [] };
+  return { enabled: assistant_enabled === true, hasSettings: settings.data !== null, plan, ...consent, readModules, accountModules, sources: hasConsent(consent) ? allowedSources(readModules, accountModules) : [] };
 }

@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -42,14 +43,17 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
   // A choice that was left without saving is not a choice
   useLayoutEffect(() => () => setChosen([]), []);
   const id = useId();
+  const { refresh } = useRouter();
   const [pending, startTransition] = useTransition();
   const all = chosen.length === offered.length;
 
   function start() {
     startTransition(async () => {
-      const result = await saveConsent(chosen).catch(() => null);
-      if (result?.ok) onStarted(chosen);
-      else toast.error(result?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+      const result = await saveConsent(chosen, null).catch(() => null);
+      if (result?.ok) return onStarted(chosen);
+      toast.error(result?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+      // The reply could have been lost, or another window has given the consent
+      refresh();
     });
   }
 

@@ -74,6 +74,8 @@ export function useAutosave<T extends object>(saved: T, save: (patch: Partial<T>
   const pending = React.useRef<Partial<T>>({});
   const flushing = React.useRef(false);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Server data that came during a save
+  const arrived = React.useRef<T | null>(null);
   const saveRef = React.useRef(save);
   React.useLayoutEffect(() => {
     saveRef.current = save;
@@ -82,7 +84,10 @@ export function useAutosave<T extends object>(saved: T, save: (patch: Partial<T>
   // New data from the server; unsaved fields stay on the screen
   const key = JSON.stringify(saved);
   React.useLayoutEffect(() => {
-    if (flushing.current) return;
+    if (flushing.current) {
+      arrived.current = saved;
+      return;
+    }
     savedRef.current = saved;
     setValue({ ...saved, ...pending.current });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the server makes a new object on every render, only the content counts
@@ -99,6 +104,8 @@ export function useAutosave<T extends object>(saved: T, save: (patch: Partial<T>
       const result = await track(saveRef.current(patch).catch((): SaveOutcome => ({ ok: false, message: SAVE_ERROR })));
       if (result.ok) {
         savedRef.current = { ...savedRef.current, ...patch };
+        // It may be from before this save
+        arrived.current = null;
       } else {
         const revert = Object.fromEntries(
           (Object.keys(patch) as (keyof T)[]).filter((k) => !(k in pending.current)).map((k) => [k, savedRef.current[k]]),
@@ -108,6 +115,11 @@ export function useAutosave<T extends object>(saved: T, save: (patch: Partial<T>
       }
     }
     flushing.current = false;
+    if (arrived.current) {
+      savedRef.current = arrived.current;
+      arrived.current = null;
+      setValue({ ...savedRef.current, ...pending.current });
+    }
   }, [track]);
 
   const set = React.useCallback(

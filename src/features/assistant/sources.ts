@@ -17,7 +17,7 @@ export const MODULES: Record<ReadModule, { label: string; description: string; a
 };
 
 // Part of the consent: a change needs a new CONSENT_VERSION
-export const DATA_DESTINATION = "Pytanie i potrzebny do niego wycinek danych trafiają do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
+export const DATA_DESTINATION = "Pytanie i potrzebny do niego wycinek danych trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
 
 // What the account can let the assistant read
 export const offeredModules = (accountModules: readonly AccountModule[]) =>

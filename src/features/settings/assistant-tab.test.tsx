@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const actions = vi.hoisted(() => ({ saveConsent: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
 vi.mock("@/features/assistant/actions", () => actions);
 vi.mock("sonner", () => ({ toast: vi.fn() }));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 import { AssistantTab } from "./assistant-tab";
 import { SettingsTabs } from "./settings-tabs";
@@ -36,12 +38,12 @@ describe("what the assistant may read", () => {
     fireEvent.click(toggle("Nawyki i sen"));
     fireEvent.click(toggle("Kalendarz i Dziś"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"]);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], ["calendar", "money"]);
     // Everything off is still a consent, only without data
     fireEvent.click(toggle("Nawyki i sen"));
     fireEvent.click(toggle("Pieniądze"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenLastCalledWith([]);
+    expect(actions.saveConsent).toHaveBeenLastCalledWith([], ["habits", "money"]);
     expect(actions.withdrawConsent).not.toHaveBeenCalled();
   });
 
@@ -53,16 +55,62 @@ describe("what the assistant may read", () => {
     await saving();
     expect(toggle("Sport")).not.toBeChecked();
     expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się zapisać.");
+    // The reply could have been lost after all, or another window has changed it
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("without a consent it tells where the data goes, and the first switch is the consent", async () => {
     tab({ allowed: null });
-    expect(screen.getByText(/trafiają do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej/)).toBeInTheDocument();
+    expect(screen.getByText(/trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Wycofaj zgodę" })).toBeNull();
     for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
     fireEvent.click(toggle("Sport"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"]);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null);
+  });
+
+  it("on and straight off again without a consent stores none", async () => {
+    tab({ allowed: null });
+    fireEvent.click(toggle("Sport"));
+    fireEvent.click(toggle("Sport"));
+    await saving();
+    expect(actions.saveConsent).not.toHaveBeenCalled();
+    expect(actions.withdrawConsent).not.toHaveBeenCalled();
+    expect(screen.getByText(/Włączając pierwszy moduł/)).toBeInTheDocument();
+  });
+
+  it("a withdrawal followed by a module on and off stays a withdrawal", async () => {
+    tab();
+    await click("Wycofaj zgodę");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Wycofaj zgodę" }));
+    fireEvent.click(toggle("Sport"));
+    fireEvent.click(toggle("Sport"));
+    await saving();
+    expect(actions.withdrawConsent).toHaveBeenCalledOnce();
+    expect(actions.saveConsent).not.toHaveBeenCalled();
+  });
+
+  it("quick clicks during a save build on that save", async () => {
+    let reply!: (r: unknown) => void;
+    actions.saveConsent.mockReturnValueOnce(new Promise((r) => (reply = r)));
+    tab();
+    fireEvent.click(toggle("Sport"));
+    await saving();
+    fireEvent.click(toggle("Pieniądze"));
+    fireEvent.click(toggle("Nawyki i sen"));
+    await saving();
+    expect(actions.saveConsent.mock.calls).toEqual([[["calendar", "sport", "money"], ["calendar", "money"]]]);
+    await act(async () => reply({ ok: true }));
+    expect(actions.saveConsent).toHaveBeenLastCalledWith(["calendar", "sport", "habits"], ["calendar", "sport", "money"]);
+  });
+
+  it("a click made before fresh data came says what the screen showed then", async () => {
+    const { rerender } = tab();
+    fireEvent.click(toggle("Pieniądze"));
+    // The consent was withdrawn in another window
+    rerender(<AssistantTab {...PROPS} allowed={null} />);
+    await saving();
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar"], ["calendar", "money"]);
   });
 
   it("withdrawing asks first, and a switch pressed just before it cannot give the consent back", async () => {
