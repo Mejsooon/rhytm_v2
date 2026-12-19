@@ -225,7 +225,11 @@ begin
   where pb.block_id = (i.value #>> '{block,id}')::uuid;
 
   delete from public.blocks as b where b.id = any (p_remove) and b.user_id = auth.uid();
-  delete from public.trash_items as t where t.id = any (v_ids) and t.user_id = auth.uid() and t.kind = 'block';
+  -- Also a created block that the user has put in the Trash: from there it would double the restored series
+  delete from public.trash_items as t
+  where t.id = any (v_ids || p_remove) and t.user_id = auth.uid() and t.kind = 'block';
+  -- The snapshot has the trip skips of its time, and the deferred triggers do not see a change of exceptions alone
+  perform public.sync_trip_skips();
 end;
 $$;
 revoke execute on function public.undo_block_changes(jsonb, uuid[]) from public, anon;

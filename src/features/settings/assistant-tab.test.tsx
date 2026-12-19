@@ -214,6 +214,21 @@ describe("what the assistant may change", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się zapisać.");
   });
 
+  it("a failed withdrawal does not leave changing on next to a module switched on during it", async () => {
+    let reply!: (r: unknown) => void;
+    actions.withdrawConsent.mockReturnValueOnce(new Promise((r) => (reply = r)));
+    tab();
+    await click("Wycofaj zgodę");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Wycofaj zgodę" }));
+    await saving();
+    fireEvent.click(toggle("Sport"));
+    await act(async () => reply({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." }));
+    await saving();
+    expect(actions.withdrawConsent).toHaveBeenCalledTimes(2);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null);
+    expect(changeToggle("Kalendarz i Dziś")).not.toBeChecked();
+  });
+
   it("a withdrawal ends the changes too", async () => {
     tab();
     await click("Wycofaj zgodę");

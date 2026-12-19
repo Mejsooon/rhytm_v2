@@ -209,7 +209,8 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
     set({
       // Nothing on, and no consent before this click: there is still none
       allowed: next?.length === 0 && (before === null || earlier) ? null : next,
-      ...(left.length < value.changes.length && { changes: left }),
+      // Without a consent on the screen always: a withdrawal that is still being saved can fail and bring the old list back
+      ...((before === null || earlier || left.length < value.changes.length) && { changes: left }),
     });
   }
   function allowChange(key: ChangeModule, on: boolean) {

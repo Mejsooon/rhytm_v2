@@ -1,5 +1,5 @@
 begin;
-select plan(46);
+select plan(50);
 
 -- A uses the assistant; B owns one row of everything and A tries to reach it.
 insert into auth.users (id, email) values
@@ -210,6 +210,14 @@ select pg_temp.undo();
 select is(pg_temp.state(), pg_temp.kept('before'), 'a series from the Trash returns exactly');
 select is((select count(*) from public.trash_items), 0::bigint, 'and leaves the Trash');
 
+-- The second half of a split series was put in the Trash by hand
+select set_config('test.new', public.split_block_series(
+  'b0000000-0000-0000-0000-000000000001', '2026-12-08', '{"start_time":"07:00"}', false)::text, true);
+select public.trash_block(current_setting('test.new')::uuid);
+select pg_temp.undo(array[current_setting('test.new')::uuid]);
+select is(pg_temp.state(), pg_temp.kept('before'), 'the series returns although its second half was in the Trash');
+select is((select count(*) from public.trash_items), 0::bigint, 'the second half cannot come back from the Trash');
+
 -- Links changed in both directions
 delete from public.habit_blocks;
 delete from public.learn_course_blocks;
@@ -226,6 +234,24 @@ insert into public.blocks (id, user_id, title, start_local, duration_min, timezo
 values ('b0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', 'Added', '2026-12-20 10:00', 60, 'Europe/Warsaw');
 select public.undo_block_changes('[]', array['b0000000-0000-0000-0000-000000000003']::uuid[]);
 select is(pg_temp.state(), pg_temp.kept('before'), 'an added block is removed, the others stay');
+
+-- A trip added after the change, then one deleted after the snapshot. The skips come from deferred triggers.
+insert into public.block_exceptions (block_id, user_id, occurrence_date, kind, new_start_local)
+values ('b0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', '2026-12-13', 'modified', '2026-12-15 07:00');
+insert into public.trips (title, start_date, end_date, budget) values ('Trip', current_date + 20, current_date + 22, 100);
+set constraints all immediate;
+set constraints all deferred;
+select pg_temp.undo();
+select results_eq(
+  $$select count(*) filter (where e.trip_id is not null), count(*) filter (where e.trip_id is null) from public.block_exceptions as e$$,
+  $$values (3::bigint, 2::bigint)$$, 'the skips of a later trip stay, only the moved occurrence returns'
+);
+select pg_temp.keep('trip');
+update public.trips set deleted_at = now();
+set constraints all immediate;
+set constraints all deferred;
+select public.undo_block_changes(pg_temp.kept('trip'), '{}');
+select is(pg_temp.state(), pg_temp.kept('before'), 'the skips of a deleted trip do not come back');
 
 -- Work done after the change
 insert into public.block_exceptions (block_id, user_id, occurrence_date, kind, new_start_local)
