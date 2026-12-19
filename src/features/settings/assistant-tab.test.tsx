@@ -90,6 +90,31 @@ describe("what the assistant may read", () => {
     expect(actions.saveConsent).not.toHaveBeenCalled();
   });
 
+  it("a withdrawal reaches the server also when a module is switched on right after it", async () => {
+    tab();
+    await click("Wycofaj zgodę");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Wycofaj zgodę" }));
+    fireEvent.click(toggle("Sport"));
+    await saving();
+    expect(actions.withdrawConsent).toHaveBeenCalledOnce();
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null);
+  });
+
+  it("a failed withdrawal gives no new consent, and the next click tries it again", async () => {
+    let reply!: (r: unknown) => void;
+    actions.withdrawConsent.mockReturnValueOnce(new Promise((r) => (reply = r)));
+    tab();
+    await click("Wycofaj zgodę");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Wycofaj zgodę" }));
+    await saving();
+    fireEvent.click(toggle("Sport"));
+    fireEvent.click(toggle("Sport"));
+    await act(async () => reply({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." }));
+    await saving();
+    expect(actions.saveConsent).not.toHaveBeenCalled();
+    expect(actions.withdrawConsent).toHaveBeenCalledTimes(2);
+  });
+
   it("quick clicks during a save build on that save", async () => {
     let reply!: (r: unknown) => void;
     actions.saveConsent.mockReturnValueOnce(new Promise((r) => (reply = r)));

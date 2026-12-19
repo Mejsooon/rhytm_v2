@@ -175,8 +175,15 @@ function ReadAccess({ offered, allowed }: { offered: ReadModule[]; allowed: Read
     if (!clicks || patch.allowed === undefined) return { ok: true };
     // No consent, then a module on and straight off again
     if (patch.allowed === null && !clicks.withdraw) return { ok: true };
-    const result = await (patch.allowed === null ? withdrawConsent() : saveConsent(patch.allowed, clicks.before)).catch(() => null);
+    const { allowed: next } = patch;
+    // A confirmed withdrawal always reaches the server, also when a switch was pressed right after it
+    let result = clicks.withdraw ? await withdrawConsent().catch(() => null) : null;
+    const withdrawn = result?.ok === true;
+    if (next !== null && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before).catch(() => null);
     if (result?.ok) return result;
+    // Clicks made during this save must try it again (waiting is set by them, which TypeScript cannot see)
+    const later = waiting.current as { before: ReadModule[] | null; withdraw: boolean } | null;
+    if (clicks.withdraw && !withdrawn && later) later.withdraw = true;
     // The reply could have been lost, or another window has changed the consent
     refresh();
     return result ?? { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
