@@ -131,11 +131,23 @@ test.describe("assistant: Rozmowy", () => {
     await expect(page).toHaveURL(/\/ustawienia\/asystent$/);
     await page.getByRole("switch", { name: "Może czytać: Kalendarz i Dziś" }).click();
     await expect.poll(async () => (await admin.from("assistant_settings").select("read_modules").eq("user_id", userId)).data).toEqual([{ read_modules: [] }]);
+    // The second change is written over the first one
+    const sportSwitch = page.getByRole("switch", { name: "Może czytać: Sport" });
+    await sportSwitch.click();
+    await expect.poll(async () => (await admin.from("assistant_settings").select("read_modules").eq("user_id", userId)).data).toEqual([{ read_modules: ["sport"] }]);
 
     await page.goto(conversationUrl);
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible();
     await ask(page, "A teraz?");
     await expect(chat.getByText("To jest próbna odpowiedź bez żadnych danych.")).toBeVisible({ timeout: 15_000 });
+
+    // A consent withdrawn in another window does not come back from a screen that still shows it
+    await page.goto("/ustawienia/asystent");
+    await expect(sportSwitch).toBeChecked();
+    await admin.from("assistant_settings").update({ consented_at: null, read_modules: [] }).eq("user_id", userId);
+    await sportSwitch.click();
+    await expect(page.getByText("Zgody zmieniły się w innym oknie. Sprawdź i wybierz jeszcze raz.")).toBeVisible();
+    expect((await admin.from("assistant_settings").select("consented_at, read_modules").eq("user_id", userId)).data).toEqual([{ consented_at: null, read_modules: [] }]);
   });
 
   test("the used limit turns the field off and offers the plans", async ({ page }, info) => {
