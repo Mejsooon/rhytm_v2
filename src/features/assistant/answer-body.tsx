@@ -1,0 +1,117 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { answerBlocks, type AnswerPart } from "./answer-parts";
+
+// A click must not close the tooltip
+const keepOpen = (e: { preventDefault: () => void }) => e.preventDefault();
+
+function Citation({ source, facts }: { source: string; facts: string[] }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        type="button"
+        onPointerDown={keepOpen}
+        onClick={keepOpen}
+        className="mr-0.5 ml-1.5 inline-flex h-5 cursor-default items-center rounded-[5px] border-0 bg-[#f0f0ee] px-1.5 align-[1px] text-[11.5px] leading-5 font-medium text-[#3f3f46] outline-none hover:bg-[#e7e7e4] focus-visible:bg-[#e7e7e4] focus-visible:shadow-focus"
+      >
+        {source}
+      </TooltipTrigger>
+      <TooltipContent
+        align="start"
+        sideOffset={6}
+        // The svg is the arrow, which the mockup does not have
+        className="w-60 rounded-lg border border-border bg-white px-3 py-2.5 text-[12.5px] leading-[18px] wrap-anywhere text-wrap text-[#3f3f46] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1)] motion-reduce:animate-none [&_svg]:hidden!"
+      >
+        <b className="block font-medium text-foreground">{source}</b>
+        {facts.map((fact) => (
+          <p key={fact} className="m-0 mt-0.5">
+            {fact}
+          </p>
+        ))}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const Parts = ({ parts }: { parts: AnswerPart[] }) =>
+  parts.map((part, i) =>
+    typeof part === "string" ? (
+      part
+    ) : "bold" in part ? (
+      <b key={i} className="font-semibold">
+        {part.bold}
+      </b>
+    ) : (
+      <Citation key={i} {...part} />
+    ),
+  );
+
+const CELL = "px-3.5 py-2 text-left align-top break-words first:pl-4 last:pr-4";
+
+// open: the answer is still being written
+export function AnswerBody({ text, citations, open }: { text: string; citations: Parameters<typeof answerBlocks>[1]; open: boolean }) {
+  const blocks = answerBlocks(text, citations, open);
+  if (blocks.length === 0) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-[18px]">
+      {blocks.map((block, i) => {
+        if (block.type === "text") {
+          return (
+            <p key={i} className="m-0 break-words whitespace-pre-line">
+              <Parts parts={block.parts} />
+            </p>
+          );
+        }
+        if (block.type === "list") {
+          const List = block.start === null ? "ul" : "ol";
+          return (
+            <List
+              key={i}
+              {...(block.start !== null && { start: block.start })}
+              // A list belongs to the sentence above it
+              className={cn("m-0 -mt-2.5 flex flex-col gap-1 pl-5 break-words marker:text-muted-foreground first:mt-0", block.start === null ? "list-disc" : "list-decimal marker:tabular-nums")}
+            >
+              {block.items.map((parts, j) => (
+                <li key={j} className="pl-1">
+                  <Parts parts={parts} />
+                </li>
+              ))}
+            </List>
+          );
+        }
+        return (
+          // Reachable with the keyboard, because a wide table scrolls
+          <div key={i} tabIndex={0} role="region" aria-label="Tabela" className="overflow-x-auto rounded-[10px] border border-border outline-none focus-visible:shadow-focus">
+            <table className="w-full table-fixed border-collapse text-[13px] leading-5 tabular-nums" style={{ minWidth: block.widths.reduce<number>((sum, width) => sum + (width ?? 130), 0) }}>
+              <colgroup>
+                {block.widths.map((width, j) => (
+                  <col key={j} style={{ width: width ?? undefined }} />
+                ))}
+              </colgroup>
+              <thead>
+                <tr className="bg-[#fafaf9]">
+                  {block.head.map((parts, j) => (
+                    <th key={j} scope="col" className={cn(CELL, "text-xs font-medium text-muted-foreground")}>
+                      <Parts parts={parts} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row, j) => (
+                  <tr key={j} className="border-t border-border">
+                    {row.map((parts, k) => (
+                      <td key={k} className={CELL}>
+                        <Parts parts={parts} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

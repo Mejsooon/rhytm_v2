@@ -353,6 +353,13 @@
 }
 
 
+/* A line of the assistant's work and the first words of its answer */
+@keyframes assistant-appear {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Shimmer while the assistant reads the data (CMChat shm) */
 @keyframes assistant-reading {
   from {

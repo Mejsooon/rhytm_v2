@@ -1,21 +1,18 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Copy, Database, Layers, RotateCw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, Layers, RotateCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { answerParagraphs } from "./answer-parts";
+import { AnswerBody } from "./answer-body";
+import { AnswerSteps, LiveSteps } from "./answer-steps";
 import { CARD_LINK, ChangeCard, textOver } from "./change-card";
 import type { ChangeView } from "./changes/change-store";
-import { localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { plainAnswer } from "./plain-answer";
 import { repeatsChange } from "./repeats-change";
-import { SOURCES, sourceLabel } from "./sources";
 import type { AssistantChat, ChatMessage } from "./use-assistant-chat";
 
 // Inside a .group/message
@@ -65,77 +62,6 @@ export function CopyAction({ text, say }: { text: string; say: (text: string) =>
   );
 }
 
-// A click must not close the tooltip
-const keepOpen = (e: { preventDefault: () => void }) => e.preventDefault();
-
-function Citation({ source, facts }: { source: string; facts: string[] }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        type="button"
-        onPointerDown={keepOpen}
-        onClick={keepOpen}
-        className="mr-0.5 ml-1.5 inline-flex h-5 cursor-default items-center rounded-[5px] border-0 bg-[#f0f0ee] px-1.5 align-[1px] text-[11.5px] leading-5 font-medium text-[#3f3f46] outline-none hover:bg-[#e7e7e4] focus-visible:bg-[#e7e7e4] focus-visible:shadow-focus"
-      >
-        {source}
-      </TooltipTrigger>
-      <TooltipContent
-        align="start"
-        sideOffset={6}
-        // The svg is the arrow, which the mockup does not have
-        className="w-60 rounded-lg border border-border bg-white px-3 py-2.5 text-[12.5px] leading-[18px] wrap-anywhere text-wrap text-[#3f3f46] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1)] motion-reduce:animate-none [&_svg]:hidden!"
-      >
-        <b className="block font-medium text-foreground">{source}</b>
-        {facts.map((fact) => (
-          <p key={fact} className="m-0 mt-0.5">
-            {fact}
-          </p>
-        ))}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function UsedSources({ message, clock }: { message: ChatMessage; clock: ChatClock }) {
-  const [open, setOpen] = useState(false);
-  const counts = message.details?.counts ?? [];
-  if (counts.length === 0) return null;
-  const date = localDate(message.createdAt, clock.timezone);
-  return (
-    <div className="flex flex-col">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="-ml-1 inline-flex h-[26px] cursor-pointer items-center gap-1.5 self-start rounded-md border-0 bg-transparent pr-1.5 pl-1 text-[12.5px] text-muted-foreground outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
-      >
-        <Database size={13} aria-hidden="true" />
-        {`Użyto ${counts.length} ${counts.length === 1 ? "źródła" : "źródeł"} danych`}
-        <ChevronRight size={13} aria-hidden="true" className={cn("transition-transform duration-[260ms] ease-[cubic-bezier(.4,0,.2,1)]", open && "rotate-90")} />
-      </button>
-      {/* The row grows from 0 to the full height; hidden also for the keyboard and screen readers */}
-      <div
-        className={cn(
-          "grid transition-[grid-template-rows,opacity,visibility] duration-[260ms] ease-[cubic-bezier(.4,0,.2,1)]",
-          open ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <ul className="m-0 flex list-none flex-col gap-0.5 pt-1 pr-0 pb-0 pl-[22px]">
-            {counts.map(([source, count]) => (
-              <li key={source} className="flex items-center gap-2 text-[12.5px] leading-5 text-[#3f3f46]">
-                <i aria-hidden="true" className="size-[7px] rounded-[2px]" style={{ background: SOURCES[source].color }} />
-                {sourceLabel(source, date, message.deep)}
-                <span className="text-muted-foreground">{count}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // cards: the card of this answer, and after a choice also the change that the option made
 export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, onAgain }: { message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
   const { id, details, rating, deep } = message;
@@ -143,22 +69,37 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
   const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
   const unverified = details?.unverified ?? [];
   const finished = message.status === "done";
-  const sourceCount = details?.counts.length ?? 0;
+  const isWorking = !finished && !message.text;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const workHeight = useRef(0);
+  // The first words take the place of the steps. The box keeps its height until the next question, which moves the page
+  // anyway, so an answer shorter than its steps does not pull the conversation down.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    if (isWorking) workHeight.current = box.offsetHeight;
+    box.style.minHeight = isWorking || !isLast ? "" : `${workHeight.current}px`;
+  }, [isWorking, isLast, message.steps]);
   const answer = (
-    <div className="group/message relative flex flex-col gap-2">
-      {deep && finished && (
+    <div ref={boxRef} className="group/message relative flex flex-col gap-2">
+      {deep && (
         <span className="inline-flex items-center gap-1.5 text-[12.5px] leading-[18px] font-medium text-brand-foreground">
           <Layers size={13} aria-hidden="true" />
-          {["Głęboka analiza", details?.period, sourceCount > 0 && plPlural(sourceCount, "źródło", "źródła", "źródeł")].filter(Boolean).join(" · ")}
+          {["Mocniejszy model", details?.period].filter(Boolean).join(" · ")}
         </span>
       )}
-      <div className="flex flex-col gap-[18px]">
-        {answerParagraphs(text, details?.citations ?? {}).map((parts, i) => (
-          <p key={i} className="m-0 break-words whitespace-pre-line">
-            {parts.map((part, j) => (typeof part === "string" ? part : <Citation key={j} {...part} />))}
-          </p>
-        ))}
+      <div className="relative flex flex-col gap-2">
+        {!finished && <LiveSteps message={message} />}
+        {!isWorking && (
+          // After the steps have faded out
+          <div className={cn("flex min-w-0 flex-col gap-2", message.steps && "animate-[assistant-appear_.2s_ease-out_.15s_both] motion-reduce:animate-none")}>
+            <AnswerSteps message={message} clock={clock} />
+            <AnswerBody text={text} citations={details?.citations ?? {}} open={!finished} />
+          </div>
+        )}
       </div>
+      {/* The place of the buttons that come with the end */}
+      {!finished && !isWorking && <div aria-hidden="true" className="h-7" />}
       {finished && (
         <>
           {unverified.length > 0 && (
@@ -172,7 +113,6 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
               {details.link.label}
             </Link>
           )}
-          <UsedSources message={message} clock={clock} />
           <div className={cn(ACTIONS, "-ml-1.5", isLast && !picked ? "opacity-100" : "absolute top-full left-0 mt-0.5")}>
             <CopyAction text={plainAnswer(text)} say={chat.say} />
             <IconAction label="Dobra odpowiedź" aria-pressed={rating === "up"} onClick={() => void chat.rate(id, rating === "up" ? null : "up")}>

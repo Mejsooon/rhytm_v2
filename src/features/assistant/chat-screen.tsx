@@ -17,6 +17,7 @@ import { ASSISTANT_LIMITS } from "./limits";
 import type { ChatData } from "./load-chat";
 import type { Conversation } from "./load-conversations";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
+import { currentText } from "./step-lines";
 import { useAssistantChat, type AssistantChat } from "./use-assistant-chat";
 
 const ReceiveContext = createContext<((conversation: Conversation) => void) | null>(null);
@@ -83,10 +84,14 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
   const limited = chat.usage.question >= ASSISTANT_LIMITS[access.plan].question && !chat.running;
   const title = conversation?.title ?? chat.entries.find((e) => e.id === openId)?.title ?? (openId ? "Rozmowa" : "Nowa rozmowa");
 
+  // What is going on, for screen readers: once for every line, and nothing more when the text begins
+  const working = conversation?.messages.at(-1);
+  const step = working?.status === "pending" ? currentText(working.steps) : "";
+
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-white">
       <span role="status" className="sr-only">
-        {chat.announcement}
+        {chat.announcement || step}
       </span>
       <ModuleHeader
         title="Rozmowy"
@@ -136,7 +141,6 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                   clock={clock}
                   consented={consented}
                   canAsk={!chat.running && !limited}
-                  allowedSources={access.sources}
                   onEdit={(id) => {
                     chat.edit(id);
                     focusField();

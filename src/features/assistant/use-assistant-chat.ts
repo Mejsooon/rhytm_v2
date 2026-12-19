@@ -12,12 +12,14 @@ import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, 
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
 import { titleOf } from "./store-question";
+import { addStep, endSteps, type LiveStep } from "./step-lines";
 import type { AnswerEvent } from "./write-answer";
 
-// failure: known only to the tab that asked; after a reload an error has no details
-export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean } };
+// failure: known only to the tab that asked; after a reload an error has no details. steps: of the answer that is being
+// made, also only in that tab; the finished one has them in its details.
+export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean }; steps?: LiveStep[] };
 export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[]; changes: ChangeView[] };
-// editing: the question that this text will replace; deep: only for the next question
+// editing: the question that this text will replace; deep: the stronger model, only for the next question
 export type Draft = { text: string; editing: string | null; deep: boolean };
 // null ids: the server has not confirmed the question yet
 export type RunningAnswer = { conversationId: string | null; messageId: string | null; deep: boolean };
@@ -60,12 +62,12 @@ const OFFLINE = "Brak połączenia. Sprawdź internet i spróbuj ponownie.";
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const DELETE_ERROR = "Nie udało się usunąć. Spróbuj ponownie.";
 const MISSING = "Tej rozmowy już nie ma.";
-const DEEP_LIMIT = "Limit głębokich analiz na ten miesiąc jest wykorzystany.";
+const DEEP_LIMIT = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane.";
 const REFUSED: Record<string, string> = {
   busy: "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę.",
   limit: "Limit pytań na ten miesiąc jest wykorzystany.",
   consent: "Najpierw wybierz, co asystent może czytać.",
-  deep: "Głęboka analiza jest w planie Ultra.",
+  deep: "Mocniejszy model jest w planach Pro i Ultra.",
   stale: "Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.",
   changed: "Ta wiadomość ma już kartę zmiany, więc nie da się jej powtórzyć. Napisz nową.",
   missing: MISSING,
@@ -144,7 +146,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
   const viewKey = () => state.openId ?? NEW;
   const draftOf = (key: string) => state.drafts[key] ?? NO_DRAFT;
   const setDraft = (key: string, draft: Draft) => set({ drafts: { ...state.drafts, [key]: draft } });
-  const canGoDeep = () => state.plan === "ultra" && state.usage.deep < ASSISTANT_LIMITS.ultra.deep;
+  const canGoDeep = () => state.usage.deep < ASSISTANT_LIMITS[state.plan].deep;
   const isOnScreen = (id: string) => visible && state.openId === id;
   const isRunning = (messageId: string | null) => state.running !== null && state.running.messageId === messageId;
 
@@ -299,7 +301,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     if (run?.messageId === messageId) run.stopped = true;
     run = null;
     set({ running: null });
-    patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: null }));
+    patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: null, steps: undefined }));
     const result = await stopAnswer(messageId).catch(() => null);
     if (result?.ok) return;
     // Finished a moment earlier, or not stopped at all
@@ -312,7 +314,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       const { [current.key]: conversation, ...others } = state.conversations;
       // Deleted while the question was on its way
       if (!conversation) return;
-      const messages = [...conversation.messages.slice(0, -2), { ...conversation.messages.at(-2)!, id: userMessageId }, { ...conversation.messages.at(-1)!, id: messageId }];
+      const messages = [...conversation.messages.slice(0, -2), { ...conversation.messages.at(-2)!, id: userMessageId }, { ...conversation.messages.at(-1)!, id: messageId, ...(event.deep === false && { deep: false }) }];
       if ((question.from === "again" || question.from === "retry") && conversation.messages.at(-2)!.id !== userMessageId) current.outdated = true;
       const drafts = without(state.drafts, current.key);
       const isFirst = current.key === NEW;
@@ -361,11 +363,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         const { kind } = current;
         set({ usage: { ...state.usage, [kind]: Math.max(0, state.usage[kind] - 1) } });
       }
-      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: null, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
-    } else if (!current.stopped && event.t !== "step") {
+      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: null, steps: undefined, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
+    } else if (!current.stopped) {
       patchMessage(key, messageId, (m) => {
+        if (event.t === "step") return { ...m, steps: addStep(m.steps ?? [], event) };
         if (event.t === "replace") return { ...m, text: event.text };
-        if (event.t === "delta") return { ...m, text: m.text + event.text };
+        if (event.t === "delta") return { ...m, text: m.text + event.text, steps: endSteps(m.steps ?? []) };
         const details = m.details ?? NO_DETAILS;
         return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source: event.source, text: event.text } } } };
       });
@@ -686,8 +689,8 @@ export function useAssistantChat({ conversations, usage, plan = "free", allowed 
     conversation: (state.conversations[key] ?? null) as ChatConversation | null,
     loadFailed: key in state.failedLoads,
     draft,
-    // The next question will be a deep analysis: the toggle is on and there is one left
-    deep: draft.deep && plan === "ultra" && state.usage.deep < ASSISTANT_LIMITS.ultra.deep,
+    // The stronger model will answer the next question: the toggle is on and there is one left
+    deep: draft.deep && state.usage.deep < ASSISTANT_LIMITS[plan].deep,
   };
 }
 export type AssistantChat = ReturnType<typeof useAssistantChat>;

@@ -7,10 +7,9 @@ import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ACTIONS, AnswerMessage, Bubble, CopyAction, IconAction } from "./answer-message";
-import { dayTitle, localDate, readingText } from "./chat-texts";
+import { dayTitle, localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
-import type { SourceKey } from "./sources";
 import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
 
 // Closer to the bottom than this counts as being there
@@ -18,12 +17,11 @@ const BOTTOM_PX = 40;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus.
 export function ChatMessages({
-  conversation: { messages, sources, changes },
+  conversation: { messages, changes },
   chat,
   clock,
   consented,
   canAsk,
-  allowedSources,
   onEdit,
   focusField,
 }: {
@@ -32,8 +30,6 @@ export function ChatMessages({
   clock: ChatClock;
   consented: boolean;
   canAsk: boolean;
-  // What the assistant may read now
-  allowedSources: SourceKey[];
   onEdit: (messageId: string) => void;
   focusField: () => void;
 }) {
@@ -112,7 +108,7 @@ export function ChatMessages({
                       </Button>
                     )}
                   </div>
-                ) : message.text ? (
+                ) : (
                   <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
                       consented && canAsk
                         ? () => {
@@ -122,13 +118,6 @@ export function ChatMessages({
                         : null
                     }
                   />
-                ) : (
-                  <span
-                    role="status"
-                    className="animate-[assistant-reading_1.6s_linear_infinite] self-start bg-[linear-gradient(90deg,#a1a1aa_0%,#a1a1aa_40%,#18181b_50%,#a1a1aa_60%,#a1a1aa_100%)] bg-[length:200%_100%] bg-clip-text text-transparent motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted-foreground"
-                  >
-                    {readingText(sources.filter((key) => allowedSources.includes(key)), message.deep, allowedSources.length > 0)}
-                  </span>
                 )}
               </div>
             );

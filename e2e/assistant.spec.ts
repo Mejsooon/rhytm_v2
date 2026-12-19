@@ -128,12 +128,24 @@ test.describe("assistant: Rozmowy", () => {
     await page.goto("/rozmowy");
     // Without a model the words choose the calendar; the mock reads the other source with the real tool
     const question = "Co mam jutro w planie? [doczytaj sleep]";
+    // The mock works for less than a second, so every line that the screen showed is written down
+    await page.evaluate(() => {
+      const shown: string[] = [];
+      Object.assign(window, { shownSteps: shown });
+      new MutationObserver(() => {
+        for (const li of document.querySelectorAll('ul[aria-label="Co robi asystent"]:not([aria-hidden]) li')) if (!shown.includes(li.textContent!)) shown.push(li.textContent!);
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
     await ask(page, question);
     const chat = page.getByRole("region", { name: question });
     await expect(chat.getByText(/Doczytane:/)).toBeVisible({ timeout: 15_000 });
     await expect(chat.getByRole("button", { name: /^Kalendarz/ })).toBeVisible();
     await expect(chat.getByRole("button", { name: "Sen", exact: true })).toBeVisible();
-    await expect(chat.getByRole("button", { name: "Użyto 2 źródeł danych" })).toBeVisible({ timeout: 15_000 });
+    // Seen while it worked, folded into one row with the sources when the text came
+    const row = chat.getByRole("button", { name: /^Sprawdzono 2 rzeczy · \d+ s$/ });
+    await expect(row).toHaveAttribute("aria-expanded", "false", { timeout: 15_000 });
+    await expect(chat.getByRole("list", { name: "Co robi asystent" })).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { shownSteps: string[] }).shownSteps)).toEqual(expect.arrayContaining(["Sprawdzam Twój kalendarz", "Sprawdzam Twój sen"]));
 
     const answer = (await admin.from("assistant_messages").select("sources, details").eq("user_id", userId).eq("role", "assistant").single()).data!;
     expect([...answer.sources].sort()).toEqual(["calendar", "sleep"]);
@@ -142,6 +154,11 @@ test.describe("assistant: Rozmowy", () => {
 
     await page.reload();
     await expect(chat.getByRole("button", { name: "Sen", exact: true })).toBeVisible();
+    await row.click();
+    const done = chat.getByRole("list", { name: "Co było sprawdzane" });
+    await expect(done.getByText("Sprawdzam Twój sen")).toBeVisible();
+    await expect(done.getByRole("listitem")).toHaveCount(5);
+    await expect(chat.getByText("Użyto 2 źródeł danych")).toBeVisible();
   });
 
   test("a module switched off in the settings is not read any more, also in an old conversation", async ({ page }, info) => {
