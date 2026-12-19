@@ -20,9 +20,9 @@ export type ChangeModule = "calendar" | "sport" | "habits" | "projects";
 
 // What the assistant may be allowed to change
 export const CHANGES: Record<ChangeModule, string> = {
-  calendar: "Przesuwa, dodaje i skraca bloki",
+  calendar: "Przesuwa, dodaje, skraca i potwierdza bloki",
   sport: "Przesuwa i planuje biegi oraz treningi",
-  habits: "Odhacza, zmienia częstotliwość, wstrzymuje nawyk",
+  habits: "Odhacza, zapisuje sen, zmienia częstotliwość, wstrzymuje nawyk",
   projects: "Dodaje zadania, zmienia ich stan i terminy",
 };
 

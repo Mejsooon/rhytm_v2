@@ -146,7 +146,15 @@ describe("loadContext", () => {
   });
 
   it("works without any source", async () => {
-    expect(await load([])).toEqual({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.", contexts: [], links: [] });
+    expect(await load([])).toMatchObject({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.", contexts: [], links: [] });
+  });
+
+  it("looks for what is missing only in the included sources, also when a read brought more", async () => {
+    const given = async (...sources: SourceKey[]) => Object.entries((await load(sources)).gapInput).filter(([key, value]) => key !== "clock" && value !== null).map(([key]) => key);
+    expect(await given("projects")).toEqual(["projects"]);
+    expect(await given("sleep")).toEqual(["sleepLogs"]);
+    expect(await given("habits", "calendar")).toEqual(["calendar", "habits"]);
+    expect(await given("money")).toEqual([]);
   });
 
   it("a failed loader throws an error with the name of the source", async () => {

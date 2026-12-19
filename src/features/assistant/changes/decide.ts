@@ -6,6 +6,7 @@ import { blocksCountLabel } from "@/features/today/model";
 import { time } from "../context/facts";
 import { ASSISTANT_SETTINGS_HREF } from "../settings-href";
 import type { ChangeModule, SourceKey } from "../sources";
+import type { FillCard } from "./fill";
 import { KIND_INFO, MAX_OPERATIONS, operationsSchema, type Kind, type Operation, type ResolvedOp } from "./operations";
 import {
   changeBlock,
@@ -41,7 +42,7 @@ export type ChangeCard = { type: "change"; modules: ChangeModule[]; title: strin
 // text: the sentence after picking this option; card: of the change it makes, null = everything stays as it is
 type CardOption = { label: string; note: string | null; text: string; card: ChangeCard | null };
 export type ChoiceCard = { type: "choice"; modules: ChangeModule[]; title: string; options: CardOption[] };
-export type Card = ChangeCard | ChoiceCard;
+export type Card = ChangeCard | ChoiceCard | FillCard;
 
 // requested: the person asked for it. When false, the text of the model stays, and `text` goes under it.
 // text never says that something is done: the change is carried out later and can fail.

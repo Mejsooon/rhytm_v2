@@ -16,18 +16,20 @@ import { COMMANDS } from "./commands";
 import { QUESTIONS } from "./questions";
 import { isMock, renderReport, runAll } from "./run";
 import { runPicks } from "./run-picks";
+import { runGaps } from "./run-gaps";
 import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-commands";
 
 // Calls the real model and costs money: ASSISTANT_EVAL=1 and a gateway key (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) are
 // needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_MODEL="anthropic/claude-sonnet-5.5" tries another
 // model, ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
 // ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
-// only picks the sources of questions, without any answer.
+// only picks the sources of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
+// not bring the card to fill in what is missing.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
 
-describe.skipIf(!["1", "commands", "picks"].includes(MODE ?? ""))("assistant quality test", () => {
+describe.skipIf(!["1", "commands", "picks", "gaps"].includes(MODE ?? ""))("assistant quality test", () => {
   beforeAll(() => {
     if (!isMock() && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
       throw new Error("Brak klucza: ustaw AI_GATEWAY_API_KEY (albo VERCEL_OIDC_TOKEN), a do sprawdzenia samego narzędzia ASSISTANT_MOCK=1.");
@@ -51,6 +53,14 @@ describe.skipIf(!["1", "commands", "picks"].includes(MODE ?? ""))("assistant qua
     writeFileSync("test-results/asystent-test-30-polecen.md", renderCommands(results));
     writeFileSync(`test-results/asystent-polecenia-${Date.now()}.txt`, `${JSON.stringify(countVerdicts(results))}\n${renderRaw(results)}\n`);
     expect(results.length).toBeGreaterThan(0);
+  });
+
+  it.skipIf(MODE !== "gaps")("offers to fill in what is missing only where it matters", { timeout: 120_000 }, async () => {
+    const { report, good } = await runGaps();
+    mkdirSync("test-results", { recursive: true });
+    writeFileSync("test-results/asystent-braki-pytania.md", report);
+    console.log(report);
+    expect(good).toBeGreaterThan(0);
   });
 
   it.skipIf(MODE !== "picks")("picks the sources of the questions", { timeout: 120_000 }, async () => {

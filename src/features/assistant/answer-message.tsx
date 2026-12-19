@@ -166,7 +166,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
               {`${unverified.length === 1 ? "Tej liczby" : "Tych liczb"} nie ma w Twoich danych: ${unverified.join(", ")}.`}
             </p>
           )}
-          {change && <ChangeCard change={change} above={text} chat={chat} />}
+          {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} />}
           {details?.link && (
             <Link href={details.link.href} className={CARD_LINK}>
               {details.link.label}
@@ -201,7 +201,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
       </div>
       <div className="flex flex-col gap-2">
         <p className="m-0 break-words">{picked.text}</p>
-        {made && <ChangeCard change={made} above={picked.text} chat={chat} />}
+        {made && <ChangeCard change={made} above={picked.text} chat={chat} clock={clock} />}
       </div>
     </>
   );

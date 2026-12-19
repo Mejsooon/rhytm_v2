@@ -28,6 +28,7 @@ describe("createAnswerParser", () => {
       K12: { source: "Kalendarz", text: "Wolne jutro" },
     },
     suggestions: ["Pokaż najkrótszą noc", "Co z jutrem?"],
+    gaps: [],
   };
 
   it("turns known ids into markers and collects citations and suggestions", () => {
@@ -48,7 +49,16 @@ describe("createAnswerParser", () => {
     expect(parser.push("*tak**\n>")).toBe(" tak");
     expect(parser.push("> Co dal")).toBe("");
     expect(parser.push("ej?")).toBe("");
-    expect(parser.end()).toEqual({ text: "Masz 17 z 21 [[K3]] tak", citations: { K3: expected.citations.K3 }, suggestions: ["Co dalej?"] });
+    expect(parser.end()).toEqual({ text: "Masz 17 z 21 [[K3]] tak", citations: { K3: expected.citations.K3 }, suggestions: ["Co dalej?"], gaps: [] });
+  });
+
+  it("a cited gap is collected in the order of the text and leaves no marker, also split or next to a fact", () => {
+    const text = "Kilka zadań nie ma terminu. [U2] Dwie noce są bez wpisu [K3, U1]. I znowu [u2], a tu nic [U7].";
+    for (let i = 0; i <= text.length; i++) {
+      const parser = createAnswerParser(contexts, links, [{ id: "U1", text: "a" }, { id: "U2", text: "b" }]);
+      const shown = parser.push(text.slice(0, i)) + parser.push(text.slice(i));
+      expect({ shown, ...parser.end() }).toMatchObject({ gaps: ["U2", "U1"], shown: "Kilka zadań nie ma terminu. Dwie noce są bez wpisu [[K3]]. I znowu, a tu nic.", citations: { K3: expected.citations.K3 } });
+    }
   });
 
   it("removes unknown ids without a gap", () => {

@@ -24,7 +24,9 @@ function changeLine({ card, state, chosen }: ChangeView, day: string): string {
   const what =
     card.type === "choice"
       ? `${card.title} ${chosen === null ? card.options.map((o) => o.label).join(" / ") : `Wybrane: ${card.options[chosen]?.label}`}`
-      : `${state === "applied" ? card.title : card.openTitle} ${card.rows.map(([name, before, after]) => `${name}${before && ` z: ${before}`}${after && ` na: ${after}`}`).join(", ")}`;
+      : card.type === "fill"
+        ? `${card.title}: ${card.rows.map((r) => `${r.label} (${r.detail})`).join(", ")}`
+        : `${state === "applied" ? card.title : card.openTitle} ${card.rows.map(([name, before, after]) => `${name}${before && ` z: ${before}`}${after && ` na: ${after}`}`).join(", ")}`;
   return `(Karta w aplikacji z dnia ${day}: ${what}; ${STATE_TEXT[state]})`;
 }
 

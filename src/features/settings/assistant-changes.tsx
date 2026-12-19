@@ -24,7 +24,7 @@ type Clock = Pick<ChatClock, "timezone" | "today" | "clock">;
 // "Jutro" on an older card is another day than tomorrow
 function titleOf(change: ChangeView, { timezone, today }: Clock): string {
   const { card, createdAt } = change;
-  if (card.type === "choice") return card.title;
+  if (card.type !== "change") return card.title;
   const made = localDate(createdAt, timezone);
   const days = ["wczoraj", "dziś", "jutro"];
   const dated = (text: string) => (made === today ? text : text.replace(/^(wczoraj|dziś|jutro)(?=\s|$)/, (word) => shortDay(addDays(made, days.indexOf(word) - 1))));

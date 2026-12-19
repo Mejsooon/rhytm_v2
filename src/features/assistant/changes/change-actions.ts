@@ -6,8 +6,9 @@ import { z } from "zod";
 import { idSchema } from "@/features/calendar/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadAccess, type Access } from "../access";
-import { advance, isUndoable, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
-import { refusal, runApply, runChoice, runUndo, settle, type Outcome } from "./execute";
+import { advance, fillOf, isUndoable, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
+import type { FilledRow } from "./fill";
+import { refusal, runApply, runChoice, runFill, runUndo, settle, type Outcome } from "./execute";
 
 // change: the card as it is now, so that the screen need not reload it; null = there is no such change.
 // conflict: what was changed later; undoChange with force undoes it anyway. made: of chooseChange, the change it made.
@@ -53,6 +54,7 @@ async function withRow(id: string, from: ChangeState[], done: ChangeState, run: 
 
 async function apply({ supabase, userId, access, row }: Ready): Promise<ChangeResult> {
   if (row.kind === "choice") return refused("Wybierz jedną z odpowiedzi.", row);
+  if (fillOf(row)) return refused("Najpierw wybierz, co zapisać.", row);
   const message = await refusal(supabase, userId, access, row.ops as StoredOp[]);
   if (message) return refused(message, row);
   return toResult(await runApply(supabase, userId, row, access.sources));
@@ -61,6 +63,16 @@ async function apply({ supabase, userId, access, row }: Ready): Promise<ChangeRe
 // "Zastosuj", also after "Nie teraz"
 export async function applyChange(id: string): Promise<ChangeResult> {
   return withRow(id, ["open", "declined"], "applied", apply);
+}
+
+// "Zapisz (N)" of the card "Uzupełnij". values: [{ row, value }], only the rows that the person filled in
+export async function applyFill(id: string, values: FilledRow[]): Promise<ChangeResult> {
+  return withRow(id, ["open", "declined", "failed"], "applied", async ({ supabase, userId, access, row }) => {
+    const form = fillOf(row);
+    if (!form) return refused("Ta karta wygląda już inaczej.", row);
+    const message = await refusal(supabase, userId, access, form.ops);
+    return message ? refused(message, row) : toResult(await runFill(supabase, userId, row, values, access.sources));
+  });
 }
 
 // "Przywróć zmianę"

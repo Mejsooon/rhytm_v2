@@ -96,9 +96,9 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
     previous: item.history ? { question: item.history.findLast((m) => m.role === "user")?.text ?? null, sources: item.sources, hasCard: false } : null,
     askModel: chooseSources,
   });
-  const { header, contexts, links, list } = buildContext(sources, deep, item.variant);
-  const prompt = buildMessages({ header, contexts, links, history, question: item.question, deep, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules: ALL, deep, lines: list && list.lines }) });
-  const parser = createAnswerParser(contexts, links);
+  const { header, contexts, links, gaps, list } = buildContext(sources, deep, item.variant);
+  const prompt = buildMessages({ header, contexts, links, gaps, history, question: item.question, deep, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules: ALL, deep, lines: list && list.lines }) });
+  const parser = createAnswerParser(contexts, links, gaps);
   const override = process.env.ASSISTANT_EVAL_MODEL;
   const input = { ...prompt, deep, canChange: list !== null };
   const started = Date.now();
@@ -120,7 +120,7 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
   const own = parser.end();
   const decision = operations && list && decide({ ...list, operations, question: item.question, lastCard: [], sources, changeModules: ALL });
   const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false, TODAY), { canChange: list !== null, canUndo: false }) };
-  const facts = [...contexts.flatMap((c) => c.facts), ...links];
+  const facts = [...contexts.flatMap((c) => c.facts), ...links, ...gaps];
   const unverified = unverifiedNumbers(parsed.text, facts, [header, item.question, ...history.filter((m) => m.role === "user").map((m) => m.text), ...changeTexts(list?.lines ?? [], decision)]);
   const cited = Object.entries(parsed.citations).map(([id, c]) => ({ id, ...c }));
   return {

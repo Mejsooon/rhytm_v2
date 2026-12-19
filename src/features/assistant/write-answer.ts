@@ -10,7 +10,8 @@ import { createAnswerParser } from "./answer-parser";
 import { changeTexts, composeAnswer, readRequest } from "./answer-text";
 import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } from "./changes/change-store";
 import { decide, type Decision } from "./changes/decide";
-import { runDecision, type Outcome } from "./changes/execute";
+import { runDecision, storeFill, type Outcome } from "./changes/execute";
+import { buildGaps, gapOfAnswer, wishedGap, type Gap } from "./changes/gaps";
 import { loadTargets, type TargetList } from "./changes/targets";
 import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
@@ -151,6 +152,8 @@ export async function writeAnswer(input: Input): Promise<void> {
   let message: Message | null = null;
   // Set together, for what happens after the answer is saved
   let change: { id: string; decision: Decision; details: AnswerDetails; list: TargetList; sources: SourceKey[] } | null = null;
+  // The card "Uzupełnij", when there is no change; details: without the card
+  let fill: { id: string; gap: Gap; details: AnswerDetails } | null = null;
 
   try {
     const now = new Date(startedAt);
@@ -164,7 +167,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       const [context, list] = await Promise.all([readContext(sources), canChange ? loadTargets(supabase, userId, { sources, changeModules: input.changeModules, now }) : null]);
       return { ...context, list, canChange };
     });
-    const [stored, changes, picked, { header, contexts, links, list, canChange }, profile, cardKeys] = await Promise.all([
+    const [stored, changes, picked, { header, contexts, links, gapInput, list, canChange }, profile, cardKeys] = await Promise.all([
       loadingHistory,
       loadConversationChanges(supabase, userId, conversation.id),
       picking,
@@ -185,10 +188,12 @@ export async function writeAnswer(input: Input): Promise<void> {
       (row, i, all) => row.role !== "assistant" || (sources.length === 0 && i === all.length - 1) || row.sources.every((s) => (readable as string[]).includes(s)),
     );
     const history = historyForModel(rows, allowed);
+    const gaps = buildGaps({ ...gapInput, question: question.text });
     const { instructions, messages } = buildMessages({
       header,
       contexts,
       links,
+      gaps,
       history,
       question: question.text,
       deep,
@@ -204,12 +209,18 @@ export async function writeAnswer(input: Input): Promise<void> {
     if (!hasConsent(access) || used.some((s) => !access.sources.includes(s))) throw new Error("Assistant consent changed");
 
     code = "provider";
-    const parser = createAnswerParser(contexts, links);
+    const parser = createAnswerParser(contexts, links, gaps);
     const citable = new Map([
       ...contexts.flatMap((c) => c.facts.map((f) => [f.id, { source: SOURCES[c.source].short as string, text: f.text }] as const)),
       ...links.map((f) => [f.id, { source: "Zestawienie", text: f.text }] as const),
     ]);
     const request = readRequest(question.text, lastCard.length > 0, profile.today);
+    // "Nie teraz" holds for this conversation, until the person asks for it
+    const declined = changes.flatMap(({ card, state }) => (card.type === "fill" && state === "declined" ? [card.gap] : []));
+    const mayFill = ({ module }: Gap) => access.changeModules.includes(module);
+    const wished = request.isUndo ? null : wishedGap(question.text, gaps);
+    // Then code writes the sentence, as over every card that was asked for
+    const isHeld = request.isHeld || (wished !== null && mayFill(wished));
     let sent = "";
     const show = (text: string) => {
       if (!text) return;
@@ -227,7 +238,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       if (part.type === "text") {
         hasOutput = true;
         const added = parser.push(part.text);
-        if (!request.isHeld) show(added);
+        if (!isHeld) show(added);
       } else if (part.type === "change") operations = part.operations;
       else {
         usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
@@ -236,31 +247,39 @@ export async function writeAnswer(input: Input): Promise<void> {
       }
     }
 
-    const { text: own, citations, suggestions } = parser.end();
+    const { text: own, citations, suggestions, gaps: cited } = parser.end();
     const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources, changeModules: access.changeModules });
     // The last change that came about; "cofnij to" without a name is about it
     const canUndo = changes.findLast((c) => c.appliedAt !== null)?.canUndo ?? false;
-    const text = composeAnswer(own, decision, request, { canChange, canUndo });
+    const isFree = !request.isUndo && (!decision || (decision.outcome === "refusal" && wished !== null));
+    const gap = isFree ? gapOfAnswer(gaps, { cited, wished, declined }) : null;
+    const isFillable = gap !== null && mayFill(gap);
+    const text = isFillable && (wished || request.isWish) ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo });
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {
       // With a card the held back text waits for the result
-      if (!decision || !request.isHeld) show(text.slice(sent.length));
+      if (!decision || !isHeld || isFillable) show(text.slice(sent.length));
       const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
       const details: AnswerDetails = {
         citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
         counts: contexts.map((c) => [c.source, c.count]),
         suggestions: decision ? [] : suggestions,
-        unverified: unverifiedNumbers(text, [...contexts.flatMap((c) => c.facts), ...links], [header, question.text, ...userTexts, ...changeTexts(list?.lines ?? [], decision)]),
+        unverified: unverifiedNumbers(text, [...contexts.flatMap((c) => c.facts), ...links, ...gaps], [header, question.text, ...userTexts, ...changeTexts(list?.lines ?? [], decision)]),
       };
       if (deep) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
       if (decision && decision.outcome !== "refusal") {
         change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources };
         details.change = { id: change.id, card: decision.card };
+      } else if (isFillable) {
+        fill = { id: crypto.randomUUID(), gap, details: { ...details } };
+        details.change = { id: fill.id, card: gap.form.card };
       } else if (request.isUndo) {
         if (!canUndo) details.link = SETTINGS;
       } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
       else if (!decision && !list && !deep && request.isWish && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
+      // Once in a conversation
+      else if (gap && !stored.some((row) => (row.details as Partial<AnswerDetails> | null)?.link)) details.link = SETTINGS;
       else if (unavailable.some((x) => x.isOffered) && /wyłączon/i.test(text)) details.link = SETTINGS;
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: used, details });
     }
@@ -298,6 +317,15 @@ export async function writeAnswer(input: Input): Promise<void> {
     if (outcome) view = toView(outcome.row);
     if (!outcome) message = await correctAnswer(input, message, CARD_ERROR, details);
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
+  }
+  if (message && fill) {
+    try {
+      view = toView(await storeFill(supabase, userId, fill.gap.form, { id: fill.id, conversationId: conversation.id, messageId }));
+    } catch {
+      // The answer is right also without its card
+      console.error("Assistant: card not stored");
+      message = await correctAnswer(input, message, message.text, fill.details);
+    }
   }
   if (message) await touch(supabase, userId, conversation.id);
   // Before the last event: the user may ask again at once

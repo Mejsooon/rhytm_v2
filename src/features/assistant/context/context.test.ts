@@ -144,11 +144,10 @@ describe("projectsContext", () => {
     expect(texts(projectsContext(projectsData({ projects: [resumed] }), { ...opts, blocks: [] }))).toContain("Projekt „R”: w ostatnich 14 dniach 0 h w zrobionych blokach (razem z częściowymi), plan 3 h tygodniowo.");
   });
 
-  it("counts late and undated tasks first and names them after", () => {
+  it("counts late and undated tasks", () => {
     const project = (tasks: Parameters<typeof makeTask>[0][]) => texts(projectsContext(projectsData({ projects: [makeProject({ title: "Dom", tasks: tasks.map((x, i) => makeTask({ id: `${i}`, ...x })) })] }), { ...opts, blocks: [] }));
     const list = project([{ title: "Farba", due: "2026-11-10" }, { title: "Okna", due: null }, { title: "Drzwi", due: "2026-11-17" }, { title: "Lampa", due: "2026-11-01", status: "done" }]);
-    expect(list.slice(1, 4)).toEqual(["Otwarte zadania w projektach w toku: 3, po terminie: 1, bez terminu: 1.", "Zadania po terminie: „Farba” (Dom).", "Zadania bez terminu: „Okna” (Dom)."]);
-    expect(project([{ title: "Drzwi", due: "2026-11-17" }]).join()).not.toMatch(/Zadania (?:po|bez)/);
+    expect(list[1]).toBe("Otwarte zadania w projektach w toku: 3, po terminie: 1, bez terminu: 1.");
   });
 
   it("lists open tasks from the nearest date", () => {

@@ -72,9 +72,9 @@ export async function runCommand(command: Command): Promise<CommandResult> {
     askModel: chooseSources,
   });
   const priceOf = (model: string, [input, output]: [number, number]) => (input * (PRICES[model]?.in ?? 0) + output * (PRICES[model]?.out ?? 0)) / 1_000_000;
-  const { header, contexts, links, list } = buildContext(sources, false, command.variant ?? { plan: true }, changeModules);
-  const prompt = buildMessages({ header, contexts, links, history, question, deep: false, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules, deep: false, lines: list && list.lines }) });
-  const parser = createAnswerParser(contexts, links);
+  const { header, contexts, links, gaps, list } = buildContext(sources, false, command.variant ?? { plan: true }, changeModules);
+  const prompt = buildMessages({ header, contexts, links, gaps, history, question, deep: false, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules, deep: false, lines: list && list.lines }) });
+  const parser = createAnswerParser(contexts, links, gaps);
   const started = Date.now();
   let operations: unknown[] | null = null;
   let tokens: [number, number] = [0, 0];

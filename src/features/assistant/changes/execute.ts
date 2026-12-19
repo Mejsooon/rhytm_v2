@@ -7,8 +7,9 @@ import { clean } from "../context/facts";
 import { loadAccess, type Access } from "../access";
 import type { SourceKey } from "../sources";
 import { isUntouched, slotIn, undoBlock, type Now, type Snapshot } from "./block-undo";
-import { advance, insertRow, isOverLimit, isStale, loadRow, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
+import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
 import type { Decision } from "./decide";
+import { BadValue, readFill, savedCard, type FillForm } from "./fill";
 import { KIND_INFO, type ResolvedOp } from "./operations";
 import { quoted } from "./planned-change";
 import { checkWords, loadEnv, prepare, readBlock, Stop, withClashes, type Env, type Undo } from "./prepare";
@@ -31,7 +32,7 @@ const INTERRUPTED = "Zapis się przerwał.";
 const LATER = "Odśwież za kilka minut.";
 
 // Why no change may be applied now; null = it may. The consent that counts is the one at this moment.
-export async function refusal(supabase: Db, userId: string, access: Access, ops: ResolvedOp[]): Promise<string | null> {
+export async function refusal(supabase: Db, userId: string, access: Access, ops: readonly Pick<ResolvedOp, "kind">[]): Promise<string | null> {
   if (!access.enabled || !ops.every((op) => access.changeModules.includes(KIND_INFO[op.kind].module))) return `Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. ${UNCHANGED}`;
   return (await isOverLimit(supabase, userId)) ? `Dziś jest już ${MAX_APPLIED_PER_DAY} zmian, więcej zrobisz jutro. ${UNCHANGED}` : null;
 }
@@ -52,7 +53,8 @@ async function readPresent(env: Env, ops: ResolvedOp[], undo: Undo): Promise<Pre
   const created = ops.flatMap((op, i) => (isBlockOp(op) ? (undo.items[i].id ?? []) : (undo.items[i].made ?? [])));
   const present: Present = { blocks: {}, items: [] };
   for (const id of new Set([...Object.keys(undo.blocks), ...created])) present.blocks[id] = await readBlock(env, id);
-  for (const [i, op] of ops.entries()) present.items.push(isBlockOp(op) ? null : await readThing(env, op, undo.items[i].id));
+  const once = { ...env, projects: new Map() };
+  present.items = await Promise.all(ops.map((op, i) => (isBlockOp(op) ? null : readThing(once, op, undo.items[i].id))));
   return present;
 }
 
@@ -404,6 +406,50 @@ export async function runUndo(supabase: Db, userId: string, row: ChangeRow, forc
   const saved = await release(env, claimed, { state: "undone" }, `Plan jest już cofnięty, ale karta jeszcze tego nie wie. ${LATER}`);
   return saved.row.state === "undone" ? { ok: true, row: saved.row, message: null } : saved;
 }
+
+// Filling in ----------------------------------------------------------------------------------------------------------
+
+// Saves the chosen values as one change. A row whose thing has changed since the card was made is left out and named.
+// The caller has checked the permission and the daily limit.
+export async function runFill(supabase: Db, userId: string, row: ChangeRow, values: unknown, sources: readonly SourceKey[]): Promise<Outcome> {
+  const form = fillOf(row);
+  if (!form) return { ok: false, row, message: "Ta karta wygląda już inaczej." };
+  if (row.ops.length === 0) return { ok: false, row, message: "Ta karta ma ponad 30 dni." };
+  let next: ChangeRow | null;
+  let left: string[];
+  try {
+    const env = { ...(await loadEnv(supabase, userId)), projects: new Map() };
+    const filled = readFill(form, values, env.clock.today);
+    const reasons = await Promise.all(
+      filled.map(({ op, row: shown }) =>
+        prepare(env, { ...row, card: { ...savedCard(form, [shown]), text: "" }, ops: [op] }, sources).then(
+          () => null,
+          (error: unknown) => {
+            if (error instanceof Stop) return error.message.includes(quoted(op.name)) ? error.message : `${quoted(op.name)}: ${error.message}`;
+            throw error;
+          },
+        ),
+      ),
+    );
+    left = reasons.filter((x) => x !== null);
+    const kept = filled.filter((_, i) => reasons[i] === null);
+    if (kept.length === 0) return { ok: false, row, message: sentences(...left, UNCHANGED) };
+    next = await advance(supabase, userId, row, { card: { ...savedCard(form, kept.map((x) => x.row)), text: "", fill: form }, ops: kept.map((x) => x.op) });
+  } catch (error) {
+    if (error instanceof BadValue) return { ok: false, row, message: sentences(error.message, UNCHANGED) };
+    log("not filled in", error);
+    return { ok: false, row, message: SAVE_ERROR };
+  }
+  if (!next) return { ok: false, row, message: BUSY };
+  const outcome = await runApply(supabase, userId, next, sources);
+  if (!outcome.ok || left.length === 0) return outcome;
+  const named = await advance(supabase, userId, outcome.row, { card: noted(outcome.row, sentences("Bez zmian zostało to, co zmieniło się w międzyczasie.", ...left)) }).catch(() => null);
+  return { ...outcome, row: named ?? outcome.row };
+}
+
+// The card under an answer that names a gap. Nothing is chosen on it yet.
+export const storeFill = (supabase: Db, userId: string, form: FillForm, at: { id: string; conversationId: string; messageId: string }): Promise<ChangeRow> =>
+  insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...savedCard(form, []), text: "", fill: form }, ops: form.ops as StoredOp[], conversation_id: at.conversationId, message_id: at.messageId });
 
 // Choosing ------------------------------------------------------------------------------------------------------------
 

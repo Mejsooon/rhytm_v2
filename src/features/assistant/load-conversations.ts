@@ -22,7 +22,7 @@ const detailsSchema = z.object({
   // Only a deep analysis, for example "18.10–16.11"
   period: z.string().optional(),
   // The card under the answer as it was made; its present state is in assistant_changes
-  change: z.object({ id: z.string(), card: z.looseObject({ type: z.enum(["change", "choice"]) }) as unknown as z.ZodType<Card> }).optional().catch(undefined),
+  change: z.object({ id: z.string(), card: z.looseObject({ type: z.enum(["change", "choice", "fill"]) }) as unknown as z.ZodType<Card> }).optional().catch(undefined),
   // Where a refused change can be allowed, for example Settings
   link: z.object({ href: z.string().startsWith("/"), label: z.string() }).optional().catch(undefined),
 });
@@ -109,7 +109,8 @@ function cardsWithoutRow(messages: Message[], changes: ChangeView[], now: number
   const known = new Set(changes.map((c) => c.id));
   return messages.flatMap(({ id: messageId, details, createdAt }) => {
     const change = details?.change;
-    if (!change || known.has(change.id)) return [];
+    // Without its row nothing can be filled in, and the answer is complete also without the card
+    if (!change || known.has(change.id) || change.card.type === "fill") return [];
     const { id, card } = change;
     const isRecent = now - Date.parse(createdAt) < ABANDONED_AFTER_MS;
     return [{

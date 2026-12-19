@@ -11,6 +11,7 @@ import { loadProjects } from "@/features/projects/load-projects";
 import { loadSport } from "@/features/sport/load-sport";
 import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
 import type { Database } from "@/types/database";
+import type { GapInput } from "../changes/gaps";
 import type { SourceKey } from "../sources";
 import { calendarBlocks, calendarContext, calendarRange, MOVED_DAYS, type MovedBlock } from "./calendar";
 import { periodDays, time, type Fact, type SourceContext } from "./facts";
@@ -111,7 +112,7 @@ export function startContext(supabase: Db, userId: string, certain: SourceKey[],
 // The caller passes only sources from allowedSources. A failed read throws SourceError.
 export const loadContext = (supabase: Db, userId: string, sources: SourceKey[], options: Options) => buildFrom(readers(supabase, userId, options), sources, options);
 
-async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options): Promise<{ header: string; contexts: SourceContext[]; links: Fact[] }> {
+async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options): Promise<{ header: string; contexts: SourceContext[]; links: Fact[]; gapInput: Omit<GapInput, "question"> }> {
   const profile = await reads.profile();
   const { today, nowMin } = profile;
   const has = (source: SourceKey) => sources.includes(source);
@@ -170,5 +171,7 @@ async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options
     header: `Dziś jest ${WEEKDAYS[weekdayOf(today)].toLowerCase()}, ${dayOfMonth} ${MONTHS_GENITIVE[month - 1]} ${year}, godzina ${time(nowMin)}.`,
     contexts: sources.map((source) => build[source]()),
     links,
+    // As above, only the data of the included sources
+    gapInput: { clock: { today, nowMin }, calendar: has("calendar") ? calendar : null, projects: has("projects") ? projects : null, habits: has("habits") ? habits : null, sleepLogs: (has("sleep") && habits?.sleepLogs) || null },
   };
 }
