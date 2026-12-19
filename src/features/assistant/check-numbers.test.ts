@@ -59,6 +59,19 @@ describe("unverifiedNumbers", () => {
     expect(check("To 112%.")).toEqual(["112%"]);
   });
 
+  it("takes general knowledge that says so, but not a number about the person in the same sentence", () => {
+    expect(check("Ogólnie przyjmuje się 1,6–2,2 g białka na kilogram. Zwykle zaleca się 7–9 h snu.")).toEqual([]);
+    expect(check("Ogólnie zaleca się 8 h. Masz 6 h.")).toEqual(["6"]);
+    expect(check("Ogólnie przyjmuje się 8 h, a Ty śpisz 6 h.")).toEqual(["8", "6"]);
+    expect(check("Ogólnie śpisz 5:10 h.")).toEqual(["5:10"]);
+    expect(check("Twoje tempo to 5:10.")).toEqual(["5:10"]);
+  });
+
+  it("does not count the numbers of a list, but reads what is in it and in a table", () => {
+    expect(check("1. Bieg\n2. Sen\n3) Nauka 45 min")).toEqual(["45"]);
+    expect(check("| pn. | 8:00 |\n| wt. | 9:00 |", "8:00")).toEqual(["9:00"]);
+  });
+
   it("returns each number once, at most five", () => {
     expect(check("3, 3, 03, 4, 5, 6, 7, 8")).toEqual(["3", "4", "5", "6", "7"]);
   });
