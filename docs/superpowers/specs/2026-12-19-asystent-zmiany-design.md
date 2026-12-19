@@ -75,7 +75,7 @@ Tabela dochodzi do eksportu danych.
 
 ## Koszt
 
-Nadal jedno zapytanie na pytanie. Lista rzeczy do zmiany to ok. 1–2 tys. tokenów więcej, czyli ok. 0,001 zł. Głęboka analiza nie zmienia niczego.
+Nadal jedno zapytanie na pytanie. Zmierzone polecenie z czterema źródłami to ok. 11,6 tys. tokenów, czyli ok. 0,006 zł. Najgorsze pytanie (wszystkie źródła, pełna lista i historia) to ok. 25 tys. tokenów i ok. 0,02 zł, dwa razy więcej niż zakładał spec etapu 1; pełny limit Pro kosztuje wtedy ok. 6 zł, Ultra ok. 60 zł miesięcznie. Limity sprawdzimy na prawdziwym użyciu przed startem sprzedaży. Głęboka analiza nie zmienia niczego.
 
 **Próg jakości przed ekranem:** 30 polskich poleceń na wymyślonych danych, w tym niejasne i z podstawionymi nazwami. Co najmniej 27 dobrze, **zero** wykonanych zmian nie tej rzeczy, nie na ten termin albo bez prośby. Test kosztuje do 0,50 $ razem z powtórkami. Gdy Haiku nie przejdzie, najpierw poprawiamy instrukcję, potem wracam z wyborem modelu i ceną.
 
