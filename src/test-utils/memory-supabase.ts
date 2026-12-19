@@ -59,6 +59,10 @@ export function memorySupabase(tables: Record<string, Row[]>, { before, defaults
       in: filter((a, b: unknown[]) => b.includes(a)),
       lt: filter((a, b) => compare(a, b) < 0),
       gt: filter((a, b) => compare(a, b) > 0),
+      gte: filter((a, b) => compare(a, b) >= 0),
+      neq: filter((a, b) => a !== b),
+      // Only not(column, "is", null)
+      not: (column: string) => filter((a) => a != null)(column, null as never),
       order: (column: string, o: { ascending: boolean }) => {
         orders.push({ column, ...o });
         return query;

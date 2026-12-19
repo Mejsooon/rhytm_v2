@@ -77,23 +77,41 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask, deep
   }
 
   const { conversation } = ask;
-  // Again: read now and not before the reservation, when another tab could still add a question
+  // Read now and not before the reservation, when another tab could still add a question
   const { data: question, error } =
     ask.kind === "edit"
-      ? await messages().update({ text: ask.text }).eq("id", ask.messageId).eq("conversation_id", conversation.id).eq("user_id", userId).eq("role", "user").select("id, seq, text").maybeSingle()
+      ? await messages().select("id, seq, text").eq("id", ask.messageId).eq("conversation_id", conversation.id).eq("user_id", userId).eq("role", "user").maybeSingle()
       : await messages().select("id, seq, text").eq("conversation_id", conversation.id).eq("user_id", userId).eq("role", "user").order("seq", { ascending: false }).limit(1).maybeSingle();
-  if (error) throw failed("question not saved", error);
+  if (error) throw failed("question not read", error);
   if (!question) return null;
 
-  const { error: deleteError } = await messages().delete().eq("conversation_id", conversation.id).eq("user_id", userId).gt("seq", question.seq);
-  if (deleteError) throw failed("later messages not deleted", deleteError);
+  const setText = (text: string) => messages().update({ text }).eq("id", question.id).eq("user_id", userId).select("id");
+  const undo = async () => {
+    logged("answer not removed", (await messages().delete().eq("id", messageId).eq("user_id", userId)).error);
+    if (ask.kind === "edit") logged("old question not restored", (await setText(question.text)).error);
+  };
+
+  // The old messages go last, when their replacement is already stored
   const { error: insertError } = await messages().insert(answerRow(conversation.id));
   if (insertError) {
-    logged("answer not removed", (await messages().delete().eq("id", messageId).eq("user_id", userId)).error);
+    await undo();
     throw failed("answer not started", insertError);
   }
+  if (ask.kind === "edit") {
+    const { data, error: textError } = await setText(ask.text);
+    if (textError || !data.length) {
+      await undo();
+      if (!textError) return null;
+      throw failed("question not saved", textError);
+    }
+  }
+  const { error: deleteError } = await messages().delete().eq("conversation_id", conversation.id).eq("user_id", userId).gt("seq", question.seq).neq("id", messageId);
+  if (deleteError) {
+    await undo();
+    throw failed("later messages not deleted", deleteError);
+  }
   await touch(supabase, userId, conversation.id);
-  return { conversation, question, messageId };
+  return { conversation, question: ask.kind === "edit" ? { ...question, text: ask.text } : question, messageId };
 }
 
 // Best effort: only the order of the list and the mark of a new answer depend on it

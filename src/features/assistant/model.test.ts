@@ -60,7 +60,7 @@ it("throws on a provider error, also in the middle, and logs nothing", async () 
 
 it("throws when the call is cut off", async () => {
   doStream.mockImplementationOnce(({ abortSignal }: { abortSignal: AbortSignal }) => new Promise((_, reject) => abortSignal.addEventListener("abort", () => reject(abortSignal.reason))));
-  await expect(collect({ ...ask(), abortSignal: AbortSignal.timeout(20) })).rejects.toThrow();
+  await expect(collect({ ...ask(), abortSignal: AbortSignal.timeout(20) })).rejects.toMatchObject({ name: "TimeoutError" });
 });
 
 it("the mock cites the first fact, fails only on its own question and is off in production", async () => {

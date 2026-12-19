@@ -8,10 +8,10 @@ import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
 import { loadContext, SourceError } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES } from "./history";
-import { buildMessages } from "./instructions";
+import { buildMessages, MAX_OUTPUT_TOKENS } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
 import { streamAnswer, type ModelUsage } from "./model";
-import { finishRequest } from "./requests";
+import { finishRequest, refundRequest } from "./requests";
 import { SOURCES, type SourceKey } from "./sources";
 import { touch, type StoredQuestion } from "./store-question";
 
@@ -23,7 +23,8 @@ export type AnswerEvent =
   | { t: "cite"; id: string; source: string; text: string }
   | { t: "delta"; text: string }
   | { t: "done"; message: Message }
-  | { t: "error"; code: "provider" | "source" | "stopped" };
+  // refunded: false = the question counts towards the limit
+  | { t: "error"; code: "provider" | "source" | "stopped"; refunded: boolean };
 
 type Input = StoredQuestion & {
   supabase: Db;
@@ -38,6 +39,8 @@ type Input = StoredQuestion & {
 
 // More than MAX_HISTORY_MESSAGES, because some answers are left out
 const HISTORY_ROWS = 50;
+// Checked by the database
+const MAX_ANSWER_CHARS = 20_000;
 const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
 
 async function loadHistory({ supabase, userId, conversation, question }: Input) {
@@ -55,18 +58,22 @@ async function loadHistory({ supabase, userId, conversation, question }: Input) 
 
 type AnswerValues = { status: "done"; text: string; sources: SourceKey[]; details: Json } | { status: "error"; text: "" };
 
-// null = the answer is no longer pending: the user stopped it or deleted the conversation
+// Whole characters, and no half of a marker at the end
+const cutAnswer = (text: string) => (text.length <= MAX_ANSWER_CHARS ? text : [...text].slice(0, MAX_ANSWER_CHARS).join("").replace(/\[\[?(?:[A-Z]\d*)?\]?$/, ""));
+
+// null = the answer is no longer pending: the user stopped it or deleted the conversation. The result can be "done" also
+// after saving an error, when the answer was stored but the replies were lost.
 async function saveAnswer({ supabase, userId, messageId }: Input, values: AnswerValues): Promise<Message | null> {
   for (let attempt = 1; ; attempt++) {
     const { data, error } = await supabase.from("assistant_messages").update(values).eq("id", messageId).eq("user_id", userId).eq("status", "pending").select(MESSAGE_COLUMNS).maybeSingle();
+    if (data) return toMessage(data);
+    let code = error?.code;
     if (!error) {
-      if (data || attempt === 1) return data && toMessage(data);
-      // An earlier try may have been saved although its reply was lost
       const { data: row, error: readError } = await supabase.from("assistant_messages").select(MESSAGE_COLUMNS).eq("id", messageId).eq("user_id", userId).maybeSingle();
-      if (readError) throw new Error(`Assistant answer not read: ${readError.code}`);
-      return row?.status === values.status ? toMessage(row) : null;
+      if (!readError) return row && [values.status, "done"].includes(row.status) ? toMessage(row) : null;
+      code = readError.code;
     }
-    if (attempt === 3) throw new Error(`Assistant answer not saved: ${error.code}`);
+    if (attempt === 3) throw new Error(`Assistant answer not saved: ${code}`);
     await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
   }
 }
@@ -83,6 +90,7 @@ export async function writeAnswer(input: Input): Promise<void> {
   const { supabase, userId, conversation, question, requestId, deep, allowed, send } = input;
   const startedAt = Date.now();
   let usage: ModelUsage | null = null;
+  let hasOutput = false;
   let code: "provider" | "source" = "source";
   let failure: string | null = null;
   let message: Message | null = null;
@@ -117,10 +125,13 @@ export async function writeAnswer(input: Input): Promise<void> {
     };
     let reason = "none";
     for await (const part of streamAnswer({ instructions, messages, deep })) {
-      if (part.type === "text") show(parser.push(part.text));
-      else {
+      if (part.type === "text") {
+        hasOutput = true;
+        show(parser.push(part.text));
+      } else {
         usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
         reason = part.reason;
+        hasOutput ||= reason !== "error";
       }
     }
 
@@ -140,17 +151,24 @@ export async function writeAnswer(input: Input): Promise<void> {
       // An answer can repeat what earlier answers said, so switching off their sources must drop it too
       const sentRows = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
       const fromHistory = sentRows.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
-      message = await saveAnswer(input, { status: "done", text, sources: [...new Set([...sources, ...fromHistory])], details });
+      message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: [...new Set([...sources, ...fromHistory])], details });
     }
   } catch (error) {
     failure = "error";
+    // The model may have worked, also without a visible word
+    if (code === "provider" && (error as Error | null)?.name === "TimeoutError") hasOutput = true;
     console.error("Assistant answer failed", { code, ...errorInfo(error) });
   }
 
   let stopped = !failure && !message;
   if (failure) {
     try {
-      stopped = (await saveAnswer(input, { status: "error", text: "" })) === null;
+      const saved = await saveAnswer(input, { status: "error", text: "" });
+      stopped = saved === null;
+      if (saved?.status === "done") {
+        message = saved;
+        failure = null;
+      }
     } catch {
       // Stays pending, which reads as an error after a while
       console.error("Assistant: failed answer not marked");
@@ -158,7 +176,13 @@ export async function writeAnswer(input: Input): Promise<void> {
   }
   if (message) await touch(supabase, userId, conversation.id);
   // Before the last event: the user may ask again at once
-  await finishRequest(requestId, userId, failure && !stopped ? "refunded" : "done", usage);
-  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), ...usage, ms: Date.now() - startedAt });
-  send(message ? { t: "done", message } : { t: "error", code: stopped ? "stopped" : code });
+  let refunded = false;
+  if (failure && !stopped) {
+    const kind = deep ? "deep" : "normal";
+    const known = usage ?? { model: null, inputTokens: null, outputTokens: null };
+    const spent = hasOutput ? { ...known, outputTokens: known.outputTokens ?? MAX_OUTPUT_TOKENS[kind] } : null;
+    ({ refunded } = await refundRequest(requestId, userId, deep ? "deep" : "question", spent));
+  } else await finishRequest(requestId, userId, "done", usage);
+  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...usage, ms: Date.now() - startedAt });
+  send(message ? { t: "done", message } : { t: "error", code: stopped ? "stopped" : code, refunded });
 }

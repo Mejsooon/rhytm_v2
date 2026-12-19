@@ -9,3 +9,7 @@ export const ASSISTANT_LIMITS = {
 
 // No answer runs longer: the route has a shorter maxDuration. An older pending answer or reservation was abandoned.
 export const ABANDONED_AFTER_MS = 3 * 60_000;
+
+// Failed answers that the provider still charges for and that are given back, per account in 24 hours. Without this a
+// question that always ends badly could be repeated without end.
+export const MAX_PAID_REFUNDS = { question: 5, deep: 2 };

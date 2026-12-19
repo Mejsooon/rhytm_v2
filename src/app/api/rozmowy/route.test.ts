@@ -12,7 +12,10 @@ vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer 
 vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), loadContext: mocks.loadContext }));
 
 import { SourceError } from "@/features/assistant/context/load-context";
-import { POST } from "./route";
+import { MAX_OUTPUT_TOKENS } from "@/features/assistant/instructions";
+import { ABANDONED_AFTER_MS } from "@/features/assistant/limits";
+import { finishRequest } from "@/features/assistant/requests";
+import { maxDuration, POST } from "./route";
 
 const ME = "00000000-0000-4000-8000-00000000000a";
 const OTHER = "00000000-0000-4000-8000-00000000000b";
@@ -308,7 +311,7 @@ describe("sources", () => {
 });
 
 describe("failures", () => {
-  const failed = (code: string) => ({ t: "error", code });
+  const failed = (code: string, refunded = code !== "stopped") => ({ t: "error", code, refunded });
 
   it("a provider error gives the question back and keeps it", async () => {
     model(["Masz ", new Error("Trzecie w treści błędu")]);
@@ -405,13 +408,32 @@ describe("a failed database write", () => {
     expect(request().status).toBe("refunded");
   });
 
-  it("every step of an edit: the question stays and is given back", async () => {
-    for (const op of ["update", "delete", "insert"]) {
-      before = on("assistant_messages", op, undefined, 1);
-      expect((await call({ kind: "edit", conversationId: TALK, messageId: id(3), text: "Drugie" })).status).toBe(500);
-      expect(shape()[2]).toEqual(["user", "done", "Drugie"]);
-      expect(request().status).toBe("refunded");
-    }
+  it.each(["insert", "update", "delete"])("an edit whose %s fails changes nothing and is given back", async (op) => {
+    const old = shape();
+    before = on("assistant_messages", op, undefined, 1);
+    expect((await call({ kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" })).status).toBe(500);
+    expect(shape()).toEqual(old);
+    expect(request().status).toBe("refunded");
+    await answered({ kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" });
+    expect(shape()).toEqual([["user", "done", "Trzecie"], ["assistant", "done", expect.any(String)]]);
+  });
+
+  it.each(["insert", "delete"])("again whose %s fails changes nothing", async (op) => {
+    const old = shape();
+    before = on("assistant_messages", op, undefined, 1);
+    expect((await call({ kind: "again", conversationId: TALK })).status).toBe(500);
+    expect(shape()).toEqual(old);
+    expect(request().status).toBe("refunded");
+  });
+
+  it("a stored answer whose every reply was lost is still shown as done", async () => {
+    before = on("assistant_messages", "update", (v) => v.status === "done", 3, { lost: "57014" });
+    // The first try took effect, the next ones find nothing pending and their read fails too
+    let reads = 0;
+    const update = before;
+    before = (q) => update(q) ?? (q.table === "assistant_messages" && q.op === "select" && messages().at(-1)!.status === "done" && messages().length === 6 && reads++ < 1 ? "57014" : undefined);
+    expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done", message: { status: "done" } });
+    expect(request().status).toBe("done");
   });
 
   it("the final save: tried again, also when only the reply was lost", async () => {
@@ -425,7 +447,7 @@ describe("a failed database write", () => {
 
   it("the final save for good: an error, given back", async () => {
     before = on("assistant_messages", "update", (v) => v.status === "done");
-    expect((await answered(ASK)).at(-1)).toEqual({ t: "error", code: "provider" });
+    expect((await answered(ASK)).at(-1)).toEqual({ t: "error", code: "provider", refunded: true });
     expect(shape().at(-1)).toEqual(["assistant", "error", ""]);
     expect(request().status).toBe("refunded");
     before = on("assistant_messages", "update");
@@ -445,4 +467,79 @@ describe("a failed database write", () => {
     expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done" });
     expect((await answered({ kind: "new", text: "Trzecie" })).at(-1)).toMatchObject({ t: "done" });
   });
+});
+
+describe("refunds the provider still charges for", () => {
+  const refunds = (n: number, o: Row = {}) =>
+    (tables.assistant_requests = Array.from({ length: n }, (_, i) => ({ id: `r${i}`, user_id: ME, kind: "question", status: "refunded", output_tokens: 9, created_at: ago(3_600_000), ...o })));
+  const tooLong = async (body: object = ASK) => {
+    model(["Połowa"], { reason: "length" });
+    return (await answered(body)).at(-1);
+  };
+  const error = (refunded: boolean) => ({ t: "error", code: "provider", refunded });
+
+  it("the 5th in a day is given back, the 6th counts and still shows as an error", async () => {
+    refunds(4);
+    expect(await tooLong()).toEqual(error(true));
+    expect(request().status).toBe("refunded");
+    expect(await tooLong()).toEqual(error(false));
+    expect(request()).toMatchObject({ status: "done", output_tokens: 20 });
+    expect(shape().at(-1)).toEqual(["assistant", "error", ""]);
+  });
+
+  it("the 2nd deep one is given back, the 3rd counts", async () => {
+    tables.profiles[0].plan = "ultra";
+    refunds(1, { kind: "deep" });
+    expect(await tooLong({ ...ASK, deep: true })).toEqual(error(true));
+    expect(await tooLong({ ...ASK, deep: true })).toEqual(error(false));
+  });
+
+  it("free refunds, other kinds, other people and older days are not counted", async () => {
+    for (const o of [{ output_tokens: null }, { kind: "deep" }, { user_id: OTHER }, { status: "done" }, { created_at: ago(25 * 3_600_000) }]) {
+      refunds(9, o);
+      expect(await tooLong()).toEqual(error(true));
+    }
+  });
+
+  it("a timeout and an error after the first words store the most they could cost", async () => {
+    for (const parts of [[new DOMException("x", "TimeoutError")], ["Pół", new Error("x")]]) {
+      refunds(4);
+      model(parts);
+      expect((await answered(ASK)).at(-1)).toEqual(error(true));
+      expect(request()).toMatchObject({ status: "refunded", output_tokens: MAX_OUTPUT_TOKENS.normal });
+      expect((await answered(ASK)).at(-1)).toEqual(error(false));
+    }
+  });
+
+  it("an error before any output is always given back, without tokens", async () => {
+    refunds(9);
+    model([new Error("x")]);
+    expect((await answered(ASK)).at(-1)).toEqual(error(true));
+    expect(request()).toMatchObject({ status: "refunded", output_tokens: null });
+  });
+
+  it("counts when the earlier refunds cannot be read", async () => {
+    secretBefore = (q) => (q.op === "select" ? "57014" : undefined);
+    expect(await tooLong()).toEqual(error(false));
+    expect(request().status).toBe("done");
+  });
+
+  it("an answer that is too long for the database is cut, not given back", async () => {
+    model(["a".repeat(19_998) + " [K1] dalej"]);
+    expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done" });
+    const text = String(messages().at(-1)!.text);
+    expect(text.length).toBeLessThanOrEqual(20_000);
+    expect(text).not.toContain("[");
+    expect(request().status).toBe("done");
+  });
+});
+
+it("a question already given back is never counted later", async () => {
+  tables.assistant_requests = [{ id: "r", user_id: ME, status: "refunded" }];
+  await finishRequest("r", ME, "done");
+  expect(tables.assistant_requests[0].status).toBe("refunded");
+});
+
+it("the function ends before its reservation counts as abandoned", () => {
+  expect(maxDuration * 1000).toBeLessThan(ABANDONED_AFTER_MS);
 });
