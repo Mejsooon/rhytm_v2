@@ -31,7 +31,7 @@ it("an answer pending for over 3 minutes is an error, and damaged details do not
   const message = (status: string, created_at: string, details: unknown = {}) => ({ id: "m", role: "assistant", status, text: "", deep: false, sources: [], details, rating: null, created_at });
   const details = { citations: {}, counts: [["sleep", "14 nocy"]], suggestions: [], unverified: ["7"] };
   const messages = fakeTable({ data: [message("pending", ago(170)), message("pending", ago(190)), message("done", ago(190), details), message("done", ago(190), { counts: 1 })] });
-  const conversation = await loadConversation(client({ assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: messages }), "u1", ID);
+  const conversation = await loadConversation(client({ assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: messages, assistant_changes: fakeTable({ data: [] }) }), "u1", ID);
   expect(conversation!.messages.map((m) => m.status)).toEqual(["pending", "error", "done", "done"]);
   expect(conversation!.messages.map((m) => m.details)).toEqual([null, null, details, null]);
 });
@@ -45,9 +45,21 @@ it("the card of an answer is read back, and a damaged one is left out", () => {
   expect(toMessage(row({ change: { id: 1 }, link: { href: "javascript:alert(1)", label: "x" } })).details).toEqual(details);
 });
 
+it("a card without a row is never done: soon after the answer it is awaited, later nothing has changed", async () => {
+  const card = { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [], link: { href: "/", label: "" } };
+  const message = (id: string, created_at: string) => ({ id, role: "assistant", status: "done", text: "x", deep: false, sources: [], details: { citations: {}, counts: [], suggestions: [], unverified: [], change: { id: `c-${id}`, card } }, rating: null, created_at });
+  const stored = { id: "c-kept", kind: "request", state: "applied", card: { ...card, text: "Gotowe." }, ops: [{}], conversation_id: ID, message_id: "kept", created_at: ago(300), state_at: ago(300), applied_at: ago(300) };
+  const tables = { assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: fakeTable({ data: [message("kept", ago(300)), message("lost", ago(300)), message("now", ago(5))] }) };
+  const { changes } = (await loadConversation(client({ ...tables, assistant_changes: fakeTable({ data: [stored] }) }), "u1", ID))!;
+  expect(changes.map((c) => [c.id, c.state, c.canUndo])).toEqual([["c-kept", "applied", true], ["c-lost", "failed", false], ["c-now", "applying", false]]);
+  expect(changes[1].note).toContain("Nic się nie zmieniło.");
+  // Without the cards a done change would look like a lost one
+  await expect(loadConversation(client({ ...tables, assistant_changes: fakeTable({ error: { message: "x" } }) }), "u1", ID)).rejects.toThrow();
+});
+
 it("no conversation for a bad or unknown id", async () => {
   expect(await loadConversation(client({}), "u1", "x")).toBeNull();
-  expect(await loadConversation(client({ assistant_conversations: fakeTable({ single: null }), assistant_messages: fakeTable({ data: [] }) }), "u1", ID)).toBeNull();
+  expect(await loadConversation(client({ assistant_conversations: fakeTable({ single: null }), assistant_messages: fakeTable({ data: [] }), assistant_changes: fakeTable({ data: [] }) }), "u1", ID)).toBeNull();
 });
 
 it("usage renews on the first day of the next month in Polish time", async () => {

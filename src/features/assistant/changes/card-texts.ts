@@ -1,0 +1,38 @@
+// What a card says about itself, the same in Rozmowy and in Settings. Only "applied" may say that something is done.
+import { plPlural } from "@/features/sport/model";
+import type { ChangeView } from "./change-store";
+import type { ChangeCard } from "./decide";
+
+export type Tone = "ok" | "warn" | "gray";
+
+export const isWorking = ({ state }: Pick<ChangeView, "state">) => state === "applying" || state === "undoing";
+
+export function statusOf({ kind, state, chosen }: ChangeView): [text: string, tone: Tone] {
+  switch (state) {
+    case "applying":
+      return ["zapisuję…", "gray"];
+    case "undoing":
+      return ["cofam…", "gray"];
+    case "applied":
+      return [kind === "choice" ? "wybrane" : kind === "proposal" ? "zastosowane" : "zrobione", "ok"];
+    case "declined":
+      return kind === "choice" && chosen !== null ? ["wybrane", "ok"] : ["nic się nie zmieniło", "gray"];
+    case "undone":
+      return ["cofnięte", "gray"];
+    case "failed":
+      return ["nie udało się", "warn"];
+    default:
+      return [kind === "choice" ? "czekam na wybór" : "nic się jeszcze nie zmieniło", "gray"];
+  }
+}
+
+export function titleOf({ card, state }: ChangeView): string {
+  if (card.type === "choice") return card.title;
+  if (state === "applied") return card.title;
+  if (state !== "undone" && state !== "undoing") return card.openTitle;
+  // The common title of a few changes says "Zrobione"
+  return card.rows.length > 1 ? plPlural(card.rows.length, "zmiana", "zmiany", "zmian") : card.title;
+}
+
+// "Bieg regeneracyjny: czw. 7:00 → jutro 7:30", in one line
+export const rowsText = (rows: ChangeCard["rows"]) => rows.map(([name, before, after]) => `${name}: ${[before, after].filter(Boolean).join(" → ")}`).join("; ");

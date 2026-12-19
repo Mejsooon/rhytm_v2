@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 
 import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/account";
+import { seedBlock, seedTask } from "./helpers/calendar";
+import { createAccount as createSignedInAccount, shiftDate, warsawToday } from "./helpers/habits";
 import { expect, test } from "./helpers/test";
 
 test.describe("assistant: Rozmowy", () => {
@@ -176,5 +178,150 @@ test.describe("assistant: Rozmowy", () => {
     await page.goto(`/rozmowy/${created.data?.id}`);
     await expect(notFound(page)).toBeVisible();
     await expect(page.getByText("Cudza rozmowa")).toHaveCount(0);
+  });
+
+  // Changes of the plan. The mock finds the thing by its exact name; what happens next is decided by the real code.
+  async function openPlan(page: Page, info: { project: { name: string } }, changeModules = ["calendar"]) {
+    const userId = await createSignedInAccount(page, info.project.name);
+    const admin = adminClient();
+    const profile = await admin.from("profiles").update({ plan: "free", assistant_enabled: true }).eq("user_id", userId);
+    expect(profile.error).toBeNull();
+    const settings = await admin
+      .from("assistant_settings")
+      .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 1, read_modules: ["calendar"], change_modules: changeModules });
+    expect(settings.error).toBeNull();
+    const conversation = await admin.from("assistant_conversations").insert({ user_id: userId, title: "Mój plan", sources: ["calendar"] }).select("id").single();
+    expect(conversation.error).toBeNull();
+    const today = warsawToday();
+    return { userId, admin, tomorrow: shiftDate(today, 1), dayAfter: shiftDate(today, 2), url: `/rozmowy/${conversation.data!.id}` };
+  }
+  const startOf = async (blockId: string) => (await adminClient().from("blocks").select("start_local").eq("id", blockId).single()).data?.start_local;
+  const card = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
+
+  test("a requested move is carried out, undone and brought back, also from the settings", async ({ page }, info) => {
+    const { userId, tomorrow, dayAfter, url } = await openPlan(page, info);
+    const blockId = await seedBlock(userId, { title: "Fryzjer", date: dayAfter, startMin: 600 });
+    const [before, after] = [`${dayAfter}T10:00:00`, `${tomorrow}T12:00:00`];
+    await page.goto(url);
+    await ask(page, "Przesuń Fryzjer na jutro na 12:00");
+    const moved = card(page, "Blok przesunięty");
+    await expect(moved.getByText("zrobione", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(after);
+    await expect(moved.getByRole("link", { name: "Pokaż w Kalendarzu" })).toBeVisible();
+    // Asking again would carry it out twice
+    await expect(page.getByRole("button", { name: "Odpowiedz jeszcze raz" })).toHaveCount(0);
+
+    await moved.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await expect(moved.getByText("cofnięte", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(moved).toBeFocused();
+    expect(await startOf(blockId)).toBe(before);
+    await moved.getByRole("button", { name: "Przywróć zmianę" }).click();
+    await expect(moved.getByText("zrobione", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(after);
+
+    await page.goto("/ustawienia/asystent");
+    const recent = page.getByTestId("assistant-recent-card");
+    await expect(recent.getByText("1 zmiana", { exact: true })).toBeVisible();
+    await expect(recent.getByText(/na Twoją prośbę/)).toBeVisible();
+    await recent.getByRole("button", { name: /^Cofnij: Fryzjer/ }).click();
+    await expect(recent.getByRole("button", { name: /^Przywróć: Fryzjer/ })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(before);
+
+    // The conversation knows it too
+    await page.goto(url);
+    await expect(moved.getByText("cofnięte", { exact: true })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("a taken hour asks first, and the picked option is carried out", async ({ page }, info) => {
+    const { userId, tomorrow, dayAfter, url } = await openPlan(page, info);
+    const blockId = await seedBlock(userId, { title: "Fryzjer", date: dayAfter, startMin: 600 });
+    await seedBlock(userId, { title: "Nauka", date: tomorrow, startMin: 840, durationMin: 90 });
+    await page.goto(url);
+    await ask(page, "Przesuń Fryzjer na jutro na 14:30");
+    const choice = card(page, "Kiedy „Fryzjer”?");
+    await expect(choice.getByText("czekam na wybór", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(`${dayAfter}T10:00:00`);
+    await choice.getByRole("button", { name: "15:30, od razu po" }).click();
+    const moved = card(page, "Blok przesunięty");
+    await expect(moved.getByText("zrobione", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(choice.getByText("wybrane", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(choice.getByRole("button")).toHaveCount(0);
+    expect(await startOf(blockId)).toBe(`${tomorrow}T15:30:00`);
+
+    await page.reload();
+    await expect(choice.getByText("wybrane", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("region", { name: "Wiadomości" }).getByText("15:30, od razu po", { exact: true })).toBeVisible();
+    await expect(moved.getByRole("button", { name: "Cofnij", exact: true })).toBeVisible();
+  });
+
+  test("one day of a series is deleted and comes back with its task", async ({ page }, info) => {
+    const { userId, admin, tomorrow, url } = await openPlan(page, info);
+    const blockId = await seedBlock(userId, { title: "Rozciąganie", date: tomorrow, startMin: 405, durationMin: 15, recurrence: { freq: "daily" } });
+    await seedTask(userId, blockId, tomorrow, "Mata");
+    const exceptions = async () => (await admin.from("block_exceptions").select("occurrence_date, kind").eq("block_id", blockId)).data;
+    const tasks = async () => (await admin.from("tasks").select("title, occurrence_date").eq("user_id", userId)).data;
+    await page.goto(url);
+    await ask(page, "Usuń Rozciąganie");
+    const choice = card(page, "Usunąć „Rozciąganie”?");
+    await choice.getByRole("button", { name: "Tylko jutro" }).click({ timeout: 15_000 });
+    await expect(choice.getByText("wybrane", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await exceptions()).toEqual([{ occurrence_date: tomorrow, kind: "cancelled" }]);
+    expect(await tasks()).toEqual([]);
+
+    await page.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await expect(page.getByText("cofnięte", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await exceptions()).toEqual([]);
+    expect(await tasks()).toEqual([{ title: "Mata", occurrence_date: tomorrow }]);
+  });
+
+  test("a proposal changes nothing until it is applied", async ({ page }, info) => {
+    const { userId, dayAfter, url } = await openPlan(page, info);
+    const blockId = await seedBlock(userId, { title: "Fryzjer", date: dayAfter, startMin: 600 });
+    await page.goto(url);
+    await ask(page, "Czy Fryzjer lepiej zrobić o 18:00?");
+    const proposal = card(page, "Przesunąć blok?");
+    await proposal.getByRole("button", { name: "Nie teraz" }).click({ timeout: 15_000 });
+    await expect(proposal.getByText("nic się nie zmieniło", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(`${dayAfter}T10:00:00`);
+    await proposal.getByRole("button", { name: "Jednak zastosuj" }).click();
+    await expect(card(page, "Blok przesunięty").getByText("zastosowane", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(`${dayAfter}T18:00:00`);
+  });
+
+  test("a block edited by hand after the change is not undone without a question", async ({ page }, info) => {
+    const { userId, admin, tomorrow, dayAfter, url } = await openPlan(page, info);
+    const blockId = await seedBlock(userId, { title: "Fryzjer", date: dayAfter, startMin: 600 });
+    await page.goto(url);
+    await ask(page, "Przesuń Fryzjer na jutro na 12:00");
+    const moved = card(page, "Blok przesunięty");
+    await expect(moved.getByText("zrobione", { exact: true })).toBeVisible({ timeout: 15_000 });
+    const edited = `${tomorrow}T15:00:00`;
+    expect((await admin.from("blocks").update({ start_local: edited }).eq("id", blockId)).error).toBeNull();
+
+    await moved.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await expect(moved.getByRole("alert")).toContainText("Po tej zmianie mogły dojść następne");
+    expect(await startOf(blockId)).toBe(edited);
+    await moved.getByRole("button", { name: "Zostaw" }).click();
+    await expect(moved.getByRole("alert")).toHaveCount(0);
+    await moved.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await moved.getByRole("button", { name: "Cofnij mimo to" }).click();
+    await expect(moved.getByText("cofnięte", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(`${dayAfter}T10:00:00`);
+  });
+
+  test("without a permission nothing changes and the answer leads to the settings", async ({ page }, info) => {
+    const { userId, admin, dayAfter, url } = await openPlan(page, info, []);
+    const blockId = await seedBlock(userId, { title: "Fryzjer", date: dayAfter, startMin: 600 });
+    await page.goto(url);
+    await ask(page, "Przesuń Fryzjer na jutro na 12:00");
+    await page.getByRole("link", { name: "Otwórz Ustawienia" }).click({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/ustawienia\/asystent$/);
+    await page.getByRole("switch", { name: "Może zmieniać: Kalendarz i Dziś" }).click();
+    await expect.poll(async () => (await admin.from("assistant_settings").select("change_modules").eq("user_id", userId)).data).toEqual([{ change_modules: ["calendar"] }]);
+    // The permission does not carry out the old request
+    await page.goto(url);
+    await expect(page.getByRole("link", { name: "Otwórz Ustawienia" })).toBeVisible();
+    expect(await startOf(blockId)).toBe(`${dayAfter}T10:00:00`);
+    expect((await admin.from("assistant_changes").select("id").eq("user_id", userId)).data).toEqual([]);
   });
 });

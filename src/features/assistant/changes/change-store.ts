@@ -47,6 +47,8 @@ export type ChangeView = {
   createdAt: string;
   appliedAt: string | null;
   canUndo: boolean;
+  // Older than 30 days: its operations are gone and no button can work
+  isExpired: boolean;
 };
 
 const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, message_id, created_at, state_at, applied_at";
@@ -80,6 +82,7 @@ export function toView(row: ChangeRow): ChangeView {
     createdAt: row.created_at,
     appliedAt: row.applied_at,
     canUndo: isUndoable(row),
+    isExpired: row.ops.length === 0,
   };
 }
 

@@ -17,6 +17,8 @@ const PROPS: Props = {
   offered: ["calendar", "sport", "habits", "money"],
   allowed: ["calendar", "money"],
   changes: ["calendar"],
+  recent: [],
+  clock: { timezone: "Europe/Warsaw", today: "2026-11-17", clock: "24" },
   history: { count: 4, oldest: "2026-11-12" },
 };
 const tab = (rest: Partial<Props> = {}) => render(<AssistantTab {...PROPS} {...rest} />);

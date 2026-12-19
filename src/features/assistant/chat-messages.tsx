@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ACTIONS, AnswerMessage, CopyAction, IconAction } from "./answer-message";
+import { ACTIONS, AnswerMessage, Bubble, CopyAction, IconAction } from "./answer-message";
 import { dayTitle, localDate, readingText } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
+import { repeatsChange } from "./repeats-change";
 import type { SourceKey } from "./sources";
 import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
 
@@ -17,7 +18,7 @@ const BOTTOM_PX = 40;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus.
 export function ChatMessages({
-  conversation: { messages, sources },
+  conversation: { messages, sources, changes },
   chat,
   clock,
   consented,
@@ -39,6 +40,7 @@ export function ChatMessages({
   const { running, openId } = chat;
   const boxRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const cards = useMemo(() => Map.groupBy(changes, (c) => c.messageId), [changes]);
   const shownId = useRef(openId);
   const asking = running !== null && running.messageId === null && running.conversationId === openId;
 
@@ -48,7 +50,7 @@ export function ChatMessages({
     shownId.current = openId;
     const box = boxRef.current;
     if (box && atBottom.current) box.scrollTop = box.scrollHeight;
-  }, [messages, openId, asking]);
+  }, [messages, changes, openId, asking]);
   // The field below grows and takes the place from the messages
   useEffect(() => {
     const box = boxRef.current;
@@ -83,10 +85,10 @@ export function ChatMessages({
                 {isNewDay && <div className="self-center text-xs leading-5 text-muted-foreground">{dayTitle(message.createdAt, clock)}</div>}
                 {message.role === "user" ? (
                   <div className="group/message flex flex-row-reverse items-center gap-2">
-                    <div className="max-w-[80%] min-w-0 rounded-xl bg-[#f4f4f2] px-3.5 py-2 break-words whitespace-pre-wrap">{message.text}</div>
+                    <Bubble>{message.text}</Bubble>
                     <div className={ACTIONS}>
                       <CopyAction text={message.text} say={chat.say} />
-                      {consented && (
+                      {consented && !repeatsChange(messages.slice(i)) && (
                         <IconAction label="Edytuj" disabled={!canAsk} onClick={() => onEdit(message.id)}>
                           <Pencil size={14} aria-hidden="true" />
                         </IconAction>
@@ -112,7 +114,7 @@ export function ChatMessages({
                     )}
                   </div>
                 ) : message.text ? (
-                  <AnswerMessage message={message} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
+                  <AnswerMessage message={message} cards={cards.get(message.id)} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();
