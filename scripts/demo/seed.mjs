@@ -17,11 +17,11 @@ if (!url || !publishable || !secret) throw new Error("Brak ustawień bazy. Uruch
 function askSecret(question) {
   return new Promise((resolve) => {
     const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    process.stdout.write(question);
+    // On its own line: readline clears the line the cursor is on
+    console.log(question);
     rl._writeToOutput = () => {};
     rl.question("", (answer) => {
       rl.close();
-      process.stdout.write("\n");
       resolve(answer);
     });
   });

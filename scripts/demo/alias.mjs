@@ -11,7 +11,7 @@ registerHooks({
     const target = specifier.startsWith("@/") ? new URL(specifier.slice(2), src) : new URL(specifier, context.parentURL);
     for (const ending of ["", ".ts", "/index.ts"]) {
       const file = fileURLToPath(target) + ending;
-      if (/\.(m?[jt]s|json)$/.test(file) && existsSync(file)) return next(pathToFileURL(file).href, context);
+      if (/\.(m?[jt]s|json)$/.test(file) && existsSync(file)) return { ...next(pathToFileURL(file).href, context), ...(file.endsWith(".ts") && { format: "module-typescript" }) };
     }
     return next(specifier, context);
   },
