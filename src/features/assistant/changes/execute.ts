@@ -9,27 +9,30 @@ import type { SourceKey } from "../sources";
 import { isUntouched, slotIn, undoBlock, type Now, type Snapshot } from "./block-undo";
 import { advance, insertRow, isOverLimit, isStale, loadRow, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
 import type { Decision } from "./decide";
-import type { ResolvedOp } from "./operations";
+import { KIND_INFO, type ResolvedOp } from "./operations";
 import { quoted } from "./planned-change";
 import { checkWords, loadEnv, prepare, readBlock, Stop, withClashes, type Env, type Undo } from "./prepare";
 import type { Busy } from "./targets";
-import { applyOp, isBack, isBlockOp, isDone, laterEdits, lookAlikes, readThing, undoThing, type BlockOp, type Saved, type State, type ThingOp } from "./things";
+import { applyOp, isBack, isBlockOp, isDone, isUnfinished, laterEdits, lookAlikes, readThing, refusedUndo, undoThing, type BlockOp, type Saved, type State, type ThingOp } from "./things";
 
-// The plan right after the change. null = gone.
+// The plan right after the change, saved after every operation. null = gone. items is shorter than the operations when
+// the last of them were cut: then nobody knows what was edited later.
 type After = { blocks: Record<string, Snapshot | null>; items: (State | null)[] };
+const NOTHING: After = { blocks: {}, items: [] };
 // conflict: what was changed later; the same call with force undoes it anyway
 export type Outcome = { ok: boolean; row: ChangeRow; message: string | null; conflict?: string };
 
 const UNCHANGED = "Nic się nie zmieniło.";
 const SAVE_ERROR = `Nie udało się zapisać. ${UNCHANGED} Spróbuj ponownie.`;
-const UNDO_ERROR = "Nie udało się cofnąć wszystkiego. Spróbuj ponownie.";
+const UNDO_ERROR = "Nie udało się cofnąć. Spróbuj ponownie.";
 const BUSY = "Ta zmiana właśnie się zapisuje. Poczekaj chwilę.";
 const TOO_LARGE = `Tej zmiany nie dałoby się potem cofnąć, bo blok ma za dużo danych. ${UNCHANGED}`;
 const INTERRUPTED = "Zapis się przerwał.";
+const LATER = "Odśwież za kilka minut.";
 
 // Why no change may be applied now; null = it may. The consent that counts is the one at this moment.
-export async function refusal(supabase: Db, userId: string, access: Access, row: ChangeRow): Promise<string | null> {
-  if (!access.enabled || !row.card.modules.every((module) => access.changeModules.includes(module))) return `Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. ${UNCHANGED}`;
+export async function refusal(supabase: Db, userId: string, access: Access, ops: ResolvedOp[]): Promise<string | null> {
+  if (!access.enabled || !ops.every((op) => access.changeModules.includes(KIND_INFO[op.kind].module))) return `Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. ${UNCHANGED}`;
   return (await isOverLimit(supabase, userId)) ? `Dziś jest już ${MAX_APPLIED_PER_DAY} zmian, więcej zrobisz jutro. ${UNCHANGED}` : null;
 }
 
@@ -46,7 +49,7 @@ const noted = (row: ChangeRow, note: string | null) => ({ ...row.card, note });
 type Present = { blocks: Record<string, Now>; items: (State | null)[] };
 
 async function readPresent(env: Env, ops: ResolvedOp[], undo: Undo): Promise<Present> {
-  const created = ops.flatMap((op, i) => (isBlockOp(op) ? (undo.items[i].id ?? []) : []));
+  const created = ops.flatMap((op, i) => (isBlockOp(op) ? (undo.items[i].id ?? []) : (undo.items[i].made ?? [])));
   const present: Present = { blocks: {}, items: [] };
   for (const id of new Set([...Object.keys(undo.blocks), ...created])) present.blocks[id] = await readBlock(env, id);
   for (const [i, op] of ops.entries()) present.items.push(isBlockOp(op) ? null : await readThing(env, op, undo.items[i].id));
@@ -67,7 +70,7 @@ function isBlockDone(op: BlockOp, saved: Saved, present: Present, strict: boolea
   const { after } = op;
   return slot?.date === after.date && slot.startMin === after.startMin && slot.durationMin === after.durationMin && tasks.every((t) => t.due_date === after.date && (isSeries || t.occurrence_date === after.date));
 }
-const isOpDone = (op: ResolvedOp, i: number, undo: Undo, present: Present, strict = false) => (isBlockOp(op) ? isBlockDone(op, undo.items[i], present, strict) : isDone(op, present.items[i]));
+const isOpDone = (op: ResolvedOp, i: number, undo: Undo, present: Present, strict = false) => (isBlockOp(op) ? isBlockDone(op, undo.items[i], present, strict) : isDone(op, present.items[i], undo.items[i]));
 
 // Undoing -------------------------------------------------------------------------------------------------------------
 
@@ -89,41 +92,49 @@ async function isSkipped({ supabase, userId }: Env, target: { templateId: string
   return data !== null;
 }
 
-// What undoing would do now. after: null = nobody knows what the plan was like after the change.
-async function judge(env: Env, ops: ResolvedOp[], undo: Undo, after: After | null, present: Present): Promise<Verdict> {
+// What undoing would do now. What `after` does not know counts as unchanged, so the caller asks first.
+async function judge(env: Env, ops: ResolvedOp[], undo: Undo, after: After, present: Present): Promise<Verdict> {
   const v: Verdict = { blocked: null, edits: [], isBack: true, items: [], restore: [], remove: [], trash: [] };
   const name = (text: string, list: string[]) => list.length > 0 && v.edits.push(`${quoted(text)}: ${list.join(", ")}`);
 
   for (const [i, op] of ops.entries()) {
-    const { state: before, id } = undo.items[i];
+    const { state: before, id, made } = undo.items[i];
     if (op.kind === "add_block") {
       const now = id === undefined ? null : present.blocks[id];
       // In the Trash it was put by the user
       if (!id || !now?.snapshot || now.inTrash) continue;
       v.isBack = false;
-      const was = after?.blocks[id];
+      const was = after.blocks[id];
       if (was && isUntouched(was, now.snapshot)) v.remove.push(id);
       else {
         v.trash.push(id);
-        if (after) name(op.name, ["blok ma nowe zmiany, więc trafi z nimi do Kosza"]);
+        name(op.name, ["blok ma nowe zmiany, więc trafi z nimi do Kosza"]);
       }
       continue;
     }
     if (isBlockOp(op)) continue;
 
     const now = present.items[i];
-    const base = after ? after.items[i] : now;
+    const base = i < after.items.length ? after.items[i] : now;
     if (now === null) {
       // Deleting a workout of a template also takes its day out of the plan
       const isGone = before !== null || (op.kind === "move_workout" && "templateId" in op.target && id !== undefined && (await isSkipped(env, op.target)));
       if (isGone) v.blocked ??= `${quoted(op.name)}: tego już nie ma.`;
       continue;
     }
+    // The fixed blocks that a later due date has made
+    for (const block of made ?? []) {
+      const { snapshot, inTrash } = present.blocks[block];
+      if (!snapshot) continue;
+      v.isBack = false;
+      v.remove.push(block);
+      const was = after.blocks[block];
+      if (inTrash || (was && !isUntouched(was, snapshot))) name(op.name, ["nowe stałe bloki"]);
+    }
     if (base === null || isBack(before, base, now)) continue;
     v.isBack = false;
     v.items.push(i);
-    if (now.isDone) v.blocked ??= `Trening ${quoted(op.name)} jest już zapisany jako zrobiony.`;
-    if (op.kind === "change_habit" && now.paused !== null) v.blocked ??= `Nawyk ${quoted(op.name)} jest w archiwum. Najpierw go stamtąd przywróć.`;
+    v.blocked ??= refusedUndo(op, undo.items[i], now, env.clock.today);
     name(op.name, laterEdits(before, base, now));
   }
 
@@ -132,9 +143,9 @@ async function judge(env: Env, ops: ResolvedOp[], undo: Undo, after: After | nul
     const owner = undo.items.findIndex((item) => item.seriesBlock === id);
     const result = undoBlock({
       before,
-      after: after ? after.blocks[id] : undefined,
+      after: after.blocks[id],
       now: present.blocks[id],
-      part: part === undefined ? null : { after: after ? after.blocks[part] : undefined, now: present.blocks[part] },
+      part: part === undefined ? null : { after: after.blocks[part], now: present.blocks[part] },
       projectDue: present.items[owner]?.due as IsoDate | null | undefined,
     });
     if (result.blocked !== null) v.blocked ??= result.blocked;
@@ -149,15 +160,16 @@ async function judge(env: Env, ops: ResolvedOp[], undo: Undo, after: After | nul
 }
 
 // null = everything is back as it was. Can be repeated: what is back already is passed over.
-async function carryBack(env: Env, ops: ResolvedOp[], undo: Undo, after: After | null, force: boolean): Promise<{ message: string; isQuestion: boolean } | null> {
+async function carryBack(env: Env, ops: ResolvedOp[], undo: Undo, after: After, force: boolean): Promise<{ message: string; isQuestion: boolean } | null> {
   const look = async () => {
     const present = await readPresent(env, ops, undo);
     return { present, verdict: await judge(env, ops, undo, after, present) };
   };
   const { present, verdict } = await look();
-  for (const i of [...verdict.items].reverse()) {
+  // A project first: only it can still ask about something
+  for (const i of verdict.items.reverse().sort((a, b) => Number(ops[b].kind === "change_project_due") - Number(ops[a].kind === "change_project_due"))) {
     const now = present.items[i]!;
-    const result = await undoThing(env, ops[i] as ThingOp, undo.items[i], after?.items[i] ?? now, now, force);
+    const result = await undoThing(env, ops[i] as ThingOp, undo.items[i], now, force);
     if (!result.ok) return { message: result.message, isQuestion: result.lost !== undefined };
   }
   for (const id of verdict.trash) {
@@ -187,22 +199,15 @@ async function release(env: Env, row: ChangeRow, patch: RowPatch, message: strin
   return { ok: false, row: released ?? row, message };
 }
 
-async function finish(env: Env, row: ChangeRow, after: After): Promise<Outcome> {
-  const done = { state: "applied", applied_at: new Date().toISOString(), card: noted(row, null) } as const;
-  // Too large to keep (23514) or not sent: without it undoing asks first, because later edits cannot be seen
-  for (const patch of [{ ...done, after }, { ...done, after: null }]) {
-    try {
-      const saved = await advance(env.supabase, env.userId, row, patch);
-      if (saved) return { ok: true, row: saved, message: null };
-      break;
-    } catch (error) {
-      log("result not saved", error);
-    }
-  }
-  // Also when the first write took effect and only its answer was lost
-  const stored = await loadRow(env.supabase, env.userId, row.id).catch(() => null);
-  if (stored?.state === "applied") return { ok: true, row: stored, message: null };
-  return { ok: false, row: stored ?? row, message: "Zmiana weszła do planu, ale karta jeszcze tego nie wie. Odśwież za 2 minuty." };
+async function finish(env: Env, row: ChangeRow): Promise<Outcome> {
+  const saved = await advance(env.supabase, env.userId, row, { state: "applied", applied_at: new Date().toISOString(), card: noted(row, null) }).catch((error: unknown) => {
+    log("result not saved", error);
+    return null;
+  });
+  // Also when the write took effect and only its answer was lost
+  const stored = saved ?? (await loadRow(env.supabase, env.userId, row.id).catch(() => null)) ?? row;
+  if (stored.state === "applied") return { ok: true, row: stored, message: null };
+  return { ok: false, row: stored, message: `Zmiana weszła do planu, ale karta jeszcze tego nie wie. ${LATER}` };
 }
 
 // Applying ------------------------------------------------------------------------------------------------------------
@@ -240,25 +245,31 @@ export async function runApply(supabase: Db, userId: string, row: ChangeRow, sou
     return release(env, current, { state: row.state, card: noted(row, message) }, message);
   }
 
-  // 2. One after another, and then a look at what the plan really shows
-  let after: After;
+  // 2. One after another, each with a look at what the plan really shows. The look is saved too: it tells later edits
+  // from the change, also when the function dies before the next one.
+  let after = NOTHING;
+  let i = 0;
   try {
-    for (const [i, op] of ops.entries()) {
-      const result = await applyOp(env, op);
+    for (; i < ops.length; i++) {
+      const result = await applyOp(env, ops[i]);
       if (!result.ok) throw new Stop(result.message);
       const made = Object.entries(result.saved ?? {}).filter(([, value]) => value !== undefined);
       undo.items[i] = { ...undo.items[i], ...Object.fromEntries(made) };
-      await write({ undo });
+      const present = await readPresent(env, ops.slice(0, i + 1), onlyOf(undo, ops, [...ops.keys()].slice(0, i + 1)));
+      if (!isOpDone(ops[i], i, undo, present)) throw new Stop("Plan po zapisie wygląda inaczej niż na karcie.");
+      after = toAfter(present);
+      await write({ undo, after }).catch((error: { code?: string }) => {
+        // Too large to keep: undoing will ask first
+        if (error.code !== "23514") throw error;
+        return write({ undo, after: null });
+      });
     }
-    const present = await readPresent(env, ops, undo);
-    if (!ops.every((op, i) => isOpDone(op, i, undo, present))) throw new Stop("Plan po zapisie wygląda inaczej niż na karcie.");
-    after = toAfter(present);
   } catch (error) {
     if (error instanceof Lost) return { ok: false, row: current, message: BUSY };
     if (!(error instanceof Stop)) log("failed", error);
-    return rollBack(env, current, undo, { reason: error instanceof Stop ? error.message : "Nie udało się zapisać zmiany.", indexes: [...ops.keys()] });
+    return rollBack(env, current, undo, after, error instanceof Stop ? error.message : "Nie udało się zapisać zmiany.", i);
   }
-  return finish(env, current, after);
+  return finish(env, current);
 }
 
 // The answer with the id of a new thing was lost, so it is found by how it looks
@@ -276,34 +287,57 @@ const onlyOf = (undo: Undo, ops: ResolvedOp[], indexes: number[]): Undo => ({
   blocks: Object.fromEntries(Object.entries(undo.blocks).filter(([id]) => indexes.some((i) => undo.items[i].seriesBlock === id || (ops[i] as { blockId?: string }).blockId === id))),
 });
 
-// indexes: the operations to take back. unsure: names of things changed in a way we do not know; they are left alone.
-async function rollBack(env: Env, row: ChangeRow, undo: Undo, { reason, indexes, unsure }: { reason: string; indexes: number[]; unsure?: string[] }): Promise<Outcome> {
+// Every operation on its own
+const judgeEach = (env: Env, ops: ResolvedOp[], undo: Undo, after: After, present: Present): Promise<Verdict[]> =>
+  Promise.all(ops.map((op, i) => judge(env, [op], onlyOf(undo, ops, [i]), { ...after, items: after.items.slice(i, i + 1) }, { ...present, items: [present.items[i]] })));
+
+// The names of the operations that are still in the plan, whole or in part
+async function leftIn(env: Env, ops: ResolvedOp[], undo: Undo, after: After): Promise<string[]> {
+  const verdicts = await judgeEach(env, ops, undo, after, await readPresent(env, ops, undo));
+  return [...new Set(ops.filter((_, i) => !verdicts[i].isBack || verdicts[i].blocked).map((op) => quoted(op.name)))];
+}
+const leftText = (names: string[]) => `W planie zostało: ${names.join(", ")}.`;
+
+// Takes back what surely comes from the change alone; the rest stays and is named, and can be undone with a question.
+// failedAt: the operation that has just failed, so what it left behind is ours too.
+async function rollBack(env: Env, row: ChangeRow, undo: Undo, known: After, reason: string, failedAt?: number): Promise<Outcome> {
   const ops = row.ops as StoredOp[];
-  let left: string | null;
+  let left: string[];
   try {
-    for (const i of indexes) await findCreated(env, ops[i], undo, i);
-    const [part, partOps] = [onlyOf(undo, ops, indexes), indexes.map((i) => ops[i])];
-    // A moment after the change all that differs is ours. Later it is not known, and a new block goes to the Trash.
-    const after = unsure ? null : toAfter(await readPresent(env, partOps, part));
-    const result = await carryBack(env, partOps, part, after, true);
-    left = result && sentences("Nie udało się też wrócić do poprzedniego stanu.", result.message);
+    for (const [i, op] of ops.entries()) await findCreated(env, op, undo, i);
+    const present = await readPresent(env, ops, undo);
+    const after = { ...known };
+    if (failedAt !== undefined) {
+      const { blocks } = onlyOf(undo, ops, [failedAt]);
+      const own = new Set([...Object.keys(blocks), undo.items[failedAt].id, ...(undo.items[failedAt].made ?? [])]);
+      after.items = [...known.items.slice(0, failedAt), present.items[failedAt]];
+      after.blocks = { ...known.blocks, ...Object.fromEntries(Object.entries(toAfter(present).blocks).filter(([id]) => own.has(id))) };
+    }
+    const verdicts = await judgeEach(env, ops, undo, after, present);
+    const take = [...ops.keys()].filter((i) => {
+      const [op, v] = [ops[i], verdicts[i]];
+      const isOurs = (i < after.items.length && v.edits.length === 0) || (!isBlockOp(op) && isUnfinished(op, present.items[i], undo.items[i]));
+      return !v.isBack && !v.blocked && isOurs;
+    });
+    await carryBack(env, take.map((i) => ops[i]), onlyOf(undo, ops, take), { blocks: after.blocks, items: take.map((i) => after.items[i] ?? present.items[i]) }, false);
+    left = await leftIn(env, ops, undo, after);
   } catch (error) {
     // Without a connection or a session; settle() tries again
     log("not rolled back", error);
-    const message = sentences(reason, "Plan sprawdzi się sam za 2 minuty.");
+    const message = sentences(reason, "Plan sprawdzi się sam za kilka minut.");
     return release(env, row, { undo, card: noted(row, message) }, message);
   }
-  if (unsure?.length) left = sentences(left, "Część zmiany mogła zostać w planie.");
-  const names = [...new Set(unsure?.length ? unsure : ops.map((op) => quoted(op.name)))].join(", ");
-  const message = sentences(reason, left === null ? "Wszystko jest tak, jak było." : `${left} Sprawdź: ${names}.`);
-  return release(env, row, { state: left === null && row.applied_at ? "undone" : "failed", undo, card: noted(row, message) }, message);
+  const isLeft = left.length > 0;
+  const message = sentences(reason, isLeft ? `${leftText(left)} Sprawdź to albo kliknij „Cofnij”.` : "Wszystko jest tak, jak było.");
+  return release(env, row, { state: !isLeft && row.applied_at ? "undone" : "failed", undo, card: noted(row, message), ...(isLeft && { applied_at: row.applied_at ?? new Date().toISOString() }) }, message);
 }
 
 // Undoing on request --------------------------------------------------------------------------------------------------
 
 export async function runUndo(supabase: Db, userId: string, row: ChangeRow, force: boolean): Promise<Outcome> {
   const ops = row.ops as StoredOp[];
-  const [undo, after] = [row.undo, row.after] as unknown as [Undo | null, After | null];
+  const undo = row.undo as unknown as Undo | null;
+  const after = (row.after as unknown as After | null) ?? NOTHING;
   if (ops.length === 0 || !undo) return { ok: false, row, message: "Zmianę da się cofnąć tylko przez 30 dni." };
   let env: Env;
   let claimed: ChangeRow;
@@ -316,22 +350,32 @@ export async function runUndo(supabase: Db, userId: string, row: ChangeRow, forc
     log("undo not started", error);
     return { ok: false, row, message: UNDO_ERROR };
   }
-  const stop = async (message: string, conflict?: string): Promise<Outcome> => ({ ...(await release(env, claimed, { state: "applied" }, message)), ...(conflict !== undefined && { conflict }) });
+  const stop = async (message: string, conflict?: string): Promise<Outcome> => ({ ...(await release(env, claimed, { state: row.state }, message)), ...(conflict !== undefined && { conflict }) });
   try {
     const verdict = await judge(env, ops, undo, after, await readPresent(env, ops, undo));
     if (verdict.blocked) return await stop(sentences("Nie da się cofnąć.", verdict.blocked));
-    if (!force && !verdict.isBack && (!after || verdict.edits.length > 0)) {
-      const conflict = after ? verdict.edits.join("; ") : "nie wiadomo, czy coś jeszcze się potem zmieniło";
-      return await stop(after ? `Po tej zmianie doszły następne. ${conflict}.` : "Nie wiadomo, czy po tej zmianie doszły następne.", conflict);
+    const isKnown = after.items.length === ops.length;
+    if (!force && !verdict.isBack && (!isKnown || verdict.edits.length > 0)) {
+      const conflict = [...(isKnown ? [] : ["nie wiadomo, czy coś jeszcze się potem zmieniło"]), ...verdict.edits].join("; ");
+      return await stop(`Po tej zmianie mogły dojść następne: ${conflict}.`, conflict);
     }
-    const left = await carryBack(env, ops, undo, after, force);
-    if (left?.isQuestion && !force) return await stop(left.message, left.message);
-    if (left) return await stop(sentences(UNDO_ERROR, left.message));
   } catch (error) {
-    log("not undone", error);
+    log("undo not started", error);
     return stop(UNDO_ERROR);
   }
-  const saved = await release(env, claimed, { state: "undone" }, "Plan jest już cofnięty, ale karta jeszcze tego nie wie. Odśwież za 2 minuty.");
+  const failure = await carryBack(env, ops, undo, after, force).catch((error: unknown) => {
+    log("not undone", error);
+    return { message: "", isQuestion: false };
+  });
+  if (failure?.isQuestion && !force) return stop(failure.message, failure.message);
+  if (failure) {
+    // What is back already is passed over the next time. When the plan cannot be read, settle() says it later.
+    const left = await leftIn(env, ops, undo, after).catch(() => null);
+    if (!left) return { ok: false, row: claimed, message: sentences(UNDO_ERROR, LATER) };
+    const message = sentences("Nie udało się cofnąć wszystkiego.", failure.message, leftText(left), "Kliknij „Cofnij” jeszcze raz.");
+    return release(env, claimed, { state: "failed", card: noted(row, message) }, message);
+  }
+  const saved = await release(env, claimed, { state: "undone" }, `Plan jest już cofnięty, ale karta jeszcze tego nie wie. ${LATER}`);
   return saved.row.state === "undone" ? { ok: true, row: saved.row, message: null } : saved;
 }
 
@@ -390,32 +434,24 @@ export async function settle(supabase: Db, userId: string, row: ChangeRow): Prom
     return child?.state === "applying" ? row : settleChoice(supabase, userId, row, child, `${INTERRUPTED} ${UNCHANGED}`);
   }
   const ops = row.ops as StoredOp[];
-  const [undo, after] = [row.undo, row.after] as unknown as [Undo | null, After | null];
+  const undo = row.undo as unknown as Undo | null;
+  const after = (row.after as unknown as After | null) ?? NOTHING;
   const env = await loadEnv(supabase, userId);
   const claimed = await advance(supabase, userId, row, {});
   if (!claimed) return row;
   const finishAs = async (patch: RowPatch) => (await advance(supabase, userId, claimed, patch)) ?? claimed;
 
-  if (row.state === "undoing") {
-    const verdict = undo && (await judge(env, ops, undo, after, await readPresent(env, ops, undo)));
-    if (verdict?.isBack && !verdict.blocked) return finishAs({ state: "undone", card: noted(row, null) });
-    return finishAs({ state: "applied", card: noted(row, "Cofanie się przerwało. Kliknij „Cofnij” jeszcze raz.") });
-  }
   // The state to go back to is saved before anything changes
   if (!undo) return finishAs({ state: row.applied_at ? "undone" : "failed", card: noted(row, `${INTERRUPTED} ${UNCHANGED}`) });
+  if (row.state === "undoing") {
+    const left = await leftIn(env, ops, undo, after);
+    if (left.length === 0) return finishAs({ state: "undone", card: noted(row, null) });
+    return finishAs({ state: "failed", card: noted(row, `Cofanie się przerwało. ${leftText(left)} Kliknij „Cofnij” jeszcze raz.`) });
+  }
   for (const [i, op] of ops.entries()) await findCreated(env, op, undo, i);
   const present = await readPresent(env, ops, undo);
-  const done = ops.flatMap((op, i) => (isOpDone(op, i, undo, present, true) ? [i] : []));
-  // Edits made since then cannot be told from the change, so undoing will ask
-  if (done.length === ops.length) return finishAs({ state: "applied", applied_at: new Date().toISOString(), undo, after: null, card: noted(row, null) });
-  // Neither done nor as before: cut in the middle, or changed by the user since
-  const unsure: string[] = [];
-  for (const [i, op] of ops.entries()) {
-    if (done.includes(i)) continue;
-    const part = onlyOf(undo, ops, [i]);
-    if (!(await judge(env, [op], part, null, { ...present, items: [present.items[i]] })).isBack) unsure.push(quoted(op.name));
-  }
-  return (await rollBack(env, claimed, undo, { reason: INTERRUPTED, indexes: done, unsure })).row;
+  if (ops.every((op, i) => i < after.items.length || isOpDone(op, i, undo, present, true))) return finishAs({ state: "applied", applied_at: new Date().toISOString(), undo, card: noted(row, null) });
+  return (await rollBack(env, claimed, undo, after, INTERRUPTED)).row;
 }
 
 // For the answer of the model -----------------------------------------------------------------------------------------
@@ -439,7 +475,7 @@ export async function runDecision(
   });
   if (decision.outcome !== "done") return { ok: true, row, message: null };
   try {
-    const message = await refusal(supabase, userId, await loadAccess(supabase, userId), row);
+    const message = await refusal(supabase, userId, await loadAccess(supabase, userId), row.ops as StoredOp[]);
     if (message) return { ok: false, row, message };
   } catch (error) {
     log("access not read", error);

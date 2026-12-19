@@ -75,9 +75,12 @@ export function undoBlock({ before, after: savedAfter, now: current, part, proje
   if (tailAfter && !tail && !same(now?.block.recurrence, before.block.recurrence)) return { blocked: `Nowej części serii ${name} już nie ma.` };
   // A later split or replacement leaves blocks we do not know, and the restored series would double them
   const isRest = (s: Snapshot) => !same(s.block.recurrence, before.block.recurrence);
+  const isMoved = !after || isRest(after) || !same(after.block.start_local, before.block.start_local);
+  // Without a saved state a shorter series may be the work of the change itself, but a one-off block never becomes one
+  const isOther = now !== null && isRest(now) && (savedAfter === undefined ? before.block.recurrence === null : !same(now.block.recurrence, savedAfter?.block.recurrence));
   // The end of a fixed block follows the due date of its project, also a later one
   const isCurrentEnd = projectDue !== undefined && now !== null && ((now.block.recurrence as Recurrence | null)?.until ?? null) === projectDue;
-  if ((tail && isRest(tail)) || (after && now && isRest(after) && isRest(now) && !same(after.block.recurrence, now.block.recurrence) && !isCurrentEnd)) return { blocked: `Seria ${name} ma już inne powtarzanie, więc popraw ją w Kalendarzu.` };
+  if ((tail && isRest(tail)) || (isMoved && isOther && !isCurrentEnd)) return { blocked: `Seria ${name} ma już inne powtarzanie, więc popraw ją w Kalendarzu.` };
 
   const edits = new Set<string>();
   // Something on the block itself has to be put back
@@ -205,11 +208,14 @@ export function undoBlock({ before, after: savedAfter, now: current, part, proje
   return { blocked: null, edits: [...edits], restore: { block, exceptions: [...exceptions, ...skips.map(onBlock)], tasks, statuses, habit_blocks: habitLinks, course_link, project_link } };
 }
 
-// An added block that nobody has touched since
-export const isUntouched = (after: Snapshot, now: Snapshot) =>
-  same(
-    ...([after, now].map((s) => [
-      Object.keys(FIELDS).map((f) => s.block[f as Field]),
-      s.exceptions.filter(own).length, s.tasks.length, s.statuses.length, s.habit_blocks.length, s.course_link !== null, s.project_link !== null,
-    ]) as [unknown, unknown]),
-  );
+// A block made by the change that nobody has touched since
+const content = (s: Snapshot) => [
+  Object.keys(FIELDS).map((f) => s.block[f as Field]),
+  s.exceptions.filter(own).map((e) => `${e.occurrence_date} ${plain(e)}`).sort(),
+  s.tasks.map((t) => `${t.id} ${t.title} ${t.done}`).sort(),
+  s.statuses.map((x) => `${x.occurrence_date} ${decision(x)}`).sort(),
+  s.habit_blocks.map(linkKey).sort(),
+  s.course_link?.course_id,
+  s.project_link?.project_id,
+];
+export const isUntouched = (after: Snapshot, now: Snapshot) => same(content(after), content(now));

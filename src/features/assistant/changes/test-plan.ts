@@ -78,6 +78,7 @@ function account(): Tables {
 export function planDb({ before }: { before?: Hook } = {}) {
   const t = account();
   let stamp = 0;
+  const localNow = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 19);
   const now = () => new Date(Date.now() + ++stamp).toISOString();
   const all = <T = Row>(table: string) => (t[table] ??= []) as T[];
   const remove = (table: string, test: (row: Row) => boolean) => {
@@ -202,7 +203,30 @@ export function planDb({ before }: { before?: Hook } = {}) {
     return null;
   }
 
-  // The operations that the assistant can cause: tasks, the project row, the end of the series, deleting a task
+  // end_future_blocks for one series of a project
+  function endSeries(b: Row, until: string | null): Snapshot | null {
+    const copy = snapshot(b.id);
+    const first = day(b.start_local);
+    const { date, minute } = { date: day(localNow()), minute: localNow().slice(11) };
+    const cut = [String(b.start_local).slice(11) <= minute ? date : addDays(date, -1), until ?? ""].sort().at(-1)!;
+    const held = all("block_statuses").filter((s) => s.block_id === b.id && s.status !== null).map((s) => String(s.occurrence_date));
+    const keep = [cut, ...held].sort().at(-1)!;
+    if (keep < first) {
+      remove("blocks", (x) => x.id === b.id);
+      return copy;
+    }
+    const rec = b.recurrence as { until?: string };
+    const end = rec.until && rec.until < keep ? rec.until : keep;
+    const cancel = expandOccurrences([b as BlockRow], [], addDays(cut, 1), end).map((o) => o.key.slice(-10)).filter((d) => !held.includes(d) && !all("block_exceptions").some((e) => e.block_id === b.id && e.occurrence_date === d && e.kind === "cancelled" && !e.trip_id));
+    if (rec.until && rec.until <= keep && cancel.length === 0) return null;
+    remove("tasks", (x) => x.block_id === b.id && (String(x.occurrence_date) > keep || cancel.includes(x.occurrence_date as string)));
+    remove("block_exceptions", (x) => x.block_id === b.id && (String(x.occurrence_date) > keep || cancel.includes(x.occurrence_date as string)));
+    all("block_exceptions").push(...cancel.map((d) => ({ block_id: b.id, user_id: USER, occurrence_date: d, kind: "cancelled", new_start_local: null, new_duration_min: null, new_title: null, trip_id: null })));
+    b.recurrence = { ...rec, until: end };
+    return copy;
+  }
+
+  // The operations that the assistant can cause: tasks, the project row, the fixed blocks, deleting a task
   function saveProject({ p_id, p_expected, p_change: c }: { p_id: string; p_expected: string | null; p_change: { project?: Row; tasks?: Row[]; delete_tasks?: string[]; blocks?: Row[] } }) {
     const p = all("projects").find((x) => x.id === p_id)!;
     const old = structuredClone(p);
@@ -226,18 +250,28 @@ export function planDb({ before }: { before?: Hook } = {}) {
     }
     for (const x of all("project_tasks")) if (c.delete_tasks?.includes(x.id as string)) Object.assign(x, { deleted_at: now(), updated_at: now() });
     const blocks_before: (Snapshot | null)[] = [];
+    const blocks_created: string[] = [];
     for (const o of c.blocks ?? []) {
-      blocks_before.push(snapshot(o.block));
-      const b = all("blocks").find((x) => x.id === o.block)!;
-      if (o.op !== "until") throw new Error(`save_project: ${o.op}`);
-      const rest = { ...(b.recurrence as { until?: string }) };
-      delete rest.until;
-      b.recurrence = o.until ? { ...rest, until: o.until } : rest;
-      if (o.until) for (const table of ["tasks", "block_exceptions"]) remove(table, (x) => x.block_id === b.id && String(x.occurrence_date) > String(o.until));
+      if (o.op === "end") for (const { block_id } of all("project_blocks").filter((x) => x.origin === "series")) blocks_before.push(endSeries(all("blocks").find((x) => x.id === block_id)!, null));
+      else if (o.op === "series") {
+        const id = crypto.randomUUID();
+        all("blocks").push({ ...block("x", "2026-01-01T00:00", o.duration_min as number, { freq: "custom", byWeekday: o.days, ...(o.until ? { until: o.until } : {}) }), id, title: p.title, start_local: `${String(o.start_local).slice(0, 16)}:00` });
+        all("project_blocks").push({ block_id: id, user_id: USER, project_id: p_id, origin: "series" });
+        blocks_created.push(id);
+      } else if (o.op === "until") {
+        const b = all("blocks").find((x) => x.id === o.block)!;
+        const rest = { ...(b.recurrence as { until?: string }) };
+        if (o.until && String(o.until) < (rest.until ?? "9999")) blocks_before.push(endSeries(b, o.until as string));
+        else {
+          blocks_before.push(snapshot(b.id));
+          delete rest.until;
+          b.recurrence = o.until ? { ...rest, until: o.until } : rest;
+        }
+      } else throw new Error(`save_project: ${o.op}`);
     }
     const after = all("project_tasks").filter((x) => touched.includes(x.id));
     return {
-      id: p_id, created: false, saved_at: p.updated_at, before: c.project ? old : null, milestones: null, tasks_before, tasks_after: Object.fromEntries(after.map((x) => [x.id, x.updated_at])), tasks_created, log_ids: [], blocks_before, blocks_created: [], habits_before: [], titles_before: {},
+      id: p_id, created: false, saved_at: p.updated_at, before: c.project ? old : null, milestones: null, tasks_before, tasks_after: Object.fromEntries(after.map((x) => [x.id, x.updated_at])), tasks_created, log_ids: [], blocks_before: blocks_before.filter((x) => x !== null), blocks_created, habits_before: [], titles_before: {},
     };
   }
 
@@ -245,7 +279,8 @@ export function planDb({ before }: { before?: Hook } = {}) {
     const p = all("projects").find((x) => x.id === u.id)!;
     if (p.updated_at !== u.saved_at) throw { code: "P0001", message: "project_changed" };
     if (u.before) Object.assign(p, u.before);
-    restoreBlocks(u.blocks_before as Snapshot[]);
+    remove("blocks", (b) => u.blocks_created.includes(b.id as string));
+    restoreBlocks(u.blocks_before);
   }
 
   const functions: Record<string, (args: never) => unknown> = {

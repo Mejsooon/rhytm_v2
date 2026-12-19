@@ -103,10 +103,11 @@ export function memorySupabase(tables: Record<string, Row[]>, { before, defaults
       // Only filter(column, "eq", value)
       filter: (column: string, _operator: "eq", value: string) => query.eq(column, value as never),
       in: filter((a, b: unknown[]) => b.includes(a)),
-      lt: filter((a, b) => compare(a, b) < 0),
-      gt: filter((a, b) => compare(a, b) > 0),
-      gte: filter((a, b) => compare(a, b) >= 0),
-      lte: filter((a, b) => compare(a, b) <= 0),
+      // As in SQL, a comparison with null is never true
+      lt: filter((a, b) => a != null && compare(a, b) < 0),
+      gt: filter((a, b) => a != null && compare(a, b) > 0),
+      gte: filter((a, b) => a != null && compare(a, b) >= 0),
+      lte: filter((a, b) => a != null && compare(a, b) <= 0),
       or: (text: string) => {
         filters.push(parseOr(text));
         return query;

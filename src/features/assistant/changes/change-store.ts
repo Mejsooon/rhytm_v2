@@ -54,11 +54,15 @@ const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, messa
 const VIEW_COLUMNS = "id, kind, state, card, ops, conversation_id, message_id, created_at, state_at, applied_at";
 const KEPT_DAYS = 30;
 export const MAX_APPLIED_PER_DAY = 100;
-// A function that was killed leaves its state behind. Longer than any single action takes; a running change renews it.
-const STALE_MS = 120_000;
+// A function that was killed leaves its state behind. Longer than any function of the app can run (300 s on Vercel), so
+// that a slow one cannot write after the plan was judged.
+const STALE_MS = 360_000;
 
 const fail = (what: string, code: string | undefined) => new Error(`Assistant change ${what}: ${code}`);
 export const isStale = (row: Pick<ChangeRow, "state" | "state_at">, now = Date.now()) => (row.state === "applying" || row.state === "undoing") && now - Date.parse(row.state_at) > STALE_MS;
+
+// A failed change with a date of applying has left something in the plan
+export const isUndoable = (row: ChangeRow) => row.kind !== "choice" && row.ops.length > 0 && (row.state === "applied" || (row.state === "failed" && row.applied_at !== null));
 
 export function toView(row: ChangeRow): ChangeView {
   const { text, note, chosen, ...card } = row.card;
@@ -75,7 +79,7 @@ export function toView(row: ChangeRow): ChangeView {
     messageId: row.message_id,
     createdAt: row.created_at,
     appliedAt: row.applied_at,
-    canUndo: row.state === "applied" && row.kind !== "choice" && row.ops.length > 0,
+    canUndo: isUndoable(row),
   };
 }
 
@@ -117,6 +121,7 @@ export async function advance(supabase: Db, userId: string, row: ChangeRow, patc
 }
 
 // How many changes were applied in the last 24 hours; an answered choice is not one
+// shortcut: checked before the claim, so a few clicks at once can pass 100; move it into the database if that matters
 export async function isOverLimit(supabase: Db, userId: string): Promise<boolean> {
   const { data, error } = await supabase
     .from("assistant_changes")

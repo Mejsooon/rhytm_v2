@@ -6,7 +6,7 @@ import { z } from "zod";
 import { idSchema } from "@/features/calendar/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { loadAccess, type Access } from "../access";
-import { advance, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db } from "./change-store";
+import { advance, isUndoable, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
 import { refusal, runApply, runChoice, runUndo, settle, type Outcome } from "./execute";
 
 // change: the card as it is now, so that the screen need not reload it; null = there is no such change.
@@ -53,7 +53,7 @@ async function withRow(id: string, from: ChangeState[], done: ChangeState, run: 
 
 async function apply({ supabase, userId, access, row }: Ready): Promise<ChangeResult> {
   if (row.kind === "choice") return refused("Wybierz jedną z odpowiedzi.", row);
-  const message = await refusal(supabase, userId, access, row);
+  const message = await refusal(supabase, userId, access, row.ops as StoredOp[]);
   if (message) return refused(message, row);
   return toResult(await runApply(supabase, userId, row, access.sources));
 }
@@ -80,8 +80,8 @@ export async function declineChange(id: string): Promise<ChangeResult> {
 export async function chooseChange(id: string, optionIndex: number): Promise<ChangeResult> {
   return withRow(id, ["open", "declined"], "applied", async ({ supabase, userId, access, row }) => {
     if (row.kind !== "choice" || !z.number().int().min(0).max(9).safeParse(optionIndex).success) return refused("Nie ma takiej odpowiedzi.", row);
-    const isChange = row.card.type === "choice" && row.card.options[optionIndex]?.card;
-    const message = isChange ? await refusal(supabase, userId, access, row) : null;
+    const ops = (row.ops as StoredOp[][])[optionIndex] ?? [];
+    const message = ops.length > 0 ? await refusal(supabase, userId, access, ops) : null;
     if (message) return refused(message, row);
     const { outcome, child } = await runChoice(supabase, userId, row, optionIndex, access.sources);
     const result = toResult(outcome);
@@ -91,12 +91,12 @@ export async function chooseChange(id: string, optionIndex: number): Promise<Cha
 
 // Also without a consent: whoever withdraws it must still be able to take the changes back
 export async function undoChange(id: string, options: { force?: boolean } = {}): Promise<ChangeResult> {
-  return withRow(id, ["applied"], "undone", async ({ supabase, userId, row }) =>
-    row.kind === "choice" ? refused("Cofnij zmianę, która z tego wyszła.", row) : toResult(await runUndo(supabase, userId, row, options?.force === true)),
+  return withRow(id, ["applied", "failed"], "undone", async ({ supabase, userId, row }) =>
+    !isUndoable(row) ? refused("Tu nie ma czego cofać.", row) : toResult(await runUndo(supabase, userId, row, options?.force === true)),
   );
 }
 
-// For a card that shows "applying" or "undoing": finishes what a killed function left behind, at the earliest after two
+// For a card that shows "applying" or "undoing": finishes what a killed function left behind, at the earliest after six
 // minutes
 export async function refreshChange(id: string): Promise<ChangeResult> {
   const { supabase, userId } = await session();

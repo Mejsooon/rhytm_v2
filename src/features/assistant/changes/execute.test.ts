@@ -175,7 +175,7 @@ describe("every operation on the real actions", () => {
     if (saved.items[0].known) delete saved.items[0].id;
     Object.assign(stored, { state: "applying", applied_at: null, after: null });
     expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "applying" } });
-    vi.setSystemTime(NOW.getTime() + 130_000);
+    vi.setSystemTime(NOW.getTime() + 370_000);
     expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "applied" } });
     expect(db.plan()).toEqual(applied);
     // Later edits are not known now, so it asks
@@ -186,7 +186,7 @@ describe("every operation on the real actions", () => {
     else expect(db.plan()).toEqual(start);
 
     // Undone, but the card does not know
-    Object.assign(stored, { state: "undoing", state_at: new Date(NOW.getTime() - 130_000).toISOString() });
+    Object.assign(stored, { state: "undoing", state_at: new Date(NOW.getTime() - 370_000).toISOString() });
     expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
   });
 
@@ -194,7 +194,7 @@ describe("every operation on the real actions", () => {
     const start = db.plan();
     const id = await apply([OPS[kind]]);
     await undoChange(id);
-    Object.assign(db.all("assistant_changes")[0], { state: "applying", applied_at: null, state_at: new Date(NOW.getTime() - 130_000).toISOString() });
+    Object.assign(db.all("assistant_changes")[0], { state: "applying", applied_at: null, after: null, state_at: new Date(NOW.getTime() - 370_000).toISOString() });
     expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "failed", note: expect.stringContaining("tak, jak było") } });
     expect(db.plan()).toEqual(start);
   });
@@ -288,8 +288,8 @@ describe("later edits", () => {
     }
   });
 
-  // Every change of a block with every later edit of the same series
-  const BLOCK_OPS = KINDS.filter((kind) => "blockId" in OPS[kind]);
+  // Every change of a block, also through its project, with every later edit of the same series
+  const BLOCK_OPS = KINDS.filter((kind) => "blockId" in OPS[kind] || kind === "projectDue");
   const EDITS: Record<string, (block: string, date: string) => unknown> = {
     task: (block, date) => db.all("tasks").push({ ...task("Nowe", "x", date), block_id: block }),
     done: (block, date) => db.all("block_statuses").push({ ...decision("x", date, "done", { decided_at: "2026-11-18T20:00:00+00:00" }), block_id: block }),
@@ -301,9 +301,8 @@ describe("later edits", () => {
     trash: (block) => db.trashBlock(block),
   };
   it.each(BLOCK_OPS.flatMap((kind) => Object.keys(EDITS).map((edit) => [kind, edit] as const)))("%s and then %s: nothing doubles and no work is lost", async (kind, edit) => {
-    const op = OPS[kind] as Extract<ResolvedOp, { blockId: string }>;
-    const title = op.name;
-    const id = await apply([op]);
+    const title = kind === "projectDue" ? "Praca" : OPS[kind].name;
+    const id = await apply([OPS[kind]]);
     const found = [...db.all("blocks")].reverse().find((b) => b.title === title);
     const days = db.occurrences(TODAY, "2026-12-20").filter((o) => o.startsWith(title));
     const on = (days.at(3) ?? days.at(-1))?.split(" ")[1] ?? FRI;
@@ -520,17 +519,20 @@ describe("all or nothing", () => {
     expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("sprawdzi się sam") });
     expect(db.plan()).not.toEqual(start);
     expect((await (async () => { isDead = false; before = undefined; return row(id); })()).state).toBe("applying");
-    vi.setSystemTime(NOW.getTime() + 130_000);
+    vi.setSystemTime(NOW.getTime() + 370_000);
     expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "failed", note: expect.stringContaining("tak, jak było") } });
     expect(db.plan()).toEqual(start);
   });
 
   it("killed, and then changed by hand: the user's plan stays and the card says what to check", async () => {
     const id = await apply([OPS.moveOneOff, OPS.moveRun]);
-    Object.assign(db.all("assistant_changes")[0], { state: "applying", applied_at: null, after: null });
+    // The second operation was done, but the look at it was not saved any more
+    const stored = db.all("assistant_changes")[0];
+    const { blocks, items } = stored.after as { blocks: object; items: unknown[] };
+    Object.assign(stored, { state: "applying", applied_at: null, after: { blocks, items: items.slice(0, 1) } });
     await moveSession({ sessionId: uid("Bieg") }, SAT, "10:00");
-    vi.setSystemTime(NOW.getTime() + 130_000);
-    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "failed", note: expect.stringContaining("Sprawdź: „Bieg · Spokojny”") } });
+    vi.setSystemTime(NOW.getTime() + 370_000);
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "failed", note: expect.stringContaining("W planie zostało: „Bieg · Spokojny”.") } });
     expect(db.occurrences(FRI)).toContain(`Fryzjer ${FRI} 15:30 45`);
     expect(db.all("sport_sessions")[0].start_local).toBe(`${SAT}T10:00:00`);
   });
@@ -539,7 +541,7 @@ describe("all or nothing", () => {
     const start = db.plan();
     const id = await apply(TWO);
     db.failRpc((name) => (name === "undo_block_changes" ? "XX000" : undefined));
-    expect(await undoChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("Nie udało się cofnąć wszystkiego"), change: { state: "applied" } });
+    expect(await undoChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("Nie udało się cofnąć wszystkiego"), change: { state: "failed" } });
     db.failRpc(null);
     expect(await undoChange(id)).toMatchObject({ ok: true });
     expect(db.plan()).toEqual(start);
@@ -672,7 +674,7 @@ describe("a choice", () => {
     await chooseChange(id, 0);
     const [chosen, made] = db.all("assistant_changes");
     Object.assign(chosen, { state: "applying" });
-    vi.setSystemTime(NOW.getTime() + 130_000);
+    vi.setSystemTime(NOW.getTime() + 370_000);
     expect(await refreshChange(id)).toMatchObject({ change: { state: "applied", chosen: 0 } });
     Object.assign(chosen, { state: "applying", state_at: new Date(NOW).toISOString() });
     db.tables.assistant_changes = db.all("assistant_changes").filter((c) => c !== made);
@@ -788,4 +790,230 @@ it("a task added by hand to a project does not stop undoing its date", async () 
   await addTask(uid("Fanaberia"), { title: "Ręczne", milestoneId: null, status: "todo", priority: "mid", due: null, note: "", block: null });
   expect(await undoChange(id)).toMatchObject({ ok: true });
   expect(db.all("project_tasks").some((t) => t.title === "Ręczne")).toBe(true);
+});
+
+describe("found by the review", () => {
+  const stored = () => db.all("assistant_changes")[0];
+  const later = () => vi.setSystemTime(NOW.getTime() + 370_000);
+  // The function dies at the first query that fits, and with it its connection. Afterwards it is there again.
+  const dieAt = async (id: string, table: string, op: string, nth = 1) => {
+    let isDead = false;
+    let seen = 0;
+    before = (query) => {
+      if (query.table === table && query.op === op && ++seen === nth) isDead = true;
+      return isDead ? "dead" : undefined;
+    };
+    db.failRpc(() => (isDead ? "dead" : undefined));
+    await applyChange(id);
+    before = undefined;
+    db.failRpc(null);
+  };
+  const project = () => db.all("projects")[0] as Record<string, never>;
+  const save = (o: object) => {
+    const p = project();
+    const values = { title: p.title, areaId: p.area_id, status: p.status, start: p.start_on, due: p.due_on, repo: p.repo, description: p.description, planHours: p.plan_hours, series: { days: [1, 3], startMin: 600 }, milestones: [], ...o };
+    return changeProject(p.id, { kind: "edit", values }, p.updated_at);
+  };
+  const seriesDays = (from: string, to = from) => db.occurrences(from, to).filter((o) => o.startsWith("Praca"));
+
+  it("C1: undoing a project date keeps what was done to its series in the Calendar", async () => {
+    const id = await apply([OPS.projectDue]);
+    await changeOccurrence({ blockId: uid("Praca"), date: WED, scope: "this", delete: true });
+    await changeOccurrence({ blockId: uid("Praca"), date: MON, scope: "this", patch: { startMin: 480 } });
+    await changeOccurrence({ blockId: uid("Praca"), date: MON, scope: "all", patch: { note: "Ważne" } });
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect([seriesDays(WED), seriesDays(MON), seriesDays("2026-11-25")]).toEqual([[], [`Praca ${MON} 8:00 120`], ["Praca 2026-11-25 10:00 120"]]);
+    expect(db.all("blocks").find((b) => b.id === uid("Praca"))?.note).toBe("Ważne");
+    expect(JSON.stringify(stored().undo)).not.toContain('"blocks_before":[{');
+  });
+
+  it("C1: a series the user put in the Trash is not left there when it returns", async () => {
+    const id = await apply([OPS.projectDue]);
+    db.trashBlock(uid("Praca"));
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("Koszu") });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect([db.all("blocks").filter((b) => b.title === "Praca").length, db.all("trash_items").length, project().due_on]).toEqual([1, 0, "2026-11-30"]);
+  });
+
+  it("C1: a decided day after the new date survives the change and the undo", async () => {
+    db.all("block_statuses").push(decision("Praca", "2026-11-25", "done"));
+    const start = db.plan();
+    const id = await apply([OPS.projectDue]);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  describe("a project whose series has ended gets a new one with the later date", () => {
+    const op: ResolvedOp = { ...OPS.projectDue, before: "2026-11-16", after: "2026-11-30" };
+    beforeEach(() => {
+      Object.assign(project(), { due_on: "2026-11-16" });
+      Object.assign(db.all("blocks").find((b) => b.id === uid("Praca"))!, { recurrence: { freq: "custom", byWeekday: [1, 3], until: "2026-11-16" } });
+      db.tables.tasks = db.all("tasks").filter((t) => t.block_id !== uid("Praca"));
+    });
+
+    it("which goes with the undo, also from the Trash, after a question when it was edited", async () => {
+      const start = db.plan();
+      const id = await apply([op]);
+      const made = db.all("blocks").at(-1)!;
+      expect(made).toMatchObject({ title: "Fanaberia" });
+      expect(await undoChange(id)).toMatchObject({ ok: true });
+      expect(db.plan()).toEqual(start);
+      await redoChange(id);
+      const again = db.all("blocks").at(-1)!.id as string;
+      await changeOccurrence({ blockId: again, date: MON, scope: "this", patch: { startMin: 480 } });
+      expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("nowe stałe bloki") });
+      db.trashBlock(again);
+      expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+      expect(db.plan()).toEqual(start);
+    });
+
+    it("I1: a date in the past cannot return once the project was saved again, and nothing else is undone either", async () => {
+      const id = await apply([op, OPS.moveRun]);
+      await save({ due: "2026-11-30", description: "Nowy" });
+      const edited = db.plan();
+      expect(await undoChange(id, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("Nie da się cofnąć"), change: { state: "applied" } });
+      expect(db.plan()).toEqual(edited);
+    });
+  });
+
+  it("M4: a new series switched on after the old one was deleted blocks the undo", async () => {
+    const id = await apply([OPS.projectDue]);
+    db.trashBlock(uid("Praca"));
+    db.all("blocks").push({ ...db.all("blocks")[0], id: uid("Nowa"), title: "Fanaberia", start_local: `${WED}T12:00:00`, recurrence: { freq: "custom", byWeekday: [3], until: "2026-11-24" } });
+    db.all("project_blocks").push({ block_id: uid("Nowa"), user_id: USER, project_id: uid("Fanaberia"), origin: "series" });
+    const edited = db.plan();
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("nowe stałe bloki") });
+    expect(db.plan()).toEqual(edited);
+  });
+
+  it("C2: an interrupted card does not take back what the user edited since", async () => {
+    const id = await store([OPS.moveOneOff, OPS.moveRun, OPS.check]);
+    await dieAt(id, "habit_checks", "insert");
+    await changeOccurrence({ blockId: uid("Fryzjer"), date: SAT, scope: "this", patch: { startMin: 800 } });
+    later();
+    const result = await refreshChange(id);
+    expect(result).toMatchObject({ change: { state: "failed", canUndo: true, note: expect.stringContaining("„Fryzjer”") } });
+    expect((result.change as { note: string }).note).not.toContain("tak, jak było");
+    expect(db.occurrences(SAT)).toContain(`Fryzjer ${SAT} 13:20 45`);
+    expect(db.all("sport_sessions")[0].start_local).toBe(`${THU}T07:00:00`);
+    // What is left can still be undone, after a question
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.any(String) });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { state: "undone" } });
+    expect(db.occurrences(FRI)).toContain(`Fryzjer ${FRI} 15:30 45`);
+  });
+
+  it("C2: what nobody touched is taken back as before", async () => {
+    const start = db.plan();
+    const id = await store([OPS.add, OPS.moveRun, OPS.check]);
+    await dieAt(id, "habit_checks", "insert");
+    later();
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", canUndo: false, note: expect.stringContaining("tak, jak było") } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("I1: a workout with results blocks the undo before anything is written", async () => {
+    const id = await apply([OPS.gym, OPS.moveRun]);
+    Object.assign(db.all("gym_sets").at(-1)!, { reps: 8 });
+    const edited = db.plan();
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("wpisane serie"), change: { state: "applied" } });
+    expect(db.plan()).toEqual(edited);
+  });
+
+  it("I1: what an action would refuse is known before anything is written", async () => {
+    const unchecked = await apply([OPS.moveOneOff, OPS.uncheckWithMinutes]);
+    Object.assign(db.all("habit_schedules").find((v) => v.habit_id === uid("Czytanie"))!, { valid_from: TODAY });
+    const due = await apply([OPS.check, OPS.taskDue]);
+    Object.assign(project(), { start_on: SAT });
+    const edited = db.plan();
+    for (const id of [unchecked, due]) expect(await undoChange(id, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("Nie da się cofnąć") });
+    expect(db.plan()).toEqual(edited);
+  });
+
+  it("I1: an undo that still fails halfway says what is left and can be repeated", async () => {
+    const start = db.plan();
+    const id = await apply([OPS.moveOneOff, OPS.moveRun]);
+    db.failRpc((name) => (name === "undo_block_changes" ? "XX000" : undefined));
+    const result = await undoChange(id);
+    expect(result).toMatchObject({ ok: false, change: { state: "failed", canUndo: true, note: expect.stringContaining("W planie zostało: „Fryzjer”") } });
+    db.failRpc(null);
+    expect(await undoChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("I2: an operation cut between its own writes can be undone", async () => {
+    const start = db.plan();
+    const id = await store([OPS.moveOneOff]);
+    // The block has moved, its task has not
+    await dieAt(id, "tasks", "update");
+    later();
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", canUndo: true } });
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.any(String), change: { state: "failed" } });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { state: "undone" } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("I2: the choice of such a change stays answered and the change stays visible", async () => {
+    const ops = [OPS.moveOneOff];
+    const choice = await store([], { kind: "choice", card: { type: "choice", modules: ["calendar"], title: "?", text: "?", options: [{ label: "a", note: null, text: "a", card: cardOf(ops) }] }, ops: [ops] });
+    let isDead = false;
+    before = ({ table, op }) => ((isDead ||= table === "tasks" && op === "update") ? "dead" : undefined);
+    db.failRpc(() => (isDead ? "dead" : undefined));
+    await chooseChange(choice, 0);
+    before = undefined;
+    db.failRpc(null);
+    later();
+    expect(await refreshChange(choice)).toMatchObject({ change: { state: "applied", chosen: 0 } });
+    expect(await loadConversationChanges(supabase(), USER, "c1")).toMatchObject([{ id: choice }, { state: "failed", canUndo: true }]);
+  });
+
+  it("I3: a moved block that the user made a series is not moved back", async () => {
+    const id = await apply([OPS.moveOneOff]);
+    await changeOccurrence({ blockId: uid("Fryzjer"), date: SAT, scope: "all", patch: { recurrence: { freq: "weekly" } } });
+    const edited = db.plan();
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("ma już inne powtarzanie") });
+    expect(db.plan()).toEqual(edited);
+  });
+
+  it.each([
+    ["a run without its distance", "run", "runs", "insert"],
+    ["a workout without its sets", "gym", "gym_sets", "insert"],
+  ] as const)("I4: %s is not done and is removed", async (_name, kind, table, op) => {
+    const start = db.plan();
+    const id = await store([OPS[kind]]);
+    await dieAt(id, table, op);
+    expect(db.plan()).not.toEqual(start);
+    later();
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", canUndo: false } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("I4: a new distance with the old length is not done", async () => {
+    const id = await store([OPS.distance]);
+    await dieAt(id, "sport_sessions", "update");
+    later();
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", canUndo: true } });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect(db.all("runs")[0].distance_km).toBe(6);
+  });
+
+  it("M2: the permission comes from the operations, not from the card", async () => {
+    Object.assign(db.all("assistant_settings")[0], { change_modules: ["sport"] });
+    const id = await store([OPS.add], { card: { ...cardOf([OPS.add]), modules: ["sport"] } });
+    expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("wyłączone") });
+  });
+
+  it("M3: a change is left alone as long as its function can still run", async () => {
+    const id = await apply([OPS.add]);
+    Object.assign(stored(), { state: "applying" });
+    vi.setSystemTime(NOW.getTime() + 300_000);
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "applying" } });
+  });
+
+  it("a habit changed today, paused and undone has no history it did not have", async () => {
+    await updateHabit(uid("Medytacja"), { name: "Medytacja", schedule: { type: "times_per_week", weekdays: [], timesPerWeek: 2 }, remindAt: null, showOnToday: true });
+    const start = db.plan();
+    const id = await apply([{ ...OPS.pause, before: { type: "times_per_week", weekdays: [], timesPerWeek: 2 } }]);
+    await undoChange(id);
+    expect(db.plan()).toEqual(start);
+  });
 });
