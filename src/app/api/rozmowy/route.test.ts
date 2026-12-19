@@ -1,0 +1,448 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AnswerPart } from "@/features/assistant/model";
+import type { AnswerEvent } from "@/features/assistant/write-answer";
+import { memorySupabase, type Hook } from "@/test-utils/memory-supabase";
+
+const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), loadContext: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.session }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.secret }));
+vi.mock("next/server", () => ({ after: mocks.after }));
+vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer }));
+vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), loadContext: mocks.loadContext }));
+
+import { SourceError } from "@/features/assistant/context/load-context";
+import { POST } from "./route";
+
+const ME = "00000000-0000-4000-8000-00000000000a";
+const OTHER = "00000000-0000-4000-8000-00000000000b";
+const TALK = "c0000000-0000-4000-8000-000000000001";
+const FOREIGN = "c0000000-0000-4000-8000-000000000002";
+const id = (n: number) => `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+type Row = Record<string, unknown>;
+let tables: Record<string, Row[]>;
+let user: { id: string } | null;
+let seq: number;
+let before: Hook | undefined;
+let secretBefore: Hook | undefined;
+let secretDb: ReturnType<typeof memorySupabase>;
+let rpc: ReturnType<typeof vi.fn>;
+let work: Promise<unknown>[];
+
+const message = (n: number, role: string, text: string, o: Row = {}): Row => ({
+  id: id(n), seq: n, conversation_id: TALK, user_id: ME, role, status: "done", text, deep: false, sources: [], details: {}, rating: null, created_at: ago(60_000), ...o,
+});
+// Without a conversation = deleted with it by the foreign key
+const messages = () => tables.assistant_messages.filter((m) => m.user_id === ME && tables.assistant_conversations.some((c) => c.id === m.conversation_id)).sort((a, b) => Number(a.seq) - Number(b.seq));
+const shape = () => messages().map((m) => [m.role, m.status, m.text]);
+const request = () => tables.assistant_requests.at(-1)!;
+
+const call = (body: unknown, type = "application/json") => POST(new Request("http://x/api/rozmowy", { method: "POST", headers: { "content-type": type }, body: JSON.stringify(body) }));
+const read = async (response: Response) => (await response.text()).trim().split("\n").map((line) => JSON.parse(line) as AnswerEvent);
+// The whole answer of a successful request
+async function answered(body: unknown) {
+  const response = await call(body);
+  expect(response.status).toBe(200);
+  const events = await read(response);
+  await Promise.all(work);
+  return events;
+}
+
+const FINISH = { type: "finish", reason: "stop", model: "m", inputTokens: 100, outputTokens: 20 } as const;
+function model(parts: (string | Error | (() => void))[] = ["Masz 23 bloki. ", "[K", "1] Reszta wolna.", "\n>> Co jutro?"], finish: Partial<typeof FINISH> | { reason: string } = {}) {
+  mocks.streamAnswer.mockImplementation(async function* (): AsyncGenerator<AnswerPart> {
+    for (const part of parts) {
+      await Promise.resolve();
+      if (part instanceof Error) throw part;
+      if (typeof part === "function") part();
+      else yield { type: "text", text: part };
+    }
+    yield { ...FINISH, ...finish };
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co");
+  vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
+  for (const method of ["error", "info"] as const) vi.spyOn(console, method).mockImplementation(() => {});
+  user = { id: ME };
+  seq = 100;
+  before = undefined;
+  secretBefore = undefined;
+  work = [];
+  tables = {
+    profiles: [{ user_id: ME, assistant_enabled: true, plan: "free", modules: ["pieniadze"], timezone: "Europe/Warsaw" }],
+    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 1, read_modules: ["calendar", "habits", "money"] }],
+    assistant_conversations: [
+      { id: TALK, user_id: ME, title: "Tydzień", sources: ["calendar"], last_message_at: ago(60_000), opened_at: ago(60_000) },
+      { id: FOREIGN, user_id: OTHER, title: "B", sources: ["money"], last_message_at: ago(60_000), opened_at: ago(60_000) },
+    ],
+    assistant_messages: [message(1, "user", "Pierwsze"), message(2, "assistant", "Odpowiedź 1"), message(3, "user", "Drugie"), message(4, "assistant", "Odpowiedź 2"), message(50, "user", "Cudze", { conversation_id: FOREIGN, user_id: OTHER })],
+    assistant_requests: [],
+  };
+  const userDb = memorySupabase(tables, { before: (q) => before?.(q), defaults: (t) => (t === "assistant_messages" ? { seq: seq++, details: {}, sources: [], rating: null, created_at: new Date().toISOString() } : {}) });
+  mocks.session.mockImplementation(async () => ({ auth: { getUser: async () => ({ data: { user } }) }, from: userDb.from }));
+  secretDb = memorySupabase(tables, { before: (q) => secretBefore?.(q) });
+  // As in the database: one open request at a time
+  rpc = vi.fn(async (_name: string, args: Row) => {
+    if (tables.assistant_requests.some((r) => r.user_id === args.p_user && r.status === "reserved")) return { data: { ok: false, reason: "busy" }, error: null };
+    const row = { id: id(900 + tables.assistant_requests.length), user_id: args.p_user, kind: args.p_kind, conversation_id: args.p_conversation, status: "reserved", created_at: new Date().toISOString() };
+    tables.assistant_requests.push(row);
+    return { data: { ok: true, id: row.id, used: 3, max: 30 }, error: null };
+  });
+  mocks.secret.mockImplementation(() => ({ from: secretDb.from, rpc }));
+  mocks.after.mockImplementation((task: Promise<unknown>) => void work.push(task));
+  mocks.loadContext.mockImplementation(async (_db: unknown, _user: string, sources: string[]) => ({
+    header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.",
+    contexts: sources.map((source) => ({ source, label: source, count: "23 bloki", facts: [{ id: source === "calendar" ? "K1" : "M1", text: "23 bloki z 14 dni" }] })),
+    links: [],
+  }));
+  model();
+});
+afterEach(() => {
+  // The secret key never reaches any other table, and no text is ever logged
+  expect(new Set(secretDb.calls.map((c) => c.table)).difference(new Set(["assistant_requests"])).size).toBe(0);
+  expect(JSON.stringify([...vi.mocked(console.error).mock.calls, ...vi.mocked(console.info).mock.calls])).not.toMatch(/Pierwsze|Drugie|Trzecie|23 bloki/);
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const ASK = { kind: "new", conversationId: TALK, text: " Trzecie " };
+
+describe("refusals write nothing", () => {
+  const refused = async (body: unknown, status: number, expected: object, type?: string) => {
+    const snapshot = JSON.stringify([tables.assistant_messages, tables.assistant_conversations]);
+    const response = await call(body, type);
+    expect([response.status, await response.json()]).toEqual([status, expected]);
+    expect(JSON.stringify([tables.assistant_messages, tables.assistant_conversations])).toBe(snapshot);
+    expect(tables.assistant_requests.filter((r) => r.status !== "refunded")).toEqual([]);
+    expect(mocks.streamAnswer).not.toHaveBeenCalled();
+  };
+
+  it("no session, a form, bad input", async () => {
+    await refused(ASK, 415, { code: "input" }, "text/plain");
+    for (const body of [null, {}, { ...ASK, text: "  " }, { ...ASK, text: "a".repeat(2001) }, { ...ASK, sources: ["passwords"] }, { kind: "edit", conversationId: TALK, text: "x" }, { kind: "again" }, { ...ASK, conversationId: "1" }]) await refused(body, 400, { code: "input" });
+    user = null;
+    await refused(ASK, 401, { code: "session" });
+  });
+
+  it("assistant not enabled, no consent, an old consent", async () => {
+    tables.assistant_settings[0].consent_version = 0;
+    await refused(ASK, 403, { code: "consent" });
+    tables.assistant_settings[0] = { ...tables.assistant_settings[0], consent_version: 1, consented_at: null };
+    await refused(ASK, 403, { code: "consent" });
+    tables.assistant_settings = [];
+    await refused(ASK, 403, { code: "consent" });
+    tables.profiles[0].assistant_enabled = false;
+    await refused(ASK, 404, { code: "missing" });
+  });
+
+  it("a failed read of the consent or the modules stops the question", async () => {
+    for (const table of ["profiles", "assistant_settings"]) {
+      before = (q) => (q.table === table ? "57014" : undefined);
+      await refused(ASK, 500, { code: "server" });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("someone else's conversation and message, an answer instead of a question", async () => {
+    await refused({ ...ASK, conversationId: FOREIGN }, 404, { code: "missing" });
+    await refused({ kind: "again", conversationId: FOREIGN }, 404, { code: "missing" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(50), text: "x" }, 404, { code: "missing" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(2), text: "x" }, 404, { code: "missing" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("a deep analysis without Ultra", async () => {
+    await refused({ ...ASK, deep: true }, 403, { code: "deep" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("over the limit, busy, disabled, a conversation deleted meanwhile, a failed reservation", async () => {
+    const reply = (data: unknown, code?: string) => rpc.mockResolvedValueOnce({ data, error: code ? { code } : null });
+    for (const body of [ASK, { kind: "edit", conversationId: TALK, messageId: id(1), text: "x" }, { kind: "again", conversationId: TALK }, { kind: "new", text: "x" }]) {
+      reply({ ok: false, reason: "limit", used: 30, max: 30 });
+      await refused(body, 429, { code: "limit", used: 30, max: 30 });
+      reply({ ok: false, reason: "busy" });
+      await refused(body, 409, { code: "busy" });
+    }
+    reply({ ok: false, reason: "disabled" });
+    await refused(ASK, 404, { code: "missing" });
+    reply(null, "23503");
+    await refused(ASK, 404, { code: "missing" });
+    reply(null, "57014");
+    await refused(ASK, 500, { code: "server" });
+  });
+});
+
+describe("a question", () => {
+  it("streams, cites before the first use and stores the answer", async () => {
+    const events = await answered(ASK);
+    const start = events[0] as Extract<AnswerEvent, { t: "start" }>;
+    expect(start).toMatchObject({ t: "start", conversationId: TALK, title: "Tydzień", used: 3, max: 30 });
+    expect(events.slice(1, -1).map((e) => e.t)).toEqual(["delta", "cite", "delta"]);
+    expect(events[2]).toEqual({ t: "cite", id: "K1", source: "Kalendarz", text: "23 bloki z 14 dni" });
+    const text = "Masz 23 bloki. [[K1]] Reszta wolna.";
+    expect(events.flatMap((e) => (e.t === "delta" ? [e.text] : [])).join("")).toBe(text);
+    expect(events.at(-1)).toMatchObject({
+      t: "done",
+      message: { id: start.messageId, status: "done", text, sources: ["calendar"], details: { counts: [["calendar", "23 bloki"]], suggestions: ["Co jutro?"], unverified: [], citations: { K1: { source: "Kalendarz" } } } },
+    });
+    expect(shape().slice(4)).toEqual([["user", "done", "Trzecie"], ["assistant", "done", text]]);
+    expect(messages()[4].id).toBe(start.userMessageId);
+    expect(request()).toMatchObject({ status: "done", kind: "question", conversation_id: TALK, model: "m", input_tokens: 100, output_tokens: 20 });
+    expect(rpc).toHaveBeenCalledWith("reserve_assistant_request", { p_user: ME, p_kind: "question", p_conversation: TALK });
+  });
+
+  it("the stream shows exactly the stored text, also a held back ending", async () => {
+    model(["Dobrze *"]);
+    const events = await answered(ASK);
+    const shown = events.flatMap((e) => (e.t === "delta" ? [e.text] : [])).join("");
+    expect(shown).toBe(messages().at(-1)!.text);
+  });
+
+  it("starts a conversation with a short title and only the allowed sources", async () => {
+    const events = await answered({ kind: "new", text: "Dlaczego w tym tygodniu śpię krócej niż w poprzednim?", sources: ["sleep", "food", "calendar", "sleep", "projects"] });
+    const conversation = tables.assistant_conversations.at(-1)!;
+    expect(conversation).toMatchObject({ user_id: ME, title: "Dlaczego w tym tygodniu śpię krócej niż…", sources: ["sleep", "calendar"] });
+    expect(events[0]).toMatchObject({ conversationId: conversation.id, title: conversation.title });
+    expect(request().conversation_id).toBe(conversation.id);
+  });
+
+  it("removes earlier failed and stopped answers, but not the questions", async () => {
+    tables.assistant_messages.push(message(5, "user", "A"), message(6, "assistant", "", { status: "error" }), message(7, "user", "B"), message(8, "assistant", "", { status: "stopped" }));
+    await answered(ASK);
+    expect(shape().slice(4).map(([role, , text]) => (role === "user" ? text : role))).toEqual(["A", "B", "Trzecie", "assistant"]);
+  });
+
+  it("a deep analysis uses its own limit and says the period", async () => {
+    tables.profiles[0].plan = "ultra";
+    await answered({ ...ASK, deep: true });
+    expect(request().kind).toBe("deep");
+    expect(mocks.streamAnswer.mock.calls[0][0].deep).toBe(true);
+    expect((messages().at(-1)!.details as { period: string }).period).toMatch(/^\d{1,2}\.\d{1,2}–\d{1,2}\.\d{1,2}$/);
+  });
+
+  it("two tabs at once: one is answered, the other is busy", async () => {
+    const responses = await Promise.all([call(ASK), call(ASK)]);
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+    await Promise.all(work);
+    expect(messages()).toHaveLength(6);
+  });
+
+  it("gives back a question whose function was killed, but not a running one", async () => {
+    tables.assistant_requests = [{ id: "dead", user_id: ME, status: "reserved", created_at: ago(181_000) }, { id: "other", user_id: OTHER, status: "reserved", created_at: ago(181_000) }];
+    await answered(ASK);
+    expect(tables.assistant_requests.map((r) => r.status)).toEqual(["refunded", "reserved", "done"]);
+    tables.assistant_requests = [{ id: "live", user_id: ME, status: "reserved", created_at: ago(170_000) }];
+    expect((await call(ASK)).status).toBe(409);
+    expect(tables.assistant_requests[0].status).toBe("reserved");
+  });
+});
+
+describe("edit and again", () => {
+  it("edit replaces the text and deletes everything later", async () => {
+    await answered({ kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" });
+    expect(shape()).toEqual([["user", "done", "Trzecie"], ["assistant", "done", expect.any(String)]]);
+    expect(messages()[0].id).toBe(id(1));
+    expect(tables.assistant_messages.filter((m) => m.user_id === OTHER)).toHaveLength(1);
+  });
+
+  it("again answers the last question and keeps what is before it", async () => {
+    await answered({ kind: "again", conversationId: TALK });
+    expect(shape().map(([, , text]) => text).slice(0, 3)).toEqual(["Pierwsze", "Odpowiedź 1", "Drugie"]);
+    expect(messages()).toHaveLength(4);
+    expect(messages().some((m) => m.text === "Odpowiedź 2")).toBe(false);
+    const { messages: prompt } = mocks.streamAnswer.mock.calls[0][0];
+    expect(prompt.slice(0, 2)).toEqual([{ role: "user", content: "Pierwsze" }, { role: "assistant", content: "Odpowiedź 1" }]);
+    expect(prompt[2].content).toMatch(/Pytanie:\nDrugie$/);
+  });
+
+  it("again never deletes a question another tab added just before the reservation", async () => {
+    const reserve = rpc.getMockImplementation() as (...args: unknown[]) => unknown;
+    rpc.mockImplementation(async (...args: unknown[]) => {
+      tables.assistant_messages.push(message(5, "user", "Z drugiej karty"));
+      return reserve(...args);
+    });
+    await answered({ kind: "again", conversationId: TALK });
+    expect(shape().slice(0, 5).map(([, , text]) => text)).toContain("Z drugiej karty");
+    expect(messages()).toHaveLength(6);
+  });
+});
+
+describe("sources", () => {
+  const sentHistory = () => JSON.stringify(mocks.streamAnswer.mock.calls.at(-1)![0].messages.slice(0, -1));
+
+  it("a module switched off takes away its facts and the earlier answers that used it", async () => {
+    tables.assistant_conversations[0].sources = ["calendar", "money"];
+    tables.assistant_messages[1].sources = ["money"];
+    await answered(ASK);
+    expect(mocks.loadContext.mock.calls.at(-1)![2]).toEqual(["calendar", "money"]);
+    expect(sentHistory()).toContain("Odpowiedź 1");
+    tables.assistant_settings[0].read_modules = ["calendar"];
+    await answered(ASK);
+    expect(mocks.loadContext.mock.calls.at(-1)![2]).toEqual(["calendar"]);
+    expect(sentHistory()).not.toContain("Odpowiedź 1");
+    expect(sentHistory()).toContain("Pierwsze");
+    // The same when the module leaves the account
+    tables.assistant_settings[0].read_modules = ["calendar", "money"];
+    tables.profiles[0].modules = [];
+    await answered(ASK);
+    expect(mocks.loadContext.mock.calls.at(-1)![2]).toEqual(["calendar"]);
+  });
+
+  it("also a later answer that saw the module only through the history", async () => {
+    tables.assistant_messages[1].sources = ["money"];
+    model(["Jak wcześniej."]);
+    await answered(ASK);
+    const later = messages().at(-1)!;
+    expect(later.sources).toEqual(["calendar", "money"]);
+    expect((later.details as { counts: unknown }).counts).toEqual([["calendar", "23 bloki"]]);
+    tables.assistant_settings[0].read_modules = ["calendar"];
+    await answered(ASK);
+    expect(sentHistory()).not.toContain("Jak wcześniej.");
+  });
+});
+
+describe("failures", () => {
+  const failed = (code: string) => ({ t: "error", code });
+
+  it("a provider error gives the question back and keeps it", async () => {
+    model(["Masz ", new Error("Trzecie w treści błędu")]);
+    expect((await answered(ASK)).at(-1)).toEqual(failed("provider"));
+    expect(shape().slice(4)).toEqual([["user", "done", "Trzecie"], ["assistant", "error", ""]]);
+    expect(request().status).toBe("refunded");
+  });
+
+  it.each([["length"], ["content-filter"], ["other"]])("finish reason %s gives the question back, with its tokens", async (reason) => {
+    model(["Połowa zdania"], { reason });
+    expect((await answered(ASK)).at(-1)).toEqual(failed("provider"));
+    expect(shape().at(-1)).toEqual(["assistant", "error", ""]);
+    expect(request()).toMatchObject({ status: "refunded", output_tokens: 20 });
+  });
+
+  it("an answer without text is a failure", async () => {
+    model(["[K1]\n>> Co jutro?"]);
+    expect((await answered(ASK)).at(-1)).toEqual(failed("provider"));
+    expect(request().status).toBe("refunded");
+  });
+
+  it("a source that cannot be read never reaches the model", async () => {
+    mocks.loadContext.mockRejectedValue(new SourceError("calendar", new Error("x")));
+    expect((await answered(ASK)).at(-1)).toEqual(failed("source"));
+    expect(mocks.streamAnswer).not.toHaveBeenCalled();
+    expect(request().status).toBe("refunded");
+  });
+
+  it("the browser leaving does not stop the answer", async () => {
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    mocks.streamAnswer.mockImplementation(async function* () {
+      await gate;
+      yield { type: "text", text: "Gotowe." };
+      yield FINISH;
+    });
+    const response = await call(ASK);
+    await response.body!.cancel();
+    go();
+    await Promise.all(work);
+    expect(shape().at(-1)).toEqual(["assistant", "done", "Gotowe."]);
+    expect(request().status).toBe("done");
+  });
+
+  const stop = () => Object.assign(tables.assistant_messages.find((m) => m.status === "pending")!, { status: "stopped", text: "" });
+
+  it("stop wins over a late save, shows no answer and is not given back", async () => {
+    model(["Gotowe.", stop]);
+    expect((await answered(ASK)).at(-1)).toEqual(failed("stopped"));
+    expect(shape().at(-1)).toEqual(["assistant", "stopped", ""]);
+    expect(request()).toMatchObject({ status: "done", model: "m", output_tokens: 20 });
+  });
+
+  it("stop also wins over a later provider error", async () => {
+    model(["Gotowe.", stop, new Error("x")]);
+    expect((await answered(ASK)).at(-1)).toEqual(failed("stopped"));
+    expect(shape().at(-1)).toEqual(["assistant", "stopped", ""]);
+    expect(request().status).toBe("done");
+  });
+
+  it("a conversation deleted during the answer does not come back", async () => {
+    model(["Gotowe.", () => {
+      tables.assistant_conversations.shift();
+      tables.assistant_messages = tables.assistant_messages.filter((m) => m.conversation_id !== TALK);
+    }]);
+    expect((await answered(ASK)).at(-1)).toEqual(failed("stopped"));
+    expect(messages()).toEqual([]);
+    expect(tables.assistant_conversations).toHaveLength(1);
+    expect(request().status).toBe("done");
+  });
+});
+
+describe("a failed database write", () => {
+  const on = (table: string, op: string, test: (values: Row) => boolean = () => true, times = Infinity, result: string | { lost: string } = "57014"): Hook => (q) =>
+    q.table === table && q.op === op && test((Array.isArray(q.values) ? q.values[0] : q.values) ?? {}) && times-- > 0 ? result : undefined;
+
+  it.each([["fails", "57014"], ["loses its reply", { lost: "57014" }]])("storing the question %s: no trace, given back, can be sent again", async (_name, result) => {
+    for (const body of [ASK, { kind: "new", text: "Trzecie" }]) {
+      before = on("assistant_messages", "insert", undefined, 1, result);
+      const response = await call(body);
+      expect([response.status, await response.json()]).toEqual([500, { code: "server" }]);
+      expect(messages()).toHaveLength(4);
+      expect(tables.assistant_conversations).toHaveLength(2);
+      expect(request().status).toBe("refunded");
+    }
+    await answered(ASK);
+    expect(messages()).toHaveLength(6);
+  });
+
+  it("starting the conversation", async () => {
+    before = on("assistant_conversations", "insert", undefined, 1, { lost: "57014" });
+    expect((await call({ kind: "new", text: "Trzecie" })).status).toBe(500);
+    expect(tables.assistant_conversations).toHaveLength(2);
+    expect(request().status).toBe("refunded");
+  });
+
+  it("every step of an edit: the question stays and is given back", async () => {
+    for (const op of ["update", "delete", "insert"]) {
+      before = on("assistant_messages", op, undefined, 1);
+      expect((await call({ kind: "edit", conversationId: TALK, messageId: id(3), text: "Drugie" })).status).toBe(500);
+      expect(shape()[2]).toEqual(["user", "done", "Drugie"]);
+      expect(request().status).toBe("refunded");
+    }
+  });
+
+  it("the final save: tried again, also when only the reply was lost", async () => {
+    for (const result of ["57014", { lost: "57014" }]) {
+      before = on("assistant_messages", "update", (v) => v.status === "done", 1, result);
+      expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done" });
+      expect(messages().at(-1)!.status).toBe("done");
+      expect(request().status).toBe("done");
+    }
+  });
+
+  it("the final save for good: an error, given back", async () => {
+    before = on("assistant_messages", "update", (v) => v.status === "done");
+    expect((await answered(ASK)).at(-1)).toEqual({ t: "error", code: "provider" });
+    expect(shape().at(-1)).toEqual(["assistant", "error", ""]);
+    expect(request().status).toBe("refunded");
+    before = on("assistant_messages", "update");
+    await answered(ASK);
+    expect(request().status).toBe("refunded");
+  });
+
+  it("finishing the request is tried again", async () => {
+    secretBefore = on("assistant_requests", "update", (v) => v.status === "done", 2);
+    await answered(ASK);
+    expect(request().status).toBe("done");
+  });
+
+  it("the time, the link to the request and old failed answers do not stop the answer", async () => {
+    before = (q) => on("assistant_conversations", "update")(q) ?? on("assistant_messages", "delete")(q);
+    secretBefore = on("assistant_requests", "update", (v) => "conversation_id" in v);
+    expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done" });
+    expect((await answered({ kind: "new", text: "Trzecie" })).at(-1)).toMatchObject({ t: "done" });
+  });
+});

@@ -1,0 +1,119 @@
+import { after } from "next/server";
+import { z } from "zod";
+
+import { hasConsent, loadAccess } from "@/features/assistant/access";
+import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
+import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant/requests";
+import { SOURCES, type SourceKey } from "@/features/assistant/sources";
+import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
+import { writeAnswer, type AnswerEvent } from "@/features/assistant/write-answer";
+import { idSchema } from "@/features/calendar/schemas";
+import { createClient } from "@/lib/supabase/server";
+
+// Shorter than ABANDONED_AFTER_MS, longer than the timeout of a deep analysis
+export const maxDuration = 170;
+
+const text = z.string().trim().min(1).max(MAX_QUESTION_CHARS);
+const deep = z.boolean().default(false);
+const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
+const bodySchema = z.discriminatedUnion("kind", [
+  // sources: only for a new conversation, an existing one has its own
+  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources: z.array(z.enum(sourceKeys)).max(20).default([]) }),
+  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep }),
+  z.object({ kind: z.literal("again"), conversationId: idSchema, deep }),
+]);
+
+const NO_STORE = { "Cache-Control": "no-store" };
+const refuse = (status: number, code: string, more: object = {}) => Response.json({ code, ...more }, { status, headers: NO_STORE });
+
+// One question to the assistant. The answer comes as JSON lines (AnswerEvent) and is stored also when the browser leaves.
+export async function POST(request: Request): Promise<Response> {
+  try {
+    return await ask(request);
+  } catch (error) {
+    // Other messages could quote the question
+    console.error("Assistant question failed", error instanceof Error && error.message.startsWith("Assistant") ? error.message : (error as Error)?.name);
+    return refuse(500, "server");
+  }
+}
+
+async function ask(request: Request): Promise<Response> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return refuse(401, "session");
+
+  // A form on another site cannot send JSON
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return refuse(415, "input");
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return refuse(400, "input");
+  const body = parsed.data;
+
+  const access = await loadAccess(supabase, user.id);
+  if (!access.enabled) return refuse(404, "missing");
+  if (!hasConsent(access)) return refuse(403, "consent");
+
+  let conversation: StoredConversation | null = null;
+  if (body.conversationId) {
+    const { data, error } = await supabase.from("assistant_conversations").select("id, title, sources").eq("id", body.conversationId).eq("user_id", user.id).maybeSingle();
+    if (error) throw new Error(`Assistant conversation: ${error.code}`);
+    if (!data) return refuse(404, "missing");
+    conversation = { ...data, sources: data.sources as SourceKey[] };
+  }
+  if (body.kind !== "new") {
+    const messages = supabase.from("assistant_messages").select("id").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "user");
+    const { data, error } = await (body.kind === "edit" ? messages.eq("id", body.messageId) : messages).limit(1).maybeSingle();
+    if (error) throw new Error(`Assistant message: ${error.code}`);
+    if (!data) return refuse(404, "missing");
+  }
+  if (body.deep && access.plan !== "ultra") return refuse(403, "deep");
+
+  const reservation = await reserveRequest(user.id, body.deep ? "deep" : "question", conversation?.id ?? null);
+  if (!reservation.ok) {
+    if (reservation.reason === "busy") return refuse(409, "busy");
+    if (reservation.reason === "limit") return refuse(429, "limit", { used: reservation.used, max: reservation.max });
+    return refuse(404, "missing");
+  }
+
+  let stored: StoredQuestion | null = null;
+  try {
+    const question: Ask =
+      body.kind === "new"
+        ? { kind: "new", text: body.text, conversation, newSources: [...new Set(body.sources)].filter((s) => access.sources.includes(s)) }
+        : body.kind === "edit"
+          ? { kind: "edit", text: body.text, conversation: conversation!, messageId: body.messageId }
+          : { kind: "again", conversation: conversation! };
+    stored = await storeQuestion(supabase, user.id, question, body.deep);
+  } finally {
+    // Also after an error, which goes on to POST
+    if (!stored) await finishRequest(reservation.id, user.id, "refunded");
+  }
+  if (!stored) return refuse(404, "missing");
+
+  let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+  const stream = new ReadableStream<Uint8Array>({
+    start: (c) => {
+      controller = c;
+    },
+    cancel: () => {
+      controller = null;
+    },
+  });
+  const encoder = new TextEncoder();
+  const send = (event: AnswerEvent) => controller?.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+  const { conversation: target, question, messageId } = stored;
+  send({ t: "start", conversationId: target.id, title: target.title, userMessageId: question.id, messageId, used: reservation.used, max: reservation.max });
+
+  const write = async () => {
+    try {
+      if (!conversation) await linkRequest(reservation.id, user.id, target.id);
+      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, send });
+    } finally {
+      controller?.close();
+    }
+  };
+  // Does not depend on request.signal; after() keeps the function alive when the browser leaves
+  after(write());
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", ...NO_STORE } });
+}

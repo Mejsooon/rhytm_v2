@@ -1,0 +1,40 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { MODULE_KEYS, type AccountModule } from "@/features/modules/model";
+import { isPlan, type Plan } from "@/features/plan/limits";
+import type { Database } from "@/types/database";
+import { allowedSources, type SourceKey } from "./sources";
+
+// Grows with every change of what the consent text promises; an older consent has to be given again
+export const CONSENT_VERSION = 1;
+
+export type Access = {
+  enabled: boolean;
+  plan: Plan;
+  consentedAt: string | null;
+  consentVersion: number | null;
+  readModules: string[];
+  accountModules: AccountModule[];
+  // Empty without a current consent
+  sources: SourceKey[];
+};
+
+export const hasConsent = ({ consentedAt, consentVersion }: Pick<Access, "consentedAt" | "consentVersion">) =>
+  consentedAt !== null && (consentVersion ?? 0) >= CONSENT_VERSION;
+
+// Throws on a read error: loadModules returns every module then, and here that would open data without a consent
+export async function loadAccess(supabase: SupabaseClient<Database>, userId: string): Promise<Access> {
+  const [profile, settings] = await Promise.all([
+    supabase.from("profiles").select("assistant_enabled, plan, modules").eq("user_id", userId).maybeSingle(),
+    supabase.from("assistant_settings").select("consented_at, consent_version, read_modules").eq("user_id", userId).maybeSingle(),
+  ]);
+  const error = profile.error ?? settings.error;
+  if (error) throw new Error(`Assistant access: ${error.code}`);
+  if (!profile.data || !isPlan(profile.data.plan)) throw new Error("Assistant access: no profile or an unknown plan");
+
+  const { assistant_enabled, plan, modules } = profile.data;
+  const consent = { consentedAt: settings.data?.consented_at ?? null, consentVersion: settings.data?.consent_version ?? null };
+  const readModules = settings.data?.read_modules ?? [];
+  const accountModules = MODULE_KEYS.filter((key) => modules.includes(key));
+  return { enabled: assistant_enabled === true, plan, ...consent, readModules, accountModules, sources: hasConsent(consent) ? allowedSources(readModules, accountModules) : [] };
+}

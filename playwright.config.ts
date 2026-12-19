@@ -27,7 +27,8 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
     // Variables (Supabase address, keys, Turnstile) pass from the test process to the app server. GEO_DISABLED: place
-    // search (Photon, Nominatim) does not leave the tests, and LINKS_DISABLED does the same for site names from links
-    env: { ...(process.env as Record<string, string>), GEO_DISABLED: "1", LINKS_DISABLED: "1" },
+    // search (Photon, Nominatim) does not leave the tests, and LINKS_DISABLED does the same for site names from links.
+    // ASSISTANT_MOCK: the assistant answers without a model
+    env: { ...(process.env as Record<string, string>), GEO_DISABLED: "1", LINKS_DISABLED: "1", ASSISTANT_MOCK: "1" },
   },
 });

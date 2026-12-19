@@ -1,0 +1,49 @@
+import { expect, it } from "vitest";
+
+import { fakeTable } from "@/test-utils/fake-supabase";
+import { loadConversation, loadConversations, loadUsage } from "./load-conversations";
+
+const ID = "c0000000-0000-4000-8000-000000000001";
+const client = (tables: Record<string, ReturnType<typeof fakeTable>>) => ({ from: (name: string) => tables[name] }) as never;
+const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
+
+it("lists conversations with the last text and the mark of a new answer", async () => {
+  const row = (id: string, messages: [string, string, string][], opened = 60) => ({
+    id, title: id, sources: ["sleep"], last_message_at: ago(30), opened_at: ago(opened), assistant_messages: messages.map(([role, status, text]) => ({ role, status, text })),
+  });
+  const data = [
+    row("new", [["assistant", "done", "Masz 5 bloków. [[K1]][[K2]]\n\nReszta wolna."], ["user", "done", "Ile?"]]),
+    row("read", [["assistant", "done", "Tak."]], 10),
+    row("failed", [["assistant", "error", ""], ["user", "done", "Ile [[K1]]?"]]),
+    row("empty", []),
+  ];
+  const list = await loadConversations(client({ assistant_conversations: fakeTable({ data }) }), "u1");
+  expect(list.map((c) => [c.id, c.preview, c.isNew])).toEqual([
+    ["new", "Masz 5 bloków. Reszta wolna.", true],
+    ["read", "Tak.", false],
+    ["failed", "Ty: Ile [[K1]]?", false],
+    ["empty", "", false],
+  ]);
+  await expect(loadConversations(client({ assistant_conversations: fakeTable({ error: { message: "x" } }) }), "u1")).rejects.toThrow();
+});
+
+it("an answer pending for over 3 minutes is an error, and damaged details do not break the conversation", async () => {
+  const message = (status: string, created_at: string, details: unknown = {}) => ({ id: "m", role: "assistant", status, text: "", deep: false, sources: [], details, rating: null, created_at });
+  const details = { citations: {}, counts: [["sleep", "14 nocy"]], suggestions: [], unverified: ["7"] };
+  const messages = fakeTable({ data: [message("pending", ago(170)), message("pending", ago(190)), message("done", ago(190), details), message("done", ago(190), { counts: 1 })] });
+  const conversation = await loadConversation(client({ assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: messages }), "u1", ID);
+  expect(conversation!.messages.map((m) => m.status)).toEqual(["pending", "error", "done", "done"]);
+  expect(conversation!.messages.map((m) => m.details)).toEqual([null, null, details, null]);
+});
+
+it("no conversation for a bad or unknown id", async () => {
+  expect(await loadConversation(client({}), "u1", "x")).toBeNull();
+  expect(await loadConversation(client({ assistant_conversations: fakeTable({ single: null }), assistant_messages: fakeTable({ data: [] }) }), "u1", ID)).toBeNull();
+});
+
+it("usage renews on the first day of the next month in Polish time", async () => {
+  const supabase = { rpc: async () => ({ data: { question: 3, deep: 1, plan: 0 }, error: null }) } as never;
+  expect(await loadUsage(supabase, new Date("2026-12-19T10:00:00Z"))).toEqual({ question: 3, deep: 1, plan: 0, resetsOn: "2027-01-01" });
+  expect((await loadUsage(supabase, new Date("2026-11-30T23:30:00Z"))).resetsOn).toBe("2027-01-01");
+  await expect(loadUsage({ rpc: async () => ({ data: null, error: { message: "x" } }) } as never)).rejects.toThrow();
+});
