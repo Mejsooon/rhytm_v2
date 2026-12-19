@@ -81,10 +81,10 @@ it("keeps every change of several calls, and passes on what does not fit the sch
   expect(doStream).toHaveBeenCalledTimes(6);
 });
 
-it("a deep analysis never gets the tool", async () => {
+it("the stronger model that was asked for may change the plan too", async () => {
   reply(finish("stop"));
   await collect({ ...ask("Przesuń naukę", true), canChange: true });
-  expect(streamText.mock.calls[0][0]).not.toHaveProperty("tools");
+  expect(streamText.mock.calls[0][0]).toMatchObject({ model: "anthropic/claude-sonnet-5.5", tools: { change_plan: {} } });
 });
 
 it("the mock names the change that the question describes", async () => {
@@ -121,7 +121,7 @@ describe("the loop", () => {
     expect(JSON.stringify(doStream.mock.calls[1][0].prompt)).toContain("średnio 7 h");
   });
 
-  it("the stronger model may change the plan, unless the person asked for a deep analysis", async () => {
+  it("the stronger model may change the plan also when the question chose it", async () => {
     reply(finish("stop"));
     await collect({ ...ask(), strong: true, canChange: true });
     expect(streamText.mock.calls[0][0]).toMatchObject({ model: "anthropic/claude-sonnet-5.5", timeout: 120_000, tools: { change_plan: {} } });

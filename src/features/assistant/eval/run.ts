@@ -111,7 +111,7 @@ export function renderReport(results: QuestionResult[]): string {
   results.forEach((r, i) => {
     const q = r.question;
     lines.push(
-      `## ${i + 1}. [${q.kind}${q.deep ? ", głęboka" : ""}] ${q.question}`,
+      `## ${i + 1}. [${q.kind}${q.deep ? ", mocniejszy model" : ""}] ${q.question}`,
       "",
       `Dobrane źródła: ${r.picked.join(", ") || "żadne"} (oczekiwane: ${q.sources.join(", ")})${q.variant ? ` · wariant: ${JSON.stringify(q.variant)}` : ""}${q.history ? " · rozmowa z 2 tur" : ""}`,
       `Doczytane: ${r.read.join(", ") || "nic"} · kroki modelu: ${r.modelSteps} · ${r.steps.join(" → ")}`,
@@ -144,11 +144,11 @@ export function renderReport(results: QuestionResult[]): string {
     `- Pytania z błędem: ${results.filter((r) => r.error).length}.`,
     `- Średni koszt pytania: ${zl(average(costs))}; najwyższy: ${zl(costs.length > 0 ? Math.max(...costs) : null)}.`,
     `- Średni czas: ${(average(results.map((r) => r.seconds)) ?? 0).toFixed(1)} s.`,
-    "- Miesięczny koszt przy pełnych limitach (zwykłe pytania × limit pytań + głębokie × limit głębokich; plany ułożone jeszcze nie działają, więc ich nie liczę):",
+    "- Miesięczny koszt przy pełnych limitach (zwykłe pytania × limit pytań + mocniejsze × limit mocniejszych; plany ułożone jeszcze nie działają, więc ich nie liczę):",
   );
   for (const [plan, limit] of Object.entries(ASSISTANT_LIMITS)) {
     const total = normalAverage === null ? null : normalAverage * limit.question + (limit.deep > 0 ? (deepAverage ?? 0) * limit.deep : 0);
-    lines.push(`  - ${plan}: ${limit.question} pytań${limit.deep > 0 ? ` + ${limit.deep} głębokich` : ""} → ${zl(total)}`);
+    lines.push(`  - ${plan}: ${limit.question} pytań${limit.deep > 0 ? ` + ${limit.deep} mocniejszych` : ""} → ${zl(total)}`);
   }
   return `${lines.join("\n")}\n`;
 }

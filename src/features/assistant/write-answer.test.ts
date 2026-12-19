@@ -236,9 +236,19 @@ it("without a permission: no tool, no list, an honest sentence and the link; a m
   expect((await ask("Co jutro?", ["Nic."], { changeModules: [] })).stored!.details).not.toHaveProperty("link");
 });
 
-it("a deep analysis cannot change anything; an ordinary question can, also when nothing that can be changed was picked", async () => {
-  await ask("Podsumuj", ["Idzie dobrze."], { deep: true });
-  expect(mocks.streamAnswer.mock.lastCall![0].canChange).toBe(false);
+it("the switch for the stronger model leaves every ability: a requested change is carried out", async () => {
+  const id = await idOf("Fryzjer");
+  const { stored, done } = await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }], { deep: true });
+  expect(mocks.streamAnswer.mock.lastCall![0]).toMatchObject({ deep: true, strong: true, canChange: true });
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 18:00 45`]);
+  expect(done.change).toMatchObject({ state: "applied", canUndo: true });
+  expect(stored).toMatchObject({ deep: true, details: { period: expect.any(String), change: { id: done.change!.id } } });
+  // Without the permission it says so and leads there, like an ordinary question
+  const off = await ask("Przesuń fryzjera na 19", ["Teraz nie mogę tego zmienić."], { deep: true, changeModules: [] });
+  expect(off.stored!.details).toMatchObject({ link: { href: "/ustawienia/asystent" } });
+});
+
+it("a question can change the plan also when nothing that can be changed was picked", async () => {
   await ask("Podsumuj", ["Idzie dobrze."], { sources: ["sleep"], allowed: ["sleep", "calendar"] });
   expect(mocks.streamAnswer.mock.lastCall![0].canChange).toBe(true);
   expect(prompts.at(-1)).toContain("Żadnych jeszcze nie wczytano.");

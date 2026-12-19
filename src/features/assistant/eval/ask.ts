@@ -37,7 +37,7 @@ export async function askAgent({ question, deep = false, history = [], previous 
   const started = performance.now();
   const route = await pickSources({ question, pinned: [], allowed, deep, previous, askModel: chooseRoute });
   const { today } = data.clock;
-  const canChange = !deep && changeModules.length > 0;
+  const canChange = changeModules.length > 0;
   const steps = createSteps(() => {});
   const reader = createReader({
     question,
@@ -60,7 +60,7 @@ export async function askAgent({ question, deep = false, history = [], previous 
     question,
     deep,
     unavailable: reader.unavailable,
-    changes: changesFor({ sources: route.sources, changeModules, deep, lines: canChange ? (reader.list()?.lines ?? []) : null }),
+    changes: changesFor({ sources: route.sources, changeModules, lines: canChange ? (reader.list()?.lines ?? []) : null }),
   });
   const tools = agentTools({ reader, steps, talk: [...history.map((m) => m.text), question].join("\n"), readFood: async () => (allowed.includes("food") ? data.food : null) });
   const parser = createAnswerParser(reader.contexts, reader.links, reader.gaps);

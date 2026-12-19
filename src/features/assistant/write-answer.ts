@@ -202,8 +202,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     const picking = Promise.all([loadingHistory, readingAccess]).then(([rows]) => pick(input, rows, readingAccess));
     void picking.then((picked) => (picker.usage = picked.usage)).catch(() => {});
 
-    // A deep analysis never changes anything
-    const canChange = !deep && input.changeModules.length > 0;
+    const canChange = input.changeModules.length > 0;
     let access: Access;
     // Known once the history is chosen: the sources of the answers that go along
     let historySources: SourceKey[] = [];
@@ -263,7 +262,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       question: question.text,
       deep,
       unavailable: reader.unavailable,
-      changes: changesFor({ sources, changeModules: input.changeModules, deep, lines: canChange ? (reader.list()?.lines ?? []) : null }),
+      changes: changesFor({ sources, changeModules: input.changeModules, lines: canChange ? (reader.list()?.lines ?? []) : null }),
     });
 
     // An answer can repeat what earlier answers said, so switching off their sources must drop it too
@@ -389,7 +388,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       } else if (request.isUndo) {
         if (!canUndo) details.link = SETTINGS;
       } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
-      else if (!decision && !deep && request.isWish && (!canChange || /wyłączon/i.test(text)) && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
+      else if (!decision && request.isWish && (!canChange || /wyłączon/i.test(text)) && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
       // Once in a conversation
       else if (gap && !stored.some((row) => (row.details as Partial<AnswerDetails> | null)?.link)) details.link = SETTINGS;
       else if (reader.unavailable.some((x) => x.isOffered) && /wyłączon/i.test(text)) details.link = SETTINGS;

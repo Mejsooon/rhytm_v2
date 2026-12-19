@@ -22,7 +22,7 @@ export async function runPicks(): Promise<{ report: string; complete: number; ro
     const isRouted = deep || strong === needsStrong;
     const extra = sources.filter((s) => mustNot.includes(s));
     const verdict = [...(isComplete ? [] : ["BRAK"]), ...(extra.length > 0 ? [`ZBĘDNE: ${extra.join(", ")}`] : []), ...(isRouted ? [] : [strong ? "ZBĘDNIE MOCNIEJSZY" : "ZA SŁABY MODEL"])].join(", ") || "dobrze";
-    rows[i] = { isComplete, isRouted, isFailed: usage === null, ms, extra, line: `| ${text}${previous ? ` (po: ${previous.question})` : ""}${deep ? " [głęboka]" : ""} | ${sources.join(", ") || "żadne"} | ${must.join(", ") || "żadne"} | ${ms} ms${usage ? "" : " (awaria)"} | ${verdict} |` };
+    rows[i] = { isComplete, isRouted, isFailed: usage === null, ms, extra, line: `| ${text}${previous ? ` (po: ${previous.question})` : ""}${deep ? " [mocniejszy model]" : ""} | ${sources.join(", ") || "żadne"} | ${must.join(", ") || "żadne"} | ${ms} ms${usage ? "" : " (awaria)"} | ${verdict} |` };
   };
   await Promise.all(
     Array.from({ length: 5 }, async () => {

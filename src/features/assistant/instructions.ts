@@ -103,9 +103,9 @@ const GAP_RULES = `BRAKI DO UZUPEŁNIENIA
 const noChanges = (reason: string) => `ZMIANY W PLANIE
 - Teraz nie możesz nic zmienić w aplikacji: dodać, przesunąć ani usunąć. ${reason} Gdy ktoś prosi o zmianę, powiedz to wprost w jednym zdaniu. Nigdy nie pisz, że coś jest zmienione albo będzie.`;
 
-const DEEP_INSTRUCTIONS = `GŁĘBOKA ANALIZA
-- To jest głęboka analiza. Możesz napisać do 3 akapitów, każdy do około 60 słów, a plan albo porównanie dłużej.
-- Porównaj fakty z kilku źródeł i wybierz to, co najważniejsze. Nie wyliczaj wszystkiego.
+const DEEP_INSTRUCTIONS = `DOKŁADNIEJSZA ODPOWIEDŹ
+- Ta osoba prosi o dokładniejszą odpowiedź. Możesz napisać do 3 akapitów, każdy do około 60 słów, a plan albo porównanie dłużej.
+- Gdy pytanie szuka przyczyn albo związków, porównaj fakty z kilku źródeł i wybierz to, co najważniejsze. Nie wyliczaj wszystkiego.
 - Gdy piszesz o związku, powiedz wprost, że to jeszcze nie przyczyna, i podaj, z ilu dni albo nocy pochodzi porównanie.`;
 
 // lines: what may be changed now, from loadTargets; off: names of the picked modules without a permission
@@ -114,10 +114,9 @@ const CHANGEABLE = Object.keys(CHANGE_MODULES) as ChangeModule[];
 export const isOff = (sources: SourceKey[], changeModules: ChangeModule[]) => CHANGEABLE.filter((m) => sources.includes(m) && !changeModules.includes(m));
 
 // What the model is told about changes
-export function changesFor({ sources, changeModules, deep, lines }: { sources: SourceKey[]; changeModules: ChangeModule[]; deep: boolean; lines: string[] | null }): Changes {
+export function changesFor({ sources, changeModules, lines }: { sources: SourceKey[]; changeModules: ChangeModule[]; lines: string[] | null }): Changes {
   const off = isOff(sources, changeModules).map((m) => SOURCES[m].short);
   if (lines) return { lines, off };
-  if (deep) return { reason: "Głęboka analiza niczego nie zmienia, o zmianę trzeba poprosić w zwykłym pytaniu." };
   if (off.length > 0) return { reason: `Zmiany są wyłączone w Ustawieniach (${off.join(", ")}) i tam można je włączyć.` };
   return { reason: `Zmieniać da się tylko ${CHANGEABLE.map((m) => SOURCES[m].short).join(", ")}, a z tego pytania nie wynika, co z nich zmienić. Poproś o dokładniejsze zdanie: co i na kiedy.` };
 }
