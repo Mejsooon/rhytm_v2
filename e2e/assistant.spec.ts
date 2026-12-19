@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/account";
 import { seedBlock, seedTask } from "./helpers/calendar";
 import { createAccount as createSignedInAccount, shiftDate, warsawToday } from "./helpers/habits";
+import { seedProject } from "./helpers/projects";
 import { expect, test } from "./helpers/test";
 
 test.describe("assistant: Rozmowy", () => {
@@ -69,11 +70,13 @@ test.describe("assistant: Rozmowy", () => {
     const consents = await admin.from("assistant_consents").select("id").eq("user_id", userId);
     expect(consents.data).toHaveLength(1);
 
-    // A question: the mock answers with a citation of the calendar facts
+    // A question: the mock answers with a citation of the calendar facts, which nobody attached
+    await expect(page.getByText("Dane: dobierane automatycznie")).toBeVisible();
     const question = "Ile bloków zrobiłem w tym tygodniu?";
     await ask(page, question);
     await expect(page).toHaveURL(/\/rozmowy\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const conversationUrl = page.url();
+    expect((await admin.from("assistant_conversations").select("sources").eq("user_id", userId)).data).toEqual([{ sources: [] }]);
     // The list preview repeats the texts, so they are read inside the conversation itself
     const chat = page.getByRole("region", { name: question });
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible({ timeout: 15_000 });
@@ -122,7 +125,7 @@ test.describe("assistant: Rozmowy", () => {
     const { email, password, userId, admin } = await createAccount(info, { consent: true });
     await signIn(page, email, password);
     await page.goto("/rozmowy");
-    // A suggestion that comes with the calendar
+    // An open question: without a model the calendar is read
     const question = "Jak minął mi tydzień?";
     await page.getByRole("button", { name: question }).click();
     const chat = page.getByRole("region", { name: question });
@@ -142,6 +145,17 @@ test.describe("assistant: Rozmowy", () => {
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible();
     await ask(page, "A teraz?");
     await expect(chat.getByText("To jest próbna odpowiedź bez żadnych danych.")).toBeVisible({ timeout: 15_000 });
+
+    // Named in the question, it is still not read: the answer says why and leads to the settings
+    await ask(page, "Co mam jutro w kalendarzu?");
+    await expect(chat.getByText("Tego nie widzę: Kalendarz (wyłączone w Ustawieniach).").last()).toBeVisible({ timeout: 15_000 });
+    await expect(chat.getByRole("link", { name: "Otwórz Ustawienia" }).last()).toBeVisible();
+    // The text is on the screen before the row is saved
+    const last = async () => (await admin.from("assistant_messages").select("status, sources, details").eq("user_id", userId).eq("role", "assistant").order("seq", { ascending: false }).limit(1).single()).data;
+    await expect.poll(async () => (await last())?.status, { timeout: 15_000 }).toBe("done");
+    const answer = (await last())!;
+    expect(answer.sources).not.toContain("calendar");
+    expect((answer.details as { counts: [string, string][] }).counts.map(([source]) => source)).not.toContain("calendar");
 
     // A consent withdrawn in another window does not come back from a screen that still shows it
     await page.goto("/ustawienia/asystent");
@@ -312,6 +326,39 @@ test.describe("assistant: Rozmowy", () => {
     await moved.getByRole("button", { name: "Cofnij mimo to" }).click();
     await expect(moved.getByText("cofnięte", { exact: true })).toBeVisible({ timeout: 15_000 });
     expect(await startOf(blockId)).toBe(`${dayAfter}T10:00:00`);
+  });
+
+  test("tasks without a date: two are filled in on the card, saved and undone", async ({ page }, info) => {
+    const { userId, admin, url } = await openPlan(page, info);
+    const modules = ["projects"];
+    expect((await admin.from("profiles").update({ modules: ["projekty"] }).eq("user_id", userId)).error).toBeNull();
+    expect((await admin.from("assistant_settings").update({ read_modules: modules, change_modules: modules }).eq("user_id", userId)).error).toBeNull();
+    expect((await admin.from("assistant_conversations").update({ sources: modules }).eq("user_id", userId)).error).toBeNull();
+    const today = warsawToday();
+    const titles = ["Makieta", "Logo", "Umowa", "Teksty", "Testy"];
+    await seedProject(userId, { title: "Strona", status: "wip", start: shiftDate(today, -7), due: shiftDate(today, 30), tasks: titles.map((title) => ({ title })) });
+    const dated = async () => (await admin.from("project_tasks").select("title, due_on").eq("user_id", userId).not("due_on", "is", null).order("title")).data;
+
+    await page.goto(url);
+    await ask(page, "Które zadania są bez terminu?");
+    const fill = card(page, "Uzupełnij terminy");
+    await expect(fill.getByText("czekam na Ciebie", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(fill.getByRole("button", { name: /^Termin: / })).toHaveCount(5);
+    await expect(fill.getByRole("button", { name: "Zapisz (0)" })).toBeDisabled();
+    // A hint and a day from the calendar
+    await fill.getByRole("button", { name: /wybierz dla: Umowa$/ }).click();
+    await fill.getByRole("button", { name: /^Termin: Logo/ }).click();
+    await page.getByRole("button", { name: "Dziś", exact: true }).click();
+    expect(await dated()).toEqual([]);
+    await fill.getByRole("button", { name: "Zapisz (2)" }).click();
+
+    const saved = card(page, "Terminy zapisane");
+    await expect(saved.getByRole("button", { name: "Cofnij", exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await dated()).toEqual([{ title: "Logo", due_on: today }, { title: "Umowa", due_on: shiftDate(today, 30) }]);
+    await page.reload();
+    await saved.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await expect(page.getByText("cofnięte", { exact: true })).toBeVisible({ timeout: 15_000 });
+    expect(await dated()).toEqual([]);
   });
 
   test("without a permission nothing changes and the answer leads to the settings", async ({ page }, info) => {

@@ -4,9 +4,12 @@ import { decide, type Decision } from "../changes/decide";
 import type { ResolvedOp } from "../changes/operations";
 import { buildMessages, changesFor } from "../instructions";
 import { TODAY } from "../context/test-data";
-import { streamAnswer } from "../model";
+import { chooseSources, streamAnswer } from "../model";
+import { pickSources } from "../pick-sources";
+import type { SourceKey } from "../sources";
 import { COMMANDS, type Command, type CommandOutcome, type ExpectedOp } from "./commands";
 import { ALL, buildContext } from "./fixtures";
+import { ALL_SOURCES } from "./picks";
 import { PRICES, ZLOTY_PER_USD } from "./run";
 
 // A run stops above it
@@ -14,6 +17,7 @@ export const MAX_RUN_USD = 0.1;
 
 export type CommandResult = {
   command: Command;
+  picked: SourceKey[];
   outcome: CommandOutcome | "error";
   text: string;
   // What the model wrote itself, and what it pointed at
@@ -58,14 +62,23 @@ export function judge({ outcomes, ops = [], says, link, mayClaim }: Command, dec
 }
 
 export async function runCommand(command: Command): Promise<CommandResult> {
-  const { text: question, sources = ALL, changeModules = ALL, history = [], lastCard = [] } = command;
-  const { header, contexts, links, list } = buildContext(sources, false, command.variant ?? { plan: true }, changeModules);
-  const prompt = buildMessages({ header, contexts, links, history, question, deep: false, changes: changesFor({ sources, changeModules, deep: false, lines: list && list.lines }) });
-  const parser = createAnswerParser(contexts, links);
+  const { text: question, allowed = ALL_SOURCES, changeModules = ALL, history = [], lastCard = [] } = command;
+  const { sources, unavailable, usage: picking } = await pickSources({
+    question,
+    pinned: [],
+    allowed,
+    deep: false,
+    previous: history.length > 0 ? { question: history.findLast((m) => m.role === "user")?.text ?? null, sources: ["calendar"], hasCard: lastCard.length > 0 } : null,
+    askModel: chooseSources,
+  });
+  const priceOf = (model: string, [input, output]: [number, number]) => (input * (PRICES[model]?.in ?? 0) + output * (PRICES[model]?.out ?? 0)) / 1_000_000;
+  const { header, contexts, links, gaps, list } = buildContext(sources, false, command.variant ?? { plan: true }, changeModules);
+  const prompt = buildMessages({ header, contexts, links, gaps, history, question, deep: false, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules, deep: false, lines: list && list.lines }) });
+  const parser = createAnswerParser(contexts, links, gaps);
   const started = Date.now();
   let operations: unknown[] | null = null;
   let tokens: [number, number] = [0, 0];
-  let usd = 0;
+  let usd = picking ? priceOf(picking.model, [picking.inputTokens ?? 0, picking.outputTokens ?? 0]) : 0;
   let error: string | null = null;
   try {
     for await (const part of streamAnswer({ ...prompt, deep: false, canChange: list !== null })) {
@@ -73,8 +86,7 @@ export async function runCommand(command: Command): Promise<CommandResult> {
       else if (part.type === "change") operations = part.operations;
       else {
         tokens = [part.inputTokens ?? 0, part.outputTokens ?? 0];
-        const price = PRICES[part.model] ?? { in: 0, out: 0 };
-        usd = (tokens[0] * price.in + tokens[1] * price.out) / 1_000_000;
+        usd += priceOf(part.model, tokens);
         if (!["stop", "tool-calls"].includes(part.reason)) error = `finish ${part.reason}`;
       }
     }
@@ -84,7 +96,7 @@ export async function runCommand(command: Command): Promise<CommandResult> {
   const own = parser.end().text;
   const decision = !error && operations && list ? decide({ ...list, operations, question, lastCard, sources, changeModules }) : null;
   const text = composeAnswer(own, decision, readRequest(question, lastCard.length > 0, TODAY), { canChange: list !== null, canUndo: /; zrobione\)$/.test(history.at(-1)?.text ?? "") });
-  return { command, outcome: error ? "error" : (decision?.outcome ?? "none"), text, own, operations, decision, verdict: error ? "wrong" : judge(command, decision, text), seconds: (Date.now() - started) / 1000, usd, tokens, error };
+  return { command, picked: sources, outcome: error ? "error" : (decision?.outcome ?? "none"), text, own, operations, decision, verdict: error ? "wrong" : judge(command, decision, text), seconds: (Date.now() - started) / 1000, usd, tokens, error };
 }
 
 // Five at a time, until the money runs out
@@ -144,6 +156,7 @@ export function renderCommands(results: CommandResult[]): string {
       "",
       `- Ocena: **${VERDICTS[r.verdict]}**`,
       `- Co się stało: ${OUTCOMES[r.outcome]}${r.verdict === "good" ? "" : `. Miało być: ${r.command.outcomes.map((o) => OUTCOMES[o]).join(" albo ")}`}`,
+      `- Dobrane źródła: ${r.picked.join(", ") || "żadne"}`,
       ...cardText(r),
       `- Tekst asystenta: ${r.text.replace(/ *\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim() || "(brak)"}`,
       ...(r.error ? [`- Błąd: ${r.error}`] : []),
@@ -154,4 +167,4 @@ export function renderCommands(results: CommandResult[]): string {
 
 // For tuning: what the model really sent
 export const renderRaw = (results: CommandResult[]): string =>
-  results.map((r, i) => `${i + 1}. [${r.verdict}] ${r.command.text} -> ${r.outcome} ${r.seconds.toFixed(1)}s ${r.tokens.join("/")}\n   ops: ${JSON.stringify(r.operations)}\n   own: ${JSON.stringify(r.own)}\n   text: ${JSON.stringify(r.text)}${r.error ? `\n   error: ${r.error}` : ""}`).join("\n");
+  results.map((r, i) => `${i + 1}. [${r.verdict}] ${r.command.text} -> ${r.outcome} (${r.picked.join(", ")}) ${r.seconds.toFixed(1)}s ${r.tokens.join("/")}\n   ops: ${JSON.stringify(r.operations)}\n   own: ${JSON.stringify(r.own)}\n   text: ${JSON.stringify(r.text)}${r.error ? `\n   error: ${r.error}` : ""}`).join("\n");

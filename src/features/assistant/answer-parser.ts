@@ -3,7 +3,8 @@ import { SOURCES } from "./sources";
 
 // source: the short name shown in the citation
 export type Citation = { source: string; text: string };
-export type ParsedAnswer = { text: string; citations: Record<string, Citation>; suggestions: string[] };
+// gaps: the cited facts about what is missing, the first one first. They get no marker in the text.
+export type ParsedAnswer = { text: string; citations: Record<string, Citation>; suggestions: string[]; gaps: string[] };
 
 const MAX_SUGGESTIONS = 3;
 const MAX_SUGGESTION_CHARS = 40;
@@ -28,13 +29,14 @@ const suggestionText = (line: string) => line.replace(/\*{2,}/g, "").replace(sug
 
 // Feed it with the streamed answer: push returns the text to add on the screen, with citations as [[K3]]. The text
 // from end() starts with all that push returned and can be longer by a last star.
-export function createAnswerParser(contexts: SourceContext[], links: Fact[]) {
+export function createAnswerParser(contexts: SourceContext[], links: Fact[], gapFacts: Fact[] = []) {
   const known = new Map<string, Citation>([
     ...contexts.flatMap((c) => c.facts.map((f): [string, Citation] => [f.id, { source: SOURCES[c.source].short, text: f.text }])),
     ...links.map((f): [string, Citation] => [f.id, { source: "Zestawienie", text: f.text }]),
   ]);
   const citations: Record<string, Citation> = {};
   const suggestions: string[] = [];
+  const gaps: string[] = [];
   // Received but not decided yet
   let buffer = "";
   let text = "";
@@ -61,6 +63,7 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[]) {
     const before = run;
     run = new Set(before);
     for (const id of found.toUpperCase().match(new RegExp(ID, "g"))!) {
+      if (gapFacts.some((f) => f.id === id) && !gaps.includes(id)) gaps.push(id);
       if (!known.has(id) || run.has(id)) continue;
       if (run.size > 0) space = false;
       run.add(id);
@@ -153,7 +156,7 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[]) {
     },
     end(): ParsedAnswer {
       read(true);
-      return { text, citations, suggestions };
+      return { text, citations, suggestions, gaps };
     },
   };
 }

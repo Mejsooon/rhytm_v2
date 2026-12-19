@@ -12,6 +12,7 @@ import { changeOccurrence } from "@/features/calendar/actions";
 import { setHabitArchived, setHabitCheck, setHabitProgress, updateHabit } from "@/features/habits/actions";
 import { changeProject } from "@/features/projects/project-actions";
 import { addTask, setTaskStatus } from "@/features/projects/task-actions";
+import { setBlockStatus } from "@/features/today/status-actions";
 import { deleteItems, markMissed, moveSession } from "@/features/sport/session-actions";
 import { applyChange, chooseChange, declineChange, listChanges, redoChange, refreshChange, undoChange } from "./change-actions";
 import { insertRow, loadConversationChanges, loadLastCardKeys, loadRow, type Db } from "./change-store";
@@ -85,6 +86,8 @@ const OPS = {
   taskDue: { kind: "change_task_due", name: "Makieta", projectId: uid("Fanaberia"), taskId: uid("Makieta"), before: FRI, after: SAT },
   // The series of the project ends with it, so its days and tasks after the new date go too
   projectDue: { kind: "change_project_due", name: "Fanaberia", projectId: uid("Fanaberia"), before: "2026-11-30", after: "2026-11-24" },
+  confirm: { kind: "confirm_block", name: "Praca", block: uid("Praca"), date: "2026-11-16", at: slot("2026-11-16", 10, 120), status: "partial" },
+  sleep: { kind: "log_sleep", name: "Noc 15/16.11", date: "2026-11-16", sleptAt: "23:30", wokeAt: "07:00" },
 } satisfies Record<string, ResolvedOp>;
 const KINDS = Object.keys(OPS) as (keyof typeof OPS)[];
 
@@ -118,6 +121,8 @@ describe("every operation on the real actions", () => {
     addTask: () => db.all("project_tasks").at(-1)?.title,
     complete: () => [db.all("project_tasks").find((t) => t.title === "Umowa")?.status, db.all("tasks").find((t) => t.title === "Umowa")?.done],
     taskDue: () => db.all("project_tasks").find((t) => t.title === "Makieta")?.due_on,
+    confirm: () => db.all("block_statuses").find((s) => s.block_id === uid("Praca")),
+    sleep: () => db.all("sleep_logs").find((s) => s.date === "2026-11-16"),
     projectDue: () => [db.all("projects")[0].due_on, db.occurrences("2026-11-25").some((o) => o.startsWith("Praca")), db.all("tasks").some((t) => t.title === "Umowa")],
   };
   const RESULTS: Record<keyof typeof OPS, unknown> = {
@@ -149,6 +154,8 @@ describe("every operation on the real actions", () => {
     addTask: "Faktura",
     complete: ["done", true],
     taskDue: SAT,
+    confirm: expect.objectContaining({ status: "partial", moves: 1 }),
+    sleep: expect.objectContaining({ slept_at: "23:30", woke_at: "07:00" }),
     projectDue: ["2026-11-24", false, false],
   };
 
@@ -232,6 +239,8 @@ describe("later edits", () => {
     ["a finished task reopened", "complete", () => setTaskStatus(uid("Umowa"), "todo"), "stan", () => expect(db.all("project_tasks")[1].status).toBe("doing")],
     ["a task with another date", "taskDue", () => Object.assign(db.all("project_tasks")[0], { due_on: MON, updated_at: "x" }), "termin", () => expect(db.all("project_tasks")[0].due_on).toBe(FRI)],
     ["a project with another date", "projectDue", () => changeProject(uid("Fanaberia"), { kind: "edit", values: { ...values(), due: "2026-11-27" } }, project().updated_at as string), "termin", () => expect([project().due_on, db.all("tasks").some((t) => t.title === "Umowa")]).toEqual(["2026-11-30", true])],
+    ["a confirmed block decided again", "confirm", () => setBlockStatus({ blockId: uid("Praca"), date: "2026-11-16", status: "missed", reason: "tired" }), "stan", () => expect(db.all("block_statuses").find((s) => s.block_id === uid("Praca"))).toMatchObject({ status: null, moves: 1 })],
+    ["a night with a note", "sleep", () => Object.assign(db.all("sleep_logs").at(-1)!, { note: "Burza", feeling: 2 }), "notatka, szczegóły nocy", () => expect(db.all("sleep_logs")).toHaveLength(5)],
   ];
   const restoreFromTrash = (o: object) => {
     const [{ payload }] = db.all<{ payload: { block: object } }>("trash_items");
@@ -395,6 +404,15 @@ describe("right before the change", () => {
     db = planDb();
     await setTaskStatus(uid("Umowa"), "done");
     await refuses([OPS.complete], "już zrobione");
+    db = planDb();
+    Object.assign(db.all("block_statuses").find((s) => s.block_id === uid("Praca"))!, { status: "done" });
+    await refuses([OPS.confirm], "czy się udało");
+    db = planDb();
+    Object.assign(db.all("blocks")[5], { duration_min: 90 });
+    await refuses([OPS.confirm], "inny termin");
+    db = planDb();
+    db.all("sleep_logs").push({ user_id: USER, date: "2026-11-16", slept_at: "22:00:00", woke_at: "06:00:00" });
+    await refuses([OPS.sleep], "ma już wpis");
     db = planDb();
     Object.assign(db.all("projects")[0], { status: "hold" });
     await refuses([OPS.addTask], "nie jest już w toku");

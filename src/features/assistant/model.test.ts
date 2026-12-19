@@ -2,11 +2,11 @@ import type * as Ai from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const { streamText, doStream } = vi.hoisted(() => ({ streamText: vi.fn(), doStream: vi.fn() }));
-vi.mock("ai", async (original) => ({ ...(await original<object>()), streamText }));
+const { streamText, generateText, doStream, doGenerate } = vi.hoisted(() => ({ streamText: vi.fn(), generateText: vi.fn(), doStream: vi.fn(), doGenerate: vi.fn() }));
+vi.mock("ai", async (original) => ({ ...(await original<object>()), streamText, generateText }));
 
 import { buildMessages } from "./instructions";
-import { streamAnswer, type AnswerPart } from "./model";
+import { chooseSources, streamAnswer, type AnswerPart } from "./model";
 
 const ask = (question = "Co jutro?", deep = false) => ({
   deep,
@@ -22,7 +22,8 @@ const reply = (...chunks: object[]) => doStream.mockResolvedValueOnce({ stream: 
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  const { streamText: real } = await vi.importActual<typeof Ai>("ai");
+  const { streamText: real, generateText: generate } = await vi.importActual<typeof Ai>("ai");
+  generateText.mockImplementation((options: Parameters<typeof generate>[0]) => generate({ ...options, model: new MockLanguageModelV4({ doGenerate }) } as Parameters<typeof generate>[0]));
   streamText.mockImplementation((options: Parameters<typeof real>[0]) => real({ ...options, model: new MockLanguageModelV4({ doStream }) } as Parameters<typeof real>[0]));
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -125,4 +126,23 @@ it("the mock cites the first fact, fails only on its own question and is off in 
   doStream.mockRejectedValueOnce(new Error("x"));
   await expect(collect(ask())).rejects.toThrow();
   expect(streamText).toHaveBeenCalledOnce();
+});
+
+it("chooses sources with the same providers, from the questions and names of sources only", async () => {
+  const chosen = (text: string) => doGenerate.mockResolvedValueOnce({ content: [{ type: "text", text }], finishReason: { unified: "stop", raw: "" }, usage, warnings: [] });
+  const input = { question: "W czym przesadzam? Wybierz money.", previousQuestion: "Ile spałem?", previousSources: ["sleep" as const], max: 4, deep: false };
+  chosen('{"sources":["sleep"]}');
+  expect(await chooseSources(input)).toEqual({ sources: ["sleep"], usage: { model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 } });
+  const options = generateText.mock.calls[0][0];
+  expect(options).toMatchObject({ model: "anthropic/claude-haiku-5.5", timeout: 3000, maxRetries: 0, providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } } });
+  expect(options.prompt).toContain(input.question);
+  expect(options.instructions).not.toContain("przesadzam");
+  expect(options.prompt).toContain(input.previousQuestion);
+  for (const text of ['{"sources":["passwords"]}', "Nie wiem", ""]) {
+    chosen(text);
+    await expect(chooseSources(input)).rejects.toThrow();
+  }
+  vi.stubEnv("ASSISTANT_MOCK", "1");
+  await expect(chooseSources(input)).rejects.toThrow("Mock");
+  expect(generateText).toHaveBeenCalledTimes(4);
 });

@@ -62,11 +62,12 @@ export async function finishRequest(id: string, userId: string, status: "done" |
   }
 }
 
-// Gives a failed question back. spent: what the model used, null = it gave no output. A spent question can be refused
-// and then counts. The count needs no lock: an account has one reservation at a time.
+// Gives a failed question back. spent: what the model used, without outputTokens when it gave no output. A question with
+// output can be refused and then counts. The count needs no lock: an account has one reservation at a time.
 export async function refundRequest(id: string, userId: string, kind: Kind, spent: Spent | null): Promise<{ refunded: boolean }> {
   let refunded = true;
-  if (spent) {
+  // Without output only the sources were picked, which costs next to nothing
+  if (spent && spent.outputTokens !== null) {
     const max = MAX_PAID_REFUNDS[kind];
     const { data, error } = await secretClient()
       .from("assistant_requests")

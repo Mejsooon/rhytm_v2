@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
@@ -8,10 +9,16 @@ import { Pill } from "@/features/settings/section";
 import { cn } from "@/lib/utils";
 import { isWorking, statusOf, titleOf } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
+import type { GapKind } from "./changes/fill";
 import { useChange, type Click } from "./changes/use-change";
+import type { ChatClock } from "./conversation-groups";
+import { FillRows, readDraft, type Draft } from "./fill-rows";
 import { SOURCE_ICONS } from "./source-icons";
-import { SOURCES } from "./sources";
+import { SOURCES, type SourceKey } from "./sources";
 import type { AssistantChat } from "./use-assistant-chat";
+
+// The icon and the colour
+const GAP_SOURCES: Record<GapKind, SourceKey> = { due: "projects", blocks: "calendar", habits: "habits", nights: "sleep" };
 
 // Also in the middle: "… Najpierw ta jedna zmiana, reszta czeka." may follow
 const withoutNothingYet = (text: string) => text.replace(/\s*Nic się jeszcze nie zmieniło\.(?=\s|$)/, "").trim();
@@ -26,19 +33,25 @@ export function textOver(text: string, change: ChangeView | undefined): string {
 export const CARD_LINK = "mr-auto text-[13px] font-medium text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus";
 
 // above: the sentence over the card, which must not be repeated on it
-export function ChangeCard({ change, above, chat }: { change: ChangeView; above: string; chat: AssistantChat }) {
+export function ChangeCard({ change, above, chat, clock }: { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock }) {
   const { boxRef, pending, problem, click, leave } = useChange(change, { onResult: chat.putChanges, reload: chat.reloadChanges, say: chat.say });
   const { card, state, canUndo, isExpired } = change;
-  const [status, tone] = pending ? (["zapisuję…", "gray"] as const) : statusOf(change);
+  // Here and not in the rows, which are gone while another card is shown in their place
+  const [draft, setDraft] = useState<Draft>({});
+  const [isReopened, setIsReopened] = useState(false);
+  const fill = card.type === "fill" && !isExpired && (state !== "declined" || isReopened) ? card : null;
+  const { values, isBroken } = readDraft(draft);
+  const [status, tone] = pending ? (["zapisuję…", "gray"] as const) : statusOf(fill && state === "declined" ? { ...change, state: "open" } : change);
   const title = titleOf(change);
   const rows = card.type === "change" ? card.rows : [];
   const isOff = state === "declined" || state === "undone" || (state === "failed" && !canUndo);
-  const Icon = SOURCE_ICONS[card.modules[0]];
-  const { color } = SOURCES[card.modules[0]];
+  const source = card.type === "fill" ? GAP_SOURCES[card.gap] : card.modules[0];
+  const Icon = SOURCE_ICONS[source];
+  const { color } = SOURCES[source];
 
   const isOpen = state === "open" && !isExpired;
   const buttons: { label: string; kind: Click; variant?: "ghost" | "default" | "outline" }[] =
-    isWorking(change) || problem?.isConflict
+    isWorking(change) || problem?.isConflict || card.type === "fill"
       ? []
       : card.type === "choice"
         ? isOpen
@@ -55,6 +68,7 @@ export function ChangeCard({ change, above, chat }: { change: ChangeView; above:
                 : [];
   const reason = change.note ?? (state === "open" ? withoutNothingYet(change.text) : null);
   const notes = [
+    ...(fill ? [`${card.type === "fill" && card.total > card.rows.length ? `Pokazane ${card.rows.length} z ${card.total}. ` : ""}${isBroken ? "Wpisz obie godziny, np. 23:30 i 7:00, albo wyczyść pole." : "Puste zostaną bez zmian."}`] : []),
     ...(problem ? [] : reason && !above.includes(reason) ? [reason] : []),
     ...(card.type === "choice" && isOpen ? card.options.flatMap(({ label, note }) => (note ? [`${label}: ${note}`] : [])) : []),
   ];
@@ -84,7 +98,8 @@ export function ChangeCard({ change, above, chat }: { change: ChangeView; above:
           <span className={cn("min-w-0 text-right font-mono text-[12.5px] break-words text-[#1d3527]", isOff ? "line-through" : "font-medium")}>{after}</span>
         </div>
       ))}
-      {(problem || notes.length > 0 || link || buttons.length > 0) && (
+      {fill && <FillRows card={fill} draft={draft} onChange={setDraft} disabled={pending} clock={clock} />}
+      {(problem || card.type === "fill" || notes.length > 0 || link || buttons.length > 0) && (
         <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-t border-border bg-[#fafaf9] py-2 pr-2.5 pl-3.5">
           {problem && (
             <p role="alert" className="m-0 flex-[1_1_240px] text-[12.5px] leading-[18px] text-[#7a271a]">
@@ -115,6 +130,23 @@ export function ChangeCard({ change, above, chat }: { change: ChangeView; above:
                 Zostaw
               </Button>
             </>
+          )}
+          {fill && (
+            <>
+              {state !== "failed" && (
+                <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => (isReopened ? setIsReopened(false) : void click("decline"))} className="text-[13.5px]">
+                  Nie teraz
+                </Button>
+              )}
+              <Button type="button" size="sm" disabled={pending || isBroken || values.length === 0} onClick={() => void click(values)} className="text-[13.5px]">
+                {`Zapisz (${values.length})`}
+              </Button>
+            </>
+          )}
+          {card.type === "fill" && !fill && !isExpired && (
+            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setIsReopened(true)} className="bg-white text-[13.5px]">
+              Jednak uzupełnij
+            </Button>
           )}
           {buttons.map(({ label, kind, variant = "outline" }) => (
             <Button key={label} type="button" size="sm" variant={variant} disabled={pending} onClick={() => void click(kind)} className={cn("h-auto min-h-8 py-1 text-[13.5px] whitespace-normal", variant === "outline" && "bg-white")}>

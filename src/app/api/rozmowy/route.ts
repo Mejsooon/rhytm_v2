@@ -20,7 +20,8 @@ const deep = z.boolean().default(false);
 const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
 // The last message that the window knows. Without it (an older client) nothing is compared.
 const lastMessageId = idSchema.optional();
-// What the screen shows, so a source removed a moment ago is never read. Without it (an older client) the stored ones count.
+// The pinned ones, as the screen shows them, so a pin removed a moment ago does not count. Without it (an older client)
+// the stored ones count. The rest is picked by the question.
 const sources = z.array(z.enum(sourceKeys)).max(20).optional();
 const bodySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources }),
@@ -101,9 +102,11 @@ async function ask(request: Request): Promise<Response> {
     const { data, error } = await (body.kind === "edit" ? messages.eq("id", body.messageId) : messages).order("seq", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(`Assistant message: ${error.code}`);
     if (!data) return refuse(404, "missing");
-    const later = await supabase.from("assistant_messages").select("details").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "assistant").gt("seq", data.seq);
+    const later = await supabase.from("assistant_messages").select("id, details").eq("conversation_id", body.conversationId).eq("user_id", user.id).eq("role", "assistant").gt("seq", data.seq);
     if (later.error) throw new Error(`Assistant answers: ${later.error.code}`);
-    if (repeatsChange(later.data)) return refuse(409, "changed");
+    const cards = await supabase.from("assistant_changes").select("message_id, state, applied_at").eq("conversation_id", body.conversationId).eq("user_id", user.id);
+    if (cards.error) throw new Error(`Assistant cards: ${cards.error.code}`);
+    if (repeatsChange(later.data, cards.data.map((c) => ({ messageId: c.message_id, state: c.state, appliedAt: c.applied_at })))) return refuse(409, "changed");
   }
   if (body.deep && access.plan !== "ultra") return refuse(403, "deep");
 
@@ -161,7 +164,7 @@ async function ask(request: Request): Promise<Response> {
   const write = async () => {
     try {
       if (!conversation) await linkRequest(reservation.id, user.id, target.id);
-      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, changeModules: access.changeModules, send });
+      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, accountModules: access.accountModules, changeModules: access.changeModules, send });
     } finally {
       controller?.close();
     }

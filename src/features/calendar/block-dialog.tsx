@@ -347,6 +347,7 @@ export function BlockDialog({
                       date: savedDate,
                       scope: recurring ? "this" : "all",
                       patch: undoPatch,
+                      undo: true,
                     });
                   })().then((result) => {
                     if (result.ok) onUndone?.();

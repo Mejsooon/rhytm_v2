@@ -4,12 +4,12 @@ import type { AnswerPart } from "@/features/assistant/model";
 import type { AnswerEvent } from "@/features/assistant/write-answer";
 import { memorySupabase, type Hook } from "@/test-utils/memory-supabase";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), loadContext: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), chooseSources: vi.fn(), loadContext: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.session }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.secret }));
 vi.mock("next/server", () => ({ after: mocks.after }));
-vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer }));
-vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), loadContext: mocks.loadContext }));
+vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer, chooseSources: mocks.chooseSources }));
+vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), startContext: (db: unknown, userId: string, _certain: unknown, options: unknown) => (sources: string[]) => mocks.loadContext(db, userId, sources, options) }));
 
 import { SourceError } from "@/features/assistant/context/load-context";
 import { MAX_OUTPUT_TOKENS } from "@/features/assistant/instructions";
@@ -104,6 +104,8 @@ beforeEach(() => {
     contexts: sources.map((source) => ({ source, label: source, count: "23 bloki", facts: [{ id: source === "calendar" ? "K1" : "M1", text: "23 bloki z 14 dni" }] })),
     links: [],
   }));
+  // The questions of these tests say nothing about a source, so only the pinned ones are read
+  mocks.chooseSources.mockResolvedValue({ sources: [], usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
   model();
 });
 afterEach(() => {
@@ -137,6 +139,18 @@ describe("refusals write nothing", () => {
     await refused({ kind: "again", conversationId: TALK, lastMessageId: "x" }, 400, { code: "input" });
     before = ({ table }) => (table === "assistant_messages" ? "57014" : undefined);
     await refused({ kind: "again", conversationId: TALK, lastMessageId: id(4) }, 500, { code: "server" });
+  });
+
+  it("a card to fill in holds the question only once it was saved", async () => {
+    tables.assistant_messages[3].details = { change: { id: "c", card: { type: "fill" } } };
+    const card = { id: "c", user_id: tables.assistant_messages[3].user_id, conversation_id: TALK, message_id: id(4), state: "applying", applied_at: null as string | null };
+    tables.assistant_changes = [card];
+    await refused({ kind: "again", conversationId: TALK }, 409, { code: "changed" });
+    Object.assign(card, { state: "undone", applied_at: "2026-11-17T15:00:00Z" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(3), text: "Trzecie" }, 409, { code: "changed" });
+    expect(rpc).not.toHaveBeenCalled();
+    Object.assign(card, { state: "open", applied_at: null });
+    await answered({ kind: "again", conversationId: TALK });
   });
 
   it("answering again and editing, when that would repeat a change", async () => {
@@ -363,11 +377,12 @@ describe("sources", () => {
   });
 
   it("also a later answer that saw the module only through the history", async () => {
-    tables.assistant_messages[1].sources = ["money"];
+    tables.assistant_settings[0].read_modules = ["calendar", "sport"];
+    tables.assistant_messages[1].sources = ["sport"];
     model(["Jak wcześniej."]);
     await answered(ASK);
     const later = messages().at(-1)!;
-    expect(later.sources).toEqual(["calendar", "money"]);
+    expect(later.sources).toEqual(["calendar", "sport"]);
     expect((later.details as { counts: unknown }).counts).toEqual([["calendar", "23 bloki"]]);
     tables.assistant_settings[0].read_modules = ["calendar"];
     await answered(ASK);
@@ -415,9 +430,10 @@ describe("failures", () => {
   });
 
   it("a source known only from an earlier answer counts too, and another module does not", async () => {
-    tables.assistant_messages[1].sources = ["money"];
+    tables.assistant_settings[0].read_modules = ["calendar", "sport"];
+    tables.assistant_messages[1].sources = ["sport"];
     const load = mocks.loadContext.getMockImplementation()!;
-    let left = ["calendar", "money"];
+    let left = ["calendar", "sport"];
     mocks.loadContext.mockImplementation(async (...args: unknown[]) => {
       const context = await load(...args);
       tables.assistant_settings[0].read_modules = left;
@@ -425,7 +441,7 @@ describe("failures", () => {
     });
     expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done" });
     left = ["calendar"];
-    tables.assistant_settings[0].read_modules = ["calendar", "money"];
+    tables.assistant_settings[0].read_modules = ["calendar", "sport"];
     expect((await answered(ASK)).at(-1)).toEqual(failed("source"));
   });
 

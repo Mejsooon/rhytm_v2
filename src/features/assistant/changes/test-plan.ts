@@ -51,7 +51,7 @@ function account(): Tables {
     ],
     block_exceptions: [exception("Nauka", "2026-11-25", "2026-11-26T07:00"), exception("Nauka", "2026-11-28", null), exception("Joga", TODAY, null), exception("Joga", WED, null), exception("Nauka", "2026-12-10", null, { trip_id: uid("trip") })],
     tasks: [task("Rozdział 1", "Nauka", THU), task("Rozdział 2", "Nauka", THU), task("Rozdział 3", "Nauka", "2026-11-25", { due_date: "2026-11-26" }), task("Grzebień", "Fryzjer", FRI), task("Słówka", "Angielski", MON), task("Umowa", "Praca", "2026-11-25", { project_task_id: uid("Umowa") })],
-    block_statuses: [decision("Nauka", "2026-11-16", "done"), decision("Nauka", THU, null, { moves: 1, moved_at: "2026-11-15T10:00:00+00:00" }), decision("Fryzjer", FRI, null, { moves: 2, moved_at: "2026-11-15T10:00:00+00:00" })],
+    block_statuses: [decision("Nauka", "2026-11-16", "done"), decision("Praca", "2026-11-16", null, { moves: 1, moved_at: "2026-11-15T10:00:00+00:00" }), decision("Nauka", THU, null, { moves: 1, moved_at: "2026-11-15T10:00:00+00:00" }), decision("Fryzjer", FRI, null, { moves: 2, moved_at: "2026-11-15T10:00:00+00:00" })],
     habit_blocks: [{ habit_id: uid("Czytanie"), user_id: USER, block_id: uid("Nauka"), valid_from: "2026-11-02", valid_to: null }, { habit_id: uid("Medytacja"), user_id: USER, block_id: uid("Angielski"), valid_from: TODAY, valid_to: null }],
     learn_course_blocks: [{ block_id: uid("Nauka"), user_id: USER, course_id: uid("course") }],
     project_blocks: [{ block_id: uid("Praca"), user_id: USER, project_id: uid("Fanaberia"), origin: "series" }],
@@ -69,6 +69,7 @@ function account(): Tables {
     habits: [habit("Medytacja"), habit("Czytanie", { goal_qty: 30, goal_unit: "min" })],
     habit_schedules: [version("Medytacja"), version("Czytanie")],
     habit_checks: [{ habit_id: uid("Czytanie"), user_id: USER, date: "2026-11-16", minutes: 45 }],
+    sleep_logs: [TODAY, "2026-11-14", "2026-11-13", "2026-11-12", "2026-11-11"].map((date) => ({ user_id: USER, date, slept_at: "23:00:00", woke_at: "07:00:00", feeling: null, tags: [], note: null, wakeups: null })),
     habit_progress: [{ habit_id: uid("Czytanie"), user_id: USER, date: TODAY, qty: 10 }],
     project_settings: [{ user_id: USER }],
     project_areas: [{ id: uid("area"), user_id: USER, name: "Klient", position: 0 }],
@@ -346,7 +347,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
     },
   };
 
-  const PLAN = ["blocks", "block_exceptions", "tasks", "block_statuses", "habit_blocks", "learn_course_blocks", "project_blocks", "trash_items", "sport_sessions", "runs", "gym_sets", "template_skips", "habits", "habit_schedules", "habit_checks", "habit_progress", "projects", "project_tasks"];
+  const PLAN = ["blocks", "block_exceptions", "tasks", "block_statuses", "habit_blocks", "learn_course_blocks", "project_blocks", "trash_items", "sport_sessions", "runs", "gym_sets", "template_skips", "habits", "habit_schedules", "habit_checks", "habit_progress", "sleep_logs", "projects", "project_tasks"];
   return {
     client,
     tables: t,

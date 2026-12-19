@@ -86,7 +86,7 @@ describe("a new question", () => {
     const stream = fakeStream();
     post.mockResolvedValue(stream.response);
     const hook = await chatOn("/rozmowy", [entry("old")]);
-    act(() => hook.result.current.setNewSources(["sleep"]));
+    act(() => void hook.result.current.setSources(["sleep"]));
     await write(hook, "  Jak spałem?  ");
     expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak spałem?", sources: ["sleep"], deep: false });
     expect(texts(hook.result.current)).toEqual([["user", "done", "Jak spałem?"], ["assistant", "pending", ""]]);
@@ -430,7 +430,7 @@ describe("a suggestion", () => {
     post.mockResolvedValue(json({ code: "busy" }, 409));
     const hook = await chatOn("/rozmowy/a", [entry("a")]);
     act(() => hook.result.current.setDraft("Moje"));
-    await act(async () => hook.result.current.send({ text: "Podpowiedź" }));
+    await act(async () => hook.result.current.send("Podpowiedź"));
     expect(post).toHaveBeenCalledWith(expect.objectContaining({ kind: "new", text: "Podpowiedź" }));
     expect(hook.result.current.draft).toEqual({ text: "Moje", editing: null, deep: false });
   });
@@ -438,11 +438,11 @@ describe("a suggestion", () => {
   it("refused with an empty field goes there as a new question, and never into an edit", async () => {
     post.mockImplementation(async () => json({ code: "busy" }, 409));
     const hook = await chatOn("/rozmowy/a", [entry("a")]);
-    await act(async () => hook.result.current.send({ text: "Podpowiedź" }));
+    await act(async () => hook.result.current.send("Podpowiedź"));
     expect(hook.result.current.draft).toEqual({ text: "Podpowiedź", editing: null, deep: false });
     act(() => hook.result.current.edit("a-q"));
     act(() => hook.result.current.setDraft(""));
-    await act(async () => hook.result.current.send({ text: "Podpowiedź" }));
+    await act(async () => hook.result.current.send("Podpowiedź"));
     expect(hook.result.current.draft).toEqual({ text: "", editing: "a-q", deep: false });
   });
 });
@@ -783,7 +783,7 @@ describe("sources of a conversation", () => {
     const stream = fakeStream();
     post.mockResolvedValue(stream.response);
     const hook = await chatOn("/rozmowy");
-    act(() => hook.result.current.setNewSources(["sleep"]));
+    act(() => void hook.result.current.setSources(["sleep"]));
     await write(hook, "Pytanie");
     await act(async () => hook.result.current.setSources([]));
     expect(hook.result.current.conversation?.sources).toEqual(["sleep"]);

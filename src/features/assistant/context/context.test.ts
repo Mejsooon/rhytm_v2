@@ -38,7 +38,7 @@ describe("sourceContext", () => {
     const make = (n: number, length: number, deep: boolean) => texts(sourceContext("food", { today: TODAY, deep }, "", Array.from({ length: n }, (_, i) => String(i).padEnd(length, "x"))));
     expect(make(24, 10, false)).toHaveLength(24);
     expect(make(30, 10, false)).toHaveLength(24);
-    expect(make(30, 10, false).at(-1)).toBe("Lista jest skrócona, pominięte dalsze pozycje: 7.");
+    expect(make(30, 10, false).at(-1)).toBe("Dalszych faktów nie ma tu dla długości: 7. Liczby podane wyżej są pełne.");
     expect(make(50, 10, true)).toHaveLength(40);
     for (const [deep, limit] of [[false, 4500], [true, 7000]] as const) {
       const list = make(20, 500, deep);
@@ -106,6 +106,10 @@ describe("calendarContext", () => {
     ]);
   });
 
+  it("says nothing about moved blocks when there are none", () => {
+    expect(JSON.stringify(c)).not.toContain("przełożone");
+  });
+
   it("never has block notes or workout names", () => {
     expect(JSON.stringify(c)).not.toMatch(/TAJN/);
   });
@@ -124,7 +128,7 @@ describe("projectsContext", () => {
 
   it("gives the due date, tasks, pace and forecast of the module", () => {
     expect(t[0]).toBe("Projekty w toku: 4. Planowane: 1, wstrzymane: 2, zrobione: 1.");
-    expect(t[1]).toBe(
+    expect(t).toContain(
       "Projekt „Projekt z baz danych — drony”, ocena: Zagrożony. Termin 20.11.2026 (za 3 dni), zadania zrobione 3 z 5. Kamień „Implementacja”: zadania 1 z 3, koniec 20.11. Tempo z ostatnich 14 dni: 1 zad./tydz. · zostało 2 · prognoza 01.12 · termin 20.11 · brakuje 11 dni",
     );
   });
@@ -140,8 +144,14 @@ describe("projectsContext", () => {
     expect(texts(projectsContext(projectsData({ projects: [resumed] }), { ...opts, blocks: [] }))).toContain("Projekt „R”: w ostatnich 14 dniach 0 h w zrobionych blokach (razem z częściowymi), plan 3 h tygodniowo.");
   });
 
+  it("counts late and undated tasks", () => {
+    const project = (tasks: Parameters<typeof makeTask>[0][]) => texts(projectsContext(projectsData({ projects: [makeProject({ title: "Dom", tasks: tasks.map((x, i) => makeTask({ id: `${i}`, ...x })) })] }), { ...opts, blocks: [] }));
+    const list = project([{ title: "Farba", due: "2026-11-10" }, { title: "Okna", due: null }, { title: "Drzwi", due: "2026-11-17" }, { title: "Lampa", due: "2026-11-01", status: "done" }]);
+    expect(list[1]).toBe("Otwarte zadania w projektach w toku: 3, po terminie: 1, bez terminu: 1.");
+  });
+
   it("lists open tasks from the nearest date", () => {
-    const tasks = t.filter((x) => x.startsWith("Zadanie"));
+    const tasks = t.filter((x) => x.startsWith("Zadanie „"));
     expect(tasks[0]).toBe("Zadanie „Procedury i wyzwalacze” (Projekt z baz danych — drony): termin 13.11.2026 (4 dni po terminie).");
   });
 

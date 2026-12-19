@@ -13,7 +13,7 @@ import type { ChangeRow, Db, StoredOp } from "./change-store";
 import { KIND_INFO, type ResolvedOp } from "./operations";
 import { clashText, minuteOf, overlap, quoted, scheduleText, spanText, whenText } from "./planned-change";
 import { busyTime, HORIZON_DAYS, type Busy, type Schedule, type Slot } from "./targets";
-import { isBlockOp, lookAlikes, readProject, saveThing, type Env as ThingEnv, type Saved, type ThingOp } from "./things";
+import { isBlockOp, localStart, lookAlikes, readProject, saveThing, type Env as ThingEnv, type Saved, type ThingOp } from "./things";
 
 export type Env = ThingEnv & { timezone: string };
 // Saved before anything changes. blocks: snapshots by the block id; items: by the index of the operation
@@ -125,14 +125,22 @@ function checkPlan(op: ResolvedOp, calendar: Calendar, busy: Busy[], { clock }: 
 async function checkThing(env: Env, op: ThingOp, { state }: Saved): Promise<void> {
   const name = quoted(op.name);
   if (op.kind === "move_workout" || op.kind === "change_distance" || op.kind === "plan_run" || op.kind === "plan_gym") return;
+  if (op.kind === "log_sleep") {
+    if (state) throw new Stop(`${name} ma już wpis.`);
+    return;
+  }
   if (op.kind !== "add_task" && !state) throw new Stop(`${name}: tego już nie ma.`);
   if (op.kind === "check_habit" || op.kind === "uncheck_habit") {
     if (state!.checked === (op.kind === "check_habit")) throw new Stop(`${name}: ten dzień ${state!.checked ? "jest już odhaczony" : "nie ma już odhaczenia"}.`);
+    if (op.kind === "check_habit" && !state!.isCheckable) throw new Stop(`${name}: tego dnia nie ma już w planie.`);
     return;
   }
   if (op.kind === "change_habit" || op.kind === "pause_habit") {
     if (state!.paused !== null) throw new Stop(`${name} jest już w archiwum.`);
     if (!same(state!.schedule, op.before)) throw new Stop(`${name} ma już inną częstotliwość niż na karcie${state!.schedule ? `: ${scheduleText(state!.schedule as Schedule)}` : ""}.`);
+  } else if (op.kind === "confirm_block") {
+    if (state!.status) throw new Stop(`${name} ma już zapisane, czy się udało.`);
+    if (state!.start !== localStart(op.at) || state!.minutes !== op.at.durationMin) throw new Stop(`${name} ma już inny termin niż na karcie.`);
   } else if ("projectId" in op) {
     const project = await readProject(env, op.projectId);
     if (!project) throw new Stop("Tego projektu już nie ma.");
@@ -153,7 +161,7 @@ export async function prepare(env: Env, row: ChangeRow, sources: readonly Source
   if (ops.length === 0) throw new Stop("Ta karta ma ponad 30 dni.");
   checkWords(env, row);
   for (const op of ops) checkTime(op, clock);
-  if (ops.some((op) => ["calendar", "sport"].includes(KIND_INFO[op.kind].module))) {
+  if (ops.some((op) => op.kind !== "confirm_block" && ["calendar", "sport"].includes(KIND_INFO[op.kind].module))) {
     const range = { from: addDays(clock.today, -1), to: addDays(clock.today, HORIZON_DAYS + 1) };
     const calendar = await loadCalendar(supabase, userId, range, undefined, clock.today, { allWorkouts: true, withStatuses: true });
     const busy = busyTime(calendar, clock, ["calendar", "sport"]);

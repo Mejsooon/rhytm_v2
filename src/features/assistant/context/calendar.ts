@@ -9,10 +9,14 @@ import { gaps, type Busy } from "@/features/today/slots-model";
 import { buildTodayBlocks, type TodayBlock } from "@/features/today/status-model";
 import { clean, day, hours, listed, namedDay, periodDays, share, sourceContext, time, WITH_PARTIAL, type Budget, type SourceContext } from "./facts";
 
-export type CalendarInput = Pick<CalendarData, "blocks" | "exceptions" | "tasks" | "statuses" | "categories" | "sport">;
+export type CalendarInput = Pick<CalendarData, "blocks" | "exceptions" | "tasks" | "statuses" | "categories" | "sport"> & { moved?: MovedBlock[] };
+// moves: how many times to a later day, over all days of a series and since the beginning: only the day of the last move
+// is known
+export type MovedBlock = { title: string; moves: number };
 
 // Days ahead: the plan and free windows
 const AHEAD = 7;
+export const MOVED_DAYS = 30;
 export const calendarRange = (today: IsoDate, deep: boolean) => ({ from: addDays(today, 1 - periodDays(deep)), to: addDays(today, AHEAD) });
 
 export const isDone = (b: TodayBlock) => b.status === "done" || b.status === "partial";
@@ -43,6 +47,9 @@ export function calendarContext(c: CalendarInput, { today, nowMin, deep, maxChar
     .map((name) => ({ name, list: decided.filter((b) => categoryOf(b) === name) }))
     .sort((a, b) => minutes(b.list) - minutes(a.list));
 
+  const moved = new Map<string, number>();
+  for (const { title, moves } of c.moved ?? []) moved.set(clean(title), (moved.get(clean(title)) ?? 0) + moves);
+
   // Workouts only take up time here: their names belong to the Sport source
   const taken = [
     ...blocks.filter((b) => b.status !== "missed"),
@@ -68,6 +75,9 @@ export function calendarContext(c: CalendarInput, { today, nowMin, deep, maxChar
             8,
           )}.`,
         ]
+      : []),
+    ...(moved.size > 0
+      ? [`Bloki przełożone na późniejszy dzień, liczone łącznie od początku, a nie z ostatnich dni: ${listed([...moved].sort((a, b) => b[1] - a[1]).map(([title, n]) => `„${title}” co najmniej ${n === 1 ? "1 raz" : `${n} razy`}`), 8)}.`]
       : []),
     ...days.map((date) => {
       const start = date === today ? Math.max(420, Math.ceil(nowMin / 15) * 15) : 420;

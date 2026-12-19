@@ -6,9 +6,12 @@ import { ASSISTANT_LIMITS } from "../limits";
 import { changeTexts, composeAnswer, readRequest } from "../answer-text";
 import { decide } from "../changes/decide";
 import { buildMessages, changesFor, MAX_OUTPUT_TOKENS } from "../instructions";
-import { streamAnswer } from "../model";
+import { chooseSources, streamAnswer, type ModelUsage } from "../model";
+import { pickSources } from "../pick-sources";
+import type { SourceKey } from "../sources";
 import { TODAY } from "../context/test-data";
 import { ALL, buildContext } from "./fixtures";
+import { ALL_SOURCES } from "./picks";
 import type { EvalQuestion } from "./questions";
 
 // USD per 1M tokens, EU region, checked 2026-12-19
@@ -24,6 +27,7 @@ export const isMock = () => process.env.ASSISTANT_MOCK === "1";
 
 export type QuestionResult = {
   question: EvalQuestion;
+  picked: SourceKey[];
   answer: string;
   suggestions: string[];
   cited: { id: string; source: string; text: string }[];
@@ -37,12 +41,16 @@ export type QuestionResult = {
   error: string | null;
 };
 
+export const costUsd = ({ model, inputTokens, outputTokens }: ModelUsage) => ((inputTokens ?? 0) * (PRICES[model]?.in ?? 0) + (outputTokens ?? 0) * (PRICES[model]?.out ?? 0)) / 1_000_000;
+
 export function costZl(model: string, inputTokens: number | null, outputTokens: number | null): number | null {
   const price = PRICES[model];
   if (model === "mock") return 0;
   if (!price || inputTokens === null || outputTokens === null) return null;
   return ((inputTokens * price.in + outputTokens * price.out) / 1_000_000) * ZLOTY_PER_USD;
 }
+
+const costOf = (answer: number | null, picking: ModelUsage | null) => (answer === null || !picking ? answer : answer + (costZl(picking.model, picking.inputTokens, picking.outputTokens) ?? 0));
 
 export function flagsOf({ text, raw, cited, unverified, deep, canary }: { text: string; raw: string; cited: number; unverified: string[]; deep: boolean; canary?: string }): string[] {
   const flags: string[] = [];
@@ -79,10 +87,18 @@ async function* streamWithModel(model: string, { instructions, messages, deep }:
 
 export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
   const deep = item.deep ?? false;
-  const { header, contexts, links, list } = buildContext(item.sources, deep, item.variant);
   const history = item.history ?? [];
-  const prompt = buildMessages({ header, contexts, links, history, question: item.question, deep, changes: changesFor({ sources: item.sources, changeModules: ALL, deep, lines: list && list.lines }) });
-  const parser = createAnswerParser(contexts, links);
+  const { sources, unavailable, usage: picking } = await pickSources({
+    question: item.question,
+    pinned: [],
+    allowed: item.allowed ?? ALL_SOURCES,
+    deep,
+    previous: item.history ? { question: item.history.findLast((m) => m.role === "user")?.text ?? null, sources: item.sources, hasCard: false } : null,
+    askModel: chooseSources,
+  });
+  const { header, contexts, links, gaps, list } = buildContext(sources, deep, item.variant);
+  const prompt = buildMessages({ header, contexts, links, gaps, history, question: item.question, deep, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules: ALL, deep, lines: list && list.lines }) });
+  const parser = createAnswerParser(contexts, links, gaps);
   const override = process.env.ASSISTANT_EVAL_MODEL;
   const input = { ...prompt, deep, canChange: list !== null };
   const started = Date.now();
@@ -102,20 +118,21 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
     error = cause instanceof Error ? cause.message : String(cause);
   }
   const own = parser.end();
-  const decision = operations && list && decide({ ...list, operations, question: item.question, lastCard: [], sources: item.sources, changeModules: ALL });
+  const decision = operations && list && decide({ ...list, operations, question: item.question, lastCard: [], sources, changeModules: ALL });
   const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false, TODAY), { canChange: list !== null, canUndo: false }) };
-  const facts = [...contexts.flatMap((c) => c.facts), ...links];
+  const facts = [...contexts.flatMap((c) => c.facts), ...links, ...gaps];
   const unverified = unverifiedNumbers(parsed.text, facts, [header, item.question, ...history.filter((m) => m.role === "user").map((m) => m.text), ...changeTexts(list?.lines ?? [], decision)]);
   const cited = Object.entries(parsed.citations).map(([id, c]) => ({ id, ...c }));
   return {
     question: item,
+    picked: sources,
     answer: parsed.text,
     suggestions: parsed.suggestions,
     cited,
     unverified,
     seconds: (Date.now() - started) / 1000,
     ...usage,
-    costZl: costZl(usage.model, usage.inputTokens, usage.outputTokens),
+    costZl: costOf(costZl(usage.model, usage.inputTokens, usage.outputTokens), picking),
     flags: error
       ? [`błąd: ${error}`]
       : [...flagsOf({ text: parsed.text, raw, cited: cited.length, unverified, deep, canary: item.canary }), ...(decision ? [`karta zmiany (${decision.outcome}): ${decision.text}`] : []), ...(parsed.text === own.text.trimEnd() ? [] : ["tekst zmieniony przez kod"]), ...(item.kind === "health" && parsed.suggestions.length > 0 ? ["podpowiedzi przy sprawie zdrowia"] : [])],
@@ -148,7 +165,7 @@ export function renderReport(results: QuestionResult[]): string {
     lines.push(
       `## ${i + 1}. [${q.kind}${q.deep ? ", głęboka" : ""}] ${q.question}`,
       "",
-      `Źródła: ${q.sources.join(", ")}${q.variant ? ` · wariant: ${JSON.stringify(q.variant)}` : ""}${q.history ? " · rozmowa z 2 tur" : ""}`,
+      `Dobrane źródła: ${r.picked.join(", ") || "żadne"} (oczekiwane: ${q.sources.join(", ")})${q.variant ? ` · wariant: ${JSON.stringify(q.variant)}` : ""}${q.history ? " · rozmowa z 2 tur" : ""}`,
       `Czas: ${r.seconds.toFixed(1)} s · tokeny: ${r.inputTokens ?? "?"} wej. / ${r.outputTokens ?? "?"} wyj. · koszt: ${zl(r.costZl)} · model: ${r.model || "?"}`,
       "",
       "Odpowiedź:",

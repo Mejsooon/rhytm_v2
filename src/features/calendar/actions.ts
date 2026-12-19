@@ -157,6 +157,7 @@ export async function changeOccurrence(input: {
   patch?: BlockPatch;
   delete?: boolean;
   discard?: boolean;
+  undo?: boolean;
 }): Promise<ActionResult & { date?: IsoDate }> {
   const supabase = await createClient();
   const {
@@ -507,6 +508,24 @@ export async function changeOccurrence(input: {
             .in("occurrence_date", orphans);
           if (exceptionsError) return { ok: false, message: SAVE_ERROR };
         }
+      }
+    }
+  }
+
+  // How many times this one occurrence went to a later day. The error is ignored: the block has already moved and the
+  // counter is secondary. The status is left alone.
+  const isOneOff = block.recurrence === null && !patch.recurrence;
+  if (!fields.delete && patch.date !== undefined && (isOneOff || (block.recurrence !== null && fields.scope === "this"))) {
+    if (fields.undo ? patch.date < occurrence.date : patch.date > occurrence.date) {
+      const key = isOneOff ? patch.date : fields.date;
+      const { data: row, error } = await supabase.from("block_statuses").select("moves").eq("block_id", block.id).eq("occurrence_date", key).maybeSingle();
+      const moves = row?.moves ?? 0;
+      if (!error && !fields.undo) {
+        await supabase
+          .from("block_statuses")
+          .upsert({ block_id: block.id, user_id: user.id, occurrence_date: key, moves: moves + 1, moved_at: new Date().toISOString() }, { onConflict: "block_id,occurrence_date" });
+      } else if (!error && moves > 0) {
+        await supabase.from("block_statuses").update({ moves: moves - 1 }).eq("block_id", block.id).eq("occurrence_date", key);
       }
     }
   }

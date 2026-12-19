@@ -468,6 +468,7 @@ export function CalendarView({
     o: Occurrence,
     scope: Scope,
     result: DragResult,
+    undo = false,
   ) {
     // A drag has no toast of its own: hide the Undo of an earlier edit of this block (the id as in BlockDialog), so
     // that it cannot overwrite the new place
@@ -559,6 +560,7 @@ export function CalendarView({
         date: originalDate,
         scope,
         patch,
+        ...(undo && { undo }),
       }),
     ).then((saved) => {
       // A series split has no optimistic change: the preview stays until new server data
@@ -601,7 +603,7 @@ export function CalendarView({
                   date: o.date,
                   startMin: o.startMin,
                   durationMin: o.durationMin,
-                }),
+                }, true),
             },
           },
         );

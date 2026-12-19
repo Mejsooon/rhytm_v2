@@ -46,8 +46,8 @@ function ConsentSwitch({ label, ...props }: { label: string } & ComponentProps<t
   );
 }
 
-// The consent: nothing is chosen in advance. onStarted gets what was saved.
-export function FirstRun({ accountModules, onStarted }: { accountModules: AccountModule[]; onStarted: (modules: ReadModule[]) => void }) {
+// The consent: nothing is chosen in advance.
+export function FirstRun({ accountModules, onStarted }: { accountModules: AccountModule[]; onStarted: () => void }) {
   const offered = offeredModules(accountModules);
   const [chosen, setChosen] = useState<ReadModule[]>([]);
   const [allowChanges, setAllowChanges] = useState(false);
@@ -72,7 +72,7 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
   function start() {
     startTransition(async () => {
       const result = await saveConsent(chosen, null, allowChanges).catch(() => null);
-      if (result?.ok) return onStarted(chosen);
+      if (result?.ok) return onStarted();
       toast.error(result?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
       // The reply could have been lost, or another window has given the consent
       refresh();

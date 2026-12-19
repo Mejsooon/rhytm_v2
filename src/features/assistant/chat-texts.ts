@@ -24,8 +24,10 @@ export function dayTitle(createdAt: string, { timezone, today, clock }: ChatCloc
   return `${date >= today ? "Dziś" : `${WEEKDAYS[weekdayOf(date)]} ${dayMonth(date)}${year}`}, ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}`;
 }
 
-export function readingText(sources: readonly SourceKey[], deep: boolean): string {
+// sources: the pinned ones; the others are picked on the server
+export function readingText(sources: readonly SourceKey[], deep: boolean, canPick: boolean): string {
   if (deep) return "Porównuję dane z całego miesiąca…";
+  if (sources.length === 0 && canPick) return "Dobieram dane…";
   const names = sources.map((key) => (key === "learn" ? "Naukę" : SOURCES[key].short));
   const last = names.pop() ?? "rozmowę";
   return `Czytam ${names.length ? `${names.join(", ")} i ` : ""}${last}…`;

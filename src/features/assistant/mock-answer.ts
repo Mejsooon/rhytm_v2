@@ -21,16 +21,19 @@ function mockOperation(prompt: string, question: string): Operation | null {
   return { kind, targets: [id], date: /jutro/i.test(question) ? addDays(today, 1) : undefined, start: /\d{1,2}:\d{2}/.exec(question)?.[0] };
 }
 
+// A question with "brak" or "bez terminu" names the first gap.
 // The answer of ASSISTANT_MOCK=1: the same for the same question
 export async function* mockAnswer(messages: ModelMessage[], canChange: boolean): AsyncGenerator<AnswerPart> {
   const prompt = String(messages.at(-1)?.content);
   const question = prompt.slice(prompt.lastIndexOf("Pytanie:\n"));
   if (question.includes("[błąd]")) throw new Error("Mock provider error");
   const operation = canChange ? mockOperation(prompt, question) : null;
+  const gap = /brak|bez terminu/i.test(question) ? prompt.match(/^\[(U\d+)\]/m)?.[1] : undefined;
   const id = prompt.match(/\[([A-Z]\d+)\]/)?.[1];
+  const off = /^Danych z tych źródeł nie ma: (.+)\.$/m.exec(prompt)?.[1];
   const text = operation
     ? "Tak będzie spokojniej."
-    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]` : "To jest próbna odpowiedź bez żadnych danych."} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
+    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]${gap ? ` Czegoś tu brakuje. [${gap}]` : ""}` : "To jest próbna odpowiedź bez żadnych danych."}${off ? ` Tego nie widzę: ${off}.` : ""} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
   for (const word of text.split(/(?<= )/)) {
     await new Promise((resolve) => setTimeout(resolve, 40));
     yield { type: "text", text: word };

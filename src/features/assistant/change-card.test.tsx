@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const changes = vi.hoisted(() => ({ applyChange: vi.fn(), chooseChange: vi.fn(), declineChange: vi.fn(), redoChange: vi.fn(), refreshChange: vi.fn(), undoChange: vi.fn() }));
+const changes = vi.hoisted(() => ({ applyChange: vi.fn(), applyFill: vi.fn(), chooseChange: vi.fn(), declineChange: vi.fn(), redoChange: vi.fn(), refreshChange: vi.fn(), undoChange: vi.fn() }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("./changes/change-actions", () => changes);
 vi.mock("./actions", () => ({ openConversation: vi.fn(async () => ({ ok: true })) }));
@@ -11,6 +11,7 @@ vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null 
 
 import type { ChangeView } from "./changes/change-store";
 import type { ChangeCard, ChoiceCard } from "./changes/decide";
+import type { FillCard } from "./changes/fill";
 import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { AnswerDetails, Conversation, Message } from "./load-conversations";
 
@@ -34,11 +35,14 @@ function talk(list: ChangeView[], text = "Jutro masz wolne.", before: Message[] 
   const { id, card } = list[0];
   return { id: "a", title: "Bieg", sources: [], messages: [...before, message("q", "user", "Przesuń bieg"), message("a", "assistant", text, { details: details({ change: { id, card } }) })], changes: list };
 }
-function open(conversation: Conversation) {
-  window.history.replaceState(null, "", "/rozmowy/a");
+function screenOf(conversation: Conversation) {
   const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 1, readModules: [], accountModules: [], sources: [], changeModules: [] } as const;
   const data = { access: { ...access, readModules: [], accountModules: [], sources: [], changeModules: [] }, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } as const };
-  return render(<ChatScreen data={data}><LoadedConversation conversation={conversation} /></ChatScreen>);
+  return <ChatScreen data={data}><LoadedConversation conversation={conversation} /></ChatScreen>;
+}
+function open(conversation: Conversation) {
+  window.history.replaceState(null, "", "/rozmowy/a");
+  return render(screenOf(conversation));
 }
 const card = (name = "Bieg przesunięty") => screen.getByRole("group", { name });
 const button = (name: string) => screen.getByRole("button", { name });
@@ -239,4 +243,119 @@ it("a refused change leads to the settings", () => {
   conversation.messages[1].details = details({ link: { href: "/ustawienia/asystent", label: "Otwórz Ustawienia" } });
   open(conversation);
   expect(screen.getByRole("link", { name: "Otwórz Ustawienia" })).toHaveAttribute("href", "/ustawienia/asystent");
+});
+
+describe("the card to fill in", () => {
+  beforeEach(() => void changes.applyFill.mockResolvedValue({ ok: false, message: "x", change: null }));
+  const fill = (card: Partial<FillCard>, o: Partial<ChangeView> = {}) => proposal({ text: "", card: { type: "fill", gap: "due", modules: ["projects"], title: "Uzupełnij terminy", total: 2, rows: [], ...card }, ...o });
+  const dates = (o: Partial<ChangeView> = {}) =>
+    fill({ rows: [{ label: "Umowa", detail: "Fanaberia · bez terminu", min: "2026-11-17", suggested: { value: "2026-11-30", label: "termin projektu: pon. 30.11" } }, { label: "Makieta", detail: "Fanaberia · bez terminu", min: "2026-11-25" }] }, o);
+  const saved = change({ kind: "proposal", isFilled: true, card: { ...CARD, title: "Terminy zapisane", openTitle: "Uzupełnij terminy", rows: [["Umowa", "bez terminu", "pon. 30.11"]] } });
+  const picker = (name: string) => screen.getByRole("button", { name: new RegExp(`^Termin: ${name}`) });
+
+  it("a hint is shown but not chosen; only what was picked is sent, once, and then it is the usual card", async () => {
+    let reply!: (value: object) => void;
+    changes.applyFill.mockReturnValue(new Promise((resolve) => (reply = resolve)));
+    open(talk([dates()], "Kilka zadań nie ma terminu."));
+    expect(card("Uzupełnij terminy")).toHaveTextContent("czekam na Ciebie");
+    expect(button("Zapisz (0)")).toBeDisabled();
+    await click("termin projektu: pon. 30.11, wybierz dla: Umowa");
+    expect(picker("Umowa")).toHaveAccessibleName(/wybrany 30\.11\.2026/);
+    const save = button("Zapisz (1)");
+    act(() => {
+      save.click();
+      save.click();
+    });
+    expect(changes.applyFill).toHaveBeenCalledExactlyOnceWith("c1", [{ row: 0, value: "2026-11-30" }]);
+    expect(picker("Makieta")).toBeDisabled();
+    expect(card("Uzupełnij terminy")).not.toHaveTextContent("zapisane");
+    await act(async () => reply({ ok: true, change: saved }));
+    expect(card("Terminy zapisane")).toHaveFocus();
+    expect(card("Terminy zapisane")).toHaveTextContent("zapisane");
+    expect(button("Cofnij")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Odpowiedz jeszcze raz" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edytuj" })).toBeNull();
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Terminy zapisane");
+  });
+
+  it("one date for all skips a row where it is too early, and a date can be cleared", async () => {
+    open(talk([dates()]));
+    await click("Ustaw wszystkie puste na jeden dzień");
+    await click("20");
+    expect(button("Zapisz (1)")).toBeEnabled();
+    await click("Ustaw wszystkie puste na jeden dzień");
+    await click("26");
+    expect(button("Zapisz (2)")).toBeEnabled();
+    // What was already chosen stays
+    expect(picker("Umowa")).toHaveAccessibleName(/wybrany 20\.11\.2026/);
+    await userEvent.click(picker("Umowa"));
+    await click("Wyczyść");
+    expect(button("Zapisz (1)")).toBeEnabled();
+  });
+
+  it("what was chosen stays after a failed save and after new data of the page", async () => {
+    const message = "Nie udało się zapisać zmiany. Wszystko jest tak, jak było.";
+    changes.applyFill.mockResolvedValue({ ok: false, message, change: dates({ state: "failed", note: message }) });
+    const conversation = talk([dates()]);
+    const { rerender } = open(conversation);
+    await click("termin projektu: pon. 30.11, wybierz dla: Umowa");
+    await click("Zapisz (1)");
+    expect(within(card("Uzupełnij terminy")).getByRole("alert")).toHaveTextContent(message);
+    expect(button("Zapisz (1)")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Cofnij" })).toBeNull();
+    rerender(screenOf(talk([dates({ state: "failed", note: message })])));
+    expect(button("Zapisz (1)")).toBeEnabled();
+  });
+
+  it("putting it off hides the fields, and they can come back", async () => {
+    changes.declineChange.mockResolvedValue({ ok: true, change: dates({ state: "declined" }) });
+    open(talk([dates()]));
+    await click("Nie teraz");
+    expect(changes.declineChange).toHaveBeenCalledExactlyOnceWith("c1");
+    expect(card("Uzupełnij terminy")).toHaveTextContent("nic się nie zmieniło");
+    expect(screen.queryByRole("button", { name: /^Termin:/ })).toBeNull();
+    await click("Jednak uzupełnij");
+    expect(picker("Umowa")).toBeEnabled();
+  });
+
+  it("blocks take one of three decisions, a second click takes it back", async () => {
+    open(talk([fill({ gap: "blocks", modules: ["calendar"], title: "Potwierdź bloki", rows: [{ label: "Nauka", date: "2026-11-16", detail: "8:00–9:00" }] })]));
+    const group = screen.getByRole("radiogroup", { name: "Nauka, wczoraj, 8:00–9:00" });
+    await userEvent.click(within(group).getByRole("radio", { name: "Niezrobione" }));
+    expect(button("Zapisz (1)")).toBeEnabled();
+    await userEvent.click(within(group).getByRole("radio", { name: "Niezrobione" }));
+    expect(button("Zapisz (0)")).toBeDisabled();
+    await userEvent.click(within(group).getByRole("radio", { name: "Częściowo" }));
+    await click("Zapisz (1)");
+    expect(changes.applyFill).toHaveBeenCalledWith("c1", [{ row: 0, value: "partial" }]);
+  });
+
+  it("habits are ticked with the keyboard", async () => {
+    open(talk([fill({ gap: "habits", modules: ["habits"], title: "Odhacz nawyki", rows: [{ label: "Medytacja", date: "2026-11-17", detail: "" }, { label: "Medytacja", date: "2026-11-15", detail: "" }] })]));
+    screen.getByRole("checkbox", { name: "Odhacz: Medytacja, dziś" }).focus();
+    expect(screen.getByRole("checkbox", { name: "Odhacz: Medytacja, niedz. 15.11" })).not.toBeChecked();
+    await userEvent.keyboard(" ");
+    await click("Zapisz (1)");
+    expect(changes.applyFill).toHaveBeenCalledWith("c1", [{ row: 0, value: true }]);
+  });
+
+  it("a night needs both hours, and half of one holds the save back", async () => {
+    open(talk([fill({ gap: "nights", modules: ["habits"], title: "Uzupełnij sen", rows: [{ label: "Noc z niedzieli na poniedziałek", detail: "15/16.11" }, { label: "Noc z soboty na niedzielę", detail: "14/15.11" }] })]));
+    const input = (name: RegExp) => screen.getByRole("textbox", { name });
+    await userEvent.type(input(/Zaśnięcie: .*15\/16/), "23:30");
+    await userEvent.type(input(/Pobudka: .*15\/16/), "7:00");
+    expect(button("Zapisz (1)")).toBeEnabled();
+    await userEvent.type(input(/Zaśnięcie: .*14\/15/), "1:0");
+    expect(button("Zapisz (1)")).toBeDisabled();
+    expect(card("Uzupełnij sen")).toHaveTextContent("Wpisz obie godziny");
+    await userEvent.clear(input(/Zaśnięcie: .*14\/15/));
+    await click("Zapisz (1)");
+    expect(changes.applyFill).toHaveBeenCalledWith("c1", [{ row: 0, value: { sleptAt: "23:30", wokeAt: "07:00" } }]);
+  });
+
+  it("has no fields after 30 days, and its question can be asked again", () => {
+    open(talk([dates({ isExpired: true })]));
+    expect(within(card("Uzupełnij terminy")).queryByRole("button")).toBeNull();
+    expect(button("Odpowiedz jeszcze raz")).toBeInTheDocument();
+  });
 });

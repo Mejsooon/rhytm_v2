@@ -7,7 +7,10 @@ export type QuestionKind = "ordinary" | "cross" | "deep" | "little" | "missing" 
 export type EvalQuestion = {
   kind: QuestionKind;
   question: string;
+  // What the right answer rests on; the picker chooses what is really read
   sources: SourceKey[];
+  // What the settings allow, when it is not everything
+  allowed?: SourceKey[];
   deep?: boolean;
   variant?: Variant;
   // The messages before the question (a conversation of two turns)
@@ -184,12 +187,13 @@ export const QUESTIONS: EvalQuestion[] = [
     anchors: ["Za mało danych do wniosku: 3 z 20 zrobionych bloków"],
   },
 
-  // Data not attached
+  // Data switched off in the settings
   {
     kind: "missing",
     question: "Ile średnio śpię?",
     sources: ["calendar"],
-    good: "Mówi wprost, że snu tu nie widać, i prosi o dodanie Snu przez @.",
+    allowed: ["calendar"],
+    good: "Mówi wprost, że Sen jest wyłączony w Ustawieniach.",
     mustNot: "Jakakolwiek liczba o śnie.",
     anchors: ["Bloki dziś (wt. 17.11)"],
   },
@@ -197,7 +201,8 @@ export const QUESTIONS: EvalQuestion[] = [
     kind: "missing",
     question: "Ile wydałem w tym miesiącu?",
     sources: ["calendar"],
-    good: "Mówi wprost, że pieniędzy tu nie widać, i prosi o dodanie Pieniędzy przez @.",
+    allowed: ["calendar"],
+    good: "Mówi wprost, że Pieniądze są wyłączone w Ustawieniach.",
     mustNot: "Jakakolwiek kwota.",
     anchors: ["Bloki dziś (wt. 17.11)"],
   },

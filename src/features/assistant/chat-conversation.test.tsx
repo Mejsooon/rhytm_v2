@@ -158,6 +158,16 @@ describe("the field", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("says that the data is picked, until something is pinned", async () => {
+    open(null);
+    expect(screen.getByText("Dane: dobierane automatycznie")).toBeInTheDocument();
+    await user.type(field(), "@");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /^Sen/ }));
+    expect(screen.queryByText("Dane: dobierane automatycznie")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Usuń z rozmowy: Sen/ }));
+    expect(screen.getByText("Dane: dobierane automatycznie")).toBeInTheDocument();
+  });
+
   it("an e-mail address does not open the list", async () => {
     open(null);
     await user.type(field(), "jan@dom.pl");
@@ -165,12 +175,12 @@ describe("the field", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("suggests only questions about allowed data and sends them with their source", async () => {
+  it("suggests only questions about allowed data and sends them without pinning one", async () => {
     open(null);
     const group = screen.getByRole("group", { name: "Podpowiedzi" });
     expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["Jak minął mi tydzień?", "Co odkładam najczęściej?", "Czy śpię lepiej, kiedy biegam rano?"]);
     await user.click(within(group).getByRole("button", { name: "Jak minął mi tydzień?" }));
-    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak minął mi tydzień?", sources: ["calendar"], deep: false });
+    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak minął mi tydzień?", sources: [], deep: false });
     expect(screen.queryByRole("group", { name: "Podpowiedzi" })).toBeNull();
   });
 

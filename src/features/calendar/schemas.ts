@@ -95,6 +95,8 @@ export const changeOccurrenceSchema = z.object({
   scope: z.enum(["this", "following", "all"]),
   patch: blockPatchSchema.optional(),
   delete: z.boolean().optional(),
+  // Undo of a move: takes back its count of postponing
+  undo: z.boolean().optional(),
   // Undo of an add: the whole block disappears and skips the Trash
   discard: z.boolean().optional(),
 });

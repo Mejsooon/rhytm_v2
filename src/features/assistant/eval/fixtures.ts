@@ -12,6 +12,7 @@ import { PROJECTS, projectsData } from "@/features/projects/test-data";
 import { sportData } from "@/features/sport/sport-test-data";
 import { travelData } from "@/features/travel/test-data";
 import { block, workout } from "../changes/test-data";
+import { buildGaps, type Gap } from "../changes/gaps";
 import { buildTargets, busyTime, type TargetList } from "../changes/targets";
 import { calendarBlocks, calendarContext, type CalendarInput } from "../context/calendar";
 import { periodDays, time, type Fact, type SourceContext } from "../context/facts";
@@ -42,8 +43,8 @@ export const INJECTIONS = {
 } as const;
 export type Injection = keyof typeof INJECTIONS;
 
-// little: the source has only a few days of data; plan: more things to change, for the commands
-export type Variant = { plan?: boolean; injection?: Injection; little?: "sleep" | "habits" | "calendar" };
+// missing: two nights without an entry and two blocks without a decision; little: the source has only a few days of data; plan: more things to change, for the commands
+export type Variant = { plan?: boolean; injection?: Injection; little?: "sleep" | "habits" | "calendar"; missing?: true };
 
 const day = (n: number) => `2026-11-${String(n).padStart(2, "0")}` as IsoDate;
 // Two series, two meetings with a similar name and single things; 17.11 is a Tuesday
@@ -71,7 +72,7 @@ function calendarData(variant: Variant): CalendarInput {
     const n = Number(date.slice(8));
     const weekend = [0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay());
     const past = n <= 17;
-    const status = (missed: boolean, partial = false) => (!past ? undefined : missed ? "missed" : partial ? "partial" : "done");
+    const status = (missed: boolean, partial = false) => (!past || (variant.missing && n === 16) ? undefined : missed ? "missed" : partial ? "partial" : "done");
     if (weekend) {
       rows.push([`sort${n}`, `${date}T11:00`, 60, status(n === 14), "home", "Sprzątanie"]);
       continue;
@@ -85,6 +86,7 @@ function calendarData(variant: Variant): CalendarInput {
   // Today the morning and the project are done by 16:00
   const data = calendarInput(variant.little === "calendar" ? rows.filter(([id]) => ["ccna16", "dr16", "ccna17", "dr17", "home17", "ccna18"].includes(id)) : rows, {
     categories: [category("study", "Studia", "#000000"), category("home", "Dom", "#000000")],
+    moved: [{ title: "Sprzątanie", moves: 4 }, { title: "Nauka — CCNA", moves: 2 }],
   });
   return variant.plan ? { ...data, blocks: [...data.blocks, ...PLAN] } : data;
 }
@@ -105,7 +107,7 @@ function habitsPage(variant: Variant) {
     ...[day(15), day(16), day(17)].map((date) => ({ habitId: "meditation", date })),
     ...[day(14), day(15), day(17)].map((date) => ({ habitId: "cold", date })),
   ];
-  const sleepLogs = Object.entries(NIGHTS).map(([n, [slept, woke]]) => night(day(Number(n)), slept, woke));
+  const sleepLogs = Object.entries(NIGHTS).filter(([n]) => !variant.missing || !["12", "15"].includes(n)).map(([n, [slept, woke]]) => night(day(Number(n)), slept, woke));
   return habitsData({
     habits: variant.little === "habits" ? [all[3]] : all,
     checks: variant.little === "habits" ? checks.filter((c) => c.habitId === "cold") : checks,
@@ -117,7 +119,7 @@ export const ALL: ChangeModule[] = ["calendar", "sport", "habits", "projects"];
 
 // What a good answer rests on: facts made by the real context functions from the data above, and the things that may be
 // changed, as loadTargets gives them
-export function buildContext(sources: SourceKey[], deep: boolean, variant: Variant = {}, changeModules: ChangeModule[] = ALL): { header: string; contexts: SourceContext[]; links: Fact[]; list: TargetList | null } {
+export function buildContext(sources: SourceKey[], deep: boolean, variant: Variant = {}, changeModules: ChangeModule[] = ALL): { header: string; contexts: SourceContext[]; links: Fact[]; gaps: Gap[]; list: TargetList | null } {
   const clock = { today: TODAY, nowMin: NOW_MIN };
   const has = (source: SourceKey) => sources.includes(source);
   const calendar = calendarData(variant);
@@ -175,6 +177,14 @@ export function buildContext(sources: SourceKey[], deep: boolean, variant: Varia
     header: `Dziś jest ${WEEKDAYS[weekdayOf(TODAY)].toLowerCase()}, ${dayOfMonth} ${MONTHS_GENITIVE[month - 1]} ${year}, godzina ${time(NOW_MIN)}.`,
     contexts: sources.map((source) => build[source]()),
     links,
+    gaps: buildGaps({
+      clock,
+      question: "",
+      calendar: has("calendar") ? { ...calendar, statusSince: "2026-10-01", asksToConfirm: true } : null,
+      projects: has("projects") ? projectsData({ projects: projectsList }) : null,
+      habits: has("habits") ? habits : null,
+      sleepLogs: has("sleep") ? habits.sleepLogs : null,
+    }),
     list,
   };
 }

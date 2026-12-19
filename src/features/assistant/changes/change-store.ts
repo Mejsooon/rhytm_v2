@@ -5,7 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/types/database";
 import { addDays } from "@/features/calendar/view-range";
 import { readAllPages } from "@/features/learn/load-learn";
-import type { Card } from "./decide";
+import type { Card, ChangeCard, ChoiceCard } from "./decide";
+import type { FillForm } from "./fill";
 import { thingKey, type ResolvedOp } from "./operations";
 
 export type Db = SupabaseClient<Database>;
@@ -15,8 +16,9 @@ type ChangeKind = "request" | "proposal" | "choice";
 // clashes: what the new time already ran into when the card was made, so that the user knew about it
 export type StoredOp = ResolvedOp & { clashes?: string[] };
 // text: the sentence over the card; note: what happened to it, for example why nothing changed; chosen and child: of an
-// answered choice, the option and the change it made; parent: the choice that a change comes from
-type StoredCard = Card & { text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
+// answered choice, the option and the change it made; parent: the choice that a change comes from; fill: the card
+// "Uzupełnij" from which the change was made, to show it again when nothing was saved
+type StoredCard = (ChangeCard | ChoiceCard) & { fill?: FillForm; text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
 
 export type ChangeRow = {
   id: string;
@@ -50,6 +52,8 @@ export type ChangeView = {
   canUndo: boolean;
   // Older than 30 days: its operations are gone and no button can work
   isExpired: boolean;
+  // Made of the values that the person put on the card "Uzupełnij"
+  isFilled?: true;
 };
 
 const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, message_id, created_at, state_at, applied_at";
@@ -67,10 +71,16 @@ export const isStale = (row: Pick<ChangeRow, "state" | "state_at">, now = Date.n
 // A failed change with a date of applying has left something in the plan
 export const isUndoable = (row: ChangeRow) => row.kind !== "choice" && row.ops.length > 0 && (row.state === "applied" || (row.state === "failed" && row.applied_at !== null));
 
+// The fields that still wait to be filled in; null = it is another card, or something from it was saved
+export const fillOf = ({ card, state, applied_at }: Pick<ChangeRow, "card" | "state" | "applied_at">): FillForm | null =>
+  card.fill && (state === "open" || state === "declined" || (state === "failed" && applied_at === null)) ? card.fill : null;
+
 export function toView(row: ChangeRow): ChangeView {
-  const { text, note, chosen, ...card } = row.card;
-  delete card.child;
-  delete card.parent;
+  const { text, note, chosen, ...shown } = row.card;
+  delete shown.child;
+  delete shown.parent;
+  delete shown.fill;
+  const card: Card = fillOf(row)?.card ?? shown;
   return {
     id: row.id,
     kind: row.kind,
@@ -84,6 +94,7 @@ export function toView(row: ChangeRow): ChangeView {
     appliedAt: row.applied_at,
     canUndo: isUndoable(row),
     isExpired: row.ops.length === 0,
+    ...(row.card.fill && card.type === "change" && { isFilled: true as const }),
   };
 }
 
@@ -105,7 +116,7 @@ export async function insertRow(supabase: Db, userId: string, row: NewRow): Prom
   return stored;
 }
 
-export type RowPatch = { state?: ChangeState; card?: StoredCard; undo?: unknown; after?: unknown; applied_at?: string | null };
+export type RowPatch = { state?: ChangeState; card?: StoredCard; ops?: StoredOp[]; undo?: unknown; after?: unknown; applied_at?: string | null };
 
 // Only while the row is still in the state and at the moment that the caller knows. null = somebody else was faster.
 // The returned row holds the new moment, the key to the next write.
@@ -170,6 +181,8 @@ export async function loadLastCardKeys(supabase: Db, userId: string, conversatio
     .limit(1);
   const previous = messages.data?.[0];
   if (!previous) return [];
-  const { data } = await supabase.from("assistant_changes").select("ops").eq("message_id", previous.id).eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
+  const { data } = await supabase.from("assistant_changes").select("ops, card, state, applied_at").eq("message_id", previous.id).eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
+  // An unfilled card is about no one thing yet
+  if (data?.[0] && fillOf(data[0] as unknown as ChangeRow)) return [];
   return [...new Set(((data?.[0]?.ops ?? []) as unknown as (StoredOp | StoredOp[])[]).flat().map(thingKey))];
 }

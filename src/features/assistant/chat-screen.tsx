@@ -17,7 +17,6 @@ import { ASSISTANT_LIMITS } from "./limits";
 import type { ChatData } from "./load-chat";
 import type { Conversation } from "./load-conversations";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
-import { allowedSources } from "./sources";
 import { useAssistantChat, type AssistantChat } from "./use-assistant-chat";
 
 const ReceiveContext = createContext<((conversation: Conversation) => void) | null>(null);
@@ -58,7 +57,7 @@ function NoMessages({ chat }: { chat: AssistantChat }) {
         <MessageCircleQuestionMark size={17} />
       </span>
       <h2 className="m-0 font-[family-name:var(--font-dm-sans)] text-base leading-6 font-medium">O czym chcesz pomyśleć?</h2>
-      <p className="m-0 max-w-[420px] text-sm leading-5 text-muted-foreground">Asystent widzi tylko dane, które dołożysz przez „@”. Najpierw dopyta, potem coś zauważy.</p>
+      <p className="m-0 max-w-[420px] text-sm leading-5 text-muted-foreground">Asystent sam dobiera dane do pytania, tylko z tego, na co pozwalasz w Ustawieniach. Najpierw dopyta, potem coś zauważy.</p>
     </div>
   );
 }
@@ -116,11 +115,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
           {!consented && (!openId || consentFor === openId) ? (
             <FirstRun
               accountModules={access.accountModules}
-              onStarted={(modules) => {
-                setStarted(true);
-                // Without a change of the address: the user may be in another module by now
-                chat.setNewSources(allowedSources(modules, access.accountModules).slice(0, 2));
-              }}
+              onStarted={() => setStarted(true)}
             />
           ) : (
             <>

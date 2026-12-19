@@ -7,14 +7,14 @@ export type Tone = "ok" | "warn" | "gray";
 
 export const isWorking = ({ state }: Pick<ChangeView, "state">) => state === "applying" || state === "undoing";
 
-export function statusOf({ kind, state, chosen }: ChangeView): [text: string, tone: Tone] {
+export function statusOf({ card, kind, state, chosen, isFilled }: ChangeView): [text: string, tone: Tone] {
   switch (state) {
     case "applying":
       return ["zapisuję…", "gray"];
     case "undoing":
       return ["cofam…", "gray"];
     case "applied":
-      return [kind === "choice" ? "wybrane" : kind === "proposal" ? "zastosowane" : "zrobione", "ok"];
+      return [isFilled ? "zapisane" : kind === "choice" ? "wybrane" : kind === "proposal" ? "zastosowane" : "zrobione", "ok"];
     case "declined":
       return kind === "choice" && chosen !== null ? ["wybrane", "ok"] : ["nic się nie zmieniło", "gray"];
     case "undone":
@@ -22,12 +22,12 @@ export function statusOf({ kind, state, chosen }: ChangeView): [text: string, to
     case "failed":
       return ["nie udało się", "warn"];
     default:
-      return [kind === "choice" ? "czekam na wybór" : "nic się jeszcze nie zmieniło", "gray"];
+      return [card.type === "fill" ? "czekam na Ciebie" : kind === "choice" ? "czekam na wybór" : "nic się jeszcze nie zmieniło", "gray"];
   }
 }
 
 export function titleOf({ card, state }: ChangeView): string {
-  if (card.type === "choice") return card.title;
+  if (card.type !== "change") return card.title;
   if (state === "applied") return card.title;
   if (state !== "undone" && state !== "undoing") return card.openTitle;
   // The common title of a few changes says "Zrobione"

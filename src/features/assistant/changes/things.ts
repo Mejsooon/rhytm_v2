@@ -2,8 +2,9 @@
 // calendar blocks is compared by its fields (State); blocks have block-undo.ts.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence, createBlock } from "@/features/calendar/actions";
+import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { addDays } from "@/features/calendar/view-range";
-import { setHabitArchived, setHabitCheck, setHabitProgress, undoHabitArchive, undoHabitEdit, updateHabit, type HabitArchiveUndo, type HabitInput } from "@/features/habits/actions";
+import { deleteSleepLog, saveSleepLog, setHabitArchived, setHabitCheck, setHabitProgress, undoHabitArchive, undoHabitEdit, updateHabit, type HabitArchiveUndo, type HabitInput } from "@/features/habits/actions";
 import { mapHabits } from "@/features/habits/load-habits";
 import { activeVersion, archivedSince, canCheck, type Habit } from "@/features/habits/model";
 import { loadProjects } from "@/features/projects/load-projects";
@@ -15,16 +16,18 @@ import { planGymSession, saveRun } from "@/features/sport/actions";
 import { hhmm, sessionBefore, type SessionBefore, type SkipReason, type SportClock } from "@/features/sport/model";
 import { extendRun, moveSession, undoSession } from "@/features/sport/session-actions";
 import { sessionsWithValues } from "@/features/sport/template-sets";
+import { setBlockStatus } from "@/features/today/status-actions";
 import type { Json } from "@/types/database";
 import { same } from "./block-undo";
 import type { Db } from "./change-store";
 import type { ResolvedOp } from "./operations";
 import type { Schedule, Slot } from "./targets";
 
-export type Env = { supabase: Db; userId: string; clock: SportClock };
+// projects: only for a set of reads without a write in between, so that ten tasks of one project read it once
+export type Env = { supabase: Db; userId: string; clock: SportClock; projects?: Map<string, Promise<Project | null>> };
 export type BlockOp = Extract<ResolvedOp, { kind: "move_block" | "resize_block" | "add_block" | "delete_block" }>;
 export type ThingOp = Exclude<ResolvedOp, BlockOp>;
-export const isBlockOp = (op: ResolvedOp): op is BlockOp => op.kind.endsWith("_block");
+export const isBlockOp = (op: ResolvedOp): op is BlockOp => op.kind.endsWith("_block") && op.kind !== "confirm_block";
 
 // The fields by the names that the sentence about later edits uses; null = the thing is not there
 const LABELS = {
@@ -44,6 +47,8 @@ const LABELS = {
   priority: "priorytet",
   milestone: "kamień",
   block: "blok w Kalendarzu",
+  sleep: "godziny snu",
+  night: "szczegóły nocy",
 } as const;
 export type State = Partial<Record<keyof typeof LABELS, unknown>> & {
   // Needed to write the thing back or to know that this will be refused; never compared
@@ -82,7 +87,7 @@ const READ = (error: { code: string } | null, what: string) => {
   if (error) throw new Error(`Assistant change: ${what} ${error.code}`);
 };
 const plusMinutes = (local: string, min: number) => new Date(Date.parse(`${local}Z`) + min * 60_000).toISOString().slice(0, 19);
-const localStart = (s: Slot) => `${s.date}T${hhmm(s.startMin)}:00`;
+export const localStart = (s: Slot) => `${s.date}T${hhmm(s.startMin)}:00`;
 
 // Reading -------------------------------------------------------------------------------------------------------------
 
@@ -147,7 +152,30 @@ async function readCheck(env: Env, habitId: string, date: IsoDate): Promise<Stat
   return { checked: check.data !== null, minutes: number(check.data?.minutes), qty: number(progress.data?.qty), isCheckable: canCheck(habit, date, env.clock.today), goalQty: habit.goalQty };
 }
 
-export const readProject = async ({ supabase, userId }: Env, id: string): Promise<Project | null> => (await loadProjects(supabase, userId, id)).projects[0] ?? null;
+async function readDecision({ supabase, userId }: Env, block: string, date: IsoDate): Promise<State | null> {
+  const [found, row] = await Promise.all([
+    loadOccurrence(supabase, block, date),
+    supabase.from("block_statuses").select("status, reason").eq("block_id", block).eq("user_id", userId).eq("occurrence_date", date).maybeSingle(),
+  ]);
+  READ(row.error, "decision");
+  if (!found) return null;
+  const { title, startMin, durationMin } = found.occurrence;
+  return { title, start: localStart({ date: found.occurrence.date, startMin, durationMin }), minutes: durationMin, status: row.data?.status ? [row.data.status, row.data.reason] : null };
+}
+
+async function readNight({ supabase, userId }: Env, date: IsoDate): Promise<State | null> {
+  const { data, error } = await supabase.from("sleep_logs").select("slept_at, woke_at, feeling, tags, note, wakeups").eq("user_id", userId).eq("date", date).maybeSingle();
+  READ(error, "night");
+  return data && { sleep: [data.slept_at.slice(0, 5), data.woke_at.slice(0, 5)], note: data.note || null, night: [data.feeling ?? null, data.tags ?? [], data.wakeups ?? null] };
+}
+
+export function readProject({ supabase, userId, projects }: Env, id: string): Promise<Project | null> {
+  const known = projects?.get(id);
+  if (known) return known;
+  const read = loadProjects(supabase, userId, id).then((d) => d.projects[0] ?? null);
+  projects?.set(id, read);
+  return read;
+}
 const taskSlot = (t: Project["tasks"][number]): TaskInput["block"] => t.block && { date: t.block.date, startMin: t.block.startMin, endMin: t.block.endMin };
 
 export async function readThing(env: Env, op: ThingOp, id: string | undefined): Promise<State | null> {
@@ -160,6 +188,10 @@ export async function readThing(env: Env, op: ThingOp, id: string | undefined): 
     case "check_habit":
     case "uncheck_habit":
       return readCheck(env, op.habitId, op.date);
+    case "confirm_block":
+      return readDecision(env, op.block, op.date);
+    case "log_sleep":
+      return readNight(env, op.date);
     case "change_habit":
     case "pause_habit": {
       const habit = await readHabit(env, op.habitId);
@@ -201,6 +233,10 @@ function goalOf(op: ThingOp): State {
     case "change_task_due":
     case "change_project_due":
       return { due: op.after };
+    case "confirm_block":
+      return { status: [op.status, null] };
+    case "log_sleep":
+      return { sleep: [op.sleptAt, op.wokeAt] };
   }
 }
 export function isDone(op: ThingOp, state: State | null, { sets }: Saved): boolean {
@@ -383,6 +419,10 @@ export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
     }
     case "complete_task":
       return reply(await setTaskStatus(op.taskId, "done"));
+    case "confirm_block":
+      return reply(await setBlockStatus({ blockId: op.block, date: op.date, status: op.status }));
+    case "log_sleep":
+      return reply(await saveSleepLog({ date: op.date, sleptAt: op.sleptAt, wokeAt: op.wokeAt, feeling: null, tags: [], note: null, wakeups: null }));
     case "change_task_due":
       return reply(await setTaskDue(env, op, op.after));
     case "change_project_due": {
@@ -432,6 +472,10 @@ export async function undoThing(env: Env, op: ThingOp, saved: Saved, now: State,
       return reply(await deleteTask(saved.id!));
     case "complete_task":
       return reply(await setTaskStatus(op.taskId, op.before));
+    case "confirm_block":
+      return reply(await setBlockStatus({ blockId: op.block, date: op.date, status: null }));
+    case "log_sleep":
+      return reply(await deleteSleepLog(op.date));
     case "change_task_due":
       return reply(await setTaskDue(env, op, op.before));
     case "change_project_due": {

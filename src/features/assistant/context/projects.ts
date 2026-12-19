@@ -36,9 +36,13 @@ export function projectsContext(d: ProjectsData, o: Budget & { blocks: TodayBloc
     return `Projekt „${clean(p.title)}”: w ostatnich ${days} dniach ${hours(list.reduce((a, b) => a + b.durationMin, 0))} w zrobionych blokach ${WITH_PARTIAL}${plan}.`;
   };
   const tasks = active.flatMap((p) => p.tasks.filter((t) => t.status !== "done").map((t) => ({ ...t, project: p.title }))).sort(byDue);
+  const late = tasks.filter((t) => t.due !== null && t.due < today);
+  const undated = tasks.filter((t) => t.due === null);
 
   return sourceContext("projects", { today, deep: o.deep, maxChars: o.maxChars }, plPlural(active.length, "projekt", "projekty", "projektów"), [
     `Projekty w toku: ${active.length}. Planowane: ${count("plan")}, wstrzymane: ${count("hold")}, zrobione: ${count("done")}.`,
+    // Their names are in the facts about what is missing (changes/gaps.ts)
+    `Otwarte zadania w projektach w toku: ${tasks.length}, po terminie: ${late.length}, bez terminu: ${undated.length}.`,
     ...active.flatMap((p) => [state(p), worked(p)]),
     ...tasks.map((t) => `Zadanie „${clean(t.title)}” (${clean(t.project)}): ${t.due ? `termin ${due(t.due)}` : "bez terminu"}${t.status === "doing" ? ", w trakcie" : ""}.`),
   ]);

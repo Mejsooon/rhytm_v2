@@ -87,7 +87,7 @@ export function ChatMessages({
                     <Bubble>{message.text}</Bubble>
                     <div className={ACTIONS}>
                       <CopyAction text={message.text} say={chat.say} />
-                      {consented && !repeatsChange(messages.slice(i)) && (
+                      {consented && !repeatsChange(messages.slice(i), changes) && (
                         <IconAction label="Edytuj" disabled={!canAsk} onClick={() => onEdit(message.id)}>
                           <Pencil size={14} aria-hidden="true" />
                         </IconAction>
@@ -127,7 +127,7 @@ export function ChatMessages({
                     role="status"
                     className="animate-[assistant-reading_1.6s_linear_infinite] self-start bg-[linear-gradient(90deg,#a1a1aa_0%,#a1a1aa_40%,#18181b_50%,#a1a1aa_60%,#a1a1aa_100%)] bg-[length:200%_100%] bg-clip-text text-transparent motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted-foreground"
                   >
-                    {readingText(sources.filter((key) => allowedSources.includes(key)), message.deep)}
+                    {readingText(sources.filter((key) => allowedSources.includes(key)), message.deep, allowedSources.length > 0)}
                   </span>
                 )}
               </div>

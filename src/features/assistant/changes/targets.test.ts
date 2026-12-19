@@ -69,7 +69,7 @@ describe("buildTargets", () => {
     const { lines, targets } = plan(calendar({ blocks: many }));
     expect(lines.length).toBeLessThanOrEqual(60);
     expect(lines.join("\n").length).toBeLessThanOrEqual(6100);
-    expect(lines.at(-1)).toMatch(/^Lista jest skrócona, brakuje na niej: \d+ pozycj/);
+    expect(lines.at(-1)).toMatch(/^Ta lista służy tylko do zmian i nie jest pełna \(brakuje: \d+\)/);
     expect(targets).toHaveLength(lines.length - 1);
     expect(lineWith(lines, "nawyk Medytacja")).toBeDefined();
     expect(lines.slice(0, 12).every((l) => l.includes("2026-11-18"))).toBe(true);
