@@ -67,6 +67,184 @@ export type Database = {
         };
         Relationships: [];
       };
+      assistant_consents: {
+        Row: {
+          consent_version: number | null;
+          consented_at: string | null;
+          created_at: string;
+          id: string;
+          read_modules: string[];
+          user_id: string;
+        };
+        Insert: {
+          consent_version?: number | null;
+          consented_at?: string | null;
+          created_at?: string;
+          id?: string;
+          read_modules: string[];
+          user_id: string;
+        };
+        Update: {
+          consent_version?: number | null;
+          consented_at?: string | null;
+          created_at?: string;
+          id?: string;
+          read_modules?: string[];
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      assistant_conversations: {
+        Row: {
+          created_at: string;
+          id: string;
+          last_message_at: string;
+          opened_at: string;
+          sources: string[];
+          title: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          last_message_at?: string;
+          opened_at?: string;
+          sources?: string[];
+          title: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          last_message_at?: string;
+          opened_at?: string;
+          sources?: string[];
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      assistant_messages: {
+        Row: {
+          conversation_id: string;
+          created_at: string;
+          deep: boolean;
+          details: Json;
+          id: string;
+          rating: string | null;
+          role: string;
+          seq: number;
+          sources: string[];
+          status: string;
+          text: string;
+          user_id: string;
+        };
+        Insert: {
+          conversation_id: string;
+          created_at?: string;
+          deep?: boolean;
+          details?: Json;
+          id?: string;
+          rating?: string | null;
+          role: string;
+          seq?: never;
+          sources?: string[];
+          status?: string;
+          text?: string;
+          user_id?: string;
+        };
+        Update: {
+          conversation_id?: string;
+          created_at?: string;
+          deep?: boolean;
+          details?: Json;
+          id?: string;
+          rating?: string | null;
+          role?: string;
+          seq?: never;
+          sources?: string[];
+          status?: string;
+          text?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_messages_conversation_id_user_id_fkey";
+            columns: ["conversation_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_conversations";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      assistant_requests: {
+        Row: {
+          conversation_id: string | null;
+          created_at: string;
+          finished_at: string | null;
+          id: string;
+          input_tokens: number | null;
+          kind: string;
+          model: string | null;
+          output_tokens: number | null;
+          status: string;
+          user_id: string;
+        };
+        Insert: {
+          conversation_id?: string | null;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          input_tokens?: number | null;
+          kind: string;
+          model?: string | null;
+          output_tokens?: number | null;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          conversation_id?: string | null;
+          created_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          input_tokens?: number | null;
+          kind?: string;
+          model?: string | null;
+          output_tokens?: number | null;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_requests_conversation_id_user_id_fkey";
+            columns: ["conversation_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_conversations";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      assistant_settings: {
+        Row: {
+          consent_version: number | null;
+          consented_at: string | null;
+          read_modules: string[];
+          user_id: string;
+        };
+        Insert: {
+          consent_version?: number | null;
+          consented_at?: string | null;
+          read_modules?: string[];
+          user_id?: string;
+        };
+        Update: {
+          consent_version?: number | null;
+          consented_at?: string | null;
+          read_modules?: string[];
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       block_exceptions: {
         Row: {
           block_id: string;
@@ -1782,6 +1960,7 @@ export type Database = {
       };
       profiles: {
         Row: {
+          assistant_enabled: boolean;
           avatar_path: string | null;
           block_status_since: string;
           calendar_block_min: number;
@@ -1832,6 +2011,7 @@ export type Database = {
           weight_kg: number | null;
         };
         Insert: {
+          assistant_enabled?: boolean;
           avatar_path?: string | null;
           block_status_since?: string;
           calendar_block_min?: number;
@@ -1882,6 +2062,7 @@ export type Database = {
           weight_kg?: number | null;
         };
         Update: {
+          assistant_enabled?: boolean;
           avatar_path?: string | null;
           block_status_since?: string;
           calendar_block_min?: number;
@@ -2973,6 +3154,18 @@ export type Database = {
         };
         Returns: boolean;
       };
+      assistant_limit: {
+        Args: { p_kind: string; p_plan: string };
+        Returns: number;
+      };
+      assistant_usage: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      assistant_used: {
+        Args: { p_kind: string; p_user: string };
+        Returns: number;
+      };
       block_snapshot: {
         Args: { p_block: string };
         Returns: Json | null;
@@ -3049,6 +3242,10 @@ export type Database = {
       purge_page_rows: {
         Args: { p_block_id: string; p_field_ids: string[]; p_ids: string[] };
         Returns: undefined;
+      };
+      reserve_assistant_request: {
+        Args: { p_conversation: string | null; p_kind: string; p_user: string };
+        Returns: Json;
       };
       restore_field: {
         Args: {
