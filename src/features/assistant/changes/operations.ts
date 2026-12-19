@@ -1,0 +1,85 @@
+import { z } from "zod";
+
+import type { IsoDate } from "@/components/controls/calendar-math";
+import type { SportTarget } from "@/features/sport/session-actions";
+import type { ChangeModule } from "../sources";
+import type { Schedule, Slot, TargetType } from "./targets";
+
+export const KINDS = [
+  "move_block",
+  "resize_block",
+  "add_block",
+  "delete_block",
+  "move_workout",
+  "plan_run",
+  "plan_gym",
+  "change_distance",
+  "check_habit",
+  "uncheck_habit",
+  "change_habit",
+  "pause_habit",
+  "add_task",
+  "complete_task",
+  "change_task_due",
+  "change_project_due",
+] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const MAX_OPERATIONS = 5;
+
+// Flat, because a small model fills a flat list better. What a kind needs is checked by decide(), which can say it.
+export const operationSchema = z.object({
+  kind: z.enum(KINDS).describe("Co zrobić"),
+  targets: z.array(z.string()).max(3).nullish().describe("Numery rzeczy z listy, np. B4. Więcej niż jeden tylko wtedy, gdy nie wiadomo, o którą chodzi"),
+  series: z.boolean().nullish().describe("true tylko wtedy, gdy chodzi o całą serię"),
+  date: z.string().nullish().describe("Nowy dzień albo termin, RRRR-MM-DD"),
+  start: z.string().nullish().describe("Nowa godzina początku, GG:MM"),
+  minutes: z.number().nullish().describe("Długość po zmianie, w minutach"),
+  title: z.string().nullish().describe("Nazwa nowego bloku albo zadania"),
+  km: z.number().nullish().describe("Dystans po zmianie, w kilometrach"),
+  weekdays: z.array(z.number()).nullish().describe("Dni nawyku, 1 = poniedziałek, 7 = niedziela. Codziennie = wszystkie"),
+  timesPerWeek: z.number().nullish().describe("Ile razy w tygodniu"),
+});
+export const operationsSchema = z.array(operationSchema).min(1).max(MAX_OPERATIONS);
+export type Operation = z.infer<typeof operationSchema>;
+
+// target: null = the operation adds something and points to nothing
+export const KIND_INFO: Record<Kind, { module: ChangeModule; target: TargetType | null }> = {
+  move_block: { module: "calendar", target: "block" },
+  resize_block: { module: "calendar", target: "block" },
+  add_block: { module: "calendar", target: null },
+  delete_block: { module: "calendar", target: "block" },
+  move_workout: { module: "sport", target: "workout" },
+  plan_run: { module: "sport", target: null },
+  plan_gym: { module: "sport", target: "template" },
+  change_distance: { module: "sport", target: "workout" },
+  check_habit: { module: "habits", target: "habit" },
+  uncheck_habit: { module: "habits", target: "habit" },
+  change_habit: { module: "habits", target: "habit" },
+  pause_habit: { module: "habits", target: "habit" },
+  add_task: { module: "projects", target: "project" },
+  complete_task: { module: "projects", target: "task" },
+  change_task_due: { module: "projects", target: "task" },
+  change_project_due: { module: "projects", target: "project" },
+};
+
+// What execution carries out: exact ids, the state the card was based on (`before`) and the new values. Plain JSON for
+// assistant_changes.ops; never sent to the browser or the model. `name` went through clean(), so compare it with
+// clean(current name).
+// `date` of a block is the ORIGINAL date of the occurrence. scope "following": this day of the series and all later
+// ones; `before` and `after` are then the time of the series itself on that first day.
+export type ResolvedOp =
+  | { kind: "move_block" | "resize_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; before: Slot; after: Slot }
+  | { kind: "add_block"; name: string; after: Slot }
+  | { kind: "delete_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; before: Slot }
+  | { kind: "move_workout"; name: string; target: SportTarget; before: Slot; after: Slot }
+  | { kind: "plan_run"; name: string; after: Slot; km: number | null }
+  | { kind: "plan_gym"; name: string; templateId: string; after: Slot }
+  | { kind: "change_distance"; name: string; sessionId: string; before: Slot & { km: number | null }; after: Slot & { km: number } }
+  | { kind: "check_habit" | "uncheck_habit"; name: string; habitId: string; date: IsoDate }
+  | { kind: "change_habit"; name: string; habitId: string; before: Schedule; after: Schedule }
+  | { kind: "pause_habit"; name: string; habitId: string; before: Schedule }
+  | { kind: "add_task"; name: string; projectId: string; due: IsoDate | null }
+  | { kind: "complete_task"; name: string; projectId: string; taskId: string; before: "todo" | "doing" }
+  | { kind: "change_task_due"; name: string; projectId: string; taskId: string; before: IsoDate | null; after: IsoDate }
+  | { kind: "change_project_due"; name: string; projectId: string; before: IsoDate | null; after: IsoDate };
