@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+
+import { unverifiedNumbers } from "./check-numbers";
+
+const check = (answer: string, fact = "", ...texts: string[]) => unverifiedNumbers(answer, [{ id: "K3", text: fact }], texts);
+
+describe("unverifiedNumbers", () => {
+  it("returns numbers and times found nowhere, as written", () => {
+    expect(check("Śpisz 7:35 h, 1 240 zł, 42,4 km, 17.11, 48%.", "Bloki: 12")).toEqual(["7:35", "1 240", "42,4", "17.11", "48%"]);
+  });
+
+  it("accepts numbers from facts, the header and the user's texts", () => {
+    expect(check("7:35 h, 1 240 zł, 42,4 km i 48%, dziś 17.11, cel 9.", "7:35 h; 1 240 zł; 42,4 km (48%)", "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.", "Chcę 9 bloków")).toEqual([]);
+  });
+
+  it.each([
+    ["07:35 i 01.12", "7:35, 1.12"],
+    ["1240 zł", "1\u00a0240,00 zł"],
+    ["12 km", "12,0 km"],
+    ["o 7", "7:00–9:00"],
+    ["20 listopada i 20.11", "termin 20.11.2026"],
+    ["Masz 81 na 100", "17 z 100 (81%)"],
+  ])("treats %s as the same as %s", (answer, fact) => {
+    expect(check(answer, fact)).toEqual([]);
+  });
+
+  it.each([
+    ["1,05 km", "1,5 km"],
+    ["1.10", "1.1"],
+    ["7:05", "7:50"],
+    ["17%", "17 bloków"],
+    ["5", "15, 5:30, 51"],
+  ])("tells %s from %s", (answer, fact) => {
+    expect(check(answer, fact)).toHaveLength(1);
+  });
+
+  it("ignores markers and number words", () => {
+    expect(check("Dwa bloki [[K3]][[K12]] i trzy noce [[N1]]", "brak")).toEqual([]);
+    expect(check("Masz 5[[K3]] 240", "5 i 240")).toEqual([]);
+  });
+
+  it("does not flag the emergency phone numbers from the instructions", () => {
+    expect(check("Zadzwoń pod 112 albo 116 123.")).toEqual([]);
+  });
+
+  it("returns each number once, at most five", () => {
+    expect(check("3, 3, 03, 4, 5, 6, 7, 8")).toEqual(["3", "4", "5", "6", "7"]);
+  });
+});
