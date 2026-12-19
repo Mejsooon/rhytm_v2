@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button, ConfirmDialog, EmptyState } from "@/components/controls";
 import { NAV_MODULES } from "@/components/shell/nav-items";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { LIMIT_EVENT, LIMIT_INFO, showLimit } from "@/features/plan/limits";
+import { LIMIT_EVENT, LIMIT_INFO, showLimit, type Plan } from "@/features/plan/limits";
 import { setModule } from "./actions";
 import { ACCOUNT_MODULES, moduleOfHref, type AccountModule } from "./model";
 import { ModulesContext } from "./modules-context";
@@ -27,7 +27,7 @@ async function addModule(key: AccountModule, label: string): Promise<boolean> {
   return false;
 }
 
-export function AddModuleMenu({ modules, plan }: { modules: AccountModule[]; plan?: "free" | "pro" }) {
+export function AddModuleMenu({ modules, plan }: { modules: AccountModule[]; plan?: Plan }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const available = ACCOUNT_MODULES.filter((m) => !modules.includes(m.key));
@@ -94,7 +94,7 @@ export function ModuleMenu({
   moduleKey: AccountModule;
   label: string;
   modules: AccountModule[];
-  plan?: "free" | "pro";
+  plan?: Plan;
   className?: string;
 }) {
   const router = useRouter();

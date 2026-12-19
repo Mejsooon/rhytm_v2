@@ -151,4 +151,39 @@ describe("account dialogs", () => {
     rerender(<PlanView plan="pro" usage={usage} />);
     expect(screen.queryByRole("button", { name: /Przejdź na Pro/ })).not.toBeInTheDocument();
   });
+
+  describe("plan with the assistant", () => {
+    const usage = { modules: 2, subscriptions: 2, learn: 1, projects: 8, passwords: 0, recipes: 0, trips: 0, pages: 1, habits: 4, templates: 0 };
+
+    it("Ultra account has no limits and nothing to buy", () => {
+      render(<PlanView plan="ultra" usage={usage} assistant />);
+      expect(screen.getByText("Rhytm Ultra")).toBeInTheDocument();
+      expect(screen.getByText("bez limitu")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Przejdź na/ })).not.toBeInTheDocument();
+    });
+
+    it("Ultra stays hidden without the assistant", () => {
+      render(<PlanView plan="free" usage={usage} />);
+      expect(screen.queryByText(/Ultra/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Asystent/)).not.toBeInTheDocument();
+    });
+
+    it("the Ultra dialog shows the Ultra price for the chosen period", async () => {
+      render(<PlanView plan="free" usage={usage} assistant />);
+      expect(screen.getByRole("columnheader", { name: "Ultra" })).toBeInTheDocument();
+      expect(screen.getByText("Asystent · ułożone plany")).toBeInTheDocument();
+      await user.click(screen.getByRole("radio", { name: /Rocznie/ }));
+      await user.click(screen.getByRole("button", { name: "Przejdź na Ultra · 490 zł / rok" }));
+      expect(screen.getByRole("dialog")).toHaveTextContent("Rhytm Ultra");
+      expect(screen.getByRole("dialog")).toHaveTextContent("490 zł");
+      expect(screen.getByRole("dialog")).toHaveTextContent("Płatności będą dostępne wkrótce");
+    });
+
+    it("a Pro account can open the same dialog from the Ultra row", async () => {
+      render(<PlanView plan="pro" usage={usage} assistant />);
+      expect(screen.getByText("Ultra · 49 zł / mies.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Przejdź na Ultra" }));
+      expect(screen.getByRole("dialog")).toHaveTextContent("49 zł");
+    });
+  });
 });

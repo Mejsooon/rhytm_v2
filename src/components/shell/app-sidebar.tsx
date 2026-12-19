@@ -18,6 +18,7 @@ import { PageMenu } from "@/features/pages/page-menu";
 import { HelpMenu } from "@/features/help/help-menu";
 import { AddModuleMenu, ModuleMenu } from "@/features/modules/module-menu";
 import { MODULE_KEYS, type AccountModule } from "@/features/modules/model";
+import type { Plan } from "@/features/plan/limits";
 import { openSearch } from "@/features/search/open-search";
 import { usePagesStore } from "@/features/pages/use-pages-store";
 import {
@@ -78,7 +79,7 @@ export function AppSidebar({
 }: {
   user: SidebarUser;
   pages?: PageSummary[];
-  plan?: "free" | "pro";
+  plan?: Plan;
   counts?: SidebarData["counts"];
   pinned?: SidebarData["pinned"];
   // null = habits failed to load (the group disappears); [] = there are none

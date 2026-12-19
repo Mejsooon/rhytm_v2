@@ -18,8 +18,17 @@ export const LIMIT_INFO = {
 export type LimitKind = keyof typeof LIMIT_INFO;
 export const LIMIT_KINDS = Object.keys(LIMIT_INFO) as LimitKind[];
 
+export type Plan = "free" | "pro" | "ultra";
+export const planLabel = { free: "Free", pro: "Pro", ultra: "Ultra" } as const satisfies Record<Plan, string>;
+export const isPlan = (value: unknown): value is Plan => typeof value === "string" && Object.hasOwn(planLabel, value);
+// Pro and Ultra have no module limits; any other value (also undefined) is not unlimited
+export const isUnlimited = (plan: string | undefined) => plan === "pro" || plan === "ultra";
+
 // A year costs as much as 10 months
-export const PRICE = { month: "19 zł", year: "190 zł" } as const;
+export const PRICE = {
+  pro: { month: "19 zł", year: "190 zł" },
+  ultra: { month: "49 zł", year: "490 zł" },
+} as const;
 
 export const limitTitle = (k: LimitKind) => `Masz już ${LIMIT_INFO[k].limit} z ${LIMIT_INFO[k].limit} ${LIMIT_INFO[k].many}`;
 

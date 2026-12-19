@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { loadDraft } from "@/features/onboarding/load-draft";
+import { isUnlimited } from "@/features/plan/limits";
 import { resumeStep, type Step } from "@/features/onboarding/model";
 import { OnboardingWizard } from "@/features/onboarding/wizard";
 import { createClient } from "@/lib/supabase/server";
@@ -52,7 +53,7 @@ async function StepContent({ params }: { params: Promise<{ krok: string }> }) {
       today={today}
       nowMin={minutesNow(timeZone)}
       savedDay={blocks?.[0]?.start_local.slice(0, 10) ?? null}
-      free={profile.plan !== "pro"}
+      free={!isUnlimited(profile.plan)}
       initialDraft={loadDraft(profile, blocks ?? [])}
     />
   );

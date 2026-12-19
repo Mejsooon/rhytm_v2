@@ -11,7 +11,7 @@ import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { NotificationBell } from "@/features/notifications/inbox";
-import { LIMIT_INFO, showLimit } from "@/features/plan/limits";
+import { isUnlimited, LIMIT_INFO, planLabel, showLimit, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { ReadoutValue } from "@/features/sport/sport-readouts";
@@ -50,7 +50,7 @@ export function HabitsArchive({
 }: {
   data: HabitsPageData;
   // undefined = unknown (read error): no limit on the screen, the database guards it
-  plan: "free" | "pro" | undefined;
+  plan: Plan | undefined;
 }) {
   const { today, weekStart } = data;
   const router = useRouter();
@@ -115,7 +115,7 @@ export function HabitsArchive({
     { k: "W archiwum", v: rows.length, u: plPlural(rows.length, "nawyk", "nawyki", "nawyków").replace(/^\d+ /, ""), d: "nie liczą się do limitu planu" },
     plan === "free"
       ? { k: "Limit Free", v: activeCount, u: `/ ${LIMIT_INFO.habits.limit} aktywnych`, limit: true }
-      : { k: "Aktywne nawyki", v: activeCount, u: "", d: plan === "pro" ? "bez limitu w Pro" : "" },
+      : { k: "Aktywne nawyki", v: activeCount, u: "", d: plan && isUnlimited(plan) ? `bez limitu w ${planLabel[plan]}` : "" },
     { k: "Najdłuższa seria", v: record?.streak.value ?? 0, u: record ? unitText(record) : "dni", d: record?.h.name ?? "brak nawyków w archiwum" },
     { k: "Odhaczeń w historii", v: rows.reduce((a, row) => a + row.checkCount, 0), u: "razem", d: "zostają po przywróceniu" },
   ];
