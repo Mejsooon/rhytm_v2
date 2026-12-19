@@ -359,12 +359,14 @@ async function Assistant() {
 
   const access = await loadEnabledAccess(supabase, user.id);
   if (!access) notFound();
-  const [usage, history, recent, { timezone, today, clock }] = await Promise.all([
+  const [usage, history, recent, { timezone, today, clock }, profile] = await Promise.all([
     loadAssistantUsage(supabase),
     loadHistorySummary(supabase, user.id),
     loadRecentRows(supabase, user.id),
     loadTripProfile(supabase, user.id),
+    supabase.from("profiles").select("address_form").eq("user_id", user.id).maybeSingle(),
   ]);
+  const addressForm = profile.data?.address_form;
   const offered = offeredModules(access.accountModules);
   return (
     <AssistantTab
@@ -376,6 +378,7 @@ async function Assistant() {
       changes={access.changeModules}
       recent={recent.map(toView)}
       clock={{ timezone, today, clock }}
+      addressForm={addressForm === "m" || addressForm === "f" ? addressForm : "neutral"}
       history={history}
     />
   );

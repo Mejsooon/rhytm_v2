@@ -10,6 +10,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { CONSENT_VERSION, hasConsent, loadAccess, type Access } from "./access";
+import type { AddressForm } from "./instructions";
 import { changeableModules, CHANGES, MODULES, offeredModules, SOURCES, type ChangeModule, type ReadModule, type SourceKey } from "./sources";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -20,6 +21,7 @@ const NO_CONVERSATION = "Nie znaleziono rozmowy.";
 
 const ratingSchema = z.enum(["up", "down"]).nullable();
 const sourcesSchema = z.array(z.enum(Object.keys(SOURCES) as [SourceKey, ...SourceKey[]])).max(20);
+const addressFormSchema = z.enum(["neutral", "m", "f"] satisfies AddressForm[]);
 const modulesSchema = z.array(z.enum(Object.keys(MODULES) as [ReadModule, ...ReadModule[]])).max(20);
 const changesSchema = z.array(z.enum(Object.keys(CHANGES) as [ChangeModule, ...ChangeModule[]])).max(20);
 
@@ -75,6 +77,14 @@ export async function openConversation(id: string): Promise<ActionResult> {
   if (!idSchema.safeParse(id).success) return { ok: false, message: NO_CONVERSATION };
   const reply = await supabase.from("assistant_conversations").update({ opened_at: new Date().toISOString() }).eq("id", id).eq("user_id", userId).select("id");
   return finish(reply, SAVE_ERROR, NO_CONVERSATION);
+}
+
+// Which grammatical forms the assistant uses when it writes to this person
+export async function saveAddressForm(form: AddressForm): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  const parsed = addressFormSchema.safeParse(form);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  return finish(await supabase.from("profiles").update({ address_form: parsed.data }).eq("user_id", userId).select("user_id"), SAVE_ERROR, SAVE_ERROR);
 }
 
 // At once and for good, without the trash

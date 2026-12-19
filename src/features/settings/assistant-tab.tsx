@@ -1,6 +1,7 @@
 "use client";
 
-// The assistant settings tab: who answers, the limit, what it may read and change, what it changed, and the history.
+// The assistant settings tab: who answers, the limit, what it may read and change, what it changed, how it talks, and
+// the history.
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,8 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
-import { deleteAllConversations, saveChangeModules, saveConsent, withdrawConsent } from "@/features/assistant/actions";
+import { deleteAllConversations, saveAddressForm, saveChangeModules, saveConsent, withdrawConsent } from "@/features/assistant/actions";
+import type { AddressForm } from "@/features/assistant/instructions";
 import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
@@ -22,7 +24,7 @@ import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
 import { RecentChanges } from "./assistant-changes";
 import { useAutosave, useTrackSave } from "./autosave";
-import { BTN_DNG, BTN_S, Foot, Pill, Row, RowError, RowIcon, Section, Toggle } from "./section";
+import { BTN_DNG, BTN_S, Foot, Pick, Pill, Row, RowError, RowIcon, Section, Toggle } from "./section";
 
 const { free, pro, ultra } = ASSISTANT_LIMITS;
 const LINE = "border-t border-black/[.07]";
@@ -37,8 +39,8 @@ const LATER = [
 
 const PLANS: { plan: Plan; price: string; includes: string }[] = [
   { plan: "free", price: "0 zł", includes: `${free.question} pytań i ${free.plan} ułożony plan (wkrótce) w miesiącu` },
-  { plan: "pro", price: `${PRICE.pro.month} / mies.`, includes: `${pro.question} pytań i ${pro.plan} ułożonych planów (wkrótce) w miesiącu` },
-  { plan: "ultra", price: `${PRICE.ultra.month} / mies.`, includes: `${ultra.question} pytań, ${ultra.plan} ułożonych planów (wkrótce) i ${ultra.deep} głębokich analiz w miesiącu` },
+  { plan: "pro", price: `${PRICE.pro.month} / mies.`, includes: `${pro.question} pytań, ${pro.deep} mocniejszych odpowiedzi i ${pro.plan} ułożonych planów (wkrótce) w miesiącu` },
+  { plan: "ultra", price: `${PRICE.ultra.month} / mies.`, includes: `${ultra.question} pytań, ${ultra.deep} mocniejszych odpowiedzi i ${ultra.plan} ułożonych planów (wkrótce) w miesiącu` },
 ];
 
 // Only looks like a choice: there is one provider so far
@@ -74,7 +76,7 @@ function Providers() {
             </Pill>
           </span>
         }
-        description={`Działa bez podłączania. W miesiącu: Free ${free.question} pytań, Pro ${pro.question}, Ultra ${ultra.question} i ${ultra.deep} głębokich analiz.`}
+        description={`W miesiącu: Free ${free.question} pytań, Pro ${pro.question} i ${pro.deep} mocniejszych, Ultra ${ultra.question} i ${ultra.deep} mocniejszych.`}
       />
       {LATER.map(({ name, short, color, background, description }) => (
         <Row
@@ -127,7 +129,7 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
     >
       <div className={cn(LINE, "pt-4")}>
         <Used used={usage.question} max={limits.question} what="pytań" />
-        {limits.deep > 0 && <Used used={usage.deep} max={limits.deep} what="głębokich analiz" />}
+        {limits.deep > 0 && <Used used={usage.deep} max={limits.deep} what="mocniejszych odpowiedzi" />}
       </div>
       <table className="w-full border-collapse">
         <thead>
@@ -153,8 +155,9 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
         </tbody>
       </table>
       <p className={cn(LINE, "m-0 px-6 py-3.5 text-[13px] leading-5 text-[#52525b] [&>b]:font-medium [&>b]:text-foreground")}>
-        <b>Pytanie</b> to szybka odpowiedź o jednej rzeczy, np. „Zdążę z dronami do piątku?”. <b>Głęboka analiza</b> szuka związków w danych z całego
-        miesiąca i używa mocniejszego modelu, np. „Czemu jedne tygodnie wychodzą, a inne nie?”. Włączasz ją w Rozmowach, przy polu wiadomości.
+        <b>Pytanie</b> to zwykła odpowiedź, np. „Zdążę z dronami do piątku?”. <b>Mocniejsza odpowiedź</b> (Pro i Ultra) jest dokładniejsza i liczy się osobno. Asystent sam
+        po nią sięga przy jedzeniu, planach i porównywaniu wielu danych naraz, np. „Ułóż mi posiłki na tydzień”. W Rozmowach włączysz ją też ręcznie, przyciskiem
+        „Mocniejszy model”. Gdy się skończą, odpowiada zwykły model.
       </p>
       <Foot text="Rocznie płacisz za 10 miesięcy">
         <Button asChild variant="outline" className={BTN_S}>
@@ -234,7 +237,7 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
         nr="04"
         title="Co asystent może czytać"
         name="Dane"
-        description="Do dostawcy trafia tylko wycinek danych potrzebny do pytania, nigdy całe konto. Pod każdą odpowiedzią widać, z czego korzystała. Wyłączenie działa od następnego pytania, także w starych rozmowach."
+        description="Do dostawcy trafia tylko wycinek danych potrzebny do pytania, nigdy całe konto. Przy każdej odpowiedzi widać, z czego korzystała. Wyłączenie działa od następnego pytania, także w starych rozmowach."
         meta={`${chosen.length} z ${offered.length} modułów`}
       >
         {value.allowed === null && (
@@ -307,6 +310,24 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
   );
 }
 
+const ADDRESS_FORMS: { value: AddressForm; label: string }[] = [
+  { value: "neutral", label: "Bez form męskich i żeńskich" },
+  { value: "m", label: "On: zrobiłeś" },
+  { value: "f", label: "Ona: zrobiłaś" },
+];
+
+function Talk({ addressForm }: { addressForm: AddressForm }) {
+  const { value, set, error } = useAutosave({ addressForm }, (patch) => saveAddressForm(patch.addressForm!));
+  return (
+    <Section testId="assistant-talk-card" nr="07" title="Rozmowa" description="Jak asystent do Ciebie pisze. Zmiana działa od następnej odpowiedzi.">
+      <RowError>{error}</RowError>
+      <Row title="Jak się do Ciebie zwracać" description="Formy czasowników w odpowiedziach asystenta">
+        <Pick label="Jak się do Ciebie zwracać" value={value.addressForm} options={ADDRESS_FORMS} width={240} onChange={(next) => set({ addressForm: next })} />
+      </Row>
+    </Section>
+  );
+}
+
 const fullDate = (date: IsoDate) => `${Number(date.slice(8, 10))}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 function History({ count, oldest }: HistorySummary) {
@@ -328,7 +349,7 @@ function History({ count, oldest }: HistorySummary) {
   }
 
   return (
-    <Section testId="assistant-history-card" nr="07" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
+    <Section testId="assistant-history-card" nr="08" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
       <RowError>{error}</RowError>
       <Row
         title="Zapisane rozmowy"
@@ -372,6 +393,7 @@ export function AssistantTab({
   changes,
   recent,
   clock,
+  addressForm,
   history,
 }: {
   plan: Plan;
@@ -385,6 +407,7 @@ export function AssistantTab({
   // What was changed within 30 days, the newest first
   recent: ChangeView[];
   clock: Pick<ChatClock, "timezone" | "today" | "clock">;
+  addressForm: AddressForm;
   history: HistorySummary;
 }) {
   return (
@@ -393,6 +416,7 @@ export function AssistantTab({
       <Limit plan={plan} usage={usage} />
       <Permissions offered={offered} allowed={allowed} changes={changes} />
       <RecentChanges changes={recent} clock={clock} />
+      <Talk addressForm={addressForm} />
       <History {...history} />
     </>
   );

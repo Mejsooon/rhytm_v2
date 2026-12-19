@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import { deleteAllConversations, deleteConversation, openConversation, rateAnswer, saveChangeModules, saveConsent, setConversationSources, stopAnswer, withdrawConsent } from "./actions";
+import { deleteAllConversations, deleteConversation, openConversation, rateAnswer, saveAddressForm, saveChangeModules, saveConsent, setConversationSources, stopAnswer, withdrawConsent } from "./actions";
 import { loadAccess } from "./access";
 import type { ReadModule } from "./sources";
 
@@ -36,6 +36,16 @@ it("stop changes only an own answer that is still being written", async () => {
 it("rates only a finished answer", async () => {
   expect(await rateAnswer(ID, null)).toEqual({ ok: true });
   expect(table.eq.mock.calls).toEqual([["id", ID], ["user_id", "u1"], ["role", "assistant"], ["status", "done"]]);
+});
+
+it("saves only a known form of address, on the own profile", async () => {
+  setup({ data: [{ user_id: "u1" }] });
+  expect(await saveAddressForm("f")).toEqual({ ok: true });
+  expect(from).toHaveBeenCalledWith("profiles");
+  expect(table.update).toHaveBeenCalledWith({ address_form: "f" });
+  expect(table.eq.mock.calls).toEqual([["user_id", "u1"]]);
+  expect(await saveAddressForm("x" as never)).toMatchObject({ ok: false });
+  expect(table.update).toHaveBeenCalledOnce();
 });
 
 describe("consent", () => {

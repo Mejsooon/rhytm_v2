@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ saveConsent: vi.fn(), saveChangeModules: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
+const actions = vi.hoisted(() => ({ saveAddressForm: vi.fn(), saveConsent: vi.fn(), saveChangeModules: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
 vi.mock("@/features/assistant/actions", () => actions);
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -19,6 +19,7 @@ const PROPS: Props = {
   changes: ["calendar"],
   recent: [],
   clock: { timezone: "Europe/Warsaw", today: "2026-11-17", clock: "24" },
+  addressForm: "neutral",
   history: { count: 4, oldest: "2026-11-12" },
 };
 const tab = (rest: Partial<Props> = {}) => render(<AssistantTab {...PROPS} {...rest} />);
@@ -268,13 +269,32 @@ describe("the history", () => {
   });
 });
 
-it("deep analyses are counted only on Ultra", () => {
+it("the form of address is saved, and a failed save goes back", async () => {
+  tab();
+  const pick = () => screen.getByRole("combobox", { name: "Jak się do Ciebie zwracać" });
+  const choose = (name: string) => {
+    fireEvent.keyDown(pick(), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("option", { name }), { key: "Enter" });
+  };
+  expect(pick()).toHaveTextContent("Bez form męskich i żeńskich");
+  choose("Ona: zrobiłaś");
+  await saving();
+  expect(actions.saveAddressForm).toHaveBeenCalledExactlyOnceWith("f");
+  actions.saveAddressForm.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
+  choose("On: zrobiłeś");
+  await saving();
+  expect(pick()).toHaveTextContent("Ona: zrobiłaś");
+  expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się zapisać.");
+});
+
+it("stronger answers are counted only where the plan has them", () => {
   const { unmount } = tab();
   expect(screen.getByText("/ 30 pytań w tym miesiącu")).toBeInTheDocument();
-  expect(screen.queryByText(/głębokich analiz w tym miesiącu/)).toBeNull();
+  expect(screen.queryByText(/mocniejszych odpowiedzi w tym miesiącu/)).toBeNull();
   unmount();
-  tab({ plan: "ultra", usage: { ...PROPS.usage, deep: 12 } });
-  expect(screen.getByText("/ 100 głębokich analiz w tym miesiącu")).toBeInTheDocument();
+  tab({ plan: "pro", usage: { ...PROPS.usage, deep: 12 } });
+  expect(screen.getByText("/ 300 pytań w tym miesiącu")).toBeInTheDocument();
+  expect(screen.getByText("/ 30 mocniejszych odpowiedzi w tym miesiącu")).toBeInTheDocument();
 });
 
 it("the tab shows only with the assistant", () => {
