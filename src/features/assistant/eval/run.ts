@@ -41,6 +41,8 @@ export type QuestionResult = {
   error: string | null;
 };
 
+export const costUsd = ({ model, inputTokens, outputTokens }: ModelUsage) => ((inputTokens ?? 0) * (PRICES[model]?.in ?? 0) + (outputTokens ?? 0) * (PRICES[model]?.out ?? 0)) / 1_000_000;
+
 export function costZl(model: string, inputTokens: number | null, outputTokens: number | null): number | null {
   const price = PRICES[model];
   if (model === "mock") return 0;

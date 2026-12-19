@@ -61,39 +61,82 @@ async function loadMoved(supabase: Db, userId: string, now: Date): Promise<Moved
   return data.map((row) => ({ title: row.blocks.title, moves: row.moves }));
 }
 
+type Options = { deep: boolean; now: Date };
+
+// Every read runs once, so it can start before all the sources are known
+function readers(supabase: Db, userId: string, { deep, now }: Options) {
+  const once = <T>(load: () => Promise<T>) => {
+    let started: Promise<T> | null = null;
+    return () => (started ??= load());
+  };
+  const profile = once(() => loadTripProfile(supabase, userId, now));
+  return {
+    profile,
+    // allWorkouts: a workout hidden in the calendar still takes up free time
+    calendar: once(async () => {
+      const p = await profile();
+      return loadCalendar(supabase, userId, calendarRange(p.today, deep), p, p.today, { allWorkouts: true, withStatuses: true });
+    }),
+    moved: once(() => loadMoved(supabase, userId, now)),
+    projectLinks: once(() => loadProjectLinks(supabase, userId)),
+    projects: once(() => loadProjects(supabase, userId)),
+    sport: once(async () => loadSport(supabase, userId, (await profile()).today.slice(0, 7))),
+    habits: once(() => loadHabitsPage(supabase, userId)),
+    money: once(() => loadMoney(supabase, userId)),
+    learn: once(() => loadLearn(supabase, userId)),
+    food: once(() => loadFood(supabase, userId, { now })),
+    travel: once(() => loadTravel(supabase, userId, now)),
+  };
+}
+type Readers = ReturnType<typeof readers>;
+const READS: Record<SourceKey, (keyof Readers)[]> = {
+  calendar: ["calendar", "moved"],
+  projects: ["calendar", "projectLinks", "projects"],
+  sport: ["sport"],
+  sleep: ["habits"],
+  habits: ["habits"],
+  money: ["money"],
+  learn: ["learn"],
+  travel: ["travel"],
+  food: ["food"],
+};
+
+// Starts reading what is certain. The result reads the rest; what turns out not to be needed is dropped, also its error.
+export function startContext(supabase: Db, userId: string, certain: SourceKey[], options: Options) {
+  const reads = readers(supabase, userId, options);
+  for (const key of certain.flatMap((source) => READS[source])) void reads[key]().catch(() => {});
+  return (sources: SourceKey[]) => buildFrom(reads, sources, options);
+}
+
 // The caller passes only sources from allowedSources. A failed read throws SourceError.
-export async function loadContext(
-  supabase: Db,
-  userId: string,
-  sources: SourceKey[],
-  { deep, now }: { deep: boolean; now: Date },
-): Promise<{ header: string; contexts: SourceContext[]; links: Fact[] }> {
-  const profile = await loadTripProfile(supabase, userId, now);
+export const loadContext = (supabase: Db, userId: string, sources: SourceKey[], options: Options) => buildFrom(readers(supabase, userId, options), sources, options);
+
+async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options): Promise<{ header: string; contexts: SourceContext[]; links: Fact[] }> {
+  const profile = await reads.profile();
   const { today, nowMin } = profile;
   const has = (source: SourceKey) => sources.includes(source);
   // One read for all the sources that use it; a failure names the first of them
-  const read = async <T>(users: SourceKey[], load: () => Promise<T>): Promise<T | null> => {
-    const source = sources.find((s) => users.includes(s));
+  const read = async <K extends keyof Readers>(key: K): Promise<Awaited<ReturnType<Readers[K]>> | null> => {
+    const source = sources.find((s) => READS[s].includes(key));
     if (!source) return null;
     try {
-      return await load();
+      return (await reads[key]()) as Awaited<ReturnType<Readers[K]>>;
     } catch (cause) {
       throw new SourceError(source, cause);
     }
   };
 
   const [calendar, moved, projectOf, projects, sport, habits, money, learn, food, travel] = await Promise.all([
-    // allWorkouts: a workout hidden in the calendar still takes up free time
-    read(["calendar", "projects"], () => loadCalendar(supabase, userId, calendarRange(today, deep), profile, today, { allWorkouts: true, withStatuses: true })),
-    read(["calendar"], () => loadMoved(supabase, userId, now)),
-    read(["projects"], () => loadProjectLinks(supabase, userId)),
-    read(["projects"], () => loadProjects(supabase, userId)),
-    read(["sport"], () => loadSport(supabase, userId, today.slice(0, 7))),
-    read(["sleep", "habits"], () => loadHabitsPage(supabase, userId)),
-    read(["money"], () => loadMoney(supabase, userId)),
-    read(["learn"], () => loadLearn(supabase, userId)),
-    read(["food"], () => loadFood(supabase, userId, { now })),
-    read(["travel"], () => loadTravel(supabase, userId, now)),
+    read("calendar"),
+    read("moved"),
+    read("projectLinks"),
+    read("projects"),
+    read("sport"),
+    read("habits"),
+    read("money"),
+    read("learn"),
+    read("food"),
+    read("travel"),
   ]);
   const blocks = calendar && calendarBlocks(calendar, { today, nowMin }, deep);
 

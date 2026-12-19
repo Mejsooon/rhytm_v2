@@ -14,12 +14,12 @@ import { runDecision, type Outcome } from "./changes/execute";
 import { loadTargets, type TargetList } from "./changes/targets";
 import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
-import { loadContext, SourceError } from "./context/load-context";
+import { SourceError, startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { buildMessages, changesFor, isOff, MAX_OUTPUT_TOKENS } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
 import { chooseSources, streamAnswer, type ModelUsage } from "./model";
-import { pickSources } from "./pick-sources";
+import { certainSources, pickSources, PRIVATE } from "./pick-sources";
 import { finishRequest, refundRequest } from "./requests";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { MODULES, SOURCES, type ChangeModule, type SourceKey } from "./sources";
@@ -70,28 +70,29 @@ async function loadHistory({ supabase, userId, conversation, question }: Input) 
   return data.reverse();
 }
 
-// The last answer before the question; what it read is in its counts, because its sources also name those of older answers
-async function pick(input: Input, rows: Awaited<ReturnType<typeof loadHistory>>) {
-  const { supabase, userId, conversation, question, deep, allowed } = input;
-  const answer = rows.findLast((row) => row.role === "assistant" && row.status === "done");
-  const details = answer?.details as AnswerDetails | undefined;
+// The answer right before the question, when there is one; what it read is in its counts, because its sources also name
+// those of older answers
+function pick(input: Input, rows: Awaited<ReturnType<typeof loadHistory>>, access: ReturnType<typeof loadAccess>) {
+  const { conversation, question, deep, allowed } = input;
+  const last = rows.at(-1);
+  const details = last?.role === "assistant" && last.status === "done" ? (last.details as AnswerDetails | null) : null;
+  const before = rows.findLast((row) => row.role === "user");
   return pickSources({
     question: question.text,
     pinned: conversation.sources,
     allowed,
     deep,
-    previous: answer ? { question: rows.findLast((row) => row.role === "user")?.text ?? null, sources: (details?.counts ?? []).flatMap(([source]) => (Object.hasOwn(SOURCES, source) ? [source] : [])), hasCard: Boolean(details?.change) } : null,
+    previous: before ? { question: before.text, sources: (details?.counts ?? []).flatMap(([source]) => (Object.hasOwn(SOURCES, source) ? [source] : [])), hasCard: Boolean(details?.change) } : null,
     // The question leaves here for the first time, so the consent is read once more
     askModel: async (request) => {
-      const access = await loadAccess(supabase, userId);
-      if (!hasConsent(access)) throw new Error("Assistant consent changed");
+      if (!hasConsent(await access)) throw new Error("Assistant consent changed");
       return chooseSources(request);
     },
   });
 }
 
-// The picker is a request of its own, paid together with the answer
-const added = (usage: ModelUsage, more: ModelUsage | null): ModelUsage =>
+// The picker is a request of its own, paid together with the answer. outputTokens null = the answer gave none.
+const added = <T extends Omit<ModelUsage, "model">>(usage: T, more: ModelUsage | null): T =>
   more ? { ...usage, inputTokens: (usage.inputTokens ?? 0) + (more.inputTokens ?? 0), outputTokens: usage.outputTokens === null ? null : usage.outputTokens + (more.outputTokens ?? 0) } : usage;
 
 type AnswerValues = { status: "done"; text: string; sources: SourceKey[]; details: Json } | { status: "error"; text: "" };
@@ -143,6 +144,7 @@ export async function writeAnswer(input: Input): Promise<void> {
   const { supabase, userId, conversation, question, requestId, messageId, deep, allowed, send } = input;
   const startedAt = Date.now();
   let usage: ModelUsage | null = null;
+  const picker: { usage: ModelUsage | null } = { usage: null };
   let hasOutput = false;
   let code: "provider" | "source" = "source";
   let failure: string | null = null;
@@ -153,10 +155,13 @@ export async function writeAnswer(input: Input): Promise<void> {
   try {
     const now = new Date(startedAt);
     const loadingHistory = loadHistory(input);
-    const picking = loadingHistory.then((rows) => pick(input, rows));
+    const readContext = startContext(supabase, userId, certainSources({ question: question.text, pinned: conversation.sources, allowed }), { deep, now });
+    const readingAccess = loadAccess(supabase, userId);
+    const picking = Promise.all([loadingHistory, readingAccess]).then(([rows]) => pick(input, rows, readingAccess));
+    void picking.then((picked) => (picker.usage = picked.usage)).catch(() => {});
     const reading = picking.then(async ({ sources }) => {
       const canChange = !deep && input.changeModules.some((m) => sources.includes(m));
-      const [context, list] = await Promise.all([loadContext(supabase, userId, sources, { deep, now }), canChange ? loadTargets(supabase, userId, { sources, changeModules: input.changeModules, now }) : null]);
+      const [context, list] = await Promise.all([readContext(sources), canChange ? loadTargets(supabase, userId, { sources, changeModules: input.changeModules, now }) : null]);
       return { ...context, list, canChange };
     });
     const [stored, changes, picked, { header, contexts, links, list, canChange }, profile, cardKeys] = await Promise.all([
@@ -174,7 +179,9 @@ export async function writeAnswer(input: Input): Promise<void> {
       return { source, isOffered: account === null || input.accountModules.includes(account) };
     });
     const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today));
-    const history = historyForModel(rows, allowed);
+    // An earlier answer about private data goes along only when this question is about it too
+    const readable = allowed.filter((s) => !PRIVATE.includes(s) || sources.includes(s));
+    const history = historyForModel(rows, readable);
     const { instructions, messages } = buildMessages({
       header,
       contexts,
@@ -187,7 +194,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     });
 
     // An answer can repeat what earlier answers said, so switching off their sources must drop it too
-    const sentRows = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
+    const sentRows = rows.filter((row) => historyForModel([row], readable).length > 0).slice(-MAX_HISTORY_MESSAGES);
     const used = [...new Set([...sources, ...sentRows.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[])])];
     // The last moment before the data leaves: the consent could have been withdrawn while it was being read
     const access = await loadAccess(supabase, userId);
@@ -220,7 +227,7 @@ export async function writeAnswer(input: Input): Promise<void> {
         if (!request.isHeld) show(added);
       } else if (part.type === "change") operations = part.operations;
       else {
-        usage = added({ model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens }, picked.usage);
+        usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
         reason = part.reason;
         hasOutput ||= reason !== "error";
       }
@@ -295,9 +302,9 @@ export async function writeAnswer(input: Input): Promise<void> {
   if (failure && !stopped) {
     const kind = deep ? "deep" : "normal";
     const known = usage ?? { model: null, inputTokens: null, outputTokens: null };
-    const spent = hasOutput ? { ...known, outputTokens: known.outputTokens ?? MAX_OUTPUT_TOKENS[kind] } : null;
+    const spent = hasOutput ? added({ ...known, outputTokens: known.outputTokens ?? MAX_OUTPUT_TOKENS[kind] }, picker.usage) : picker.usage && { ...picker.usage, outputTokens: null };
     ({ refunded } = await refundRequest(requestId, userId, deep ? "deep" : "question", spent));
-  } else await finishRequest(requestId, userId, "done", usage);
-  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...usage, ms: Date.now() - startedAt });
+  } else await finishRequest(requestId, userId, "done", usage ? added(usage, picker.usage) : picker.usage);
+  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...usage, pickTokens: picker.usage?.inputTokens, ms: Date.now() - startedAt });
   send(message ? { t: "done", message, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded });
 }

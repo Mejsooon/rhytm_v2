@@ -22,7 +22,7 @@ import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-com
 // needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_MODEL="anthropic/claude-sonnet-5.5" tries another
 // model, ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
 // ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
-// only picks the sources of 40 questions, without any answer.
+// only picks the sources of questions, without any answer.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
@@ -53,12 +53,12 @@ describe.skipIf(!["1", "commands", "picks"].includes(MODE ?? ""))("assistant qua
     expect(results.length).toBeGreaterThan(0);
   });
 
-  it.skipIf(MODE !== "picks")("picks the sources of the 40 questions", { timeout: 60_000 }, async () => {
-    const { report, hits, leaks } = await runPicks();
+  it.skipIf(MODE !== "picks")("picks the sources of the questions", { timeout: 120_000 }, async () => {
+    const { report, complete, leaks } = await runPicks();
     mkdirSync("test-results", { recursive: true });
-    writeFileSync("test-results/asystent-dobor-zrodel.md", report);
+    writeFileSync(`test-results/asystent-dobor-zrodel-${Date.now()}.md`, report);
     console.log(report);
     expect(leaks).toEqual([]);
-    expect(hits).toBeGreaterThanOrEqual(38);
+    expect(complete).toBeGreaterThanOrEqual(0.95);
   });
 });

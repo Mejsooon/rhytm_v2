@@ -147,7 +147,7 @@ test.describe("assistant: Rozmowy", () => {
 
     // Named in the question, it is still not read: the answer says why and leads to the settings
     await ask(page, "Co mam jutro w kalendarzu?");
-    await expect(chat.getByText("Tego nie widzę: Kalendarz (wyłączone w Ustawieniach).").nth(1)).toBeVisible({ timeout: 15_000 });
+    await expect(chat.getByText("Tego nie widzę: Kalendarz (wyłączone w Ustawieniach).").last()).toBeVisible({ timeout: 15_000 });
     await expect(chat.getByRole("link", { name: "Otwórz Ustawienia" }).last()).toBeVisible();
     const last = await admin.from("assistant_messages").select("sources, details").eq("user_id", userId).eq("role", "assistant").order("seq", { ascending: false }).limit(1).single();
     expect(last.data).toMatchObject({ sources: [], details: { counts: [] } });

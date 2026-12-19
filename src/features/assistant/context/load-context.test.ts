@@ -19,7 +19,7 @@ import { lisbon, travelData } from "@/features/travel/test-data";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import type { Database } from "@/types/database";
 import { SOURCES, type SourceKey } from "../sources";
-import { loadContext, SourceError } from "./load-context";
+import { loadContext, SourceError, startContext } from "./load-context";
 import { calendarInput, habit, habitsData, night, texts, TODAY } from "./test-data";
 
 const ALL = Object.keys(SOURCES) as SourceKey[];
@@ -76,6 +76,16 @@ describe("loadContext", () => {
     from.mockReturnValueOnce(fakeTable({ data: [{ block_id: "x", project_id: "v3" }] }));
     const { contexts } = await load(["projects"]);
     expect(texts(contexts[0])).toContain("Projekt „rhytm v3”: w ostatnich 14 dniach 1:30 h w zrobionych blokach (razem z częściowymi) z 16 h planu (8 h tygodniowo).");
+  });
+
+  it("what is read ahead is not read again, and a failure of what is not needed is dropped", async () => {
+    vi.mocked(loadMoney).mockRejectedValueOnce(new Error("database"));
+    const read = startContext(supabase, "u1", ["calendar", "money"], { deep: false, now });
+    const { contexts } = await read(["calendar", "sleep"]);
+    expect(contexts.map((c) => c.source)).toEqual(["calendar", "sleep"]);
+    expect([loadCalendar, loadMoney, loadHabitsPage].map((x) => vi.mocked(x).mock.calls.length)).toEqual([1, 1, 1]);
+    expect(loadProjects).not.toHaveBeenCalled();
+    await expect(read(["money"])).rejects.toMatchObject({ source: "money" });
   });
 
   it("reads the moves of blocks by the day of the move, only for the calendar", async () => {

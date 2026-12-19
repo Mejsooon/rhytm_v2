@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.session }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.secret }));
 vi.mock("next/server", () => ({ after: mocks.after }));
 vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer, chooseSources: mocks.chooseSources }));
-vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), loadContext: mocks.loadContext }));
+vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), startContext: (db: unknown, userId: string, _certain: unknown, options: unknown) => (sources: string[]) => mocks.loadContext(db, userId, sources, options) }));
 
 import { SourceError } from "@/features/assistant/context/load-context";
 import { MAX_OUTPUT_TOKENS } from "@/features/assistant/instructions";
@@ -365,11 +365,12 @@ describe("sources", () => {
   });
 
   it("also a later answer that saw the module only through the history", async () => {
-    tables.assistant_messages[1].sources = ["money"];
+    tables.assistant_settings[0].read_modules = ["calendar", "sport"];
+    tables.assistant_messages[1].sources = ["sport"];
     model(["Jak wcześniej."]);
     await answered(ASK);
     const later = messages().at(-1)!;
-    expect(later.sources).toEqual(["calendar", "money"]);
+    expect(later.sources).toEqual(["calendar", "sport"]);
     expect((later.details as { counts: unknown }).counts).toEqual([["calendar", "23 bloki"]]);
     tables.assistant_settings[0].read_modules = ["calendar"];
     await answered(ASK);
@@ -417,9 +418,10 @@ describe("failures", () => {
   });
 
   it("a source known only from an earlier answer counts too, and another module does not", async () => {
-    tables.assistant_messages[1].sources = ["money"];
+    tables.assistant_settings[0].read_modules = ["calendar", "sport"];
+    tables.assistant_messages[1].sources = ["sport"];
     const load = mocks.loadContext.getMockImplementation()!;
-    let left = ["calendar", "money"];
+    let left = ["calendar", "sport"];
     mocks.loadContext.mockImplementation(async (...args: unknown[]) => {
       const context = await load(...args);
       tables.assistant_settings[0].read_modules = left;
@@ -427,7 +429,7 @@ describe("failures", () => {
     });
     expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done" });
     left = ["calendar"];
-    tables.assistant_settings[0].read_modules = ["calendar", "money"];
+    tables.assistant_settings[0].read_modules = ["calendar", "sport"];
     expect((await answered(ASK)).at(-1)).toEqual(failed("source"));
   });
 

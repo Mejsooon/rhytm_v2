@@ -1,15 +1,41 @@
-// Which sources one question needs. Words decide first; only a question that they say nothing about goes to the model,
-// without any data. What is picked is never more than what the settings allow.
+// Which sources one question needs. A small model decides, without any data; code adds what is certain: the pins, a module
+// called by its name and the modules of a command. What is picked is never more than what the settings allow.
 import { readRequest } from "./answer-text";
 import { KIND_INFO, type Kind } from "./changes/operations";
-import { findCommand, plain, prepare, readValues, wordsOf } from "./changes/request";
+import { findCommand, plain, prepare, readValues } from "./changes/request";
 import type { ModelUsage } from "./model";
-import type { SourceKey } from "./sources";
+import type { ChangeModule, SourceKey } from "./sources";
 
 const MAX_SOURCES = { normal: 4, deep: 6 };
+// Pins never take all the room
+const MIN_PICKED = 2;
 const FALLBACK: SourceKey[] = ["calendar", "projects"];
+// Sent only when the question is about them
+export const PRIVATE: readonly SourceKey[] = ["money", "sleep", "habits", "food"];
 
-// On text from plain(): lower case, without Polish letters
+// "W kalendarzu", "ze snu": the module of the app, not the topic. "Projekt Budżet domowy" is not about money.
+const MODULE_NAMES: [SourceKey, RegExp][] = [
+  ["calendar", /\b(?:w|z|do) kalendarz(?:u|a)\b/],
+  ["projects", /\b(?:w projektach|z projektow)\b/],
+  ["sport", /\b(?:w sporcie|ze sportu)\b/],
+  ["sleep", /\b(?:w|we|z|ze) (?:snu|snie)\b/],
+  ["habits", /\b(?:w nawykach|z nawykow)\b/],
+  ["money", /\b(?:w pieniadzach|z pieniedzy)\b/],
+  ["learn", /\b(?:w nauce|z nauki)\b/],
+  ["travel", /\b(?:w podrozach|z podrozy)\b/],
+  ["food", /\b(?:w odzywianiu|z odzywiania)\b/],
+];
+
+// "Bez pieniędzy", "nie chcę już rozmawiać o pieniądzach", but not "noc bez snu"
+const LEFT_OUT = /(?<!\b(?:noc|nocy|dzien|dni) )\b(?:bez|oprocz|poza|pomin|pomijajac|nie liczac|nie licz|nie chcee? (?:\w+ ){0,3}o|nie (?:mow|mowmy|rozmawiajmy) (?:\w+ )?o)\s+(?:(?:moich|mojego|danych o)\s+)?\w+(?:\s+(?:i|ani|oraz)\s+\w+)*/g;
+const LEFT_OUT_NAMES: [SourceKey, RegExp][] = [
+  ["money", /\b(?:pieniad|pieniedz|wydatk|finans)/],
+  ["sleep", /\b(?:sen|snu|snie)\b/],
+  ["habits", /\bnawyk/],
+  ["food", /\b(?:jedzeni|posilk|odzywiani|kalori)/],
+];
+
+// Only for the fallback. On text from plain(): lower case, without Polish letters
 const WORDS: Record<SourceKey, RegExp> = {
   calendar:
     /\b(?:kalendarz\w*|blok(?:|i|u|ow|iem|ami|ach|om)|plan(?:|u|ie|em|y|ow)|zaplanowan\w*|harmonogram\w*|spotkan\w*|woln(?:e|y|a|ych|ego|ej)|zajet\w*|zdaz\w*|jutr\w*|pojutrz\w*|(?:mam|miec|znajde|znalezc|starczy) (?:\w+ )?(?:czas|godzin|chwil)\w*|(?:kiedy|co|o ktorej) (?:dzis |dzisiaj )?mam|mam (?:dzis|dzisiaj|w (?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)))\b/,
@@ -24,67 +50,46 @@ const WORDS: Record<SourceKey, RegExp> = {
   food: /\b(?:jedzeni\w*|jem|jesz|jadl\w*|zjad\w*|zjesc|jesc|posil\w*|kalori\w*|kcal|bialk\w*|makro\w*|weglowodan\w*|tluszcz\w*|diet\w*|odzywia\w*|sniadani\w*|obiad\w*|kolacj\w*|przekas\w*)\b/,
 };
 const ALL = Object.keys(WORDS) as SourceKey[];
-
-const IN_CALENDAR = /\bkalendarz\w*/;
 const PUT_OFF = /\b(?:odklad\w*|przeklad\w*|przesuwa\w*|przelozon\w*|przesunie(?:t\w*|c)|zwlek\w*|prokrastyn\w*)\b/;
-// "Podsumuj tydzień bez pieniędzy". Only data that somebody may want to keep out: "zadania bez terminu" is about tasks.
-// One word after it: "bez telefonu śpię lepiej" and "noc bez snu" are about sleep.
-const LEFT_OUT = /\b(?:bez(?!(?<=\b(?:noc\w*|dzien|dni\w*) bez) (?:snu|jedzenia))|oprocz|poza|pomin\w*|pomijajac|nie licz\w*)\s+(?:(?:moj\w*|tych|tego|danych o)\s+)?\w+(?:\s+(?:i|ani|oraz)\s+\w+)*/g;
-const CAN_BE_LEFT_OUT: SourceKey[] = ["money", "sleep", "habits", "food"];
-const OPEN = /\b(?:idzie|szlo|ogoln\w*|najczesciej|przesadz\w*|podsumuj\w*|podsumowani\w*|popraw\w*|skupic|zaniedb\w*|wszystk\w*)\b/;
-// "W tym tygodniu" points to nothing said before
-const FOLLOW_UP = /^(?:a|i|no|ale|czyli|ok|okej|tak|nie|jednak|dlaczego|czemu|skad)\b|\b(?:(?:to|tego|tym|tych|temu)(?! (?:tyg|mies|rok|dni|semest|kwart))|wtedy|nich|ich|poprzedni\w*)\b/;
-const MAX_FOLLOW_UP_WORDS = 8;
-const SMALL_TALK = /^(?:(?:dzieki|dziekuje|ok|okej|super|jasne|czesc|hej|bardzo|wielkie)[\s!.,]*)+$/;
-const RELATION = /\b(?:zwiaz\w*|wplyw\w*|zalez\w*|porown\w*|wtedy|przez to|w te dni|w tych dniach)\b/;
-
-// In a command these words tell when, or what to do, not what the thing is: "przesuń jutrzejszy Push", "odhacz ofertę"
-const NOT_A_THING = /\b(?:jutr|pojutrz|woln|zajet|odhacz)\w*/g;
-const HABIT_SCHEDULE = /\b(?:razy w tygodniu|tygodniowo|codziennie)\b/;
 
 const unique = (list: SourceKey[]) => [...new Set(list)];
-const named = (text: string) => {
-  const places = ALL.map((source) => ({ source, at: text.search(WORDS[source]) })).filter(({ at }) => at >= 0);
-  const found = places.sort((a, b) => a.at - b.at).map(({ source }) => source);
-  // Named by its name, the calendar must not fall out above the limit
-  return unique([...(IN_CALENDAR.test(text) ? ["calendar" as const] : []), ...found, ...(PUT_OFF.test(text) ? FALLBACK : [])]);
-};
+const matching = (list: [SourceKey, RegExp][], text: string) => list.filter(([, pattern]) => pattern.test(text)).map(([source]) => source);
+const byWords = (text: string): SourceKey[] => [...ALL.filter((source) => WORDS[source].test(text)), ...(PUT_OFF.test(text) ? FALLBACK : [])];
+const leftOut = (text: string) => (text.match(LEFT_OUT) ?? []).flatMap((part) => matching(LEFT_OUT_NAMES, part));
 
-// guessed: the kind of the command allows it, but nothing in the message names it
-type Words = { named: SourceKey[]; guessed: SourceKey[] };
-
-// What a thing is called says little about its source: "obiad i zakupy" is a block, "czytanie" a habit
-function ofCommand(sentence: string, today: string): Words {
-  const text = prepare(sentence, []);
-  const command = findCommand(text);
-  const kinds: Kind[] = command?.kinds ?? ["move_block", "move_workout", "change_task_due"];
-  const modules = [...new Set(kinds.map((kind) => KIND_INFO[kind].module))];
-  const things = plain(sentence).replace(NOT_A_THING, " ");
-  const found = [...named(things), ...(HABIT_SCHEDULE.test(things) ? ["habits" as const] : [])].filter((s) => (modules as SourceKey[]).includes(s));
-  if (found.length > 0) return { named: found, guessed: modules.filter((m) => m === "calendar") };
-  const hasHour = readValues(text, today, false).values.some((v) => v.field === "hour");
-  return { named: [], guessed: modules.filter((m) => m !== "habits" || !hasHour) };
-}
-
-function byWords(question: string, hasCard: boolean): Words & { isAboutCard: boolean } {
+// The modules that the commands of the message can be about. What a thing is called says little: "obiad i zakupy" is a
+// block, "czytanie" a habit.
+function ofCommands(question: string, hasCard: boolean): { modules: ChangeModule[]; isAboutCard: boolean } {
   // Only for reading "jutro" and the like; which day it is does not matter here
   const today = new Date().toISOString().slice(0, 10);
-  const words: Words & { isAboutCard: boolean } = { named: [], guessed: [], isAboutCard: false };
+  const modules: ChangeModule[] = [];
+  let isAboutCard = false;
   for (const sentence of question.split(/(?<=[.!?\n])\s+/)) {
     const request = readRequest(sentence, hasCard, today);
-    if (request.isUndo || (hasCard && request.isWish && !findCommand(prepare(sentence, [])))) words.isAboutCard = true;
-    else if (!request.isWish) words.named.push(...named(plain(sentence).replace(LEFT_OUT, (part) => (leftOut(part).length > 0 ? " " : part))));
-    else {
-      const { named: own, guessed } = ofCommand(sentence, today);
-      words.named.push(...own);
-      words.guessed.push(...guessed);
+    const text = prepare(sentence, []);
+    const command = findCommand(text);
+    if (hasCard && (request.isUndo || (request.isWish && !command))) isAboutCard = true;
+    // Also "przesuń fryzjera i powiedz, ile wydałem", which is a question for readRequest
+    else if ((request.isWish || command) && !request.isUndo) {
+      const kinds: Kind[] = command?.kinds ?? ["move_block", "move_workout", "change_task_due"];
+      const all = [...new Set(kinds.map((kind) => KIND_INFO[kind].module))];
+      // "Zmień" can be about a habit too, and that is for the model to say
+      const isHabit = !all.includes("calendar") && !/\b(?:zadan|projek)/.test(text) && !readValues(text, today, false).values.some((v) => v.field === "hour");
+      modules.push(...all.filter((m) => m !== "habits" || isHabit));
     }
   }
-  return words;
+  return { modules, isAboutCard };
 }
-const leftOut = (text: string) => named(text).filter((s) => CAN_BE_LEFT_OUT.includes(s));
 
-export type ChooseInput = { question: string; previousQuestion: string | null; allowed: SourceKey[]; max: number; deep: boolean };
+// Known without the model, so it can be read while the model picks. The calendar is needed most often.
+export function certainSources({ question, pinned, allowed }: Pick<PickInput, "question" | "pinned" | "allowed">): SourceKey[] {
+  const text = plain(question);
+  const excluded = leftOut(text);
+  return unique([...pinned, ...matching(MODULE_NAMES, text), "calendar"]).filter((s) => allowed.includes(s) && !excluded.includes(s));
+}
+
+// previousSources: only those that may be read now
+export type ChooseInput = { question: string; previousQuestion: string | null; previousSources: SourceKey[]; max: number; deep: boolean };
 export type PickInput = {
   question: string;
   pinned: SourceKey[];
@@ -101,31 +106,29 @@ export type Picked = { sources: SourceKey[]; unavailable: SourceKey[]; usage: Mo
 export async function pickSources({ question, pinned, allowed, deep, previous, askModel }: PickInput): Promise<Picked> {
   const text = plain(question);
   const max = MAX_SOURCES[deep ? "deep" : "normal"];
-  const excluded = (text.match(LEFT_OUT) ?? []).flatMap(leftOut);
+  const excluded = leftOut(text);
   const isAllowed = (s: SourceKey) => allowed.includes(s);
-  const pins = unique(pinned).filter(isAllowed);
-  const picked = (wanted: SourceKey[], unavailable: SourceKey[] = [], usage: ModelUsage | null = null): Picked => {
-    const added = unique(wanted).filter((s) => isAllowed(s) && !excluded.includes(s) && !pins.includes(s));
-    return { sources: [...pins, ...added.slice(0, Math.max(0, max - pins.length))], unavailable: unique(unavailable).filter((s) => !isAllowed(s)), usage };
-  };
+  const before = (previous?.sources ?? []).filter(isAllowed);
+  const { modules, isAboutCard } = ofCommands(question, previous?.hasCard ?? false);
 
-  const before = previous?.sources ?? [];
-  const words = byWords(question, previous?.hasCard ?? false);
-  const isFollowUp = before.length > 0 && (words.isAboutCard || (FOLLOW_UP.test(text) && !OPEN.test(text) && wordsOf(text).length <= MAX_FOLLOW_UP_WORDS));
-  const found = [...words.named, ...words.guessed];
-  if (found.length > 0) {
-    const related = words.named.length === 1 && RELATION.test(text) ? before : [];
-    const isNothingLeft = !found.some(isAllowed);
-    return picked([...found, ...(words.isAboutCard ? before : related)], isNothingLeft ? found : words.named);
-  }
-  if (isFollowUp) return picked(before, before);
-  if (allowed.length === 0 || words.isAboutCard || SMALL_TALK.test(text)) return picked([]);
+  let chosen: SourceKey[];
+  let usage: ModelUsage | null = null;
   try {
-    const { sources, usage } = await askModel({ question, previousQuestion: previous?.question ?? null, allowed, max, deep });
-    return picked(sources, [], usage);
+    const answer = await askModel({ question, previousQuestion: previous?.question ?? null, previousSources: before, max, deep });
+    ({ usage } = answer);
+    chosen = answer.sources.filter((s) => ALL.includes(s));
   } catch {
     // Never the error itself: it can quote the question
     console.error("Assistant: sources not chosen by the model");
-    return picked([...FALLBACK, ...before]);
+    const words = byWords(text.replace(LEFT_OUT, " "));
+    chosen = words.length > 0 ? words : modules.length > 0 ? [] : [...FALLBACK, ...before.filter((s) => !PRIVATE.includes(s))];
   }
+
+  const pins = unique(pinned).filter((s) => isAllowed(s) && !excluded.includes(s));
+  const needed = unique([...matching(MODULE_NAMES, text), ...(isAboutCard ? before : []), ...chosen]).filter((s) => !excluded.includes(s));
+  // The kinds of a command are a guess, so they come last, and one that may not be read is worth a word only when nothing is left
+  const wanted = unique([...needed, ...modules]).filter((s) => !pins.includes(s));
+  const added = wanted.filter(isAllowed).slice(0, Math.max(max - pins.length, MIN_PICKED));
+  const sources = [...pins, ...added];
+  return { sources, unavailable: (sources.length > 0 ? needed : wanted).filter((s) => !isAllowed(s)), usage };
 }
