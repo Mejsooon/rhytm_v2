@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ saveConsent: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
+const actions = vi.hoisted(() => ({ saveConsent: vi.fn(), saveChangeModules: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
 vi.mock("@/features/assistant/actions", () => actions);
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -16,10 +16,12 @@ const PROPS: Props = {
   usage: { question: 16, deep: 0, plan: 0, resetsOn: "2026-12-01" },
   offered: ["calendar", "sport", "habits", "money"],
   allowed: ["calendar", "money"],
+  changes: ["calendar"],
   history: { count: 4, oldest: "2026-11-12" },
 };
 const tab = (rest: Partial<Props> = {}) => render(<AssistantTab {...PROPS} {...rest} />);
 const toggle = (name: string) => screen.getByRole("switch", { name: `Może czytać: ${name}` });
+const changeToggle = (name: string) => screen.getByRole("switch", { name: `Może zmieniać: ${name}` });
 const click = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
 const saving = () => act(() => vi.advanceTimersByTimeAsync(600));
 const dialog = () => screen.getByRole("alertdialog");
@@ -60,7 +62,7 @@ describe("what the assistant may read", () => {
   });
 
   it("without a consent it tells where the data goes, and the first switch is the consent", async () => {
-    tab({ allowed: null });
+    tab({ allowed: null, changes: [] });
     expect(screen.getByText(/trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Wycofaj zgodę" })).toBeNull();
     for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
@@ -70,7 +72,7 @@ describe("what the assistant may read", () => {
   });
 
   it("on and straight off again without a consent stores none", async () => {
-    tab({ allowed: null });
+    tab({ allowed: null, changes: [] });
     fireEvent.click(toggle("Sport"));
     fireEvent.click(toggle("Sport"));
     await saving();
@@ -152,6 +154,75 @@ describe("what the assistant may read", () => {
     expect(actions.withdrawConsent).toHaveBeenCalledOnce();
     expect(actions.saveConsent).not.toHaveBeenCalled();
     for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
+  });
+});
+
+describe("what the assistant may change", () => {
+  it("only modules of the account, and only those it may read", async () => {
+    tab();
+    expect(screen.getAllByRole("switch", { name: /^Może zmieniać/ }).map((s) => s.getAttribute("aria-label"))).toEqual(["Kalendarz i Dziś", "Sport", "Nawyki i sen"].map((name) => `Może zmieniać: ${name}`));
+    expect(screen.getByText("1 z 3")).toBeInTheDocument();
+    expect(changeToggle("Sport")).toBeDisabled();
+    expect(screen.getAllByText("Najpierw pozwól mu czytać te dane")).toHaveLength(2);
+    fireEvent.click(changeToggle("Kalendarz i Dziś"));
+    await saving();
+    expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith([], ["calendar"]);
+    expect(actions.saveConsent).not.toHaveBeenCalled();
+  });
+
+  it("reading and changing switched on one after the other: the consent goes first", async () => {
+    tab();
+    fireEvent.click(toggle("Sport"));
+    fireEvent.click(changeToggle("Sport"));
+    await saving();
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "sport", "money"], ["calendar", "money"]);
+    expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith(["calendar", "sport"], ["calendar"]);
+    expect(actions.saveConsent.mock.invocationCallOrder[0]).toBeLessThan(actions.saveChangeModules.mock.invocationCallOrder[0]);
+  });
+
+  it("switching reading off ends changing, and reading on again does not bring it back", async () => {
+    tab();
+    fireEvent.click(toggle("Kalendarz i Dziś"));
+    expect(changeToggle("Kalendarz i Dziś")).not.toBeChecked();
+    fireEvent.click(toggle("Kalendarz i Dziś"));
+    expect(changeToggle("Kalendarz i Dziś")).not.toBeChecked();
+    await saving();
+    expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith([], ["calendar"]);
+  });
+
+  it("a switch pressed during a save builds on that save", async () => {
+    let reply!: (r: unknown) => void;
+    actions.saveConsent.mockReturnValueOnce(new Promise((r) => (reply = r)));
+    tab();
+    fireEvent.click(toggle("Sport"));
+    await saving();
+    fireEvent.click(changeToggle("Sport"));
+    await saving();
+    expect(actions.saveChangeModules).not.toHaveBeenCalled();
+    await act(async () => reply({ ok: true }));
+    expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith(["calendar", "sport"], ["calendar"]);
+  });
+
+  it("after a refused consent nothing is allowed, and the screen goes back", async () => {
+    actions.saveConsent.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
+    tab();
+    fireEvent.click(toggle("Sport"));
+    fireEvent.click(changeToggle("Sport"));
+    await saving();
+    expect(actions.saveChangeModules).not.toHaveBeenCalled();
+    expect(changeToggle("Sport")).not.toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się zapisać.");
+  });
+
+  it("a withdrawal ends the changes too", async () => {
+    tab();
+    await click("Wycofaj zgodę");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Wycofaj zgodę" }));
+    fireEvent.click(toggle("Sport"));
+    fireEvent.click(changeToggle("Sport"));
+    await saving();
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null);
+    expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith(["sport"], []);
   });
 });
 

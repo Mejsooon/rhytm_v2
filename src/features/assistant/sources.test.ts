@@ -2,11 +2,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { allowedSources, MODULES, SOURCES, sourceLabel, type SourceKey } from "./sources";
+import { allowedSources, CHANGES, MODULES, SOURCES, sourceLabel, type SourceKey } from "./sources";
 
 const sql = readFileSync("supabase/migrations/20270103100000_assistant.sql", "utf8");
-const listAfter = (column: string) =>
-  [...sql.matchAll(new RegExp(`${column} <@ array\\[([^\\]]+)\\]`, "g"))].map((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]).sort());
+const changesSql = readFileSync("supabase/migrations/20270104100000_assistant_changes.sql", "utf8");
+const listAfter = (column: string, text = sql) =>
+  [...text.matchAll(new RegExp(`${column} <@ array\\[([^\\]]+)\\]`, "g"))].map((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]).sort());
 
 describe("sources", () => {
   it("matches the checks in the migration", () => {
@@ -14,6 +15,7 @@ describe("sources", () => {
     expect(sources).toHaveLength(2);
     for (const list of sources) expect(list).toEqual(Object.keys(SOURCES).sort());
     expect(listAfter("read_modules")[0]).toEqual(Object.keys(MODULES).sort());
+    expect(listAfter("change_modules", changesSql)[0]).toEqual(Object.keys(CHANGES).sort());
   });
 
   it("names the period, also for the deep analysis", () => {

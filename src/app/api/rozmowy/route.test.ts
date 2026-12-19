@@ -78,7 +78,7 @@ beforeEach(() => {
   work = [];
   tables = {
     profiles: [{ user_id: ME, assistant_enabled: true, plan: "free", modules: ["pieniadze"], timezone: "Europe/Warsaw" }],
-    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 1, read_modules: ["calendar", "habits", "money"] }],
+    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 1, read_modules: ["calendar", "habits", "money"], change_modules: [] }],
     assistant_conversations: [
       { id: TALK, user_id: ME, title: "Tydzień", sources: ["calendar"], last_message_at: ago(60_000), opened_at: ago(60_000) },
       { id: FOREIGN, user_id: OTHER, title: "B", sources: ["money"], last_message_at: ago(60_000), opened_at: ago(60_000) },

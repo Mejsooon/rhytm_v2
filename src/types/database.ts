@@ -67,8 +67,72 @@ export type Database = {
         };
         Relationships: [];
       };
+      assistant_changes: {
+        Row: {
+          after: Json | null;
+          applied_at: string | null;
+          card: Json;
+          conversation_id: string | null;
+          created_at: string;
+          id: string;
+          kind: string;
+          message_id: string | null;
+          ops: Json;
+          state: string;
+          state_at: string;
+          undo: Json | null;
+          user_id: string;
+        };
+        Insert: {
+          after?: Json | null;
+          applied_at?: string | null;
+          card: Json;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          message_id?: string | null;
+          ops: Json;
+          state?: string;
+          state_at?: string;
+          undo?: Json | null;
+          user_id?: string;
+        };
+        Update: {
+          after?: Json | null;
+          applied_at?: string | null;
+          card?: Json;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          message_id?: string | null;
+          ops?: Json;
+          state?: string;
+          state_at?: string;
+          undo?: Json | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_changes_conversation_id_user_id_fkey";
+            columns: ["conversation_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_conversations";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "assistant_changes_message_id_user_id_fkey";
+            columns: ["message_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_messages";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       assistant_consents: {
         Row: {
+          change_modules: string[];
           consent_version: number | null;
           consented_at: string | null;
           created_at: string;
@@ -77,6 +141,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          change_modules?: string[];
           consent_version?: number | null;
           consented_at?: string | null;
           created_at?: string;
@@ -85,6 +150,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          change_modules?: string[];
           consent_version?: number | null;
           consented_at?: string | null;
           created_at?: string;
@@ -226,18 +292,21 @@ export type Database = {
       };
       assistant_settings: {
         Row: {
+          change_modules: string[];
           consent_version: number | null;
           consented_at: string | null;
           read_modules: string[];
           user_id: string;
         };
         Insert: {
+          change_modules?: string[];
           consent_version?: number | null;
           consented_at?: string | null;
           read_modules?: string[];
           user_id?: string;
         };
         Update: {
+          change_modules?: string[];
           consent_version?: number | null;
           consented_at?: string | null;
           read_modules?: string[];
@@ -3580,6 +3649,10 @@ export type Database = {
       };
       undo_delete_project_area: {
         Args: { p_undo: Json };
+        Returns: undefined;
+      };
+      undo_block_changes: {
+        Args: { p_remove: string[]; p_restore: Json };
         Returns: undefined;
       };
       undo_learn_course: {

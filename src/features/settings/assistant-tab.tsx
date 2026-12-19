@@ -1,6 +1,6 @@
 "use client";
 
-// The assistant settings tab: who answers, the limit, what it may read and the history.
+// The assistant settings tab: who answers, the limit, what it may read and change, and the history.
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,10 +10,10 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
-import { deleteAllConversations, saveConsent, withdrawConsent } from "@/features/assistant/actions";
+import { deleteAllConversations, saveChangeModules, saveConsent, withdrawConsent } from "@/features/assistant/actions";
 import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
-import { DATA_DESTINATION, MODULES, type ReadModule } from "@/features/assistant/sources";
+import { changeableModules, CHANGES, DATA_DESTINATION, MODULES, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
 import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
@@ -162,97 +162,144 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
   );
 }
 
-// allowed: null = there is no valid consent. One value for both, so a withdrawal and a switch pressed just before it
-// are saved in their order.
-function ReadAccess({ offered, allowed }: { offered: ReadModule[]; allowed: ReadModule[] | null }) {
+type Clicks = { before: ReadModule[] | null; changesBefore: ChangeModule[]; withdraw: boolean };
+
+// Reading and changing. allowed: null = there is no valid consent. One autosave for both lists, so a withdrawal and the
+// switches pressed just before it are saved in their order.
+function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; allowed: ReadModule[] | null; changes: ChangeModule[] }) {
   const { refresh } = useRouter();
-  // Clicks waiting for one save. before: what the screen showed at the first of them, so the action can refuse when
-  // another window has changed it. During a save that is the list being saved, so the next save builds on it.
-  const waiting = React.useRef<{ before: ReadModule[] | null; withdraw: boolean } | null>(null);
-  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null }>({ allowed }, async (patch) => {
+  // Clicks waiting for one save. before, changesBefore: what the screen showed at the first of them, so the action can
+  // refuse when another window has changed it. During a save that is what is being saved, so the next save builds on it.
+  const waiting = React.useRef<Clicks | null>(null);
+  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null; changes: ChangeModule[] }>({ allowed, changes }, async (patch) => {
     const clicks = waiting.current;
     waiting.current = null;
-    if (!clicks || patch.allowed === undefined) return { ok: true };
+    if (!clicks) return { ok: true };
     // No consent, then a module on and straight off again
     if (patch.allowed === null && !clicks.withdraw) return { ok: true };
     const { allowed: next } = patch;
     // A confirmed withdrawal always reaches the server, also when a switch was pressed right after it
     let result = clicks.withdraw ? await withdrawConsent().catch(() => null) : null;
     const withdrawn = result?.ok === true;
-    if (next !== null && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before).catch(() => null);
+    if (next && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before).catch(() => null);
+    // The consent first: only what may be read may be changed. It has also ended the changes of modules that are not read.
+    if (patch.changes && next !== null && (next === undefined || result?.ok)) {
+      const stored = withdrawn || clicks.before === null ? [] : clicks.changesBefore.filter((key) => !next || next.includes(key));
+      result = await saveChangeModules(patch.changes, stored).catch(() => null);
+    }
     if (result?.ok) return result;
     // Clicks made during this save must try it again (waiting is set by them, which TypeScript cannot see)
-    const later = waiting.current as { before: ReadModule[] | null; withdraw: boolean } | null;
+    const later = waiting.current as Clicks | null;
     if (clicks.withdraw && !withdrawn && later) later.withdraw = true;
     // The reply could have been lost, or another window has changed the consent
     refresh();
     return result ?? { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
   });
+  // The error belongs to the list that was clicked last
+  const [clicked, setClicked] = React.useState<"read" | "change">("read");
+  function wait(withdraw: boolean) {
+    const { before, changesBefore, withdraw: earlier } = waiting.current ?? { before: value.allowed, changesBefore: value.changes, withdraw: false };
+    waiting.current = { before, changesBefore, withdraw: earlier || withdraw };
+    return { before, earlier };
+  }
   function change(next: ReadModule[] | null) {
-    const { before, withdraw } = waiting.current ?? { before: value.allowed, withdraw: false };
-    waiting.current = { before, withdraw: withdraw || next === null };
-    // Nothing on, and no consent before this click: there is still none
-    set({ allowed: next?.length === 0 && (before === null || withdraw) ? null : next });
+    setClicked("read");
+    const { before, earlier } = wait(next === null);
+    const left = value.changes.filter((key) => next?.includes(key));
+    set({
+      // Nothing on, and no consent before this click: there is still none
+      allowed: next?.length === 0 && (before === null || earlier) ? null : next,
+      ...(left.length < value.changes.length && { changes: left }),
+    });
+  }
+  function allowChange(key: ChangeModule, on: boolean) {
+    setClicked("change");
+    wait(false);
+    set({ changes: changeable.filter((k) => (k === key ? on : value.changes.includes(k))) });
   }
   const [withdrawing, setWithdrawing] = React.useState(false);
   // Next hides the left route with its state, and the dialog lies above it
   React.useLayoutEffect(() => () => setWithdrawing(false), []);
   const chosen = value.allowed ?? [];
+  const changeable = changeableModules(offered);
 
   return (
-    <Section
-      testId="assistant-data-card"
-      nr="04"
-      title="Co asystent może czytać"
-      name="Dane"
-      description="Do dostawcy trafia tylko wycinek danych potrzebny do pytania, nigdy całe konto. Pod każdą odpowiedzią widać, z czego korzystała. Wyłączenie działa od następnego pytania, także w starych rozmowach."
-      meta={`${chosen.length} z ${offered.length} modułów`}
-    >
-      {value.allowed === null && (
-        <p className={cn(LINE, "m-0 bg-[#fafaf9] px-6 py-3.5 text-[13px] leading-5 text-[#52525b]")}>{`${DATA_DESTINATION} Włączając pierwszy moduł, zgadzasz się na to.`}</p>
-      )}
-      <RowError>{error}</RowError>
-      {offered.map((key) => (
-        <Row key={key} title={MODULES[key].label} description={MODULES[key].description}>
-          <Toggle
-            label={`Może czytać: ${MODULES[key].label}`}
-            checked={chosen.includes(key)}
-            onChange={(on) => change(offered.filter((k) => (k === key ? on : chosen.includes(k))))}
-          />
+    <>
+      <Section
+        testId="assistant-data-card"
+        nr="04"
+        title="Co asystent może czytać"
+        name="Dane"
+        description="Do dostawcy trafia tylko wycinek danych potrzebny do pytania, nigdy całe konto. Pod każdą odpowiedzią widać, z czego korzystała. Wyłączenie działa od następnego pytania, także w starych rozmowach."
+        meta={`${chosen.length} z ${offered.length} modułów`}
+      >
+        {value.allowed === null && (
+          <p className={cn(LINE, "m-0 bg-[#fafaf9] px-6 py-3.5 text-[13px] leading-5 text-[#52525b]")}>{`${DATA_DESTINATION} Włączając pierwszy moduł, zgadzasz się na to.`}</p>
+        )}
+        <RowError>{clicked === "read" && error}</RowError>
+        {offered.map((key) => (
+          <Row key={key} title={MODULES[key].label} description={MODULES[key].description}>
+            <Toggle
+              label={`Może czytać: ${MODULES[key].label}`}
+              checked={chosen.includes(key)}
+              onChange={(on) => change(offered.filter((k) => (k === key ? on : chosen.includes(k))))}
+            />
+          </Row>
+        ))}
+        <Row muted title="Strony" description="Twoje tabele i notatki">
+          <Pill tone="gray">wkrótce</Pill>
         </Row>
-      ))}
-      <Row muted title="Strony" description="Twoje tabele i notatki">
-        <Pill tone="gray">wkrótce</Pill>
-      </Row>
-      <Row
-        title={
-          <span className="flex items-center gap-2">
-            <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />
-            Hasła
-          </span>
-        }
-        description="Nigdy. Sejf jest szyfrowany na Twoim urządzeniu i asystent go nie widzi, nawet nazw wpisów."
-      />
-      {value.allowed !== null && (
-        <Foot text="Bez zgody asystent nie odpowiada">
-          <Button variant="outline" className={BTN_DNG} onClick={() => setWithdrawing(true)}>
-            Wycofaj zgodę
-          </Button>
-        </Foot>
-      )}
-      <ConfirmDialog
-        open={withdrawing}
-        onOpenChange={setWithdrawing}
-        title="Wycofać zgodę?"
-        description="Asystent przestanie odpowiadać i czytać Twoje dane. Historia rozmów zostanie."
-        destructive={false}
-        confirmLabel="Wycofaj zgodę"
-        onConfirm={() => {
-          change(null);
-          setWithdrawing(false);
-        }}
-      />
-    </Section>
+        <Row
+          title={
+            <span className="flex items-center gap-2">
+              <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+              Hasła
+            </span>
+          }
+          description="Nigdy. Sejf jest szyfrowany na Twoim urządzeniu i asystent go nie widzi, nawet nazw wpisów."
+        />
+        {value.allowed !== null && (
+          <Foot text="Bez zgody asystent nie odpowiada">
+            <Button variant="outline" className={BTN_DNG} onClick={() => setWithdrawing(true)}>
+              Wycofaj zgodę
+            </Button>
+          </Foot>
+        )}
+        <ConfirmDialog
+          open={withdrawing}
+          onOpenChange={setWithdrawing}
+          title="Wycofać zgodę?"
+          description="Asystent przestanie odpowiadać i czytać Twoje dane. Historia rozmów zostanie."
+          destructive={false}
+          confirmLabel="Wycofaj zgodę"
+          onConfirm={() => {
+            change(null);
+            setWithdrawing(false);
+          }}
+        />
+      </Section>
+      <Section
+        testId="assistant-changes-card"
+        nr="05"
+        title="Co asystent może zmieniać"
+        name="Zmiany"
+        description="Gdy prosisz wprost, robi od razu i daje „Cofnij”. Własny pomysł tylko proponuje i czeka na „Zastosuj”. Przed usunięciem i zmianą całej serii zawsze pyta."
+        meta={`${value.changes.length} z ${changeable.length}`}
+      >
+        <RowError>{clicked === "change" && error}</RowError>
+        {changeable.map((key) => (
+          <Row key={key} title={MODULES[key].label} description={chosen.includes(key) ? CHANGES[key] : "Najpierw pozwól mu czytać te dane"}>
+            <Toggle
+              label={`Może zmieniać: ${MODULES[key].label}`}
+              checked={value.changes.includes(key)}
+              disabled={!chosen.includes(key)}
+              onChange={(on) => allowChange(key, on)}
+            />
+          </Row>
+        ))}
+        <Row title="Hasła, konto i płatności" description="Nigdy, nawet gdy poprosisz." />
+      </Section>
+    </>
   );
 }
 
@@ -277,7 +324,7 @@ function History({ count, oldest }: HistorySummary) {
   }
 
   return (
-    <Section testId="assistant-history-card" nr="05" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
+    <Section testId="assistant-history-card" nr="06" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
       <RowError>{error}</RowError>
       <Row
         title="Zapisane rozmowy"
@@ -318,6 +365,7 @@ export function AssistantTab({
   usage,
   offered,
   allowed,
+  changes,
   history,
 }: {
   plan: Plan;
@@ -326,13 +374,15 @@ export function AssistantTab({
   offered: ReadModule[];
   // null = there is no valid consent
   allowed: ReadModule[] | null;
+  // Only modules from allowed
+  changes: ChangeModule[];
   history: HistorySummary;
 }) {
   return (
     <>
       <Providers />
       <Limit plan={plan} usage={usage} />
-      <ReadAccess offered={offered} allowed={allowed} />
+      <Permissions offered={offered} allowed={allowed} changes={changes} />
       <History {...history} />
     </>
   );
