@@ -43,17 +43,19 @@ const dayNumber = (date: string) => `${Number(date.slice(8))}.${Number(date.slic
 
 // "Najpierw zapytaj" is not left to the model: in the trial one of them served nuts to a person allergic to them
 const ALLERGIES = /(?<!\p{L})(?:alerg|uczul|nietoleranc)\p{L}*/iu;
-// "Nie", "nie mam", "brak", "nic", but not "nie wiem"
-const NONE = /^[^\p{L}]*(?:brak|żadn\p{L}+|nic|nie(?!\s+(?:wiem|pamiętam|jestem pew|mam pew|rozumiem|chcę|teraz)))(?!\p{L})/iu;
+// Nothing is known after these, also when the word for an allergy is there
+const UNSURE = /(?<!\p{L})(?:nie\s+(?:wiem|pamiętam|mam\s+(?:pojęcia|pewności)|jestem\s+pew\p{L}*|rozumiem)|trudno\s+powiedzieć)(?!\p{L})/iu;
+const ASKS = /\?|^\W*(?:(?:a|i|ale)\s+)?(?:jak\p{L}*|czy|co|czemu|czego|po\s+co|dlaczego|skąd|któr\p{L}+|ile)(?!\p{L})/iu;
+// "Nie", "nie mam", "brak", "nic" alone or with an allergy after them, but not "nie mam czasu"
+const NONE = /^[^\p{L}]*(?:nie(?:\s+mam)?|brak|żadn\p{L}+|nic)(?=\s*(?:$|[^\p{L}\s]|(?:alerg|nietoleranc|uczule|żadn)\p{L}*))/iu;
 // "Mam", "jestem", "tak", "tylko" say something only with a food next to them
-const FOOD = /(?<!\p{L})(?:orzech|orzesz|migdał|ryb|owoc\p{L}* morza|krewet|skorupiak|mlek|mlecz|laktoz|nabiał|ser|gluten|pszen|celiak|jaj|soj|seler|sezam|gorczyc|łubin|truskaw|cytrus|kiwi|pomidor|kakao|czekolad|mięs|wieprz|wołow|drób|kurczak|wegetar|wegań|wegan|grzyb|strączk|fasol|kukurydz|miód|miod)\p{L}*/iu;
-const saysAllergies = (text: string) => NONE.test(text) || FOOD.test(text);
+const FOOD = /(?<!\p{L})(?:orzech|orzesz|migdał|ryb|owoc\p{L}* morza|krewet|skorupiak|mlek|mlecz|laktoz|nabiał|serow|serk|serek|gluten|pszen|celiak|jaj|soj|seler|sezam|gorczyc|łubin|truskaw|cytrus|kiwi|pomidor|kakao|czekolad|mięs|wieprz|wołow|drób|kurczak|wegetar|wegań|wegan|grzyb|strączk|fasol|kukurydz|miód|miod)\p{L}*|(?<!\p{L})ser(?:a|u|y|ów|em|om|ami|ach|owi)?(?!\p{L})/iu;
+// "Mam alergię na orzechy, co zjeść?" tells something, "Jakie alergie?" does not
+const told = (text: string) => (UNSURE.test(text) ? [] : (text.match(/[^.!?,;\n]+[.!?,;]*/g) ?? []).filter((clause) => !ASKS.test(clause.trim())));
+const saysAllergies = (text: string) => told(text).some((clause, i) => (i === 0 && NONE.test(clause)) || FOOD.test(clause));
 // The person has said something about them, or has answered the question about them
 const knowsAllergies = (talk: readonly HistoryMessage[]) =>
-  talk.some(({ role, text }, i) => role === "user" && (ALLERGIES.test(text) || (saysAllergies(text) && talk[i - 1]?.role === "assistant" && talk[i - 1].text.split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ALLERGIES.test(s)))));
-
-// For a question that is not about food: the tool is long and every step sends it again
-export const withoutMeals = (tools: AgentTools): AgentTools => Object.fromEntries(Object.entries(tools).filter(([name]) => name !== "check_meal_plan")) as AgentTools;
+  talk.some(({ role, text }, i) => role === "user" && (told(text).some((clause) => ALLERGIES.test(clause)) || (saysAllergies(text) && talk[i - 1]?.role === "assistant" && talk[i - 1].text.split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ALLERGIES.test(s)))));
 
 // Tools with execute. They only read and count; a change is named with change_plan, which carries nothing out.
 export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWithWeb = isKnown }: Input) {

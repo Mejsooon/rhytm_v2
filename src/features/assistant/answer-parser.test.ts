@@ -179,6 +179,19 @@ describe("pages of the web", () => {
     expect(read("Tak. [7] Nie. [E9]")).toBe("Tak. Nie.");
   });
 
+  it("a number in brackets in the middle of a sentence stays when there is no such page", () => {
+    expect(read("Badano [12] osób. [1]")).toBe("Badano [12] osób. [[E1]]");
+    expect(read("Badano [[12]] osób")).toBe("Badano [12] osób");
+  });
+
+  it("a long row of digits or ids costs no time", () => {
+    const start = performance.now();
+    read(`Tak [${"1".repeat(60)} nie`);
+    read(`Tak [${"1 ".repeat(60)} nie`);
+    read(`Tak [${"E1, ".repeat(60)} nie`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("leave other brackets alone", () => {
     expect(read("Sen (7–9 godzin) i (jeszcze) tak")).toBe("Sen (7–9 godzin) i (jeszcze) tak");
     expect(read("Dodatek (E300) i [ważne] tak")).toContain("[ważne]");

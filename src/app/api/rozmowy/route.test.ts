@@ -380,6 +380,13 @@ describe("edit and again", () => {
     expect(tables.assistant_messages.filter((m) => m.user_id === OTHER)).toHaveLength(1);
   });
 
+  it("edit removes the stopped answers of the later questions too, but not what the edited one asked on the web", async () => {
+    const details = { citations: {}, counts: [], suggestions: [], unverified: [], steps: [{ text: "Szukam: „x”", seconds: 0 }] };
+    tables.assistant_messages.push(message(5, "user", "A"), message(6, "assistant", "", { status: "stopped", details }), message(7, "user", "B"), message(8, "assistant", "", { status: "stopped", details }));
+    await answered({ kind: "edit", conversationId: TALK, messageId: id(5), text: "C" });
+    expect(shape().slice(4).map(([role, status, text]) => `${role} ${status} ${role === "user" ? text : ""}`.trim())).toEqual(["user done C", "assistant stopped", "assistant done"]);
+  });
+
   it("again answers the last question and keeps what is before it", async () => {
     await answered({ kind: "again", conversationId: TALK });
     expect(shape().map(([, , text]) => text).slice(0, 3)).toEqual(["Pierwsze", "Odpowiedź 1", "Drugie"]);

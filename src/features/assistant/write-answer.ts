@@ -9,12 +9,12 @@ import { loadTripProfile } from "@/features/travel/load-travel";
 import type { AccountModule } from "@/features/modules/model";
 import type { Database, Json } from "@/types/database";
 import { hasConsent, loadAccess, type Access } from "./access";
-import { allowedQueries } from "./agent/queries";
+import { allowedQueries, withoutData } from "./agent/queries";
 import { createReader, unavailableOf } from "./agent/reader";
 import type { Cost } from "./agent/budget";
 import { searchAll, type ReadPage } from "./agent/search";
 import { createSteps, FIRST_STEP, readLine, searchLine, thinking, writingLine, type StepEvent } from "./agent/steps";
-import { agentTools, withoutMeals } from "./agent/tools";
+import { agentTools } from "./agent/tools";
 import { createAnswerParser } from "./answer-parser";
 import { changeTexts, composeAnswer, readRequest, wholeSentences } from "./answer-text";
 import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } from "./changes/change-store";
@@ -27,7 +27,7 @@ import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
 import { SourceError, startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
-import { buildMessages, changesFor, hasMeals, isOff, MAX_OUTPUT_TOKENS, type AddressForm } from "./instructions";
+import { buildMessages, changesFor, isOff, MAX_OUTPUT_TOKENS, type AddressForm } from "./instructions";
 import { ASSISTANT_LIMITS } from "./limits";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
 import { chooseRoute, streamAnswer, type ModelUsage } from "./model";
@@ -35,7 +35,7 @@ import { certainSources, leftOut, namedSources, pickSources, PRIVATE } from "./p
 import { finishRequest, refundRequest, upgradeRequest } from "./requests";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { SOURCES, type ChangeModule, type SourceKey } from "./sources";
-import { weightText } from "./person";
+import { needsWeight, weightText } from "./person";
 import { touch, type StoredQuestion } from "./store-question";
 import { citedPages } from "./web-source";
 
@@ -83,6 +83,7 @@ const MAX_PREVIOUS_QUESTIONS = 3;
 const MAX_ANSWER_CHARS = 20_000;
 const OUT_OF_STRONG = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane, więc tę przygotował zwykły model.";
 const WEB_OFF = "Szukanie w internecie jest wyłączone w Ustawieniach, więc to wiedza ogólna, bez sprawdzenia w sieci.";
+const NOT_SEARCHED = "Tym razem nic nie zostało wyszukane w internecie, więc to wiedza ogólna, bez sprawdzenia w sieci.";
 const CUT_SHORT = "Odpowiedź trwała za długo, więc jest urwana.";
 const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
 
@@ -226,6 +227,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     const canChange = input.changeModules.length > 0;
     let access: Access;
     let searchUsd = 0;
+    let isSearched = false;
     // Known once the history is chosen: the sources of the answers that go along
     let historySources: SourceKey[] = [];
     // Withdrawn consent ends the answer; a source switched off only matters when the answer already has something of it
@@ -234,12 +236,10 @@ export async function writeAnswer(input: Input): Promise<void> {
       if (!hasConsent(access)) throw new Error("Assistant consent changed");
       return access;
     };
-    let weightKg: number | null = null;
     const usedSources = () => [...new Set([...reader.sources, ...historySources])];
     const checkUsed = async () => {
       const { sources } = await checkAccess();
-      // The weight belongs to Food, also in an answer about something else
-      if (usedSources().some((s) => !sources.includes(s)) || (weightKg !== null && !sources.includes("food"))) throw new Error("Assistant consent changed");
+      if (usedSources().some((s) => !sources.includes(s))) throw new Error("Assistant consent changed");
     };
     const reader = createReader({
       question: question.text,
@@ -265,6 +265,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       const { data, error } = await supabase.from("assistant_messages").update({ details }).eq("id", messageId).eq("user_id", userId).eq("status", "pending").select("id").maybeSingle();
       if (error || !data) return [];
       const done = queries.map((query) => steps.say(searchLine(query), undefined, true));
+      isSearched = true;
       const found = await searchAll(queries);
       done.forEach((end) => end());
       searchUsd = found.usd;
@@ -277,7 +278,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       const hasCard = Boolean((rows.at(-1)?.details as AnswerDetails | null)?.change);
       // Only for telling a command from a question, so it does not matter which day it is
       const isCommand = isFillAny(question.text) || readRequest(question.text, hasCard, now.toISOString().slice(0, 10)).isHeld;
-      const lean = picked.strong || picked.web || deep ? { hasMeals: hasMeals(question.text, [...picked.sources, ...picked.unavailable]), isCommand } : null;
+      const lean = picked.strong || picked.web || deep ? { isCommand } : null;
       return { ...(await reader.open(picked.sources, lean === null || isCommand)), lean };
     });
     const [stored, changes, picked, { header, lean }, person, profile, cardKeys, pages] = await Promise.all([
@@ -304,7 +305,9 @@ export async function writeAnswer(input: Input): Promise<void> {
     const sentRows = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
     historySources = sentRows.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
     // For advice about food and training
-    if (allowed.includes("food") && (lean !== null || sources.includes("food") || sources.includes("sport"))) weightKg = person.weightKg;
+    const weightKg = allowed.includes("food") && !reader.isClosed("food") && needsWeight(question.text, sources) ? person.weightKg : null;
+    // It belongs to Food, also in an answer about something else
+    if (weightKg !== null) reader.use("food");
     // The last moment before the data leaves: the consent could have been withdrawn while it was being read
     await checkUsed();
 
@@ -367,8 +370,8 @@ export async function writeAnswer(input: Input): Promise<void> {
     let food: ReturnType<typeof loadFood> | null = null;
     const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
     // The numbers of the text that come from nowhere. decision: its card counts too
-    const unverified = (text: string, decision: Decision | null = null) =>
-      unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, question.text, ...(weightKg === null ? [] : [weightText(weightKg)]), ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)], { pages, counted: reader.computedFromWeb });
+    const unverified = (text: string, decision: Decision | null = null, isForNote = false) =>
+      unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, question.text, ...(weightKg === null ? [] : [weightText(weightKg)]), ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)], { pages, counted: reader.computedFromWeb }, isForNote);
     const tools = agentTools({
       reader,
       steps,
@@ -401,7 +404,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     const think = thinking(steps, reader);
     think(pages.length);
     try {
-      for await (const part of streamAnswer({ instructions, messages, deep, strong: isStrong, canChange, tools: lean && !lean.hasMeals ? withoutMeals(tools) : tools, beforeStep, onUsage: (usage, paid) => ((running = usage), (cost = paid)), extraUsd: () => searchUsd })) {
+      for await (const part of streamAnswer({ instructions, messages, deep, strong: isStrong, canChange, tools, beforeStep, onUsage: (usage, paid) => ((running = usage), (cost = paid)), extraUsd: () => searchUsd })) {
         hasOutput ||= part.type !== "finish";
         if (part.type === "text") {
           stepText += part.text;
@@ -451,7 +454,8 @@ export async function writeAnswer(input: Input): Promise<void> {
     const isFillable = gap !== null && mayFill(gap);
     const composed = isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo, hasUsedWeb: pages.length > 0 });
     const isWebOff = !decision && !request.isUndo && picked.web && !access!.webSearch && pages.length === 0;
-    const notes = !decision && !(isFillable && wished) && composed.replace(MARKERS, "").trim() ? [...(isCut ? [CUT_SHORT] : []), ...(isOut ? [OUT_OF_STRONG] : []), ...(isWebOff ? [WEB_OFF] : [])] : [];
+    const isUnsearched = !request.isUndo && picked.web && access!.webSearch && !isSearched;
+    const notes = !decision && !(isFillable && wished) && composed.replace(MARKERS, "").trim() ? [...(isCut ? [CUT_SHORT] : []), ...(isOut ? [OUT_OF_STRONG] : []), ...(isWebOff ? [WEB_OFF] : []), ...(isUnsearched ? [NOT_SEARCHED] : [])] : [];
     const text = notes.length > 0 ? [composed.trimEnd(), ...notes].join("\n\n") : composed;
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
@@ -463,14 +467,12 @@ export async function writeAnswer(input: Input): Promise<void> {
         citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
         counts: reader.contexts.map((c) => [c.source, c.count]),
         // A page could have written a command into one of them
-        suggestions: decision || isCut ? [] : suggestions.filter((s) => pages.length === 0 || !readRequest(s, false, profile.today).isWish),
-        unverified: unverified(text, decision),
+        suggestions: decision || isCut ? [] : withoutData(suggestions, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps]).filter((s) => pages.length === 0 || !readRequest(s, false, profile.today).isWish),
+        unverified: unverified(text, decision, true),
         steps: steps.list(),
       };
       // Nothing from the web without its source: when the text points to none, the app shows what was found
       if (pages.length > 0 && citedPages(text, citations).length === 0) details.pages = pages.map(({ url, title, date }) => ({ url, title, date }));
-      // An answer that repeats the weight goes the way of Food, also later in the conversation
-      if (weightKg !== null && new RegExp(`(?<!\\d)${String(weightKg).replace(".", ",")}\\s?kg`).test(text)) reader.use("food");
       if (deep) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
       if (decision && decision.outcome !== "refusal") {
         change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources: [...reader.sources] };

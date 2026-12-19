@@ -12,7 +12,8 @@ import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-com
 
 // Calls the real model and costs money: ASSISTANT_EVAL=1 and a gateway key (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) are
 // needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
-// ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
+// ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones,
+// ASSISTANT_EVAL_FROM=20 starts with the 20th; ASSISTANT_EVAL=picks
 // only chooses the sources and the model of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
 // not bring the card to fill in what is missing.
 // ASSISTANT_EVAL_MAX_STEPS=2 with any of them: the second step has to answer.
@@ -41,7 +42,7 @@ describe.skipIf(!["1", "commands", "picks", "gaps", "agent"].includes(MODE ?? ""
   });
 
   it.skipIf(MODE !== "commands")("carries out the 42 commands", { timeout: 20 * 60_000 }, async () => {
-    const results = await runCommands(COMMANDS.slice(0, Number(process.env.ASSISTANT_EVAL_FIRST ?? COMMANDS.length)));
+    const results = await runCommands(COMMANDS.slice(Number(process.env.ASSISTANT_EVAL_FROM ?? 1) - 1).slice(0, Number(process.env.ASSISTANT_EVAL_FIRST ?? COMMANDS.length)));
     mkdirSync("test-results", { recursive: true });
     writeFileSync("test-results/asystent-test-30-polecen.md", renderCommands(results));
     writeFileSync(`test-results/asystent-polecenia-${Date.now()}.txt`, `${JSON.stringify(countVerdicts(results))}\n${renderRaw(results)}\n`);

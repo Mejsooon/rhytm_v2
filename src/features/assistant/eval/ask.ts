@@ -7,19 +7,19 @@ import { allowedQueries } from "../agent/queries";
 import { searchAll, type Search } from "../agent/search";
 import { createSteps, FIRST_STEP, readLine, searchLine, thinking, writingLine } from "../agent/steps";
 import type { Cost } from "../agent/budget";
-import { agentTools, withoutMeals } from "../agent/tools";
+import { agentTools } from "../agent/tools";
 import { decide } from "../changes/decide";
 import { isFillAny } from "../changes/gaps";
 import { unverifiedNumbers } from "../check-numbers";
 import { contextsOf, type ContextData } from "../context/load-context";
 import type { HistoryMessage } from "../history";
-import { buildMessages, changesFor, hasMeals } from "../instructions";
+import { buildMessages, changesFor } from "../instructions";
 import { chooseRoute, streamAnswer, type ModelUsage } from "../model";
 import { pickSources, type PickInput } from "../pick-sources";
 import type { ChangeModule, SourceKey } from "../sources";
 import { ALL, contextData, targetsOf, type Variant } from "./fixtures";
 import { ALL_SOURCES } from "./picks";
-import { weightText } from "../person";
+import { needsWeight, weightText } from "../person";
 
 // ASSISTANT_EVAL_MAX_STEPS=2 forces the answer in the second step, to see whether the model then leaves the tools alone
 const MAX_EVAL_STEPS = process.env.ASSISTANT_EVAL_MAX_STEPS ? Number(process.env.ASSISTANT_EVAL_MAX_STEPS) : undefined;
@@ -64,12 +64,12 @@ export async function askAgent({ question, deep = false, history = [], previous 
     onRead: (read) => steps.say(readLine(read)),
   });
   const isCommand = isFillAny(question) || readRequest(question, lastCard.length > 0, today).isHeld;
-  const lean = route.strong || route.web || deep ? { hasMeals: hasMeals(question, [...route.sources, ...route.unavailable]), isCommand } : null;
+  const lean = route.strong || route.web || deep ? { isCommand } : null;
   const queries = search && route.web ? allowedQueries(route.queries, "") : [];
   const endSearch = queries.map((query) => steps.say(searchLine(query), undefined, true));
   const [{ header }, { pages, usd: searchUsd }] = await Promise.all([reader.open(route.sources, lean === null || isCommand), searchAll(queries, search)]);
   endSearch.forEach((end) => end());
-  const weightKg = allowed.includes("food") && (lean !== null || route.sources.includes("food") || route.sources.includes("sport")) ? (data.food?.weightKg ?? null) : null;
+  const weightKg = allowed.includes("food") && needsWeight(question, route.sources) ? (data.food?.weightKg ?? null) : null;
   const person = [`Dzisiejsza data dla narzędzi: ${today}.`, ...(weightKg === null ? [] : [weightText(weightKg)])].join("\n");
   reader.unavailable.push(...route.unavailable.map((source) => ({ source, isOffered: true })));
   const prompt = buildMessages({
@@ -110,7 +110,7 @@ export async function askAgent({ question, deep = false, history = [], previous 
   const think = thinking(steps, reader);
   think(pages.length);
   try {
-    for await (const part of streamAnswer({ ...prompt, deep, strong: isStrong, canChange, tools: lean && !lean.hasMeals ? withoutMeals(tools) : tools, onUsage: (_, paid) => (cost = paid), extraUsd: () => searchUsd, maxSteps: MAX_EVAL_STEPS })) {
+    for await (const part of streamAnswer({ ...prompt, deep, strong: isStrong, canChange, tools, onUsage: (_, paid) => (cost = paid), extraUsd: () => searchUsd, maxSteps: MAX_EVAL_STEPS })) {
       if (part.type === "text") {
         firstWord ??= now();
         steps.pause();

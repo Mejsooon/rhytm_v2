@@ -11,7 +11,7 @@ import { breaks, checkMealPlan, countFoods, findFood, foodList, planCheckText } 
 import type { HistoryMessage } from "../history";
 import { createReader, MAX_READS, MAX_TOTAL_CHARS } from "./reader";
 import { findRows, type Filter, type RowSource, type RowsData } from "./rows";
-import { allowedQueries } from "./queries";
+import { allowedQueries, withoutData } from "./queries";
 import { searchAll, searchUsd, toPages } from "./search";
 import { countLine, createSteps, pagesLine, readLine, writingLine, thinking } from "./steps";
 import { agentTools } from "./tools";
@@ -279,9 +279,9 @@ describe("the tools that count", () => {
     expect(await unknown.check(plan)).toContain("Nie wiadomo nic o alergiach");
     expect([unknown.lines, unknown.computed]).toEqual([[], []]);
     const asked: HistoryMessage = { role: "assistant", text: "Chętnie. Masz jakieś alergie?" };
-    for (const talk of [[own("Mam alergię na orzechy")], [own("Bez nietolerancji, ułóż jadłospis")], [asked, own("Nie, nic")], ...["Nie mam", "Brak", "Nic", "Mam, orzechy", "Tak, laktoza", "Jestem weganką", "Nie jem ryb"].map((text) => [asked, own(text)])]) expect(await setup(talk).check(plan)).toContain("śr. 18.11");
+    for (const talk of [[own("Mam alergię na orzechy")], [own("Bez nietolerancji, ułóż jadłospis")], [asked, own("Nie, nic")], ...["Nie mam", "Brak", "Nic", "Mam, orzechy", "Tak, laktoza", "Jestem weganką", "Nie jem ryb", "Nie mam żadnych", "Nie mam alergii", "Bez sera, proszę", "Mam alergię na orzechy, co zjeść?"].map((text) => [asked, own(text)])]) expect(await setup(talk).check(plan)).toContain("śr. 18.11");
     // Not answered, not asked, or another word
-    for (const talk of [[asked, own("A ułóż mi po prostu jadłospis")], [asked], [{ role: "assistant" as const, text: "Uwaga na alergie." }, own("Nie")], ...["Nie wiem", "Nie pamiętam", "Nie jestem pewna", "Mam pytanie o śniadania", "Tak, ułóż", "Jestem po treningu"].map((text) => [asked, own(text)]), [own("Lubię energię z galergii")]]) expect(await setup(talk).check(plan)).toContain("Nie wiadomo nic o alergiach");
+    for (const talk of [[asked, own("A ułóż mi po prostu jadłospis")], [asked], [{ role: "assistant" as const, text: "Uwaga na alergie." }, own("Nie")], ...["Nie wiem", "Nie pamiętam", "Nie jestem pewna", "Mam pytanie o śniadania", "Tak, ułóż", "Jestem po treningu", "Nie mam pojęcia", "Nie mam czasu na to", "Nie interesuje mnie to", "Nie pamiętam swoich alergii", "Jakie alergie?", "Serio, po co to?", "Serwus, zacznij", "Brak czasu", "A co z serem?"].map((text) => [asked, own(text)]), [own("Lubię energię z galergii")]]) expect(await setup(talk).check(plan)).toContain("Nie wiadomo nic o alergiach");
   });
 });
 
@@ -294,6 +294,13 @@ describe("the queries", () => {
     expect(left("jak wstawać wcześniej", "styczeń 2027 pogoda")).toHaveLength(2);
     expect(allowedQueries(["ale co", "Ali trening"], "Ala")).toEqual([]);
     expect(allowedQueries(["sen dorosłych"], "")).toEqual(["sen dorosłych"]);
+    expect(allowedQueries(["martwy ciąg technika", "trening Marty", "dieta dla Martą"], "Marta")).toEqual(["martwy ciąg technika"]);
+    expect(allowedQueries(["olej kokosowy", "Oli sen", "kowalstwo", "dieta Kowalskiego", "Kowalską"], "Ola Kowalska")).toEqual(["olej kokosowy", "kowalstwo"]);
+  });
+
+  it("a suggestion repeats no number and no name from the data", () => {
+    const facts = [{ text: "Blok „Fryzjer”: 15:30." }, { text: "Projekt „Aplikacja Rhytm”, 3 zadania." }];
+    expect(withoutData(["Co z fryzjerem?", "Co zrobić do 18?", "Jak skończyć aplikację Rhytm?", "Jak spać lepiej?", "Jaka aplikacja do biegania?"], facts)).toEqual(["Jak spać lepiej?", "Jaka aplikacja do biegania?"]);
   });
 });
 
@@ -487,7 +494,7 @@ describe("the steps of one answer", () => {
   it("while nobody sees a word, one line goes through what is being compared, with the counts of what was read", () => {
     const send = vi.fn();
     const steps = createSteps(send);
-    const contexts = [{ source: "sleep" as const, count: "14 nocy" }, { source: "projects" as const, count: "23 zadania" }, { source: "habits" as const, count: "0 nawyków" }];
+    const contexts = [{ source: "sleep" as const, count: "14 nocy", facts: [] }, { source: "projects" as const, count: "23 zadania", facts: [{ text: "Zadanie „A”: termin 20.11." }] }, { source: "habits" as const, count: "0 nawyków", facts: [] }];
     const think = thinking(steps, { contexts });
     think();
     vi.advanceTimersByTime(8000);
@@ -500,6 +507,19 @@ describe("the steps of one answer", () => {
     think(5);
     vi.advanceTimersByTime(2500);
     expect(send.mock.calls.map(([event]) => event.text)).toEqual(["Czytam 5 stron", "Łączę to w całość"]);
+  });
+
+  it("compare only with a goal, a limit or a due date that was really read", () => {
+    const line = (source: SourceKey, count: string, text: string) => {
+      let first = "";
+      thinking({ think: ([text]) => void (first = text) }, { contexts: [{ source, count, facts: [{ text }] }] })();
+      return first;
+    };
+    expect(line("sport", "5 treningów", "Biegi: 5.")).toBe("Analizuję treningi: 5 treningów");
+    expect(line("sport", "5 treningów", "Cel tygodnia 16.11–22.11, Bieg: 25 km.")).toBe("Zestawiam treningi z celem: 5 treningów");
+    expect(line("money", "6 kategorii", "Kategoria „Jedzenie”: 40 zł, bez limitu.")).toBe("Przeglądam wydatki: 6 kategorii");
+    expect(line("money", "6 kategorii", "Kategoria „Jedzenie”: 40 zł, limit 90 zł, zostało 50 zł.")).toBe("Porównuję wydatki z limitami: 6 kategorii");
+    expect(line("projects", "3 zadania", "Otwarte zadania: 3, po terminie: 0. Zadanie „A”: bez terminu.")).toBe("Analizuję zadania: 3 zadania");
   });
 
   it("say nothing after the text has begun or the answer has ended", () => {

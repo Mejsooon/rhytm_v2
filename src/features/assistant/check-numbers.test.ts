@@ -139,6 +139,20 @@ describe("numbers from the web", () => {
     expect(check(`${table}\n\nTak jest.`)).toEqual(["120"]);
   });
 
+  it("in the note under the answer only those without a link to check", () => {
+    const note = (answer: string) => unverifiedNumbers(answer, [{ id: "K1", text: "Waga 72 kg" }], [], { pages, counted: [] }, true);
+    expect(note("Opady to 77.8 mm. [[E2]]")).toEqual([]);
+    expect(note("| A | 77,8 mm |\n\nTak podaje urząd. [[E2]]")).toEqual([]);
+    const counted = "Zakres to 1,2–1,6 g na kg. [[E1]] Przy wadze 72 kg to 86,4–115,2 g dziennie.";
+    expect([note(counted), check(counted)]).toEqual([[], ["1,2", "86,4", "115,2"]]);
+    expect(note("Zaleca się 1,6 g. [[E1]] Masz 43 km.")).toEqual(["43"]);
+    // One times itself is no proof
+    expect(note("W 1 badaniu. [[E1]] Masz 43 km.")).toEqual(["43"]);
+    // The data could be its source too
+    expect(note("Waga to 73 kg. [[E1]] [[K1]]")).toEqual(["73"]);
+    expect(note("Zaleca się 1,6 g. [[K1]] Masz 43 km.")).toEqual(["1,6", "43"]);
+  });
+
   it("counted with one of them need a page too", () => {
     expect(check("Dla Ciebie to 115,2 g. [[E1]]", ["115,2"])).toEqual([]);
     expect(check("Dla Ciebie to 115,2 g.", ["115,2"])).toEqual(["115,2"]);

@@ -7,7 +7,7 @@ import { COMMANDS, type Command, type CommandOutcome, type ExpectedOp } from "./
 import { costUsd, ZLOTY_PER_USD } from "./run";
 
 // A run stops above it
-export const MAX_RUN_USD = 0.1;
+export const MAX_RUN_USD = 0.15;
 
 export type CommandResult = {
   command: Command;

@@ -46,7 +46,7 @@ describe("the folded row", () => {
   it("never says that something was checked when nothing was", () => {
     const own = [FIRST_STEP, JOIN_STEP, WRITE_STEP, writingLine("change_plan", "")!, writingLine("check_meal_plan", "")!, writingLine("check_meal_plan", '{"date":"2026-12-21"}')!];
     const thoughts: string[][] = [];
-    thinking({ think: (texts) => void thoughts.push(texts) }, { contexts: (Object.keys(SOURCES) as SourceKey[]).map((source) => ({ source, count: "3" })) })();
+    thinking({ think: (texts) => void thoughts.push(texts) }, { contexts: (Object.keys(SOURCES) as SourceKey[]).map((source) => ({ source, count: "3", facts: [] })) })();
     expect(thoughts[0]).toHaveLength(Object.keys(SOURCES).length + 2);
     expect(stepsLabel(thoughts[0].map((text) => ({ text, seconds: 0 })))).toBe("Przygotowanie odpowiedzi · 1 s");
     expect(stepsLabel(own.map((text) => ({ text, seconds: 0 })))).toBe("Przygotowanie odpowiedzi · 1 s");

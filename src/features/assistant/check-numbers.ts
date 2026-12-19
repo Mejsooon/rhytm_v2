@@ -97,11 +97,18 @@ function webKeys(text: string): string[] {
 type FromWeb = { pages: readonly { id: string; text: string; title: string; date: string | null }[]; counted: readonly string[] };
 const markersIn = (text: string) => [...text.matchAll(MARKER)].map(([, id]) => id);
 const isPage = (id: string) => /^E\d+$/.test(id);
+const isOnlyPages = (ids: string[]) => ids.length > 0 && ids.every(isPage);
+
+const valuesIn = (text: string) => numbersIn(text.replace(MARKER, "|")).map((number) => Number(number.replace(/\s/g, "").replace(",", ".")));
+// "1,2–1,6 g na kg. [8] Przy 72 kg to 86,4–115,2 g": a number of the page times a number of this sentence
+const isProductOfPage = (number: string, { text, paragraph }: Sentence, before: Sentence | undefined) =>
+  before?.paragraph === paragraph && isOnlyPages(markersIn(before.text)) && valuesIn(before.text).some((a) => a !== 1 && valuesIn(text).some((b) => b !== 1 && isClose(a * b, valuesIn(number)[0])));
 
 // The numbers of the answer that the model could not have read anywhere. texts: the header of the data and what the
 // user wrote. A number from the web is known only where the text points to a page with that number, and a sentence that
 // points only to pages takes none from the data.
-export function unverifiedNumbers(answer: string, facts: Fact[], texts: string[], { pages, counted }: FromWeb = { pages: [], counted: [] }): string[] {
+// isForNote: for the note under an answer, which leaves out what the link to the page lets the reader check
+export function unverifiedNumbers(answer: string, facts: Fact[], texts: string[], { pages, counted }: FromWeb = { pages: [], counted: [] }, isForNote = false): string[] {
   const written = new Set(texts.flatMap(keysIn));
   const known = new Set([...facts.map((f) => f.text).flatMap(keysIn), ...written]);
   const ofPage = new Map(pages.map((p) => [p.id, new Set(webKeys(`${p.title} ${p.date ?? ""} ${p.text}`))]));
@@ -116,14 +123,15 @@ export function unverifiedNumbers(answer: string, facts: Fact[], texts: string[]
     // The sources of a table stand in the sentence under it, and one source can stand for a few sentences
     const next = isRow(sentence) ? after.find((s) => !isRow(s)) : own.length > 0 ? undefined : after.find((s) => s.paragraph === sentence.paragraph && markersIn(s.text).length > 0);
     const cited = [...own, ...markersIn(next?.text ?? "")].filter(isPage).flatMap((id) => ofPage.get(id) ?? []);
-    const isOnlyOfPages = own.length > 0 && own.every(isPage);
+    const isOnlyOfPages = isOnlyPages(own);
     const isKnown = (key: string) => (isOnlyOfPages ? written : known).has(key) || cited.some((page) => page.has(key)) || (cited.length > 0 && ofCounted.has(key));
+    const isOfPage = isForNote && isOnlyPages(own.length > 0 || !isRow(sentence) ? own : markersIn(next?.text ?? ""));
     const plain = sentence.text.replace(MARKER, "|").replace(EMERGENCY, "|");
     const amounts = measuredIn(plain);
     shown.push(...amounts.filter((m) => isKnown(m.key)));
     for (const number of numbersIn(plain)) {
       const key = keyOf(number);
-      if (isKnown(key) || found.has(key)) continue;
+      if (isOfPage || isKnown(key) || found.has(key) || (isForNote && isProductOfPage(number, sentence, sentences[i - 1]))) continue;
       const amount = amounts.find((m) => m.key === key);
       if (amount && (isCounted(amount, shown.slice(-SHOWN_AMOUNTS)) || (DOUBLE.test(plain) && known.has(keyOf(String(amount.value / 2).replace(".", ",")))))) shown.push(amount);
       else found.set(key, number);

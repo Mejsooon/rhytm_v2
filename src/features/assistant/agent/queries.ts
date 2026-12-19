@@ -9,9 +9,21 @@ const ADDRESS = /@|:\/\/|www\./i;
 const PHONE = /\d{9,}|(?<!\d)\d{3}[\s-]\d{3}[\s-]\d{3}(?!\d)|(?<!\d)\d{2}[\s-]\d{3}[\s-]\d{2}[\s-]\d{2}(?!\d)/;
 
 const wordsOf = (text: string) => plain(text).split(/[^a-z0-9]+/).filter((word) => word.length > 2);
-// "Jana" and "Janowi" for Jan, "Kasię" for Kasia
-const stem = (word: string) => word.replace(/[aeiouy]+$/, "");
-const isName = (word: string, name: string) => (stem(name).length > 2 ? word.startsWith(stem(name)) && word.length - name.length <= 3 : stem(word) === stem(name));
+// "Jana" and "Janowi" for Jan, "Kasię" for Kasia, "Kowalskiego" for Kowalski, but not "martwy" for Marta
+const stem = (word: string) => word.replace(/[aeiouy]$/, "");
+const ENDING = /^i?(?:[aeouy]|em|om|ami|ach|ow|owi|owie)?$/;
+const ADJECTIVE_ENDING = /^i?(?:[aey]|ego|emu|ej|m|mi|ch)?$/;
+const isName = (word: string, name: string) => word.startsWith(stem(name)) && (/[sc]k[ia]$/.test(name) ? ADJECTIVE_ENDING : ENDING).test(word.slice(stem(name).length));
+
+// A suggestion that is clicked becomes a message of the person, and the queries are made from messages. So it repeats no
+// number and no name from the data.
+export function withoutData(suggestions: readonly string[], facts: readonly { text: string }[]): string[] {
+  const names = facts.flatMap(({ text }) => [...text.matchAll(/„([^”]+)”/g)].map(([, name]) => wordsOf(name))).filter((words) => words.length > 0);
+  return suggestions.filter((suggestion) => {
+    const words = wordsOf(suggestion);
+    return !/\d/.test(suggestion) && !names.some((name) => name.every((part) => words.some((word) => isName(word, part))));
+  });
+}
 
 export function allowedQueries(queries: readonly string[], personName: string): string[] {
   const names = wordsOf(personName);

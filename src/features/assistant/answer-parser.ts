@@ -15,14 +15,15 @@ const ID = "[A-Z]\\d+";
 const BETWEEN = "(?:[\\s,;/.–-]|i|oraz)";
 // Also "[E1, s. 3]"
 const REST = "(?:[,;:][^[\\]\\n]{0,40})?";
-const MARKER = `\\[{1,2}\\s*${ID}(?:${BETWEEN}+${ID})*${BETWEEN}*${REST}\\]`;
+// At most 20 ids, so that a long row of them cannot keep the pattern busy
+const MARKER = `\\[{1,2}\\s*${ID}(?:${BETWEEN}+${ID}){0,19}${BETWEEN}*${REST}\\]`;
 // The sticky patterns read the buffer at one position. The ones that end with $ match what the next chunk may still
 // complete.
 const marker = new RegExp(MARKER, "iy");
-const markerStart = new RegExp(`\\[{1,2}\\s*(?:(?:${ID}${BETWEEN}+)*[A-Z]?\\d*|(?:${ID}${BETWEEN}*)+or?a?|(?:${ID}${BETWEEN}*)+[,;:]?[^[\\]\\n]{0,40})$`, "iy");
+const markerStart = new RegExp(`\\[{1,2}\\s*(?:(?:${ID}${BETWEEN}+){0,19}[A-Z]?\\d*|(?:${ID}${BETWEEN}*){1,20}or?a?|(?:${ID}${BETWEEN}*){1,20}[,;:]?[^[\\]\\n]{0,40})$`, "iy");
 // "[1]" and "(E1)" for [E1], which models write about pages out of habit
-const bareNumber = /\[{1,2}\s*\d{1,2}(?:\s*[,;–-]\s*\d{1,2})*\s*\]/y;
-const bareNumberStart = /\[{1,2}\s*(?:\d{1,2}\s*[,;–-]?\s*)*$/y;
+const bareNumber = /\[{1,2}\s*\d{1,2}(?:\s*[,;–-]\s*\d{1,2}){0,19}\s*\]/y;
+const bareNumberStart = /\[{1,2}\s*(?:\d{1,2}\s*[,;–-]\s*)*\d{0,2}\s*$/y;
 const inParens = /\(\s*E\d+(?:\s*(?:[,;]|i|oraz)\s*E\d+)*\s*\)/iy;
 const parenStart = /\((?:\s*(?:E\d*)?(?:[\s,;]|i|oraz|E\d*)*)$/iy;
 const suggestion = /(?:[-*•] ?)?>>/y;
@@ -146,7 +147,11 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[], gap
       } else if (char === "[") {
         const found = take(marker);
         const number = found === null ? take(bareNumber) : null;
-        if (found !== null || number !== null) {
+        // "[12] osób" in the middle of a sentence is a number, unless there is such a page
+        if (number !== null && !/(?:[.!?…:][*”"»)]*|\]\])$/.test(text) && !number.match(/\d+/g)!.some((n) => citation(`E${n}`))) {
+          showPlain(number.replace("[[", "["));
+          afterMarker = true;
+        } else if (found !== null || number !== null) {
           showMarkers(found ?? number!.replace(/\d+/g, "E$&"));
           afterMarker = true;
         } else if (matches(markerStart) || matches(bareNumberStart)) {

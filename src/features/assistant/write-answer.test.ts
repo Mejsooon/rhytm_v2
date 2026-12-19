@@ -592,11 +592,11 @@ describe("the stronger model", () => {
       return { rules: asked.instructions, prompt: prompts.at(-1)!, tools: Object.keys(asked.tools) };
     };
     const plan = await sent("Ułóż mi tydzień");
-    expect(plan.rules).not.toContain("JADŁOSPIS");
-    expect(plan.tools).not.toContain("check_meal_plan");
+    // No guess about the question takes the rules about allergies away
+    expect(plan.rules).toContain("JADŁOSPIS");
+    expect(plan.rules).toContain("głodówek");
+    expect(plan.tools).toContain("check_meal_plan");
     expect(plan.prompt).not.toContain("[B1]");
-    // Also when the route did not choose Food
-    expect((await sent("Ułóż mi jadłospis")).rules).toContain("JADŁOSPIS");
     const command = await sent("Przesuń fryzjera na 18");
     expect(command.prompt).toContain("[B1]");
     expect(command.rules.length).toBeGreaterThan(plan.rules.length);
@@ -645,10 +645,10 @@ describe("the stronger model", () => {
 });
 
 describe("the weight", () => {
-  const sent = async (o: Parameters<typeof ask>[2], answer = "Dobrze.") => {
+  const sent = async (o: Parameters<typeof ask>[2], question = "Jak mi idzie?") => {
     Object.assign(db.tables.profiles[0], { weight_kg: 72.5, modules: ["projekty", "odzywianie"] });
     db.tables.assistant_settings[0].read_modules = o?.allowed;
-    const { stored } = await ask("Ile białka jeść?", [answer], o);
+    const { stored } = await ask(question, ["Dobrze."], o);
     return { prompt: prompts.at(-1)!, stored: stored! };
   };
   const food: SourceKey[] = [...ALL, "food"];
@@ -657,12 +657,19 @@ describe("the weight", () => {
     expect((await sent({ sources: ["food"], allowed: food })).prompt).toContain("Waga tej osoby: 72,5 kg.");
     expect((await sent({ sources: ["sport"], allowed: food })).prompt).toContain("72,5 kg");
     expect((await sent({ sources: ["calendar"], allowed: food })).prompt).not.toContain("72,5");
+    expect((await sent({ sources: ["calendar"], allowed: food }, "Ile białka jeść?")).prompt).toContain("72,5");
     expect((await sent({ sources: ["sport"], allowed: ALL })).prompt).not.toContain("72,5");
   });
 
-  it("an answer that repeats it belongs to Food", async () => {
-    expect((await sent({ sources: ["sport"], allowed: food }, "Przy 72,5 kg to dużo.")).stored.sources).toContain("food");
-    expect((await sent({ sources: ["sport"], allowed: food })).stored.sources).not.toContain("food");
+  it("a stronger answer about something else does not get it, and neither does one that should leave food out", async () => {
+    mocks.chooseRoute.mockResolvedValue({ sources: ["calendar"], strong: true, web: false, queries: [], usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
+    expect((await sent({ sources: [], allowed: food }, "Ułóż mi tydzień")).prompt).not.toContain("72,5");
+    expect((await sent({ sources: ["sport"], allowed: food }, "Ułóż mi trening bez jedzenia")).prompt).not.toContain("72,5");
+  });
+
+  it("an answer that got it belongs to Food", async () => {
+    expect((await sent({ sources: ["sport"], allowed: food })).stored.sources).toContain("food");
+    expect((await sent({ sources: ["calendar"], allowed: food })).stored.sources).not.toContain("food");
   });
 });
 
@@ -793,7 +800,7 @@ describe("the web", () => {
     route({ web: false, queries: [QUERY] });
     await ask("Co jutro?", ["Nic."], none);
     route({ queries: ["sen Kowalczyka", "jan@example.org"] });
-    await ask(question, ["Tak."], none);
+    expect((await ask(question, ["Tak."], none)).stored!.text).toBe("Tak.\n\nTym razem nic nie zostało wyszukane w internecie, więc to wiedza ogólna, bez sprawdzenia w sieci.");
     route();
     db.tables.assistant_settings[0].consent_version = 1;
     await ask(question, ["Tak."], none);

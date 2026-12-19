@@ -39,7 +39,7 @@ export const CONSENT_NEWS = "Nowe w zgodzie: szukanie w internecie, waga, przepi
 // Part of the consent too
 export const WEB_SEARCH = {
   label: "Szukaj w internecie",
-  description: "Do wyszukiwarki trafia krótkie pytanie ułożone tylko z Twoich wiadomości. Danych z aplikacji w nim nie ma. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.",
+  description: "Do wyszukiwarki trafia krótkie pytanie ułożone tylko z Twoich wiadomości, także z podpowiedzi, które klikniesz. Danych z aplikacji w nim nie ma. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.",
 };
 
 // Which grammatical forms the assistant uses when it writes to this person
