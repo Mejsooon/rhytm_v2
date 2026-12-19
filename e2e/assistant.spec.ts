@@ -96,14 +96,14 @@ test.describe("assistant: Rozmowy", () => {
 
     // Deleting asks first; the request stays counted
     await page.getByRole("button", { name: "Usuń rozmowę" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("alertdialog");
     await expect(dialog.getByText("Usunąć rozmowę na zawsze?")).toBeVisible();
     await dialog.getByRole("button", { name: "Anuluj" }).click();
     await expect(dialog).toBeHidden();
     expect((await admin.from("assistant_conversations").select("id").eq("user_id", userId)).data).toHaveLength(1);
 
     await page.getByRole("button", { name: "Usuń rozmowę" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Usuń rozmowę" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Usuń rozmowę" }).click();
     await expect(page.getByRole("link", { name: /^Ile bloków zrobiłem/ })).toHaveCount(0);
     await expect
       .poll(async () => (await admin.from("assistant_conversations").select("id").eq("user_id", userId)).data?.length)
