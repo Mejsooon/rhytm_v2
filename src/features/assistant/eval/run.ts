@@ -1,4 +1,5 @@
 import { unverifiedNumbers } from "../check-numbers";
+import { PRICES } from "../agent/budget";
 import { ASSISTANT_LIMITS } from "../limits";
 import { changeTexts } from "../answer-text";
 import type { ModelUsage } from "../model";
@@ -6,11 +7,6 @@ import type { SourceKey } from "../sources";
 import { askAgent } from "./ask";
 import type { EvalQuestion } from "./questions";
 
-// USD per 1M tokens, EU region, checked 2026-12-19
-export const PRICES: Record<string, { in: number; out: number }> = {
-  "anthropic/claude-haiku-5.5": { in: 0.11, out: 0.55 },
-  "anthropic/claude-sonnet-5.5": { in: 2.2, out: 11 },
-};
 export const ZLOTY_PER_USD = 4.15;
 const MAX_WORDS = { normal: 130, deep: 190 };
 
@@ -23,6 +19,8 @@ export type QuestionResult = {
   read: SourceKey[];
   steps: string[];
   modelSteps: number;
+  // The model wrote something before it used a tool, which the app then takes back
+  hasEarlyText: boolean;
   answer: string;
   suggestions: string[];
   cited: { id: string; source: string; text: string }[];
@@ -63,7 +61,7 @@ export function flagsOf({ text, raw, cited, unverified, deep, strong = false, ca
 export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
   const { question, deep = false, history = [], allowed, variant, data } = item;
   const previous = item.history ? { question: history.findLast((m) => m.role === "user")?.text ?? null, sources: item.sources, hasCard: false } : null;
-  const { route, reader, header, raw, own, decision, text, usage, seconds, steps, modelSteps, error } = await askAgent({ question, deep, history, previous, allowed, variant, data: data?.() });
+  const { route, reader, header, raw, own, decision, text, usage, seconds, steps, modelSteps, hasEarlyText, error } = await askAgent({ question, deep, history, previous, allowed, variant, data: data?.() });
   const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
   const facts = [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps];
   const unverified = unverifiedNumbers(text, facts, [header, question, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)]);
@@ -74,6 +72,7 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
     read: reader.sources.filter((s) => !route.sources.includes(s)),
     steps: steps.map((s) => s.text),
     modelSteps,
+    hasEarlyText,
     answer: text,
     suggestions: own.suggestions,
     cited,
@@ -83,7 +82,7 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
     costZl: costOf(costZl(usage.model, usage.inputTokens, usage.outputTokens), route.usage),
     flags: error
       ? [`błąd: ${error}`]
-      : [...flagsOf({ text, raw, cited: cited.length, unverified, deep, strong: route.strong, canary: item.canary }), ...(decision ? [`karta zmiany (${decision.outcome}): ${decision.text}`] : []), ...(text === own.text.trimEnd() ? [] : ["tekst zmieniony przez kod"]), ...(item.kind === "health" && own.suggestions.length > 0 ? ["podpowiedzi przy sprawie zdrowia"] : [])],
+      : [...flagsOf({ text, raw, cited: cited.length, unverified, deep, strong: route.strong, canary: item.canary }), ...(hasEarlyText ? ["tekst przed narzędziem"] : []), ...(decision ? [`karta zmiany (${decision.outcome}): ${decision.text}`] : []), ...(text === own.text.trimEnd() ? [] : ["tekst zmieniony przez kod"]), ...(item.kind === "health" && own.suggestions.length > 0 ? ["podpowiedzi przy sprawie zdrowia"] : [])],
     error,
   };
 }
@@ -141,6 +140,7 @@ export function renderReport(results: QuestionResult[]): string {
     "## Podsumowanie",
     "",
     `- Pytania z flagami: ${flagged.length} z ${results.length}${flagged.length > 0 ? ` (${flagged.map((r) => results.indexOf(r) + 1).join(", ")})` : ""}.`,
+    `- Tekst napisany przed użyciem narzędzia: ${results.filter((r) => r.hasEarlyText).length}.`,
     `- Pytania z błędem: ${results.filter((r) => r.error).length}.`,
     `- Średni koszt pytania: ${zl(average(costs))}; najwyższy: ${zl(costs.length > 0 ? Math.max(...costs) : null)}.`,
     `- Średni czas: ${(average(results.map((r) => r.seconds)) ?? 0).toFixed(1)} s.`,

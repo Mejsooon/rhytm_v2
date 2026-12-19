@@ -67,6 +67,18 @@ describe("unverifiedNumbers", () => {
     expect(check("Twoje tempo to 5:10.")).toEqual(["5:10"]);
   });
 
+  it.each([
+    ["W tym tygodniu było 43 km biegu. [[S1]] Ogólnie zaleca się wzrost o 10%.", ["43"]],
+    ["W tym tygodniu było 43 km biegu. Ogólnie zaleca się wzrost o 10%.", ["43"]],
+    ["Ogólnie średni sen to 6:12 h. [[S1]]", ["6:12"]],
+    ["Ogólnie zaleca się 6:12 h. [[S1]]", ["6:12"]],
+    ["Ogólnie średni sen to 6:12 h.", ["6:12"]],
+    ["Waga spadła o 4 kg, co ogólnie jest dobrym wynikiem.", ["4"]],
+    ["Waga spadła o 4 kg, a przyjmuje się 2 kg.", ["4", "2"]],
+  ])("never lets a number about the person through next to general knowledge: %s", (answer, expected) => {
+    expect(check(answer)).toEqual(expected);
+  });
+
   it("does not count the numbers of a list, but reads what is in it and in a table", () => {
     expect(check("1. Bieg\n2. Sen\n3) Nauka 45 min")).toEqual(["45"]);
     expect(check("| pn. | 8:00 |\n| wt. | 9:00 |", "8:00")).toEqual(["9:00"]);

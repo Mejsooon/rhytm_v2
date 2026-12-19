@@ -105,7 +105,7 @@ it("the mock names the change that the question describes", async () => {
 
 describe("the loop", () => {
   const read = vi.fn();
-  const tools = () => agentTools({ reader: { read, computed: [] }, steps: { say: () => () => {} }, talk: "", readFood: async () => null });
+  const tools = () => agentTools({ reader: { read, computed: [], use: () => {}, take: (text) => text }, steps: { say: () => () => {} }, talk: [], isKnown: () => true, readFood: async () => null });
   const readCall = (module = "sleep", toolCallId = "1") => ({ type: "tool-call", toolCallId, toolName: "read_data", input: JSON.stringify({ module }) });
   const say = (text: string) => [{ type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: text }, { type: "text-end", id: "1" }, finish("stop")];
   beforeEach(() => void read.mockReset().mockResolvedValue("[N1] średnio 7 h"));
@@ -127,21 +127,87 @@ describe("the loop", () => {
     expect(streamText.mock.calls[0][0]).toMatchObject({ model: "anthropic/claude-sonnet-5.5", timeout: 120_000, tools: { change_plan: {} } });
   });
 
-  it("has at most eight steps, and the last one cannot use a tool", async () => {
-    for (let i = 0; i < 7; i++) reply(readCall(), finish("tool-calls"));
-    reply(...say("Koniec."));
-    expect((await collect({ ...ask(), tools: tools() })).at(-2)).toEqual({ type: "text", text: "Koniec." });
-    expect(doStream).toHaveBeenCalledTimes(8);
-    expect(doStream.mock.calls.map(([o]) => o.toolChoice.type)).toEqual([...Array(7).fill("auto"), "none"]);
+  const sentTo = (call: number) => JSON.stringify(doStream.mock.calls[call][0].prompt);
+  const LIMIT = "To był limit czytania i liczenia";
+  const cost = (input: number, output: number, cacheRead = 0) => ({ type: "finish", finishReason: { unified: "tool-calls", raw: "" }, usage: { inputTokens: { total: input, noCache: input - cacheRead, cacheRead, cacheWrite: 0 }, outputTokens: { total: output, text: output, reasoning: 0 } } });
+
+  it("has eight steps and one more: the eighth is told to answer, keeps the tools, and they only say that it is over", async () => {
+    for (let i = 0; i < 12; i++) doStream.mockImplementationOnce(async () => ({ stream: simulateReadableStream({ chunks: [readCall(), finish("tool-calls")] }) }));
+    const parts = await collect({ ...ask(), tools: tools() });
+    expect(doStream).toHaveBeenCalledTimes(9);
+    expect(read).toHaveBeenCalledTimes(7);
+    expect(parts.at(-1)).toMatchObject({ type: "finish", reason: "tool-calls" });
+    expect(sentTo(6)).not.toContain(LIMIT);
+    expect(sentTo(7)).toContain(`Od aplikacji: ${LIMIT}`);
+    for (const [options] of doStream.mock.calls) expect([options.toolChoice, options.tools.length]).toEqual([{ type: "auto" }, 3]);
+    doStream.mockReset();
   });
 
-  it("stops using tools when it is late", async () => {
-    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
-    read.mockImplementationOnce(async () => (clock.mockReturnValue(36_000), "x"));
+  it("answers in the step after the limit when it used a tool once more", async () => {
+    reply(readCall(), finish("tool-calls"));
     reply(readCall(), finish("tool-calls"));
     reply(...say("Tak."));
+    expect((await collect({ ...ask(), tools: tools(), maxSteps: 2 })).at(-2)).toEqual({ type: "text", text: "Tak." });
+    expect(read).toHaveBeenCalledOnce();
+    expect(sentTo(2).split(LIMIT)).toHaveLength(3);
+  });
+
+  it.each([
+    ["normal", 25_001],
+    ["strong", 45_001],
+  ])("starts no new reading when it is late (%s)", async (kind, ms) => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    read.mockImplementationOnce(async () => (clock.mockReturnValue(ms), "x"));
+    reply(readCall(), finish("tool-calls"));
+    reply(...say("Tak."));
+    await collect({ ...ask(), strong: kind === "strong", tools: tools() });
+    expect(sentTo(1)).toContain(LIMIT);
+    expect(doStream.mock.calls[1][0].maxOutputTokens).toBe(kind === "strong" ? 6000 : 4000);
+  });
+
+  it("answers once the money for one question is used up, counted from the real tokens", async () => {
+    // 30,000 × 2.2 + 7,000 × 11 USD per million = 0.143
+    reply(readCall(), cost(30_000, 7_000));
+    reply(...say("Tak."));
+    await collect({ ...ask(), strong: true, tools: tools() });
+    expect(sentTo(1)).toContain(LIMIT);
+    // The same tokens cost next to nothing on the ordinary model
+    doStream.mockClear();
+    reply(readCall(), cost(30_000, 7_000));
+    reply(...say("Tak."));
     await collect({ ...ask(), tools: tools() });
-    expect(doStream.mock.calls[1][0].toolChoice).toEqual({ type: "none" });
+    expect(sentTo(1)).not.toContain(LIMIT);
+  });
+
+  it("guesses the next step before it starts, and leaves it no more than what is left", async () => {
+    read.mockResolvedValueOnce("a".repeat(100_000));
+    reply(readCall(), cost(20_000, 100));
+    reply(...say("Tak."));
+    await collect({ ...ask(), strong: true, tools: tools() });
+    // 40,000 new tokens would already cost 0.09 more
+    expect(sentTo(1)).toContain(LIMIT);
+    doStream.mockClear();
+    reply(readCall(), cost(20_000, 100));
+    reply(...say("Tak."));
+    await collect({ ...ask(), strong: true, tools: tools() });
+    const room = doStream.mock.calls[1][0].maxOutputTokens;
+    expect(room).toBeGreaterThan(3000);
+    expect(room).toBeLessThan(6000);
+  });
+
+  it("gives up instead of one more step that would cost twice the limit", async () => {
+    reply(readCall(), cost(60_000, 1_000));
+    reply(readCall(), cost(60_000, 1_000));
+    await collect({ ...ask(), strong: true, tools: tools() });
+    expect(doStream).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells the tokens after every step, also when a later one fails", async () => {
+    const onUsage = vi.fn();
+    reply(readCall(), finish("tool-calls"));
+    doStream.mockRejectedValueOnce(new Error("x"));
+    await expect(collect({ ...ask(), tools: tools(), onUsage })).rejects.toThrow();
+    expect(onUsage.mock.calls).toEqual([[{ model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 }]]);
   });
 
   it("ends with a change, also one that does not fit the schema or comes together with a read", async () => {

@@ -12,7 +12,7 @@ import { createReader, unavailableOf } from "./agent/reader";
 import { createSteps, FIRST_STEP, JOIN_STEP, readLine, WRITE_STEP, writingLine, type StepEvent } from "./agent/steps";
 import { agentTools } from "./agent/tools";
 import { createAnswerParser } from "./answer-parser";
-import { changeTexts, composeAnswer, readRequest } from "./answer-text";
+import { changeTexts, composeAnswer, readRequest, wholeSentences } from "./answer-text";
 import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } from "./changes/change-store";
 import { decide, type Decision } from "./changes/decide";
 import { runDecision, storeFill, type Outcome } from "./changes/execute";
@@ -45,6 +45,8 @@ export type AnswerEvent =
   | { t: "strong"; used: number; max: number }
   | { t: "cite"; id: string; source: string; text: string }
   | { t: "delta"; text: string }
+  // The whole text so far is this one: what came before a tool is not a part of the answer
+  | { t: "replace"; text: string }
   // change: the card under the answer as it is now
   | { t: "done"; message: Message; change?: ChangeView }
   // refunded: false = the question counts towards the limit
@@ -72,6 +74,7 @@ const HISTORY_ROWS = 50;
 // Checked by the database
 const MAX_ANSWER_CHARS = 20_000;
 const OUT_OF_STRONG = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane, więc tę przygotował zwykły model.";
+const CUT_SHORT = "Odpowiedź trwała za długo, więc jest urwana.";
 const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
 
 async function loadHistory({ supabase, userId, conversation, question }: Input) {
@@ -180,7 +183,12 @@ export async function writeAnswer(input: Input): Promise<void> {
   const startedAt = Date.now();
   let usage: ModelUsage | null = null;
   const picker: { usage: ModelUsage | null } = { usage: null };
+  // Of the steps that have ended
+  let running: ModelUsage | null = null;
   let hasOutput = false;
+  // Nothing is being written then, so nothing more was paid for
+  let isBetweenSteps = false;
+  let hasEarlyText = false;
   let code: "provider" | "source" = "source";
   let failure: string | null = null;
   let message: Message | null = null;
@@ -284,7 +292,9 @@ export async function writeAnswer(input: Input): Promise<void> {
     }
 
     code = "provider";
-    const parser = createAnswerParser(reader.contexts, reader.links, reader.gaps);
+    const newParser = () => createAnswerParser(reader.contexts, reader.links, reader.gaps);
+    let parser = newParser();
+    let stepText = "";
     const request = readRequest(question.text, lastCard.length > 0, profile.today);
     // "Nie teraz" holds for this conversation, until the person asks for it
     const declined = changes.flatMap(({ card, state }) => (card.type === "fill" && state === "declined" ? [card.gap] : []));
@@ -293,6 +303,10 @@ export async function writeAnswer(input: Input): Promise<void> {
     // Then code writes the sentence, as over every card that was asked for
     const isHeld = request.isHeld || (wished !== null && mayFill(wished));
     let sent = "";
+    const replace = (text: string) => {
+      send({ t: "replace", text });
+      sent = text;
+    };
     const shownCitations = new Set<string>();
     const show = (text: string) => {
       if (!text) return;
@@ -306,19 +320,25 @@ export async function writeAnswer(input: Input): Promise<void> {
       sent += text;
     };
     let food: ReturnType<typeof loadFood> | null = null;
+    const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
+    // The numbers of the text that come from nowhere. decision: its card counts too
+    const unverified = (text: string, decision: Decision | null = null) =>
+      unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, question.text, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)]);
     const tools = agentTools({
       reader,
       steps,
-      talk: [...history.map((m) => m.text), question.text].join("\n"),
+      talk: [...history, { role: "user", text: question.text }],
+      isKnown: (text) => unverified(text).length === 0,
       readFood: async () => {
-        if (closed.includes("food") || !(await checkAccess()).sources.includes("food")) return null;
-        if (!reader.sources.includes("food")) reader.sources.push("food");
-        return (food ??= loadFood(supabase, userId, { now }));
+        const { sources: readableNow } = await checkAccess();
+        if (reader.isClosed("food") || !readableNow.includes("food")) return null;
+        return { data: await (food ??= loadFood(supabase, userId, { now })), hasSport: readableNow.includes("sport") };
       },
     });
     let reason = "none";
     let operations: unknown[] | null = null;
     const beforeStep = async () => {
+      isBetweenSteps = true;
       // Stopped or deleted: no more steps, and the next question does not have to wait for them
       const { data, error } = await supabase.from("assistant_messages").select("status").eq("id", messageId).eq("user_id", userId).maybeSingle();
       if (!error && data?.status !== "pending") throw new Error("Assistant answer stopped");
@@ -328,31 +348,46 @@ export async function writeAnswer(input: Input): Promise<void> {
         code = "source";
         throw error;
       }
+      isBetweenSteps = false;
     };
+    let isCut = false;
     steps.say(sources.length > 0 ? JOIN_STEP : WRITE_STEP, WRITE_STEP);
-    for await (const part of streamAnswer({ instructions, messages, deep, strong: isStrong, canChange, tools, beforeStep })) {
-      hasOutput ||= part.type !== "finish";
-      if (part.type === "text") {
-        const added = parser.push(part.text);
-        if (!isHeld) show(added);
-      } else if (part.type === "step") {
-        // What came before a tool is a paragraph of its own
-        const added = parser.push("\n\n");
-        if (!isHeld) show(added);
-        steps.say(JOIN_STEP, WRITE_STEP);
-      } else if (part.type === "writing") {
-        const line = writingLine(part.tool, part.input);
-        if (line) steps.say(line);
-      } else if (part.type === "change") operations = part.operations;
-      else {
-        usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
-        reason = part.reason;
-        hasOutput ||= reason !== "error";
+    try {
+      for await (const part of streamAnswer({ instructions, messages, deep, strong: isStrong, canChange, tools, beforeStep, onUsage: (usage) => (running = usage) })) {
+        hasOutput ||= part.type !== "finish";
+        if (part.type === "text") {
+          stepText += part.text;
+          const added = parser.push(part.text);
+          if (!isHeld) show(added);
+        } else if (part.type === "step") {
+          // "Sprawdzam…" or a first guess, written although the instruction forbids it
+          if (stepText.trim()) {
+            hasEarlyText = true;
+            parser = newParser();
+            stepText = "";
+            if (sent) replace("");
+          }
+          steps.say(JOIN_STEP, WRITE_STEP);
+        } else if (part.type === "writing") {
+          const line = writingLine(part.tool, part.input);
+          if (line) steps.say(line);
+        } else if (part.type === "change") operations = part.operations;
+        else {
+          usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
+          reason = part.reason;
+          hasOutput ||= reason !== "error";
+        }
       }
+    } catch (error) {
+      // Whole sentences are worth more than an error, unless code had to write this answer
+      isCut = !isHeld && (error as Error | null)?.name === "TimeoutError" && wholeSentences(parser.end().text).replace(MARKERS, "").trim() !== "";
+      if (!isCut) throw error;
+      reason = "stop";
     }
     steps.pause();
 
-    const { text: own, citations, suggestions, gaps: cited } = parser.end();
+    const { text: parsed, citations, suggestions, gaps: cited } = parser.end();
+    const own = isCut ? wholeSentences(parsed) : parsed;
     // A new thing points to nothing, so the model may name it without a look at the plan; code has to look
     if (operations && canChange) await reader.prepareChange(operations);
     const list = reader.list();
@@ -364,18 +399,19 @@ export async function writeAnswer(input: Input): Promise<void> {
     const gap = isFree ? gapOfAnswer(reader.gaps, { cited, wished, declined }) : null;
     const isFillable = gap !== null && mayFill(gap);
     const composed = isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo });
-    const text = isOut && !decision && !(isFillable && wished) && composed.replace(MARKERS, "").trim() ? `${composed.trimEnd()}\n\n${OUT_OF_STRONG}` : composed;
+    const notes = !decision && !(isFillable && wished) && composed.replace(MARKERS, "").trim() ? [...(isCut ? [CUT_SHORT] : []), ...(isOut ? [OUT_OF_STRONG] : [])] : [];
+    const text = notes.length > 0 ? [composed.trimEnd(), ...notes].join("\n\n") : composed;
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {
       // With a card the held back text waits for the result
-      if (!decision || !isHeld || isFillable) show(text.slice(sent.length));
-      const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
+      if (isCut) replace(text);
+      else if (!decision || !isHeld || isFillable) show(text.slice(sent.length));
       const details: AnswerDetails = {
         citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
         counts: reader.contexts.map((c) => [c.source, c.count]),
-        suggestions: decision ? [] : suggestions,
-        unverified: unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, question.text, ...userTexts, ...reader.computed, ...changeTexts(list?.lines ?? [], decision)]),
+        suggestions: decision || isCut ? [] : suggestions,
+        unverified: unverified(text, decision),
         steps: steps.list(),
       };
       if (deep) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
@@ -388,7 +424,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       } else if (request.isUndo) {
         if (!canUndo) details.link = SETTINGS;
       } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
-      else if (!decision && request.isWish && (!canChange || /wyłączon/i.test(text)) && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
+      else if (!decision && request.isWish && (!canChange || /wyłączon/i.test(text)) && isOff(reader.sources, input.changeModules).length > 0) details.link = SETTINGS;
       // Once in a conversation
       else if (gap && !stored.some((row) => (row.details as Partial<AnswerDetails> | null)?.link)) details.link = SETTINGS;
       else if (reader.unavailable.some((x) => x.isOffered) && /wyłączon/i.test(text)) details.link = SETTINGS;
@@ -440,13 +476,16 @@ export async function writeAnswer(input: Input): Promise<void> {
     }
   }
   if (message) await touch(supabase, userId, conversation.id);
+  // A step that broke off says nothing about its tokens, so it counts as a full one
+  const isBroken = !usage && hasOutput && !isBetweenSteps;
+  const known = (usage ?? running) as ModelUsage | null;
+  const spent = known || isBroken ? { model: known?.model ?? null, inputTokens: known?.inputTokens ?? null, outputTokens: isBroken ? (known?.outputTokens ?? 0) + MAX_OUTPUT_TOKENS[kind === "deep" ? "deep" : "normal"] : known!.outputTokens } : null;
+  const paid = spent ? added(spent, picker.usage) : picker.usage && { ...picker.usage, outputTokens: null };
   // Before the last event: the user may ask again at once
   let refunded = false;
   if (failure && !stopped) {
-    const known = usage ?? { model: null, inputTokens: null, outputTokens: null };
-    const spent = hasOutput ? added({ ...known, outputTokens: known.outputTokens ?? MAX_OUTPUT_TOKENS[kind === "deep" ? "deep" : "normal"] }, picker.usage) : picker.usage && { ...picker.usage, outputTokens: null };
-    ({ refunded } = await refundRequest(requestId, userId, kind, spent));
-  } else await finishRequest(requestId, userId, "done", usage ? added(usage, picker.usage) : picker.usage);
-  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...usage, pickTokens: picker.usage?.inputTokens, ms: Date.now() - startedAt });
+    ({ refunded } = await refundRequest(requestId, userId, kind, hasOutput ? paid : picker.usage && { ...picker.usage, outputTokens: null }));
+  } else await finishRequest(requestId, userId, "done", spent ? paid : picker.usage);
+  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, hasEarlyText, isCut: message?.text.includes(CUT_SHORT), pickTokens: picker.usage?.inputTokens, ms: Date.now() - startedAt });
   send(message ? { t: "done", message, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded });
 }

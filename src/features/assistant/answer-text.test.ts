@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeTexts, composeAnswer, readRequest } from "./answer-text";
+import { changeTexts, composeAnswer, readRequest, wholeSentences } from "./answer-text";
 import type { Decision } from "./changes/decide";
 import { unverifiedNumbers } from "./check-numbers";
 import { COMMANDS } from "./eval/commands";
@@ -111,5 +111,19 @@ describe("composeAnswer with a named change", () => {
     const texts = changeTexts(["[B4] blok Nauka: czwartek 2026-11-19, 7:15–8:00"], decision("proposal", false));
     expect(unverifiedNumbers("W czwartek 19.11 o 7:15 masz naukę, a fryzjer lepiej o 17:00.", [], texts)).toEqual([]);
     expect(unverifiedNumbers("Lepiej o 18:20, nr 4.", [], texts)).toEqual(["18:20", "4"]);
+  });
+});
+
+describe("wholeSentences", () => {
+  it.each([
+    ["Śpisz 7 h. [[N1]] Potem bie", "Śpisz 7 h. [[N1]]"],
+    ["Termin to 1.12 i nic", ""],
+    ["Plan:\n| pn. | bieg |\n| wt. | si", "Plan:\n| pn. | bieg |"],
+    ["Raz.\n1. Dwa.\n2.", "Raz.\n1. Dwa."],
+    ["Raz. To ok. 5 km i", "Raz."],
+    ["Warto **spać dłużej. Także w", "Warto **spać dłużej.**"],
+    ["Całość. Cała!", "Całość. Cała!"],
+  ])("%j", (text, expected) => {
+    expect(wholeSentences(text)).toBe(expected);
   });
 });

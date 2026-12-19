@@ -5,8 +5,9 @@ import { allProducts, autoMacro, dayTarget, foodIndex, goalOn, plus, recipeMacro
 import { shortDay } from "@/features/sport/week-model";
 import { clean } from "../context/facts";
 
-// per100: per 100 g or ml; parts: what exclusions are checked on, for a recipe all its ingredients
-export type Food = { name: string; per100: Macro; parts: { name: string; aisle: Aisle }[] };
+// per100: per 100 g or ml; parts: what exclusions are checked on, for a recipe all its ingredients; isOwn: this person
+// added it, so it is not from the library
+export type Food = { name: string; isOwn: boolean; per100: Macro; parts: { name: string; aisle: Aisle }[] };
 export type Portion = { food: string; grams: number };
 export type Counted = { asked: string; grams: number; food: Food; isExact: boolean; macro: Macro };
 
@@ -17,9 +18,9 @@ export function foodList(d: FoodData | null): Food[] {
     const { grams, ...macro } = recipeMacro(r, index!.products);
     if (grams === 0) return [];
     const parts = r.items.flatMap((i) => index!.products.get(i.productId) ?? []);
-    return [{ name: r.name, per100: times(macro, 100 / grams), parts: [{ name: r.name, aisle: "inne" }, ...parts] }];
+    return [{ name: r.name, isOwn: true, per100: times(macro, 100 / grams), parts: [{ name: r.name, aisle: "inne" }, ...parts] }];
   });
-  return [...recipes, ...allProducts(d?.products ?? []).map((p) => ({ name: p.name, per100: p.per100, parts: [p] }))];
+  return [...recipes, ...allProducts(d?.products ?? []).map((p) => ({ name: p.name, isOwn: d?.products.includes(p) ?? false, per100: p.per100, parts: [p] }))];
 }
 
 const COOKED = /gotowan|pieczon|smazon|grillowan|duszon|puszk|przygotowan/;
@@ -41,17 +42,21 @@ export function findFood(name: string, foods: Food[]): { food: Food; isExact: bo
   return found[0] ? { food: found[0].food, isExact: found[0].extra < 1 } : null;
 }
 
-const similar = (name: string, foods: Food[]) => foods.filter((f) => words(name).some((w) => words(f.name).some((n) => sameWord(w, n)))).slice(0, 4).map((f) => f.name);
+const similar = (name: string, foods: Food[]) => foods.filter((f) => words(name).some((w) => words(f.name).some((n) => sameWord(w, n)))).slice(0, 4);
 
-export function countFoods(portions: Portion[], foods: Food[]): { items: Counted[]; unknown: { food: string; similar: string[] }[]; total: Macro } {
+// hasOwn: something that this person added is among what was found or suggested
+export function countFoods(portions: Portion[], foods: Food[]): { items: Counted[]; unknown: { food: string; similar: string[] }[]; total: Macro; hasOwn: boolean } {
   const items: Counted[] = [];
   const unknown: { food: string; similar: string[] }[] = [];
+  let hasOwn = false;
   for (const { food: asked, grams } of portions) {
     const found = findFood(asked, foods);
+    const named = found ? [found.food] : similar(asked, foods);
+    hasOwn ||= named.some((food) => food.isOwn);
     if (found) items.push({ asked, grams, ...found, macro: times(found.food.per100, grams / 100) });
-    else unknown.push({ food: asked, similar: similar(asked, foods) });
+    else unknown.push({ food: asked, similar: named.map((food) => food.name) });
   }
-  return { items, unknown, total: items.reduce((a, i) => plus(a, i.macro), ZERO) };
+  return { items, unknown, total: items.reduce((a, i) => plus(a, i.macro), ZERO), hasOwn };
 }
 
 const FISH = /\bryb|losos|dorsz|mintaj|czarniak|plamiak|morszczuk|molwa|fladr|\bsola\b|halibut|turbot|pstrag|\bkarp\b|szczupak|sandacz|\bokon\b|karmazyn|sieja|sledz|makrel|wegorz|labraks|zabnica|jesiotr|tilapi|\bsum\b|tunczyk|miecznik|sardel|sardynk|rolmops|szprotk|anchois|krewetk|malze|omulk|kalmar|osmiornic|przegrzebk|ostryg|homar|\bkrab|sushi z/;
@@ -142,12 +147,13 @@ export function checkMealPlan(plan: PlanDay[], { food, goal, exclude }: { food: 
 
 export const macroText = (m: Macro) => `${Math.round(m.kcal)} kcal, białko ${Math.round(m.p)} g, tłuszcz ${Math.round(m.f)} g, węglowodany ${Math.round(m.c)} g`;
 
-export function planCheckText({ days, isGood }: PlanCheck): string {
+// hasSport: Sport may be read, so the workouts behind a goal may be named
+export function planCheckText({ days, isGood }: PlanCheck, hasSport: boolean): string {
   const average = times(days.reduce((a, d) => plus(a, d.total), ZERO), 1 / Math.max(1, days.length));
   return [
     "Wagi są już dopasowane do celu. Pokaż właśnie te.",
     ...days.map(({ date, meals, total, target, problems }) => {
-      const goal = target ? ` Cel: ${target.kcal} kcal${target.training > 0 ? ` (w tym ${target.training} za trening z planu)` : ""}${target.p === null ? "" : `, białko ${target.p} g`}.` : " Bez celu w aplikacji.";
+      const goal = target ? ` Cel: ${target.kcal} kcal${hasSport && target.training > 0 ? ` (w tym ${target.training} za trening z planu)` : ""}${target.p === null ? "" : `, białko ${target.p} g`}.` : " Bez celu w aplikacji.";
       return `${shortDay(date)}: ${macroText(total)}.${goal} ${problems.length > 0 ? `DO POPRAWY: ${problems.join(" ")}` : "W porządku."}\n${meals.map((m) => `  ${clean(m.name)}${m.isEaten ? " (już zjedzone)" : ""}: ${m.items.map((i) => `${clean(i.food)} ${i.grams} g`).join(", ")}`).join("\n")}`;
     }),
     `Średnio dziennie: ${macroText(average)}.`,

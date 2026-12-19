@@ -1,0 +1,44 @@
+// What one answer may cost. The limits are checked between the steps, with the real tokens of the steps before.
+import type { LanguageModelUsage } from "ai";
+
+// USD per 1M tokens, EU region, checked 2026-12-19
+export const PRICES: Record<string, { in: number; out: number }> = {
+  "anthropic/claude-haiku-5.5": { in: 0.11, out: 0.55 },
+  "anthropic/claude-sonnet-5.5": { in: 2.2, out: 11 },
+};
+// Of the input price: what comes from the prompt cache, and what is written to it
+const CACHE_READ = 0.1;
+const CACHE_WRITE = 1.25;
+
+// usd: above it the next step has to answer. answerTokens: room for that answer. lateMs: from then on too; what is left of
+// the timeout is for one tool step that has just begun and a full answer.
+export const BUDGET = {
+  normal: { usd: 0.04, answerTokens: 4000, lateMs: 25_000 },
+  deep: { usd: 0.15, answerTokens: 6000, lateMs: 45_000 },
+};
+// Less than this is no use for a step with tools
+const MIN_STEP_TOKENS = 3000;
+// Polish text, names and numbers; rather too few, so that the guess is rather too high
+const CHARS_PER_TOKEN = 2.5;
+
+export const tokensOf = (chars: number) => Math.ceil(chars / CHARS_PER_TOKEN);
+
+export function stepUsd(model: string, { inputTokens = 0, outputTokens = 0, inputTokenDetails }: Pick<LanguageModelUsage, "inputTokens" | "outputTokens" | "inputTokenDetails">): number {
+  const price = PRICES[model];
+  if (!price) return 0;
+  const { cacheReadTokens: read = 0, cacheWriteTokens: written = 0 } = inputTokenDetails;
+  return ((inputTokens - read - written + read * CACHE_READ + written * CACHE_WRITE) * price.in + outputTokens * price.out) / 1_000_000;
+}
+
+// spent: in USD so far; input: the tokens that the next step will probably read. How much the next step may write when it
+// still has tools; null = it has to answer.
+export function roomForTools(kind: keyof typeof BUDGET, model: string, spent: number, input: number, max: number): number | null {
+  const { usd } = BUDGET[kind];
+  const price = PRICES[model];
+  const room = Math.floor(((usd - spent) * 1_000_000 - input * price.in) / price.out);
+  return room < MIN_STEP_TOKENS ? null : Math.min(max, room);
+}
+
+// One more step, when the model used a tool although it had to answer: never past twice the limit
+export const canAffordAnswer = (kind: keyof typeof BUDGET, model: string, spent: number, input: number) =>
+  spent + (input * PRICES[model].in + BUDGET[kind].answerTokens * PRICES[model].out) / 1_000_000 <= 2 * BUDGET[kind].usd;

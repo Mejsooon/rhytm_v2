@@ -364,6 +364,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       patchMessage(key, messageId, (m) => ({ ...m, text: "", details: null, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
     } else if (!current.stopped && event.t !== "step") {
       patchMessage(key, messageId, (m) => {
+        if (event.t === "replace") return { ...m, text: event.text };
         if (event.t === "delta") return { ...m, text: m.text + event.text };
         const details = m.details ?? NO_DETAILS;
         return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source: event.source, text: event.text } } } };

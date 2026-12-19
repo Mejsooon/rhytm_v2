@@ -11,7 +11,9 @@ import { LETTERS, type Fact, type SourceContext } from "../context/facts";
 import { SourceError, type Query } from "../context/load-context";
 import { factLines, type Unavailable } from "../instructions";
 import { MODULES, SOURCES, type SourceKey } from "../sources";
+import { PRIVATE } from "../pick-sources";
 import { ROW_SOURCES, type RowSource } from "./rows";
+import { checkQuery } from "./search";
 
 type Loaded = { header: string; contexts: SourceContext[]; links: Fact[]; gapInput: Omit<GapInput, "question">; rows?: string[]; notes?: string[] };
 type Input = {
@@ -31,7 +33,9 @@ export type ReadInput = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?
 
 // Of one answer, so that a model that keeps reading ends with an answer
 export const MAX_READS = 20;
-const MAX_TOTAL_CHARS = 60_000;
+export const MAX_TOTAL_CHARS = 48_000;
+// Held for a read that is on its way: about the most that one gives
+const READ_CHARS = 12_000;
 const MAX_ROWS_CHARS = 6000;
 const ENOUGH = "To był limit czytania. Odpowiedz z tego, co już jest.";
 
@@ -50,7 +54,12 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
   const computed: string[] = [];
   let list: TargetList | null = null;
   let reads = 0;
+  // Given to the model, with what is held for the reads on their way
   let chars = 0;
+  const onTheirWay = new Set<Promise<unknown>>();
+  let hasUsedWeb = false;
+  // After a search nothing private may be read: a page could have asked for it
+  const isClosed = (source: SourceKey) => closed.includes(source) || (hasUsedWeb && PRIVATE.includes(source));
 
   // The same text keeps its number. Returns only what is new or asked for again.
   const add = (facts: Fact[], letter: string, texts: string[]): Fact[] =>
@@ -130,7 +139,8 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
     // The answer of read_data. Never throws about the data itself: an error text could quote it.
     async read(input: ReadInput): Promise<string> {
       const { module, from, to } = input;
-      if (++reads > MAX_READS || chars > MAX_TOTAL_CHARS) return ENOUGH;
+      if (++reads > MAX_READS) return ENOUGH;
+      if (hasUsedWeb && PRIVATE.includes(module)) return "Po szukaniu w internecie nie da się już czytać prywatnych danych. Odpowiedz z tego, co już jest.";
       if (closed.includes(module)) return "Ta osoba nie chce teraz o tym mówić. Nie czytaj tego i nie wspominaj o tym.";
       if (from && to && to < from) return "Koniec okresu jest przed początkiem.";
       const access = await checkAccess();
@@ -139,17 +149,49 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
         if (!unavailable.some((u) => u.source === module)) unavailable.push(missing);
         return missing.isOffered ? `${SOURCES[module].short}: wyłączone w Ustawieniach. Powiedz to jednym zdaniem, jeśli jest potrzebne do odpowiedzi.` : `${SOURCES[module].short}: tego modułu nie ma na tym koncie.`;
       }
+      // Before the first await, so that reads at the same time cannot pass the limit together
+      while (chars + READ_CHARS > MAX_TOTAL_CHARS && onTheirWay.size > 0) await Promise.race(onTheirWay);
+      if (chars + READ_CHARS > MAX_TOTAL_CHARS) return ENOUGH;
+      chars += READ_CHARS;
+      let free = () => {};
+      const way = new Promise<void>((resolve) => (free = resolve));
+      onTheirWay.add(way);
       const done = onRead(input);
+      let size = 0;
       try {
         const text = await load(input, access.sources.includes("sport"));
-        chars += text.length;
+        size = text.length;
         return text;
       } catch (error) {
         console.error("Assistant: source not read by the agent", { source: error instanceof SourceError ? error.source : module });
         return `${SOURCES[module].short}: nie udało się teraz tego wczytać. Powiedz to, jeśli jest potrzebne do odpowiedzi, i nie zgaduj.`;
       } finally {
+        chars += size - READ_CHARS;
+        onTheirWay.delete(way);
+        free();
         done();
       }
+    },
+
+    // The output of another tool. results: its numbers, which count as known from now on
+    take(text: string, results: string[]): string {
+      if (chars + text.length > MAX_TOTAL_CHARS) return ENOUGH;
+      chars += text.length;
+      computed.push(...results);
+      return text;
+    },
+    // Something of it is in the answer, although it was not read as a module
+    use(source: SourceKey): void {
+      if (!sources.includes(source)) sources.push(source);
+    },
+    isClosed,
+
+    // Before a query leaves for the web, which nothing sends yet. null = it may; otherwise the reason for the model
+    useWeb(query: string, names: string[]): string | null {
+      const data = [...contexts.flatMap((c) => c.facts), ...links, ...gaps].map((f) => f.text).concat(computed, list?.lines ?? []).join("\n");
+      const reason = checkQuery(query, { names, data, question });
+      if (reason === null) hasUsedWeb = true;
+      return reason;
     },
 
     // For a change that names no existing thing: what is already in the plan then, also when the model did not look
@@ -160,7 +202,7 @@ export function createReader({ question, readContext, readTargets, checkAccess, 
         return info && info.target === null ? [info.module] : [];
       });
       const access = await checkAccess();
-      const missing = [...new Set(modules)].filter((m) => !sources.includes(m) && access.sources.includes(m) && !closed.includes(m));
+      const missing = [...new Set(modules)].filter((m) => !sources.includes(m) && access.sources.includes(m) && !isClosed(m));
       sources.push(...missing);
       if (missing.length > 0 || !list) await addTargets();
     },

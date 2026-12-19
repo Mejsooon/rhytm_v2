@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Hook } from "@/test-utils/memory-supabase";
 import type { AgentTools } from "./agent/tools";
-import type { AnswerPart } from "./model";
+import type { AnswerPart, ModelUsage } from "./model";
 
 const mocks = vi.hoisted(() => ({ createClient: vi.fn(), streamAnswer: vi.fn(), chooseRoute: vi.fn(), gapInput: {} as object, finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })), upgradeRequest: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
@@ -20,6 +20,7 @@ import { loadProjects } from "@/features/projects/load-projects";
 import { declineChange, undoChange } from "./changes/change-actions";
 import { FRI, NOW, planDb, SAT, THU, uid, USER } from "./changes/test-plan";
 import { ALL_SOURCES } from "./eval/picks";
+import { MAX_OUTPUT_TOKENS } from "./instructions";
 import type { ChangeModule, SourceKey } from "./sources";
 import { writeAnswer, type AnswerEvent } from "./write-answer";
 
@@ -47,8 +48,8 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
-type Asked = { instructions: string; messages: { content: string }[]; strong?: boolean; canChange: boolean; tools: AgentTools; beforeStep: () => Promise<void> };
-type Say = string | ((asked: Asked) => unknown) | { operations: unknown[] };
+type Asked = { instructions: string; messages: { content: string }[]; strong?: boolean; canChange: boolean; tools: AgentTools; beforeStep: () => Promise<void>; onUsage: (usage: ModelUsage) => void };
+type Say = string | ((asked: Asked) => unknown) | { operations: unknown[] } | { step: true };
 let seq = 0;
 // One question with what the model answers; a function runs in the middle of the stream
 async function ask(question: string, says: Say[], { sources = ALL, allowed = ALL, changeModules = ALL, deep = false, isOutOfStrong, reason }: { reason?: string; isOutOfStrong?: boolean; sources?: SourceKey[]; allowed?: SourceKey[]; changeModules?: ChangeModule[]; deep?: boolean } = {}) {
@@ -64,6 +65,7 @@ async function ask(question: string, says: Say[], { sources = ALL, allowed = ALL
     for (const part of says) {
       if (typeof part === "string") yield { type: "text", text: part };
       else if (typeof part === "function") await part(asked);
+      else if ("step" in part) yield { type: "step" };
       else {
         called = true;
         yield { type: "change", operations: part.operations };
@@ -461,9 +463,68 @@ describe("reading on its own", () => {
     expect(mocks.refundRequest).not.toHaveBeenCalled();
   });
 
-  it("results of calculations are known numbers, others are not", async () => {
-    const count = ({ tools }: Asked) => tools.calculate.execute!({ numbers: [{ label: "Razem 77", operation: "sum", values: [20, 21] }] }, options);
-    expect((await ask("Ile?", [count, "Razem 41, a nie 77."])).stored!.details).toMatchObject({ unverified: ["77"] });
+  it("results of calculations from known numbers are known, others are not", async () => {
+    const count = (values: number[]) => ({ tools }: Asked) => tools.calculate.execute!({ numbers: [{ label: "Razem 77", operation: "sum", values }] }, options);
+    expect((await ask("Ile to 20 i 21?", [count([20, 21]), "Razem 41, a nie 77."])).stored!.details).toMatchObject({ unverified: ["77"] });
+    expect((await ask("Ile to 20 i 21?", [count([20, 500]), "Razem 520."])).stored!.details).toMatchObject({ unverified: ["520"] });
+  });
+
+  it("reads at the same time are all cited, and the steps of both are stored", async () => {
+    picks("calendar");
+    const { stored } = await ask("Jak idzie?", [(asked) => Promise.all([read("projects")(asked), read("sport")(asked)]), { step: true }, "Dwa. [P1] Trzy. [S1]"], { sources: [] });
+    expect(stored).toMatchObject({ text: "Dwa. [[P1]] Trzy. [[S1]]", sources: ["calendar", "projects", "sport"] });
+    expect((stored!.details as { counts: unknown[] }).counts).toHaveLength(3);
+  });
+
+  it("text from before a tool is taken back and is not stored", async () => {
+    const { stored, shown } = await ask("Jak idzie?", ["Sprawdzam. [K1]\n>> Co dalej?", { step: true }, "Dobrze."]);
+    expect(shown).toBe("Sprawdzam. [[K1]]Dobrze.");
+    expect(events.flatMap((e) => (e.t === "delta" || e.t === "replace" ? [[e.t, e.text]] : []))).toEqual([["delta", expect.any(String)], ["replace", ""], ["delta", "Dobrze."]]);
+    expect(stored).toMatchObject({ text: "Dobrze.", details: { citations: {}, suggestions: [] } });
+    // Nothing was shown, so there is nothing to take back
+    await ask("Jak idzie?", [{ step: true }, "Dobrze."]);
+    expect(events.some((e) => e.t === "replace")).toBe(false);
+  });
+
+  const usage = (inputTokens: number, outputTokens: number) => ({ onUsage }: Asked) => onUsage({ model: "m", inputTokens, outputTokens });
+  const fail = (error: Error) => () => {
+    throw error;
+  };
+  const timeout = fail(new DOMException("x", "TimeoutError"));
+
+  it("an error after a tool step pays for the steps that ended and for the one that broke off", async () => {
+    const { done, stored } = await ask("Jak idzie?", [usage(500, 40), { step: true }, fail(new Error("x"))]);
+    expect([done, stored]).toMatchObject([{ t: "error", code: "provider" }, { status: "error" }]);
+    expect(mocks.refundRequest).toHaveBeenLastCalledWith("r", USER, "question", { model: "m", inputTokens: 500, outputTokens: 40 + MAX_OUTPUT_TOKENS.normal });
+  });
+
+  it("one stopped between two steps pays only for what was written", async () => {
+    const stop = () => Object.assign(db.tables.assistant_messages.at(-1)!, { status: "stopped" });
+    await ask("Jak idzie?", [{ step: true }, usage(500, 40), stop, ({ beforeStep }) => beforeStep()]);
+    expect(mocks.finishRequest).toHaveBeenLastCalledWith("r", USER, "done", { model: "m", inputTokens: 500, outputTokens: 40 });
+  });
+
+  const CUT = "Odpowiedź trwała za długo, więc jest urwana.";
+  it("a timeout keeps the sentences that are complete and says so", async () => {
+    const { stored, done } = await ask("Jak idzie?", [usage(500, 40), { step: true }, "Idzie dobrze. [K1] Jutro warto po", timeout]);
+    expect(stored).toMatchObject({ status: "done", text: `Idzie dobrze. [[K1]]\n\n${CUT}`, details: { citations: { K1: {} }, suggestions: [] } });
+    expect(events.filter((e) => e.t === "replace")).toEqual([{ t: "replace", text: stored!.text }]);
+    expect(done).toMatchObject({ t: "done", message: { text: stored!.text } });
+    expect(mocks.refundRequest).not.toHaveBeenCalled();
+    expect(mocks.finishRequest).toHaveBeenLastCalledWith("r", USER, "done", { model: "m", inputTokens: 500, outputTokens: 40 + MAX_OUTPUT_TOKENS.normal });
+  });
+
+  it("without one whole sentence, or where code writes the answer, a timeout stays an error", async () => {
+    expect((await ask("Jak idzie?", ["Idzie dob", timeout])).stored!.status).toBe("error");
+    expect((await ask("Przesuń fryzjera na 18", ["Przesuwam. ", timeout])).stored!.status).toBe("error");
+    // What came before the tool is no answer
+    expect((await ask("Jak idzie?", ["Sprawdzam plan. ", { step: true }, timeout])).stored!.status).toBe("error");
+  });
+
+  it("a switched off module that was read later links to the settings", async () => {
+    picks("calendar");
+    const { stored } = await ask("Przesuń bieg na 18", [read("sport"), "Zmiany w Sporcie są wyłączone."], { sources: [], changeModules: ["calendar"] });
+    expect(stored!.details).toMatchObject({ link: { href: "/ustawienia/asystent" } });
   });
 
   it("speaks to the person in the chosen form and knows the goals of the modules it may read", async () => {

@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { unverifiedNumbers } from "../check-numbers";
 import { contextsOf, SourceError, type ContextData } from "../context/load-context";
 import { agentAccount } from "../eval/agent-account";
 import { ALL, contextData, targetsOf } from "../eval/fixtures";
 import { ALL_SOURCES } from "../eval/picks";
 import type { ChangeModule, SourceKey } from "../sources";
 import { breaks, checkMealPlan, countFoods, findFood, foodList, planCheckText } from "./nutrition";
-import { createReader, MAX_READS } from "./reader";
+import type { HistoryMessage } from "../history";
+import { createReader, MAX_READS, MAX_TOTAL_CHARS } from "./reader";
 import { findRows, type Filter, type RowSource, type RowsData } from "./rows";
 import { checkQuery, privateNames } from "./search";
 import { countLine, createSteps, readLine, writingLine } from "./steps";
@@ -151,6 +153,41 @@ describe("the reader", () => {
     expect(readContext).not.toHaveBeenCalled();
   });
 
+  it("reads at the same time cannot pass the limit of characters together, and the results of other tools count too", async () => {
+    const { reader } = setup();
+    const days = Array.from({ length: 20 }, (_, i) => ({ module: (["learn", "calendar", "sport", "food"] as const)[i % 4], name: i % 4 === 0 ? "kurs" : undefined, from: i % 4 === 0 ? undefined : `2026-10-${String(1 + i).padStart(2, "0")}` }));
+    const outputs = await Promise.all(days.map((input) => reader.read(input)));
+    expect(outputs.join("").length).toBeLessThanOrEqual(MAX_TOTAL_CHARS);
+    expect(outputs.some((o) => o.includes("limit czytania"))).toBe(true);
+    const free = setup().reader;
+    const big = "a".repeat(MAX_TOTAL_CHARS - 100);
+    expect(free.take(big, ["7"])).toBe(big);
+    expect(free.take("b".repeat(200), ["8"])).toContain("limit czytania");
+    expect(free.computed).toEqual(["7"]);
+    expect(await free.read({ module: "sleep" })).toContain("limit czytania");
+  });
+
+  it("many reads at once that fit all come back", async () => {
+    const { reader } = setup();
+    const outputs = await Promise.all((["calendar", "projects", "sport", "sleep", "habits"] as const).map((source) => reader.read({ module: source })));
+    expect(outputs.filter((o) => o.includes("limit czytania"))).toEqual([]);
+    expect(reader.contexts).toHaveLength(5);
+  });
+
+  it("keeps the web and private data apart: the query is checked against everything read, and later nothing private is", async () => {
+    const { reader } = setup();
+    await reader.read({ module: "food" });
+    const goal = /(\d+) kcal bez treningów/.exec(reader.contexts[0].facts.map((f) => f.text).join())![1];
+    expect(reader.useWeb(`dieta ${goal} kcal`, [])).toContain("pochodzi z danych");
+    expect(reader.useWeb("opinie Fanaberia", ["Fanaberia"])).toContain("nazwa");
+    // Refused queries close nothing
+    expect(await reader.read({ module: "sleep" })).toContain("[N1]");
+    expect(reader.useWeb("ile białka przy redukcji", [])).toBeNull();
+    expect(await reader.read({ module: "money" })).toContain("nie da się już czytać prywatnych");
+    expect([reader.isClosed("food"), reader.isClosed("sport")]).toEqual([true, false]);
+    expect(await reader.read({ module: "sport" })).toContain("[S1]");
+  });
+
   it("cuts a long list and says so", async () => {
     const { reader } = setup();
     const output = await reader.read({ module: "learn", name: "kurs" });
@@ -170,13 +207,22 @@ describe("the reader", () => {
 });
 
 describe("the tools that count", () => {
-  const setup = (talk = "") => {
+  const own = (text: string): HistoryMessage => ({ role: "user", text });
+  const setup = (talk: HistoryMessage[] = [], known = "") => {
     const computed: string[] = [];
+    const use = vi.fn();
     const lines: string[] = [];
-    const tools = agentTools({ reader: { read: async () => "", computed }, steps: { say: (line) => (lines.push(line), () => {}) }, talk, readFood: async () => account.food });
+    const tools = agentTools({
+      reader: { read: async () => "", computed, use, take: (output, results) => (computed.push(...results), output) },
+      steps: { say: (line) => (lines.push(line), () => {}) },
+      talk,
+      isKnown: (value) => unverifiedNumbers(value, [], [known, ...computed]).length === 0,
+      readFood: async () => ({ data: account.food!, hasSport: false }),
+    });
     const options = { toolCallId: "1", messages: [], context: {} };
     return {
       computed,
+      use,
       lines,
       calculate: (input: Parameters<NonNullable<typeof tools.calculate.execute>>[0]) => tools.calculate.execute!(input, options),
       check: (input: Parameters<NonNullable<typeof tools.check_meal_plan.execute>>[0]) => tools.check_meal_plan.execute!(input, options),
@@ -184,7 +230,7 @@ describe("the tools that count", () => {
   };
 
   it("calculate gives results that count as known, without the words of the model", async () => {
-    const { calculate, computed, lines } = setup();
+    const { calculate, computed, lines } = setup([], "Bieg 10 km i 11 km, termin 1.12. Dziś 17.11");
     expect(await calculate({ numbers: [{ label: "Średnio z 999", operation: "average", values: [10, 11] }], days: [{ from: "2026-11-17", to: "2026-12-01" }] })).toBe("Średnio z 999: 10,5\nOd 2026-11-17 do 2026-12-01: 14 dni");
     expect(computed).toEqual(["10,5", "14 dni"]);
     expect(await calculate({ numbers: [{ label: "x", operation: "divide", values: [1, 0] }] })).toBe("x: nie da się policzyć");
@@ -192,12 +238,53 @@ describe("the tools that count", () => {
     expect(lines).toEqual(["Liczę", "Liczę", "Liczę kalorie: 2 produkty"]);
   });
 
+  it("a result from a number that is nowhere stays unknown, units and earlier results do not matter", async () => {
+    const { calculate, computed } = setup([], "Razem 21 km i 9 km");
+    await calculate({ numbers: [{ label: "a", operation: "sum", values: [21, 500] }], days: [{ from: "2026-11-17", to: "2026-12-01" }] });
+    expect(computed).toEqual([]);
+    await calculate({ numbers: [{ label: "b", operation: "sum", values: [21, 9] }] });
+    await calculate({ numbers: [{ label: "c", operation: "divide", values: [30, 60] }, { label: "d", operation: "divide", values: [7, 21] }, { label: "e", operation: "sum", values: [21, 7] }] });
+    expect(computed).toEqual(["30", "0,5"]);
+  });
+
+  it("only own food makes Food a source of the answer", async () => {
+    const { calculate, check, use } = setup([own("Nie mam alergii")]);
+    await calculate({ foods: [{ food: "Brokuł", grams: 100 }] });
+    const library = foodList(null).some((f) => f.name === "Brokuł");
+    expect(library || account.food!.products.some((p) => p.name === "Brokuł")).toBe(true);
+    use.mockClear();
+    await calculate({ numbers: [{ label: "x", operation: "sum", values: [1] }] });
+    expect(use).not.toHaveBeenCalled();
+    await calculate({ foods: [{ food: "Owsianka proteinowa z bananem", grams: 300 }] });
+    expect(use).toHaveBeenCalledWith("food");
+    use.mockClear();
+    await check({ exclude: [], days: [{ date: "2026-11-18", meals: [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }] }] });
+    expect(use).toHaveBeenCalledWith("food");
+  });
+
+  it("marks what belongs to the person, also among suggestions", () => {
+    const d = account.food!;
+    expect(countFoods([{ food: "Pierś z kurczaka", grams: 1 }], foodList({ ...d, products: [], recipes: [] })).hasOwn).toBe(false);
+    expect(countFoods([{ food: d.recipes[0].name, grams: 1 }], foods).hasOwn).toBe(true);
+    expect(countFoods([{ food: `${d.recipes[0].name} zxcvbn`, grams: 1 }], foods.filter((f) => f.isOwn))).toMatchObject({ items: [], hasOwn: true });
+  });
+
+  it("names the workouts behind a goal only when Sport may be read", () => {
+    const meals = [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }];
+    const plan = checkMealPlan([{ date: "2026-11-21", meals }], { food: account.food!, exclude: [] });
+    expect(planCheckText(plan, true)).toContain("za trening z planu");
+    expect(planCheckText(plan, false)).not.toContain("trening");
+  });
+
   it("a meal plan waits until allergies were spoken about", async () => {
     const plan = { exclude: [], days: [{ date: "2026-11-18", meals: [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }] }] };
-    const unknown = setup("Ułóż mi jadłospis");
+    const unknown = setup([own("Ułóż mi jadłospis")]);
     expect(await unknown.check(plan)).toContain("Nie wiadomo nic o alergiach");
     expect([unknown.lines, unknown.computed]).toEqual([[], []]);
-    expect(await setup("Ułóż mi jadłospis\nMasz jakieś alergie?\nNie").check(plan)).toContain("śr. 18.11");
+    const asked: HistoryMessage = { role: "assistant", text: "Chętnie. Masz jakieś alergie?" };
+    for (const talk of [[own("Mam alergię na orzechy")], [own("Bez nietolerancji, ułóż jadłospis")], [asked, own("Nie, nic")]]) expect(await setup(talk).check(plan)).toContain("śr. 18.11");
+    // Not answered, not asked, or another word
+    for (const talk of [[asked, own("A ułóż mi po prostu jadłospis")], [asked], [{ role: "assistant" as const, text: "Uwaga na alergie." }, own("Nie")], [own("Lubię energię z galergii")]]) expect(await setup(talk).check(plan)).toContain("Nie wiadomo nic o alergiach");
   });
 });
 
@@ -263,7 +350,7 @@ describe("nutrition", () => {
     expect(check.days.map((d) => d.target?.kcal)).toEqual([2040, 2040 + 864]);
     expect(check.days[0].target?.p).toBe(160);
     expect(check.isGood).toBe(false);
-    const text = planCheckText(check);
+    const text = planCheckText(check, true);
     expect(text).toContain("łamie wykluczenie „ryby”");
     expect(text).toContain("za niskie");
   });

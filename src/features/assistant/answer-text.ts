@@ -68,6 +68,16 @@ export function composeAnswer(text: string, decision: Decision | null, { isWish,
   return decision.requested && decision.outcome !== "proposal" ? decision.text : text || decision.text;
 }
 
+// The end of a sentence with its markers, or of a row of a table
+// "Ok. 5" and "wt. 3" go on
+const WHOLE = /^[\s\S]*(?:[.!?…][*”"»)]*(?:\s?\[\[[A-Z]\d+\]\])*(?=\s+[\p{Lu}*„"|-]|\s*\n|\s*$)|\|(?=\s*\n|\s*$))/u;
+// What is complete of an answer that broke off. "" = not even one sentence
+export function wholeSentences(text: string): string {
+  // "2." alone in its line is the start of the next point
+  const whole = (WHOLE.exec(text.replace(/(?:^|\n)\|[^\n]*[^|\s]\s*$/, "\n"))?.[0] ?? "").replace(/(?:^|\n)\s*\d+[.)]$/, "").trimEnd();
+  return whole.split("**").length % 2 === 0 ? `${whole}**` : whole;
+}
+
 // The texts of a card and of the list of things, as numbersIn() reads dates: 2026-11-19 becomes 19.11.2026
 export const changeTexts = (lines: string[], decision: Decision | null): string[] => [
   ...lines.map((line) => line.replace(/^\[[^\]]*\]/, "").replace(/(\d{4})-(\d\d)-(\d\d)/g, "$3.$2.$1")),

@@ -1,8 +1,9 @@
 import "server-only";
 
-import { generateText, hasToolCall, isStepCount, Output, streamText, tool, type ModelMessage } from "ai";
+import { generateText, hasToolCall, Output, streamText, tool, type LanguageModelUsage, type ModelMessage } from "ai";
 import { z } from "zod";
 
+import { BUDGET, canAffordAnswer, roomForTools, stepUsd, tokensOf } from "./agent/budget";
 import type { AgentTools } from "./agent/tools";
 import { operationsSchema } from "./changes/operations";
 import { MAX_OUTPUT_TOKENS } from "./instructions";
@@ -14,9 +15,14 @@ const MODELS = { normal: "anthropic/claude-haiku-5.5", deep: "anthropic/claude-s
 // Of the whole answer with all its steps. With the choice of the sources, the reads and the saving it has to fit in
 // maxDuration of the route.
 const TIMEOUT_MS = { normal: 60_000, deep: 120_000 };
-// From then on no more tools, so that there is time left to write
-const LATE_MS = { normal: 35_000, deep: 75_000 };
+// With one more at most, when the model used a tool in the last one
 export const MAX_STEPS = 8;
+// Not toolChoice "none": the gateway gets it together with the tools, and what it makes of them for a provider that has
+// no such choice cannot be seen from here. So the tools stay, and from this moment they only say this.
+const LIMIT = "To był limit czytania i liczenia. Odpowiedz teraz z tego, co już jest.";
+const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, calculate ani check_meal_plan.)` };
+// Of the descriptions and schemas of the tools
+const TOOL_TOKENS = 2500;
 const CHOOSE_TIMEOUT_MS = 3000;
 // When no provider meets all three conditions, the request fails instead of going elsewhere
 const GATEWAY = { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } as const;
@@ -41,6 +47,10 @@ type ModelInput = {
   tools?: AgentTools;
   // Before every step after the first: what was read goes out again, so it throws when that is no longer allowed
   beforeStep?: () => Promise<void>;
+  // After every step, of all the steps so far
+  onUsage?: (usage: ModelUsage) => void;
+  // Only the quality test asks for fewer
+  maxSteps?: number;
   abortSignal?: AbortSignal;
 };
 
@@ -51,7 +61,7 @@ const CHANGE_PLAN = tool({
 });
 
 // Throws on a provider error and on a timeout. The last part is "finish", and at most one "change" comes before it.
-export async function* streamAnswer({ instructions, messages, deep, strong = deep, canChange = false, tools, beforeStep, abortSignal }: ModelInput): AsyncGenerator<AnswerPart> {
+export async function* streamAnswer({ instructions, messages, deep, strong = deep, canChange = false, tools, beforeStep, onUsage, maxSteps = MAX_STEPS, abortSignal }: ModelInput): AsyncGenerator<AnswerPart> {
   if (isMock()) {
     yield* mockAnswer(messages, canChange, tools);
     return;
@@ -60,25 +70,59 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
   const model = MODELS[kind];
   const startedAt = performance.now();
   let refusal: unknown = null;
+  // The first step that has to answer
+  let answerFrom: number | null = null;
+  // What the tools gave since the last step was sent
+  let toolChars = 0;
+  const limited = Object.fromEntries(
+    Object.entries(tools ?? {}).map(([name, { execute, ...rest }]) => [
+      name,
+      {
+        ...rest,
+        execute: async (...args: Parameters<NonNullable<typeof execute>>) => {
+          const output = answerFrom === null ? String(await (execute as (...a: typeof args) => unknown)(...args)) : LIMIT;
+          toolChars += output.length;
+          return output;
+        },
+      },
+    ]),
+  ) as unknown as AgentTools;
+  const firstInput = TOOL_TOKENS + tokensOf(instructions.length + JSON.stringify(messages).length);
+  const usdOf = (steps: readonly { usage: LanguageModelUsage }[]) => steps.reduce((a, { usage }) => a + stepUsd(model, usage), 0);
+  // The last step again with what it wrote and what the tools gave
+  const inputAfter = (steps: readonly { usage: LanguageModelUsage }[]) => {
+    const last = steps.at(-1)?.usage;
+    return last ? (last.inputTokens ?? firstInput) + (last.outputTokens ?? 0) + tokensOf(toolChars) : firstInput;
+  };
   const { stream } = streamText({
     model,
     instructions,
     messages,
     maxOutputTokens: MAX_OUTPUT_TOKENS[kind],
     reasoning: "low",
-    ...((tools || canChange) && { tools: { ...tools, ...(canChange && { change_plan: CHANGE_PLAN }) } }),
+    ...((tools || canChange) && { tools: { ...limited, ...(canChange && { change_plan: CHANGE_PLAN }) } }),
     // Also after a change_plan that does not fit the schema, which would otherwise start another step
-    stopWhen: [isStepCount(MAX_STEPS), hasToolCall("change_plan")],
-    prepareStep: async ({ stepNumber }) => {
-      if (stepNumber === 0) return {};
-      try {
-        await beforeStep?.();
-      } catch (error) {
-        refusal = error;
-        throw error;
+    stopWhen: [
+      ({ steps }) => answerFrom !== null && (steps.length > answerFrom + 1 || !canAffordAnswer(kind, model, usdOf(steps), inputAfter(steps))),
+      hasToolCall("change_plan"),
+    ],
+    prepareStep: async ({ stepNumber, steps, messages: sent }) => {
+      if (stepNumber > 0) {
+        try {
+          await beforeStep?.();
+        } catch (error) {
+          refusal = error;
+          throw error;
+        }
       }
-      // The last step has to be an answer
-      return stepNumber === MAX_STEPS - 1 || performance.now() - startedAt > LATE_MS[kind] ? { toolChoice: "none" } : {};
+      const room = roomForTools(kind, model, usdOf(steps), inputAfter(steps), MAX_OUTPUT_TOKENS[kind]);
+      toolChars = 0;
+      if (answerFrom !== null) return { maxOutputTokens: BUDGET[kind].answerTokens };
+      const isLast = stepNumber >= maxSteps - 1 || performance.now() - startedAt > BUDGET[kind].lateMs;
+      // The first step has read nothing yet, so it keeps its tools whatever it costs
+      if (stepNumber === 0 || (room !== null && !isLast)) return { maxOutputTokens: room ?? BUDGET[kind].answerTokens };
+      answerFrom = stepNumber;
+      return { maxOutputTokens: BUDGET[kind].answerTokens, messages: [...sent, ANSWER_NOW] };
     },
     maxRetries: 1,
     timeout: TIMEOUT_MS[kind],
@@ -91,11 +135,16 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
   // Two calls in one answer are one list, so that none of them is lost silently
   let operations: unknown[] | null = null;
   let steps = 0;
+  const used = { inputTokens: 0, outputTokens: 0 };
   const writing = new Map<string, { tool: string; input: string; day?: string }>();
   for await (const part of stream) {
     if (part.type === "text-delta") yield { type: "text", text: part.text };
     else if (part.type === "start-step") {
       if (steps++ > 0) yield { type: "step" };
+    } else if (part.type === "finish-step") {
+      used.inputTokens += part.usage.inputTokens ?? 0;
+      used.outputTokens += part.usage.outputTokens ?? 0;
+      onUsage?.({ model, ...used });
     } else if (part.type === "error") throw refusal ?? part.error;
     else if (part.type === "abort") throw new DOMException("Answer timed out", "TimeoutError");
     else if (part.type === "tool-input-start") {

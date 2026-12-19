@@ -7,7 +7,8 @@ import { day, namedDay, percent, sourceContext, type Budget, type SourceContext 
 const kcal = (n: number) => `${thousands(Math.round(n))} kcal`;
 const grams = (n: number) => `${Math.round(n)} g`;
 
-// Names of products and recipes stay out
+// The summary: without names of meals, products and recipes. Those are in the single rows and in extraTexts
+// (agent/rows.ts).
 export function foodContext(d: FoodData, { deep }: Budget): SourceContext {
   const { today } = d;
   const length = deep ? 30 : 7;

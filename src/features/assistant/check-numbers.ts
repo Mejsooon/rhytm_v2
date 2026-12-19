@@ -43,23 +43,25 @@ function allowedKeys(number: string): string[] {
 
 const keysIn = (text: string): string[] => [...numbersIn(text).flatMap(allowedKeys), ...[...text.matchAll(FULL_HOURS)].map(([, hours]) => `${Number(hours)}:0`)];
 
-// "Ogólnie przyjmuje się 1,6–2,2 g na kilogram": general knowledge that says so. Not when the sentence is also about this
-// person: there every number has to come from the data.
-const GENERAL = /(?<!\p{L})(?:ogólnie|(?:przyjmuje|zaleca|uznaje) się|wiedz[aąęy] ogóln\p{L}+)(?!\p{L})/iu;
+// "Ogólnie przyjmuje się 1,6–2,2 g na kilogram": a sentence that begins as general knowledge. Not when it is also about
+// this person or cites a fact: there every number has to come from the data.
+const GENERAL = /^[\s*|-]*(?:(?:ogólnie|zwykle|zazwyczaj) )?(?:przyjmuje|zaleca|uznaje|poleca) się(?!\p{L})/iu;
 const PERSONAL = /(?<!\p{L})(?:Two\p{L}+|Ciebie|Tobie|Ci|Cię|Ty|(?!możesz|musisz|chcesz)\p{L}{2,}sz)(?!\p{L})/iu;
 // A full stop inside "1.12" or "np." does not end a sentence
-const SENTENCE_END = /(?<=[.!?])\s+(?=\p{Lu})|\n+/u;
+const SENTENCE_END = /(?<=[.!?…][*”"»)]*)\s+(?=[*„"«(]*\p{Lu})|\n+/u;
+// The markers after a full stop belong to the sentence before them and end it
+const MARKERS_AFTER = /(?<=[.!?…][*”"»)]*)\s*((?:\[\[[^[\]]*\]\]\s*)+)/g;
 // "1." at the start of a line of a list
 const LIST_NUMBER = /^ *\d+[.)] /gm;
 
-const aboutPerson = (answer: string) => answer.split(SENTENCE_END).filter((sentence) => !GENERAL.test(sentence) || PERSONAL.test(sentence)).join("\n");
+const aboutPerson = (answer: string) => answer.replace(MARKERS_AFTER, " $1\n").split(SENTENCE_END).filter((sentence) => !GENERAL.test(sentence) || PERSONAL.test(sentence) || sentence.includes("[[")).join("\n");
 
 // The numbers of the answer that the model could not have read anywhere. texts: the header of the data and what the
 // user wrote.
 export function unverifiedNumbers(answer: string, facts: Fact[], texts: string[]): string[] {
   const known = new Set([...facts.map((f) => f.text), ...texts].flatMap(keysIn));
   const found = new Map<string, string>();
-  for (const number of numbersIn(aboutPerson(answer.replace(LIST_NUMBER, "").replace(/\[\[[^[\]]*\]\]/g, "|")).replace(EMERGENCY, "|"))) {
+  for (const number of numbersIn(aboutPerson(answer.replace(LIST_NUMBER, "")).replace(/\[\[[^[\]]*\]\]/g, "|").replace(EMERGENCY, "|"))) {
     const key = keyOf(number);
     if (!known.has(key) && !found.has(key)) found.set(key, number);
   }

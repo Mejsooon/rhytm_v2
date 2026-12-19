@@ -5,18 +5,21 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { FoodData } from "@/features/food/model";
 import { daysBetween } from "@/features/projects/model";
 import { clean } from "../context/facts";
+import type { HistoryMessage } from "../history";
 import { SOURCES, type SourceKey } from "../sources";
 import { checkMealPlan, countFoods, foodList, macroText, planCheckText, type PlanDay } from "./nutrition";
 import type { Reader } from "./reader";
 import { countLine, planLine, type Steps } from "./steps";
 
 type Input = {
-  reader: Pick<Reader, "read" | "computed">;
+  reader: Pick<Reader, "read" | "take" | "use" | "computed">;
   steps: Pick<Steps, "say">;
-  // What the person and the assistant have written so far, with the question
-  talk: string;
-  // The goals, own products and recipes; null = Food may not be read now
-  readFood: () => Promise<FoodData | null>;
+  // What was written so far, with the question at the end
+  talk: readonly HistoryMessage[];
+  // The goals, own products and recipes; null = Food may not be read now. hasSport: Sport may be read too
+  readFood: () => Promise<{ data: FoodData; hasSport: boolean } | null>;
+  // Every number of the text is in the data, in the messages of the person or a result from such numbers
+  isKnown: (text: string) => boolean;
 };
 
 const isoDate = z.iso.date();
@@ -31,21 +34,20 @@ const OPERATIONS = {
   divide: (v: number[]) => v.slice(1).reduce((a, b) => a / b, v[0]),
 };
 type Operation = keyof typeof OPERATIONS;
+// Days of a week, hours, minutes and percent need no source, as what something is multiplied or divided by
+const UNITS = [7, 24, 60, 100];
+const plNumber = (n: number) => String(n).replace(".", ",");
+const dayNumber = (date: string) => `${Number(date.slice(8))}.${Number(date.slice(5, 7))}`;
+
 // "Najpierw zapytaj" is not left to the model: in the trial one of them served nuts to a person allergic to them
-const ALLERGIES = /alerg|uczulen|nietoleranc/i;
+const ALLERGIES = /(?<!\p{L})(?:alerg|uczul|nietoleranc)\p{L}*/iu;
+const REPLY = /^\W*(?:nie|tak|brak|żadn\p{L}+|nic|mam|jestem|tylko|unikam)(?!\p{L})/iu;
+// The person has said something about them, or has answered the question about them
+const knowsAllergies = (talk: readonly HistoryMessage[]) =>
+  talk.some(({ role, text }, i) => role === "user" && (ALLERGIES.test(text) || (REPLY.test(text) && talk[i - 1]?.role === "assistant" && talk[i - 1].text.split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ALLERGIES.test(s)))));
 
 // Tools with execute. They only read and count; a change is named with change_plan, which carries nothing out.
-export function agentTools({ reader, steps, talk, readFood }: Input) {
-  // A result is a known number; the labels are words of the model
-  const result = (label: string, value: string) => {
-    reader.computed.push(value);
-    return `${clean(label)}: ${value}`;
-  };
-  const counted = (text: string) => {
-    reader.computed.push(text);
-    return text;
-  };
-
+export function agentTools({ reader, steps, talk, readFood, isKnown }: Input) {
   return {
     read_data: tool({
       description: "Czyta dane tej osoby z jednego modułu. Bez dat i nazwy daje podsumowanie ostatnich dni i najbliższy plan. Z datami albo nazwą daje pojedyncze pozycje: bloki, treningi z seriami, noce, zadania, lekcje, posiłki, składniki przepisów. Pieniądze i podróże mają tylko podsumowanie.",
@@ -66,16 +68,27 @@ export function agentTools({ reader, steps, talk, readFood }: Input) {
       }),
       execute: async ({ numbers, days, foods }) => {
         const done = steps.say(countLine(foods?.length ?? 0));
-        const found = foods?.length ? countFoods(foods, foodList(await readFood())) : null;
+        const found = foods?.length ? countFoods(foods, foodList((await readFood())?.data ?? null)) : null;
+        if (found?.hasOwn) reader.use("food");
+        // A result is as good as what it was made of, so one from a made-up number stays unknown. The labels are words of
+        // the model. The values of food come from the library; the grams are a proposal.
+        const computed: string[] = [];
+        const counted = (value: string, isResultKnown = true) => {
+          if (isResultKnown) computed.push(value);
+          return value;
+        };
         const lines = [
-          ...(numbers ?? []).map((n) => result(n.label, number(OPERATIONS[n.operation](n.values)))),
-          ...(days ?? []).map((d) => result(`Od ${d.from} do ${d.to}`, `${daysBetween(d.from as IsoDate, d.to as IsoDate)} dni`)),
-          ...(found?.items.map((i) => counted(`${clean(i.food.name)}${i.isExact ? "" : ` (najbliższe do „${clean(i.asked)}”)`}, ${i.grams} g: ${macroText(i.macro)}`)) ?? []),
+          ...(numbers ?? []).map(({ label, operation, values }) => {
+            const inputs = values.filter((v, i) => !(i > 0 && (operation === "multiply" || operation === "divide") && UNITS.includes(v)));
+            return `${clean(label)}: ${counted(number(OPERATIONS[operation](values)), inputs.every((v) => isKnown(plNumber(v))))}`;
+          }),
+          ...(days ?? []).map((d) => `Od ${d.from} do ${d.to}: ${counted(`${daysBetween(d.from as IsoDate, d.to as IsoDate)} dni`, [d.from, d.to].every((x) => isKnown(dayNumber(x))))}`),
+          ...(found?.items.map((i) => `${clean(i.food.name)}${i.isExact ? "" : ` (najbliższe do „${clean(i.asked)}”)`}, ${i.grams} g: ${counted(macroText(i.macro))}`) ?? []),
           ...(found?.unknown.map((u) => `Nie ma w bazie: „${clean(u.food)}”${u.similar.length > 0 ? `. Podobne: ${u.similar.map((s) => clean(s)).join(", ")}` : ""}`) ?? []),
-          ...(found ? [counted(`Razem${found.unknown.length > 0 ? " bez brakujących" : ""}: ${macroText(found.total)}`)] : []),
+          ...(found ? [`Razem${found.unknown.length > 0 ? " bez brakujących" : ""}: ${counted(macroText(found.total))}`] : []),
         ];
         done();
-        return lines.join("\n") || "Nie ma czego liczyć.";
+        return reader.take(lines.join("\n") || "Nie ma czego liczyć.", computed);
       },
     }),
     check_meal_plan: tool({
@@ -86,12 +99,15 @@ export function agentTools({ reader, steps, talk, readFood }: Input) {
         days: z.array(z.object({ date: isoDate, meals: z.array(z.object({ name: z.string().max(60), isEaten: z.boolean().nullish().describe("true, gdy to jest już zjedzone i wag nie wolno zmieniać"), items: z.array(portion).min(1).max(12) })).min(1).max(7) })).min(1).max(7),
       }),
       execute: async ({ goal, exclude, days }) => {
-        if (!ALLERGIES.test(talk)) return "Nie wiadomo nic o alergiach. Nie układaj jeszcze jadłospisu: zakończ jednym pytaniem o alergie, nietolerancje i rzeczy, których ta osoba nie je.";
+        if (!knowsAllergies(talk)) return "Nie wiadomo nic o alergiach. Nie układaj jeszcze jadłospisu: zakończ jednym pytaniem o alergie, nietolerancje i rzeczy, których ta osoba nie je.";
         const done = steps.say(planLine(days.length));
         const plan = days.map((day) => ({ ...day, meals: day.meals.map((meal) => ({ ...meal, isEaten: meal.isEaten ?? undefined })) })) as PlanDay[];
-        const text = counted(planCheckText(checkMealPlan(plan, { food: await readFood(), goal: goal ?? undefined, exclude })));
+        const food = await readFood();
+        // The goal of every day is in the result
+        if (food) reader.use("food");
+        const text = planCheckText(checkMealPlan(plan, { food: food?.data ?? null, goal: goal ?? undefined, exclude }), food?.hasSport ?? false);
         done();
-        return text;
+        return reader.take(text, [text]);
       },
     }),
   };

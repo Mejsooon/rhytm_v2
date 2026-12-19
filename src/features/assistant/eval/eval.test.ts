@@ -16,6 +16,7 @@ import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-com
 // ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
 // only chooses the sources and the model of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
 // not bring the card to fill in what is missing.
+// ASSISTANT_EVAL_MAX_STEPS=2 with any of them: the second step has to answer.
 // ASSISTANT_EVAL=agent asks the questions of the agent trial, ASSISTANT_EVAL_ONLY="1,2,3" only these numbers.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
