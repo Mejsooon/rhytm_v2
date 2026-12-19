@@ -997,13 +997,13 @@ describe("found by the review", () => {
   });
 
   const DELETE_MON = { ...OPS.deleteDay, date: MON, before: slot(MON, 19, 60) };
-  const nauka = (date: string) => db.occurrences(date).some((o) => o.startsWith("Nauka"));
+  const isStudyOn = (date: string) => db.occurrences(date).some((o) => o.startsWith("Nauka"));
 
   it("N1: two days of one series, cut after the second is gone from the plan: nothing is called back that is not", async () => {
     const start = db.plan();
     const id = await store([OPS.moveDay, DELETE_MON, OPS.check]);
     await dieAt(id, "tasks", "delete");
-    expect(nauka(MON)).toBe(false);
+    expect(isStudyOn(MON)).toBe(false);
     later();
     const { change } = await refreshChange(id);
     if (change?.note?.includes("tak, jak było")) expect(db.plan()).toEqual(start);
