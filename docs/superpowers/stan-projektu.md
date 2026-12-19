@@ -1,10 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-19 (asystent: spec i plan).
+Ostatnia aktualizacja: 2026-12-19 (asystent: etap 1 scalony).
 
 ## Następny krok (start w nowym czacie)
 
-**W toku (19.12): asystent w aplikacji, etap 1 z 6.** Spec `specs/2026-12-19-asystent-wdrozenie-design.md`, plan `plans/2026-12-19-asystent-rozmowy.md`. Pięć pull requestów jeden na drugim: 145 (dokumentacja), 146 (`feat/assistant-data`), 147 (`feat/assistant-server`), 148 (`feat/assistant-chat`), 149 (`feat/assistant-settings`). Migracja `20270103100000_assistant.sql` idzie PRZED scaleniem kodu. Asystenta widać tylko na kontach z `profiles.assistant_enabled`. „Do decyzji” i lista do obejrzenia w `dziennik/2026-12-19.md`. Następny: etap 2, zmiany w planie.
+**Asystent w aplikacji: etap 1 z 6 scalony do `main` 19.12.** Spec `specs/2026-12-19-asystent-wdrozenie-design.md`, plan `plans/2026-12-19-asystent-rozmowy.md`. Pull requesty: 145 (dokumentacja), 146 (`feat/assistant-data`), 147 (`feat/assistant-server`), 148 (`feat/assistant-chat`), 149 (`feat/assistant-settings`). Migracja `20270103100000_assistant.sql` jest na produkcji (19.12). Asystenta widać tylko na kontach z `profiles.assistant_enabled`. „Do decyzji” i lista do obejrzenia w `dziennik/2026-12-19.md`. Następny: etap 2, zmiany w planie.
 
 **W toku (18.12): przenoszenie i zaznaczanie w Stronach** (spec `specs/2026-12-18-strony-przenoszenie-design.md`). Część 1, wiersze: gałąź `feat/pages-move-rows` z migracją `20270102100000_move_page_rows.sql`, która idzie PRZED scaleniem kodu (uruchamia Mejson). Część 2, bloki: gałąź `feat/pages-select-blocks` od części 1, bez migracji. Makiety asystenta to osobny temat.
 
