@@ -28,7 +28,7 @@ export const wordsOf = (text: string) => plain(text).match(/[\p{L}\p{N}]+/gu) ??
 const FILLERS = new Set("na do z ze od w we o u i a oraz prosze dzieki dziekuje hej czesc ok okej dobra dobrze super mi sobie moj moja moje mojego mojej moim to ten ta te tego tej ja go je jeszcze tylko tez takze jednak".split(" "));
 // Words without a meaning only next to some kinds. A habit: "też we wtorek" adds a day, "o 2 razy" is a difference.
 const KIND_FILLERS = (kind: Kind) => (word: string) =>
-  kind === "change_habit" ? FILLERS.has(word) && !/^(?:tez|takze|jeszcze|o)$/.test(word) : FILLERS.has(word) || (kind !== "add_task" && /^(?:kalendarz[au]?|planu|planie)$/.test(word)) || (/^(?:add_block|plan_)/.test(kind) && /^now(?:y|a|e|ego)$/.test(word));
+  kind === "change_habit" ? FILLERS.has(word) && !/^(?:tez|takze|jeszcze|o)$/.test(word) : FILLERS.has(word) || (kind !== "add_task" && /^(?:kalendarz[au]?|planu|planie)$/.test(word)) || (/^(?:add_block|plan_)/.test(kind) && /^now(?:y|a|e|ego)$/.test(word)) || (/check_habit$/.test(kind) && word === "za") || (kind === "add_task" && word === "termin");
 
 // A word together with the preposition before it ("z danielem"): the ending tells who it is then
 const LINKS = /^(?:z|ze|do|dla|od|u|o|na|w|we|po|za|przed|pod|nad)$/;

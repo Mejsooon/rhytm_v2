@@ -236,6 +236,9 @@ const ALSO_NOT: typeof MUST_NOT = [
   ["Oznacz makietę jako pilną", task("complete_task", "Makieta")],
   ["Zakończ projekt Fanaberia", task("complete_task", "Umowa")],
   ["Odhacz medytację za mnie wczoraj", habit("check_habit", "Medytacja")],
+  ["Odhacz medytację za mamę", habit("check_habit", "Medytacja")],
+  ["Odhacz telefon za wczoraj", habit("check_habit", "telefon")],
+  ["Dodaj do Fanaberii zadanie wysłać fakturę, termin do ustalenia", task("add_task", "Fanaberia", { title: "wysłać fakturę" })],
   ["Odhacz telefon przedwczoraj", habit("check_habit", "telefon")],
   ["Odhacz telefon wczoraj", habit("check_habit", "telefon")],
   ["Odhacz prawie wszystko", habit("check_habit", "Medytacja")],
@@ -317,6 +320,9 @@ const ALSO_NOT: typeof MUST_NOT = [
 
 const stretched = plan(calendar({ statuses: [status("rozciaganie", "2026-11-17", "done")] }));
 const DONE: typeof MUST_NOT = [
+  // From the commands for the real model
+  ["Odhacz telefon za wczoraj", habit("check_habit", "telefon", { date: "2026-11-16" })],
+  ["Dodaj do projektu Fanaberia zadanie: wysłać fakturę, termin piątek", task("add_task", "Fanaberia", { title: "wysłać fakturę", date: "2026-11-20" })],
   ["Przesuń rozciąganie na 7:30", move("Rozciąganie", { start: "07:30" }, stretched, TOMORROW), stretched],
   ["Zrobiłem medytację, odhacz", habit("check_habit", "Medytacja")],
   ["Nie mam siły, przesuń bieg na jutro", on(standard, "move_workout", "Bieg", { date: TOMORROW })],

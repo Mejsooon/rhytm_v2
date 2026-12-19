@@ -85,6 +85,7 @@ beforeEach(() => {
     ],
     assistant_messages: [message(1, "user", "Pierwsze"), message(2, "assistant", "Odpowiedź 1"), message(3, "user", "Drugie"), message(4, "assistant", "Odpowiedź 2"), message(50, "user", "Cudze", { conversation_id: FOREIGN, user_id: OTHER })],
     assistant_requests: [],
+    assistant_changes: [],
   };
   const userDb = memorySupabase(tables, { before: (q) => before?.(q), defaults: (t) => (t === "assistant_messages" ? { seq: seq++, details: {}, sources: [], rating: null, created_at: new Date().toISOString() } : {}) });
   mocks.session.mockImplementation(async () => ({ auth: { getUser: async () => ({ data: { user } }) }, from: userDb.from }));
@@ -425,14 +426,14 @@ describe("failures", () => {
     const gate = new Promise<void>((resolve) => (go = resolve));
     mocks.streamAnswer.mockImplementation(async function* () {
       await gate;
-      yield { type: "text", text: "Gotowe." };
+      yield { type: "text", text: "Masz czas." };
       yield FINISH;
     });
     const response = await call(ASK);
     await response.body!.cancel();
     go();
     await Promise.all(work);
-    expect(shape().at(-1)).toEqual(["assistant", "done", "Gotowe."]);
+    expect(shape().at(-1)).toEqual(["assistant", "done", "Masz czas."]);
     expect(request().status).toBe("done");
   });
 

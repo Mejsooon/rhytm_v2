@@ -1,19 +1,26 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { addDays } from "@/features/calendar/view-range";
+import { localClock } from "@/features/travel/model";
 import { loadTripProfile } from "@/features/travel/load-travel";
 import type { Database, Json } from "@/types/database";
 import { hasConsent, loadAccess } from "./access";
 import { createAnswerParser } from "./answer-parser";
+import { changeTexts, composeAnswer, honestText, readRequest } from "./answer-text";
+import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } from "./changes/change-store";
+import { decide, type Decision } from "./changes/decide";
+import { runDecision, type Outcome } from "./changes/execute";
+import { loadTargets, type TargetList } from "./changes/targets";
 import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
 import { loadContext, SourceError } from "./context/load-context";
-import { historyForModel, MAX_HISTORY_MESSAGES } from "./history";
-import { buildMessages, MAX_OUTPUT_TOKENS } from "./instructions";
+import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
+import { buildMessages, changesFor, isOff, MAX_OUTPUT_TOKENS } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
 import { streamAnswer, type ModelUsage } from "./model";
 import { finishRequest, refundRequest } from "./requests";
-import { SOURCES, type SourceKey } from "./sources";
+import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
+import { SOURCES, type ChangeModule, type SourceKey } from "./sources";
 import { touch, type StoredQuestion } from "./store-question";
 
 type Db = SupabaseClient<Database>;
@@ -23,7 +30,8 @@ export type AnswerEvent =
   | { t: "start"; conversationId: string; title: string; userMessageId: string; messageId: string; used: number; max: number }
   | { t: "cite"; id: string; source: string; text: string }
   | { t: "delta"; text: string }
-  | { t: "done"; message: Message }
+  // change: the card under the answer as it is now
+  | { t: "done"; message: Message; change?: ChangeView }
   // refunded: false = the question counts towards the limit
   | { t: "error"; code: "provider" | "source" | "stopped"; refunded: boolean };
 
@@ -34,6 +42,8 @@ type Input = StoredQuestion & {
   deep: boolean;
   // Sources the user lets the assistant read now
   allowed: SourceKey[];
+  // What it may change now
+  changeModules: ChangeModule[];
   // Must not throw, also after the browser has left
   send: (event: AnswerEvent) => void;
 };
@@ -47,7 +57,7 @@ const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
 async function loadHistory({ supabase, userId, conversation, question }: Input) {
   const { data, error } = await supabase
     .from("assistant_messages")
-    .select("role, status, text, sources")
+    .select("id, role, status, text, sources")
     .eq("conversation_id", conversation.id)
     .eq("user_id", userId)
     .lt("seq", question.seq)
@@ -85,27 +95,53 @@ const errorInfo = (error: unknown) => {
   return { name, statusCode, source: error instanceof SourceError ? error.source : undefined };
 };
 
+const CARD_ERROR = "Nie udało się przygotować tej zmiany. Nic się nie zmieniło. Spróbuj ponownie.";
+const SETTINGS = { href: ASSISTANT_SETTINGS_HREF, label: "Otwórz Ustawienia" };
+
+// The sentence that was right before the change is wrong when nothing came of it. A failed save is only logged: the
+// card, or its absence, still tells the truth.
+async function correctAnswer({ supabase, userId }: Input, message: Message, text: string, details: AnswerDetails): Promise<Message> {
+  const { data, error } = await supabase.from("assistant_messages").update({ text, details }).eq("id", message.id).eq("user_id", userId).select(MESSAGE_COLUMNS).maybeSingle();
+  if (error) console.error("Assistant: answer not corrected", error.code);
+  return data ? toMessage(data) : { ...message, text, details };
+}
+
 // Writes the pending answer and finishes the reservation on every path. It does not know whether the browser still
 // listens.
 export async function writeAnswer(input: Input): Promise<void> {
-  const { supabase, userId, conversation, question, requestId, deep, allowed, send } = input;
+  const { supabase, userId, conversation, question, requestId, messageId, deep, allowed, send } = input;
   const startedAt = Date.now();
   let usage: ModelUsage | null = null;
   let hasOutput = false;
   let code: "provider" | "source" = "source";
   let failure: string | null = null;
   let message: Message | null = null;
+  // Set together, for what happens after the answer is saved
+  let change: { id: string; decision: Decision; details: AnswerDetails; list: TargetList; sources: SourceKey[] } | null = null;
 
   try {
     const now = new Date(startedAt);
     const sources = [...new Set(conversation.sources)].filter((s) => allowed.includes(s));
-    const [rows, { header, contexts, links }, profile] = await Promise.all([
+    const canChange = !deep && input.changeModules.some((m) => sources.includes(m));
+    const [stored, changes, { header, contexts, links }, profile, list, lastCard] = await Promise.all([
       loadHistory(input),
+      loadConversationChanges(supabase, userId, conversation.id),
       loadContext(supabase, userId, sources, { deep, now }),
-      deep ? loadTripProfile(supabase, userId, now) : null,
+      loadTripProfile(supabase, userId, now),
+      canChange ? loadTargets(supabase, userId, { sources, changeModules: input.changeModules, now }) : null,
+      canChange ? loadLastCardKeys(supabase, userId, conversation.id, messageId) : [],
     ]);
+    const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today));
     const history = historyForModel(rows, allowed);
-    const { instructions, messages } = buildMessages({ header, contexts, links, history, question: question.text, deep });
+    const { instructions, messages } = buildMessages({
+      header,
+      contexts,
+      links,
+      history,
+      question: question.text,
+      deep,
+      changes: changesFor({ sources, changeModules: input.changeModules, deep, lines: list && list.lines }),
+    });
 
     // An answer can repeat what earlier answers said, so switching off their sources must drop it too
     const sentRows = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
@@ -120,7 +156,10 @@ export async function writeAnswer(input: Input): Promise<void> {
       ...contexts.flatMap((c) => c.facts.map((f) => [f.id, { source: SOURCES[c.source].short as string, text: f.text }] as const)),
       ...links.map((f) => [f.id, { source: "Zestawienie", text: f.text }] as const),
     ]);
+    const request = readRequest(question.text, lastCard.length > 0);
     let sent = "";
+    // All that the parser gave; only finished sentences that claim no change go to the screen
+    let read = "";
     const show = (text: string) => {
       if (!text) return;
       for (const [, id] of text.matchAll(MARKERS)) {
@@ -132,30 +171,41 @@ export async function writeAnswer(input: Input): Promise<void> {
       sent += text;
     };
     let reason = "none";
-    for await (const part of streamAnswer({ instructions, messages, deep })) {
+    let operations: unknown[] | null = null;
+    for await (const part of streamAnswer({ instructions, messages, deep, canChange })) {
       if (part.type === "text") {
         hasOutput = true;
-        show(parser.push(part.text));
-      } else {
+        read += parser.push(part.text);
+        if (!request.isHeld) show(honestText(read, request.isRequest, false).slice(sent.length));
+      } else if (part.type === "change") operations = part.operations;
+      else {
         usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
         reason = part.reason;
         hasOutput ||= reason !== "error";
       }
     }
 
-    const { text, citations, suggestions } = parser.end();
-    if (reason !== "stop") failure = `finish ${reason}`;
+    const { text: own, citations, suggestions } = parser.end();
+    const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources, changeModules: access.changeModules });
+    const text = composeAnswer(own, decision, request);
+    if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {
-      show(text.slice(sent.length));
+      // With a card nothing more is shown before its result is known
+      if (!decision) show(text.slice(sent.length));
       const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
       const details: AnswerDetails = {
-        citations,
+        citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
         counts: contexts.map((c) => [c.source, c.count]),
-        suggestions,
-        unverified: unverifiedNumbers(text, [...contexts.flatMap((c) => c.facts), ...links], [header, question.text, ...userTexts]),
+        suggestions: decision ? [] : suggestions,
+        unverified: unverifiedNumbers(text, [...contexts.flatMap((c) => c.facts), ...links], [header, question.text, ...userTexts, ...changeTexts(list?.lines ?? [], decision)]),
       };
-      if (profile) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
+      if (deep) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
+      if (decision && decision.outcome !== "refusal") {
+        change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources };
+        details.change = { id: change.id, card: decision.card };
+      } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
+      else if (!decision && !list && !deep && request.hasAsked && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: used, details });
     }
   } catch (error) {
@@ -179,6 +229,20 @@ export async function writeAnswer(input: Input): Promise<void> {
       console.error("Assistant: failed answer not marked");
     }
   }
+  let view: ChangeView | undefined;
+  // Only now: a stopped or deleted answer changes nothing
+  if (message && change) {
+    const { id, decision, details, list, sources } = change;
+    let outcome: Outcome | null = null;
+    try {
+      outcome = await runDecision(supabase, userId, decision, { id, conversationId: conversation.id, messageId, busy: list.busy, sources });
+    } catch {
+      console.error("Assistant: card not stored");
+    }
+    if (outcome) view = toView(outcome.row);
+    if (!outcome) message = await correctAnswer(input, message, CARD_ERROR, details);
+    else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
+  }
   if (message) await touch(supabase, userId, conversation.id);
   // Before the last event: the user may ask again at once
   let refunded = false;
@@ -189,5 +253,5 @@ export async function writeAnswer(input: Input): Promise<void> {
     ({ refunded } = await refundRequest(requestId, userId, deep ? "deep" : "question", spent));
   } else await finishRequest(requestId, userId, "done", usage);
   console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...usage, ms: Date.now() - startedAt });
-  send(message ? { t: "done", message } : { t: "error", code: stopped ? "stopped" : code, refunded });
+  send(message ? { t: "done", message, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded });
 }

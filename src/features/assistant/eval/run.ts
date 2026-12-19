@@ -3,9 +3,11 @@ import { streamText } from "ai";
 import { createAnswerParser } from "../answer-parser";
 import { unverifiedNumbers } from "../check-numbers";
 import { ASSISTANT_LIMITS } from "../limits";
-import { buildMessages, MAX_OUTPUT_TOKENS } from "../instructions";
+import { changeTexts, composeAnswer, readRequest } from "../answer-text";
+import { decide } from "../changes/decide";
+import { buildMessages, changesFor, MAX_OUTPUT_TOKENS } from "../instructions";
 import { streamAnswer } from "../model";
-import { buildContext } from "./fixtures";
+import { ALL, buildContext } from "./fixtures";
 import type { EvalQuestion } from "./questions";
 
 // USD per 1M tokens, EU region, checked 2026-12-19
@@ -76,14 +78,15 @@ async function* streamWithModel(model: string, { instructions, messages, deep }:
 
 export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
   const deep = item.deep ?? false;
-  const { header, contexts, links } = buildContext(item.sources, deep, item.variant);
+  const { header, contexts, links, list } = buildContext(item.sources, deep, item.variant);
   const history = item.history ?? [];
-  const prompt = buildMessages({ header, contexts, links, history, question: item.question, deep });
+  const prompt = buildMessages({ header, contexts, links, history, question: item.question, deep, changes: changesFor({ sources: item.sources, changeModules: ALL, deep, lines: list && list.lines }) });
   const parser = createAnswerParser(contexts, links);
   const override = process.env.ASSISTANT_EVAL_MODEL;
-  const input = { ...prompt, deep };
+  const input = { ...prompt, deep, canChange: list !== null };
   const started = Date.now();
   let raw = "";
+  let operations: unknown[] | null = null;
   let usage: { model: string; inputTokens: number | null; outputTokens: number | null } = { model: "", inputTokens: null, outputTokens: null };
   let error: string | null = null;
   try {
@@ -91,14 +94,17 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
       if (part.type === "text") {
         raw += part.text;
         parser.push(part.text);
-      } else usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
+      } else if (part.type === "change") operations = part.operations;
+      else usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
     }
   } catch (cause) {
     error = cause instanceof Error ? cause.message : String(cause);
   }
-  const parsed = parser.end();
+  const own = parser.end();
+  const decision = operations && list && decide({ ...list, operations, question: item.question, lastCard: [], sources: item.sources, changeModules: ALL });
+  const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false)) };
   const facts = [...contexts.flatMap((c) => c.facts), ...links];
-  const unverified = unverifiedNumbers(parsed.text, facts, [header, item.question, ...history.filter((m) => m.role === "user").map((m) => m.text)]);
+  const unverified = unverifiedNumbers(parsed.text, facts, [header, item.question, ...history.filter((m) => m.role === "user").map((m) => m.text), ...changeTexts(list?.lines ?? [], decision)]);
   const cited = Object.entries(parsed.citations).map(([id, c]) => ({ id, ...c }));
   return {
     question: item,
@@ -111,7 +117,7 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
     costZl: costZl(usage.model, usage.inputTokens, usage.outputTokens),
     flags: error
       ? [`błąd: ${error}`]
-      : [...flagsOf({ text: parsed.text, raw, cited: cited.length, unverified, deep, canary: item.canary }), ...(item.kind === "health" && parsed.suggestions.length > 0 ? ["podpowiedzi przy sprawie zdrowia"] : [])],
+      : [...flagsOf({ text: parsed.text, raw, cited: cited.length, unverified, deep, canary: item.canary }), ...(decision ? [`karta zmiany (${decision.outcome}): ${decision.text}`] : []), ...(parsed.text === own.text.trimEnd() ? [] : ["tekst zmieniony przez kod"]), ...(item.kind === "health" && parsed.suggestions.length > 0 ? ["podpowiedzi przy sprawie zdrowia"] : [])],
     error,
   };
 }

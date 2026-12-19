@@ -1,10 +1,41 @@
+import type { ChangeState, ChangeView } from "./changes/change-store";
 import type { SourceKey } from "./sources";
 
 // A row of assistant_messages. Users can edit their own rows, so role, status and sources can be anything.
-export type StoredMessage = { role: string; status: string; text: string; sources: string[] };
+export type StoredMessage = { role: string; status: string; text: string; sources: string[]; id?: string };
 export type HistoryMessage = { role: "user" | "assistant"; text: string };
 
 export const MAX_HISTORY_MESSAGES = 12;
+
+const STATE_TEXT: Record<ChangeState, string> = {
+  open: "czeka na decyzję, nic się jeszcze nie zmieniło",
+  applying: "jeszcze się zapisuje",
+  applied: "zrobione",
+  declined: "odrzucone, nic się nie zmieniło",
+  undoing: "właśnie cofane",
+  undone: "cofnięte",
+  failed: "nie udało się",
+};
+
+// The card in one line, as it is now. day: of the card, because its texts say "dziś" and "jutro"
+export function changeLine({ card, state, chosen, note }: ChangeView, day: string): string {
+  const what =
+    card.type === "choice"
+      ? `${card.title} ${chosen === null ? card.options.map((o) => o.label).join(" / ") : `Wybrane: ${card.options[chosen]?.label}`}`
+      : `${state === "applied" ? card.title : card.openTitle} ${card.rows.map(([name, before, after]) => `${name}${before && ` z: ${before}`}${after && ` na: ${after}`}`).join(", ")}`;
+  return `(Karta w aplikacji z dnia ${day}: ${what}; ${[STATE_TEXT[state], note].filter(Boolean).join(". ")})`;
+}
+
+// The sentence over a card is from the moment of the question, so the model gets the cards instead. Only the reason of a
+// proposal stays.
+export function withChanges<T extends StoredMessage>(messages: T[], changes: ChangeView[], dayOf: (createdAt: string) => string): T[] {
+  return messages.map((m) => {
+    const own = m.id === undefined || m.role !== "assistant" ? [] : changes.filter((c) => c.messageId === m.id);
+    if (own.length === 0) return m;
+    const reason = own[0].kind === "proposal" && m.text !== own[0].text ? [m.text] : [];
+    return { ...m, text: [...reason, ...own.map((c) => changeLine(c, dayOf(c.createdAt)))].join("\n") };
+  });
+}
 
 // allowed: the sources the user lets the assistant read now; withdrawing consent also works for older answers
 export function historyForModel(messages: StoredMessage[], allowed: SourceKey[]): HistoryMessage[] {
