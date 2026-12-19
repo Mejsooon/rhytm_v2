@@ -7,6 +7,11 @@ import { connection } from "next/server";
 import { todayIso } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { ModuleHeader } from "@/components/shell/module-header";
+import { hasConsent } from "@/features/assistant/access";
+import { loadEnabledAccess } from "@/features/assistant/load-chat";
+import { loadHistorySummary, loadUsage as loadAssistantUsage } from "@/features/assistant/load-conversations";
+import { offeredModules } from "@/features/assistant/sources";
+import { AssistantTab } from "@/features/settings/assistant-tab";
 import { AppearanceCard } from "@/features/settings/appearance-card";
 import { AccountCard } from "@/features/settings/account-card";
 import { loadCalendarSettings } from "@/features/calendar/settings";
@@ -327,10 +332,43 @@ const accountPlan = cache(async () => {
   return user ? await loadPlan(supabase, user.id) : undefined;
 });
 
+const assistantEnabled = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user ? await loadAssistantEnabled(supabase, user.id) : false;
+});
+
 // Read separately, so navigation does not wait for the profile
 async function TabsWithPlan({ active }: { active: SettingsTabSlug }) {
   await connection();
-  return <SettingsTabs active={active} plan={await accountPlan()} />;
+  const [plan, assistant] = await Promise.all([accountPlan(), assistantEnabled()]);
+  return <SettingsTabs active={active} plan={plan} assistant={assistant} />;
+}
+
+async function Assistant() {
+  await connection();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const access = await loadEnabledAccess(supabase, user.id);
+  if (!access) notFound();
+  const [usage, history] = await Promise.all([loadAssistantUsage(supabase), loadHistorySummary(supabase, user.id)]);
+  const offered = offeredModules(access.accountModules);
+  return (
+    <AssistantTab
+      plan={access.plan}
+      usage={usage}
+      offered={offered}
+      // An older version of the consent counts as none: the assistant reads nothing then
+      allowed={hasConsent(access) ? offered.filter((key) => access.readModules.includes(key)) : null}
+      history={history}
+    />
+  );
 }
 
 async function PlanAndBilling() {
@@ -341,7 +379,7 @@ async function PlanAndBilling() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [plan, usage, assistant] = await Promise.all([accountPlan(), loadUsage(supabase, user.id), loadAssistantEnabled(supabase, user.id)]);
+  const [plan, usage, assistant] = await Promise.all([accountPlan(), loadUsage(supabase, user.id), assistantEnabled()]);
   return <PlanView plan={plan ?? "free"} usage={usage} assistant={assistant} />;
 }
 
@@ -396,7 +434,7 @@ export default async function SettingsTabPage({
   const tab = SETTINGS_TABS.find((t) => t.slug === slug);
   if (!tab) notFound();
 
-  const tabContent = { ogolne: General, plan: PlanAndBilling, kalendarz: Calendar, sejf: Vault, powiadomienia: Notifications };
+  const tabContent = { ogolne: General, plan: PlanAndBilling, kalendarz: Calendar, sejf: Vault, powiadomienia: Notifications, asystent: Assistant };
   return (
     <AutosaveProvider>
       <ModuleHeader title={tab.label} webParent="Ustawienia" webBefore={<AutosaveBadge />} />

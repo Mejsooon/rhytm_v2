@@ -15,14 +15,20 @@ export async function hasAssistant(supabase: Db, userId: string): Promise<boolea
   return !error && data?.assistant_enabled === true;
 }
 
-// Everything around the open conversation. null = the account does not have the assistant. Throws on a read error.
-export async function loadChat(supabase: Db, userId: string): Promise<ChatData | null> {
+// null = the account does not have the assistant. Throws on a read error.
+export async function loadEnabledAccess(supabase: Db, userId: string): Promise<Access | null> {
   const access = await loadAccess(supabase, userId).catch((error: Error) => {
     // A database from before the migration has no column assistant_enabled
     if (error.message.endsWith("42703")) return null;
     throw error;
   });
-  if (!access?.enabled) return null;
+  return access?.enabled ? access : null;
+}
+
+// Everything around the open conversation. null = the account does not have the assistant. Throws on a read error.
+export async function loadChat(supabase: Db, userId: string): Promise<ChatData | null> {
+  const access = await loadEnabledAccess(supabase, userId);
+  if (!access) return null;
   const [conversations, usage, { timezone, today, weekStart, clock }] = await Promise.all([loadConversations(supabase, userId), loadUsage(supabase), loadTripProfile(supabase, userId)]);
   return { access, conversations, usage, clock: { timezone, today, weekStart, clock } };
 }

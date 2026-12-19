@@ -3,9 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { saveConsent, openConversation, toast } = vi.hoisted(() => ({ saveConsent: vi.fn(), openConversation: vi.fn(), toast: { error: vi.fn() } }));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("./actions", () => ({ saveConsent, openConversation, stopAnswer: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useRouter: () => ({ refresh }) }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import type { Access } from "./access";
@@ -13,7 +14,7 @@ import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { ChatData } from "./load-chat";
 import type { ConversationSummary } from "./load-conversations";
 
-const access: Access = { enabled: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [] };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [] };
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-17T15:24:00Z", preview: "Tekst", isNew: false, ...rest });
 const data = (rest: Partial<ChatData> = {}): ChatData => ({
   access,
@@ -51,7 +52,7 @@ describe("first run", () => {
     await user.click(screen.getByRole("switch", { name: /Nawyki/ }));
     expect(screen.getByText("Co może czytać · 2 z 5")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"]);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null);
 
     // The action refreshes the layout; the new conversation starts with the first two allowed sources
     rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
@@ -67,7 +68,7 @@ describe("first run", () => {
     for (const s of screen.getAllByRole("switch")) expect(s).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([]);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null);
   });
 
   it("declining leads to the today screen and saves nothing", async () => {
@@ -86,6 +87,8 @@ describe("first run", () => {
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
     expect(screen.getAllByRole("switch")[0]).toBeChecked();
+    // Another window could have given the consent
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("an older consent has to be given again, and old conversations stay readable", () => {

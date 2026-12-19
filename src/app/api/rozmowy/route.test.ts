@@ -310,6 +310,16 @@ describe("sources", () => {
     expect([read(), stored()]).toEqual([["money"], ["money"]]);
   });
 
+  it("a change of the sources made during the request is not undone", async () => {
+    rpc.mockImplementationOnce(async () => {
+      tables.assistant_conversations[0].sources = [];
+      tables.assistant_requests.push({ id: id(950), user_id: ME, kind: "question", status: "reserved", created_at: new Date().toISOString() });
+      return { data: { ok: true, id: id(950), used: 3, max: 30 }, error: null };
+    });
+    await answered({ ...ASK, sources: ["calendar", "sleep"] });
+    expect([read(), stored()]).toEqual([["calendar", "sleep"], []]);
+  });
+
   it("the request counts also when its sources cannot be remembered", async () => {
     before = ({ table, op, values }) => (table === "assistant_conversations" && op === "update" && "sources" in (values as Row) ? "57014" : undefined);
     expect((await answered({ ...ASK, sources: [] })).at(-1)).toMatchObject({ t: "done" });
@@ -370,6 +380,37 @@ describe("failures", () => {
     model(["[K1]\n>> Co jutro?"]);
     expect((await answered(ASK)).at(-1)).toEqual(failed("provider"));
     expect(request().status).toBe("refunded");
+  });
+
+  it.each([
+    ["the consent was withdrawn", () => Object.assign(tables.assistant_settings[0], { consented_at: null, read_modules: [] })],
+    ["its source was switched off", () => void (tables.assistant_settings[0].read_modules = ["habits"])],
+    ["access cannot be read", () => void (before = ({ table }) => (table === "assistant_settings" ? "57014" : undefined))],
+  ])("nothing reaches the model when %s while the data was being read", async (_, change) => {
+    const load = mocks.loadContext.getMockImplementation()!;
+    mocks.loadContext.mockImplementation(async (...args: unknown[]) => {
+      const context = await load(...args);
+      change();
+      return context;
+    });
+    expect((await answered(ASK)).at(-1)).toEqual(failed("source"));
+    expect(mocks.streamAnswer).not.toHaveBeenCalled();
+    expect(request()).toMatchObject({ status: "refunded", output_tokens: null });
+  });
+
+  it("a source known only from an earlier answer counts too, and another module does not", async () => {
+    tables.assistant_messages[1].sources = ["money"];
+    const load = mocks.loadContext.getMockImplementation()!;
+    let left = ["calendar", "money"];
+    mocks.loadContext.mockImplementation(async (...args: unknown[]) => {
+      const context = await load(...args);
+      tables.assistant_settings[0].read_modules = left;
+      return context;
+    });
+    expect((await answered(ASK)).at(-1)).toMatchObject({ t: "done" });
+    left = ["calendar"];
+    tables.assistant_settings[0].read_modules = ["calendar", "money"];
+    expect((await answered(ASK)).at(-1)).toEqual(failed("source"));
   });
 
   it("a source that cannot be read never reaches the model", async () => {

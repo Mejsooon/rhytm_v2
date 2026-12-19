@@ -4,6 +4,7 @@ import { z } from "zod";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { idSchema } from "@/features/calendar/schemas";
 import { readAllPages } from "@/features/learn/load-learn";
+import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { ABANDONED_AFTER_MS } from "./limits";
 import type { SourceKey } from "./sources";
@@ -110,6 +111,18 @@ export async function loadConversation(supabase: Db, userId: string, id: string)
   const { title, sources } = conversation.data;
   const now = Date.now();
   return { id, title, sources: sources as SourceKey[], messages: messages.map((m) => toMessage(m, now)) };
+}
+
+export type HistorySummary = { count: number; oldest: IsoDate | null };
+
+// How many conversations there are and the day of the first one. Throws on a read error.
+export async function loadHistorySummary(supabase: Db, userId: string): Promise<HistorySummary> {
+  const [{ data, count, error }, profile] = await Promise.all([
+    supabase.from("assistant_conversations").select("created_at", { count: "exact" }).eq("user_id", userId).order("created_at", { ascending: true }).limit(1),
+    supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (error) throw new Error(error.message);
+  return { count: count ?? 0, oldest: data[0] ? todayIso(safeTimezone(profile.data?.timezone), new Date(data[0].created_at)) : null };
 }
 
 const usageSchema = z.object({ question: z.number(), deep: z.number(), plan: z.number() });

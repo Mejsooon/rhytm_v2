@@ -55,7 +55,11 @@ export function memorySupabase(tables: Record<string, Row[]>, { before, defaults
       insert: write("insert"),
       update: write("update"),
       delete: write("delete"),
-      eq: filter((a, b) => a === b),
+      // A list is compared as PostgREST does it: with the text {a,b}
+      eq: filter((a, b) => (Array.isArray(a) ? `{${a.join(",")}}` : a) === b),
+      is: filter((a, b) => (a ?? null) === b),
+      // Only filter(column, "eq", value)
+      filter: (column: string, _operator: "eq", value: string) => query.eq(column, value as never),
       in: filter((a, b: unknown[]) => b.includes(a)),
       lt: filter((a, b) => compare(a, b) < 0),
       gt: filter((a, b) => compare(a, b) > 0),

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowUp, AtSign, Check, Layers, Lock, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -16,7 +16,8 @@ import type { ChatClock } from "./conversation-groups";
 import { MAX_QUESTION_CHARS } from "./instructions";
 import { ASSISTANT_LIMITS } from "./limits";
 import type { Access } from "./access";
-import { MODULES, SOURCES, sourceLabel, type SourceKey } from "./sources";
+import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
+import { offeredModules, SOURCES, sourceLabel, type SourceKey } from "./sources";
 import type { AssistantChat } from "./use-assistant-chat";
 
 const FIRST_QUESTIONS: [text: string, source: SourceKey][] = [
@@ -30,7 +31,7 @@ const TOOL =
   "inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-[13px] font-medium text-[#52525b] outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 aria-expanded:bg-black/5 aria-expanded:text-foreground";
 const PANEL = "rounded-[10px] border border-border bg-white shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] motion-reduce:animate-none";
 
-const Dot = ({ source }: { source: SourceKey }) => <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[source].color }} />;
+const Dot = ({ source }: { source: SourceKey }) => <i aria-hidden="true" className="block size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[source].color }} />;
 
 function Usage({ chat, plan, deep }: { chat: AssistantChat; plan: Access["plan"]; deep: boolean }) {
   const { usage } = chat;
@@ -164,11 +165,9 @@ export function ChatComposer({
     chat.send();
     focusField();
   }
-  // Every source that the account can have; those without a consent are shown, but cannot be chosen
-  const listed = (Object.keys(SOURCES) as SourceKey[]).filter((key) => {
-    const { account } = MODULES[SOURCES[key].module];
-    return account === null || access.accountModules.includes(account);
-  });
+  // Every source that the account can have; those without a consent lead to the settings
+  const offered = offeredModules(access.accountModules);
+  const listed = (Object.keys(SOURCES) as SourceKey[]).filter((key) => offered.includes(SOURCES[key].module));
 
   return (
     <TooltipProvider>
@@ -300,20 +299,33 @@ export function ChatComposer({
                 >
                   <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">Dołóż dane do rozmowy</DropdownMenuLabel>
                   {listed.map((key) => {
-                    const allowed = access.sources.includes(key);
-                    const on = allowed && chosen.includes(key);
+                    if (!access.sources.includes(key)) {
+                      return (
+                        <DropdownMenuItem key={key} asChild className="min-h-9 gap-2.5 rounded-md px-2 py-1 text-muted-foreground no-underline">
+                          <Link href={ASSISTANT_SETTINGS_HREF}>
+                            <span className="opacity-50">
+                              <Dot source={key} />
+                            </span>
+                            <span className="flex flex-1 flex-col text-[13.5px] leading-5">
+                              {sourceLabel(key, clock.today, deep)}
+                              <small className="text-xs leading-4">Włącz w Ustawieniach</small>
+                            </span>
+                          </Link>
+                        </DropdownMenuItem>
+                      );
+                    }
+                    const on = chosen.includes(key);
                     return (
                       <DropdownMenuCheckboxItem
                         key={key}
                         checked={on}
-                        disabled={!allowed}
                         onCheckedChange={() => toggle(key)}
                         className="min-h-9 gap-2.5 rounded-md px-2 py-1 [&>span:first-child]:hidden"
                       >
                         <Dot source={key} />
                         <span className="flex flex-1 flex-col text-[13.5px] leading-5">
                           {sourceLabel(key, clock.today, deep)}
-                          <small className="text-xs leading-4 text-muted-foreground">{allowed ? SOURCES[key].description : "Włącz w Ustawieniach"}</small>
+                          <small className="text-xs leading-4 text-muted-foreground">{SOURCES[key].description}</small>
                         </span>
                         <Check size={15} aria-hidden="true" className={cn("text-brand", !on && "invisible")} />
                       </DropdownMenuCheckboxItem>

@@ -111,7 +111,8 @@ async function ask(request: Request): Promise<Response> {
   }
 
   const asked = body.sources && [...new Set(body.sources)].filter((s) => access.sources.includes(s));
-  const rememberSources = conversation && asked && asked.join() !== conversation.sources.join();
+  const storedSources = conversation?.sources.join() ?? "";
+  const rememberSources = conversation && asked && asked.join() !== storedSources;
   if (conversation && asked) conversation.sources = asked;
 
   let stored: StoredQuestion | null = null;
@@ -129,7 +130,13 @@ async function ask(request: Request): Promise<Response> {
   }
   if (!stored) return refuse(404, "missing");
   if (rememberSources) {
-    const { error } = await supabase.from("assistant_conversations").update({ sources: asked }).eq("id", stored.conversation.id).eq("user_id", user.id);
+    // Only over the ones read above: a change made since then is newer
+    const { error } = await supabase
+      .from("assistant_conversations")
+      .update({ sources: asked })
+      .eq("id", stored.conversation.id)
+      .eq("user_id", user.id)
+      .filter("sources", "eq", `{${storedSources}}`);
     if (error) console.error("Assistant: sources not remembered", error.code);
   }
 

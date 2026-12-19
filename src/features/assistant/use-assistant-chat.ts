@@ -182,9 +182,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     if (!state.conversations[id] && !state.entries.some((e) => e.id === id)) return set({ failedLoads: { ...state.failedLoads, [id]: true } });
     set({ entries: state.entries.filter((e) => e.id !== id), conversations: without(state.conversations, id) });
     toast.error(MISSING);
-    if (state.openId !== id) return;
     const { text } = draftOf(id);
-    set({ openId: null, drafts: { ...without(state.drafts, id), ...(text && { [NEW]: { ...NO_DRAFT, text } }) } });
+    const isOpen = state.openId === id;
+    const moves = text && (isOpen || !draftOf(NEW).text);
+    set({ drafts: { ...without(state.drafts, id), ...(moves && { [NEW]: { ...NO_DRAFT, text } }) }, ...(isOpen && { openId: null }) });
+    if (!isOpen) return;
     if (visible) window.history.replaceState(null, "", HOME);
   }
 
@@ -434,9 +436,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       if (key !== NEW && (code === "stale" || code === "missing")) {
         takeBack(null);
         if (current.stopped) return;
+        const shown = state.conversations[key];
         await loadAgain(key);
         // Without it the load has already told that the conversation is gone
-        if (state.conversations[key]) toast.error(REFUSED.stale);
+        if (state.conversations[key]) toast.error(state.conversations[key] === shown ? OFFLINE : REFUSED.stale);
         return;
       }
       takeBack(deep && code === "limit" ? DEEP_LIMIT : (REFUSED[code ?? "server"] ?? REFUSED.server), code !== "limit" && code !== "deep");

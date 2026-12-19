@@ -61,7 +61,7 @@ Makiety pokazują właśnie A: źródła siedzą w polu wiadomości, a bez nich 
 - **Strony:** w Ustawieniach nieaktywne, z „wkrótce”. Nie ma ich na liście „@” w makiecie i nie wiadomo, którą stronę wysłać.
 - **Jedna zgoda na moduł**, ta sama lista na starcie i w Ustawieniach: Kalendarz i Dziś, Projekty, Sport, Nawyki i sen, Pieniądze, Nauka, Podróże, Odżywianie. Makieta startu pokazuje pięć, ale bez pozostałych użytkownik nie wiedziałby, że może je włączyć. Moduł spoza konta nie pojawia się na listach. „Nawyki i sen” mówi wprost o notatkach snu i o danych o zdrowiu.
 - **Wyłączenie modułu działa też wstecz:** odpowiedzi, które z niego korzystały, zostają na ekranie, ale nie idą już do modelu z historią rozmowy. Słowa samego użytkownika zostają.
-- Każde zapytanie: bez przechowywania po stronie dostawcy i z modelem uruchomionym w Unii Europejskiej (o 10% drożej). W Unii modele Claude działają przez AI Gateway u Amazona i Google, nie u samego Anthropic, więc tekst zgody brzmi: „trafiają do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej”. Z datą zgody zapisujemy wersję tego tekstu, a zmiana firmy pokazuje zgodę ponownie. Gdy nie da się tego spełnić, zapytanie ma się nie udać, a nie pójść gdzie indziej.
+- Każde zapytanie: bez przechowywania po stronie dostawcy i z modelem uruchomionym w Unii Europejskiej (o 10% drożej). W Unii modele Claude działają przez AI Gateway u Amazona i Google, nie u samego Anthropic, więc tekst zgody brzmi: „trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej”. Z datą zgody zapisujemy wersję tego tekstu, a zmiana firmy pokazuje zgodę ponownie. Gdy nie da się tego spełnić, zapytanie ma się nie udać, a nie pójść gdzie indziej.
 
 ## Bezpieczeństwo
 

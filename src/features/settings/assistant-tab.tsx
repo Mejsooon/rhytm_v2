@@ -1,0 +1,339 @@
+"use client";
+
+// The assistant settings tab: who answers, the limit, what it may read and the history.
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Lock } from "lucide-react";
+import { toast } from "sonner";
+
+import { ConfirmDialog } from "@/components/controls";
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
+import { deleteAllConversations, saveConsent, withdrawConsent } from "@/features/assistant/actions";
+import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
+import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
+import { DATA_DESTINATION, MODULES, type ReadModule } from "@/features/assistant/sources";
+import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
+import { plPlural } from "@/features/sport/model";
+import { shortDay } from "@/features/sport/week-model";
+import { cn } from "@/lib/utils";
+import { useAutosave, useTrackSave } from "./autosave";
+import { BTN_DNG, BTN_S, Foot, Pill, Row, RowError, RowIcon, Section, Toggle } from "./section";
+
+const { free, pro, ultra } = ASSISTANT_LIMITS;
+const LINE = "border-t border-black/[.07]";
+const TH = "kk px-6 py-2 text-left font-medium";
+const TD = "px-6 py-2.5 align-top text-[13px] leading-5 text-[#3f3f46]";
+
+const LATER = [
+  { name: "ChatGPT", short: "GP", color: "#10694f", background: "#e7f3ee", description: "Plus albo Pro. Pytania liczą się w Twoim planie ChatGPT." },
+  { name: "Claude", short: "CL", color: "#8a4b22", background: "#f6ece4", description: "Konto Claude Platform, płatne za zużycie. Plan Pro albo Max z claude.ai nie działa w innych aplikacjach." },
+  { name: "Gemini", short: "GE", color: "#2643a8", background: "#e8eefc", description: "Klucz API z Google AI Studio, z darmowym progiem Google." },
+];
+
+const PLANS: { plan: Plan; price: string; includes: string }[] = [
+  { plan: "free", price: "0 zł", includes: `${free.question} pytań i ${free.plan} ułożony plan (wkrótce) w miesiącu` },
+  { plan: "pro", price: `${PRICE.pro.month} / mies.`, includes: `${pro.question} pytań i ${pro.plan} ułożonych planów (wkrótce) w miesiącu` },
+  { plan: "ultra", price: `${PRICE.ultra.month} / mies.`, includes: `${ultra.question} pytań, ${ultra.plan} ułożonych planów (wkrótce) i ${ultra.deep} głębokich analiz w miesiącu` },
+];
+
+// Only looks like a choice: there is one provider so far
+const ProviderDot = ({ on }: { on: boolean }) => (
+  <span aria-hidden="true" className={cn("grid size-[18px] flex-none place-items-center rounded-full border bg-white", on ? "border-brand" : "border-[#8a8a86] opacity-40")}>
+    {on && <i className="size-2 rounded-full bg-brand" />}
+  </span>
+);
+
+function Providers() {
+  return (
+    <Section
+      testId="provider-card"
+      nr="02"
+      title="Dostawca"
+      description="Kto odpowiada na pytania. Instrukcje rhytm i wycinek danych dokładamy zawsze my, więc asystent zachowuje się tak samo u każdego dostawcy."
+      meta="używasz: Model rhytm"
+    >
+      <Row
+        icon={
+          <>
+            <ProviderDot on />
+            <RowIcon color="#fff" background="#18181b">
+              RH
+            </RowIcon>
+          </>
+        }
+        title={
+          <span className="flex items-center gap-2">
+            Model rhytm
+            <Pill tone="gray" dot>
+              wbudowany
+            </Pill>
+          </span>
+        }
+        description={`Działa bez podłączania. W miesiącu: Free ${free.question} pytań, Pro ${pro.question}, Ultra ${ultra.question} i ${ultra.deep} głębokich analiz.`}
+      />
+      {LATER.map(({ name, short, color, background, description }) => (
+        <Row
+          key={name}
+          muted
+          icon={
+            <>
+              <ProviderDot on={false} />
+              <span className="flex-none opacity-50">
+                <RowIcon color={color} background={background}>
+                  {short}
+                </RowIcon>
+              </span>
+            </>
+          }
+          title={name}
+          description={description}
+        >
+          <Pill tone="gray">wkrótce</Pill>
+        </Row>
+      ))}
+    </Section>
+  );
+}
+
+function Used({ used, max, what }: { used: number; max: number; what: string }) {
+  return (
+    <div className="flex flex-col gap-2.5 px-6 pb-4">
+      <p className="m-0">
+        <b className="font-mono text-[30px] leading-[34px] font-semibold tracking-[-.03em] tabular-nums">{used}</b>
+        <small className="ml-1.5 text-[13px] text-muted-foreground">{`/ ${max} ${what} w tym miesiącu`}</small>
+      </p>
+      <span aria-hidden="true" className="block h-1.5 rounded-[2px] bg-brand/15">
+        <i className="block h-full rounded-[2px] bg-brand" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} />
+      </span>
+    </div>
+  );
+}
+
+function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
+  const limits = ASSISTANT_LIMITS[plan];
+  return (
+    <Section
+      testId="assistant-limit-card"
+      nr="03"
+      title="Limit"
+      name={`Limit · plan ${planLabel[plan]}`}
+      description="Edycja wiadomości i ponowna odpowiedź liczą się jak nowe pytanie."
+      meta={`od ${shortDay(usage.resetsOn)} od nowa`}
+    >
+      <div className={cn(LINE, "pt-4")}>
+        <Used used={usage.question} max={limits.question} what="pytań" />
+        {limits.deep > 0 && <Used used={usage.deep} max={limits.deep} what="głębokich analiz" />}
+      </div>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr className={LINE}>
+            <th scope="col" className={TH}>
+              Plan
+            </th>
+            <th scope="col" className={TH}>
+              Model rhytm
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {PLANS.map((row) => (
+            <tr key={row.plan} aria-current={row.plan === plan || undefined} className={cn(LINE, row.plan === plan && "bg-[#f6f9f6]")}>
+              <th scope="row" className={cn(TD, "w-[160px] text-left font-normal")}>
+                <b className="block font-medium text-foreground">{planLabel[row.plan]}</b>
+                <span className="text-xs text-muted-foreground">{row.price}</span>
+              </th>
+              <td className={TD}>{row.includes}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className={cn(LINE, "m-0 px-6 py-3.5 text-[13px] leading-5 text-[#52525b] [&>b]:font-medium [&>b]:text-foreground")}>
+        <b>Pytanie</b> to szybka odpowiedź o jednej rzeczy, np. „Zdążę z dronami do piątku?”. <b>Głęboka analiza</b> szuka związków w danych z całego
+        miesiąca i używa mocniejszego modelu, np. „Czemu jedne tygodnie wychodzą, a inne nie?”. Włączasz ją w Rozmowach, przy polu wiadomości.
+      </p>
+      <Foot text="Rocznie płacisz za 10 miesięcy">
+        <Button asChild variant="outline" className={BTN_S}>
+          <Link href="/ustawienia/plan">Plan i płatności</Link>
+        </Button>
+      </Foot>
+    </Section>
+  );
+}
+
+// allowed: null = there is no valid consent. One value for both, so a withdrawal and a switch pressed just before it
+// are saved in their order.
+function ReadAccess({ offered, allowed }: { offered: ReadModule[]; allowed: ReadModule[] | null }) {
+  const { refresh } = useRouter();
+  // Clicks waiting for one save. before: what the screen showed at the first of them, so the action can refuse when
+  // another window has changed it. During a save that is the list being saved, so the next save builds on it.
+  const waiting = React.useRef<{ before: ReadModule[] | null; withdraw: boolean } | null>(null);
+  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null }>({ allowed }, async (patch) => {
+    const clicks = waiting.current;
+    waiting.current = null;
+    if (!clicks || patch.allowed === undefined) return { ok: true };
+    // No consent, then a module on and straight off again
+    if (patch.allowed === null && !clicks.withdraw) return { ok: true };
+    const { allowed: next } = patch;
+    // A confirmed withdrawal always reaches the server, also when a switch was pressed right after it
+    let result = clicks.withdraw ? await withdrawConsent().catch(() => null) : null;
+    const withdrawn = result?.ok === true;
+    if (next !== null && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before).catch(() => null);
+    if (result?.ok) return result;
+    // Clicks made during this save must try it again (waiting is set by them, which TypeScript cannot see)
+    const later = waiting.current as { before: ReadModule[] | null; withdraw: boolean } | null;
+    if (clicks.withdraw && !withdrawn && later) later.withdraw = true;
+    // The reply could have been lost, or another window has changed the consent
+    refresh();
+    return result ?? { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
+  });
+  function change(next: ReadModule[] | null) {
+    const { before, withdraw } = waiting.current ?? { before: value.allowed, withdraw: false };
+    waiting.current = { before, withdraw: withdraw || next === null };
+    // Nothing on, and no consent before this click: there is still none
+    set({ allowed: next?.length === 0 && (before === null || withdraw) ? null : next });
+  }
+  const [withdrawing, setWithdrawing] = React.useState(false);
+  // Next hides the left route with its state, and the dialog lies above it
+  React.useLayoutEffect(() => () => setWithdrawing(false), []);
+  const chosen = value.allowed ?? [];
+
+  return (
+    <Section
+      testId="assistant-data-card"
+      nr="04"
+      title="Co asystent może czytać"
+      name="Dane"
+      description="Do dostawcy trafia tylko wycinek danych potrzebny do pytania, nigdy całe konto. Pod każdą odpowiedzią widać, z czego korzystała. Wyłączenie działa od następnego pytania, także w starych rozmowach."
+      meta={`${chosen.length} z ${offered.length} modułów`}
+    >
+      {value.allowed === null && (
+        <p className={cn(LINE, "m-0 bg-[#fafaf9] px-6 py-3.5 text-[13px] leading-5 text-[#52525b]")}>{`${DATA_DESTINATION} Włączając pierwszy moduł, zgadzasz się na to.`}</p>
+      )}
+      <RowError>{error}</RowError>
+      {offered.map((key) => (
+        <Row key={key} title={MODULES[key].label} description={MODULES[key].description}>
+          <Toggle
+            label={`Może czytać: ${MODULES[key].label}`}
+            checked={chosen.includes(key)}
+            onChange={(on) => change(offered.filter((k) => (k === key ? on : chosen.includes(k))))}
+          />
+        </Row>
+      ))}
+      <Row muted title="Strony" description="Twoje tabele i notatki">
+        <Pill tone="gray">wkrótce</Pill>
+      </Row>
+      <Row
+        title={
+          <span className="flex items-center gap-2">
+            <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            Hasła
+          </span>
+        }
+        description="Nigdy. Sejf jest szyfrowany na Twoim urządzeniu i asystent go nie widzi, nawet nazw wpisów."
+      />
+      {value.allowed !== null && (
+        <Foot text="Bez zgody asystent nie odpowiada">
+          <Button variant="outline" className={BTN_DNG} onClick={() => setWithdrawing(true)}>
+            Wycofaj zgodę
+          </Button>
+        </Foot>
+      )}
+      <ConfirmDialog
+        open={withdrawing}
+        onOpenChange={setWithdrawing}
+        title="Wycofać zgodę?"
+        description="Asystent przestanie odpowiadać i czytać Twoje dane. Historia rozmów zostanie."
+        destructive={false}
+        confirmLabel="Wycofaj zgodę"
+        onConfirm={() => {
+          change(null);
+          setWithdrawing(false);
+        }}
+      />
+    </Section>
+  );
+}
+
+const fullDate = (date: IsoDate) => `${Number(date.slice(8, 10))}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
+
+function History({ count, oldest }: HistorySummary) {
+  const track = useTrackSave();
+  const [asking, setAsking] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [pending, startTransition] = React.useTransition();
+  const openRef = React.useRef<HTMLButtonElement>(null);
+  React.useLayoutEffect(() => () => setAsking(false), []);
+
+  function remove() {
+    setError("");
+    startTransition(async () => {
+      const result = await track(deleteAllConversations()).catch(() => null);
+      setAsking(false);
+      if (result?.ok) toast("Historia rozmów usunięta");
+      else setError(result?.message ?? "Nie udało się usunąć. Spróbuj ponownie.");
+    });
+  }
+
+  return (
+    <Section testId="assistant-history-card" nr="05" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
+      <RowError>{error}</RowError>
+      <Row
+        title="Zapisane rozmowy"
+        description={oldest === null ? "Brak zapisanych rozmów." : `${plPlural(count, "rozmowa", "rozmowy", "rozmów")}, najstarsza z ${fullDate(oldest)}. Usunięcie jest od razu i bez Kosza.`}
+      >
+        {oldest !== null &&
+          (asking ? (
+            <>
+              <Button
+                autoFocus
+                variant="ghost"
+                className="h-8 px-3 text-[13.5px]"
+                disabled={pending}
+                onClick={() => {
+                  setAsking(false);
+                  // Its button comes back with the next render
+                  setTimeout(() => openRef.current?.focus());
+                }}
+              >
+                Anuluj
+              </Button>
+              <Button className="h-8 bg-[#b42318] px-3 text-[13.5px] text-white hover:bg-[#9a1d14]" disabled={pending} onClick={remove}>
+                {`Usuń ${plPlural(count, "rozmowę", "rozmowy", "rozmów")}`}
+              </Button>
+            </>
+          ) : (
+            <Button ref={openRef} variant="outline" className={BTN_S} onClick={() => setAsking(true)}>
+              Usuń historię
+            </Button>
+          ))}
+      </Row>
+    </Section>
+  );
+}
+
+export function AssistantTab({
+  plan,
+  usage,
+  offered,
+  allowed,
+  history,
+}: {
+  plan: Plan;
+  usage: AssistantUsage;
+  // Modules that the account has
+  offered: ReadModule[];
+  // null = there is no valid consent
+  allowed: ReadModule[] | null;
+  history: HistorySummary;
+}) {
+  return (
+    <>
+      <Providers />
+      <Limit plan={plan} usage={usage} />
+      <ReadAccess offered={offered} allowed={allowed} />
+      <History {...history} />
+    </>
+  );
+}

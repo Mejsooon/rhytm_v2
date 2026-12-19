@@ -27,7 +27,7 @@ import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { ChatData } from "./load-chat";
 import type { AnswerDetails, AssistantUsage, Message } from "./load-conversations";
 
-const access: Access = { enabled: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"] };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"] };
 const usage: AssistantUsage = { question: 16, deep: 12, plan: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", deep: false, sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
@@ -125,7 +125,7 @@ describe("the field", () => {
     expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "q2", text: "Drugie!", sources: ["sleep"], deep: false, lastMessageId: "a2" });
   });
 
-  it("the @ list works with the keyboard; sources without a consent cannot be chosen", async () => {
+  it("the @ list works with the keyboard; sources without a consent lead to the settings", async () => {
     open(TALK);
     await user.type(field(), "Jak @");
     expect(field()).toHaveValue("Jak ");
@@ -133,7 +133,7 @@ describe("the field", () => {
     expect(within(menu).getByRole("menuitemcheckbox", { name: /^Sen/ })).toBeChecked();
     // Money is not on this account at all; sport is, but without a consent
     expect(within(menu).queryByRole("menuitemcheckbox", { name: /Pieniądze/ })).toBeNull();
-    expect(within(menu).getByRole("menuitemcheckbox", { name: /Sport.*Włącz w Ustawieniach/ })).toHaveAttribute("aria-disabled", "true");
+    expect(within(menu).getByRole("menuitem", { name: /Sport.*Włącz w Ustawieniach/ })).toHaveAttribute("href", "/ustawienia/asystent");
     await user.keyboard("{Home}{ArrowDown}{Enter}");
     expect(actions.setConversationSources).toHaveBeenCalledWith("a", ["sleep", "projects"]);
     await waitFor(() => expect(field()).toHaveFocus());

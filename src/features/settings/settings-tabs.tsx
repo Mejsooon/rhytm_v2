@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Calendar, CreditCard, Lock, Settings, Shield } from "lucide-react";
+import { Bell, Calendar, CreditCard, Lock, MessageCircleQuestionMark, Settings, Shield } from "lucide-react";
 
 import { isUnlimited, planLabel, type Plan } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
@@ -12,15 +12,16 @@ export const SETTINGS_TABS = [
   { slug: "powiadomienia", label: "Powiadomienia", short: "powiadomienia", Icon: Bell, description: "Kanały, powiadomienia z modułów i cicha noc." },
   { slug: "kalendarz", label: "Kalendarz", short: "kalendarz", Icon: Calendar, description: "Widok, potwierdzanie bloków i kategorie." },
   { slug: "sejf", label: "Sejf", short: "sejf", Icon: Lock, description: "Blokada, schowek i hasło główne sejfu." },
+  { slug: "asystent", label: "Asystent", short: "asystent", Icon: MessageCircleQuestionMark, description: "Dostawca, limit pytań, dane, które asystent może czytać, i historia rozmów." },
 ] as const;
 
 export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];
 
-// Settings tabs: the active one is underlined; the plan tab has a Free or Pro badge
-export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?: Plan }) {
+// Settings tabs: the active one is underlined; the plan tab has a badge with the plan. assistant: the account has it.
+export function SettingsTabs({ active, plan, assistant = false }: { active: SettingsTabSlug; plan?: Plan; assistant?: boolean }) {
   return (
     <nav aria-label="Sekcje ustawień" className="-mt-1 flex gap-0.5 overflow-x-auto border-b border-black/[.07] [scrollbar-width:none]">
-      {SETTINGS_TABS.map(({ slug, label, Icon }) => {
+      {SETTINGS_TABS.filter(({ slug }) => slug !== "asystent" || assistant || active === "asystent").map(({ slug, label, Icon }) => {
         const isActive = slug === active;
         return (
           <Link

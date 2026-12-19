@@ -266,6 +266,36 @@ describe("switching conversations", () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Tej rozmowy już nie ma.");
   });
 
+  it.each([
+    ["is empty", "", "Dalej?"],
+    ["has its own text", "Inne", "Inne"],
+  ])("a question returned after leaving a deleted conversation goes to the new one when that %s", async (_, typed, expected) => {
+    const hook = await chatOn("/rozmowy/a", [entry("a"), entry("b")]);
+    let reply!: (r: Response) => void;
+    post.mockReturnValue(new Promise((resolve) => (reply = resolve)));
+    await write(hook, "Dalej?");
+    await act(async () => hook.result.current.openNew());
+    act(() => hook.result.current.setDraft(typed));
+    get.mockImplementation(async () => json({ code: "missing" }, 404));
+    await act(async () => reply(json({ code: "missing" }, 404)));
+    expect(hook.result.current.openId).toBeNull();
+    expect(hook.result.current.draft.text).toBe(expected);
+  });
+
+  it("the history deleted in the settings is not shown again under an old address", async () => {
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    window.history.replaceState(null, "", "/rozmowy");
+    hook.rerender({ conversations: [], usage: USAGE });
+    get.mockImplementation(async () => json({ code: "missing" }, 404));
+    const later = Date.now() + 60_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+    window.history.replaceState(null, "", "/rozmowy/a");
+    hook.rerender({ conversations: [], usage: USAGE });
+    await settle();
+    clock.mockRestore();
+    expect(hook.result.current.conversation).toBeNull();
+  });
+
   it("a failed load can be tried again", async () => {
     get.mockRejectedValueOnce(new TypeError("offline"));
     const hook = await chatOn("/rozmowy/a", [entry("a")]);
@@ -729,6 +759,14 @@ describe("the same conversation in two windows", () => {
     }
     expect(hook.result.current.conversation?.messages).toHaveLength(4);
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.");
+  });
+
+  it("a refusal without a reload afterwards blames the connection", async () => {
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    post.mockResolvedValue(json({ code: "stale" }, 409));
+    get.mockRejectedValue(new TypeError("offline"));
+    await act(async () => hook.result.current.again());
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Brak połączenia. Sprawdź internet i spróbuj ponownie.");
   });
 
   it("after a refusal loads again also when an older load is still on its way, and only then asks to send again", async () => {

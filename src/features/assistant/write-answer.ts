@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/features/calendar/view-range";
 import { loadTripProfile } from "@/features/travel/load-travel";
 import type { Database, Json } from "@/types/database";
+import { hasConsent, loadAccess } from "./access";
 import { createAnswerParser } from "./answer-parser";
 import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
@@ -106,6 +107,13 @@ export async function writeAnswer(input: Input): Promise<void> {
     const history = historyForModel(rows, allowed);
     const { instructions, messages } = buildMessages({ header, contexts, links, history, question: question.text, deep });
 
+    // An answer can repeat what earlier answers said, so switching off their sources must drop it too
+    const sentRows = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
+    const used = [...new Set([...sources, ...sentRows.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[])])];
+    // The last moment before the data leaves: the consent could have been withdrawn while it was being read
+    const access = await loadAccess(supabase, userId);
+    if (!hasConsent(access) || used.some((s) => !access.sources.includes(s))) throw new Error("Assistant consent changed");
+
     code = "provider";
     const parser = createAnswerParser(contexts, links);
     const citable = new Map([
@@ -148,10 +156,7 @@ export async function writeAnswer(input: Input): Promise<void> {
         unverified: unverifiedNumbers(text, [...contexts.flatMap((c) => c.facts), ...links], [header, question.text, ...userTexts]),
       };
       if (profile) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
-      // An answer can repeat what earlier answers said, so switching off their sources must drop it too
-      const sentRows = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
-      const fromHistory = sentRows.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
-      message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: [...new Set([...sources, ...fromHistory])], details });
+      message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: used, details });
     }
   } catch (error) {
     failure = "error";

@@ -9,11 +9,12 @@ import { idSchema } from "@/features/calendar/schemas";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import { CONSENT_VERSION } from "./access";
-import { MODULES, SOURCES, type ReadModule, type SourceKey } from "./sources";
+import { CONSENT_VERSION, hasConsent, loadAccess } from "./access";
+import { MODULES, offeredModules, SOURCES, type ReadModule, type SourceKey } from "./sources";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const DELETE_ERROR = "Nie udało się usunąć. Spróbuj ponownie.";
+const CONSENT_CHANGED = "Zgody zmieniły się w innym oknie. Sprawdź i wybierz jeszcze raz.";
 const NO_MESSAGE = "Nie znaleziono wiadomości.";
 const NO_CONVERSATION = "Nie znaleziono rozmowy.";
 
@@ -87,15 +88,43 @@ export async function deleteAllConversations(): Promise<ActionResult> {
   return finish(await supabase.from("assistant_conversations").delete().eq("user_id", userId), DELETE_ERROR);
 }
 
-// An empty list is a consent to talk without any data
-export async function saveConsent(readModules: ReadModule[]): Promise<ActionResult> {
+// An empty list is a consent to talk without any data. before: what the screen showed, null = no consent, and then it
+// also told where the data goes. The write happens only when that is still true, so a window opened earlier can neither
+// bring back a withdrawn consent nor switch a module on again.
+export async function saveConsent(readModules: ReadModule[], before: ReadModule[] | null): Promise<ActionResult> {
   const { supabase, userId } = await session();
-  const parsed = modulesSchema.safeParse(readModules);
-  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
-  const reply = await supabase
-    .from("assistant_settings")
-    .upsert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: CONSENT_VERSION, read_modules: [...new Set(parsed.data)] }, { onConflict: "user_id" });
-  return finish(reply, SAVE_ERROR);
+  const [parsed, parsedBefore] = [modulesSchema.safeParse(readModules), modulesSchema.nullable().safeParse(before)];
+  if (!parsed.success || !parsedBefore.success) return { ok: false, message: SAVE_ERROR };
+
+  // A second look only after somebody else has written in between
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const access = await loadAccess(supabase, userId).catch((error: Error) => {
+      console.error(error.message);
+      return null;
+    });
+    if (!access) return { ok: false, message: SAVE_ERROR };
+    // Modules that are not on the account are on no screen
+    const offered = offeredModules(access.accountModules);
+    const visible = (modules: readonly string[] | null) => modules && offered.filter((key) => modules.includes(key));
+    const same = (a: ReadModule[] | null, b: ReadModule[] | null) => (a && b ? a.join() === b.join() : a === b);
+    const next = visible(parsed.data)!;
+    const current = hasConsent(access) ? visible(access.readModules) : null;
+    // Also when the reply to an earlier try was lost
+    if (same(current, next)) return finish({ error: null }, SAVE_ERROR);
+    if (!same(current, visible(parsedBefore.data))) return { ok: false, message: CONSENT_CHANGED };
+
+    const values = { consented_at: new Date().toISOString(), consent_version: CONSENT_VERSION, read_modules: next };
+    const settings = supabase.from("assistant_settings");
+    let reply: Reply;
+    if (access.hasSettings) {
+      // Every write changes consented_at, so it tells whether the row is still the one read above
+      const update = settings.update(values).eq("user_id", userId);
+      reply = await (access.consentedAt === null ? update.is("consented_at", null) : update.eq("consented_at", access.consentedAt)).select("user_id");
+    } else reply = await settings.insert({ user_id: userId, ...values }).select("user_id");
+    const changedMeanwhile = reply.error?.code === "23505" || (!reply.error && !reply.data?.length);
+    if (!changedMeanwhile) return finish(reply, SAVE_ERROR);
+  }
+  return { ok: false, message: CONSENT_CHANGED };
 }
 
 export async function withdrawConsent(): Promise<ActionResult> {
