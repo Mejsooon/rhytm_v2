@@ -6,7 +6,7 @@ import { loadTripProfile } from "@/features/travel/load-travel";
 import type { Database, Json } from "@/types/database";
 import { hasConsent, loadAccess } from "./access";
 import { createAnswerParser } from "./answer-parser";
-import { changeTexts, composeAnswer, honestText, readRequest } from "./answer-text";
+import { changeTexts, composeAnswer, readRequest } from "./answer-text";
 import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } from "./changes/change-store";
 import { decide, type Decision } from "./changes/decide";
 import { runDecision, type Outcome } from "./changes/execute";
@@ -57,7 +57,7 @@ const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
 async function loadHistory({ supabase, userId, conversation, question }: Input) {
   const { data, error } = await supabase
     .from("assistant_messages")
-    .select("id, role, status, text, sources")
+    .select("id, role, status, text, sources, details")
     .eq("conversation_id", conversation.id)
     .eq("user_id", userId)
     .lt("seq", question.seq)
@@ -160,10 +160,8 @@ export async function writeAnswer(input: Input): Promise<void> {
       ...contexts.flatMap((c) => c.facts.map((f) => [f.id, { source: SOURCES[c.source].short as string, text: f.text }] as const)),
       ...links.map((f) => [f.id, { source: "Zestawienie", text: f.text }] as const),
     ]);
-    const request = readRequest(question.text, lastCard.length > 0);
+    const request = readRequest(question.text, lastCard.length > 0, profile.today);
     let sent = "";
-    // All that the parser gave; only finished sentences that claim no change go to the screen
-    let read = "";
     const show = (text: string) => {
       if (!text) return;
       for (const [, id] of text.matchAll(MARKERS)) {
@@ -179,8 +177,8 @@ export async function writeAnswer(input: Input): Promise<void> {
     for await (const part of streamAnswer({ instructions, messages, deep, canChange })) {
       if (part.type === "text") {
         hasOutput = true;
-        read += parser.push(part.text);
-        if (!request.isHeld) show(honestText(read, request.isRequest, false).slice(sent.length));
+        const added = parser.push(part.text);
+        if (!request.isHeld) show(added);
       } else if (part.type === "change") operations = part.operations;
       else {
         usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
@@ -191,12 +189,12 @@ export async function writeAnswer(input: Input): Promise<void> {
 
     const { text: own, citations, suggestions } = parser.end();
     const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources, changeModules: access.changeModules });
-    const text = composeAnswer(own, decision, request);
+    const text = composeAnswer(own, decision, request, canChange);
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {
-      // With a card nothing more is shown before its result is known
-      if (!decision) show(text.slice(sent.length));
+      // With a card the held back text waits for the result
+      if (!decision || !request.isHeld) show(text.slice(sent.length));
       const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
       const details: AnswerDetails = {
         citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
@@ -209,7 +207,7 @@ export async function writeAnswer(input: Input): Promise<void> {
         change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources };
         details.change = { id: change.id, card: decision.card };
       } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
-      else if (!decision && !list && !deep && request.hasAsked && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
+      else if (!decision && !list && !deep && request.isWish && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: used, details });
     }
   } catch (error) {

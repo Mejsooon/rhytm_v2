@@ -151,22 +151,47 @@ it("the sentence of a failed change is corrected also when the first tries fail"
   expect(stored!.text).toContain("Nic się nie zmieniło.");
 });
 
-it("a proposal keeps the reason, streams it, and waits", async () => {
+it("a proposal keeps the reason, streams all of it, and waits", async () => {
   const id = await idOf("Fryzjer");
   const { stored, done, shown } = await ask("Czy piątek nie jest za ciasny?", ["W piątek jest ciasno. Fryzjer lepiej pasuje o 18:00.", { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
-  expect(shown).toBe("W piątek jest ciasno. ");
+  expect(shown).toBe("W piątek jest ciasno. Fryzjer lepiej pasuje o 18:00.");
   expect(stored).toMatchObject({ text: "W piątek jest ciasno. Fryzjer lepiej pasuje o 18:00.", details: { unverified: [] } });
   expect(done.change).toMatchObject({ kind: "proposal", state: "open" });
   expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
 });
 
-it("words about a change without a named one are never shown or stored", async () => {
-  const asked = await ask("Przesuń fryzjera na 18", ["Gotowe! ", "Fryzjer jest teraz o 18:00."]);
-  expect(asked.shown).toBe(asked.stored!.text);
-  expect(asked.stored!.text).toBe("Fryzjer jest teraz o 18:00.\n\nNic się jeszcze nie zmieniło.");
-  const plain = await ask("Co jutro?", ["Jutro jest luźno. Przes", "uwam fryzjera na 18. Dobrego dnia!"]);
-  expect(plain.shown).toBe(plain.stored!.text);
-  expect(plain.shown).toBe("Jutro jest luźno. Dobrego dnia!\n\nNic się jeszcze nie zmieniło.");
+it("a wish without a named change never shows or stores a claim, and an ordinary answer is streamed word for word", async () => {
+  const asked = await ask("Przesuń fryzjera na 18", ["Jasne, zrobione. ", "Fryzjer jest przesunięty na 18:00."]);
+  expect([asked.shown, asked.stored!.text]).toEqual(Array(2).fill("Nie wiem dokładnie, co zmienić. Napisz, co i na kiedy."));
+  const said = ["Blok „Zmieniam ", "opony” masz o 15:00. [", "K1] Trening został przeniesiony", " na środę."];
+  const plain = await ask("O której mam opony?", said);
+  expect([plain.shown, plain.stored!.text]).toEqual(Array(2).fill("Blok „Zmieniam opony” masz o 15:00. [[K1]] Trening został przeniesiony na środę."));
+  expect(events.filter((e) => e.t === "delta").length).toBeGreaterThan(2);
+});
+
+it("a question after a card gets the answer of the model", async () => {
+  const id = await idOf("Fryzjer");
+  await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  const { stored, shown } = await ask("Czy to się zapisało?", ["Tak, fryzjer jest przesunięty na 18:00."]);
+  expect([shown, stored!.text]).toEqual(Array(2).fill("Tak, fryzjer jest przesunięty na 18:00."));
+});
+
+it("a follow-up with another day is held back, so no shown text is replaced", async () => {
+  const id = await idOf("Fryzjer");
+  await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  const { done, shown } = await ask("a jednak na czwartek", ["Jasne. Już to robię.", { operations: [{ kind: "move_block", targets: [id], date: THU }] }]);
+  expect(shown).toBe("");
+  expect(done.change).toBeDefined();
+});
+
+it("the next question knows that a change never came about", async () => {
+  const id = await idOf("Fryzjer");
+  await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  // The function died between the answer and the change
+  db.tables.assistant_changes.length = 0;
+  await ask("Co w piątek?", ["Fryzjer."]);
+  expect(prompts.at(-1)).toContain("(zmiana nie doszła do skutku)");
+  expect(prompts.at(-1)).not.toContain("masz wolne");
 });
 
 it("what the model sends wrong changes nothing and is told", async () => {
@@ -182,7 +207,7 @@ it("without a permission: no tool, no list, an honest sentence and the link; a m
   const none = await ask("Przesuń fryzjera na 18", ["Teraz nie mogę tego zmienić."], { changeModules: [] });
   expect(mocks.streamAnswer.mock.lastCall![0].canChange).toBe(false);
   expect(prompts.at(-1)).not.toContain("Rzeczy, które da się zmienić");
-  expect(none.stored).toMatchObject({ text: "Teraz nie mogę tego zmienić.\n\nNic się jeszcze nie zmieniło.", details: { link: { href: "/ustawienia/asystent" } } });
+  expect(none.stored).toMatchObject({ text: "Teraz nie mogę tego zmienić.", details: { link: { href: "/ustawienia/asystent" } } });
   const off = await ask("Przesuń długi bieg na jutro", [{ operations: [{ kind: "move_workout", date: "2026-11-18" }] }], { changeModules: ["calendar"] });
   expect(off.stored).toMatchObject({ text: expect.stringContaining("Zmiany w Sporcie są wyłączone."), details: { link: { href: "/ustawienia/asystent" } } });
   // A question that asks for nothing gets no link

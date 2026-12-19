@@ -7,6 +7,7 @@ import { changeTexts, composeAnswer, readRequest } from "../answer-text";
 import { decide } from "../changes/decide";
 import { buildMessages, changesFor, MAX_OUTPUT_TOKENS } from "../instructions";
 import { streamAnswer } from "../model";
+import { TODAY } from "../context/test-data";
 import { ALL, buildContext } from "./fixtures";
 import type { EvalQuestion } from "./questions";
 
@@ -102,7 +103,7 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
   }
   const own = parser.end();
   const decision = operations && list && decide({ ...list, operations, question: item.question, lastCard: [], sources: item.sources, changeModules: ALL });
-  const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false)) };
+  const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false, TODAY), list !== null) };
   const facts = [...contexts.flatMap((c) => c.facts), ...links];
   const unverified = unverifiedNumbers(parsed.text, facts, [header, item.question, ...history.filter((m) => m.role === "user").map((m) => m.text), ...changeTexts(list?.lines ?? [], decision)]);
   const cited = Object.entries(parsed.citations).map(([id, c]) => ({ id, ...c }));

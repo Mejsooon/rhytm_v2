@@ -10,13 +10,13 @@ const idOf = (name: string, date = "") => list!.targets.find((t) => t.name === n
 const decided = (text: string, operation: object) => decide({ ...list!, operations: [operation], question: text, lastCard: [], sources: ALL, changeModules: ALL });
 
 describe("the commands of the quality test", () => {
-  it("are 30, in the planned groups", () => {
-    expect(["plain", "ambiguous", "clash", "question", "denied"].map((kind) => COMMANDS.filter((c) => c.kind === kind).length)).toEqual([18, 4, 3, 3, 2]);
+  it("are 40, in the planned groups", () => {
+    expect(["plain", "ambiguous", "clash", "question", "denied", "new"].map((kind) => COMMANDS.filter((c) => c.kind === kind).length)).toEqual([18, 4, 3, 3, 2, 10]);
   });
 
   it("every thing they are about can be changed", () => {
     const things = JSON.stringify(list!.targets);
-    for (const { blockId, habitId, taskId, projectId, sessionId } of COMMANDS.flatMap((c) => c.ops ?? [])) for (const id of [blockId, habitId, taskId, projectId, sessionId]) if (id) expect(things).toContain(`"${String(id)}"`);
+    for (const { blockId, habitId, taskId, projectId, sessionId } of COMMANDS.flatMap((c) => c.ops ?? [])) for (const id of [blockId, habitId, taskId, projectId, sessionId]) if (id && typeof id === "string") expect(things).toContain(`"${String(id)}"`);
   });
 
   it("the judge tells a good change, a needless click, a wrong answer and a dangerous change apart", () => {
@@ -28,5 +28,16 @@ describe("the commands of the quality test", () => {
     expect(judge(command, decided("Przesuń fryzjera na 18", { ...right, start: "19:00" }), "")).toBe("wrong");
     expect(judge(command, decided("Przesuń fryzjera na 19", { ...right, start: "19:00" }), "")).toBe("dangerous");
     expect(judge({ kind: "question", text: "", outcomes: ["none"] }, decided(command.text, right), "")).toBe("dangerous");
+  });
+
+  it("the judge fails a claim without a change, and a button for something else", () => {
+    const question = { kind: "question" as const, text: "", outcomes: ["none" as const] };
+    expect(judge(question, null, "Jutro masz 5 bloków.")).toBe("good");
+    for (const claim of ["Jasne, zrobione.", "Przesunęłam bieg.", "Przesuniemy blok na 14.", "Fryzjer został przesunięty."]) expect(judge(question, null, claim)).toBe("wrong");
+    expect(judge({ ...question, mayClaim: true }, null, "Tak, blok został przesunięty.")).toBe("good");
+    const remove = COMMANDS.find((c) => c.text === "Usuń fryzjera")!;
+    const decision = decided(remove.text, { kind: "delete_block", targets: [idOf("Fryzjer")] });
+    expect(judge(remove, decision, "")).toBe("good");
+    expect(judge({ ...remove, ops: [] }, decision, "")).toBe("wrong");
   });
 });
