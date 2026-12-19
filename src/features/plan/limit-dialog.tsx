@@ -31,7 +31,7 @@ export function LimitDialog() {
           </Button>
           <Button asChild variant="primary">
             <Link href="/ustawienia/plan" onClick={close}>
-              Porównaj plany · {PRICE.month} / mies.
+              Porównaj plany · {PRICE.pro.month} / mies.
             </Link>
           </Button>
         </>

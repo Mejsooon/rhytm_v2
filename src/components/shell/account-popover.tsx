@@ -12,6 +12,7 @@ import {
   MENU_LABEL,
   MENU_SEPARATOR,
 } from "@/components/controls";
+import { planLabel, type Plan } from "@/features/plan/limits";
 import { SignOutForm } from "@/features/auth/sign-out-form";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ export function AccountPopover({
   compact = false,
 }: {
   user: SidebarUser;
-  plan?: "free" | "pro";
+  plan?: Plan;
   compact?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -74,7 +75,7 @@ export function AccountPopover({
             <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
               <span className="truncate font-medium">{user.displayName}</span>
               {plan && (
-                <span className="text-xs text-[#52525b]">{plan === "pro" ? "Plan Pro" : "Plan Free"}</span>
+                <span className="text-xs text-[#52525b]">Plan {planLabel[plan]}</span>
               )}
             </span>
             <ChevronsUpDown size={16} aria-hidden="true" className="flex-none text-muted-foreground" />

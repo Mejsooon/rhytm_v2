@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Bell, Calendar, CreditCard, Lock, Settings, Shield } from "lucide-react";
 
+import { isUnlimited, planLabel, type Plan } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
 
 // short: the end of the title "Ustawienia / ogólne"
@@ -16,7 +17,7 @@ export const SETTINGS_TABS = [
 export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];
 
 // Settings tabs: the active one is underlined; the plan tab has a Free or Pro badge
-export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?: "free" | "pro" }) {
+export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?: Plan }) {
   return (
     <nav aria-label="Sekcje ustawień" className="-mt-1 flex gap-0.5 overflow-x-auto border-b border-black/[.07] [scrollbar-width:none]">
       {SETTINGS_TABS.map(({ slug, label, Icon }) => {
@@ -37,10 +38,10 @@ export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?:
               <span
                 className={cn(
                   "inline-flex h-[18px] items-center rounded-[4px] bg-black/[.06] px-1.5 text-[11px] tracking-[.06em] text-[#52525b]",
-                  plan === "pro" && "bg-[#1d3527] text-[#f6e7a6]",
+                  isUnlimited(plan) && "bg-[#1d3527] text-[#f6e7a6]",
                 )}
               >
-                {plan === "pro" ? "Pro" : "Free"}
+                {planLabel[plan]}
               </span>
             )}
           </Link>

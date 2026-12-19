@@ -8,16 +8,16 @@ import { Progress } from "@/components/ui/progress";
 import { Pill, Row, Section, Seg } from "@/features/settings/section";
 import { SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { LIMIT_INFO, LIMIT_KINDS, PRICE, type LimitKind } from "./limits";
+import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
+import { isUnlimited, LIMIT_INFO, LIMIT_KINDS, planLabel, PRICE, type LimitKind, type Plan } from "./limits";
 
-export type Plan = "free" | "pro";
 type Period = "month" | "year";
 
 const PERIODS = [
   { value: "month", label: "Miesięcznie" },
   { value: "year", label: "Rocznie −17%" },
 ] as const;
-const price = (p: Period) => `${PRICE[p]} / ${p === "month" ? "mies." : "rok"}`;
+const price = (plan: "pro" | "ultra", p: Period) => `${PRICE[plan][p]} / ${p === "month" ? "mies." : "rok"}`;
 
 // Not available yet, so they are not promised as part of Pro
 const COMING_SOON = [
@@ -25,6 +25,14 @@ const COMING_SOON = [
   ["Import z Garmin i Amazfit", "—", "tak"],
   ["Plany treningowe od trenera", "—", "tak"],
 ] as const;
+
+// The assistant's plans are not built yet, so the row says so
+const ASSISTANT_ROWS = [
+  { name: "Asystent · pytania do modelu rhytm", kind: "question", soon: false },
+  { name: "Asystent · ułożone plany", kind: "plan", soon: true },
+  { name: "Asystent · głębokie analizy", kind: "deep", soon: false },
+] as const;
+const perMonth = (n: number) => (n === 0 ? "—" : `${n} / mies.`);
 
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-4 font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-4 first:pl-6 last:pr-6";
@@ -43,12 +51,13 @@ function EmptyNote({ title, description, children }: { title: string; descriptio
 
 // There are no payments yet: the purchase dialog shows the price and says so, and a Pro account has nothing to renew or
 // cancel
-export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind, number> }) {
+export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage: Record<LimitKind, number>; assistant?: boolean }) {
   const [period, setPeriod] = useState<Period>("month");
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [buying, setBuying] = useState<"pro" | "ultra" | null>(null);
   // The dialog lies above the route, and Next hides the route together with its state, so close it on leaving
-  useLayoutEffect(() => () => setDialogOpen(false), []);
-  const pro = plan === "pro";
+  useLayoutEffect(() => () => setBuying(null), []);
+  const pro = isUnlimited(plan);
+  const label = planLabel[plan];
   const atLimitCount = LIMIT_KINDS.filter((k) => usage[k] >= LIMIT_INFO[k].limit).length;
 
   return (
@@ -60,7 +69,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         description={pro ? "Wszystkie moduły bez limitów." : "Bez karty i bez limitu czasu. Limity dotyczą liczby modułów i elementów w nich."}
         meta={
           <Pill tone={pro ? "ok" : "gray"} dot={pro}>
-            {pro ? "aktywny" : "Free"}
+            {pro ? "aktywny" : label}
           </Pill>
         }
       >
@@ -69,13 +78,20 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             <CreditCard className="size-[15px]" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <b className="font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-semibold tracking-[-.02em]">{pro ? "Rhytm Pro" : "Rhytm Free"}</b>
+            <b className="font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-semibold tracking-[-.02em]">{`Rhytm ${label}`}</b>
             <span className="truncate font-mono text-xs tracking-[.05em] text-muted-foreground">
               {pro ? "bez opłat, dopóki płatności nie są aktywne" : "0 zł · na zawsze · bez karty"}
             </span>
           </div>
-          {!pro && <Button onClick={() => setDialogOpen(true)}>Przejdź na Pro</Button>}
+          {!pro && <Button onClick={() => setBuying("pro")}>Przejdź na Pro</Button>}
         </div>
+        {assistant && plan === "pro" && (
+          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta zamiast ${ASSISTANT_LIMITS.pro.question} i ${ASSISTANT_LIMITS.ultra.deep} głębokich analiz`}>
+            <Button variant="outline" onClick={() => setBuying("ultra")}>
+              Przejdź na Ultra
+            </Button>
+          </Row>
+        )}
       </Section>
 
       <Section
@@ -83,7 +99,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         nr="03"
         title={pro ? "Wykorzystanie" : "Limity planu Free"}
         name={pro ? "Wykorzystanie" : "Limity"}
-        description={pro ? "Ile elementów masz w modułach. W Pro nie ma limitów." : "Ile miejsca zostało w każdym module. Pro znosi wszystkie limity."}
+        description={pro ? `Ile elementów masz w modułach. W ${label} nie ma limitów.` : "Ile miejsca zostało w każdym module. Pro znosi wszystkie limity."}
         meta={pro ? "bez limitu" : `Free · ${atLimitCount} z ${LIMIT_KINDS.length} na limicie`}
       >
         {LIMIT_KINDS.map((k) => {
@@ -118,7 +134,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
           testId="comparison-card"
           nr="04"
           title="Porównaj plany"
-          name="Free · Pro"
+          name={assistant ? "Free · Pro · Ultra" : "Free · Pro"}
           description="Rocznie płacisz za 10 miesięcy."
           meta={<Seg label="Okres rozliczenia" value={period} onChange={setPeriod} options={PERIODS} />}
         >
@@ -134,6 +150,11 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                 <th scope="col" className={cn(TH, "bg-[#eef4ef] text-right text-[#1d3527]")}>
                   Pro
                 </th>
+                {assistant && (
+                  <th scope="col" className={cn(TH, "text-right")}>
+                    Ultra
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="[&>tr:first-child>*]:border-t-0">
@@ -142,7 +163,8 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                   Cena
                 </th>
                 <td className={cn(TD, FREE, "text-[#52525b]")}>0 zł</td>
-                <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{price(period)}</td>
+                <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{price("pro", period)}</td>
+                {assistant && <td className={cn(TD, PRO)}>{price("ultra", period)}</td>}
               </tr>
               {LIMIT_KINDS.map((k) => (
                 <tr key={k}>
@@ -151,8 +173,20 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                   </th>
                   <td className={cn(TD, FREE, "text-[#52525b]")}>do {LIMIT_INFO[k].limit}</td>
                   <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>bez limitu</td>
+                  {assistant && <td className={cn(TD, PRO)}>bez limitu</td>}
                 </tr>
               ))}
+              {assistant &&
+                ASSISTANT_ROWS.map(({ name, kind, soon }) => (
+                  <tr key={name}>
+                    <th scope="row" className={cn(TD, "text-left font-normal")}>
+                      {name} {soon && <span className="text-xs text-muted-foreground">(wkrótce)</span>}
+                    </th>
+                    <td className={cn(TD, FREE, "text-[#52525b]")}>{perMonth(ASSISTANT_LIMITS.free[kind])}</td>
+                    <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{perMonth(ASSISTANT_LIMITS.pro[kind])}</td>
+                    <td className={cn(TD, PRO)}>{perMonth(ASSISTANT_LIMITS.ultra[kind])}</td>
+                  </tr>
+                ))}
               {COMING_SOON.map(([name, free, inPro]) => (
                 <tr key={name}>
                   <th scope="row" className={cn(TD, "text-left font-normal text-muted-foreground")}>
@@ -160,12 +194,18 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                   </th>
                   <td className={cn(TD, FREE, "text-muted-foreground")}>{free}</td>
                   <td className={cn(TD, PRO, "bg-[#f6faf7] text-muted-foreground")}>{inPro}</td>
+                  {assistant && <td className={cn(TD, PRO, "text-muted-foreground")}>{inPro}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="flex min-h-[72px] items-center justify-end rounded-b-[12px] border-t border-black/[.07] bg-[#fafafa] px-6 py-3">
-            <Button onClick={() => setDialogOpen(true)}>Przejdź na Pro · {price(period)}</Button>
+          <div className="flex min-h-[72px] items-center justify-end gap-2 rounded-b-[12px] border-t border-black/[.07] bg-[#fafafa] px-6 py-3">
+            {assistant && (
+              <Button variant="outline" onClick={() => setBuying("ultra")}>
+                Przejdź na Ultra · {price("ultra", period)}
+              </Button>
+            )}
+            <Button onClick={() => setBuying("pro")}>Przejdź na Pro · {price("pro", period)}</Button>
           </div>
         </Section>
       )}
@@ -173,7 +213,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
       <Section
         nr={pro ? "04" : "05"}
         title="Metoda płatności"
-        description={pro ? "Płatności nie są jeszcze aktywne. Pro działa bez opłat." : "Karta albo BLIK, dodasz ją przy przejściu na Pro."}
+        description={pro ? `Płatności nie są jeszcze aktywne. ${label} działa bez opłat.` : "Karta albo BLIK, dodasz ją przy przejściu na Pro."}
       >
         <EmptyNote title="Brak zapisanej metody płatności" description="Pojawi się tu po pierwszej płatności.">
           <CreditCard aria-hidden="true" className="size-4" />
@@ -188,23 +228,23 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         <EmptyNote title="Brak faktur" description={pro ? "Pierwsza pojawi się po pierwszej płatności." : "Pierwsza pojawi się po opłaceniu Pro."} />
       </Section>
 
-      {dialogOpen && (
+      {buying && (
         <SportDialog
-          kk=":: Plan · Rhytm Pro"
-          title="Przejdź na Rhytm Pro"
-          description="Bez limitów w modułach."
+          kk={`:: Plan · Rhytm ${planLabel[buying]}`}
+          title={`Przejdź na Rhytm ${planLabel[buying]}`}
+          description={buying === "ultra" ? "Bez limitów w modułach i więcej z asystenta." : "Bez limitów w modułach."}
           pending={false}
           cancelLabel={null}
-          onClose={() => setDialogOpen(false)}
-          actions={<Button onClick={() => setDialogOpen(false)}>Rozumiem</Button>}
+          onClose={() => setBuying(null)}
+          actions={<Button onClick={() => setBuying(null)}>Rozumiem</Button>}
         >
           <div className="flex flex-col items-start gap-3.5">
-            <Seg label="Okres rozliczenia Pro" value={period} onChange={setPeriod} options={PERIODS} />
+            <Seg label={`Okres rozliczenia ${planLabel[buying]}`} value={period} onChange={setPeriod} options={PERIODS} />
             <dl className="m-0 w-full rounded-[8px] border border-black/[.07] text-[13.5px]">
               {[
-                ["Plan", "Rhytm Pro"],
+                ["Plan", `Rhytm ${planLabel[buying]}`],
                 ["Okres", period === "month" ? "miesięcznie" : "rocznie · 12 mies."],
-                ["Cena", PRICE[period]],
+                ["Cena", PRICE[buying][period]],
               ].map(([k, v], i) => (
                 <div key={k} className={cn("flex h-10 items-center justify-between gap-3 border-t border-black/[.07] px-3.5 first:border-t-0", i === 2 && "rounded-b-[8px] bg-[#fafafa]")}>
                   <dt>{k}</dt>
