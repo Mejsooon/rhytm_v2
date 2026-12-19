@@ -3,6 +3,9 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import type { TodayBlock } from "./status-model";
 
+// Done blocks a conclusion needs
+export const MIN_DONE_BLOCKS = 20;
+
 // Partial counts as done
 const isDone = (b: TodayBlock) => b.status === "done" || b.status === "partial";
 
@@ -52,7 +55,7 @@ export function startInsight(blocks: TodayBlock[], today: IsoDate): StartInsight
   return {
     n: decided.length,
     doneCount,
-    ready: doneCount >= 20,
+    ready: doneCount >= MIN_DONE_BLOCKS,
     best: best ? { from: best.h, to: best.h + 3, done: best.done, n: best.n, rate: best.rate } : null,
     evening: eveningBlocks.length
       ? { done: eveningDone, n: eveningBlocks.length, rate: Math.round((100 * eveningDone) / eveningBlocks.length) }
