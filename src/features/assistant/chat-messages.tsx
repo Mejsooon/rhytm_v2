@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { plainAnswer } from "./plain-answer";
 import { answerProblem, type AssistantChat } from "./use-assistant-chat";
 
-export function ChatMessages({ chat }: { chat: AssistantChat }) {
+export function ChatMessages({ chat, consented }: { chat: AssistantChat; consented: boolean }) {
   const { conversation, running, openId } = chat;
   if (!conversation) return null;
   return (
@@ -16,9 +16,11 @@ export function ChatMessages({ chat }: { chat: AssistantChat }) {
             return (
               <div key={message.id} role="alert" className="flex items-center gap-3 rounded-lg border border-border bg-[#fafaf9] py-2.5 pr-2.5 pl-3.5 text-[13px] text-[#52525b]">
                 <p className="m-0 flex-1">{problem}</p>
-                <Button type="button" variant="outline" size="sm" disabled={running !== null} onClick={() => chat.again({ deep: message.deep })}>
-                  Spróbuj ponownie
-                </Button>
+                {consented && (
+                  <Button type="button" variant="outline" size="sm" disabled={running !== null} onClick={() => chat.again({ deep: message.deep })}>
+                    Spróbuj ponownie
+                  </Button>
+                )}
               </div>
             );
           }

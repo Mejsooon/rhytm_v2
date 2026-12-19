@@ -17,7 +17,12 @@ async function Chat({ children }: { children: ReactNode }) {
 
   const data = await loadChat(supabase, user.id);
   if (!data) notFound();
-  return <ChatScreen data={data}>{children}</ChatScreen>;
+  // key: on a shared computer a hidden screen must not keep the texts of another person
+  return (
+    <ChatScreen key={user.id} data={data}>
+      {children}
+    </ChatScreen>
+  );
 }
 
 // The whole screen is here and not in the pages, so an answer survives the change of the address to /rozmowy/<id>

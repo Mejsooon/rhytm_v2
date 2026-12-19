@@ -34,7 +34,7 @@ export function ChatComposer({ chat, fieldRef, autoFocus }: { chat: AssistantCha
               <Square aria-hidden="true" className="size-3 fill-current" />
             </Button>
           ) : (
-            <Button type="button" size="icon-sm" aria-label="Wyślij" disabled={!draft.text.trim() || running !== null} onClick={() => chat.send()} className="rounded-full">
+            <Button type="button" size="icon-sm" aria-label="Wyślij" disabled={!draft.text.trim() || running !== null || (openId !== null && !chat.conversation)} onClick={() => chat.send()} className="rounded-full">
               <ArrowUp aria-hidden="true" />
             </Button>
           )}

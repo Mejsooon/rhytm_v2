@@ -33,9 +33,8 @@ type State = {
   announcement: string;
 };
 type Run = { key: string; messageId: string | null; deep: boolean; stopRequested: boolean; stopped: boolean; ended: boolean };
-// text: goes back to the field when the question is refused, null = it was not typed there.
-// messages: everything above the new answer, so the last one is the question
-type Question = { text: string | null; deep: boolean; body: object; messages: ChatMessage[] };
+// from: what a refusal gives back to the field. messages: everything above the new answer, so the last one is the question
+type Question = { from: "field" | "suggestion" | "again"; deep: boolean; body: object; messages: ChatMessage[] };
 type Loaded = { conversation: Conversation; usage: AssistantUsage };
 type LoadedList = { conversations: ConversationSummary[]; usage: AssistantUsage };
 
@@ -111,7 +110,7 @@ async function fetchList(): Promise<LoadedList | null> {
 function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void) {
   let state: State = { ...initial, conversations: {}, failedLoads: {}, running: null, drafts: {}, newSources: [], announcement: "" };
   const listeners = new Set<() => void>();
-  const loading = new Set<string>();
+  const loading = new Map<string, Promise<void>>();
   let visible = false;
   let syncedEntries = initial.entries;
   let run: Run | null = null;
@@ -164,6 +163,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
   }
 
   function forget(id: string) {
+    // Not from the list but from a typed address: there the page itself answers with a 404
+    if (!state.entries.some((e) => e.id === id)) return set({ failedLoads: { ...state.failedLoads, [id]: true } });
     set({ entries: state.entries.filter((e) => e.id !== id), conversations: without(state.conversations, id) });
     toast.error(MISSING);
     if (state.openId !== id) return;
@@ -199,12 +200,15 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     }, POLL_MS);
   }
 
-  async function load(id: string, until = Date.now() + ABANDONED_AFTER_MS) {
-    if (loading.has(id)) return;
-    loading.add(id);
+  function load(id: string, until = Date.now() + ABANDONED_AFTER_MS): Promise<void> {
+    const started = loading.get(id) ?? loadNow(id, until).finally(() => loading.delete(id));
+    loading.set(id, started);
+    return started;
+  }
+
+  async function loadNow(id: string, until: number) {
     const known = state.conversations[id];
     const loaded = await fetchConversation(id);
-    loading.delete(id);
     // Changed in the meantime (a new question, a stop, a rating): what is on screen is newer
     if (state.conversations[id] !== known) {
       if (!run && state.running?.conversationId === id && state.running.messageId) poll(id, state.running.messageId, until);
@@ -234,8 +238,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     set({ running: null });
     patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: null }));
     const result = await stopAnswer(messageId).catch(() => null);
-    // Finished a moment earlier, or not stopped at all
-    if (!result?.ok) void load(id);
+    if (result?.ok) return;
+    // Finished a moment earlier, or not stopped at all. A load that began before the stop is dropped, so wait for it.
+    await loading.get(id);
+    void load(id);
   }
 
   function onEvent(current: Run, question: Question, event: AnswerEvent) {
@@ -292,7 +298,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
   }
 
   async function ask(key: string, question: Question) {
-    const { deep } = question;
+    const { deep, from } = question;
+    const text = question.messages.at(-1)!.text;
     const before = state.conversations[key];
     const draft = draftOf(key);
     const knownConversations = new Set(state.entries.map((e) => e.id));
@@ -300,11 +307,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     run = current;
     set({
       running: { conversationId: key === NEW ? null : key, messageId: null, deep },
-      drafts: question.text === null ? state.drafts : without(state.drafts, key),
+      drafts: from === "field" ? without(state.drafts, key) : from === "suggestion" ? { ...state.drafts, [key]: { ...draft, deep: false } } : state.drafts,
       conversations: {
         ...state.conversations,
         [key]: {
-          title: before?.title ?? question.messages.at(-1)!.text,
+          title: before?.title ?? text,
           sources: before?.sources ?? state.newSources,
           loadedAt: Date.now(),
           messages: [...question.messages, local("assistant", "", deep)],
@@ -316,12 +323,17 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       // The conversation was deleted
       if (current.stopped) return;
       run = null;
-      const typed = draftOf(key).text;
-      const text = question.text ?? "";
+      const now = draftOf(key);
+      const returned: Record<Question["from"], Draft> = {
+        field: { text: now.text ? `${text}\n${now.text}` : text, editing: draft.editing, deep },
+        // What was typed stays; the suggestion takes only an empty field
+        suggestion: { ...now, text: now.text || (now.editing ? "" : text), deep },
+        again: now,
+      };
       set({
         running: null,
         conversations: before ? { ...state.conversations, [key]: { ...before, sources: state.conversations[key]?.sources ?? before.sources } } : without(state.conversations, key),
-        ...(question.text !== null && { drafts: { ...state.drafts, [key]: { text: typed ? `${text}\n${typed}` : text, editing: draft.editing, deep } } }),
+        drafts: { ...state.drafts, [key]: returned[from] },
       });
       toast.error(message);
     }
@@ -330,9 +342,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     async function findOut() {
       if (key === NEW) {
         const list = await fetchList();
-        const stored = list?.conversations.find((e) => !knownConversations.has(e.id) && e.title === titleOf(question.text!));
+        const stored = list?.conversations.find((e) => !knownConversations.has(e.id) && e.title === titleOf(text));
         const loaded = stored ? await fetchConversation(stored.id) : null;
-        if (!list || !stored || !loaded || loaded === "missing" || loaded.conversation.messages[0]?.text !== question.text) return takeBack(OFFLINE);
+        if (!list || !stored || !loaded || loaded === "missing" || loaded.conversation.messages[0]?.text !== text) return takeBack(OFFLINE);
         const onScreen = visible && state.openId === null;
         run = null;
         set({
@@ -350,7 +362,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       const loaded = await fetchConversation(key);
       if (current.stopped) return;
       const knownIds = new Set(before?.messages.map((m) => m.id));
-      if (!loaded || loaded === "missing" || loaded.conversation.messages.every((m) => knownIds.has(m.id))) return takeBack(OFFLINE);
+      // Another tab could have asked something else
+      const arrived = (messages: Message[]) => messages.some((m) => !knownIds.has(m.id)) && messages.findLast((m) => m.role === "user")?.text === text;
+      if (!loaded || loaded === "missing" || !arrived(loaded.conversation.messages)) return takeBack(OFFLINE);
       run = null;
       showLoaded(key, loaded, Date.now() + ABANDONED_AFTER_MS);
     }
@@ -481,15 +495,17 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       const { text: typed, editing, deep } = draftOf(key);
       const text = (suggestion ?? typed).trim();
       if (!text || text.length > MAX_QUESTION_CHARS || state.running) return;
+      // Still loading, or it could not be loaded: its history is not known
+      if (key !== NEW && !state.conversations[key]) return;
       const messages = state.conversations[key]?.messages ?? [];
       const edited = suggestion === undefined ? messages.findIndex((m) => m.id === editing) : -1;
       if (edited >= 0) {
-        void ask(key, { text, deep, body: { kind: "edit", conversationId: key, messageId: editing, text, deep }, messages: [...messages.slice(0, edited), { ...messages[edited], text }] });
+        void ask(key, { from: "field", deep, body: { kind: "edit", conversationId: key, messageId: editing, text, deep }, messages: [...messages.slice(0, edited), { ...messages[edited], text }] });
         return;
       }
       if (sources) set({ newSources: sources });
       void ask(key, {
-        text,
+        from: suggestion === undefined ? "field" : "suggestion",
         deep,
         body: { kind: "new", ...(key !== NEW && { conversationId: key }), text, sources: key === NEW ? state.newSources : [], deep },
         // The server deletes failed answers too
@@ -501,7 +517,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       const messages = state.conversations[key]?.messages ?? [];
       const last = messages.findLastIndex((m) => m.role === "user");
       if (state.running || last < 0) return;
-      void ask(key, { text: null, deep, body: { kind: "again", conversationId: key, deep }, messages: messages.slice(0, last + 1) });
+      void ask(key, { from: "again", deep, body: { kind: "again", conversationId: key, deep }, messages: messages.slice(0, last + 1) });
     },
     stop() {
       const { running } = state;

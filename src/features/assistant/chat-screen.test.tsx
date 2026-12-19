@@ -100,6 +100,40 @@ describe("first run", () => {
   });
 });
 
+describe("a consent refused in an open conversation", () => {
+  it("keeps the text, hides the retry and offers the form in place", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/rozmowy/a");
+    const open = (
+      <LoadedConversation
+        conversation={{
+          id: "a",
+          title: "Rozmowa a",
+          sources: [],
+          messages: [
+            { id: "q", role: "user", status: "done", text: "Pytanie", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
+            { id: "e", role: "assistant", status: "error", text: "", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
+          ],
+        }}
+      />
+    );
+    post.mockResolvedValue(new Response(JSON.stringify({ code: "consent" }), { status: 403 }));
+    const { rerender } = render(<ChatScreen data={data({ conversations: [entry("a")] })}>{open}</ChatScreen>);
+    expect(screen.getByRole("button", { name: "Spróbuj ponownie" })).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Wiadomość" }), "Moje pytanie{Enter}");
+
+    const without = data({ conversations: [entry("a")], access: { ...access, consentedAt: null } });
+    rerender(<ChatScreen data={without}>{open}</ChatScreen>);
+    expect(screen.queryByRole("button", { name: "Spróbuj ponownie" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Wybierz" }));
+    saveConsent.mockResolvedValue({ ok: true });
+    await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
+    rerender(<ChatScreen data={data({ conversations: [entry("a")] })}>{open}</ChatScreen>);
+    expect(window.location.pathname).toBe("/rozmowy/a");
+    expect(screen.getByRole("textbox", { name: "Wiadomość" })).toHaveValue("Moje pytanie");
+  });
+});
+
 describe("the list", () => {
   it("names the time and a new answer, opens on click and marks the open one", async () => {
     const user = userEvent.setup();

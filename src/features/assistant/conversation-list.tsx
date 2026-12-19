@@ -112,7 +112,10 @@ export function ConversationList({
             })}
           </section>
         ))}
-        {groups.length === 0 && <p className="mx-0 my-3.5 px-2.5 py-4 text-[13px] text-muted-foreground">{entries.length === 0 ? "Tu pojawią się Twoje rozmowy." : `Brak rozmów z „${query.trim()}”.`}</p>}
+        {/* Always in the document, so that a screen reader notices the change */}
+        <div role="status">
+          {groups.length === 0 && <p className="mx-0 my-3.5 px-2.5 py-4 text-[13px] text-muted-foreground">{entries.length === 0 ? "Tu pojawią się Twoje rozmowy." : `Brak rozmów z „${query.trim()}”.`}</p>}
+        </div>
       </div>
     </aside>
   );

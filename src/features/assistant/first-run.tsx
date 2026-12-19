@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState, useTransition, type ReactNode } from "react";
+import { useId, useLayoutEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -23,12 +23,12 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
   );
 }
 
-function Row({ label, description, children }: { label: string; description: string; children?: ReactNode }) {
+function Row({ label, description, descriptionId, children }: { label: string; description: string; descriptionId?: string; children?: ReactNode }) {
   return (
     <div className="flex min-h-[52px] items-center gap-3 border-t border-border px-3.5 py-2">
       <div className="min-w-0 flex-1">
         <b className="block text-sm leading-5 font-medium">{label}</b>
-        <small className="block text-[12.5px] leading-[18px] text-[#52525b]">{description}</small>
+        <small id={descriptionId} className="block text-[12.5px] leading-[18px] text-[#52525b]">{description}</small>
       </div>
       {children}
     </div>
@@ -44,6 +44,7 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
   const [chosen, setChosen] = useState<ReadModule[]>([]);
   // A choice that was left without saving is not a choice
   useLayoutEffect(() => () => setChosen([]), []);
+  const id = useId();
   const [pending, startTransition] = useTransition();
   const all = chosen.length === offered.length;
 
@@ -79,8 +80,9 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
           }
         >
           {offered.map((key) => (
-            <Row key={key} label={MODULES[key].label} description={MODULES[key].description}>
+            <Row key={key} label={MODULES[key].label} description={MODULES[key].description} descriptionId={`${id}-${key}`}>
               <Switch
+                aria-describedby={`${id}-${key}`}
                 aria-label={`Może czytać: ${MODULES[key].label}`}
                 checked={chosen.includes(key)}
                 onCheckedChange={(on) => setChosen(offered.filter((k) => (k === key ? on : chosen.includes(k))))}

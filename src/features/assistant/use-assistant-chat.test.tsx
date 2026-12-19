@@ -291,6 +291,48 @@ describe("a refused question", () => {
   });
 });
 
+describe("a conversation that is not loaded", () => {
+  it.each(["pending", "failed"])("with a %s load sends nothing and keeps the text", async (kind) => {
+    if (kind === "pending") get.mockReturnValue(new Promise(() => {}));
+    else get.mockRejectedValue(new TypeError("offline"));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    expect(hook.result.current.loadFailed).toBe(kind === "failed");
+    await write(hook, "Moje pytanie");
+    expect(post).not.toHaveBeenCalled();
+    expect(hook.result.current.conversation).toBeNull();
+    expect(hook.result.current.draft.text).toBe("Moje pytanie");
+  });
+
+  it("an unknown address leaves the 404 to the page", async () => {
+    get.mockResolvedValue(json({ code: "missing" }, 404));
+    await chatOn("/rozmowy/x", [entry("a")]);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/rozmowy/x");
+  });
+});
+
+describe("a suggestion", () => {
+  it("keeps the typed text, also when refused", async () => {
+    post.mockResolvedValue(json({ code: "busy" }, 409));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    act(() => hook.result.current.setDraft("Moje"));
+    await act(async () => hook.result.current.send({ text: "Podpowiedź" }));
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ kind: "new", text: "Podpowiedź" }));
+    expect(hook.result.current.draft).toEqual({ text: "Moje", editing: null, deep: false });
+  });
+
+  it("refused with an empty field goes there as a new question, and never into an edit", async () => {
+    post.mockImplementation(async () => json({ code: "busy" }, 409));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    await act(async () => hook.result.current.send({ text: "Podpowiedź" }));
+    expect(hook.result.current.draft).toEqual({ text: "Podpowiedź", editing: null, deep: false });
+    act(() => hook.result.current.edit("a-q"));
+    act(() => hook.result.current.setDraft(""));
+    await act(async () => hook.result.current.send({ text: "Podpowiedź" }));
+    expect(hook.result.current.draft).toEqual({ text: "", editing: "a-q", deep: false });
+  });
+});
+
 describe("edit and again", () => {
   const four = () => talk("a", [message("q0", "user", "Raz"), message("a0", "assistant", "A"), message("q9", "user", "Dwa"), message("a9", "assistant", "B")]);
 
@@ -350,6 +392,14 @@ describe("a broken connection", () => {
     expect(texts(hook.result.current)?.at(-1)).toEqual(["assistant", "done", "Tak"]);
     expect(hook.result.current.draft.text).toBe("");
     expect(hook.result.current.running).toBeNull();
+  });
+
+  it("before the reply: a question from another tab is not this one", async () => {
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    post.mockRejectedValue(new TypeError("network"));
+    get.mockResolvedValue(saved(talk("a", [...talk("a").messages, message("q2", "user", "Z innej karty"), message("a2", "assistant", "Tak")])));
+    await write(hook, "Dalej?");
+    expect(hook.result.current.draft.text).toBe("Dalej?");
   });
 
   it("before the reply: gives back the question that never arrived", async () => {
@@ -569,6 +619,28 @@ describe("stop", () => {
     stopAnswer.mockResolvedValue({ ok: false, message: "Ta odpowiedź jest już zakończona." });
     get.mockResolvedValue(saved(talk("c1", [message("q1", "user", "Pytanie"), message("a1", "assistant", "Gotowa")])));
     await act(async () => hook.result.current.stop());
+    expect(texts(hook.result.current)?.at(-1)).toEqual(["assistant", "done", "Gotowa"]);
+  });
+});
+
+describe("a late stop while polling", () => {
+  it("loads again after the dropped poll", async () => {
+    vi.useFakeTimers();
+    const waiting = talk("a", [message("q", "user", "Pytanie"), message("a1", "assistant", "", { status: "pending" })]);
+    const ready = talk("a", [message("q", "user", "Pytanie"), message("a1", "assistant", "Gotowa")]);
+    get.mockImplementation(async () => saved(waiting));
+    window.history.replaceState(null, "", "/rozmowy/a");
+    const entries = [entry("a")];
+    const hook = renderHook(() => useAssistantChat({ conversations: entries, usage: USAGE }));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    let reply!: (r: Response) => void;
+    get.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)));
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    stopAnswer.mockResolvedValue({ ok: false, message: "Ta odpowiedź jest już zakończona." });
+    await act(async () => hook.result.current.stop());
+    get.mockImplementation(async () => saved(ready));
+    await act(async () => reply(saved(ready)));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
     expect(texts(hook.result.current)?.at(-1)).toEqual(["assistant", "done", "Gotowa"]);
   });
 });

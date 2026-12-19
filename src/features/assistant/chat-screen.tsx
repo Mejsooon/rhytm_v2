@@ -67,10 +67,15 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
   const consented = hasConsent(access);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [started, setStarted] = useState(false);
+  // The open conversation in which the consent form was asked for
+  const [consentFor, setConsentFor] = useState<string | null>(null);
   const title = conversation?.title ?? chat.entries.find((e) => e.id === openId)?.title ?? (openId ? "Rozmowa" : "Nowa rozmowa");
 
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-white">
+      <span role="status" className="sr-only">
+        {chat.announcement}
+      </span>
       <ModuleHeader
         title="Rozmowy"
         webAction={
@@ -96,12 +101,13 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
           }}
         />
         <section aria-label={title} className="flex min-h-0 flex-col">
-          {!consented && !openId ? (
+          {!consented && (!openId || consentFor === openId) ? (
             <FirstRun
               accountModules={access.accountModules}
               onStarted={(modules) => {
                 setStarted(true);
-                chat.openNew(allowedSources(modules, access.accountModules).slice(0, 2));
+                // Without a change of the address: the user may be in another module by now
+                chat.setNewSources(allowedSources(modules, access.accountModules).slice(0, 2));
               }}
             />
           ) : (
@@ -111,9 +117,20 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                   <h2 className="m-0 min-w-0 flex-1 truncate font-[family-name:var(--font-dm-sans)] text-[15px] leading-[22px] font-semibold">{title}</h2>
                 </div>
               )}
-              {conversation ? <ChatMessages chat={chat} /> : <NoMessages chat={chat} />}
-              {/* Without a consent old conversations can still be read */}
-              {consented && <ChatComposer chat={chat} fieldRef={fieldRef} autoFocus={started} />}
+              {conversation ? <ChatMessages chat={chat} consented={consented} /> : <NoMessages chat={chat} />}
+              {consented ? (
+                <ChatComposer chat={chat} fieldRef={fieldRef} autoFocus={started} />
+              ) : (
+                // Old conversations can still be read, and a typed question waits in the draft
+                <div className="px-7 pt-1 pb-[18px]">
+                  <div className="mx-auto flex max-w-[720px] items-center gap-3 rounded-[10px] border border-border bg-[#fafaf9] py-3 pr-3 pl-4">
+                    <p className="m-0 flex-1 text-[13px] leading-[18px] text-[#52525b]">Żeby pytać dalej, wybierz, co asystent może czytać.</p>
+                    <Button type="button" size="sm" onClick={() => setConsentFor(openId)}>
+                      Wybierz
+                    </Button>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </section>
