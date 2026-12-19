@@ -713,6 +713,20 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+
+/* przełącznik trybu „Zapytaj” (18.12) */
+.ak-sw{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;font:inherit;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+.ak-sw:hover{background:#fafaf9}.ak-sw:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.ak-tr{position:relative;flex:none;width:30px;height:18px;border-radius:999px;background:#d4d4d8;transition:background .2s}.ak-tr i{position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.ak-sw[aria-checked="true"]{border-color:rgba(63,115,80,.45);background:#eef4ef;color:#1d3527}.ak-sw[aria-checked="true"] .ak-tr{background:#3f7350}.ak-sw[aria-checked="true"] .ak-tr i{transform:translateX(12px)}
+.ak-sw .ak-k{margin-left:2px}.ak-sw[aria-checked="true"] .ak-k{border-color:rgba(63,115,80,.3);background:#fff;color:#2f5239}
+@media (prefers-reduced-motion:reduce){.ak-tr,.ak-tr i{transition:none}}
+
+/* karta asystenta na Dziś (18.12) */
+.ai-fb{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:16px;padding:18px 20px;border-color:rgba(63,115,80,.3);background:#f6f9f6}
+.ai-fi{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#eef4ef;color:#2f5239}
+.ai-fm{display:flex;flex-direction:column;gap:6px}.ai-fm p{margin:0;font-size:14px;line-height:21px;color:#3f3f46}.ai-fm p b{font-weight:500;color:#18181b}.ai-fm p.q{font-size:15px;color:#1d3527;font-weight:500}
+.ai-fa{display:flex;gap:6px;align-self:center}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -728,18 +742,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
     <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">{{habDone}}/5</span></a>
+    <a href="CMChat.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Rozmowy</a>
     <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{pinC}}</span><button type="button" aria-label="Przypnij nawyk" title="Przypnij nawyk" aria-haspopup="menu" aria-expanded="{{pinE}}" onClick="{{pinTog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
     <sc-if value="{{pinOn}}" hint-placeholder-val="{{false}}"><div class="sb-pv" aria-hidden="true" onClick="{{pinX}}"></div><div class="sb-pw"><div class="{{pinMC}}" role="menu" aria-label="Przypięte nawyki"><sc-for list="{{pinL}}" as="h" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{h.p}}" onClick="{{h.go}}"><span>{{h.t}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-for></div></div></sc-if>
     <sc-for list="{{pinR}}" as="h" hint-placeholder-count="3"><div class="sb-p"><span class="sb-pc" role="img" aria-label="{{h.a}}" data-on="{{h.on}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">{{h.t}}</a><span class="sb-ps num">{{h.s}}</span></div></sc-for>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="" demo="{{modDemo}}" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -759,7 +766,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <main class="main" id="tresc">
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>rhytm</span><span aria-hidden="true">/</span><b>Dziś</b></div>
-      <div class="acts">
+      <div class="acts"><button type="button" class="ak-sw" role="switch" aria-checked="{{akP}}" title="Tryb „Zapytaj”: kliknij sekcję albo wiersz, żeby zapytać o niego asystenta" onClick="{{akTog}}"><span class="ak-tr" aria-hidden="true"><i></i></span>Zapytaj<span class="kbd ak-k">Ctrl J</span></button>
         <span class="sm mut num" style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>{{clk}} · {{tzT}}</span>
         <button type="button" class="btn ic g" aria-label="{{bellLbl}}" aria-haspopup="dialog" aria-expanded="{{notifE}}" onClick="{{openNotif}}" style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><sc-if value="{{bellDot}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #c2410c; box-shadow: 0 0 0 2px #fff"></span></sc-if></button>
         <a href="{{calH}}" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>{{wkB}}</a>
@@ -775,6 +782,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div><span class="kk">:: 01 · Dziś · {{kT}}</span><h1>{{h1T}}<span> / {{clk}}</span></h1></div>
           <div class="acts"><button type="button" class="{{sumBC}}" onClick="{{toastSum}}">Podsumuj dzień <span class="kk" style="margin-left: 4px">{{pendT}}</span></button></div>
         </div>
+
+        <!-- asystent wraca do ustalenia: najwyżej jedna karta dziennie (18.12) -->
+        <sc-if value="{{fbOn}}" hint-placeholder-val="{{false}}"><section class="pn ai-fb rise" style="animation-delay: 20ms" aria-label="Asystent wraca do ustalenia">
+          <span class="ai-fi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>
+          <div class="ai-fm"><span class="kk">:: Asystent · wracam do ustalenia z 13.11</span><p><b>Miałem sprawdzić sen w dni biegania po 3 nocach.</b> Za każdym razem zasypiałeś przed 23:00 i spałeś średnio 7:35. Czyli raczej pora snu niż sam bieg.</p><p class="q">Spróbujesz przez tydzień kłaść się przed 23 także w dni bez biegania?</p></div>
+          <div class="ai-fa"><a class="btn s p" href="CMChat.dc.html">Odpowiedz</a><button type="button" class="btn s g" onClick="{{fbLater}}">Jutro</button><button type="button" class="btn s g" onClick="{{fbNo}}">Nie wracaj do tego</button></div>
+        </section></sc-if>
 
         <!-- odczyt: sześć liczb dnia, każda z miernikiem z kratek -->
         <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
@@ -977,9 +991,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <sc-if value="{{ovHelp}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelHelp" on-close="{{closeOv}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{ovQuick}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelQuick" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{ovCmd}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelCmd" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
+
+<dc-import name="CMAsk" on="{{akOn}}" limit="{{akLim}}" demo="{{akDemo}}" act="{{akAct}}" on-act="{{akDo}}" on-toggle="{{akTog}}" hint-size="0,0"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move"],"default":""},"pole":{"editor":"boolean","default":false},"trip":{"editor":"enum","options":["","soon","fly","on"],"default":""},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"$preview":{"width":1440,"height":2020}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move"],"default":""},"pole":{"editor":"boolean","default":false},"trip":{"editor":"enum","options":["","soon","fly","on"],"default":""},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"ask":{"editor":"enum","options":["","on","limit","card","act"],"default":""},"askAt":{"editor":"string","default":""},"$preview":{"width":1440,"height":2020}}'>
 
 class Component extends DCLogic {
   componentDidMount() { this.start(); }
@@ -1001,7 +1017,7 @@ class Component extends DCLogic {
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), modDemo: (this.props || {}).mod || '', ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -1132,7 +1148,7 @@ class Component extends DCLogic {
     const sec = st.sec !== undefined ? st.sec : 2400;          // trwający blok: sekundy do końca
     const bs = st.bs || {};                                    // nadpisane statusy bloków: done | part | miss
     const ends = st.ends || {};                                // przedłużone końce
-    const mvd = st.mvd || {};                                  // przeniesione: godzina albo 'jutro'
+    const mvd = st.mvd || (PR.ask === 'act' ? { 4: 20 } : {});                                  // przeniesione: godzina albo 'jutro'
     const extra = st.extra || {};                              // dopisek w kolumnie „co dalej”
     const op = st.op !== undefined ? st.op : (MODE === 'day' || MODE === 'ended' ? 3 : -1);
     const menu = st.menu, mvO = st.mv, dlg = st.dlg;
@@ -1179,9 +1195,9 @@ class Component extends DCLogic {
       };
       const dur = b - a;
       const slots = [
-        { c: 'lg-slot rec', t: 'Jutro · 10:00–' + fmt(10 + dur), m: 'Najlepsza pora: 92% bloków zrobionych', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → jutro 10:00', i) },
+        { c: 'lg-slot rec', t: 'Jutro · 7:30–' + fmt(7.5 + dur), m: 'Najlepsza pora: 92% bloków zrobionych', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → jutro 7:30', i) },
         { c: 'lg-slot', t: 'Dziś · ' + fmt(Math.min(a + 1.5, 24 - dur)) + '–' + fmt(Math.min(a + 1.5, 24 - dur) + dur), m: 'Wolne · później niż teraz', go: () => act({ mvd: Object.assign({}, mvd, { [i]: Math.min(a + 1.5, 24 - dur) }) }, t + ' → dziś ' + fmt(Math.min(a + 1.5, 24 - dur)), i) },
-        { c: 'lg-slot', t: dT('Czw 19.11') + ' · 10:00–' + fmt(10 + dur), m: 'Wolne', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → ' + dT('czw 19.11') + ', 10:00', i) }
+        { c: 'lg-slot', t: dT('Czw 19.11') + ' · 12:00–' + fmt(12 + dur), m: 'Wolne', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → ' + dT('czw 19.11') + ', 12:00', i) }
       ];
       let info = '';
       if (gone) info = 'przeniesione';
@@ -1270,12 +1286,12 @@ class Component extends DCLogic {
     const plB = (n) => n === 1 ? 'blok czeka' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'bloki czekają' : 'bloków czeka';
     const KEY = { 2: 'w', y: 'm', 3: 'r', 4: 'n', 5: 'c' };
     const SL = {
-      w: [['Jutro, śr 18.11 · 13:00–14:30', 'ta sama pora, jutro wolna', 'śr 18.11, 13:00', 'jutro'], ['Czw 19.11 · 17:30–19:00', 'między treningiem a „Sprzątaniem”', 'czw 19.11, 17:30', 'jutro'], ['Sob 21.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
-      m: [['Jutro, śr 18.11 · 11:00–13:00', 'pierwsze wolne 2 h', 'śr 18.11, 11:00', 'jutro'], ['Czw 19.11 · 10:00–12:00', 'wolne przedpołudnie', 'czw 19.11, 10:00', 'jutro'], ['Sob 21.11 · 11:30–13:30', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
+      w: [['Jutro, śr 18.11 · 13:30–15:00', 'od razu po wykładzie z baz danych', 'śr 18.11, 13:30', 'jutro'], ['Czw 19.11 · 17:30–19:00', 'między „Nauką C#” a „Sprzątaniem”', 'czw 19.11, 17:30', 'jutro'], ['Nd 22.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
+      m: [['Czw 19.11 · 12:00–14:00', 'pierwsze wolne 2 h w ciągu dnia', 'czw 19.11, 12:00', 'jutro'], ['Czw 19.11 · 16:00–18:00', 'po „Nauce C#”', 'czw 19.11, 16:00', 'jutro'], ['Nd 22.11 · 11:30–13:30', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
       r: MODE === 'evening'
-        ? [['Jutro, śr 18.11 · 16:00–17:00', 'ta sama pora', 'śr 18.11, 16:00', 'jutro'], ['Pt 20.11 · 16:00–17:00', 'dzień bez treningu', 'pt 20.11, 16:00', 'jutro'], ['Sob 21.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']]
-        : [['Dziś · 20:00–21:00', 'wolne po „Nauce do kolokwium”', 'dziś, 20:00', 20], ['Jutro, śr 18.11 · 16:00–17:00', 'ta sama pora', 'śr 18.11, 16:00', 'jutro'], ['Sob 21.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
-      n: [['Jutro, śr 18.11 · 10:00–11:30', 'rano kończysz 92% bloków, po 18:00 — 61%', 'śr 18.11, 10:00', 'jutro'], ['Jutro, śr 18.11 · 15:00–16:30', 'wolne popołudnie przed „Bazami danych”', 'śr 18.11, 15:00', 'jutro'], ['Sob 21.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
+        ? [['Jutro, śr 18.11 · 17:00–18:00', 'przed siłownią', 'śr 18.11, 17:00', 'jutro'], ['Czw 19.11 · 17:00–18:00', 'wolne popołudnie', 'czw 19.11, 17:00', 'jutro'], ['Nd 22.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']]
+        : [['Dziś · 20:00–21:00', 'wolne po „Nauce do kolokwium”', 'dziś, 20:00', 20], ['Jutro, śr 18.11 · 17:00–18:00', 'przed siłownią', 'śr 18.11, 17:00', 'jutro'], ['Nd 22.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
+      n: [['Jutro, śr 18.11 · 7:30–9:00', 'rano kończysz 92% bloków, po 18:00 — 61%', 'śr 18.11, 7:30', 'jutro'], ['Jutro, śr 18.11 · 13:30–15:00', 'od razu po wykładzie z baz danych', 'śr 18.11, 13:30', 'jutro'], ['Nd 22.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
       c: [['Jutro, śr 18.11 · 21:30–22:00', 'ta sama pora', 'śr 18.11, 21:30', 'jutro'], ['Czw 19.11 · 21:00–21:30', 'po „Sprzątaniu”', 'czw 19.11, 21:00', 'jutro'], ['Sob 21.11 · 20:00–20:30', 'wolny wieczór', 'sob 21.11, 20:00', 'jutro']]
     };
     Object.keys(SL).forEach((k) => { SL[k] = SL[k].map((x) => x.map((v) => typeof v === 'string' ? dT(v) : v)); });
@@ -1297,10 +1313,10 @@ class Component extends DCLogic {
     let M = { c: 'dlg dlg-mv', t: '', sub: '', reasons: [], slots: [], days: [], times: [], whats: [], okT: '', ok: () => {}, endT: '', chL: () => {}, chM: () => {}, pL: 'false', pM: 'true', own: () => {}, pO: 'false' };
     if (mvS) {
       const k = mvS.k, bi = binfo(k), key = KEY[k] || 'w', sl = SL[key];
-      const ch = mvS.ch || 'move', slot = mvS.slot === undefined ? 0 : mvS.slot, day = mvS.day === undefined ? 1 : mvS.day, time = mvS.time || '15:00';
+      const ch = mvS.ch || 'move', slot = mvS.slot === undefined ? 0 : mvS.slot, day = mvS.day === undefined ? 1 : mvS.day, time = mvS.time || '13:30';
       const upd = (o) => set({ mvD: Object.assign({}, mvS, o) });
       const DAYS = ['dziś, wt 17.11', 'jutro, śr 18.11', 'czw 19.11', 'pt 20.11', 'sob 21.11', 'nd 22.11'].map(dT);
-      const TIMES = [['07:00', ''], ['10:00', ''], ['13:00', ''], ['15:00', 'wolne'], ['17:30', 'wolne'], ['20:00', 'wolne']];
+      const TIMES = [['07:30', 'wolne'], ['10:00', ''], ['13:30', 'wolne'], ['15:00', ''], ['17:00', 'wolne'], ['20:00', 'wolne']];
       const tH = (x) => +x.slice(0, 2) + (+x.slice(3) / 60);
       const durT = (bi.dur >= 1 ? Math.floor(bi.dur) + ' h' : '') + (bi.dur % 1 ? ' ' + Math.round((bi.dur % 1) * 60) + ' min' : '');
       const own = slot === 'own';
@@ -1363,7 +1379,7 @@ class Component extends DCLogic {
     const modeVals = {
       CLK, M, mvOn: !!mvS, mvX: () => set({ mvD: null }), S, sumOn, sumX: () => set({ sumO: false }),
       openSum: () => set({ sumO: true, sumAt: Date.now() }),
-      moveN: () => { if (MODE === 'free') act({}, '„Nauka do kolokwium” przeniesiona na jutro 10:00–11:30'); else set({ mvD: { k: 4 }, mvDAt: Date.now() }); },
+      moveN: () => { if (MODE === 'free') act({}, '„Nauka do kolokwium” przeniesiona na jutro 7:30–9:00'); else set({ mvD: { k: 4 }, mvDAt: Date.now() }); },
       moveT: MODE === 'evening' ? 'Przenieś na jutro rano' : MODE === 'free' ? 'Przenieś na 10:00' : 'Przenieś naukę na 10:00',
       sumBC: 'btn' + (MODE === 'evening' && pendN ? ' p' : ''), pendT: String(pendN + MEAL.length),
       banOn: fBan || eBan, banC: 'ban' + (fBan ? ' free' : ' eve') + (eBan && !pendN ? ' done' : ''),
@@ -1422,7 +1438,9 @@ class Component extends DCLogic {
     // znaczek „=”: różnica zaokrągla się do zera w jednostce wyniku, a dla snu jest mniejsza niż 5 min
     // zmiana względem średniej: znaczek przy wyniku z dymkiem zamiast linijki na karcie
     ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
+const akOn = st.ak !== undefined ? !!st.ak : PR.ask === 'on' || PR.ask === 'limit' || PR.ask === 'act';
     return {
+      akOn: akOn, fbOn: PR.ask === 'card' && !st.fbX, fbLater: () => set({ fbX: 'later' }), fbNo: () => set({ fbX: 'no' }), akP: akOn ? 'true' : 'false', akLim: PR.ask === 'limit', akAct: PR.ask === 'act', akDo: (o) => set(Object.fromEntries(Object.keys(o).filter((k) => k !== 'cal').map((k) => [k, k === 'sec' ? sec + o.sec : Object.assign({}, { mvd, ends, hb }[k], o[k])]))), akDemo: st.akSeen ? '' : (PR.askAt || ''), akTog: () => set({ ak: !akOn, akSeen: true }), 
       pinC: pinT.filter((h) => hb[h[2]]).length + '/' + pinT.length, pinOn: !!st.pinO, pinE: st.pinO ? 'true' : 'false', pinTog: () => set({ pinO: !st.pinO, pinAt: Date.now() }), pinMC: 'lg-menu sb-pm' + (fresh('pinAt', 200) ? ' in' : ''), pinX: () => set({ pinO: false }),
       pinL: PINH.map((h) => ({ t: h[0], p: pins[h[0]] ? 'true' : 'false', go: () => set({ pins: Object.assign({}, pins, { [h[0]]: !pins[h[0]] }) }) })),
       pinR: pinD.map((h) => { const on = h[2] !== null && !!hb[h[2]]; return { t: h[0], s: String(h[1]), on: on ? 'true' : 'false', a: h[0] + (on ? ': zrobione dziś' : ': do zrobienia') }; }),
