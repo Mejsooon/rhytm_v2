@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { hasConsent, loadAccess } from "@/features/assistant/access";
 import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
+import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
 import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant/requests";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
 import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
@@ -25,6 +26,22 @@ const bodySchema = z.discriminatedUnion("kind", [
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const refuse = (status: number, code: string, more: object = {}) => Response.json({ code, ...more }, { status, headers: NO_STORE });
+
+// The list and the counter: after a lost connection it tells whether a new conversation was stored
+export async function GET(): Promise<Response> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return refuse(401, "session");
+  try {
+    const [access, conversations, usage] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase)]);
+    return access.enabled ? Response.json({ conversations, usage }, { headers: NO_STORE }) : refuse(404, "missing");
+  } catch {
+    console.error("Assistant conversations not read");
+    return refuse(500, "server");
+  }
+}
 
 // One question to the assistant. The answer comes as JSON lines (AnswerEvent) and is stored also when the browser leaves.
 export async function POST(request: Request): Promise<Response> {

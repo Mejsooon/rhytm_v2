@@ -2,18 +2,20 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { openConversation, stopAnswer } from "./actions";
+import { deleteConversation, openConversation, rateAnswer, setConversationSources, stopAnswer } from "./actions";
+import { MAX_QUESTION_CHARS } from "./instructions";
 import { ABANDONED_AFTER_MS } from "./limits";
 import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, Message } from "./load-conversations";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
+import { titleOf } from "./store-question";
 import type { AnswerEvent } from "./write-answer";
 
 // failure: known only to the tab that asked; after a reload an error has no details
 export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean } };
 export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[] };
-// editing: the question that this text will replace
-export type Draft = { text: string; editing: string | null };
+// editing: the question that this text will replace; deep: only for the next question
+export type Draft = { text: string; editing: string | null; deep: boolean };
 // null ids: the server has not confirmed the question yet
 export type RunningAnswer = { conversationId: string | null; messageId: string | null; deep: boolean };
 
@@ -27,22 +29,28 @@ type State = {
   running: RunningAnswer | null;
   drafts: Record<string, Draft>;
   newSources: SourceKey[];
+  // For screen readers, gone after a moment
+  announcement: string;
 };
 type Run = { key: string; messageId: string | null; deep: boolean; stopRequested: boolean; stopped: boolean; ended: boolean };
 // text: goes back to the field when the question is refused, null = it was not typed there.
 // messages: everything above the new answer, so the last one is the question
 type Question = { text: string | null; deep: boolean; body: object; messages: ChatMessage[] };
 type Loaded = { conversation: Conversation; usage: AssistantUsage };
+type LoadedList = { conversations: ConversationSummary[]; usage: AssistantUsage };
 
 const NEW = "new";
 const HOME = "/rozmowy";
 const POLL_MS = 3000;
 // A conversation opened again sooner than this is not read once more
 const FRESH_MS = 5000;
-const NO_DRAFT: Draft = { text: "", editing: null };
+const ANNOUNCE_MS = 2500;
+const NO_DRAFT: Draft = { text: "", editing: null, deep: false };
 const NO_DETAILS: AnswerDetails = { citations: {}, counts: [], suggestions: [], unverified: [] };
 
 const OFFLINE = "Brak połączenia. Sprawdź internet i spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const DELETE_ERROR = "Nie udało się usunąć. Spróbuj ponownie.";
 const MISSING = "Tej rozmowy już nie ma.";
 const REFUSED: Record<string, string> = {
   busy: "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę.",
@@ -90,15 +98,25 @@ async function fetchConversation(id: string): Promise<Loaded | "missing" | null>
   }
 }
 
+async function fetchList(): Promise<LoadedList | null> {
+  try {
+    const response = await fetch("/api/rozmowy");
+    return response.ok ? ((await response.json()) as LoadedList) : null;
+  } catch {
+    return null;
+  }
+}
+
 // Outside React, because an answer outlives the conversation on screen, and the screen itself when <Activity> hides it
 function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void) {
-  let state: State = { ...initial, conversations: {}, failedLoads: {}, running: null, drafts: {}, newSources: [] };
+  let state: State = { ...initial, conversations: {}, failedLoads: {}, running: null, drafts: {}, newSources: [], announcement: "" };
   const listeners = new Set<() => void>();
   const loading = new Set<string>();
   let visible = false;
   let syncedEntries = initial.entries;
   let run: Run | null = null;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let sayTimer: ReturnType<typeof setTimeout> | undefined;
   let localIds = 0;
 
   function set(change: Partial<State>) {
@@ -121,6 +139,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     if (!conversation) return;
     set({ conversations: { ...state.conversations, [key]: { ...conversation, messages: conversation.messages.map((m) => (m.id === id ? change(m) : m)) } } });
   }
+  function say(announcement: string) {
+    clearTimeout(sayTimer);
+    set({ announcement });
+    // Empty again, so that the same words are read the next time too
+    sayTimer = setTimeout(() => set({ announcement: "" }), ANNOUNCE_MS);
+  }
   function toTop(entry: ConversationSummary) {
     set({ entries: [entry, ...state.entries.filter((e) => e.id !== entry.id)] });
   }
@@ -136,6 +160,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     const { title, sources } = conversation;
     toTop({ id, title, sources, lastMessageAt: new Date().toISOString(), preview: plainAnswer(message.text), isNew: !isOnScreen(id) });
     if (isOnScreen(id)) markOpened(id);
+    say(`Asystent odpowiedział: ${plainAnswer(message.text)}`);
   }
 
   function forget(id: string) {
@@ -180,8 +205,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     const known = state.conversations[id];
     const loaded = await fetchConversation(id);
     loading.delete(id);
-    // Changed in the meantime (a new question, a stop): what is on screen is newer
-    if (state.conversations[id] !== known) return;
+    // Changed in the meantime (a new question, a stop, a rating): what is on screen is newer
+    if (state.conversations[id] !== known) {
+      if (!run && state.running?.conversationId === id && state.running.messageId) poll(id, state.running.messageId, until);
+      return;
+    }
     if (loaded === "missing") {
       if (state.running?.conversationId === id) set({ running: null });
       forget(id);
@@ -214,6 +242,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     if (event.t === "start") {
       const { conversationId: id, title, userMessageId, messageId } = event;
       const { [current.key]: conversation, ...others } = state.conversations;
+      // Deleted while the question was on its way
+      if (!conversation) return;
       const messages = [...conversation.messages.slice(0, -2), { ...conversation.messages.at(-2)!, id: userMessageId }, { ...conversation.messages.at(-1)!, id: messageId }];
       const drafts = without(state.drafts, current.key);
       const isFirst = current.key === NEW;
@@ -265,6 +295,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     const { deep } = question;
     const before = state.conversations[key];
     const draft = draftOf(key);
+    const knownConversations = new Set(state.entries.map((e) => e.id));
     const current: Run = { key, messageId: null, deep, stopRequested: false, stopped: false, ended: false };
     run = current;
     set({
@@ -282,27 +313,53 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     });
 
     function takeBack(message: string) {
+      // The conversation was deleted
+      if (current.stopped) return;
       run = null;
       const typed = draftOf(key).text;
       const text = question.text ?? "";
       set({
         running: null,
-        conversations: before ? { ...state.conversations, [key]: before } : without(state.conversations, key),
-        ...(question.text !== null && { drafts: { ...state.drafts, [key]: { text: typed ? `${text}\n${typed}` : text, editing: draft.editing } } }),
+        conversations: before ? { ...state.conversations, [key]: { ...before, sources: state.conversations[key]?.sources ?? before.sources } } : without(state.conversations, key),
+        ...(question.text !== null && { drafts: { ...state.drafts, [key]: { text: typed ? `${text}\n${typed}` : text, editing: draft.editing, deep } } }),
       });
       toast.error(message);
+    }
+
+    // The connection broke before the first event, so it is not known whether the question has arrived
+    async function findOut() {
+      if (key === NEW) {
+        const list = await fetchList();
+        const stored = list?.conversations.find((e) => !knownConversations.has(e.id) && e.title === titleOf(question.text!));
+        const loaded = stored ? await fetchConversation(stored.id) : null;
+        if (!list || !stored || !loaded || loaded === "missing" || loaded.conversation.messages[0]?.text !== question.text) return takeBack(OFFLINE);
+        const onScreen = visible && state.openId === null;
+        run = null;
+        set({
+          running: null,
+          entries: list.conversations,
+          conversations: without(state.conversations, NEW),
+          newSources: [],
+          drafts: onScreen ? { ...without(state.drafts, NEW), [stored.id]: draftOf(NEW) } : state.drafts,
+          ...(onScreen && { openId: stored.id }),
+        });
+        if (onScreen) window.history.replaceState(null, "", `${HOME}/${stored.id}`);
+        if (onScreen && stored.isNew) markOpened(stored.id);
+        return showLoaded(stored.id, loaded, Date.now() + ABANDONED_AFTER_MS);
+      }
+      const loaded = await fetchConversation(key);
+      if (current.stopped) return;
+      const knownIds = new Set(before?.messages.map((m) => m.id));
+      if (!loaded || loaded === "missing" || loaded.conversation.messages.every((m) => knownIds.has(m.id))) return takeBack(OFFLINE);
+      run = null;
+      showLoaded(key, loaded, Date.now() + ABANDONED_AFTER_MS);
     }
 
     let response: Response;
     try {
       response = await fetch("/api/rozmowy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(question.body) });
     } catch {
-      // Not known whether the question has arrived. A new conversation has no id to ask about.
-      const loaded = key === NEW ? null : await fetchConversation(key);
-      const knownIds = new Set(before?.messages.map((m) => m.id));
-      if (!loaded || loaded === "missing" || loaded.conversation.messages.every((m) => knownIds.has(m.id))) return takeBack(OFFLINE);
-      run = null;
-      return showLoaded(key, loaded, Date.now() + ABANDONED_AFTER_MS);
+      return findOut();
     }
     if (!response.ok) {
       const { code, used } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number };
@@ -319,10 +376,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     } catch {
       // Handled below like a stream without its last event
     }
+    if (!current.messageId) return findOut();
     if (run === current) run = null;
-    if (current.ended || current.stopped) return;
-    if (current.messageId) void load(current.key);
-    else takeBack(REFUSED.server);
+    if (!current.ended && !current.stopped) void load(current.key);
   }
 
   return {
@@ -359,19 +415,72 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       set({ failedLoads: without(state.failedLoads, state.openId) });
       void load(state.openId);
     },
+    say,
     setNewSources: (newSources: SourceKey[]) => set({ newSources }),
+    // Of the open conversation, or of the new one
+    async setSources(sources: SourceKey[]) {
+      const id = state.openId;
+      if (!id) return set({ newSources: sources });
+      const before = state.conversations[id]?.sources;
+      if (!before) return;
+      const apply = (value: SourceKey[]) =>
+        set({
+          conversations: { ...state.conversations, [id]: { ...state.conversations[id], sources: value } },
+          entries: state.entries.map((e) => (e.id === id ? { ...e, sources: value } : e)),
+        });
+      apply(sources);
+      const result = await setConversationSources(id, sources).catch(() => null);
+      if (result?.ok) return;
+      toast.error(result?.message ?? SAVE_ERROR);
+      // A newer choice stays
+      if (state.conversations[id]?.sources === sources) apply(before);
+    },
+    async rate(messageId: string, rating: Message["rating"]) {
+      const id = state.openId;
+      const before = id && state.conversations[id]?.messages.find((m) => m.id === messageId)?.rating;
+      if (!id || before === undefined) return;
+      patchMessage(id, messageId, (m) => ({ ...m, rating }));
+      const result = await rateAnswer(messageId, rating).catch(() => null);
+      if (result?.ok) return say(rating ? "Dziękuję, zapisane" : "Ocena cofnięta");
+      toast.error(result?.message ?? SAVE_ERROR);
+      patchMessage(id, messageId, (m) => (m.rating === rating ? { ...m, rating: before as Message["rating"] } : m));
+    },
+    // The address changes first: the action refreshes the page, and the page of a deleted conversation is a 404
+    async remove(id: string) {
+      const entry = state.entries.find((e) => e.id === id);
+      const conversation = state.conversations[id];
+      if (run?.key === id) {
+        run.stopped = true;
+        run = null;
+      }
+      set({
+        openId: null,
+        entries: state.entries.filter((e) => e.id !== id),
+        conversations: without(state.conversations, id),
+        drafts: without(state.drafts, id),
+        ...(state.running?.conversationId === id && { running: null }),
+      });
+      window.history.replaceState(null, "", HOME);
+      const result = await deleteConversation(id).catch(() => null);
+      if (result?.ok) return void toast("Rozmowa usunięta");
+      toast.error(result?.message ?? DELETE_ERROR);
+      if (entry && !state.entries.some((e) => e.id === id)) {
+        set({ entries: [...state.entries, entry].sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt)), conversations: { ...state.conversations, ...(conversation && { [id]: { ...conversation, loadedAt: 0 } }) } });
+      }
+    },
     setDraft: (text: string) => setDraft(viewKey(), { ...draftOf(viewKey()), text }),
+    setDeep: (deep: boolean) => setDraft(viewKey(), { ...draftOf(viewKey()), deep }),
     edit(messageId: string) {
       const message = state.conversations[viewKey()]?.messages.find((m) => m.id === messageId);
-      if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId });
+      if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId, deep: false });
     },
     cancelEdit: () => setDraft(viewKey(), NO_DRAFT),
     // text: a suggestion sent at once instead of the typed text
-    send({ text: suggestion, sources, deep = false }: { text?: string; sources?: SourceKey[]; deep?: boolean } = {}) {
+    send({ text: suggestion, sources }: { text?: string; sources?: SourceKey[] } = {}) {
       const key = viewKey();
-      const { text: typed, editing } = draftOf(key);
+      const { text: typed, editing, deep } = draftOf(key);
       const text = (suggestion ?? typed).trim();
-      if (!text || state.running) return;
+      if (!text || text.length > MAX_QUESTION_CHARS || state.running) return;
       const messages = state.conversations[key]?.messages ?? [];
       const edited = suggestion === undefined ? messages.findIndex((m) => m.id === editing) : -1;
       if (edited >= 0) {
@@ -424,6 +533,7 @@ export function useAssistantChat({ conversations, usage }: { conversations: Conv
     ...chat,
     openId,
     newSources,
+    announcement: state.announcement,
     entries: state.entries,
     usage: state.usage,
     running: state.running,

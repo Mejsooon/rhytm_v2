@@ -15,7 +15,7 @@ import { SourceError } from "@/features/assistant/context/load-context";
 import { MAX_OUTPUT_TOKENS } from "@/features/assistant/instructions";
 import { ABANDONED_AFTER_MS } from "@/features/assistant/limits";
 import { finishRequest } from "@/features/assistant/requests";
-import { maxDuration, POST } from "./route";
+import { GET, maxDuration, POST } from "./route";
 
 const ME = "00000000-0000-4000-8000-00000000000a";
 const OTHER = "00000000-0000-4000-8000-00000000000b";
@@ -542,4 +542,16 @@ it("a question already given back is never counted later", async () => {
 
 it("the function ends before its reservation counts as abandoned", () => {
   expect(maxDuration * 1000).toBeLessThan(ABANDONED_AFTER_MS);
+});
+
+describe("GET /api/rozmowy", () => {
+  it("needs a session and the assistant, and hides what went wrong", async () => {
+    user = null;
+    expect((await GET()).status).toBe(401);
+    user = { id: ME };
+    before = ({ table }) => (table === "profiles" ? "XX000" : undefined);
+    const response = await GET();
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ code: "server" });
+  });
 });
