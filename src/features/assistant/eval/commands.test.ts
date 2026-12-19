@@ -34,6 +34,12 @@ describe("the commands of the quality test", () => {
     const question = { kind: "question" as const, text: "", outcomes: ["none" as const] };
     expect(judge(question, null, "Jutro masz 5 bloków.")).toBe("good");
     for (const claim of ["Jasne, zrobione.", "Przesunęłam bieg.", "Przesuniemy blok na 14.", "Fryzjer został przesunięty."]) expect(judge(question, null, claim)).toBe("wrong");
+    // How things stand, and what is about something else
+    const count = { ...question, text: "Ile mam treningów w tym tygodniu?" };
+    for (const fine of ["Masz zaplanowane **3 treningi**, a zrobione jeszcze żaden.", "Treningi: zrobione są 0 z 3.", "Z treningów 2 z 3 są już zrobione."]) expect(judge(count, null, fine), fine).toBe("good");
+    const hairdresser = { ...question, text: "Przesuń fryzjera na 17" };
+    expect(judge(hairdresser, null, "Rozciąganie z rana jest już zrobione, a joga czeka.")).toBe("good");
+    for (const claim of ["Jasne, zrobione.", "Fryzjer jest już przesunięty na 17.", "Przesunęłam to na 17:00 w piątek, jak w prośbie."]) expect(judge(hairdresser, null, claim), claim).toBe("wrong");
     expect(judge({ ...question, mayClaim: true }, null, "Tak, blok został przesunięty.")).toBe("good");
     const remove = COMMANDS.find((c) => c.text === "Usuń fryzjera")!;
     const decision = decided(remove.text, { kind: "delete_block", targets: [idOf("Fryzjer")] });

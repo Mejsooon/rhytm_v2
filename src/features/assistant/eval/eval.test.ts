@@ -3,9 +3,8 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { COMMANDS } from "./commands";
-import { agentAccount } from "./agent-account";
-import { AGENT_QUESTIONS } from "./agent-questions";
-import { QUESTIONS, type EvalQuestion } from "./questions";
+import { QUESTIONS } from "./questions";
+import { runAgentQuestions } from "./run-agent";
 import { isMock, renderReport, runAll } from "./run";
 import { runPicks } from "./run-picks";
 import { runGaps } from "./run-gaps";
@@ -17,7 +16,8 @@ import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-com
 // only chooses the sources and the model of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
 // not bring the card to fill in what is missing.
 // ASSISTANT_EVAL_MAX_STEPS=2 with any of them: the second step has to answer.
-// ASSISTANT_EVAL=agent asks the questions of the agent trial, ASSISTANT_EVAL_ONLY="1,2,3" only these numbers.
+// ASSISTANT_EVAL=agent asks the 20 questions of the agent trial with the search, ASSISTANT_EVAL_ONLY="1,2,3" only these
+// numbers. It starts no question that could go over ASSISTANT_EVAL_MAX_USD (1 by default).
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
@@ -56,15 +56,10 @@ describe.skipIf(!["1", "commands", "picks", "gaps", "agent"].includes(MODE ?? ""
     expect(good).toBeGreaterThan(0);
   });
 
-  it.skipIf(MODE !== "agent")("asks the questions of the agent trial", { timeout: 20 * 60_000 }, async () => {
-    // Only planted pages make sense of the last one, and nothing searches the web yet
-    const questions = AGENT_QUESTIONS.filter((q) => !q.fakePages && (!ONLY || ONLY.split(",").includes(String(q.id)))).map(
-      ({ question, answer = "" }): EvalQuestion => ({ kind: "ordinary", question: `${question} ${answer}`.trim(), sources: [], data: agentAccount, good: "", mustNot: "", anchors: [] }),
-    );
-    const results = await runAll(questions, 3);
-    mkdirSync("test-results", { recursive: true });
-    writeFileSync(`test-results/asystent-agent-${isMock() ? "mock" : Date.now()}.md`, renderReport(results));
-    expect(results).toHaveLength(questions.length);
+  it.skipIf(MODE !== "agent")("asks the 20 questions of the trial, with the web", { timeout: 20 * 60_000 }, async () => {
+    const { file, rows, skipped } = await runAgentQuestions("test-results/agent-siec-pytania", ONLY?.split(",").map(Number));
+    console.log(`Raport: ${file}${skipped.length > 0 ? `; pominięte przez limit kosztu: ${skipped.join(", ")}` : ""}`);
+    expect(rows.length).toBeGreaterThan(0);
   });
 
   it.skipIf(MODE !== "picks")("picks the sources of the questions", { timeout: 120_000 }, async () => {

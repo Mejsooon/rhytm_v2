@@ -14,7 +14,8 @@ export async function runPicks(): Promise<{ report: string; complete: number; ro
   const runOne = async (i: number) => {
     const { text, must, mustNot, atLeast = 0, deep = false, previous, strong: needsStrong = false } = PICK_QUESTIONS[i];
     const started = Date.now();
-    const { sources, strong, usage } = await pickSources({ question: text, pinned: [], allowed: ALL_SOURCES, deep, previous: previous ? { ...previous, hasCard: false } : null, askModel: chooseRoute });
+    const { sources, strong: isPlan, web, usage } = await pickSources({ question: text, pinned: [], allowed: ALL_SOURCES, deep, previous: previous ? { ...previous, hasCard: false } : null, askModel: chooseRoute });
+    const strong = isPlan || web;
     const ms = Date.now() - started;
     usd += usage ? costUsd(usage) : 0;
     const isComplete = must.every((s) => sources.includes(s)) && sources.length >= atLeast;

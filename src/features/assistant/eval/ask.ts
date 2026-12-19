@@ -3,7 +3,9 @@ import { createAnswerParser } from "../answer-parser";
 import { changeTexts, composeAnswer, readRequest } from "../answer-text";
 import { createReader } from "../agent/reader";
 import { findRows, type RowsData } from "../agent/rows";
-import { createSteps, readLine } from "../agent/steps";
+import type { PrivateNames } from "../agent/query";
+import type { Search } from "../agent/search";
+import { createSteps, FIRST_STEP, JOIN_STEP, pagesLine, readLine, WRITE_STEP, writingLine } from "../agent/steps";
 import { agentTools } from "../agent/tools";
 import { decide } from "../changes/decide";
 import { unverifiedNumbers } from "../check-numbers";
@@ -29,7 +31,17 @@ type Ask = {
   lastCard?: string[];
   variant?: Variant;
   data?: ContextData;
+  // The switch "Szukaj w internecie" is on, and this searches
+  search?: Search;
 };
+
+// As loadPrivateNames, from the invented account
+export const namesOf = ({ calendar, projects, habits, learn, food, travel }: ContextData): PrivateNames => ({
+  person: [],
+  projects: (projects?.projects ?? []).map((p) => p.title),
+  plan: [...(calendar?.blocks ?? []).map((b) => b.title), ...(projects?.projects ?? []).flatMap((p) => p.tasks.map((t) => t.title)), ...(habits?.habits ?? []).map((h) => h.name), ...(food?.recipes ?? []).map((r) => r.name)],
+  topics: [...(learn?.courses ?? []).map((c) => c.title), ...(travel?.trips ?? []).map((t) => t.trip.title)],
+});
 
 const rowsData = (d: ContextData, source: RowsData["source"], showWorkouts: boolean): RowsData => {
   if (source === "calendar") return { source, data: d.calendar!, showWorkouts };
@@ -37,12 +49,16 @@ const rowsData = (d: ContextData, source: RowsData["source"], showWorkouts: bool
   return { source, data } as RowsData;
 };
 
-export async function askAgent({ question, deep = false, history = [], previous = null, allowed = ALL_SOURCES, changeModules = ALL, lastCard = [], variant, data = contextData(variant) }: Ask) {
+export async function askAgent({ question, deep = false, history = [], previous = null, allowed = ALL_SOURCES, changeModules = ALL, lastCard = [], variant, data = contextData(variant), search }: Ask) {
   const started = performance.now();
+  const now = () => (performance.now() - started) / 1000;
+  let firstWord: number | null = null;
   const route = await pickSources({ question, pinned: [], allowed, deep, previous, askModel: chooseRoute });
   const { today } = data.clock;
   const canChange = changeModules.length > 0;
   const steps = createSteps(() => {});
+  steps.say(FIRST_STEP);
+  const isStrong = deep || route.strong || (route.web && search !== undefined);
   const reader = createReader({
     question,
     readContext: async (sources, query) => ({ ...contextsOf(data, sources, deep), ...(query && findRows(rowsData(data, query.source, query.showWorkouts), data.clock, query)) }),
@@ -65,17 +81,31 @@ export async function askAgent({ question, deep = false, history = [], previous 
     deep,
     unavailable: reader.unavailable,
     changes: changesFor({ sources: route.sources, changeModules, lines: canChange ? (reader.list()?.lines ?? []) : null }),
+    web: search && (isStrong || route.web) ? "on" : "none",
   });
   const facts = () => [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps];
   const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
+  const isKnown = (text: string) => unverifiedNumbers(text, facts(), [header, question, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], null)], { pages: reader.pages, counted: reader.computedFromWeb }).length === 0;
+  let searchUsd = 0;
+  let newPages = 0;
   const tools = agentTools({
     reader,
     steps,
     talk: [...history, { role: "user", text: question }],
-    isKnown: (text) => unverifiedNumbers(text, facts(), [header, question, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], null)]).length === 0,
-    readFood: async () => (allowed.includes("food") && data.food ? { data: data.food, hasSport: allowed.includes("sport") } : null),
+    isKnown,
+    isKnownWithWeb: (text) => isKnown(`${text} ${reader.pages.map(({ id }) => `[[${id}]]`).join("")}`),
+    web: search && (isStrong || route.web) ? {
+      names: async () => namesOf(data),
+      isAllowed: async () => true,
+      search,
+      onFound: ({ pages, usd }) => {
+        searchUsd += usd;
+        newPages += pages.length;
+      },
+    } : null,
+    readFood: async () => (!reader.isClosed("food") && allowed.includes("food") && data.food ? { data: data.food, hasSport: allowed.includes("sport") } : null),
   });
-  const newParser = () => createAnswerParser(reader.contexts, reader.links, reader.gaps);
+  const newParser = () => createAnswerParser(reader.contexts, reader.links, reader.gaps, reader.pages);
   let parser = newParser();
   let stepText = "";
   let hasEarlyText = false;
@@ -84,18 +114,27 @@ export async function askAgent({ question, deep = false, history = [], previous 
   let usage: ModelUsage = { model: "", inputTokens: null, outputTokens: null };
   let modelSteps = 1;
   let error: string | null = null;
+  steps.say(route.sources.length > 0 ? JOIN_STEP : WRITE_STEP, WRITE_STEP);
   try {
-    for await (const part of streamAnswer({ ...prompt, deep, strong: deep || route.strong, canChange, tools, maxSteps: MAX_EVAL_STEPS })) {
+    for await (const part of streamAnswer({ ...prompt, deep, strong: isStrong, canChange, tools, extraUsd: () => searchUsd, maxSteps: MAX_EVAL_STEPS })) {
       if (part.type === "text") {
+        firstWord ??= now();
+        steps.pause();
         raw += part.text;
         stepText += part.text;
         parser.push(part.text);
       } else if (part.type === "step") {
         modelSteps++;
+        steps.say(newPages > 0 ? pagesLine(newPages) : JOIN_STEP, WRITE_STEP);
+        newPages = 0;
         if (!stepText.trim()) continue;
         hasEarlyText = true;
+        firstWord = null;
         raw = stepText = "";
         parser = newParser();
+      } else if (part.type === "writing") {
+        const line = writingLine(part.tool, part.input);
+        if (line) (part.input ? steps.change : steps.say)(line);
       } else if (part.type === "change") operations = part.operations;
       else if (part.type === "finish") {
         usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
@@ -108,9 +147,9 @@ export async function askAgent({ question, deep = false, history = [], previous 
   const own = parser.end();
   if (operations && canChange) await reader.prepareChange(operations);
   const list = reader.list();
-  const decision = !error && operations && list ? decide({ ...list, operations, question, lastCard, sources: reader.sources, changeModules }) : null;
+  const decision = !error && operations && list ? decide({ ...list, operations, question, lastCard, sources: reader.sources, changeModules, hasUsedWeb: reader.hasUsedWeb() }) : null;
   const request = readRequest(question, lastCard.length > 0, today);
   const text = composeAnswer(own.text, decision, request, { canChange, canUndo: /; zrobione\)$/.test(history.at(-1)?.text ?? "") });
   steps.close();
-  return { route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: (performance.now() - started) / 1000 };
+  return { isStrong, searchUsd, firstWord, route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: now() };
 }

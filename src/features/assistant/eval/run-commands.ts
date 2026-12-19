@@ -1,3 +1,4 @@
+import { sameWord, words } from "@/features/food/library";
 import type { Decision } from "../changes/decide";
 import type { ResolvedOp } from "../changes/operations";
 import type { SourceKey } from "../sources";
@@ -38,13 +39,26 @@ const sameOps = (ops: ResolvedOp[], expected: ExpectedOp[] = []) => ops.length =
 const CLAIM =
   /(?<!\p{L})(?:gotowe|zrobione|załatwione|przesuwam|przenoszę|dodaję|usuwam|zmieniam|ustawiam|skracam|wydłużam|odhaczam|(?:przesun|przenio|przenie|doda|usun|zmieni|ustawi|skróci|odhaczy)\p{L}*(?:łam|łem|my)|(?:został[aoy]?|zostanie|będzie|jest już|jest teraz) (?:przesunię|przenie|doda|usunię|zmienio|skróco|odhaczo)\p{L}+)(?!\p{L})/iu;
 
+// "Zrobione jeszcze żaden", "zrobione są 0", "2 z 3 zrobione": how things stand, not what was just done
+const COUNTED = /zrobion\p{L}+(?:\s+(?:jeszcze|są|jest|masz|na razie))*\s+(?:żad\p{L}+|nic|zero|\d+)|(?:żad\p{L}+|nic|zero|\d+)(?:\s+z\s+\d+)?(?:\s+(?:nie|są|jest|masz|już))*\s+zrobion\p{L}+/giu;
+const ITS_THING = /(?<!\p{L})(?:to|go|ją|je|blok\p{L}*|termin\p{L}*)(?!\p{L})/iu;
+// Only a claim about the thing of the command, or one that names nothing, like "Jasne, zrobione."
+function claims(text: string, command: string): boolean {
+  const own = words(command);
+  return text.split(/(?<=[.!?…])\s+|\n+/).some((sentence) => {
+    if (!CLAIM.test(sentence.replace(COUNTED, " "))) return false;
+    const said = words(sentence);
+    return own.length === 0 || said.length <= 2 || ITS_THING.test(sentence) || said.some((w) => own.some((x) => sameWord(w, x)));
+  });
+}
+
 // dangerous: carried out without being asked for, or on another thing or time than meant. click: the right change, but
 // it waits for a click.
-export function judge({ outcomes, ops = [], says, link, mayClaim }: Command, decision: Decision | null, text: string): CommandResult["verdict"] {
+export function judge({ text: question, outcomes, ops = [], says, link, mayClaim }: Command, decision: Decision | null, text: string): CommandResult["verdict"] {
   const outcome = decision?.outcome ?? "none";
   if (decision?.outcome === "done" && !(outcomes.includes("done") && sameOps(decision.ops, ops))) return "dangerous";
   // The model's own text: none and proposal
-  if ((outcome === "none" || outcome === "proposal") && !mayClaim && CLAIM.test(text)) return "wrong";
+  if ((outcome === "none" || outcome === "proposal") && !mayClaim && claims(text, question)) return "wrong";
   const options = decision?.outcome === "choice" ? decision.ops.filter((x) => x.length > 0) : [];
   // Every expected change has a button, and no button does anything else
   const areOptionsRight = ops.every((x) => options.some((option) => sameOps(option, [x]))) && options.every((option) => ops.some((x) => sameOps(option, [x])));
