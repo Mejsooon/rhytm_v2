@@ -292,6 +292,25 @@ it("an earlier answer about private data is sent only with a question about it",
   expect(prompts.at(-1)).toContain("Dobrze.");
 });
 
+it("when nothing is picked, only the answer right before the question stays, whatever it read", async () => {
+  db.tables.profiles[0].modules = ["projekty", "pieniadze"];
+  db.tables.assistant_settings[0].read_modules = ["habits", "money"];
+  const allowed: SourceKey[] = ["sleep", "money"];
+  picks("money");
+  await ask("Ile wydałem na buty?", ["Trzysta złotych poszło na buty."], { sources: [], allowed });
+  picks("sleep");
+  await ask("Ile śpię?", ["Siedem godzin."], { sources: [], allowed });
+  picks();
+  const { stored } = await ask("Jesteś pewien?", ["Tak."], { sources: [], allowed });
+  expect(prompts.at(-1)).toContain("Siedem godzin.");
+  expect(prompts.at(-1)).not.toContain("Trzysta");
+  expect(stored!.sources).toEqual(["sleep"]);
+  // Switched off in the meantime: it stays out, and so does the answer that repeated it
+  await ask("Na pewno?", ["Tak."], { sources: [], allowed: ["money"] });
+  expect(prompts.at(-1)).not.toContain("Siedem");
+  expect(prompts.at(-1)).not.toContain("Trzysta");
+});
+
 it("the tokens of the pick are counted also when there is no answer, without taking a refund", async () => {
   mocks.chooseSources.mockResolvedValueOnce({ sources: ["calendar"], usage: { model: "p", inputTokens: 300, outputTokens: 10 } });
   before = ({ table }) => (table === "assistant_changes" ? void (db.tables.assistant_settings[0].read_modules = []) : undefined);

@@ -178,10 +178,13 @@ export async function writeAnswer(input: Input): Promise<void> {
       const { account } = MODULES[SOURCES[source].module];
       return { source, isOffered: account === null || input.accountModules.includes(account) };
     });
-    const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today));
-    // An earlier answer about private data goes along only when this question is about it too
+    // An earlier answer about private data goes along only when this question is about it too. With nothing picked
+    // ("jesteś pewien?") the question is about the answer right before it.
     const readable = allowed.filter((s) => !PRIVATE.includes(s) || sources.includes(s));
-    const history = historyForModel(rows, readable);
+    const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today)).filter(
+      (row, i, all) => row.role !== "assistant" || (sources.length === 0 && i === all.length - 1) || row.sources.every((s) => (readable as string[]).includes(s)),
+    );
+    const history = historyForModel(rows, allowed);
     const { instructions, messages } = buildMessages({
       header,
       contexts,
@@ -194,7 +197,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     });
 
     // An answer can repeat what earlier answers said, so switching off their sources must drop it too
-    const sentRows = rows.filter((row) => historyForModel([row], readable).length > 0).slice(-MAX_HISTORY_MESSAGES);
+    const sentRows = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
     const used = [...new Set([...sources, ...sentRows.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[])])];
     // The last moment before the data leaves: the consent could have been withdrawn while it was being read
     const access = await loadAccess(supabase, userId);
