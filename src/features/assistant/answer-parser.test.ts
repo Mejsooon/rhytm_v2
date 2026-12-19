@@ -103,7 +103,7 @@ describe("createAnswerParser", () => {
     ["a suggestion", `>>${"a ".repeat(10000)}`],
   ])("stays fast for 20,000 characters of %s", (_, answer) => {
     const start = performance.now();
-    parse(answer.match(/[\s\S]{1,4}/g)!);
+    parse([...answer]);
     expect(performance.now() - start).toBeLessThan(1500);
   });
 

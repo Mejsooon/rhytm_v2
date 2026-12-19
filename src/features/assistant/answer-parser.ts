@@ -10,11 +10,11 @@ const MAX_SUGGESTION_CHARS = 40;
 
 const ID = "[A-Z]\\d+";
 const BETWEEN = "(?:[\\s,;/.–-]|i|oraz)";
-const MARKER = `\\[+\\s*${ID}(?:${BETWEEN}+${ID})*${BETWEEN}*\\]`;
+const MARKER = `\\[{1,2}\\s*${ID}(?:${BETWEEN}+${ID})*${BETWEEN}*\\]`;
 // The sticky patterns read the buffer at one position. The ones that end with $ match what the next chunk may still
 // complete.
 const marker = new RegExp(MARKER, "iy");
-const markerStart = new RegExp(`\\[+\\s*(?:(?:${ID}${BETWEEN}+)*[A-Z]?\\d*|(?:${ID}${BETWEEN}*)+or?a?)$`, "iy");
+const markerStart = new RegExp(`\\[{1,2}\\s*(?:(?:${ID}${BETWEEN}+)*[A-Z]?\\d*|(?:${ID}${BETWEEN}*)+or?a?)$`, "iy");
 const suggestion = /(?:[-*•] ?)?>>/y;
 const suggestionStart = /(?:[-*•] ?)?>?$/y;
 const heading = /#+(?: |(?=\n))/y;
