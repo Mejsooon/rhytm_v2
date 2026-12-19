@@ -98,7 +98,7 @@ describe("first run", () => {
     render(<ChatScreen data={first}>{null}</ChatScreen>);
     const web = screen.getByRole("switch", { name: "Szukaj w internecie" });
     expect(web).not.toBeChecked();
-    expect(web).toHaveAccessibleDescription("Do wyszukiwarki trafia krótkie pytanie ułożone tylko z Twojej wiadomości. Danych z aplikacji w nim nie ma. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.");
+    expect(web).toHaveAccessibleDescription("Do wyszukiwarki trafia krótkie pytanie ułożone tylko z Twoich wiadomości. Danych z aplikacji w nim nie ma. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.");
     await user.click(screen.getByRole("button", { name: "Zaznacz wszystkie" }));
     expect(web).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
