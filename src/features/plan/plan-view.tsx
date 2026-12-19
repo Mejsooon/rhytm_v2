@@ -86,7 +86,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
           {!pro && <Button onClick={() => setBuying("pro")}>Przejdź na Pro</Button>}
         </div>
         {assistant && plan === "pro" && (
-          <Row title={`Ultra · ${price("ultra", period)}`} description="1000 pytań zamiast 300, 30 planów zamiast 8 i 100 głębokich analiz">
+          <Row title={`Ultra · ${price("ultra", period)}`} description="1000 pytań do asystenta zamiast 300 i 100 głębokich analiz">
             <Button variant="outline" onClick={() => setBuying("ultra")}>
               Przejdź na Ultra
             </Button>
@@ -151,7 +151,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
                   Pro
                 </th>
                 {assistant && (
-                  <th scope="col" className={cn(TH, "bg-[#eef4ef] text-right text-[#1d3527]")}>
+                  <th scope="col" className={cn(TH, "text-right")}>
                     Ultra
                   </th>
                 )}
@@ -164,7 +164,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
                 </th>
                 <td className={cn(TD, FREE, "text-[#52525b]")}>0 zł</td>
                 <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{price("pro", period)}</td>
-                {assistant && <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{price("ultra", period)}</td>}
+                {assistant && <td className={cn(TD, PRO)}>{price("ultra", period)}</td>}
               </tr>
               {LIMIT_KINDS.map((k) => (
                 <tr key={k}>
@@ -173,7 +173,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
                   </th>
                   <td className={cn(TD, FREE, "text-[#52525b]")}>do {LIMIT_INFO[k].limit}</td>
                   <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>bez limitu</td>
-                  {assistant && <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>bez limitu</td>}
+                  {assistant && <td className={cn(TD, PRO)}>bez limitu</td>}
                 </tr>
               ))}
               {assistant &&
@@ -184,7 +184,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
                     </th>
                     <td className={cn(TD, FREE, "text-[#52525b]")}>{perMonth(ASSISTANT_LIMITS.free[kind])}</td>
                     <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{perMonth(ASSISTANT_LIMITS.pro[kind])}</td>
-                    <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{perMonth(ASSISTANT_LIMITS.ultra[kind])}</td>
+                    <td className={cn(TD, PRO)}>{perMonth(ASSISTANT_LIMITS.ultra[kind])}</td>
                   </tr>
                 ))}
               {COMING_SOON.map(([name, free, inPro]) => (
@@ -194,7 +194,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
                   </th>
                   <td className={cn(TD, FREE, "text-muted-foreground")}>{free}</td>
                   <td className={cn(TD, PRO, "bg-[#f6faf7] text-muted-foreground")}>{inPro}</td>
-                  {assistant && <td className={cn(TD, PRO, "bg-[#f6faf7] text-muted-foreground")}>{inPro}</td>}
+                  {assistant && <td className={cn(TD, PRO, "text-muted-foreground")}>{inPro}</td>}
                 </tr>
               ))}
             </tbody>
