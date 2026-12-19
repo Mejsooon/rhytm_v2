@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { LimitDialog } from "./limit-dialog";
-import { limitResult, showLimit } from "./limits";
+import { isUnlimited, limitResult, showLimit } from "./limits";
 
 describe("Free plan limits", () => {
   it("recognizes a limit error from the database and ignores other errors", () => {
@@ -15,6 +15,10 @@ describe("Free plan limits", () => {
     expect(limitResult({ message: "limit_free:trips" })?.limit).toBe("trips");
     expect(limitResult({ message: "limit_free:constructor" })).toBeNull();
     expect(limitResult(null)).toBeNull();
+  });
+
+  it("treats Pro and Ultra as unlimited, Free and an unknown plan not", () => {
+    expect(["free", "pro", "ultra", undefined].map(isUnlimited)).toEqual([false, true, true, false]);
   });
 
   it("showLimit opens the dialog with a title and a link to the plan", () => {

@@ -163,9 +163,12 @@ describe("account dialogs", () => {
     });
 
     it("Ultra stays hidden without the assistant", () => {
-      render(<PlanView plan="free" usage={usage} />);
-      expect(screen.queryByText(/Ultra/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/Asystent/)).not.toBeInTheDocument();
+      const { rerender } = render(<PlanView plan="free" usage={usage} />);
+      for (const plan of ["free", "pro"] as const) {
+        rerender(<PlanView plan={plan} usage={usage} />);
+        expect(screen.queryByText(/Ultra/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Asystent/)).not.toBeInTheDocument();
+      }
     });
 
     it("the Ultra dialog shows the Ultra price for the chosen period", async () => {
