@@ -1,0 +1,779 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Hook } from "@/test-utils/memory-supabase";
+
+const { createClient } = vi.hoisted(() => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn(() => { throw new Error("redirect"); }) }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
+
+import { changeOccurrence } from "@/features/calendar/actions";
+import { setHabitArchived, setHabitCheck, setHabitProgress, updateHabit } from "@/features/habits/actions";
+import { changeProject } from "@/features/projects/project-actions";
+import { addTask, setTaskStatus } from "@/features/projects/task-actions";
+import { deleteItems, markMissed, moveSession } from "@/features/sport/session-actions";
+import { applyChange, chooseChange, declineChange, listChanges, redoChange, refreshChange, undoChange } from "./change-actions";
+import { insertRow, loadConversationChanges, loadLastCardKeys, loadRow, type Db } from "./change-store";
+import { decide, type ChangeCard, type Decision } from "./decide";
+import { runDecision } from "./execute";
+import type { Operation, ResolvedOp } from "./operations";
+import { loadTargets, type Busy, type Schedule, type Slot } from "./targets";
+import { decision, exception, FRI, MON, NOW, planDb, SAT, task, THU, TODAY, uid, USER, WED } from "./test-plan";
+
+let db: ReturnType<typeof planDb>;
+let before: Hook | undefined;
+const supabase = () => db.client as unknown as Db;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  before = undefined;
+  db = planDb({ before: (query) => before?.(query) });
+  createClient.mockImplementation(async () => db.client);
+});
+afterEach(() => void vi.useRealTimers());
+
+const slot = (date: string, hour: number, durationMin: number): Slot => ({ date, startMin: hour * 60, durationMin });
+const cardOf = (ops: ResolvedOp[], text = "Zdanie."): ChangeCard & { text: string } => {
+  const modules = new Set(ops.map((op) => (op.kind.endsWith("_block") ? "calendar" : op.kind.includes("habit") ? "habits" : /task|project/.test(op.kind) ? "projects" : "sport")));
+  return { type: "change", modules: [...modules] as ChangeCard["modules"], title: "Zrobione", openTitle: "Zmienić?", rows: ops.map((op) => [op.name, "a", "b"]), link: { href: "/", label: "Pokaż" }, text };
+};
+const store = async (ops: ResolvedOp[], o: Partial<Parameters<typeof insertRow>[2]> = {}) =>
+  (await insertRow(supabase(), USER, { kind: "proposal", state: "open", card: cardOf(ops), ops, conversation_id: "c1", message_id: "m1", ...o })).id;
+const row = async (id: string) => (await loadRow(supabase(), USER, id))!;
+const apply = async (ops: ResolvedOp[]) => {
+  const id = await store(ops);
+  expect(await applyChange(id)).toMatchObject({ ok: true, change: { state: "applied", canUndo: true } });
+  return id;
+};
+
+const DAILY: Schedule = { type: "daily", weekdays: [], timesPerWeek: null };
+const OPS = {
+  moveOneOff: { kind: "move_block", name: "Fryzjer", blockId: uid("Fryzjer"), date: FRI, scope: "this", before: slot(FRI, 15.5, 45), after: slot(SAT, 12, 45) },
+  resizeOneOff: { kind: "resize_block", name: "Fryzjer", blockId: uid("Fryzjer"), date: FRI, scope: "this", before: slot(FRI, 15.5, 45), after: slot(FRI, 15.5, 60) },
+  moveDay: { kind: "move_block", name: "Nauka", blockId: uid("Nauka"), date: THU, scope: "this", series: true, before: slot(THU, 19, 60), after: slot(FRI, 8, 60) },
+  // Already moved to another day before
+  moveMovedDay: { kind: "move_block", name: "Nauka", blockId: uid("Nauka"), date: "2026-11-25", scope: "this", series: true, before: slot("2026-11-26", 7, 60), after: slot("2026-11-25", 19, 60) },
+  moveRest: { kind: "move_block", name: "Nauka", blockId: uid("Nauka"), date: WED, scope: "following", series: true, before: slot(WED, 19, 60), after: slot(WED, 13, 60) },
+  // The first days of the series are cancelled, so the first one ahead is in its middle
+  moveRestAfterCancelled: { kind: "move_block", name: "Joga", blockId: uid("Joga"), date: THU, scope: "following", series: true, before: slot(THU, 20.5, 60), after: slot(THU, 21, 60) },
+  // With a project, its task and a habit
+  moveRestOfProject: { kind: "move_block", name: "Praca", blockId: uid("Praca"), date: WED, scope: "following", series: true, before: slot(WED, 10, 120), after: slot(WED, 14, 120) },
+  // From its first day: the same block changes, or all of it goes to the Trash
+  moveWholeSeries: { kind: "move_block", name: "Angielski", blockId: uid("Angielski"), date: MON, scope: "following", series: true, before: slot(MON, 12, 60), after: slot(MON, 13, 60) },
+  deleteWholeSeries: { kind: "delete_block", name: "Angielski", blockId: uid("Angielski"), date: MON, scope: "following", series: true, before: slot(MON, 12, 60) },
+  resizeRest: { kind: "resize_block", name: "Nauka", blockId: uid("Nauka"), date: WED, scope: "following", series: true, before: slot(WED, 19, 60), after: slot(WED, 19, 90) },
+  add: { kind: "add_block", name: "Zakupy", after: slot(SAT, 12, 60) },
+  deleteOneOff: { kind: "delete_block", name: "Fryzjer", blockId: uid("Fryzjer"), date: FRI, scope: "this", before: slot(FRI, 15.5, 45) },
+  deleteDay: { kind: "delete_block", name: "Nauka", blockId: uid("Nauka"), date: THU, scope: "this", series: true, before: slot(THU, 19, 60) },
+  deleteRest: { kind: "delete_block", name: "Nauka", blockId: uid("Nauka"), date: WED, scope: "following", series: true, before: slot(WED, 19, 60) },
+  moveRun: { kind: "move_workout", name: "Bieg · Spokojny", target: { sessionId: uid("Bieg") }, before: slot(THU, 7, 40), after: slot(FRI, 7.5, 40) },
+  // No session in the database yet, only a day of the template
+  moveGym: { kind: "move_workout", name: "Klatka", target: { templateId: uid("Klatka"), date: FRI }, before: slot(FRI, 17, 10), after: slot(SAT, 17, 10) },
+  run: { kind: "plan_run", name: "Bieg", after: slot(SAT, 12, 60), km: 8 },
+  gym: { kind: "plan_gym", name: "Klatka", templateId: uid("Klatka"), after: slot(MON, 23, 120) },
+  distance: { kind: "change_distance", name: "Bieg · Spokojny", sessionId: uid("Bieg"), before: { ...slot(THU, 7, 40), km: 6 }, after: { ...slot(THU, 7, 60), km: 9 } },
+  distanceWithoutEnd: { kind: "change_distance", name: "Bieg · Spokojny", sessionId: uid("Długi"), before: { ...slot(SAT, 9, 60), km: null }, after: { ...slot(SAT, 9, 60), km: 12 } },
+  check: { kind: "check_habit", name: "Medytacja", habitId: uid("Medytacja"), date: TODAY },
+  checkWithProgress: { kind: "check_habit", name: "Czytanie", habitId: uid("Czytanie"), date: TODAY },
+  uncheckWithMinutes: { kind: "uncheck_habit", name: "Czytanie", habitId: uid("Czytanie"), date: "2026-11-16" },
+  schedule: { kind: "change_habit", name: "Medytacja", habitId: uid("Medytacja"), before: DAILY, after: { type: "weekdays", weekdays: [1, 3], timesPerWeek: null } },
+  pause: { kind: "pause_habit", name: "Medytacja", habitId: uid("Medytacja"), before: DAILY },
+  addTask: { kind: "add_task", name: "Faktura", projectId: uid("Fanaberia"), due: SAT },
+  complete: { kind: "complete_task", name: "Umowa", projectId: uid("Fanaberia"), taskId: uid("Umowa"), before: "doing" },
+  taskDue: { kind: "change_task_due", name: "Makieta", projectId: uid("Fanaberia"), taskId: uid("Makieta"), before: FRI, after: SAT },
+  // The series of the project ends with it, so its days and tasks after the new date go too
+  projectDue: { kind: "change_project_due", name: "Fanaberia", projectId: uid("Fanaberia"), before: "2026-11-30", after: "2026-11-24" },
+} satisfies Record<string, ResolvedOp>;
+const KINDS = Object.keys(OPS) as (keyof typeof OPS)[];
+
+describe("every operation on the real actions", () => {
+  const EXPECTED: Record<keyof typeof OPS, () => unknown> = {
+    moveOneOff: () => [db.occurrences(SAT).includes(`Fryzjer ${SAT} 12:00 45`), db.all("tasks").find((t) => t.title === "Grzebień")?.due_date],
+    resizeOneOff: () => db.occurrences(FRI).includes(`Fryzjer ${FRI} 15:30 60`),
+    moveDay: () => [db.occurrences(THU).some((o) => o.startsWith("Nauka")), db.occurrences(FRI).filter((o) => o.startsWith("Nauka"))],
+    moveMovedDay: () => db.occurrences("2026-11-25").filter((o) => o.startsWith("Nauka")),
+    moveRest: () => db.occurrences(TODAY, WED).filter((o) => o.startsWith("Nauka")),
+    moveRestAfterCancelled: () => db.occurrences(TODAY, THU).filter((o) => o.startsWith("Joga")),
+    moveRestOfProject: () => [db.occurrences(WED).filter((o) => o.startsWith("Praca")), db.all("project_blocks").map((x) => x.origin)],
+    moveWholeSeries: () => [db.occurrences(MON, "2026-11-30").filter((o) => o.startsWith("Angielski")), db.all("blocks").length],
+    deleteWholeSeries: () => [db.occurrences(MON).some((o) => o.startsWith("Angielski")), db.all("trash_items").length],
+    resizeRest: () => db.occurrences(TODAY, WED).filter((o) => o.startsWith("Nauka")),
+    add: () => db.occurrences(SAT).includes(`Zakupy ${SAT} 12:00 60`),
+    deleteOneOff: () => [db.occurrences(FRI).some((o) => o.startsWith("Fryzjer")), db.all("trash_items").length],
+    deleteDay: () => [db.occurrences(THU).some((o) => o.startsWith("Nauka")), db.all("tasks").filter((t) => t.occurrence_date === THU).length],
+    deleteRest: () => [db.occurrences(WED, "2026-12-20").some((o) => o.startsWith("Nauka")), db.all("block_statuses").some((s) => s.status === "done")],
+    moveRun: () => db.all("sport_sessions").find((s) => s.id === uid("Bieg"))?.start_local,
+    moveGym: () => db.all("sport_sessions").filter((s) => s.template_date === FRI).map((s) => s.start_local),
+    run: () => db.all("runs").at(-1)?.distance_km,
+    gym: () => db.all("sport_sessions").at(-1)?.end_local,
+    distance: () => db.all("sport_sessions").find((s) => s.id === uid("Bieg"))?.end_local,
+    distanceWithoutEnd: () => db.all("runs").find((s) => s.session_id === uid("Długi"))?.distance_km,
+    check: () => db.all("habit_checks").length,
+    checkWithProgress: () => [db.all("habit_checks").at(-1)?.minutes, db.all("habit_progress").length],
+    uncheckWithMinutes: () => db.all("habit_checks").length,
+    schedule: () => db.all("habit_schedules").at(-1)?.weekdays,
+    pause: () => db.all("habit_schedules").at(-1)?.schedule_type,
+    addTask: () => db.all("project_tasks").at(-1)?.title,
+    complete: () => [db.all("project_tasks").find((t) => t.title === "Umowa")?.status, db.all("tasks").find((t) => t.title === "Umowa")?.done],
+    taskDue: () => db.all("project_tasks").find((t) => t.title === "Makieta")?.due_on,
+    projectDue: () => [db.all("projects")[0].due_on, db.occurrences("2026-11-25").some((o) => o.startsWith("Praca")), db.all("tasks").some((t) => t.title === "Umowa")],
+  };
+  const RESULTS: Record<keyof typeof OPS, unknown> = {
+    moveOneOff: [true, SAT],
+    resizeOneOff: true,
+    moveDay: [false, [`Nauka ${FRI} 8:00 60`, `Nauka ${FRI} 19:00 60`]],
+    moveMovedDay: ["Nauka 2026-11-25 19:00 60"],
+    moveRest: [`Nauka ${TODAY} 19:00 60`, `Nauka ${WED} 13:00 60`],
+    moveRestAfterCancelled: [`Joga ${THU} 21:00 60`],
+    moveRestOfProject: [[`Praca ${WED} 14:00 120`], ["series", "series"]],
+    moveWholeSeries: [[`Angielski ${MON} 13:00 60`, "Angielski 2026-11-30 13:00 60"], 6],
+    deleteWholeSeries: [false, 1],
+    resizeRest: [`Nauka ${TODAY} 19:00 60`, `Nauka ${WED} 19:00 90`],
+    add: true,
+    deleteOneOff: [false, 1],
+    deleteDay: [false, 0],
+    deleteRest: [false, true],
+    moveRun: `${FRI}T07:30:00`,
+    moveGym: [`${SAT}T17:00:00`],
+    run: 8,
+    gym: "2026-11-24T01:00:00",
+    distance: `${THU}T08:00:00`,
+    distanceWithoutEnd: 12,
+    check: 2,
+    checkWithProgress: [30, 0],
+    uncheckWithMinutes: 0,
+    schedule: [1, 3],
+    pause: "paused",
+    addTask: "Faktura",
+    complete: ["done", true],
+    taskDue: SAT,
+    projectDue: ["2026-11-24", false, false],
+  };
+
+  it.each(KINDS)("%s: applied, undone, applied again and undone again", async (kind) => {
+    const start = db.plan();
+    const id = await store([OPS[kind]]);
+    expect(await applyChange(id)).toMatchObject({ ok: true, change: { state: "applied" } });
+    expect(EXPECTED[kind]()).toEqual(RESULTS[kind]);
+    for (let round = 0; round < 2; round++) {
+      expect(await undoChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
+      expect(db.plan()).toEqual(start);
+      if (round === 0) expect(await redoChange(id)).toMatchObject({ ok: true, change: { state: "applied" } });
+      if (round === 0) expect(EXPECTED[kind]()).toEqual(RESULTS[kind]);
+    }
+  });
+
+  it.each(KINDS)("%s: cut in the middle, the truth comes from the plan", async (kind) => {
+    const start = db.plan();
+    // Applied, but the last write of the card never came
+    const id = await apply([OPS[kind]]);
+    const applied = db.plan();
+    const stored = db.all("assistant_changes")[0];
+    const saved = stored.undo as { items: { id?: string; known?: string[] }[] };
+    if (saved.items[0].known) delete saved.items[0].id;
+    Object.assign(stored, { state: "applying", applied_at: null, after: null });
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "applying" } });
+    vi.setSystemTime(NOW.getTime() + 130_000);
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "applied" } });
+    expect(db.plan()).toEqual(applied);
+    // Later edits are not known now, so it asks
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("nie wiadomo") });
+    expect(db.plan()).toEqual(applied);
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    if (kind === "add") expect(db.all("trash_items")).toHaveLength(1);
+    else expect(db.plan()).toEqual(start);
+
+    // Undone, but the card does not know
+    Object.assign(stored, { state: "undoing", state_at: new Date(NOW.getTime() - 130_000).toISOString() });
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
+  });
+
+  it.each(KINDS)("%s: nothing was done before the function died", async (kind) => {
+    const start = db.plan();
+    const id = await apply([OPS[kind]]);
+    await undoChange(id);
+    Object.assign(db.all("assistant_changes")[0], { state: "applying", applied_at: null, state_at: new Date(NOW.getTime() - 130_000).toISOString() });
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "failed", note: expect.stringContaining("tak, jak było") } });
+    expect(db.plan()).toEqual(start);
+  });
+});
+
+describe("later edits", () => {
+  const project = () => db.all("projects")[0];
+  const values = () => {
+    const p = project() as Record<string, never>;
+    return { title: p.title, areaId: p.area_id, status: p.status, start: p.start_on, due: p.due_on, repo: p.repo, description: p.description, planHours: p.plan_hours, series: { days: [1, 3], startMin: 600 }, milestones: [{ id: uid("stone"), name: "Start", from: "2026-11-01", to: "2026-11-30" }] };
+  };
+  const made = () => db.all("blocks").at(-1)!.id as string;
+  const habitInput = (schedule: Schedule, o: object = {}) => ({ name: "Medytacja", schedule, remindAt: null, showOnToday: true, goal: null, ...o });
+
+  // edit: by hand after the change. conflict: what the card says. check: after "Cofnij mimo to"
+  const CASES: [string, keyof typeof OPS, () => unknown, string, () => void][] = [
+    ["a moved block moved again", "moveOneOff", () => changeOccurrence({ blockId: uid("Fryzjer"), date: SAT, scope: "this", patch: { startMin: 800 } }), "termin", () => expect(db.occurrences(FRI)).toContain(`Fryzjer ${FRI} 15:30 45`)],
+    ["a moved block done", "moveOneOff", () => Object.assign(db.all("block_statuses").find((s) => s.block_id === uid("Fryzjer"))!, { status: "done", decided_at: "2026-11-21T13:00:00+00:00" }), "zrobiony 21.11", () => expect(db.all("block_statuses").filter((s) => s.block_id === uid("Fryzjer"))).toMatchObject([{ occurrence_date: FRI, status: "done", moves: 2 }])],
+    ["a moved block in the Trash", "moveOneOff", () => db.trashBlock(uid("Fryzjer")), "Kosz", () => expect([db.occurrences(FRI).includes(`Fryzjer ${FRI} 15:30 45`), db.all("trash_items").length]).toEqual([true, 0])],
+    ["a deleted block restored and changed", "deleteOneOff", () => restoreFromTrash({ duration_min: 90 }), "długość", () => expect(db.occurrences(FRI)).toContain(`Fryzjer ${FRI} 15:30 45`)],
+    ["one day moved again", "moveDay", () => changeOccurrence({ blockId: uid("Nauka"), date: THU, scope: "this", patch: { startMin: 540 } }), "dzień 19.11", () => expect(db.occurrences(THU)).toContain(`Nauka ${THU} 19:00 60`)],
+    ["a task in the new half", "moveRest", () => db.all("tasks").push({ ...task("Nowe", "Nauka", SAT), block_id: made() }), "zadanie „Nowe”", () => expect(db.all("tasks").find((t) => t.title === "Nowe")).toMatchObject({ block_id: uid("Nauka"), occurrence_date: SAT, due_date: SAT })],
+    ["a done day in the new half", "moveRest", () => db.all("block_statuses").push({ ...decision("Nauka", FRI, "done", { decided_at: "2026-11-20T20:00:00+00:00" }), block_id: made() }), "zrobiony 20.11", () => expect(db.all("block_statuses").filter((s) => s.occurrence_date === FRI && s.status === "done")).toMatchObject([{ block_id: uid("Nauka") }])],
+    ["a deleted day in the new half", "moveRest", () => changeOccurrence({ blockId: made(), date: FRI, scope: "this", delete: true }), "usunięty dzień 20.11", () => expect(db.occurrences(FRI).some((o) => o.startsWith("Nauka"))).toBe(false)],
+    ["a note in the new half", "moveRest", () => changeOccurrence({ blockId: made(), date: WED, scope: "all", patch: { note: "Ważne" } }), "notatka", () => expect(db.all("blocks").filter((b) => b.title === "Nauka")).toHaveLength(1)],
+    ["the new half in the Trash", "moveRest", () => db.trashBlock(made()), "Koszu", () => expect([db.all("trash_items").length, db.all("blocks").filter((b) => b.title === "Nauka").length]).toEqual([0, 1])],
+    ["an added block with a task", "add", () => db.all("tasks").push({ ...task("Mleko", "x", SAT), block_id: made() }), "trafi z nimi do Kosza", () => expect(db.all("trash_items")).toMatchObject([{ title: "Zakupy", payload: { tasks: [{ title: "Mleko" }] } }])],
+    ["a run moved again", "moveRun", () => moveSession({ sessionId: uid("Bieg") }, SAT, "10:00"), "termin", () => expect(db.all("sport_sessions")[0]).toMatchObject({ start_local: `${THU}T07:00:00`, end_local: `${THU}T07:40:00` })],
+    ["a moved run missed", "moveRun", () => markMissed({ sessionId: uid("Bieg") }, "tired"), "niezrobiony", () => expect(db.all("sport_sessions")[0]).toMatchObject({ start_local: `${THU}T07:00:00`, skip_reason: "tired" })],
+    ["a planned run with a note", "run", () => Object.assign(db.all("sport_sessions").at(-1)!, { note: "Interwały" }), "notatka", () => expect(db.all("sport_sessions")).toHaveLength(2)],
+    ["a distance changed again", "distance", () => Object.assign(db.all("runs")[0], { distance_km: 11 }), "dystans", () => expect(db.all("runs")[0].distance_km).toBe(6)],
+    ["a checked habit with other progress", "checkWithProgress", () => setHabitProgress(uid("Czytanie"), TODAY, 20), "wpisana ilość", () => expect(db.all("habit_progress")).toMatchObject([{ qty: 10 }])],
+    ["a schedule changed again", "schedule", () => updateHabit(uid("Medytacja"), habitInput({ type: "times_per_week", weekdays: [], timesPerWeek: 2 })), "częstotliwość", () => expect(db.all("habit_schedules").filter((v) => v.habit_id === uid("Medytacja"))).toHaveLength(1)],
+    ["an added task with a note", "addTask", () => Object.assign(db.all("project_tasks").at(-1)!, { note: "x" }), "notatka", () => expect(db.all("project_tasks").at(-1)!.deleted_at).toBeTruthy()],
+    ["a finished task reopened", "complete", () => setTaskStatus(uid("Umowa"), "todo"), "stan", () => expect(db.all("project_tasks")[1].status).toBe("doing")],
+    ["a task with another date", "taskDue", () => Object.assign(db.all("project_tasks")[0], { due_on: MON, updated_at: "x" }), "termin", () => expect(db.all("project_tasks")[0].due_on).toBe(FRI)],
+    ["a project with another date", "projectDue", () => changeProject(uid("Fanaberia"), { kind: "edit", values: { ...values(), due: "2026-11-27" } }, project().updated_at as string), "termin", () => expect([project().due_on, db.all("tasks").some((t) => t.title === "Umowa")]).toEqual(["2026-11-30", true])],
+  ];
+  const restoreFromTrash = (o: object) => {
+    const [{ payload }] = db.all<{ payload: { block: object } }>("trash_items");
+    db.tables.trash_items = [];
+    return db.all("blocks").push({ ...payload.block, ...o });
+  };
+
+  it.each(CASES)("%s", async (_name, kind, edit, conflict, check) => {
+    const id = await apply([OPS[kind]]);
+    vi.setSystemTime(NOW.getTime() + 3_600_000);
+    await edit();
+    const edited = db.plan();
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining(conflict), change: { state: "applied" } });
+    expect(db.plan()).toEqual(edited);
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { state: "undone" } });
+    check();
+    // No half is left next to the whole series
+    expect(new Set(db.occurrences(TODAY, "2026-12-20")).size).toBe(db.occurrences(TODAY, "2026-12-20").length);
+  });
+
+  // What the undo does not touch stays and asks nothing
+  const KEPT: [string, keyof typeof OPS, () => unknown, () => void][] = [
+    ["another day of the series", "moveDay", () => changeOccurrence({ blockId: uid("Nauka"), date: SAT, scope: "this", patch: { startMin: 480 } }), () => expect(db.occurrences(SAT)).toContain(`Nauka ${SAT} 8:00 60`)],
+    ["a deleted day of a whole moved series", "moveWholeSeries", () => changeOccurrence({ blockId: uid("Angielski"), date: "2026-11-30", scope: "this", delete: true }), () => expect(db.occurrences(MON, "2026-12-07").filter((o) => o.startsWith("Angielski"))).toEqual([`Angielski ${MON} 12:00 60`, "Angielski 2026-12-07 12:00 60"])],
+    ["a deleted other day", "deleteDay", () => changeOccurrence({ blockId: uid("Nauka"), date: SAT, scope: "this", delete: true }), () => expect(db.occurrences(SAT).some((o) => o.startsWith("Nauka"))).toBe(false)],
+    ["a task added to the moved day", "moveDay", () => db.all("tasks").push(task("Nowe", "Nauka", THU, { due_date: FRI })), () => expect(db.all("tasks").find((t) => t.title === "Nowe")).toMatchObject({ occurrence_date: THU, due_date: THU })],
+    ["a task deleted from the moved day", "moveDay", () => (db.tables.tasks = db.all("tasks").filter((t) => t.title !== "Rozdział 1")), () => expect(db.all("tasks").some((t) => t.title === "Rozdział 1")).toBe(false)],
+    ["a new name and note", "moveOneOff", () => changeOccurrence({ blockId: uid("Fryzjer"), date: SAT, scope: "this", patch: { note: "Krótko" } }), () => expect(db.all("blocks")[0]).toMatchObject({ note: "Krótko", start_local: `${FRI}T15:30:00` })],
+    ["a trip that skips days", "moveDay", () => db.all("block_exceptions").push(exception("Nauka", SAT, null, { trip_id: uid("trip2") })), () => expect(db.all("block_exceptions").some((e) => e.occurrence_date === SAT)).toBe(true)],
+    ["the length of a moved run", "moveRun", () => Object.assign(db.all("sport_sessions")[0], { end_local: `${FRI}T08:30:00` }), () => expect(db.all("sport_sessions")[0]).toMatchObject({ start_local: `${THU}T07:00:00`, end_local: `${THU}T08:00:00` })],
+    ["the name of a habit", "schedule", () => updateHabit(uid("Medytacja"), habitInput(OPS.schedule.after, { name: "Cisza" })), () => expect(db.all("habits")[0].name).toBe("Cisza")],
+    ["the name of a task", "taskDue", () => Object.assign(db.all("project_tasks")[0], { title: "Makieta 2", updated_at: "x" }), () => expect(db.all("project_tasks")[0]).toMatchObject({ title: "Makieta 2", due_on: FRI })],
+    ["another field of the project, with the lost days back", "projectDue", () => changeProject(uid("Fanaberia"), { kind: "edit", values: { ...values(), description: "Nowy" } }, project().updated_at as string), () => expect([project().description, project().due_on, db.all("tasks").some((t) => t.title === "Umowa")]).toEqual(["Nowy", "2026-11-30", true])],
+  ];
+  it.each(KEPT)("%s stays and raises no question", async (_name, kind, edit, check) => {
+    const id = await apply([OPS[kind]]);
+    vi.setSystemTime(NOW.getTime() + 3_600_000);
+    await edit();
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    check();
+  });
+
+  it("what the user has put back by hand is simply undone", async () => {
+    for (const [kind, edit] of [
+      ["deleteOneOff", () => restoreFromTrash({})],
+      ["check", () => setHabitCheck(uid("Medytacja"), TODAY, false)],
+      ["pause", () => setHabitArchived(uid("Medytacja"), false)],
+    ] as const) {
+      const start = db.plan();
+      const id = await apply([OPS[kind]]);
+      await edit();
+      expect(await undoChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
+      if (kind !== "pause") expect(db.plan()).toEqual(start);
+    }
+  });
+
+  // Every change of a block with every later edit of the same series
+  const BLOCK_OPS = KINDS.filter((kind) => "blockId" in OPS[kind]);
+  const EDITS: Record<string, (block: string, date: string) => unknown> = {
+    task: (block, date) => db.all("tasks").push({ ...task("Nowe", "x", date), block_id: block }),
+    done: (block, date) => db.all("block_statuses").push({ ...decision("x", date, "done", { decided_at: "2026-11-18T20:00:00+00:00" }), block_id: block }),
+    move: (block, date) => changeOccurrence({ blockId: block, date, scope: "this", patch: { startMin: 400 } }),
+    remove: (block, date) => changeOccurrence({ blockId: block, date, scope: "this", delete: true }),
+    note: (block, date) => changeOccurrence({ blockId: block, date, scope: "all", patch: { note: "Ważne" } }),
+    split: (block, date) => changeOccurrence({ blockId: block, date, scope: "following", patch: { startMin: 410 } }),
+    end: (block, date) => changeOccurrence({ blockId: block, date, scope: "following", delete: true }),
+    trash: (block) => db.trashBlock(block),
+  };
+  it.each(BLOCK_OPS.flatMap((kind) => Object.keys(EDITS).map((edit) => [kind, edit] as const)))("%s and then %s: nothing doubles and no work is lost", async (kind, edit) => {
+    const op = OPS[kind] as Extract<ResolvedOp, { blockId: string }>;
+    const title = op.name;
+    const id = await apply([op]);
+    const found = [...db.all("blocks")].reverse().find((b) => b.title === title);
+    const days = db.occurrences(TODAY, "2026-12-20").filter((o) => o.startsWith(title));
+    const on = (days.at(3) ?? days.at(-1))?.split(" ")[1] ?? FRI;
+    if (found) await EDITS[edit](found.id as string, found.recurrence ? on : (found.start_local as string).slice(0, 10));
+    const edited = db.plan();
+    const names = () => db.all("tasks").map((t) => t.title as string).sort();
+    const doneDays = () => db.all("block_statuses").filter((s) => s.status === "done").length;
+    const [tasks, done] = [names(), doneDays()];
+    const first = await undoChange(id);
+    if (!first.ok) expect(db.plan()).toEqual(edited);
+    const result = first.ok ? first : await undoChange(id, { force: true });
+    if (!result.ok) return expect([result.message.startsWith("Nie da się cofnąć"), db.plan()]).toEqual([true, edited]);
+    const ahead = db.occurrences(TODAY, "2026-12-20").filter((o) => o.startsWith(title)).map((o) => o.split(" ")[1]);
+    if (!kind.includes("MovedDay")) expect(new Set(ahead).size).toBeGreaterThanOrEqual(ahead.length - 1);
+    expect(db.all("blocks").filter((b) => b.title === title).length).toBeLessThanOrEqual(edit === "split" ? 2 : 1);
+    expect(names()).toEqual(expect.arrayContaining(tasks));
+    expect(doneDays()).toBeGreaterThanOrEqual(done);
+    if (!["split", "end"].includes(edit)) expect(db.all("block_exceptions").filter((e) => e.trip_id)).toHaveLength(1);
+    expect(db.all("trash_items")).toHaveLength(0);
+  });
+
+  it("is never undone into a double series, even when forced", async () => {
+    const id = await apply([OPS.moveRest]);
+    // The new half is split once more, so a block we do not know holds its later days
+    await changeOccurrence({ blockId: made(), date: MON, scope: "following", patch: { startMin: 600 } });
+    const edited = db.plan();
+    for (const force of [false, true]) {
+      const result = await undoChange(id, { force });
+      expect(result).toMatchObject({ ok: false, message: expect.stringContaining("Nie da się cofnąć"), change: { state: "applied" } });
+      expect(result).not.toHaveProperty("conflict");
+      expect(db.plan()).toEqual(edited);
+    }
+  });
+
+  it("a moved day that the user has split off is not called undone", async () => {
+    const id = await apply([OPS.moveDay]);
+    await changeOccurrence({ blockId: uid("Nauka"), date: WED, scope: "following", patch: { title: "Nauka 2" } });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("Dnia 19.11 nie ma już w tej serii"), change: { state: "applied" } });
+  });
+
+  it("a finished or deleted workout is not brought back", async () => {
+    const id = await apply([OPS.moveRun]);
+    Object.assign(db.all("sport_sessions")[0], { completed: true });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("zrobiony") });
+    db = planDb();
+    const gym = await apply([OPS.moveGym]);
+    await deleteItems({ sessionIds: [db.all("sport_sessions").at(-1)!.id as string], occurrences: [] });
+    expect(await undoChange(gym, { force: true })).toMatchObject({ ok: false, message: expect.stringContaining("już nie ma") });
+  });
+
+  it("a habit paused longer ago than the exact undo allows still returns", async () => {
+    const id = await apply([OPS.pause]);
+    vi.setSystemTime(NOW.getTime() + 5 * 86_400_000);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(db.all("habit_schedules").filter((v) => v.habit_id === uid("Medytacja")).at(-1)).toMatchObject({ valid_from: "2026-11-22", schedule_type: "daily" });
+  });
+});
+
+describe("right before the change", () => {
+  const refuses = async (ops: ResolvedOp[], text: string, o: Parameters<typeof store>[1] = {}) => {
+    const id = await store(ops, o);
+    const start = db.plan();
+    const result = await applyChange(id);
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining(text), change: { state: "open", note: expect.stringContaining("Nic się nie zmieniło") } });
+    expect(db.plan()).toEqual(start);
+    return id;
+  };
+
+  it("a thing that differs from the card is left alone, and the card says how", async () => {
+    Object.assign(db.all("blocks")[0], { start_local: `${FRI}T14:00:00` });
+    await refuses([OPS.moveOneOff], "inny termin niż na karcie: pt. 20.11 14:00–14:45");
+    db = planDb();
+    Object.assign(db.all("blocks")[0], { title: "Barber" });
+    await refuses([OPS.deleteOneOff], "„Barber”");
+    db = planDb();
+    db.trashBlock(uid("Fryzjer"));
+    await refuses([OPS.moveOneOff], "nie ma już w planie");
+    db = planDb();
+    db.all("block_statuses").push(decision("Nauka", SAT, "done"));
+    await refuses([OPS.deleteRest], "czy się udało");
+    db = planDb();
+    Object.assign(db.all("runs")[0], { distance_km: 7 });
+    await refuses([OPS.distance], "dystans");
+    db = planDb();
+    await setHabitCheck(uid("Medytacja"), TODAY, true);
+    await refuses([OPS.check], "już odhaczony");
+    db = planDb();
+    await setHabitArchived(uid("Medytacja"), true);
+    await refuses([OPS.schedule], "w archiwum");
+    db = planDb();
+    await setTaskStatus(uid("Umowa"), "done");
+    await refuses([OPS.complete], "już zrobione");
+    db = planDb();
+    Object.assign(db.all("projects")[0], { status: "hold" });
+    await refuses([OPS.addTask], "nie jest już w toku");
+  });
+
+  it("a slot taken since the question stops the change, also across sport, midnight and a whole series", async () => {
+    db.all("blocks").push({ ...db.all("blocks")[0], id: uid("Nowy"), title: "Nowy", start_local: `${SAT}T12:30:00` });
+    await refuses([OPS.moveOneOff], `masz już „Nowy”`);
+    await refuses([OPS.run], `masz już „Nowy”`);
+    db = planDb();
+    await refuses([{ ...OPS.add, after: slot(THU, 7, 30) }], "„Bieg · Spokojny”");
+    db.all("sport_sessions").push({ ...db.all("sport_sessions")[0], id: uid("Noc"), start_local: `${FRI}T23:00:00`, end_local: `${SAT}T01:00:00` });
+    await refuses([{ ...OPS.add, after: slot(SAT, 0.5, 30) }], "do 1:00");
+    await refuses([{ ...OPS.moveRest, after: slot(WED, 22.5, 60) }], "W piątek");
+    expect(db.all("assistant_changes").every((c) => c.state === "open")).toBe(true);
+  });
+
+  it("a clash that the card already showed does not stop it, a new one does", async () => {
+    const busy: Busy[] = [{ ...slot(THU, 7, 40), key: `s:${uid("Bieg")}`, name: "Bieg", source: "sport" }];
+    const ops = [{ ...OPS.add, after: slot(THU, 7, 60) }];
+    const proposal: Decision = { outcome: "proposal", requested: true, text: "Sprawdź.", card: cardOf(ops), ops };
+    const stored = await runDecision(supabase(), USER, proposal, { conversationId: "c1", messageId: "m1", busy, sources: ["calendar", "sport"] });
+    expect(stored).toMatchObject({ ok: true, row: { state: "open", kind: "proposal" } });
+    expect(await applyChange(stored!.row.id)).toMatchObject({ ok: true });
+    await undoChange(stored!.row.id);
+    Object.assign(db.all("sport_sessions")[0], { start_local: `${THU}T07:20:00`, end_local: `${THU}T08:00:00` });
+    expect(await redoChange(stored!.row.id)).toMatchObject({ ok: false, message: expect.stringContaining("masz już"), change: { state: "undone" } });
+  });
+
+  it("names of a module that may not be read are not said", async () => {
+    Object.assign(db.all("assistant_settings")[0], { read_modules: ["calendar"], change_modules: ["calendar"] });
+    await refuses([{ ...OPS.add, after: slot(THU, 7, 30) }], "masz jeszcze trening");
+  });
+
+  it("a time that has passed, a past due date and yesterday's words stop it", async () => {
+    vi.setSystemTime(new Date("2026-11-21T10:30:00Z"));
+    await refuses([{ ...OPS.add, after: slot(SAT, 11, 60) }], "już minęła");
+    await refuses([OPS.resizeOneOff], "już się skończyło");
+    await refuses([{ ...OPS.taskDue, after: FRI }], "już minął");
+    await refuses([OPS.check], "na wczoraj");
+    vi.setSystemTime(NOW);
+    const id = await store([OPS.add], { card: cardOf([OPS.add], "„Zakupy”: dodaję na jutro 12:00–13:00.") });
+    vi.setSystemTime(NOW.getTime() + 86_400_000);
+    expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("z innego dnia") });
+  });
+
+  it("works on days with a DST change", async () => {
+    vi.setSystemTime(new Date("2026-10-24T08:00:00Z"));
+    const start = db.plan();
+    // 25.10 has the hour 2:00–3:00 twice; the plan counts wall-clock time
+    const id = await apply([{ kind: "plan_run", name: "Bieg", after: slot("2026-10-25", 1.5, 120), km: null }]);
+    expect(db.all("sport_sessions").at(-1)).toMatchObject({ start_local: "2026-10-25T01:30:00", end_local: "2026-10-25T03:30:00" });
+    await undoChange(id);
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("a planned workout is not replaced by a new one", async () => {
+    await refuses([{ ...OPS.gym, after: slot(FRI, 20, 60) }], "jest już w planie: pt. 20.11 17:00");
+  });
+
+  it("a block too large to undo is not touched", async () => {
+    Object.assign(db.all("blocks")[0], { note: "x".repeat(500_001) });
+    await refuses([OPS.moveOneOff], "nie dałoby się potem cofnąć");
+  });
+});
+
+describe("all or nothing", () => {
+  const TWO = [OPS.moveOneOff, OPS.moveRun, OPS.check];
+
+  it("several operations succeed and return together", async () => {
+    const start = db.plan();
+    const id = await apply(TWO);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("two days of one series are one undo", async () => {
+    const start = db.plan();
+    const id = await apply([OPS.moveDay, { ...OPS.deleteDay, date: FRI, before: slot(FRI, 19, 60) }]);
+    expect(db.occurrences(THU, FRI).filter((o) => o.startsWith("Nauka"))).toEqual([`Nauka ${FRI} 8:00 60`]);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it.each([
+    ["the second is refused", "sport_sessions", "update", "XX000"],
+    ["the second took effect, but its answer was lost", "sport_sessions", "update", { lost: "timeout" }],
+    ["the third is refused", "habit_checks", "insert", "XX000"],
+    ["the first is cut between its own writes", "tasks", "update", "XX000"],
+  ] as const)("%s: the plan is as before and the card says so", async (_name, table, op, code) => {
+    const start = db.plan();
+    const id = await store(TWO);
+    let isDone = false;
+    before = (query) => {
+      if (isDone || query.table !== table || query.op !== op) return;
+      isDone = true;
+      return code;
+    };
+    expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("Wszystko jest tak, jak było"), change: { state: "failed", appliedAt: null } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("a failed repetition is undone again, not failed", async () => {
+    const id = await apply(TWO);
+    await undoChange(id);
+    const start = db.plan();
+    before = ({ table, op }) => (table === "habit_checks" && op === "insert" ? "XX000" : undefined);
+    expect(await redoChange(id)).toMatchObject({ ok: false, change: { state: "undone" } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("killed between two operations: the first one is taken back", async () => {
+    const start = db.plan();
+    const id = await store([OPS.moveOneOff, OPS.run]);
+    // The function dies together with its connection
+    let isDead = false;
+    before = ({ table, op }) => {
+      if (table === "sport_sessions" && op === "insert") isDead = true;
+      return isDead ? "dead" : undefined;
+    };
+    db.failRpc(() => (isDead ? "dead" : undefined));
+    expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("sprawdzi się sam") });
+    expect(db.plan()).not.toEqual(start);
+    expect((await (async () => { isDead = false; before = undefined; return row(id); })()).state).toBe("applying");
+    vi.setSystemTime(NOW.getTime() + 130_000);
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "failed", note: expect.stringContaining("tak, jak było") } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("killed, and then changed by hand: the user's plan stays and the card says what to check", async () => {
+    const id = await apply([OPS.moveOneOff, OPS.moveRun]);
+    Object.assign(db.all("assistant_changes")[0], { state: "applying", applied_at: null, after: null });
+    await moveSession({ sessionId: uid("Bieg") }, SAT, "10:00");
+    vi.setSystemTime(NOW.getTime() + 130_000);
+    expect(await refreshChange(id)).toMatchObject({ ok: true, change: { state: "failed", note: expect.stringContaining("Sprawdź: „Bieg · Spokojny”") } });
+    expect(db.occurrences(FRI)).toContain(`Fryzjer ${FRI} 15:30 45`);
+    expect(db.all("sport_sessions")[0].start_local).toBe(`${SAT}T10:00:00`);
+  });
+
+  it("an undo that fails halfway can be repeated without a question", async () => {
+    const start = db.plan();
+    const id = await apply(TWO);
+    db.failRpc((name) => (name === "undo_block_changes" ? "XX000" : undefined));
+    expect(await undoChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("Nie udało się cofnąć wszystkiego"), change: { state: "applied" } });
+    db.failRpc(null);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("is applied only when the plan really shows it", async () => {
+    const id = await store([OPS.moveDay]);
+    // The action says yes, but nothing is saved
+    before = ({ table, op, values }) => {
+      if (table === "block_exceptions" && op === "insert") Object.assign(values!, { new_start_local: `${THU}T19:00:00` });
+    };
+    expect(await applyChange(id)).toMatchObject({ ok: false, change: { state: "failed" } });
+  });
+
+  it("an after state too large to keep: the change stays, and undoing asks", async () => {
+    const start = db.plan();
+    const id = await store([OPS.moveOneOff]);
+    before = ({ table, values }) => (table === "assistant_changes" && (values as { after?: unknown })?.after ? "23514" : undefined);
+    expect(await applyChange(id)).toMatchObject({ ok: true, change: { state: "applied" } });
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.any(String) });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+});
+
+describe("the card", () => {
+  it("a double click and two windows apply, undo and repeat a change once", async () => {
+    const id = await store([OPS.run]);
+    await Promise.all([applyChange(id), applyChange(id), applyChange(id)]);
+    expect(await applyChange(id)).toMatchObject({ ok: true, change: { state: "applied" } });
+    expect(db.all("sport_sessions")).toHaveLength(3);
+    await Promise.all([undoChange(id), undoChange(id)]);
+    expect((await row(id)).state).toBe("undone");
+    await Promise.all([redoChange(id), redoChange(id)]);
+    expect(db.all("sport_sessions")).toHaveLength(3);
+    expect((await row(id)).state).toBe("applied");
+  });
+
+  it("can be declined and then applied after all", async () => {
+    const id = await store([OPS.add]);
+    expect(await declineChange(id)).toMatchObject({ ok: true, change: { state: "declined", canUndo: false } });
+    expect(await undoChange(id)).toMatchObject({ ok: false });
+    expect(await applyChange(id)).toMatchObject({ ok: true });
+    expect(await declineChange(id)).toMatchObject({ ok: false, change: { state: "applied" } });
+  });
+
+  it("the permission counts at the click; undoing needs none", async () => {
+    const id = await apply([OPS.add]);
+    const waiting = await store([OPS.moveOneOff]);
+    Object.assign(db.all("assistant_settings")[0], { consented_at: null, read_modules: [], change_modules: [] });
+    const start = db.plan();
+    expect(await applyChange(waiting)).toMatchObject({ ok: false, message: expect.stringContaining("wyłączone"), change: { state: "open" } });
+    expect(db.plan()).toEqual(start);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(await redoChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("wyłączone") });
+    Object.assign(db.all("profiles")[0], { assistant_enabled: false });
+    expect(await redoChange(id)).toMatchObject({ ok: false, change: null });
+  });
+
+  it("a change of another account, a bad id and an old card give nothing", async () => {
+    const id = await store([OPS.add]);
+    db.all("assistant_changes")[0].user_id = "other";
+    for (const action of [applyChange, undoChange, redoChange, declineChange, refreshChange]) expect(await action(id)).toEqual({ ok: false, message: "Nie znaleziono tej zmiany.", change: null });
+    expect(await applyChange("x'")).toMatchObject({ ok: false, change: null });
+    const old = await store([], { card: cardOf([OPS.add]) });
+    expect(await applyChange(old)).toMatchObject({ ok: false, message: expect.stringContaining("30 dni") });
+  });
+
+  it("at most 100 changes a day", async () => {
+    const id = await store([OPS.add]);
+    for (let i = 0; i < 100; i++) db.all("assistant_changes").push({ id: `x${i}`, user_id: USER, applied_at: new Date(NOW.getTime() - 1000).toISOString(), kind: "request", card: cardOf([]), ops: [] });
+    expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("100") });
+    vi.setSystemTime(NOW.getTime() + 86_400_000);
+    expect(await applyChange(id)).toMatchObject({ ok: true });
+  });
+
+  it("gives the browser no operations and no ids of things", async () => {
+    const id = await apply([OPS.moveRun]);
+    const listed = await listChanges();
+    expect(listed).toMatchObject({ ok: true, changes: [{ id, text: "Zdanie.", messageId: "m1" }] });
+    expect(JSON.stringify(listed)).not.toContain(uid("Bieg"));
+  });
+});
+
+describe("a choice", () => {
+  const option = (op: ResolvedOp, label: string) => ({ label, note: null, text: `${label}.`, card: cardOf([op]) });
+  const later = { ...OPS.moveOneOff, after: slot(SAT, 14, 45) };
+  const choice = (): Decision => ({
+    outcome: "choice",
+    requested: true,
+    text: "Kiedy?",
+    card: { type: "choice", modules: ["calendar"], title: "Kiedy „Fryzjer”?", options: [option(OPS.moveOneOff, "12:00"), option(later, "14:00"), { label: "Zostaw", note: null, text: "Zostaje.", card: null }] },
+    ops: [[OPS.moveOneOff], [later], []],
+  });
+  const ask = async () => (await runDecision(supabase(), USER, choice(), { conversationId: "c1", messageId: "m1", busy: [], sources: ["calendar"] }))!.row.id;
+
+  it("a button makes a change of its own, linked to the same message, once", async () => {
+    const start = db.plan();
+    const id = await ask();
+    const results = await Promise.all([chooseChange(id, 1), chooseChange(id, 0)]);
+    expect(results.filter((r) => r.ok)).toMatchObject([{ change: { id, state: "applied", chosen: 1, canUndo: false }, made: { state: "applied", messageId: "m1", text: "14:00.", canUndo: true } }]);
+    expect(db.occurrences(SAT)).toContain(`Fryzjer ${SAT} 14:00 45`);
+    expect(await loadConversationChanges(supabase(), USER, "c1")).toHaveLength(2);
+    const { made } = results.find((r) => r.ok) as { made: { id: string } };
+    expect(await undoChange(id)).toMatchObject({ ok: false });
+    expect(await undoChange(made.id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("leaving changes nothing, and another answer is still possible", async () => {
+    const id = await ask();
+    const start = db.plan();
+    expect(await chooseChange(id, 2)).toMatchObject({ ok: true, change: { state: "declined", chosen: 2 } });
+    expect(db.plan()).toEqual(start);
+    expect(await chooseChange(id, 0)).toMatchObject({ ok: true, made: { state: "applied" } });
+    expect(await chooseChange(await ask(), 7)).toMatchObject({ ok: false });
+    expect(await applyChange(await ask())).toMatchObject({ ok: false });
+  });
+
+  it("an option whose time was taken meanwhile leaves the choice open with the reason", async () => {
+    const id = await ask();
+    db.all("blocks").push({ ...db.all("blocks")[0], id: uid("Nowy"), title: "Nowy", start_local: `${SAT}T12:00:00` });
+    expect(await chooseChange(id, 0)).toMatchObject({ ok: false, message: expect.stringContaining("„Nowy”"), change: { id, state: "open", chosen: null, note: expect.stringContaining("„Nowy”") } });
+    expect(await loadConversationChanges(supabase(), USER, "c1")).toHaveLength(1);
+    expect(await chooseChange(id, 1)).toMatchObject({ ok: true });
+  });
+
+  it("one left behind by a killed function follows its change", async () => {
+    const id = await ask();
+    await chooseChange(id, 0);
+    const [chosen, made] = db.all("assistant_changes");
+    Object.assign(chosen, { state: "applying" });
+    vi.setSystemTime(NOW.getTime() + 130_000);
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "applied", chosen: 0 } });
+    Object.assign(chosen, { state: "applying", state_at: new Date(NOW).toISOString() });
+    db.tables.assistant_changes = db.all("assistant_changes").filter((c) => c !== made);
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "open", chosen: null } });
+  });
+
+  it("the permission withdrawn between the question and the click", async () => {
+    const id = await ask();
+    Object.assign(db.all("assistant_settings")[0], { change_modules: ["sport"] });
+    expect(await chooseChange(id, 0)).toMatchObject({ ok: false, message: expect.stringContaining("wyłączone") });
+    expect(await chooseChange(id, 2)).toMatchObject({ ok: true });
+  });
+});
+
+describe("a decision", () => {
+  const o = { conversationId: "c1", messageId: "m1", busy: [], sources: ["calendar"] as const };
+
+  it("done is carried out, a refusal leaves no card", async () => {
+    const done: Decision = { outcome: "done", requested: true, text: "Dodaję.", card: cardOf([OPS.add]), ops: [OPS.add] };
+    expect(await runDecision(supabase(), USER, done, o)).toMatchObject({ ok: true, row: { state: "applied", kind: "request" } });
+    expect(await runDecision(supabase(), USER, { outcome: "refusal", requested: true, text: "Nie.", link: null }, o)).toBeNull();
+    expect(db.all("assistant_changes")).toHaveLength(1);
+  });
+
+  it("done on a plan that changed meanwhile waits for a click with the reason", async () => {
+    db.trashBlock(uid("Fryzjer"));
+    const done: Decision = { outcome: "done", requested: true, text: "Przesuwam.", card: cardOf([OPS.moveOneOff]), ops: [OPS.moveOneOff] };
+    expect(await runDecision(supabase(), USER, done, o)).toMatchObject({ ok: false, message: expect.stringContaining("Nic się nie zmieniło"), row: { state: "open" } });
+  });
+
+  it("the things of the previous card, also of every option", async () => {
+    const message = (id: string, seq: number, role = "assistant") => db.all("assistant_messages").push({ id, seq, role, user_id: USER, conversation_id: "c1" });
+    message("m1", 2);
+    message("q2", 3, "user");
+    message("m2", 4);
+    await store([OPS.moveOneOff, OPS.moveDay]);
+    expect(await loadLastCardKeys(supabase(), USER, "c1", "m2")).toEqual([`block:${uid("Fryzjer")}`, `block:${uid("Nauka")}:${THU}`]);
+    // The answer before had no card
+    message("q3", 5, "user");
+    message("m3", 6);
+    expect(await loadLastCardKeys(supabase(), USER, "c1", "m3")).toEqual([]);
+    await insertRow(supabase(), USER, { kind: "choice", card: { ...(await row(db.all("assistant_changes")[0].id as string)).card }, ops: [[OPS.check], [OPS.run], []], conversation_id: "c1", message_id: "m2" });
+    expect(await loadLastCardKeys(supabase(), USER, "c1", "m3")).toEqual([`habit:${uid("Medytacja")}`, "new:Bieg"]);
+    expect(await loadLastCardKeys(supabase(), USER, "c2", "m3")).toEqual([]);
+  });
+});
+
+describe("from the words of the model to the plan and back", () => {
+  const ALL = ["calendar", "sport", "habits", "projects"] as const;
+  const CASES: [string, Omit<Operation, "targets">, string | null, string | null, string][] = [
+    ["Przesuń Fryzjer na sobotę na 12", { kind: "move_block", date: SAT, start: "12:00" }, "Fryzjer", null, "done"],
+    ["Wydłuż Fryzjer do 60 minut", { kind: "resize_block", minutes: 60 }, "Fryzjer", null, "done"],
+    ["Przesuń czwartkową naukę na 21:45", { kind: "move_block", start: "21:45" }, "Nauka", THU, "done"],
+    ["Przesuń czwartkową naukę na 20", { kind: "move_block", start: "20:00" }, "Nauka", THU, "choice"],
+    ["Przesuń całą serię Nauka na 13", { kind: "move_block", start: "13:00", series: true }, "Nauka", WED, "choice"],
+    ["Usuń Nauka", { kind: "delete_block" }, "Nauka", TODAY, "choice"],
+    ["Dodaj zakupy w sobotę o 12", { kind: "add_block", title: "Zakupy", date: SAT, start: "12:00" }, null, null, "done"],
+    ["Przesuń bieg na piątek na 7:30", { kind: "move_workout", date: FRI, start: "07:30" }, "Bieg · Spokojny", THU, "any"],
+    ["Przesuń klatkę na sobotę na 17", { kind: "move_workout", date: SAT, start: "17:00" }, "Klatka", FRI, "any"],
+    ["Zaplanuj bieg 8 km w sobotę o 12", { kind: "plan_run", date: SAT, start: "12:00", km: 8 }, null, null, "any"],
+    ["Zmień bieg na 9 km", { kind: "change_distance", km: 9 }, "Bieg · Spokojny", THU, "any"],
+    ["Odhacz medytację", { kind: "check_habit" }, "Medytacja", null, "done"],
+    ["Cofnij odhaczenie czytania z wczoraj", { kind: "uncheck_habit", date: "2026-11-16" }, "Czytanie", null, "any"],
+    ["Medytacja 3 razy w tygodniu", { kind: "change_habit", timesPerWeek: 3 }, "Medytacja", null, "any"],
+    ["Wstrzymaj medytację", { kind: "pause_habit" }, "Medytacja", null, "choice"],
+    ["Dodaj zadanie Faktura do Fanaberii", { kind: "add_task", title: "Faktura" }, "Fanaberia", null, "any"],
+    ["Oznacz Umowa jako zrobione", { kind: "complete_task" }, "Umowa", null, "any"],
+    ["Zmień termin Makieta na sobotę", { kind: "change_task_due", date: SAT }, "Makieta", null, "any"],
+    ["Zmień termin Fanaberia na 24.11", { kind: "change_project_due", date: "2026-11-24" }, "Fanaberia", null, "any"],
+  ];
+
+  it.each(CASES)("%s", async (question, operation, name, date, outcome) => {
+    const start = db.plan();
+    const list = await loadTargets(supabase(), USER, { sources: [...ALL], changeModules: [...ALL], now: new Date() });
+    const target = list.targets.find((t) => t.name === name && (date === null || ("slot" in t && t.slot.date === date)));
+    const decision = decide({ ...list, question, operations: [{ ...operation, targets: target && [target.id] }], lastCard: [], sources: ALL, changeModules: ALL });
+    if (outcome !== "any") expect(decision.outcome).toBe(outcome);
+    const stored = (await runDecision(supabase(), USER, decision, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL }))!;
+    expect(stored.row.state).toBe(decision.outcome === "done" ? "applied" : "open");
+    let { id } = stored.row;
+    if (decision.outcome === "proposal") expect(await applyChange(id)).toMatchObject({ ok: true });
+    if (decision.outcome === "choice") {
+      // Every button works, the last one leaves things as they are
+      for (const [i] of decision.card.options.slice(0, -1).entries()) {
+        const asked = (await runDecision(supabase(), USER, decision, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL }))!;
+        const result = await chooseChange(asked.row.id, i);
+        expect(result).toMatchObject({ ok: true, made: { state: "applied" } });
+        expect(db.plan()).not.toEqual(start);
+        id = (result as { made: { id: string } }).made.id;
+        if (i < decision.card.options.length - 2) await undoChange(id);
+      }
+    }
+    expect(db.plan()).not.toEqual(start);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+});
+
+it("a task added by hand to a project does not stop undoing its date", async () => {
+  const id = await apply([OPS.projectDue]);
+  await addTask(uid("Fanaberia"), { title: "Ręczne", milestoneId: null, status: "todo", priority: "mid", due: null, note: "", block: null });
+  expect(await undoChange(id)).toMatchObject({ ok: true });
+  expect(db.all("project_tasks").some((t) => t.title === "Ręczne")).toBe(true);
+});

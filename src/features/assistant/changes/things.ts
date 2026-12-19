@@ -1,0 +1,397 @@
+// Carrying out and undoing one operation, always with the actions that the screens of the app use. A thing outside the
+// calendar blocks is compared by its fields (State); blocks have block-undo.ts.
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { changeOccurrence, createBlock } from "@/features/calendar/actions";
+import { addDays } from "@/features/calendar/view-range";
+import { setHabitArchived, setHabitCheck, setHabitProgress, undoHabitArchive, undoHabitEdit, updateHabit, type HabitArchiveUndo, type HabitInput } from "@/features/habits/actions";
+import { mapHabits } from "@/features/habits/load-habits";
+import { activeVersion, archivedSince, type Habit } from "@/features/habits/model";
+import { loadProjects } from "@/features/projects/load-projects";
+import type { Project } from "@/features/projects/model";
+import { changeProject, undoProject } from "@/features/projects/project-actions";
+import type { ProjectInput } from "@/features/projects/project-change";
+import { addTask, deleteTask, saveTask, setTaskStatus, type TaskInput } from "@/features/projects/task-actions";
+import { planGymSession, saveRun } from "@/features/sport/actions";
+import { hhmm, sessionBefore, type SessionBefore, type SkipReason, type SportClock } from "@/features/sport/model";
+import { extendRun, moveSession, undoSession } from "@/features/sport/session-actions";
+import type { Json } from "@/types/database";
+import { same } from "./block-undo";
+import type { Db } from "./change-store";
+import type { ResolvedOp } from "./operations";
+import type { Schedule, Slot } from "./targets";
+
+export type Env = { supabase: Db; userId: string; clock: SportClock };
+export type BlockOp = Extract<ResolvedOp, { kind: "move_block" | "resize_block" | "add_block" | "delete_block" }>;
+export type ThingOp = Exclude<ResolvedOp, BlockOp>;
+export const isBlockOp = (op: ResolvedOp): op is BlockOp => op.kind.endsWith("_block");
+
+// The fields by the names that the sentence about later edits uses; null = the thing is not there
+const LABELS = {
+  start: "termin",
+  minutes: "długość",
+  km: "dystans",
+  skipped: "oznaczenie jako niezrobiony",
+  note: "notatka",
+  title: "nazwa",
+  sets: "ćwiczenia",
+  checked: "odhaczenie",
+  qty: "wpisana ilość",
+  schedule: "częstotliwość",
+  paused: "archiwum",
+  status: "stan",
+  due: "termin",
+  priority: "priorytet",
+  milestone: "kamień",
+  block: "blok w Kalendarzu",
+} as const;
+export type State = Partial<Record<keyof typeof LABELS, unknown>> & {
+  // Needed to write the thing back, never compared
+  isDone?: boolean;
+  isShown?: boolean;
+  updatedAt?: string;
+};
+
+// What is kept about one operation to undo it
+export type Saved = {
+  // The thing before the change; null = the change creates it
+  state: State | null;
+  // Of the thing, once it exists
+  id?: string;
+  // Things that already looked like the new one, so that after a broken connection it can be told from them
+  known?: string[];
+  session?: SessionBefore;
+  archive?: HabitArchiveUndo;
+  project?: Json;
+  // The fixed blocks of a project follow its due date
+  seriesBlock?: string;
+};
+export type Reply = { ok: true; saved?: Partial<Saved> } | { ok: false; message: string; lost?: number };
+
+const READ = (error: { code: string } | null, what: string) => {
+  if (error) throw new Error(`Assistant change: ${what} ${error.code}`);
+};
+const plusMinutes = (local: string, min: number) => new Date(Date.parse(`${local}Z`) + min * 60_000).toISOString().slice(0, 19);
+export const localStart = (s: Slot) => `${s.date}T${hhmm(s.startMin)}:00`;
+
+// Reading -------------------------------------------------------------------------------------------------------------
+
+async function readSession({ supabase, userId }: Env, id: string): Promise<State | null> {
+  const [session, run, sets] = await Promise.all([
+    supabase.from("sport_sessions").select("*").eq("id", id).eq("user_id", userId).maybeSingle(),
+    supabase.from("runs").select("distance_km").eq("session_id", id).eq("user_id", userId).maybeSingle(),
+    supabase.from("gym_sets").select("exercise_id, set_no").eq("session_id", id).eq("user_id", userId),
+  ]);
+  READ(session.error ?? run.error ?? sets.error, "session");
+  const s = session.data;
+  if (!s) return null;
+  return {
+    start: s.start_local,
+    minutes: s.end_local && (Date.parse(`${s.end_local}Z`) - Date.parse(`${s.start_local}Z`)) / 60_000,
+    km: run.data?.distance_km == null ? null : Number(run.data.distance_km),
+    skipped: s.skipped_at && [s.skipped_at, s.skip_reason],
+    note: s.note || null,
+    title: s.title,
+    sets: (sets.data ?? []).map((x) => `${x.exercise_id}:${x.set_no}`).sort(),
+    isDone: s.completed,
+    isShown: s.show_in_calendar,
+  };
+}
+
+async function readHabit({ supabase, userId }: Env, id: string): Promise<Habit | null> {
+  const [habit, versions] = await Promise.all([
+    supabase.from("habits").select("*").eq("id", id).eq("user_id", userId).maybeSingle(),
+    supabase.from("habit_schedules").select("*").eq("habit_id", id).eq("user_id", userId),
+  ]);
+  READ(habit.error ?? versions.error, "habit");
+  return habit.data && mapHabits([habit.data], versions.data ?? [])[0];
+}
+
+const scheduleOf = (habit: Habit, today: IsoDate): Schedule | null => {
+  const v = activeVersion(habit, today);
+  return v && { type: v.type, weekdays: v.weekdays, timesPerWeek: v.timesPerWeek };
+};
+const habitInput = (h: Habit, schedule: Schedule): HabitInput => ({
+  name: h.name,
+  schedule,
+  remindAt: h.remindAt,
+  showOnToday: h.showOnToday,
+  goal: h.goalQty && h.goalUnit ? { qty: h.goalQty, unit: h.goalUnit } : null,
+  countsReading: h.countsReading,
+  icon: h.icon,
+  color: h.color,
+});
+
+async function readCheck({ supabase, userId }: Env, habitId: string, date: IsoDate): Promise<State | null> {
+  const [habit, check, progress] = await Promise.all([
+    supabase.from("habits").select("id").eq("id", habitId).eq("user_id", userId).maybeSingle(),
+    supabase.from("habit_checks").select("minutes").eq("habit_id", habitId).eq("user_id", userId).eq("date", date).maybeSingle(),
+    supabase.from("habit_progress").select("qty").eq("habit_id", habitId).eq("user_id", userId).eq("date", date).maybeSingle(),
+  ]);
+  READ(habit.error ?? check.error ?? progress.error, "check");
+  if (!habit.data) return null;
+  const number = (v: unknown) => (v == null ? null : Number(v));
+  return { checked: check.data !== null, minutes: number(check.data?.minutes), qty: number(progress.data?.qty) };
+}
+
+export const readProject = async ({ supabase, userId }: Env, id: string): Promise<Project | null> => (await loadProjects(supabase, userId, id)).projects[0] ?? null;
+const taskSlot = (t: Project["tasks"][number]): TaskInput["block"] => t.block && { date: t.block.date, startMin: t.block.startMin, endMin: t.block.endMin };
+
+export async function readThing(env: Env, op: ThingOp, id: string | undefined): Promise<State | null> {
+  switch (op.kind) {
+    case "move_workout":
+    case "plan_run":
+    case "plan_gym":
+    case "change_distance":
+      return id ? readSession(env, id) : null;
+    case "check_habit":
+    case "uncheck_habit":
+      return readCheck(env, op.habitId, op.date);
+    case "change_habit":
+    case "pause_habit": {
+      const habit = await readHabit(env, op.habitId);
+      return habit && { title: habit.name, schedule: scheduleOf(habit, env.clock.today), paused: archivedSince(habit, env.clock.today) };
+    }
+    case "change_project_due": {
+      const p = await readProject(env, op.projectId);
+      return p && { title: p.title, due: p.due, updatedAt: p.updatedAt };
+    }
+    default: {
+      const t = id && (await readProject(env, op.projectId))?.tasks.find((x) => x.id === id);
+      return t ? { title: t.title, status: t.status, due: t.due, note: t.note, priority: t.priority, milestone: t.milestoneId, block: t.future.length > 0 ? taskSlot(t) : null, updatedAt: t.updatedAt } : null;
+    }
+  }
+}
+
+// What the thing is like once the operation is done
+export function goalOf(op: ThingOp): State {
+  switch (op.kind) {
+    case "move_workout":
+    case "plan_run":
+    case "plan_gym":
+      return { start: localStart(op.after) };
+    case "change_distance":
+      return { km: op.after.km };
+    case "check_habit":
+    case "uncheck_habit":
+      return { checked: op.kind === "check_habit" };
+    case "change_habit":
+      return { schedule: op.after };
+    case "pause_habit":
+      return {};
+    case "add_task":
+      return { due: op.due };
+    case "complete_task":
+      return { status: "done" };
+    case "change_task_due":
+    case "change_project_due":
+      return { due: op.after };
+  }
+}
+export const isDone = (op: ThingOp, state: State | null) =>
+  state !== null && (op.kind === "pause_habit" ? state.paused !== null : Object.entries(goalOf(op)).every(([key, value]) => same(state[key as keyof State], value)));
+
+// What the user changed later on the fields that the operation touched. A thing made by the change is touched as a whole.
+const fields = Object.keys(LABELS) as (keyof typeof LABELS)[];
+export function laterEdits(before: State | null, after: State, now: State): string[] {
+  const edited = fields.filter((f) => !same(now[f], after[f]) && (before === null || f === "skipped" || (!same(before[f], after[f]) && !same(now[f], before[f]))));
+  return [...new Set(edited.map((f) => LABELS[f]))];
+}
+export const isBack = (before: State | null, after: State, now: State | null) =>
+  before === null || now === null ? before === now : fields.every((f) => same(before[f], after[f]) || same(now[f], before[f]));
+
+// Things that look like the new one, by which it is found when the answer with its id was lost
+export async function lookAlikes({ supabase, userId }: Env, op: ResolvedOp, blockTitle?: string): Promise<string[]> {
+  const sessions = () => supabase.from("sport_sessions").select("id").eq("user_id", userId);
+  const blocks = (title: string, start: string) => supabase.from("blocks").select("id").eq("user_id", userId).eq("title", title).eq("start_local", start);
+  const query =
+    op.kind === "add_block"
+      ? blocks(op.name, localStart(op.after))
+      : op.kind === "move_block" || op.kind === "resize_block"
+        ? op.scope === "following" && blockTitle !== undefined && blocks(blockTitle, localStart(op.after))
+        : op.kind === "plan_run"
+          ? sessions().eq("type", "run").eq("start_local", localStart(op.after))
+          : op.kind === "plan_gym"
+            ? sessions().eq("template_id", op.templateId).eq("start_local", localStart(op.after))
+            : op.kind === "move_workout" && "templateId" in op.target
+              ? sessions().eq("template_id", op.target.templateId).eq("template_date", op.target.date)
+              : op.kind === "add_task" && supabase.from("project_tasks").select("id").eq("user_id", userId).eq("project_id", op.projectId).eq("title", op.name).is("deleted_at", null);
+  if (!query) return [];
+  const { data, error } = await query;
+  READ(error, "search");
+  return (data ?? []).map((row) => row.id);
+}
+
+// Everything that undoing needs, read before anything changes
+export async function saveThing(env: Env, op: ThingOp): Promise<Saved> {
+  const { supabase, userId, clock } = env;
+  if (op.kind === "plan_run" || op.kind === "add_task") return { state: null, known: await lookAlikes(env, op) };
+  if (op.kind === "plan_gym" || (op.kind === "move_workout" && "templateId" in op.target)) {
+    const [templateId, day] = op.kind === "plan_gym" ? [op.templateId, op.after.date] : [(op.target as { templateId: string }).templateId, (op.target as { date: IsoDate }).date];
+    // An unfinished log of that day takes over the plan
+    const { data: draft, error } = await supabase.from("sport_sessions").select("*").eq("user_id", userId).eq("template_id", templateId).eq("template_date", day).eq("draft", true).maybeSingle();
+    READ(error, "draft");
+    if (draft) return { state: await readSession(env, draft.id), id: draft.id, session: sessionBefore(draft) };
+    return { state: null, known: await lookAlikes(env, op) };
+  }
+  if (op.kind === "move_workout" || op.kind === "change_distance") {
+    const id = op.kind === "change_distance" ? op.sessionId : (op.target as { sessionId: string }).sessionId;
+    return { state: await readSession(env, id), id };
+  }
+  if (op.kind === "pause_habit") {
+    const habit = await readHabit(env, op.habitId);
+    const archive = habit ? { day: clock.today, schedules: habit.schedules.filter((v) => v.validFrom >= addDays(clock.today, -1)), showOnToday: habit.showOnToday } : undefined;
+    return { state: await readThing(env, op, undefined), archive };
+  }
+  if (op.kind === "change_project_due") {
+    const p = await readProject(env, op.projectId);
+    return { state: p && { title: p.title, due: p.due, updatedAt: p.updatedAt }, seriesBlock: p?.series?.blockId };
+  }
+  const id = op.kind === "complete_task" || op.kind === "change_task_due" ? op.taskId : undefined;
+  return { state: await readThing(env, op, id), id };
+}
+
+// Carrying out -------------------------------------------------------------------------------------------------------
+
+type Result = { ok: boolean; message?: string; confirmLost?: number };
+const reply = (result: Result, saved?: Partial<Saved>): Reply => (result.ok ? { ok: true, saved } : { ok: false, message: result.message ?? "Nie udało się zapisać.", lost: result.confirmLost });
+
+async function setProjectDue(env: Env, id: string, due: IsoDate | null, acceptLost = 0) {
+  const p = await readProject(env, id);
+  if (!p) return { ok: false as const, message: "Nie znaleziono projektu." };
+  const series = p.status === "wip" ? p.series : p.plan;
+  const values: ProjectInput = {
+    title: p.title,
+    areaId: p.areaId,
+    status: p.status,
+    start: p.start,
+    due,
+    repo: p.repo,
+    description: p.description,
+    planHours: p.planHours,
+    series: series && p.status !== "done" ? { days: series.days, startMin: series.startMin } : null,
+    milestones: p.milestones,
+  };
+  return changeProject(id, { kind: "edit", values }, p.updatedAt, acceptLost);
+}
+
+async function setTaskDue(env: Env, { projectId, taskId }: { projectId: string; taskId: string }, due: IsoDate | null) {
+  const t = (await readProject(env, projectId))?.tasks.find((x) => x.id === taskId);
+  if (!t) return { ok: false as const, message: "Nie znaleziono zadania." };
+  const block = taskSlot(t);
+  return saveTask(taskId, { title: t.title, milestoneId: t.milestoneId, status: t.status, priority: t.priority, due, note: t.note, block }, { updatedAt: t.updatedAt, block });
+}
+
+const endOf = (s: Slot) => {
+  const end = plusMinutes(localStart(s), s.durationMin);
+  return { endDate: end.slice(0, 10), end: end.slice(11, 16) };
+};
+
+export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
+  switch (op.kind) {
+    case "add_block": {
+      const result = await createBlock({ title: op.name, categoryId: null, date: op.after.date, startMin: op.after.startMin, durationMin: op.after.durationMin, recurrence: null, note: "", remind: false });
+      return reply(result, { id: result.ok ? result.id : undefined });
+    }
+    case "delete_block":
+      return reply(await changeOccurrence({ blockId: op.blockId, date: op.date, scope: op.scope, delete: true }));
+    case "move_block":
+    case "resize_block": {
+      const { before, after } = op;
+      const patch = {
+        // The rest of a series cannot change its day
+        ...(op.scope === "this" && after.date !== before.date && { date: after.date }),
+        ...(after.startMin !== before.startMin && { startMin: after.startMin }),
+        ...(after.durationMin !== before.durationMin && { durationMin: after.durationMin }),
+      };
+      const result = await changeOccurrence({ blockId: op.blockId, date: op.date, scope: op.scope, patch });
+      return reply(result, { id: result.ok ? result.id : undefined });
+    }
+    case "move_workout": {
+      const result = await moveSession(op.target, op.after.date, hhmm(op.after.startMin));
+      return reply(result, result.ok ? { id: result.id } : undefined);
+    }
+    case "plan_run": {
+      const run = { kind: "easy", distanceKm: op.km, durationS: null, difficulty: null, note: "", showInCalendar: true, feeling: null } as const;
+      const result = await saveRun({ ...run, date: op.after.date, start: hhmm(op.after.startMin), plannedMin: op.after.durationMin });
+      return reply(result, result.ok ? { id: result.id } : undefined);
+    }
+    case "plan_gym": {
+      const result = await planGymSession({ templateId: op.templateId, date: op.after.date, start: hhmm(op.after.startMin), ...endOf(op.after), showInCalendar: true });
+      return reply(result, result.ok ? { id: result.id } : undefined);
+    }
+    case "change_distance":
+      return reply(await extendRun(op.sessionId, op.after.km));
+    case "check_habit":
+    case "uncheck_habit":
+      return reply(await setHabitCheck(op.habitId, op.date, op.kind === "check_habit"));
+    case "change_habit": {
+      const habit = await readHabit(env, op.habitId);
+      return habit ? reply(await updateHabit(op.habitId, habitInput(habit, op.after))) : { ok: false, message: "Nie znaleziono nawyku." };
+    }
+    case "pause_habit": {
+      const result = await setHabitArchived(op.habitId, true);
+      return reply(result, result.ok && result.undo ? { archive: result.undo } : undefined);
+    }
+    case "add_task": {
+      const result = await addTask(op.projectId, { title: op.name, milestoneId: null, status: "todo", priority: "mid", due: op.due, note: "", block: null });
+      return reply(result, { id: result.ok ? result.id : undefined });
+    }
+    case "complete_task":
+      return reply(await setTaskStatus(op.taskId, "done"));
+    case "change_task_due":
+      return reply(await setTaskDue(env, op, op.after));
+    case "change_project_due": {
+      const result = await setProjectDue(env, op.projectId, op.after);
+      return reply(result, result.ok ? { project: result.undo } : undefined);
+    }
+  }
+}
+
+// Only the fields that the operation touched go back; the rest stays as it is now
+export async function undoThing(env: Env, op: ThingOp, saved: Saved, after: State, now: State, force: boolean): Promise<Reply> {
+  const before = saved.state;
+  switch (op.kind) {
+    case "move_workout":
+    case "plan_run":
+    case "plan_gym":
+    case "change_distance": {
+      if (before === null || saved.session) return reply(await undoSession(saved.id!, saved.session ?? null));
+      const start = (op.kind === "change_distance" ? now : before).start as string;
+      const minutes = (op.kind === "change_distance" ? before : now).minutes as number | null;
+      const [skippedAt, skipReason] = (now.skipped as [string, SkipReason | null] | null) ?? [null, null];
+      return reply(
+        await undoSession(saved.id!, {
+          startLocal: start,
+          endLocal: minutes === null ? null : plusMinutes(start, minutes),
+          showInCalendar: now.isShown ?? true,
+          skippedAt,
+          skipReason,
+          ...(op.kind === "change_distance" && { distanceKm: before.km as number | null }),
+        }),
+      );
+    }
+    case "check_habit":
+      return reply(before?.qty ? await setHabitProgress(op.habitId, op.date, before.qty as number) : await setHabitCheck(op.habitId, op.date, false));
+    case "uncheck_habit":
+      return reply(await setHabitCheck(op.habitId, op.date, true, (before?.minutes as number | null) ?? undefined));
+    case "change_habit": {
+      const habit = await readHabit(env, op.habitId);
+      return habit ? reply(await undoHabitEdit(op.habitId, { input: habitInput(habit, op.before) })) : { ok: false, message: "Nie znaleziono nawyku." };
+    }
+    case "pause_habit":
+      // undoHabitArchive gives back the exact schedule, but only until the next day
+      return reply(saved.archive && saved.archive.day >= addDays(env.clock.today, -1) ? await undoHabitArchive(op.habitId, saved.archive) : await setHabitArchived(op.habitId, false));
+    case "add_task":
+      return reply(await deleteTask(saved.id!));
+    case "complete_task":
+      return reply(await setTaskStatus(op.taskId, op.before));
+    case "change_task_due":
+      return reply(await setTaskDue(env, op, op.before));
+    case "change_project_due": {
+      // Exact, also for the fixed blocks, as long as nobody saved the project again
+      if (saved.project && now.updatedAt === after.updatedAt) return reply(await undoProject(saved.project));
+      const result = reply(await setProjectDue(env, op.projectId, op.before));
+      return !result.ok && result.lost && force ? reply(await setProjectDue(env, op.projectId, op.before, result.lost)) : result;
+    }
+  }
+}

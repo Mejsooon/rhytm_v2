@@ -1,0 +1,169 @@
+// assistant_changes: the rows, their states and what a screen gets of them. Every change of a state is one conditional
+// update, so two windows or a double click carry it out once.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database, Json } from "@/types/database";
+import { addDays } from "@/features/calendar/view-range";
+import type { Card } from "./decide";
+import { thingKey, type ResolvedOp } from "./operations";
+
+export type Db = SupabaseClient<Database>;
+export type ChangeState = "open" | "applying" | "applied" | "declined" | "undoing" | "undone" | "failed";
+export type ChangeKind = "request" | "proposal" | "choice";
+
+// clashes: what the new time already ran into when the card was made, so that the user knew about it
+export type StoredOp = ResolvedOp & { clashes?: string[] };
+// text: the sentence over the card; note: what happened to it, for example why nothing changed; chosen and child: of an
+// answered choice, the option and the change it made; parent: the choice that a change comes from
+type StoredCard = Card & { text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
+
+export type ChangeRow = {
+  id: string;
+  kind: ChangeKind;
+  state: ChangeState;
+  card: StoredCard;
+  // By the index of the option for a choice. Empty after 30 days.
+  ops: StoredOp[] | StoredOp[][];
+  undo: Json | null;
+  after: Json | null;
+  conversation_id: string | null;
+  message_id: string | null;
+  created_at: string;
+  state_at: string;
+  applied_at: string | null;
+};
+
+// For the browser: no operations and no ids of the changed things
+export type ChangeView = {
+  id: string;
+  kind: ChangeKind;
+  state: ChangeState;
+  card: Card;
+  text: string;
+  note: string | null;
+  // Index of the picked option of a choice
+  chosen: number | null;
+  messageId: string | null;
+  createdAt: string;
+  appliedAt: string | null;
+  canUndo: boolean;
+};
+
+const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, message_id, created_at, state_at, applied_at";
+// Without the snapshots, which can be large
+const VIEW_COLUMNS = "id, kind, state, card, ops, conversation_id, message_id, created_at, state_at, applied_at";
+const KEPT_DAYS = 30;
+export const MAX_APPLIED_PER_DAY = 100;
+// A function that was killed leaves its state behind. Longer than any single action takes; a running change renews it.
+const STALE_MS = 120_000;
+
+const fail = (what: string, code: string | undefined) => new Error(`Assistant change ${what}: ${code}`);
+export const isStale = (row: Pick<ChangeRow, "state" | "state_at">, now = Date.now()) => (row.state === "applying" || row.state === "undoing") && now - Date.parse(row.state_at) > STALE_MS;
+
+export function toView(row: ChangeRow): ChangeView {
+  const { text, note, chosen, ...card } = row.card;
+  delete card.child;
+  delete card.parent;
+  return {
+    id: row.id,
+    kind: row.kind,
+    state: row.state,
+    card,
+    text,
+    note: note ?? null,
+    chosen: chosen ?? null,
+    messageId: row.message_id,
+    createdAt: row.created_at,
+    appliedAt: row.applied_at,
+    canUndo: row.state === "applied" && row.kind !== "choice" && row.ops.length > 0,
+  };
+}
+
+export async function loadRow(supabase: Db, userId: string, id: string): Promise<ChangeRow | null> {
+  const { data, error } = await supabase.from("assistant_changes").select(COLUMNS).eq("id", id).eq("user_id", userId).maybeSingle();
+  if (error) throw fail("not read", error.code);
+  return data as ChangeRow | null;
+}
+
+type NewRow = Pick<ChangeRow, "kind" | "ops" | "conversation_id" | "message_id"> & Partial<Pick<ChangeRow, "id" | "state" | "state_at">> & { card: StoredCard };
+
+export async function insertRow(supabase: Db, userId: string, row: NewRow): Promise<ChangeRow> {
+  // The id comes from here, so that a lost reply does not leave a second card after a retry
+  const values = { id: row.id ?? crypto.randomUUID(), state_at: new Date().toISOString(), ...row, user_id: userId, card: row.card as unknown as Json, ops: row.ops as unknown as Json };
+  const { data, error } = await supabase.from("assistant_changes").insert(values).select(COLUMNS).maybeSingle();
+  if (data) return data as unknown as ChangeRow;
+  const stored = await loadRow(supabase, userId, values.id);
+  if (!stored) throw fail("not stored", error?.code);
+  return stored;
+}
+
+export type RowPatch = { state?: ChangeState; card?: StoredCard; undo?: unknown; after?: unknown; applied_at?: string | null };
+
+// Only while the row is still in the state and at the moment that the caller knows. null = somebody else was faster.
+// The returned row holds the new moment, the key to the next write.
+export async function advance(supabase: Db, userId: string, row: ChangeRow, patch: RowPatch): Promise<ChangeRow | null> {
+  // A later moment also within one millisecond, otherwise the old key would still fit
+  const state_at = new Date(Math.max(Date.now(), Date.parse(row.state_at) + 1)).toISOString();
+  const { data, error } = await supabase
+    .from("assistant_changes")
+    .update({ ...(patch as Database["public"]["Tables"]["assistant_changes"]["Update"]), state_at })
+    .eq("id", row.id)
+    .eq("user_id", userId)
+    .eq("state", row.state)
+    .eq("state_at", row.state_at)
+    .select("id");
+  if (error) throw Object.assign(fail("not saved", error.code), { code: error.code });
+  return data.length > 0 ? ({ ...row, ...patch, state_at } as ChangeRow) : null;
+}
+
+// How many changes were applied in the last 24 hours; an answered choice is not one
+export async function isOverLimit(supabase: Db, userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("assistant_changes")
+    .select("id")
+    .eq("user_id", userId)
+    .gte("applied_at", new Date(Date.now() - 86_400_000).toISOString())
+    .limit(MAX_APPLIED_PER_DAY);
+  if (error) throw fail("limit", error.code);
+  return data.length >= MAX_APPLIED_PER_DAY;
+}
+
+// Cards of one conversation, the oldest first. Also for a page while it renders, so nothing is written here:
+// refreshChange finishes one that a killed function left behind.
+export async function loadConversationChanges(supabase: Db, userId: string, conversationId: string): Promise<ChangeView[]> {
+  const { data, error } = await supabase.from("assistant_changes").select(VIEW_COLUMNS).eq("user_id", userId).eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(500);
+  if (error) throw fail("list", error.code);
+  // An option that came to nothing is told by its choice, which is open again
+  return (data as unknown as ChangeRow[]).filter((row) => !row.card.parent || row.applied_at !== null || row.state === "applying").map(toView);
+}
+
+// "Ostatnie zmiany" in Settings: what was applied within 30 days, also when it was undone later, the newest first
+export async function loadRecentRows(supabase: Db, userId: string): Promise<ChangeRow[]> {
+  const { data, error } = await supabase
+    .from("assistant_changes")
+    .select(VIEW_COLUMNS)
+    .eq("user_id", userId)
+    .gte("applied_at", `${addDays(new Date().toISOString().slice(0, 10), -KEPT_DAYS)}T00:00:00Z`)
+    .order("applied_at", { ascending: false })
+    .limit(200);
+  if (error) throw fail("list", error.code);
+  return data as unknown as ChangeRow[];
+}
+
+// What the newest card of the previous assistant message was about (thingKey), for a short follow-up like "a jednak na
+// 17". exceptMessageId: the answer that is being written now. An error gives an empty list: then only more needs a click.
+export async function loadLastCardKeys(supabase: Db, userId: string, conversationId: string, exceptMessageId: string): Promise<string[]> {
+  const messages = await supabase
+    .from("assistant_messages")
+    .select("id")
+    .eq("conversation_id", conversationId)
+    .eq("user_id", userId)
+    .eq("role", "assistant")
+    .neq("id", exceptMessageId)
+    .order("seq", { ascending: false })
+    .limit(1);
+  const previous = messages.data?.[0];
+  if (!previous) return [];
+  const { data } = await supabase.from("assistant_changes").select("ops").eq("message_id", previous.id).eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
+  return [...new Set(((data?.[0]?.ops ?? []) as unknown as (StoredOp | StoredOp[])[]).flat().map(thingKey))];
+}
