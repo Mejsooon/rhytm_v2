@@ -39,7 +39,7 @@ it("asks only providers that keep nothing and run in the European Union, without
     const options = streamText.mock.calls.at(-1)![0];
     expect(options).toMatchObject({
       model,
-      maxOutputTokens: deep ? 4000 : 2000,
+      maxOutputTokens: deep ? 4000 : 3000,
       timeout: deep ? 120_000 : 60_000,
       maxRetries: 1,
       reasoning: "low",

@@ -42,8 +42,8 @@ export function habitsContext(d: HabitsPageData, { deep, maxChars }: Budget): So
             ? `odhaczone ${plPlural(counts.done, "raz", "razy", "razy")}, plan na ten czas ok. ${formatNumber(counts.expected)} (${rateText})`
             : `odhaczone ${counts.done} z ${plPlural(counts.expected, "dnia", "dni", "dni")} (${rateText})`;
       const streak = currentStreak(h, checks, today, d.weekStart).value;
-      const pending = isPlanned(h, today) && !checks.get(h.id)?.has(today) ? ", dziś jeszcze nieodhaczony." : "";
-      return `Nawyk „${name}”: ${describeSchedule(schedule)}, ${result}, obecna seria ${streak} ${streakUnit(schedule.type, streak)}${pending || "."}`.replace("tyg..", "tyg.");
+      const todayText = checks.get(h.id)?.has(today) ? "dziś odhaczony" : isPlanned(h, today) ? "dziś jeszcze nieodhaczony" : "dziś niezaplanowany";
+      return `Nawyk „${name}”: ${describeSchedule(schedule)}, ${result}, obecna seria ${streak} ${streakUnit(schedule.type, streak)}, ${todayText}.`;
     }),
   ]);
 }

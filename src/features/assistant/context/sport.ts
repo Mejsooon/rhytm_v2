@@ -55,6 +55,7 @@ export function sportContext(d: SportData, { deep, maxChars }: Budget): SourceCo
     .flatMap((x) => x.items)
     .map(({ item, status }) => `${shortDay(item.date)} ${time(item.startMin)} ${clean(item.title)}${item.distanceKm === null ? "" : `, ${formatKm(item.distanceKm)} km`} (${SPORT_STATUS_LABEL[status]})`);
 
+  const trainingDays = [...new Set([...done].reverse().map((i) => shortDay(i.date)))];
   const row = (i: SportItem) => {
     const kind = i.kind === "run" ? "bieg" : i.kind === "gym" ? "siłownia" : "aktywność";
     const details = [
@@ -80,6 +81,7 @@ export function sportContext(d: SportData, { deep, maxChars }: Budget): SourceCo
       return `Cel tygodnia ${label(week)}, ${clean(g.label)}: ${value(g.goal)}, zrobione ${value(g.done)}, w planie ${value(g.planned)}, ${g.missing > 0 ? `po wykonaniu planu zabraknie ${value(g.missing)} do celu` : "plan wystarcza na cel"}.`;
     }),
     `Plan tygodnia: ${listed(plan, 10, "; ") || "brak treningów"}.`,
+    ...(trainingDays.length > 0 ? [`Dni z wykonanym treningiem, od najnowszego: ${listed(trainingDays, 14)}.`] : []),
     ...[...done].reverse().map(row),
   ]);
 }

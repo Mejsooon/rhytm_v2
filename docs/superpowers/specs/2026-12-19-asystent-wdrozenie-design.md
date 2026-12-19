@@ -75,7 +75,7 @@ Makiety pokazują właśnie A: źródła siedzą w polu wiadomości, a bez nich 
 
 | Rodzaj | Model | Najwięcej wejścia / wyjścia | Najwyższy koszt sztuki |
 |---|---|---|---|
-| Pytanie | Claude Haiku 5.5 | 14 tys. / 2 tys. tokenów | ok. 0,01 zł |
+| Pytanie | Claude Haiku 5.5 | 14 tys. / 3 tys. tokenów | ok. 0,01 zł |
 | Głęboka analiza | Claude Sonnet 5.5 | 15 tys. / 4 tys. | ok. 0,32 zł |
 | Ułożony plan (etap 6) | Claude Sonnet 5.5 | 10 tys. / 4 tys. | ok. 0,27 zł |
 | Głosówka do 2 min (etap 5) | do wyboru po teście | — | ok. 0,01–0,03 zł |

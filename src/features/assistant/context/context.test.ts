@@ -180,6 +180,7 @@ describe("sportContext", () => {
   it("gives goals and the plan of this week", () => {
     expect(t).toContain("Cel tygodnia 16.11–22.11, Bieg: 25 km, zrobione 0 km, w planie 10 km, po wykonaniu planu zabraknie 15 km do celu.");
     expect(t).toContain("Cel tygodnia 16.11–22.11, Treningi: 3, zrobione 0, w planie 2, po wykonaniu planu zabraknie 1 do celu.");
+    expect(t).toContainEqual(expect.stringMatching(/^Dni z wykonanym treningiem, od najnowszego: niedz\. 15\.11, /));
     expect(t).toContain("Plan tygodnia: wt. 17.11 16:00 Spokojny, 10,0 km (Zaplanowane); czw. 19.11 15:00 Push (Zaplanowane).");
   });
 
@@ -211,7 +212,7 @@ describe("sleepContext", () => {
       "Za mało danych do wniosku: 3 z 10 nocy.",
       "Ostatnie 14 nocy: zapisane 3, średnia długość snu 7 h, średnia pora zaśnięcia 23:40.",
       "Cel snu to 8 h. Poniżej celu: 2 z 3 nocy.",
-      "Najkrótsza noc: 15/16.11, 6 h. Najdłuższa: 16/17.11, 8 h.",
+      "Najkrótsza noc: 15/16.11, 6 h. Najdłuższa noc: 16/17.11, 8 h.",
       "Noc 16/17.11: 23:00–7:00, 8 h.",
       "Noc 15/16.11: 0:30–6:30, 6 h. Notatka: „Kawa N1”.",
       "Noc 13/14.11: 23:30–6:30, 7 h.",
@@ -245,7 +246,7 @@ describe("habitsContext", () => {
       "Najlepiej idzie: Joga (39%). Najsłabiej: Czytanie (10%).",
       "Nawyk „Czytanie”: codziennie, odhaczone 3 z 30 dni (10%), obecna seria 3 dni, dziś jeszcze nieodhaczony.",
       // 3 × 30 / 7
-      "Nawyk „Joga”: 3× w tygodniu, odhaczone 5 razy, plan na ten czas ok. 12,9 (39%), obecna seria 1 tyg.",
+      "Nawyk „Joga”: 3× w tygodniu, odhaczone 5 razy, plan na ten czas ok. 12,9 (39%), obecna seria 1 tyg., dziś odhaczony.",
     ]);
   });
 });
