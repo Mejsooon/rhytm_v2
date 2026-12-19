@@ -109,6 +109,7 @@ create table public.assistant_messages (
     references public.assistant_conversations (id, user_id) on delete cascade
 );
 create index assistant_messages_conversation_id_seq_idx on public.assistant_messages (conversation_id, seq);
+create index assistant_messages_user_id_idx on public.assistant_messages (user_id);
 
 -- The usage counter. Deleting a conversation keeps the row, so it does not renew the limit.
 create table public.assistant_requests (

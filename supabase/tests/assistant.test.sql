@@ -111,7 +111,11 @@ select is((select count(*) from public.assistant_consents), 1::bigint, 'the firs
 update public.assistant_settings set consented_at = now(), consent_version = 1, read_modules = '{calendar}';
 select is((select count(*) from public.assistant_consents), 1::bigint, 'saving the same consent adds nothing');
 update public.assistant_settings set read_modules = '{calendar,money}';
-select is((select count(*) from public.assistant_consents), 2::bigint, 'a change of modules is logged once');
+select is(
+  (select string_agg(c.consent_version || ' ' || c.read_modules::text, ' | ' order by cardinality(c.read_modules))
+    from public.assistant_consents as c),
+  '1 {calendar} | 1 {calendar,money}', 'a change of modules is logged once, with its values'
+);
 update public.assistant_settings set consented_at = null;
 select is(
   (select count(*) from public.assistant_consents as c where c.consented_at is null),
@@ -168,14 +172,16 @@ update public.assistant_requests set created_at = now() - interval '5 minutes'
 where user_id = '00000000-0000-0000-0000-00000000000a';
 select is(pg_temp.reserve('question') ->> 'ok', 'true', 'after 5 minutes an abandoned reservation does not block');
 
--- 2 requests so far, moved to now() in case the test runs just after midnight on the 1st; 27 more make 29
+-- 2 requests so far, moved to now() in case the test runs just after midnight on the 1st; 27 more make 29, one of them at
+-- the very start of the Warsaw month
 select pg_temp.finish_all();
 update public.assistant_requests set created_at = now() where user_id = '00000000-0000-0000-0000-00000000000a';
 insert into public.assistant_requests (user_id, kind, status)
-select '00000000-0000-0000-0000-00000000000a', 'question', 'done' from generate_series(1, 27);
+select '00000000-0000-0000-0000-00000000000a', 'question', 'done' from generate_series(1, 26);
 insert into public.assistant_requests (user_id, kind, status, created_at)
 values ('00000000-0000-0000-0000-00000000000a', 'question', 'done',
-  date_trunc('month', now(), 'Europe/Warsaw') - interval '1 second');
+  date_trunc('month', now(), 'Europe/Warsaw') - interval '1 second'),
+  ('00000000-0000-0000-0000-00000000000a', 'question', 'done', date_trunc('month', now(), 'Europe/Warsaw'));
 select is(
   pg_temp.reserve('question') - 'id', '{"ok":true,"used":30,"max":30}'::jsonb,
   'the 30th question passes: last month does not count'
