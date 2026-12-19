@@ -19,11 +19,12 @@ const deep = z.boolean().default(false);
 const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
 // The last message that the window knows. Without it (an older client) nothing is compared.
 const lastMessageId = idSchema.optional();
+// What the screen shows, so a source removed a moment ago is never read. Without it (an older client) the stored ones count.
+const sources = z.array(z.enum(sourceKeys)).max(20).optional();
 const bodySchema = z.discriminatedUnion("kind", [
-  // sources: only for a new conversation, an existing one has its own
-  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources: z.array(z.enum(sourceKeys)).max(20).default([]) }),
-  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep, lastMessageId }),
-  z.object({ kind: z.literal("again"), conversationId: idSchema, deep, lastMessageId }),
+  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources }),
+  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep, sources, lastMessageId }),
+  z.object({ kind: z.literal("again"), conversationId: idSchema, deep, sources, lastMessageId }),
 ]);
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -109,11 +110,15 @@ async function ask(request: Request): Promise<Response> {
     return refuse(404, "missing");
   }
 
+  const asked = body.sources && [...new Set(body.sources)].filter((s) => access.sources.includes(s));
+  const rememberSources = conversation && asked && asked.join() !== conversation.sources.join();
+  if (conversation && asked) conversation.sources = asked;
+
   let stored: StoredQuestion | null = null;
   try {
     const question: Ask =
       body.kind === "new"
-        ? { kind: "new", text: body.text, conversation, newSources: [...new Set(body.sources)].filter((s) => access.sources.includes(s)) }
+        ? { kind: "new", text: body.text, conversation, newSources: asked ?? [] }
         : body.kind === "edit"
           ? { kind: "edit", text: body.text, conversation: conversation!, messageId: body.messageId }
           : { kind: "again", conversation: conversation! };
@@ -123,6 +128,10 @@ async function ask(request: Request): Promise<Response> {
     if (!stored) await finishRequest(reservation.id, user.id, "refunded");
   }
   if (!stored) return refuse(404, "missing");
+  if (rememberSources) {
+    const { error } = await supabase.from("assistant_conversations").update({ sources: asked }).eq("id", stored.conversation.id).eq("user_id", user.id);
+    if (error) console.error("Assistant: sources not remembered", error.code);
+  }
 
   let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
   const stream = new ReadableStream<Uint8Array>({

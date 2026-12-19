@@ -95,7 +95,7 @@ describe("answers", () => {
     await user.click(good);
     expect(actions.rateAnswer).toHaveBeenLastCalledWith("a2", null);
     await user.click(screen.getByRole("button", { name: "Odpowiedz jeszcze raz" }));
-    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", deep: false, lastMessageId: "a2" });
+    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", sources: ["sleep"], deep: false, lastMessageId: "a2" });
     expect(field()).toHaveFocus();
     expect(screen.getByText("Czytam Sen…")).toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("the field", () => {
     await user.click(screen.getAllByRole("button", { name: "Edytuj" })[1]);
     expect(screen.getByText("Edytujesz wiadomość. Odpowiedź powstanie od nowa.")).toBeInTheDocument();
     await user.type(field(), "!{Enter}");
-    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "q2", text: "Drugie!", deep: false, lastMessageId: "a2" });
+    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "q2", text: "Drugie!", sources: ["sleep"], deep: false, lastMessageId: "a2" });
   });
 
   it("the @ list works with the keyboard; sources without a consent cannot be chosen", async () => {

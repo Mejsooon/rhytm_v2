@@ -54,7 +54,7 @@ describe("first run", () => {
     expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"]);
 
     // The action refreshes the layout; the new conversation starts with the first two allowed sources
-    rerender(<ChatScreen data={data()}>{null}</ChatScreen>);
+    rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
     await user.type(screen.getByRole("textbox", { name: "Wiadomość" }), "Jak spałem?{Enter}");
     expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak spałem?", sources: ["sleep", "habits"], deep: false });
   });

@@ -290,6 +290,32 @@ describe("edit and again", () => {
 });
 
 describe("sources", () => {
+  const read = () => mocks.loadContext.mock.lastCall?.[2];
+  const stored = () => tables.assistant_conversations[0].sources;
+
+  it.each([
+    ["new", ASK],
+    ["edit", { kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" }],
+    ["again", { kind: "again", conversationId: TALK }],
+  ])("%s reads exactly the sources of the request and remembers them; without any it reads the stored ones", async (_, body) => {
+    await answered({ ...body, sources: ["sleep", "projects", "sleep"] });
+    // Projects are not on this account
+    expect([read(), stored()]).toEqual([["sleep"], ["sleep"]]);
+    tables.assistant_messages = [message(1, "user", "Pierwsze"), message(2, "assistant", "Odpowiedź 1")];
+    await answered({ ...body, sources: [] });
+    expect([read(), stored()]).toEqual([[], []]);
+    tables.assistant_conversations[0].sources = ["money"];
+    tables.assistant_messages = [message(1, "user", "Pierwsze"), message(2, "assistant", "Odpowiedź 1")];
+    await answered(body);
+    expect([read(), stored()]).toEqual([["money"], ["money"]]);
+  });
+
+  it("the request counts also when its sources cannot be remembered", async () => {
+    before = ({ table, op, values }) => (table === "assistant_conversations" && op === "update" && "sources" in (values as Row) ? "57014" : undefined);
+    expect((await answered({ ...ASK, sources: [] })).at(-1)).toMatchObject({ t: "done" });
+    expect([read(), stored()]).toEqual([[], ["calendar"]]);
+  });
+
   const sentHistory = () => JSON.stringify(mocks.streamAnswer.mock.calls.at(-1)![0].messages.slice(0, -1));
 
   it("a module switched off takes away its facts and the earlier answers that used it", async () => {

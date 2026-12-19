@@ -65,7 +65,7 @@ function NoMessages({ chat }: { chat: AssistantChat }) {
 
 export function ChatScreen({ data, children }: { data: ChatData; children: ReactNode }) {
   const { access, clock } = data;
-  const chat = useAssistantChat({ ...data, plan: access.plan });
+  const chat = useAssistantChat({ ...data, plan: access.plan, allowed: access.sources });
   const { openId, conversation } = chat;
   const consented = hasConsent(access);
   const fieldRef = useRef<HTMLTextAreaElement>(null);

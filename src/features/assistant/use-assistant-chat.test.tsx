@@ -20,6 +20,7 @@ vi.mock("./actions", () => ({ stopAnswer, openConversation, setConversationSourc
 import type { Conversation, ConversationSummary, Message } from "./load-conversations";
 import type { Plan } from "@/features/plan/limits";
 import { answerProblem, useAssistantChat, type AssistantChat } from "./use-assistant-chat";
+import type { SourceKey } from "./sources";
 import type { AnswerEvent } from "./write-answer";
 
 const USAGE = { question: 4, deep: 0, plan: 0, resetsOn: "2027-01-01" };
@@ -242,6 +243,29 @@ describe("switching conversations", () => {
     expect(toast.error).toHaveBeenCalledWith("Tej rozmowy już nie ma.");
   });
 
+  it.each([["still on the list", true], ["already gone from the list", false]])("deleted in another window while typing (%s): the text moves to a new conversation", async (_, listed) => {
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    act(() => hook.result.current.edit("a-q"));
+    act(() => hook.result.current.setDraft("Mój tekst"));
+    if (!listed) hook.rerender({ conversations: [], usage: USAGE });
+    get.mockResolvedValue(json({ code: "missing" }, 404));
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    expect(window.location.pathname).toBe("/rozmowy");
+    expect(hook.result.current.conversation).toBeNull();
+    expect(hook.result.current.draft).toEqual({ text: "Mój tekst", editing: null, deep: false });
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Tej rozmowy już nie ma.");
+  });
+
+  it("deleted in another window before a question: the question moves to a new conversation", async () => {
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    post.mockResolvedValue(json({ code: "missing" }, 404));
+    get.mockImplementation(async () => json({ code: "missing" }, 404));
+    await write(hook, "Dalej?");
+    expect(window.location.pathname).toBe("/rozmowy");
+    expect(hook.result.current.draft.text).toBe("Dalej?");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Tej rozmowy już nie ma.");
+  });
+
   it("a failed load can be tried again", async () => {
     get.mockRejectedValueOnce(new TypeError("offline"));
     const hook = await chatOn("/rozmowy/a", [entry("a")]);
@@ -268,7 +292,7 @@ describe("a refused question", () => {
     expect(hook.result.current.running).toBeNull();
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(text);
     expect(hook.result.current.usage.question).toBe("used" in body ? 30 : 4);
-    expect(refresh).toHaveBeenCalledTimes(body.code === "consent" ? 1 : 0);
+    expect(refresh).toHaveBeenCalledTimes(["consent", "deep"].includes(body.code) ? 1 : 0);
   });
 
   it("a signed out account gets its text back too", async () => {
@@ -286,7 +310,7 @@ describe("a refused question", () => {
     act(() => hook.result.current.edit("a-q"));
     expect(hook.result.current.draft).toEqual({ text: "Pytanie", editing: "a-q", deep: false });
     await write(hook, "Lepsze pytanie");
-    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "a-q", text: "Lepsze pytanie", deep: false, lastMessageId: "a-a" });
+    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "a-q", text: "Lepsze pytanie", sources: [], deep: false, lastMessageId: "a-a" });
     expect(texts(hook.result.current)).toEqual(before);
     expect(hook.result.current.draft).toEqual({ text: "Lepsze pytanie", editing: "a-q", deep: false });
   });
@@ -353,7 +377,7 @@ describe("edit and again", () => {
     get.mockImplementation(async () => saved(four()));
     const hook = await chatOn("/rozmowy/a", [entry("a")]);
     await act(async () => hook.result.current.again());
-    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", deep: false, lastMessageId: "a9" });
+    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", sources: [], deep: false, lastMessageId: "a9" });
     await stream.send(started("a", { userMessageId: "q9" }), { t: "done", message: message("a1", "assistant", "C") });
     expect(texts(hook.result.current)?.map((m) => m[2])).toEqual(["Raz", "A", "Dwa", "C"]);
   });
@@ -473,18 +497,6 @@ describe("a connection lost before a new conversation starts", () => {
 });
 
 describe("sources, ratings and deleting", () => {
-  it("sources of a conversation are saved, and an error brings the old ones back", async () => {
-    const hook = await chatOn("/rozmowy/a", [entry("a")]);
-    setConversationSources.mockResolvedValueOnce({ ok: true });
-    await act(async () => hook.result.current.setSources(["sleep"]));
-    expect(setConversationSources).toHaveBeenCalledWith("a", ["sleep"]);
-    expect(hook.result.current.entries[0].sources).toEqual(["sleep"]);
-    setConversationSources.mockRejectedValueOnce(new Error("offline"));
-    await act(async () => hook.result.current.setSources([]));
-    expect(hook.result.current.conversation?.sources).toEqual(["sleep"]);
-    expect(toast.error).toHaveBeenCalledOnce();
-  });
-
   it("a rating shows at once and is undone on an error", async () => {
     const hook = await chatOn("/rozmowy/a", [entry("a")]);
     let reply!: (v: unknown) => void;
@@ -611,70 +623,71 @@ describe("a deep question", () => {
   });
 });
 
-describe("sources that are still being saved", () => {
-  const deferred = () => {
-    let resolve!: (v: unknown) => void;
-    return { promise: new Promise((r) => (resolve = r)), reply: (v: unknown) => act(async () => resolve(v)) };
+describe("sources of a conversation", () => {
+  const deferred = <T,>() => {
+    let resolve!: (v: T) => void;
+    return { promise: new Promise<T>((r) => (resolve = r)), reply: (v: T) => act(async () => resolve(v)) };
   };
-  const withSources = () => get.mockImplementation(async (id) => saved({ ...talk(id), sources: ["sleep", "money"] }));
+  const server = (sources: SourceKey[]) => saved({ ...talk("a"), sources });
+  async function open(allowed?: SourceKey[]) {
+    get.mockImplementation(async () => server(["sleep", "money"]));
+    window.history.replaceState(null, "", "/rozmowy/a");
+    const list = [entry("a")];
+    const hook = renderHook(() => useAssistantChat({ conversations: list, usage: USAGE, allowed }));
+    await settle();
+    return hook;
+  }
 
-  it("a question waits for them", async () => {
-    withSources();
-    const hook = await chatOn("/rozmowy/a", [entry("a")]);
-    const save = deferred();
-    setConversationSources.mockReturnValue(save.promise);
+  it.each(["send", "again", "edit"] as const)("%s sends the ones on the screen without waiting for their save", async (kind) => {
+    const hook = await open(["sleep", "money"]);
+    setConversationSources.mockReturnValue(new Promise(() => {}));
     await act(async () => void hook.result.current.setSources(["sleep"]));
+    expect(setConversationSources).toHaveBeenCalledWith("a", ["sleep"]);
+    expect(hook.result.current.entries[0].sources).toEqual(["sleep"]);
     post.mockResolvedValue(fakeStream().response);
-    await write(hook, "Dalej?");
-    expect(texts(hook.result.current)?.at(-2)?.[2]).toBe("Dalej?");
-    expect(post).not.toHaveBeenCalled();
-    await save.reply({ ok: true });
-    expect(post).toHaveBeenCalledOnce();
-  });
-
-  it.each(["send", "again", "edit"] as const)("%s is not sent when they were not saved", async (kind) => {
-    withSources();
-    const hook = await chatOn("/rozmowy/a", [entry("a")]);
-    const before = texts(hook.result.current);
-    const save = deferred();
-    setConversationSources.mockReturnValue(save.promise);
-    await act(async () => void hook.result.current.setSources(["sleep"]));
     if (kind === "edit") act(() => hook.result.current.edit("a-q"));
     if (kind === "again") await act(async () => hook.result.current.again());
     else await write(hook, "Dalej?");
-    await save.reply({ ok: false, message: "Nie zapisano" });
-    expect(post).not.toHaveBeenCalled();
-    expect(texts(hook.result.current)).toEqual(before);
-    expect(hook.result.current.running).toBeNull();
-    expect(hook.result.current.conversation?.sources).toEqual(["sleep", "money"]);
-    expect(hook.result.current.draft).toEqual({ text: kind === "again" ? "" : "Dalej?", editing: kind === "edit" ? "a-q" : null, deep: false });
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Nie zapisano");
+    expect(post).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sources: ["sleep"] }));
   });
 
-  it("two failed saves bring back what the server really has", async () => {
-    withSources();
-    const hook = await chatOn("/rozmowy/a", [entry("a")]);
-    const [first, second] = [deferred(), deferred()];
-    setConversationSources.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    await act(async () => void hook.result.current.setSources(["sleep"]));
-    await act(async () => void hook.result.current.setSources([]));
-    await first.reply({ ok: false, message: "x" });
-    expect(hook.result.current.conversation?.sources).toEqual([]);
-    await second.reply({ ok: false, message: "x" });
-    expect(hook.result.current.conversation?.sources).toEqual(["sleep", "money"]);
-    expect(hook.result.current.entries[0].sources).toEqual(["sleep", "money"]);
+  it("one that may not be read now is not on the screen and is not sent", async () => {
+    const hook = await open(["sleep"]);
+    post.mockResolvedValue(fakeStream().response);
+    await write(hook, "Dalej?");
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ sources: ["sleep"] }));
   });
 
-  it("a load in the meantime does not bring a removed source back", async () => {
-    withSources();
-    const hook = await chatOn("/rozmowy/a", [entry("a")]);
-    const save = deferred();
-    setConversationSources.mockReturnValue(save.promise);
-    await act(async () => void hook.result.current.setSources(["sleep"]));
+  it("a lost reply to a save tells about it, and a removed source stays away", async () => {
+    const hook = await open();
+    setConversationSources.mockRejectedValue(new Error("offline"));
+    await act(async () => hook.result.current.setSources(["sleep"]));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Nie udało się zapisać. Spróbuj ponownie.");
+    // The server still has both
     await act(async () => hook.result.current.reload());
     expect(hook.result.current.conversation?.sources).toEqual(["sleep"]);
-    await save.reply({ ok: true });
-    expect(hook.result.current.conversation?.sources).toEqual(["sleep"]);
+    post.mockResolvedValue(fakeStream().response);
+    await write(hook, "Dalej?");
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ sources: ["sleep"] }));
+  });
+
+  it("a load that began before a change, or before its save landed, does not undo it", async () => {
+    const hook = await open();
+    for (const startsBefore of [true, false]) {
+      const [save, load] = [deferred<unknown>(), deferred<Response>()];
+      setConversationSources.mockReturnValue(save.promise);
+      get.mockReturnValueOnce(load.promise);
+      const next: SourceKey[] = startsBefore ? ["sleep"] : ["money"];
+      if (startsBefore) act(() => hook.result.current.reload());
+      await act(async () => void hook.result.current.setSources(next));
+      if (!startsBefore) act(() => hook.result.current.reload());
+      await save.reply({ ok: true });
+      await load.reply(server(["sleep", "money"]));
+      expect(hook.result.current.conversation?.sources).toEqual(next);
+    }
+    // Everything is saved, so a later load counts again, for example after a change in another window
+    await act(async () => hook.result.current.reload());
+    expect(hook.result.current.conversation?.sources).toEqual(["sleep", "money"]);
   });
 
   it("cannot be changed while a new conversation has no id yet", async () => {
@@ -714,6 +727,20 @@ describe("the same conversation in two windows", () => {
       await write(hook, "Inaczej");
       expect(hook.result.current.draft).toEqual({ text: "Inaczej", editing: "a-q", deep: false });
     }
+    expect(hook.result.current.conversation?.messages).toHaveLength(4);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.");
+  });
+
+  it("after a refusal loads again also when an older load is still on its way, and only then asks to send again", async () => {
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    let replyOld!: (r: Response) => void;
+    get.mockReturnValueOnce(new Promise((resolve) => (replyOld = resolve)));
+    act(() => hook.result.current.reload());
+    post.mockResolvedValue(json({ code: "stale" }, 409));
+    get.mockImplementation(async () => newer());
+    await act(async () => hook.result.current.again());
+    expect(toast.error).not.toHaveBeenCalled();
+    await act(async () => replyOld(saved(talk("a"))));
     expect(hook.result.current.conversation?.messages).toHaveLength(4);
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.");
   });
