@@ -162,6 +162,21 @@ describe("cards of changes", () => {
     await stream.send(started("a"), { t: "done", message: message("a1", "assistant", "Gotowe"), change: change("c1", "a1") });
     expect(hook.result.current.conversation?.changes.map((c) => [c.id, c.state])).toEqual([["c0", "undone"], ["c1", "applied"]]);
     expect(refresh).toHaveBeenCalledOnce();
+    expect(hook.result.current.announcement).toBe("Asystent odpowiedział: Gotowe Blok przesunięty, zrobione");
+  });
+
+  it("refreshes the other screens when another window has changed a known card, and only then", async () => {
+    const reply = (state: ChangeView["state"]) => get.mockImplementation(async () => saved({ ...talk("a"), changes: [change("c0", "a-a", state)] }));
+    reply("applied");
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    await settle();
+    expect(refresh).not.toHaveBeenCalled();
+    reply("undone");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    await settle();
+    expect(hook.result.current.conversation?.changes[0].state).toBe("undone");
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("a refused question does not bring an undone card back", async () => {

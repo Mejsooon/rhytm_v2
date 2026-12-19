@@ -184,6 +184,17 @@ it("a follow-up with another day is held back, so no shown text is replaced", as
   expect(done.change).toBeDefined();
 });
 
+it("asked to undo, it points to the button on the card, or to the settings when there is nothing left", async () => {
+  const id = await idOf("Fryzjer");
+  const { done } = await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  const first = await ask("Cofnij to", ["Gotowe, cofnięte."]);
+  expect([first.shown, first.stored!.text]).toEqual(Array(2).fill("Cofniesz to przyciskiem „Cofnij” na karcie zmiany."));
+  expect((await ask("cofnij", [{ operations: [{ kind: "move_block" }] }])).stored).toMatchObject({ status: "done", text: first.stored!.text });
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 18:00 45`]);
+  await undoChange(done.change!.id);
+  expect((await ask("Cofnij to", ["Gotowe."])).stored).toMatchObject({ text: expect.stringContaining("nie ma teraz czego cofnąć"), details: { link: { href: "/ustawienia/asystent" } } });
+});
+
 it("the next question knows that a change never came about", async () => {
   const id = await idOf("Fryzjer");
   await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);

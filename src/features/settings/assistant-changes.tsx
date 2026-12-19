@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { addDays } from "@/features/calendar/view-range";
 import { listChanges } from "@/features/assistant/changes/change-actions";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
-import { isWorking, rowsText } from "@/features/assistant/changes/card-texts";
+import { isWorking, rowsText, titleOf as cardTitle } from "@/features/assistant/changes/card-texts";
 import { useChange, type Click } from "@/features/assistant/changes/use-change";
 import { localDate } from "@/features/assistant/chat-texts";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
@@ -22,12 +22,14 @@ import { BTN_S, Row, Section } from "./section";
 type Clock = Pick<ChatClock, "timezone" | "today" | "clock">;
 
 // "Jutro" on an older card is another day than tomorrow
-function titleOf({ card, createdAt }: ChangeView, { timezone, today }: Clock): string {
+function titleOf(change: ChangeView, { timezone, today }: Clock): string {
+  const { card, createdAt } = change;
   if (card.type === "choice") return card.title;
   const made = localDate(createdAt, timezone);
   const days = ["wczoraj", "dziś", "jutro"];
   const dated = (text: string) => (made === today ? text : text.replace(/^(wczoraj|dziś|jutro)(?=\s|$)/, (word) => shortDay(addDays(made, days.indexOf(word) - 1))));
-  return rowsText(card.rows.map(([name, before, after]) => [name, dated(before), dated(after)]));
+  // The title first: "Termin zmieniony", because a name and two dates do not say what they are
+  return `${cardTitle(change)} · ${rowsText(card.rows.map(([name, before, after]) => [name, dated(before), dated(after)]))}`;
 }
 
 function detailsOf({ state, kind, appliedAt, createdAt }: ChangeView, { timezone, today, clock }: Clock): string {

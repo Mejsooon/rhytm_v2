@@ -34,5 +34,8 @@ export function titleOf({ card, state }: ChangeView): string {
   return card.rows.length > 1 ? plPlural(card.rows.length, "zmiana", "zmiany", "zmian") : card.title;
 }
 
+// For screen readers: "Blok przesunięty, zrobione"
+export const spoken = (change: ChangeView) => `${titleOf(change)}${titleOf(change).endsWith("?") ? "" : ","} ${statusOf(change)[0]}`;
+
 // "Bieg regeneracyjny: czw. 7:00 → jutro 7:30", in one line
 export const rowsText = (rows: ChangeCard["rows"]) => rows.map(([name, before, after]) => `${name}: ${[before, after].filter(Boolean).join(" → ")}`).join("; ");

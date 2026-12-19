@@ -57,6 +57,13 @@ it("a card without a row is never done: soon after the answer it is awaited, lat
   await expect(loadConversation(client({ ...tables, assistant_changes: fakeTable({ error: { message: "x" } }) }), "u1", ID)).rejects.toThrow();
 });
 
+it("the newest of more than a thousand cards is read too", async () => {
+  const row = (id: string) => ({ id, kind: "request", state: "applied", card: {}, ops: [{}], message_id: null, created_at: ago(1), state_at: ago(1), applied_at: ago(1) });
+  const cards = fakeTable({ pages: [Array.from({ length: 1000 }, (_, i) => row(`${i}`)), [row("newest")]] });
+  const { changes } = (await loadConversation(client({ assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: fakeTable({ data: [] }), assistant_changes: cards }), "u1", ID))!;
+  expect([changes.length, changes.at(-1)!.id]).toEqual([1001, "newest"]);
+});
+
 it("no conversation for a bad or unknown id", async () => {
   expect(await loadConversation(client({}), "u1", "x")).toBeNull();
   expect(await loadConversation(client({ assistant_conversations: fakeTable({ single: null }), assistant_messages: fakeTable({ data: [] }), assistant_changes: fakeTable({ data: [] }) }), "u1", ID)).toBeNull();

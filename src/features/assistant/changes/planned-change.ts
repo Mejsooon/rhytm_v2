@@ -134,7 +134,7 @@ export function readDate(text: string | null | undefined, today: IsoDate): IsoDa
   return text;
 }
 
-export function readStart(text: string | null | undefined): number | null {
+function readStart(text: string | null | undefined): number | null {
   if (!text) return null;
   const m = /^(\d{1,2}):([0-5]\d)(?::00)?$/.exec(text.trim());
   if (!m || Number(m[1]) > 23) throw new Refusal("Nie wiem, o którą godzinę chodzi.");

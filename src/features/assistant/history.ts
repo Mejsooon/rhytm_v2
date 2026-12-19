@@ -20,7 +20,7 @@ const STATE_TEXT: Record<ChangeState, string> = {
 
 // The card in one line, as it is now, without its note: that can name a thing from a source that is not attached.
 // day: of the card, because its texts say "dziś" and "jutro"
-export function changeLine({ card, state, chosen }: ChangeView, day: string): string {
+function changeLine({ card, state, chosen }: ChangeView, day: string): string {
   const what =
     card.type === "choice"
       ? `${card.title} ${chosen === null ? card.options.map((o) => o.label).join(" / ") : `Wybrane: ${card.options[chosen]?.label}`}`

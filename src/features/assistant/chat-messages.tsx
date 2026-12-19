@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,6 @@ export function ChatMessages({
   const { running, openId } = chat;
   const boxRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
-  const cards = useMemo(() => Map.groupBy(changes, (c) => c.messageId), [changes]);
   const shownId = useRef(openId);
   const asking = running !== null && running.messageId === null && running.conversationId === openId;
 
@@ -114,7 +113,7 @@ export function ChatMessages({
                     )}
                   </div>
                 ) : message.text ? (
-                  <AnswerMessage message={message} cards={cards.get(message.id)} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();

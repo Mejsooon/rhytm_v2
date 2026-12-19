@@ -83,7 +83,7 @@ export async function runCommand(command: Command): Promise<CommandResult> {
   }
   const own = parser.end().text;
   const decision = !error && operations && list ? decide({ ...list, operations, question, lastCard, sources, changeModules }) : null;
-  const text = composeAnswer(own, decision, readRequest(question, lastCard.length > 0, TODAY), list !== null);
+  const text = composeAnswer(own, decision, readRequest(question, lastCard.length > 0, TODAY), { canChange: list !== null, canUndo: /; zrobione\)$/.test(history.at(-1)?.text ?? "") });
   return { command, outcome: error ? "error" : (decision?.outcome ?? "none"), text, own, operations, decision, verdict: error ? "wrong" : judge(command, decision, text), seconds: (Date.now() - started) / 1000, usd, tokens, error };
 }
 

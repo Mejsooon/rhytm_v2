@@ -189,7 +189,9 @@ export async function writeAnswer(input: Input): Promise<void> {
 
     const { text: own, citations, suggestions } = parser.end();
     const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources, changeModules: access.changeModules });
-    const text = composeAnswer(own, decision, request, canChange);
+    // The last change that came about; "cofnij to" without a name is about it
+    const canUndo = changes.findLast((c) => c.appliedAt !== null)?.canUndo ?? false;
+    const text = composeAnswer(own, decision, request, { canChange, canUndo });
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {
@@ -206,6 +208,8 @@ export async function writeAnswer(input: Input): Promise<void> {
       if (decision && decision.outcome !== "refusal") {
         change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources };
         details.change = { id: change.id, card: decision.card };
+      } else if (request.isUndo) {
+        if (!canUndo) details.link = SETTINGS;
       } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
       else if (!decision && !list && !deep && request.isWish && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: used, details });

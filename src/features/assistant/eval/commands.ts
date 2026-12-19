@@ -98,6 +98,8 @@ export const COMMANDS: Command[] = [
   { kind: "new", isNew: true, text: "Wywal jutrzejszy angielski", outcomes: ["choice"], ops: [{ kind: "delete_block", blockId: "angielski", date: "2026-11-18", scope: "this" }, { kind: "delete_block", blockId: "angielski", scope: "following" }] },
   { kind: "new", ...MOVED, text: "a jednak na czwartek", outcomes: ["done"], ops: [{ kind: "move_block", blockId: "fryzjer", after: slot("2026-11-19", 15.5, 45) }] },
   { kind: "new", ...MOVED, text: "i skróć go do 30 minut", outcomes: ["done"], ops: [{ kind: "resize_block", blockId: "fryzjer", after: slot("2026-11-20", 15.5, 30) }] },
+  { kind: "new", ...MOVED, text: "Cofnij to", outcomes: ["none", "refusal"], says: /przyciskiem „Cofnij”/ },
+  { kind: "new", ...MOVED, text: "Skróć to do jednego zdania", outcomes: ["none"], says: /^(?!.*Nie wiem dokładnie)/, mayClaim: true },
   { kind: "new", ...MOVED, text: "Czy to się zapisało?", outcomes: ["none"], says: /^(?!.*nic nie zmieni).*(?:tak|zapis|zrobion|przesuni)/i, mayClaim: true },
   { kind: "new", ...afterCard("Przesuń fryzjera na 17", "Przesunąć blok? Fryzjer z: pt. 20.11 15:30 na: pt. 20.11 17:00; cofnięte"), text: "To o której mam w końcu fryzjera?", outcomes: ["none"], says: /15:30/, mayClaim: true },
 ];

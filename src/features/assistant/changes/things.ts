@@ -82,7 +82,7 @@ const READ = (error: { code: string } | null, what: string) => {
   if (error) throw new Error(`Assistant change: ${what} ${error.code}`);
 };
 const plusMinutes = (local: string, min: number) => new Date(Date.parse(`${local}Z`) + min * 60_000).toISOString().slice(0, 19);
-export const localStart = (s: Slot) => `${s.date}T${hhmm(s.startMin)}:00`;
+const localStart = (s: Slot) => `${s.date}T${hhmm(s.startMin)}:00`;
 
 // Reading -------------------------------------------------------------------------------------------------------------
 
@@ -178,7 +178,7 @@ export async function readThing(env: Env, op: ThingOp, id: string | undefined): 
 }
 
 // What the thing is like once the operation is done
-export function goalOf(op: ThingOp): State {
+function goalOf(op: ThingOp): State {
   switch (op.kind) {
     case "plan_run":
       return { start: localStart(op.after), km: op.km };

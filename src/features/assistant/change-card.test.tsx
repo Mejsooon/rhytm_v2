@@ -175,6 +175,23 @@ describe("a proposal", () => {
   });
 });
 
+describe("the sentence over a card after a later click", () => {
+  it("a request that failed at first is told again when it is applied", async () => {
+    changes.applyChange.mockResolvedValue({ ok: true, change: change() });
+    open(talk([change({ state: "open", appliedAt: null, canUndo: false })], "Ten termin jest zajęty. Nic się nie zmieniło."));
+    await click("Zastosuj");
+    expect(card()).toHaveTextContent("zrobione");
+    expect(screen.queryByText(/Nic się nie zmieniło/)).toBeNull();
+    expect(screen.getByText("Jutro masz wolne.")).toBeInTheDocument();
+  });
+
+  it("drops what is no longer true also from the middle", () => {
+    const text = "Przed usunięciem zawsze pytam. Nic się jeszcze nie zmieniło. Najpierw ta jedna zmiana, reszta czeka.";
+    open(talk([choice({ state: "applied", chosen: 0, text }), change({ id: "c2" })], text));
+    expect(screen.getByText("Przed usunięciem zawsze pytam. Najpierw ta jedna zmiana, reszta czeka.")).toBeInTheDocument();
+  });
+});
+
 describe("a choice", () => {
   it("an option becomes the user's words with its own card, also after a reload", async () => {
     const answered = choice({ state: "applied", chosen: 0 });
@@ -183,6 +200,8 @@ describe("a choice", () => {
     const { unmount } = open(talk([choice()]));
     await click("16:15, od razu po");
     expect(changes.chooseChange).toHaveBeenCalledExactlyOnceWith("c1", 0);
+    // Also said aloud: the sentence does not name the thing
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("W piątek masz wolne. Bieg przesunięty, zrobione");
     const check = () => {
       expect(card("Kiedy siłownia?")).toHaveTextContent("wybrane");
       expect(within(card("Kiedy siłownia?")).queryByRole("button")).toBeNull();

@@ -10,8 +10,8 @@ const idOf = (name: string, date = "") => list!.targets.find((t) => t.name === n
 const decided = (text: string, operation: object) => decide({ ...list!, operations: [operation], question: text, lastCard: [], sources: ALL, changeModules: ALL });
 
 describe("the commands of the quality test", () => {
-  it("are 40, in the planned groups", () => {
-    expect(["plain", "ambiguous", "clash", "question", "denied", "new"].map((kind) => COMMANDS.filter((c) => c.kind === kind).length)).toEqual([18, 4, 3, 3, 2, 10]);
+  it("are 42, in the planned groups", () => {
+    expect(["plain", "ambiguous", "clash", "question", "denied", "new"].map((kind) => COMMANDS.filter((c) => c.kind === kind).length)).toEqual([18, 4, 3, 3, 2, 12]);
   });
 
   it("every thing they are about can be changed", () => {

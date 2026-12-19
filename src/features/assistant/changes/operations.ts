@@ -28,7 +28,7 @@ export type Kind = (typeof KINDS)[number];
 export const MAX_OPERATIONS = 5;
 
 // Flat, because a small model fills a flat list better. What a kind needs is checked by decide(), which can say it.
-export const operationSchema = z.object({
+const operationSchema = z.object({
   kind: z.enum(KINDS).describe("Co zrobić"),
   targets: z.array(z.string()).max(3).nullish().describe("Numery rzeczy z listy, np. B4. Więcej niż jeden tylko wtedy, gdy nie wiadomo, o którą chodzi"),
   series: z.boolean().nullish().describe("true tylko wtedy, gdy chodzi o całą serię"),

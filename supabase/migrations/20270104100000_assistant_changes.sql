@@ -119,7 +119,9 @@ as $$
   delete from public.trash_restores as t where t.restored_at < now() - interval '60 days';
   -- The card stays as long as its conversation
   delete from public.assistant_changes as c
-  where c.conversation_id is null and coalesce(c.applied_at, c.created_at) < now() - interval '30 days';
+  where c.conversation_id is null
+    -- Without a conversation nobody can see a card that was never applied
+    and ((c.applied_at is null and c.state <> 'applying') or coalesce(c.applied_at, c.created_at) < now() - interval '30 days');
   update public.assistant_changes as c set undo = null, after = null, ops = '[]'
   where coalesce(c.applied_at, c.created_at) < now() - interval '30 days'
     and (c.undo is not null or c.after is not null or c.ops <> '[]');

@@ -103,7 +103,7 @@ export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
   }
   const own = parser.end();
   const decision = operations && list && decide({ ...list, operations, question: item.question, lastCard: [], sources: item.sources, changeModules: ALL });
-  const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false, TODAY), list !== null) };
+  const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false, TODAY), { canChange: list !== null, canUndo: false }) };
   const facts = [...contexts.flatMap((c) => c.facts), ...links];
   const unverified = unverifiedNumbers(parsed.text, facts, [header, item.question, ...history.filter((m) => m.role === "user").map((m) => m.text), ...changeTexts(list?.lines ?? [], decision)]);
   const cited = Object.entries(parsed.citations).map(([id, c]) => ({ id, ...c }));

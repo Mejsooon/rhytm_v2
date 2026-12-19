@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { deleteConversation, openConversation, rateAnswer, setConversationSources, stopAnswer } from "./actions";
+import { spoken } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import type { Plan } from "@/features/plan/limits";
 import { MAX_QUESTION_CHARS } from "./instructions";
@@ -178,13 +179,13 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
   }
 
   // A finished answer, from the stream or found while polling
-  function answered(id: string, message: ChatMessage) {
+  function answered(id: string, message: ChatMessage, change?: ChangeView) {
     const conversation = state.conversations[id];
     if (!conversation) return;
     const { title, sources } = conversation;
     toTop({ id, title, sources, lastMessageAt: new Date().toISOString(), preview: plainAnswer(message.text), isNew: !isOnScreen(id) });
     if (isOnScreen(id)) markOpened(id);
-    say(`Asystent odpowiedział: ${plainAnswer(message.text)}`);
+    say(`Asystent odpowiedział: ${[plainAnswer(message.text), change && spoken(change)].filter(Boolean).join(" ")}`);
   }
 
   function forget(id: string) {
@@ -221,6 +222,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
 
   function showLoaded(id: string, { conversation: { title, sources: loadedSources, messages, changes }, usage }: Loaded, until: number) {
     const sources = (unsavedSources.has(id) && state.conversations[id]?.sources) || loadedSources;
+    const known = state.conversations[id]?.changes;
     const failures = new Map(state.conversations[id]?.messages.map((m) => [m.id, m.failure]));
     set({
       usage,
@@ -234,11 +236,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       poll(id, last.id, until);
     } else if (state.running?.conversationId === id) {
       set({ running: null });
-      if (last?.role === "assistant" && last.status === "done") {
-        answered(id, last);
-        if (changes.some((c) => c.messageId === last.id && c.state !== "open")) refresh();
-      }
+      if (last?.role === "assistant" && last.status === "done") answered(id, last, changes.findLast((c) => c.messageId === last.id));
     }
+    // Carried out or undone elsewhere since: the other screens show the old plan. A card that is new here was open before.
+    if (known && changes.some((c) => c.state !== (known.find((k) => k.id === c.id)?.state ?? "open"))) refresh();
   }
 
   function poll(id: string, messageId: string, until: number) {
@@ -344,7 +345,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         // Carried out behind the back of Next, so the other screens still show the old plan
         if (event.change.state !== "open") refresh();
       }
-      answered(key, event.message);
+      answered(key, event.message, event.change);
     } else if (event.t === "error") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });

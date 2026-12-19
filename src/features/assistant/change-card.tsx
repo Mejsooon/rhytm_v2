@@ -13,9 +13,15 @@ import { SOURCE_ICONS } from "./source-icons";
 import { SOURCES } from "./sources";
 import type { AssistantChat } from "./use-assistant-chat";
 
-const NOTHING_YET = /\s*Nic się jeszcze nie zmieniło\.$/;
+// Also in the middle: "… Najpierw ta jedna zmiana, reszta czeka." may follow
+const withoutNothingYet = (text: string) => text.replace(/\s*Nic się jeszcze nie zmieniło\.(?=\s|$)/, "").trim();
 // The sentence over a card is from before the click
-export const textOver = (text: string, change: ChangeView | undefined) => (change && change.state !== "open" ? text.replace(NOTHING_YET, "") : text);
+export function textOver(text: string, change: ChangeView | undefined): string {
+  if (!change || change.state === "open") return text;
+  // At first it failed, and the answer still says why
+  if (change.kind === "request" && change.appliedAt !== null) return change.text;
+  return withoutNothingYet(text);
+}
 
 export const CARD_LINK = "mr-auto text-[13px] font-medium text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus";
 
@@ -47,7 +53,7 @@ export function ChangeCard({ change, above, chat }: { change: ChangeView; above:
               : state === "undone" && !isExpired
                 ? [{ label: "Przywróć zmianę", kind: "redo" }]
                 : [];
-  const reason = change.note ?? (state === "open" ? change.text.replace(NOTHING_YET, "") : null);
+  const reason = change.note ?? (state === "open" ? withoutNothingYet(change.text) : null);
   const notes = [
     ...(problem ? [] : reason && !above.includes(reason) ? [reason] : []),
     ...(card.type === "choice" && isOpen ? card.options.flatMap(({ label, note }) => (note ? [`${label}: ${note}`] : [])) : []),

@@ -211,6 +211,11 @@ test.describe("assistant: Rozmowy", () => {
     // Asking again would carry it out twice
     await expect(page.getByRole("button", { name: "Odpowiedz jeszcze raz" })).toHaveCount(0);
 
+    // Undoing is a click, and an answer never claims it
+    await ask(page, "Cofnij to");
+    await expect(page.getByRole("region", { name: "Wiadomości" }).getByText("Cofniesz to przyciskiem „Cofnij” na karcie zmiany.")).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(after);
+
     await moved.getByRole("button", { name: "Cofnij", exact: true }).click();
     await expect(moved.getByText("cofnięte", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(moved).toBeFocused();
@@ -223,8 +228,8 @@ test.describe("assistant: Rozmowy", () => {
     const recent = page.getByTestId("assistant-recent-card");
     await expect(recent.getByText("1 zmiana", { exact: true })).toBeVisible();
     await expect(recent.getByText(/na Twoją prośbę/)).toBeVisible();
-    await recent.getByRole("button", { name: /^Cofnij: Fryzjer/ }).click();
-    await expect(recent.getByRole("button", { name: /^Przywróć: Fryzjer/ })).toBeVisible({ timeout: 15_000 });
+    await recent.getByRole("button", { name: /^Cofnij: .*Fryzjer/ }).click();
+    await expect(recent.getByRole("button", { name: /^Przywróć: .*Fryzjer/ })).toBeVisible({ timeout: 15_000 });
     expect(await startOf(blockId)).toBe(before);
 
     // The conversation knows it too
