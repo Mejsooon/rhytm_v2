@@ -453,7 +453,7 @@ describe("decide: refusals", () => {
   it("needs the permission and the source", () => {
     const operation = { kind: "move_block", targets: [id("Fryzjer")], start: "12:00" } satisfies Partialed;
     expect(run("Przesuń fryzjera na 12", operation, { changeModules: ["sport"] })).toMatchObject({ outcome: "refusal", link: { href: "/ustawienia/asystent" } });
-    expect(run("Przesuń fryzjera na 12", operation, { sources: ["sport"] })).toMatchObject({ outcome: "refusal", text: expect.stringContaining("Dodaj Kalendarz przez „@”") });
+    expect(run("Przesuń fryzjera na 12", operation, { sources: ["sport"] })).toMatchObject({ outcome: "refusal", text: expect.stringContaining("Nie wiadomo, co zmienić w Kalendarzu. Napisz to dokładniej") });
   });
 
   it("refuses everything when one of several changes is impossible", () => {

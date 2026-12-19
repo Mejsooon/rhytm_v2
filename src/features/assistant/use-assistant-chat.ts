@@ -523,10 +523,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       if (id !== state.openId) window.history.pushState(null, "", `${HOME}/${id}`);
       show(id);
     },
-    openNew(sources: SourceKey[] = []) {
+    openNew() {
       if (window.location.pathname !== HOME) window.history.pushState(null, "", HOME);
       show(null);
-      set({ newSources: sources });
+      set({ newSources: [] });
     },
     reload() {
       if (!state.openId) return;
@@ -554,7 +554,6 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       allowedSources = allowed;
     },
     say,
-    setNewSources: (newSources: SourceKey[]) => set({ newSources }),
     // Of the open conversation, or of the new one
     async setSources(sources: SourceKey[]) {
       const id = state.openId;
@@ -608,8 +607,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId, deep: false });
     },
     cancelEdit: () => setDraft(viewKey(), NO_DRAFT),
-    // text: a suggestion sent at once instead of the typed text
-    send({ text: suggestion, sources }: { text?: string; sources?: SourceKey[] } = {}) {
+    // suggestion: sent at once instead of the typed text
+    send(suggestion?: string) {
       const key = viewKey();
       const { text: typed, editing, deep: toggled } = draftOf(key);
       const deep = toggled && canGoDeep();
@@ -623,7 +622,6 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         void ask(key, { from: "field", deep, body: { kind: "edit", conversationId: key, messageId: editing, text, sources: sourcesOf(key), deep, lastMessageId: messages.at(-1)!.id }, messages: [...messages.slice(0, edited), { ...messages[edited], text }] });
         return;
       }
-      if (sources) set({ newSources: sources });
       void ask(key, {
         from: suggestion === undefined ? "field" : "suggestion",
         deep,

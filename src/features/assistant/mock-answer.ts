@@ -28,9 +28,10 @@ export async function* mockAnswer(messages: ModelMessage[], canChange: boolean):
   if (question.includes("[błąd]")) throw new Error("Mock provider error");
   const operation = canChange ? mockOperation(prompt, question) : null;
   const id = prompt.match(/\[([A-Z]\d+)\]/)?.[1];
+  const off = /^Danych z tych źródeł nie ma: (.+)\.$/m.exec(prompt)?.[1];
   const text = operation
     ? "Tak będzie spokojniej."
-    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]` : "To jest próbna odpowiedź bez żadnych danych."} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
+    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]` : "To jest próbna odpowiedź bez żadnych danych."}${off ? ` Tego nie widzę: ${off}.` : ""} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
   for (const word of text.split(/(?<= )/)) {
     await new Promise((resolve) => setTimeout(resolve, 40));
     yield { type: "text", text: word };

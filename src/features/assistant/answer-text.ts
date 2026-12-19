@@ -10,7 +10,7 @@ const UNDO_BUTTON = "Cofniesz to przyciskiem „Cofnij” na karcie zmiany.";
 const NOTHING_TO_UNDO = "W tej rozmowie nie ma teraz czego cofnąć. Wszystkie zmiany są w Ustawieniach → „Ostatnie zmiany”.";
 const NOT_YET = "Ta prośba jeszcze nic nie zmieniła.";
 // It cannot be done or was not done, or the message was about health
-const SAYS_NO = /nic (?:się|nie)[^.]*(?:zmieni|zmian)|nie (?:mogę|da się|można)|wyłączon|w module|nie w rozmowie|@|lekarz|specjalist|\b112\b/i;
+const SAYS_NO = /nic (?:się|nie)[^.]*(?:zmieni|zmian)|nie (?:mogę|da się|można)|wyłączon|w module|nie w rozmowie|nie wiadomo, co|lekarz|specjalist|\b112\b/i;
 
 // All without Polish letters, see plain()
 const QUESTION = /\b(?:ile|jak|kiedy|co|czemu|dlaczego|gdzie|skad|kto|ktor\w*|czy (?:musze|chcee?))\b/;

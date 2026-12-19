@@ -148,12 +148,12 @@ export function ChatComposer({
   const last = messages.at(-1);
   const editedAt = messages.findIndex((m) => m.id === draft.editing);
   const laterQuestions = editedAt >= 0 && messages.slice(editedAt + 1).some((m) => m.role === "user");
-  const suggestions: { text: string; sources?: SourceKey[] }[] =
+  const suggestions: string[] =
     running || limited || loading || editedAt >= 0
       ? []
       : conversation
-        ? (last?.details?.suggestions ?? []).map((text) => ({ text }))
-        : FIRST_QUESTIONS.filter(([, source]) => access.sources.includes(source)).map(([text, source]) => ({ text, sources: [source] }));
+        ? (last?.details?.suggestions ?? [])
+        : FIRST_QUESTIONS.filter(([, source]) => access.sources.includes(source)).map(([text]) => text);
 
   function openList(open: boolean) {
     if (open) setListOffset(offsetAbove(dataRef.current));
@@ -175,12 +175,12 @@ export function ChatComposer({
         <div className="mx-auto flex max-w-[720px] flex-col gap-2">
           {suggestions.length > 0 && (
             <div role="group" aria-label="Podpowiedzi" className="flex flex-wrap gap-1.5">
-              {suggestions.map(({ text, sources }) => (
+              {suggestions.map((text) => (
                 <button
                   key={text}
                   type="button"
                   onClick={() => {
-                    chat.send({ text, sources });
+                    chat.send(text);
                     focusField();
                   }}
                   className="min-h-[30px] max-w-full cursor-pointer rounded-full border border-input bg-white px-3 py-1 text-left text-[13px] leading-5 text-[#3f3f46] outline-none hover:bg-[#f6f6f4] focus-visible:shadow-focus"
@@ -219,8 +219,9 @@ export function ChatComposer({
                 </button>
               </div>
             )}
+            {attached.length === 0 && access.sources.length > 0 && <p className="m-0 px-3.5 pt-3 text-[12.5px] leading-4 text-muted-foreground">Dane: dobierane automatycznie</p>}
             {attached.length > 0 && (
-              <ul aria-label="Dane w tej rozmowie" className="m-0 flex list-none flex-wrap gap-1.5 px-2.5 pt-2.5 pb-0">
+              <ul aria-label="Dane zawsze uwzględniane w tej rozmowie" className="m-0 flex list-none flex-wrap gap-1.5 px-2.5 pt-2.5 pb-0">
                 {attached.map((key) => {
                   const label = sourceLabel(key, clock.today, deep);
                   return (
@@ -257,7 +258,7 @@ export function ChatComposer({
                     ? "Zapytaj o dłuższy okres albo o kilka rzeczy naraz"
                     : openId
                       ? "Odpowiedz albo dopytaj"
-                      : "Napisz, o czym chcesz pomyśleć. „@” dokłada dane"
+                      : "Napisz, o czym chcesz pomyśleć"
               }
               disabled={limited}
               value={draft.text}
@@ -282,7 +283,7 @@ export function ChatComposer({
             />
             <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-2">
               <DropdownMenu modal={false} open={listOpen} onOpenChange={openList}>
-                <DropdownMenuTrigger ref={dataRef} type="button" disabled={limited || loading || starting} className={TOOL}>
+                <DropdownMenuTrigger ref={dataRef} type="button" title="Zawsze uwzględnij" disabled={limited || loading || starting} className={TOOL}>
                   <AtSign size={15} aria-hidden="true" />
                   Dane
                 </DropdownMenuTrigger>
@@ -290,14 +291,14 @@ export function ChatComposer({
                   side="top"
                   align="start"
                   sideOffset={listOffset}
-                  aria-label="Dołóż dane"
+                  aria-label="Zawsze uwzględnij"
                   onCloseAutoFocus={(e) => {
                     e.preventDefault();
                     focusField();
                   }}
                   className={cn(PANEL, "w-80")}
                 >
-                  <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">Dołóż dane do rozmowy</DropdownMenuLabel>
+                  <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">Zawsze uwzględnij w tej rozmowie</DropdownMenuLabel>
                   {listed.map((key) => {
                     if (!access.sources.includes(key)) {
                       return (

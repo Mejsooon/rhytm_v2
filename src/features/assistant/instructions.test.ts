@@ -23,8 +23,8 @@ describe("buildMessages", () => {
     expect(last()).not.toContain(tag);
   });
 
-  it("says that no source is included", () => {
-    expect(last({ contexts: [], links: [] })).toContain("Nie dołączono żadnych źródeł.");
+  it("says that no source was picked", () => {
+    expect(last({ contexts: [], links: [] })).toContain("Do tego pytania nie dobrano żadnych danych.");
   });
 
   it("sends history before the question, only as user and assistant", () => {
@@ -73,11 +73,17 @@ describe("buildMessages", () => {
     const reason = (o: Partial<Parameters<typeof changesFor>[0]>) => JSON.stringify(changesFor({ sources: ["calendar", "sport", "sleep"], changeModules: [], deep: false, lines: null, ...o }));
     expect(reason({})).toContain("wyłączone w Ustawieniach (Kalendarz, Sport)");
     expect(reason({ deep: true })).toContain("Głęboka analiza");
-    expect(reason({ sources: ["sleep"] })).toContain("@");
+    expect(reason({ sources: ["sleep"] })).toContain("dokładniejsze zdanie");
     expect(changesFor({ sources: ["calendar", "sport"], changeModules: ["calendar"], deep: false, lines: ["x"] })).toEqual({ lines: ["x"], off: ["Sport"] });
   });
 
-  it("names every source that can be added", () => {
+  it("names every source, and never sends the user to attach one", () => {
     for (const { short } of Object.values(SOURCES)) expect(INSTRUCTIONS).toContain(short);
+    for (const changes of [{ lines: [], off: [] }, changesFor({ sources: [], changeModules: [], deep: false, lines: null })]) expect(build({ changes }).instructions).not.toMatch(/@|[Dd]odaj \w+ przez/);
+  });
+
+  it("names what may not be read, inside the data block", () => {
+    const text = last({ unavailable: [{ source: "sleep", isOffered: true }, { source: "money", isOffered: false }] });
+    expect(text).toMatch(/Danych z tych źródeł nie ma: Sen \(wyłączone w Ustawieniach\), Pieniądze \(tego modułu nie ma na tym koncie\)\.[\s\S]*<\/dane-/);
   });
 });

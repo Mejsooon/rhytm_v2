@@ -4,11 +4,11 @@ import type { AnswerPart } from "@/features/assistant/model";
 import type { AnswerEvent } from "@/features/assistant/write-answer";
 import { memorySupabase, type Hook } from "@/test-utils/memory-supabase";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), loadContext: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), chooseSources: vi.fn(), loadContext: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.session }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.secret }));
 vi.mock("next/server", () => ({ after: mocks.after }));
-vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer }));
+vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer, chooseSources: mocks.chooseSources }));
 vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), loadContext: mocks.loadContext }));
 
 import { SourceError } from "@/features/assistant/context/load-context";
@@ -104,6 +104,8 @@ beforeEach(() => {
     contexts: sources.map((source) => ({ source, label: source, count: "23 bloki", facts: [{ id: source === "calendar" ? "K1" : "M1", text: "23 bloki z 14 dni" }] })),
     links: [],
   }));
+  // The questions of these tests say nothing about a source, so only the pinned ones are read
+  mocks.chooseSources.mockResolvedValue({ sources: [], usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
   model();
 });
 afterEach(() => {

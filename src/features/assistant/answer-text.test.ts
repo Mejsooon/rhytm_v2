@@ -33,7 +33,7 @@ describe("a wish for a change without a named change", () => {
     expect(told("Przesuń fryzjera na 18", "Gotowe, przesunięte. Coś jeszcze?")).toContain("Ta prośba jeszcze nic nie zmieniła.");
   });
 
-  it.each(["Teraz nie mogę tego zmienić.", "Zmiany w Sporcie są wyłączone w Ustawieniach.", "Sen zapisuje się w module Nawyki i sen.", "Dodaj Projekty przez @.", "Ból w klatce warto omówić z lekarzem."])("keeps: %s", (text) => {
+  it.each(["Teraz nie mogę tego zmienić.", "Zmiany w Sporcie są wyłączone w Ustawieniach.", "Sen zapisuje się w module Nawyki i sen.", "Nie wiadomo, co zmienić w Projektach.", "Ból w klatce warto omówić z lekarzem."])("keeps: %s", (text) => {
     expect(told("Przesuń bieg na jutro", text)).toBe(text);
   });
 });

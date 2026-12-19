@@ -12,7 +12,7 @@ import { loadSport } from "@/features/sport/load-sport";
 import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
 import type { Database } from "@/types/database";
 import type { SourceKey } from "../sources";
-import { calendarBlocks, calendarContext, calendarRange } from "./calendar";
+import { calendarBlocks, calendarContext, calendarRange, MOVED_DAYS, type MovedBlock } from "./calendar";
 import { periodDays, time, type Fact, type SourceContext } from "./facts";
 import { foodContext } from "./food";
 import { checksOf, habitsContext } from "./habits";
@@ -48,6 +48,19 @@ async function loadProjectLinks(supabase: Db, userId: string): Promise<Map<strin
   return new Map(rows.map((r) => [r.block_id, r.project_id]));
 }
 
+// By the day of the last move, because a block moved far ahead is outside the range of loadCalendar
+async function loadMoved(supabase: Db, userId: string, now: Date): Promise<MovedBlock[]> {
+  const { data, error } = await supabase
+    .from("block_statuses")
+    .select("moves, blocks(title)")
+    .eq("user_id", userId)
+    .gt("moves", 0)
+    .gte("moved_at", new Date(now.getTime() - MOVED_DAYS * 24 * 60 * 60_000).toISOString())
+    .order("moves", { ascending: false });
+  if (error) throw new Error(error.message);
+  return data.map((row) => ({ title: row.blocks.title, moves: row.moves }));
+}
+
 // The caller passes only sources from allowedSources. A failed read throws SourceError.
 export async function loadContext(
   supabase: Db,
@@ -69,9 +82,10 @@ export async function loadContext(
     }
   };
 
-  const [calendar, projectOf, projects, sport, habits, money, learn, food, travel] = await Promise.all([
+  const [calendar, moved, projectOf, projects, sport, habits, money, learn, food, travel] = await Promise.all([
     // allWorkouts: a workout hidden in the calendar still takes up free time
     read(["calendar", "projects"], () => loadCalendar(supabase, userId, calendarRange(today, deep), profile, today, { allWorkouts: true, withStatuses: true })),
+    read(["calendar"], () => loadMoved(supabase, userId, now)),
     read(["projects"], () => loadProjectLinks(supabase, userId)),
     read(["projects"], () => loadProjects(supabase, userId)),
     read(["sport"], () => loadSport(supabase, userId, today.slice(0, 7))),
@@ -97,7 +111,7 @@ export async function loadContext(
 
   // read() gave data for every included source, or threw
   const build: Record<SourceKey, () => SourceContext> = {
-    calendar: () => calendarContext(calendar!, { today, nowMin, ...budget }),
+    calendar: () => calendarContext({ ...calendar!, moved: moved! }, { today, nowMin, ...budget }),
     projects: () => projectsContext(projects!, { blocks: blocks!, projectOf: projectOf!, ...budget }),
     sport: () => sportContext(sport!, budget),
     sleep: () => sleepContext(habits!, budget),

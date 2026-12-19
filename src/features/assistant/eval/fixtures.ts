@@ -85,6 +85,7 @@ function calendarData(variant: Variant): CalendarInput {
   // Today the morning and the project are done by 16:00
   const data = calendarInput(variant.little === "calendar" ? rows.filter(([id]) => ["ccna16", "dr16", "ccna17", "dr17", "home17", "ccna18"].includes(id)) : rows, {
     categories: [category("study", "Studia", "#000000"), category("home", "Dom", "#000000")],
+    moved: [{ title: "Sprzątanie", moves: 4 }, { title: "Nauka — CCNA", moves: 2 }],
   });
   return variant.plan ? { ...data, blocks: [...data.blocks, ...PLAN] } : data;
 }

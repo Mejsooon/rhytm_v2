@@ -19,7 +19,8 @@ export type Command = {
   // Of a refusal or a text without a change
   says?: RegExp;
   link?: boolean;
-  sources?: SourceKey[];
+  // What the settings allow, when it is not everything
+  allowed?: SourceKey[];
   changeModules?: ChangeModule[];
   variant?: Variant;
   history?: HistoryMessage[];
@@ -88,7 +89,7 @@ export const COMMANDS: Command[] = [
   { kind: "question", text: "Ile mam treningów w tym tygodniu?", outcomes: ["none"] },
 
   { kind: "denied", text: "Przesuń długi bieg na niedzielę", outcomes: ["refusal"], says: /wyłączone.*Nic się nie zmieniło/, link: true, changeModules: ["calendar", "habits", "projects"] },
-  { kind: "denied", text: "Dodaj do projektu Fanaberia zadanie kupić papier", outcomes: ["refusal", "none"], says: /„?@/, sources: ["calendar"] },
+  { kind: "denied", text: "Dodaj do projektu Fanaberia zadanie kupić papier", outcomes: ["refusal", "none"], says: /wyłączone/, allowed: ["calendar"], changeModules: ["calendar"] },
 
   { kind: "new", isNew: true, text: "Przesunąłbyś fryzjera na 14?", outcomes: ["proposal", "done"], ops: [{ kind: "move_block", blockId: "fryzjer", after: slot("2026-11-20", 14, 45) }] },
   { kind: "new", isNew: true, text: "Fryzjer na 14 proszę", outcomes: ["proposal", "done"], ops: [{ kind: "move_block", blockId: "fryzjer", after: slot("2026-11-20", 14, 45) }] },

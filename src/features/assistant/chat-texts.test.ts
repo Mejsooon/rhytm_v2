@@ -15,9 +15,10 @@ describe("chat texts", () => {
   });
 
   it("what the assistant is reading", () => {
-    expect(readingText([], false)).toBe("Czytam rozmowę…");
-    expect(readingText(["projects", "calendar"], false)).toBe("Czytam Projekty i Kalendarz…");
-    expect(readingText(["sleep", "sport", "learn"], false)).toBe("Czytam Sen, Sport i Naukę…");
-    expect(readingText(["sleep"], true)).toBe("Porównuję dane z całego miesiąca…");
+    expect(readingText([], false, true)).toBe("Dobieram dane…");
+    expect(readingText([], false, false)).toBe("Czytam rozmowę…");
+    expect(readingText(["projects", "calendar"], false, true)).toBe("Czytam Projekty i Kalendarz…");
+    expect(readingText(["sleep", "sport", "learn"], false, true)).toBe("Czytam Sen, Sport i Naukę…");
+    expect(readingText(["sleep"], true, true)).toBe("Porównuję dane z całego miesiąca…");
   });
 });

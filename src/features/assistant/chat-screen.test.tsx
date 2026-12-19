@@ -55,10 +55,10 @@ describe("first run", () => {
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
     expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, false);
 
-    // The action refreshes the layout; the new conversation starts with the first two allowed sources
+    // The action refreshes the layout; nothing is pinned, the server picks
     rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
     await user.type(screen.getByRole("textbox", { name: "Wiadomość" }), "Jak spałem?{Enter}");
-    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak spałem?", sources: ["sleep", "habits"], deep: false });
+    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak spałem?", sources: [], deep: false });
   });
 
   it("all at once, back to none, and a start without data", async () => {

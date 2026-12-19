@@ -3,12 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Hook } from "@/test-utils/memory-supabase";
 import type { AnswerPart } from "./model";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), streamAnswer: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), streamAnswer: vi.fn(), chooseSources: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
-vi.mock("./model", () => ({ streamAnswer: mocks.streamAnswer }));
+vi.mock("./model", () => ({ streamAnswer: mocks.streamAnswer, chooseSources: mocks.chooseSources }));
 vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, refundRequest: mocks.refundRequest }));
 vi.mock("./context/load-context", async (original) => ({
   ...(await original<object>()),
@@ -17,6 +17,7 @@ vi.mock("./context/load-context", async (original) => ({
 
 import { undoChange } from "./changes/change-actions";
 import { FRI, NOW, planDb, SAT, THU, uid, USER } from "./changes/test-plan";
+import { ALL_SOURCES } from "./eval/picks";
 import type { ChangeModule, SourceKey } from "./sources";
 import { writeAnswer, type AnswerEvent } from "./write-answer";
 
@@ -34,6 +35,9 @@ beforeEach(() => {
   before = undefined;
   events = [];
   prompts = [];
+  // A test that stops before the model leaves its answer unused
+  mocks.streamAnswer.mockReset();
+  mocks.chooseSources.mockResolvedValue({ sources: [], usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
   db = planDb({ before: (query) => before?.(query) });
   db.tables.assistant_conversations = [{ id: TALK, user_id: USER, title: "A", sources: ALL, last_message_at: NOW.toISOString() }];
   mocks.createClient.mockImplementation(async () => db.client);
@@ -43,7 +47,7 @@ afterEach(() => void vi.useRealTimers());
 type Say = string | (() => void) | { operations: unknown[] };
 let seq = 0;
 // One question with what the model answers; a function runs in the middle of the stream
-async function ask(question: string, says: Say[], { sources = ALL, changeModules = ALL, deep = false, reason }: { reason?: string; sources?: SourceKey[]; changeModules?: ChangeModule[]; deep?: boolean } = {}) {
+async function ask(question: string, says: Say[], { sources = ALL, allowed = ALL, changeModules = ALL, deep = false, reason }: { reason?: string; sources?: SourceKey[]; allowed?: SourceKey[]; changeModules?: ChangeModule[]; deep?: boolean } = {}) {
   events = [];
   db.tables.assistant_settings[0].change_modules = changeModules;
   const [questionId, messageId] = [uid(`q${++seq}`), uid(`a${seq}`)];
@@ -70,7 +74,8 @@ async function ask(question: string, says: Say[], { sources = ALL, changeModules
     userId: USER,
     requestId: "r",
     deep,
-    allowed: ALL,
+    allowed,
+    accountModules: ["projekty"],
     changeModules,
     send: (event) => void events.push(event),
   });
@@ -243,4 +248,66 @@ it("a follow-up is about the last card, and the next question knows the present 
   expect((await undoChange(second.done.change!.id)).ok).toBe(true);
   await ask("Co w piątek?", ["Fryzjer."]);
   expect(prompts.at(-1)).toContain("18:15; cofnięte)");
+});
+
+// What the model was given: the mock context names its sources
+const readSources = () => ALL_SOURCES.filter((s) => new RegExp(`^${s}$`, "m").test(prompts.at(-1)!));
+
+it("reads what the question names, and stores it with the answer", async () => {
+  db.tables.profiles[0].modules = ["projekty", "pieniadze"];
+  db.tables.assistant_settings[0].read_modules = ["habits", "money"];
+  const { stored } = await ask("Ile wydałem i ile spałem?", ["Dużo."], { sources: [], allowed: ALL_SOURCES });
+  expect(readSources()).toEqual(["sleep", "money"]);
+  expect([...(stored!.sources as string[])].sort()).toEqual(["money", "sleep"]);
+  expect(mocks.chooseSources).not.toHaveBeenCalled();
+});
+
+it("a follow-up reads what the last answer really read, not what its history named", async () => {
+  await ask("Ile spałem?", ["Długo."], { sources: [], allowed: ALL_SOURCES });
+  await ask("A co z projektami?", ["Dobrze."], { sources: [], allowed: ALL_SOURCES });
+  await ask("A w zeszłym tygodniu?", ["Też."], { sources: [], allowed: ALL_SOURCES });
+  expect(readSources()).toEqual(["projects"]);
+});
+
+it("a source that is switched off is not read, the model is told, and the settings are linked", async () => {
+  const { stored } = await ask("Czy śpię lepiej, kiedy biegam?", ["Sen jest wyłączony w Ustawieniach."], { sources: ["sleep"], allowed: ["sport"] });
+  expect(readSources()).toEqual(["sport"]);
+  expect(stored!.sources).toEqual(["sport"]);
+  expect(prompts.at(-1)).toContain("Danych z tych źródeł nie ma: Sen (wyłączone w Ustawieniach).");
+  expect(stored!.details).toMatchObject({ link: { href: "/ustawienia/asystent" } });
+  // No such module on the account: there is nothing to switch on
+  const money = await ask("Ile wydałem?", ["Pieniędzy nie ma na tym koncie, moduł jest wyłączony."], { sources: [], allowed: ["sport"] });
+  expect(prompts.at(-1)).toContain("Pieniądze (tego modułu nie ma na tym koncie)");
+  expect(money.stored!.details).not.toHaveProperty("link");
+});
+
+it("the model that picks gets only the questions and the allowed sources, and its tokens are paid with the answer", async () => {
+  await ask("Ile biegałem?", ["Dużo."], { sources: [] });
+  mocks.chooseSources.mockResolvedValueOnce({ sources: ["calendar", "money"], usage: { model: "p", inputTokens: 300, outputTokens: 10 } });
+  await ask("W czym przesadzam?", ["W niczym."], { sources: [] });
+  expect(mocks.chooseSources).toHaveBeenCalledExactlyOnceWith({ question: "W czym przesadzam?", previousQuestion: "Ile biegałem?", allowed: ALL, max: 4, deep: false });
+  expect(readSources()).toEqual(["calendar"]);
+  expect(mocks.finishRequest).toHaveBeenLastCalledWith("r", USER, "done", { model: "m", inputTokens: 301, outputTokens: 11 });
+});
+
+it("a failed pick falls back to the calendar and the projects", async () => {
+  mocks.chooseSources.mockRejectedValueOnce(new Error("timeout"));
+  const { stored } = await ask("W czym przesadzam?", ["W niczym."], { sources: [] });
+  expect(readSources()).toEqual(["calendar", "projects"]);
+  expect(stored!.status).toBe("done");
+});
+
+it("after a withdrawn consent not even the question leaves for the pick", async () => {
+  db.tables.assistant_settings[0].consented_at = null;
+  const { done } = await ask("W czym przesadzam?", ["W niczym."], { sources: [] });
+  expect(mocks.chooseSources).not.toHaveBeenCalled();
+  expect(mocks.streamAnswer).not.toHaveBeenCalled();
+  expect(done).toMatchObject({ t: "error", code: "source" });
+});
+
+it("a picked source switched off while it was being read never leaves", async () => {
+  before = ({ table }) => void (table === "assistant_changes" && (db.tables.assistant_settings[0].read_modules = ["calendar"]));
+  const { done } = await ask("Ile biegałem?", ["Dużo."], { sources: [] });
+  expect(mocks.streamAnswer).not.toHaveBeenCalled();
+  expect(done).toMatchObject({ t: "error", code: "source" });
 });

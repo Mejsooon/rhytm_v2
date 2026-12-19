@@ -36,7 +36,7 @@ vi.mock("@/features/learn/load-learn", async (original) => ({ readAllPages: (awa
 vi.mock("@/features/travel/load-travel", () => ({ loadTravel: vi.fn(), loadTripProfile: vi.fn() }));
 
 const now = new Date("2026-11-17T15:05:00Z");
-const table = fakeTable();
+const table = fakeTable({ data: [] });
 const from = vi.fn(() => table);
 const supabase = { from } as unknown as SupabaseClient<Database>;
 const load = (sources: Parameters<typeof loadContext>[2], deep = false) => loadContext(supabase, "u1", sources, { deep, now });
@@ -78,6 +78,20 @@ describe("loadContext", () => {
     expect(texts(contexts[0])).toContain("Projekt „rhytm v3”: w ostatnich 14 dniach 1:30 h w zrobionych blokach (razem z częściowymi) z 16 h planu (8 h tygodniowo).");
   });
 
+  it("reads the moves of blocks by the day of the move, only for the calendar", async () => {
+    const moves = fakeTable({ data: [{ moves: 3, blocks: { title: "Siłownia" } }, { moves: 1, blocks: { title: "Siłownia" } }, { moves: 2, blocks: { title: "Nauka" } }] });
+    from.mockReturnValueOnce(moves);
+    expect(texts((await load(["calendar"])).contexts[0])).toContain("Najczęściej przekładane bloki z ostatnich 30 dni: „Siłownia” 4 razy, „Nauka” 2 razy.");
+    expect(from).toHaveBeenCalledExactlyOnceWith("block_statuses");
+    expect(moves.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(moves.gte).toHaveBeenCalledWith("moved_at", "2026-10-18T15:05:00.000Z");
+    from.mockClear();
+    await load(["projects", "sport"]);
+    expect(from).not.toHaveBeenCalledWith("block_statuses");
+    from.mockReturnValueOnce(fakeTable({ error: { message: "moves" } }));
+    await expect(load(["calendar"])).rejects.toMatchObject({ source: "calendar" });
+  });
+
   it("relates only sources that are included, although their data is already read", async () => {
     const days = ["10", "11", "12", "13", "14", "15"];
     vi.mocked(loadHabitsPage).mockResolvedValue(habitsData({ sleepLogs: days.map((x, i) => night(`2026-11-${x}`, "23:00", i < 3 ? "05:00" : "07:00")) }));
@@ -112,7 +126,7 @@ describe("loadContext", () => {
     expect(size).toBeLessThanOrEqual(total);
     expect(links.length).toBeGreaterThan(0);
 
-    const summaries: Record<SourceKey, number> = { calendar: 13, projects: 9, sport: 8, sleep: 3, habits: 2, money: 4, learn: 3, travel: 2, food: 4 };
+    const summaries: Record<SourceKey, number> = { calendar: 13, projects: 11, sport: 8, sleep: 3, habits: 2, money: 4, learn: 3, travel: 2, food: 4 };
     for (const c of contexts) {
       const alone = (await load([c.source], deep)).contexts[0];
       expect(texts(c).slice(0, summaries[c.source]), c.source).toEqual(texts(alone).slice(0, summaries[c.source]));

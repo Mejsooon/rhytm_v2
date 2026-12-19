@@ -15,17 +15,19 @@ vi.mock("ai", async (original) => {
 import { COMMANDS } from "./commands";
 import { QUESTIONS } from "./questions";
 import { isMock, renderReport, runAll } from "./run";
+import { runPicks } from "./run-picks";
 import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-commands";
 
 // Calls the real model and costs money: ASSISTANT_EVAL=1 and a gateway key (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) are
 // needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_MODEL="anthropic/claude-sonnet-5.5" tries another
 // model, ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
-// ASSISTANT_EVAL=commands asks the 40 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones.
+// ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
+// only picks the sources of 40 questions, without any answer.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
 
-describe.skipIf(MODE !== "1" && MODE !== "commands")("assistant quality test", () => {
+describe.skipIf(!["1", "commands", "picks"].includes(MODE ?? ""))("assistant quality test", () => {
   beforeAll(() => {
     if (!isMock() && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
       throw new Error("Brak klucza: ustaw AI_GATEWAY_API_KEY (albo VERCEL_OIDC_TOKEN), a do sprawdzenia samego narzędzia ASSISTANT_MOCK=1.");
@@ -43,11 +45,20 @@ describe.skipIf(MODE !== "1" && MODE !== "commands")("assistant quality test", (
     expect(results.length).toBeGreaterThan(0);
   });
 
-  it.skipIf(MODE !== "commands")("carries out the 40 commands", { timeout: 20 * 60_000 }, async () => {
+  it.skipIf(MODE !== "commands")("carries out the 42 commands", { timeout: 20 * 60_000 }, async () => {
     const results = await runCommands(COMMANDS.slice(0, Number(process.env.ASSISTANT_EVAL_FIRST ?? COMMANDS.length)));
     mkdirSync("test-results", { recursive: true });
     writeFileSync("test-results/asystent-test-30-polecen.md", renderCommands(results));
     writeFileSync(`test-results/asystent-polecenia-${Date.now()}.txt`, `${JSON.stringify(countVerdicts(results))}\n${renderRaw(results)}\n`);
     expect(results.length).toBeGreaterThan(0);
+  });
+
+  it.skipIf(MODE !== "picks")("picks the sources of the 40 questions", { timeout: 60_000 }, async () => {
+    const { report, hits, leaks } = await runPicks();
+    mkdirSync("test-results", { recursive: true });
+    writeFileSync("test-results/asystent-dobor-zrodel.md", report);
+    console.log(report);
+    expect(leaks).toEqual([]);
+    expect(hits).toBeGreaterThanOrEqual(38);
   });
 });

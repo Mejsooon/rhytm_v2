@@ -106,6 +106,10 @@ describe("calendarContext", () => {
     ]);
   });
 
+  it("says nothing about moved blocks when there are none", () => {
+    expect(JSON.stringify(c)).not.toContain("przekładane");
+  });
+
   it("never has block notes or workout names", () => {
     expect(JSON.stringify(c)).not.toMatch(/TAJN/);
   });
@@ -124,7 +128,7 @@ describe("projectsContext", () => {
 
   it("gives the due date, tasks, pace and forecast of the module", () => {
     expect(t[0]).toBe("Projekty w toku: 4. Planowane: 1, wstrzymane: 2, zrobione: 1.");
-    expect(t[1]).toBe(
+    expect(t).toContain(
       "Projekt „Projekt z baz danych — drony”, ocena: Zagrożony. Termin 20.11.2026 (za 3 dni), zadania zrobione 3 z 5. Kamień „Implementacja”: zadania 1 z 3, koniec 20.11. Tempo z ostatnich 14 dni: 1 zad./tydz. · zostało 2 · prognoza 01.12 · termin 20.11 · brakuje 11 dni",
     );
   });
@@ -140,8 +144,15 @@ describe("projectsContext", () => {
     expect(texts(projectsContext(projectsData({ projects: [resumed] }), { ...opts, blocks: [] }))).toContain("Projekt „R”: w ostatnich 14 dniach 0 h w zrobionych blokach (razem z częściowymi), plan 3 h tygodniowo.");
   });
 
+  it("counts late and undated tasks first and names them after", () => {
+    const project = (tasks: Parameters<typeof makeTask>[0][]) => texts(projectsContext(projectsData({ projects: [makeProject({ title: "Dom", tasks: tasks.map((x, i) => makeTask({ id: `${i}`, ...x })) })] }), { ...opts, blocks: [] }));
+    const list = project([{ title: "Farba", due: "2026-11-10" }, { title: "Okna", due: null }, { title: "Drzwi", due: "2026-11-17" }, { title: "Lampa", due: "2026-11-01", status: "done" }]);
+    expect(list.slice(1, 4)).toEqual(["Otwarte zadania w projektach w toku: 3, po terminie: 1, bez terminu: 1.", "Zadania po terminie: „Farba” (Dom).", "Zadania bez terminu: „Okna” (Dom)."]);
+    expect(project([{ title: "Drzwi", due: "2026-11-17" }]).join()).not.toMatch(/Zadania (?:po|bez)/);
+  });
+
   it("lists open tasks from the nearest date", () => {
-    const tasks = t.filter((x) => x.startsWith("Zadanie"));
+    const tasks = t.filter((x) => x.startsWith("Zadanie „"));
     expect(tasks[0]).toBe("Zadanie „Procedury i wyzwalacze” (Projekt z baz danych — drony): termin 13.11.2026 (4 dni po terminie).");
   });
 

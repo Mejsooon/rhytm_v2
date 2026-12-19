@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/features/calendar/view-range";
 import { localClock } from "@/features/travel/model";
 import { loadTripProfile } from "@/features/travel/load-travel";
+import type { AccountModule } from "@/features/modules/model";
 import type { Database, Json } from "@/types/database";
 import { hasConsent, loadAccess } from "./access";
 import { createAnswerParser } from "./answer-parser";
@@ -17,10 +18,11 @@ import { loadContext, SourceError } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { buildMessages, changesFor, isOff, MAX_OUTPUT_TOKENS } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
-import { streamAnswer, type ModelUsage } from "./model";
+import { chooseSources, streamAnswer, type ModelUsage } from "./model";
+import { pickSources } from "./pick-sources";
 import { finishRequest, refundRequest } from "./requests";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
-import { SOURCES, type ChangeModule, type SourceKey } from "./sources";
+import { MODULES, SOURCES, type ChangeModule, type SourceKey } from "./sources";
 import { touch, type StoredQuestion } from "./store-question";
 
 type Db = SupabaseClient<Database>;
@@ -40,8 +42,9 @@ type Input = StoredQuestion & {
   userId: string;
   requestId: string;
   deep: boolean;
-  // Sources the user lets the assistant read now
+  // Sources the user lets the assistant read now. Those of the conversation are pinned, the rest is picked by the question.
   allowed: SourceKey[];
+  accountModules: AccountModule[];
   // What it may change now
   changeModules: ChangeModule[];
   // Must not throw, also after the browser has left
@@ -66,6 +69,30 @@ async function loadHistory({ supabase, userId, conversation, question }: Input) 
   if (error) throw new Error(`Assistant history: ${error.code}`);
   return data.reverse();
 }
+
+// The last answer before the question; what it read is in its counts, because its sources also name those of older answers
+async function pick(input: Input, rows: Awaited<ReturnType<typeof loadHistory>>) {
+  const { supabase, userId, conversation, question, deep, allowed } = input;
+  const answer = rows.findLast((row) => row.role === "assistant" && row.status === "done");
+  const details = answer?.details as AnswerDetails | undefined;
+  return pickSources({
+    question: question.text,
+    pinned: conversation.sources,
+    allowed,
+    deep,
+    previous: answer ? { question: rows.findLast((row) => row.role === "user")?.text ?? null, sources: (details?.counts ?? []).flatMap(([source]) => (Object.hasOwn(SOURCES, source) ? [source] : [])), hasCard: Boolean(details?.change) } : null,
+    // The question leaves here for the first time, so the consent is read once more
+    askModel: async (request) => {
+      const access = await loadAccess(supabase, userId);
+      if (!hasConsent(access)) throw new Error("Assistant consent changed");
+      return chooseSources(request);
+    },
+  });
+}
+
+// The picker is a request of its own, paid together with the answer
+const added = (usage: ModelUsage, more: ModelUsage | null): ModelUsage =>
+  more ? { ...usage, inputTokens: (usage.inputTokens ?? 0) + (more.inputTokens ?? 0), outputTokens: usage.outputTokens === null ? null : usage.outputTokens + (more.outputTokens ?? 0) } : usage;
 
 type AnswerValues = { status: "done"; text: string; sources: SourceKey[]; details: Json } | { status: "error"; text: "" };
 
@@ -125,16 +152,27 @@ export async function writeAnswer(input: Input): Promise<void> {
 
   try {
     const now = new Date(startedAt);
-    const sources = [...new Set(conversation.sources)].filter((s) => allowed.includes(s));
-    const canChange = !deep && input.changeModules.some((m) => sources.includes(m));
-    const [stored, changes, { header, contexts, links }, profile, list, lastCard] = await Promise.all([
-      loadHistory(input),
+    const loadingHistory = loadHistory(input);
+    const picking = loadingHistory.then((rows) => pick(input, rows));
+    const reading = picking.then(async ({ sources }) => {
+      const canChange = !deep && input.changeModules.some((m) => sources.includes(m));
+      const [context, list] = await Promise.all([loadContext(supabase, userId, sources, { deep, now }), canChange ? loadTargets(supabase, userId, { sources, changeModules: input.changeModules, now }) : null]);
+      return { ...context, list, canChange };
+    });
+    const [stored, changes, picked, { header, contexts, links, list, canChange }, profile, cardKeys] = await Promise.all([
+      loadingHistory,
       loadConversationChanges(supabase, userId, conversation.id),
-      loadContext(supabase, userId, sources, { deep, now }),
+      picking,
+      reading,
       loadTripProfile(supabase, userId, now),
-      canChange ? loadTargets(supabase, userId, { sources, changeModules: input.changeModules, now }) : null,
-      canChange ? loadLastCardKeys(supabase, userId, conversation.id, messageId) : [],
+      loadLastCardKeys(supabase, userId, conversation.id, messageId),
     ]);
+    const { sources } = picked;
+    const lastCard = canChange ? cardKeys : [];
+    const unavailable = picked.unavailable.map((source) => {
+      const { account } = MODULES[SOURCES[source].module];
+      return { source, isOffered: account === null || input.accountModules.includes(account) };
+    });
     const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today));
     const history = historyForModel(rows, allowed);
     const { instructions, messages } = buildMessages({
@@ -144,6 +182,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       history,
       question: question.text,
       deep,
+      unavailable,
       changes: changesFor({ sources, changeModules: input.changeModules, deep, lines: list && list.lines }),
     });
 
@@ -181,7 +220,7 @@ export async function writeAnswer(input: Input): Promise<void> {
         if (!request.isHeld) show(added);
       } else if (part.type === "change") operations = part.operations;
       else {
-        usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
+        usage = added({ model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens }, picked.usage);
         reason = part.reason;
         hasOutput ||= reason !== "error";
       }
@@ -212,6 +251,7 @@ export async function writeAnswer(input: Input): Promise<void> {
         if (!canUndo) details.link = SETTINGS;
       } else if (decision?.outcome === "refusal" && decision.link) details.link = decision.link;
       else if (!decision && !list && !deep && request.isWish && isOff(sources, input.changeModules).length > 0) details.link = SETTINGS;
+      else if (unavailable.some((x) => x.isOffered) && /wyłączon/i.test(text)) details.link = SETTINGS;
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: used, details });
     }
   } catch (error) {

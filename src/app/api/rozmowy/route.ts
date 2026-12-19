@@ -20,7 +20,8 @@ const deep = z.boolean().default(false);
 const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
 // The last message that the window knows. Without it (an older client) nothing is compared.
 const lastMessageId = idSchema.optional();
-// What the screen shows, so a source removed a moment ago is never read. Without it (an older client) the stored ones count.
+// The pinned ones, as the screen shows them, so a pin removed a moment ago does not count. Without it (an older client)
+// the stored ones count. The rest is picked by the question.
 const sources = z.array(z.enum(sourceKeys)).max(20).optional();
 const bodySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources }),
@@ -161,7 +162,7 @@ async function ask(request: Request): Promise<Response> {
   const write = async () => {
     try {
       if (!conversation) await linkRequest(reservation.id, user.id, target.id);
-      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, changeModules: access.changeModules, send });
+      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, accountModules: access.accountModules, changeModules: access.changeModules, send });
     } finally {
       controller?.close();
     }

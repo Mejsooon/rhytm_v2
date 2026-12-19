@@ -5,7 +5,7 @@ import { plPlural } from "@/features/sport/model";
 import { blocksCountLabel } from "@/features/today/model";
 import { time } from "../context/facts";
 import { ASSISTANT_SETTINGS_HREF } from "../settings-href";
-import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
+import type { ChangeModule, SourceKey } from "../sources";
 import { KIND_INFO, MAX_OPERATIONS, operationsSchema, type Kind, type Operation, type ResolvedOp } from "./operations";
 import {
   changeBlock,
@@ -306,7 +306,7 @@ const CHANGES_OFF: Record<ChangeModule, string> = { calendar: "Kalendarzu", spor
 function resolve(o: Operation, reading: Reading, c: Context): Resolved {
   const { module, target: type } = KIND_INFO[o.kind];
   if (!c.changeModules.includes(module)) throw new Refusal(`Zmiany w ${CHANGES_OFF[module]} są wyłączone. Włączysz je w Ustawieniach.`, { href: ASSISTANT_SETTINGS_HREF, label: "Otwórz Ustawienia" });
-  if (!c.sources.includes(module)) throw new Refusal(`Dodaj ${SOURCES[module].short} przez „@”, wtedy da się to zmienić.`);
+  if (!c.sources.includes(module)) throw new Refusal(`Nie wiadomo, co zmienić w ${CHANGES_OFF[module]}. Napisz to dokładniej: co i na kiedy.`);
   const things = [...new Set(o.targets ?? [])].map((id) => c.targets.find((t) => t.id === id));
   const siblings = c.list.filter((x) => x.kind === o.kind && x.targets?.[0] === o.targets?.[0]).flatMap((x) => x.date ?? c.clock.today);
   const title = o.kind === "add_block" || o.kind === "add_task" ? (o.title ?? "") : "";

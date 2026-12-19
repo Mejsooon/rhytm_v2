@@ -69,11 +69,13 @@ test.describe("assistant: Rozmowy", () => {
     const consents = await admin.from("assistant_consents").select("id").eq("user_id", userId);
     expect(consents.data).toHaveLength(1);
 
-    // A question: the mock answers with a citation of the calendar facts
+    // A question: the mock answers with a citation of the calendar facts, which nobody attached
+    await expect(page.getByText("Dane: dobierane automatycznie")).toBeVisible();
     const question = "Ile bloków zrobiłem w tym tygodniu?";
     await ask(page, question);
     await expect(page).toHaveURL(/\/rozmowy\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const conversationUrl = page.url();
+    expect((await admin.from("assistant_conversations").select("sources").eq("user_id", userId)).data).toEqual([{ sources: [] }]);
     // The list preview repeats the texts, so they are read inside the conversation itself
     const chat = page.getByRole("region", { name: question });
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible({ timeout: 15_000 });
@@ -122,7 +124,7 @@ test.describe("assistant: Rozmowy", () => {
     const { email, password, userId, admin } = await createAccount(info, { consent: true });
     await signIn(page, email, password);
     await page.goto("/rozmowy");
-    // A suggestion that comes with the calendar
+    // An open question: without a model the calendar is read
     const question = "Jak minął mi tydzień?";
     await page.getByRole("button", { name: question }).click();
     const chat = page.getByRole("region", { name: question });
@@ -142,6 +144,13 @@ test.describe("assistant: Rozmowy", () => {
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible();
     await ask(page, "A teraz?");
     await expect(chat.getByText("To jest próbna odpowiedź bez żadnych danych.")).toBeVisible({ timeout: 15_000 });
+
+    // Named in the question, it is still not read: the answer says why and leads to the settings
+    await ask(page, "Co mam jutro w kalendarzu?");
+    await expect(chat.getByText("Tego nie widzę: Kalendarz (wyłączone w Ustawieniach).").nth(1)).toBeVisible({ timeout: 15_000 });
+    await expect(chat.getByRole("link", { name: "Otwórz Ustawienia" }).last()).toBeVisible();
+    const last = await admin.from("assistant_messages").select("sources, details").eq("user_id", userId).eq("role", "assistant").order("seq", { ascending: false }).limit(1).single();
+    expect(last.data).toMatchObject({ sources: [], details: { counts: [] } });
 
     // A consent withdrawn in another window does not come back from a screen that still shows it
     await page.goto("/ustawienia/asystent");
