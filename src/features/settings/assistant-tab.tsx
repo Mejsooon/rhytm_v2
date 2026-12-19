@@ -11,13 +11,13 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
-import { deleteAllConversations, saveAddressForm, saveChangeModules, saveConsent, withdrawConsent } from "@/features/assistant/actions";
+import { deleteAllConversations, saveAddressForm, saveChangeModules, saveConsent, saveWebSearch, withdrawConsent } from "@/features/assistant/actions";
 import type { AddressForm } from "@/features/assistant/instructions";
 import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
-import { changeableModules, CHANGES, DATA_DESTINATION, MODULES, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
+import { changeableModules, CHANGES, CONSENT_NEWS, DATA_DESTINATION, MODULES, WEB_SEARCH, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
 import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
@@ -168,16 +168,16 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
   );
 }
 
-type Clicks = { before: ReadModule[] | null; changesBefore: ChangeModule[]; withdraw: boolean };
+type Clicks = { before: ReadModule[] | null; changesBefore: ChangeModule[]; webBefore: boolean; withdraw: boolean };
 
-// Reading and changing. allowed: null = there is no valid consent. One autosave for both lists, so a withdrawal and the
-// switches pressed just before it are saved in their order.
-function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; allowed: ReadModule[] | null; changes: ChangeModule[] }) {
+// Reading, the web and changing. allowed: null = there is no valid consent; isOutdated: there is one to an older text. One
+// autosave for all of them, so a withdrawal and the switches pressed just before it are saved in their order.
+function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: ReadModule[]; allowed: ReadModule[] | null; changes: ChangeModule[]; web: boolean; isOutdated: boolean }) {
   const { refresh } = useRouter();
   // Clicks waiting for one save. before, changesBefore: what the screen showed at the first of them, so the action can
   // refuse when another window has changed it. During a save that is what is being saved, so the next save builds on it.
   const waiting = React.useRef<Clicks | null>(null);
-  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null; changes: ChangeModule[] }>({ allowed, changes }, async (patch) => {
+  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null; changes: ChangeModule[]; web: boolean }>({ allowed, changes, web }, async (patch) => {
     const clicks = waiting.current;
     waiting.current = null;
     if (!clicks) return { ok: true };
@@ -193,6 +193,12 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
       const stored = withdrawn || clicks.before === null ? [] : clicks.changesBefore.filter((key) => !next || next.includes(key));
       result = await saveChangeModules(patch.changes, stored).catch(() => null);
     }
+    // A new consent starts without the web
+    if (patch.web !== undefined && next !== null && (result === null ? next === undefined && !patch.changes : result.ok)) {
+      const stored = !withdrawn && clicks.before !== null && clicks.webBefore;
+      // On and straight off again: nothing to save
+      result = patch.web === stored ? { ok: true } : await saveWebSearch(patch.web, stored).catch(() => null);
+    }
     if (result?.ok) return result;
     // Clicks made during this save must try it again (waiting is set by them, which TypeScript cannot see)
     const later = waiting.current as Clicks | null;
@@ -204,8 +210,8 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
   // The error belongs to the list that was clicked last
   const [clicked, setClicked] = React.useState<"read" | "change">("read");
   function wait(withdraw: boolean) {
-    const { before, changesBefore, withdraw: earlier } = waiting.current ?? { before: value.allowed, changesBefore: value.changes, withdraw: false };
-    waiting.current = { before, changesBefore, withdraw: earlier || withdraw };
+    const { before, changesBefore, webBefore, withdraw: earlier } = waiting.current ?? { before: value.allowed, changesBefore: value.changes, webBefore: value.web, withdraw: false };
+    waiting.current = { before, changesBefore, webBefore, withdraw: earlier || withdraw };
     return { before, earlier };
   }
   function change(next: ReadModule[] | null) {
@@ -217,7 +223,13 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
       allowed: next?.length === 0 && (before === null || earlier) ? null : next,
       // Without a consent on the screen always: a withdrawal that is still being saved can fail and bring the old list back
       ...((before === null || earlier || left.length < value.changes.length) && { changes: left }),
+      ...((before === null || earlier || next === null) && { web: next !== null && next.length > 0 && value.allowed !== null && value.web }),
     });
+  }
+  function allowWeb(on: boolean) {
+    setClicked("read");
+    wait(false);
+    set({ web: on });
   }
   function allowChange(key: ChangeModule, on: boolean) {
     setClicked("change");
@@ -241,7 +253,7 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
         meta={`${chosen.length} z ${offered.length} modułów`}
       >
         {value.allowed === null && (
-          <p className={cn(LINE, "m-0 bg-[#fafaf9] px-6 py-3.5 text-[13px] leading-5 text-[#52525b]")}>{`${DATA_DESTINATION} Włączając pierwszy moduł, zgadzasz się na to.`}</p>
+          <p className={cn(LINE, "m-0 bg-[#fafaf9] px-6 py-3.5 text-[13px] leading-5 text-[#52525b]")}>{`${DATA_DESTINATION} Włączając pierwszy moduł, zgadzasz się na to.${isOutdated ? ` ${CONSENT_NEWS} Dlatego wszystko jest wyłączone i trzeba wybrać jeszcze raz. Rozmowy i zmiany w planie zostają.` : ""}`}</p>
         )}
         <RowError>{clicked === "read" && error}</RowError>
         {offered.map((key) => (
@@ -253,6 +265,10 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
             />
           </Row>
         ))}
+        {/* A consent has to be read to its end, and a row cuts long texts */}
+        <Row title={WEB_SEARCH.label} description={<span className="whitespace-normal">{WEB_SEARCH.description}</span>}>
+          <Toggle label={WEB_SEARCH.label} checked={value.web} disabled={value.allowed === null} onChange={allowWeb} />
+        </Row>
         <Row muted title="Strony" description="Twoje tabele i notatki">
           <Pill tone="gray">wkrótce</Pill>
         </Row>
@@ -391,6 +407,8 @@ export function AssistantTab({
   offered,
   allowed,
   changes,
+  web,
+  isOutdated,
   recent,
   clock,
   addressForm,
@@ -404,6 +422,9 @@ export function AssistantTab({
   allowed: ReadModule[] | null;
   // Only modules from allowed
   changes: ChangeModule[];
+  web: boolean;
+  // There is a consent, but to an older text
+  isOutdated: boolean;
   // What was changed within 30 days, the newest first
   recent: ChangeView[];
   clock: Pick<ChatClock, "timezone" | "today" | "clock">;
@@ -414,7 +435,7 @@ export function AssistantTab({
     <>
       <Providers />
       <Limit plan={plan} usage={usage} />
-      <Permissions offered={offered} allowed={allowed} changes={changes} />
+      <Permissions offered={offered} allowed={allowed} changes={changes} web={web} isOutdated={isOutdated} />
       <RecentChanges changes={recent} clock={clock} />
       <Talk addressForm={addressForm} />
       <History {...history} />

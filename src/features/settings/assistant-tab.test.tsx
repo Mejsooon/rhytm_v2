@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ saveAddressForm: vi.fn(), saveConsent: vi.fn(), saveChangeModules: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
+const actions = vi.hoisted(() => ({ saveAddressForm: vi.fn(), saveConsent: vi.fn(), saveChangeModules: vi.fn(), saveWebSearch: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
 vi.mock("@/features/assistant/actions", () => actions);
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -17,6 +17,8 @@ const PROPS: Props = {
   offered: ["calendar", "sport", "habits", "money"],
   allowed: ["calendar", "money"],
   changes: ["calendar"],
+  web: false,
+  isOutdated: false,
   recent: [],
   clock: { timezone: "Europe/Warsaw", today: "2026-11-17", clock: "24" },
   addressForm: "neutral",
@@ -241,6 +243,82 @@ describe("what the assistant may change", () => {
     await saving();
     expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null);
     expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith(["sport"], []);
+  });
+});
+
+describe("the web", () => {
+  const web = () => screen.getByRole("switch", { name: "Szukaj w internecie" });
+
+  it("is saved alone, with what the screen showed, and a failed save goes back", async () => {
+    tab();
+    expect(web()).not.toBeChecked();
+    fireEvent.click(web());
+    await saving();
+    expect(actions.saveWebSearch).toHaveBeenCalledExactlyOnceWith(true, false);
+    expect(actions.saveConsent).not.toHaveBeenCalled();
+    actions.saveWebSearch.mockResolvedValue({ ok: false, message: "Zgody zmieniły się w innym oknie." });
+    fireEvent.click(web());
+    await saving();
+    expect(actions.saveWebSearch).toHaveBeenLastCalledWith(false, true);
+    expect(web()).toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent("Zgody zmieniły się w innym oknie.");
+  });
+
+  it("needs a consent first, then goes after it, and starts off", async () => {
+    tab({ allowed: null, changes: [] });
+    expect(web()).toBeDisabled();
+    fireEvent.click(toggle("Sport"));
+    expect(web()).not.toBeChecked();
+    fireEvent.click(web());
+    await saving();
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null);
+    expect(actions.saveWebSearch).toHaveBeenCalledExactlyOnceWith(true, false);
+    expect(actions.saveConsent.mock.invocationCallOrder[0]).toBeLessThan(actions.saveWebSearch.mock.invocationCallOrder[0]);
+  });
+
+  it("a first consent alone saves nothing about it, and one that failed keeps it off", async () => {
+    tab({ allowed: null, changes: [] });
+    fireEvent.click(toggle("Sport"));
+    await saving();
+    expect(actions.saveWebSearch).not.toHaveBeenCalled();
+    actions.saveConsent.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
+    fireEvent.click(toggle("Pieniądze"));
+    fireEvent.click(web());
+    await saving();
+    expect(actions.saveWebSearch).not.toHaveBeenCalled();
+    expect(web()).not.toBeChecked();
+  });
+
+  it("on and straight off again is no error, and reading switched off leaves it", async () => {
+    tab({ web: true });
+    fireEvent.click(web());
+    fireEvent.click(web());
+    await saving();
+    expect(actions.saveWebSearch).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(toggle("Pieniądze"));
+    fireEvent.click(toggle("Kalendarz i Dziś"));
+    await saving();
+    expect(web()).toBeChecked();
+    expect(actions.saveWebSearch).not.toHaveBeenCalled();
+  });
+
+  it("ends with the consent, also when a module is switched on right after", async () => {
+    tab({ web: true });
+    await click("Wycofaj zgodę");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Wycofaj zgodę" }));
+    expect(web()).not.toBeChecked();
+    fireEvent.click(toggle("Sport"));
+    expect(web()).not.toBeChecked();
+    await saving();
+    expect(actions.withdrawConsent).toHaveBeenCalledOnce();
+    expect(actions.saveWebSearch).not.toHaveBeenCalled();
+  });
+
+  it("an outdated consent says what is new and leaves everything off", () => {
+    tab({ allowed: null, changes: [], isOutdated: true });
+    expect(screen.getByText(/Nowe w zgodzie: szukanie w internecie.*Rozmowy i zmiany w planie zostają/)).toBeInTheDocument();
+    for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
   });
 });
 

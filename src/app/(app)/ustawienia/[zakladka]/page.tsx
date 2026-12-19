@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { todayIso } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { ModuleHeader } from "@/components/shell/module-header";
-import { hasConsent } from "@/features/assistant/access";
+import { hasConsent, isOutdated } from "@/features/assistant/access";
 import { loadEnabledAccess } from "@/features/assistant/load-chat";
 import { loadHistorySummary, loadUsage as loadAssistantUsage } from "@/features/assistant/load-conversations";
 import { loadRecentRows, toView } from "@/features/assistant/changes/change-store";
@@ -376,6 +376,8 @@ async function Assistant() {
       // An older version of the consent counts as none: the assistant reads nothing then
       allowed={hasConsent(access) ? offered.filter((key) => access.readModules.includes(key)) : null}
       changes={access.changeModules}
+      web={access.webSearch}
+      isOutdated={isOutdated(access)}
       recent={recent.map(toView)}
       clock={{ timezone, today, clock }}
       addressForm={addressForm === "m" || addressForm === "f" ? addressForm : "neutral"}

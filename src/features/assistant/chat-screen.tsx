@@ -7,7 +7,7 @@ import { MessageCircleQuestionMark, Settings, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
-import { hasConsent } from "./access";
+import { hasConsent, isOutdated } from "./access";
 import { IconAction } from "./answer-message";
 import { ChatComposer } from "./chat-composer";
 import { ChatMessages } from "./chat-messages";
@@ -120,6 +120,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
           {!consented && (!openId || consentFor === openId) ? (
             <FirstRun
               accountModules={access.accountModules}
+              isRenewed={isOutdated(access)}
               onStarted={() => setStarted(true)}
             />
           ) : (
@@ -156,7 +157,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                 // Old conversations can still be read, and a typed question waits in the draft
                 <div className="px-7 pt-1 pb-[18px]">
                   <div className="mx-auto flex max-w-[720px] items-center gap-3 rounded-[10px] border border-border bg-[#fafaf9] py-3 pr-3 pl-4">
-                    <p className="m-0 flex-1 text-[13px] leading-[18px] text-[#52525b]">Żeby pytać dalej, wybierz, co asystent może czytać.</p>
+                    <p className="m-0 flex-1 text-[13px] leading-[18px] text-[#52525b]">{isOutdated(access) ? "Zgoda ma nową treść. Żeby pytać dalej, wybierz jeszcze raz, co asystent może czytać." : "Żeby pytać dalej, wybierz, co asystent może czytać."}</p>
                     <Button type="button" size="sm" onClick={() => setConsentFor(openId)}>
                       Wybierz
                     </Button>

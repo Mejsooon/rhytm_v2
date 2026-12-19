@@ -14,7 +14,7 @@ import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { ChatData } from "./load-chat";
 import type { ConversationSummary } from "./load-conversations";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [] };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 2, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [], webSearch: false };
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-17T15:24:00Z", preview: "Tekst", isNew: false, ...rest });
 const data = (rest: Partial<ChatData> = {}): ChatData => ({
   access,
@@ -53,7 +53,7 @@ describe("first run", () => {
     await user.click(screen.getByRole("switch", { name: /Nawyki/ }));
     expect(screen.getByText("Co może czytać · 2 z 5")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, false, false);
 
     // The action refreshes the layout; nothing is pinned, the server picks
     rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
@@ -69,7 +69,7 @@ describe("first run", () => {
     for (const s of readSwitches()) expect(s).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, false, false);
   });
 
   it("changes are off until asked for, and end with the last module that can be changed", async () => {
@@ -89,7 +89,30 @@ describe("first run", () => {
     expect(changes).not.toBeChecked();
     await user.click(changes);
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, true);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, true, false);
+  });
+
+  it("the web is off until asked for, also without any module, and is saved with the consent", async () => {
+    const user = userEvent.setup();
+    saveConsent.mockResolvedValue({ ok: true });
+    render(<ChatScreen data={first}>{null}</ChatScreen>);
+    const web = screen.getByRole("switch", { name: "Szukaj w internecie" });
+    expect(web).not.toBeChecked();
+    expect(web).toHaveAccessibleDescription("Do wyszukiwarki trafia tylko ogólne pytanie, bez Twoich danych. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.");
+    await user.click(screen.getByRole("button", { name: "Zaznacz wszystkie" }));
+    expect(web).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
+    await user.click(web);
+    await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, false, true);
+  });
+
+  it("a consent to the text before is asked for again: it says what is new, and nothing is chosen in advance", () => {
+    render(<ChatScreen data={data({ access: { ...access, consentVersion: 1, readModules: ["calendar", "habits"] } })}>{null}</ChatScreen>);
+    expect(screen.getByRole("heading", { name: "Zgoda ma nową treść" })).toBeInTheDocument();
+    expect(screen.getByText(/szukanie w internecie, przepisy i produkty w Odżywianiu oraz cele.*Rozmowy i zmiany w planie zostają/)).toBeInTheDocument();
+    for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
+    expect(screen.queryByRole("textbox", { name: "Wiadomość" })).toBeNull();
   });
 
   it("declining leads to the today screen and saves nothing", async () => {
