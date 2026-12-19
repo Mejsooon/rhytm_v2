@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { isPlan, type Plan } from "@/features/plan/limits";
 import type { Database } from "@/types/database";
-import { allowedSources, type SourceKey } from "./sources";
+import { allowedSources, changeableModules, offeredModules, type ChangeModule, type SourceKey } from "./sources";
 
 // Grows with every change of what the consent text promises; an older consent has to be given again
 export const CONSENT_VERSION = 1;
@@ -19,6 +19,8 @@ export type Access = {
   accountModules: AccountModule[];
   // Empty without a current consent
   sources: SourceKey[];
+  // What it may change, only among the modules it may read. Empty without a current consent
+  changeModules: ChangeModule[];
 };
 
 export const hasConsent = ({ consentedAt, consentVersion }: Pick<Access, "consentedAt" | "consentVersion">) =>
@@ -28,7 +30,7 @@ export const hasConsent = ({ consentedAt, consentVersion }: Pick<Access, "consen
 export async function loadAccess(supabase: SupabaseClient<Database>, userId: string): Promise<Access> {
   const [profile, settings] = await Promise.all([
     supabase.from("profiles").select("assistant_enabled, plan, modules").eq("user_id", userId).maybeSingle(),
-    supabase.from("assistant_settings").select("consented_at, consent_version, read_modules").eq("user_id", userId).maybeSingle(),
+    supabase.from("assistant_settings").select("consented_at, consent_version, read_modules, change_modules").eq("user_id", userId).maybeSingle(),
   ]);
   const error = profile.error ?? settings.error;
   if (error) throw new Error(`Assistant access: ${error.code}`);
@@ -38,5 +40,15 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
   const consent = { consentedAt: settings.data?.consented_at ?? null, consentVersion: settings.data?.consent_version ?? null };
   const readModules = settings.data?.read_modules ?? [];
   const accountModules = MODULE_KEYS.filter((key) => modules.includes(key));
-  return { enabled: assistant_enabled === true, hasSettings: settings.data !== null, plan, ...consent, readModules, accountModules, sources: hasConsent(consent) ? allowedSources(readModules, accountModules) : [] };
+  const readable = hasConsent(consent) ? offeredModules(accountModules).filter((key) => readModules.includes(key)) : [];
+  return {
+    enabled: assistant_enabled === true,
+    hasSettings: settings.data !== null,
+    plan,
+    ...consent,
+    readModules,
+    accountModules,
+    sources: allowedSources(readable, accountModules),
+    changeModules: changeableModules(readable).filter((key) => settings.data?.change_modules.includes(key)),
+  };
 }

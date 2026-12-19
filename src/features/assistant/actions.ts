@@ -9,8 +9,8 @@ import { idSchema } from "@/features/calendar/schemas";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import { CONSENT_VERSION, hasConsent, loadAccess } from "./access";
-import { MODULES, offeredModules, SOURCES, type ReadModule, type SourceKey } from "./sources";
+import { CONSENT_VERSION, hasConsent, loadAccess, type Access } from "./access";
+import { changeableModules, CHANGES, MODULES, offeredModules, SOURCES, type ChangeModule, type ReadModule, type SourceKey } from "./sources";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const DELETE_ERROR = "Nie udało się usunąć. Spróbuj ponownie.";
@@ -21,6 +21,7 @@ const NO_CONVERSATION = "Nie znaleziono rozmowy.";
 const ratingSchema = z.enum(["up", "down"]).nullable();
 const sourcesSchema = z.array(z.enum(Object.keys(SOURCES) as [SourceKey, ...SourceKey[]])).max(20);
 const modulesSchema = z.array(z.enum(Object.keys(MODULES) as [ReadModule, ...ReadModule[]])).max(20);
+const changesSchema = z.array(z.enum(Object.keys(CHANGES) as [ChangeModule, ...ChangeModule[]])).max(20);
 
 async function session(): Promise<{ supabase: SupabaseClient<Database>; userId: string }> {
   const supabase = await createClient();
@@ -88,32 +89,23 @@ export async function deleteAllConversations(): Promise<ActionResult> {
   return finish(await supabase.from("assistant_conversations").delete().eq("user_id", userId), DELETE_ERROR);
 }
 
-// An empty list is a consent to talk without any data. before: what the screen showed, null = no consent, and then it
-// also told where the data goes. The write happens only when that is still true, so a window opened earlier can neither
-// bring back a withdrawn consent nor switch a module on again.
-export async function saveConsent(readModules: ReadModule[], before: ReadModule[] | null): Promise<ActionResult> {
-  const { supabase, userId } = await session();
-  const [parsed, parsedBefore] = [modulesSchema.safeParse(readModules), modulesSchema.nullable().safeParse(before)];
-  if (!parsed.success || !parsedBefore.success) return { ok: false, message: SAVE_ERROR };
+type Decision = "same" | "changed" | { consent_version?: number; read_modules?: ReadModule[]; change_modules: ChangeModule[] };
 
-  // A second look only after somebody else has written in between
+// decide gets the stored consent and says what to write. A second look only after somebody else has written in between.
+async function writeConsent(decide: (access: Access) => Decision): Promise<ActionResult> {
+  const { supabase, userId } = await session();
   for (let attempt = 1; attempt <= 3; attempt++) {
     const access = await loadAccess(supabase, userId).catch((error: Error) => {
       console.error(error.message);
       return null;
     });
     if (!access) return { ok: false, message: SAVE_ERROR };
-    // Modules that are not on the account are on no screen
-    const offered = offeredModules(access.accountModules);
-    const visible = (modules: readonly string[] | null) => modules && offered.filter((key) => modules.includes(key));
-    const same = (a: ReadModule[] | null, b: ReadModule[] | null) => (a && b ? a.join() === b.join() : a === b);
-    const next = visible(parsed.data)!;
-    const current = hasConsent(access) ? visible(access.readModules) : null;
+    const decision = decide(access);
     // Also when the reply to an earlier try was lost
-    if (same(current, next)) return finish({ error: null }, SAVE_ERROR);
-    if (!same(current, visible(parsedBefore.data))) return { ok: false, message: CONSENT_CHANGED };
+    if (decision === "same") return finish({ error: null }, SAVE_ERROR);
+    if (decision === "changed") return { ok: false, message: CONSENT_CHANGED };
 
-    const values = { consented_at: new Date().toISOString(), consent_version: CONSENT_VERSION, read_modules: next };
+    const values = { consented_at: new Date().toISOString(), ...decision };
     const settings = supabase.from("assistant_settings");
     let reply: Reply;
     if (access.hasSettings) {
@@ -127,7 +119,47 @@ export async function saveConsent(readModules: ReadModule[], before: ReadModule[
   return { ok: false, message: CONSENT_CHANGED };
 }
 
+const sameList = (a: readonly string[] | null, b: readonly string[] | null) => (a && b ? a.join() === b.join() : a === b);
+
+// An empty list is a consent to talk without any data. before: what the screen showed, null = no consent, and then it
+// also told where the data goes. The write happens only when that is still true, so a window opened earlier can neither
+// bring back a withdrawn consent nor switch a module on again. allowChanges: only with a new consent, the chosen modules
+// may also be changed; later saveChangeModules decides.
+export async function saveConsent(readModules: ReadModule[], before: ReadModule[] | null, allowChanges = false): Promise<ActionResult> {
+  const [parsed, parsedBefore, parsedChanges] = [modulesSchema.safeParse(readModules), modulesSchema.nullable().safeParse(before), z.boolean().safeParse(allowChanges)];
+  if (!parsed.success || !parsedBefore.success || !parsedChanges.success) return { ok: false, message: SAVE_ERROR };
+
+  return writeConsent((access) => {
+    // Modules that are not on the account are on no screen
+    const offered = offeredModules(access.accountModules);
+    const visible = (modules: readonly string[] | null) => modules && offered.filter((key) => modules.includes(key));
+    const next = visible(parsed.data)!;
+    const current = hasConsent(access) ? visible(access.readModules) : null;
+    const changeable = changeableModules(next);
+    const changes = parsedBefore.data === null ? (parsedChanges.data ? changeable : []) : access.changeModules.filter((key) => changeable.includes(key));
+    if (sameList(current, next) && sameList(access.changeModules, changes)) return "same";
+    if (!sameList(current, visible(parsedBefore.data))) return "changed";
+    return { consent_version: CONSENT_VERSION, read_modules: next, change_modules: changes };
+  });
+}
+
+// before: what the screen showed. Only modules that the assistant may read, and only with a consent.
+export async function saveChangeModules(changeModules: ChangeModule[], before: ChangeModule[]): Promise<ActionResult> {
+  const [parsed, parsedBefore] = [changesSchema.safeParse(changeModules), changesSchema.safeParse(before)];
+  if (!parsed.success || !parsedBefore.success) return { ok: false, message: SAVE_ERROR };
+
+  return writeConsent((access) => {
+    const offered = changeableModules(offeredModules(access.accountModules));
+    const visible = (modules: ChangeModule[]) => offered.filter((key) => modules.includes(key));
+    const next = visible(parsed.data);
+    if (!hasConsent(access) || next.some((key) => !access.readModules.includes(key))) return "changed";
+    if (sameList(access.changeModules, next)) return "same";
+    if (!sameList(access.changeModules, visible(parsedBefore.data))) return "changed";
+    return { change_modules: next };
+  });
+}
+
 export async function withdrawConsent(): Promise<ActionResult> {
   const { supabase, userId } = await session();
-  return finish(await supabase.from("assistant_settings").update({ consented_at: null, read_modules: [] }).eq("user_id", userId), SAVE_ERROR);
+  return finish(await supabase.from("assistant_settings").update({ consented_at: null, read_modules: [], change_modules: [] }).eq("user_id", userId), SAVE_ERROR);
 }

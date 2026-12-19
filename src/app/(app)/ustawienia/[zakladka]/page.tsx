@@ -366,6 +366,7 @@ async function Assistant() {
       offered={offered}
       // An older version of the consent counts as none: the assistant reads nothing then
       allowed={hasConsent(access) ? offered.filter((key) => access.readModules.includes(key)) : null}
+      changes={access.changeModules}
       history={history}
     />
   );

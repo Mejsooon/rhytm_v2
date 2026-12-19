@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useState, useTransition, type ReactNode } from "react";
+import { useId, useLayoutEffect, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import type { AccountModule } from "@/features/modules/model";
 import { saveConsent } from "./actions";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
-import { DATA_DESTINATION, MODULES, offeredModules, type ReadModule } from "./sources";
+import { changeableModules, DATA_DESTINATION, MODULES, offeredModules, type ReadModule } from "./sources";
 
 function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -36,12 +36,34 @@ function Row({ label, description, descriptionId, children }: { label: string; d
   );
 }
 
+function ConsentSwitch({ label, ...props }: { label: string } & ComponentProps<typeof Switch>) {
+  return (
+    <Switch
+      aria-label={label}
+      className="rounded-[6px] shadow-none data-[size=default]:h-5 data-[size=default]:w-9 data-[state=unchecked]:bg-[#d4d4d8] [&>span]:rounded-[4px] [&>span]:shadow-[0_1px_2px_rgba(0,0,0,.2)] [&>span[data-state=checked]]:translate-x-[17px] [&>span[data-state=unchecked]]:translate-x-px"
+      {...props}
+    />
+  );
+}
+
 // The consent: nothing is chosen in advance. onStarted gets what was saved.
 export function FirstRun({ accountModules, onStarted }: { accountModules: AccountModule[]; onStarted: (modules: ReadModule[]) => void }) {
   const offered = offeredModules(accountModules);
   const [chosen, setChosen] = useState<ReadModule[]>([]);
+  const [allowChanges, setAllowChanges] = useState(false);
+  // Without anything left to change the permission ends, and choosing a module again does not bring it back
+  function choose(next: ReadModule[]) {
+    setChosen(next);
+    if (changeableModules(next).length === 0) setAllowChanges(false);
+  }
   // A choice that was left without saving is not a choice
-  useLayoutEffect(() => () => setChosen([]), []);
+  useLayoutEffect(
+    () => () => {
+      setChosen([]);
+      setAllowChanges(false);
+    },
+    [],
+  );
   const id = useId();
   const { refresh } = useRouter();
   const [pending, startTransition] = useTransition();
@@ -49,7 +71,7 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
 
   function start() {
     startTransition(async () => {
-      const result = await saveConsent(chosen, null).catch(() => null);
+      const result = await saveConsent(chosen, null, allowChanges).catch(() => null);
       if (result?.ok) return onStarted(chosen);
       toast.error(result?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
       // The reply could have been lost, or another window has given the consent
@@ -73,7 +95,7 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
           action={
             <button
               type="button"
-              onClick={() => setChosen(all ? [] : offered)}
+              onClick={() => choose(all ? [] : offered)}
               className="cursor-pointer rounded-sm border-0 bg-transparent p-0 text-[12.5px] font-medium text-brand-foreground outline-none hover:underline focus-visible:shadow-focus"
             >
               {all ? "Odznacz wszystkie" : "Zaznacz wszystkie"}
@@ -82,15 +104,25 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
         >
           {offered.map((key) => (
             <Row key={key} label={MODULES[key].label} description={MODULES[key].description} descriptionId={`${id}-${key}`}>
-              <Switch
+              <ConsentSwitch
+                label={`Może czytać: ${MODULES[key].label}`}
                 aria-describedby={`${id}-${key}`}
-                aria-label={`Może czytać: ${MODULES[key].label}`}
                 checked={chosen.includes(key)}
-                onCheckedChange={(on) => setChosen(offered.filter((k) => (k === key ? on : chosen.includes(k))))}
-                className="rounded-[6px] shadow-none data-[size=default]:h-5 data-[size=default]:w-9 data-[state=unchecked]:bg-[#d4d4d8] [&>span]:rounded-[4px] [&>span]:shadow-[0_1px_2px_rgba(0,0,0,.2)] [&>span[data-state=checked]]:translate-x-[17px] [&>span[data-state=unchecked]]:translate-x-px"
+                onCheckedChange={(on) => choose(offered.filter((k) => (k === key ? on : chosen.includes(k))))}
               />
             </Row>
           ))}
+        </Card>
+        <Card title="Co może zmieniać">
+          <Row label="Zmieniaj plan na moją prośbę" description="Każdą zmianę cofniesz. Własne pomysły tylko proponuje." descriptionId={`${id}-changes`}>
+            <ConsentSwitch
+              label="Zmieniaj plan na moją prośbę"
+              aria-describedby={`${id}-changes`}
+              checked={allowChanges}
+              disabled={changeableModules(chosen).length === 0}
+              onCheckedChange={setAllowChanges}
+            />
+          </Row>
         </Card>
         <div className="flex items-center gap-2">
           <p className="m-0 flex-1 text-[12.5px] leading-[18px] text-[#52525b]">

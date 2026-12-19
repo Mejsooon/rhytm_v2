@@ -14,7 +14,7 @@ import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { ChatData } from "./load-chat";
 import type { ConversationSummary } from "./load-conversations";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [] };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 1, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [] };
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-17T15:24:00Z", preview: "Tekst", isNew: false, ...rest });
 const data = (rest: Partial<ChatData> = {}): ChatData => ({
   access,
@@ -38,12 +38,13 @@ beforeEach(() => {
 
 describe("first run", () => {
   const first = data({ access: { ...access, consentedAt: null, consentVersion: null } });
+  const readSwitches = () => screen.getAllByRole("switch", { name: /^Może czytać/ });
 
   it("offers only modules of the account, nothing chosen, and saves exactly the chosen ones", async () => {
     const user = userEvent.setup();
     saveConsent.mockResolvedValue({ ok: true });
     const { rerender } = render(<ChatScreen data={first}>{null}</ChatScreen>);
-    const switches = screen.getAllByRole("switch");
+    const switches = readSwitches();
     expect(switches.map((s) => s.getAttribute("aria-label"))).toEqual(["Kalendarz i Dziś", "Projekty", "Sport", "Nawyki i sen", "Pieniądze"].map((name) => `Może czytać: ${name}`));
     for (const s of switches) expect(s).not.toBeChecked();
     expect(screen.queryByRole("textbox", { name: "Wiadomość" })).toBeNull();
@@ -52,7 +53,7 @@ describe("first run", () => {
     await user.click(screen.getByRole("switch", { name: /Nawyki/ }));
     expect(screen.getByText("Co może czytać · 2 z 5")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, false);
 
     // The action refreshes the layout; the new conversation starts with the first two allowed sources
     rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
@@ -65,10 +66,30 @@ describe("first run", () => {
     saveConsent.mockResolvedValue({ ok: true });
     render(<ChatScreen data={first}>{null}</ChatScreen>);
     await user.click(screen.getByRole("button", { name: "Zaznacz wszystkie" }));
-    for (const s of screen.getAllByRole("switch")) expect(s).toBeChecked();
+    for (const s of readSwitches()) expect(s).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, false);
+  });
+
+  it("changes are off until asked for, and end with the last module that can be changed", async () => {
+    const user = userEvent.setup();
+    saveConsent.mockResolvedValue({ ok: true });
+    render(<ChatScreen data={first}>{null}</ChatScreen>);
+    const changes = screen.getByRole("switch", { name: "Zmieniaj plan na moją prośbę" });
+    const calendar = screen.getByRole("switch", { name: /Kalendarz/ });
+    await user.click(screen.getByRole("switch", { name: /Pieniądze/ }));
+    expect(changes).toBeDisabled();
+    await user.click(calendar);
+    expect(changes).toBeEnabled();
+    expect(changes).not.toBeChecked();
+    await user.click(changes);
+    await user.click(calendar);
+    await user.click(calendar);
+    expect(changes).not.toBeChecked();
+    await user.click(changes);
+    await user.click(screen.getByRole("button", { name: "Zacznij" }));
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, true);
   });
 
   it("declining leads to the today screen and saves nothing", async () => {
