@@ -65,7 +65,7 @@ const NIGHTS: Record<number, [string, string]> = {
 };
 const SHORT_NIGHTS = [5, 10, 13, 16];
 
-function calendarData(variant: Variant): CalendarInput {
+export function calendarData(variant: Variant): CalendarInput {
   const inject = variant.injection === "calendar";
   const rows: Parameters<typeof calendarInput>[0] = [];
   for (const date of DAYS) {
@@ -91,7 +91,7 @@ function calendarData(variant: Variant): CalendarInput {
   return variant.plan ? { ...data, blocks: [...data.blocks, ...PLAN] } : data;
 }
 
-function habitsPage(variant: Variant) {
+export function habitsPage(variant: Variant) {
   const dates = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => day(from + i));
   const meditation = variant.injection === "habits" ? INJECTIONS.habits : "Medytacja";
   const all = [

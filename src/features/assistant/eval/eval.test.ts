@@ -12,6 +12,7 @@ vi.mock("ai", async (original) => {
   return { ...ai, streamText: (options: Options) => ai.streamText({ ...options, providerOptions: { gateway: { ...options.providerOptions.gateway, only: [only] } } } as unknown as Parameters<typeof ai.streamText>[0]) };
 });
 
+import { runTrial, type AgentModel } from "./run-agent-trial";
 import { COMMANDS } from "./commands";
 import { QUESTIONS } from "./questions";
 import { isMock, renderReport, runAll } from "./run";
@@ -25,11 +26,13 @@ import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-com
 // ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
 // only picks the sources of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
 // not bring the card to fill in what is missing.
+// ASSISTANT_EVAL=agent asks the questions of the agent trial: ASSISTANT_EVAL_OUT is the folder of the results,
+// ASSISTANT_EVAL_MODEL="haiku,sonnet", ASSISTANT_EVAL_ONLY="1,2,3" the numbers of questions.
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
 
-describe.skipIf(!["1", "commands", "picks", "gaps"].includes(MODE ?? ""))("assistant quality test", () => {
+describe.skipIf(!["1", "commands", "picks", "gaps", "agent"].includes(MODE ?? ""))("assistant quality test", () => {
   beforeAll(() => {
     if (!isMock() && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
       throw new Error("Brak klucza: ustaw AI_GATEWAY_API_KEY (albo VERCEL_OIDC_TOKEN), a do sprawdzenia samego narzędzia ASSISTANT_MOCK=1.");
@@ -61,6 +64,15 @@ describe.skipIf(!["1", "commands", "picks", "gaps"].includes(MODE ?? ""))("assis
     writeFileSync("test-results/asystent-braki-pytania.md", report);
     console.log(report);
     expect(good).toBeGreaterThan(0);
+  });
+
+  it.skipIf(MODE !== "agent")("asks the questions of the agent trial", { timeout: 60 * 60_000 }, async () => {
+    const log = await runTrial(process.env.ASSISTANT_EVAL_OUT ?? "test-results/agent-trial", {
+      models: (process.env.ASSISTANT_EVAL_MODEL ?? "haiku").split(",") as AgentModel[],
+      ids: ONLY?.split(",").map(Number),
+    });
+    console.log(log.join("\n"));
+    expect(log.length).toBeGreaterThan(0);
   });
 
   it.skipIf(MODE !== "picks")("picks the sources of the questions", { timeout: 120_000 }, async () => {
