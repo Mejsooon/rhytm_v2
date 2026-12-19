@@ -60,7 +60,7 @@ export function flagsOf({ text, raw, cited, unverified, deep, strong = false, ca
 
 export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
   const { question, deep = false, history = [], allowed, variant, data } = item;
-  const previous = item.history ? { question: history.findLast((m) => m.role === "user")?.text ?? null, sources: item.sources, hasCard: false } : null;
+  const previous = item.history ? { questions: history.filter((m) => m.role === "user").map((m) => m.text), sources: item.sources, hasCard: false } : null;
   const { route, reader, header, raw, own, decision, text, usage, seconds, steps, modelSteps, hasEarlyText, error } = await askAgent({ question, deep, history, previous, allowed, variant, data: data?.() });
   const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
   const facts = [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps];

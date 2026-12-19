@@ -736,7 +736,7 @@ describe("a decision", () => {
   });
 
   it("the things of the previous card, also of every option", async () => {
-    const message = (id: string, seq: number, role = "assistant") => db.all("assistant_messages").push({ id, seq, role, user_id: USER, conversation_id: "c1" });
+    const message = (id: string, seq: number, role = "assistant") => db.all("assistant_messages").push({ id, seq, role, status: "done", user_id: USER, conversation_id: "c1" });
     message("m1", 2);
     message("q2", 3, "user");
     message("m2", 4);

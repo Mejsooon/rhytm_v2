@@ -2,7 +2,11 @@
 // It is checked also before it is shown, because people can edit the rows of their own messages.
 export type WebSource = { url: string; title: string; date?: string | null };
 
+// Longer addresses carry tracking or somebody's text
+const MAX_URL_CHARS = 2000;
+
 export function isWebUrl(url: string): boolean {
+  if (url.length > MAX_URL_CHARS) return false;
   try {
     const { protocol, username, password } = new URL(url);
     return (protocol === "https:" || protocol === "http:") && !username && !password;

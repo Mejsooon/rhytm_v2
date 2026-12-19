@@ -121,6 +121,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
             <FirstRun
               accountModules={access.accountModules}
               isRenewed={isOutdated(access)}
+              addressForm={access.addressForm}
               onStarted={() => setStarted(true)}
             />
           ) : (

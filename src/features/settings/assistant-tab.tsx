@@ -11,13 +11,14 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
+import { CONSENT_VERSION } from "@/features/assistant/access";
 import { deleteAllConversations, saveAddressForm, saveChangeModules, saveConsent, saveWebSearch, withdrawConsent } from "@/features/assistant/actions";
 import type { AddressForm } from "@/features/assistant/instructions";
 import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
-import { changeableModules, CHANGES, CONSENT_NEWS, DATA_DESTINATION, MODULES, WEB_SEARCH, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
+import { ADDRESS_FORMS, changeableModules, CHANGES, CONSENT_NEWS, DATA_DESTINATION, MODULES, WEB_SEARCH, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
 import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
@@ -187,7 +188,7 @@ function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: 
     // A confirmed withdrawal always reaches the server, also when a switch was pressed right after it
     let result = clicks.withdraw ? await withdrawConsent().catch(() => null) : null;
     const withdrawn = result?.ok === true;
-    if (next && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before).catch(() => null);
+    if (next && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before, CONSENT_VERSION).catch(() => null);
     // The consent first: only what may be read may be changed. It has also ended the changes of modules that are not read.
     if (patch.changes && next !== null && (next === undefined || result?.ok)) {
       const stored = withdrawn || clicks.before === null ? [] : clicks.changesBefore.filter((key) => !next || next.includes(key));
@@ -281,7 +282,7 @@ function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: 
           }
           description="Nigdy. Sejf jest szyfrowany na Twoim urządzeniu i asystent go nie widzi, nawet nazw wpisów."
         />
-        {value.allowed !== null && (
+        {(value.allowed !== null || isOutdated) && (
           <Foot text="Bez zgody asystent nie odpowiada">
             <Button variant="outline" className={BTN_DNG} onClick={() => setWithdrawing(true)}>
               Wycofaj zgodę
@@ -325,12 +326,6 @@ function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: 
     </>
   );
 }
-
-const ADDRESS_FORMS: { value: AddressForm; label: string }[] = [
-  { value: "neutral", label: "Bez form męskich i żeńskich" },
-  { value: "m", label: "On: zrobiłeś" },
-  { value: "f", label: "Ona: zrobiłaś" },
-];
 
 function Talk({ addressForm }: { addressForm: AddressForm }) {
   const { value, set, error } = useAutosave({ addressForm }, (patch) => saveAddressForm(patch.addressForm!));

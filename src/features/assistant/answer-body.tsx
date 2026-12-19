@@ -10,7 +10,12 @@ import { siteName, webDate, type WebSource } from "./web-source";
 const keepOpen = (e: { preventDefault: () => void }) => e.preventDefault();
 
 // The page learns nothing about the app, and search engines give it no credit
-export const WebLink = ({ url, ...props }: { url: string } & Omit<ComponentProps<"a">, "href" | "target" | "rel">) => <a {...props} href={url} target="_blank" rel="noopener noreferrer nofollow" />;
+export const WebLink = ({ url, children, ...props }: { url: string } & Omit<ComponentProps<"a">, "href" | "target" | "rel">) => (
+  <a {...props} href={url} target="_blank" rel="noopener noreferrer nofollow">
+    {children}
+    <span className="sr-only"> (otwiera się w nowej karcie)</span>
+  </a>
+);
 
 const BADGE =
   "mr-0.5 ml-1.5 inline-flex h-5 items-center rounded-[5px] border-0 bg-[#f0f0ee] px-1.5 align-[1px] text-[11.5px] leading-5 font-medium text-[#3f3f46] no-underline outline-none hover:bg-[#e7e7e4] focus-visible:bg-[#e7e7e4] focus-visible:shadow-focus";

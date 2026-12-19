@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { isPlan, type Plan } from "@/features/plan/limits";
 import type { Database } from "@/types/database";
+import type { AddressForm } from "./instructions";
 import { allowedSources, changeableModules, offeredModules, type ChangeModule, type SourceKey } from "./sources";
 
 // Grows with every change of what the consent text promises; an older consent has to be given again
@@ -23,6 +24,7 @@ export type Access = {
   changeModules: ChangeModule[];
   // It may search the web. false without a current consent
   webSearch: boolean;
+  addressForm: AddressForm;
 };
 
 export const hasConsent = ({ consentedAt, consentVersion }: Pick<Access, "consentedAt" | "consentVersion">) =>
@@ -34,14 +36,14 @@ export const isOutdated = (access: Pick<Access, "consentedAt" | "consentVersion"
 // Throws on a read error: loadModules returns every module then, and here that would open data without a consent
 export async function loadAccess(supabase: SupabaseClient<Database>, userId: string): Promise<Access> {
   const [profile, settings] = await Promise.all([
-    supabase.from("profiles").select("assistant_enabled, plan, modules").eq("user_id", userId).maybeSingle(),
+    supabase.from("profiles").select("assistant_enabled, plan, modules, address_form").eq("user_id", userId).maybeSingle(),
     supabase.from("assistant_settings").select("consented_at, consent_version, read_modules, change_modules, web_search").eq("user_id", userId).maybeSingle(),
   ]);
   const error = profile.error ?? settings.error;
   if (error) throw new Error(`Assistant access: ${error.code}`);
   if (!profile.data || !isPlan(profile.data.plan)) throw new Error("Assistant access: no profile or an unknown plan");
 
-  const { assistant_enabled, plan, modules } = profile.data;
+  const { assistant_enabled, plan, modules, address_form: form } = profile.data;
   const consent = { consentedAt: settings.data?.consented_at ?? null, consentVersion: settings.data?.consent_version ?? null };
   const readModules = settings.data?.read_modules ?? [];
   const accountModules = MODULE_KEYS.filter((key) => modules.includes(key));
@@ -56,5 +58,6 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
     sources: allowedSources(readable, accountModules),
     changeModules: changeableModules(readable).filter((key) => settings.data?.change_modules.includes(key)),
     webSearch: hasConsent(consent) && settings.data?.web_search === true,
+    addressForm: form === "m" || form === "f" ? form : "neutral",
   };
 }

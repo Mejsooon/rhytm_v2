@@ -375,7 +375,7 @@ test.describe("assistant: Rozmowy", () => {
     await expect(link).toHaveAttribute("href", "https://www.example.org/sen/dorosli?wersja=2");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
-    await expect(messages.getByRole("link", { name: "example.org", exact: true })).toHaveAttribute("href", "https://www.example.org/sen/dorosli?wersja=2");
+    await expect(messages.getByRole("link", { name: "example.org (otwiera się w nowej karcie)", exact: true })).toHaveAttribute("href", "https://www.example.org/sen/dorosli?wersja=2");
     // The model wrote an address of its own
     await expect(messages.getByText("made-up")).toHaveCount(0);
     await messages.getByRole("button", { name: /^Sprawdzono \d+ rzecz/ }).last().click();

@@ -13,11 +13,18 @@ const MAX_SUGGESTION_CHARS = 40;
 
 const ID = "[A-Z]\\d+";
 const BETWEEN = "(?:[\\s,;/.–-]|i|oraz)";
-const MARKER = `\\[{1,2}\\s*${ID}(?:${BETWEEN}+${ID})*${BETWEEN}*\\]`;
+// Also "[E1, s. 3]"
+const REST = "(?:[,;:][^[\\]\\n]{0,40})?";
+const MARKER = `\\[{1,2}\\s*${ID}(?:${BETWEEN}+${ID})*${BETWEEN}*${REST}\\]`;
 // The sticky patterns read the buffer at one position. The ones that end with $ match what the next chunk may still
 // complete.
 const marker = new RegExp(MARKER, "iy");
-const markerStart = new RegExp(`\\[{1,2}\\s*(?:(?:${ID}${BETWEEN}+)*[A-Z]?\\d*|(?:${ID}${BETWEEN}*)+or?a?)$`, "iy");
+const markerStart = new RegExp(`\\[{1,2}\\s*(?:(?:${ID}${BETWEEN}+)*[A-Z]?\\d*|(?:${ID}${BETWEEN}*)+or?a?|(?:${ID}${BETWEEN}*)+[,;:]?[^[\\]\\n]{0,40})$`, "iy");
+// "[1]" and "(E1)" for [E1], which models write about pages out of habit
+const bareNumber = /\[{1,2}\s*\d{1,2}(?:\s*[,;–-]\s*\d{1,2})*\s*\]/y;
+const bareNumberStart = /\[{1,2}\s*(?:\d{1,2}\s*[,;–-]?\s*)*$/y;
+const inParens = /\(\s*E\d+(?:\s*(?:[,;]|i|oraz)\s*E\d+)*\s*\)/iy;
+const parenStart = /\((?:\s*(?:E\d*)?(?:[\s,;]|i|oraz|E\d*)*)$/iy;
 const suggestion = /(?:[-*•] ?)?>>/y;
 const suggestionStart = /(?:[-*•] ?)?>?$/y;
 const heading = /#+(?: |(?=\n))/y;
@@ -138,10 +145,11 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[], gap
         showPlain(found.length === 1 ? found : "**");
       } else if (char === "[") {
         const found = take(marker);
-        if (found !== null) {
-          showMarkers(found);
+        const number = found === null ? take(bareNumber) : null;
+        if (found !== null || number !== null) {
+          showMarkers(found ?? number!.replace(/\d+/g, "E$&"));
           afterMarker = true;
-        } else if (matches(markerStart)) {
+        } else if (matches(markerStart) || matches(bareNumberStart)) {
           if (!final) break;
           at = buffer.length;
         } else {
@@ -150,9 +158,18 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[], gap
           at++;
         }
         lineStart = false;
+      } else if (char === "(" && pages.length > 0 && (matches(inParens) || (!final && matches(parenStart)))) {
+        const found = take(inParens);
+        if (found === null) break;
+        lineStart = false;
+        showMarkers(found);
       } else {
         lineStart = false;
-        const word = take(plainText)!;
+        const whole = take(plainText)!;
+        // "snu(E1)": the bracket is looked at on its own
+        const bracket = pages.length > 0 ? whole.search(/\((?:E\d*)?(?:\)|$)/i) : -1;
+        const word = bracket > 0 ? whole.slice(0, bracket) : whole;
+        at -= whole.length - word.length;
         const isOpen = at === buffer.length && !final;
         const found = address.exec(word) ?? (isOpen ? addressStart.exec(word) : null);
         if (!found) showPlain(word);

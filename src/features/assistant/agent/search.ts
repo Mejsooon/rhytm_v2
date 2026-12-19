@@ -5,12 +5,15 @@ import { gateway, generateText, isStepCount } from "ai";
 import { isMock } from "../mock-answer";
 import type { ModelUsage } from "../model";
 import { isWebUrl, siteName } from "../web-source";
+import { FAILED_USD } from "./budget";
 import { MOCK_PAGES } from "./mock-pages";
 
 // Exactly one page of the results; nothing else may become a link
 export type WebPage = { url: string; title: string; date: string | null; text: string };
 export type Found = { pages: WebPage[]; usd: number; usage: ModelUsage | null };
-export type Search = (query: string, abortSignal?: AbortSignal) => Promise<Found>;
+export type Search = (query: string) => Promise<Found>;
+// id: E1, E2…, next to the LETTERS of the sources
+export type ReadPage = WebPage & { id: string };
 
 const MODEL = "anthropic/claude-haiku-5.5";
 const MAX_PAGES = 5;
@@ -42,7 +45,7 @@ const usdOf = (metadata: unknown) => Number((metadata as { gateway?: { cost?: st
 export const searchUsd = (reported: number, now = Date.now()) => (now < FREE_UNTIL || reported >= SEARCH_USD ? reported : reported + SEARCH_USD);
 
 // A separate request that knows only the query: no question, no data, no account. The mode is free only when it is set here.
-export const searchWeb: Search = async (query, abortSignal) => {
+export const searchWeb: Search = async (query) => {
   if (isMock()) return { pages: MOCK_PAGES, usd: 0, usage: null };
   const result = await generateText({
     model: MODEL,
@@ -53,8 +56,7 @@ export const searchWeb: Search = async (query, abortSignal) => {
     maxOutputTokens: 300,
     reasoning: "none",
     maxRetries: 1,
-    timeout: 12_000,
-    abortSignal,
+    timeout: 10_000,
     providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } },
   });
   const results = result.toolResults.flatMap((r) => (r.output as { results?: Result[] }).results ?? []);
@@ -64,3 +66,23 @@ export const searchWeb: Search = async (query, abortSignal) => {
     usage: { model: MODEL, inputTokens: result.totalUsage.inputTokens ?? null, outputTokens: result.totalUsage.outputTokens ?? null },
   };
 };
+
+// Every query at once, also when one of them fails. A page found twice is one page with both excerpts.
+export async function searchAll(queries: readonly string[], search: Search = searchWeb): Promise<{ pages: ReadPage[]; usd: number; usages: ModelUsage[] }> {
+  const found = await Promise.all(
+    queries.map((query) =>
+      search(query).catch((): Found => {
+        // Never the error itself: it can quote the query
+        console.error("Assistant: search failed");
+        return { pages: [], usd: FAILED_USD, usage: null };
+      }),
+    ),
+  );
+  const pages: ReadPage[] = [];
+  for (const page of found.flatMap((f) => f.pages)) {
+    const known = pages.find((p) => p.url === page.url);
+    if (!known) pages.push({ ...page, id: `E${pages.length + 1}` });
+    else if (!known.text.includes(page.text)) known.text += ` ${page.text}`;
+  }
+  return { pages, usd: found.reduce((a, f) => a + f.usd, 0), usages: found.flatMap((f) => f.usage ?? []) };
+}

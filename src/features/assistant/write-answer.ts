@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { loadFood } from "@/features/food/load-food";
 import { GOALS } from "@/features/onboarding/model";
@@ -8,10 +9,10 @@ import { loadTripProfile } from "@/features/travel/load-travel";
 import type { AccountModule } from "@/features/modules/model";
 import type { Database, Json } from "@/types/database";
 import { hasConsent, loadAccess, type Access } from "./access";
-import { loadPrivateNames } from "./agent/private-names";
+import { allowedQueries } from "./agent/queries";
 import { createReader, unavailableOf } from "./agent/reader";
-import { searchWeb } from "./agent/search";
-import { createSteps, FIRST_STEP, JOIN_STEP, pagesLine, readLine, WRITE_STEP, writingLine, type Step, type StepEvent } from "./agent/steps";
+import { searchAll, type ReadPage } from "./agent/search";
+import { createSteps, FIRST_STEP, JOIN_STEP, pagesLine, readLine, searchLine, WRITE_STEP, writingLine, type StepEvent } from "./agent/steps";
 import { agentTools } from "./agent/tools";
 import { createAnswerParser } from "./answer-parser";
 import { changeTexts, composeAnswer, readRequest, wholeSentences } from "./answer-text";
@@ -52,8 +53,8 @@ export type AnswerEvent =
   | { t: "replace"; text: string }
   // change: the card under the answer as it is now
   | { t: "done"; message: Message; change?: ChangeView }
-  // refunded: false = the question counts towards the limit. steps: only when something was asked on the web
-  | { t: "error"; code: "provider" | "source" | "stopped"; refunded: boolean; steps?: Step[] };
+  // refunded: false = the question counts towards the limit
+  | { t: "error"; code: "provider" | "source" | "stopped"; refunded: boolean };
 
 type Input = StoredQuestion & {
   supabase: Db;
@@ -74,6 +75,8 @@ type Input = StoredQuestion & {
 
 // More than MAX_HISTORY_MESSAGES, because some answers are left out
 const HISTORY_ROWS = 50;
+// For the choice of the route
+const MAX_PREVIOUS_QUESTIONS = 3;
 // Checked by the database
 const MAX_ANSWER_CHARS = 20_000;
 const OUT_OF_STRONG = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane, więc tę przygotował zwykły model.";
@@ -96,17 +99,18 @@ async function loadHistory({ supabase, userId, conversation, question }: Input) 
 
 // The answer right before the question, when there is one; what it read is in its counts, because its sources also name
 // those of older answers
-function pick(input: Input, rows: Awaited<ReturnType<typeof loadHistory>>, access: ReturnType<typeof loadAccess>) {
+function pick(input: Input, rows: Awaited<ReturnType<typeof loadHistory>>, access: ReturnType<typeof loadAccess>, now: Date) {
   const { conversation, question, deep, allowed } = input;
   const last = rows.at(-1);
   const details = last?.role === "assistant" && last.status === "done" ? (last.details as AnswerDetails | null) : null;
-  const before = rows.findLast((row) => row.role === "user");
+  const questions = rows.filter((row) => row.role === "user").slice(-MAX_PREVIOUS_QUESTIONS).map((row) => row.text);
   return pickSources({
     question: question.text,
     pinned: conversation.sources,
     allowed,
     deep,
-    previous: before ? { question: before.text, sources: (details?.counts ?? []).flatMap(([source]) => (Object.hasOwn(SOURCES, source) ? [source] : [])), hasCard: Boolean(details?.change) } : null,
+    today: todayIso("Europe/Warsaw", now),
+    previous: questions.length > 0 ? { questions, sources: (details?.counts ?? []).flatMap(([source]) => (Object.hasOwn(SOURCES, source) ? [source] : [])), hasCard: Boolean(details?.change) } : null,
     // The question leaves here for the first time, so the consent is read once more
     askModel: async (request) => {
       if (!hasConsent(await access)) throw new Error("Assistant consent changed");
@@ -126,7 +130,7 @@ const personCard = (today: string, allowed: readonly SourceKey[], goals: string[
     ...(goals.length > 0 ? [`Cele tej osoby: ${goals.join(", ").toLowerCase()}.`] : []),
   ].join("\n");
 
-type AnswerValues = { status: "done"; text: string; sources: SourceKey[]; details: Json } | { status: "error"; text: ""; details?: Json };
+type AnswerValues = { status: "done"; text: string; sources: SourceKey[]; details: Json } | { status: "error"; text: "" };
 
 // Whole characters, and no half of a marker at the end
 const cutAnswer = (text: string) => (text.length <= MAX_ANSWER_CHARS ? text : [...text].slice(0, MAX_ANSWER_CHARS).join("").replace(/\[\[?(?:[A-Z]\d*)?\]?$/, ""));
@@ -154,14 +158,15 @@ const errorInfo = (error: unknown) => {
   return { name, statusCode, source: error instanceof SourceError ? error.source : undefined };
 };
 
-// The goals chosen at the beginning, only of modules that may be read, and the form of address
-async function loadPerson({ supabase, userId }: Input, sources: readonly SourceKey[]): Promise<{ goals: string[]; addressForm: AddressForm }> {
-  const { data, error } = await supabase.from("profiles").select("goals, address_form").eq("user_id", userId).maybeSingle();
+// The goals chosen at the beginning, only of modules that may be read, and the form of address. name: only for the check of
+// the queries, null = not known
+async function loadPerson({ supabase, userId }: Input, sources: readonly SourceKey[]): Promise<{ goals: string[]; addressForm: AddressForm; name: string | null }> {
+  const { data, error } = await supabase.from("profiles").select("goals, address_form, display_name").eq("user_id", userId).maybeSingle();
   // The answer is right also without them
   if (error) console.error("Assistant: goals not read", error.code);
   const readable: string[] = sources.map((source) => GOAL_OF[source] ?? "");
   const form = data?.address_form;
-  return { goals: GOALS.filter(({ key }) => data?.goals?.includes(key) && readable.includes(key)).map(({ title }) => title), addressForm: form === "m" || form === "f" ? form : "neutral" };
+  return { goals: GOALS.filter(({ key }) => data?.goals?.includes(key) && readable.includes(key)).map(({ title }) => title), addressForm: form === "m" || form === "f" ? form : "neutral", name: error ? null : (data?.display_name ?? "") };
 }
 const GOAL_OF: Partial<Record<SourceKey, (typeof GOALS)[number]["key"]>> = { sport: "train", sleep: "sleep", learn: "learn", projects: "proj", money: "money", food: "food", travel: "travel" };
 
@@ -203,9 +208,6 @@ export async function writeAnswer(input: Input): Promise<void> {
   // The card "Uzupełnij", when there is no change; details: without the card
   let fill: { id: string; gap: Gap; details: AnswerDetails } | null = null;
   const steps = createSteps(send);
-  // Every query that left is shown, also when no answer came of it
-  let hasUsedWeb = () => false;
-  const sentSteps = () => (hasUsedWeb() ? { citations: {}, counts: [], suggestions: [], unverified: [], steps: steps.list() } : null);
 
   try {
     steps.say(FIRST_STEP);
@@ -214,11 +216,12 @@ export async function writeAnswer(input: Input): Promise<void> {
     const closed = leftOut(plain(question.text));
     const readContext = startContext(supabase, userId, certainSources({ question: question.text, pinned: conversation.sources, allowed }), { deep, now });
     const readingAccess = loadAccess(supabase, userId);
-    const picking = Promise.all([loadingHistory, readingAccess]).then(([rows]) => pick(input, rows, readingAccess));
+    const picking = Promise.all([loadingHistory, readingAccess]).then(([rows]) => pick(input, rows, readingAccess, now));
     void picking.then((picked) => (picker.usage = picked.usage)).catch(() => {});
 
     const canChange = input.changeModules.length > 0;
     let access: Access;
+    let searchUsd = 0;
     // Known once the history is chosen: the sources of the answers that go along
     let historySources: SourceKey[] = [];
     // Withdrawn consent ends the answer; a source switched off only matters when the answer already has something of it
@@ -241,21 +244,43 @@ export async function writeAnswer(input: Input): Promise<void> {
       closed,
       onRead: (read) => steps.say(readLine(read)),
     });
-    ({ hasUsedWeb } = reader);
+    const loadingPerson = loadPerson(input, allowed);
+    // At the same time as the reads. The queries come from the route, which has seen no data.
+    const searching = picking.then(async ({ web, queries: written }): Promise<ReadPage[]> => {
+      const { webSearch } = await readingAccess;
+      if (!web || !webSearch) return [];
+      const { name } = await loadingPerson;
+      const queries = name === null ? [] : allowedQueries(written, name);
+      // The switch as it is right now, and then the last step before they leave: they are written down, which works only
+      // while the answer is wanted. So the person sees them also when it fails or is stopped.
+      if (queries.length === 0 || !(await checkAccess()).webSearch) return [];
+      const details: AnswerDetails = { citations: {}, counts: [], suggestions: [], unverified: [], steps: queries.map((query) => ({ text: searchLine(query), seconds: 0 })) };
+      const { data, error } = await supabase.from("assistant_messages").update({ details }).eq("id", messageId).eq("user_id", userId).eq("status", "pending").select("id").maybeSingle();
+      if (error || !data) return [];
+      const done = queries.map((query) => steps.say(searchLine(query), undefined, true));
+      const found = await searchAll(queries);
+      done.forEach((end) => end());
+      searchUsd = found.usd;
+      for (const usage of found.usages) picker.usage = picker.usage ? added(picker.usage, usage) : usage;
+      return found.pages;
+    });
+    // Awaited below; a failure before that must not be an unhandled one
+    void searching.catch(() => {});
     const opening = picking.then(async ({ sources }) => {
       const done = sources.map((module) => steps.say(readLine({ module })));
       const opened = await reader.open(sources);
       done.forEach((end) => end());
       return opened;
     });
-    const [stored, changes, picked, { header }, person, profile, cardKeys] = await Promise.all([
+    const [stored, changes, picked, { header }, person, profile, cardKeys, pages] = await Promise.all([
       loadingHistory,
       loadConversationChanges(supabase, userId, conversation.id),
       picking,
       opening,
-      loadPerson(input, allowed),
+      loadingPerson,
       loadTripProfile(supabase, userId, now),
       loadLastCardKeys(supabase, userId, conversation.id, messageId),
+      searching,
     ]);
     const { sources } = picked;
     const lastCard = canChange ? cardKeys : [];
@@ -284,7 +309,6 @@ export async function writeAnswer(input: Input): Promise<void> {
         send({ t: "strong", ...upgraded });
       } else isOut = upgraded === "none";
     }
-    const canSearch = access!.webSearch && (isStrong || picked.web);
     const { instructions, messages } = buildMessages({
       header,
       person: personCard(profile.today, allowed, person.goals),
@@ -297,11 +321,12 @@ export async function writeAnswer(input: Input): Promise<void> {
       deep,
       unavailable: reader.unavailable,
       changes: changesFor({ sources, changeModules: input.changeModules, lines: canChange ? (reader.list()?.lines ?? []) : null }),
-      web: canSearch ? "on" : picked.web ? "off" : "none",
+      pages,
+      webSearch: access!.webSearch,
     });
 
     code = "provider";
-    const newParser = () => createAnswerParser(reader.contexts, reader.links, reader.gaps, reader.pages);
+    const newParser = () => createAnswerParser(reader.contexts, reader.links, reader.gaps, pages);
     let parser = newParser();
     let stepText = "";
     const request = readRequest(question.text, lastCard.length > 0, profile.today);
@@ -332,29 +357,13 @@ export async function writeAnswer(input: Input): Promise<void> {
     const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
     // The numbers of the text that come from nowhere. decision: its card counts too
     const unverified = (text: string, decision: Decision | null = null) =>
-      unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, question.text, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)], { pages: reader.pages, counted: reader.computedFromWeb });
-    let names: ReturnType<typeof loadPrivateNames> | null = null;
-    let searchUsd = 0;
-    // Found, and the model has not read them yet
-    let newPages = 0;
+      unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, question.text, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)], { pages, counted: reader.computedFromWeb });
     const tools = agentTools({
       reader,
       steps,
       talk: [...history, { role: "user", text: question.text }],
       isKnown: (text) => unverified(text).length === 0,
-      isKnownWithWeb: (text) => unverified(`${text} ${reader.pages.map(({ id }) => `[[${id}]]`).join("")}`).length === 0,
-      web: canSearch
-        ? {
-            names: () => (names ??= loadPrivateNames(supabase, userId)),
-            isAllowed: async () => (await checkAccess()).webSearch,
-            search: searchWeb,
-            onFound: ({ pages, usd, usage }) => {
-              searchUsd += usd;
-              newPages += pages.length;
-              if (usage) picker.usage = picker.usage ? added(picker.usage, usage) : usage;
-            },
-          }
-        : null,
+      isKnownWithWeb: (text) => unverified(`${text} ${pages.map(({ id }) => `[[${id}]]`).join("")}`).length === 0,
       readFood: async () => {
         const { sources: readableNow } = await checkAccess();
         if (reader.isClosed("food") || !readableNow.includes("food")) return null;
@@ -378,7 +387,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     };
     let isCut = false;
     let writingTool: string | null = null;
-    steps.say(sources.length > 0 ? JOIN_STEP : WRITE_STEP, WRITE_STEP);
+    steps.say(pages.length > 0 ? pagesLine(pages.length) : sources.length > 0 ? JOIN_STEP : WRITE_STEP, WRITE_STEP);
     try {
       for await (const part of streamAnswer({ instructions, messages, deep, strong: isStrong, canChange, tools, beforeStep, onUsage: (usage) => (running = usage), extraUsd: () => searchUsd })) {
         hasOutput ||= part.type !== "finish";
@@ -394,8 +403,7 @@ export async function writeAnswer(input: Input): Promise<void> {
             stepText = "";
             if (sent) replace("");
           }
-          steps.say(newPages > 0 ? pagesLine(newPages) : JOIN_STEP, WRITE_STEP);
-          newPages = 0;
+          steps.say(JOIN_STEP, WRITE_STEP);
           writingTool = null;
         } else if (part.type === "writing") {
           const line = writingLine(part.tool, part.input);
@@ -422,15 +430,15 @@ export async function writeAnswer(input: Input): Promise<void> {
     // A new thing points to nothing, so the model may name it without a look at the plan; code has to look
     if (operations && canChange) await reader.prepareChange(operations);
     const list = reader.list();
-    const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources: reader.sources, changeModules: access!.changeModules, hasUsedWeb: reader.hasUsedWeb() });
+    const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources: reader.sources, changeModules: access!.changeModules, hasUsedWeb: pages.length > 0 });
     // The last change that came about; "cofnij to" without a name is about it
     const canUndo = changes.findLast((c) => c.appliedAt !== null)?.canUndo ?? false;
     // A request for something else keeps its own answer
     const isFree = !request.isUndo && (wished !== null ? !decision || decision.outcome === "refusal" : !decision && !request.isWish);
     const gap = isFree ? gapOfAnswer(reader.gaps, { cited, wished, declined }) : null;
     const isFillable = gap !== null && mayFill(gap);
-    const composed = isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo, hasUsedWeb: reader.hasUsedWeb() });
-    const isWebOff = !decision && !request.isUndo && picked.web && !access!.webSearch && !reader.hasUsedWeb();
+    const composed = isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo, hasUsedWeb: pages.length > 0 });
+    const isWebOff = !decision && !request.isUndo && picked.web && !access!.webSearch && pages.length === 0;
     const notes = !decision && !(isFillable && wished) && composed.replace(MARKERS, "").trim() ? [...(isCut ? [CUT_SHORT] : []), ...(isOut ? [OUT_OF_STRONG] : []), ...(isWebOff ? [WEB_OFF] : [])] : [];
     const text = notes.length > 0 ? [composed.trimEnd(), ...notes].join("\n\n") : composed;
     if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
@@ -442,12 +450,13 @@ export async function writeAnswer(input: Input): Promise<void> {
       const details: AnswerDetails = {
         citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
         counts: reader.contexts.map((c) => [c.source, c.count]),
-        suggestions: decision || isCut ? [] : suggestions,
+        // A page could have written a command into one of them
+        suggestions: decision || isCut ? [] : suggestions.filter((s) => pages.length === 0 || !readRequest(s, false, profile.today).isWish),
         unverified: unverified(text, decision),
         steps: steps.list(),
       };
       // Nothing from the web without its source: when the text points to none, the app shows what was found
-      if (reader.pages.length > 0 && citedPages(text, citations).length === 0) details.pages = reader.pages.map(({ url, title, date }) => ({ url, title, date }));
+      if (pages.length > 0 && citedPages(text, citations).length === 0) details.pages = pages.map(({ url, title, date }) => ({ url, title, date }));
       if (deep) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
       if (decision && decision.outcome !== "refusal") {
         change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources: [...reader.sources] };
@@ -474,10 +483,9 @@ export async function writeAnswer(input: Input): Promise<void> {
 
   steps.close();
   let stopped = !failure && !message;
-  const sent = sentSteps();
   if (failure) {
     try {
-      const saved = await saveAnswer(input, { status: "error", text: "", ...(sent && { details: sent }) });
+      const saved = await saveAnswer(input, { status: "error", text: "" });
       stopped = saved === null;
       if (saved?.status === "done") {
         message = saved;
@@ -487,10 +495,6 @@ export async function writeAnswer(input: Input): Promise<void> {
       // Stays pending, which reads as an error after a while
       console.error("Assistant: failed answer not marked");
     }
-  }
-  if (stopped && sent) {
-    const { error } = await supabase.from("assistant_messages").update({ details: sent }).eq("id", messageId).eq("user_id", userId).eq("status", "stopped");
-    if (error) console.error("Assistant: queries of a stopped answer not stored", error.code);
   }
   let view: ChangeView | undefined;
   // Only now: a stopped or deleted answer changes nothing
@@ -527,5 +531,5 @@ export async function writeAnswer(input: Input): Promise<void> {
     ({ refunded } = await refundRequest(requestId, userId, kind, hasOutput ? paid : picker.usage && { ...picker.usage, outputTokens: null }));
   } else await finishRequest(requestId, userId, "done", spent ? paid : picker.usage);
   console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, hasEarlyText, isCut: message?.text.includes(CUT_SHORT), pickTokens: picker.usage?.inputTokens, ms: Date.now() - startedAt });
-  send(message ? { t: "done", message, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, ...(sent && { steps: sent.steps }) });
+  send(message ? { t: "done", message, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded });
 }

@@ -1,10 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { saveConsent, openConversation, toast } = vi.hoisted(() => ({ saveConsent: vi.fn(), openConversation: vi.fn(), toast: { error: vi.fn() } }));
+const { saveConsent, saveAddressForm, openConversation, toast } = vi.hoisted(() => ({ saveConsent: vi.fn(), saveAddressForm: vi.fn(), openConversation: vi.fn(), toast: { error: vi.fn() } }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock("./actions", () => ({ saveConsent, openConversation, stopAnswer: vi.fn() }));
+vi.mock("./actions", () => ({ saveConsent, saveAddressForm, openConversation, stopAnswer: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useRouter: () => ({ refresh }) }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
@@ -14,7 +14,7 @@ import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { ChatData } from "./load-chat";
 import type { ConversationSummary } from "./load-conversations";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 2, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [], webSearch: false };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 2, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" };
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-17T15:24:00Z", preview: "Tekst", isNew: false, ...rest });
 const data = (rest: Partial<ChatData> = {}): ChatData => ({
   access,
@@ -53,7 +53,7 @@ describe("first run", () => {
     await user.click(screen.getByRole("switch", { name: /Nawyki/ }));
     expect(screen.getByText("Co może czytać · 2 z 5")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, false, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, 2, false, false);
 
     // The action refreshes the layout; nothing is pinned, the server picks
     rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
@@ -69,7 +69,7 @@ describe("first run", () => {
     for (const s of readSwitches()) expect(s).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, false, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 2, false, false);
   });
 
   it("changes are off until asked for, and end with the last module that can be changed", async () => {
@@ -89,7 +89,7 @@ describe("first run", () => {
     expect(changes).not.toBeChecked();
     await user.click(changes);
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, true, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, 2, true, false);
   });
 
   it("the web is off until asked for, also without any module, and is saved with the consent", async () => {
@@ -98,19 +98,39 @@ describe("first run", () => {
     render(<ChatScreen data={first}>{null}</ChatScreen>);
     const web = screen.getByRole("switch", { name: "Szukaj w internecie" });
     expect(web).not.toBeChecked();
-    expect(web).toHaveAccessibleDescription("Do wyszukiwarki trafia tylko ogólne pytanie, bez Twoich danych. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.");
+    expect(web).toHaveAccessibleDescription("Do wyszukiwarki trafia krótkie pytanie ułożone tylko z Twojej wiadomości. Danych z aplikacji w nim nie ma. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.");
     await user.click(screen.getByRole("button", { name: "Zaznacz wszystkie" }));
     expect(web).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(web);
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, false, true);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 2, false, true);
+  });
+
+  it("the form of address is asked for too, neutral unless changed, and saved before the consent", async () => {
+    const user = userEvent.setup();
+    saveConsent.mockResolvedValue({ ok: true });
+    saveAddressForm.mockResolvedValue({ ok: true });
+    const { unmount } = render(<ChatScreen data={first}>{null}</ChatScreen>);
+    expect(screen.getByRole("combobox", { name: "Jak się do Ciebie zwracać" })).toHaveTextContent("Bez form męskich i żeńskich");
+    await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
+    expect(saveAddressForm).not.toHaveBeenCalled();
+    unmount();
+    // Chosen earlier in the settings
+    render(<ChatScreen data={data({ access: { ...access, consentVersion: 1, addressForm: "m" } })}>{null}</ChatScreen>);
+    const pick = screen.getByRole("combobox", { name: "Jak się do Ciebie zwracać" });
+    expect(pick).toHaveTextContent("On: zrobiłeś");
+    fireEvent.keyDown(pick, { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("option", { name: "Ona: zrobiłaś" }), { key: "Enter" });
+    await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
+    expect(saveAddressForm).toHaveBeenCalledExactlyOnceWith("f");
+    expect(saveAddressForm.mock.invocationCallOrder[0]).toBeLessThan(saveConsent.mock.invocationCallOrder[1]);
   });
 
   it("a consent to the text before is asked for again: it says what is new, and nothing is chosen in advance", () => {
     render(<ChatScreen data={data({ access: { ...access, consentVersion: 1, readModules: ["calendar", "habits"] } })}>{null}</ChatScreen>);
     expect(screen.getByRole("heading", { name: "Zgoda ma nową treść" })).toBeInTheDocument();
-    expect(screen.getByText(/szukanie w internecie, przepisy i produkty w Odżywianiu oraz cele.*Rozmowy i zmiany w planie zostają/)).toBeInTheDocument();
+    expect(screen.getByText(/szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele.*Rozmowy i zmiany w planie zostają/)).toBeInTheDocument();
     for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
     expect(screen.queryByRole("textbox", { name: "Wiadomość" })).toBeNull();
   });

@@ -266,6 +266,17 @@ describe("a question", () => {
     expect(shape().slice(4).map(([role, , text]) => (role === "user" ? text : role))).toEqual(["A", "B", "Trzecie", "assistant"]);
   });
 
+  it("keeps the ones that asked something on the web, also when the question is asked again", async () => {
+    const details = { citations: {}, counts: [], suggestions: [], unverified: [], steps: [{ text: "Szukam: „ile snu”", seconds: 0 }] };
+    tables.assistant_messages.push(message(5, "user", "A"), message(6, "assistant", "", { status: "stopped", details }));
+    await answered(ASK);
+    expect(shape().slice(4).map(([role, status]) => `${role} ${status}`)).toEqual(["user done", "assistant stopped", "user done", "assistant done"]);
+    const last = messages().at(-1)!;
+    Object.assign(last, { status: "error", text: "", details });
+    await answered({ kind: "again", conversationId: ASK.conversationId });
+    expect(shape().slice(6).map(([role, status]) => `${role} ${status}`)).toEqual(["user done", "assistant error", "assistant done"]);
+  });
+
   it("a deep analysis uses its own limit and says the period", async () => {
     tables.profiles[0].plan = "ultra";
     await answered({ ...ASK, deep: true });

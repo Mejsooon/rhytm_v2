@@ -102,7 +102,7 @@ export function ChatMessages({
                       )}
                     >
                       <p className="m-0 flex-1">{problem}</p>
-                      {consented && (
+                      {consented && i === messages.length - 1 && (
                         <Button type="button" variant="outline" size="sm" disabled={!canAsk} onClick={() => {
                             chat.retry();
                             focusField();

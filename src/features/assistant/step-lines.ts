@@ -14,6 +14,9 @@ const READS_PAGES = /^Czytam \d/;
 // the server does not say when the others end.
 const TOGETHER_MS = 150;
 
+// As searchLine of the server
+export const isSearch = (text: string) => text.startsWith("Szukam: ");
+
 export function addStep(steps: LiveStep[], { id, text }: Omit<StepEvent, "t">, at = performance.now()): LiveStep[] {
   if (steps.some((step) => step.id === id)) return steps.map((step) => (step.id === id ? { ...step, now: text } : step));
   const last = steps.at(-1);

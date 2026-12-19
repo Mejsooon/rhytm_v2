@@ -4,6 +4,7 @@ import { generateText, hasToolCall, Output, streamText, tool, type LanguageModel
 import { z } from "zod";
 
 import { BUDGET, canAffordAnswer, roomForTools, stepUsd, tokensOf } from "./agent/budget";
+import { MAX_QUERIES } from "./agent/queries";
 import type { AgentTools } from "./agent/tools";
 import { operationsSchema } from "./changes/operations";
 import { MAX_OUTPUT_TOKENS } from "./instructions";
@@ -20,10 +21,11 @@ export const MAX_STEPS = 8;
 // Not toolChoice "none": the gateway gets it together with the tools, and what it makes of them for a provider that has
 // no such choice cannot be seen from here. So the tools stay, and from this moment they only say this.
 const LIMIT = "To był limit czytania i liczenia. Odpowiedz teraz z tego, co już jest.";
-const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, search_web, calculate ani check_meal_plan.)` };
+const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, calculate ani check_meal_plan.)` };
 // Of the descriptions and schemas of the tools
 const TOOL_TOKENS = 2500;
-const CHOOSE_TIMEOUT_MS = 3000;
+// With the queries it writes about a hundred tokens more
+const CHOOSE_TIMEOUT_MS = 4000;
 // When no provider meets all three conditions, the request fails instead of going elsewhere
 const GATEWAY = { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } as const;
 
@@ -204,18 +206,26 @@ ZASADY
 STRONG I WEB
 - strong = true tylko wtedy, gdy trzeba coś ułożyć albo doradzić na dłużej: jadłospis, dieta, co zjeść, plan treningowy, plan na kilka dni lub tygodni, przygotowanie do egzaminu albo zawodów, porównanie co najmniej trzech źródeł naraz. Także wtedy, gdy web = true. Ciąg dalszy takiej rozmowy („bez ryb”, „nie mam alergii”) też jest strong.
 - strong = false przy zwykłym pytaniu o to, co jest albo było w danych, o jeden dzień, jedną liczbę albo jedną rzecz, przy prośbie o zmianę w planie (przesuń, dodaj, usuń, odhacz), przy rozmowie i przy sprawach zdrowia. Przy wątpliwości false.
-- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości, albo gdy ktoś wprost prosi o sprawdzenie w sieci. Przy objawach, bólu i innych sprawach zdrowia zawsze false.`;
+- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości, albo gdy ktoś wprost prosi o sprawdzenie w sieci. Przy objawach, bólu i innych dolegliwościach zawsze false.
+
+ZAPYTANIA (queries)
+- Gdy web = false, pusta lista. Gdy web = true, ułóż od 1 do ${MAX_QUERIES} zapytań do wyszukiwarki, każde po 3–10 słów i każde o czym innym. Zwykle wystarczą 1–2.
+- Wyszukiwarka to obca firma. Pytaj tylko o sam temat, ogólnie. Nigdy nie wpisuj, nawet gdy stoi to w pytaniu: imion i nazwisk, nazw własnych projektów i firm tej osoby, adresów, e-maili i telefonów, jej wagi, wzrostu, wieku, chorób i wyników badań, kwot. „Ważę 80 kg i chcę schudnąć, ile białka?” to zapytanie „protein intake weight loss meta-analysis”.
+- Temat dalszego ciągu („a ile to trwa?”) weź z poprzednich pytań.
+- Wybierz język, w którym są lepsze źródła: badania zwykle po angielsku, polskie zasady, ceny i urzędy po polsku.
+- Gdy liczy się aktualność (zasady, wersje, ceny, terminy), dopisz rok z pola today.`;
 
 // Which way a question goes, with the sources it needs, also ones that may not be read: the caller keeps those only to say
-// so. Only the questions and names of sources leave, never any data. Throws on every failure, and then the caller has its own answer.
-export async function chooseRoute({ question, previousQuestion, previousSources, max, deep }: ChooseInput): Promise<RouteAnswer> {
+// so. Only the person's own questions, the date and names of sources leave, never any data and never an answer: that is
+// why the queries for the web are written here. Throws on every failure, and then the caller has its own answer.
+export async function chooseRoute({ question, previousQuestions, previousSources, today, max, deep }: ChooseInput): Promise<RouteAnswer> {
   if (isMock()) return mockRoute(question);
   const { output, totalUsage } = await generateText({
     model: MODELS.normal,
     instructions: CHOOSE(max, deep),
-    prompt: JSON.stringify({ previousQuestion, previousSources, lastQuestion: question }),
-    output: Output.object({ schema: z.object({ sources: z.array(z.enum(Object.keys(SOURCES) as [SourceKey, ...SourceKey[]])), strong: z.boolean(), web: z.boolean() }) }),
-    maxOutputTokens: 200,
+    prompt: JSON.stringify({ today, previousQuestions, previousSources, lastQuestion: question }),
+    output: Output.object({ schema: z.object({ sources: z.array(z.enum(Object.keys(SOURCES) as [SourceKey, ...SourceKey[]])), strong: z.boolean(), web: z.boolean(), queries: z.array(z.string()).max(10) }) }),
+    maxOutputTokens: 400,
     reasoning: "none",
     maxRetries: 0,
     timeout: CHOOSE_TIMEOUT_MS,

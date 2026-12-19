@@ -29,7 +29,7 @@ import type { ChatData } from "./load-chat";
 import type { AnswerDetails, AssistantUsage, Message } from "./load-conversations";
 import type { AnswerEvent } from "./write-answer";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 2, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 2, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral" };
 const usage: AssistantUsage = { question: 16, deep: 12, plan: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", deep: false, sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
@@ -81,13 +81,13 @@ describe("answers", () => {
     open([message("q", "user", "Ile spać?"), message("a", "assistant", "Od 7 godzin. [[E1]] Tak. [[E1]] Nie. [[E2]]", { details: details({ citations, unverified: ["5"] }) })]);
     const thread = screen.getByRole("region", { name: "Wiadomości" });
     const links = within(thread).getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["who.int", "who.int", "Sen dorosłych"]);
+    expect(links.map((a) => a.textContent)).toEqual(["who.int", "who.int", "Sen dorosłych"].map((name) => `${name} (otwiera się w nowej karcie)`));
     for (const a of links) {
       expect(a.getAttribute("href")).toBe(url);
       expect(a).toHaveAttribute("target", "_blank");
       expect(a.getAttribute("rel")!.split(" ").sort()).toEqual(["nofollow", "noopener", "noreferrer"]);
     }
-    expect(within(thread).getByRole("region", { name: "Źródła" })).toHaveTextContent("Sen dorosłych · who.int · 4.05.2026");
+    expect(within(thread).getByRole("region", { name: "Źródła" })).toHaveTextContent("Sen dorosłych (otwiera się w nowej karcie) · who.int · 4.05.2026");
     expect(thread).toHaveTextContent("Tej liczby nie ma w Twoich danych ani we wskazanym źródle: 5.");
     await user.click(screen.getAllByRole("button", { name: "Kopiuj" }).at(-1)!);
     expect(await navigator.clipboard.readText()).toBe(`Od 7 godzin. Tak. Nie.\n\nŹródła:\nSen dorosłych, ${url}`);
@@ -104,7 +104,7 @@ describe("answers", () => {
     open([message("q", "user", "Ile spać?"), message("a", "assistant", "Różnie.", { details: details({ pages: [{ url: "https://a.org/x", title: "Sen", date: null }] }) })]);
     const found = screen.getByRole("region", { name: "Znalezione strony" });
     expect(found).toHaveTextContent("Asystent nie wskazał, co pochodzi z której strony.");
-    expect(within(found).getByRole("link", { name: "Sen" })).toHaveAttribute("href", "https://a.org/x");
+    expect(within(found).getByRole("link", { name: /^Sen/ })).toHaveAttribute("href", "https://a.org/x");
   });
 
   it("tells and unfolds what was used", async () => {
@@ -229,6 +229,22 @@ describe("the steps of an answer", () => {
     await send(step("s2", STEPS[3].text), { t: "delta", text: "Późno" });
     expect(screen.queryByText(STEPS[3].text)).toBeNull();
     expect(screen.getAllByRole("status")[0]).toBeEmptyDOMElement();
+  });
+
+  it("what was asked on the web stays after a stop and after the next question, with one button to try again", async () => {
+    const send = await askInStream();
+    actions.stopAnswer.mockResolvedValue({ ok: true });
+    await send(started, step("s1", STEPS[1].text), step("s2", "Szukam: „ile snu”"));
+    await user.click(screen.getByRole("button", { name: "Zatrzymaj odpowiedź" }));
+    const row = () => screen.getByRole("button", { name: /^Sprawdzono 1 rzecz/ });
+    await user.click(row());
+    expect(screen.getByText("Szukam: „ile snu”")).toBeInTheDocument();
+    await send({ t: "error", code: "stopped", refunded: false });
+    expect(row()).toBeInTheDocument();
+    post.mockReturnValue(new Promise(() => {}));
+    await user.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+    expect(row()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Spróbuj ponownie" })).toBeNull();
   });
 });
 

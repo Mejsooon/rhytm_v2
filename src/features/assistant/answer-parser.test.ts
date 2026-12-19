@@ -157,3 +157,31 @@ describe("createAnswerParser", () => {
     expect(parse([`Tak.\n>> ${long}\n>> \n>> b\n>> c\n>> d\n>> e`])).toMatchObject({ text: "Tak.", suggestions: ["b", "c", "d"] });
   });
 });
+
+describe("pages of the web", () => {
+  const pages = [1, 2].map((n) => ({ id: `E${n}`, url: `https://www.a${n}.org/x`, title: `T${n}`, date: null }));
+  // Also letter by letter, as a stream can come
+  const read = (answer: string, found = pages) => {
+    const texts = [1, 1000].map((size) => {
+      const parser = createAnswerParser([], [], [], found);
+      for (let i = 0; i < answer.length; i += size) parser.push(answer.slice(i, i + size));
+      return parser.end().text;
+    });
+    expect(texts[0]).toBe(texts[1]);
+    return texts[0];
+  };
+
+  it("are cited in every way that models write them, and an unknown number vanishes", () => {
+    expect(read("Tak. [E1]")).toBe("Tak. [[E1]]");
+    expect(read("Tak. [1] Nie. [1, 2]")).toBe("Tak. [[E1]] Nie. [[E1]][[E2]]");
+    expect(read("Tak (E1). Nie (E1, E2) i już")).toBe("Tak [[E1]]. Nie [[E1]][[E2]] i już");
+    expect(read("Tak. [E1, s. 3] Nie. [E2; tabela 2]")).toBe("Tak. [[E1]] Nie. [[E2]]");
+    expect(read("Tak. [7] Nie. [E9]")).toBe("Tak. Nie.");
+  });
+
+  it("leave other brackets alone", () => {
+    expect(read("Sen (7–9 godzin) i (jeszcze) tak")).toBe("Sen (7–9 godzin) i (jeszcze) tak");
+    expect(read("Dodatek (E300) i [ważne] tak")).toContain("[ważne]");
+    expect(read("Dodatek (E300) tak", [])).toBe("Dodatek (E300) tak");
+  });
+});

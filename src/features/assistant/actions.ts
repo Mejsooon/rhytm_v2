@@ -16,6 +16,7 @@ import { changeableModules, CHANGES, MODULES, offeredModules, SOURCES, type Chan
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const DELETE_ERROR = "Nie udało się usunąć. Spróbuj ponownie.";
 const CONSENT_CHANGED = "Zgody zmieniły się w innym oknie. Sprawdź i wybierz jeszcze raz.";
+const CONSENT_OUTDATED = "Treść zgody właśnie się zmieniła. Odśwież stronę i wybierz jeszcze raz.";
 const NO_MESSAGE = "Nie znaleziono wiadomości.";
 const NO_CONVERSATION = "Nie znaleziono rozmowy.";
 
@@ -134,10 +135,12 @@ const sameList = (a: readonly string[] | null, b: readonly string[] | null) => (
 // An empty list is a consent to talk without any data. before: what the screen showed, null = no consent, and then it
 // also told where the data goes. The write happens only when that is still true, so a window opened earlier can neither
 // bring back a withdrawn consent nor switch a module on again. allowChanges: only with a new consent, the chosen modules
-// may also be changed; later saveChangeModules decides. allowWeb: the same for the search, and later saveWebSearch.
-export async function saveConsent(readModules: ReadModule[], before: ReadModule[] | null, allowChanges = false, allowWeb = false): Promise<ActionResult> {
+// may also be changed; later saveChangeModules decides. version: of the text on the screen, because nobody can agree to
+// another one than they saw. allowWeb: the same for the search, and later saveWebSearch.
+export async function saveConsent(readModules: ReadModule[], before: ReadModule[] | null, version: number, allowChanges = false, allowWeb = false): Promise<ActionResult> {
   const [parsed, parsedBefore, parsedAllowed] = [modulesSchema.safeParse(readModules), modulesSchema.nullable().safeParse(before), z.tuple([z.boolean(), z.boolean()]).safeParse([allowChanges, allowWeb])];
   if (!parsed.success || !parsedBefore.success || !parsedAllowed.success) return { ok: false, message: SAVE_ERROR };
+  if (version !== CONSENT_VERSION) return { ok: false, message: CONSENT_OUTDATED };
 
   return writeConsent((access) => {
     // Modules that are not on the account are on no screen

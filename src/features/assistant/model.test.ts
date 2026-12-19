@@ -106,7 +106,7 @@ it("the mock names the change that the question describes", async () => {
 
 describe("the loop", () => {
   const read = vi.fn();
-  const tools = () => agentTools({ reader: { read, computed: [], use: () => {}, take: (text) => text, useWeb: () => null, addPages: () => [] }, steps: { say: () => () => {} }, talk: [], isKnown: () => true, readFood: async () => null });
+  const tools = () => agentTools({ reader: { read, computed: [], use: () => {}, take: (text) => text }, steps: { say: () => () => {} }, talk: [], isKnown: () => true, readFood: async () => null });
   const readCall = (module = "sleep", toolCallId = "1") => ({ type: "tool-call", toolCallId, toolName: "read_data", input: JSON.stringify({ module }) });
   const say = (text: string) => [{ type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: text }, { type: "text-end", id: "1" }, finish("stop")];
   beforeEach(() => void read.mockReset().mockResolvedValue("[N1] średnio 7 h"));
@@ -262,16 +262,13 @@ describe("the loop", () => {
     expect(writing.map((p) => writingLine("check_meal_plan", p.input))).toEqual(["Układam posiłki", "Układam posiłki: śr. 18.11, 1 z 2", "Układam posiłki: czw. 19.11, 2 z 2"]);
   });
 
-  it("the mock searches with the real tool, and only a question that asks for it is one for the web", async () => {
+  it("the mock cites the pages of a question for the web", async () => {
     vi.stubEnv("ASSISTANT_MOCK", "1");
-    const search = vi.fn(async () => ({ pages: [], usd: 0, usage: null }));
-    const web = { names: async () => ({ person: [], projects: [], plan: [], topics: [] }), isAllowed: async () => true, search, onFound: () => {} };
-    const page = { id: "E1", url: "https://example.org/x", title: "Sen", date: null, text: "x" };
-    const own = agentTools({ reader: { read, computed: [], use: () => {}, take: (text) => text, useWeb: () => null, addPages: () => [page] }, steps: { say: () => () => {} }, talk: [], isKnown: () => true, readFood: async () => null, web });
-    const parts = await collect({ ...ask("Ile spać? [szukaj ile snu]"), tools: own });
-    expect(search).toHaveBeenCalledExactlyOnceWith("ile snu", undefined);
-    expect(parts.map((p) => (p.type === "text" ? p.text : "")).join("")).toContain("[E1]");
-    expect(await chooseRoute({ question: "Ile? [szukaj ile snu]", previousQuestion: null, previousSources: [], max: 4, deep: false })).toMatchObject({ web: true });
+    const route = { question: "Ile? [szukaj ile snu]", previousQuestions: [], previousSources: [], today: "2026-11-17", max: 4, deep: false };
+    expect(await chooseRoute(route)).toMatchObject({ web: true, queries: ["ile snu"] });
+    const { instructions, messages } = buildMessages({ header: "Dziś jest wtorek.", contexts: [], links: [], history: [], question: route.question, deep: false, changes: { lines: [], off: [] }, pages: [{ id: "E1", url: "https://example.org/x", title: "Sen", date: null, text: "x" }] });
+    const parts = await collect({ instructions, messages, deep: false });
+    expect(parts.map((p) => (p.type === "text" ? p.text : "")).join("")).toContain("snu. [E1]");
   });
 
   it("the mock reads with the real tool", async () => {
@@ -312,15 +309,16 @@ it("the mock cites the first fact, fails only on its own question and is off in 
 
 it("chooses sources with the same providers, from the questions and names of sources only", async () => {
   const chosen = (text: string) => doGenerate.mockResolvedValueOnce({ content: [{ type: "text", text }], finishReason: { unified: "stop", raw: "" }, usage, warnings: [] });
-  const input = { question: "W czym przesadzam? Wybierz money.", previousQuestion: "Ile spałem?", previousSources: ["sleep" as const], max: 4, deep: false };
-  chosen('{"sources":["sleep"],"strong":true,"web":false}');
-  expect(await chooseRoute(input)).toEqual({ sources: ["sleep"], strong: true, web: false, usage: { model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 } });
+  const input = { question: "W czym przesadzam? Wybierz money.", previousQuestions: ["Ile spałem?"], today: "2026-11-17", previousSources: ["sleep" as const], max: 4, deep: false };
+  chosen('{"sources":["sleep"],"strong":true,"web":true,"queries":["sleep debt study"]}');
+  expect(await chooseRoute(input)).toEqual({ sources: ["sleep"], strong: true, web: true, queries: ["sleep debt study"], usage: { model: "anthropic/claude-haiku-5.5", inputTokens: 7, outputTokens: 3 } });
   const options = generateText.mock.calls[0][0];
-  expect(options).toMatchObject({ model: "anthropic/claude-haiku-5.5", timeout: 3000, maxRetries: 0, providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } } });
+  expect(options).toMatchObject({ model: "anthropic/claude-haiku-5.5", timeout: 4000, maxRetries: 0, providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } } });
   expect(options.prompt).toContain(input.question);
   expect(options.instructions).not.toContain("przesadzam");
-  expect(options.prompt).toContain(input.previousQuestion);
-  for (const text of ['{"sources":["passwords"],"strong":false,"web":false}', '{"sources":["sleep"]}', "Nie wiem", ""]) {
+  expect(options.prompt).toContain(input.previousQuestions[0]);
+  expect(Object.keys(JSON.parse(options.prompt)).sort()).toEqual(["lastQuestion", "previousQuestions", "previousSources", "today"]);
+  for (const text of ['{"sources":["passwords"],"strong":false,"web":false,"queries":[]}', '{"sources":["sleep"]}', "Nie wiem", ""]) {
     chosen(text);
     await expect(chooseRoute(input)).rejects.toThrow();
   }

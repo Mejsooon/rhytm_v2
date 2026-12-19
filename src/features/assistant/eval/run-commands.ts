@@ -70,7 +70,7 @@ export function judge({ text: question, outcomes, ops = [], says, link, mayClaim
 
 export async function runCommand(command: Command): Promise<CommandResult> {
   const { text: question, allowed, changeModules, history = [], lastCard = [], variant = { plan: true } } = command;
-  const previous = history.length > 0 ? { question: history.findLast((m) => m.role === "user")?.text ?? null, sources: ["calendar" as const], hasCard: lastCard.length > 0 } : null;
+  const previous = history.length > 0 ? { questions: history.filter((m) => m.role === "user").map((m) => m.text), sources: ["calendar" as const], hasCard: lastCard.length > 0 } : null;
   const { route, own, operations, decision, text, usage, seconds, error } = await askAgent({ question, history, previous, allowed, changeModules, lastCard, variant });
   return {
     command,

@@ -12,7 +12,7 @@ import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, 
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
 import { titleOf } from "./store-question";
-import { addStep, endSteps, type LiveStep } from "./step-lines";
+import { addStep, endSteps, isSearch, type LiveStep } from "./step-lines";
 import type { AnswerEvent } from "./write-answer";
 
 // failure: known only to the tab that asked; after a reload an error has no details. steps: of the answer that is being
@@ -41,7 +41,7 @@ type State = {
 // outdated: this window shows another question than the one that is being answered
 // kind: the counter that the question takes from
 type Run = { key: string; messageId: string | null; deep: boolean; kind: "question" | "deep"; stopRequested: boolean; stopped: boolean; ended: boolean; outdated: boolean };
-// from: what a refusal gives back to the field. messages: everything above the new answer, so the last one is the question
+// from: what a refusal gives back to the field. messages: everything above the new answer. After the question only answers that failed or were stopped can stay, with what they asked on the web
 type Question = { from: "field" | "suggestion" | "again" | "retry"; deep: boolean; body: object; messages: ChatMessage[] };
 type Loaded = { conversation: Conversation; usage: AssistantUsage };
 // serverNow: the clock of this computer may be wrong
@@ -57,6 +57,13 @@ const CLOCK_MARGIN_MS = 3000;
 const ANNOUNCE_MS = 2500;
 const NO_DRAFT: Draft = { text: "", editing: null, deep: false };
 const NO_DETAILS: AnswerDetails = { citations: {}, counts: [], suggestions: [], unverified: [] };
+
+// What an answer without an end still shows: the queries that left, as the server stores them
+function askedOnWeb({ steps = [] }: ChatMessage): AnswerDetails | null {
+  const queries = steps.filter(({ text }) => isSearch(text)).map(({ text }) => ({ text, seconds: 0 }));
+  return queries.length > 0 ? { ...NO_DETAILS, steps: queries } : null;
+}
+const isKept = (m: ChatMessage) => m.role === "user" || m.status === "done" || Boolean(m.details?.steps);
 
 const OFFLINE = "Brak połączenia. Sprawdź internet i spróbuj ponownie.";
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -301,7 +308,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     if (run?.messageId === messageId) run.stopped = true;
     run = null;
     set({ running: null });
-    patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: null, steps: undefined }));
+    patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: askedOnWeb(m), steps: undefined }));
     const result = await stopAnswer(messageId).catch(() => null);
     if (result?.ok) return;
     // Finished a moment earlier, or not stopped at all
@@ -314,8 +321,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       const { [current.key]: conversation, ...others } = state.conversations;
       // Deleted while the question was on its way
       if (!conversation) return;
-      const messages = [...conversation.messages.slice(0, -2), { ...conversation.messages.at(-2)!, id: userMessageId }, { ...conversation.messages.at(-1)!, id: messageId, ...(event.deep === false && { deep: false }) }];
-      if ((question.from === "again" || question.from === "retry") && conversation.messages.at(-2)!.id !== userMessageId) current.outdated = true;
+      const asked = conversation.messages.findLastIndex((m) => m.role === "user");
+      const messages = conversation.messages.map((m, i, all) => (i === asked ? { ...m, id: userMessageId } : i === all.length - 1 ? { ...m, id: messageId, ...(event.deep === false && { deep: false }) } : m));
+      if ((question.from === "again" || question.from === "retry") && conversation.messages[asked].id !== userMessageId) current.outdated = true;
       const drafts = without(state.drafts, current.key);
       const isFirst = current.key === NEW;
       const onScreen = visible && viewKey() === current.key;
@@ -358,12 +366,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     } else if (event.t === "error") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
-      const { code, refunded, steps } = event;
+      const { code, refunded } = event;
       if (refunded) {
         const { kind } = current;
         set({ usage: { ...state.usage, [kind]: Math.max(0, state.usage[kind] - 1) } });
       }
-      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: steps ? { ...NO_DETAILS, steps } : null, steps: undefined, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
+      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: m.status === "stopped" ? m.details : askedOnWeb(m), steps: undefined, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
     } else if (!current.stopped) {
       patchMessage(key, messageId, (m) => {
         if (event.t === "step") return { ...m, steps: addStep(m.steps ?? [], event) };
@@ -378,7 +386,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
 
   async function ask(key: string, question: Question) {
     const { deep, from } = question;
-    const text = question.messages.at(-1)!.text;
+    const text = question.messages.findLast((m) => m.role === "user")!.text;
     const before = state.conversations[key];
     const draft = draftOf(key);
     const knownConversations = new Set(state.entries.map((e) => e.id));
@@ -508,7 +516,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     const messages = state.conversations[key]?.messages ?? [];
     const last = messages.findLastIndex((m) => m.role === "user");
     if (state.running || last < 0) return;
-    void ask(key, { from, deep, body: { kind: "again", conversationId: key, sources: sourcesOf(key), deep, lastMessageId: messages.at(-1)!.id }, messages: messages.slice(0, last + 1) });
+    void ask(key, { from, deep, body: { kind: "again", conversationId: key, sources: sourcesOf(key), deep, lastMessageId: messages.at(-1)!.id }, messages: messages.filter((m, i) => i <= last || (m.status !== "done" && isKept(m))) });
   }
 
   return {
@@ -639,7 +647,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         deep,
         body: { kind: "new", ...(key !== NEW && { conversationId: key }), text, sources: sourcesOf(key), deep },
         // The server deletes failed answers too
-        messages: [...messages.filter((m) => m.role === "user" || m.status === "done"), local("user", text, deep)],
+        messages: [...messages.filter(isKept), local("user", text, deep)],
       });
     },
     // Deep only with the toggle, which then turns itself off
