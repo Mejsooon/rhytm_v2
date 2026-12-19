@@ -332,7 +332,7 @@ export function buildDemo({ today, nowMin, userId }: { today: string; nowMin: nu
     if (!past(date, end)) {
       sessions.push(common);
       runs.push({ session_id: sessionId, kind, distance_km: km });
-    } else if (kind !== "race" && km !== 11 && km !== 15 && chance(0.06 + (tired(date) && kind !== "long" ? 0.2 : 0))) {
+    } else if (kind !== "race" && km !== 11 && km !== 15 && date < monday && chance(0.06 + (tired(date) && kind !== "long" ? 0.2 : 0))) {
       sessions.push({ ...common, skipped_at: instant(date, 20 * 60), skip_reason: tired(date) ? "tired" : "weather" });
       runs.push({ session_id: sessionId, kind, distance_km: km });
     } else {
@@ -411,7 +411,7 @@ export function buildDemo({ today, nowMin, userId }: { today: string; nowMin: nu
       log: [[18, "start projektu"], [8, "plan wystąpienia gotowy"]],
     },
     {
-      id: id(), title: "Pierwszy półmaraton", area: areas.Własne, status: "wip", start: first, due: day(14, 7), hours: 4,
+      id: id(), title: "Pierwszy półmaraton", area: areas.Własne, status: "wip", start: first, due: day(14, 7), hours: 1,
       description: "Cel: poniżej 2 godzin. Trzy biegi w tygodniu, długie wybieganie w niedzielę.",
       milestones: [["Baza", first, day(0, 7)], ["Wytrzymałość", day(1, 1), day(9, 7)], ["Start", day(10, 1), day(14, 7)]],
       tasks: [
@@ -748,7 +748,7 @@ export function buildDemo({ today, nowMin, userId }: { today: string; nowMin: nu
   const addTable = (pageTitle: string, key: PageTemplateKey, intro: string, names: string[], values: unknown[][], favorite = false) => {
     const [table] = buildTemplateBlocks(key, id);
     const pageId = addPage(pageTitle, TEMPLATES[key].icon, [text("paragraph", intro), { id: id(), type: "database", props: { ref: table.id, from: "" } }], favorite);
-    databases.push({ id: table.id, page_id: pageId, type: "table", position: 0, content: table.content });
+    databases.push({ id: table.id, page_id: pageId, type: "table", position: 0, content: { ...table.content, title: TEMPLATES[key].name } });
     table.fields.forEach((f, position) => fields.push({ id: f.id, block_id: table.id, name: f.name, type: f.type, config: f.config, position, is_title: f.is_title }));
     values.forEach((cells, position) => {
       const cellsById: Row = {};

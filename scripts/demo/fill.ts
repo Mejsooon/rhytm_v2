@@ -39,7 +39,7 @@ export async function fillAccount(db: Db, userId: string, clock: { today: string
   const field = (name: string) => subsFields.find((f) => f.name === name)! as { id: string; config: { options?: { id: string; label: string }[] } };
   await db.remove("page_rows", { block_id: subsBlock.id });
   await db.insert("page_rows", demo.subscriptions.map((s, position) => ({
-    id: s.id, block_id: subsBlock.id, user_id: userId, position,
+    id: s.id, block_id: subsBlock.id, user_id: userId, position, created_at: `${s.anchor}T08:00:00Z`,
     values: { [field("Nazwa").id]: s.name, [field("Kwota cykliczna").id]: { amount: s.amount, cycle: s.cycle }, [field("Data odnowienia").id]: s.anchor, [field("Kategoria").id]: field("Kategoria").config.options!.find((o) => o.label === s.kind)!.id, [field("Aktywna").id]: s.active },
   })));
 
