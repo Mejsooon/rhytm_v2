@@ -10,7 +10,7 @@ import { archivedSince, canCheck, scheduleOn, type ScheduleType } from "@/featur
 import { describeSchedule } from "@/features/habits/text";
 import { loadProjects } from "@/features/projects/load-projects";
 import type { ProjectsData } from "@/features/projects/model";
-import { estimateMinutes, formatKm, plPlural, sportStatus, type SportClock, type SportItem, type TemplateItemRow, type TemplateRow } from "@/features/sport/model";
+import { estimateMinutes, formatKm, sportStatus, type SportClock, type SportItem, type TemplateItemRow, type TemplateRow } from "@/features/sport/model";
 import type { SportTarget } from "@/features/sport/session-actions";
 import { buildTodayBlocks } from "@/features/today/status-model";
 import { loadTripProfile } from "@/features/travel/load-travel";
@@ -269,7 +269,7 @@ export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList
   return {
     targets: all.map((x) => x.target),
     past: pastToday(d, clock),
-    lines: [...all.map((x) => x.line), ...(missing > 0 ? [`Lista jest skrócona, brakuje na niej: ${plPlural(missing, "pozycja", "pozycje", "pozycji")}.`] : [])],
+    lines: [...all.map((x) => x.line), ...(missing > 0 ? [`Ta lista służy tylko do zmian i nie jest pełna (brakuje: ${missing}). Na pytania odpowiadaj z faktów.`] : [])],
   };
 }
 

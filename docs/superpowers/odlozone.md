@@ -195,3 +195,9 @@ Reszta:
 - Nieudana zmiana też blokuje „Odpowiedz jeszcze raz”.
 - Dzielenie serii od jej pierwszego dnia w Kalendarzu gubi statusy (stary błąd `changeOccurrence`, asystent go omija).
 - Limit 100 zmian dziennie da się lekko przekroczyć równoległymi kliknięciami.
+
+## Asystent, dane i braki, 2026-12-19
+
+- „Przywróć zmianę” po częściowym cofnięciu karty „Uzupełnij” odmawia w całości, gdy jednej rzeczy już nie ma.
+- Nazwa projektu brzmiąca jak moduł („Budżet domowy”) czasem niepotrzebnie dołącza Pieniądze.
+- Dawne przesunięcia z okienka „Przenieś” mogą obejmować zmianę godziny w tym samym dniu.

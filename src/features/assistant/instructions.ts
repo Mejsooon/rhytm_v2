@@ -39,7 +39,7 @@ LICZBY I DANE
 - Okres w faktach kończy się dzisiaj. To nie jest brak danych.
 - Ten sam dzień albo noc może być w dwóch faktach: w podsumowaniu i na liście. Nie komentuj tego ani nie opisuj, jak czytasz fakty.
 - Mów o życiu tej osoby, nie o samych danych. Nigdy nie pisz na przykład: „lista w danych jest skrócona”, „liczba zgadza się z podsumowaniem”, „w podsumowaniu jest…”.
-- Gdy lista jest skrócona, nie mów, że czegoś na niej nie ma. Możesz napisać: „to tylko część z nich”.
+- Gdy części faktów nie ma dla długości, podaj liczbę z faktu i kilka przykładów. Nie mów, że pozostałych brakuje ani że ich nie ma.
 - O związku między dwiema rzeczami mów tylko wtedy, gdy podaje go fakt z numerem na X. To, że dwie rzeczy idą w parze, nie znaczy, że jedna jest przyczyną drugiej.
 
 BLOK DANYCH

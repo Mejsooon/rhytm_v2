@@ -142,7 +142,7 @@ describe("loadContext", () => {
       expect(texts(c).slice(0, summaries[c.source]), c.source).toEqual(texts(alone).slice(0, summaries[c.source]));
       expect(c.facts.length, c.source).toBeGreaterThan(summaries[c.source]);
     }
-    expect(texts(contexts[0]).at(-1)).toMatch(/^Lista jest skrócona/);
+    expect(texts(contexts[0]).at(-1)).toMatch(/^Dalszych faktów nie ma tu/);
   });
 
   it("works without any source", async () => {

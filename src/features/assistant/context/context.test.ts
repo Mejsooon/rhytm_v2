@@ -38,7 +38,7 @@ describe("sourceContext", () => {
     const make = (n: number, length: number, deep: boolean) => texts(sourceContext("food", { today: TODAY, deep }, "", Array.from({ length: n }, (_, i) => String(i).padEnd(length, "x"))));
     expect(make(24, 10, false)).toHaveLength(24);
     expect(make(30, 10, false)).toHaveLength(24);
-    expect(make(30, 10, false).at(-1)).toBe("Lista jest skrócona, pominięte dalsze pozycje: 7.");
+    expect(make(30, 10, false).at(-1)).toBe("Dalszych faktów nie ma tu dla długości: 7. Liczby podane wyżej są pełne.");
     expect(make(50, 10, true)).toHaveLength(40);
     for (const [deep, limit] of [[false, 4500], [true, 7000]] as const) {
       const list = make(20, 500, deep);

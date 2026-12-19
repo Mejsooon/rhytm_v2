@@ -12,7 +12,7 @@ export type Budget = { deep: boolean; maxChars?: number };
 
 const LETTERS: Record<SourceKey, string> = { calendar: "K", projects: "P", sport: "S", sleep: "N", habits: "H", money: "M", learn: "L", travel: "T", food: "F" };
 const LIMITS = { normal: { facts: 24, chars: 4500 }, deep: { facts: 40, chars: 7000 } };
-const skippedText = (n: number) => `Lista jest skrócona, pominięte dalsze pozycje: ${n}.`;
+const skippedText = (n: number) => `Dalszych faktów nie ma tu dla długości: ${n}. Liczby podane wyżej są pełne.`;
 
 export const numbered = (letter: string, texts: string[]): Fact[] => texts.map((text, i) => ({ id: `${letter}${i + 1}`, text }));
 
