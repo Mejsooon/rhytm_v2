@@ -139,6 +139,7 @@ export type Database = {
           id: string;
           read_modules: string[];
           user_id: string;
+          web_search: boolean;
         };
         Insert: {
           change_modules?: string[];
@@ -148,6 +149,7 @@ export type Database = {
           id?: string;
           read_modules: string[];
           user_id: string;
+          web_search?: boolean;
         };
         Update: {
           change_modules?: string[];
@@ -157,6 +159,7 @@ export type Database = {
           id?: string;
           read_modules?: string[];
           user_id?: string;
+          web_search?: boolean;
         };
         Relationships: [];
       };
@@ -297,6 +300,7 @@ export type Database = {
           consented_at: string | null;
           read_modules: string[];
           user_id: string;
+          web_search: boolean;
         };
         Insert: {
           change_modules?: string[];
@@ -304,6 +308,7 @@ export type Database = {
           consented_at?: string | null;
           read_modules?: string[];
           user_id?: string;
+          web_search?: boolean;
         };
         Update: {
           change_modules?: string[];
@@ -311,6 +316,7 @@ export type Database = {
           consented_at?: string | null;
           read_modules?: string[];
           user_id?: string;
+          web_search?: boolean;
         };
         Relationships: [];
       };
@@ -2029,6 +2035,7 @@ export type Database = {
       };
       profiles: {
         Row: {
+          address_form: string;
           assistant_enabled: boolean;
           avatar_path: string | null;
           block_status_since: string;
@@ -2080,6 +2087,7 @@ export type Database = {
           weight_kg: number | null;
         };
         Insert: {
+          address_form?: string;
           assistant_enabled?: boolean;
           avatar_path?: string | null;
           block_status_since?: string;
@@ -2131,6 +2139,7 @@ export type Database = {
           weight_kg?: number | null;
         };
         Update: {
+          address_form?: string;
           assistant_enabled?: boolean;
           avatar_path?: string | null;
           block_status_since?: string;
@@ -3736,6 +3745,10 @@ export type Database = {
       sync_trip_skips: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
+      };
+      upgrade_assistant_request: {
+        Args: { p_id: string; p_user: string };
+        Returns: Json;
       };
       verify_my_password: {
         Args: { p_password: string };

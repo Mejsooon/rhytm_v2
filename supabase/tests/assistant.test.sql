@@ -41,7 +41,7 @@ select is(
   (select string_agg(public.assistant_limit(p.name, k.name)::text, ' ' order by k.nr, p.nr)
     from unnest(array['question', 'deep', 'plan']) with ordinality as k (name, nr)
     cross join unnest(array['free', 'pro', 'ultra']) with ordinality as p (name, nr)),
-  '30 300 1000 0 0 100 1 8 30', 'the nine limits'
+  '30 300 1000 0 30 100 1 8 30', 'the nine limits'
 );
 select is(public.assistant_limit('free', 'other'), 0, 'an unknown kind has no requests');
 
