@@ -98,12 +98,16 @@ const errorInfo = (error: unknown) => {
 const CARD_ERROR = "Nie udało się przygotować tej zmiany. Nic się nie zmieniło. Spróbuj ponownie.";
 const SETTINGS = { href: ASSISTANT_SETTINGS_HREF, label: "Otwórz Ustawienia" };
 
-// The sentence that was right before the change is wrong when nothing came of it. A failed save is only logged: the
-// card, or its absence, still tells the truth.
+// The sentence that was right before the change is wrong when nothing came of it. When every try fails, the card, or
+// its absence, still tells the truth.
 async function correctAnswer({ supabase, userId }: Input, message: Message, text: string, details: AnswerDetails): Promise<Message> {
-  const { data, error } = await supabase.from("assistant_messages").update({ text, details }).eq("id", message.id).eq("user_id", userId).select(MESSAGE_COLUMNS).maybeSingle();
-  if (error) console.error("Assistant: answer not corrected", error.code);
-  return data ? toMessage(data) : { ...message, text, details };
+  for (let attempt = 1; ; attempt++) {
+    const { data, error } = await supabase.from("assistant_messages").update({ text, details }).eq("id", message.id).eq("user_id", userId).select(MESSAGE_COLUMNS).maybeSingle();
+    if (data) return toMessage(data);
+    if (error) console.error("Assistant: answer not corrected", { attempt, code: error.code });
+    if (!error || attempt === 3) return { ...message, text, details };
+    await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+  }
 }
 
 // Writes the pending answer and finishes the reservation on every path. It does not know whether the browser still

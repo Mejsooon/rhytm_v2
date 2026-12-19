@@ -93,7 +93,7 @@ it("a plain request: the answer with its card is stored first, then the plan cha
   const { stored, done, shown } = await ask("Przesuń fryzjera na 18", ["Gotowe, przesuwam.", { operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
   expect(shown).toBe("");
   expect(hairdresser()).toEqual([`Fryzjer ${FRI} 18:00 45`]);
-  expect(stored).toMatchObject({ status: "done", text: "„Fryzjer”: zamiast pt. 20.11 15:30 ustawiam pt. 20.11 18:00.", details: { change: { card: { type: "change", openTitle: "Przesunąć blok?" } }, suggestions: [], unverified: [] } });
+  expect(stored).toMatchObject({ status: "done", text: "W piątek od 18:00 do 18:45 masz wolne, potem „Nauka” o 19:00.", details: { change: { card: { type: "change", openTitle: "Przesunąć blok?" } }, suggestions: [], unverified: [] } });
   expect(done).toMatchObject({ t: "done", message: { text: stored!.text }, change: { state: "applied", canUndo: true } });
   expect((stored!.details as { change: { id: string } }).change.id).toBe(done.change!.id);
   expect(order.slice(0, 2)).toEqual(["assistant_messages done", "assistant_changes"]);
@@ -138,6 +138,17 @@ it("a change that fails is not told as made, and still counts as a question", as
   expect([stored!.details, done.change]).toEqual([expect.not.objectContaining({ change: expect.anything() }), undefined]);
   expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
   expect(mocks.refundRequest).not.toHaveBeenCalled();
+});
+
+it("the sentence of a failed change is corrected also when the first tries fail", async () => {
+  const id = await idOf("Fryzjer");
+  let failures = 2;
+  before = ({ table, op, values }) => {
+    if (table === "assistant_changes" && op === "insert") return "57014";
+    return table === "assistant_messages" && op === "update" && !("status" in (values as object)) && failures-- > 0 ? "57014" : undefined;
+  };
+  const { stored } = await ask("Przesuń fryzjera na 18", [{ operations: [{ kind: "move_block", targets: [id], start: "18:00" }] }]);
+  expect(stored!.text).toContain("Nic się nie zmieniło.");
 });
 
 it("a proposal keeps the reason, streams it, and waits", async () => {
