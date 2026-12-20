@@ -6,6 +6,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { SportClock } from "@/features/sport/model";
 import type { Database, Json } from "@/types/database";
 import type { Db } from "../changes/change-store";
+import { refOf } from "../ref";
 import { Refusal, type Link } from "../changes/planned-change";
 import type { ChangeModule } from "../sources";
 
@@ -61,8 +62,7 @@ export type AppOp = { kind: "app"; name: string; module: ChangeModule; action: s
 
 // References ----------------------------------------------------------------------------------------------------------
 
-// "#1a2b3c4d": the start of the id, short enough to repeat without a mistake
-export const refOf = (id: string) => `#${id.slice(0, 8)}`;
+export { refOf };
 export const refSchema = z.string().regex(/^#?[0-9a-f]{8}$/, "Numer ma postać #1a2b3c4d i jest w wyniku read.");
 export const hasRef = (id: string | null | undefined, ref: string) => Boolean(id?.startsWith(ref.replace("#", "")));
 

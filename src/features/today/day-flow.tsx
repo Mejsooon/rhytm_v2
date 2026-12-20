@@ -25,7 +25,7 @@ import type { HabitBlockItem } from "@/features/habits/block-items";
 import { formatQty, HabitQtyPopover } from "@/features/habits/habit-qty-popover";
 import type { HabitQty } from "@/features/habits/load-habits";
 import type { TaskRow } from "@/features/tasks/model";
-import { refOf } from "@/features/assistant/app-actions/core";
+import { refOf } from "@/features/assistant/ref";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { TRIP_CATEGORY, type FlowRow, type flowBar } from "./flow-model";

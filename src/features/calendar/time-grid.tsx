@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Activity, Check, CreditCard, Flag, Table2, X } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { refOf } from "@/features/assistant/app-actions/core";
+import { refOf } from "@/features/assistant/ref";
 import { useAsk } from "@/features/assistant/ask/ask-provider";
 import { formatMoney } from "@/features/pages/fields";
 import {

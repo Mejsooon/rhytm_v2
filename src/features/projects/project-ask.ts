@@ -1,4 +1,4 @@
-import { refOf } from "@/features/assistant/app-actions/core";
+import { refOf } from "@/features/assistant/ref";
 
 // What the "Zapytaj" mode says about a project in the list or on the board
 export const projectAsk = (p: { id: string; title: string }, due: string | null, done: number, total: number) => ({
