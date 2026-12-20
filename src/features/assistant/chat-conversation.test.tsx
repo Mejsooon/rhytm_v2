@@ -30,7 +30,7 @@ import type { AnswerDetails, AssistantUsage, Message } from "./load-conversation
 import type { AnswerEvent } from "./write-answer";
 
 const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 4, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral" };
-const usage: AssistantUsage = { question: 16, deep: 12, plan: 0, resetsOn: "2026-12-01" };
+const usage: AssistantUsage = { question: 16, deep: 12, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", deep: false, sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
 });

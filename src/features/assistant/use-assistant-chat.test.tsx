@@ -24,7 +24,7 @@ import { answerProblem, useAssistantChat, type AssistantChat } from "./use-assis
 import type { SourceKey } from "./sources";
 import type { AnswerEvent } from "./write-answer";
 
-const USAGE = { question: 4, deep: 0, plan: 0, resetsOn: "2027-01-01" };
+const USAGE = { question: 4, deep: 0, plan: 0, spent: 0, resetsOn: "2027-01-01" };
 const details = { citations: {}, counts: [], suggestions: [], unverified: [] };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", deep: false, sources: [], details: role === "user" ? null : details, rating: null, createdAt: "2026-12-19T10:00:00Z", ...rest,
@@ -368,6 +368,7 @@ describe("switching conversations", () => {
 describe("a refused question", () => {
   it.each([
     [409, { code: "busy" }, "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę."],
+    [429, { code: "cost", spent: 3.02 }, "Limit zużycia asystenta na ten miesiąc jest wykorzystany."],
     [429, { code: "limit", used: 30, max: 30 }, "Limit pytań na ten miesiąc jest wykorzystany."],
     [403, { code: "consent" }, "Najpierw wybierz, co asystent może czytać."],
     [403, { code: "deep" }, "Mocniejszy model jest w planach Pro i Ultra."],
@@ -1018,7 +1019,9 @@ describe("a failed answer", () => {
     post.mockResolvedValue(stream.response);
     const hook = await chatOn("/rozmowy");
     await write(hook, "Pytanie");
-    await stream.send(started("c1"), { t: "delta", text: "Poł" }, { t: "error", code, refunded });
+    await stream.send(started("c1"), { t: "delta", text: "Poł" }, { t: "error", code, refunded, usd: 0.1 });
+    // Paid for, also when the question is given back
+    expect(hook.result.current.usage.spent).toBeCloseTo(0.1);
     const last = hook.result.current.conversation!.messages[1];
     expect(last).toMatchObject({ status: "error", text: "" });
     expect(answerProblem(last)).toBe(text);

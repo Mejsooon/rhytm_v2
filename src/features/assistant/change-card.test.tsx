@@ -25,7 +25,7 @@ const change = (o: Partial<ChangeView> = {}): ChangeView => ({ id: "c1", kind: "
 const proposal = (o: Partial<ChangeView> = {}) => change({ kind: "proposal", state: "open", text: "Nic się jeszcze nie zmieniło.", appliedAt: null, canUndo: false, ...o });
 const choice = (o: Partial<ChangeView> = {}) => proposal({ kind: "choice", card: CHOICE, ...o });
 
-const usage = { question: 1, deep: 0, plan: 0, resetsOn: "2026-12-01" };
+const usage = { question: 1, deep: 0, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const get = vi.fn<() => Promise<Response>>();
 const post = vi.fn<(body: object) => Promise<Response>>();
 const details = (o: Partial<AnswerDetails> = {}): AnswerDetails => ({ citations: {}, counts: [], suggestions: [], unverified: [], ...o });

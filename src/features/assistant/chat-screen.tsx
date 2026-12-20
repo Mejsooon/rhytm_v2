@@ -13,7 +13,7 @@ import { ChatComposer } from "./chat-composer";
 import { ChatMessages } from "./chat-messages";
 import { ConversationList } from "./conversation-list";
 import { FirstRun } from "./first-run";
-import { ASSISTANT_LIMITS } from "./limits";
+import { limitReached } from "./limits";
 import type { ChatData } from "./load-chat";
 import type { Conversation } from "./load-conversations";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
@@ -81,7 +81,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
   // For example the browser's Back with the dialog open: it must not ask about one conversation and delete another
   if (deletingId !== null && deletingId !== openId) setDeletingId(null);
   // The question that is being answered may be the last one, so the notice waits for its end
-  const limited = chat.usage.question >= ASSISTANT_LIMITS[access.plan].question && !chat.running;
+  const limited = chat.running ? null : limitReached(access.plan, chat.usage);
   const title = conversation?.title ?? chat.entries.find((e) => e.id === openId)?.title ?? (openId ? "Rozmowa" : "Nowa rozmowa");
 
   // What is going on, for screen readers: once for every line, and nothing more when the text begins

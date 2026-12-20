@@ -125,6 +125,7 @@ async function ask(request: Request): Promise<Response> {
   if (!reservation.ok) {
     if (reservation.reason === "busy") return refuse(409, "busy");
     if (reservation.reason === "limit") return refuse(429, "limit", { used: reservation.used, max: reservation.max, ...(isOutOfStrong && { kind: "question" }) });
+    if (reservation.reason === "cost") return refuse(429, "cost", { spent: reservation.spent });
     return refuse(404, "missing");
   }
 

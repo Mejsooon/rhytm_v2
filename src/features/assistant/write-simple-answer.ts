@@ -26,7 +26,7 @@ import type { AnswerDetails, Message } from "./load-conversations";
 import type { ModelUsage } from "./model";
 import { weightText } from "./person";
 import { finishRequest, refundRequest } from "./requests";
-import { anthropicSearch, askSimple, MAX_OUTPUT_TOKENS, SIMPLE_MODEL } from "./simple/agent";
+import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMockAction, mockActionModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
@@ -50,9 +50,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   let code: "provider" | "source" | "credit" = "source";
   let failure: string | null = null;
   let message: Message | null = null;
-  let usage: ModelUsage | null = null;
-  let usd = 0;
-  let hasOutput = false;
+  // With the cost; null = nothing was paid for
+  let usage: (ModelUsage & { usd: number }) | null = null;
   let made: MadeChange | null = null;
   let cardId: string | null = null;
   let details: AnswerDetails | null = null;
@@ -176,7 +175,6 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     let reason = "none";
     steps.think([FIRST_STEP, WRITE_STEP]);
     for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMockAction(question.text) && { model: mockActionModel(question.text) }) })) {
-      hasOutput = true;
       if (part.type === "text") show(parser.push(part.text));
       else if (part.type === "step") {
         // Written before a tool, so it is not the answer
@@ -205,11 +203,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         else if (part.name === "plan_meals") steps.say(planLine(call?.days?.length ?? 0));
       } else if (part.type === "source") {
         if (pages.size < MAX_PAGES && isWebUrl(part.url)) pages.set(part.url, { url: part.url, title: part.title });
-      } else if (part.type === "usage") usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
-      else if (part.type === "finish") {
-        reason = part.reason;
-        usd = part.usd;
-      }
+      } else if (part.type === "usage") usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens, usd: part.usd };
+      else if (part.type === "finish") reason = part.reason;
     }
     steps.pause();
 
@@ -268,11 +263,11 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
   if (message) await touch(supabase, userId, conversation.id);
-  // A step that broke off says nothing about its tokens, so it counts as a full one
-  const spent = (usage as ModelUsage | null) ?? (hasOutput ? { model: SIMPLE_MODEL, inputTokens: null, outputTokens: MAX_OUTPUT_TOKENS } : null);
+  const spent = usage as (ModelUsage & { usd: number }) | null;
   let refunded = false;
   if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, deep ? "deep" : "question", spent));
   else await finishRequest(requestId, userId, "done", spent);
-  console.info("Assistant answer", { agent: "simple", result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, usd, searches, ms: Date.now() - startedAt });
-  send(message ? { t: "done", message, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded });
+  console.info("Assistant answer", { agent: "simple", result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, searches, ms: Date.now() - startedAt });
+  const usd = spent?.usd ?? 0;
+  send(message ? { t: "done", message, usd, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type * as Agent from "./simple/agent";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
@@ -161,8 +161,36 @@ it("a meal plan waits on its card, and the next question knows what was in it", 
 it("says when the credits have run out, and gives the question back", async () => {
   mocks.doStream.mockRejectedValue(new Error("Your credit balance is too low to access the Anthropic API."));
   const { last, stored } = await ask("Co mam jutro?", []);
-  expect(last).toEqual({ t: "error", code: "credit", refunded: true });
+  expect(last).toEqual({ t: "error", code: "credit", refunded: true, usd: 0 });
   expect(stored.status).toBe("error");
+});
+
+it("stores what an answer cost, also when it failed or was stopped", async () => {
+  // 100 tokens in and 10 out in every step of these tests
+  const step = (100 * 2 + 10 * 10) / 1e6;
+  const cost = (mock: typeof mocks.finishRequest) => mock.mock.lastCall!.at(-1).usd;
+  const done = await ask("Co mam?", [READ, { text: "Nic." }]);
+  expect(cost(mocks.finishRequest)).toBeCloseTo(2 * step, 8);
+  expect((done.last as { usd: number }).usd).toBeCloseTo(2 * step, 8);
+
+  await ask("Sprawdź w sieci", [{ search: "sen", calls: [["read", { module: "sport" }]] }, { text: "Osiem godzin." }]);
+  expect(cost(mocks.finishRequest)).toBeCloseTo(2 * step + 0.01, 8);
+
+  const fail = () => { throw new Error("down"); };
+  const failed = await ask("Co mam?", [READ, { before: fail }]);
+  expect(failed.last).toMatchObject({ t: "error", refunded: true });
+  expect(cost(mocks.refundRequest as never)).toBeCloseTo(step, 8);
+
+  const stop = () => void (db.tables.assistant_messages.at(-1)!.status = "stopped");
+  await ask("Co mam?", [{ ...READ, before: stop }]);
+  expect(cost(mocks.finishRequest)).toBeCloseTo(step, 8);
+});
+
+it("a step that breaks off counts as a full one, because nobody tells its tokens", async () => {
+  mocks.doStream.mockImplementationOnce(async () => ({ stream: simulateReadableStream({ chunks: [{ type: "stream-start", warnings: [] }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Masz" }, { type: "error", error: new Error("broken") }] as never[] }) }));
+  const { last } = await ask("Co mam?", []);
+  expect(last).toMatchObject({ t: "error", usd: 0.1 });
+  expect(mocks.refundRequest).toHaveBeenLastCalledWith("r", USER, "question", expect.objectContaining({ outputTokens: 10_000, usd: 0.1 }));
 });
 
 it("without the key of Anthropic the assistant from before answers", async () => {

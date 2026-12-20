@@ -28,9 +28,10 @@ export type AnswerEvent =
   // The whole text so far is this one: what came before a tool is not a part of the answer
   | { t: "replace"; text: string }
   // change: the card under the answer as it is now
-  | { t: "done"; message: Message; change?: ChangeView }
+  // usd: what it cost, for the monthly limit
+  | { t: "done"; message: Message; change?: ChangeView; usd?: number }
   // refunded: false = the question counts towards the limit
-  | { t: "error"; code: "provider" | "source" | "credit" | "stopped"; refunded: boolean };
+  | { t: "error"; code: "provider" | "source" | "credit" | "stopped"; refunded: boolean; usd?: number };
 
 export type Input = StoredQuestion & {
   supabase: Db;

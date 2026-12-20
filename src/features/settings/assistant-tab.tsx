@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { CONSENT_VERSION } from "@/features/assistant/access";
 import { deleteAllConversations, saveAddressForm, saveChangeModules, saveConsent, saveWebSearch, withdrawConsent } from "@/features/assistant/actions";
 import type { AddressForm } from "@/features/assistant/instructions";
-import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
+import { ASSISTANT_LIMITS, COST_LIMITS, usdText } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
@@ -103,11 +103,11 @@ function Providers() {
   );
 }
 
-function Used({ used, max, what }: { used: number; max: number; what: string }) {
+function Used({ used, text = String(used), max, what }: { used: number; text?: string; max: number; what: string }) {
   return (
     <div className="flex flex-col gap-2.5 px-6 pb-4">
       <p className="m-0">
-        <b className="font-mono text-[30px] leading-[34px] font-semibold tracking-[-.03em] tabular-nums">{used}</b>
+        <b className="font-mono text-[30px] leading-[34px] font-semibold tracking-[-.03em] tabular-nums">{text}</b>
         <small className="ml-1.5 text-[13px] text-muted-foreground">{`/ ${max} ${what} w tym miesiącu`}</small>
       </p>
       <span aria-hidden="true" className="block h-1.5 rounded-[2px] bg-brand/15">
@@ -131,6 +131,7 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
       <div className={cn(LINE, "pt-4")}>
         <Used used={usage.question} max={limits.question} what="pytań" />
         {limits.deep > 0 && <Used used={usage.deep} max={limits.deep} what="mocniejszych odpowiedzi" />}
+        <Used used={usage.spent} text={usdText(usage.spent)} max={COST_LIMITS[plan]} what="USD zużycia" />
       </div>
       <table className="w-full border-collapse">
         <thead>
@@ -159,6 +160,10 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
         <b>Pytanie</b> to zwykła odpowiedź, np. „Zdążę z dronami do piątku?”. <b>Mocniejsza odpowiedź</b> (Pro i Ultra) jest dokładniejsza i liczy się osobno. Asystent sam
         po nią sięga przy jedzeniu, planach i porównywaniu wielu danych naraz, np. „Ułóż mi posiłki na tydzień”. W Rozmowach włączysz ją też ręcznie, przyciskiem
         „Mocniejszy model”. Gdy się skończą, odpowiada zwykły model.
+      </p>
+      <p className={cn(LINE, "m-0 px-6 py-3.5 text-[13px] leading-5 text-[#52525b] [&>b]:font-medium [&>b]:text-foreground")}>
+        <b>Zużycie</b> to koszt pracy modelu, który pokrywa rhytm. Zwykła odpowiedź to około 3 centów, a jadłospis na tydzień około 9. Gdy skończą się pytania albo
+        zużycie, asystent wraca pierwszego dnia następnego miesiąca.
       </p>
       <Foot text="Rocznie płacisz za 10 miesięcy">
         <Button asChild variant="outline" className={BTN_S}>

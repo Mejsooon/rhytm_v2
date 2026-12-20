@@ -212,6 +212,8 @@ describe("refusals write nothing", () => {
     for (const body of [ASK, { kind: "edit", conversationId: TALK, messageId: id(1), text: "x" }, { kind: "again", conversationId: TALK }, { kind: "new", text: "x" }]) {
       reply({ ok: false, reason: "limit", used: 30, max: 30 });
       await refused(body, 429, { code: "limit", used: 30, max: 30 });
+      reply({ ok: false, reason: "cost", spent: 3.02 });
+      await refused(body, 429, { code: "cost", spent: 3.02 });
       reply({ ok: false, reason: "busy" });
       await refused(body, 409, { code: "busy" });
     }
@@ -755,7 +757,7 @@ describe("GET /api/rozmowy", () => {
   beforeEach(() => {
     for (const c of tables.assistant_conversations) c.assistant_messages = [{ role: "assistant", status: "done", text: "Masz 23 bloki. [[K1]]" }];
     const session = mocks.session.getMockImplementation()!;
-    mocks.session.mockImplementation(async () => ({ ...(await session()), rpc: async () => ({ data: { question: 3, deep: 0, plan: 0 }, error: null }) }));
+    mocks.session.mockImplementation(async () => ({ ...(await session()), rpc: async () => ({ data: { question: 3, deep: 0, plan: 0, spent: 0 }, error: null }) }));
   });
 
   it("gives the account's own conversations and the usage, never stored", async () => {
@@ -764,7 +766,7 @@ describe("GET /api/rozmowy", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
-      usage: { question: 3, deep: 0, plan: 0, resetsOn: expect.stringMatching(/-01$/) },
+      usage: { question: 3, deep: 0, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
     });
   });
 

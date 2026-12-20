@@ -73,6 +73,7 @@ const DEEP_LIMIT = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane.";
 const REFUSED: Record<string, string> = {
   busy: "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę.",
   limit: "Limit pytań na ten miesiąc jest wykorzystany.",
+  cost: "Limit zużycia asystenta na ten miesiąc jest wykorzystany.",
   consent: "Najpierw wybierz, co asystent może czytać.",
   deep: "Mocniejszy model jest w planach Pro i Ultra.",
   stale: "Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.",
@@ -349,6 +350,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     }
     const { key, messageId } = current;
     if (!messageId) return;
+    if ("usd" in event && event.usd) set({ usage: { ...state.usage, spent: state.usage.spent + event.usd } });
     if (event.t === "strong") {
       // The question left one counter for the other
       set({ usage: { ...state.usage, [current.kind]: Math.max(0, state.usage[current.kind] - 1), deep: event.used } });
@@ -471,8 +473,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       return findOut();
     }
     if (!response.ok) {
-      const { code, used, kind = current.kind } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number; kind?: "question" | "deep" };
+      const { code, used, spent, kind = current.kind } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number; spent?: number; kind?: "question" | "deep" };
       if (code === "limit" && used !== undefined) set({ usage: { ...state.usage, [kind]: used } });
+      if (code === "cost" && spent !== undefined) set({ usage: { ...state.usage, spent } });
       if (key !== NEW && (code === "stale" || code === "missing")) {
         takeBack(null);
         if (current.stopped) return;

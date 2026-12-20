@@ -20,7 +20,7 @@ const entry = (id: string, rest: Partial<ConversationSummary> = {}): Conversatio
 const data = (rest: Partial<ChatData> = {}): ChatData => ({
   access,
   conversations: [],
-  usage: { question: 0, deep: 0, plan: 0, resetsOn: "2027-01-01" },
+  usage: { question: 0, deep: 0, plan: 0, spent: 0, resetsOn: "2027-01-01" },
   clock: { timezone: "Europe/Warsaw", today: "2026-12-17", weekStart: "mon", clock: "24" },
   ...rest,
 });
@@ -201,6 +201,14 @@ describe("a consent refused in an open conversation", () => {
     expect(window.location.pathname).toBe("/rozmowy/a");
     expect(screen.getByRole("textbox", { name: "Wiadomość" })).toHaveValue("Moje pytanie");
   });
+});
+
+it("a used up cost of the month turns the field off, with questions still left, and says when it comes back", () => {
+  const { rerender } = render(<ChatScreen data={data({ usage: { ...data().usage, question: 4, spent: 2.99 } })}>{null}</ChatScreen>);
+  expect(screen.getByRole("textbox", { name: "Wiadomość" })).toBeEnabled();
+  rerender(<ChatScreen data={data({ conversations: [], usage: { ...data().usage, question: 4, spent: 3.01 } })}>{null}</ChatScreen>);
+  expect(screen.getByRole("textbox", { name: "Wiadomość" })).toBeDisabled();
+  expect(screen.getByText("Limit zużycia na ten miesiąc wykorzystany").parentElement).toHaveTextContent("Kolejne pytania od piątku 1.01.");
 });
 
 describe("the list", () => {

@@ -54,7 +54,8 @@ export type Message = {
 export type ConversationSummary = { id: string; title: string; sources: SourceKey[]; lastMessageAt: string; preview: string; isNew: boolean };
 // changes: the cards as they are now, the oldest first
 export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[]; changes: ChangeView[] };
-export type AssistantUsage = { question: number; deep: number; plan: number; resetsOn: IsoDate };
+// spent: USD
+export type AssistantUsage = { question: number; deep: number; plan: number; spent: number; resetsOn: IsoDate };
 
 export const MESSAGE_COLUMNS = "id, role, status, text, deep, sources, details, rating, created_at";
 type MessageRow = Pick<Database["public"]["Tables"]["assistant_messages"]["Row"], "id" | "role" | "status" | "text" | "deep" | "sources" | "details" | "rating" | "created_at">;
@@ -163,9 +164,9 @@ export async function loadHistorySummary(supabase: Db, userId: string): Promise<
   return { count: count ?? 0, oldest: data[0] ? todayIso(safeTimezone(profile.data?.timezone), new Date(data[0].created_at)) : null };
 }
 
-const usageSchema = z.object({ question: z.number(), deep: z.number(), plan: z.number() });
+const usageSchema = z.object({ question: z.number(), deep: z.number(), plan: z.number(), spent: z.number() });
 
-// Requests used this month; the limits are in ASSISTANT_LIMITS. Throws on a read error.
+// Requests used this month; the limits are in ASSISTANT_LIMITS and COST_LIMITS. Throws on a read error.
 export async function loadUsage(supabase: Db, now = new Date()): Promise<AssistantUsage> {
   const { data, error } = await supabase.rpc("assistant_usage");
   if (error) throw new Error(error.message);

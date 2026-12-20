@@ -45,8 +45,8 @@ export type SimplePart = { type: "text"; text: string } | { type: "step" }
   | { type: "thinking" }
   // The input of a tool so far, while the model still writes it
   | { type: "writing"; tool: string; input: string }
-  // Of the steps that have ended
-  | { type: "usage"; inputTokens: number; outputTokens: number }
+  // Everything paid for so far. The last one comes also before a thrown error
+  | { type: "usage"; inputTokens: number; outputTokens: number; usd: number }
   | { type: "tool"; name: string; input: unknown } | { type: "source"; url: string; title: string } | { type: "finish"; reason: string; usd: number; steps: number; searches: number; inputTokens: number; outputTokens: number };
 
 export const anthropicSearch = () => anthropic.tools.webSearch_20250305({ maxUses: MAX_SEARCHES, userLocation: { type: "approximate", country: "PL" } });
@@ -61,6 +61,9 @@ export async function* askSimple({ question, history = [], header, addressForm =
   let refusal: unknown = null;
   const used = { inputTokens: 0, outputTokens: 0 };
   let usd = 0;
+  // The model has begun to write in a step that has not told its tokens yet
+  let isOpen = false;
+  const spent = (): SimplePart => ({ type: "usage", ...used, usd: usd + searches * SEARCH_USD });
   const writing = new Map<string, { tool: string; input: string; day?: string }>();
   const { stream } = streamText({
     model,
@@ -94,35 +97,48 @@ export async function* askSimple({ question, history = [], header, addressForm =
     // The default handler logs the error together with the whole prompt
     onError: () => {},
   });
-  for await (const part of stream) {
-    if (part.type === "text-delta") yield { type: "text", text: part.text };
-    else if (part.type === "reasoning-start") yield { type: "thinking" };
-    else if (part.type === "start-step") {
-      if (steps++ > 0) yield { type: "step" };
-    } else if (part.type === "finish-step") {
-      used.inputTokens += part.usage.inputTokens ?? 0;
-      used.outputTokens += part.usage.outputTokens ?? 0;
-      usd += simpleUsd(part.usage, 0);
-      yield { type: "usage", ...used };
-    } else if (part.type === "tool-input-start") {
-      writing.set(part.id, { tool: part.toolName, input: "" });
-      yield { type: "writing", tool: part.toolName, input: "" };
-    } else if (part.type === "tool-input-delta") {
-      const call = writing.get(part.id);
-      if (!call) continue;
-      call.input += part.delta;
-      // Once for every day of a long plan
-      const day = [...call.input.slice(-200).matchAll(/"date"\s*:\s*"[\d-]{10}"/g)].at(-1)?.[0];
-      if (day && day !== call.day) {
-        call.day = day;
-        yield { type: "writing", tool: call.tool, input: call.input };
-      }
-    } else if (part.type === "tool-call") {
-      if (part.toolName === "web_search") searches++;
-      yield { type: "tool", name: part.toolName, input: part.input };
-    } else if (part.type === "source" && part.sourceType === "url") yield { type: "source", url: part.url, title: part.title ?? part.url };
-    else if (part.type === "error") throw refusal ?? part.error;
-    else if (part.type === "abort") throw new DOMException("Answer timed out", "TimeoutError");
-    else if (part.type === "finish") yield { type: "finish", reason: part.finishReason, usd: simpleUsd(part.totalUsage, searches), steps, searches, inputTokens: part.totalUsage.inputTokens ?? 0, outputTokens: part.totalUsage.outputTokens ?? 0 };
+  try {
+    for await (const part of stream) {
+      if (part.type === "text-delta" || part.type === "reasoning-start" || part.type === "tool-input-start" || part.type === "tool-call") isOpen = true;
+      if (part.type === "text-delta") yield { type: "text", text: part.text };
+      else if (part.type === "reasoning-start") yield { type: "thinking" };
+      else if (part.type === "start-step") {
+        if (steps++ > 0) yield { type: "step" };
+      } else if (part.type === "finish-step") {
+        used.inputTokens += part.usage.inputTokens ?? 0;
+        used.outputTokens += part.usage.outputTokens ?? 0;
+        usd += simpleUsd(part.usage, 0);
+        isOpen = false;
+        yield spent();
+      } else if (part.type === "tool-input-start") {
+        writing.set(part.id, { tool: part.toolName, input: "" });
+        yield { type: "writing", tool: part.toolName, input: "" };
+      } else if (part.type === "tool-input-delta") {
+        const call = writing.get(part.id);
+        if (!call) continue;
+        call.input += part.delta;
+        // Once for every day of a long plan
+        const day = [...call.input.slice(-200).matchAll(/"date"\s*:\s*"[\d-]{10}"/g)].at(-1)?.[0];
+        if (day && day !== call.day) {
+          call.day = day;
+          yield { type: "writing", tool: call.tool, input: call.input };
+        }
+      } else if (part.type === "tool-call") {
+        if (part.toolName === "web_search") searches++;
+        yield { type: "tool", name: part.toolName, input: part.input };
+      } else if (part.type === "source" && part.sourceType === "url") yield { type: "source", url: part.url, title: part.title ?? part.url };
+      else if (part.type === "error") throw refusal ?? part.error;
+      else if (part.type === "abort") throw new DOMException("Answer timed out", "TimeoutError");
+      else if (part.type === "finish") yield { type: "finish", reason: part.finishReason, usd: simpleUsd(part.totalUsage, searches), steps, searches, inputTokens: part.totalUsage.inputTokens ?? 0, outputTokens: part.totalUsage.outputTokens ?? 0 };
+    }
+  } catch (error) {
+    // A step that broke off says nothing about its tokens, so it counts as a full one
+    if (isOpen || (error as Error | null)?.name === "TimeoutError") {
+      isOpen = true;
+      used.outputTokens += MAX_OUTPUT_TOKENS;
+      usd += (MAX_OUTPUT_TOKENS * PRICE.out) / 1_000_000;
+    }
+    if (isOpen || searches > 0) yield spent();
+    throw error;
   }
 }

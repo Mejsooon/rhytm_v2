@@ -70,8 +70,8 @@ it("no conversation for a bad or unknown id", async () => {
 });
 
 it("usage renews on the first day of the next month in Polish time", async () => {
-  const supabase = { rpc: async () => ({ data: { question: 3, deep: 1, plan: 0 }, error: null }) } as never;
-  expect(await loadUsage(supabase, new Date("2026-12-19T10:00:00Z"))).toEqual({ question: 3, deep: 1, plan: 0, resetsOn: "2027-01-01" });
+  const supabase = { rpc: async () => ({ data: { question: 3, deep: 1, plan: 0, spent: 0 }, error: null }) } as never;
+  expect(await loadUsage(supabase, new Date("2026-12-19T10:00:00Z"))).toEqual({ question: 3, deep: 1, plan: 0, spent: 0, resetsOn: "2027-01-01" });
   expect((await loadUsage(supabase, new Date("2026-11-30T23:30:00Z"))).resetsOn).toBe("2027-01-01");
   await expect(loadUsage({ rpc: async () => ({ data: null, error: { message: "x" } }) } as never)).rejects.toThrow();
 });

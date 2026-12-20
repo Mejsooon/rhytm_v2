@@ -7,6 +7,16 @@ export const ASSISTANT_LIMITS = {
   ultra: { question: 1000, deep: 100, plan: 30 },
 } as const satisfies Record<Plan, Record<"question" | "deep" | "plan", number>>;
 
+// USD per month that the answers of an account may cost, whatever the number of questions. assistant_cost_limit in the
+// database holds the same numbers (a test compares them).
+export const COST_LIMITS = { free: 3, pro: 10, ultra: 10 } as const satisfies Record<Plan, number>;
+
+// Which of the two limits of the month is used up
+export const limitReached = (plan: Plan, { question, spent }: { question: number; spent: number }): "question" | "cost" | null =>
+  question >= ASSISTANT_LIMITS[plan].question ? "question" : spent >= COST_LIMITS[plan] ? "cost" : null;
+// "0,42"
+export const usdText = (usd: number) => usd.toFixed(2).replace(".", ",");
+
 // No answer runs longer: the route has a shorter maxDuration. An older pending answer or reservation was abandoned.
 export const ABANDONED_AFTER_MS = 3 * 60_000;
 

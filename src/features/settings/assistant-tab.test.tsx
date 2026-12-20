@@ -13,7 +13,7 @@ import { SettingsTabs } from "./settings-tabs";
 type Props = Parameters<typeof AssistantTab>[0];
 const PROPS: Props = {
   plan: "free",
-  usage: { question: 16, deep: 0, plan: 0, resetsOn: "2026-12-01" },
+  usage: { question: 16, deep: 0, plan: 0, spent: 0, resetsOn: "2026-12-01" },
   offered: ["calendar", "sport", "habits", "money"],
   allowed: ["calendar", "money"],
   changes: ["calendar"],

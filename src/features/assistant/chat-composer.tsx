@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { fromDay, onDay } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { MAX_QUESTION_CHARS } from "./instructions";
-import { ASSISTANT_LIMITS } from "./limits";
+import { ASSISTANT_LIMITS, COST_LIMITS, usdText } from "./limits";
 import type { Access } from "./access";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { offeredModules, SOURCES, sourceLabel, type SourceKey } from "./sources";
@@ -69,6 +69,12 @@ function Usage({ chat, plan, deep }: { chat: AssistantChat; plan: Access["plan"]
             </span>
           </span>
         ))}
+        <span className="flex flex-col gap-1.5">
+          {`${usdText(usage.spent)} z ${COST_LIMITS[plan]} USD zużycia`}
+          <span aria-hidden="true" className="block h-[5px] rounded-[2px] bg-brand/15">
+            <i className="block h-full rounded-[2px] bg-brand" style={{ width: `${percentOf(usage.spent, COST_LIMITS[plan])}%` }} />
+          </span>
+        </span>
         <span className="text-muted-foreground">{`W tym miesiącu, od nowa ${onDay(usage.resetsOn)}.`}</span>
       </TooltipContent>
     </Tooltip>
@@ -131,8 +137,8 @@ export function ChatComposer({
   chat: AssistantChat;
   access: Access;
   clock: ChatClock;
-  // No questions left this month
-  limited: boolean;
+  // What is used up this month
+  limited: "question" | "cost" | null;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   autoFocus: boolean;
 }) {
@@ -203,10 +209,10 @@ export function ChatComposer({
           {limited && (
             <div role="status" className="flex items-center gap-3 rounded-[10px] border border-border bg-[#fafaf9] py-3 pr-3 pl-4">
               <p className="m-0 flex-1 text-[13px] leading-[18px] text-[#52525b]">
-                <b className="block text-sm leading-5 font-medium text-foreground">Limit pytań na ten miesiąc wykorzystany</b>
-                {`Kolejne ${fromDay(usage.resetsOn)}. Rozmowy możesz dalej czytać.`}
+                <b className="block text-sm leading-5 font-medium text-foreground">{limited === "cost" ? "Limit zużycia na ten miesiąc wykorzystany" : "Limit pytań na ten miesiąc wykorzystany"}</b>
+                {`Kolejne${limited === "cost" ? " pytania" : ""} ${fromDay(usage.resetsOn)}. Rozmowy możesz dalej czytać.`}
               </p>
-              {plan !== "ultra" && (
+              {(limited === "cost" ? COST_LIMITS[plan] < COST_LIMITS.ultra : plan !== "ultra") && (
                 <Button asChild size="sm">
                   <Link href="/ustawienia/plan">Porównaj plany</Link>
                 </Button>
@@ -270,7 +276,7 @@ export function ChatComposer({
                       ? "Odpowiedz albo dopytaj"
                       : "Napisz, o czym chcesz pomyśleć"
               }
-              disabled={limited}
+              disabled={limited !== null}
               value={draft.text}
               onChange={(e) => {
                 const { value } = e.target;
@@ -293,7 +299,7 @@ export function ChatComposer({
             />
             <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-2">
               <DropdownMenu modal={false} open={listOpen} onOpenChange={openList}>
-                <DropdownMenuTrigger ref={dataRef} type="button" title="Zawsze uwzględnij" disabled={limited || loading || starting} className={TOOL}>
+                <DropdownMenuTrigger ref={dataRef} type="button" title="Zawsze uwzględnij" disabled={limited !== null || loading || starting} className={TOOL}>
                   <AtSign size={15} aria-hidden="true" />
                   Dane
                 </DropdownMenuTrigger>
@@ -353,7 +359,7 @@ export function ChatComposer({
                   type="button"
                   aria-pressed={deep}
                   title={deepLeft ? "Sam włącza się przy jedzeniu, planach i szukaniu w sieci. Tu możesz go wymusić." : `Mocniejsze odpowiedzi na ten miesiąc są wykorzystane. Kolejne ${fromDay(usage.resetsOn)}.`}
-                  disabled={limited || running !== null || !deepLeft}
+                  disabled={limited !== null || running !== null || !deepLeft}
                   onClick={() => {
                     chat.setDeep(!deep);
                     focusField();

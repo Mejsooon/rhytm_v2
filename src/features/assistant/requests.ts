@@ -20,12 +20,14 @@ const reservationSchema = z.union([
   z.object({ ok: z.literal(true), id: z.string(), used: z.number(), max: z.number() }),
   z.object({ ok: z.literal(false), reason: z.enum(["disabled", "busy"]) }),
   z.object({ ok: z.literal(false), reason: z.literal("limit"), used: z.number(), max: z.number() }),
+  z.object({ ok: z.literal(false), reason: z.literal("cost"), spent: z.number() }),
 ]);
 export type Reservation = z.infer<typeof reservationSchema> | { ok: false; reason: "missing" };
 
 type Kind = keyof typeof MAX_PAID_REFUNDS;
 // model: null = the answer broke off before the model gave its usage
-type Spent = Omit<ModelUsage, "model"> & { model: string | null };
+// usd: also of a question that is given back, because it was paid for
+type Spent = Omit<ModelUsage, "model"> & { model: string | null; usd?: number };
 
 export async function reserveRequest(userId: string, kind: Kind, conversationId: string | null): Promise<Reservation> {
   const db = secretClient();
@@ -70,7 +72,7 @@ export async function upgradeRequest(id: string, userId: string): Promise<{ used
 
 // Never throws. Only a reserved row changes, so a repeated call is safe; when every try fails, the next question refunds it.
 export async function finishRequest(id: string, userId: string, status: "done" | "refunded", usage: Spent | null = null): Promise<void> {
-  const values = { status, model: usage?.model ?? null, input_tokens: usage?.inputTokens ?? null, output_tokens: usage?.outputTokens ?? null, finished_at: new Date().toISOString() };
+  const values = { status, model: usage?.model ?? null, input_tokens: usage?.inputTokens ?? null, output_tokens: usage?.outputTokens ?? null, cost_usd: usage?.usd ?? null, finished_at: new Date().toISOString() };
   for (let attempt = 1; attempt <= 3; attempt++) {
     const { error } = await secretClient().from("assistant_requests").update(values).eq("id", id).eq("user_id", userId).eq("status", "reserved");
     if (!error) return;
