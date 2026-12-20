@@ -117,6 +117,29 @@ describe("a change that was carried out", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("keeps the answer of the agent, whose cards have no sentence of their own, also after undoing and when copied", async () => {
+    const user = userEvent.setup();
+    const answer = "Bieg jest jutro o 18:00. Sen trwał średnio 7 h.";
+    changes.undoChange.mockResolvedValue({ ok: true, change: change({ text: "", state: "undone", canUndo: false }) });
+    open(talk([change({ text: "" })], answer));
+    expect(screen.getByText(answer)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Kopiuj" }).at(-1)!);
+    expect(await navigator.clipboard.readText()).toBe(answer);
+    await user.click(button("Cofnij"));
+    expect(card()).toHaveTextContent("cofnięte");
+    expect(screen.getByText(answer)).toBeInTheDocument();
+  });
+
+  it("does not keep the reason why it first failed", () => {
+    const reason = "Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. Nic się nie zmieniło.";
+    const { unmount } = open(talk([change({ text: "", state: "open", appliedAt: null, canUndo: false })], reason));
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    unmount();
+    open(talk([change({ text: "" })], reason));
+    expect(card()).toHaveTextContent("zrobione");
+    expect(screen.queryByText(reason)).toBeNull();
+  });
+
   it("has no button after 30 days", () => {
     open(talk([change({ canUndo: false, isExpired: true })]));
     expect(within(card()).queryByRole("button")).toBeNull();
