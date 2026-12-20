@@ -81,7 +81,7 @@ select is(
   (select string_agg(c.change_modules::text, ' | ' order by cardinality(c.change_modules)) from public.assistant_consents as c),
   '{calendar} | {calendar,sport}', 'every change of the permission is logged once, with its modules'
 );
-select throws_ok($$update public.assistant_settings set change_modules = '{money}'$$, '23514', null, 'money is not a module to change');
+select throws_ok($$update public.assistant_settings set change_modules = '{vault}'$$, '23514', null, 'the vault is not a module to change');
 insert into public.assistant_settings (user_id) values ('00000000-0000-0000-0000-00000000000a')
 on conflict (user_id) do update set change_modules = default;
 select is((select s.change_modules from public.assistant_settings as s), '{}'::text[], 'nothing may be changed by default');
