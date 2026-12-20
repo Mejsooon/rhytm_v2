@@ -38,23 +38,36 @@ describe("the draft of a meal plan", () => {
     expect(menuCard(form).days[0].variants[0].dishes.map(([name]) => name)).toContain(OATS);
   });
 
-  it("a correction sends one day and leaves the rest as it was", () => {
+  it("puts one dish right by itself and says so, and a later correction changes only its day", () => {
     const { draft, text } = draftOf(plan({ exclude: ["ryby"], days: WEEK.map((d, i) => day(d, i === 2 ? "Bowl z łososiem" : SALAD)) }));
-    expect(text).toMatch(/śr\. 25\.11.*DO POPRAWY: .*łamie wykluczenie „ryby”/);
-    expect(text.match(/DO POPRAWY/g)).toHaveLength(1);
+    expect(text).toContain("Cały plan jest sprawdzony");
+    expect(text).toMatch(/śr\. 25\.11: kolację na „Sałatka z kurczakiem i fetą” \(powód: „Bowl z łososiem” łamie wykluczenie „ryby”/);
     // Without naming the exclusion again
-    expect(draft.add({ isNew: false, exclude: [], dishes: [], days: [day(WEEK[2])] })).toContain("Cały plan jest sprawdzony");
+    expect(draft.add({ isNew: false, exclude: [], dishes: [WRAP], days: [day(WEEK[2], WRAP.name)] })).toContain("Cały plan jest sprawdzony");
     const form = draft.finish()!;
     expect(form.days.map((d) => d.date)).toEqual(WEEK);
+    expect(form.days.map((_, i) => mealsOf(form, i).at(-1)![1])).toEqual(WEEK.map((_, i) => (i === 2 ? WRAP.name : SALAD)));
     expect(JSON.stringify(form)).not.toMatch(/Łosoś|łosos|tuńczyk/i);
   });
 
-  it("never lets out a day that was left wrong: it gets the meals of a good day with its own portions", () => {
-    const { draft } = draftOf(plan({ exclude: ["ryby"], days: WEEK.map((d, i) => day(d, i === 6 ? "Bowl z łososiem" : SALAD)) }));
-    const form = draft.finish()!;
-    expect(form.days).toHaveLength(7);
-    expect(mealsOf(form, 6).map(([, name]) => name)).toContain(SALAD);
-    expect(isInGoal(form.days[6].variants[0].kcal, form.days[6].need)).toBe(true);
+  it("asks the model only for a day that code cannot put right, and gives the rest up after three rounds", () => {
+    const water = { name: "Woda z brokułem", items: [{ food: "brokuł", grams: 10 }] };
+    const all = plan({ dishes: [water], days: [day(WEEK[0], water.name, water.name, water.name)] });
+    const { draft, text } = draftOf(all, { recipes: [] });
+    expect(text).toContain("DO POPRAWY");
+    expect(text).toContain("isNew = false");
+    expect(draft.finish()).toBeNull();
+    draft.add(all);
+    expect(draft.add(all)).toContain("Nie udało się ułożyć tych dni");
+  });
+
+  it("a day that own meals already fill stays out of the plan and does not spoil the rest", () => {
+    const food = foodData();
+    const entries = (["br", "lu", "sn"] as const).map((meal) => entry(WEEK[0], meal, "kur", 1.5));
+    const { draft, text } = draftOf(plan(), { entries: [...food.entries, ...entries, ...(["br", "lu", "sn", "di"] as const).map((meal) => entry(WEEK[1], meal, "kur", 1))] });
+    expect(text).toMatch(/nic więcej się w nich nie mieści.*pon\. 23\.11/);
+    expect(text).toMatch(/mają już wszystkie posiłki.*wt\. 24\.11/);
+    expect(draft.finish()!.days.map((d) => d.date)).toEqual(WEEK.slice(2));
   });
 
   it("gives nothing when no day is right", () => {

@@ -457,7 +457,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     // A new thing points to nothing, so the model may name it without a look at the plan; code has to look
     // Days in it have been checked in their final form; without such a plan nothing of it is shown
     const menu = cards.menu?.finish() ?? null;
-    const isMenuFailed = cards.menu !== null && menu === null;
+    const isMenuFailed = menu === null && cards.menu !== null && cards.menu.hasOpenDays();
     const proposal = menu ? fromMenu(menu, NO_PICKS) : cards.goal;
     // One card for one answer
     if (proposal || isMenuFailed) operations = null;

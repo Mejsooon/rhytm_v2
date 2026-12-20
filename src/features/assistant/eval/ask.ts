@@ -146,5 +146,5 @@ export async function askAgent({ question, deep = false, history = [], previous 
   const request = readRequest(question, lastCard.length > 0, today);
   const text = composeAnswer(own.text, decision, request, { canChange, canUndo: /; zrobione\)$/.test(history.at(-1)?.text ?? "") });
   steps.close();
-  return { menu: made.menu?.finish() ?? null, isMenuFailed: made.menu !== null && made.menu.finish() === null, goal: made.goal, cost, person, isStrong, searchUsd, queries, pages, firstWord, route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: now() };
+  return { menu: made.menu?.finish() ?? null, isMenuFailed: made.menu !== null && made.menu.finish() === null && made.menu.hasOpenDays(), goal: made.goal, cost, person, isStrong, searchUsd, queries, pages, firstWord, route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: now() };
 }

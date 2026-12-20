@@ -883,7 +883,7 @@ describe("cards that the tools make", () => {
   });
 
   it("a plan that cannot be made right is never shown, whatever the model writes about it", async () => {
-    const { stored, done } = await ask("Mam alergię na ryby. Ułóż jadłospis", [plan(week("Bowl z łososiem"), ["ryby"]), { step: true }, "Oto Twój jadłospis: łosoś co wieczór."], { allowed: FOOD, changeModules: FOOD });
+    const { stored, done } = await ask("Mam alergię na ryby i kurczaka. Ułóż jadłospis", [plan(week("Bowl z łososiem"), ["ryby", "kurczak"]), { step: true }, "Oto Twój jadłospis: łosoś co wieczór."], { allowed: FOOD, changeModules: FOOD });
     expect(stored!.text).toMatch(/^Nie udało się ułożyć jadłospisu/);
     expect([done.change, cardsOf()]).toEqual([undefined, []]);
   });

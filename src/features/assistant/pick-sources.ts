@@ -85,6 +85,10 @@ function ofCommands(question: string, hasCard: boolean): { modules: ChangeModule
   return { modules, isAboutCard };
 }
 
+// Counted from the own data, and a search would only cost. The model asks the web anyway, so code decides.
+const OWN_GOAL = /\bcel\w*\b.*\bkalor|\bkalor\w*\b.*\bcel|\bjem (?:za|zbyt) (?:malo|duzo)\b|\bjadlospis/;
+const ASKS_WEB = /\bbada(?:n|ni)\w*|\binternet|\bw sieci\b|\bnaukow|\bzrodl|\bdanymi\b|\bwyszuk|\bwygoogl/;
+
 type Certain = Pick<PickInput, "question" | "pinned" | "allowed">;
 // The answer gets these whatever the model picks
 export function namedSources({ question, pinned, allowed }: Certain): SourceKey[] {
@@ -133,6 +137,7 @@ export async function pickSources({ question, pinned, allowed, deep, today, prev
   try {
     const answer = await askModel({ question, previousQuestions: previous?.questions ?? [], today, previousSources: before, max, deep });
     ({ usage, strong, web, queries = [] } = answer);
+    if (web && OWN_GOAL.test(text) && !ASKS_WEB.test(text)) [web, queries] = [false, []];
     chosen = answer.sources.filter((s) => ALL.includes(s));
   } catch {
     // Never the error itself: it can quote the question

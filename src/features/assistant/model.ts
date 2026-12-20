@@ -210,7 +210,7 @@ ZASADY
 STRONG I WEB
 - strong = true tylko wtedy, gdy trzeba coś ułożyć albo doradzić na dłużej: jadłospis, dieta, co zjeść, plan treningowy, plan na kilka dni lub tygodni, przygotowanie do egzaminu albo zawodów, porównanie co najmniej trzech źródeł naraz. Także wtedy, gdy web = true. Ciąg dalszy takiej rozmowy („bez ryb”, „nie mam alergii”) też jest strong.
 - strong = false przy zwykłym pytaniu o to, co jest albo było w danych, o jeden dzień, jedną liczbę albo jedną rzecz, przy prośbie o zmianę w planie (przesuń, dodaj, usuń, odhacz), przy rozmowie i przy sprawach zdrowia. Przy wątpliwości false.
-- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości, albo gdy ktoś wprost prosi o sprawdzenie w sieci. Przy objawach, bólu i innych dolegliwościach zawsze false.
+- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości, albo gdy ktoś wprost prosi o sprawdzenie w sieci. Przy objawach, bólu i innych dolegliwościach zawsze false. Jadłospis, własny cel kalorii i pytanie, czy ktoś je za mało, nie potrzebują internetu, chyba że ta osoba prosi o badania.
 
 ZAPYTANIA (queries)
 - Gdy web = false, pusta lista. Gdy web = true, ułóż od 1 do ${MAX_QUERIES} zapytań do wyszukiwarki, każde po 3–10 słów i każde o czym innym. Zwykle wystarczą 1–2.

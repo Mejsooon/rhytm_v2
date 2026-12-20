@@ -16,7 +16,8 @@ export type MenuInput = { isNew: boolean; goal?: GoalKind; exclude: string[]; di
 // food: for the exclusions; macro: of one serving; problems: why it cannot be used at all
 type Dish = { id: string; name: string; macro: Macro; food: Food; recipe?: MenuRecipe; problems: string[] };
 type Layout = { meal: Meal; dish: string }[];
-type Fitted = { meals: { meal: Meal; dish: Dish; qty: number }[]; total: Macro; problems: string[] };
+// score: the lower the better
+type Fitted = { meals: { meal: Meal; dish: Dish; qty: number }[]; total: Macro; problems: string[]; score: number };
 
 const PORTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const KCAL_TOLERANCE = 0.07;
@@ -29,7 +30,7 @@ const DEFAULT_MINUTES = 20;
 const byMeal = (a: { meal: Meal }, b: { meal: Meal }) => mealOf(a.meal).startMin - mealOf(b.meal).startMin;
 const keyOf = (name: string) => plain(name).trim().replace(/\s+/g, " ");
 
-const READY = "Dni i potrawy pokaże karta w aplikacji, z przyciskiem zapisu. Napisz tylko 1–2 krótkie zdania: na czym stoi ten plan i co zostało przyjęte. Nie wypisuj dni, potraw, wag ani tabeli i nie pisz, że coś jest już zapisane. Nie pisz, że coś na pewno jest wolne od alergenu.";
+const READY = "Dni i potrawy pokaże karta w aplikacji, z przyciskiem zapisu. Napisz tylko 2–3 krótkie zdania: na czym stoi ten plan, skąd jest cel kalorii i co zostało przyjęte. O badaniach napisz tylko wtedy, gdy ta osoba o nie prosi, najwyżej 3 zdania. Nie wypisuj dni, potraw, wag ani tabeli i nie pisz, że coś jest już zapisane. O sobie pisz bez form rodzaju: „w planie nie ma ryb”, nigdy „pominąłem” ani „przyjąłem”. Nie pisz, że coś na pewno jest wolne od alergenu.";
 
 export function createMenuDraft(food: FoodData, previous: MenuForm | null = null) {
   const foods = foodList(food);
@@ -125,7 +126,7 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       for (const q of kept !== undefined ? [kept] : isWhole ? PORTIONS : [1]) look([...qty, q], plus(total, valueOf(meal.dish, q)));
     };
     look([], eaten);
-    const { qty, total } = best!;
+    const { qty, total, score } = best!;
     const name = (dish: Dish) => `„${dish.name}”`;
     const problems = [
       ...(date < food.today || !canEdit(date, food.today, food.weekStart) ? ["Na ten dzień nie da się już albo jeszcze planować."] : []),
@@ -140,7 +141,7 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       ...(isWhole && total.kcal < target.kcal * (1 - KCAL_TOLERANCE) ? [`Kalorie za niskie o ${Math.round(target.kcal - total.kcal)} także przy dużych porcjach.`] : []),
       ...(isWhole && target.p && total.p < target.p * (1 - PROTEIN_TOLERANCE) ? [`Brakuje ${Math.round(target.p - total.p)} g białka.`] : []),
     ];
-    return { meals: free.map((m, i) => ({ ...m, qty: qty[i] })), total, problems };
+    return { meals: free.map((m, i) => ({ ...m, qty: qty[i] })), total, problems, score };
   }
 
   const sortedDays = () => [...days].sort(([a], [b]) => a.localeCompare(b));
@@ -164,15 +165,52 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
     return result;
   }
 
-  // The meals of a good day, for one that the model could not get right
-  function repair(date: IsoDate, good: [IsoDate, Layout][]): Layout | null {
+  const isFull = (date: IsoDate) => MEALS.every((m) => plannedOn(date).some((e) => e.meal === m.key));
+  // Days in which something is left to plan
+  const openDays = () => sortedDays().filter(([date]) => date >= food.today && canEdit(date, food.today, food.weekStart) && !isFull(date));
+  const isGood = ([date, layout]: [IsoDate, Layout]) => fit(date, layout).problems.length === 0;
+
+  // Another dish for one meal, else all the meals of a good day
+  function repair(date: IsoDate, layout: Layout, good: [IsoDate, Layout][]): Layout | null {
     const near = [addDays(date, -1), addDays(date, 1)];
-    const options = [...good].sort(([a], [b]) => Number(near.includes(a)) - Number(near.includes(b)));
-    return options.find(([, layout]) => fit(date, layout).problems.length === 0)?.[1] ?? null;
+    const nearDishes = new Set(near.flatMap((d) => (days.get(d) ?? []).map((m) => keyOf(m.dish))));
+    const inPlan = [...days.values()].flat();
+    const options = layout.flatMap(({ meal }, i) => {
+      const dishes = new Set([...inPlan.filter((m) => m.meal === meal).map((m) => m.dish), ...[...ownRecipes.values()].filter((r) => r.meal === meal).map((r) => r.name)]);
+      return [...dishes].filter((dish) => !layout.some((m) => keyOf(m.dish) === keyOf(dish))).map((dish) => layout.map((m, j) => (i === j ? { meal, dish } : m)));
+    });
+    const fitted = options.map((next) => ({ next, ...fit(date, next) })).filter((x) => x.problems.length === 0);
+    // Not the same as the day before or after, when there is a choice
+    const cost = (x: (typeof fitted)[number]) => x.score + x.next.filter((m) => nearDishes.has(keyOf(m.dish))).length * 0.05;
+    if (fitted.length > 0) return fitted.sort((a, b) => cost(a) - cost(b))[0].next;
+    return [...good].sort(([a], [b]) => Number(near.includes(a)) - Number(near.includes(b))).find(([, next]) => isGood([date, next]))?.[1] ?? null;
+  }
+
+  // Puts right what can be put right without the model. skipped: days with own meals to which nothing fits; they stay as
+  // they are. wrong: no plan for them yet.
+  function settle(): { changed: string[]; skipped: IsoDate[]; wrong: IsoDate[] } {
+    const result = { changed: [] as string[], skipped: [] as IsoDate[], wrong: [] as IsoDate[] };
+    const open = openDays();
+    const good = open.filter(isGood);
+    for (const [date, layout] of open) {
+      if (good.some(([d]) => d === date)) continue;
+      const { problems } = fit(date, layout);
+      const next = repair(date, layout, good);
+      if (next) {
+        days.set(date, next);
+        const added = next.filter((m) => !layout.some((x) => x.meal === m.meal && keyOf(x.dish) === keyOf(m.dish))).map((m) => `${mealOf(m.meal).acc} na „${dishOf(m.dish).name}”`);
+        result.changed.push(`${shortDay(date)}: ${added.join(", ")} (powód: ${problems.join(" ")})`);
+      } else if (plannedOn(date).length > 0) {
+        days.delete(date);
+        result.skipped.push(date);
+      } else result.wrong.push(date);
+    }
+    return result;
   }
 
   return {
-    isEmpty: () => days.size === 0,
+    // false = every day is full already or over, and the answer of the model says so
+    hasOpenDays: () => openDays().length > 0,
 
     // What the model gets back: which days are right and what is wrong with the rest
     add(input: MenuInput): string {
@@ -183,28 +221,30 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       input.exclude.forEach((e) => e.trim() && exclude.add(e.trim()));
       for (const dish of input.dishes) dishes.set(keyOf(dish.name), makeDish(dish, dishes.get(keyOf(dish.name))?.id));
       for (const { date, meals } of input.days) if (days.has(date) || days.size < MAX_MENU_DAYS) days.set(date, meals);
-      const checked = sortedDays().map(([date, layout]) => ({ date, target: targetOn(date), fixed: plannedOn(date), ...fit(date, layout) }));
-      const bad = checked.filter((d) => d.problems.length > 0);
-      const lines = checked.map(({ date, target, total, problems, meals, fixed }) => {
-        const ok = problems.length === 0 ? "W porządku." : `DO POPRAWY: ${problems.join(" ")}`;
+      const full = sortedDays().filter(([date]) => date >= food.today && isFull(date)).map(([date]) => date);
+      const past = sortedDays().filter(([date]) => date < food.today || !canEdit(date, food.today, food.weekStart)).map(([date]) => date);
+      const { changed, skipped, wrong } = settle();
+      const lines = openDays().map(([date, layout]) => {
+        const { total, problems, meals } = fit(date, layout);
+        const target = targetOn(date);
+        const fixed = plannedOn(date);
         const already = fixed.length > 0 ? ` Już w planie: ${[...new Set(fixed.map((e) => mealOf(e.meal).acc))].join(", ")}.` : "";
-        return `${shortDay(date)} (${date}): ${macroText(total)}. Cel: ${target.kcal} kcal${target.p === null ? "" : `, białko ${target.p} g`}.${already} ${meals.map((m) => `${mealOf(m.meal).label}: ${m.dish.name}`).join(", ")}. ${ok}`;
+        return `${shortDay(date)} (${date}): ${macroText(total)}. Cel: ${target.kcal} kcal${target.p === null ? "" : `, białko ${target.p} g`}.${already} ${meals.map((m) => `${mealOf(m.meal).label}: ${m.dish.name}`).join(", ")}. ${problems.length === 0 ? "W porządku." : `DO POPRAWY: ${problems.join(" ")}`}`;
       });
-      if (bad.length === 0) return [...lines, "Cały plan jest sprawdzony.", READY].join("\n");
-      if (rounds >= MAX_ROUNDS) return [...lines, "Nie poprawiaj już planu, resztę dopasuje aplikacja.", READY].join("\n");
-      return [...lines, "Popraw tylko te dni: wywołaj plan_meals z isNew = false i podaj w nim same zmienione potrawy i dni. Porcje dobiera aplikacja, więc zmieniaj potrawy albo ich skład, nie wagi całego dnia."].join("\n");
+      const names = (dates: IsoDate[]) => dates.map(shortDay).join(", ");
+      if (full.length > 0) lines.push(`Te dni mają już wszystkie posiłki i zostają bez zmian: ${names(full)}. Nie ma ich na karcie.`);
+      if (skipped.length > 0) lines.push(`Te dni mają już własne posiłki i nic więcej się w nich nie mieści, więc zostają bez zmian: ${names(skipped)}. Nie ma ich na karcie.`);
+      if (past.length > 0) lines.push(`Na te dni nie da się planować: ${names(past)}.`);
+      if (openDays().length === 0) return [...lines, "Nie ma czego dodać. Powiedz dlaczego i nie pisz, że plan jest gotowy."].join("\n");
+      if (wrong.length > 0 && rounds < MAX_ROUNDS) return [...lines, "Popraw tylko dni do poprawy: wywołaj plan_meals z isNew = false i podaj same zmienione potrawy i dni. Porcje dobiera aplikacja, więc zmieniaj potrawy albo ich skład."].join("\n");
+      if (wrong.length > 0) return [...lines, "Nie udało się ułożyć tych dni. Powiedz to i zapytaj, co można zmienić."].join("\n");
+      return [...lines, ...(changed.length > 0 ? [`Aplikacja podmieniła potrawy, które nie pasowały, i plan jest już dobry. ${changed.join(" ")}`] : []), `Cały plan jest sprawdzony i gotowy. Na karcie są tylko te dni: ${names(openDays().map(([date]) => date))}. Nie pisz o innej liczbie dni.`, READY].join("\n");
     },
 
     // null = no plan that could be shown. Every day in it has been checked as it is there.
     finish(): MenuForm | null {
-      const open = sortedDays().filter(([date]) => date >= food.today && canEdit(date, food.today, food.weekStart) && MEALS.some((m) => !plannedOn(date).some((e) => e.meal === m.key)));
-      const good = open.filter(([date, layout]) => fit(date, layout).problems.length === 0);
-      for (const [date] of open) {
-        if (good.some(([d]) => d === date)) continue;
-        const layout = repair(date, good);
-        if (!layout) return null;
-        days.set(date, layout);
-      }
+      if (settle().wrong.length > 0) return null;
+      const open = openDays();
       if (open.length === 0) return null;
       const planned = open.map(([date]) => ({ date, layout: days.get(date)!, base: fit(date, days.get(date)!) }));
 
