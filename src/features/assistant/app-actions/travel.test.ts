@@ -42,6 +42,7 @@ const find = (table: string, test: (r: Row) => boolean) => db.all(table).find(te
 
 describe("travel for the agent", () => {
   it("makes a trip with its stay, points and packing list in one action", async () => {
+    findCity.mockResolvedValue({ ...LISBON, lat: 41.15, lon: -8.61 });
     searchPlaces.mockResolvedValue([{ title: "Inne miejsce", address: "", lat: 41, lon: -8, kind: "see" }, { title: "Livraria Lello", address: "Rua das Carmelitas", lat: 41.15, lon: -8.61, kind: "see" }]);
     const input = {
       ...NEW_TRIP, template: "city", stay: "Hostel", stay_address: "Rua Nova 1", keep: ["nauka"],

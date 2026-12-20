@@ -27,6 +27,7 @@ import type { ModelUsage } from "./model";
 import { weightText } from "./person";
 import { finishRequest, refundRequest } from "./requests";
 import { anthropicSearch, askSimple, MAX_OUTPUT_TOKENS, SIMPLE_MODEL } from "./simple/agent";
+import { isMockAction, mockActionModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
@@ -174,7 +175,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     let writingTool: string | null = null;
     let reason = "none";
     steps.think([FIRST_STEP, WRITE_STEP]);
-    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep })) {
+    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMockAction(question.text) && { model: mockActionModel(question.text) }) })) {
       hasOutput = true;
       if (part.type === "text") show(parser.push(part.text));
       else if (part.type === "step") {

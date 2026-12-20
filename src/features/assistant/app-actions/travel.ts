@@ -16,6 +16,7 @@ import {
   deleteTrip,
   deleteTripExpense,
   findPlaces,
+  lookupCity,
   refundBooking,
   restoreSkipped,
   saveBooking,
@@ -119,10 +120,13 @@ function dayOf(trip: Pick<Trip, "start" | "end">, on: string): number {
 
 const FAR_KM = 200;
 type Located = Pick<PointInput, "place" | "address" | "at"> & { kind: PointInput["kind"] | null };
-// The map always answers something, so only a place of this name near the trip counts. Without one there is no marker.
+// The map always answers something, so only a place of this whole name near the trip counts. Without one, or without
+// the position of the trip, there is no marker: a wrong one is worse than none.
 async function locate(place: string, trip: Pick<Trip, "title" | "at">): Promise<Located> {
-  const isIt = (name: string) => words(place).some((w) => words(name).some((n) => sameWord(w, n)));
-  const found = (await findPlaces(`${place}, ${trip.title}`.slice(0, 120), trip.at)).find((p) => isIt(p.title) && (!trip.at || distanceKm(p, trip.at) < FAR_KM));
+  const { at } = trip;
+  const own = words(place).filter((w) => !words(trip.title).some((t) => sameWord(w, t)));
+  const isIt = (name: string) => own.length > 0 && own.every((w) => words(name).some((n) => sameWord(w, n)));
+  const found = at && (await findPlaces(`${place}, ${trip.title}`.slice(0, 120), at)).find((p) => isIt(p.title) && distanceKm(p, at) < FAR_KM);
   return found ? { place: found.title, address: found.address, at: { lat: found.lat, lon: found.lon }, kind: found.kind } : { place, address: "", at: null, kind: null };
 }
 
@@ -322,7 +326,7 @@ function keptActivities({ schedule }: TravelData, wanted: string[]): string[] {
 }
 
 const saveTrip = action({
-  signature: `save_trip { id?: "#…", title?: dokąd, country?: kraj (podaj przy zmianie miejsca), start?: "RRRR-MM-DD", end?: "RRRR-MM-DD", budget?: zł (gdy go nie podano, oszacuj i powiedz o tym), people?: liczba osób (domyślnie 1), template?: city|mountain|beach|none gotowa lista pakowania, stay?: nazwa noclegu, stay_address?: adres noclegu, keep?: [nazwy stałych zajęć, które zostają w planie na czas wyjazdu; domyślnie jak w ostatnim wyjeździe], in_calendar?: true|false, in_money?: true|false, points?: [${POINT}], packing?: [${ITEM}], drop_points?: true } bez id tworzy wyjazd razem z planem dni i listą pakowania (wymaga title, start, end i budget; o budżet zapytaj), z id zmienia wyjazd, a points i packing dopisuje. Inne stałe bloki i treningi znikają z planu na czas wyjazdu. Strefę czasową aplikacja ustala z miejsca. Zmiana dat przesuwa cały plan dni; drop_points to zgoda na usunięcie punktów ze skróconych dni`,
+  signature: `save_trip { id?: "#…", title?: dokąd, country?: kraj (podaj przy zmianie miejsca), start?: "RRRR-MM-DD", end?: "RRRR-MM-DD", budget?: zł (gdy go nie podano, oszacuj i powiedz o tym), people?: liczba osób (domyślnie 1), template?: city|mountain|beach|none gotowa lista pakowania, stay?: nazwa noclegu, stay_address?: adres noclegu, keep?: [nazwy stałych zajęć, które zostają w planie na czas wyjazdu; domyślnie jak w ostatnim wyjeździe], in_calendar?: true|false, in_money?: true|false, points?: [${POINT}], packing?: [${ITEM}], drop_points?: true } bez id tworzy wyjazd razem z planem dni i listą pakowania (wymaga title, start, end i budget), z id zmienia wyjazd, a points i packing dopisuje. Inne stałe bloki i treningi znikają z planu na czas wyjazdu. Strefę czasową aplikacja ustala z miejsca. Zmiana dat przesuwa cały plan dni; drop_points to zgoda na usunięcie punktów ze skróconych dni`,
   schema: z.object({
     id: refSchema.nullish(),
     title: z.string().trim().min(1).max(60).nullish(),
@@ -368,7 +372,9 @@ const saveTrip = action({
     const dropped = found ? lostPoints(found.points, nights(shape)) : [];
     if (dropped.length > 0 && !input.drop_points) throw new Refusal(`Krótszy wyjazd usunie punkty planu: ${listed(dropped.map((p) => `„${clean(p.title)}”`), 10)}. Zapytaj o zgodę i podaj drop_points: true albo najpierw je przenieś.`);
 
-    const points = await Promise.all((input.points ?? []).map((p) => toPoint(p, { ...shape, at: old && old.title === title ? old.at : null })));
+    const isPlaced = old !== undefined && old.title === title && old.country === shape.country;
+    const at = isPlaced ? old.at : input.points?.some((p) => p.place) ? await lookupCity([title, shape.country].filter(Boolean).join(", ")) : null;
+    const points = await Promise.all((input.points ?? []).map((p) => toPoint(p, { ...shape, at })));
     // A new template replaces a part of the list, so what is on it then is checked in run()
     const items = toItems(input.packing ?? [], !found || input.template ? [] : found.items.map((i) => i.title));
     const skipped = skipPreview(data.schedule, { from: shape.start, to: shape.end, today: data.today, keep: shape.keep, ...(found && { bookings: found.bookings, tripId: found.trip.id, restored: found.trip.restored }) }).items.length;

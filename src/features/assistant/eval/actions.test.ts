@@ -10,8 +10,27 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mocks.accoun
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
+// The account in memory has no joins and views, which some facts need; the actions read the rows by themselves
+vi.mock("../context/load-context", async (original) => {
+  const real = await original<typeof LoadContext>();
+  return {
+    ...real,
+    startContext: (...args: Parameters<typeof real.startContext>) => {
+      const read = real.startContext(...args);
+      return (async (sources, ...rest) => {
+        try {
+          return await read(sources, ...rest);
+        } catch {
+          const empty = await read([]);
+          return { ...empty, contexts: sources.map((source) => ({ source, label: source, count: "", facts: [] })) };
+        }
+      }) as typeof read;
+    },
+  };
+});
 vi.mock("../requests", () => ({ finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })), upgradeRequest: vi.fn() }));
 
+import type * as LoadContext from "../context/load-context";
 import { openAccount, type Account } from "../app-actions/test-actions";
 import { seedFoodAccount } from "../app-actions/test-food";
 import { withHabits } from "../app-actions/test-habits";
@@ -36,8 +55,6 @@ const SEEDS: Record<string, (db: Account) => void> = { money: seedMoneyAccount, 
 async function tryCommand(text: string, seed?: (db: Account) => void) {
   const db = openAccount();
   seed?.(db);
-  // The account in memory does not join the block to its exceptions, which the facts of the calendar need
-  db.tables.block_exceptions = db.tables.block_exceptions.filter((e) => e.kind !== "modified");
   // A workout in today's plan
   db.tables.workout_templates[0].weekdays = [2, 5];
   db.tables.assistant_conversations = [{ id: TALK, user_id: USER, title: "A", sources: [], last_message_at: NOW.toISOString() }];

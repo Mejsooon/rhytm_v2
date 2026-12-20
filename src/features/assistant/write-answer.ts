@@ -36,6 +36,7 @@ import { needsWeight, weightText } from "./person";
 import { touch } from "./store-question";
 import { citedPages } from "./web-source";
 import { isSimpleAgentOn } from "./simple/is-on";
+import { isMockAction } from "./simple/mock-model";
 import { writeSimpleAnswer } from "./write-simple-answer";
 
 export type { AnswerEvent } from "./answer-store";
@@ -91,7 +92,7 @@ const personCard = (today: string, allowed: readonly SourceKey[], goals: string[
 // Writes the pending answer and finishes the reservation on every path. It does not know whether the browser still
 // listens.
 export async function writeAnswer(input: Input): Promise<void> {
-  if (isSimpleAgentOn()) return writeSimpleAnswer(input);
+  if (isSimpleAgentOn() || isMockAction(input.question.text)) return writeSimpleAnswer(input);
   const { supabase, userId, conversation, question, requestId, messageId, deep, allowed, send } = input;
   const startedAt = Date.now();
   let usage: ModelUsage | null = null;
