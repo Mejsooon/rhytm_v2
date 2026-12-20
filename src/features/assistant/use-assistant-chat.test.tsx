@@ -609,6 +609,18 @@ describe("a connection lost before a new conversation starts", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it("also when the stored conversation has already been renamed, behind a newer one of another window", async () => {
+    const hook = await chatOn("/rozmowy");
+    post.mockRejectedValue(new TypeError("network"));
+    list.mockResolvedValue(json({ conversations: [entry("other"), entry("c1", { title: "Sen w grudniu" })], usage: USAGE }));
+    const now = new Date().toISOString();
+    get.mockImplementation(async (id) => saved(id === "c1" ? talk("c1", [message("q1", "user", "Moje pytanie", { createdAt: now }), message("a1", "assistant", "Tak")]) : talk(id)));
+    await write(hook, "Moje pytanie");
+    expect(hook.result.current.openId).toBe("c1");
+    expect(texts(hook.result.current)?.at(-1)).toEqual(["assistant", "done", "Tak"]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it("also when the stream ends before its first event, and the answer is still pending", async () => {
     const stream = fakeStream();
     post.mockResolvedValue(stream.response);

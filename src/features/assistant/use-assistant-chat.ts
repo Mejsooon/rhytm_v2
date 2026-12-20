@@ -10,7 +10,7 @@ import { ABANDONED_AFTER_MS } from "./limits";
 import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, Message } from "./load-conversations";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
-import { titleOf, type AskAbout } from "./store-question";
+import type { AskAbout } from "./store-question";
 import { addStep, endSteps, isSearch, type LiveStep } from "./step-lines";
 import type { AnswerEvent } from "./answer-store";
 
@@ -432,9 +432,18 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     async function findOut() {
       if (key === NEW) {
         const list = await fetchList();
-        const stored = list?.conversations.find((e) => !knownConversations.has(e.id) && e.title === titleOf(text));
-        const loaded = stored ? await fetchConversation(stored.id) : null;
-        if (!list || !stored || !loaded || loaded === "missing" || !isThisQuestion(loaded.conversation.messages[0], list.serverNow - (Date.now() - askedAt))) return takeBack(OFFLINE);
+        if (!list) return takeBack(OFFLINE);
+        let stored: ConversationSummary | undefined;
+        let loaded: Loaded | undefined;
+        // Not by the title, which the model may have renamed already. Newest first; another window may have started one too.
+        for (const candidate of list.conversations.filter((e) => !knownConversations.has(e.id)).slice(0, 2)) {
+          const found = await fetchConversation(candidate.id);
+          if (found && found !== "missing" && isThisQuestion(found.conversation.messages[0], list.serverNow - (Date.now() - askedAt))) {
+            [stored, loaded] = [candidate, found];
+            break;
+          }
+        }
+        if (!stored || !loaded) return takeBack(OFFLINE);
         const onScreen = visible && state.openId === null;
         run = null;
         set({
