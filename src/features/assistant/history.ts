@@ -34,12 +34,13 @@ function changeLine({ card, state, chosen, menu }: ChangeView, day: string): str
 
 // The sentence over a card is from the moment of the question, so the model gets the cards instead. Only the reason of a
 // proposal stays.
-export function withChanges<T extends StoredMessage>(messages: T[], changes: ChangeView[], dayOf: (createdAt: string) => string): T[] {
+// keepsText: the text was written by the model, so it stays next to the cards
+export function withChanges<T extends StoredMessage>(messages: T[], changes: ChangeView[], dayOf: (createdAt: string) => string, keepsText = false): T[] {
   return messages.map((m) => {
     const own = m.id === undefined || m.role !== "assistant" ? [] : changes.filter((c) => c.messageId === m.id);
     // A card without a row: the function died before the change
     if (own.length === 0) return m.role === "assistant" && repeatsChange([{ details: m.details }]) ? { ...m, text: "(zmiana nie doszła do skutku)" } : m;
-    const reason = own[0].kind === "proposal" && m.text !== own[0].text ? [m.text] : [];
+    const reason = (keepsText || own[0].kind === "proposal") && m.text !== own[0].text ? [m.text] : [];
     return { ...m, text: [...reason, ...own.map((c) => changeLine(c, dayOf(c.createdAt)))].join("\n") };
   });
 }

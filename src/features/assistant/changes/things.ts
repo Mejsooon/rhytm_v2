@@ -27,6 +27,7 @@ import { same } from "./block-undo";
 import type { Db } from "./change-store";
 import type { MenuProduct } from "./menu";
 import type { ResolvedOp } from "./operations";
+import { applyRecord, isRecordDone, isRecordOp, readRecord, similarRecords, undoRecord } from "./records";
 import type { Schedule, Slot } from "./targets";
 
 // projects: only for a set of reads without a write in between, so that ten tasks of one project read it once
@@ -58,6 +59,7 @@ const LABELS = {
   meals: "posiłki (zjedzone zostaną)",
   recipes: "nowe przepisy",
   foodGoal: "cel kalorii",
+  record: "wpis",
 } as const;
 export type State = Partial<Record<keyof typeof LABELS, unknown>> & {
   // Needed to write the thing back or to know that this will be refused; never compared
@@ -226,6 +228,10 @@ export function readProject({ supabase, userId, projects }: Env, id: string): Pr
 const taskSlot = (t: Project["tasks"][number]): TaskInput["block"] => t.block && { date: t.block.date, startMin: t.block.startMin, endMin: t.block.endMin };
 
 export async function readThing(env: Env, op: ThingOp, id: string | undefined): Promise<State | null> {
+  if (isRecordOp(op)) {
+    const record = await readRecord(env, op, id);
+    return record && { record };
+  }
   switch (op.kind) {
     case "move_workout":
     case "plan_run":
@@ -291,11 +297,13 @@ function goalOf(op: ThingOp): State {
     // Compared in isDone
     case "add_meals":
     case "set_food_goal":
+    default:
       return {};
   }
 }
 export function isDone(op: ThingOp, state: State | null, { sets }: Saved): boolean {
   if (state === null) return false;
+  if (isRecordOp(op)) return isRecordDone(op, state.record as unknown[]);
   if (op.kind === "pause_habit") return state.paused !== null;
   if (op.kind === "add_meals") return op.entries.every((e) => (state.meals as string[]).some((meal) => meal.startsWith(e.id)));
   if (op.kind === "set_food_goal") return (state.foodGoal as unknown[])[0] === op.after;
@@ -335,6 +343,7 @@ export const isBack = (before: State | null, after: State, now: State | null) =>
 
 // Things that look like the new one, by which it is found when the answer with its id was lost
 export async function lookAlikes({ supabase, userId }: Env, op: ResolvedOp, blockTitle?: string): Promise<string[]> {
+  if (isRecordOp(op)) return similarRecords({ supabase, userId }, op);
   const sessions = () => supabase.from("sport_sessions").select("id").eq("user_id", userId);
   const blocks = (title: string, start: string) => supabase.from("blocks").select("id").eq("user_id", userId).eq("title", title).eq("start_local", start);
   const query =
@@ -358,6 +367,11 @@ export async function lookAlikes({ supabase, userId }: Env, op: ResolvedOp, bloc
 // Everything that undoing needs, read before anything changes
 export async function saveThing(env: Env, op: ThingOp): Promise<Saved> {
   const { supabase, userId, clock } = env;
+  if (isRecordOp(op)) {
+    if (op.kind === "update_book") return { state: await readThing(env, op, op.bookId), id: op.bookId };
+    // The id of a point is known before it exists
+    return { state: null, known: await lookAlikes(env, op), ...(op.kind === "add_trip_point" && { id: op.pointId }) };
+  }
   if (op.kind === "plan_run" || op.kind === "add_task") return { state: null, known: await lookAlikes(env, op) };
   if (op.kind === "plan_gym" || (op.kind === "move_workout" && "templateId" in op.target)) {
     const [templateId, day] = op.kind === "plan_gym" ? [op.templateId, op.after.date] : [(op.target as { templateId: string }).templateId, (op.target as { date: IsoDate }).date];
@@ -462,6 +476,10 @@ async function addMeals({ supabase, userId }: Env, { products = [], recipes, ent
 }
 
 export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
+  if (isRecordOp(op)) {
+    const result = await applyRecord(op);
+    return reply(result, result.ok && op.kind !== "update_book" ? { id: result.id } : undefined);
+  }
   switch (op.kind) {
     case "add_block": {
       const result = await createBlock({ title: op.name, categoryId: null, date: op.after.date, startMin: op.after.startMin, durationMin: op.after.durationMin, recurrence: null, note: "", remind: false });
@@ -535,6 +553,7 @@ export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
 // Only the fields that the operation touched go back; the rest stays as it is now
 export async function undoThing(env: Env, op: ThingOp, saved: Saved, now: State, force: boolean): Promise<Reply> {
   const before = saved.state;
+  if (isRecordOp(op)) return reply(await undoRecord(op, saved.id!));
   switch (op.kind) {
     case "move_workout":
     case "plan_run":

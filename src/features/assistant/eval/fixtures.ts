@@ -127,7 +127,7 @@ export function contextData(variant: Variant = {}): ContextData {
 }
 
 // The things that may be changed, as loadTargets gives them
-export function targetsOf({ clock, calendar, sport, habits, projects }: ContextData, sources: SourceKey[], changeModules: ChangeModule[]): TargetList {
+export function targetsOf({ clock, calendar, sport, habits, projects }: ContextData, sources: SourceKey[], changeModules: ChangeModule[], isLong = false): TargetList {
   const can = (module: ChangeModule) => changeModules.includes(module) && sources.includes(module);
   return {
     ...buildTargets(
@@ -139,6 +139,7 @@ export function targetsOf({ clock, calendar, sport, habits, projects }: ContextD
         projects: can("projects") ? projects : null,
       },
       clock,
+      isLong,
     ),
     busy: busyTime(calendar!, clock, sources),
     clock,

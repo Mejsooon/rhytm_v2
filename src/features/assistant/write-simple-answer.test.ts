@@ -1,0 +1,172 @@
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import type * as Agent from "./simple/agent";
+
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
+vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, refundRequest: mocks.refundRequest, upgradeRequest: vi.fn() }));
+vi.mock("./simple/agent", async (original) => {
+  const real = await original<typeof Agent>();
+  return { ...real, askSimple: (input: Parameters<typeof real.askSimple>[0]) => real.askSimple({ ...input, model: new MockLanguageModelV4({ doStream: mocks.doStream }) }) };
+});
+vi.mock("./context/load-context", async (original) => ({
+  ...(await original<object>()),
+  startContext: () => async (sources: string[]) => ({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:00.", contexts: sources.map((source) => ({ source, label: source, count: "3 bloki", facts: [{ id: "K1", text: `fakt z ${source}` }] })), links: [], gapInput: {} }),
+}));
+
+import type { AnswerEvent } from "./answer-store";
+import { undoChange } from "./changes/change-actions";
+import { seedFood } from "./changes/test-food";
+import { FRI, NOW, planDb, SAT, THU, uid, USER, WED } from "./changes/test-plan";
+import type { ChangeModule, SourceKey } from "./sources";
+import { writeAnswer } from "./write-answer";
+
+const TALK = "c0000000-0000-4000-8000-000000000001";
+const PLAN: (SourceKey & ChangeModule)[] = ["calendar", "sport", "habits", "projects"];
+let db: ReturnType<typeof planDb>;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.doStream.mockReset();
+  vi.stubEnv("ANTHROPIC_API_KEY", "test");
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  for (const method of ["error", "info"] as const) vi.spyOn(console, method).mockImplementation(() => {});
+  db = planDb();
+  db.tables.assistant_settings[0].web_search = true;
+  db.tables.assistant_conversations = [{ id: TALK, user_id: USER, title: "A", sources: [], last_message_at: NOW.toISOString() }];
+  mocks.createClient.mockImplementation(async () => db.client);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+const usage = { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 10, text: 10, reasoning: 0 } };
+type Step = { text?: string; calls?: [tool: string, input: object][]; search?: string; before?: () => void };
+// What the model was sent in the last step
+const sent = () => JSON.stringify(mocks.doStream.mock.calls.at(-1)![0].prompt);
+let seq = 0;
+async function ask(question: string, steps: Step[]) {
+  const events: AnswerEvent[] = [];
+  const [questionId, messageId] = [uid(`q${++seq}`), uid(`a${seq}`)];
+  const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", deep: false, sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
+  db.tables.assistant_messages.push({ ...row, id: questionId, seq: seq * 2, role: "user", text: question }, { ...row, id: messageId, seq: seq * 2 + 1, role: "assistant", status: "pending" });
+  for (const { text, calls = [], search, before } of steps) {
+    mocks.doStream.mockImplementationOnce(async () => {
+      before?.();
+      const chunks = [
+        ...(search ? [{ type: "tool-call", toolCallId: "w", toolName: "web_search", input: JSON.stringify({ query: search }), providerExecuted: true }, { type: "tool-result", toolCallId: "w", toolName: "web_search", result: [] }, { type: "source", sourceType: "url", id: "1", url: "https://a.example/x", title: "Strona" }] : []),
+        ...(text ? [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: text }, { type: "text-end", id: "t" }] : []),
+        ...calls.map(([toolName, input], i) => ({ type: "tool-call", toolCallId: `c${i}`, toolName, input: JSON.stringify(input) })),
+        { type: "finish", usage, finishReason: { unified: calls.length > 0 ? "tool-calls" : "stop", raw: undefined } },
+      ];
+      return { stream: simulateReadableStream({ chunks: [{ type: "stream-start", warnings: [] }, ...chunks] as never[] }) };
+    });
+  }
+  const { read_modules: allowed, change_modules: changeModules } = db.tables.assistant_settings[0] as { read_modules: SourceKey[]; change_modules: ChangeModule[] };
+  await writeAnswer({ conversation: { id: TALK, title: "A", sources: [] }, question: { id: questionId, seq: seq * 2, text: question }, messageId, supabase: db.client as never, userId: USER, requestId: "r", deep: false, allowed, accountModules: ["projekty", "odzywianie"], changeModules, send: (e) => void events.push(e) });
+  return { stored: db.tables.assistant_messages.find((m) => m.id === messageId)!, last: events.at(-1)!, events };
+}
+// The same plan gives the same numbers
+async function idOf(name: string) {
+  await ask("Co mam?", [{ calls: [["read", { module: "calendar" }]] }, { text: "Nic." }]);
+  return new RegExp(`\\[(\\w+)\\] \\S+ ${name}`).exec(sent())![1];
+}
+// A thing can be changed only after it was read
+const READ: Step = { calls: [["read", { module: "calendar" }]] };
+const hairdresser = () => db.occurrences(THU, SAT).filter((o) => o.startsWith("Fryzjer"));
+const move = (id: string, o: object = {}): [string, object] => ["change", { changes: [{ kind: "move_block", id, start: "18:00", ...o }] }];
+
+it("a change is in the plan after the answer, with its card, and can be undone", async () => {
+  const id = await idOf("Fryzjer");
+  const { stored, last } = await ask("Przesuń fryzjera na 18", [READ, { text: "Sprawdzam.", calls: [move(id)] }, { text: "Fryzjer jest w piątek o 18:00." }]);
+  // Without what was written before the tool
+  expect(stored).toMatchObject({ status: "done", text: "Fryzjer jest w piątek o 18:00." });
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 18:00 45`]);
+  const { change } = last as Extract<AnswerEvent, { t: "done" }>;
+  expect(change).toMatchObject({ state: "applied", canUndo: true });
+  expect((stored.details as { change: { id: string } }).change.id).toBe(change!.id);
+  expect(await undoChange(change!.id)).toMatchObject({ ok: true });
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+});
+
+it("two calls are one card, and a deletion or a search on the web leaves it waiting for a click", async () => {
+  const id = await idOf("Fryzjer");
+  const add: [string, object] = ["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30 }] }];
+  const both = await ask("Przesuń i dodaj", [READ, { calls: [move(id)] }, { calls: [add] }, { text: "Gotowe." }]);
+  expect((both.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "applied", card: { rows: [["Fryzjer", expect.anything(), expect.anything()], ["Dentysta", expect.anything(), expect.anything()]] } });
+
+  const before = db.plan();
+  const now = await idOf("Fryzjer");
+  const deleted = await ask("Usuń fryzjera", [READ, { calls: [["change", { changes: [{ kind: "delete_block", id: now }] }]] }, { text: "Karta czeka." }]);
+  expect((deleted.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
+  const web = await ask("Sprawdź godziny i przesuń", [READ, { search: "godziny otwarcia", calls: [move(now, { start: "13:00" })] }, { text: "Przesunięte." }]);
+  expect((web.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
+  expect(web.stored.text).toBe("Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.");
+  expect(web.stored.details).toMatchObject({ pages: [{ url: "https://a.example/x", title: "Strona" }], steps: expect.arrayContaining([expect.objectContaining({ text: "Szukam: „godziny otwarcia”" })]) });
+  // What the page said is still in the conversation
+  const after = await ask("To przesuń na 13", [READ, { calls: [move(now, { start: "13:00" })] }, { text: "Karta czeka." }]);
+  expect((after.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
+  expect(db.plan()).toEqual(before);
+});
+
+it("a number that was not read in this answer changes nothing", async () => {
+  const id = await idOf("Fryzjer");
+  const { last } = await ask("Przesuń fryzjera na 18", [{ calls: [move(id)] }, { text: "Nie udało się." }]);
+  expect(last).not.toHaveProperty("change");
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+});
+
+it("what went to the search stays written down when the answer fails", async () => {
+  const fail = () => { throw new Error("down"); };
+  const { stored, last } = await ask("Sprawdź w sieci", [{ search: "kreatyna bieganie", calls: [["read", { module: "sport" }]] }, { before: fail }, { before: fail }, { before: fail }]);
+  expect(last).toMatchObject({ t: "error", code: "provider" });
+  expect(stored).toMatchObject({ status: "error", details: { steps: [{ text: "Szukam: „kreatyna bieganie”" }] } });
+});
+
+it("a stopped answer changes nothing, and withdrawn consent ends it before the next step", async () => {
+  const id = await idOf("Fryzjer");
+  const before = db.plan();
+  const stop = () => void (db.tables.assistant_messages.at(-1)!.status = "stopped");
+  expect((await ask("Przesuń fryzjera na 18", [READ, { calls: [move(id)] }, { text: "Jest o 18:00.", before: stop }])).last).toMatchObject({ t: "error", code: "stopped" });
+  const steps = mocks.doStream.mock.calls.length;
+  const withdraw = () => void (db.tables.assistant_settings[0].consented_at = null);
+  expect((await ask("Przesuń fryzjera na 18", [{ calls: [["read", { module: "calendar" }]], before: withdraw }])).last).toMatchObject({ t: "error" });
+  expect(mocks.doStream.mock.calls.length).toBe(steps + 1);
+  expect(db.plan()).toEqual(before);
+});
+
+it("a module switched off is neither read nor changed, and the answer links to the settings", async () => {
+  Object.assign(db.tables.assistant_settings[0], { read_modules: ["calendar"], change_modules: [] });
+  const { stored } = await ask("Jak mi idą nawyki?", [{ calls: [["read", { module: "habits" }]] }, { text: "Nawyki są wyłączone w Ustawieniach." }]);
+  expect(sent()).not.toContain("fakt z habits");
+  expect(stored).toMatchObject({ sources: [], details: { link: { label: "Otwórz Ustawienia" } } });
+});
+
+it("a meal plan waits on its card, and the next question knows what was in it", async () => {
+  seedFood(db);
+  const plan = { dishes: [{ name: "Tortilla z indykiem", items: [{ food: "Pierś z kurczaka", grams: 150 }] }], days: [{ date: WED, meals: [{ meal: "lu", dish: "Tortilla z indykiem", portions: 1 }] }] };
+  const { last } = await ask("Ułóż mi jutro obiad", [{ calls: [["plan_meals", plan]] }, { text: "Obiad jest na karcie." }]);
+  expect((last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open", menu: expect.anything() });
+  expect(db.all("food_entries")).toEqual([]);
+  await ask("Zamień kurczaka na rybę", [{ text: "Dobrze." }]);
+  expect(sent()).toContain("Nowa potrawa Tortilla z indykiem: Pierś z kurczaka 150 g");
+  expect(sent()).toContain("Obiad jest na karcie.");
+});
+
+it("says when the credits have run out, and gives the question back", async () => {
+  mocks.doStream.mockRejectedValue(new Error("Your credit balance is too low to access the Anthropic API."));
+  const { last, stored } = await ask("Co mam jutro?", []);
+  expect(last).toEqual({ t: "error", code: "credit", refunded: true });
+  expect(stored.status).toBe("error");
+});
+
+it("without the key of Anthropic the assistant from before answers", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "");
+  await ask("Co mam jutro?", []);
+  expect(mocks.doStream).not.toHaveBeenCalled();
+});

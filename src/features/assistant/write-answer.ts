@@ -1,22 +1,18 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { loadFood } from "@/features/food/load-food";
 import { MAX_WEEKS_AHEAD } from "@/features/food/model";
-import { GOALS } from "@/features/onboarding/model";
 import { localClock } from "@/features/travel/model";
 import { loadTripProfile } from "@/features/travel/load-travel";
-import type { AccountModule } from "@/features/modules/model";
-import type { Database, Json } from "@/types/database";
 import { hasConsent, loadAccess, type Access } from "./access";
 import { allowedQueries, withoutData } from "./agent/queries";
 import { createReader, unavailableOf } from "./agent/reader";
 import type { Cost } from "./agent/budget";
 import { searchAll, type ReadPage } from "./agent/search";
-import { createSteps, FIRST_STEP, readLine, searchLine, thinking, writingLine, type StepEvent } from "./agent/steps";
+import { createSteps, FIRST_STEP, readLine, searchLine, thinking, writingLine } from "./agent/steps";
 import { agentTools, type Made } from "./agent/tools";
 import { createAnswerParser } from "./answer-parser";
+import { CARD_ERROR, correctAnswer, cutAnswer, errorInfo, loadHistory, loadPerson, saveAnswer, SETTINGS, type Input } from "./answer-store";
 import { changeTexts, composeAnswer, readRequest, wholeSentences } from "./answer-text";
 import { loadConversationChanges, loadLastCardKeys, loadLastMenu, toView, type ChangeView } from "./changes/change-store";
 import { decide, type Decision } from "./changes/decide";
@@ -27,62 +23,25 @@ import { plain } from "./changes/request";
 import { startTargets, type TargetList } from "./changes/targets";
 import { unverifiedNumbers } from "./check-numbers";
 import { day, periodDays } from "./context/facts";
-import { SourceError, startContext } from "./context/load-context";
+import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
-import { buildMessages, changesFor, isOff, MAX_OUTPUT_TOKENS, type AddressForm } from "./instructions";
+import { buildMessages, changesFor, isOff, MAX_OUTPUT_TOKENS } from "./instructions";
 import { ASSISTANT_LIMITS } from "./limits";
-import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
+import { type AnswerDetails, type Message } from "./load-conversations";
 import { chooseRoute, streamAnswer, type ModelUsage } from "./model";
 import { certainSources, leftOut, namedSources, pickSources, PRIVATE } from "./pick-sources";
 import { finishRequest, refundRequest, upgradeRequest } from "./requests";
-import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
-import { SOURCES, type ChangeModule, type SourceKey } from "./sources";
+import { SOURCES, type SourceKey } from "./sources";
 import { needsWeight, weightText } from "./person";
-import { touch, type StoredQuestion } from "./store-question";
+import { touch } from "./store-question";
 import { citedPages } from "./web-source";
+import { isSimpleAgentOn } from "./simple/is-on";
+import { writeSimpleAnswer } from "./write-simple-answer";
 
-type Db = SupabaseClient<Database>;
+export type { AnswerEvent } from "./answer-store";
 
-// One line of the response each
-export type AnswerEvent =
-  // deep: whether used and max are of the counter of stronger answers
-  | { t: "start"; conversationId: string; title: string; userMessageId: string; messageId: string; used: number; max: number; deep?: boolean }
-  // What is going on before the text. The same id again: the line changes.
-  | StepEvent
-  // The stronger model answers: the question moved from its counter to the one of stronger answers
-  | { t: "strong"; used: number; max: number }
-  | { t: "cite"; id: string; source: string; text: string; url?: string; date?: string | null }
-  | { t: "delta"; text: string }
-  // The whole text so far is this one: what came before a tool is not a part of the answer
-  | { t: "replace"; text: string }
-  // change: the card under the answer as it is now
-  | { t: "done"; message: Message; change?: ChangeView }
-  // refunded: false = the question counts towards the limit
-  | { t: "error"; code: "provider" | "source" | "stopped"; refunded: boolean };
-
-type Input = StoredQuestion & {
-  supabase: Db;
-  userId: string;
-  requestId: string;
-  // The person asked for the stronger model, and the request is reserved on its counter
-  deep: boolean;
-  // Asked for, but none is left this month
-  isOutOfStrong?: boolean;
-  // Sources the user lets the assistant read now. Those of the conversation are pinned, the rest is picked by the question.
-  allowed: SourceKey[];
-  accountModules: AccountModule[];
-  // What it may change now
-  changeModules: ChangeModule[];
-  // Must not throw, also after the browser has left
-  send: (event: AnswerEvent) => void;
-};
-
-// More than MAX_HISTORY_MESSAGES, because some answers are left out
-const HISTORY_ROWS = 50;
 // For the choice of the route
 const MAX_PREVIOUS_QUESTIONS = 3;
-// Checked by the database
-const MAX_ANSWER_CHARS = 20_000;
 const OUT_OF_STRONG = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane, więc tę przygotował zwykły model.";
 const WEB_OFF = "Szukanie w internecie jest wyłączone w Ustawieniach, więc to wiedza ogólna, bez sprawdzenia w sieci.";
 const NOT_SEARCHED = "Tym razem nic nie zostało wyszukane w internecie, więc to wiedza ogólna, bez sprawdzenia w sieci.";
@@ -94,19 +53,6 @@ const GOAL_READY = "Cel w aplikacji nie pasuje do tego, ile naprawdę jesz i jak
 // "Dodaj ten jadłospis" is about the button of the card, not about a change of the plan of the day
 const ABOUT_FOOD = /\b(?:jadlospis\w*|posil\w+|jedzeni\w*|kalori\w*|kcal|dani\w+|diet\w+)\b/;
 const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
-
-async function loadHistory({ supabase, userId, conversation, question }: Input) {
-  const { data, error } = await supabase
-    .from("assistant_messages")
-    .select("id, role, status, text, sources, details")
-    .eq("conversation_id", conversation.id)
-    .eq("user_id", userId)
-    .lt("seq", question.seq)
-    .order("seq", { ascending: false })
-    .limit(HISTORY_ROWS);
-  if (error) throw new Error(`Assistant history: ${error.code}`);
-  return data.reverse();
-}
 
 // The answer right before the question, when there is one; what it read is in its counts, because its sources also name
 // those of older answers
@@ -142,64 +88,10 @@ const personCard = (today: string, allowed: readonly SourceKey[], goals: string[
     ...(weightKg === null ? [] : [weightText(weightKg)]),
   ].join("\n");
 
-type AnswerValues = { status: "done"; text: string; sources: SourceKey[]; details: Json } | { status: "error"; text: "" };
-
-// Whole characters, and no half of a marker at the end
-const cutAnswer = (text: string) => (text.length <= MAX_ANSWER_CHARS ? text : [...text].slice(0, MAX_ANSWER_CHARS).join("").replace(/\[\[?(?:[A-Z]\d*)?\]?$/, ""));
-
-// null = the answer is no longer pending: the user stopped it or deleted the conversation. The result can be "done" also
-// after saving an error, when the answer was stored but the replies were lost.
-async function saveAnswer({ supabase, userId, messageId }: Input, values: AnswerValues): Promise<Message | null> {
-  for (let attempt = 1; ; attempt++) {
-    const { data, error } = await supabase.from("assistant_messages").update(values).eq("id", messageId).eq("user_id", userId).eq("status", "pending").select(MESSAGE_COLUMNS).maybeSingle();
-    if (data) return toMessage(data);
-    let code = error?.code;
-    if (!error) {
-      const { data: row, error: readError } = await supabase.from("assistant_messages").select(MESSAGE_COLUMNS).eq("id", messageId).eq("user_id", userId).maybeSingle();
-      if (!readError) return row && [values.status, "done"].includes(row.status) ? toMessage(row) : null;
-      code = readError.code;
-    }
-    if (attempt === 3) throw new Error(`Assistant answer not saved: ${code}`);
-    await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
-  }
-}
-
-// No error texts: they can quote the question or the data
-const errorInfo = (error: unknown) => {
-  const { name, statusCode } = (error ?? {}) as { name?: string; statusCode?: number };
-  return { name, statusCode, source: error instanceof SourceError ? error.source : undefined };
-};
-
-// The goals chosen at the beginning, only of modules that may be read, and the form of address. name: only for the check of
-// the queries, null = not known
-async function loadPerson({ supabase, userId }: Input, sources: readonly SourceKey[]): Promise<{ goals: string[]; addressForm: AddressForm; name: string | null; weightKg: number | null }> {
-  const { data, error } = await supabase.from("profiles").select("goals, address_form, display_name, weight_kg").eq("user_id", userId).maybeSingle();
-  // The answer is right also without them
-  if (error) console.error("Assistant: goals not read", error.code);
-  const readable: string[] = sources.map((source) => GOAL_OF[source] ?? "");
-  const form = data?.address_form;
-  return { goals: GOALS.filter(({ key }) => data?.goals?.includes(key) && readable.includes(key)).map(({ title }) => title), addressForm: form === "m" || form === "f" ? form : "neutral", name: error ? null : (data?.display_name ?? ""), weightKg: data?.weight_kg ?? null };
-}
-const GOAL_OF: Partial<Record<SourceKey, (typeof GOALS)[number]["key"]>> = { sport: "train", sleep: "sleep", learn: "learn", projects: "proj", money: "money", food: "food", travel: "travel" };
-
-const CARD_ERROR = "Nie udało się przygotować tej zmiany. Nic się nie zmieniło. Spróbuj ponownie.";
-const SETTINGS = { href: ASSISTANT_SETTINGS_HREF, label: "Otwórz Ustawienia" };
-
-// The sentence that was right before the change is wrong when nothing came of it. When every try fails, the card, or
-// its absence, still tells the truth.
-async function correctAnswer({ supabase, userId }: Input, message: Message, text: string, details: AnswerDetails): Promise<Message> {
-  for (let attempt = 1; ; attempt++) {
-    const { data, error } = await supabase.from("assistant_messages").update({ text, details }).eq("id", message.id).eq("user_id", userId).select(MESSAGE_COLUMNS).maybeSingle();
-    if (data) return toMessage(data);
-    if (error) console.error("Assistant: answer not corrected", { attempt, code: error.code });
-    if (!error || attempt === 3) return { ...message, text, details };
-    await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
-  }
-}
-
 // Writes the pending answer and finishes the reservation on every path. It does not know whether the browser still
 // listens.
 export async function writeAnswer(input: Input): Promise<void> {
+  if (isSimpleAgentOn()) return writeSimpleAnswer(input);
   const { supabase, userId, conversation, question, requestId, messageId, deep, allowed, send } = input;
   const startedAt = Date.now();
   let usage: ModelUsage | null = null;

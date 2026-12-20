@@ -17,7 +17,7 @@ import type { AnswerEvent } from "./write-answer";
 
 // failure: known only to the tab that asked; after a reload an error has no details. steps: of the answer that is being
 // made, also only in that tab; the finished one has them in its details.
-export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean }; steps?: LiveStep[] };
+export type ChatMessage = Message & { failure?: { code: "provider" | "source" | "credit"; refunded: boolean }; steps?: LiveStep[] };
 export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[]; changes: ChangeView[] };
 // editing: the question that this text will replace; deep: the stronger model, only for the next question
 export type Draft = { text: string; editing: string | null; deep: boolean };
@@ -87,7 +87,7 @@ export function answerProblem({ status, failure }: ChatMessage): string | null {
   if (status === "stopped") return "Odpowiedź zatrzymana.";
   if (status !== "error") return null;
   if (!failure) return "Nie udało się dokończyć odpowiedzi. Twoja wiadomość została.";
-  const what = failure.code === "provider" ? "Nie udało się połączyć z modelem." : "Nie udało się wczytać danych.";
+  const what = failure.code === "credit" ? "Asystent ma przerwę: skończyły się środki na ten miesiąc." : failure.code === "provider" ? "Nie udało się połączyć z modelem." : "Nie udało się wczytać danych.";
   return `${what} Twoja wiadomość została${failure.refunded ? ", a pytanie nie odjęło się od limitu." : ". Pytanie policzyło się do limitu."}`;
 }
 

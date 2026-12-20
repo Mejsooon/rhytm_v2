@@ -7,6 +7,7 @@ import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
 import { repeatsChange } from "@/features/assistant/repeats-change";
 import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant/requests";
+import { isSimpleAgentOn } from "@/features/assistant/simple/is-on";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
 import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
 import { writeAnswer, type AnswerEvent } from "@/features/assistant/write-answer";
@@ -109,6 +110,8 @@ async function ask(request: Request): Promise<Response> {
     if (cards.error) throw new Error(`Assistant cards: ${cards.error.code}`);
     if (repeatsChange(later.data, cards.data.map((c) => ({ messageId: c.message_id, state: c.state, appliedAt: c.applied_at })))) return refuse(409, "changed");
   }
+  // One model for every question, so nothing is taken from the counter of stronger answers
+  if (isSimpleAgentOn()) body.deep = false;
   if (body.deep && ASSISTANT_LIMITS[access.plan].deep === 0) return refuse(403, "deep");
 
   let { deep } = body;

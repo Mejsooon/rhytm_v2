@@ -5,6 +5,7 @@ import type { Meal } from "@/features/food/model";
 import type { SportTarget } from "@/features/sport/session-actions";
 import type { ChangeModule } from "../sources";
 import type { MenuProduct } from "./menu";
+import type { RecordKind, RecordOp } from "./records";
 import type { Schedule, Slot, TargetType } from "./targets";
 
 export const KINDS = [
@@ -51,7 +52,7 @@ export const operationsSchema = z.array(operationSchema).min(1).max(MAX_OPERATIO
 export type Operation = z.infer<typeof operationSchema>;
 
 // target: null = the operation adds something and points to nothing
-export const KIND_INFO: Record<Kind | FillKind | FoodKind, { module: ChangeModule; target: TargetType | null }> = {
+export const KIND_INFO: Record<Kind | FillKind | FoodKind | RecordKind, { module: ChangeModule; target: TargetType | null }> = {
   move_block: { module: "calendar", target: "block" },
   resize_block: { module: "calendar", target: "block" },
   add_block: { module: "calendar", target: null },
@@ -72,6 +73,11 @@ export const KIND_INFO: Record<Kind | FillKind | FoodKind, { module: ChangeModul
   log_sleep: { module: "habits", target: null },
   add_meals: { module: "food", target: null },
   set_food_goal: { module: "food", target: null },
+  add_transaction: { module: "money", target: null },
+  add_book: { module: "learn", target: null },
+  update_book: { module: "learn", target: null },
+  add_term: { module: "learn", target: null },
+  add_trip_point: { module: "travel", target: null },
 };
 
 // What execution carries out: exact ids, the state the card was based on (`before`) and the new values. Plain JSON for
@@ -101,7 +107,8 @@ export type ResolvedOp =
   // products: not in the database yet; recipes: the new ones. Their ids and those of the meals are made together with the card.
   | { kind: "add_meals"; name: string; products?: MenuProduct[]; recipes: { id: string; name: string; meal: Meal; timeMin: number; items: [productId: string, grams: number][] }[]; entries: { id: string; date: IsoDate; meal: Meal; recipeId: string; qty: number }[] }
   // kcal without workouts, before the factor of the goal
-  | { kind: "set_food_goal"; name: string; before: number; after: number };
+  | { kind: "set_food_goal"; name: string; before: number; after: number }
+  | RecordOp;
 
 // What an operation is about, the same before and after it: a moved one-off block gets another date, a day of a series
 // and a workout from a template keep the day they were planned for. New things have no key to come back to.
@@ -127,6 +134,8 @@ export function thingKey(op: ResolvedOp): string {
       return `task:${op.taskId}`;
     case "change_project_due":
       return `project:${op.projectId}`;
+    case "update_book":
+      return `book:${op.bookId}`;
     default:
       return `new:${op.name}`;
   }

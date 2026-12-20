@@ -17,7 +17,7 @@ export const MODULES: Record<ReadModule, { label: string; description: string; a
   food: { label: "Odżywianie", description: "Posiłki, kalorie, makro i cel, waga, przepisy i produkty. To też dane o zdrowiu", account: "odzywianie" },
 };
 
-export type ChangeModule = "calendar" | "sport" | "habits" | "projects" | "food";
+export type ChangeModule = "calendar" | "sport" | "habits" | "projects" | "food" | "money" | "learn" | "travel";
 
 // What the assistant may be allowed to change
 export const CHANGES: Record<ChangeModule, string> = {
@@ -26,21 +26,24 @@ export const CHANGES: Record<ChangeModule, string> = {
   habits: "Odhacza, zapisuje sen, zmienia częstotliwość, wstrzymuje nawyk",
   projects: "Dodaje zadania, zmienia ich stan i terminy",
   food: "Dodaje jadłospis z nowymi przepisami i zmienia cel kalorii",
+  money: "Dodaje wydatki i przychody",
+  learn: "Dodaje książki i terminy kursów, zapisuje postęp czytania",
+  travel: "Dodaje punkty planu wyjazdu",
 };
 
 // The modules of a list that can also be changed
 export const changeableModules = (modules: readonly ReadModule[]) => (Object.keys(CHANGES) as ChangeModule[]).filter((key) => modules.includes(key));
 
 // Part of the consent: a change needs a new CONSENT_VERSION
-export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
+export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają do firmy Anthropic, która prowadzi model Claude, także na serwery w Stanach Zjednoczonych. Anthropic usuwa je zwykle w ciągu 30 dni, a dłużej trzyma tylko wtedy, gdy wymaga tego prawo albo sprawdzenie nadużyć. Gdy Anthropic nie działa, ten sam model może odpowiedzieć przez Vercel, na serwerach Amazon albo Google w Unii Europejskiej. Nigdy nie trafia tam całe konto ani hasła.";
 
 // What is new in the text since the version before, for people who have agreed to that one
-export const CONSENT_NEWS = "Nowe w zgodzie: szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
+export const CONSENT_NEWS = "Nowe w zgodzie: dane z rozmowy trafiają bezpośrednio do Anthropic, także do Stanów Zjednoczonych, a zapytania do wyszukiwarki układa asystent, który widzi Twoje dane. Wcześniej doszły szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
 
 // Part of the consent too
 export const WEB_SEARCH = {
   label: "Szukaj w internecie",
-  description: "Do wyszukiwarki trafia krótkie pytanie ułożone tylko z Twoich wiadomości, także z podpowiedzi, które klikniesz. Danych z aplikacji w nim nie ma. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.",
+  description: "Asystent sam układa krótkie zapytanie, które trafia do wyszukiwarki używanej przez Anthropic albo do firmy Parallel. Ma nie wpisywać w nie niczego osobistego, ale może się pomylić. Każde zapytanie widać w krokach odpowiedzi.",
 };
 
 // Which grammatical forms the assistant uses when it writes to this person

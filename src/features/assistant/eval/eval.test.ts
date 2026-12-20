@@ -7,6 +7,7 @@ import { QUESTIONS } from "./questions";
 import { runAgentQuestions } from "./run-agent";
 import { isMock, renderReport, runAll } from "./run";
 import { runPicks } from "./run-picks";
+import { runSimple } from "./run-simple";
 import { runGaps } from "./run-gaps";
 import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-commands";
 
@@ -19,12 +20,17 @@ import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-com
 // ASSISTANT_EVAL_MAX_STEPS=2 with any of them: the second step has to answer.
 // ASSISTANT_EVAL=agent asks the 20 questions of the agent trial with the search, ASSISTANT_EVAL_ONLY="1,2,3" only these
 // numbers. It starts no question that could go over ASSISTANT_EVAL_MAX_USD (1 by default).
+// ASSISTANT_EVAL=simple tries the simple agent with ANTHROPIC_API_KEY; ASSISTANT_EVAL_ONLY="q,c" or "q1,q23,c5".
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
 
-describe.skipIf(!["1", "commands", "picks", "gaps", "agent"].includes(MODE ?? ""))("assistant quality test", () => {
+describe.skipIf(!["1", "commands", "picks", "gaps", "agent", "simple"].includes(MODE ?? ""))("assistant quality test", () => {
   beforeAll(() => {
+    if (MODE === "simple") {
+      if (!process.env.ANTHROPIC_API_KEY) throw new Error("Brak klucza: ustaw ANTHROPIC_API_KEY.");
+      return;
+    }
     if (!isMock() && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
       throw new Error("Brak klucza: ustaw AI_GATEWAY_API_KEY (albo VERCEL_OIDC_TOKEN), a do sprawdzenia samego narzędzia ASSISTANT_MOCK=1.");
     }
@@ -61,6 +67,12 @@ describe.skipIf(!["1", "commands", "picks", "gaps", "agent"].includes(MODE ?? ""
     const { file, rows, skipped } = await runAgentQuestions("test-results/agent-siec-pytania", ONLY?.split(",").map(Number));
     console.log(`Raport: ${file}${skipped.length > 0 ? `; pominięte przez limit kosztu: ${skipped.join(", ")}` : ""}`);
     expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it.skipIf(MODE !== "simple")("tries the simple agent on the same questions and commands", { timeout: 20 * 60_000 }, async () => {
+    const { file, done, skipped } = await runSimple("test-results/prosty-agent", { only: ONLY, maxUsd: Number(process.env.ASSISTANT_EVAL_MAX_USD ?? 1) });
+    console.log(`Raport: ${file}${skipped > 0 ? `; pominięte przez limit kosztu: ${skipped}` : ""}`);
+    expect(done.length).toBeGreaterThan(0);
   });
 
   it.skipIf(MODE !== "picks")("picks the sources of the questions", { timeout: 120_000 }, async () => {
