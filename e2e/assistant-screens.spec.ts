@@ -162,7 +162,7 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
     await askInBubble(page, bubble, "Jak mi idą treningi?");
     await expect(bubble.getByRole("button", { name: /^Użyto 1 źródła danych/ })).toBeVisible({ timeout: 20_000 });
     await shot(page, `${prefix}-answer`);
-    await askInBubble(page, bubble, `Przesuń na 18:00 ${READ_CALENDAR} ${call("change", { changes: [{ kind: "move_block", id: "@Trening siłowy", date: today, start: "18:00" }] })}`);
+    await askInBubble(page, bubble, `Przesuń na 19:00 ${READ_CALENDAR} ${call("change", { changes: [{ kind: "move_block", id: "@Trening siłowy", date: today, start: "19:00" }] })}`);
     await expect(bubble.getByRole("group", { name: "Blok przesunięty", exact: true })).toBeVisible({ timeout: 20_000 });
     await shot(page, `${prefix}-card`);
   }
