@@ -167,6 +167,20 @@ describe("projects for the agent", () => {
     expect(await plan(db, "save_project", { id: PROJECT, description: "Inny" })).toBeTruthy();
   });
 
+  it("a change that was undone can be brought back, also when the database has given new versions", async () => {
+    for (const [name, input, done] of [
+      ["edit_task", { id: refOf(uid("Makieta")), title: "Makieta 2" }, () => Boolean(find("project_tasks", "Makieta 2"))],
+      ["save_project", { id: PROJECT, name: "Fanaberia 2" }, () => Boolean(find("projects", "Fanaberia 2"))],
+    ] as const) {
+      const { undo, redo } = await carryOut(db, name, input);
+      expect(await undo()).toMatchObject({ ok: true });
+      for (const row of [...db.all("projects"), ...db.all("project_tasks")]) row.updated_at = "2026-11-17T15:59:00Z";
+      expect(done()).toBe(false);
+      expect(await redo()).toMatchObject({ ok: true });
+      expect(done()).toBe(true);
+    }
+  });
+
   it("lists projects, milestones, tasks and areas with their references", async () => {
     const lines = await projects.list(envOf(db), {});
     expect(lines).toEqual([

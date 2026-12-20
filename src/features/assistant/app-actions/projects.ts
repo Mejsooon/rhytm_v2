@@ -128,7 +128,9 @@ const taskText = (t: TaskInput, today: IsoDate) => [clean(t.title), t.due && `te
 
 // Projects ------------------------------------------------------------------------------------------------------------
 
-type Changed = { id: string; change: ProjectChange; updatedAt: string; lost: number; touched: Touched };
+// was: the project as it was planned from. Not its version: undoing changes that too, and then the change could not be
+// brought back.
+type Changed = { id: string; change: ProjectChange; was: string; lost: number; touched: Touched };
 type New = { values: ProjectInput; tasks: NewTask[] };
 
 const currentSeries = (p: Project): SeriesPlan | null => {
@@ -151,15 +153,15 @@ const valuesOf = (p: Project): ProjectInput => ({
 async function planChanged(env: Env, data: ProjectsData, p: Project, change: ProjectChange, mayLose: boolean) {
   const { change: save, lostTasks, notice } = projectChange(p, change, data);
   if (lostTasks > 0 && !mayLose) throw new Refusal(`Z Kalendarza zniknęłyby własne zadania tej osoby wpisane do bloków projektu: ${lostTasks}. Zapytaj o to, a po zgodzie podaj loseTasks: true.`);
-  const input: Changed = { id: p.id, change, updatedAt: p.updatedAt, lost: lostTasks, touched: await touchedBy(env, p, save) };
+  const input: Changed = { id: p.id, change, was: JSON.stringify(valuesOf(p)), lost: lostTasks, touched: await touchedBy(env, p, save) };
   return { input, log: save.log ?? [], notice };
 }
 async function runChanged(r: Changed, env: Env) {
   const { data, p } = await loadOne(env, r.id);
   // What was added after the plan was made would not go back
   const now = await touchedBy(env, p, projectChange(p, r.change, data).change);
-  if ((["blocks", "renamed", "tasks"] as const).some((key) => now[key].join() !== r.touched[key].join())) return { ok: false, message: STALE };
-  return saved(await changeProject(r.id, r.change, r.updatedAt, r.lost));
+  if (JSON.stringify(valuesOf(p)) !== r.was || (["blocks", "renamed", "tasks"] as const).some((key) => now[key].join() !== r.touched[key].join())) return { ok: false, message: STALE };
+  return saved(await changeProject(r.id, r.change, p.updatedAt, r.lost));
 }
 const changedParts = ({ id, touched }: Changed, made: string[]): Part[] => [
   { table: "projects", column: "id", values: [id] },
@@ -395,14 +397,24 @@ const taskParts = (id: string, blocks: string[], made: string[]): Part[] => [
 // Blocks that go together with the task; from any other one only the task is taken off
 const ownBlocks = (task: Task) => task.future.filter((b) => b.own).map((b) => b.blockId);
 
+const taskValues = (task: Task): TaskInput => ({
+  title: task.title,
+  milestoneId: task.milestoneId,
+  status: task.status,
+  priority: task.priority,
+  due: task.due,
+  note: task.note,
+  block: task.block && { date: task.block.date, startMin: task.block.startMin, endMin: task.block.endMin },
+});
+
 const editTask = action({
   signature: 'edit_task { id: "#…", title?: tekst, status?: todo|doing|done, priority?: hi|mid|lo, due?: "RRRR-MM-DD"|"none", milestone?: nazwa kamienia|"none", note?: tekst, block?: { date: "RRRR-MM-DD", start: "GG:MM", minutes? }|"none" (najbliższy blok tego zadania w Kalendarzu) } zmienia zadanie projektu; pominięte pola zostają',
   schema: z.object({ id: refSchema, title: z.string().trim().min(1).max(200).nullish(), milestone: z.string().trim().min(1).max(80).nullish(), due: dateOrNone.nullish(), block: z.union([blockFields, z.literal(NONE)]).nullish(), ...taskDetails }),
   async plan(input, env) {
     const { data, p, task } = await taskBy(env, input.id);
     const { today } = data;
-    const now: TaskInput["block"] = task.block && { date: task.block.date, startMin: task.block.startMin, endMin: task.block.endMin };
-    const old: TaskInput = { title: task.title, milestoneId: task.milestoneId, status: task.status, priority: task.priority, due: task.due, note: task.note, block: now };
+    const old = taskValues(task);
+    const now = old.block;
     const milestoneId = input.milestone === NONE ? null : input.milestone ? milestoneBy(p.milestones, input.milestone).id : old.milestoneId;
     const next: TaskInput = {
       title: input.title ?? old.title,
@@ -428,7 +440,7 @@ const editTask = action({
         differs("note") && (t.note.trim() ? `notatka: ${clean(t.note, 120)}` : "bez notatki"),
       ].filter(Boolean).join(" · ");
     return {
-      input: { id: task.id, next, seen: { updatedAt: task.updatedAt, block: now }, blocks: differs("block") && task.block?.own ? [task.block.blockId] : [] },
+      input: { id: task.id, next, was: old, blocks: differs("block") && task.block?.own ? [task.block.blockId] : [] },
       name: clean(task.title),
       before: text(old),
       after: text(next),
@@ -439,7 +451,10 @@ const editTask = action({
     };
   },
   scope: ({ id, blocks }, made) => taskParts(id, blocks, madeOf(made)),
-  run: async ({ id, next, seen }) => saved(await saveTask(id, next, seen)),
+  async run({ id, next, was }, env) {
+    const { task } = await taskBy(env, refOf(id));
+    return JSON.stringify(taskValues(task)) === JSON.stringify(was) ? saved(await saveTask(id, next, { updatedAt: task.updatedAt, block: was.block })) : { ok: false, message: STALE };
+  },
 });
 
 const deleteTaskAction = action({
