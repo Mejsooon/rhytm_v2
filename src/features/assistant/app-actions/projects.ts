@@ -440,7 +440,7 @@ const editTask = action({
         differs("note") && (t.note.trim() ? `notatka: ${clean(t.note, 120)}` : "bez notatki"),
       ].filter(Boolean).join(" · ");
     return {
-      input: { id: task.id, next, was: old, blocks: differs("block") && task.block?.own ? [task.block.blockId] : [] },
+      input: { id: task.id, next, was: JSON.stringify(old), blocks: differs("block") && task.block?.own ? [task.block.blockId] : [] },
       name: clean(task.title),
       before: text(old),
       after: text(next),
@@ -453,7 +453,9 @@ const editTask = action({
   scope: ({ id, blocks }, made) => taskParts(id, blocks, madeOf(made)),
   async run({ id, next, was }, env) {
     const { task } = await taskBy(env, refOf(id));
-    return JSON.stringify(taskValues(task)) === JSON.stringify(was) ? saved(await saveTask(id, next, { updatedAt: task.updatedAt, block: was.block })) : { ok: false, message: STALE };
+    const old = taskValues(task);
+    // As text, because the database puts the fields of stored JSON in another order
+    return JSON.stringify(old) === was ? saved(await saveTask(id, next, { updatedAt: task.updatedAt, block: old.block })) : { ok: false, message: STALE };
   },
 });
 
