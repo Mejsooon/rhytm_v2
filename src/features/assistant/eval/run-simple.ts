@@ -12,6 +12,7 @@ import type { Decision } from "../changes/decide";
 import type { HistoryMessage } from "../history";
 import { genderedForms, weightText } from "../person";
 import { askSimple, SIMPLE_MODEL } from "../simple/agent";
+import { mergeChanges } from "../simple/change";
 import type { MadeChange, ReadQuery } from "../simple/tools";
 import type { ChangeModule, SourceKey } from "../sources";
 import { agentAccount } from "./agent-account";
@@ -53,7 +54,7 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
         food: async () => (allowed.includes("food") ? data.food : null),
         changeModules,
         apply: async (change) => {
-          made = made && !change.menu ? { ...change, ops: [...made.ops, ...change.ops] } : change;
+          made = made && !change.menu && !made.menu ? (mergeChanges(made, change) ?? change) : change;
           return change.needsClick ? CLICK : `Zrobione: ${change.card.title}. ${change.card.rows.map((r) => r.filter(Boolean).join(" → ")).join("; ")}.`;
         },
       },
@@ -63,7 +64,7 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
       else if (part.type === "step") answer.text += answer.text && "\n\n";
       else if (part.type === "tool") answer.tools.push(`${part.name} ${JSON.stringify(part.input)}`);
       else if (part.type === "source") answer.links.push(part.url);
-      else {
+      else if (part.type === "finish") {
         Object.assign(answer, { usd: part.usd, steps: part.steps, searches: part.searches, tokens: [part.inputTokens, part.outputTokens] });
         if (part.reason !== "stop") answer.error = `finish ${part.reason}`;
       }

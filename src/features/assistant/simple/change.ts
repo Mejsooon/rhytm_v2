@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 import type { ChangeCard } from "../changes/decide";
-import { KIND_INFO, KINDS, type Operation, type ResolvedOp } from "../changes/operations";
+import { KIND_INFO, KINDS, thingKey, type Operation, type ResolvedOp } from "../changes/operations";
 import { changeBlock, clashText, deleteBlock, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
 import type { TargetList } from "../changes/targets";
 import type { ChangeModule } from "../sources";
@@ -29,6 +29,14 @@ export const changesSchema = z.array(changeSchema).min(1).max(20);
 export type Change = z.infer<typeof changeSchema>;
 
 export type Planned = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean };
+
+// Several calls in one answer are one card. null = they cannot be: the same thing twice.
+export function mergeChanges(a: Planned, b: Planned): Planned | null {
+  const ops = [...a.ops, ...b.ops];
+  const keys = ops.map(thingKey).filter((key) => !key.startsWith("new:"));
+  if (new Set(keys).size < keys.length) return null;
+  return { ops, card: { ...a.card, modules: [...new Set([...a.card.modules, ...b.card.modules])], title: "Zmiany w planie", openTitle: "Wprowadzić zmiany?", rows: [...a.card.rows, ...b.card.rows] }, needsClick: a.needsClick || b.needsClick || ops.length > MAX_AT_ONCE };
+}
 
 function planOne({ id, wholeSeries, evenIfBusy, ...rest }: Change, list: TargetList, context: Context): PlannedChange {
   const operation: Operation = rest;

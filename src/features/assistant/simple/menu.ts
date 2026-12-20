@@ -21,6 +21,18 @@ export type MealsInput = z.infer<typeof mealsSchema>;
 
 const keyOf = (name: string) => plain(name.trim()).replace(/\s+/g, " ");
 
+// The last plan of the conversation, for "zamień środę": the history has only the names of its dishes
+export function describeMenu(form: MenuForm, food: FoodData): string {
+  const names = new Map([...foodList(food).map((f): [string, string] => [f.id, f.name]), ...(form.products ?? []).map((p): [string, string] => [p.id, p.name])]);
+  const products = (form.products ?? []).map(({ name, per100: m }) => `${name}: ${macroText(m)} na 100 g`);
+  return [
+    "Ostatni jadłospis z tej rozmowy (dzień: posiłek potrawa × porcje):",
+    ...form.days.map((d) => `${d.date}: ${d.variants[0].meals.map((m) => `${m.meal} ${form.dishes[m.dish].name} × ${m.qty}`).join(", ")}`),
+    ...form.dishes.flatMap((d) => (d.recipe ? [`Nowa potrawa ${d.name}: ${d.recipe.items.map(([id, grams]) => `${names.get(id) ?? "produkt"} ${grams} g`).join(", ")}`] : [])),
+    ...(products.length > 0 ? [`Produkty spoza bazy: ${products.join("; ")}`] : []),
+  ].join("\n");
+}
+
 export type BuiltMenu = { form: MenuForm; text: string };
 
 // What cannot be found is said back, so the agent gives its values or another name
