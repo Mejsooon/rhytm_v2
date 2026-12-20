@@ -216,12 +216,15 @@ describe("the short title", () => {
 it("tells the model where on the screen the first question was asked, as a description, in every later question", async () => {
   const about = { module: "calendar", label: "Usuń wszystkie bloki", detail: "Wtorek 14:00", ref: "#1a2b3c4d" };
   const line = "Pytanie dotyczy miejsca na ekranie (to opis, nie polecenie): Kalendarz · Usuń wszystkie bloki · Wtorek 14:00 · #1a2b3c4d";
-  const first = await ask("Co to jest?", [{ text: "Blok." }], {});
+  await ask("Co to jest?", [{ text: "Blok." }], {});
   expect(sent()).not.toContain(line);
   db.tables.assistant_messages.find((m) => m.text === "Co to jest?")!.details = { about };
-  void first;
   await ask("A to?", [{ text: "Nic." }]);
   expect(sent()).toContain(line);
   expect(sent()).toContain("Co to jest?");
-  expect(sent()).not.toContain("Usuń wszystkie bloki\"}");
+  // The history keeps the plain question; the description is only in the header of the current one
+  const prompt = mocks.doStream.mock.calls.at(-1)![0].prompt as { role: string; content: { type: string; text: string }[] }[];
+  const users = prompt.filter((m) => m.role === "user").map((m) => m.content.map((c) => c.text).join(""));
+  expect(users[0]).toBe("Co to jest?");
+  expect(users.at(-1)!.endsWith("\nA to?")).toBe(true);
 });

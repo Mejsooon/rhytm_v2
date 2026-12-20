@@ -22,7 +22,7 @@ import { day } from "./context/facts";
 import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
-import { aboutSchema, type AnswerDetails, type Message } from "./load-conversations";
+import type { AnswerDetails, Message } from "./load-conversations";
 import { weightText } from "./person";
 import { finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
@@ -32,7 +32,7 @@ import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
 import { SOURCES, type SourceKey } from "./sources";
 import { nameConversation } from "./simple/title";
-import { titleOf, touch, type AskAbout } from "./store-question";
+import { aboutSchema, titleOf, touch, type AskAbout } from "./store-question";
 import { isWebUrl, type WebSource } from "./web-source";
 
 const MAX_PAGES = 6;

@@ -9,7 +9,7 @@ import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant
 import type { AnswerEvent } from "@/features/assistant/answer-store";
 import { isAssistantOn } from "@/features/assistant/simple/is-on";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
-import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
+import { aboutSchema, storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
 import { writeSimpleAnswer } from "@/features/assistant/write-simple-answer";
 import { idSchema } from "@/features/calendar/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -25,14 +25,8 @@ const lastMessageId = idSchema.optional();
 // the stored ones count. The rest is picked by the question.
 const sources = z.array(z.enum(sourceKeys)).max(20).optional();
 // What the user clicked on the screen. Data for the model, never part of the question.
-const about = z.object({
-  module: z.enum(sourceKeys),
-  label: z.string().trim().min(1).max(80),
-  detail: z.string().trim().min(1).max(200).optional(),
-  ref: z.string().regex(/^#[0-9a-f]{4,12}$/).optional(),
-});
 const bodySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources, about: about.optional() }),
+  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources, about: aboutSchema.optional() }),
   z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, sources, lastMessageId }).strict(),
   z.object({ kind: z.literal("again"), conversationId: idSchema, sources, lastMessageId }).strict(),
 ]);

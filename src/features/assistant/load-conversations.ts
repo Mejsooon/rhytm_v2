@@ -11,7 +11,7 @@ import type { Card } from "./changes/cards";
 import { ABANDONED_AFTER_MS } from "./limits";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
-import type { AskAbout } from "./store-question";
+import { aboutSchema, type AskAbout } from "./store-question";
 import { isWebUrl } from "./web-source";
 
 type Db = SupabaseClient<Database>;
@@ -64,7 +64,6 @@ type MessageRow = Pick<Database["public"]["Tables"]["assistant_messages"]["Row"]
 const currentStatus = ({ status, created_at }: Pick<MessageRow, "status" | "created_at">, now: number) =>
   (status === "pending" && now - Date.parse(created_at) > ABANDONED_AFTER_MS ? "error" : status) as MessageStatus;
 
-export const aboutSchema = z.object({ module: z.string() as z.ZodType<SourceKey>, label: z.string(), detail: z.string().optional(), ref: z.string().optional() });
 
 export function toMessage(row: MessageRow, now = Date.now()): Message {
   const details = detailsSchema.safeParse(row.details);
