@@ -22,7 +22,7 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
   const call = (tool: string, input: object) => `[call ${tool} ${JSON.stringify(input)}]`;
   const READ_CALENDAR = call("read", { module: "calendar" });
 
-  async function account({ plan = "free", consent = true, modules = ["calendar", "sleep", "habits"] } = {}) {
+  async function account({ plan = "free", consent = true, modules = ["calendar", "habits"] } = {}) {
     const email = uniqueEmail("screens");
     const password = randomPassword();
     const userId = await createConfirmedUser(email, password);
@@ -55,7 +55,7 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
   test("first run and an empty conversation", async ({ page }) => {
     await account({ consent: false });
     await page.goto("/rozmowy");
-    await expect(page.getByRole("button", { name: "Zacznij", exact: true })).toBeVisible();
+    await expect(page.getByText("Zanim zaczniemy")).toBeVisible();
     await shot(page, "01-start");
     await shot(page, "01-start-full", true);
   });
