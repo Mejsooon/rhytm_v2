@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { FRI, MON, NOW, THU, TODAY, uid, USER, WED } from "../changes/test-plan";
+import { scopeOf } from ".";
 import { refOf } from "./core";
 import { projects } from "./projects";
 import { faults, withProjects } from "./test-projects";
@@ -179,6 +180,12 @@ describe("projects for the agent", () => {
       expect(await redo()).toMatchObject({ ok: true });
       expect(done()).toBe(true);
     }
+  });
+
+  // Postgres refuses "" where an id should be
+  it("a save that makes nothing new leaves no empty ids in the scope", async () => {
+    const { op } = await plan(db, "delete_project", { id: PROJECT });
+    expect(scopeOf(op, "").flatMap((part) => part.values)).not.toContain("");
   });
 
   it("lists projects, milestones, tasks and areas with their references", async () => {

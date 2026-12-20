@@ -53,7 +53,7 @@ const dateOr = (value: string | null | undefined, now: IsoDate | null): IsoDate 
 
 // One save makes rows in several tables, so run() returns all their ids joined with commas. Ids of different tables
 // never repeat: every part can look for all of them.
-const madeOf = (id: string | undefined) => id?.split(",") ?? [];
+const madeOf = (id: string | undefined) => (id ? id.split(",") : []);
 function saved(result: SaveResult, own: string[] = []): { ok: boolean; message?: string; id?: string } {
   if (!result.ok) return { ok: false, message: result.message };
   const undo = result.undo as { tasks_created: string[]; log_ids: string[]; blocks_created: string[] } | undefined;
