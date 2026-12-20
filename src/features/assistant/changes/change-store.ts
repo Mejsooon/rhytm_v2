@@ -7,6 +7,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { readAllPages } from "@/features/learn/load-learn";
 import type { Card, ChangeCard, ChoiceCard } from "./decide";
 import type { FillForm } from "./fill";
+import { menuCard, type MenuCard, type MenuForm, type MenuPicks } from "./menu";
 import { thingKey, type ResolvedOp } from "./operations";
 
 export type Db = SupabaseClient<Database>;
@@ -18,7 +19,8 @@ export type StoredOp = ResolvedOp & { clashes?: string[] };
 // text: the sentence over the card; note: what happened to it, for example why nothing changed; chosen and child: of an
 // answered choice, the option and the change it made; parent: the choice that a change comes from; fill: the card
 // "Uzupełnij" from which the change was made, to show it again when nothing was saved
-type StoredCard = (ChangeCard | ChoiceCard) & { fill?: FillForm; text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
+// menu: the meal plan behind the card, with what was picked when it was last saved
+type StoredCard = (ChangeCard | ChoiceCard) & { fill?: FillForm; menu?: { form: MenuForm; picks: MenuPicks | null }; text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
 
 export type ChangeRow = {
   id: string;
@@ -54,6 +56,8 @@ export type ChangeView = {
   isExpired: boolean;
   // Made of the values that the person put on the card "Uzupełnij"
   isFilled?: true;
+  // A meal plan, which has a card of its own. picks: as saved; null = never
+  menu?: { card: MenuCard; picks: MenuPicks | null };
 };
 
 const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, message_id, created_at, state_at, applied_at";
@@ -75,11 +79,16 @@ export const isUndoable = (row: ChangeRow) => row.kind !== "choice" && row.ops.l
 export const fillOf = ({ card, state, applied_at }: Pick<ChangeRow, "card" | "state" | "applied_at">): FillForm | null =>
   card.fill && (state === "open" || state === "declined" || (state === "failed" && applied_at === null)) ? card.fill : null;
 
+// The meal plan that can still be added, also again after undoing
+export const menuOf = ({ card, state, applied_at }: Pick<ChangeRow, "card" | "state" | "applied_at">): MenuForm | null =>
+  card.menu && (["open", "declined", "undone"].includes(state) || (state === "failed" && applied_at === null)) ? card.menu.form : null;
+
 export function toView(row: ChangeRow): ChangeView {
   const { text, note, chosen, ...shown } = row.card;
   delete shown.child;
   delete shown.parent;
   delete shown.fill;
+  delete shown.menu;
   const card: Card = fillOf(row)?.card ?? shown;
   return {
     id: row.id,
@@ -95,6 +104,7 @@ export function toView(row: ChangeRow): ChangeView {
     canUndo: isUndoable(row),
     isExpired: row.ops.length === 0,
     ...(row.card.fill && card.type === "change" && { isFilled: true as const }),
+    ...(row.card.menu && { menu: { card: menuCard(row.card.menu.form), picks: row.card.menu.picks } }),
   };
 }
 
@@ -167,6 +177,13 @@ export async function loadRecentRows(supabase: Db, userId: string): Promise<Chan
   return data as unknown as ChangeRow[];
 }
 
+// The newest meal plan of the conversation, for a question that changes a part of it
+export async function loadLastMenu(supabase: Db, userId: string, conversationId: string): Promise<MenuForm | null> {
+  const { data, error } = await supabase.from("assistant_changes").select("card").eq("user_id", userId).eq("conversation_id", conversationId).order("created_at", { ascending: false });
+  if (error) throw fail("menu", error.code);
+  return (data as unknown as Pick<ChangeRow, "card">[]).find((row) => row.card.menu)?.card.menu?.form ?? null;
+}
+
 // What the newest card of the previous assistant message was about (thingKey), for a short follow-up like "a jednak na
 // 17". exceptMessageId: the answer that is being written now. An error gives an empty list: then only more needs a click.
 export async function loadLastCardKeys(supabase: Db, userId: string, conversationId: string, exceptMessageId: string): Promise<string[]> {
@@ -186,5 +203,6 @@ export async function loadLastCardKeys(supabase: Db, userId: string, conversatio
   const { data } = await supabase.from("assistant_changes").select("ops, card, state, applied_at").eq("message_id", previous.id).eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
   // An unfilled card is about no one thing yet
   if (data?.[0] && fillOf(data[0] as unknown as ChangeRow)) return [];
+  if ((data?.[0]?.card as unknown as StoredCard | undefined)?.modules[0] === "food") return [];
   return [...new Set(((data?.[0]?.ops ?? []) as unknown as (StoredOp | StoredOp[])[]).flat().map(thingKey))];
 }

@@ -7,8 +7,12 @@ import { addDays } from "@/features/calendar/view-range";
 import { deleteSleepLog, saveSleepLog, setHabitArchived, setHabitCheck, setHabitProgress, undoHabitArchive, undoHabitEdit, updateHabit, type HabitArchiveUndo, type HabitInput } from "@/features/habits/actions";
 import { mapHabits } from "@/features/habits/load-habits";
 import { activeVersion, archivedSince, canCheck, type Habit } from "@/features/habits/model";
+import { ensureProducts, refresh as refreshFood } from "@/features/food/food-db";
+import { saveFoodGoal } from "@/features/food/goal-actions";
+import { DEFAULT_KCAL, goalOn, type Goal, type GoalKind } from "@/features/food/model";
 import { loadProjects } from "@/features/projects/load-projects";
 import type { Project } from "@/features/projects/model";
+import { limitResult } from "@/features/plan/limits";
 import { changeProject, undoProject } from "@/features/projects/project-actions";
 import type { ProjectInput } from "@/features/projects/project-change";
 import { addTask, deleteTask, saveTask, setTaskStatus, type TaskInput } from "@/features/projects/task-actions";
@@ -17,7 +21,7 @@ import { hhmm, sessionBefore, type SessionBefore, type SkipReason, type SportClo
 import { extendRun, moveSession, undoSession } from "@/features/sport/session-actions";
 import { sessionsWithValues } from "@/features/sport/template-sets";
 import { setBlockStatus } from "@/features/today/status-actions";
-import type { Json } from "@/types/database";
+import type { Database, Json } from "@/types/database";
 import { same } from "./block-undo";
 import type { Db } from "./change-store";
 import type { ResolvedOp } from "./operations";
@@ -49,6 +53,8 @@ const LABELS = {
   block: "blok w Kalendarzu",
   sleep: "godziny snu",
   night: "szczegóły nocy",
+  meals: "posiłki (zjedzone zostaną)",
+  foodGoal: "cel kalorii",
 } as const;
 export type State = Partial<Record<keyof typeof LABELS, unknown>> & {
   // Needed to write the thing back or to know that this will be refused; never compared
@@ -80,7 +86,10 @@ export type Saved = {
   // The fixed blocks of a project follow its due date: the one it has, and those that the change made
   seriesBlock?: string;
   made?: string[];
+  // The goal row of the day of the change; null = that day had none
+  goalDay?: { date: IsoDate; row: GoalRow | null };
 };
+type GoalRow = Database["public"]["Tables"]["food_goals"]["Row"];
 export type Reply = { ok: true; saved?: Partial<Saved> } | { ok: false; message: string; lost?: number };
 
 const READ = (error: { code: string } | null, what: string) => {
@@ -169,6 +178,33 @@ async function readNight({ supabase, userId }: Env, date: IsoDate): Promise<Stat
   return data && { sleep: [data.slept_at.slice(0, 5), data.woke_at.slice(0, 5)], note: data.note || null, night: [data.feeling ?? null, data.tags ?? [], data.wakeups ?? null] };
 }
 
+// null = none of the meals is in the plan any more. Eaten ones stay after undoing, so they alone do not count.
+async function readMeals({ supabase, userId }: Env, entries: Extract<ResolvedOp, { kind: "add_meals" }>["entries"]): Promise<State | null> {
+  const { data, error } = await supabase.from("food_entries").select("id, date, meal, recipe_id, qty, status").eq("user_id", userId).in("id", entries.map((e) => e.id));
+  READ(error, "meals");
+  return (data ?? []).some((e) => e.status !== "eaten") ? { meals: data!.map((e) => `${e.id} ${e.date} ${e.meal} ${e.recipe_id} ${Number(e.qty)} ${e.status}`).sort() } : null;
+}
+
+async function readGoals({ supabase, userId }: Env): Promise<{ rows: GoalRow[]; goals: Goal[] }> {
+  const { data, error } = await supabase.from("food_goals").select("*").eq("user_id", userId).order("valid_from", { ascending: false });
+  READ(error, "goal");
+  const rows = data ?? [];
+  return { rows, goals: rows.map((g) => ({ validFrom: g.valid_from, baseKcal: g.base_kcal, goal: g.goal as GoalKind, own: g.own, proteinG: g.protein_g, fatG: g.fat_g })) };
+}
+// Protein and fat only when they are the person's own: otherwise they follow the weight
+const goalState = ({ baseKcal, goal, own, proteinG, fatG }: Goal) => [baseKcal, goal, own, own ? proteinG : null, own ? fatG : null];
+
+async function setGoal(env: Env, change: Partial<Goal>) {
+  const { goals } = await readGoals(env);
+  const { baseKcal, goal, own, proteinG, fatG } = { ...goalOn(goals, env.clock.today, null), ...change };
+  // Before the first saved goal the past days would take the new one
+  if (goals.length === 0) {
+    const { error } = await env.supabase.from("food_goals").upsert({ user_id: env.userId, valid_from: "2000-01-01", base_kcal: DEFAULT_KCAL, goal: "keep" }, { onConflict: "user_id,valid_from" });
+    READ(error, "first goal");
+  }
+  return saveFoodGoal({ baseKcal, goal, own, proteinG: proteinG ?? 0, fatG: fatG ?? 0 });
+}
+
 export function readProject({ supabase, userId, projects }: Env, id: string): Promise<Project | null> {
   const known = projects?.get(id);
   if (known) return known;
@@ -192,6 +228,10 @@ export async function readThing(env: Env, op: ThingOp, id: string | undefined): 
       return readDecision(env, op.block, op.date);
     case "log_sleep":
       return readNight(env, op.date);
+    case "add_meals":
+      return readMeals(env, op.entries);
+    case "set_food_goal":
+      return { foodGoal: goalState(goalOn((await readGoals(env)).goals, env.clock.today, null)) };
     case "change_habit":
     case "pause_habit": {
       const habit = await readHabit(env, op.habitId);
@@ -237,11 +277,17 @@ function goalOf(op: ThingOp): State {
       return { status: [op.status, null] };
     case "log_sleep":
       return { sleep: [op.sleptAt, op.wokeAt] };
+    // Compared in isDone
+    case "add_meals":
+    case "set_food_goal":
+      return {};
   }
 }
 export function isDone(op: ThingOp, state: State | null, { sets }: Saved): boolean {
   if (state === null) return false;
   if (op.kind === "pause_habit") return state.paused !== null;
+  if (op.kind === "add_meals") return op.entries.every((e) => (state.meals as string[]).some((meal) => meal.startsWith(e.id)));
+  if (op.kind === "set_food_goal") return (state.foodGoal as unknown[])[0] === op.after;
   // A run without an end has no length of its own
   if (op.kind === "change_distance" && state.minutes !== null && state.minutes !== op.after.durationMin) return false;
   return (!sets || same(state.sets, sets)) && Object.entries(goalOf(op)).every(([key, value]) => same(state[key as keyof State], value));
@@ -327,6 +373,10 @@ export async function saveThing(env: Env, op: ThingOp): Promise<Saved> {
     const state = await readThing(env, op, undefined);
     return { state, seriesBlock: state?.series };
   }
+  if (op.kind === "set_food_goal") {
+    const row = (await readGoals(env)).rows.find((g) => g.valid_from === clock.today) ?? null;
+    return { state: await readThing(env, op, undefined), goalDay: { date: clock.today, row } };
+  }
   const id = op.kind === "complete_task" || op.kind === "change_task_due" ? op.taskId : undefined;
   return { state: await readThing(env, op, id), id };
 }
@@ -366,6 +416,22 @@ const endOf = (s: Slot) => {
   const end = plusMinutes(localStart(s), s.durationMin);
   return { endDate: end.slice(0, 10), end: end.slice(11, 16) };
 };
+
+async function addMeals({ supabase, userId }: Env, { recipes, entries }: Extract<ResolvedOp, { kind: "add_meals" }>): Promise<Reply> {
+  const ids = await ensureProducts(supabase, userId, recipes.flatMap((r) => r.items.map(([id]) => id)));
+  if (!ids) return { ok: false, message: "Nie udało się zapisać składników." };
+  const { error } = await supabase.rpc("save_meal_plan", {
+    p_recipes: recipes.map(({ id, name, meal, timeMin, items }) => ({ id, name, meal, time_min: timeMin, items: items.map(([product, qty]) => ({ product_id: ids.get(product) ?? product, qty })) })),
+    p_entries: entries.map(({ id, date, meal, recipeId, qty }) => ({ id, date, meal, recipe_id: recipeId, qty })),
+  });
+  if (error) {
+    const limit = limitResult(error);
+    if (limit) return { ok: false, message: `${limit.message}, a ten jadłospis dodaje nowe przepisy.` };
+    return reply({ ok: false, message: error.code === "23505" ? "Przepis o takiej nazwie już jest w bazie." : error.code === "P0002" ? "Któregoś przepisu albo produktu z tego planu już nie ma." : undefined });
+  }
+  refreshFood();
+  return { ok: true };
+}
 
 export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
   switch (op.kind) {
@@ -423,6 +489,10 @@ export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
       return reply(await setBlockStatus({ blockId: op.block, date: op.date, status: op.status }));
     case "log_sleep":
       return reply(await saveSleepLog({ date: op.date, sleptAt: op.sleptAt, wokeAt: op.wokeAt, feeling: null, tags: [], note: null, wakeups: null }));
+    case "add_meals":
+      return addMeals(env, op);
+    case "set_food_goal":
+      return reply(await setGoal(env, { baseKcal: op.after }));
     case "change_task_due":
       return reply(await setTaskDue(env, op, op.after));
     case "change_project_due": {
@@ -476,6 +546,23 @@ export async function undoThing(env: Env, op: ThingOp, saved: Saved, now: State,
       return reply(await setBlockStatus({ blockId: op.block, date: op.date, status: null }));
     case "log_sleep":
       return reply(await deleteSleepLog(op.date));
+    case "add_meals": {
+      const { error } = await env.supabase.rpc("undo_meal_plan", { p_entries: op.entries.map((e) => e.id), p_recipes: op.recipes.map((r) => r.id) });
+      if (!error) refreshFood(true);
+      return reply({ ok: !error });
+    }
+    case "set_food_goal": {
+      const { date, row } = saved.goalDay!;
+      // The days since then had the new goal
+      if (date !== env.clock.today) {
+        const [baseKcal, goal, own, proteinG, fatG] = before!.foodGoal as [number, GoalKind, boolean, number | null, number | null];
+        return reply(await setGoal(env, { baseKcal, goal, own, proteinG, fatG }));
+      }
+      const goals = env.supabase.from("food_goals");
+      const { error } = await (row ? goals.upsert(row, { onConflict: "user_id,valid_from" }) : goals.delete().eq("user_id", env.userId).eq("valid_from", date));
+      if (!error) refreshFood();
+      return reply({ ok: !error });
+    }
     case "change_task_due":
       return reply(await setTaskDue(env, op, op.before));
     case "change_project_due": {

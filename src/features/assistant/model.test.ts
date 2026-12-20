@@ -118,7 +118,7 @@ describe("the loop", () => {
     expect(await collect({ ...ask(), canChange: true, tools: tools(), beforeStep })).toEqual([{ type: "step" }, { type: "text", text: "Śpisz 7 h." }, { type: "finish", reason: "stop", model: "anthropic/claude-haiku-5.5", inputTokens: 14, outputTokens: 6 }]);
     expect(read.mock.calls.map(([input]) => input.module)).toEqual(["sleep", "sport"]);
     expect(beforeStep).toHaveBeenCalledOnce();
-    expect(doStream.mock.calls[0][0].tools.map((t: { name: string }) => t.name).sort()).toEqual(["calculate", "change_plan", "check_meal_plan", "read_data"]);
+    expect(doStream.mock.calls[0][0].tools.map((t: { name: string }) => t.name).sort()).toEqual(["calculate", "change_plan", "check_calorie_need", "plan_meals", "read_data"]);
     expect(JSON.stringify(doStream.mock.calls[1][0].prompt)).toContain("średnio 7 h");
   });
 
@@ -140,7 +140,7 @@ describe("the loop", () => {
     expect(parts.at(-1)).toMatchObject({ type: "finish", reason: "tool-calls" });
     expect(sentTo(6)).not.toContain(LIMIT);
     expect(sentTo(7)).toContain(`Od aplikacji: ${LIMIT}`);
-    for (const [options] of doStream.mock.calls) expect([options.toolChoice, options.tools.length]).toEqual([{ type: "auto" }, 3]);
+    for (const [options] of doStream.mock.calls) expect([options.toolChoice, options.tools.length]).toEqual([{ type: "auto" }, 4]);
     doStream.mockReset();
   });
 
@@ -257,9 +257,9 @@ describe("the loop", () => {
 
   it("names the day of a long plan that is being written", async () => {
     const delta = (text: string) => ({ type: "tool-input-delta", id: "1", delta: text });
-    reply({ type: "tool-input-start", id: "1", toolName: "check_meal_plan" }, delta('{"dayCount":2,"days":[{"da'), delta('te":"2026-11-18","meals":['), delta(']},{"date":"2026-11-19"'), { type: "tool-input-end", id: "1" }, finish("stop"));
+    reply({ type: "tool-input-start", id: "1", toolName: "plan_meals" }, delta('{"dayCount":2,"days":[{"da'), delta('te":"2026-11-18","meals":['), delta(']},{"date":"2026-11-19"'), { type: "tool-input-end", id: "1" }, finish("stop"));
     const writing = (await collect({ ...ask(), tools: tools() })).filter((p) => p.type === "writing");
-    expect(writing.map((p) => writingLine("check_meal_plan", p.input))).toEqual(["Układam posiłki", "Układam posiłki: śr. 18.11, 1 z 2", "Układam posiłki: czw. 19.11, 2 z 2"]);
+    expect(writing.map((p) => writingLine("plan_meals", p.input))).toEqual(["Układam posiłki", "Układam posiłki: śr. 18.11, 1 z 2", "Układam posiłki: czw. 19.11, 2 z 2"]);
   });
 
   it("the mock cites the pages of a question for the web", async () => {

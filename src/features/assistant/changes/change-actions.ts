@@ -8,7 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { loadAccess, type Access } from "../access";
 import { advance, fillOf, isUndoable, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
 import type { FilledRow } from "./fill";
-import { refusal, runApply, runChoice, runFill, runUndo, settle, type Outcome } from "./execute";
+import type { MenuPicks } from "./menu";
+import { refusal, runApply, runChoice, runFill, runMenu, runUndo, settle, type Outcome } from "./execute";
 
 // change: the card as it is now, so that the screen need not reload it; null = there is no such change.
 // conflict: what was changed later; undoChange with force undoes it anyway. made: of chooseChange, the change it made.
@@ -72,6 +73,14 @@ export async function applyFill(id: string, values: FilledRow[]): Promise<Change
     if (!form) return refused("Ta karta wygląda już inaczej.", row);
     const message = await refusal(supabase, userId, access, form.ops);
     return message ? refused(message, row) : toResult(await runFill(supabase, userId, row, values, access.sources));
+  });
+}
+
+// "Dodaj wybrane (N)" of a meal plan, also again after undoing
+export async function applyMenu(id: string, picks: MenuPicks): Promise<ChangeResult> {
+  return withRow(id, ["open", "declined", "failed", "undone"], "applied", async ({ supabase, userId, access, row }) => {
+    const message = await refusal(supabase, userId, access, [{ kind: "add_meals" }]);
+    return message ? refused(message, row) : toResult(await runMenu(supabase, userId, row, picks, access.sources));
   });
 }
 

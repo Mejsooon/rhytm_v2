@@ -3409,6 +3409,14 @@ export type Database = {
         Args: { p_delete: string[]; p_upsert: Json };
         Returns: Json;
       };
+      save_meal_plan: {
+        Args: { p_entries: Json; p_recipes: Json };
+        Returns: undefined;
+      };
+      undo_meal_plan: {
+        Args: { p_entries: string[]; p_recipes: string[] };
+        Returns: undefined;
+      };
       save_food_recipe: {
         Args: { p_id: string | null; p_items: Json; p_recipe: Json };
         Returns: string;

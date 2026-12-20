@@ -316,7 +316,7 @@ function plannedQuestion(t: TemplateTarget, slot: Slot, c: Context): Question | 
 
 // The whole answer ----------------------------------------------------------------------------------------------------
 
-const CHANGES_OFF: Record<ChangeModule, string> = { calendar: "Kalendarzu", sport: "Sporcie", habits: "Nawykach", projects: "Projektach" };
+const CHANGES_OFF: Record<ChangeModule, string> = { calendar: "Kalendarzu", sport: "Sporcie", habits: "Nawykach", projects: "Projektach", food: "Odżywianiu" };
 
 function resolve(o: Operation, reading: Reading, c: Context): Resolved {
   const { module, target: type } = KIND_INFO[o.kind];

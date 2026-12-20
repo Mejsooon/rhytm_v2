@@ -21,14 +21,15 @@ const STATE_TEXT: Record<ChangeState, string> = {
 
 // The card in one line, as it is now, without its note: that can name a thing from a source that is not attached.
 // day: of the card, because its texts say "dziś" and "jutro"
-function changeLine({ card, state, chosen }: ChangeView, day: string): string {
+function changeLine({ card, state, chosen, menu }: ChangeView, day: string): string {
   const what =
     card.type === "choice"
       ? `${card.title} ${chosen === null ? card.options.map((o) => o.label).join(" / ") : `Wybrane: ${card.options[chosen]?.label}`}`
       : card.type === "fill"
         ? `${card.title}: ${card.rows.map((r) => `${r.label} (${[r.date && shortDay(r.date), r.detail].filter(Boolean).join(", ")})`).join(", ")}`
         : `${state === "applied" ? card.title : card.openTitle} ${card.rows.map(([name, before, after]) => `${name}${before && ` z: ${before}`}${after && ` na: ${after}`}`).join(", ")}`;
-  return `(Karta w aplikacji z dnia ${day}: ${what}; ${STATE_TEXT[state]})`;
+  const days = menu ? ` ${menu.card.days.map((d) => `${shortDay(d.date)} (${d.date}): ${d.variants[0].dishes.map(([name]) => name).join(", ")}`).join("; ")}` : "";
+  return `(Karta w aplikacji z dnia ${day}: ${what}${days}; ${STATE_TEXT[state]})`;
 }
 
 // The sentence over a card is from the moment of the question, so the model gets the cards instead. Only the reason of a

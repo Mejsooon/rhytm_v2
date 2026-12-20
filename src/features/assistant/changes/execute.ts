@@ -7,9 +7,10 @@ import { clean } from "../context/facts";
 import { loadAccess, type Access } from "../access";
 import type { SourceKey } from "../sources";
 import { isUntouched, slotIn, undoBlock, type Now, type Snapshot } from "./block-undo";
-import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
-import type { Decision } from "./decide";
+import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, menuOf, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
+import type { ChangeCard, Decision } from "./decide";
 import { BadValue, readFill, savedCard, type FillForm } from "./fill";
+import { fromMenu, NO_PICKS, readPicks, type MenuForm } from "./menu";
 import { KIND_INFO, type ResolvedOp } from "./operations";
 import { quoted } from "./planned-change";
 import { checkWords, loadEnv, prepare, readBlock, Stop, withClashes, type Env, type Undo } from "./prepare";
@@ -467,6 +468,31 @@ export async function runFill(supabase: Db, userId: string, row: ChangeRow, valu
 // The card under an answer that names a gap. Nothing is chosen on it yet.
 export const storeFill = (supabase: Db, userId: string, form: FillForm, at: { id: string; conversationId: string; messageId: string }): Promise<ChangeRow> =>
   insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...savedCard(form, []), text: "", fill: form }, ops: form.ops as StoredOp[], conversation_id: at.conversationId, message_id: at.messageId });
+
+// The meal plan ------------------------------------------------------------------------------------------------------
+
+// Adds the picked days with the picked dinners. value: straight from the browser. The caller has checked the permission.
+export async function runMenu(supabase: Db, userId: string, row: ChangeRow, value: unknown, sources: readonly SourceKey[]): Promise<Outcome> {
+  const form = menuOf(row);
+  if (!form) return { ok: false, row, message: "Ta karta wygląda już inaczej." };
+  if (row.ops.length === 0) return { ok: false, row, message: "Ta karta ma ponad 30 dni." };
+  const picks = readPicks(form, value);
+  if (!picks) return { ok: false, row, message: sentences("Wybierz co najmniej jeden dzień.", UNCHANGED) };
+  const { op, card } = fromMenu(form, picks);
+  try {
+    const next = await advance(supabase, userId, row, { card: { ...card, text: row.card.text, menu: { form, picks } }, ops: [op] });
+    return next ? runApply(supabase, userId, next, sources) : { ok: false, row, message: BUSY };
+  } catch (error) {
+    log("menu not saved", error);
+    return { ok: false, row, message: SAVE_ERROR };
+  }
+}
+
+// A card that code has made for an answer. Nothing happens without a click.
+type At = { id: string; conversationId: string; messageId: string };
+export const storeProposal = (supabase: Db, userId: string, { card, op }: { card: ChangeCard; op: ResolvedOp }, at: At, menu?: MenuForm): Promise<ChangeRow> =>
+  insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...card, text: "", ...(menu && { menu: { form: menu, picks: null } }) }, ops: [op], conversation_id: at.conversationId, message_id: at.messageId });
+export const storeMenu = (supabase: Db, userId: string, form: MenuForm, at: At) => storeProposal(supabase, userId, fromMenu(form, NO_PICKS), at, form);
 
 // Choosing ------------------------------------------------------------------------------------------------------------
 

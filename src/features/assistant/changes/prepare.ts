@@ -3,7 +3,10 @@
 import { loadCalendar, type CalendarData } from "@/features/calendar/load-calendar";
 import { startMinutes } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
+import { loadFoodProfile } from "@/features/food/load-food";
+import { canEdit, mealOf } from "@/features/food/model";
 import { sportStatus } from "@/features/sport/model";
+import { shortDay } from "@/features/sport/week-model";
 import { loadTripProfile } from "@/features/travel/load-travel";
 import { localDate } from "../chat-texts";
 import { clean, time } from "../context/facts";
@@ -122,11 +125,36 @@ function checkPlan(op: ResolvedOp, calendar: Calendar, busy: Busy[], { clock }: 
   if (!sameSlot(current, before)) throw new Stop(`${name} ma już inny termin niż na karcie: ${spanText(current, clock.today)}.`);
 }
 
+// The card can wait for days: a day may be over or have other meals by now
+async function checkMeals({ supabase, userId, clock: { today } }: Env, { recipes, entries }: Extract<ThingOp, { kind: "add_meals" }>): Promise<void> {
+  const dates = [...new Set(entries.map((e) => e.date))];
+  const { weekStart } = await loadFoodProfile(supabase, userId);
+  const closed = dates.filter((date) => date < today || !canEdit(date, today, weekStart));
+  if (closed.length > 0) throw new Stop(`${closed.map(shortDay).join(", ")}: na ten dzień nie da się już planować. Odznacz go.`);
+  const own = new Set(entries.map((e) => e.id));
+  const planned = await supabase.from("food_entries").select("id, date, meal").eq("user_id", userId).in("date", dates).neq("status", "skipped");
+  if (planned.error) throw planned.error;
+  const taken = entries.filter((e) => planned.data.some((p) => !own.has(p.id) && p.date === e.date && p.meal === e.meal));
+  if (taken.length > 0) throw new Stop(`Te posiłki są już w planie: ${taken.map((e) => `${shortDay(e.date)} ${mealOf(e.meal).acc}`).join(", ")}. Odznacz te dni albo usuń tamte posiłki.`);
+  const added = new Set(recipes.map((r) => r.id));
+  const needed = [...new Set(entries.map((e) => e.recipeId))].filter((id) => !added.has(id));
+  const live = await supabase.from("food_recipes").select("id, name").eq("user_id", userId).is("deleted_at", null);
+  if (live.error) throw live.error;
+  if (needed.some((id) => !live.data.some((r) => r.id === id))) throw new Stop("Któregoś z tych przepisów już nie ma.");
+  const same = recipes.find((r) => live.data.some((x) => x.id !== r.id && x.name.trim().toLowerCase() === r.name.trim().toLowerCase()));
+  if (same) throw new Stop(`Przepis ${quoted(same.name)} już jest w bazie. Poproś o jadłospis jeszcze raz.`);
+}
+
 async function checkThing(env: Env, op: ThingOp, { state }: Saved): Promise<void> {
   const name = quoted(op.name);
   if (op.kind === "move_workout" || op.kind === "change_distance" || op.kind === "plan_run" || op.kind === "plan_gym") return;
   if (op.kind === "log_sleep") {
     if (state) throw new Stop(`${name} ma już wpis.`);
+    return;
+  }
+  if (op.kind === "add_meals") return checkMeals(env, op);
+  if (op.kind === "set_food_goal") {
+    if ((state!.foodGoal as unknown[])[0] !== op.before) throw new Stop("Cel kalorii jest już inny niż na karcie.");
     return;
   }
   if (op.kind !== "add_task" && !state) throw new Stop(`${name}: tego już nie ma.`);

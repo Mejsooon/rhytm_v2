@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-import { applyChange, applyFill, chooseChange, declineChange, redoChange, refreshChange, undoChange, type ChangeResult } from "./change-actions";
+import { applyChange, applyFill, applyMenu, chooseChange, declineChange, redoChange, refreshChange, undoChange, type ChangeResult } from "./change-actions";
 import { isWorking, spoken, titleOf } from "./card-texts";
 import type { ChangeState, ChangeView } from "./change-store";
 import type { FilledRow } from "./fill";
+import type { MenuPicks } from "./menu";
 
 const LOOK_MS = 5000;
 const LOST = "Nie udało się połączyć i nie wiadomo, czy się zapisało. Kliknij jeszcze raz.";
@@ -16,8 +17,8 @@ const CLICKS = {
   undo: { call: (id: string) => undoChange(id), said: "Cofnięte" },
   force: { call: (id: string) => undoChange(id, { force: true }), said: "Cofnięte" },
 } satisfies Record<string, { call: (id: string) => Promise<ChangeResult>; said: string }>;
-// A number is the option of a choice, a list the filled rows
-export type Click = keyof typeof CLICKS | number | FilledRow[];
+// A number is the option of a choice, a list the filled rows, an object the picks of a meal plan
+export type Click = keyof typeof CLICKS | number | FilledRow[] | MenuPicks;
 
 // The clicks on one card. What it shows comes only from the server: onResult gets the card from the reply, reload reads
 // it again when there is none.
@@ -36,7 +37,7 @@ export function useChange(change: ChangeView, { onResult, reload, say }: { onRes
     boxRef.current?.focus();
     setPending(true);
     setProblem(null);
-    const result = await (typeof kind === "number" ? chooseChange(id, kind) : typeof kind === "object" ? applyFill(id, kind) : CLICKS[kind].call(id)).catch(() => null);
+    const result = await (typeof kind === "number" ? chooseChange(id, kind) : Array.isArray(kind) ? applyFill(id, kind) : typeof kind === "object" ? applyMenu(id, kind) : CLICKS[kind].call(id)).catch(() => null);
     isRunning.current = false;
     setPending(false);
     if (!result) {

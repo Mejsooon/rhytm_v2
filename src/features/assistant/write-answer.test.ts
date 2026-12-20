@@ -595,7 +595,7 @@ describe("the stronger model", () => {
     // No guess about the question takes the rules about allergies away
     expect(plan.rules).toContain("JADŁOSPIS");
     expect(plan.rules).toContain("głodówek");
-    expect(plan.tools).toContain("check_meal_plan");
+    expect(plan.tools).toContain("plan_meals");
     expect(plan.prompt).not.toContain("[B1]");
     const command = await sent("Przesuń fryzjera na 18");
     expect(command.prompt).toContain("[B1]");
