@@ -177,10 +177,11 @@ describe("refusals write nothing", () => {
     expect(messages()).toHaveLength(4);
   });
 
-  it("refuses a place that is too long, badly numbered, or sent with an edit", async () => {
+  it("refuses a place that is too long, badly numbered, or sent with an edit or to an existing conversation", async () => {
     const about = { module: "calendar", label: "Blok" };
-    for (const bad of [{ ...about, label: "a".repeat(81) }, { ...about, detail: "a".repeat(201) }, { ...about, ref: "1a2b3c4d" }, { ...about, ref: "#" + "a".repeat(13) }, { ...about, module: "passwords" }]) await refused({ ...ASK, about: bad }, 400, { code: "input" });
+    for (const bad of [{ ...about, label: "a".repeat(81) }, { ...about, detail: "a".repeat(201) }, { ...about, ref: "1a2b3c4d" }, { ...about, ref: "#" + "a".repeat(13) }, { ...about, module: "passwords" }]) await refused({ kind: "new", text: "x", about: bad }, 400, { code: "input" });
     await refused({ kind: "edit", conversationId: TALK, messageId: id(1), text: "x", about }, 400, { code: "input" });
+    await refused({ ...ASK, about }, 400, { code: "input" });
   });
 
   it("no session, a form, bad input", async () => {

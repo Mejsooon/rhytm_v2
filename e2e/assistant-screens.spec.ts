@@ -164,6 +164,8 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
     await shot(page, `${prefix}-answer`);
     await askInBubble(page, bubble, `Przesuń na 19:00 ${READ_CALENDAR} ${call("change", { changes: [{ kind: "move_block", id: "@Trening siłowy", date: today, start: "19:00" }] })}`);
     await expect(bubble.getByRole("group", { name: "Blok przesunięty", exact: true })).toBeVisible({ timeout: 20_000 });
+    // The page refreshed, so the pinned outline stands at the new hour
+    await expect(block(page, "Trening siłowy")).toHaveAttribute("data-ask-detail", /19:00/, { timeout: 15_000 });
     await shot(page, `${prefix}-card`);
   }
 
@@ -185,9 +187,11 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
     await seedProject(userId, { title: "Praca inżynierska", start: shiftDate(today, -20), due: shiftDate(today, 40), resumed: shiftDate(today, -20), tasks: [{ title: "Rozdział pierwszy", doneOn: shiftDate(today, -3) }, { title: "Rozdział drugi" }] });
     await seedProject(userId, { title: "Strona koła naukowego", status: "plan" });
     await page.goto("/projekty");
-    const place = page.locator("#tresc").getByText("Praca inżynierska", { exact: true }).first();
+    // The row of the table, not the same name in the summary above it
+    const place = page.locator('#tresc tr[data-ask="project"]').getByRole("link", { name: "Praca inżynierska" });
     await expect(place).toBeVisible();
     const bubble = await openBubble(page, place, "15-projects");
+    await expect(page.getByRole("dialog", { name: "Pytanie o: Praca inżynierska" })).toBeVisible();
     await shot(page, "15-projects-empty");
     await askInBubble(page, bubble, "Czy zdążę z tym projektem?");
     await expect(bubble.getByRole("button", { name: /^Użyto 1 źródła danych/ })).toBeVisible({ timeout: 20_000 });

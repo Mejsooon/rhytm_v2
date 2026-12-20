@@ -15,6 +15,7 @@ vi.mock("./area-actions", () => ({}));
 
 import type { ProjectsData } from "./model";
 import { PortfolioView } from "./portfolio-view";
+import { pickPlace } from "@/features/assistant/ask/pick-place";
 import { PROJECTS, projectsData, makeProject, makeTask, BUSY } from "./test-data";
 
 const UNDO = { id: "u" };
@@ -180,6 +181,14 @@ describe("Project menu", () => {
 
 describe("Table", () => {
   const titles = () => within(screen.getByRole("tabpanel")).queryAllByRole("row").slice(1).map((row) => within(row).getByRole("link").textContent);
+
+  it("in the ask mode a press anywhere in a row picks its project, not the section around it", () => {
+    render(<PortfolioView data={projectsData()} />, { container: document.body.appendChild(document.createElement("main")) });
+    const row = within(screen.getByRole("tabpanel")).getAllByRole("row")[1];
+    for (const cell of within(row).getAllByRole("cell")) expect(pickPlace(cell.firstElementChild ?? cell)).toBe(row);
+    expect(row).toHaveAttribute("data-ask", "project");
+    expect(row.getAttribute("data-ask-label")).toBe(within(row).getByRole("link").getAttribute("title"));
+  });
 
   it("searches by area name and sorts by due date", async () => {
     const user = userEvent.setup();

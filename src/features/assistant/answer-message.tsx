@@ -90,7 +90,8 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
         {!isWorking && (
           // After the steps have faded out
           <div className={cn("flex min-w-0 flex-col gap-2", message.steps && "animate-[assistant-appear_.2s_ease-out_.15s_both] motion-reduce:animate-none")}>
-            <AnswerSteps message={message} clock={clock} />
+            {/* While it writes the live steps stay above the text; the finished row goes under it, as in the mockup */}
+            {!finished && <AnswerSteps message={message} clock={clock} />}
             <AnswerBody text={text} citations={details?.citations ?? {}} open={!finished} />
           </div>
         )}
@@ -111,6 +112,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
               {details.link.label}
             </Link>
           )}
+          <AnswerSteps message={message} clock={clock} />
           <div className={cn(ACTIONS, "-ml-1.5", isLast && !picked ? "opacity-100" : "absolute top-full left-0 mt-0.5")}>
             <CopyAction text={[plainAnswer(text), ...(pages.length > 0 ? [`${cited.length > 0 ? "Źródła" : "Znalezione strony"}:\n${pages.map((p) => `${p.title}, ${p.url}`).join("\n")}`] : [])].join("\n\n")} say={chat.say} />
             <IconAction label="Dobra odpowiedź" aria-pressed={rating === "up"} onClick={() => void chat.rate(id, rating === "up" ? null : "up")}>

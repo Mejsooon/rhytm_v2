@@ -9,7 +9,8 @@ import { describePlace, isAskable, pickPlace } from "./pick-place";
 
 type Hover = { el: Element; box: Box; label: string };
 
-const LATE_MS = 700;
+// How long after a change the outline follows the page as it is refreshed
+const WATCH_MS = 5000;
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
@@ -26,9 +27,13 @@ const keyOf = (el: Element) => {
   const { module, label, ref } = describePlace(el);
   return `${module}|${ref ?? label}`;
 };
-// After a refresh the place can be another element with the same name
-const findAgain = ({ el, key }: Opened) =>
-  isShown(el) ? el : (Array.from(document.querySelectorAll("main [data-ask], main tbody tr, main li")).find((x) => isShown(x) && keyOf(x) === key) ?? null);
+// After a refresh the place can be another element: by its number first, then by its name. null = it is gone.
+export function findAgain({ el, key, about }: Pick<Opened, "el" | "key" | "about">): Element | null {
+  const shown = () => Array.from(document.querySelectorAll("main [data-ask], main tbody tr, main li")).filter(isShown);
+  // A moved block keeps its number, but its old element can still stand until the page is refreshed
+  if (about.ref) return shown().find((x) => x.getAttribute("data-ask-ref") === about.ref && keyOf(x) === key) ?? null;
+  return isShown(el) ? el : (shown().find((x) => keyOf(x) === key) ?? null);
+}
 
 async function fetchData(): Promise<AskData | "failed"> {
   try {
@@ -94,7 +99,8 @@ export function AskLayer({ onEnd }: { onEnd: () => void }) {
     return () => {
       document.body.classList.remove("ak-on");
       for (const el of document.querySelectorAll("main [data-ask-title]")) {
-        el.setAttribute("title", el.getAttribute("data-ask-title")!);
+        // React may have set a newer one meanwhile
+        if (!el.hasAttribute("title")) el.setAttribute("title", el.getAttribute("data-ask-title")!);
         el.removeAttribute("data-ask-title");
       }
     };
@@ -105,17 +111,35 @@ export function AskLayer({ onEnd }: { onEnd: () => void }) {
     setOpened((current) => {
       if (!current) return current;
       const el = findAgain(current);
-      if (!el) return { ...current, pin: null };
+      if (!el) return current.pin ? { ...current, pin: null } : current;
       const box = boxOf(el);
+      const same = (a: Box | null) => a && a.x === box.x && a.y === box.y && a.w === box.w && a.h === box.h;
+      if (el === current.el && same(current.pin) && (!withBubble || same(current.anchor))) return current;
       return { ...current, el, pin: box, anchor: withBubble ? box : current.anchor };
     });
   }, []);
-  const lateFollow = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The refresh after a change takes its time, so the outline follows every change of the page for a while
+  const watch = useRef<() => void>(undefined);
   const afterChange = useCallback(() => {
-    clearTimeout(lateFollow.current);
-    lateFollow.current = setTimeout(() => follow(false), LATE_MS);
+    watch.current?.();
+    const main = document.querySelector("main");
+    if (!main) return;
+    let frame = 0;
+    const observer = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => follow(false));
+    });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "data-ask-ref", "data-ask-label"] });
+    const timer = setTimeout(() => watch.current?.(), WATCH_MS);
+    watch.current = () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      watch.current = undefined;
+    };
+    follow(false);
   }, [follow]);
-  useEffect(() => () => clearTimeout(lateFollow.current), []);
+  useEffect(() => () => watch.current?.(), []);
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {

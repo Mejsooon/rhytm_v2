@@ -31,6 +31,12 @@ describe("nameConversation", () => {
     expect(named?.title).toBe("Przesunięcie biegu");
     expect(named?.usd).toBeCloseTo((1000 * 0.1 + 10 * 0.5) / 1_000_000, 10);
   });
+  it("turns thinking off and leaves room for the title", async () => {
+    const model = modelSaying("Plan tygodnia");
+    await nameConversation({ question: "a", answer: "b", model });
+    expect(model.doGenerateCalls[0].providerOptions).toEqual({ anthropic: { thinking: { type: "disabled" } } });
+    expect(model.doGenerateCalls[0].maxOutputTokens).toBe(60);
+  });
   it("returns null when the model fails or says rubbish", async () => {
     const failing = new MockLanguageModelV4({ doGenerate: async () => { throw new Error("down"); } });
     expect(await nameConversation({ question: "a", answer: "b", model: failing })).toBeNull();

@@ -27,7 +27,10 @@ const lastMessageId = idSchema.optional();
 const sources = z.array(z.enum(sourceKeys)).max(20).optional();
 // What the user clicked on the screen. Data for the model, never part of the question.
 const bodySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources, about: aboutSchema.optional() }),
+  z
+    .object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources, about: aboutSchema.optional() })
+    // A place starts its own conversation; the stored first question of an older one would win over it
+    .refine((body) => !(body.about && body.conversationId)),
   z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, sources, lastMessageId }).strict(),
   z.object({ kind: z.literal("again"), conversationId: idSchema, sources, lastMessageId }).strict(),
 ]);

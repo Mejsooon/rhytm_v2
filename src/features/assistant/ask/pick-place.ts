@@ -50,7 +50,7 @@ function sectionLabel(el: Element): string {
   const heading = el.ownerDocument.getElementById(el.getAttribute("aria-labelledby") ?? "");
   const text = heading?.querySelector("b")?.textContent ?? heading?.textContent ?? el.getAttribute("aria-label") ?? "";
   // ":: 02 · Przebieg dnia" in the headings of the mockups
-  return text.replace(/^[:\s\d·]+/, "").replace(/\s+/g, " ").trim();
+  return text.replace(/^\s*::\s*\d+\s*·\s*/, "").replace(/\s+/g, " ").trim();
 }
 
 export function describePlace(el: Element): Place {

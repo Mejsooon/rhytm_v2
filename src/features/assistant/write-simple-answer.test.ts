@@ -195,14 +195,21 @@ describe("the short title", () => {
   const name = vi.fn(async () => ({ title: "Plan dnia", usd: 0.5 }));
   const first = (title: string) => ({ conversation: { id: TALK, title, sources: [] }, name });
 
-  it("renames a conversation that still has the title of its question, before done, and counts the cost", async () => {
+  it("renames a conversation that still has the title of its question after done, and counts the cost", async () => {
     db.tables.assistant_conversations[0].title = "Co mam?";
-    const { events } = await ask("Co mam?", [{ text: "Nic." }], first("Co mam?"));
+    let release!: () => void;
+    const slow = vi.fn(() => new Promise<{ title: string; usd: number }>((resolve) => (release = () => resolve({ title: "Plan dnia", usd: 0.5 }))));
+    const events: AnswerEvent[] = [];
+    const answering = ask("Co mam?", [{ text: "Nic." }], { ...first("Co mam?"), name: slow, send: (e: AnswerEvent) => void events.push(e) });
+    // The answer and its end come without waiting for the title
+    await vi.waitFor(() => expect(events.map((e) => e.t)).toContain("done"));
+    expect(mocks.finishRequest).not.toHaveBeenCalled();
+    release();
+    await answering;
     expect(db.tables.assistant_conversations[0]).toMatchObject({ title: "Plan dnia", user_id: USER });
-    const kinds = events.map((e) => e.t);
-    expect(kinds.indexOf("title")).toBeGreaterThan(-1);
-    expect(kinds.indexOf("title")).toBeLessThan(kinds.indexOf("done"));
-    expect((events.at(-1) as Extract<AnswerEvent, { t: "done" }>).usd).toBeGreaterThanOrEqual(0.5);
+    expect(events.at(-1)).toEqual({ t: "title", title: "Plan dnia" });
+    const done = events.find((e) => e.t === "done") as Extract<AnswerEvent, { t: "done" }>;
+    expect(mocks.finishRequest).toHaveBeenCalledExactlyOnceWith("r", USER, "done", expect.objectContaining({ usd: (done.usd ?? 0) + 0.5 }));
   });
 
   it("leaves a title that is not the one of the question", async () => {

@@ -22,6 +22,7 @@ beforeEach(() => {
       <div><p id="nowhere">Poza sekcją</p></div>
       <section aria-labelledby="h2"><h2 id="h2"><b>Czas w tygodniu</b> :: 03</h2><p id="in-b">x</p></section>
       <section aria-labelledby="h3"><h2 id="h3">${"Bardzo długa nazwa sekcji, która nie mieści się w odznace dymku".repeat(2)}</h2><p id="long">x</p></section>
+      <section aria-labelledby="h4"><h2 id="h4">3 cele</h2><p id="count">x</p></section>
       <div role="dialog"><p id="dialog">Okno</p></div>
       <div data-ask-ui><p id="bubble">Dymek</p></div>
     </main>`;
@@ -59,5 +60,7 @@ describe("describePlace", () => {
     expect(describePlace($("section")!)).toEqual({ kind: "section", module: "projects", label: "Przebieg dnia" });
     expect(describePlace(pickPlace($("#in-b"))!).label).toBe("Czas w tygodniu");
     expect(describePlace(pickPlace($("#long"))!).label).toHaveLength(48);
+    // Only the numbering of the mockups goes, not a number that is part of the name
+    expect(describePlace(pickPlace($("#count"))!).label).toBe("3 cele");
   });
 });

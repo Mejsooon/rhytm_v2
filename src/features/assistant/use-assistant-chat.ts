@@ -355,6 +355,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       const conversation = state.conversations[key];
       if (conversation) set({ conversations: { ...state.conversations, [key]: { ...conversation, title: event.title } } });
       set({ entries: state.entries.map((e) => (e.id === key ? { ...e, title: event.title } : e)) });
+      // The bubble has no list of its own; the one in Rozmowy comes from the server
+      if (!routed) refresh();
     } else if (event.t === "done") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });

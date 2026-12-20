@@ -280,18 +280,23 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
   if (message) await touch(supabase, userId, conversation.id);
-  const named = message && naming ? await naming : null;
-  if (named) {
-    const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
-    if (data?.length) send({ t: "title", title: named.title });
-    const before = usage as ModelUsage | null;
-    if (before) usage = { ...before, usd: before.usd + named.usd };
+  const answered = usage as ModelUsage | null;
+  let refunded = false;
+  if (!message) {
+    if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, answered));
+    else await finishRequest(requestId, userId, "done", answered);
+    send({ t: "error", code: stopped ? "stopped" : code, refunded, usd: answered?.usd ?? 0 });
+  } else {
+    // The answer does not wait for the title; the stream stays open until it comes or times out
+    send({ t: "done", message, usd: answered?.usd ?? 0, ...(view && { change: view }) });
+    const named = naming ? await naming : null;
+    if (named) {
+      const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
+      if (answered) usage = { ...answered, usd: answered.usd + named.usd };
+      if (data?.length) send({ t: "title", title: named.title });
+    }
+    await finishRequest(requestId, userId, "done", usage as ModelUsage | null);
   }
   const spent = usage as ModelUsage | null;
-  let refunded = false;
-  if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
-  else await finishRequest(requestId, userId, "done", spent);
   console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, searches, ms: Date.now() - startedAt });
-  const usd = spent?.usd ?? 0;
-  send(message ? { t: "done", message, usd, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
 }

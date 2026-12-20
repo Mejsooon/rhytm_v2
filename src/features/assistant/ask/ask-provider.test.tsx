@@ -8,6 +8,7 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 vi.mock("next/navigation", () => ({ usePathname: () => "/projekty", useRouter: () => ({ refresh }) }));
 
 import { bubbleAt, type AskData } from "./ask-bubble";
+import { findAgain } from "./ask-layer";
 import { AskProvider } from "./ask-provider";
 import { AskSwitch } from "./ask-switch";
 
@@ -219,6 +220,26 @@ describe("the ask mode", () => {
     await clickProject();
     await act(settle);
     expect(screen.getByRole("dialog", { name: "Pytanie o: Projekt z baz danych — drony" })).toHaveTextContent("Do terminu zostały 3 dni.");
+  });
+});
+
+describe("the pinned place after a change", () => {
+  const block = (top: number, ref = "#a1b2c3d4", label = "Trening") => `<div data-ask="block" data-ask-module="calendar" data-ask-label="${label}" data-ask-ref="${ref}" style="top:${top}px"></div>`;
+  const shown = () =>
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { top: Number((this as HTMLElement).style.top.replace("px", "") || 0), height: 40 } as DOMRect;
+    });
+  const opened = (el: Element) => ({ el, key: "calendar|#a1b2c3d4", about: { module: "calendar" as const, label: "Trening", ref: "#a1b2c3d4" } });
+
+  it("finds the moved block by its number, and nothing when it is gone", () => {
+    const rect = shown();
+    document.body.innerHTML = `<main>${block(100)}</main>`;
+    const old = document.querySelector("[data-ask]")!;
+    document.body.innerHTML = `<main>${block(100, "#ffff0000")}${block(500)}</main>`;
+    expect((findAgain(opened(old)) as HTMLElement).style.top).toBe("500px");
+    document.body.innerHTML = `<main>${block(100, "#ffff0000")}</main>`;
+    expect(findAgain(opened(old))).toBeNull();
+    rect.mockRestore();
   });
 });
 
