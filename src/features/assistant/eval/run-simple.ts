@@ -31,7 +31,7 @@ export type SimpleAnswer = { text: string; made: MadeChange | null; outcome: "do
 
 export async function askOnAccount({ question, data, history, allowed = ALL_SOURCES, changeModules = WITH_FOOD, webSearch, model }: Ask): Promise<SimpleAnswer> {
   const started = performance.now();
-  const list = targetsOf(data, allowed, changeModules.filter((m) => m !== "food"));
+  const list = targetsOf(data, allowed, changeModules.filter((m) => m !== "food"), true);
   let made: MadeChange | null = null;
   const read = async ({ module, ...filter }: ReadQuery) => {
     if (!allowed.includes(module)) return null;

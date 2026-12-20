@@ -24,6 +24,13 @@ describe("changes of the simple agent", () => {
     expect(plan(...tasks)).toMatchObject({ needsClick: true, ops: { length: 6 } });
   });
 
+  it("two things of one request cannot stand at the same time, but one can take the place that another leaves", () => {
+    const block = (title: string): Change => ({ kind: "add_block", title, date: "2026-11-18", start: "14:00", minutes: 60 });
+    expect(plan(block("Kino"), block("Basen"))).toEqual({ problems: [expect.stringContaining("w tym samym czasie")] });
+    const meeting = idOf("Spotkanie z promotorem");
+    expect(plan({ kind: "move_block", id: meeting, start: "16:30" }, { kind: "move_block", id: idOf("Fryzjer"), date: "2026-11-19", start: "14:00" })).toHaveProperty("ops");
+  });
+
   it("the whole series only when asked for", () => {
     const id = idOf("Angielski");
     expect(plan({ kind: "move_block", id, start: "21:00" })).toMatchObject({ ops: [{ scope: "this" }] });

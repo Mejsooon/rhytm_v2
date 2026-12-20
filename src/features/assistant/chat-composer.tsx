@@ -348,7 +348,7 @@ export function ChatComposer({
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {ASSISTANT_LIMITS[plan].deep > 0 ? (
+              {access.hasOneModel ? null : ASSISTANT_LIMITS[plan].deep > 0 ? (
                 <button
                   type="button"
                   aria-pressed={deep}

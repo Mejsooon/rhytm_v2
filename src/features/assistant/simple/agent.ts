@@ -41,6 +41,8 @@ type Input = {
   abortSignal?: AbortSignal;
 };
 export type SimplePart = { type: "text"; text: string } | { type: "step" }
+  // The model works, also when nothing of it can be seen yet
+  | { type: "thinking" }
   // The input of a tool so far, while the model still writes it
   | { type: "writing"; tool: string; input: string }
   // Of the steps that have ended
@@ -78,8 +80,11 @@ export async function* askSimple({ question, history = [], header, addressForm =
         }
       }
       return {
-        messages: sent.map((m, i) => (i === sent.length - 1 ? { ...m, providerOptions: CACHED } : m)),
-        ...((stepNumber === MAX_STEPS - 1 || usd > MAX_ANSWER_USD) && { toolChoice: "none" as const }),
+        // One mark, always on the last message: the marks of earlier steps would use up the four that are allowed
+        messages: sent.map((m, i) => (m.role === "assistant" ? m : { ...m, providerOptions: i === sent.length - 1 ? CACHED : undefined })),
+        // maxUses holds for one step only
+        activeTools: Object.keys(tools).filter((name) => name !== "web_search" || searches < MAX_SEARCHES),
+        ...((stepNumber === MAX_STEPS - 1 || usd + searches * SEARCH_USD > MAX_ANSWER_USD) && { toolChoice: "none" as const }),
       };
     },
     providerOptions: { anthropic: { effort: "low" } },
@@ -91,6 +96,7 @@ export async function* askSimple({ question, history = [], header, addressForm =
   });
   for await (const part of stream) {
     if (part.type === "text-delta") yield { type: "text", text: part.text };
+    else if (part.type === "reasoning-start") yield { type: "thinking" };
     else if (part.type === "start-step") {
       if (steps++ > 0) yield { type: "step" };
     } else if (part.type === "finish-step") {

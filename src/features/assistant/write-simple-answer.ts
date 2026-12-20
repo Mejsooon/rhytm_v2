@@ -19,8 +19,8 @@ import { startTargets, type TargetList } from "./changes/targets";
 import { day } from "./context/facts";
 import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
+import { recentHistory } from "./instructions";
 import type { AnswerDetails, Message } from "./load-conversations";
-import { isMock } from "./mock-answer";
 import type { ModelUsage } from "./model";
 import { weightText } from "./person";
 import { finishRequest, refundRequest } from "./requests";
@@ -28,13 +28,9 @@ import { anthropicSearch, askSimple, MAX_OUTPUT_TOKENS, SIMPLE_MODEL } from "./s
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
-import type { SourceKey } from "./sources";
+import { SOURCES, type SourceKey } from "./sources";
 import { touch } from "./store-question";
 import { isWebUrl, type WebSource } from "./web-source";
-
-// With the key of Anthropic the simple agent answers, without it the assistant from before. Its data leaves the European
-// Union, so the consent text has to say so (sources.ts).
-export const isSimpleAgentOn = () => Boolean(process.env.ANTHROPIC_API_KEY) && !isMock();
 
 const MAX_PAGES = 6;
 const WAITS = "Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.";
@@ -61,6 +57,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   let searches = 0;
   // Something that the answer needed is switched off in the settings
   let isOff = false;
+  let hadWeb = false;
+  const isFromWeb = () => searches > 0 || hadWeb;
+  const queries: string[] = [];
   const sources: SourceKey[] = [];
   const counts: AnswerDetails["counts"] = [];
   const steps = createSteps(send);
@@ -91,8 +90,11 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const historySources = sent.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
     const menu = allowed.includes("food") && changes.some((c) => c.menu) ? await loadLastMenu(supabase, userId, conversation.id) : null;
     if (menu) sources.push("food");
+    // What a page said can still be in the conversation, so it could be behind the change as well
+    hadWeb = sent.some((row) => Boolean((row.details as Partial<AnswerDetails> | null)?.pages));
     const usedSources = () => [...new Set([...sources, ...historySources])];
 
+    const changeable = changeModules.filter((m) => allowed.includes(m) && ["calendar", "sport", "habits", "projects"].includes(m));
     const deps: SimpleDeps = {
       changeModules,
       read: async ({ module, ...filter }: ReadQuery) => {
@@ -111,7 +113,11 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         if (isSearch) return [...found, ...notes];
         return [...own.facts.map((f) => f.text), ...(module === "food" && person.weightKg ? [weightText(person.weightKg)] : [])];
       },
-      targets: () => (list ??= startTargets(supabase, userId, { changeModules, now })(changeModules.filter((m) => allowed.includes(m)))),
+      targets: () => {
+        // A clash names things of any of them, also when only one was read
+        sources.push(...changeable.filter((m) => !sources.includes(m)));
+        return (list ??= startTargets(supabase, userId, { changeModules, now, isLong: true })(changeable));
+      },
       food: async () => {
         if (!(await checkAccess()).sources.includes("food")) return null;
         if (!sources.includes("food")) sources.push("food");
@@ -130,7 +136,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         const merged = !before || (before.menu && change.menu) ? change : before.menu || change.menu || [before, change].some((x) => x.ops[0].kind === "set_food_goal") ? null : mergeChanges(before, change);
         if (!merged) return `Tego nie da się dodać do zmiany, która już jest w tej odpowiedzi (${rowsText(before!)}). Ona zostaje. Powiedz, czego brakuje, i zaproponuj to jako następny krok.`;
         made = merged;
-        return merged.needsClick || searches > 0 ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
+        return merged.needsClick || isFromWeb() ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
       },
     };
     const beforeStep = async () => {
@@ -147,6 +153,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       header,
       `Jutro jest ${addDays(profile.today, 1)}.`,
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
+      ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
       ...(menu ? [describeMenu(menu, await readFood())] : []),
     ].join("\n");
     await beforeStep();
@@ -165,7 +172,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     let writingTool: string | null = null;
     let reason = "none";
     steps.think([FIRST_STEP, WRITE_STEP]);
-    for await (const part of askSimple({ question: question.text, history: historyForModel(rows, allowed), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep })) {
+    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep })) {
       hasOutput = true;
       if (part.type === "text") show(parser.push(part.text));
       else if (part.type === "step") {
@@ -184,13 +191,19 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         if (part.name === "web_search") {
           searches++;
           // Kept also above the limit of lines: the person sees everything that left
-          if (typeof call?.query === "string") steps.say(searchLine(call.query), undefined, true);
+          if (typeof call?.query === "string") {
+            queries.push(searchLine(call.query));
+            steps.say(searchLine(call.query), undefined, true);
+            // Written down at once, so that it is there also when the answer fails or is stopped
+            const { error } = await supabase.from("assistant_messages").update({ details: { citations: {}, counts: [], suggestions: [], unverified: [], steps: queries.map((text) => ({ text, seconds: 0 })) } }).eq("id", messageId).eq("user_id", userId).eq("status", "pending");
+            if (error) console.error("Assistant: query not stored", error.code);
+          }
         } else if (part.name === "find_foods") steps.say(countLine(call?.foods?.length ?? 0));
         else if (part.name === "plan_meals") steps.say(planLine(call?.days?.length ?? 0));
       } else if (part.type === "source") {
         if (pages.size < MAX_PAGES && isWebUrl(part.url)) pages.set(part.url, { url: part.url, title: part.title });
       } else if (part.type === "usage") usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
-      else {
+      else if (part.type === "finish") {
         reason = part.reason;
         usd = part.usd;
       }
@@ -199,8 +212,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
 
     const change = current();
     const own = parser.end().text.trim();
-    const isLate = change !== null && !change.needsClick && searches > 0;
-    const text = [own || (change ? CARD_READY : ""), ...(isLate ? [WAITS] : [])].filter(Boolean).join("\n\n");
+    // Told before the search that it would be done, so the text can say so
+    const isLate = change !== null && !change.needsClick && !hadWeb && searches > 0;
+    const text = isLate ? WAITS : own || (change ? CARD_READY : "");
     if (reason !== "stop") failure = `finish ${reason}`;
     else if (!text) failure = "empty";
     else {
@@ -238,7 +252,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     try {
       if (change.menu) outcome = { ok: true, row: await storeMenu(supabase, userId, change.menu, at), message: null };
       else {
-        const decision: Decision = { outcome: change.needsClick || searches > 0 ? "proposal" : "done", requested: true, text: "", card: change.card, ops: change.ops };
+        const decision: Decision = { outcome: change.needsClick || isFromWeb() ? "proposal" : "done", requested: true, text: "", card: change.card, ops: change.ops };
         const { busy } = list ? await (list as Promise<TargetList>) : { busy: [] };
         outcome = await runDecision(supabase, userId, decision, { ...at, busy, sources });
       }

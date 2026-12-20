@@ -38,6 +38,8 @@ const MAX_CHARS = 12_000;
 const FOOD_OFF = "Odżywianie jest wyłączone w Ustawieniach asystenta.";
 
 export function simpleTools(deps: SimpleDeps) {
+  // The numbers that the model has been shown; any other it can only have guessed
+  const seen = new Set<string>();
   return {
     read: tool({
       description: "Czyta dane tej osoby z jednego modułu. Bez dat i nazwy: podsumowanie i najbliższy plan. Z datami albo nazwą: pojedyncze pozycje (bloki, treningi z seriami, noce, zadania, lekcje, posiłki, skład przepisu), najwyżej 62 dni naraz, licząc od from. Nazwa jest szukana w całej pozycji, więc ćwiczenie znajdziesz po jego nazwie, np. „wyciskanie”. Na końcu są rzeczy, które da się zmienić, z numerami.",
@@ -46,7 +48,8 @@ export function simpleTools(deps: SimpleDeps) {
         const lines = await deps.read({ module, ...(from && { from: from as IsoDate }), ...(to && { to: to as IsoDate }), ...(name?.trim() && { name: name.trim() }) });
         if (lines === null) return `${SOURCES[module].short}: wyłączone w Ustawieniach asystenta.`;
         const letters = LETTERS[module] ?? "";
-        const things = letters ? (await deps.targets()).lines.filter((line) => letters.includes(line[1])) : [];
+        const things = letters ? (await deps.targets()).lines.filter((line) => line[0] !== "[" || letters.includes(line[1])) : [];
+        for (const line of things) seen.add(/^\[(\w+)\]/.exec(line)?.[1] ?? "");
         const text = lines.join("\n") || "Nic nie pasuje.";
         return `${text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}\n(Ucięte. Resztę pokaże krótszy okres albo nazwa.)` : text}${things.length > 0 ? `\n\nDa się zmienić:\n${things.join("\n")}` : ""}`;
       },
@@ -56,6 +59,7 @@ export function simpleTools(deps: SimpleDeps) {
         "Zmienia dane tej osoby: bloki w kalendarzu, biegi i siłownię, nawyki, zadania i terminy projektów. Dodaje też wydatki i przychody (add_expense, add_income: title, amount, in), książki i ich postęp, terminy kursów i punkty planu wyjazdu. Blok, trening, nawyk, zadanie i projekt wskazuje się numerem, więc najpierw przeczytaj moduł. Kategorię, kurs, wyjazd i książkę wskazuje się nazwą. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu.",
       inputSchema: z.object({ changes: changesSchema }),
       execute: async ({ changes }) => {
+        if (changes.some((c) => c.id && !seen.has(c.id))) return "Nic się nie zmieniło. Najpierw przeczytaj ten moduł, dopiero potem użyj numerów z wyniku.";
         const modules = recordModules(changes);
         const made = planChanges(changes, await deps.targets(), deps.changeModules, modules.length > 0 ? await deps.records(modules) : null);
         return "problems" in made ? `Nic się nie zmieniło.\n${made.problems.join("\n")}` : deps.apply(made);

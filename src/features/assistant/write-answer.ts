@@ -35,7 +35,8 @@ import { SOURCES, type SourceKey } from "./sources";
 import { needsWeight, weightText } from "./person";
 import { touch } from "./store-question";
 import { citedPages } from "./web-source";
-import { isSimpleAgentOn, writeSimpleAnswer } from "./write-simple-answer";
+import { isSimpleAgentOn } from "./simple/is-on";
+import { writeSimpleAnswer } from "./write-simple-answer";
 
 export type { AnswerEvent } from "./answer-store";
 

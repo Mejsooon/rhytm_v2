@@ -5,8 +5,8 @@ import { z } from "zod";
 
 import type { ChangeCard } from "../changes/decide";
 import { KIND_INFO, KINDS, thingKey, type Operation, type ResolvedOp } from "../changes/operations";
-import { changeBlock, clashText, deleteBlock, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
-import type { TargetList } from "../changes/targets";
+import { changeBlock, clashText, deleteBlock, overlap, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
+import type { Slot, TargetList } from "../changes/targets";
 import type { ChangeModule } from "../sources";
 import { planRecord, RECORD_KINDS, RECORD_MODULES, type PlannedRecord, type RecordData } from "./records";
 
@@ -38,11 +38,15 @@ export type Change = z.infer<typeof changeSchema>;
 
 export type Planned = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean };
 
-// Several calls in one answer are one card. null = they cannot be: the same thing twice.
+const slotsOf = (ops: readonly ResolvedOp[]) => ops.flatMap((op) => ("after" in op && typeof op.after === "object" && "startMin" in op.after ? [op.after as Slot] : []));
+// New and moved things of one request that would stand at the same time
+const collide = (a: readonly ResolvedOp[], b: readonly ResolvedOp[]) => slotsOf(a).some((x) => slotsOf(b).some((y) => overlap(x, y)));
+
+// Several calls in one answer are one card. null = they cannot be: the same thing twice, or two at the same time.
 export function mergeChanges(a: Planned, b: Planned): Planned | null {
   const ops = [...a.ops, ...b.ops];
   const keys = ops.map(thingKey).filter((key) => !key.startsWith("new:"));
-  if (new Set(keys).size < keys.length) return null;
+  if (new Set(keys).size < keys.length || collide(a.ops, b.ops)) return null;
   return { ops, card: { ...a.card, modules: [...new Set([...a.card.modules, ...b.card.modules])], title: "Zmiany w planie", openTitle: "Wprowadzić zmiany?", rows: [...a.card.rows, ...b.card.rows] }, needsClick: a.needsClick || b.needsClick || ops.length > MAX_AT_ONCE };
 }
 
@@ -74,7 +78,12 @@ function planThing({ id, wholeSeries, evenIfBusy, kind, title, date, start, minu
 
 // All of them or none. problems: for the agent, which can correct itself or ask.
 export function planChanges(changes: Change[], list: TargetList, changeModules: readonly ChangeModule[], records: RecordData | null = null): Planned | { problems: string[] } {
-  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes.filter((c): c is Change & Operation => !isRecord(c)), repeats: false, several: changes.length > 1, moved: new Set() };
+  // The time that the other changes of this request make free
+  const moved = new Set(changes.flatMap(({ kind, id }) => {
+    const t = /^(?:move|delete)_/.test(kind) ? list.targets.find((x) => x.id === id) : undefined;
+    return t?.type === "block" ? [`${t.blockId}:${t.origDate}`] : t?.type === "workout" ? [t.key] : [];
+  }));
+  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes.filter((c): c is Change & Operation => !isRecord(c)), repeats: false, several: changes.length > 1, moved };
   const planned: (PlannedChange | PlannedRecord)[] = [];
   const problems: string[] = [];
   for (const change of changes) {
@@ -87,6 +96,7 @@ export function planChanges(changes: Change[], list: TargetList, changeModules: 
   }
   const keys = planned.flatMap((p) => p.key ?? []);
   if (new Set(keys).size < keys.length) problems.push("Dwie zmiany tej samej rzeczy naraz. Połącz je w jedną.");
+  if (planned.some((p, i) => !changes[i]?.evenIfBusy && collide([p.op], planned.slice(i + 1).map((x) => x.op)))) problems.push("Dwie rzeczy z tej prośby wypadają w tym samym czasie. Wybierz inne godziny albo zapytaj.");
   if (problems.length > 0) return { problems };
   const [first] = planned;
   const isOne = planned.length === 1;

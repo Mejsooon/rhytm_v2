@@ -76,12 +76,14 @@ async function idOf(name: string) {
   await ask("Co mam?", [{ calls: [["read", { module: "calendar" }]] }, { text: "Nic." }]);
   return new RegExp(`\\[(\\w+)\\] \\S+ ${name}`).exec(sent())![1];
 }
+// A thing can be changed only after it was read
+const READ: Step = { calls: [["read", { module: "calendar" }]] };
 const hairdresser = () => db.occurrences(THU, SAT).filter((o) => o.startsWith("Fryzjer"));
 const move = (id: string, o: object = {}): [string, object] => ["change", { changes: [{ kind: "move_block", id, start: "18:00", ...o }] }];
 
 it("a change is in the plan after the answer, with its card, and can be undone", async () => {
   const id = await idOf("Fryzjer");
-  const { stored, last } = await ask("Przesuń fryzjera na 18", [{ text: "Sprawdzam.", calls: [move(id)] }, { text: "Fryzjer jest w piątek o 18:00." }]);
+  const { stored, last } = await ask("Przesuń fryzjera na 18", [READ, { text: "Sprawdzam.", calls: [move(id)] }, { text: "Fryzjer jest w piątek o 18:00." }]);
   // Without what was written before the tool
   expect(stored).toMatchObject({ status: "done", text: "Fryzjer jest w piątek o 18:00." });
   expect(hairdresser()).toEqual([`Fryzjer ${FRI} 18:00 45`]);
@@ -95,24 +97,42 @@ it("a change is in the plan after the answer, with its card, and can be undone",
 it("two calls are one card, and a deletion or a search on the web leaves it waiting for a click", async () => {
   const id = await idOf("Fryzjer");
   const add: [string, object] = ["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30 }] }];
-  const both = await ask("Przesuń i dodaj", [{ calls: [move(id)] }, { calls: [add] }, { text: "Gotowe." }]);
+  const both = await ask("Przesuń i dodaj", [READ, { calls: [move(id)] }, { calls: [add] }, { text: "Gotowe." }]);
   expect((both.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "applied", card: { rows: [["Fryzjer", expect.anything(), expect.anything()], ["Dentysta", expect.anything(), expect.anything()]] } });
 
   const before = db.plan();
-  const deleted = await ask("Usuń fryzjera", [{ calls: [["change", { changes: [{ kind: "delete_block", id: await idOf("Fryzjer") }] }]] }, { text: "Karta czeka." }]);
+  const now = await idOf("Fryzjer");
+  const deleted = await ask("Usuń fryzjera", [READ, { calls: [["change", { changes: [{ kind: "delete_block", id: now }] }]] }, { text: "Karta czeka." }]);
   expect((deleted.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
-  const web = await ask("Sprawdź godziny i przesuń", [{ search: "godziny otwarcia", calls: [move(id, { start: "17:00" })] }, { text: "Przesunięte." }]);
+  const web = await ask("Sprawdź godziny i przesuń", [READ, { search: "godziny otwarcia", calls: [move(now, { start: "13:00" })] }, { text: "Przesunięte." }]);
   expect((web.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
-  expect(web.stored.text).toContain("czeka na Twoje kliknięcie");
+  expect(web.stored.text).toBe("Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.");
   expect(web.stored.details).toMatchObject({ pages: [{ url: "https://a.example/x", title: "Strona" }], steps: expect.arrayContaining([expect.objectContaining({ text: "Szukam: „godziny otwarcia”" })]) });
+  // What the page said is still in the conversation
+  const after = await ask("To przesuń na 13", [READ, { calls: [move(now, { start: "13:00" })] }, { text: "Karta czeka." }]);
+  expect((after.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
   expect(db.plan()).toEqual(before);
+});
+
+it("a number that was not read in this answer changes nothing", async () => {
+  const id = await idOf("Fryzjer");
+  const { last } = await ask("Przesuń fryzjera na 18", [{ calls: [move(id)] }, { text: "Nie udało się." }]);
+  expect(last).not.toHaveProperty("change");
+  expect(hairdresser()).toEqual([`Fryzjer ${FRI} 15:30 45`]);
+});
+
+it("what went to the search stays written down when the answer fails", async () => {
+  const fail = () => { throw new Error("down"); };
+  const { stored, last } = await ask("Sprawdź w sieci", [{ search: "kreatyna bieganie", calls: [["read", { module: "sport" }]] }, { before: fail }, { before: fail }, { before: fail }]);
+  expect(last).toMatchObject({ t: "error", code: "provider" });
+  expect(stored).toMatchObject({ status: "error", details: { steps: [{ text: "Szukam: „kreatyna bieganie”" }] } });
 });
 
 it("a stopped answer changes nothing, and withdrawn consent ends it before the next step", async () => {
   const id = await idOf("Fryzjer");
   const before = db.plan();
   const stop = () => void (db.tables.assistant_messages.at(-1)!.status = "stopped");
-  expect((await ask("Przesuń fryzjera na 18", [{ calls: [move(id)] }, { text: "Jest o 18:00.", before: stop }])).last).toMatchObject({ t: "error", code: "stopped" });
+  expect((await ask("Przesuń fryzjera na 18", [READ, { calls: [move(id)] }, { text: "Jest o 18:00.", before: stop }])).last).toMatchObject({ t: "error", code: "stopped" });
   const steps = mocks.doStream.mock.calls.length;
   const withdraw = () => void (db.tables.assistant_settings[0].consented_at = null);
   expect((await ask("Przesuń fryzjera na 18", [{ calls: [["read", { module: "calendar" }]], before: withdraw }])).last).toMatchObject({ t: "error" });

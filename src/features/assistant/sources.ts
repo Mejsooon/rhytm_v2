@@ -35,7 +35,7 @@ export const CHANGES: Record<ChangeModule, string> = {
 export const changeableModules = (modules: readonly ReadModule[]) => (Object.keys(CHANGES) as ChangeModule[]).filter((key) => modules.includes(key));
 
 // Part of the consent: a change needs a new CONSENT_VERSION
-export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają do firmy Anthropic, która prowadzi model Claude, także na serwery w Stanach Zjednoczonych. Anthropic usuwa je zwykle w ciągu 30 dni, a dłużej trzyma tylko wtedy, gdy wymaga tego prawo albo sprawdzenie nadużyć. Nigdy nie trafia tam całe konto ani hasła.";
+export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają do firmy Anthropic, która prowadzi model Claude, także na serwery w Stanach Zjednoczonych. Anthropic usuwa je zwykle w ciągu 30 dni, a dłużej trzyma tylko wtedy, gdy wymaga tego prawo albo sprawdzenie nadużyć. Gdy Anthropic nie działa, ten sam model może odpowiedzieć przez Vercel, na serwerach Amazon albo Google w Unii Europejskiej. Nigdy nie trafia tam całe konto ani hasła.";
 
 // What is new in the text since the version before, for people who have agreed to that one
 export const CONSENT_NEWS = "Nowe w zgodzie: dane z rozmowy trafiają bezpośrednio do Anthropic, także do Stanów Zjednoczonych, a zapytania do wyszukiwarki układa asystent, który widzi Twoje dane. Wcześniej doszły szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
@@ -43,7 +43,7 @@ export const CONSENT_NEWS = "Nowe w zgodzie: dane z rozmowy trafiają bezpośred
 // Part of the consent too
 export const WEB_SEARCH = {
   label: "Szukaj w internecie",
-  description: "Asystent sam układa krótkie zapytanie. Ma nie wpisywać w nie niczego osobistego, ale może się pomylić. Każde zapytanie widać w krokach odpowiedzi.",
+  description: "Asystent sam układa krótkie zapytanie, które trafia do wyszukiwarki używanej przez Anthropic albo do firmy Parallel. Ma nie wpisywać w nie niczego osobistego, ale może się pomylić. Każde zapytanie widać w krokach odpowiedzi.",
 };
 
 // Which grammatical forms the assistant uses when it writes to this person

@@ -25,6 +25,8 @@ export type Access = {
   // It may search the web. false without a current consent
   webSearch: boolean;
   addressForm: AddressForm;
+  // No choice of a stronger one
+  hasOneModel?: boolean;
 };
 
 export const hasConsent = ({ consentedAt, consentVersion }: Pick<Access, "consentedAt" | "consentVersion">) =>
