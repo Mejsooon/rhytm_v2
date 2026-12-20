@@ -185,7 +185,6 @@ export function ChatComposer({
                 </button>
               </div>
             )}
-            {attached.length === 0 && access.sources.length > 0 && <p className="m-0 px-3.5 pt-3 text-[12.5px] leading-4 text-muted-foreground">Dane: dobierane automatycznie</p>}
             {attached.length > 0 && (
               <ul aria-label="Dane zawsze uwzględniane w tej rozmowie" className="m-0 flex list-none flex-wrap gap-1.5 px-2.5 pt-2.5 pb-0">
                 {attached.map((key) => {

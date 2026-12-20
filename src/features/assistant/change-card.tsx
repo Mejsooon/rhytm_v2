@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/features/settings/section";
 import { cn } from "@/lib/utils";
-import { isWorking, statusOf, titleOf } from "./changes/card-texts";
+import { isDeletion, isWorking, statusOf, titleOf } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import type { GapKind } from "./changes/fill";
 import { useChange, type Click } from "./changes/use-change";
@@ -57,6 +57,7 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
   const { color } = SOURCES[source];
 
   const isOpen = state === "open" && !isExpired;
+  const isDelete = isDeletion(change);
   const buttons: { label: string; kind: Click; variant?: "ghost" | "default" | "outline" }[] =
     isWorking(change) || problem?.isConflict || card.type === "fill"
       ? []
@@ -67,9 +68,11 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
         : canUndo
           ? [{ label: "Cofnij", kind: "undo" }]
           : isOpen
-            ? [{ label: "Nie teraz", kind: "decline", variant: "ghost" }, { label: "Zastosuj", kind: "apply", variant: "default" }]
+            ? isDelete
+              ? [{ label: "Nie usuwaj", kind: "decline", variant: "ghost" }, { label: "Przenieś do Kosza", kind: "apply", variant: "default" }]
+              : [{ label: "Nie teraz", kind: "decline", variant: "ghost" }, { label: "Zastosuj", kind: "apply", variant: "default" }]
             : state === "declined" && !isExpired
-              ? [{ label: "Jednak zastosuj", kind: "apply" }]
+              ? [{ label: isDelete ? "Jednak usuń" : "Jednak zastosuj", kind: "apply" }]
               : state === "undone" && !isExpired
                 ? [{ label: "Przywróć zmianę", kind: "redo" }]
                 : [];

@@ -7,6 +7,9 @@ export type Tone = "ok" | "warn" | "gray";
 
 export const isWorking = ({ state }: Pick<ChangeView, "state">) => state === "applying" || state === "undoing";
 
+// Deleting always waits for a choice, and the other button says where the thing goes
+export const isDeletion = ({ card }: Pick<ChangeView, "card">) => card.type === "change" && card.openTitle.startsWith("Usunąć");
+
 export function statusOf({ card, kind, state, chosen, isFilled }: ChangeView): [text: string, tone: Tone] {
   switch (state) {
     case "applying":
@@ -22,7 +25,7 @@ export function statusOf({ card, kind, state, chosen, isFilled }: ChangeView): [
     case "failed":
       return ["nie udało się", "warn"];
     default:
-      return [card.type === "fill" ? "czekam na Ciebie" : kind === "choice" ? "czekam na wybór" : "nic się jeszcze nie zmieniło", "gray"];
+      return [card.type === "fill" ? "czekam na Ciebie" : kind === "choice" || isDeletion({ card }) ? "czekam na wybór" : "nic się jeszcze nie zmieniło", "gray"];
   }
 }
 

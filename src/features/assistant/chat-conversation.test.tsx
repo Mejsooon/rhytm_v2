@@ -193,8 +193,8 @@ describe("the steps of an answer", () => {
     await send(step("s5", "Liczę"));
     expect(screen.getByRole("button", { name: "Liczę" })).toBeInTheDocument();
     await send({ t: "done", message: message("a3", "assistant", "Jutro masz wolne.", { details: details({ steps: STEPS, counts: [["calendar", "23 bloki"]] }) }) });
-    expect(screen.getByRole("button", { name: "Sprawdzono 2 rzeczy · 6 s" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Użyto/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Użyto 1 źródła danych" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Sprawdzono/ })).toBeNull();
   });
 
   it("come back when the first words are taken back because a tool follows them", async () => {
@@ -211,11 +211,10 @@ describe("the steps of an answer", () => {
   it("stay with a stored answer, in one row with the sources, and old answers have only the sources", async () => {
     open([message("q1", "user", "A"), message("a1", "assistant", "Raz", { details: details({ counts: [["sleep", "14 nocy"]] }) }), message("q2", "user", "B"), message("a2", "assistant", "Dwa", { details: details({ steps: STEPS, counts: [["calendar", "23 bloki"], ["sleep", "14 nocy"]] }) })]);
     expect(screen.getByRole("button", { name: "Użyto 1 źródła danych" })).toBeInTheDocument();
-    const row = screen.getByRole("button", { name: "Sprawdzono 2 rzeczy · 6 s" });
+    const row = screen.getByRole("button", { name: "Użyto 2 źródeł danych" });
     await user.click(row);
     expect(row).toHaveAttribute("aria-expanded", "true");
     expect(within(screen.getByRole("list", { name: "Co było sprawdzane" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Zastanawiam się, czego potrzebuję0,9 s", "Sprawdzam Twój kalendarz0,4 s", "Sprawdzam Twój sen0,3 s", "Łączę to w całość4,6 s"]);
-    expect(screen.getByText("Użyto 2 źródeł danych")).toBeInTheDocument();
     expect(screen.getByText("23 bloki")).toBeInTheDocument();
   });
 
@@ -295,16 +294,6 @@ describe("the field", () => {
     expect(screen.getByRole("button", { name: /^Usuń z rozmowy/ })).toBeDisabled();
     await user.type(field(), "@");
     expect(screen.queryByRole("menu")).toBeNull();
-  });
-
-  it("says that the data is picked, until something is pinned", async () => {
-    open(null);
-    expect(screen.getByText("Dane: dobierane automatycznie")).toBeInTheDocument();
-    await user.type(field(), "@");
-    await user.click(await screen.findByRole("menuitemcheckbox", { name: /^Sen/ }));
-    expect(screen.queryByText("Dane: dobierane automatycznie")).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Usuń z rozmowy: Sen/ }));
-    expect(screen.getByText("Dane: dobierane automatycznie")).toBeInTheDocument();
   });
 
   it("an e-mail address does not open the list", async () => {

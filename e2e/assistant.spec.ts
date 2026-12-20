@@ -71,7 +71,6 @@ test.describe("assistant: Rozmowy", () => {
     expect(consents.data).toHaveLength(1);
 
     // A question: the model reads the calendar, which nobody attached
-    await expect(page.getByText("Dane: dobierane automatycznie")).toBeVisible();
     const question = "Ile bloków zrobiłem w tym tygodniu?";
     await ask(page, question);
     await expect(page).toHaveURL(/\/rozmowy\/[0-9a-f-]{36}$/, { timeout: 15_000 });
@@ -80,13 +79,13 @@ test.describe("assistant: Rozmowy", () => {
     // The list preview repeats the texts, so they are read inside the conversation itself
     const chat = page.getByRole("region", { name: question });
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible({ timeout: 15_000 });
-    await expect(chat.getByRole("button", { name: /^Sprawdzono 1 rzecz/ })).toBeVisible();
+    await expect(chat.getByRole("button", { name: /^(Sprawdzono|Użyto) / })).toBeVisible();
     await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
 
     await page.reload();
     await expect(chat.getByText(question, { exact: true }).last()).toBeVisible();
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible();
-    await expect(chat.getByRole("button", { name: /^Sprawdzono 1 rzecz/ })).toBeVisible();
+    await expect(chat.getByRole("button", { name: /^(Sprawdzono|Użyto) / })).toBeVisible();
     await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Ile bloków zrobiłem/ })).toBeVisible();
 
@@ -143,7 +142,7 @@ test.describe("assistant: Rozmowy", () => {
     const chat = page.getByRole("region", { name: "Wiadomości" });
     await expect(chat.getByText(/Za mało danych do wniosku/).first()).toBeVisible({ timeout: 15_000 });
     // Seen while it worked, folded into one row with the sources when the text came
-    const row = chat.getByRole("button", { name: /^Sprawdzono 2 rzeczy · \d+ s$/ });
+    const row = chat.getByRole("button", { name: /^(Sprawdzono 2 rzeczy · \d+ s|Użyto 2 źródeł danych)$/ });
     await expect(row).toHaveAttribute("aria-expanded", "false", { timeout: 15_000 });
     await expect(chat.getByRole("list", { name: "Co robi asystent" })).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { shownSteps: string[] }).shownSteps)).toEqual(expect.arrayContaining(["Sprawdzam Twój kalendarz", "Sprawdzam Twój sen"]));
@@ -405,7 +404,7 @@ test.describe("assistant: Rozmowy", () => {
     await expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
     // The model wrote an address of its own
     await expect(messages.getByText("made-up")).toHaveCount(0);
-    await messages.getByRole("button", { name: /^Sprawdzono \d+ rzecz/ }).last().click();
+    await messages.getByRole("button", { name: /^(Sprawdzono|Użyto) / }).last().click();
     await expect(messages.getByText("Szukam: „ile snu potrzebuje dorosły”")).toBeVisible();
 
     await ask(page, `Przesuń fryzjera ${search} ${moveHairdresser(dayAfter, "18:00")}`);

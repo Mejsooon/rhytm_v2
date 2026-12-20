@@ -202,6 +202,27 @@ describe("a proposal", () => {
   });
 });
 
+describe("a card of a deletion", () => {
+  const DELETION: ChangeCard = { ...CARD, title: "Blok usunięty", openTitle: "Usunąć blok?", rows: [["Czytanie", "czw. 21:30", "w Koszu"]] };
+
+  it("offers to keep or to move to the bin and waits for a choice", async () => {
+    changes.declineChange.mockResolvedValue({ ok: true, change: proposal({ state: "declined", card: DELETION }) });
+    open(talk([proposal({ card: DELETION })]));
+    expect(card("Usunąć blok?")).toHaveTextContent("czekam na wybór");
+    expect(screen.queryByRole("button", { name: "Zastosuj" })).toBeNull();
+    expect(button("Przenieś do Kosza")).toBeEnabled();
+    await click("Nie usuwaj");
+    expect(button("Jednak usuń")).toBeEnabled();
+  });
+
+  it("an ordinary open card says that nothing has changed yet", () => {
+    open(talk([proposal()]));
+    expect(card("Przesunąć bieg?")).toHaveTextContent("nic się jeszcze nie zmieniło");
+    expect(button("Nie teraz")).toBeEnabled();
+    expect(button("Zastosuj")).toBeEnabled();
+  });
+});
+
 describe("the sentence over a card after a later click", () => {
   it("a request that failed at first is told again when it is applied", async () => {
     changes.applyChange.mockResolvedValue({ ok: true, change: change() });
