@@ -10,6 +10,8 @@ import { localClock } from "@/features/travel/model";
 import { hasConsent, loadAccess } from "./access";
 import { countLine, createSteps, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
 import { ROW_SOURCES } from "./agent/rows";
+import { APP_MODULES } from "./app-actions";
+import type { Env } from "./app-actions/core";
 import { createAnswerParser } from "./answer-parser";
 import { CARD_ERROR, correctAnswer, cutAnswer, errorInfo, loadHistory, loadPerson, saveAnswer, SETTINGS, type Input } from "./answer-store";
 import { loadConversationChanges, loadLastMenu, toView, type ChangeView } from "./changes/change-store";
@@ -95,7 +97,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const usedSources = () => [...new Set([...sources, ...historySources])];
 
     const changeable = changeModules.filter((m) => allowed.includes(m) && ["calendar", "sport", "habits", "projects"].includes(m));
+    const env: Env = { supabase, userId, clock: { today: profile.today, nowMin: profile.nowMin } };
     const deps: SimpleDeps = {
+      env: async () => env,
       changeModules,
       read: async ({ module, ...filter }: ReadQuery) => {
         if (!(await checkAccess()).sources.includes(module)) {
@@ -103,7 +107,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
           return null;
         }
         const done = steps.say(readLine({ module, ...filter }));
-        const isSearch = Object.values(filter).some(Boolean) && (ROW_SOURCES as readonly SourceKey[]).includes(module);
+        const listed = await APP_MODULES[SOURCES[module].module].list(env, filter);
+        const isSearch = listed.length === 0 && Object.values(filter).some(Boolean) && (ROW_SOURCES as readonly SourceKey[]).includes(module);
         const { contexts: [own], rows: found = [], notes = [] } = await readContext([module], isSearch ? { source: module as (typeof ROW_SOURCES)[number], ...filter, showWorkouts: allowed.includes("sport") } : undefined);
         done();
         if (!sources.includes(module)) {
@@ -111,7 +116,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
           counts.push([module, own.count]);
         }
         if (isSearch) return [...found, ...notes];
-        return [...own.facts.map((f) => f.text), ...(module === "food" && person.weightKg ? [weightText(person.weightKg)] : [])];
+        // The single things with their references; the summary only when nothing was asked for in particular
+        if (listed.length > 0 && Object.values(filter).some(Boolean)) return listed;
+        return [...own.facts.map((f) => f.text), ...(module === "food" && person.weightKg ? [weightText(person.weightKg)] : []), ...listed];
       },
       targets: () => {
         // A clash names things of any of them, also when only one was read

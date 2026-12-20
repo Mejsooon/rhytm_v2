@@ -7,7 +7,7 @@ import { time } from "../context/facts";
 import { ASSISTANT_SETTINGS_HREF } from "../settings-href";
 import type { ChangeModule, SourceKey } from "../sources";
 import type { FillCard } from "./fill";
-import { KIND_INFO, MAX_OPERATIONS, operationsSchema, type Kind, type Operation, type ResolvedOp } from "./operations";
+import { KIND_INFO, MAX_OPERATIONS, moduleOf, operationsSchema, type Kind, type Operation, type ResolvedOp } from "./operations";
 import {
   changeBlock,
   clashText,
@@ -426,7 +426,7 @@ function cardOf(changes: PlannedChange[]): ChangeCard {
   const count = plPlural(changes.length, "zmiana", "zmiany", "zmian");
   return {
     type: "change",
-    modules: [...new Set(changes.map((x) => KIND_INFO[x.op.kind].module))],
+    modules: [...new Set(changes.map((x) => moduleOf(x.op)))],
     title: changes.length > 1 ? `Zrobione: ${count}` : first.title,
     openTitle: changes.length > 1 ? `Propozycja: ${count}` : first.openTitle,
     rows: changes.map((x) => x.row),

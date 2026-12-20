@@ -342,7 +342,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
       }
     },
     defaults: (table) => ({
-      ...(["blocks", "tasks", "sport_sessions", "project_tasks", "money_transactions", "learn_books", "learn_terms"].includes(table) && { id: crypto.randomUUID() }),
+      ...((["blocks", "tasks", "sport_sessions", "project_tasks", "gym_sets", "exercises", "activity_kinds", "habits", "habit_notes", "projects", "project_areas", "project_milestones", "trips", "categories"].includes(table) || /^(?:money_|workout_|trip_|learn_(?!course_blocks|settings))/.test(table)) && { id: crypto.randomUUID() }),
       ...(table === "block_exceptions" && { new_start_local: null, new_duration_min: null, new_title: null, trip_id: null }),
       ...(table === "blocks" && { created_at: now(), updated_at: now() }),
       ...(table === "sport_sessions" && session("x", TODAY, "00:00", { id: crypto.randomUUID() })),

@@ -11,7 +11,7 @@ import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, menuOf, MAX_
 import type { ChangeCard, Decision } from "./decide";
 import { BadValue, readFill, savedCard, type FillForm } from "./fill";
 import { fromMenu, NO_PICKS, readPicks, type MenuForm } from "./menu";
-import { KIND_INFO, type ResolvedOp } from "./operations";
+import { moduleOf, type OpKind, type ResolvedOp } from "./operations";
 import { quoted } from "./planned-change";
 import { checkWords, loadEnv, prepare, readBlock, Stop, withClashes, type Env, type Undo } from "./prepare";
 import type { Busy } from "./targets";
@@ -33,8 +33,8 @@ const INTERRUPTED = "Zapis się przerwał.";
 const LATER = "Odśwież za kilka minut.";
 
 // Why no change may be applied now; null = it may. The consent that counts is the one at this moment.
-export async function refusal(supabase: Db, userId: string, access: Access, ops: readonly Pick<ResolvedOp, "kind">[]): Promise<string | null> {
-  if (!access.enabled || !ops.every((op) => access.changeModules.includes(KIND_INFO[op.kind].module))) return `Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. ${UNCHANGED}`;
+export async function refusal(supabase: Db, userId: string, access: Access, ops: readonly OpKind[]): Promise<string | null> {
+  if (!access.enabled || !ops.every((op) => access.changeModules.includes(moduleOf(op)))) return `Zmiany w tym module są wyłączone. Włączysz je w Ustawieniach. ${UNCHANGED}`;
   return (await isOverLimit(supabase, userId)) ? `Dziś jest już ${MAX_APPLIED_PER_DAY} zmian, więcej zrobisz jutro. ${UNCHANGED}` : null;
 }
 

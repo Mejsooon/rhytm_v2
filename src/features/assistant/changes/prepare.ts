@@ -13,7 +13,7 @@ import { clean, time } from "../context/facts";
 import type { SourceKey } from "../sources";
 import { same, type Now, type Snapshot } from "./block-undo";
 import type { ChangeRow, Db, StoredOp } from "./change-store";
-import { KIND_INFO, type ResolvedOp } from "./operations";
+import { moduleOf, type ResolvedOp } from "./operations";
 import { isRecordOp } from "./records";
 import { clashText, minuteOf, overlap, quoted, scheduleText, spanText, whenText } from "./planned-change";
 import { busyTime, HORIZON_DAYS, type Busy, type Schedule, type Slot } from "./targets";
@@ -159,7 +159,7 @@ async function checkThing(env: Env, op: ThingOp, { state }: Saved): Promise<void
     return;
   }
   // Their actions check the account, the course and the trip
-  if (isRecordOp(op)) return;
+  if (isRecordOp(op) || op.kind === "app") return;
   if (op.kind === "add_meals") return checkMeals(env, op);
   if (op.kind === "set_food_goal") {
     if ((state!.foodGoal as unknown[])[0] !== op.before) throw new Stop("Cel kalorii jest już inny niż na karcie.");
@@ -197,7 +197,7 @@ export async function prepare(env: Env, row: ChangeRow, sources: readonly Source
   if (ops.length === 0) throw new Stop("Ta karta ma ponad 30 dni.");
   checkWords(env, row);
   for (const op of ops) checkTime(op, clock);
-  if (ops.some((op) => op.kind !== "confirm_block" && ["calendar", "sport"].includes(KIND_INFO[op.kind].module))) {
+  if (ops.some((op) => op.kind !== "confirm_block" && op.kind !== "app" && ["calendar", "sport"].includes(moduleOf(op)))) {
     const range = { from: addDays(clock.today, -1), to: addDays(clock.today, HORIZON_DAYS + 1) };
     const calendar = await loadCalendar(supabase, userId, range, undefined, clock.today, { allWorkouts: true, withStatuses: true });
     const busy = busyTime(calendar, clock, ["calendar", "sport"]);

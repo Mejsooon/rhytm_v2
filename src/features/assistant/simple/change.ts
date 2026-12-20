@@ -4,7 +4,8 @@
 import { z } from "zod";
 
 import type { ChangeCard } from "../changes/decide";
-import { KIND_INFO, KINDS, thingKey, type Operation, type ResolvedOp } from "../changes/operations";
+import { changedThing, type PlannedAction } from "../app-actions";
+import { KIND_INFO, KINDS, moduleOf, thingKey, type Operation, type ResolvedOp } from "../changes/operations";
 import { changeBlock, clashText, deleteBlock, overlap, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
 import type { Slot, TargetList } from "../changes/targets";
 import type { ChangeModule } from "../sources";
@@ -45,10 +46,23 @@ const collide = (a: readonly ResolvedOp[], b: readonly ResolvedOp[]) => slotsOf(
 // Several calls in one answer are one card. null = they cannot be: the same thing twice, or two at the same time.
 export function mergeChanges(a: Planned, b: Planned): Planned | null {
   const ops = [...a.ops, ...b.ops];
-  const keys = ops.map(thingKey).filter((key) => !key.startsWith("new:"));
+  const keys = ops.map((op) => (op.kind === "app" ? (changedThing(op) ?? "new:") : thingKey(op))).filter((key) => !key.startsWith("new:"));
   if (new Set(keys).size < keys.length || collide(a.ops, b.ops)) return null;
   return { ops, card: { ...a.card, modules: [...new Set([...a.card.modules, ...b.card.modules])], title: "Zmiany w planie", openTitle: "Wprowadzić zmiany?", rows: [...a.card.rows, ...b.card.rows] }, needsClick: a.needsClick || b.needsClick || ops.length > MAX_AT_ONCE };
 }
+
+// null = two of them change the same thing
+export const joinActions = (list: PlannedAction[]): Planned | null => {
+  const things = list.flatMap((x) => changedThing(x.op) ?? []);
+  if (new Set(things).size < things.length) return null;
+  const [{ card }] = list;
+  const isOne = list.length === 1;
+  return {
+    ops: list.map((x) => x.op),
+    card: { ...card, modules: [...new Set(list.flatMap((x) => x.card.modules))], title: isOne ? card.title : "Zmiany", openTitle: isOne ? card.openTitle : "Wprowadzić zmiany?", rows: list.flatMap((x) => x.card.rows) },
+    needsClick: list.length > MAX_AT_ONCE || list.some((x) => x.needsClick),
+  };
+};
 
 const isRecord = (change: Change) => (RECORD_KINDS as string[]).includes(change.kind);
 // The modules of the entries among these changes
@@ -104,7 +118,7 @@ export function planChanges(changes: Change[], list: TargetList, changeModules: 
     ops: planned.map((p) => p.op),
     card: {
       type: "change",
-      modules: [...new Set(planned.map((p) => KIND_INFO[p.op.kind].module))],
+      modules: [...new Set(planned.map((p) => moduleOf(p.op)))],
       title: isOne ? first.title : "Zmiany w planie",
       openTitle: isOne ? first.openTitle : "Wprowadzić zmiany?",
       rows: planned.map((p) => p.row),

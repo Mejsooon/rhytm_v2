@@ -4,6 +4,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Meal } from "@/features/food/model";
 import type { SportTarget } from "@/features/sport/session-actions";
 import type { ChangeModule } from "../sources";
+import type { AppOp } from "../app-actions/core";
 import type { MenuProduct } from "./menu";
 import type { RecordKind, RecordOp } from "./records";
 import type { Schedule, Slot, TargetType } from "./targets";
@@ -108,7 +109,13 @@ export type ResolvedOp =
   | { kind: "add_meals"; name: string; products?: MenuProduct[]; recipes: { id: string; name: string; meal: Meal; timeMin: number; items: [productId: string, grams: number][] }[]; entries: { id: string; date: IsoDate; meal: Meal; recipeId: string; qty: number }[] }
   // kcal without workouts, before the factor of the goal
   | { kind: "set_food_goal"; name: string; before: number; after: number }
-  | RecordOp;
+  | RecordOp
+  // Any action of the app (app-actions)
+  | AppOp;
+
+// Enough of an operation to know the permission that it needs
+export type OpKind = { kind: Exclude<ResolvedOp["kind"], "app"> } | Pick<AppOp, "kind" | "module">;
+export const moduleOf = (op: OpKind): ChangeModule => (op.kind === "app" ? op.module : KIND_INFO[op.kind].module);
 
 // What an operation is about, the same before and after it: a moved one-off block gets another date, a day of a series
 // and a workout from a template keep the day they were planned for. New things have no key to come back to.
