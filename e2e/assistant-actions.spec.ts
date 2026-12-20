@@ -16,6 +16,9 @@ const TABLES = [
 // Set with every write, or by looking at a screen
 const VOLATILE = ["updated_at", "last_used_at", "packing_seen", "route"];
 
+// The app makes these with the first block of a project or a course, and they stay, as after "Cofnij" on the screen
+const MADE_BY_THE_APP = ["Projekty", "Kursy"];
+
 type Action = [name: string, input: object];
 
 test.describe("assistant: actions of the app", () => {
@@ -42,7 +45,7 @@ test.describe("assistant: actions of the app", () => {
           TABLES.map(async (table) => {
             const { data, error } = await admin.from(table).select("*").eq("user_id", userId);
             if (error) throw new Error(`${table}: ${error.message}`);
-            return [table, data.map((row) => JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key]) => !VOLATILE.includes(key))))).sort()] as const;
+            return [table, data.filter((row) => table !== "categories" || !MADE_BY_THE_APP.includes(row.name)).map((row) => JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key]) => !VOLATILE.includes(key))))).sort()] as const;
           }),
         ),
       );
@@ -70,7 +73,7 @@ test.describe("assistant: actions of the app", () => {
       });
     };
     const ref = async (table: string, column: string, value: string) => {
-      const { data, error } = await admin.from(table).select("id").eq("user_id", userId).eq(column, value).order("created_at", { ascending: true }).limit(1).single();
+      const { data, error } = await admin.from(table).select("id").eq("user_id", userId).eq(column, value).limit(1).single();
       if (error) throw new Error(`${table} ${value}: ${error.message}`);
       return `#${data.id.slice(0, 8)}`;
     };
@@ -154,6 +157,8 @@ test.describe("assistant: actions of the app", () => {
 
   test("travel and food", async ({ page }, info) => {
     const { act, ref, today, tomorrow } = await openAccount(page, info);
+    await page.goto("/pieniadze");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // A series that the trip takes out of the plan, also on a day that has passed
     await act([["new_block", { title: "Trening języka", date: shiftDate(today, -3), start: "19:00", minutes: 60, repeat: "daily" }]], { keep: true });
     await act([["save_trip", { title: "Praga", country: "Czechy", start: today, end: shiftDate(today, 3), budget: 2000, template: "city", points: [{ title: "Zamek", date: tomorrow, start: "10:00", cost: 50 }], packing: [] }]], { keep: true });
