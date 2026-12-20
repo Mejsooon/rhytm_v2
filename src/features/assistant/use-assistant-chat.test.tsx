@@ -203,6 +203,18 @@ describe("cards of changes", () => {
   });
 });
 
+describe("the title", () => {
+  it("a title event renames the conversation in the list", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    await write(hook, "Dalej?");
+    await stream.send(started("a"), { t: "title", title: "Krótki tytuł" });
+    expect(hook.result.current.conversation?.title).toBe("Krótki tytuł");
+    expect(hook.result.current.entries.find((e) => e.id === "a")?.title).toBe("Krótki tytuł");
+  });
+});
+
 describe("switching conversations", () => {
   it("the answer keeps arriving and then marks its entry", async () => {
     const stream = fakeStream();

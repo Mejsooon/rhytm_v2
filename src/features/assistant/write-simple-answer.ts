@@ -31,7 +31,8 @@ import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
 import { SOURCES, type SourceKey } from "./sources";
-import { touch } from "./store-question";
+import { nameConversation } from "./simple/title";
+import { titleOf, touch } from "./store-question";
 import { isWebUrl, type WebSource } from "./web-source";
 
 const MAX_PAGES = 6;
@@ -221,6 +222,16 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }) };
       if (change) cardId = crypto.randomUUID();
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: usedSources(), details: { ...details, ...(change && { change: { id: cardId!, card: change.card } }) } });
+      // Only the title made of the question is replaced, so a name that someone has set stays
+      if (message && !isMock() && stored.length === 0 && conversation.title === titleOf(question.text)) {
+        const named = await nameConversation({ question: question.text, answer: text });
+        if (named) {
+          const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
+          if (data?.length) send({ t: "title", title: named.title });
+          const before = usage as ModelUsage | null;
+          if (before) usage = { ...before, usd: before.usd + named.usd };
+        }
+      }
     }
   } catch (error) {
     failure = "error";

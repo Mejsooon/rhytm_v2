@@ -344,7 +344,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     const { key, messageId } = current;
     if (!messageId) return;
     if ("usd" in event && event.usd) set({ usage: { ...state.usage, spent: state.usage.spent + event.usd } });
-    if (event.t === "done") {
+    if (event.t === "title") {
+      const conversation = state.conversations[key];
+      if (conversation) set({ conversations: { ...state.conversations, [key]: { ...conversation, title: event.title } } });
+      set({ entries: state.entries.map((e) => (e.id === key ? { ...e, title: event.title } : e)) });
+    } else if (event.t === "done") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
       patchMessage(key, messageId, () => event.message);

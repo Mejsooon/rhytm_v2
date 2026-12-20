@@ -22,6 +22,8 @@ export type AnswerEvent =
   | { t: "delta"; text: string }
   // The whole text so far is this one: what came before a tool is not a part of the answer
   | { t: "replace"; text: string }
+  // The short title that replaces the one made of the question
+  | { t: "title"; title: string }
   // change: the card under the answer as it is now
   // usd: what it cost, for the monthly limit
   | { t: "done"; message: Message; change?: ChangeView; usd?: number }
