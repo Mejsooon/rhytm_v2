@@ -884,8 +884,29 @@ describe("cards that the tools make", () => {
 
   it("a plan that cannot be made right is never shown, whatever the model writes about it", async () => {
     const { stored, done } = await ask("Mam alergię na ryby i kurczaka. Ułóż jadłospis", [plan(week("Bowl z łososiem"), ["ryby", "kurczak"]), { step: true }, "Oto Twój jadłospis: łosoś co wieczór."], { allowed: FOOD, changeModules: FOOD });
-    expect(stored!.text).toMatch(/^Nie udało się ułożyć jadłospisu/);
+    expect(stored!.text).toMatch(/^Nie ma z czego ułożyć tego jadłospisu bez wykluczonych składników.*ryby/);
     expect([done.change, cardsOf()]).toEqual([undefined, []]);
+  });
+
+  it("looks a product up on the web only by the words of the person, writes the query down first, and only when that is on", async () => {
+    const find = (names: string[]) => ({ tools }: Asked) => tools.find_product.execute!({ names }, options);
+    const run = async (names: string[], webSearch: boolean) => {
+      db.tables.assistant_settings[0].web_search = webSearch;
+      mocks.searchAll.mockReset().mockImplementation(async () => {
+        expect(JSON.stringify(db.tables.assistant_messages.at(-1)!.details)).toContain("Szukam: ");
+        return { pages: [{ id: "E1", url: "https://a.org/x", title: "Baton Max", date: null, text: "100 g: 500 kcal" }], usd: 0.001, usages: [] };
+      });
+      let output: unknown;
+      await ask("Na przekąskę baton Fikcyjny Max. Nie mam alergii", [async (asked) => void (output = await find(names)(asked)), { step: true }, "Dobrze."], { allowed: FOOD, changeModules: FOOD });
+      return String(output);
+    };
+    expect(await run(["baton Fikcyjny Max"], true)).toContain("500 kcal");
+    expect(mocks.searchAll).toHaveBeenCalledExactlyOnceWith(["baton Fikcyjny Max wartości odżywcze 100 g"]);
+    // Not from the person: it could be something from the data
+    expect(await run(["Kurczak teriyaki Kowalski"], true)).toContain("Nic nie znaleziono");
+    expect(mocks.searchAll).not.toHaveBeenCalled();
+    expect(await run(["baton Fikcyjny Max"], false)).toContain("wyłączone w Ustawieniach");
+    expect(mocks.searchAll).not.toHaveBeenCalled();
   });
 
   it("without the permission the card comes with a link to the settings, and without Food at all it says so", async () => {

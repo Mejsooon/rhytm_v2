@@ -4,6 +4,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Meal } from "@/features/food/model";
 import type { SportTarget } from "@/features/sport/session-actions";
 import type { ChangeModule } from "../sources";
+import type { MenuProduct } from "./menu";
 import type { Schedule, Slot, TargetType } from "./targets";
 
 export const KINDS = [
@@ -97,8 +98,8 @@ export type ResolvedOp =
   | { kind: "confirm_block"; name: string; block: string; date: IsoDate; at: Slot; status: "done" | "partial" | "missed" }
   // date: the day of waking up
   | { kind: "log_sleep"; name: string; date: IsoDate; sleptAt: string; wokeAt: string }
-  // recipes: the new ones. Their ids and those of the meals are made together with the card.
-  | { kind: "add_meals"; name: string; recipes: { id: string; name: string; meal: Meal; timeMin: number; items: [productId: string, grams: number][] }[]; entries: { id: string; date: IsoDate; meal: Meal; recipeId: string; qty: number }[] }
+  // products: not in the database yet; recipes: the new ones. Their ids and those of the meals are made together with the card.
+  | { kind: "add_meals"; name: string; products?: MenuProduct[]; recipes: { id: string; name: string; meal: Meal; timeMin: number; items: [productId: string, grams: number][] }[]; entries: { id: string; date: IsoDate; meal: Meal; recipeId: string; qty: number }[] }
   // kcal without workouts, before the factor of the goal
   | { kind: "set_food_goal"; name: string; before: number; after: number };
 

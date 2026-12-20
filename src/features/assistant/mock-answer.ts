@@ -69,7 +69,7 @@ export async function* mockAnswer(messages: ModelMessage[], canChange: boolean, 
     const today = /^Dzisiejsza data dla narzędzi: (\S+)\.$/m.exec(prompt)![1];
     const output = await tools!.plan_meals.execute!({ isNew: true, exclude: [], dishes: MENU_DISHES, days: mockMenuDays(today) }, { toolCallId: "mock", messages: [], context: {} });
     yield { type: "step" };
-    if (!String(output).includes("sprawdzony")) read.push(String(output));
+    if (!String(output).includes("na karcie w tej postaci")) read.push(String(output));
   }
   // The lines of the steps come 0.4 s apart, and the first word ends them: a real model is never this fast
   if (read.length > 0) await new Promise((resolve) => setTimeout(resolve, 2000));

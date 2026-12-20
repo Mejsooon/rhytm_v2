@@ -11,7 +11,9 @@ import { SOURCES, type SourceKey } from "../sources";
 import type { MenuForm } from "../changes/menu";
 import { estimateNeed, fullDays, goalChange, isSaidWeightChange, MIN_FULL_DAYS, needText, saysLogsAll } from "./calorie-need";
 import { createMenuDraft, type DayInput, type MenuDraft } from "./menu-draft";
+import { pagesBlock } from "../instructions";
 import { countFoods, foodList, macroText } from "./nutrition";
+import type { ReadPage } from "./search";
 import type { Reader } from "./reader";
 import { countLine, NEED_STEP, planLine, type Steps } from "./steps";
 
@@ -32,6 +34,8 @@ type Input = {
   hasGoalCard?: boolean;
   // What the tools have made for a card. Code stores it after the answer; the model cannot.
   made?: Made;
+  // Searches the web for the labels of these products; null = the search is switched off
+  searchProducts?: (names: string[]) => Promise<ReadPage[] | null>;
 };
 export type Made = { menu: MenuDraft | null; goal: ReturnType<typeof goalChange> | null };
 
@@ -69,7 +73,7 @@ const knowsAllergies = (talk: readonly HistoryMessage[]) =>
   talk.some(({ role, text }, i) => role === "user" && (told(text).some((clause) => ALLERGIES.test(clause)) || (saysAllergies(text) && talk[i - 1]?.role === "assistant" && talk[i - 1].text.split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ALLERGIES.test(s)))));
 
 // Tools with execute. They only read and count; a change is named with change_plan, which carries nothing out.
-export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWithWeb = isKnown, readLastMenu = async () => null, hasGoalCard = false, made = { menu: null, goal: null } }: Input) {
+export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWithWeb = isKnown, readLastMenu = async () => null, hasGoalCard = false, made = { menu: null, goal: null }, searchProducts = async () => null }: Input) {
   let menu: Promise<MenuDraft> | null = null;
   const lastWords = words(talk.at(-1)?.text ?? "");
   const saidNow = (exclusion: string) => words(exclusion).some((w) => lastWords.some((x) => sameWord(w, x)));
@@ -121,10 +125,21 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
       },
     }),
     plan_meals: tool({
-      description: "Układa jadłospis na karcie w aplikacji: Ty podajesz potrawy i to, co kiedy, a aplikacja dobiera porcje do celu każdego dnia (razem z treningiem z planu), sprawdza wykluczenia i przygotowuje zapis do Odżywiania. Najpierw trzeba znać alergie.",
+      description: "Układa jadłospis na karcie w aplikacji. O potrawach, składnikach i kaloriach decydujesz Ty, według prośby tej osoby. Aplikacja liczy kalorie, dobiera porcje tam, gdzie ich nie podasz, pilnuje wykluczeń i przygotowuje zapis do Odżywiania. Najpierw trzeba znać alergie.",
       inputSchema: z.object({
         dayCount: z.number().int().nullish().describe("ile dni podajesz w tym wywołaniu, podaj najpierw"),
         isNew: z.boolean().describe("true: nowy plan od zera. false: zmiana w planie, który już jest, podaj wtedy same zmienione potrawy i dni"),
+        kcal: z.number().nullish().describe("kalorie całego dnia, gdy ta osoba podała liczbę, np. 2500; jest ważniejsza od celu w aplikacji"),
+        products: z
+          .array(z.object({
+            name: z.string().max(80).describe("tak jak w items"),
+            sameAs: z.string().max(80).nullish().describe("nazwa z bazy, gdy to zwykły produkt pod inną nazwą"),
+            per100: z.object({ kcal: z.number(), p: z.number(), f: z.number(), c: z.number() }).nullish().describe("wartości na 100 g: z etykiety albo oszacowane"),
+            contains: z.array(z.string().max(40)).max(12).nullish().describe("główne składniki i alergeny, np. orzechy, mleko"),
+          }))
+          .max(20)
+          .nullish()
+          .describe("produkty, których może nie być w bazie: markowe i nietypowe"),
         goal: z.enum(["cut", "keep", "bulk"]).nullish().describe("cel z rozmowy: redukcja, utrzymanie, masa; pomiń, gdy ma być ten z aplikacji"),
         exclude: z.array(z.string().max(40)).max(10).describe("alergie i to, czego ta osoba nie je, np. „ryby”, „orzechy”"),
         allowAgain: z.array(z.string().max(40)).max(10).nullish().describe("wykluczenia, które już nie obowiązują, bo ta osoba sama to napisała"),
@@ -132,9 +147,9 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
           .array(z.object({ name: z.string().max(80), minutes: z.number().nullish().describe("czas przygotowania"), items: z.array(portion).max(12).describe("składniki na jedną porcję, suche i surowe, razem z tłuszczem do smażenia") }))
           .max(20)
           .describe("nowe potrawy, każda raz. Własnych przepisów tej osoby nie opisuj, wystarczy ich nazwa w days"),
-        days: z.array(z.object({ date: isoDate, meals: z.array(z.object({ meal: z.enum(["br", "lu", "sn", "di"]).describe("śniadanie, obiad, przekąska, kolacja"), dish: z.string().max(120).describe("nazwa z dishes albo własnego przepisu") })).min(1).max(4) })).max(7),
+        days: z.array(z.object({ date: isoDate, meals: z.array(z.object({ meal: z.enum(["br", "lu", "sn", "di"]).describe("śniadanie, obiad, przekąska, kolacja"), dish: z.string().max(120).describe("nazwa z dishes albo własnego przepisu"), qty: z.number().min(0.25).max(5).nullish().describe("liczba porcji, gdy ma być dokładnie taka, np. cały baton = 1; pomiń, gdy ma ją dobrać aplikacja") })).min(1).max(4) })).max(7),
       }),
-      execute: async ({ isNew, goal, exclude, allowAgain, dishes, days }) => {
+      execute: async ({ isNew, goal, kcal, products, exclude, allowAgain, dishes, days }) => {
         if (!knowsAllergies(talk)) return "Nie wiadomo nic o alergiach. Nie układaj jeszcze jadłospisu: zakończ jednym pytaniem o alergie, nietolerancje i rzeczy, których ta osoba nie je.";
         if (made.goal) return "Najpierw decyzja o celu kalorii, bo od niego zależą porcje. Nie układaj teraz jadłospisu i powiedz, że ułożysz go po niej.";
         const food = await readFood();
@@ -144,9 +159,22 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
         reader.use("food");
         menu ??= (async () => createMenuDraft(food.data, await readLastMenu()))();
         made.menu = await menu;
-        const text = made.menu.add({ isNew, goal: goal ?? undefined, exclude, allowAgain: allowAgain ?? undefined, saidNow, dishes, days: days as DayInput[] });
+        const text = made.menu.add({ isNew, goal: goal ?? undefined, kcal: kcal ?? undefined, products: products ?? undefined, exclude, allowAgain: allowAgain ?? undefined, saidNow, dishes, days: days as DayInput[] });
         done();
         return reader.take(text, [text]);
+      },
+    }),
+    find_product: tool({
+      description: "Szuka w internecie wartości odżywczych i składu markowego produktu, którego nie ma w bazie. Tylko produkty, które ta osoba sama nazwała w rozmowie.",
+      inputSchema: z.object({ names: z.array(z.string().max(80)).min(1).max(3).describe("marka i nazwa") }),
+      execute: async ({ names }) => {
+        // Only words that the person wrote, so nothing from the data can leave with the query
+        const said = talk.filter((m) => m.role === "user").flatMap((m) => words(m.text));
+        const own = names.filter((name) => words(name).length > 0 && words(name).every((w) => said.some((x) => sameWord(w, x))));
+        const pages = own.length > 0 ? await searchProducts(own) : [];
+        if (pages === null) return "Szukanie w internecie jest wyłączone w Ustawieniach. Oszacuj wartości z podobnych produktów i powiedz, że to szacunek.";
+        if (pages.length === 0) return "Nic nie znaleziono. Oszacuj wartości z podobnych produktów i powiedz, że to szacunek.";
+        return reader.take(`${pagesBlock(pages)}\nWartości z opakowania podaj w products. Gdy piszesz o nich w odpowiedzi, podaj numer strony, np. [${pages[0].id}]. Gdy strony nie dotyczą tego produktu, oszacuj wartości.`, []);
       },
     }),
     check_calorie_need: tool({

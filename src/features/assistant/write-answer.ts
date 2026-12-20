@@ -87,7 +87,8 @@ const OUT_OF_STRONG = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane, w
 const WEB_OFF = "Szukanie w internecie jest wyłączone w Ustawieniach, więc to wiedza ogólna, bez sprawdzenia w sieci.";
 const NOT_SEARCHED = "Tym razem nic nie zostało wyszukane w internecie, więc to wiedza ogólna, bez sprawdzenia w sieci.";
 const CUT_SHORT = "Odpowiedź trwała za długo, więc jest urwana.";
-const MENU_FAILED = "Nie udało się ułożyć jadłospisu, w którym każdy dzień mieści się w celu i w tym, czego nie jesz. Nic nie zostało zapisane. Spróbuj z innymi potrawami albo mniejszą liczbą wykluczeń.";
+// why: which dish has which excluded food
+const menuFailed = (why: string) => `Nie ma z czego ułożyć tego jadłospisu bez wykluczonych składników. ${why} Napisz, czym to zastąpić.`;
 const MENU_READY = "Jadłospis jest gotowy do sprawdzenia. Nic się nie zapisze, dopóki nie klikniesz „Dodaj wybrane”.";
 const GOAL_READY = "Cel w aplikacji nie pasuje do tego, ile naprawdę jesz i jak zmienia się waga. Propozycja jest poniżej.";
 // "Dodaj ten jadłospis" is about the button of the card, not about a change of the plan of the day
@@ -237,6 +238,9 @@ export async function writeAnswer(input: Input): Promise<void> {
     let access: Access;
     let searchUsd = 0;
     let isSearched = false;
+    // Every query that leaves, stored with the answer before it does
+    const left: string[] = [];
+    const queryDetails = (): AnswerDetails => ({ citations: {}, counts: [], suggestions: [], unverified: [], steps: left.map((query) => ({ text: searchLine(query), seconds: 0 })) });
     // Known once the history is chosen: the sources of the answers that go along
     let historySources: SourceKey[] = [];
     // Withdrawn consent ends the answer; a source switched off only matters when the answer already has something of it
@@ -270,7 +274,8 @@ export async function writeAnswer(input: Input): Promise<void> {
       // The switch as it is right now, and then the last step before they leave: they are written down, which works only
       // while the answer is wanted. So the person sees them also when it fails or is stopped.
       if (queries.length === 0 || !(await checkAccess()).webSearch) return [];
-      const details: AnswerDetails = { citations: {}, counts: [], suggestions: [], unverified: [], steps: queries.map((query) => ({ text: searchLine(query), seconds: 0 })) };
+      left.push(...queries);
+      const details = queryDetails();
       const { data, error } = await supabase.from("assistant_messages").update({ details }).eq("id", messageId).eq("user_id", userId).eq("status", "pending").select("id").maybeSingle();
       if (error || !data) return [];
       const done = queries.map((query) => steps.say(searchLine(query), undefined, true));
@@ -385,6 +390,24 @@ export async function writeAnswer(input: Input): Promise<void> {
     const tools = agentTools({
       made: cards,
       readLastMenu: () => loadLastMenu(supabase, userId, conversation.id),
+      // Like the search at the start: the consent once more, the query written down, and then it leaves
+      searchProducts: async (names) => {
+        if (!(await checkAccess()).webSearch) return null;
+        const queries = person.name === null ? [] : allowedQueries(names.map((product) => `${product} wartości odżywcze 100 g`), person.name);
+        if (queries.length === 0) return [];
+        left.push(...queries);
+        const { data, error } = await supabase.from("assistant_messages").update({ details: queryDetails() }).eq("id", messageId).eq("user_id", userId).eq("status", "pending").select("id").maybeSingle();
+        if (error || !data) return [];
+        const done = queries.map((query) => steps.say(searchLine(query), undefined, true));
+        isSearched = true;
+        const found = await searchAll(queries);
+        done.forEach((end) => end());
+        searchUsd += found.usd;
+        for (const usage of found.usages) picker.usage = picker.usage ? added(picker.usage, usage) : usage;
+        const fresh = found.pages.filter((p) => !pages.some((known) => known.url === p.url)).map((p, i) => ({ ...p, id: `E${pages.length + i + 1}` }));
+        pages.push(...fresh);
+        return fresh;
+      },
       hasGoalCard: changes.some((c) => c.card.type === "change" && c.card.modules[0] === "food" && !c.menu),
       reader,
       steps,
@@ -456,9 +479,10 @@ export async function writeAnswer(input: Input): Promise<void> {
     const { text: parsed, citations, suggestions, gaps: cited } = parser.end();
     const own = isCut ? wholeSentences(parsed) : parsed;
     // A new thing points to nothing, so the model may name it without a look at the plan; code has to look
-    // Days in it have been checked in their final form; without such a plan nothing of it is shown
     const menu = cards.menu?.finish() ?? null;
-    const isMenuFailed = menu === null && cards.menu !== null && cards.menu.hasOpenDays();
+    // Only an allergy or another exclusion takes the word from the model
+    const menuFailure = menu === null ? (cards.menu?.failure() ?? null) : null;
+    const isMenuFailed = menuFailure !== null;
     const proposal = menu ? fromMenu(menu, NO_PICKS) : cards.goal;
     // One card for one answer
     if (proposal || isMenuFailed) operations = null;
@@ -473,7 +497,7 @@ export async function writeAnswer(input: Input): Promise<void> {
     const isFillable = gap !== null && mayFill(gap);
     const isAboutFood = request.isWish && !decision && ABOUT_FOOD.test(plain(question.text));
     const ready = own.replace(MARKERS, "").trim() ? own : menu ? MENU_READY : GOAL_READY;
-    const composed = isMenuFailed ? MENU_FAILED : proposal ? ready : isAboutFood && own.trim() ? own : isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo, hasUsedWeb: pages.length > 0 });
+    const composed = menuFailure !== null ? menuFailed(menuFailure) : proposal ? ready : isAboutFood && own.trim() ? own : isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo, hasUsedWeb: pages.length > 0 });
     const isWebOff = !decision && !request.isUndo && picked.web && !access!.webSearch && pages.length === 0;
     const isUnsearched = !request.isUndo && picked.web && access!.webSearch && !isSearched;
     const notes = !decision && !(isFillable && wished) && composed.replace(MARKERS, "").trim() ? [...(isCut ? [CUT_SHORT] : []), ...(isOut ? [OUT_OF_STRONG] : []), ...(isWebOff ? [WEB_OFF] : []), ...(isUnsearched ? [NOT_SEARCHED] : [])] : [];

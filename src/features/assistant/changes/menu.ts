@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { GoalKind } from "@/features/food/goals";
-import type { Meal } from "@/features/food/model";
+import type { Macro, Meal } from "@/features/food/model";
 import { plPlural } from "@/features/sport/model";
 import type { ChangeCard } from "./decide";
 import type { ResolvedOp } from "./operations";
@@ -14,16 +14,19 @@ export type MenuRecipe = { meal: Meal; timeMin: number; items: [productId: strin
 export type MenuDish = { id: string; name: string; recipe?: MenuRecipe };
 // dish: index in dishes; qty: servings
 export type MenuMeal = { meal: Meal; dish: number; qty: number };
-export type MenuVariant = { meals: MenuMeal[]; kcal: number };
+// isRough: some of it is estimated or not counted
+export type MenuVariant = { meals: MenuMeal[]; kcal: number; isRough?: true };
+// Not in the database yet. id: "new:<uuid>"; contains: what exclusions are checked on next to the name
+export type MenuProduct = { id: string; name: string; per100: Macro; contains: string[] };
 // fixed: what is in Food already, counted in kcal of every variant. variants: the first is the plan, the rest have
 // another dinner.
 export type MenuDay = { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: MenuVariant[] };
-// unchecked: exclusions that code could not check
-export type MenuForm = { dishes: MenuDish[]; days: MenuDay[]; exclude: string[]; goal?: GoalKind; unchecked?: string[] };
+// kcal: of a day, as the person asked. unchecked: exclusions that code could not check; uncounted: foods without values
+export type MenuForm = { dishes: MenuDish[]; days: MenuDay[]; exclude: string[]; goal?: GoalKind; kcal?: number; products?: MenuProduct[]; unchecked?: string[]; uncounted?: string[] };
 
 // By the index of the day
 export type MenuPicks = { off: number[]; swaps: Record<string, number> };
-export type MenuCard = { unchecked: string[]; days: { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: { dishes: [name: string, qty: number][]; kcal: number }[] }[] };
+export type MenuCard = { unchecked: string[]; uncounted: string[]; newProducts: string[]; days: { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: { dishes: [name: string, qty: number][]; kcal: number; isRough?: true }[] }[] };
 
 export const MAX_MENU_DAYS = 7;
 export const NO_PICKS: MenuPicks = { off: [], swaps: {} };
@@ -33,9 +36,11 @@ const picksSchema = z.object({
   swaps: z.record(z.string().regex(/^\d$/), z.number().int().min(0)),
 });
 
-export const menuCard = ({ dishes, days, unchecked = [] }: MenuForm): MenuCard => ({
+export const menuCard = ({ dishes, days, unchecked = [], uncounted = [], products = [] }: MenuForm): MenuCard => ({
   unchecked,
-  days: days.map(({ variants, ...day }) => ({ ...day, variants: variants.map(({ meals, kcal }) => ({ kcal, dishes: meals.map((m): [string, number] => [dishes[m.dish].name, m.qty]) })) })),
+  uncounted,
+  newProducts: products.map((p) => p.name),
+  days: days.map(({ variants, ...day }) => ({ ...day, variants: variants.map(({ meals, kcal, isRough }) => ({ kcal, ...(isRough && { isRough }), dishes: meals.map((m): [string, number] => [dishes[m.dish].name, m.qty]) })) })),
 });
 
 const dm = (date: IsoDate) => `${Number(date.slice(8))}.${date.slice(5, 7)}`;
@@ -58,11 +63,14 @@ export function fromMenu(form: MenuForm, { off, swaps }: MenuPicks, newId: () =>
   const used = new Set(days.flatMap((d) => d.meals.map((m) => m.dish)));
   const name = menuTitle(days.map((d) => d.date));
   const weeks = { href: "/odzywianie/plan", label: "Pokaż w Odżywianiu" };
+  const recipes = form.dishes.flatMap(({ id, name: title, recipe }, i) => (recipe && used.has(i) ? [{ id, name: title, ...recipe }] : []));
+  const needed = new Set(recipes.flatMap((r) => r.items.map(([id]) => id)));
   return {
     op: {
       kind: "add_meals",
       name,
-      recipes: form.dishes.flatMap(({ id, name: title, recipe }, i) => (recipe && used.has(i) ? [{ id, name: title, ...recipe }] : [])),
+      products: (form.products ?? []).filter((p) => needed.has(p.id)),
+      recipes,
       entries: days.flatMap(({ date, meals }) => meals.map(({ meal, dish, qty }) => ({ id: newId(), date, meal, recipeId: form.dishes[dish].id, qty }))),
     },
     card: { type: "change", modules: ["food"], title: "Jadłospis dodany", openTitle: name, rows: [[name, "", plPlural(days.length, "dzień", "dni", "dni")]], link: weeks },

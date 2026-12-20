@@ -21,9 +21,9 @@ export const MAX_STEPS = 8;
 // Not toolChoice "none": the gateway gets it together with the tools, and what it makes of them for a provider that has
 // no such choice cannot be seen from here. So the tools stay, and from this moment they only say this.
 const LIMIT = "To był limit czytania i liczenia. Odpowiedz teraz z tego, co już jest.";
-const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, calculate, plan_meals ani check_calorie_need.)` };
+const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, calculate, plan_meals, find_product ani check_calorie_need.)` };
 // Of the descriptions and schemas of the tools
-const TOOL_TOKENS = 3200;
+const TOOL_TOKENS = 4000;
 // With the queries it writes about a hundred tokens more
 const CHOOSE_TIMEOUT_MS = 4000;
 // When no provider meets all three conditions, the request fails instead of going elsewhere
