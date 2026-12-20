@@ -38,6 +38,8 @@ export type Input = StoredQuestion & {
   allowed: SourceKey[];
   // Must not throw, also after the browser has left
   send: (event: AnswerEvent) => void;
+  // For tests
+  name?: (input: { question: string; answer: string }) => Promise<{ title: string; usd: number } | null>;
 };
 
 // More than MAX_HISTORY_MESSAGES, because some answers are left out

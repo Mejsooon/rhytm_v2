@@ -56,6 +56,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   let cardId: string | null = null;
   let details: AnswerDetails | null = null;
   let list: Promise<TargetList> | null = null;
+  let naming: ReturnType<typeof nameConversation> | null = null;
   let searches = 0;
   // Something that the answer needed is switched off in the settings
   let isOff = false;
@@ -221,17 +222,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       send({ t: "replace", text });
       details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }) };
       if (change) cardId = crypto.randomUUID();
+      // Runs beside the saving of the card; only the title made of the question is ever replaced
+      if (!isMock() && stored.length === 0 && conversation.title === titleOf(question.text)) naming = (input.name ?? nameConversation)({ question: question.text, answer: own ? text : "" });
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: usedSources(), details: { ...details, ...(change && { change: { id: cardId!, card: change.card } }) } });
-      // Only the title made of the question is replaced, so a name that someone has set stays
-      if (message && !isMock() && stored.length === 0 && conversation.title === titleOf(question.text)) {
-        const named = await nameConversation({ question: question.text, answer: text });
-        if (named) {
-          const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
-          if (data?.length) send({ t: "title", title: named.title });
-          const before = usage as ModelUsage | null;
-          if (before) usage = { ...before, usd: before.usd + named.usd };
-        }
-      }
     }
   } catch (error) {
     failure = "error";
@@ -275,6 +268,13 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
   if (message) await touch(supabase, userId, conversation.id);
+  const named = message && naming ? await naming : null;
+  if (named) {
+    const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
+    if (data?.length) send({ t: "title", title: named.title });
+    const before = usage as ModelUsage | null;
+    if (before) usage = { ...before, usd: before.usd + named.usd };
+  }
   const spent = usage as ModelUsage | null;
   let refunded = false;
   if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
