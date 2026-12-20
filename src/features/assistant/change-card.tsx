@@ -26,8 +26,11 @@ const withoutNothingYet = (text: string) => text.replace(/\s*Nic się jeszcze ni
 // The sentence over a card is from before the click
 export function textOver(text: string, change: ChangeView | undefined): string {
   if (!change || change.state === "open") return text;
-  // At first it failed, and the answer still says why
-  if (change.kind === "request" && change.appliedAt !== null) return change.text;
+  if (change.kind === "request" && change.appliedAt !== null) {
+    // Cards from before the agent have a sentence of their own. Without one the answer stays, unless the change failed at
+    // first: then the server has put the reason in its place, which is no longer true.
+    return change.text || (text.includes("Nic się nie zmieniło.") ? "" : text);
+  }
   return withoutNothingYet(text);
 }
 
