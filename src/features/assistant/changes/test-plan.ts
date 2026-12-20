@@ -342,13 +342,14 @@ export function planDb({ before }: { before?: Hook } = {}) {
       }
     },
     defaults: (table) => ({
-      ...(["blocks", "tasks", "sport_sessions", "project_tasks"].includes(table) && { id: crypto.randomUUID() }),
+      ...(["blocks", "tasks", "sport_sessions", "project_tasks", "money_transactions", "learn_books", "learn_terms"].includes(table) && { id: crypto.randomUUID() }),
       ...(table === "block_exceptions" && { new_start_local: null, new_duration_min: null, new_title: null, trip_id: null }),
       ...(table === "blocks" && { created_at: now(), updated_at: now() }),
       ...(table === "sport_sessions" && session("x", TODAY, "00:00", { id: crypto.randomUUID() })),
       ...(table === "assistant_changes" && { state: "open", undo: null, after: null, applied_at: null, created_at: nextInsertTime() }),
       ...(table === "habit_checks" && { minutes: null }),
       ...(table.startsWith("food_") && { user_id: USER }),
+      ...((table.startsWith("learn_") || table === "money_transactions") && { deleted_at: null, done_at: null }),
       ...(table === "food_products" && { id: crypto.randomUUID(), deleted_at: null, created_at: now() }),
     }),
     embed: (table, columns, row): Row => {

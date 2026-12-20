@@ -147,7 +147,8 @@ const WEB_RULES: Record<WebMode, string> = {
 
 // lines: what may be changed now, from loadTargets; off: names of the picked modules without a permission
 export type Changes = { lines: string[]; off: string[] } | { reason: string };
-const CHANGEABLE = Object.keys(CHANGE_MODULES) as ChangeModule[];
+// This assistant has no changes for the last three; the simple agent has
+const CHANGEABLE = (Object.keys(CHANGE_MODULES) as ChangeModule[]).filter((m) => !["money", "learn", "travel"].includes(m));
 export const isOff = (sources: SourceKey[], changeModules: ChangeModule[]) => CHANGEABLE.filter((m) => sources.includes(m) && !changeModules.includes(m));
 
 // What the model is told about changes

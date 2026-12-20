@@ -8,12 +8,13 @@ import { KIND_INFO, KINDS, thingKey, type Operation, type ResolvedOp } from "../
 import { changeBlock, clashText, deleteBlock, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
 import type { TargetList } from "../changes/targets";
 import type { ChangeModule } from "../sources";
+import { planRecord, RECORD_KINDS, RECORD_MODULES, type PlannedRecord, type RecordData } from "./records";
 
 // More at once, or a deletion, waits for a click
 export const MAX_AT_ONCE = 5;
 
 const changeSchema = z.object({
-  kind: z.enum(KINDS),
+  kind: z.enum([...KINDS, ...RECORD_KINDS]),
   id: z.string().nullish().describe("Numer rzeczy z odczytu, np. B4. Przy dodawaniu nowej: projekt (add_task) albo szablon (plan_gym), poza tym pusty"),
   wholeSeries: z.boolean().nullish().describe("true: ten dzień serii i wszystkie późniejsze"),
   date: z.string().nullish().describe("Nowy dzień albo termin, RRRR-MM-DD"),
@@ -23,6 +24,13 @@ const changeSchema = z.object({
   km: z.number().nullish(),
   weekdays: z.array(z.number()).nullish().describe("1 = poniedziałek, 7 = niedziela"),
   timesPerWeek: z.number().nullish(),
+  in: z.string().max(200).nullish().describe("Nazwa tego, do czego należy wpis: kategoria (add_expense), kurs (add_term), wyjazd (add_trip_point), książka (update_book)"),
+  amount: z.number().nullish().describe("Kwota w złotych"),
+  account: z.string().max(60).nullish().describe("Konto, tylko gdy ta osoba je podała"),
+  author: z.string().max(120).nullish(),
+  pages: z.number().int().min(1).max(4999).nullish().describe("Ile stron ma nowa książka"),
+  page: z.number().int().min(0).max(4999).nullish().describe("Na której stronie jest czytanie"),
+  status: z.enum(["now", "want", "drop"]).nullish().describe("Książka: now = czytana, want = do przeczytania, drop = odłożona"),
   evenIfBusy: z.boolean().nullish().describe("true tylko wtedy, gdy ta osoba wie, że ten czas jest zajęty, i tak chce"),
 });
 export const changesSchema = z.array(changeSchema).min(1).max(20);
@@ -38,10 +46,23 @@ export function mergeChanges(a: Planned, b: Planned): Planned | null {
   return { ops, card: { ...a.card, modules: [...new Set([...a.card.modules, ...b.card.modules])], title: "Zmiany w planie", openTitle: "Wprowadzić zmiany?", rows: [...a.card.rows, ...b.card.rows] }, needsClick: a.needsClick || b.needsClick || ops.length > MAX_AT_ONCE };
 }
 
-function planOne({ id, wholeSeries, evenIfBusy, ...rest }: Change, list: TargetList, context: Context): PlannedChange {
+const isRecord = (change: Change) => (RECORD_KINDS as string[]).includes(change.kind);
+// The modules of the entries among these changes
+export const recordModules = (changes: Change[]) => [...new Set(changes.flatMap((c) => (isRecord(c) ? [RECORD_MODULES[c.kind as keyof typeof RECORD_MODULES]] : [])))];
+
+const OFF = "Zmiany w tym module są wyłączone w Ustawieniach asystenta.";
+function planOne(change: Change, list: TargetList, context: Context, records: RecordData | null): PlannedChange | PlannedRecord {
+  if (!isRecord(change)) return planThing(change, list, context);
+  const own = RECORD_MODULES[change.kind as keyof typeof RECORD_MODULES];
+  if (!context.changeModules.includes(own) || !records?.[own]) throw new Refusal(OFF);
+  return planRecord(change, records);
+}
+
+function planThing({ id, wholeSeries, evenIfBusy, kind, title, date, start, minutes, km, weekdays, timesPerWeek }: Change, list: TargetList, context: Context): PlannedChange {
+  const rest = { kind: kind as Operation["kind"], title, date, start, minutes, km, weekdays, timesPerWeek };
   const operation: Operation = rest;
   const info = KIND_INFO[rest.kind];
-  if (!context.changeModules.includes(info.module)) throw new Refusal("Zmiany w tym module są wyłączone w Ustawieniach asystenta.");
+  if (!context.changeModules.includes(info.module)) throw new Refusal(OFF);
   const target = info.target === null ? null : (list.targets.find((t) => t.id === id) ?? null);
   if (info.target !== null && target?.type !== info.target) throw new Refusal(`Nie ma takiej rzeczy o numerze ${id ?? "(brak)"} dla ${rest.kind}. Numery są w wyniku read.`);
   const isSeries = target?.type === "block" && wholeSeries === true && target.repeats !== null;
@@ -52,13 +73,13 @@ function planOne({ id, wholeSeries, evenIfBusy, ...rest }: Change, list: TargetL
 }
 
 // All of them or none. problems: for the agent, which can correct itself or ask.
-export function planChanges(changes: Change[], list: TargetList, changeModules: readonly ChangeModule[]): Planned | { problems: string[] } {
-  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes, repeats: false, several: changes.length > 1, moved: new Set() };
-  const planned: PlannedChange[] = [];
+export function planChanges(changes: Change[], list: TargetList, changeModules: readonly ChangeModule[], records: RecordData | null = null): Planned | { problems: string[] } {
+  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes.filter((c): c is Change & Operation => !isRecord(c)), repeats: false, several: changes.length > 1, moved: new Set() };
+  const planned: (PlannedChange | PlannedRecord)[] = [];
   const problems: string[] = [];
   for (const change of changes) {
     try {
-      planned.push(planOne(change, list, context));
+      planned.push(planOne(change, list, context, records));
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       problems.push(`${change.kind} ${change.id ?? change.title ?? ""}: ${error.text}`);

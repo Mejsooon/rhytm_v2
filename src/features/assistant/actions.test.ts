@@ -142,7 +142,7 @@ describe("consent", () => {
         for (const allow of [true, false]) {
           database(rows.map((row) => ({ ...row })));
           expect(await saveConsent(["calendar", "habits", "money"], null, 3, allow)).toEqual({ ok: true });
-          expect(stored()).toMatchObject({ read_modules: ["calendar", "habits", "money"], change_modules: allow ? ["calendar", "habits"] : [] });
+          expect(stored()).toMatchObject({ read_modules: ["calendar", "habits", "money"], change_modules: allow ? ["calendar", "habits", "money"] : [] });
         }
       }
     });
@@ -303,7 +303,7 @@ it("every change is limited to the own account", async () => {
 });
 
 it("bad input writes nothing", async () => {
-  const bad = [stopAnswer("x"), rateAnswer(ID, "best" as never), setConversationSources(ID, ["passwords" as never]), openConversation("x"), deleteConversation("x"), saveConsent(["passwords" as never], null, 3), saveConsent([], ["passwords" as never], 3), saveChangeModules(["money" as never], []), saveChangeModules([], ["passwords" as never])];
+  const bad = [stopAnswer("x"), rateAnswer(ID, "best" as never), setConversationSources(ID, ["passwords" as never]), openConversation("x"), deleteConversation("x"), saveConsent(["passwords" as never], null, 3), saveConsent([], ["passwords" as never], 3), saveChangeModules(["vault" as never], []), saveChangeModules([], ["passwords" as never])];
   for (const result of await Promise.all(bad)) expect(result.ok).toBe(false);
   expect(from).not.toHaveBeenCalled();
 });

@@ -23,7 +23,7 @@ import { ALL_SOURCES } from "./picks";
 import { judge, type CommandResult } from "./run-commands";
 import { ZLOTY_PER_USD } from "./run";
 
-const WITH_FOOD: ChangeModule[] = [...ALL, "food"];
+const WITH_FOOD: ChangeModule[] = [...ALL, "food", "money", "learn", "travel"];
 const CLICK = "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło.";
 
 type Ask = { question: string; data: ContextData; history?: HistoryMessage[]; allowed?: SourceKey[]; changeModules?: ChangeModule[]; webSearch?: ToolSet[string]; model?: LanguageModel };
@@ -53,6 +53,7 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
         targets: async () => list,
         food: async () => (allowed.includes("food") ? data.food : null),
         changeModules,
+        records: async () => ({ money: allowed.includes("money") ? data.money : null, learn: allowed.includes("learn") ? data.learn : null, travel: allowed.includes("travel") ? data.travel : null, today: data.clock.today }),
         apply: async (change) => {
           made = made && !change.menu && !made.menu ? (mergeChanges(made, change) ?? change) : change;
           return change.needsClick ? CLICK : `Zrobione: ${change.card.title}. ${change.card.rows.map((r) => r.filter(Boolean).join(" → ")).join("; ")}.`;

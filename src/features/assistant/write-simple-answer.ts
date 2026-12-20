@@ -3,7 +3,9 @@
 import { addDays } from "@/features/calendar/view-range";
 import { loadFood } from "@/features/food/load-food";
 import { MAX_WEEKS_AHEAD } from "@/features/food/model";
-import { loadTripProfile } from "@/features/travel/load-travel";
+import { loadLearn } from "@/features/learn/load-learn";
+import { loadMoney } from "@/features/money/load-money";
+import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
 import { localClock } from "@/features/travel/model";
 import { hasConsent, loadAccess } from "./access";
 import { countLine, createSteps, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
@@ -114,6 +116,13 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         if (!(await checkAccess()).sources.includes("food")) return null;
         if (!sources.includes("food")) sources.push("food");
         return readFood();
+      },
+      records: async (modules) => {
+        const { sources: readable } = await checkAccess();
+        const may = (module: (typeof modules)[number]) => modules.includes(module) && readable.includes(module);
+        sources.push(...modules.filter((m) => may(m) && !sources.includes(m)));
+        const [money, learn, travel] = await Promise.all([may("money") ? loadMoney(supabase, userId) : null, may("learn") ? loadLearn(supabase, userId) : null, may("travel") ? loadTravel(supabase, userId, now) : null]);
+        return { money, learn, travel, today: profile.today };
       },
       apply: async (change) => {
         const before = current();

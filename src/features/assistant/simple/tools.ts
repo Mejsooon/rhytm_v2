@@ -13,8 +13,9 @@ import { fromMenu, NO_PICKS, type MenuForm } from "../changes/menu";
 import type { ResolvedOp } from "../changes/operations";
 import type { TargetList } from "../changes/targets";
 import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
-import { changesSchema, planChanges } from "./change";
+import { changesSchema, planChanges, recordModules } from "./change";
 import { buildMenu, mealsSchema } from "./menu";
+import type { RecordData, RECORD_MODULES } from "./records";
 
 export type ReadQuery = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?: string };
 export type MadeChange = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean; menu?: MenuForm };
@@ -23,6 +24,8 @@ export type SimpleDeps = {
   read: (query: ReadQuery) => Promise<string[] | null>;
   targets: () => Promise<TargetList>;
   food: () => Promise<FoodData | null>;
+  // Only the named modules, and only when they may be read
+  records: (modules: (typeof RECORD_MODULES)[keyof typeof RECORD_MODULES][]) => Promise<RecordData>;
   changeModules: readonly ChangeModule[];
   // Carries the change out or leaves it on a card for a click. Returns what to tell the agent.
   apply: (change: MadeChange) => Promise<string>;
@@ -50,10 +53,11 @@ export function simpleTools(deps: SimpleDeps) {
     }),
     change: tool({
       description:
-        "Zmienia dane tej osoby: bloki w kalendarzu, biegi i siłownię, nawyki, zadania i terminy projektów. Najpierw przeczytaj moduł, żeby mieć numery. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu.",
+        "Zmienia dane tej osoby: bloki w kalendarzu, biegi i siłownię, nawyki, zadania i terminy projektów. Dodaje też wydatki i przychody (add_expense, add_income: title, amount, in), książki i ich postęp, terminy kursów i punkty planu wyjazdu. Blok, trening, nawyk, zadanie i projekt wskazuje się numerem, więc najpierw przeczytaj moduł. Kategorię, kurs, wyjazd i książkę wskazuje się nazwą. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu.",
       inputSchema: z.object({ changes: changesSchema }),
       execute: async ({ changes }) => {
-        const made = planChanges(changes, await deps.targets(), deps.changeModules);
+        const modules = recordModules(changes);
+        const made = planChanges(changes, await deps.targets(), deps.changeModules, modules.length > 0 ? await deps.records(modules) : null);
         return "problems" in made ? `Nic się nie zmieniło.\n${made.problems.join("\n")}` : deps.apply(made);
       },
     }),

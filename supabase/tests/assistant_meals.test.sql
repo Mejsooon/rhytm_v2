@@ -43,7 +43,7 @@ select lives_ok(
   'Food may be changed'
 );
 select throws_ok(
-  $$update public.assistant_settings set change_modules = '{money}'$$, '23514', null, 'other modules may not'
+  $$update public.assistant_settings set change_modules = '{passwords}'$$, '23514', null, 'other modules may not'
 );
 
 -- Saving

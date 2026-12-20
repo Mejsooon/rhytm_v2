@@ -79,7 +79,6 @@ describe("first run", () => {
     render(<ChatScreen data={first}>{null}</ChatScreen>);
     const changes = screen.getByRole("switch", { name: "Zmieniaj plan na moją prośbę" });
     const calendar = screen.getByRole("switch", { name: /Kalendarz/ });
-    await user.click(screen.getByRole("switch", { name: /Pieniądze/ }));
     expect(changes).toBeDisabled();
     await user.click(calendar);
     expect(changes).toBeEnabled();
@@ -89,6 +88,7 @@ describe("first run", () => {
     await user.click(calendar);
     expect(changes).not.toBeChecked();
     await user.click(changes);
+    await user.click(screen.getByRole("switch", { name: /Pieniądze/ }));
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
     expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, 3, true, false);
   });

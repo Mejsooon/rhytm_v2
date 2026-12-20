@@ -14,6 +14,7 @@ import type { SourceKey } from "../sources";
 import { same, type Now, type Snapshot } from "./block-undo";
 import type { ChangeRow, Db, StoredOp } from "./change-store";
 import { KIND_INFO, type ResolvedOp } from "./operations";
+import { isRecordOp } from "./records";
 import { clashText, minuteOf, overlap, quoted, scheduleText, spanText, whenText } from "./planned-change";
 import { busyTime, HORIZON_DAYS, type Busy, type Schedule, type Slot } from "./targets";
 import { isBlockOp, localStart, lookAlikes, readProject, saveThing, type Env as ThingEnv, type Saved, type ThingOp } from "./things";
@@ -152,6 +153,13 @@ async function checkThing(env: Env, op: ThingOp, { state }: Saved): Promise<void
     if (state) throw new Stop(`${name} ma już wpis.`);
     return;
   }
+  if (op.kind === "update_book") {
+    if (!state) throw new Stop(`${name}: tej książki już nie ma.`);
+    if (!same(state.record, [op.before.status, op.before.page])) throw new Stop(`${name} ma już inny postęp niż na karcie.`);
+    return;
+  }
+  // Their actions check the account, the course and the trip
+  if (isRecordOp(op)) return;
   if (op.kind === "add_meals") return checkMeals(env, op);
   if (op.kind === "set_food_goal") {
     if ((state!.foodGoal as unknown[])[0] !== op.before) throw new Stop("Cel kalorii jest już inny niż na karcie.");

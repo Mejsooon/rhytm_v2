@@ -165,8 +165,8 @@ describe("what the assistant may read", () => {
 describe("what the assistant may change", () => {
   it("only modules of the account, and only those it may read", async () => {
     tab();
-    expect(screen.getAllByRole("switch", { name: /^Może zmieniać/ }).map((s) => s.getAttribute("aria-label"))).toEqual(["Kalendarz i Dziś", "Sport", "Nawyki i sen"].map((name) => `Może zmieniać: ${name}`));
-    expect(screen.getByText("1 z 3")).toBeInTheDocument();
+    expect(screen.getAllByRole("switch", { name: /^Może zmieniać/ }).map((s) => s.getAttribute("aria-label"))).toEqual(["Kalendarz i Dziś", "Sport", "Nawyki i sen", "Pieniądze"].map((name) => `Może zmieniać: ${name}`));
+    expect(screen.getByText("1 z 4")).toBeInTheDocument();
     expect(changeToggle("Sport")).toBeDisabled();
     expect(screen.getAllByText("Najpierw pozwól mu czytać te dane")).toHaveLength(2);
     fireEvent.click(changeToggle("Kalendarz i Dziś"));
