@@ -7,7 +7,7 @@ import type { AddressForm } from "./instructions";
 import { allowedSources, changeableModules, offeredModules, type ChangeModule, type SourceKey } from "./sources";
 
 // Grows with every change of what the consent text promises; an older consent has to be given again
-export const CONSENT_VERSION = 3;
+export const CONSENT_VERSION = 4;
 
 export type Access = {
   enabled: boolean;

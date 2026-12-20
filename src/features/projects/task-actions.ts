@@ -3,8 +3,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
-import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
@@ -12,9 +13,9 @@ import { formatClockTime } from "@/lib/time/timezones";
 import type { Database, Json } from "@/types/database";
 import { blockLabel } from "./blocks-model";
 import { loadProjects } from "./load-projects";
-import { dm, type Priority, type Project, type ProjectsData, type Task, type TaskBlock, type TaskStatus } from "./model";
+import type { Priority, Project, ProjectsData, Task, TaskBlock, TaskStatus } from "./model";
 import type { SaveResult } from "./project-actions";
-import type { BlockOp, SaveChange } from "./project-change";
+import { taskError, type BlockOp, type SaveChange } from "./project-change";
 import { idSchema, taskInputSchema, taskSeenSchema, taskStatusSchema } from "./schemas";
 
 const PROJECT_NOT_FOUND = "Nie znaleziono projektu.";
@@ -69,16 +70,6 @@ async function loadTask(id: string): Promise<(Loaded & { task: Task }) | { ok: f
   return task ? { ...loaded, task } : { ok: false, message: TASK_NOT_FOUND };
 }
 
-// What the schema does not know: a milestone of this project, the start and "now". `task`: the task before the change,
-// its due date may stay.
-function taskError(i: Omit<TaskInput, "block">, newBlock: TaskInput["block"], p: Project, data: ProjectsData, task: Task | null): string | null {
-  if (i.milestoneId !== null && !p.milestones.some((m) => m.id === i.milestoneId)) return "Nie znaleziono kamienia. Odśwież stronę.";
-  if (i.due !== null && i.due !== task?.due && p.start !== null && i.due < p.start) return `Termin zadania nie może być przed startem projektu (${formatDatePl(p.start)}).`;
-  if (newBlock && (newBlock.date < data.today || (newBlock.date === data.today && newBlock.startMin <= data.nowMin)))
-    return `Blok w przeszłości: teraz jest ${dm(data.today)}, ${clock(data.nowMin)}.`;
-  return null;
-}
-
 const clock = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, "24");
 const sameSlot = (a: TaskInput["block"], b: TaskInput["block"]) =>
   a === b || (a !== null && b !== null && a.date === b.date && a.startMin === b.startMin && a.endMin === b.endMin);
@@ -120,19 +111,25 @@ async function saveChange({ supabase, p }: Loaded, id: string, change: SaveChang
 
 // updatedAt in the results of this file is the task version. Undoing any change = undoProject.
 export async function addTask(projectId: string, i: TaskInput): Promise<SaveResult> {
+  return addTasks(projectId, [i]);
+}
+
+// All of them or none. id and updatedAt are of the first one.
+export async function addTasks(projectId: string, list: TaskInput[]): Promise<SaveResult> {
   const loaded = await loadProject(projectId);
   if (!loaded.ok) return loaded;
-  const parsed = taskInputSchema.safeParse(i);
+  const parsed = z.array(taskInputSchema).min(1, SAVE_ERROR).max(50, SAVE_ERROR).safeParse(list);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
-  const n = parsed.data;
-  const message = taskError(n, n.block, loaded.p, loaded.data, null);
-  if (message) return { ok: false, message };
-  // The id is assigned here, so that a block from the same save can point to the task
-  const id = crypto.randomUUID();
-  return saveChange(loaded, id, {
-    tasks: [{ id, ...columns(n) }],
-    blocks: n.block ? [{ op: "add", task_id: id, ...slotColumns(n.block), timezone: loaded.data.timezone }] : [],
-    log: [`dodano: ${n.title}`, ...(n.block ? [`blok: ${n.title} ${blockLabel(n.block, loaded.data.today)}`] : [])],
+  for (const n of parsed.data) {
+    const message = taskError(n, n.block, loaded.p, loaded.data, null);
+    if (message) return { ok: false, message };
+  }
+  // The ids are assigned here, so that a block from the same save can point to its task
+  const tasks = parsed.data.map((n) => ({ ...n, id: crypto.randomUUID() }));
+  return saveChange(loaded, tasks[0].id, {
+    tasks: tasks.map((n) => ({ id: n.id, ...columns(n) })),
+    blocks: tasks.flatMap((n) => (n.block ? [{ op: "add" as const, task_id: n.id, ...slotColumns(n.block), timezone: loaded.data.timezone }] : [])),
+    log: tasks.flatMap((n) => [`dodano: ${n.title}`, ...(n.block ? [`blok: ${n.title} ${blockLabel(n.block, loaded.data.today)}`] : [])]),
   });
 }
 

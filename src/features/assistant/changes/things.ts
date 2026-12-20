@@ -1,5 +1,7 @@
 // Carrying out and undoing one operation, always with the actions that the screens of the app use. A thing outside the
 // calendar blocks is compared by its fields (State); blocks have block-undo.ts.
+import { revalidatePath } from "next/cache";
+
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence, createBlock } from "@/features/calendar/actions";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
@@ -23,12 +25,17 @@ import { extendRun, moveSession, undoSession } from "@/features/sport/session-ac
 import { sessionsWithValues } from "@/features/sport/template-sets";
 import { setBlockStatus } from "@/features/today/status-actions";
 import type { Database, Json } from "@/types/database";
+import { runAction, scopeOf } from "../app-actions";
+import { readRows, restoreRows, type Rows } from "../app-actions/core";
 import { same } from "./block-undo";
 import type { Db } from "./change-store";
 import type { MenuProduct } from "./menu";
 import type { ResolvedOp } from "./operations";
 import { applyRecord, isRecordDone, isRecordOp, readRecord, similarRecords, undoRecord } from "./records";
 import type { Schedule, Slot } from "./targets";
+
+// Undoing an action of the app writes rows, so it has to refresh the screens by itself
+const REFRESHED = ["/dzis", "/kalendarz", "/sport", "/nawyki", "/projekty", "/pieniadze", "/nauka", "/podroze", "/odzywianie", "/ustawienia/kosz"];
 
 // projects: only for a set of reads without a write in between, so that ten tasks of one project read it once
 export type Env = { supabase: Db; userId: string; clock: SportClock; projects?: Map<string, Promise<Project | null>> };
@@ -228,6 +235,8 @@ export function readProject({ supabase, userId, projects }: Env, id: string): Pr
 const taskSlot = (t: Project["tasks"][number]): TaskInput["block"] => t.block && { date: t.block.date, startMin: t.block.startMin, endMin: t.block.endMin };
 
 export async function readThing(env: Env, op: ThingOp, id: string | undefined): Promise<State | null> {
+  // Rows that are not there are an empty list, so the thing itself is never "gone"
+  if (op.kind === "app") return { record: await readRows(env, scopeOf(op, id)) };
   if (isRecordOp(op)) {
     const record = await readRecord(env, op, id);
     return record && { record };
@@ -303,6 +312,8 @@ function goalOf(op: ThingOp): State {
 }
 export function isDone(op: ThingOp, state: State | null, { sets }: Saved): boolean {
   if (state === null) return false;
+  // The action itself has said that it worked
+  if (op.kind === "app") return true;
   if (isRecordOp(op)) return isRecordDone(op, state.record as unknown[]);
   if (op.kind === "pause_habit") return state.paused !== null;
   if (op.kind === "add_meals") return op.entries.every((e) => (state.meals as string[]).some((meal) => meal.startsWith(e.id)));
@@ -367,6 +378,7 @@ export async function lookAlikes({ supabase, userId }: Env, op: ResolvedOp, bloc
 // Everything that undoing needs, read before anything changes
 export async function saveThing(env: Env, op: ThingOp): Promise<Saved> {
   const { supabase, userId, clock } = env;
+  if (op.kind === "app") return { state: await readThing(env, op, undefined) };
   if (isRecordOp(op)) {
     if (op.kind === "update_book") return { state: await readThing(env, op, op.bookId), id: op.bookId };
     // The id of a point is known before it exists
@@ -476,6 +488,10 @@ async function addMeals({ supabase, userId }: Env, { products = [], recipes, ent
 }
 
 export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
+  if (op.kind === "app") {
+    const result = await runAction(op, env);
+    return reply(result, { id: result.id });
+  }
   if (isRecordOp(op)) {
     const result = await applyRecord(op);
     return reply(result, result.ok && op.kind !== "update_book" ? { id: result.id } : undefined);
@@ -553,6 +569,11 @@ export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
 // Only the fields that the operation touched go back; the rest stays as it is now
 export async function undoThing(env: Env, op: ThingOp, saved: Saved, now: State, force: boolean): Promise<Reply> {
   const before = saved.state;
+  if (op.kind === "app") {
+    const result = await restoreRows(env, scopeOf(op, saved.id), before!.record as Rows, now.record as Rows);
+    for (const path of REFRESHED) revalidatePath(path, "layout");
+    return reply(result);
+  }
   if (isRecordOp(op)) return reply(await undoRecord(op, saved.id!));
   switch (op.kind) {
     case "move_workout":

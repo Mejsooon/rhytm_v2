@@ -10,6 +10,8 @@ import { localClock } from "@/features/travel/model";
 import { hasConsent, loadAccess } from "./access";
 import { countLine, createSteps, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
 import { ROW_SOURCES } from "./agent/rows";
+import { APP_MODULES } from "./app-actions";
+import type { Env } from "./app-actions/core";
 import { createAnswerParser } from "./answer-parser";
 import { CARD_ERROR, correctAnswer, cutAnswer, errorInfo, loadHistory, loadPerson, saveAnswer, SETTINGS, type Input } from "./answer-store";
 import { loadConversationChanges, loadLastMenu, toView, type ChangeView } from "./changes/change-store";
@@ -25,6 +27,7 @@ import type { ModelUsage } from "./model";
 import { weightText } from "./person";
 import { finishRequest, refundRequest } from "./requests";
 import { anthropicSearch, askSimple, MAX_OUTPUT_TOKENS, SIMPLE_MODEL } from "./simple/agent";
+import { isMockAction, mockActionModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
@@ -95,7 +98,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const usedSources = () => [...new Set([...sources, ...historySources])];
 
     const changeable = changeModules.filter((m) => allowed.includes(m) && ["calendar", "sport", "habits", "projects"].includes(m));
+    const env: Env = { supabase, userId, clock: { today: profile.today, nowMin: profile.nowMin } };
     const deps: SimpleDeps = {
+      env: async () => env,
       changeModules,
       read: async ({ module, ...filter }: ReadQuery) => {
         if (!(await checkAccess()).sources.includes(module)) {
@@ -103,7 +108,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
           return null;
         }
         const done = steps.say(readLine({ module, ...filter }));
-        const isSearch = Object.values(filter).some(Boolean) && (ROW_SOURCES as readonly SourceKey[]).includes(module);
+        const listed = await APP_MODULES[SOURCES[module].module].list(env, filter);
+        const isSearch = listed.length === 0 && Object.values(filter).some(Boolean) && (ROW_SOURCES as readonly SourceKey[]).includes(module);
         const { contexts: [own], rows: found = [], notes = [] } = await readContext([module], isSearch ? { source: module as (typeof ROW_SOURCES)[number], ...filter, showWorkouts: allowed.includes("sport") } : undefined);
         done();
         if (!sources.includes(module)) {
@@ -111,7 +117,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
           counts.push([module, own.count]);
         }
         if (isSearch) return [...found, ...notes];
-        return [...own.facts.map((f) => f.text), ...(module === "food" && person.weightKg ? [weightText(person.weightKg)] : [])];
+        // The single things with their references; the summary only when nothing was asked for in particular
+        if (listed.length > 0 && Object.values(filter).some(Boolean)) return listed;
+        return [...own.facts.map((f) => f.text), ...(module === "food" && person.weightKg ? [weightText(person.weightKg)] : []), ...listed];
       },
       targets: () => {
         // A clash names things of any of them, also when only one was read
@@ -123,19 +131,14 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         if (!sources.includes("food")) sources.push("food");
         return readFood();
       },
-      records: async (modules) => {
-        const { sources: readable } = await checkAccess();
-        const may = (module: (typeof modules)[number]) => modules.includes(module) && readable.includes(module);
-        sources.push(...modules.filter((m) => may(m) && !sources.includes(m)));
-        const [money, learn, travel] = await Promise.all([may("money") ? loadMoney(supabase, userId) : null, may("learn") ? loadLearn(supabase, userId) : null, may("travel") ? loadTravel(supabase, userId, now) : null]);
-        return { money, learn, travel, today: profile.today };
-      },
       apply: async (change) => {
         const before = current();
         // A plan of meals replaces the one before it, and only it or one list of changes fits on a card
         const merged = !before || (before.menu && change.menu) ? change : before.menu || change.menu || [before, change].some((x) => x.ops[0].kind === "set_food_goal") ? null : mergeChanges(before, change);
         if (!merged) return `Tego nie da się dodać do zmiany, która już jest w tej odpowiedzi (${rowsText(before!)}). Ona zostaje. Powiedz, czego brakuje, i zaproponuj to jako następny krok.`;
         made = merged;
+        // An action can come from what an earlier answer has read
+        for (const op of change.ops) if (op.kind === "app" && !sources.includes(op.module)) sources.push(op.module);
         return merged.needsClick || isFromWeb() ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
       },
     };
@@ -172,7 +175,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     let writingTool: string | null = null;
     let reason = "none";
     steps.think([FIRST_STEP, WRITE_STEP]);
-    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep })) {
+    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMockAction(question.text) && { model: mockActionModel(question.text) }) })) {
       hasOutput = true;
       if (part.type === "text") show(parser.push(part.text));
       else if (part.type === "step") {

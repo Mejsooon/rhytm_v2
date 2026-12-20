@@ -37,7 +37,7 @@ export const pagesLine = (pages: number) => `Czytam ${plPlural(pages, "stronę",
 
 // While the model is still writing the input of a tool. input: the JSON so far. null = the call will tell for itself
 export function writingLine(tool: string, input: string): string | null {
-  if (tool === "change_plan" || tool === "change") return CHANGE_STEP;
+  if (tool === "change_plan" || tool === "change" || tool === "act") return CHANGE_STEP;
   if (tool !== "plan_meals") return null;
   const dates = [...input.matchAll(/"date"\s*:\s*"(\d{4}-\d\d-\d\d)"/g)].map(([, date]) => date);
   const all = Number(/"dayCount"\s*:\s*(\d+)/.exec(input)?.[1] ?? 0);

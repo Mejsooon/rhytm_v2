@@ -342,7 +342,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
       }
     },
     defaults: (table) => ({
-      ...(["blocks", "tasks", "sport_sessions", "project_tasks", "money_transactions", "learn_books", "learn_terms"].includes(table) && { id: crypto.randomUUID() }),
+      ...((["blocks", "tasks", "sport_sessions", "project_tasks", "gym_sets", "exercises", "activity_kinds", "habits", "habit_notes", "projects", "project_areas", "project_milestones", "trips", "categories"].includes(table) || /^(?:money_|workout_|trip_|learn_(?!course_blocks|settings))/.test(table)) && { id: crypto.randomUUID() }),
       ...(table === "block_exceptions" && { new_start_local: null, new_duration_min: null, new_title: null, trip_id: null }),
       ...(table === "blocks" && { created_at: now(), updated_at: now() }),
       ...(table === "sport_sessions" && session("x", TODAY, "00:00", { id: crypto.randomUUID() })),
@@ -355,7 +355,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
     embed: (table, columns, row): Row => {
       if (table === "workout_templates" && columns.includes("workout_template_items")) return { workout_template_items: all("workout_template_items").filter((x) => x.template_id === row.id) };
       if (table === "projects" && columns.includes("project_milestones")) return { project_milestones: all("project_milestones").filter((m) => m.project_id === row.id) };
-      return table === "project_blocks" && columns.includes("blocks(*)") ? { blocks: all("blocks").find((b) => b.id === row.block_id) } : {};
+      return ["project_blocks", "learn_course_blocks"].includes(table) && columns.includes("blocks(*)") ? { blocks: all("blocks").find((b) => b.id === row.block_id) } : {};
     },
     onDelete: cascade,
   });

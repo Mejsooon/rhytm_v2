@@ -31,9 +31,9 @@ describe("sources", () => {
     expect(allowedSources(Object.keys(MODULES), ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"])).toEqual(Object.keys(SOURCES));
   });
 
-  it("tells that sleep is health data and travel has no bookings", () => {
+  it("tells that sleep is health data and travel has no booking numbers", () => {
     expect(MODULES.habits.description).toBe("Odhaczenia, serie, godziny snu i notatki snu. To dane o zdrowiu");
-    expect(MODULES.travel.description).toBe("Wyjazdy i plan dni, bez rezerwacji i kwot");
+    expect(MODULES.travel.description).toBe("Wyjazdy, plan dni, pakowanie, wydatki i rezerwacje, bez numerów i plików rezerwacji");
   });
 });
 

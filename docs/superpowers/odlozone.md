@@ -208,3 +208,9 @@ Reszta:
 - Blok o nazwie ogólnego słowa („Sen”) blokuje też ogólne podpowiedzi z tym słowem.
 - Po odpowiedzi z wagą pytanie tylko o sport nie widzi tej odpowiedzi w historii.
 - Parallel jest darmowy w trybie `fast` do 31.01.2027, potem 5 $ za 1000 wyszukiwań.
+
+## Agent w każdym module, 2026-12-20
+
+- Gdy serwer padnie dokładnie między dzieleniem serii a zapisem numeru nowego bloku, „Cofnij” go nie znajdzie i zostanie duplikat.
+- Po cofnięciu zostają drobiazgi, jak przy „Cofnij” w samej aplikacji: produkt z bazy użyty pierwszy raz, kategoria „Kursy” albo „Projekty”, nowe ćwiczenie w bazie ćwiczeń.
+- Bloki zadań i stałe bloki projektu agent dodaje bez sprawdzania, czy ten czas jest zajęty (aplikacja też na to pozwala).

@@ -1,9 +1,13 @@
-import type { IsoDate } from "@/components/controls/calendar-math";
+import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays, viewRange, weekdayOf } from "@/features/calendar/view-range";
+import { SAVE_ERROR } from "@/features/pages/messages";
+import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
-import { firstSeriesDay, seriesLabel, seriesLength } from "./blocks-model";
-import { dm, milestoneLabel, PROJECT_STATUS, type BlockItem, type Project, type ProjectsData, type ProjectStatus, type SeriesPlan } from "./model";
+import { firstSeriesDay, seriesLabel, seriesLength, seriesValid } from "./blocks-model";
+import { dm, milestoneLabel, PROJECT_STATUS, type BlockItem, type Project, type ProjectsData, type ProjectStatus, type SeriesPlan, type Task } from "./model";
+import { BAD_REPO, BAD_TIME, repoOk } from "./schemas";
+import type { TaskInput } from "./task-actions";
 
 type Row<T extends "projects" | "project_tasks"> = Omit<Database["public"]["Tables"][T]["Update"], "id" | "user_id">;
 export type BlockOp =
@@ -235,4 +239,54 @@ export function milestoneStarts(ends: { name: string; to: IsoDate }[], start: Is
     const from = i > 0 ? addDays(ends[i - 1].to, 1) : (start ?? m.to);
     return { name: m.name, from: from > m.to ? m.to : from, to: m.to };
   });
+}
+
+// Shared by adding and editing. `p` (when editing) allows keeping what is already saved: a long name, a past due date,
+// an imported repo, a series moved in the calendar.
+export function projectError(i: ProjectInput, p: Project | null, today: IsoDate): string | null {
+  if (i.title.length > 120 && i.title !== p?.title) return "Nazwa projektu może mieć maksymalnie 120 znaków.";
+  if (i.start !== null && i.due !== null && i.due < i.start) return "Termin nie może być przed startem.";
+  if (i.due !== null && i.due !== p?.due && i.due < today) return `Termin nie może być w przeszłości (dziś ${formatDatePl(today)}).`;
+  if (i.repo !== "" && i.repo !== p?.repo) {
+    if (i.repo.length > 500) return "Repozytorium może mieć maksymalnie 500 znaków.";
+    if (p) {
+      if (/\s/.test(i.repo)) return "Bez spacji, np. rhytm-v3.";
+    } else if (!repoOk(i.repo)) {
+      return BAD_REPO;
+    }
+  }
+
+  if (!p) {
+    if (i.milestones.some((m) => m.name === "")) return "Każdy kamień z datą potrzebuje nazwy.";
+    if (i.milestones.some((m) => m.from > m.to || (i.start !== null && m.from < i.start) || (i.due !== null && m.to > i.due)))
+      return "Kamienie muszą mieścić się między startem a terminem.";
+  } else {
+    for (const [index, m] of i.milestones.entries()) {
+      if (m.name === "") return `Kamień ${index + 1}: wpisz nazwę.`;
+      if (m.to < m.from) return `Kamień ${index + 1}: „do” jest przed „od”.`;
+      if (i.start !== null && m.from < i.start) return `Kamień ${index + 1}: zaczyna się przed startem projektu.`;
+    }
+    for (const m of p.milestones) {
+      const n = p.tasks.filter((task) => task.milestoneId === m.id).length;
+      if (n > 0 && !i.milestones.some((x) => x.id === m.id)) return `Kamień „${m.name}” ma ${plPlural(n, "zadanie", "zadania", "zadań")}. Przenieś je do innego kamienia, zanim go usuniesz.`;
+    }
+  }
+  // The database would silently skip a milestone of another project
+  if (i.milestones.some((m) => m.id !== null && !p?.milestones.some((x) => x.id === m.id))) return SAVE_ERROR;
+
+  const seriesMinutes = (s: SeriesPlan, h: number) => seriesLength(h, s.days.length);
+  const unchanged = (s: SeriesPlan | null | undefined) =>
+    p && s && i.series && seriesLabel(s) === seriesLabel(i.series) && seriesMinutes(s, p.planHours) === seriesMinutes(i.series, i.planHours);
+  if (i.series && !unchanged(p?.series) && !unchanged(p?.plan) && !seriesValid(i.series, i.planHours).time) return BAD_TIME;
+  return null;
+}
+
+// What the schema does not know: a milestone of this project, the start and "now". `task`: the task before the change,
+// its due date may stay.
+export function taskError(i: Omit<TaskInput, "block">, newBlock: TaskInput["block"], p: Pick<Project, "start" | "milestones">, data: Pick<ProjectsData, "today" | "nowMin">, task: Task | null): string | null {
+  if (i.milestoneId !== null && !p.milestones.some((m) => m.id === i.milestoneId)) return "Nie znaleziono kamienia. Odśwież stronę.";
+  if (i.due !== null && i.due !== task?.due && p.start !== null && i.due < p.start) return `Termin zadania nie może być przed startem projektu (${formatDatePl(p.start)}).`;
+  if (newBlock && (newBlock.date < data.today || (newBlock.date === data.today && newBlock.startMin <= data.nowMin)))
+    return `Blok w przeszłości: teraz jest ${dm(data.today)}, ${localTime(data.today, data.nowMin).slice(11)}.`;
+  return null;
 }
