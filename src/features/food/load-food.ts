@@ -195,13 +195,13 @@ async function loadTrainings(
 }
 
 // All three screens. Range: the current month (counters), 31 days back (purchase use), the viewed week with the
-// previous and next one, and 7 days from today. An old week is read separately, without everything after it.
-export async function loadFood(supabase: Db, userId: string, { week = 0, now = new Date() }: { week?: number; now?: Date } = {}): Promise<FoodData> {
+// previous and next one, and 7 days from today (weeksAhead: to the end of that week). An old week is read separately, without everything after it.
+export async function loadFood(supabase: Db, userId: string, { week = 0, weeksAhead = 1, now = new Date() }: { week?: number; weeksAhead?: number; now?: Date } = {}): Promise<FoodData> {
   const profile = await loadFoodProfile(supabase, userId, now);
   const { today, weekStart } = profile;
   const clampedWeek = Number.isInteger(week) ? Math.min(MAX_WEEKS_AHEAD, Math.max(-520, week)) : 0;
   const month = `${today.slice(0, 7)}-01`;
-  const currentRange = [[month, addDays(today, -PURCHASE_DAYS - 1)].sort()[0], [addDays(today, 6), weekDays(today, weekStart, 1)[6]].sort()[1]];
+  const currentRange = [[month, addDays(today, -PURCHASE_DAYS - 1)].sort()[0], [addDays(today, 6), weekDays(today, weekStart, weeksAhead)[6]].sort()[1]];
   const viewedRange = [weekDays(today, weekStart, clampedWeek - 1)[0], weekDays(today, weekStart, clampedWeek + 1)[6]];
   const ranges = viewedRange[1] < currentRange[0] ? [currentRange, viewedRange] : [[[currentRange[0], viewedRange[0]].sort()[0], [currentRange[1], viewedRange[1]].sort()[1]]];
 

@@ -480,7 +480,7 @@ test.describe("assistant: Rozmowy", () => {
     const first = card.getByRole("listitem").first();
     const before = await first.innerText();
     await first.getByRole("button", { name: /^Zamień kolację/ }).click();
-    await expect(first).not.toHaveText(before);
+    await expect(first).not.toHaveText(before, { useInnerText: true });
     await card.getByRole("button", { name: "Dodaj wybrane (6)", exact: true }).click();
     await expect(card.getByText("dodane: 6 dni", { exact: true })).toBeVisible();
     expect(await planned()).toBe(24);

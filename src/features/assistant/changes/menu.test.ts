@@ -96,6 +96,17 @@ describe("a meal plan", () => {
     expect(entries().map((e) => e.id)).toEqual([eaten]);
   });
 
+  it("an edited new recipe is asked about, and a plan whose meals are gone by hand still gives its recipes back", async () => {
+    const { id } = await store();
+    await applyMenu(id, ALL_DAYS);
+    const made = db.all("food_recipes").find((r) => r.name === "Tortilla z kurczakiem")!;
+    Object.assign(made, { updated_at: "2026-11-17T16:00:00+00:00" });
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("nowe przepisy") });
+    db.tables.food_entries = [];
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { state: "undone" } });
+    expect(made.deleted_at).toBeTruthy();
+  });
+
   it("a card that has waited names the day that is over and the meal that is taken, and saves nothing", async () => {
     const { id } = await store();
     db.all("food_entries").push({ id: uid("own"), user_id: USER, date: WEEK[1], meal: "lu", position: 0, recipe_id: uid("kur"), product_id: null, qty: 1, measure_qty: null, status: "plan", eaten_at: null, snap_name: null, created_at: NOW.toISOString() });

@@ -299,7 +299,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
       const old = known(r.id);
       if (old) old.deleted_at = null;
       else {
-        all("food_recipes").push({ ...r, user_id: USER, servings: 1, steps: [], favorite: false, created_at: now(), deleted_at: null });
+        all("food_recipes").push({ ...r, user_id: USER, servings: 1, steps: [], favorite: false, created_at: now(), updated_at: now(), deleted_at: null });
         all("food_recipe_items").push(...(items as Row[]).map((i, position) => ({ ...i, id: crypto.randomUUID(), user_id: USER, recipe_id: r.id, in_measure: false, position })));
       }
     }

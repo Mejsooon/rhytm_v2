@@ -56,29 +56,5 @@ export function countFoods(portions: Portion[], foods: Food[]): { items: Counted
   return { items, unknown, total: items.reduce((a, i) => plus(a, i.macro), ZERO), hasOwn };
 }
 
-const FISH = /\bryb|losos|dorsz|mintaj|czarniak|plamiak|morszczuk|molwa|fladr|\bsola\b|halibut|turbot|pstrag|\bkarp\b|szczupak|sandacz|\bokon\b|karmazyn|sieja|sledz|makrel|wegorz|labraks|zabnica|jesiotr|tilapi|\bsum\b|tunczyk|miecznik|sardel|sardynk|rolmops|szprotk|anchois|krewetk|malze|omulk|kalmar|osmiornic|przegrzebk|ostryg|homar|\bkrab|sushi z/;
-const NUTS = /orzech|orzesz|migdal|nerkow|pistacj|marcepan|nugat/;
-const MEAT = /kurcz|indyk|indycz|wolow|wieprz|szynk|boczek|kielbas|parowk|kabanos|salami|karkowk|schab|poledwic|cielec|jagnie|kaczk|\bges\b|watrob|wedlin|smalec/;
-const GLUTEN = /pszen|zytni|jeczmien|orkisz|chleb|bulk|bagiet|makaron|tortill|kuskus|bulgur|kasza manna|granol|platki owsian|owsian|piwo|ciast/;
-type Part = Food["parts"][number];
-// [what the person calls it, whether a food belongs to it]
-const GROUPS: [RegExp, (part: Part, name: string) => boolean][] = [
-  [/^ryb|owoce morza|skorupiak/, (_, n) => FISH.test(n)],
-  [/orzech|orzesz/, (_, n) => NUTS.test(n)],
-  [/laktoz/, (p, n) => p.aisle === "nabial" && !/jajk|jaj|bez laktozy/.test(n)],
-  [/nabial|mlek|mleczn/, (p, n) => (p.aisle === "nabial" && !/jajk|jajec/.test(n)) || /mlek(o|a|u)?\b/.test(n)],
-  [/^jaj/, (_, n) => /jaj|majonez/.test(n)],
-  [/^mies|wegetar/, (_, n) => MEAT.test(n) || FISH.test(n)],
-  // shortcut: a list of words, so plan_meals never says "free of gluten"; a real allergen field is needed before that
-  [/gluten|pszenic/, (_, n) => GLUTEN.test(n) && !/bezglut|ryzow|kukurydz/.test(n)],
-];
-
-export function breaks(exclusion: string, food: Food): string | null {
-  const key = plain(exclusion.trim());
-  const group = GROUPS.find(([name]) => name.test(key));
-  const part = food.parts.find((p) => (group ? group[1](p, plain(p.name)) : words(exclusion).length > 0 && words(exclusion).every((w) => words(p.name).some((n) => sameWord(w, n)))));
-  return part ? part.name : null;
-}
-
 export const macroText = (m: Macro) => `${Math.round(m.kcal)} kcal, białko ${Math.round(m.p)} g, tłuszcz ${Math.round(m.f)} g, węglowodany ${Math.round(m.c)} g`;
 

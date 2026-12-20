@@ -362,7 +362,7 @@ describe("the card to fill in", () => {
 
 describe("a meal plan", () => {
   const day = (date: string, kcal: number, other: string) => ({ date, training: null, need: 2000, fixed: [], variants: [{ kcal, dishes: [["Owsianka", 1.5], ["Makaron", 1]] as [string, number][] }, { kcal: 2040, dishes: [["Owsianka", 1.5], [other, 1.25]] as [string, number][] }] });
-  const MENU = { card: { days: [day("2026-11-23", 1900, "Zupa"), day("2026-11-24", 2000, "Tarta")] }, picks: null };
+  const MENU = { card: { unchecked: [], days: [day("2026-11-23", 1900, "Zupa"), day("2026-11-24", 2000, "Tarta")] }, picks: null };
   const SAVED: ChangeCard = { type: "change", modules: ["food"], title: "Jadłospis dodany", openTitle: "Jadłospis 23–24.11", rows: [["Jadłospis 23–24.11", "", "2 dni"]], link: { href: "/odzywianie/plan", label: "Pokaż w Odżywianiu" } };
   const menu = (o: Partial<ChangeView> = {}) => proposal({ card: SAVED, menu: MENU, ...o });
 
@@ -385,6 +385,17 @@ describe("a meal plan", () => {
     await click("Cofnij wszystko");
     await click("Wróć do szkicu");
     expect(button("Dodaj wybrane (1)")).toBeEnabled();
+  });
+
+  it("an older plan is put aside when there is a newer one, and an unchecked exclusion is named", async () => {
+    const older = message("a0", "assistant", "Starszy", { details: details({ change: { id: "c0", card: SAVED } }) });
+    const newer = menu({ menu: { ...MENU, card: { ...MENU.card, unchecked: ["lukrecja"] } } });
+    open({ ...talk([newer], "Nowszy", [older]), changes: [menu({ id: "c0", messageId: "a0" }), newer] });
+    const [first, second] = screen.getAllByRole("group", { name: "Jadłospis 23–24.11" });
+    expect(within(first).queryByRole("button", { name: /^Dodaj wybrane/ })).toBeNull();
+    expect(within(first).getByRole("button", { name: "Wróć do szkicu" })).toBeEnabled();
+    expect(within(second).getByRole("button", { name: "Dodaj wybrane (2)" })).toBeEnabled();
+    expect(second).toHaveTextContent("obejrzyj skład: lukrecja");
   });
 
   it("cannot be saved without any day, and tells why a save was refused", async () => {

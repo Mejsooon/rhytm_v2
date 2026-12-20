@@ -113,7 +113,7 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : (
-                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();

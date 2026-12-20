@@ -38,6 +38,9 @@ describe("the real need", () => {
     const fast = need(person({ kcal: 1300, base: 2500 }), -4, { logsEverything: true });
     expect(fast).toMatchObject({ isFastLoss: true, proposal: null });
     expect(needText(fast)).toContain("lekarzem");
+    const unweighed = { ...person({ kcal: 900 }), weightKg: null };
+    expect(need(unweighed, -3.6, { logsEverything: true })).toMatchObject({ isFastLoss: true, proposal: null });
+    expect(need({ ...person(), weightKg: null }, 0, { logsEverything: true })).toMatchObject({ proposal: null, reason: "weight" });
   });
 
   it("is not told from too few full days or from numbers that cannot be right", () => {
@@ -65,13 +68,19 @@ describe("the real need", () => {
 describe("what the person has said", () => {
   const said = (text: string, kg: number, days = 28) => isSaidWeightChange([{ role: "user", text }], kg, days);
   it("a change of the weight has to be in the words", () => {
-    for (const [text, kg] of [["schudłem 2 kg w miesiąc", -2], ["Waga spadła o 1,5 kg", -1.5], ["było 82, jest 80,5", -1.5], ["pół kilo na tydzień w dół", -2], ["jakieś kilo w dół", -1], ["przytyłam 1 kg", 1], ["bez zmian", 0], ["waga stoi", 0]] as const) expect(said(text, kg), text).toBe(true);
+    for (const [text, kg] of [["schudłem 2 kg w miesiąc", -2], ["Waga spadła o 1,5 kg", -1.5], ["było 82, jest 80,5", -1.5], ["pół kilo na tydzień w dół", -2], ["waga jakieś kilo w dół", -1], ["przytyłam 1 kg", 1], ["waga bez zmian", 0], ["waga stoi", 0]] as const) expect(said(text, kg), text).toBe(true);
     for (const [text, kg] of [["schudłem 2 kg", 2], ["przytyłam 1 kg", -1], ["schudłem trochę", -2], ["nie wiem", 0], ["ułóż jadłospis", 0], ["ułóż plan na 7 dni", -3]] as const) expect(said(text, kg), text).toBe(false);
+    for (const [text, kg] of [["Chcę schudnąć 5 kg. Czy jem za mało?", -5], ["Nie wiem, biegam 3 razy w tygodniu", -3], ["W ostatnich 4 tygodniach nie wiem", 4], ["Trzymam dietę od miesiąca", 0], ["Jem tak samo jak zawsze", 0], ["Nie schudłem, przytyłem 2 kg", -2], ["schudłam 2 kg w 2 miesiące", -2], ["schudłem 2 kg w tydzień", -2]] as const) expect(said(text, kg), text).toBe(false);
+    expect([said("schudłam 2 kg w 2 miesiące", -2, 60), said("2 kg mniej przez 4 tygodnie", -2)]).toEqual([true, true]);
+    // A bare number only right after the question
+    const asked: HistoryMessage = { role: "assistant", text: "O ile zmieniła się Twoja waga w ostatnich 3–4 tygodniach?" };
+    const answer = (text: string, kg: number) => isSaidWeightChange([asked, { role: "user", text }], kg, 28);
+    expect([answer("jakieś 1,5 w dół", -1.5), answer("82 i 80", -2), answer("bez zmian", 0), answer("nie mam alergii, biegam 3 razy", -3), answer("nie wiem", 0)]).toEqual([true, true, true, false, false]);
     expect(isSaidWeightChange([{ role: "assistant", text: "Waga spadła o 2 kg?" }], -2, 28)).toBe(false);
   });
   it("so does logging everything", () => {
     const asked: HistoryMessage = { role: "assistant", text: "Zapisujesz wszystko, co jesz?" };
     for (const talk of [[asked, { role: "user", text: "Tak, wszystko" }], [{ role: "user", text: "Zapisuję wszystko co jem" }]] as HistoryMessage[][]) expect(saysLogsAll(talk)).toBe(true);
-    for (const talk of [[asked, { role: "user", text: "Nie zawsze" }], [asked], [{ role: "user", text: "Tak" }], [asked, { role: "user", text: "Nie wiem" }], [{ role: "user", text: "nie zapisuję wszystkiego" }]] as HistoryMessage[][]) expect(saysLogsAll(talk)).toBe(false);
+    for (const talk of [[asked, { role: "user", text: "Nie zawsze" }], [asked], [{ role: "user", text: "Tak" }], [asked, { role: "user", text: "Nie wiem" }], [{ role: "user", text: "nie zapisuję wszystkiego" }], [{ role: "user", text: "Zapisuję prawie wszystko" }], [asked, { role: "user", text: "Tak, oprócz weekendów" }], [{ role: "assistant", text: "Zapisać ten jadłospis?" }, { role: "user", text: "Tak" }], [{ role: "user", text: "Czy zapisuję wszystko, co trzeba?" }]] as HistoryMessage[][]) expect(saysLogsAll(talk)).toBe(false);
   });
 });

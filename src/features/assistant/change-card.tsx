@@ -33,7 +33,7 @@ export function textOver(text: string, change: ChangeView | undefined): string {
 
 export const CARD_LINK = "mr-auto text-[13px] font-medium text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus";
 
-type CardProps = { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock };
+type CardProps = { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock; isOld?: boolean };
 // above: the sentence over the card, which must not be repeated on it
 export const ChangeCard = (props: CardProps) => (props.change.menu ? <MenuChangeCard {...props} /> : <PlanChangeCard {...props} />);
 

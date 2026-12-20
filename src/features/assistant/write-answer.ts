@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { loadFood } from "@/features/food/load-food";
+import { MAX_WEEKS_AHEAD } from "@/features/food/model";
 import { GOALS } from "@/features/onboarding/model";
 import { localClock } from "@/features/travel/model";
 import { loadTripProfile } from "@/features/travel/load-travel";
@@ -393,7 +394,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       readFood: async () => {
         const { sources: readableNow } = await checkAccess();
         if (reader.isClosed("food") || !readableNow.includes("food")) return null;
-        return { data: await (food ??= loadFood(supabase, userId, { now })), hasSport: readableNow.includes("sport") };
+        return { data: await (food ??= loadFood(supabase, userId, { now, weeksAhead: MAX_WEEKS_AHEAD })), hasSport: readableNow.includes("sport") };
       },
     });
     let reason = "none";

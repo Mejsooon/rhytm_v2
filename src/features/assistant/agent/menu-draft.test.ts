@@ -4,6 +4,7 @@ import { entry, foodData } from "@/features/food/test-data";
 import type { FoodData } from "@/features/food/model";
 import { fromMenu, menuCard, menuTitle, readPicks, type MenuForm } from "../changes/menu";
 import { MENU_DISHES, mockMenuDays } from "../mock-answer";
+import { foodList } from "./nutrition";
 import { createMenuDraft, type DayInput, type DishInput, type MenuInput } from "./menu-draft";
 
 // The week after the one of the mockups, with nothing planned in it
@@ -118,6 +119,49 @@ describe("the draft of a meal plan", () => {
     const fresh = createMenuDraft(foodData(), first);
     fresh.add(plan({ days: [day(WEEK[0])] }));
     expect(fresh.finish()!.days).toHaveLength(1);
+  });
+
+  it("a dish with new ingredients is another recipe, so the old one cannot come back with them", () => {
+    const first = draftOf(plan({ dishes: [WRAP], days: WEEK.map((d) => day(d, WRAP.name)) })).draft.finish()!;
+    const next = createMenuDraft(foodData(), first);
+    next.add({ isNew: false, exclude: [], dishes: [{ ...WRAP, items: WRAP.items.slice(0, 2) }], days: [] });
+    const [old, changed] = [first, next.finish()!].map((f) => f.dishes.find((d) => d.recipe)!);
+    expect(changed.recipe!.items).toHaveLength(2);
+    expect(changed.id).not.toBe(old.id);
+  });
+
+  it("finds the ingredients of the last plan also when they have become own products, and says when one is gone", () => {
+    const library = foodData({ goals: [], entries: [], trainings: {}, products: [], recipes: [], weightKg: null });
+    const first = createMenuDraft(library);
+    first.add({ isNew: true, exclude: [], dishes: MENU_DISHES, days: mockMenuDays("2026-11-17") });
+    const form = first.finish()!;
+    const items = form.dishes.flatMap((d) => d.recipe?.items ?? []);
+    // Saved once: some of the library products are own rows now
+    const own = foodList(library).filter((f) => items.some(([id]) => id === f.id)).slice(0, 4).map((f, i) => ({ id: `own${i}`, libraryKey: f.id.slice(4), name: f.name, unit: "g" as const, per100: f.per100, measure: null, weight: null, aisle: f.parts[0].aisle, createdAt: null }));
+    expect(own.length).toBeGreaterThan(2);
+    const again = createMenuDraft({ ...library, products: own }, form);
+    again.add({ isNew: false, exclude: [], dishes: [], days: [] });
+    expect(again.finish()!.dishes.map((d) => [d.name, d.recipe!.items.length]).sort()).toEqual(form.dishes.map((d) => [d.name, d.recipe!.items.length]).sort());
+    const broken = { ...form, dishes: form.dishes.map((d) => ({ ...d, recipe: { ...d.recipe!, items: [...d.recipe!.items, ["gone", 10] as [string, number]] } })) };
+    expect(createMenuDraft(library, broken).add({ isNew: false, exclude: [], dishes: [], days: [] })).toContain("nie ma w bazie");
+  });
+
+  it("an exclusion of the last plan holds for a new one until the person takes it back", () => {
+    const first = draftOf(plan({ exclude: ["alergia na ryby i orzechy"] })).draft.finish()!;
+    expect(first.exclude).toEqual(["ryby", "orzechy"]);
+    const next = createMenuDraft(foodData(), first);
+    expect(next.add(plan({ days: [day(WEEK[0], "Bowl z łososiem")] }))).toContain("łamie wykluczenie „ryby”");
+    const free = createMenuDraft(foodData(), first);
+    free.add(plan({ allowAgain: ["ryby"], days: [day(WEEK[0], "Bowl z łososiem")] }));
+    expect(mealsOf(free.finish()!, 0).at(-1)![1]).toBe("Bowl z łososiem");
+  });
+
+  it("an exclusion that code cannot check is asked about once and then told on the card", () => {
+    const { draft, text } = draftOf(plan({ exclude: ["zupełnie nieznane coś"] }));
+    expect(text).toContain("nie rozpoznaje wykluczeń: „zupełnie nieznane coś”");
+    expect(text).not.toContain("gotowy");
+    expect(draft.add({ isNew: false, exclude: [], dishes: [], days: [] })).toContain("samodzielnie obejrzeć skład");
+    expect(menuCard(draft.finish()!).unchecked).toEqual(["zupełnie nieznane coś"]);
   });
 
   it("one evening is a plan too, without pretending to be a whole day", () => {

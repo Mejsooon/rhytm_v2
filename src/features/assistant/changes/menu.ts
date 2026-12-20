@@ -18,11 +18,12 @@ export type MenuVariant = { meals: MenuMeal[]; kcal: number };
 // fixed: what is in Food already, counted in kcal of every variant. variants: the first is the plan, the rest have
 // another dinner.
 export type MenuDay = { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: MenuVariant[] };
-export type MenuForm = { dishes: MenuDish[]; days: MenuDay[]; exclude: string[]; goal?: GoalKind };
+// unchecked: exclusions that code could not check
+export type MenuForm = { dishes: MenuDish[]; days: MenuDay[]; exclude: string[]; goal?: GoalKind; unchecked?: string[] };
 
 // By the index of the day
 export type MenuPicks = { off: number[]; swaps: Record<string, number> };
-export type MenuCard = { days: { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: { dishes: [name: string, qty: number][]; kcal: number }[] }[] };
+export type MenuCard = { unchecked: string[]; days: { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: { dishes: [name: string, qty: number][]; kcal: number }[] }[] };
 
 export const MAX_MENU_DAYS = 7;
 export const NO_PICKS: MenuPicks = { off: [], swaps: {} };
@@ -32,7 +33,8 @@ const picksSchema = z.object({
   swaps: z.record(z.string().regex(/^\d$/), z.number().int().min(0)),
 });
 
-export const menuCard = ({ dishes, days }: MenuForm): MenuCard => ({
+export const menuCard = ({ dishes, days, unchecked = [] }: MenuForm): MenuCard => ({
+  unchecked,
   days: days.map(({ variants, ...day }) => ({ ...day, variants: variants.map(({ meals, kcal }) => ({ kcal, dishes: meals.map((m): [string, number] => [dishes[m.dish].name, m.qty]) })) })),
 });
 

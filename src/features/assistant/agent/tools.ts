@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { sameWord, words } from "@/features/food/library";
 import type { FoodData } from "@/features/food/model";
 import { daysBetween } from "@/features/projects/model";
 import { clean } from "../context/facts";
@@ -70,6 +71,8 @@ const knowsAllergies = (talk: readonly HistoryMessage[]) =>
 // Tools with execute. They only read and count; a change is named with change_plan, which carries nothing out.
 export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWithWeb = isKnown, readLastMenu = async () => null, hasGoalCard = false, made = { menu: null, goal: null } }: Input) {
   let menu: Promise<MenuDraft> | null = null;
+  const lastWords = words(talk.at(-1)?.text ?? "");
+  const saidNow = (exclusion: string) => words(exclusion).some((w) => lastWords.some((x) => sameWord(w, x)));
   // Says why, and the link to the settings comes with it
   const noFood = () => reader.read({ module: "food" });
   return {
@@ -124,13 +127,14 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
         isNew: z.boolean().describe("true: nowy plan od zera. false: zmiana w planie, który już jest, podaj wtedy same zmienione potrawy i dni"),
         goal: z.enum(["cut", "keep", "bulk"]).nullish().describe("cel z rozmowy: redukcja, utrzymanie, masa; pomiń, gdy ma być ten z aplikacji"),
         exclude: z.array(z.string().max(40)).max(10).describe("alergie i to, czego ta osoba nie je, np. „ryby”, „orzechy”"),
+        allowAgain: z.array(z.string().max(40)).max(10).nullish().describe("wykluczenia, które już nie obowiązują, bo ta osoba sama to napisała"),
         dishes: z
           .array(z.object({ name: z.string().max(80), minutes: z.number().nullish().describe("czas przygotowania"), items: z.array(portion).max(12).describe("składniki na jedną porcję, suche i surowe, razem z tłuszczem do smażenia") }))
           .max(20)
           .describe("nowe potrawy, każda raz. Własnych przepisów tej osoby nie opisuj, wystarczy ich nazwa w days"),
         days: z.array(z.object({ date: isoDate, meals: z.array(z.object({ meal: z.enum(["br", "lu", "sn", "di"]).describe("śniadanie, obiad, przekąska, kolacja"), dish: z.string().max(120).describe("nazwa z dishes albo własnego przepisu") })).min(1).max(4) })).max(7),
       }),
-      execute: async ({ isNew, goal, exclude, dishes, days }) => {
+      execute: async ({ isNew, goal, exclude, allowAgain, dishes, days }) => {
         if (!knowsAllergies(talk)) return "Nie wiadomo nic o alergiach. Nie układaj jeszcze jadłospisu: zakończ jednym pytaniem o alergie, nietolerancje i rzeczy, których ta osoba nie je.";
         if (made.goal) return "Najpierw decyzja o celu kalorii, bo od niego zależą porcje. Nie układaj teraz jadłospisu i powiedz, że ułożysz go po niej.";
         const food = await readFood();
@@ -138,9 +142,9 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
         const done = steps.say(planLine(days.length));
         // The goal of every day is in the result
         reader.use("food");
-        menu ??= (async () => createMenuDraft(food.data, isNew ? null : await readLastMenu()))();
+        menu ??= (async () => createMenuDraft(food.data, await readLastMenu()))();
         made.menu = await menu;
-        const text = made.menu.add({ isNew, goal: goal ?? undefined, exclude, dishes, days: days as DayInput[] });
+        const text = made.menu.add({ isNew, goal: goal ?? undefined, exclude, allowAgain: allowAgain ?? undefined, saidNow, dishes, days: days as DayInput[] });
         done();
         return reader.take(text, [text]);
       },
@@ -163,10 +167,13 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
         if (!isFew && !isKnownChange) text = "Nie wiadomo, jak zmieniła się waga. Zapytaj, o ile zmieniła się w ostatnich 3–4 tygodniach.";
         else if (!isFew && period < 14) text = "To za krótki okres, bo na wagę wpływa wtedy głównie woda. Zapytaj o zmianę z ostatnich 3–4 tygodni.";
         else {
+          // One card for one answer
+          const hasCard = hasGoalCard || made.menu !== null;
           const need = estimateNeed({ food: food.data, weightChangeKg: weightChangeKg ?? 0, days: period, logsEverything: saysLogsAll(talk) });
-          if (need.kind === "estimate" && need.proposal !== null && !hasGoalCard) made.goal = goalChange(need, need.proposal);
-          text = needText(need.kind === "estimate" && hasGoalCard ? { ...need, proposal: null } : need);
-          if (need.kind === "estimate" && need.proposal !== null && hasGoalCard) text += "\nKarta z nowym celem jest już wyżej w tej rozmowie. Przypomnij o niej jednym zdaniem, a jadłospis układaj z obecnym celem.";
+          if (need.kind === "estimate" && need.proposal !== null && !hasCard) made.goal = goalChange(need, need.proposal);
+          text = needText(need.kind === "estimate" && hasCard ? { ...need, proposal: null } : need);
+          if (need.kind === "estimate" && need.proposal !== null && made.menu) text += "\nCel nie pasuje, ale na tę odpowiedź jest już karta jadłospisu. Powiedz, że o cel można zapytać osobno.";
+          else if (need.kind === "estimate" && need.proposal !== null && hasGoalCard) text += "\nKarta z nowym celem jest już wyżej w tej rozmowie. Przypomnij o niej jednym zdaniem, a jadłospis układaj z obecnym celem.";
         }
         done();
         return reader.take(text, [text]);

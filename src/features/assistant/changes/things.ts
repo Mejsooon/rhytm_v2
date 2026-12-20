@@ -12,7 +12,7 @@ import { saveFoodGoal } from "@/features/food/goal-actions";
 import { DEFAULT_KCAL, goalOn, type Goal, type GoalKind } from "@/features/food/model";
 import { loadProjects } from "@/features/projects/load-projects";
 import type { Project } from "@/features/projects/model";
-import { limitResult } from "@/features/plan/limits";
+import { LIMIT_INFO, limitResult } from "@/features/plan/limits";
 import { changeProject, undoProject } from "@/features/projects/project-actions";
 import type { ProjectInput } from "@/features/projects/project-change";
 import { addTask, deleteTask, saveTask, setTaskStatus, type TaskInput } from "@/features/projects/task-actions";
@@ -54,6 +54,7 @@ const LABELS = {
   sleep: "godziny snu",
   night: "szczegóły nocy",
   meals: "posiłki (zjedzone zostaną)",
+  recipes: "nowe przepisy",
   foodGoal: "cel kalorii",
 } as const;
 export type State = Partial<Record<keyof typeof LABELS, unknown>> & {
@@ -178,11 +179,19 @@ async function readNight({ supabase, userId }: Env, date: IsoDate): Promise<Stat
   return data && { sleep: [data.slept_at.slice(0, 5), data.woke_at.slice(0, 5)], note: data.note || null, night: [data.feeling ?? null, data.tags ?? [], data.wakeups ?? null] };
 }
 
-// null = none of the meals is in the plan any more. Eaten ones stay after undoing, so they alone do not count.
-async function readMeals({ supabase, userId }: Env, entries: Extract<ResolvedOp, { kind: "add_meals" }>["entries"]): Promise<State | null> {
-  const { data, error } = await supabase.from("food_entries").select("id, date, meal, recipe_id, qty, status").eq("user_id", userId).in("id", entries.map((e) => e.id));
-  READ(error, "meals");
-  return (data ?? []).some((e) => e.status !== "eaten") ? { meals: data!.map((e) => `${e.id} ${e.date} ${e.meal} ${e.recipe_id} ${Number(e.qty)} ${e.status}`).sort() } : null;
+// null = nothing that undoing would take away: eaten meals stay, and so does a new recipe that another planned meal uses
+async function readMeals({ supabase, userId }: Env, { entries, recipes }: Extract<ResolvedOp, { kind: "add_meals" }>): Promise<State | null> {
+  const ids = recipes.map((r) => r.id);
+  const [own, used, made] = await Promise.all([
+    supabase.from("food_entries").select("id, date, meal, recipe_id, qty, status").eq("user_id", userId).in("id", entries.map((e) => e.id)),
+    supabase.from("food_entries").select("id, recipe_id, status").eq("user_id", userId).in("recipe_id", ids).neq("status", "eaten"),
+    supabase.from("food_recipes").select("id, updated_at").eq("user_id", userId).in("id", ids).is("deleted_at", null),
+  ]);
+  READ(own.error ?? used.error ?? made.error, "meals");
+  const isOwn = new Set(entries.map((e) => e.id));
+  const added = made.data!.filter((r) => !used.data!.some((e) => e.recipe_id === r.id && !isOwn.has(e.id)));
+  if (added.length === 0 && !own.data!.some((e) => e.status !== "eaten")) return null;
+  return { meals: own.data!.map((e) => `${e.id} ${e.date} ${e.meal} ${e.recipe_id} ${Number(e.qty)} ${e.status}`).sort(), recipes: added.map((r) => `${r.id} ${r.updated_at}`).sort() };
 }
 
 async function readGoals({ supabase, userId }: Env): Promise<{ rows: GoalRow[]; goals: Goal[] }> {
@@ -229,7 +238,7 @@ export async function readThing(env: Env, op: ThingOp, id: string | undefined): 
     case "log_sleep":
       return readNight(env, op.date);
     case "add_meals":
-      return readMeals(env, op.entries);
+      return readMeals(env, op);
     case "set_food_goal":
       return { foodGoal: goalState(goalOn((await readGoals(env)).goals, env.clock.today, null)) };
     case "change_habit":
@@ -425,8 +434,7 @@ async function addMeals({ supabase, userId }: Env, { recipes, entries }: Extract
     p_entries: entries.map(({ id, date, meal, recipeId, qty }) => ({ id, date, meal, recipe_id: recipeId, qty })),
   });
   if (error) {
-    const limit = limitResult(error);
-    if (limit) return { ok: false, message: `${limit.message}, a ten jadłospis dodaje nowe przepisy.` };
+    if (limitResult(error)) return { ok: false, message: `Plan Free ma miejsce na ${LIMIT_INFO.recipes.limit} przepisów, a nowe potrawy z tego jadłospisu się w nim nie mieszczą.` };
     return reply({ ok: false, message: error.code === "23505" ? "Przepis o takiej nazwie już jest w bazie." : error.code === "P0002" ? "Któregoś przepisu albo produktu z tego planu już nie ma." : undefined });
   }
   refreshFood();

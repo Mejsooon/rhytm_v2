@@ -29,20 +29,23 @@ const BAR_PX = 44;
 const dayCount = (n: number) => plPlural(n, "dzień", "dni", "dni");
 const portion = (qty: number) => (qty === 1 ? "" : ` ×${String(qty).replace(".", ",")}`);
 
-export function MenuChangeCard({ change, above, chat, clock }: { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock }) {
+// isOld: a newer plan is further down, so this one has to be opened again before it can be saved
+export function MenuChangeCard({ change, above, chat, clock, isOld = false }: { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock; isOld?: boolean }) {
   const { boxRef, pending, problem, click, leave } = useChange(change, { onResult: chat.putChanges, reload: chat.reloadChanges, say: chat.say });
   const { state, canUndo, isExpired, note } = change;
-  const { days } = change.menu!.card;
-  const [picks, setPicks] = useState<MenuPicks>(change.menu!.picks ?? NO_PICKS);
+  const { days, unchecked } = change.menu!.card;
+  const [draft, setPicks] = useState<MenuPicks>(change.menu!.picks ?? NO_PICKS);
   const [isReopened, setIsReopened] = useState(false);
+  // What was saved can come from another window
+  const picks = canUndo && change.menu!.picks ? change.menu!.picks : draft;
   const isBusy = pending || isWorking(change);
-  const isDraft = !isExpired && !canUndo && !isWorking(change) && (state === "open" || state === "failed" || isReopened);
-  const isOff = !isDraft && (state === "declined" || state === "undone");
+  const isDraft = !isExpired && !canUndo && !isWorking(change) && ((state === "open" && !isOld) || state === "failed" || isReopened);
+  const isOff = !isDraft && (isOld || state === "declined" || state === "undone") && !canUndo;
   const count = days.length - picks.off.length;
   const shown = days.map((day, i) => ({ ...day, i, isOn: !picks.off.includes(i), ...day.variants[picks.swaps[i] ?? 0] }));
   const highest = Math.max(...shown.map((d) => Math.max(d.kcal, d.need)));
 
-  const [text, tone]: [string, Tone] = isBusy ? statusOf({ ...change, state: pending && !isWorking(change) ? "applying" : state }) : canUndo && state === "applied" ? [`dodane: ${dayCount(count)}`, "ok"] : isDraft && state !== "failed" ? ["szkic", "gray"] : state === "declined" ? ["nic nie dodane", "gray"] : statusOf(change);
+  const [text, tone]: [string, Tone] = isBusy ? statusOf({ ...change, state: pending && !isWorking(change) ? "applying" : state }) : canUndo && state === "applied" ? [`dodane: ${dayCount(count)}`, "ok"] : isDraft && state !== "failed" ? ["szkic", "gray"] : isOld && state === "open" ? ["niżej jest nowszy", "gray"] : state === "declined" ? ["nic nie dodane", "gray"] : statusOf(change);
   const title = menuTitle(days.map((d) => d.date));
   const Icon = SOURCE_ICONS.food;
   const { color } = SOURCES.food;
@@ -109,6 +112,7 @@ export function MenuChangeCard({ change, above, chat, clock }: { change: ChangeV
             {problem.message}
           </p>
         )}
+        {!problem && unchecked.length > 0 && <p className="m-0 flex-[1_1_100%] text-[12.5px] leading-[18px] text-[#7a271a]">{`Tego aplikacja nie umie sprawdzić, więc obejrzyj skład: ${unchecked.join(", ")}.`}</p>}
         {!problem && (reason || isDraft) && <p className="m-0 flex-[1_1_240px] text-[12.5px] leading-[18px] text-[#52525b]">{reason ?? "Zamiana dotyczy kolacji. Nowe potrawy trafią do Przepisów, a lista zakupów ułoży się sama."}</p>}
         {state === "applied" && !problem && (
           <Link href={week > 0 ? `/odzywianie/plan?tydzien=${week}` : "/odzywianie/plan"} className={CARD_LINK}>

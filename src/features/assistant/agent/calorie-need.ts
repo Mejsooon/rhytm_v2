@@ -20,6 +20,8 @@ const MAX_STEP_KCAL = 300;
 const MIN_GOAL_KCAL = 1500;
 const MAX_BASE_KCAL = 5000;
 const MAX_LOSS_PER_WEEK = 0.01;
+// Without a weight in the profile: rather a warning too many
+const LIGHT_KG = 50;
 // Outside of it the diary or the weight must be wrong
 const PLAUSIBLE = { min: 1200, max: 5500 };
 
@@ -39,7 +41,7 @@ export type Need =
   | { kind: "few"; fullDays: number }
   | ({ kind: "implausible" } & Estimate)
   // proposal: the next base; null = the goal stays
-  | ({ kind: "estimate"; proposal: number | null; reason: "fits" | "asks" | "floor" | "fast" | null } & Estimate);
+  | ({ kind: "estimate"; proposal: number | null; reason: "fits" | "asks" | "floor" | "fast" | "weight" | null } & Estimate);
 
 // weightChangeKg: over `days`, less than zero = lost. logsEverything: the person has confirmed it.
 export function estimateNeed({ food, weightChangeKg, days, logsEverything }: { food: FoodData; weightChangeKg: number; days: number; logsEverything: boolean }): Need {
@@ -52,48 +54,87 @@ export function estimateNeed({ food, weightChangeKg, days, logsEverything }: { f
   const saved = goalOn(food.goals, food.today, food.weightKg);
   const base = do10(total - training);
   const lossPerWeek = (-weightChangeKg / days) * 7;
-  const isFastLoss = lossPerWeek > (food.weightKg ?? 100) * MAX_LOSS_PER_WEEK;
+  const isFastLoss = lossPerWeek > (food.weightKg ?? LIGHT_KG) * MAX_LOSS_PER_WEEK;
   const estimate: Estimate = { intake: Math.round(intake), total: do10(total), training: Math.round(training), base, currentBase: saved.baseKcal, goal: saved.goal, isFastLoss, fullDays: full.length };
   if (total < PLAUSIBLE.min || total > PLAUSIBLE.max) return { kind: "implausible", ...estimate };
-  const stays = (reason: "fits" | "asks" | "floor" | "fast") => ({ kind: "estimate" as const, proposal: null, reason, ...estimate });
+  const stays = (reason: "fits" | "asks" | "floor" | "fast" | "weight") => ({ kind: "estimate" as const, proposal: null, reason, ...estimate });
   const diff = base - saved.baseKcal;
   if (Math.abs(diff) < UNCERTAIN_KCAL) return stays("fits");
   if (diff > 0) return { kind: "estimate", proposal: Math.min(MAX_BASE_KCAL, saved.baseKcal + Math.min(diff, MAX_STEP_KCAL)), reason: null, ...estimate };
   if (isFastLoss) return stays("fast");
+  if (food.weightKg === null) return stays("weight");
   // Food that was not written down looks exactly like a lower need
   if (!logsEverything) return stays("asks");
   const proposal = saved.baseKcal + Math.max(diff, -MAX_STEP_KCAL);
   return goalKcal({ baseKcal: proposal, goal: saved.goal }) < MIN_GOAL_KCAL ? stays("floor") : { kind: "estimate", proposal, reason: null, ...estimate };
 }
 
-const LOSS = /\b(?:schud|spad|zjech|stracil|ubyl|zrzuc|w dol|mniej|lzej|minus)/;
-const GAIN = /\b(?:przyty|przybr|przybyl|wzrosl|urosl|w gore|wiecej|ciezej|plus)/;
-const STABLE = /\b(?:bez zmian|stoi|stala|stabiln\w*|nie zmieni\w*|nic sie nie|tyle samo|tak samo|taka sama|ta sama|trzyma)/;
-// A change the person has told: the number itself, the difference of two weights, or so much a week. The direction must
-// not go against the words.
+const LOSS = /(?<!\bnie )\b(?:schud|spad|zjech|stracil|ubyl|zrzuc|w dol|mniej|lzej|minus)/;
+const GAIN = /(?<!\bnie )\b(?:przyty|przybr|przybyl|wzrosl|urosl|w gore|wiecej|ciezej|plus)/;
+const STABLE = /\b(?:bez zmian|stoi|stala|stabiln\w*|nie zmieni\w*|nic sie nie zmieni\w*|tyle samo|taka sama|ta sama|trzyma sie|nie (?:schud|przyty)\w*)\b/;
+// A wish, a plan or no knowledge is not something that has happened
+const NOT_A_FACT = /\b(?:chc|chcial|planuj|celuj|moj cel|marz|zamierz|nie wiem|nie pamiet|nie mam poj|jesli|gdyby|zeby|musz|powinn)/;
+const ABOUT_WEIGHT = /\b(?:wag[aieuo]|waz(?:y|e|on)|schud|przyty|kg\b|kilo)/;
+const NUMBER_WORDS = new Map<string, number>([["jeden", 1], ["jednego", 1], ["dwa", 2], ["dwoch", 2], ["dwie", 2], ["trzy", 3], ["trzech", 3], ["cztery", 4], ["czterech", 4], ["piec", 5], ["szesc", 6], ["pol", 0.5], ["poltora", 1.5]]);
+const DAYS_IN = { d: 1, t: 7, m: 30 };
+
+type Clause = { text: string; isAsked: boolean };
+// What the person wrote, in parts. isAsked: right after a question about the weight, so a bare number is about it.
+function clausesOf(talk: readonly HistoryMessage[]): Clause[] {
+  return talk.flatMap(({ role, text }, i) => {
+    if (role !== "user") return [];
+    const before = talk[i - 1];
+    const isAsked = before?.role === "assistant" && plain(before.text).split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ABOUT_WEIGHT.test(s));
+    return plain(text).split(/[!?;\n]|[.,](?!\d)/).map((part) => ({ text: part.trim(), isAsked })).filter((c) => c.text && !NOT_A_FACT.test(c.text));
+  });
+}
+const toNumber = (text: string) => NUMBER_WORDS.get(text) ?? Number(text.replace(",", "."));
+const NUMBER = `(\\d+(?:[.,]\\d+)?|${[...NUMBER_WORDS.keys()].join("|")})`;
+// "4 tygodnie", "miesiąc", "dwa miesiące", "30 dni"; "na tydzień" is a rate
+function periodsIn(text: string): number[] {
+  return [...text.matchAll(new RegExp(`(?:\\b${NUMBER}\\s+)?\\b(dni|dzien|dnia|tyg|tydz|mies)\\w*`, "g"))]
+    .filter((m) => !/\bna (?:tydz|mies|dzien)/.test(text.slice(Math.max(0, m.index - 4), m.index + 8)))
+    .map(([, n, unit]) => (n === undefined ? 1 : toNumber(n)) * DAYS_IN[unit[0] as keyof typeof DAYS_IN]);
+}
+const isUsualPeriod = (days: number) => days >= 21 && days <= 35;
+
+// A change of the weight and its time as the person has told them: a number of kilograms, the difference of two weights, or
+// so much a week. The direction must not go against the words.
 export function isSaidWeightChange(talk: readonly HistoryMessage[], kg: number, days: number): boolean {
-  const text = plain(talk.filter((m) => m.role === "user").map((m) => m.text).join("\n"));
-  if (kg === 0) return STABLE.test(text) || /\b0 ?kg\b/.test(text);
-  if (kg < 0 ? GAIN.test(text) && !LOSS.test(text) : LOSS.test(text) && !GAIN.test(text)) return false;
-  const numbers = [
-    ...[...text.matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) => Number(n.replace(",", "."))),
-    ...(/\bpol (?:kg|kilo)/.test(text) ? [0.5] : []),
-    ...(/\bpoltora\b/.test(text) ? [1.5] : []),
-    ...(/(?<!\d |pol |poltora )\b(?:kilogram|kilo|kg)\b/.test(text) ? [1] : []),
-  ];
+  const clauses = clausesOf(talk);
   const size = Math.abs(kg);
   const same = (n: number) => Math.abs(n - size) < 0.051;
-  return numbers.some((n, i) => same(n) || same((n * days) / 7) || numbers.some((m, j) => i !== j && n > 30 && m > 30 && same(Math.abs(n - m))));
+  const isInTime = (text: string) => {
+    const periods = periodsIn(text);
+    return periods.length > 0 ? periods.some((p) => Math.abs(p - days) <= p * 0.2) : isUsualPeriod(days);
+  };
+  if (kg === 0) return clauses.some((c) => STABLE.test(c.text) && (c.isAsked || clauses.some((x) => ABOUT_WEIGHT.test(x.text))) && isInTime(c.text));
+  return clauses.some(({ text, isAsked }, i) => {
+    const [lost, gained] = [LOSS.test(text), GAIN.test(text)];
+    if (lost !== gained && lost !== kg < 0) return false;
+    const inKg = [...text.matchAll(new RegExp(`\\b${NUMBER}\\s*(?:kg|kilo)`, "g"))].map(([, n]) => toNumber(n));
+    const one = /(?:^|[^\d\s]\s+)(?:kg|kilo|kilogram)\b/.test(text) && inKg.length === 0 ? [1] : [];
+    const bare = isAsked ? [...text.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)(?![\d.,]*\s*(?:tyg|dni|dzien|raz|mies|godz|kcal|lat|km|min|g\b))/g)].map(([, n]) => toNumber(n)) : [];
+    const changes = [...inKg, ...one, ...bare];
+    const isRate = /\bna tydz|\btygodniowo|\bco tydz/.test(text);
+    if (changes.some((n) => (isRate ? same((n * days) / 7) && isUsualPeriod(days) : same(n) && isInTime(text)))) return true;
+    // "Było 82, jest 80,5": the two weights can be in two parts of one sentence
+    const near = [text, clauses[i + 1]?.text ?? ""].join(" ");
+    const weights = ABOUT_WEIGHT.test(near) || isAsked || /\bbylo\b/.test(near) ? [...near.matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) => toNumber(n)).filter((n) => n > 35 && n < 250) : [];
+    return weights.some((a, x) => weights.some((b, y) => x < y && same(Math.abs(a - b)))) && isInTime(near);
+  });
 }
 
-// "Tak" counts only right after the question about it
+const HEDGED = /\b(?:nie|prawie|oprocz|poza|bez|ale|zwykle|wiekszosc|czasem|raczej|chyba|staram|wiekszos\w*)\b/;
+// Only a plain yes: without it a lower goal could come from meals that were not written down
 export const saysLogsAll = (talk: readonly HistoryMessage[]): boolean =>
   talk.some(({ role, text }, i) => {
     if (role !== "user") return false;
-    const words = plain(text);
-    if (/\b(?:zapisuje|wpisuje)\s+(?:\w+\s+)?wszystko|\bwszystko\s+(?:\w+\s+)?(?:zapisuje|wpisuje)/.test(words) && !/\bnie\s+(?:zapisuje|wpisuje|wszystko)/.test(words)) return true;
     const before = talk[i - 1];
-    return before?.role === "assistant" && /(?:zapis|wpis)\w*[^.?!]*\?/.test(plain(before.text)) && /(?:^|[\s,.])(?:tak|wszystko|zawsze)\b/.test(words) && !/\bnie\b/.test(words);
+    const isAsked = before?.role === "assistant" && plain(before.text).split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && /(?:zapis|wpis)uj/.test(s) && /wszystk/.test(s));
+    const said = (plain(text).match(/[^.!?\n]+[.!?\n]*/g) ?? []).filter((s) => !s.includes("?"));
+    if (said.some((s) => HEDGED.test(s) && (isAsked || /(?:zapis|wpis)uj/.test(s)))) return false;
+    return said.some((s) => /\b(?:zapis|wpis)uje\s+(?:\w+\s+)?wszystko|\bwszystko\s+(?:\w+\s+)?(?:zapis|wpis)uje/.test(s) || (isAsked && /\b(?:tak|wszystko|zawsze)\b/.test(s)));
   });
 
 // Where the goal of the app comes from, in every answer that has it in front of it
@@ -121,6 +162,7 @@ export function needText(need: Need): string {
     ...(reason === "fits" ? ["Różnica mieści się w niedokładności, więc cel pasuje i zostaje."] : []),
     ...(reason === "asks" ? [`Wynik jest niższy od celu, ale tak samo wygląda niezapisane jedzenie. Nie radź obniżać celu. ${ASK_LOGGING}`] : []),
     ...(reason === "floor" ? [`Niższy cel zszedłby poniżej ${MIN_GOAL_KCAL} kcal. Nie proponuj go, a przy chęci dalszego schodzenia z wagi poradź rozmowę z dietetykiem albo lekarzem.`] : []),
+    ...(reason === "weight" ? ["Wynik jest niższy od celu, ale bez wagi w Profilu nie da się ocenić, czy niższy cel byłby bezpieczny. Nie radź obniżać celu, poproś o wpisanie wagi w Profilu."] : []),
     ...(reason === "fast" ? ["Nie radź obniżać celu."] : []),
   ].join("\n");
 }

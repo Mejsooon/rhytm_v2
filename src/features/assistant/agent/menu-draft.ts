@@ -2,16 +2,18 @@
 // checks are made here, and only days that passed in their final form leave it.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
-import { plain } from "@/features/food/library";
+import { FOOD_LIBRARY, plain } from "@/features/food/library";
 import { autoMacro, canEdit, dayTarget, entryValue, foodIndex, goalOn, MEALS, mealOf, plus, recipeMacro, times, ZERO, type DayTarget, type FoodData, type GoalKind, type Macro, type Meal } from "@/features/food/model";
 import { shortDay } from "@/features/sport/week-model";
 import { MAX_MENU_DAYS, type MenuDay, type MenuDish, type MenuForm, type MenuRecipe, type MenuVariant } from "../changes/menu";
 import { clean } from "../context/facts";
-import { breaks, findFood, foodList, macroText, type Food, type Portion } from "./nutrition";
+import { breaks, isKnownExclusion, readExclusions } from "./exclusions";
+import { findFood, foodList, macroText, type Food, type Portion } from "./nutrition";
 
 export type DishInput = { name: string; minutes?: number | null; items: Portion[] };
 export type DayInput = { date: IsoDate; meals: { meal: Meal; dish: string }[] };
-export type MenuInput = { isNew: boolean; goal?: GoalKind; exclude: string[]; dishes: DishInput[]; days: DayInput[] };
+// allowAgain: exclusions that the person has taken back; saidNow: their last message names it
+export type MenuInput = { isNew: boolean; saidNow?: (exclusion: string) => boolean; goal?: GoalKind; exclude: string[]; allowAgain?: string[]; dishes: DishInput[]; days: DayInput[] };
 
 // food: for the exclusions; macro: of one serving; problems: why it cannot be used at all
 type Dish = { id: string; name: string; macro: Macro; food: Food; recipe?: MenuRecipe; problems: string[] };
@@ -27,6 +29,8 @@ const MAX_OTHER_DINNERS = 3;
 // Every round costs, and what is still wrong then is put right here
 const MAX_ROUNDS = 3;
 const DEFAULT_MINUTES = 20;
+// Found by no name, so the dish says what is missing
+const GONE = "(usunięty produkt)";
 const byMeal = (a: { meal: Meal }, b: { meal: Meal }) => mealOf(a.meal).startMin - mealOf(b.meal).startMin;
 const keyOf = (name: string) => plain(name).trim().replace(/\s+/g, " ");
 
@@ -64,6 +68,8 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
     };
   }
 
+  const uncheckedOnes = () => [...exclude].filter((e) => !isKnownExclusion(e, foods));
+
   function dishOf(name: string): Dish {
     const key = keyOf(name);
     const known = ownRecipes.get(key) ?? dishes.get(key);
@@ -73,6 +79,13 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
     return own ?? makeDish({ name, items: [] });
   }
 
+  // A library product gets a row of its own with the first save, and then the list has only that row
+  function nameOfProduct(id: string): string | undefined {
+    const own = food.products.find((p) => p.id === id || `lib:${p.libraryKey}` === id);
+    const library = FOOD_LIBRARY.find((l) => `lib:${l.key}` === id);
+    return own?.name ?? products.find((p) => p.id === id || (library && keyOf(p.name) === keyOf(library.name)))?.name;
+  }
+
   // The last plan of this conversation, so that "zamień środę" needs only that one day
   function takePrevious(): void {
     if (!previous) return;
@@ -80,13 +93,11 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
     for (const { id, name, recipe } of previous.dishes) {
       if (!recipe) continue;
       const items = recipe.items.flatMap(([productId, grams]) => {
-        const product = products.find((p) => p.id === productId);
-        return product ? [{ food: product.name, grams }] : [];
+        return [{ food: nameOfProduct(productId) ?? GONE, grams }];
       });
       dishes.set(keyOf(name), makeDish({ name, minutes: recipe.timeMin, items }, id));
     }
     for (const day of previous.days) if (day.date >= food.today) days.set(day.date, day.variants[0].meals.map((m) => ({ meal: m.meal, dish: names[m.dish] })));
-    previous.exclude.forEach((e) => exclude.add(e));
     goal = previous.goal;
   }
 
@@ -218,8 +229,13 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       if (input.isNew && rounds === 0) goal = undefined;
       rounds++;
       goal = input.goal ?? goal;
-      input.exclude.forEach((e) => e.trim() && exclude.add(e.trim()));
-      for (const dish of input.dishes) dishes.set(keyOf(dish.name), makeDish(dish, dishes.get(keyOf(dish.name))?.id));
+      // An allergy told for the last plan holds for a new one too
+      if (rounds === 1) previous?.exclude.forEach((e) => exclude.add(e));
+      readExclusions(input.exclude).forEach((e) => exclude.add(e));
+      for (const back of readExclusions(input.allowAgain ?? [])) for (const e of exclude) if (keyOf(e) === keyOf(back) && (input.saidNow?.(e) !== false || (input.exclude.length > 0 && !isKnownExclusion(e, foods)))) exclude.delete(e);
+      const unknown = uncheckedOnes();
+      // A new id also for the old name: the recipe saved under the old one keeps its old ingredients
+      for (const dish of input.dishes) dishes.set(keyOf(dish.name), makeDish(dish));
       for (const { date, meals } of input.days) if (days.has(date) || days.size < MAX_MENU_DAYS) days.set(date, meals);
       const full = sortedDays().filter(([date]) => date >= food.today && isFull(date)).map(([date]) => date);
       const past = sortedDays().filter(([date]) => date < food.today || !canEdit(date, food.today, food.weekStart)).map(([date]) => date);
@@ -235,10 +251,12 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       if (full.length > 0) lines.push(`Te dni mają już wszystkie posiłki i zostają bez zmian: ${names(full)}. Nie ma ich na karcie.`);
       if (skipped.length > 0) lines.push(`Te dni mają już własne posiłki i nic więcej się w nich nie mieści, więc zostają bez zmian: ${names(skipped)}. Nie ma ich na karcie.`);
       if (past.length > 0) lines.push(`Na te dni nie da się planować: ${names(past)}.`);
+      if (exclude.size > 0) lines.push(`Wykluczenia w tym planie: ${[...exclude].map((e) => clean(e)).join(", ")}.`);
       if (openDays().length === 0) return [...lines, "Nie ma czego dodać. Powiedz dlaczego i nie pisz, że plan jest gotowy."].join("\n");
+      if (unknown.length > 0 && rounds === 1) return [...lines, `Aplikacja nie rozpoznaje wykluczeń: ${unknown.map((e) => `„${clean(e)}”`).join(", ")}. Wywołaj plan_meals z isNew = false i podaj w exclude konkretne produkty, których dotyczą, po jednym na pozycję, a w allowAgain nierozpoznane nazwy.`].join("\n");
       if (wrong.length > 0 && rounds < MAX_ROUNDS) return [...lines, "Popraw tylko dni do poprawy: wywołaj plan_meals z isNew = false i podaj same zmienione potrawy i dni. Porcje dobiera aplikacja, więc zmieniaj potrawy albo ich skład."].join("\n");
       if (wrong.length > 0) return [...lines, "Nie udało się ułożyć tych dni. Powiedz to i zapytaj, co można zmienić."].join("\n");
-      return [...lines, ...(changed.length > 0 ? [`Aplikacja podmieniła potrawy, które nie pasowały, i plan jest już dobry. ${changed.join(" ")}`] : []), `Cały plan jest sprawdzony i gotowy. Na karcie są tylko te dni: ${names(openDays().map(([date]) => date))}. Nie pisz o innej liczbie dni.`, READY].join("\n");
+      return [...lines, ...(changed.length > 0 ? [`Aplikacja podmieniła potrawy, które nie pasowały, i plan jest już dobry. ${changed.join(" ")}`] : []), ...(unknown.length > 0 ? [`Tych wykluczeń aplikacja nie umie sprawdzić: ${unknown.map((e) => `„${clean(e)}”`).join(", ")}. Powiedz, że trzeba samodzielnie obejrzeć skład.`] : []), `Cały plan jest sprawdzony i gotowy. Na karcie są tylko te dni: ${names(openDays().map(([date]) => date))}. Nie pisz o innej liczbie dni.`, READY].join("\n");
     },
 
     // null = no plan that could be shown. Every day in it has been checked as it is there.
@@ -275,7 +293,8 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
           variants: [base, ...otherDinners(date, layout, base, near)].map(toVariant),
         };
       });
-      return { dishes: list, days: result, exclude: [...exclude], ...(goal && { goal }) };
+      const unchecked = uncheckedOnes();
+      return { dishes: list, days: result, exclude: [...exclude], ...(goal && { goal }), ...(unchecked.length > 0 && { unchecked }) };
     },
   };
 }
