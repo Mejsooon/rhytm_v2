@@ -11,6 +11,7 @@ import { AnswerSteps } from "./answer-steps";
 import { dayTitle, localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
+import { SOURCES } from "./sources";
 import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
 
 // Closer to the bottom than this counts as being there
@@ -81,7 +82,15 @@ export function ChatMessages({
                 {isNewDay && <div className="self-center text-xs leading-5 text-muted-foreground">{dayTitle(message.createdAt, clock)}</div>}
                 {message.role === "user" ? (
                   <div className="group/message flex flex-row-reverse items-center gap-2">
-                    <Bubble>{message.text}</Bubble>
+                    <div className="flex min-w-0 flex-col items-end gap-1.5">
+                      {message.about && (
+                        <span title={message.about.detail} className="inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-[5px] bg-[#eef4ef] px-2 text-[12.5px] font-medium text-[#1d3527]">
+                          <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[message.about.module].color }} />
+                          <b className="truncate font-medium">{message.about.label}</b>
+                        </span>
+                      )}
+                      <Bubble>{message.text}</Bubble>
+                    </div>
                     <div className={ACTIONS}>
                       <CopyAction text={message.text} say={chat.say} />
                       {consented && !repeatsChange(messages.slice(i), changes) && (

@@ -6,8 +6,10 @@ import type { SourceKey } from "./sources";
 type Db = SupabaseClient<Database>;
 
 export type StoredConversation = { id: string; title: string; sources: SourceKey[] };
+// The place on the screen that a question is about
+export type AskAbout = { module: SourceKey; label: string; detail?: string; ref?: string };
 export type Ask =
-  | { kind: "new"; text: string; conversation: StoredConversation | null; newSources: SourceKey[] }
+  | { kind: "new"; text: string; conversation: StoredConversation | null; newSources: SourceKey[]; about?: AskAbout }
   | { kind: "edit"; text: string; conversation: StoredConversation; messageId: string }
   | { kind: "again"; conversation: StoredConversation };
 export type StoredQuestion = { conversation: StoredConversation; question: { id: string; seq: number; text: string }; messageId: string };
@@ -54,7 +56,7 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask): Pro
     }
     // One statement: either both rows exist or none
     const { data, error } = await messages()
-      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text }, answerRow(conversation.id)])
+      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, ...(ask.about && { details: { about: ask.about } }) }, answerRow(conversation.id)])
       .select("id, seq, text");
     const question = data?.find((m) => m.id === questionId);
     if (error || !question) {

@@ -24,10 +24,17 @@ const lastMessageId = idSchema.optional();
 // The pinned ones, as the screen shows them, so a pin removed a moment ago does not count. Without it (an older client)
 // the stored ones count. The rest is picked by the question.
 const sources = z.array(z.enum(sourceKeys)).max(20).optional();
+// What the user clicked on the screen. Data for the model, never part of the question.
+const about = z.object({
+  module: z.enum(sourceKeys),
+  label: z.string().trim().min(1).max(80),
+  detail: z.string().trim().min(1).max(200).optional(),
+  ref: z.string().regex(/^#[0-9a-f]{4,12}$/).optional(),
+});
 const bodySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources }),
-  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, sources, lastMessageId }),
-  z.object({ kind: z.literal("again"), conversationId: idSchema, sources, lastMessageId }),
+  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources, about: about.optional() }),
+  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, sources, lastMessageId }).strict(),
+  z.object({ kind: z.literal("again"), conversationId: idSchema, sources, lastMessageId }).strict(),
 ]);
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -131,7 +138,7 @@ async function ask(request: Request): Promise<Response> {
   try {
     const question: Ask =
       body.kind === "new"
-        ? { kind: "new", text: body.text, conversation, newSources: asked ?? [] }
+        ? { kind: "new", text: body.text, conversation, newSources: asked ?? [], about: body.about }
         : body.kind === "edit"
           ? { kind: "edit", text: body.text, conversation: conversation!, messageId: body.messageId }
           : { kind: "again", conversation: conversation! };

@@ -177,6 +177,12 @@ describe("refusals write nothing", () => {
     expect(messages()).toHaveLength(4);
   });
 
+  it("refuses a place that is too long, badly numbered, or sent with an edit", async () => {
+    const about = { module: "calendar", label: "Blok" };
+    for (const bad of [{ ...about, label: "a".repeat(81) }, { ...about, detail: "a".repeat(201) }, { ...about, ref: "1a2b3c4d" }, { ...about, ref: "#" + "a".repeat(13) }, { ...about, module: "passwords" }]) await refused({ ...ASK, about: bad }, 400, { code: "input" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(1), text: "x", about }, 400, { code: "input" });
+  });
+
   it("no session, a form, bad input", async () => {
     await refused(ASK, 415, { code: "input" }, "text/plain");
     for (const body of [null, {}, { ...ASK, text: "  " }, { ...ASK, text: "a".repeat(2001) }, { ...ASK, sources: ["passwords"] }, { kind: "edit", conversationId: TALK, text: "x" }, { kind: "again" }, { ...ASK, conversationId: "1" }]) await refused(body, 400, { code: "input" });
@@ -264,6 +270,13 @@ describe("a question", () => {
     expect(conversation).toMatchObject({ user_id: ME, title: "Dlaczego w tym tygodniu śpię krócej niż…", sources: ["sleep", "calendar"] });
     expect(events[0]).toMatchObject({ conversationId: conversation.id, title: conversation.title });
     expect(request().conversation_id).toBe(conversation.id);
+  });
+
+  it("stores the place that the question is about with the question and not in its text", async () => {
+    const about = { module: "calendar", label: "Usuń wszystkie bloki", detail: "Wtorek 14:00", ref: "#1a2b3c4d" };
+    await answered({ kind: "new", text: "Co to jest?", about });
+    const question = messages().find((m) => m.text === "Co to jest?")!;
+    expect(question.details).toEqual({ about });
   });
 
   it("removes earlier failed and stopped answers, but not the questions", async () => {

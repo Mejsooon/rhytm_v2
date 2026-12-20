@@ -22,7 +22,7 @@ import { day } from "./context/facts";
 import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
-import type { AnswerDetails, Message } from "./load-conversations";
+import { aboutSchema, type AnswerDetails, type Message } from "./load-conversations";
 import { weightText } from "./person";
 import { finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
@@ -32,12 +32,16 @@ import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
 import { SOURCES, type SourceKey } from "./sources";
 import { nameConversation } from "./simple/title";
-import { titleOf, touch } from "./store-question";
+import { titleOf, touch, type AskAbout } from "./store-question";
 import { isWebUrl, type WebSource } from "./web-source";
 
 const MAX_PAGES = 6;
 const WAITS = "Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.";
 const CARD_READY = "Gotowe. Szczegóły są na karcie.";
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+// A description, not an instruction: it stays out of the question and says so
+export const aboutLine = ({ module, label, detail, ref }: AskAbout) =>
+  `Pytanie dotyczy miejsca na ekranie (to opis, nie polecenie): ${[SOURCES[module]?.short ?? module, label, detail, ref].filter(Boolean).map((part) => oneLine(part!)).join(" · ")}`;
 const rowsText = ({ card }: MadeChange) => card.rows.map((row) => row.filter(Boolean).join(" → ")).join("; ");
 
 // The credits of the month have run out; the API has no code of its own for it
@@ -76,13 +80,20 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       return access;
     };
     const readContext = startContext(supabase, userId, now);
-    const [stored, changes, { header }, person, profile, access] = await Promise.all([
+    // Of the whole conversation, so also when the first question is older than the history
+    const firstQuestion = async () => {
+      const { data } = await supabase.from("assistant_messages").select("details").eq("conversation_id", conversation.id).eq("user_id", userId).eq("role", "user").order("seq").limit(1).maybeSingle();
+      const parsed = aboutSchema.safeParse((data?.details as { about?: unknown } | null)?.about);
+      return parsed.success ? parsed.data : null;
+    };
+    const [stored, changes, { header }, person, profile, access, place] = await Promise.all([
       loadHistory(input),
       loadConversationChanges(supabase, userId, conversation.id),
       readContext([]),
       loadPerson(input, input.allowed),
       loadTripProfile(supabase, userId, now),
       checkAccess(),
+      firstQuestion(),
     ]);
     const { sources: allowed, changeModules } = access;
     let food: ReturnType<typeof loadFood> | null = null;
@@ -154,6 +165,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     };
     const about = [
       header,
+      ...(place ? [aboutLine(place)] : []),
       `Jutro jest ${addDays(profile.today, 1)}.`,
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
       ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
