@@ -134,7 +134,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       apply: async (change) => {
         const before = current();
         // A plan of meals replaces the one before it, and only it or one list of changes fits on a card
-        const merged = !before || (before.menu && change.menu) ? change : before.menu || change.menu || [before, change].some((x) => x.ops[0].kind === "set_food_goal") ? null : mergeChanges(before, change);
+        const merged = !before || (before.menu && change.menu) ? change : before.menu || change.menu ? null : mergeChanges(before, change);
         if (!merged) return `Tego nie da się dodać do zmiany, która już jest w tej odpowiedzi (${rowsText(before!)}). Ona zostaje. Powiedz, czego brakuje, i zaproponuj to jako następny krok.`;
         made = merged;
         // An action can come from what an earlier answer has read

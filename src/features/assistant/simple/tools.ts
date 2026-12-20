@@ -8,7 +8,6 @@ import { isoDateSchema } from "@/features/calendar/schemas";
 import { goalOn, type FoodData } from "@/features/food/model";
 import { guideOf, planAction, type PlannedAction } from "../app-actions";
 import type { Env } from "../app-actions/core";
-import { goalChange } from "../agent/calorie-need";
 import { countFoods, foodList, macroText } from "../agent/nutrition";
 import type { ChangeCard } from "../changes/decide";
 import { fromMenu, NO_PICKS, type MenuForm } from "../changes/menu";
@@ -103,7 +102,7 @@ export function simpleTools(deps: SimpleDeps) {
       },
     }),
     plan_meals: tool({
-      description: "Układa jadłospis na 1–7 dni i pokazuje go na karcie do zapisania. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Aplikacja liczy kalorie i odpisuje sumy dni.",
+      description: "Układa jadłospis na 1–7 dni i pokazuje go na karcie do zapisania. Dzień z treningiem potrzebuje więcej o spalone kalorie. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Aplikacja liczy kalorie i odpisuje sumy dni.",
       inputSchema: mealsSchema,
       execute: async (input) => {
         const food = await deps.food();
@@ -112,17 +111,6 @@ export function simpleTools(deps: SimpleDeps) {
         if ("problems" in built) return `Planu jeszcze nie ma.\n${built.problems.join("\n")}`;
         const { op, card } = fromMenu(built.form, NO_PICKS);
         return `${await deps.apply({ ops: [op], card, needsClick: true, menu: built.form })}\n${built.text}`;
-      },
-    }),
-    change_calorie_goal: tool({
-      description: "Zmienia dzienne zapotrzebowanie bez treningów, od którego aplikacja liczy cel kalorii.",
-      inputSchema: z.object({ kcal: z.number().int().min(1000).max(6000) }),
-      execute: async ({ kcal }) => {
-        const food = await deps.food();
-        if (!food || !deps.changeModules.includes("food")) return FOOD_OFF;
-        const now = goalOn(food.goals, food.today, food.weightKg);
-        if (now.baseKcal === kcal) return "Taki cel już jest.";
-        return deps.apply({ ...((x) => ({ ops: [x.op], card: x.card }))(goalChange({ currentBase: now.baseKcal, goal: now.goal }, kcal)), needsClick: true });
       },
     }),
   };

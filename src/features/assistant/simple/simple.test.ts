@@ -71,6 +71,13 @@ describe("a meal plan of the simple agent", () => {
     expect((buildMenu(own, foodData({ entries: [entry("2026-11-18", "br", "ow", 1, "plan")], trainings: {} })) as { text: string }).text).toMatch(/już w aplikacji Śniadanie, razem [1-9]\d+ kcal/);
   });
 
+  it("tells about the calories of a workout, from the plan or from the last ones", () => {
+    const text = (trainings: object) => (buildMenu(input(), foodData({ entries: [], trainings: trainings as ReturnType<typeof foodData>["trainings"] })) as { text: string }).text;
+    expect(text({})).toContain("Spoza bazy są tylko: Baton Fikcjonek.");
+    expect(text({ "2026-11-18": [{ title: "Siłownia", kcal: 300 }] })).toContain("w tym 300 kcal na trening z planu");
+    expect(text({ "2026-11-12": [{ title: "Siłownia", kcal: 300 }], "2026-11-14": [{ title: "Siłownia", kcal: 200 }] })).toMatch(/nie ma w Sporcie żadnego treningu.*średnio 250 kcal/);
+  });
+
   it("says which food or dish it does not know", () => {
     const { problems } = buildMenu(input({ products: [], days: [{ date: "2026-11-18", meals: [{ meal: "lu", dish: "Bigos", portions: 1 }] }] }), food) as { problems: string[] };
     expect(problems).toEqual([expect.stringContaining("baton fikcjonek"), expect.stringContaining("Bigos")]);
