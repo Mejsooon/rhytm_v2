@@ -39,6 +39,9 @@ export type SimpleDeps = {
 const isoDate = isoDateSchema.describe("RRRR-MM-DD");
 // The letters of the things to change, by what was read
 const LETTERS: Partial<Record<SourceKey, string>> = { calendar: "BW", sport: "WG", habits: "R", projects: "ZQ" };
+// The limit of the table of changes, with some room
+const MAX_STORED = 18_000;
+const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 const MAX_CHARS = 12_000;
 const FOOD_OFF = "Odżywianie jest wyłączone w Ustawieniach asystenta.";
 
@@ -90,7 +93,9 @@ export function simpleTools(deps: SimpleDeps) {
         }
         if (problems.length > 0) return `Nic się nie zmieniło.\n${problems.join("\n")}`;
         const joined = joinActions(planned);
-        return joined ? deps.apply(joined) : "Nic się nie zmieniło. Dwie akcje zmieniają tę samą rzecz. Połącz je w jedną.";
+        if (!joined) return "Nic się nie zmieniło. Dwie akcje zmieniają tę samą rzecz. Połącz je w jedną.";
+        if (byteLength(joined.ops) > MAX_STORED || byteLength(joined.card) > MAX_STORED) return "Nic się nie zmieniło. To za dużo naraz. Podziel to na mniejsze części.";
+        return deps.apply(joined);
       },
     }),
     find_foods: tool({

@@ -143,6 +143,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         const merged = !before || (before.menu && change.menu) ? change : before.menu || change.menu || [before, change].some((x) => x.ops[0].kind === "set_food_goal") ? null : mergeChanges(before, change);
         if (!merged) return `Tego nie da się dodać do zmiany, która już jest w tej odpowiedzi (${rowsText(before!)}). Ona zostaje. Powiedz, czego brakuje, i zaproponuj to jako następny krok.`;
         made = merged;
+        // An action can come from what an earlier answer has read
+        for (const op of change.ops) if (op.kind === "app" && !sources.includes(op.module)) sources.push(op.module);
         return merged.needsClick || isFromWeb() ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
       },
     };

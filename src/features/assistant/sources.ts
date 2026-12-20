@@ -9,11 +9,11 @@ export type ReadModule = "calendar" | "projects" | "sport" | "habits" | "money" 
 export const MODULES: Record<ReadModule, { label: string; description: string; account: AccountModule | null }> = {
   calendar: { label: "Kalendarz i Dziś", description: "Bloki, plan i wykonanie, zadania w blokach", account: null },
   projects: { label: "Projekty", description: "Zadania, kamienie, terminy i czas", account: "projekty" },
-  sport: { label: "Sport", description: "Biegi, treningi siłowe, plan tygodnia", account: null },
+  sport: { label: "Sport", description: "Biegi, treningi siłowe z seriami, szablony, plan tygodnia", account: null },
   habits: { label: "Nawyki i sen", description: "Odhaczenia, serie, godziny snu i notatki snu. To dane o zdrowiu", account: null },
-  money: { label: "Pieniądze", description: "Wydatki według kategorii i limity, bez numerów kont", account: "pieniadze" },
-  learn: { label: "Nauka", description: "Kursy, książki, terminy egzaminów", account: "nauka" },
-  travel: { label: "Podróże", description: "Wyjazdy i plan dni, bez rezerwacji i kwot", account: "podroze" },
+  money: { label: "Pieniądze", description: "Pojedyncze wpisy, konta, limity i subskrypcje, bez numerów kont", account: "pieniadze" },
+  learn: { label: "Nauka", description: "Kursy z lekcjami, książki, terminy egzaminów", account: "nauka" },
+  travel: { label: "Podróże", description: "Wyjazdy, plan dni, pakowanie, wydatki i rezerwacje, bez numerów i plików rezerwacji", account: "podroze" },
   food: { label: "Odżywianie", description: "Posiłki, kalorie, makro i cel, waga, przepisy i produkty. To też dane o zdrowiu", account: "odzywianie" },
 };
 
@@ -21,14 +21,14 @@ export type ChangeModule = "calendar" | "sport" | "habits" | "projects" | "food"
 
 // What the assistant may be allowed to change
 export const CHANGES: Record<ChangeModule, string> = {
-  calendar: "Przesuwa, dodaje, skraca i potwierdza bloki",
-  sport: "Przesuwa i planuje biegi oraz treningi",
-  habits: "Odhacza, zapisuje sen, zmienia częstotliwość, wstrzymuje nawyk",
-  projects: "Dodaje zadania, zmienia ich stan i terminy",
-  food: "Dodaje jadłospis z nowymi przepisami i zmienia cel kalorii",
-  money: "Dodaje wydatki i przychody",
-  learn: "Dodaje książki i terminy kursów, zapisuje postęp czytania",
-  travel: "Dodaje punkty planu wyjazdu",
+  calendar: "Dodaje, zmienia i usuwa bloki, zadania w nich i kategorie",
+  sport: "Planuje i wpisuje biegi, treningi i aktywności, zmienia szablony, usuwa",
+  habits: "Dodaje, zmienia i usuwa nawyki, odhacza je, zapisuje sen",
+  projects: "Dodaje, zmienia i usuwa projekty, kamienie i zadania",
+  food: "Dodaje jadłospis, wpisuje posiłki, zmienia przepisy, produkty i cel, usuwa",
+  money: "Dodaje, zmienia i usuwa wpisy, kategorie, konta, limity i subskrypcje. Niczego nie płaci",
+  learn: "Dodaje, zmienia i usuwa kursy, lekcje, książki i terminy",
+  travel: "Dodaje, zmienia i usuwa wyjazdy, plan, pakowanie, rezerwacje i wydatki",
 };
 
 // The modules of a list that can also be changed
@@ -38,7 +38,7 @@ export const changeableModules = (modules: readonly ReadModule[]) => (Object.key
 export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają do firmy Anthropic, która prowadzi model Claude, także na serwery w Stanach Zjednoczonych. Anthropic usuwa je zwykle w ciągu 30 dni, a dłużej trzyma tylko wtedy, gdy wymaga tego prawo albo sprawdzenie nadużyć. Gdy Anthropic nie działa, ten sam model może odpowiedzieć przez Vercel, na serwerach Amazon albo Google w Unii Europejskiej. Nigdy nie trafia tam całe konto ani hasła.";
 
 // What is new in the text since the version before, for people who have agreed to that one
-export const CONSENT_NEWS = "Nowe w zgodzie: dane z rozmowy trafiają bezpośrednio do Anthropic, także do Stanów Zjednoczonych, a zapytania do wyszukiwarki układa asystent, który widzi Twoje dane. Wcześniej doszły szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
+export const CONSENT_NEWS = "Nowe w zgodzie: asystent może teraz zrobić w module wszystko to, co Ty. Usunięcie zawsze czeka na Twoje kliknięcie, a każdą zmianę można cofnąć. W Pieniądzach widzi pojedyncze wpisy, a w Podróżach także wydatki i rezerwacje bez ich numerów. Wcześniej doszło też: dane z rozmowy trafiają bezpośrednio do Anthropic, także do Stanów Zjednoczonych, a zapytania do wyszukiwarki układa asystent, który widzi Twoje dane. Wcześniej doszły szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
 
 // Part of the consent too
 export const WEB_SEARCH = {
