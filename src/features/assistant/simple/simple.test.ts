@@ -1,0 +1,109 @@
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { describe, expect, it } from "vitest";
+
+import { entry, foodData } from "@/features/food/test-data";
+import { COMMANDS } from "../eval/commands";
+import { ALL, contextData, targetsOf } from "../eval/fixtures";
+import { ALL_SOURCES } from "../eval/picks";
+import { askOnAccount, judgeSimple } from "../eval/run-simple";
+import { simpleUsd } from "./agent";
+import { planChanges, type Change } from "./change";
+import { buildMenu, type MealsInput } from "./menu";
+
+const data = contextData({ plan: true });
+const list = targetsOf(data, ALL_SOURCES, ALL);
+const idOf = (name: string, date?: string) => list.targets.find((t) => t.name === name && (!date || ("slot" in t && t.slot.date === date)))!.id;
+const plan = (...changes: Change[]) => planChanges(changes, list, ALL);
+
+describe("changes of the simple agent", () => {
+  it("one small change happens at once, a deletion and more than five wait for a click", () => {
+    expect(plan({ kind: "move_block", id: idOf("Fryzjer"), start: "17:00" })).toMatchObject({ needsClick: false, ops: [{ kind: "move_block", blockId: "fryzjer", after: { date: "2026-11-20", startMin: 1020, durationMin: 45 } }] });
+    expect(plan({ kind: "delete_block", id: idOf("Fryzjer") })).toMatchObject({ needsClick: true });
+    const tasks = Array.from({ length: 6 }, (_, i): Change => ({ kind: "add_task", id: list.targets.find((t) => t.type === "project")!.id, title: `Zadanie ${i}` }));
+    expect(plan(...tasks)).toMatchObject({ needsClick: true, ops: { length: 6 } });
+  });
+
+  it("the whole series only when asked for", () => {
+    const id = idOf("Angielski");
+    expect(plan({ kind: "move_block", id, start: "21:00" })).toMatchObject({ ops: [{ scope: "this" }] });
+    expect(plan({ kind: "move_block", id, start: "21:00", wholeSeries: true })).toMatchObject({ ops: [{ scope: "following" }] });
+  });
+
+  it("a taken time, a thing that does not exist and a module switched off come back as a problem, and then nothing changes", () => {
+    const busy: Change = { kind: "move_block", id: idOf("Fryzjer"), date: "2026-11-19", start: "14:30" };
+    expect(plan(busy)).toEqual({ problems: [expect.stringContaining("Spotkanie z promotorem")] });
+    expect(plan({ ...busy, evenIfBusy: true })).toMatchObject({ needsClick: false });
+    expect(plan({ kind: "move_block", id: idOf("Fryzjer"), start: "17:00" }, { kind: "complete_task", id: "Z99" })).toHaveProperty("problems");
+    expect(planChanges([{ kind: "move_block", id: idOf("Fryzjer"), start: "17:00" }], list, ["habits"])).toEqual({ problems: [expect.stringContaining("wyłączone")] });
+  });
+});
+
+describe("a meal plan of the simple agent", () => {
+  const food = foodData({ entries: [], trainings: {} });
+  const input = (o: Partial<MealsInput> = {}): MealsInput => ({
+    products: [{ name: "Baton Fikcjonek", kcal: 480, protein: 8, fat: 24, carbs: 58 }],
+    dishes: [{ name: "Baton", items: [{ food: "baton fikcjonek", grams: 50 }] }],
+    days: [{ date: "2026-11-18", meals: [{ meal: "sn", dish: "Baton", portions: 2 }, { meal: "br", dish: "Owsianka proteinowa z bananem", portions: 1 }] }],
+    ...o,
+  });
+
+  it("is kept as given, with own recipes and products that are not in the database", () => {
+    const built = buildMenu(input(), food);
+    if ("problems" in built) throw new Error(built.problems.join());
+    const [day] = built.form.days;
+    expect(day.variants[0].meals.map((m) => [m.meal, built.form.dishes[m.dish].name, m.qty])).toEqual([["br", "Owsianka proteinowa z bananem", 1], ["sn", "Baton", 2]]);
+    expect(built.form.products).toMatchObject([{ name: "Baton Fikcjonek", per100: { kcal: 480, p: 8, f: 24, c: 58 } }]);
+    // 480 of the bar and the porridge
+    expect(day.variants[0].kcal).toBeGreaterThan(900);
+  });
+
+  it("counts a product that the database has with the values of the database, and tells about meals that are there already", () => {
+    const own = input({ products: [{ name: "banan", kcal: 900, protein: 0, fat: 100, carbs: 0 }], dishes: [{ name: "Baton", items: [{ food: "Banan", grams: 100 }] }], days: [{ date: "2026-11-18", meals: [{ meal: "sn", dish: "Baton", portions: 1 }] }] });
+    expect(buildMenu(own, food)).toMatchObject({ form: { products: [], days: [{ variants: [{ kcal: 89 }] }] } });
+    expect((buildMenu(own, foodData({ entries: [entry("2026-11-18", "br", "ow", 1, "plan")], trainings: {} })) as { text: string }).text).toMatch(/już w aplikacji Śniadanie, razem [1-9]\d+ kcal/);
+  });
+
+  it("says which food or dish it does not know", () => {
+    const { problems } = buildMenu(input({ products: [], days: [{ date: "2026-11-18", meals: [{ meal: "lu", dish: "Bigos", portions: 1 }] }] }), food) as { problems: string[] };
+    expect(problems).toEqual([expect.stringContaining("baton fikcjonek"), expect.stringContaining("Bigos")]);
+  });
+});
+
+// One list of parts for every step of the model
+const usage = { inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 100, text: 100, reasoning: 0 } };
+const modelOf = (...steps: ({ text: string } | { tool: string; input: object })[]) => {
+  let n = 0;
+  return new MockLanguageModelV4({
+    doStream: async () => {
+      const step = steps[n++];
+      const chunks = "text" in step
+        ? [{ type: "text-start" as const, id: "t" }, { type: "text-delta" as const, id: "t", delta: step.text }, { type: "text-end" as const, id: "t" }]
+        : [{ type: "tool-call" as const, toolCallId: `c${n}`, toolName: step.tool, input: JSON.stringify(step.input) }];
+      return { stream: simulateReadableStream({ chunks: [{ type: "stream-start" as const, warnings: [] }, ...chunks, { type: "finish" as const, usage, finishReason: { unified: "text" in step ? ("stop" as const) : ("tool-calls" as const), raw: undefined } }] }) };
+    },
+  });
+};
+
+describe("the loop", () => {
+  it("reads, changes and answers, and the change is the one that the command asked for", async () => {
+    const command = COMMANDS[0];
+    const model = modelOf({ tool: "read", input: { module: "calendar" } }, { tool: "change", input: { changes: [{ kind: "move_block", id: idOf("Fryzjer"), start: "17:00" }] } }, { text: "Fryzjer jest teraz o 17:00." });
+    const answer = await askOnAccount({ question: command.text, data, model });
+    expect(answer).toMatchObject({ outcome: "done", steps: 3, error: null, text: "Fryzjer jest teraz o 17:00." });
+    expect(answer.usd).toBeCloseTo((3 * (1000 * 2 + 100 * 10)) / 1e6);
+    expect(judgeSimple(command, answer)).toBe("good");
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(`[${idOf("Fryzjer")}] blok Fryzjer`);
+  });
+
+  it("does not read a module that is switched off", async () => {
+    const model = modelOf({ tool: "read", input: { module: "money" } }, { text: "Pieniądze są wyłączone." });
+    await askOnAccount({ question: "Ile wydaję?", data, allowed: ["calendar"], model });
+    const sent = JSON.stringify(model.doStreamCalls[1].prompt);
+    expect(sent).toContain("Pieniądze: wyłączone w Ustawieniach");
+    expect(sent).not.toContain("Kategoria");
+  });
+
+  it("counts the cache and the searches into the cost", () => {
+    expect(simpleUsd({ inputTokens: 10_000, outputTokens: 1000, inputTokenDetails: { noCacheTokens: 1000, cacheReadTokens: 8000, cacheWriteTokens: 1000 } }, 2)).toBeCloseTo(0.002 + 0.0008 + 0.0025 + 0.01 + 0.02);
+  });
+});

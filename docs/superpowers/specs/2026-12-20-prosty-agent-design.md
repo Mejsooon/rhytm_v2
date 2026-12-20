@@ -1,6 +1,6 @@
 # Prosty agent i MCP (projekt, 20.12)
 
-**Stan:** szkic, czeka na zgodę Mejsona. Zastępuje w całości `2026-12-19-asystent-agent-design.md` od strony działania i porzuca wspólną bazę produktów.
+**Stan:** zatwierdzony przez Mejsona 20.12 („Tak buduj”), trwa próba. Zastępuje w całości `2026-12-19-asystent-agent-design.md` od strony działania i porzuca wspólną bazę produktów.
 
 ## Po co
 
@@ -25,6 +25,8 @@ Dziś asystent ma ok. 12 tys. wierszy kodu bez testów i prób, w dużej częśc
 3. **Moduły:** Kalendarz i Dziś, Projekty, Sport, Nawyki i sen, Pieniądze, Nauka, Podróże, Odżywianie. Pieniądze, Nauka i Podróże można dziś tylko czytać, w nowej wersji także zmieniać. Strony w następnym kroku.
 4. **Internet:** wyszukiwarka wbudowana w API Anthropic, ze źródłami w odpowiedzi.
 5. **Jadłospis** nie jest osobnym trybem: agent dodaje produkty, przepisy i posiłki na koncie tej osoby. Nie pyta o alergie. Podane w rozmowie uwzględnia. Na karcie stoi: „Asystent może się mylić, sprawdź składniki”.
+
+**W próbie** narzędzia obejmują zmiany w 5 modułach, które ma już obecny asystent (Kalendarz, Sport, Nawyki, Projekty, Odżywianie). Używają jego części wykonawczej: zapisu przez akcje aplikacji, kart i „Cofnij”. Znikają reguły przed nią: wybór źródeł, rozpoznawanie poleceń, naprawianie jadłospisu. Zmiany w Pieniądzach, Nauce i Podróżach dochodzą w kroku 3, gdy próba się uda.
 
 ## Granice, których pilnuje kod
 

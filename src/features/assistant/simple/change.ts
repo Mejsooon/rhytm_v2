@@ -1,0 +1,76 @@
+// What the agent asked to change, resolved into the operations that the app already carries out, shows on a card and
+// undoes. Only facts are checked here: whether the thing exists, whether the time is ahead and free. What to do is up
+// to the agent.
+import { z } from "zod";
+
+import type { ChangeCard } from "../changes/decide";
+import { KIND_INFO, KINDS, type Operation, type ResolvedOp } from "../changes/operations";
+import { changeBlock, clashText, deleteBlock, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
+import type { TargetList } from "../changes/targets";
+import type { ChangeModule } from "../sources";
+
+// More at once, or a deletion, waits for a click
+export const MAX_AT_ONCE = 5;
+
+const changeSchema = z.object({
+  kind: z.enum(KINDS),
+  id: z.string().nullish().describe("Numer rzeczy z odczytu, np. B4. Przy dodawaniu nowej: projekt (add_task) albo szablon (plan_gym), poza tym pusty"),
+  wholeSeries: z.boolean().nullish().describe("true: ten dzień serii i wszystkie późniejsze"),
+  date: z.string().nullish().describe("Nowy dzień albo termin, RRRR-MM-DD"),
+  start: z.string().nullish().describe("Nowa godzina początku, GG:MM"),
+  minutes: z.number().nullish().describe("Nowa długość w minutach"),
+  title: z.string().nullish().describe("Nazwa nowego bloku albo zadania"),
+  km: z.number().nullish(),
+  weekdays: z.array(z.number()).nullish().describe("1 = poniedziałek, 7 = niedziela"),
+  timesPerWeek: z.number().nullish(),
+  evenIfBusy: z.boolean().nullish().describe("true tylko wtedy, gdy ta osoba wie, że ten czas jest zajęty, i tak chce"),
+});
+export const changesSchema = z.array(changeSchema).min(1).max(20);
+export type Change = z.infer<typeof changeSchema>;
+
+export type Planned = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean };
+
+function planOne({ id, wholeSeries, evenIfBusy, ...rest }: Change, list: TargetList, context: Context): PlannedChange {
+  const operation: Operation = rest;
+  const info = KIND_INFO[rest.kind];
+  if (!context.changeModules.includes(info.module)) throw new Refusal("Zmiany w tym module są wyłączone w Ustawieniach asystenta.");
+  const target = info.target === null ? null : (list.targets.find((t) => t.id === id) ?? null);
+  if (info.target !== null && target?.type !== info.target) throw new Refusal(`Nie ma takiej rzeczy o numerze ${id ?? "(brak)"} dla ${rest.kind}. Numery są w wyniku read.`);
+  const isSeries = target?.type === "block" && wholeSeries === true && target.repeats !== null;
+  const change = !isSeries ? planChange(operation, target, context) : rest.kind === "delete_block" ? deleteBlock(target, "following", context) : changeBlock(operation, target, "following", context);
+  const clash = evenIfBusy ? null : clashText(change, context.clock.today);
+  if (clash) throw new Refusal(`${clash} Powiedz o tym i zapytaj, co zrobić.`);
+  return change;
+}
+
+// All of them or none. problems: for the agent, which can correct itself or ask.
+export function planChanges(changes: Change[], list: TargetList, changeModules: readonly ChangeModule[]): Planned | { problems: string[] } {
+  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes, repeats: false, several: changes.length > 1, moved: new Set() };
+  const planned: PlannedChange[] = [];
+  const problems: string[] = [];
+  for (const change of changes) {
+    try {
+      planned.push(planOne(change, list, context));
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      problems.push(`${change.kind} ${change.id ?? change.title ?? ""}: ${error.text}`);
+    }
+  }
+  const keys = planned.flatMap((p) => p.key ?? []);
+  if (new Set(keys).size < keys.length) problems.push("Dwie zmiany tej samej rzeczy naraz. Połącz je w jedną.");
+  if (problems.length > 0) return { problems };
+  const [first] = planned;
+  const isOne = planned.length === 1;
+  return {
+    ops: planned.map((p) => p.op),
+    card: {
+      type: "change",
+      modules: [...new Set(planned.map((p) => KIND_INFO[p.op.kind].module))],
+      title: isOne ? first.title : "Zmiany w planie",
+      openTitle: isOne ? first.openTitle : "Wprowadzić zmiany?",
+      rows: planned.map((p) => p.row),
+      link: first.link,
+    },
+    needsClick: planned.length > MAX_AT_ONCE || planned.some((p) => p.op.kind === "delete_block"),
+  };
+}

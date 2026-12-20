@@ -1,0 +1,95 @@
+// A meal plan exactly as the agent made it, counted by code and turned into the card that Food can save. Nothing is
+// judged or replaced here.
+import { z } from "zod";
+
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { isoDateSchema } from "@/features/calendar/schemas";
+import { plain } from "@/features/food/library";
+import { dayTarget, entryValue, foodIndex, mealOf, plus, recipeMacro, times, ZERO, type FoodData, type Macro } from "@/features/food/model";
+import { countFoods, findFood, foodList, macroText, type Food } from "../agent/nutrition";
+import { MAX_MENU_DAYS, type MenuDish, type MenuForm, type MenuProduct } from "../changes/menu";
+
+const meal = z.enum(["br", "lu", "sn", "di"]).describe("br = śniadanie, lu = obiad, sn = przekąska, di = kolacja");
+const isoDate = isoDateSchema.describe("RRRR-MM-DD");
+const value = z.number().min(0);
+export const mealsSchema = z.object({
+  products: z.array(z.object({ name: z.string().min(1).max(80), kcal: value.max(900), protein: value.max(100), fat: value.max(100), carbs: value.max(100) })).max(20).nullish().describe("Produkty, których nie ma w bazie. Wartości na 100 g"),
+  dishes: z.array(z.object({ name: z.string().min(1).max(80), minutes: z.number().int().min(1).max(600).nullish(), items: z.array(z.object({ food: z.string().max(80), grams: z.number().min(1).max(2000) })).min(1).max(25).describe("Składniki jednej porcji, surowe i suche") })).max(30).describe("Nowe potrawy. Własne przepisy tej osoby wystarczy nazwać w days"),
+  days: z.array(z.object({ date: isoDate, meals: z.array(z.object({ meal, dish: z.string().max(80), portions: z.number().min(0.25).max(5) })).min(1).max(12) })).min(1).max(MAX_MENU_DAYS),
+});
+export type MealsInput = z.infer<typeof mealsSchema>;
+
+const keyOf = (name: string) => plain(name.trim()).replace(/\s+/g, " ");
+
+export type BuiltMenu = { form: MenuForm; text: string };
+
+// What cannot be found is said back, so the agent gives its values or another name
+export function buildMenu({ products, dishes, days }: MealsInput, food: FoodData): BuiltMenu | { problems: string[] } {
+  const foods = foodList(food).filter((f) => f.kind === "product");
+  const index = foodIndex(food);
+  const problems: string[] = [];
+  const added = new Map<string, { product: MenuProduct; food: Food }>();
+  for (const { name, kcal, protein: p, fat: f, carbs: c } of products ?? []) {
+    // The database has it already, under this very name
+    if (foods.some((x) => keyOf(x.name) === keyOf(name))) continue;
+    const product: MenuProduct = { id: `new:${crypto.randomUUID()}`, name: name.trim(), per100: { kcal, p, f, c }, contains: [] };
+    added.set(keyOf(name), { product, food: { id: product.id, kind: "product", name: product.name, isOwn: true, per100: product.per100, parts: [] } });
+  }
+  const usedAs = new Map<string, string>();
+  const made = new Map<string, { dish: MenuDish; macro: Macro }>();
+  for (const r of food.recipes) made.set(keyOf(r.name), { dish: { id: r.id, name: r.name }, macro: recipeMacro(r, index.products) });
+  for (const { name, minutes, items } of dishes) {
+    const own = food.recipes.some((r) => keyOf(r.name) === keyOf(name));
+    if (own) {
+      problems.push(`Przepis „${name}” już jest. Użyj go samą nazwą w days albo nadaj nowej potrawie inną.`);
+      continue;
+    }
+    const grams = new Map<string, number>();
+    let macro = ZERO;
+    for (const item of items) {
+      const found = added.get(keyOf(item.food))?.food ?? findFood(item.food, foods)?.food;
+      if (!found) {
+        const similar = countFoods([{ food: item.food, grams: 100 }], foods).unknown[0]?.similar ?? [];
+        problems.push(`Nie ma w bazie: „${item.food}”${similar.length > 0 ? `. Podobne: ${similar.join(", ")}` : ""}. Podaj inną nazwę albo wartości w products.`);
+        continue;
+      }
+      if (keyOf(found.name) !== keyOf(item.food)) usedAs.set(item.food, found.name);
+      grams.set(found.id, Math.min(2000, (grams.get(found.id) ?? 0) + Math.round(item.grams)));
+      macro = plus(macro, times(found.per100, item.grams / 100));
+    }
+    const firstMeal = days.flatMap((d) => d.meals).find((m) => keyOf(m.dish) === keyOf(name))?.meal ?? "lu";
+    made.set(keyOf(name), { dish: { id: crypto.randomUUID(), name: name.trim(), recipe: { meal: firstMeal, timeMin: minutes ?? 20, items: [...grams] } }, macro });
+  }
+  const list: MenuDish[] = [];
+  const lines: string[] = [];
+  const ordered = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  if (new Set(ordered.map((d) => d.date)).size < ordered.length) problems.push("Ten sam dzień jest dwa razy.");
+  const formDays = ordered.map(({ date: text, meals }) => {
+    const date = text as IsoDate;
+    if (date < food.today) problems.push(`${date} już minął.`);
+    const planned = [...meals].sort((a, b) => mealOf(a.meal).startMin - mealOf(b.meal).startMin).flatMap((m) => {
+      const known = made.get(keyOf(m.dish));
+      if (!known) {
+        problems.push(`Nie ma potrawy „${m.dish}”.`);
+        return [];
+      }
+      let at = list.indexOf(known.dish);
+      if (at < 0) at = list.push(known.dish) - 1;
+      return [{ meal: m.meal, dish: at, qty: m.portions, macro: times(known.macro, m.portions) }];
+    });
+    const total = planned.reduce((a, m) => plus(a, m.macro), ZERO);
+    const need = dayTarget(food, date).kcal;
+    const taken = food.entries.filter((e) => e.date === date);
+    const fixed = [...new Set(taken.map((e) => mealOf(e.meal).label))];
+    const planKcal = Math.round(taken.reduce((a, e) => a + (entryValue(e, index)?.kcal ?? 0), 0));
+    lines.push(`${date}: ${macroText(total)} (cel w aplikacji ${Math.round(need)} kcal)${fixed.length > 0 ? `. UWAGA: ten dzień ma już w aplikacji ${fixed.join(", ")}, razem ${planKcal} kcal. Nowe posiłki dołożą się do nich, nie zastąpią ich. Pomiń te posiłki, wybierz inne dni albo powiedz o tym tej osobie` : ""}`);
+    const trainings = food.trainings[date] ?? [];
+    return { date, training: trainings.length > 0 ? trainings.map((t) => t.title).join(", ") : null, need: Math.round(need), fixed, variants: [{ kcal: Math.round(total.kcal), meals: planned.map(({ meal: at, dish, qty }) => ({ meal: at, dish, qty })) }] };
+  });
+  if (problems.length > 0) return { problems: [...new Set(problems)] };
+  const needed = new Set(list.flatMap((d) => d.recipe?.items.map(([id]) => id) ?? []));
+  return {
+    form: { dishes: list, days: formDays, exclude: [], products: [...added.values()].map((x) => x.product).filter((p) => needed.has(p.id)) },
+    text: [...lines, ...(usedAs.size > 0 ? [`Policzone jako: ${[...usedAs].map(([asked, name]) => `„${asked}” = „${name}”`).join(", ")}.`] : [])].join("\n"),
+  };
+}

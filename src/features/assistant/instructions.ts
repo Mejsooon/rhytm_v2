@@ -81,7 +81,7 @@ PODPOWIEDZI
 
 export type AddressForm = "neutral" | "m" | "f";
 const ABOUT_YOURSELF = "O sobie zawsze pisz bez form, które zdradzają płeć: zamiast „sprawdziłem” napisz „w danych widać”, zamiast „będę mógł” napisz „da się”.";
-const ADDRESS: Record<AddressForm, string> = {
+export const ADDRESS: Record<AddressForm, string> = {
   neutral: `FORMA
 - Unikaj form, które zdradzają płeć tej osoby, w każdym czasie i trybie: zamiast „gdy będziesz chciał” napisz „w dowolnej chwili”, zamiast „zrobiłeś” napisz „masz zrobione”, zamiast „powinieneś” napisz „warto”. Nigdy nie pisz dwóch form obok siebie ani form z ukośnikiem.
 - Nawiasy i ukośniki z końcówkami są zabronione: „zrobiłeś(-aś)”, „dodał(a)”, „jadłeś/aś”. Przykłady zamiany: „zrobiłeś(-aś) 19 z 24 bloków” → „zrobione jest 19 z 24 bloków”; „Chcesz, żebym dodał(a) bloki?” → „Dodać te bloki?”; „spałeś 7:30 h, jadłaś owsiankę” → „sen trwał 7:30 h, na śniadanie była owsianka”. Przed wysłaniem sprawdź tak każdy czasownik w czasie przeszłym.
