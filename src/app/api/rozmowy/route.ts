@@ -3,22 +3,21 @@ import { z } from "zod";
 
 import { hasConsent, loadAccess } from "@/features/assistant/access";
 import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
-import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
 import { repeatsChange } from "@/features/assistant/repeats-change";
 import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant/requests";
-import { isSimpleAgentOn } from "@/features/assistant/simple/is-on";
+import type { AnswerEvent } from "@/features/assistant/answer-store";
+import { isAssistantOn } from "@/features/assistant/simple/is-on";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
 import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
-import { writeAnswer, type AnswerEvent } from "@/features/assistant/write-answer";
+import { writeSimpleAnswer } from "@/features/assistant/write-simple-answer";
 import { idSchema } from "@/features/calendar/schemas";
 import { createClient } from "@/lib/supabase/server";
 
-// Shorter than ABANDONED_AFTER_MS, longer than the timeout of a deep analysis
+// Shorter than ABANDONED_AFTER_MS, longer than the timeout of an answer
 export const maxDuration = 170;
 
 const text = z.string().trim().min(1).max(MAX_QUESTION_CHARS);
-const deep = z.boolean().default(false);
 const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
 // The last message that the window knows. Without it (an older client) nothing is compared.
 const lastMessageId = idSchema.optional();
@@ -26,9 +25,9 @@ const lastMessageId = idSchema.optional();
 // the stored ones count. The rest is picked by the question.
 const sources = z.array(z.enum(sourceKeys)).max(20).optional();
 const bodySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, deep, sources }),
-  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, deep, sources, lastMessageId }),
-  z.object({ kind: z.literal("again"), conversationId: idSchema, deep, sources, lastMessageId }),
+  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources }),
+  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, sources, lastMessageId }),
+  z.object({ kind: z.literal("again"), conversationId: idSchema, sources, lastMessageId }),
 ]);
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -77,6 +76,10 @@ async function ask(request: Request): Promise<Response> {
   const access = await loadAccess(supabase, user.id);
   if (!access.enabled) return refuse(404, "missing");
   if (!hasConsent(access)) return refuse(403, "consent");
+  if (!isAssistantOn()) {
+    console.error("Assistant: no ANTHROPIC_API_KEY");
+    return refuse(503, "off");
+  }
 
   let conversation: StoredConversation | null = null;
   if (body.conversationId) {
@@ -110,21 +113,12 @@ async function ask(request: Request): Promise<Response> {
     if (cards.error) throw new Error(`Assistant cards: ${cards.error.code}`);
     if (repeatsChange(later.data, cards.data.map((c) => ({ messageId: c.message_id, state: c.state, appliedAt: c.applied_at })))) return refuse(409, "changed");
   }
-  // One model for every question, so nothing is taken from the counter of stronger answers
-  if (isSimpleAgentOn()) body.deep = false;
-  if (body.deep && ASSISTANT_LIMITS[access.plan].deep === 0) return refuse(403, "deep");
 
-  let { deep } = body;
-  let reservation = await reserveRequest(user.id, deep ? "deep" : "question", conversation?.id ?? null);
-  // No stronger answer is left this month: the ordinary model answers and says so
-  const isOutOfStrong = deep && !reservation.ok && reservation.reason === "limit";
-  if (isOutOfStrong) {
-    deep = false;
-    reservation = await reserveRequest(user.id, "question", conversation?.id ?? null);
-  }
+  const reservation = await reserveRequest(user.id, conversation?.id ?? null);
   if (!reservation.ok) {
     if (reservation.reason === "busy") return refuse(409, "busy");
-    if (reservation.reason === "limit") return refuse(429, "limit", { used: reservation.used, max: reservation.max, ...(isOutOfStrong && { kind: "question" }) });
+    if (reservation.reason === "limit") return refuse(429, "limit", { used: reservation.used, max: reservation.max });
+    if (reservation.reason === "cost") return refuse(429, "cost", { spent: reservation.spent });
     return refuse(404, "missing");
   }
 
@@ -141,7 +135,7 @@ async function ask(request: Request): Promise<Response> {
         : body.kind === "edit"
           ? { kind: "edit", text: body.text, conversation: conversation!, messageId: body.messageId }
           : { kind: "again", conversation: conversation! };
-    stored = await storeQuestion(supabase, user.id, question, deep);
+    stored = await storeQuestion(supabase, user.id, question);
   } finally {
     // Also after an error, which goes on to POST
     if (!stored) await finishRequest(reservation.id, user.id, "refunded");
@@ -171,12 +165,12 @@ async function ask(request: Request): Promise<Response> {
   const send = (event: AnswerEvent) => controller?.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
   const { conversation: target, question, messageId } = stored;
   const requestId = reservation.id;
-  send({ t: "start", conversationId: target.id, title: target.title, userMessageId: question.id, messageId, used: reservation.used, max: reservation.max, deep });
+  send({ t: "start", conversationId: target.id, title: target.title, userMessageId: question.id, messageId, used: reservation.used, max: reservation.max });
 
   const write = async () => {
     try {
       if (!conversation) await linkRequest(requestId, user.id, target.id);
-      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId, deep, isOutOfStrong, allowed: access.sources, accountModules: access.accountModules, changeModules: access.changeModules, send });
+      await writeSimpleAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId, allowed: access.sources, send });
     } finally {
       controller?.close();
       controller = null;

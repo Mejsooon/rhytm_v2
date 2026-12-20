@@ -1,5 +1,5 @@
 // Every action of the app that the agent can use, by module
-import type { ChangeCard } from "../changes/decide";
+import type { ChangeCard } from "../changes/cards";
 import { Refusal } from "../changes/planned-change";
 import type { ChangeModule } from "../sources";
 import type { AnyAction, AppModule, AppOp, Env, Part } from "./core";

@@ -15,11 +15,12 @@ import { addTask, setTaskStatus } from "@/features/projects/task-actions";
 import { setBlockStatus } from "@/features/today/status-actions";
 import { deleteItems, markMissed, moveSession } from "@/features/sport/session-actions";
 import { applyChange, chooseChange, declineChange, listChanges, redoChange, refreshChange, undoChange } from "./change-actions";
-import { insertRow, loadConversationChanges, loadLastCardKeys, loadRow, type Db } from "./change-store";
-import { decide, type ChangeCard, type Decision } from "./decide";
+import { insertRow, loadConversationChanges, loadRow, type Db } from "./change-store";
+import { planChanges, type Change } from "../simple/change";
+import type { ChangeCard, Decision } from "./cards";
 import { runDecision } from "./execute";
-import type { Operation, ResolvedOp } from "./operations";
-import { loadTargets, type Busy, type Schedule, type Slot } from "./targets";
+import type { ResolvedOp } from "./operations";
+import { startTargets, type Busy, type Schedule, type Slot } from "./targets";
 import { decision, exception, FRI, MON, NOW, planDb, SAT, task, THU, TODAY, uid, USER, WED } from "./test-plan";
 
 let db: ReturnType<typeof planDb>;
@@ -433,13 +434,13 @@ describe("right before the change", () => {
   it("a clash that the card already showed does not stop it, a new one does", async () => {
     const busy: Busy[] = [{ ...slot(THU, 7, 40), key: `s:${uid("Bieg")}`, name: "Bieg", source: "sport" }];
     const ops = [{ ...OPS.add, after: slot(THU, 7, 60) }];
-    const proposal: Decision = { outcome: "proposal", requested: true, text: "Sprawdź.", card: cardOf(ops), ops };
+    const proposal: Decision = { outcome: "proposal", text: "Sprawdź.", card: cardOf(ops), ops };
     const stored = await runDecision(supabase(), USER, proposal, { conversationId: "c1", messageId: "m1", busy, sources: ["calendar", "sport"] });
     expect(stored).toMatchObject({ ok: true, row: { state: "open", kind: "proposal" } });
-    expect(await applyChange(stored!.row.id)).toMatchObject({ ok: true });
-    await undoChange(stored!.row.id);
+    expect(await applyChange(stored.row.id)).toMatchObject({ ok: true });
+    await undoChange(stored.row.id);
     Object.assign(db.all("sport_sessions")[0], { start_local: `${THU}T07:20:00`, end_local: `${THU}T08:00:00` });
-    expect(await redoChange(stored!.row.id)).toMatchObject({ ok: false, message: expect.stringContaining("masz już"), change: { state: "undone" } });
+    expect(await redoChange(stored.row.id)).toMatchObject({ ok: false, message: expect.stringContaining("masz już"), change: { state: "undone" } });
   });
 
   it("names of a module that may not be read are not said", async () => {
@@ -647,14 +648,17 @@ describe("the card", () => {
 describe("a choice", () => {
   const option = (op: ResolvedOp, label: string) => ({ label, note: null, text: `${label}.`, card: cardOf([op]) });
   const later = { ...OPS.moveOneOff, after: slot(SAT, 14, 45) };
-  const choice = (): Decision => ({
-    outcome: "choice",
-    requested: true,
-    text: "Kiedy?",
-    card: { type: "choice", modules: ["calendar"], title: "Kiedy „Fryzjer”?", options: [option(OPS.moveOneOff, "12:00"), option(later, "14:00"), { label: "Zostaw", note: null, text: "Zostaje.", card: null }] },
-    ops: [[OPS.moveOneOff], [later], []],
-  });
-  const ask = async () => (await runDecision(supabase(), USER, choice(), { conversationId: "c1", messageId: "m1", busy: [], sources: ["calendar"] }))!.row.id;
+  // As it was stored for answers before the simple agent
+  const ask = async () =>
+    (
+      await insertRow(supabase(), USER, {
+        kind: "choice",
+        card: { type: "choice", modules: ["calendar"], title: "Kiedy „Fryzjer”?", text: "Kiedy?", options: [option(OPS.moveOneOff, "12:00"), option(later, "14:00"), { label: "Zostaw", note: null, text: "Zostaje.", card: null }] },
+        ops: [[OPS.moveOneOff], [later], []],
+        conversation_id: "c1",
+        message_id: "m1",
+      })
+    ).id;
 
   it("a button makes a change of its own, linked to the same message, once", async () => {
     const start = db.plan();
@@ -710,15 +714,14 @@ describe("a choice", () => {
 describe("a decision", () => {
   const o = { conversationId: "c1", messageId: "m1", busy: [], sources: ["calendar"] as const };
 
-  it("done is carried out, a refusal leaves no card", async () => {
-    const done: Decision = { outcome: "done", requested: true, text: "Dodaję.", card: cardOf([OPS.add]), ops: [OPS.add] };
+  it("done is carried out, with one card", async () => {
+    const done: Decision = { outcome: "done", text: "Dodaję.", card: cardOf([OPS.add]), ops: [OPS.add] };
     expect(await runDecision(supabase(), USER, done, o)).toMatchObject({ ok: true, row: { state: "applied", kind: "request" } });
-    expect(await runDecision(supabase(), USER, { outcome: "refusal", requested: true, text: "Nie.", link: null }, o)).toBeNull();
     expect(db.all("assistant_changes")).toHaveLength(1);
   });
 
   it("done without the permission or over the limit only waits for a click", async () => {
-    const done: Decision = { outcome: "done", requested: true, text: "Dodaję.", card: cardOf([OPS.add]), ops: [OPS.add] };
+    const done: Decision = { outcome: "done", text: "Dodaję.", card: cardOf([OPS.add]), ops: [OPS.add] };
     const start = db.plan();
     const settings = db.all("assistant_settings")[0];
     Object.assign(settings, { change_modules: ["sport"] });
@@ -731,74 +734,52 @@ describe("a decision", () => {
 
   it("done on a plan that changed meanwhile waits for a click with the reason", async () => {
     db.trashBlock(uid("Fryzjer"));
-    const done: Decision = { outcome: "done", requested: true, text: "Przesuwam.", card: cardOf([OPS.moveOneOff]), ops: [OPS.moveOneOff] };
+    const done: Decision = { outcome: "done", text: "Przesuwam.", card: cardOf([OPS.moveOneOff]), ops: [OPS.moveOneOff] };
     expect(await runDecision(supabase(), USER, done, o)).toMatchObject({ ok: false, message: expect.stringContaining("Nic się nie zmieniło"), row: { state: "open" } });
-  });
-
-  it("the things of the previous card, also of every option", async () => {
-    const message = (id: string, seq: number, role = "assistant") => db.all("assistant_messages").push({ id, seq, role, status: "done", user_id: USER, conversation_id: "c1" });
-    message("m1", 2);
-    message("q2", 3, "user");
-    message("m2", 4);
-    await store([OPS.moveOneOff, OPS.moveDay]);
-    expect(await loadLastCardKeys(supabase(), USER, "c1", "m2")).toEqual([`block:${uid("Fryzjer")}`, `block:${uid("Nauka")}:${THU}`]);
-    // The answer before had no card
-    message("q3", 5, "user");
-    message("m3", 6);
-    expect(await loadLastCardKeys(supabase(), USER, "c1", "m3")).toEqual([]);
-    await insertRow(supabase(), USER, { kind: "choice", card: { ...(await row(db.all("assistant_changes")[0].id as string)).card }, ops: [[OPS.check], [OPS.run], []], conversation_id: "c1", message_id: "m2" });
-    expect(await loadLastCardKeys(supabase(), USER, "c1", "m3")).toEqual([`habit:${uid("Medytacja")}`, "new:Bieg"]);
-    expect(await loadLastCardKeys(supabase(), USER, "c2", "m3")).toEqual([]);
   });
 });
 
-describe("from the words of the model to the plan and back", () => {
+describe("from what the agent asks for to the plan and back", () => {
   const ALL = ["calendar", "sport", "habits", "projects"] as const;
-  const CASES: [string, Omit<Operation, "targets">, string | null, string | null, string][] = [
-    ["Przesuń Fryzjer na sobotę na 12", { kind: "move_block", date: SAT, start: "12:00" }, "Fryzjer", null, "done"],
-    ["Wydłuż Fryzjer do 60 minut", { kind: "resize_block", minutes: 60 }, "Fryzjer", null, "done"],
-    ["Przesuń czwartkową naukę na 21:45", { kind: "move_block", start: "21:45" }, "Nauka", THU, "done"],
-    ["Przesuń czwartkową naukę na 20", { kind: "move_block", start: "20:00" }, "Nauka", THU, "choice"],
-    ["Przesuń całą serię Nauka na 13", { kind: "move_block", start: "13:00", series: true }, "Nauka", WED, "choice"],
-    ["Usuń Nauka", { kind: "delete_block" }, "Nauka", TODAY, "choice"],
-    ["Dodaj zakupy w sobotę o 12", { kind: "add_block", title: "Zakupy", date: SAT, start: "12:00" }, null, null, "done"],
-    ["Przesuń bieg na piątek na 7:30", { kind: "move_workout", date: FRI, start: "07:30" }, "Bieg · Spokojny", THU, "any"],
-    ["Przesuń klatkę na sobotę na 17", { kind: "move_workout", date: SAT, start: "17:00" }, "Klatka", FRI, "any"],
-    ["Zaplanuj bieg 8 km w sobotę o 12", { kind: "plan_run", date: SAT, start: "12:00", km: 8 }, null, null, "any"],
-    ["Zmień bieg na 9 km", { kind: "change_distance", km: 9 }, "Bieg · Spokojny", THU, "any"],
-    ["Odhacz medytację", { kind: "check_habit" }, "Medytacja", null, "done"],
-    ["Cofnij odhaczenie czytania z wczoraj", { kind: "uncheck_habit", date: "2026-11-16" }, "Czytanie", null, "any"],
-    ["Medytacja 3 razy w tygodniu", { kind: "change_habit", timesPerWeek: 3 }, "Medytacja", null, "any"],
-    ["Wstrzymaj medytację", { kind: "pause_habit" }, "Medytacja", null, "choice"],
-    ["Dodaj zadanie Faktura do Fanaberii", { kind: "add_task", title: "Faktura" }, "Fanaberia", null, "any"],
-    ["Oznacz Umowa jako zrobione", { kind: "complete_task" }, "Umowa", null, "any"],
-    ["Zmień termin Makieta na sobotę", { kind: "change_task_due", date: SAT }, "Makieta", null, "any"],
-    ["Zmień termin Fanaberia na 24.11", { kind: "change_project_due", date: "2026-11-24" }, "Fanaberia", null, "any"],
+  const CASES: [string, Omit<Change, "id">, string | null, string | null][] = [
+    ["a block to another day", { kind: "move_block", date: SAT, start: "12:00" }, "Fryzjer", null],
+    ["a longer block", { kind: "resize_block", minutes: 60 }, "Fryzjer", null],
+    ["one day of a series", { kind: "move_block", start: "21:45" }, "Nauka", THU],
+    ["one day of a series over another thing", { kind: "move_block", start: "20:00", evenIfBusy: true }, "Nauka", THU],
+    ["a whole series", { kind: "move_block", start: "13:00", wholeSeries: true, evenIfBusy: true }, "Nauka", WED],
+    ["one day of a series deleted", { kind: "delete_block" }, "Nauka", TODAY],
+    ["a whole series deleted", { kind: "delete_block", wholeSeries: true }, "Nauka", TODAY],
+    ["a block deleted", { kind: "delete_block" }, "Fryzjer", null],
+    ["a new block", { kind: "add_block", title: "Zakupy", date: SAT, start: "12:00" }, null, null],
+    ["a run", { kind: "move_workout", date: FRI, start: "07:30" }, "Bieg · Spokojny", THU],
+    ["a workout from a template", { kind: "move_workout", date: SAT, start: "17:00" }, "Klatka", FRI],
+    ["a planned run", { kind: "plan_run", date: SAT, start: "12:00", km: 8 }, null, null],
+    ["the distance", { kind: "change_distance", km: 9 }, "Bieg · Spokojny", THU],
+    ["a habit ticked", { kind: "check_habit" }, "Medytacja", null],
+    ["a habit unticked yesterday", { kind: "uncheck_habit", date: "2026-11-16" }, "Czytanie", null],
+    ["the days of a habit", { kind: "change_habit", timesPerWeek: 3 }, "Medytacja", null],
+    ["a paused habit", { kind: "pause_habit" }, "Medytacja", null],
+    ["a new task", { kind: "add_task", title: "Faktura" }, "Fanaberia", null],
+    ["a finished task", { kind: "complete_task" }, "Umowa", null],
+    ["the date of a task", { kind: "change_task_due", date: SAT }, "Makieta", null],
+    ["the date of a project", { kind: "change_project_due", date: "2026-11-24" }, "Fanaberia", null],
   ];
 
-  it.each(CASES)("%s", async (question, operation, name, date, outcome) => {
+  it.each(CASES)("%s", async (_, change, name, date) => {
     const start = db.plan();
-    const list = await loadTargets(supabase(), USER, { sources: [...ALL], changeModules: [...ALL], now: new Date() });
+    const list = await startTargets(supabase(), USER, { changeModules: [...ALL], now: new Date() })([...ALL]);
     const target = list.targets.find((t) => t.name === name && (date === null || ("slot" in t && t.slot.date === date)));
-    const decision = decide({ ...list, question, operations: [{ ...operation, targets: target && [target.id] }], lastCard: [], sources: ALL, changeModules: ALL });
-    if (outcome !== "any") expect(decision.outcome).toBe(outcome);
-    const stored = (await runDecision(supabase(), USER, decision, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL }))!;
-    expect(stored.row.state).toBe(decision.outcome === "done" ? "applied" : "open");
-    let { id } = stored.row;
-    if (decision.outcome === "proposal") expect(await applyChange(id)).toMatchObject({ ok: true });
-    if (decision.outcome === "choice") {
-      // Every button works, the last one leaves things as they are
-      for (const [i] of decision.card.options.slice(0, -1).entries()) {
-        const asked = (await runDecision(supabase(), USER, decision, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL }))!;
-        const result = await chooseChange(asked.row.id, i);
-        expect(result).toMatchObject({ ok: true, made: { state: "applied" } });
-        expect(db.plan()).not.toEqual(start);
-        id = (result as { made: { id: string } }).made.id;
-        if (i < decision.card.options.length - 2) await undoChange(id);
-      }
-    }
-    expect(db.plan()).not.toEqual(start);
-    expect(await undoChange(id)).toMatchObject({ ok: true });
+    const planned = planChanges([{ ...change, id: target?.id }], list, ALL);
+    if ("problems" in planned) throw new Error(planned.problems.join(" "));
+    const { row: stored } = await runDecision(supabase(), USER, { outcome: planned.needsClick ? "proposal" : "done", text: "", card: planned.card, ops: planned.ops }, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL });
+    expect(stored.state).toBe(change.kind === "delete_block" ? "open" : "applied");
+    if (stored.state === "open") expect(await applyChange(stored.id)).toMatchObject({ ok: true });
+    const applied = db.plan();
+    expect(applied).not.toEqual(start);
+    expect(await undoChange(stored.id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+    expect(await redoChange(stored.id)).toMatchObject({ ok: true });
+    expect(await undoChange(stored.id)).toMatchObject({ ok: true });
     expect(db.plan()).toEqual(start);
   });
 });
@@ -1088,12 +1069,11 @@ describe("found by the review", () => {
 
   it.each([["plan_run", "run", { date: SAT, start: "12:00", km: 21.0975 }], ["change_distance", "distance", { km: 21.0975 }]] as const)("N3: %s with a half marathon is applied", async (kind, _name, operation) => {
     const ALL = ["calendar", "sport", "habits", "projects"] as const;
-    const list = await loadTargets(supabase(), USER, { sources: [...ALL], changeModules: [...ALL], now: new Date() });
+    const list = await startTargets(supabase(), USER, { changeModules: [...ALL], now: new Date() })([...ALL]);
     const target = kind === "change_distance" ? list.targets.find((t) => "slot" in t && t.type === "workout" && t.slot.date === THU) : undefined;
-    const decision = decide({ ...list, question: "Bieg 21,0975 km", operations: [{ kind, ...operation, targets: target && [target.id] }], lastCard: [], sources: ALL, changeModules: ALL });
-    expect(decision.outcome).toBe("proposal");
-    const proposed = (await runDecision(supabase(), USER, decision, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL }))!;
-    expect(await applyChange(proposed.row.id)).toMatchObject({ ok: true });
+    const planned = planChanges([{ kind, ...operation, id: target?.id, evenIfBusy: true }], list, ALL);
+    if ("problems" in planned) throw new Error(planned.problems.join(" "));
+    expect(await runDecision(supabase(), USER, { outcome: "done", text: "", card: planned.card, ops: planned.ops }, { conversationId: "c1", messageId: "m1", busy: list.busy, sources: ALL })).toMatchObject({ ok: true });
     expect(db.all("runs").some((r) => r.distance_km === 21.1)).toBe(true);
   });
 

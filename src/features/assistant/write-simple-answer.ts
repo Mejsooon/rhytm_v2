@@ -1,4 +1,4 @@
-// The answer of the simple agent. It reads and looks things up as it likes; a change is carried out only after the
+// The answer of the agent. It reads and looks things up as it likes; a change is carried out only after the
 // answer is saved, so a stopped or deleted answer changes nothing.
 import { addDays } from "@/features/calendar/view-range";
 import { loadFood } from "@/features/food/load-food";
@@ -15,7 +15,7 @@ import type { Env } from "./app-actions/core";
 import { createAnswerParser } from "./answer-parser";
 import { CARD_ERROR, correctAnswer, cutAnswer, errorInfo, loadHistory, loadPerson, saveAnswer, SETTINGS, type Input } from "./answer-store";
 import { loadConversationChanges, loadLastMenu, toView, type ChangeView } from "./changes/change-store";
-import type { Decision } from "./changes/decide";
+import type { Decision } from "./changes/cards";
 import { runDecision, storeMenu, type Outcome } from "./changes/execute";
 import { startTargets, type TargetList } from "./changes/targets";
 import { day } from "./context/facts";
@@ -23,11 +23,10 @@ import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
 import type { AnswerDetails, Message } from "./load-conversations";
-import type { ModelUsage } from "./model";
 import { weightText } from "./person";
-import { finishRequest, refundRequest } from "./requests";
-import { anthropicSearch, askSimple, MAX_OUTPUT_TOKENS, SIMPLE_MODEL } from "./simple/agent";
-import { isMockAction, mockActionModel } from "./simple/mock-model";
+import { finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
+import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
+import { isMock, mockModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
@@ -44,15 +43,14 @@ const rowsText = ({ card }: MadeChange) => card.rows.map((row) => row.filter(Boo
 const isOutOfCredit = (error: unknown) => /credit balance is too low/i.test((error as Error | null)?.message ?? "");
 
 export async function writeSimpleAnswer(input: Input): Promise<void> {
-  const { supabase, userId, conversation, question, requestId, messageId, deep, send } = input;
+  const { supabase, userId, conversation, question, requestId, messageId, send } = input;
   const startedAt = Date.now();
   const now = new Date(startedAt);
   let code: "provider" | "source" | "credit" = "source";
   let failure: string | null = null;
   let message: Message | null = null;
+  // null = nothing was paid for
   let usage: ModelUsage | null = null;
-  let usd = 0;
-  let hasOutput = false;
   let made: MadeChange | null = null;
   let cardId: string | null = null;
   let details: AnswerDetails | null = null;
@@ -75,7 +73,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       if (!hasConsent(access)) throw new Error("Assistant consent changed");
       return access;
     };
-    const readContext = startContext(supabase, userId, [], { deep: false, now });
+    const readContext = startContext(supabase, userId, now);
     const [stored, changes, { header }, person, profile, access] = await Promise.all([
       loadHistory(input),
       loadConversationChanges(supabase, userId, conversation.id),
@@ -87,7 +85,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const { sources: allowed, changeModules } = access;
     let food: ReturnType<typeof loadFood> | null = null;
     const readFood = () => (food ??= loadFood(supabase, userId, { now, weeksAhead: MAX_WEEKS_AHEAD }));
-    const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today), true);
+    const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today));
     // An earlier answer can repeat what it has read, so switching off its sources drops it too
     const sent = rows.filter((row) => historyForModel([row], allowed).length > 0).slice(-MAX_HISTORY_MESSAGES);
     const historySources = sent.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
@@ -124,7 +122,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       targets: () => {
         // A clash names things of any of them, also when only one was read
         sources.push(...changeable.filter((m) => !sources.includes(m)));
-        return (list ??= startTargets(supabase, userId, { changeModules, now, isLong: true })(changeable));
+        return (list ??= startTargets(supabase, userId, { changeModules, now })(changeable));
       },
       food: async () => {
         if (!(await checkAccess()).sources.includes("food")) return null;
@@ -163,7 +161,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
 
     code = "provider";
     // It takes out addresses and markers, which only the app may show
-    let parser = createAnswerParser([], []);
+    let parser = createAnswerParser();
     let shown = "";
     const show = (text: string) => {
       if (!text) return;
@@ -175,13 +173,12 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     let writingTool: string | null = null;
     let reason = "none";
     steps.think([FIRST_STEP, WRITE_STEP]);
-    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMockAction(question.text) && { model: mockActionModel(question.text) }) })) {
-      hasOutput = true;
+    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMock() && { model: mockModel(question.text) }) })) {
       if (part.type === "text") show(parser.push(part.text));
       else if (part.type === "step") {
         // Written before a tool, so it is not the answer
         if (shown) send({ t: "replace", text: "" });
-        parser = createAnswerParser([], []);
+        parser = createAnswerParser();
         shown = "";
         writingTool = null;
         steps.think([JOIN_STEP, WRITE_STEP]);
@@ -205,16 +202,15 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         else if (part.name === "plan_meals") steps.say(planLine(call?.days?.length ?? 0));
       } else if (part.type === "source") {
         if (pages.size < MAX_PAGES && isWebUrl(part.url)) pages.set(part.url, { url: part.url, title: part.title });
-      } else if (part.type === "usage") usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
-      else if (part.type === "finish") {
-        reason = part.reason;
-        usd = part.usd;
-      }
+      } else if (part.type === "usage") {
+        usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens, usd: part.usd };
+        await saveCost(requestId, userId, part.usd);
+      } else if (part.type === "finish") reason = part.reason;
     }
     steps.pause();
 
     const change = current();
-    const own = parser.end().text.trim();
+    const own = parser.end().trim();
     // Told before the search that it would be done, so the text can say so
     const isLate = change !== null && !change.needsClick && !hadWeb && searches > 0;
     const text = isLate ? WAITS : own || (change ? CARD_READY : "");
@@ -255,7 +251,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     try {
       if (change.menu) outcome = { ok: true, row: await storeMenu(supabase, userId, change.menu, at), message: null };
       else {
-        const decision: Decision = { outcome: change.needsClick || isFromWeb() ? "proposal" : "done", requested: true, text: "", card: change.card, ops: change.ops };
+        const decision: Decision = { outcome: change.needsClick || isFromWeb() ? "proposal" : "done", text: "", card: change.card, ops: change.ops };
         const { busy } = list ? await (list as Promise<TargetList>) : { busy: [] };
         outcome = await runDecision(supabase, userId, decision, { ...at, busy, sources });
       }
@@ -268,11 +264,11 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
   if (message) await touch(supabase, userId, conversation.id);
-  // A step that broke off says nothing about its tokens, so it counts as a full one
-  const spent = (usage as ModelUsage | null) ?? (hasOutput ? { model: SIMPLE_MODEL, inputTokens: null, outputTokens: MAX_OUTPUT_TOKENS } : null);
+  const spent = usage as ModelUsage | null;
   let refunded = false;
-  if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, deep ? "deep" : "question", spent));
+  if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
   else await finishRequest(requestId, userId, "done", spent);
-  console.info("Assistant answer", { agent: "simple", result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, usd, searches, ms: Date.now() - startedAt });
-  send(message ? { t: "done", message, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded });
+  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, searches, ms: Date.now() - startedAt });
+  const usd = spent?.usd ?? 0;
+  send(message ? { t: "done", message, usd, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
 }

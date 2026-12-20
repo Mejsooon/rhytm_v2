@@ -2,11 +2,10 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
-import { ArrowUp, AtSign, Check, Layers, Lock, X } from "lucide-react";
+import { ArrowUp, AtSign, Check, Lock, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { planLabel } from "@/features/plan/limits";
@@ -14,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { fromDay, onDay } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { MAX_QUESTION_CHARS } from "./instructions";
-import { ASSISTANT_LIMITS } from "./limits";
+import { ASSISTANT_LIMITS, COST_LIMITS, usdText } from "./limits";
 import type { Access } from "./access";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { offeredModules, SOURCES, sourceLabel, type SourceKey } from "./sources";
@@ -35,41 +34,38 @@ const Dot = ({ source }: { source: SourceKey }) => <i aria-hidden="true" classNa
 
 const percentOf = (used: number, max: number) => Math.min(100, Math.round((used / max) * 100));
 
-// The stronger answers have a counter of their own, which shows once it matters
-function Usage({ chat, plan, deep }: { chat: AssistantChat; plan: Access["plan"]; deep: boolean }) {
-  const { usage } = chat;
-  const limits = ASSISTANT_LIMITS[plan];
-  const counters = [
-    { used: usage.question, max: limits.question, short: "", long: "zwykłych pytań" },
-    ...(limits.deep > 0 && (deep || usage.deep > 0) ? [{ used: usage.deep, max: limits.deep, short: " mocniejszych", long: "mocniejszych odpowiedzi" }] : []),
-  ];
+const Bar = ({ used, max }: { used: number; max: number }) => (
+  <span aria-hidden="true" className="block h-[5px] rounded-[2px] bg-brand/15">
+    <i className="block h-full rounded-[2px] bg-brand" style={{ width: `${percentOf(used, max)}%` }} />
+  </span>
+);
+
+function Usage({ chat, plan }: { chat: AssistantChat; plan: Access["plan"] }) {
+  const { question, spent, resetsOn } = chat.usage;
+  const max = ASSISTANT_LIMITS[plan].question;
+  const maxUsd = COST_LIMITS[plan];
   return (
     <Tooltip>
       <TooltipTrigger
         type="button"
         onPointerDown={(e) => e.preventDefault()}
         onClick={(e) => e.preventDefault()}
-        className="inline-flex h-[30px] cursor-default items-center gap-3 rounded-md border-0 bg-transparent px-2 text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums outline-none hover:bg-black/[.04] focus-visible:shadow-focus"
+        className="inline-flex h-[30px] cursor-default items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums outline-none hover:bg-black/[.04] focus-visible:shadow-focus"
       >
-        {counters.map(({ used, max, short }, i) => (
-          <span key={short} className="inline-flex items-center gap-1.5">
-            <i aria-hidden="true" className="size-3.5 rounded-full" style={{ background: `conic-gradient(#3f7350 ${percentOf(used, max)}%, rgba(63,115,80,.18) 0)` }} />
-            {i > 0 && <span className="sr-only">, </span>}
-            {`${used} / ${max}${short}`}
-          </span>
-        ))}
+        <i aria-hidden="true" className="size-3.5 rounded-full" style={{ background: `conic-gradient(#3f7350 ${percentOf(question, max)}%, rgba(63,115,80,.18) 0)` }} />
+        <span>{`${question} / ${max}`}</span>
       </TooltipTrigger>
       <TooltipContent align="end" sideOffset={8} className={cn(PANEL, "flex w-[260px] flex-col gap-2 p-3 text-[12.5px] leading-[18px] text-wrap text-[#3f3f46] [&_svg]:hidden!")}>
         <b className="font-medium text-foreground">{`Model rhytm · plan ${planLabel[plan]}`}</b>
-        {counters.map(({ used, max, long }) => (
-          <span key={long} className="flex flex-col gap-1.5">
-            {`${used} z ${max} ${counters.length > 1 ? long : "pytań"}`}
-            <span aria-hidden="true" className="block h-[5px] rounded-[2px] bg-brand/15">
-              <i className="block h-full rounded-[2px] bg-brand" style={{ width: `${percentOf(used, max)}%` }} />
-            </span>
-          </span>
-        ))}
-        <span className="text-muted-foreground">{`W tym miesiącu, od nowa ${onDay(usage.resetsOn)}.`}</span>
+        <span className="flex flex-col gap-1.5">
+          {`${question} z ${max} pytań`}
+          <Bar used={question} max={max} />
+        </span>
+        <span className="flex flex-col gap-1.5">
+          {`${usdText(spent)} z ${maxUsd} USD zużycia`}
+          <Bar used={spent} max={maxUsd} />
+        </span>
+        <span className="text-muted-foreground">{`W tym miesiącu, od nowa ${onDay(resetsOn)}.`}</span>
       </TooltipContent>
     </Tooltip>
   );
@@ -80,45 +76,6 @@ const offsetAbove = (button: HTMLElement | null) => {
   const box = button?.closest("[data-chat-field]");
   return button && box ? button.getBoundingClientRect().top - box.getBoundingClientRect().top + 6 : 6;
 };
-
-// In Free the button only explains what it would do
-function DeepOffer() {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const [offset, setOffset] = useState(0);
-  // Next keeps the left screen in <Activity>; its menus must not wait there open
-  useLayoutEffect(() => () => setOpen(false), []);
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setOffset(offsetAbove(buttonRef.current));
-        setOpen(next);
-      }}
-    >
-      <PopoverTrigger ref={buttonRef} type="button" title="Mocniejszy model: plany Pro i Ultra" className={TOOL}>
-        <Layers size={15} aria-hidden="true" />
-        Mocniejszy model
-        <span className="rounded-[4px] border border-black/[.14] px-[5px] font-mono text-[10.5px] leading-4 text-muted-foreground">Pro</span>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="start" sideOffset={offset} aria-label="Mocniejszy model" className={cn(PANEL, "flex w-[348px] flex-col gap-2.5 px-4 pt-3.5 pb-3")}>
-        <b className="text-sm leading-5 font-medium">Mocniejszy model jest w planach Pro i Ultra</b>
-        <p className="m-0 text-[13px] leading-[19px] text-[#52525b]">
-          {`Sam włącza się przy jedzeniu, planach i porównywaniu wielu danych naraz. Odpowiada dokładniej, ale dłużej, i ma osobny limit: ${ASSISTANT_LIMITS.pro.deep} odpowiedzi w miesiącu w Pro i ${ASSISTANT_LIMITS.ultra.deep} w Ultra.`}
-        </p>
-        <p className="m-0 text-[13px] leading-[19px] text-[#52525b]">Przy pytaniu o jedną rzecz zwykły model wystarczy.</p>
-        <div className="mt-0.5 flex justify-end gap-1.5">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-            Nie teraz
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/ustawienia/plan">Porównaj plany</Link>
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 export function ChatComposer({
   chat,
@@ -131,12 +88,12 @@ export function ChatComposer({
   chat: AssistantChat;
   access: Access;
   clock: ChatClock;
-  // No questions left this month
-  limited: boolean;
+  // What is used up this month
+  limited: "question" | "cost" | null;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   autoFocus: boolean;
 }) {
-  const { draft, deep, running, openId, conversation, usage } = chat;
+  const { draft, running, openId, conversation, usage } = chat;
   const { plan } = access;
   const dataRef = useRef<HTMLButtonElement>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -145,7 +102,6 @@ export function ChatComposer({
   const focusField = () => fieldRef.current?.focus();
 
   const answering = running !== null && running.conversationId === openId;
-  const deepLeft = usage.deep < ASSISTANT_LIMITS[plan].deep;
   const loading = openId !== null && !conversation;
   // A first question on its way to the server: its sources cannot change any more
   const starting = openId === null && conversation !== null;
@@ -203,10 +159,10 @@ export function ChatComposer({
           {limited && (
             <div role="status" className="flex items-center gap-3 rounded-[10px] border border-border bg-[#fafaf9] py-3 pr-3 pl-4">
               <p className="m-0 flex-1 text-[13px] leading-[18px] text-[#52525b]">
-                <b className="block text-sm leading-5 font-medium text-foreground">Limit pytań na ten miesiąc wykorzystany</b>
-                {`Kolejne ${fromDay(usage.resetsOn)}. Rozmowy możesz dalej czytać.`}
+                <b className="block text-sm leading-5 font-medium text-foreground">{limited === "cost" ? "Limit zużycia na ten miesiąc wykorzystany" : "Limit pytań na ten miesiąc wykorzystany"}</b>
+                {`Kolejne${limited === "cost" ? " pytania" : ""} ${fromDay(usage.resetsOn)}. Rozmowy możesz dalej czytać.`}
               </p>
-              {plan !== "ultra" && (
+              {(limited === "cost" ? COST_LIMITS[plan] < COST_LIMITS.ultra : plan !== "ultra") && (
                 <Button asChild size="sm">
                   <Link href="/ustawienia/plan">Porównaj plany</Link>
                 </Button>
@@ -233,7 +189,7 @@ export function ChatComposer({
             {attached.length > 0 && (
               <ul aria-label="Dane zawsze uwzględniane w tej rozmowie" className="m-0 flex list-none flex-wrap gap-1.5 px-2.5 pt-2.5 pb-0">
                 {attached.map((key) => {
-                  const label = sourceLabel(key, clock.today, deep);
+                  const label = sourceLabel(key, clock.today);
                   return (
                     <li key={key} className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-[#fafaf9] pr-px pl-2 text-[12.5px] font-medium text-[#3f3f46]">
                       <Dot source={key} />
@@ -264,13 +220,11 @@ export function ChatComposer({
               placeholder={
                 limited
                   ? `Kolejne pytania ${fromDay(usage.resetsOn)}`
-                  : deep
-                    ? "Zapytaj o plan, dłuższy okres albo kilka rzeczy naraz"
-                    : openId
-                      ? "Odpowiedz albo dopytaj"
-                      : "Napisz, o czym chcesz pomyśleć"
+                  : openId
+                    ? "Odpowiedz albo dopytaj"
+                    : "Napisz, o czym chcesz pomyśleć"
               }
-              disabled={limited}
+              disabled={limited !== null}
               value={draft.text}
               onChange={(e) => {
                 const { value } = e.target;
@@ -293,7 +247,7 @@ export function ChatComposer({
             />
             <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-2">
               <DropdownMenu modal={false} open={listOpen} onOpenChange={openList}>
-                <DropdownMenuTrigger ref={dataRef} type="button" title="Zawsze uwzględnij" disabled={limited || loading || starting} className={TOOL}>
+                <DropdownMenuTrigger ref={dataRef} type="button" title="Zawsze uwzględnij" disabled={limited !== null || loading || starting} className={TOOL}>
                   <AtSign size={15} aria-hidden="true" />
                   Dane
                 </DropdownMenuTrigger>
@@ -318,7 +272,7 @@ export function ChatComposer({
                               <Dot source={key} />
                             </span>
                             <span className="flex flex-1 flex-col text-[13.5px] leading-5">
-                              {sourceLabel(key, clock.today, deep)}
+                              {sourceLabel(key, clock.today)}
                               <small className="text-xs leading-4">Włącz w Ustawieniach</small>
                             </span>
                           </Link>
@@ -335,7 +289,7 @@ export function ChatComposer({
                       >
                         <Dot source={key} />
                         <span className="flex flex-1 flex-col text-[13.5px] leading-5">
-                          {sourceLabel(key, clock.today, deep)}
+                          {sourceLabel(key, clock.today)}
                           <small className="text-xs leading-4 text-muted-foreground">{SOURCES[key].description}</small>
                         </span>
                         <Check size={15} aria-hidden="true" className={cn("text-brand", !on && "invisible")} />
@@ -348,29 +302,11 @@ export function ChatComposer({
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {access.hasOneModel ? null : ASSISTANT_LIMITS[plan].deep > 0 ? (
-                <button
-                  type="button"
-                  aria-pressed={deep}
-                  title={deepLeft ? "Sam włącza się przy jedzeniu, planach i szukaniu w sieci. Tu możesz go wymusić." : `Mocniejsze odpowiedzi na ten miesiąc są wykorzystane. Kolejne ${fromDay(usage.resetsOn)}.`}
-                  disabled={limited || running !== null || !deepLeft}
-                  onClick={() => {
-                    chat.setDeep(!deep);
-                    focusField();
-                  }}
-                  className={cn(TOOL, "aria-pressed:bg-[#e3eee6] aria-pressed:text-[#1d3527]")}
-                >
-                  <Layers size={15} aria-hidden="true" />
-                  Mocniejszy model
-                </button>
-              ) : (
-                <DeepOffer />
-              )}
               <span className="flex-1" />
               {length >= COUNTER_FROM && (
                 <span className={cn("text-[12.5px] tabular-nums", length > MAX_QUESTION_CHARS ? "font-medium text-destructive-foreground" : "text-muted-foreground")}>{`${length} / ${MAX_QUESTION_CHARS} znaków`}</span>
               )}
-              <Usage chat={chat} plan={plan} deep={deep} />
+              <Usage chat={chat} plan={plan} />
               {answering ? (
                 <button
                   type="button"

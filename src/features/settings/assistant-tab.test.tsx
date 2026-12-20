@@ -13,7 +13,7 @@ import { SettingsTabs } from "./settings-tabs";
 type Props = Parameters<typeof AssistantTab>[0];
 const PROPS: Props = {
   plan: "free",
-  usage: { question: 16, deep: 0, plan: 0, resetsOn: "2026-12-01" },
+  usage: { question: 16, plan: 0, spent: 0, resetsOn: "2026-12-01" },
   offered: ["calendar", "sport", "habits", "money"],
   allowed: ["calendar", "money"],
   changes: ["calendar"],
@@ -45,12 +45,12 @@ describe("what the assistant may read", () => {
     fireEvent.click(toggle("Nawyki i sen"));
     fireEvent.click(toggle("Kalendarz i Dziś"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], ["calendar", "money"], 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], ["calendar", "money"], 5);
     // Everything off is still a consent, only without data
     fireEvent.click(toggle("Nawyki i sen"));
     fireEvent.click(toggle("Pieniądze"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenLastCalledWith([], ["habits", "money"], 4);
+    expect(actions.saveConsent).toHaveBeenLastCalledWith([], ["habits", "money"], 5);
     expect(actions.withdrawConsent).not.toHaveBeenCalled();
   });
 
@@ -73,7 +73,7 @@ describe("what the assistant may read", () => {
     for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
     fireEvent.click(toggle("Sport"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 5);
   });
 
   it("on and straight off again without a consent stores none", async () => {
@@ -104,7 +104,7 @@ describe("what the assistant may read", () => {
     fireEvent.click(toggle("Sport"));
     await saving();
     expect(actions.withdrawConsent).toHaveBeenCalledOnce();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 5);
   });
 
   it("a failed withdrawal gives no new consent, and the next click tries it again", async () => {
@@ -131,9 +131,9 @@ describe("what the assistant may read", () => {
     fireEvent.click(toggle("Pieniądze"));
     fireEvent.click(toggle("Nawyki i sen"));
     await saving();
-    expect(actions.saveConsent.mock.calls).toEqual([[["calendar", "sport", "money"], ["calendar", "money"], 4]]);
+    expect(actions.saveConsent.mock.calls).toEqual([[["calendar", "sport", "money"], ["calendar", "money"], 5]]);
     await act(async () => reply({ ok: true }));
-    expect(actions.saveConsent).toHaveBeenLastCalledWith(["calendar", "sport", "habits"], ["calendar", "sport", "money"], 4);
+    expect(actions.saveConsent).toHaveBeenLastCalledWith(["calendar", "sport", "habits"], ["calendar", "sport", "money"], 5);
   });
 
   it("a click made before fresh data came says what the screen showed then", async () => {
@@ -142,7 +142,7 @@ describe("what the assistant may read", () => {
     // The consent was withdrawn in another window
     rerender(<AssistantTab {...PROPS} allowed={null} />);
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar"], ["calendar", "money"], 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar"], ["calendar", "money"], 5);
   });
 
   it("withdrawing asks first, and a switch pressed just before it cannot give the consent back", async () => {
@@ -180,7 +180,7 @@ describe("what the assistant may change", () => {
     fireEvent.click(toggle("Sport"));
     fireEvent.click(changeToggle("Sport"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "sport", "money"], ["calendar", "money"], 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "sport", "money"], ["calendar", "money"], 5);
     expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith(["calendar", "sport"], ["calendar"]);
     expect(actions.saveConsent.mock.invocationCallOrder[0]).toBeLessThan(actions.saveChangeModules.mock.invocationCallOrder[0]);
   });
@@ -230,7 +230,7 @@ describe("what the assistant may change", () => {
     await act(async () => reply({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." }));
     await saving();
     expect(actions.withdrawConsent).toHaveBeenCalledTimes(2);
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 5);
     expect(changeToggle("Kalendarz i Dziś")).not.toBeChecked();
   });
 
@@ -241,7 +241,7 @@ describe("what the assistant may change", () => {
     fireEvent.click(toggle("Sport"));
     fireEvent.click(changeToggle("Sport"));
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 5);
     expect(actions.saveChangeModules).toHaveBeenCalledExactlyOnceWith(["sport"], []);
   });
 });
@@ -271,7 +271,7 @@ describe("the web", () => {
     expect(web()).not.toBeChecked();
     fireEvent.click(web());
     await saving();
-    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 4);
+    expect(actions.saveConsent).toHaveBeenCalledExactlyOnceWith(["sport"], null, 5);
     expect(actions.saveWebSearch).toHaveBeenCalledExactlyOnceWith(true, false);
     expect(actions.saveConsent.mock.invocationCallOrder[0]).toBeLessThan(actions.saveWebSearch.mock.invocationCallOrder[0]);
   });
@@ -374,14 +374,14 @@ it("the form of address is saved, and a failed save goes back", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się zapisać.");
 });
 
-it("stronger answers are counted only where the plan has them", () => {
-  const { unmount } = tab();
-  expect(screen.getByText("/ 30 pytań w tym miesiącu")).toBeInTheDocument();
-  expect(screen.queryByText(/mocniejszych odpowiedzi w tym miesiącu/)).toBeNull();
+it("shows the questions and the cost of the month against the limits of the plan", () => {
+  const { unmount } = tab({ usage: { ...PROPS.usage, spent: 0.424 } });
+  expect(screen.getByText("/ 30 pytań w tym miesiącu").parentElement).toHaveTextContent("16");
+  expect(screen.getByText("/ 3 USD zużycia w tym miesiącu").parentElement).toHaveTextContent("0,42");
   unmount();
-  tab({ plan: "pro", usage: { ...PROPS.usage, deep: 12 } });
+  tab({ plan: "pro" });
   expect(screen.getByText("/ 300 pytań w tym miesiącu")).toBeInTheDocument();
-  expect(screen.getByText("/ 30 mocniejszych odpowiedzi w tym miesiącu")).toBeInTheDocument();
+  expect(screen.getByText("/ 10 USD zużycia w tym miesiącu")).toBeInTheDocument();
 });
 
 it("the tab shows only with the assistant", () => {

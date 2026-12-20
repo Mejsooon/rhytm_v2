@@ -24,10 +24,8 @@ import type { ChangeModule, SourceKey } from "../sources";
 // How far the list goes, and how far a change may go
 const LISTED_DAYS = 14;
 export const HORIZON_DAYS = 60;
-// Of a list that the model gets whole with the question. The simple agent gets only the part that it reads about.
 // others: things without a day, per kind, so that a full calendar leaves them room
-const SHORT = { lines: 60, chars: 6000, others: 8, otherChars: 2500 };
-const LONG = { lines: 400, chars: 60_000, others: 80, otherChars: 25_000 };
+const MAX = { lines: 400, chars: 60_000, others: 80, otherChars: 25_000 };
 
 export type Slot = { date: IsoDate; startMin: number; durationMin: number };
 export type Schedule = { type: ScheduleType; weekdays: number[]; timesPerWeek: number | null };
@@ -66,10 +64,7 @@ export type TargetType = Target["type"];
 // block, the key of SportItem of a workout
 export type Busy = Slot & { key: string; name: string | null; source: "calendar" | "sport" };
 
-// Today's things that were missed or ended without a decision: they cannot be changed, but the message may be about them
-export type Past = { type: "block" | "workout"; name: string; slot: Slot };
-
-export type TargetList = { targets: Target[]; past: Past[]; lines: string[]; busy: Busy[]; clock: SportClock };
+export type TargetList = { targets: Target[]; lines: string[]; busy: Busy[]; clock: SportClock };
 
 // Letters other than those of the facts
 const LETTER: Record<TargetType, string> = { block: "B", workout: "W", template: "G", habit: "R", task: "Z", project: "Q" };
@@ -156,15 +151,6 @@ const workoutTargets = (c: CalendarInput, clock: SportClock): Omit<WorkoutTarget
       running: sportStatus(i, clock) === "live",
     }));
 
-function pastToday({ blocks, workouts }: Pick<TargetInput, "blocks" | "workouts">, clock: SportClock): Past[] {
-  return [
-    ...(blocks ? occurrencesOf(blocks, clock) : []).filter((b) => b.day === clock.today && (b.status === "missed" || b.status === "pending")).map((b): Past => ({ type: "block", name: clean(b.title), slot: { date: b.day, startMin: b.startMin, durationMin: b.durationMin } })),
-    ...(workouts?.sport ?? [])
-      .filter((i) => i.date === clock.today && ["missed", "toConfirm"].includes(sportStatus(i, clock)))
-      .map((i): Past => ({ type: "workout", name: workoutName(i), slot: { date: i.date, startMin: i.startMin, durationMin: i.durationMin } })),
-  ];
-}
-
 export type TemplateInput = Pick<TemplateRow, "id" | "name" | "start_time"> & { workout_template_items: Pick<TemplateItemRow, "sets_count" | "rest_s">[] };
 
 const templateTargets = (templates: TemplateInput[]): Omit<TemplateTarget, "id">[] =>
@@ -238,14 +224,13 @@ function lineOf(t: WithoutId<Target>, today: IsoDate): string {
 }
 
 // The lines for the model, the nearest days first. What does not fit has no number, so it cannot be changed.
-export function buildTargets(d: TargetInput, clock: SportClock, isLong = false): Pick<TargetList, "targets" | "past" | "lines"> {
-  const max = isLong ? LONG : SHORT;
+export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList, "targets" | "lines"> {
   const dated: WithoutId<BlockTarget | WorkoutTarget>[] = [...(d.blocks ? blockTargets(d.blocks, clock) : []), ...(d.workouts ? workoutTargets(d.workouts, clock) : [])].sort(
     (a, b) => a.slot.date.localeCompare(b.slot.date) || a.slot.startMin - b.slot.startMin,
   );
   const { tasks, projects } = d.projects ? projectTargets(d.projects) : { tasks: [], projects: [] };
   const groups: WithoutId<Target>[][] = [templateTargets(d.templates), d.habits ? habitTargets(d.habits, clock.today) : [], tasks, projects];
-  const others = groups.flatMap((g) => g.slice(0, max.others));
+  const others = groups.flatMap((g) => g.slice(0, MAX.others));
 
   const counts = new Map<TargetType, number>();
   const numberOf = (t: WithoutId<Target>) => {
@@ -255,12 +240,12 @@ export function buildTargets(d: TargetInput, clock: SportClock, isLong = false):
   };
   const listed = (list: WithoutId<Target>[]) => list.map(numberOf).map((target) => ({ target, line: `[${target.id}] ${lineOf(target, clock.today)}` }));
   let otherChars = 0;
-  const kept = listed(others).filter((x) => (otherChars += x.line.length) <= max.otherChars);
+  const kept = listed(others).filter((x) => (otherChars += x.line.length) <= MAX.otherChars);
   // Room for the line about what is missing
   let chars = kept.reduce((a, x) => a + x.line.length, 0) + 60;
   const ahead: typeof kept = [];
   for (const x of listed(dated)) {
-    if (kept.length + ahead.length >= max.lines - 1 || chars + x.line.length > max.chars) break;
+    if (kept.length + ahead.length >= MAX.lines - 1 || chars + x.line.length > MAX.chars) break;
     chars += x.line.length;
     ahead.push(x);
   }
@@ -268,7 +253,6 @@ export function buildTargets(d: TargetInput, clock: SportClock, isLong = false):
   const all = [...ahead, ...kept];
   return {
     targets: all.map((x) => x.target),
-    past: pastToday(d, clock),
     lines: [...all.map((x) => x.line), ...(missing > 0 ? [`Ta lista służy tylko do zmian i nie jest pełna (brakuje: ${missing}). Na pytania odpowiadaj z faktów.`] : [])],
   };
 }
@@ -276,7 +260,7 @@ export function buildTargets(d: TargetInput, clock: SportClock, isLong = false):
 // The things the assistant may change now, from attached sources only, and the time already taken. A failed read throws
 // SourceError. The clock is the one the decision has to use too. Everything is read once, so a later call with more
 // sources gives the same things the same numbers.
-export function startTargets(supabase: SupabaseClient<Database>, userId: string, { changeModules, now, isLong = false }: { changeModules: ChangeModule[]; now: Date; isLong?: boolean }) {
+export function startTargets(supabase: SupabaseClient<Database>, userId: string, { changeModules, now }: { changeModules: ChangeModule[]; now: Date }) {
   const once = <T>(source: ChangeModule, load: () => Promise<T>) => {
     let started: Promise<T> | null = null;
     return () =>
@@ -313,12 +297,9 @@ export function startTargets(supabase: SupabaseClient<Database>, userId: string,
       can("projects") ? readProjects() : null,
     ]);
     return {
-      ...buildTargets({ blocks: can("calendar") ? calendar : null, workouts: can("sport") ? calendar : null, templates: templates ?? [], habits, projects }, clock, isLong),
+      ...buildTargets({ blocks: can("calendar") ? calendar : null, workouts: can("sport") ? calendar : null, templates: templates ?? [], habits, projects }, clock),
       busy: calendar ? busyTime(calendar, clock, sources) : [],
       clock,
     };
   };
 }
-
-export const loadTargets = (supabase: SupabaseClient<Database>, userId: string, { sources, ...options }: { sources: SourceKey[]; changeModules: ChangeModule[]; now: Date }): Promise<TargetList> =>
-  startTargets(supabase, userId, options)(sources);

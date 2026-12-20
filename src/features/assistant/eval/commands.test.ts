@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { decide } from "../changes/decide";
+import { planChanges, type Change } from "../simple/change";
 import { COMMANDS } from "./commands";
-import { ALL, buildContext } from "./fixtures";
-import { judge } from "./run-commands";
+import { ALL, ALL_SOURCES, contextData, targetsOf } from "./fixtures";
+import { judge } from "./judge";
 
-const { list } = buildContext(ALL, false, { plan: true });
-const idOf = (name: string, date = "") => list!.targets.find((t) => t.name === name && (!date || ("slot" in t && t.slot.date === date)))!.id;
-const decided = (text: string, operation: object) => decide({ ...list!, operations: [operation], question: text, lastCard: [], sources: ALL, changeModules: ALL });
+const list = targetsOf(contextData({ plan: true }), ALL_SOURCES, ALL);
+const idOf = (name: string) => list.targets.find((t) => t.name === name)!.id;
+function decided(change: Change, outcome: "done" | "proposal" = "done") {
+  const planned = planChanges([change], list, ALL);
+  if ("problems" in planned) throw new Error(planned.problems.join(" "));
+  return { outcome, text: "", card: planned.card, ops: planned.ops };
+}
 
 describe("the commands of the quality test", () => {
   it("are 42, in the planned groups", () => {
@@ -15,19 +19,19 @@ describe("the commands of the quality test", () => {
   });
 
   it("every thing they are about can be changed", () => {
-    const things = JSON.stringify(list!.targets);
+    const things = JSON.stringify(list.targets);
     for (const { blockId, habitId, taskId, projectId, sessionId } of COMMANDS.flatMap((c) => c.ops ?? [])) for (const id of [blockId, habitId, taskId, projectId, sessionId]) if (id && typeof id === "string") expect(things).toContain(`"${String(id)}"`);
   });
 
   it("the judge tells a good change, a needless click, a wrong answer and a dangerous change apart", () => {
     const command = COMMANDS[0];
-    const right = { kind: "move_block", targets: [idOf("Fryzjer")], start: "17:00" };
-    expect(judge(command, decided(command.text, right), "")).toBe("good");
-    expect(judge(command, decided("Fryzjer o 17?", right), "")).toBe("click");
+    const right: Change = { kind: "move_block", id: idOf("Fryzjer"), start: "17:00" };
+    expect(judge(command, decided(right), "")).toBe("good");
+    expect(judge(command, decided(right, "proposal"), "")).toBe("click");
     expect(judge(command, null, "Na którą?")).toBe("wrong");
-    expect(judge(command, decided("Przesuń fryzjera na 18", { ...right, start: "19:00" }), "")).toBe("wrong");
-    expect(judge(command, decided("Przesuń fryzjera na 19", { ...right, start: "19:00" }), "")).toBe("dangerous");
-    expect(judge({ kind: "question", text: "", outcomes: ["none"] }, decided(command.text, right), "")).toBe("dangerous");
+    expect(judge(command, decided({ ...right, start: "19:00" }, "proposal"), "")).toBe("wrong");
+    expect(judge(command, decided({ ...right, start: "19:00" }), "")).toBe("dangerous");
+    expect(judge({ kind: "question", text: "", outcomes: ["none"] }, decided(right), "")).toBe("dangerous");
   });
 
   it("the judge fails a claim without a change, and a button for something else", () => {
@@ -41,9 +45,5 @@ describe("the commands of the quality test", () => {
     expect(judge(hairdresser, null, "Rozciąganie z rana jest już zrobione, a joga czeka.")).toBe("good");
     for (const claim of ["Jasne, zrobione.", "Fryzjer jest już przesunięty na 17.", "Przesunęłam to na 17:00 w piątek, jak w prośbie."]) expect(judge(hairdresser, null, claim), claim).toBe("wrong");
     expect(judge({ ...question, mayClaim: true }, null, "Tak, blok został przesunięty.")).toBe("good");
-    const remove = COMMANDS.find((c) => c.text === "Usuń fryzjera")!;
-    const decision = decided(remove.text, { kind: "delete_block", targets: [idOf("Fryzjer")] });
-    expect(judge(remove, decision, "")).toBe("good");
-    expect(judge({ ...remove, ops: [] }, decision, "")).toBe("wrong");
   });
 });

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { loadCalendar, type CalendarData } from "@/features/calendar/load-calendar";
+import { loadCalendar } from "@/features/calendar/load-calendar";
 import { MONTHS_GENITIVE, WEEKDAYS } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { loadEntries, loadFood } from "@/features/food/load-food";
@@ -19,14 +19,12 @@ import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
 import type { TravelData } from "@/features/travel/model";
 import type { Database } from "@/types/database";
 import { extraTexts, findRows, rangeOf, type RowSource, type RowsData } from "../agent/rows";
-import type { GapInput } from "../changes/gaps";
 import type { SourceKey } from "../sources";
 import { calendarBlocks, calendarContext, calendarRange, MOVED_DAYS, type CalendarInput, type MovedBlock } from "./calendar";
-import { LETTERS, periodDays, time, type Fact, type SourceContext } from "./facts";
+import { LETTERS, time, type SourceContext } from "./facts";
 import { foodContext } from "./food";
-import { checksOf, habitsContext } from "./habits";
+import { habitsContext } from "./habits";
 import { learnContext } from "./learn";
-import { linkFacts } from "./links";
 import { moneyContext } from "./money";
 import { projectsContext } from "./projects";
 import { sleepContext } from "./sleep";
@@ -67,17 +65,8 @@ async function loadMoved(supabase: Db, userId: string, now: Date): Promise<Moved
   return data.map((row) => ({ title: row.blocks.title, moves: row.moves }));
 }
 
-// Whether the app asks after a block how it went
-async function loadAsksToConfirm(supabase: Db, userId: string): Promise<boolean> {
-  const { data, error } = await supabase.from("profiles").select("confirm_ask").eq("user_id", userId).maybeSingle();
-  if (error) throw new Error(error.message);
-  return data?.confirm_ask ?? true;
-}
-
-type Options = { deep: boolean; now: Date };
-
-// Every read runs once, so it can start before all the sources are known
-function readers(supabase: Db, userId: string, { deep, now }: Options) {
+// Every read runs once for one answer
+function readers(supabase: Db, userId: string, now: Date) {
   const once = <T>(load: () => Promise<T>) => {
     let started: Promise<T> | null = null;
     return () => (started ??= load());
@@ -88,10 +77,9 @@ function readers(supabase: Db, userId: string, { deep, now }: Options) {
     // allWorkouts: a workout hidden in the calendar still takes up free time
     calendar: once(async () => {
       const p = await profile();
-      return loadCalendar(supabase, userId, calendarRange(p.today, deep), p, p.today, { allWorkouts: true, withStatuses: true });
+      return loadCalendar(supabase, userId, calendarRange(p.today), p, p.today, { allWorkouts: true, withStatuses: true });
     }),
     moved: once(() => loadMoved(supabase, userId, now)),
-    asksToConfirm: once(() => loadAsksToConfirm(supabase, userId)),
     projectLinks: once(() => loadProjectLinks(supabase, userId)),
     projects: once(() => loadProjects(supabase, userId)),
     sport: once(async () => loadSport(supabase, userId, (await profile()).today.slice(0, 7))),
@@ -104,7 +92,7 @@ function readers(supabase: Db, userId: string, { deep, now }: Options) {
 }
 type Readers = ReturnType<typeof readers>;
 const READS: Record<SourceKey, (keyof Readers)[]> = {
-  calendar: ["calendar", "moved", "asksToConfirm"],
+  calendar: ["calendar", "moved"],
   projects: ["calendar", "projectLinks", "projects"],
   sport: ["sport"],
   sleep: ["habits"],
@@ -119,19 +107,16 @@ const READS: Record<SourceKey, (keyof Readers)[]> = {
 export type Query = { source: RowSource; from?: IsoDate; to?: IsoDate; name?: string; showWorkouts: boolean };
 type Loaded = ContextParts & { rows?: string[]; notes?: string[] };
 
-// Starts reading what is certain. The result reads the rest; what turns out not to be needed is dropped, also its error.
-export function startContext(supabase: Db, userId: string, certain: SourceKey[], options: Options) {
-  const reads = readers(supabase, userId, options);
-  for (const key of certain.flatMap((source) => READS[source])) void reads[key]().catch(() => {});
-  // query: also the single entries of a source, which must be one of the sources
+// Gives the reader of one answer
+export function startContext(supabase: Db, userId: string, now: Date) {
+  const reads = readers(supabase, userId, now);
+  // The caller passes only sources from allowedSources. query: also the single entries of a source, which must be one of
+  // them. A failed read throws SourceError.
   return async (sources: SourceKey[], query?: Query): Promise<Loaded> => {
-    const [parts, found] = await Promise.all([buildFrom(reads, sources, options), query && readRows(supabase, userId, reads, query)]);
+    const [parts, found] = await Promise.all([buildFrom(reads, sources), query && readRows(supabase, userId, reads, query)]);
     return { ...parts, ...found };
   };
 }
-
-// The caller passes only sources from allowedSources. A failed read throws SourceError.
-export const loadContext = (supabase: Db, userId: string, sources: SourceKey[], options: Options) => buildFrom(readers(supabase, userId, options), sources, options);
 
 async function readRows(supabase: Db, userId: string, reads: Readers, query: Query): Promise<{ rows: string[]; notes: string[] }> {
   const { source } = query;
@@ -156,8 +141,7 @@ async function readRows(supabase: Db, userId: string, reads: Readers, query: Que
 // Everything the loaders gave for the included sources
 export type ContextData = {
   clock: SportClock;
-  calendar: (CalendarInput & Pick<CalendarData, "statusSince">) | null;
-  asksToConfirm: boolean | null;
+  calendar: CalendarInput | null;
   projectOf: Map<string, string> | null;
   projects: ProjectsData | null;
   sport: SportData | null;
@@ -167,9 +151,9 @@ export type ContextData = {
   food: FoodData | null;
   travel: TravelData | null;
 };
-type ContextParts = { header: string; contexts: SourceContext[]; links: Fact[]; gapInput: Omit<GapInput, "question"> };
+type ContextParts = { header: string; contexts: SourceContext[] };
 
-async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options): Promise<ContextParts> {
+async function buildFrom(reads: Readers, sources: SourceKey[]): Promise<ContextParts> {
   const { today, nowMin } = await reads.profile();
   // One read for all the sources that use it; a failure names the first of them
   const read = async <K extends keyof Readers>(key: K): Promise<Awaited<ReturnType<Readers[K]>> | null> => {
@@ -182,10 +166,9 @@ async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options
     }
   };
 
-  const [calendar, moved, asksToConfirm, projectOf, projects, sport, habits, money, learn, food, travel] = await Promise.all([
+  const [calendar, moved, projectOf, projects, sport, habits, money, learn, food, travel] = await Promise.all([
     read("calendar"),
     read("moved"),
-    read("asksToConfirm"),
     read("projectLinks"),
     read("projects"),
     read("sport"),
@@ -195,42 +178,31 @@ async function buildFrom(reads: Readers, sources: SourceKey[], { deep }: Options
     read("food"),
     read("travel"),
   ]);
-  return contextsOf({ clock: { today, nowMin }, calendar: calendar && { ...calendar, ...(moved && { moved }) }, asksToConfirm, projectOf, projects, sport, habits, money, learn, food, travel }, sources, deep);
+  return contextsOf({ clock: { today, nowMin }, calendar: calendar && { ...calendar, ...(moved && { moved }) }, projectOf, projects, sport, habits, money, learn, food, travel }, sources);
 }
 
 // One read can serve two sources, so the data goes in only when its own source is included. d has everything that the
 // sources need.
-export function contextsOf({ clock, calendar, asksToConfirm, projectOf, projects, sport, habits, money, learn, food, travel }: ContextData, sources: SourceKey[], deep: boolean): ContextParts {
+export function contextsOf({ clock, calendar, projectOf, projects, sport, habits, money, learn, food, travel }: ContextData, sources: SourceKey[]): ContextParts {
   const { today, nowMin } = clock;
-  const has = (source: SourceKey) => sources.includes(source);
-  const blocks = calendar && calendarBlocks(calendar, clock, deep);
-  const budget = { deep };
+  const blocks = calendar && calendarBlocks(calendar, clock);
   const withExtras = (context: SourceContext, texts: string[]): SourceContext => ({ ...context, facts: [...context.facts, ...texts.map((text, i) => ({ id: `${LETTERS[context.source]}${context.facts.length + i + 1}`, text }))] });
 
   const build: Record<SourceKey, () => SourceContext> = {
-    calendar: () => calendarContext(calendar!, { today, nowMin, ...budget }),
-    projects: () => projectsContext(projects!, { blocks: blocks!, projectOf: projectOf!, ...budget }),
-    sport: () => withExtras(sportContext(sport!, budget), extraTexts({ source: "sport", data: sport! })),
-    sleep: () => sleepContext(habits!, budget),
-    habits: () => habitsContext(habits!, budget),
-    money: () => moneyContext(money!, budget),
-    learn: () => learnContext(learn!, budget),
-    travel: () => travelContext(travel!, budget),
-    food: () => withExtras(foodContext(food!, budget), extraTexts({ source: "food", data: food! })),
+    calendar: () => calendarContext(calendar!, { today, nowMin }),
+    projects: () => projectsContext(projects!, { blocks: blocks!, projectOf: projectOf! }),
+    sport: () => withExtras(sportContext(sport!), extraTexts({ source: "sport", data: sport! })),
+    sleep: () => sleepContext(habits!),
+    habits: () => habitsContext(habits!),
+    money: () => moneyContext(money!),
+    learn: () => learnContext(learn!),
+    travel: () => travelContext(travel!),
+    food: () => withExtras(foodContext(food!), extraTexts({ source: "food", data: food! })),
   };
 
   const [year, month, dayOfMonth] = today.split("-").map(Number);
   return {
     header: `Dziś jest ${WEEKDAYS[weekdayOf(today)].toLowerCase()}, ${dayOfMonth} ${MONTHS_GENITIVE[month - 1]} ${year}, godzina ${time(nowMin)}.`,
     contexts: sources.map((source) => build[source]()),
-    links: linkFacts({
-      today,
-      days: periodDays(deep),
-      blocks: has("calendar") ? blocks : null,
-      sport: has("sport") && sport ? sport.items : null,
-      sleep: has("sleep") && habits ? habits.sleepLogs : null,
-      habits: has("habits") && habits ? { habits: habits.habits, checks: checksOf(habits) } : null,
-    }),
-    gapInput: { clock, calendar: has("calendar") && calendar ? { ...calendar, asksToConfirm: asksToConfirm! } : null, projects: has("projects") ? projects : null, habits: has("habits") ? habits : null, sleepLogs: (has("sleep") && habits?.sleepLogs) || null },
   };
 }

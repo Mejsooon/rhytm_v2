@@ -2,9 +2,9 @@ import { formatDatePl } from "@/components/controls/calendar-math";
 import { bookPct, deadlines, type Course, type LearnData } from "@/features/learn/model";
 import { daysBetween, relDays } from "@/features/projects/model";
 import { plPlural } from "@/features/sport/model";
-import { clean, hours, percent, sourceContext, time, type Budget, type SourceContext } from "./facts";
+import { clean, hours, percent, sourceContext, time, type SourceContext } from "./facts";
 
-export function learnContext(d: LearnData, { deep }: Budget): SourceContext {
+export function learnContext(d: LearnData): SourceContext {
   const { today } = d;
   const active = d.courses.filter((c) => c.status === "active");
   const books = d.books.filter((b) => b.status === "now");
@@ -24,7 +24,7 @@ export function learnContext(d: LearnData, { deep }: Budget): SourceContext {
     return `Kurs „${clean(c.title)}”: ${progress}, ${c.due ? `termin ${formatDatePl(c.due)} (${relDays(daysBetween(today, c.due))})` : "bez terminu"}.`;
   };
 
-  return sourceContext("learn", { today, deep }, `${plPlural(active.length, "kurs", "kursy", "kursów")}, ${plPlural(books.length, "książka", "książki", "książek")}`, [
+  return sourceContext("learn", `${plPlural(active.length, "kurs", "kursy", "kursów")}, ${plPlural(books.length, "książka", "książki", "książek")}`, [
     `Kursy w trakcie: ${active.length}. Książki w czytaniu: ${books.length}.`,
     `Nauka w ostatnich 7 dniach: ${hours(studied)} (kursy ${hours(sum("courses"))}, czytanie ${hours(sum("reading"))}). Cel ${d.goalHours} h tygodniowo, ${studied >= goal ? "osiągnięty" : `brakuje ${hours(goal - studied)}`}.`,
     terms.length > 0 ? `Najbliższy termin lub egzamin: ${terms[0]}` : "Brak nadchodzących terminów i egzaminów.",

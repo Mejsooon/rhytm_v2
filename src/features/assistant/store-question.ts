@@ -30,11 +30,11 @@ const logged = (step: string, error: { code: string } | null) => {
 // Call it only with a reservation. null = the message was deleted after the check. After a thrown error the new rows
 // are gone again, so the same request can be sent once more. Ids come from here, so a row can be removed even when the
 // reply to its insert was lost.
-export async function storeQuestion(supabase: Db, userId: string, ask: Ask, deep: boolean): Promise<StoredQuestion | null> {
+export async function storeQuestion(supabase: Db, userId: string, ask: Ask): Promise<StoredQuestion | null> {
   const messageId = crypto.randomUUID();
   const now = new Date().toISOString();
   const messages = () => supabase.from("assistant_messages");
-  const answerRow = (conversationId: string) => ({ id: messageId, conversation_id: conversationId, user_id: userId, role: "assistant", status: "pending", text: "", deep });
+  const answerRow = (conversationId: string) => ({ id: messageId, conversation_id: conversationId, user_id: userId, role: "assistant", status: "pending", text: "" });
 
   if (ask.kind === "new") {
     const conversation = ask.conversation ?? { id: crypto.randomUUID(), title: titleOf(ask.text), sources: ask.newSources };

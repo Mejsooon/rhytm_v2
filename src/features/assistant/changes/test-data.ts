@@ -7,7 +7,6 @@ import type { BlockStatusRow } from "@/features/today/status-model";
 import type { CalendarInput } from "../context/calendar";
 import { calendarInput, habit, habitsData } from "../context/test-data";
 import type { ChangeModule, SourceKey } from "../sources";
-import type { DecisionInput } from "./decide";
 import { buildTargets, busyTime, type Target, type TemplateInput } from "./targets";
 
 export const CLOCK: SportClock = { today: "2026-11-17", nowMin: 960 };
@@ -70,13 +69,3 @@ export function idOf(targets: Target[], name: string, date?: string): string {
   if (!found) throw new Error(`No target: ${name} ${date ?? ""}`);
   return found.id;
 }
-
-export const decisionInput = (question: string, operations: unknown, o: Partial<DecisionInput> = {}): DecisionInput => ({
-  ...plan(),
-  question,
-  operations,
-  lastCard: [],
-  sources: ALL,
-  changeModules: ALL,
-  ...o,
-});

@@ -14,10 +14,9 @@ import { loadCalendar } from "@/features/calendar/load-calendar";
 import { loadProjects } from "@/features/projects/load-projects";
 import { setBlockStatus } from "@/features/today/status-actions";
 import { applyChange, applyFill, chooseChange, declineChange, listChanges, redoChange, refreshChange, undoChange } from "./change-actions";
-import { loadConversationChanges, loadLastCardKeys, loadRow, type Db } from "./change-store";
-import { storeFill } from "./execute";
+import { loadConversationChanges, loadRow, type Db } from "./change-store";
 import { dateText, type FilledRow, type GapKind } from "./fill";
-import { buildGaps } from "./gaps";
+import { buildGaps, storeFill } from "./test-fill";
 import { NOW, planDb, SAT, TODAY, uid, USER } from "./test-plan";
 
 let db: ReturnType<typeof planDb>;
@@ -36,8 +35,8 @@ afterEach(() => void vi.useRealTimers());
 
 const clock = { today: TODAY, nowMin: 960 };
 async function gapOf(kind: GapKind) {
-  const [calendar, projects, habits] = [{ ...(await loadCalendar(supabase(), USER, { from: "2026-11-04", to: "2026-11-24" }, undefined, TODAY, { withStatuses: true })), asksToConfirm: true }, await loadProjects(supabase(), USER), await loadHabitsPage(supabase(), USER)];
-  return buildGaps({ clock, question: "", calendar, projects, habits, sleepLogs: habits.sleepLogs }).find((g) => g.kind === kind)!;
+  const [calendar, projects, habits] = [await loadCalendar(supabase(), USER, { from: "2026-11-04", to: "2026-11-24" }, undefined, TODAY, { withStatuses: true }), await loadProjects(supabase(), USER), await loadHabitsPage(supabase(), USER)];
+  return buildGaps({ clock, calendar, projects, habits, sleepLogs: habits.sleepLogs }).find((g) => g.kind === kind)!;
 }
 let cards = 0;
 async function store(kind: GapKind) {
@@ -288,11 +287,8 @@ it("putting it off saves nothing, and the fields can still be filled in later", 
   expect(await applyFill(id, [{ row: at("Umowa"), value: SAT }])).toMatchObject({ ok: true });
 });
 
-it("an unfilled card is not what a short follow-up is about", async () => {
-  db.all("assistant_messages").push({ id: "m1", conversation_id: "c1", user_id: USER, role: "assistant", status: "done", seq: 1 });
+it("a saved card keeps only what it has changed", async () => {
   const { id, at } = await store("due");
-  expect(await loadLastCardKeys(supabase(), USER, "c1", "m2")).toEqual([]);
   await applyFill(id, [{ row: at("Umowa"), value: SAT }]);
-  expect(await loadLastCardKeys(supabase(), USER, "c1", "m2")).toEqual([`task:${uid("Umowa")}`]);
   expect((await loadRow(supabase(), USER, id))!.ops).toHaveLength(1);
 });

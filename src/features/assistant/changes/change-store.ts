@@ -5,10 +5,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/types/database";
 import { addDays } from "@/features/calendar/view-range";
 import { readAllPages } from "@/features/learn/load-learn";
-import type { Card, ChangeCard, ChoiceCard } from "./decide";
+import type { Card, ChangeCard, ChoiceCard } from "./cards";
 import type { FillForm } from "./fill";
 import { menuCard, type MenuCard, type MenuForm, type MenuPicks } from "./menu";
-import { thingKey, type ResolvedOp } from "./operations";
+import type { ResolvedOp } from "./operations";
 
 export type Db = SupabaseClient<Database>;
 export type ChangeState = "open" | "applying" | "applied" | "declined" | "undoing" | "undone" | "failed";
@@ -182,27 +182,4 @@ export async function loadLastMenu(supabase: Db, userId: string, conversationId:
   const { data, error } = await supabase.from("assistant_changes").select("card").eq("user_id", userId).eq("conversation_id", conversationId).order("created_at", { ascending: false });
   if (error) throw fail("menu", error.code);
   return (data as unknown as Pick<ChangeRow, "card">[]).find((row) => row.card.menu)?.card.menu?.form ?? null;
-}
-
-// What the newest card of the previous assistant message was about (thingKey), for a short follow-up like "a jednak na
-// 17". exceptMessageId: the answer that is being written now. An error gives an empty list: then only more needs a click.
-export async function loadLastCardKeys(supabase: Db, userId: string, conversationId: string, exceptMessageId: string): Promise<string[]> {
-  const messages = await supabase
-    .from("assistant_messages")
-    .select("id")
-    .eq("conversation_id", conversationId)
-    .eq("user_id", userId)
-    .eq("role", "assistant")
-    // Failed and stopped answers can stay because of what they asked on the web
-    .eq("status", "done")
-    .neq("id", exceptMessageId)
-    .order("seq", { ascending: false })
-    .limit(1);
-  const previous = messages.data?.[0];
-  if (!previous) return [];
-  const { data } = await supabase.from("assistant_changes").select("ops, card, state, applied_at").eq("message_id", previous.id).eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
-  // An unfilled card is about no one thing yet
-  if (data?.[0] && fillOf(data[0] as unknown as ChangeRow)) return [];
-  if ((data?.[0]?.card as unknown as StoredCard | undefined)?.modules[0] === "food") return [];
-  return [...new Set(((data?.[0]?.ops ?? []) as unknown as (StoredOp | StoredOp[])[]).flat().map(thingKey))];
 }

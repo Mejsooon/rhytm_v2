@@ -28,7 +28,7 @@ export const tables = (db: Account, ...names: string[]) =>
 
 export async function carryOut(db: Account, name: string, input: object): Promise<{ undo: (o?: { force?: boolean }) => Promise<ChangeResult>; redo: () => Promise<ChangeResult>; planned: PlannedAction }> {
   const planned = await plan(db, name, input);
-  const outcome = await runDecision(db.client as never, USER, { outcome: "done", requested: true, text: "", card: planned.card, ops: [planned.op] }, { conversationId: "c", messageId: "m", busy: [], sources: [] });
+  const outcome = await runDecision(db.client as never, USER, { outcome: "done", text: "", card: planned.card, ops: [planned.op] }, { conversationId: "c", messageId: "m", busy: [], sources: [] });
   if (!outcome?.ok) throw new Error(`Not carried out: ${outcome?.message}`);
   return { planned, undo: (o) => undoChange(outcome.row.id, o), redo: () => redoChange(outcome.row.id) };
 }

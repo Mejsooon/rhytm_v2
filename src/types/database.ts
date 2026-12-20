@@ -249,6 +249,7 @@ export type Database = {
       assistant_requests: {
         Row: {
           conversation_id: string | null;
+          cost_usd: number | null;
           created_at: string;
           finished_at: string | null;
           id: string;
@@ -261,6 +262,7 @@ export type Database = {
         };
         Insert: {
           conversation_id?: string | null;
+          cost_usd?: number | null;
           created_at?: string;
           finished_at?: string | null;
           id?: string;
@@ -273,6 +275,7 @@ export type Database = {
         };
         Update: {
           conversation_id?: string | null;
+          cost_usd?: number | null;
           created_at?: string;
           finished_at?: string | null;
           id?: string;
@@ -3232,8 +3235,16 @@ export type Database = {
         };
         Returns: boolean;
       };
+      assistant_cost_limit: {
+        Args: { p_plan: string };
+        Returns: number;
+      };
       assistant_limit: {
         Args: { p_kind: string; p_plan: string };
+        Returns: number;
+      };
+      assistant_spent: {
+        Args: { p_user: string };
         Returns: number;
       };
       assistant_usage: {

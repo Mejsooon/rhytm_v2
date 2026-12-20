@@ -58,5 +58,5 @@ function food(items: SportItem[], isFullDiary: boolean) {
 
 export function agentAccount({ isFullDiary = false } = {}): ContextData {
   const sportPage = sport();
-  return { ...contextData({ plan: true }), calendar: { ...calendarData({ plan: true }), sport: sportPage.items, statusSince: "2026-10-01" }, sport: sportPage, food: food(sportPage.items, isFullDiary) };
+  return { ...contextData({ plan: true }), calendar: { ...calendarData({ plan: true }), sport: sportPage.items }, sport: sportPage, food: food(sportPage.items, isFullDiary) };
 }

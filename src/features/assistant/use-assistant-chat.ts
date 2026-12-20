@@ -5,24 +5,23 @@ import { toast } from "sonner";
 import { deleteConversation, openConversation, rateAnswer, setConversationSources, stopAnswer } from "./actions";
 import { spoken } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
-import type { Plan } from "@/features/plan/limits";
 import { MAX_QUESTION_CHARS } from "./instructions";
-import { ABANDONED_AFTER_MS, ASSISTANT_LIMITS } from "./limits";
+import { ABANDONED_AFTER_MS } from "./limits";
 import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, Message } from "./load-conversations";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
 import { titleOf } from "./store-question";
 import { addStep, endSteps, isSearch, type LiveStep } from "./step-lines";
-import type { AnswerEvent } from "./write-answer";
+import type { AnswerEvent } from "./answer-store";
 
 // failure: known only to the tab that asked; after a reload an error has no details. steps: of the answer that is being
 // made, also only in that tab; the finished one has them in its details.
 export type ChatMessage = Message & { failure?: { code: "provider" | "source" | "credit"; refunded: boolean }; steps?: LiveStep[] };
 export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[]; changes: ChangeView[] };
-// editing: the question that this text will replace; deep: the stronger model, only for the next question
-export type Draft = { text: string; editing: string | null; deep: boolean };
+// editing: the question that this text will replace
+export type Draft = { text: string; editing: string | null };
 // null ids: the server has not confirmed the question yet
-export type RunningAnswer = { conversationId: string | null; messageId: string | null; deep: boolean };
+export type RunningAnswer = { conversationId: string | null; messageId: string | null };
 
 type State = {
   openId: string | null;
@@ -31,7 +30,6 @@ type State = {
   failedLoads: Record<string, true>;
   entries: ConversationSummary[];
   usage: AssistantUsage;
-  plan: Plan;
   running: RunningAnswer | null;
   drafts: Record<string, Draft>;
   newSources: SourceKey[];
@@ -39,10 +37,9 @@ type State = {
   announcement: string;
 };
 // outdated: this window shows another question than the one that is being answered
-// kind: the counter that the question takes from
-type Run = { key: string; messageId: string | null; deep: boolean; kind: "question" | "deep"; stopRequested: boolean; stopped: boolean; ended: boolean; outdated: boolean };
+type Run = { key: string; messageId: string | null; stopRequested: boolean; stopped: boolean; ended: boolean; outdated: boolean };
 // from: what a refusal gives back to the field. messages: everything above the new answer. After the question only answers that failed or were stopped can stay, with what they asked on the web
-type Question = { from: "field" | "suggestion" | "again" | "retry"; deep: boolean; body: object; messages: ChatMessage[] };
+type Question = { from: "field" | "suggestion" | "again" | "retry"; body: object; messages: ChatMessage[] };
 type Loaded = { conversation: Conversation; usage: AssistantUsage };
 // serverNow: the clock of this computer may be wrong
 type LoadedList = { conversations: ConversationSummary[]; serverNow: number };
@@ -55,7 +52,7 @@ const FRESH_MS = 5000;
 // The server tells its time in whole seconds, and the reply takes a moment
 const CLOCK_MARGIN_MS = 3000;
 const ANNOUNCE_MS = 2500;
-const NO_DRAFT: Draft = { text: "", editing: null, deep: false };
+const NO_DRAFT: Draft = { text: "", editing: null };
 const NO_DETAILS: AnswerDetails = { citations: {}, counts: [], suggestions: [], unverified: [] };
 
 // What an answer without an end still shows: the queries that left, as the server stores them
@@ -69,12 +66,12 @@ const OFFLINE = "Brak połączenia. Sprawdź internet i spróbuj ponownie.";
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const DELETE_ERROR = "Nie udało się usunąć. Spróbuj ponownie.";
 const MISSING = "Tej rozmowy już nie ma.";
-const DEEP_LIMIT = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane.";
 const REFUSED: Record<string, string> = {
   busy: "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę.",
   limit: "Limit pytań na ten miesiąc jest wykorzystany.",
+  cost: "Limit zużycia asystenta na ten miesiąc jest wykorzystany.",
   consent: "Najpierw wybierz, co asystent może czytać.",
-  deep: "Mocniejszy model jest w planach Pro i Ultra.",
+  off: "Asystent jest teraz niedostępny. Spróbuj później.",
   stale: "Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.",
   changed: "Ta wiadomość ma już kartę zmiany, więc nie da się jej powtórzyć. Napisz nową.",
   missing: MISSING,
@@ -88,7 +85,7 @@ export function answerProblem({ status, failure }: ChatMessage): string | null {
   if (status !== "error") return null;
   if (!failure) return "Nie udało się dokończyć odpowiedzi. Twoja wiadomość została.";
   const what = failure.code === "credit" ? "Asystent ma przerwę: skończyły się środki na ten miesiąc." : failure.code === "provider" ? "Nie udało się połączyć z modelem." : "Nie udało się wczytać danych.";
-  return `${what} Twoja wiadomość została${failure.refunded ? ", a pytanie nie odjęło się od limitu." : ". Pytanie policzyło się do limitu."}`;
+  return `${what} Twoja wiadomość została${failure.refunded ? ", a pytanie nie odjęło się od limitu pytań." : ". Pytanie policzyło się do limitu."}`;
 }
 
 const idFromPath = (path: string) => /^\/rozmowy\/([^/]+)$/.exec(path)?.[1] ?? null;
@@ -130,7 +127,7 @@ async function fetchList(): Promise<LoadedList | null> {
 }
 
 // Outside React, because an answer outlives the conversation on screen, and the screen itself when <Activity> hides it
-function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan">, refresh: () => void) {
+function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void) {
   let state: State = { ...initial, conversations: {}, failedLoads: {}, running: null, drafts: {}, newSources: [], announcement: "" };
   const listeners = new Set<() => void>();
   const loading = new Map<string, Promise<void>>();
@@ -153,12 +150,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
   const viewKey = () => state.openId ?? NEW;
   const draftOf = (key: string) => state.drafts[key] ?? NO_DRAFT;
   const setDraft = (key: string, draft: Draft) => set({ drafts: { ...state.drafts, [key]: draft } });
-  const canGoDeep = () => state.usage.deep < ASSISTANT_LIMITS[state.plan].deep;
   const isOnScreen = (id: string) => visible && state.openId === id;
   const isRunning = (messageId: string | null) => state.running !== null && state.running.messageId === messageId;
 
-  const local = (role: Message["role"], text: string, deep: boolean): ChatMessage => ({
-    id: `local-${++localIds}`, role, status: role === "user" ? "done" : "pending", text, deep, sources: [], details: null, rating: null, createdAt: new Date().toISOString(),
+  const local = (role: Message["role"], text: string): ChatMessage => ({
+    id: `local-${++localIds}`, role, status: role === "user" ? "done" : "pending", text, sources: [], details: null, rating: null, createdAt: new Date().toISOString(),
   });
 
   function patchMessage(key: string, id: string, change: (message: ChatMessage) => ChatMessage) {
@@ -242,7 +238,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     const last = messages.at(-1);
     // A running answer of this tab is the only one, so any other pending answer is an abandoned one
     if (last?.status === "pending" && !run) {
-      set({ running: { conversationId: id, messageId: last.id, deep: last.deep } });
+      set({ running: { conversationId: id, messageId: last.id } });
       poll(id, last.id, until);
     } else if (state.running?.conversationId === id) {
       set({ running: null });
@@ -322,7 +318,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       // Deleted while the question was on its way
       if (!conversation) return;
       const asked = conversation.messages.findLastIndex((m) => m.role === "user");
-      const messages = conversation.messages.map((m, i, all) => (i === asked ? { ...m, id: userMessageId } : i === all.length - 1 ? { ...m, id: messageId, ...(event.deep === false && { deep: false }) } : m));
+      const messages = conversation.messages.map((m, i, all) => (i === asked ? { ...m, id: userMessageId } : i === all.length - 1 ? { ...m, id: messageId } : m));
       if ((question.from === "again" || question.from === "retry") && conversation.messages[asked].id !== userMessageId) current.outdated = true;
       const drafts = without(state.drafts, current.key);
       const isFirst = current.key === NEW;
@@ -331,12 +327,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       if (!isFirst || onScreen) drafts[id] = draftOf(current.key);
       current.key = id;
       current.messageId = messageId;
-      // The ordinary model answers when no stronger answer is left
-      if (event.deep === false) current.kind = "question";
       set({
         conversations: { ...others, [id]: { ...conversation, title, messages } },
-        running: { conversationId: id, messageId, deep: current.deep },
-        usage: { ...state.usage, [current.kind]: event.used },
+        running: { conversationId: id, messageId },
+        usage: { ...state.usage, question: event.used },
         drafts,
         ...(isFirst && { newSources: [] }),
         ...(isFirst && onScreen && { openId: id }),
@@ -349,11 +343,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     }
     const { key, messageId } = current;
     if (!messageId) return;
-    if (event.t === "strong") {
-      // The question left one counter for the other
-      set({ usage: { ...state.usage, [current.kind]: Math.max(0, state.usage[current.kind] - 1), deep: event.used } });
-      current.kind = "deep";
-    } else if (event.t === "done") {
+    if ("usd" in event && event.usd) set({ usage: { ...state.usage, spent: state.usage.spent + event.usd } });
+    if (event.t === "done") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
       patchMessage(key, messageId, () => event.message);
@@ -367,35 +358,29 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
       const { code, refunded } = event;
-      if (refunded) {
-        const { kind } = current;
-        set({ usage: { ...state.usage, [kind]: Math.max(0, state.usage[kind] - 1) } });
-      }
+      if (refunded) set({ usage: { ...state.usage, question: Math.max(0, state.usage.question - 1) } });
       patchMessage(key, messageId, (m) => ({ ...m, text: "", details: m.status === "stopped" ? m.details : askedOnWeb(m), steps: undefined, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
     } else if (!current.stopped) {
       patchMessage(key, messageId, (m) => {
         if (event.t === "step") return { ...m, steps: addStep(m.steps ?? [], event) };
         if (event.t === "replace") return { ...m, text: event.text };
-        if (event.t === "delta") return { ...m, text: m.text + event.text, steps: endSteps(m.steps ?? []) };
-        const details = m.details ?? NO_DETAILS;
-        const { source, text, url, date } = event;
-        return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source, text, ...(url && { url, date }) } } } };
+        return { ...m, text: m.text + event.text, steps: endSteps(m.steps ?? []) };
       });
     }
   }
 
   async function ask(key: string, question: Question) {
-    const { deep, from } = question;
+    const { from } = question;
     const text = question.messages.findLast((m) => m.role === "user")!.text;
     const before = state.conversations[key];
     const draft = draftOf(key);
     const knownConversations = new Set(state.entries.map((e) => e.id));
     const askedAt = Date.now();
-    const current: Run = { key, messageId: null, deep, kind: deep ? "deep" : "question", stopRequested: false, stopped: false, ended: false, outdated: false };
+    const current: Run = { key, messageId: null, stopRequested: false, stopped: false, ended: false, outdated: false };
     run = current;
     set({
-      running: { conversationId: key === NEW ? null : key, messageId: null, deep },
-      drafts: from === "field" ? without(state.drafts, key) : from === "retry" ? state.drafts : { ...state.drafts, [key]: { ...draft, deep: false } },
+      running: { conversationId: key === NEW ? null : key, messageId: null },
+      drafts: from === "field" ? without(state.drafts, key) : state.drafts,
       conversations: {
         ...state.conversations,
         [key]: {
@@ -403,23 +388,22 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
           sources: before?.sources ?? state.newSources,
           loadedAt: Date.now(),
           changes: before?.changes ?? [],
-          messages: [...question.messages, local("assistant", "", deep)],
+          messages: [...question.messages, local("assistant", "")],
         },
       },
     });
 
-    // null = the reason has been told already. keepDeep: the toggle comes back too
-    function takeBack(message: string | null, keepDeep = true) {
+    // null = the reason has been told already
+    function takeBack(message: string | null) {
       // The conversation was deleted
       if (current.stopped) return;
       run = null;
       const now = draftOf(key);
-      const deepAgain = deep && keepDeep;
       const returned: Record<Question["from"], Draft> = {
-        field: { text: now.text ? `${text}\n${now.text}` : text, editing: draft.editing, deep: deepAgain },
+        field: { text: now.text ? `${text}\n${now.text}` : text, editing: draft.editing },
         // What was typed stays; the suggestion takes only an empty field
-        suggestion: { ...now, text: now.text || (now.editing ? "" : text), deep: deepAgain },
-        again: { ...now, deep: deepAgain },
+        suggestion: { ...now, text: now.text || (now.editing ? "" : text) },
+        again: now,
         retry: now,
       };
       set({
@@ -471,8 +455,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       return findOut();
     }
     if (!response.ok) {
-      const { code, used, kind = current.kind } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number; kind?: "question" | "deep" };
-      if (code === "limit" && used !== undefined) set({ usage: { ...state.usage, [kind]: used } });
+      const { code, used, spent } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number; spent?: number };
+      if (code === "limit" && used !== undefined) set({ usage: { ...state.usage, question: used } });
+      if (code === "cost" && spent !== undefined) set({ usage: { ...state.usage, spent } });
       if (key !== NEW && (code === "stale" || code === "missing")) {
         takeBack(null);
         if (current.stopped) return;
@@ -488,9 +473,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         if (!current.stopped) setDraft(key, { ...draftOf(key), editing: null });
         return loadAgain(key);
       }
-      takeBack(kind === "deep" && code === "limit" ? DEEP_LIMIT : (REFUSED[code ?? "server"] ?? REFUSED.server), code !== "limit" && code !== "deep");
-      // The screen still shows an older consent or plan
-      if (code === "consent" || code === "deep") refresh();
+      takeBack(REFUSED[code ?? "server"] ?? REFUSED.server);
+      // The screen still shows an older consent
+      if (code === "consent") refresh();
       return;
     }
     // Without a session the proxy answers with the sign-in page
@@ -510,13 +495,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
   // The ones on the screen: a source that may not be read now is not shown there
   const sourcesOf = (key: string) => (state.conversations[key]?.sources ?? state.newSources).filter((source) => allowedSources?.includes(source) ?? true);
 
-  function repeat(from: "again" | "retry", wantsDeep: boolean) {
+  function repeat(from: "again" | "retry") {
     const key = viewKey();
-    const deep = wantsDeep && canGoDeep();
     const messages = state.conversations[key]?.messages ?? [];
     const last = messages.findLastIndex((m) => m.role === "user");
     if (state.running || last < 0) return;
-    void ask(key, { from, deep, body: { kind: "again", conversationId: key, sources: sourcesOf(key), deep, lastMessageId: messages.at(-1)!.id }, messages: messages.filter((m, i) => i <= last || (m.status !== "done" && isKept(m))) });
+    void ask(key, { from, body: { kind: "again", conversationId: key, sources: sourcesOf(key), lastMessageId: messages.at(-1)!.id }, messages: messages.filter((m, i) => i <= last || (m.status !== "done" && isKept(m))) });
   }
 
   return {
@@ -569,8 +553,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       if (state.openId && !state.running && !run) await loadAgain(state.openId);
     },
     // allowed: what may be read now, undefined = everything
-    setAccess(plan: Plan, allowed: SourceKey[] | undefined) {
-      if (plan !== state.plan) set({ plan });
+    setAccess(allowed: SourceKey[] | undefined) {
       allowedSources = allowed;
     },
     say,
@@ -621,17 +604,15 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       }
     },
     setDraft: (text: string) => setDraft(viewKey(), { ...draftOf(viewKey()), text }),
-    setDeep: (deep: boolean) => setDraft(viewKey(), { ...draftOf(viewKey()), deep }),
     edit(messageId: string) {
       const message = state.conversations[viewKey()]?.messages.find((m) => m.id === messageId);
-      if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId, deep: false });
+      if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId });
     },
     cancelEdit: () => setDraft(viewKey(), NO_DRAFT),
     // suggestion: sent at once instead of the typed text
     send(suggestion?: string) {
       const key = viewKey();
-      const { text: typed, editing, deep: toggled } = draftOf(key);
-      const deep = toggled && canGoDeep();
+      const { text: typed, editing } = draftOf(key);
       const text = (suggestion ?? typed).trim();
       if (!text || text.length > MAX_QUESTION_CHARS || state.running) return;
       // Still loading, or it could not be loaded: its history is not known
@@ -639,21 +620,19 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       const messages = state.conversations[key]?.messages ?? [];
       const edited = suggestion === undefined ? messages.findIndex((m) => m.id === editing) : -1;
       if (edited >= 0) {
-        void ask(key, { from: "field", deep, body: { kind: "edit", conversationId: key, messageId: editing, text, sources: sourcesOf(key), deep, lastMessageId: messages.at(-1)!.id }, messages: [...messages.slice(0, edited), { ...messages[edited], text }] });
+        void ask(key, { from: "field", body: { kind: "edit", conversationId: key, messageId: editing, text, sources: sourcesOf(key), lastMessageId: messages.at(-1)!.id }, messages: [...messages.slice(0, edited), { ...messages[edited], text }] });
         return;
       }
       void ask(key, {
         from: suggestion === undefined ? "field" : "suggestion",
-        deep,
-        body: { kind: "new", ...(key !== NEW && { conversationId: key }), text, sources: sourcesOf(key), deep },
+        body: { kind: "new", ...(key !== NEW && { conversationId: key }), text, sources: sourcesOf(key) },
         // The server deletes failed answers too
-        messages: [...messages.filter(isKept), local("user", text, deep)],
+        messages: [...messages.filter(isKept), local("user", text)],
       });
     },
-    // Deep only with the toggle, which then turns itself off
-    again: () => repeat("again", draftOf(viewKey()).deep),
-    // The last answer failed: the same kind of question, when there still is one left
-    retry: () => repeat("retry", state.conversations[viewKey()]?.messages.at(-1)?.deep ?? false),
+    again: () => repeat("again"),
+    // The last answer failed
+    retry: () => repeat("retry"),
     stop() {
       const { running } = state;
       if (running?.conversationId && running.messageId) void stopNow(running.conversationId, running.messageId);
@@ -664,10 +643,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
 
 // The chat of one account: the list, the open conversation and at most one running answer. Needs the address
 // /rozmowy or /rozmowy/<id>.
-export function useAssistantChat({ conversations, usage, plan = "free", allowed }: { conversations: ConversationSummary[]; usage: AssistantUsage; plan?: Plan; allowed?: SourceKey[] }) {
+export function useAssistantChat({ conversations, usage, allowed }: { conversations: ConversationSummary[]; usage: AssistantUsage; allowed?: SourceKey[] }) {
   const pathId = idFromPath(usePathname());
   const { refresh } = useRouter();
-  const [chat] = useState(() => createChat({ openId: pathId, entries: conversations, usage, plan }, refresh));
+  const [chat] = useState(() => createChat({ openId: pathId, entries: conversations, usage }, refresh));
   const state = useSyncExternalStore(chat.subscribe, chat.getState, chat.getState);
 
   // Order matters: show() needs the visible screen and the current list
@@ -676,7 +655,7 @@ export function useAssistantChat({ conversations, usage, plan = "free", allowed 
     return () => chat.setVisible(false);
   }, [chat]);
   useLayoutEffect(() => chat.sync(conversations, usage, pathId), [chat, conversations, usage, pathId]);
-  useLayoutEffect(() => chat.setAccess(plan, allowed), [chat, plan, allowed]);
+  useLayoutEffect(() => chat.setAccess(allowed), [chat, allowed]);
   useLayoutEffect(() => chat.show(pathId), [chat, pathId]);
   useEffect(() => {
     window.addEventListener("focus", chat.refreshOpen);
@@ -698,8 +677,6 @@ export function useAssistantChat({ conversations, usage, plan = "free", allowed 
     conversation: (state.conversations[key] ?? null) as ChatConversation | null,
     loadFailed: key in state.failedLoads,
     draft,
-    // The stronger model will answer the next question: the toggle is on and there is one left
-    deep: draft.deep && state.usage.deep < ASSISTANT_LIMITS[plan].deep,
   };
 }
 export type AssistantChat = ReturnType<typeof useAssistantChat>;

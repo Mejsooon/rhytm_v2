@@ -3,19 +3,19 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type * as Agent from "./simple/agent";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
-vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, refundRequest: mocks.refundRequest, upgradeRequest: vi.fn() }));
+vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, saveCost: vi.fn(), refundRequest: mocks.refundRequest }));
 vi.mock("./simple/agent", async (original) => {
   const real = await original<typeof Agent>();
   return { ...real, askSimple: (input: Parameters<typeof real.askSimple>[0]) => real.askSimple({ ...input, model: new MockLanguageModelV4({ doStream: mocks.doStream }) }) };
 });
 vi.mock("./context/load-context", async (original) => ({
   ...(await original<object>()),
-  startContext: () => async (sources: string[]) => ({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:00.", contexts: sources.map((source) => ({ source, label: source, count: "3 bloki", facts: [{ id: "K1", text: `fakt z ${source}` }] })), links: [], gapInput: {} }),
+  startContext: () => async (sources: string[]) => ({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:00.", contexts: sources.map((source) => ({ source, count: "3 bloki", facts: [{ id: "K1", text: `fakt z ${source}` }] })) }),
 }));
 
 import type { AnswerEvent } from "./answer-store";
@@ -23,7 +23,7 @@ import { undoChange } from "./changes/change-actions";
 import { seedFood } from "./changes/test-food";
 import { FRI, NOW, planDb, SAT, THU, uid, USER, WED } from "./changes/test-plan";
 import type { ChangeModule, SourceKey } from "./sources";
-import { writeAnswer } from "./write-answer";
+import { writeSimpleAnswer } from "./write-simple-answer";
 
 const TALK = "c0000000-0000-4000-8000-000000000001";
 const PLAN: (SourceKey & ChangeModule)[] = ["calendar", "sport", "habits", "projects"];
@@ -32,7 +32,6 @@ let db: ReturnType<typeof planDb>;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.doStream.mockReset();
-  vi.stubEnv("ANTHROPIC_API_KEY", "test");
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   for (const method of ["error", "info"] as const) vi.spyOn(console, method).mockImplementation(() => {});
   db = planDb();
@@ -42,7 +41,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllEnvs();
 });
 
 const usage = { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 10, text: 10, reasoning: 0 } };
@@ -53,7 +51,7 @@ let seq = 0;
 async function ask(question: string, steps: Step[]) {
   const events: AnswerEvent[] = [];
   const [questionId, messageId] = [uid(`q${++seq}`), uid(`a${seq}`)];
-  const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", deep: false, sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
+  const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
   db.tables.assistant_messages.push({ ...row, id: questionId, seq: seq * 2, role: "user", text: question }, { ...row, id: messageId, seq: seq * 2 + 1, role: "assistant", status: "pending" });
   for (const { text, calls = [], search, before } of steps) {
     mocks.doStream.mockImplementationOnce(async () => {
@@ -67,8 +65,8 @@ async function ask(question: string, steps: Step[]) {
       return { stream: simulateReadableStream({ chunks: [{ type: "stream-start", warnings: [] }, ...chunks] as never[] }) };
     });
   }
-  const { read_modules: allowed, change_modules: changeModules } = db.tables.assistant_settings[0] as { read_modules: SourceKey[]; change_modules: ChangeModule[] };
-  await writeAnswer({ conversation: { id: TALK, title: "A", sources: [] }, question: { id: questionId, seq: seq * 2, text: question }, messageId, supabase: db.client as never, userId: USER, requestId: "r", deep: false, allowed, accountModules: ["projekty", "odzywianie"], changeModules, send: (e) => void events.push(e) });
+  const { read_modules: allowed } = db.tables.assistant_settings[0] as { read_modules: SourceKey[] };
+  await writeSimpleAnswer({ conversation: { id: TALK, title: "A", sources: [] }, question: { id: questionId, seq: seq * 2, text: question }, messageId, supabase: db.client as never, userId: USER, requestId: "r", allowed, send: (e) => void events.push(e) });
   return { stored: db.tables.assistant_messages.find((m) => m.id === messageId)!, last: events.at(-1)!, events };
 }
 // The same plan gives the same numbers
@@ -161,12 +159,34 @@ it("a meal plan waits on its card, and the next question knows what was in it", 
 it("says when the credits have run out, and gives the question back", async () => {
   mocks.doStream.mockRejectedValue(new Error("Your credit balance is too low to access the Anthropic API."));
   const { last, stored } = await ask("Co mam jutro?", []);
-  expect(last).toEqual({ t: "error", code: "credit", refunded: true });
+  expect(last).toEqual({ t: "error", code: "credit", refunded: true, usd: 0 });
   expect(stored.status).toBe("error");
 });
 
-it("without the key of Anthropic the assistant from before answers", async () => {
-  vi.stubEnv("ANTHROPIC_API_KEY", "");
-  await ask("Co mam jutro?", []);
-  expect(mocks.doStream).not.toHaveBeenCalled();
+it("stores what an answer cost, also when it failed or was stopped", async () => {
+  // 100 tokens in and 10 out in every step of these tests
+  const step = (100 * 2 + 10 * 10) / 1e6;
+  const cost = (mock: typeof mocks.finishRequest) => mock.mock.lastCall!.at(-1).usd;
+  const done = await ask("Co mam?", [READ, { text: "Nic." }]);
+  expect(cost(mocks.finishRequest)).toBeCloseTo(2 * step, 8);
+  expect((done.last as { usd: number }).usd).toBeCloseTo(2 * step, 8);
+
+  await ask("Sprawdź w sieci", [{ search: "sen", calls: [["read", { module: "sport" }]] }, { text: "Osiem godzin." }]);
+  expect(cost(mocks.finishRequest)).toBeCloseTo(2 * step + 0.01, 8);
+
+  const fail = () => { throw new Error("down"); };
+  const failed = await ask("Co mam?", [READ, { before: fail }]);
+  expect(failed.last).toMatchObject({ t: "error", refunded: true });
+  expect(cost(mocks.refundRequest as never)).toBeCloseTo(step, 8);
+
+  const stop = () => void (db.tables.assistant_messages.at(-1)!.status = "stopped");
+  await ask("Co mam?", [{ ...READ, before: stop }]);
+  expect(cost(mocks.finishRequest)).toBeCloseTo(step, 8);
+});
+
+it("a step that breaks off counts as a full one, because nobody tells its tokens", async () => {
+  mocks.doStream.mockImplementationOnce(async () => ({ stream: simulateReadableStream({ chunks: [{ type: "stream-start", warnings: [] }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Masz" }, { type: "error", error: new Error("broken") }] as never[] }) }));
+  const { last } = await ask("Co mam?", []);
+  expect(last).toMatchObject({ t: "error", usd: 0.1 });
+  expect(mocks.refundRequest).toHaveBeenLastCalledWith("r", USER, expect.objectContaining({ outputTokens: 10_000, usd: 0.1 }));
 });

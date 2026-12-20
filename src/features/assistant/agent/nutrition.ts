@@ -1,10 +1,9 @@
 // Nutrition counted by code. A food that cannot be found is said to be unknown, never guessed.
-import { plain, sameWord, words, type Aisle } from "@/features/food/library";
+import { plain, sameWord, words } from "@/features/food/library";
 import { allProducts, foodIndex, plus, recipeMacro, times, ZERO, type FoodData, type Macro } from "@/features/food/model";
 
-// per100: per 100 g or ml; parts: what exclusions are checked on, for a recipe all its ingredients; isOwn: this person
-// added it, so it is not from the library
-export type Food = { id: string; kind: "recipe" | "product"; name: string; isOwn: boolean; per100: Macro; parts: { name: string; aisle: Aisle }[] };
+// per100: per 100 g or ml
+export type Food = { id: string; kind: "recipe" | "product"; name: string; per100: Macro };
 export type Portion = { food: string; grams: number };
 export type Counted = { asked: string; grams: number; food: Food; isExact: boolean; macro: Macro };
 
@@ -14,10 +13,9 @@ export function foodList(d: FoodData | null): Food[] {
   const recipes = (d?.recipes ?? []).flatMap((r): Food[] => {
     const { grams, ...macro } = recipeMacro(r, index!.products);
     if (grams === 0) return [];
-    const parts = r.items.flatMap((i) => index!.products.get(i.productId) ?? []);
-    return [{ id: r.id, kind: "recipe", name: r.name, isOwn: true, per100: times(macro, 100 / grams), parts: [{ name: r.name, aisle: "inne" }, ...parts] }];
+    return [{ id: r.id, kind: "recipe", name: r.name, per100: times(macro, 100 / grams) }];
   });
-  return [...recipes, ...allProducts(d?.products ?? []).map((p): Food => ({ id: p.id, kind: "product", name: p.name, isOwn: d?.products.includes(p) ?? false, per100: p.per100, parts: [p] }))];
+  return [...recipes, ...allProducts(d?.products ?? []).map((p): Food => ({ id: p.id, kind: "product", name: p.name, per100: p.per100 }))];
 }
 
 const COOKED = /gotowan|pieczon|smazon|grillowan|duszon|puszk|przygotowan/;
@@ -41,19 +39,15 @@ export function findFood(name: string, foods: Food[]): { food: Food; isExact: bo
 
 const similar = (name: string, foods: Food[]) => foods.filter((f) => words(name).some((w) => words(f.name).some((n) => sameWord(w, n)))).slice(0, 4);
 
-// hasOwn: something that this person added is among what was found or suggested
-export function countFoods(portions: Portion[], foods: Food[]): { items: Counted[]; unknown: { food: string; similar: string[] }[]; total: Macro; hasOwn: boolean } {
+export function countFoods(portions: Portion[], foods: Food[]): { items: Counted[]; unknown: { food: string; similar: string[] }[]; total: Macro } {
   const items: Counted[] = [];
   const unknown: { food: string; similar: string[] }[] = [];
-  let hasOwn = false;
   for (const { food: asked, grams } of portions) {
     const found = findFood(asked, foods);
-    const named = found ? [found.food] : similar(asked, foods);
-    hasOwn ||= named.some((food) => food.isOwn);
     if (found) items.push({ asked, grams, ...found, macro: times(found.food.per100, grams / 100) });
-    else unknown.push({ food: asked, similar: named.map((food) => food.name) });
+    else unknown.push({ food: asked, similar: similar(asked, foods).map((food) => food.name) });
   }
-  return { items, unknown, total: items.reduce((a, i) => plus(a, i.macro), ZERO), hasOwn };
+  return { items, unknown, total: items.reduce((a, i) => plus(a, i.macro), ZERO) };
 }
 
 export const macroText = (m: Macro) => `${Math.round(m.kcal)} kcal, białko ${Math.round(m.p)} g, tłuszcz ${Math.round(m.f)} g, węglowodany ${Math.round(m.c)} g`;

@@ -15,12 +15,12 @@ import type { ChatData } from "./load-chat";
 import type { ConversationSummary } from "./load-conversations";
 import { WEB_SEARCH } from "./sources";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 4, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 5, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" };
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-17T15:24:00Z", preview: "Tekst", isNew: false, ...rest });
 const data = (rest: Partial<ChatData> = {}): ChatData => ({
   access,
   conversations: [],
-  usage: { question: 0, deep: 0, plan: 0, resetsOn: "2027-01-01" },
+  usage: { question: 0, plan: 0, spent: 0, resetsOn: "2027-01-01" },
   clock: { timezone: "Europe/Warsaw", today: "2026-12-17", weekStart: "mon", clock: "24" },
   ...rest,
 });
@@ -54,12 +54,12 @@ describe("first run", () => {
     await user.click(screen.getByRole("switch", { name: /Nawyki/ }));
     expect(screen.getByText("Co może czytać · 2 z 5")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, 4, false, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, 5, false, false);
 
     // The action refreshes the layout; nothing is pinned, the server picks
     rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
     await user.type(screen.getByRole("textbox", { name: "Wiadomość" }), "Jak spałem?{Enter}");
-    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak spałem?", sources: [], deep: false });
+    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak spałem?", sources: [] });
   });
 
   it("all at once, back to none, and a start without data", async () => {
@@ -70,7 +70,7 @@ describe("first run", () => {
     for (const s of readSwitches()) expect(s).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 4, false, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 5, false, false);
   });
 
   it("changes are off until asked for, and end with the last module that can be changed", async () => {
@@ -90,7 +90,7 @@ describe("first run", () => {
     await user.click(changes);
     await user.click(screen.getByRole("switch", { name: /Pieniądze/ }));
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, 4, true, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, 5, true, false);
   });
 
   it("the web is off until asked for, also without any module, and is saved with the consent", async () => {
@@ -105,7 +105,7 @@ describe("first run", () => {
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(web);
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 4, false, true);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 5, false, true);
   });
 
   it("the form of address is asked for too, neutral unless changed, and saved before the consent", async () => {
@@ -160,7 +160,7 @@ describe("first run", () => {
     window.history.replaceState(null, "", "/rozmowy/a");
     render(
       <ChatScreen data={{ ...first, conversations: [entry("a")] }}>
-        <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], changes: [], messages: [{ id: "q", role: "user", status: "done", text: "Dawne pytanie", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-01T00:00:00Z" }] }} />
+        <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], changes: [], messages: [{ id: "q", role: "user", status: "done", text: "Dawne pytanie", sources: [], details: null, rating: null, createdAt: "2026-12-01T00:00:00Z" }] }} />
       </ChatScreen>,
     );
     expect(screen.getByText("Dawne pytanie")).toBeInTheDocument();
@@ -180,8 +180,8 @@ describe("a consent refused in an open conversation", () => {
           sources: [],
           changes: [],
           messages: [
-            { id: "q", role: "user", status: "done", text: "Pytanie", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
-            { id: "e", role: "assistant", status: "error", text: "", deep: false, sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
+            { id: "q", role: "user", status: "done", text: "Pytanie", sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
+            { id: "e", role: "assistant", status: "error", text: "", sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
           ],
         }}
       />
@@ -201,6 +201,14 @@ describe("a consent refused in an open conversation", () => {
     expect(window.location.pathname).toBe("/rozmowy/a");
     expect(screen.getByRole("textbox", { name: "Wiadomość" })).toHaveValue("Moje pytanie");
   });
+});
+
+it("a used up cost of the month turns the field off, with questions still left, and says when it comes back", () => {
+  const { rerender } = render(<ChatScreen data={data({ usage: { ...data().usage, question: 4, spent: 2.99 } })}>{null}</ChatScreen>);
+  expect(screen.getByRole("textbox", { name: "Wiadomość" })).toBeEnabled();
+  rerender(<ChatScreen data={data({ conversations: [], usage: { ...data().usage, question: 4, spent: 3.01 } })}>{null}</ChatScreen>);
+  expect(screen.getByRole("textbox", { name: "Wiadomość" })).toBeDisabled();
+  expect(screen.getByText("Limit zużycia na ten miesiąc wykorzystany").parentElement).toHaveTextContent("Kolejne pytania od piątku 1.01.");
 });
 
 describe("the list", () => {

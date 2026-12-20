@@ -205,7 +205,7 @@ reset role;
 set local role authenticated;
 delete from public.assistant_conversations where id = 'c0000000-0000-0000-0000-00000000000a';
 select is((select count(*) from public.assistant_messages), 0::bigint, 'the messages go with the conversation');
-select is(public.assistant_usage(), '{"question":30,"deep":0,"plan":0}'::jsonb, 'the used questions stay');
+select is(public.assistant_usage(), '{"question":30,"deep":0,"plan":0,"spent":0}'::jsonb, 'the used questions stay');
 
 -- Ultra
 reset role;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countLine, FIRST_STEP, JOIN_STEP, pagesLine, planLine, readLine, searchLine, thinking, WRITE_STEP, writingLine } from "./agent/steps";
+import { countLine, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
 import { SOURCES, type SourceKey } from "./sources";
 import { addStep, currentText, endSteps, secondsLabel, stepsLabel, type LiveStep } from "./step-lines";
 
@@ -39,16 +39,13 @@ describe("the folded row", () => {
     expect(stepsLabel([{ text: FIRST_STEP, seconds: 1 }, ...reads, thought, reads[0], thought])).toBe("Sprawdzono 2 rzeczy · 7 s");
   });
 
+  // Such a line is only in answers from before the simple agent
   it("a search and reading its pages follow each other, so their times add up", () => {
-    expect(stepsLabel([{ text: searchLine("ile snu"), seconds: 2 }, { text: pagesLine(5), seconds: 4 }, thought])).toBe("Sprawdzono 2 rzeczy · 8 s");
+    expect(stepsLabel([{ text: searchLine("ile snu"), seconds: 2 }, { text: "Czytam 5 stron", seconds: 4 }, thought])).toBe("Sprawdzono 2 rzeczy · 8 s");
   });
 
   it("never says that something was checked when nothing was", () => {
-    const own = [FIRST_STEP, JOIN_STEP, WRITE_STEP, writingLine("change_plan", "")!, writingLine("plan_meals", "")!, writingLine("plan_meals", '{"date":"2026-12-21"}')!];
-    const thoughts: string[][] = [];
-    thinking({ think: (texts) => void thoughts.push(texts) }, { contexts: (Object.keys(SOURCES) as SourceKey[]).map((source) => ({ source, count: "3", facts: [] })) })();
-    expect(thoughts[0]).toHaveLength(Object.keys(SOURCES).length + 2);
-    expect(stepsLabel(thoughts[0].map((text) => ({ text, seconds: 0 })))).toBe("Przygotowanie odpowiedzi · 1 s");
+    const own = [FIRST_STEP, JOIN_STEP, WRITE_STEP, writingLine("change", "")!, writingLine("plan_meals", "")!, writingLine("plan_meals", '{"date":"2026-12-21"}')!];
     expect(stepsLabel(own.map((text) => ({ text, seconds: 0 })))).toBe("Przygotowanie odpowiedzi · 1 s");
     expect(stepsLabel([{ text: countLine(0) }, { text: planLine(7) }])).toBe("Sprawdzono 2 rzeczy");
   });

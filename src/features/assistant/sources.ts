@@ -35,15 +35,15 @@ export const CHANGES: Record<ChangeModule, string> = {
 export const changeableModules = (modules: readonly ReadModule[]) => (Object.keys(CHANGES) as ChangeModule[]).filter((key) => modules.includes(key));
 
 // Part of the consent: a change needs a new CONSENT_VERSION
-export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają do firmy Anthropic, która prowadzi model Claude, także na serwery w Stanach Zjednoczonych. Anthropic usuwa je zwykle w ciągu 30 dni, a dłużej trzyma tylko wtedy, gdy wymaga tego prawo albo sprawdzenie nadużyć. Gdy Anthropic nie działa, ten sam model może odpowiedzieć przez Vercel, na serwerach Amazon albo Google w Unii Europejskiej. Nigdy nie trafia tam całe konto ani hasła.";
+export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają do firmy Anthropic, która prowadzi model Claude, także na serwery w Stanach Zjednoczonych. Anthropic usuwa je zwykle w ciągu 30 dni, a dłużej trzyma tylko wtedy, gdy wymaga tego prawo albo sprawdzenie nadużyć. Nigdy nie trafia tam całe konto ani hasła.";
 
 // What is new in the text since the version before, for people who have agreed to that one
-export const CONSENT_NEWS = "Nowe w zgodzie: asystent może teraz zrobić w module wszystko to, co Ty. Usunięcie zawsze czeka na Twoje kliknięcie, a zmiany można cofać, dopóki nic do nich nie dojdzie. W Pieniądzach widzi pojedyncze wpisy, a w Podróżach także wydatki i rezerwacje bez ich numerów. Wcześniej doszło też: dane z rozmowy trafiają bezpośrednio do Anthropic, także do Stanów Zjednoczonych, a zapytania do wyszukiwarki układa asystent, który widzi Twoje dane. Wcześniej doszły szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
+export const CONSENT_NEWS = "Nowe w zgodzie: model działa tylko u Anthropic. Nie ma już zapasowych serwerów Amazon i Google ani firmy Parallel, która szukała w internecie. Wcześniej doszło: asystent może zrobić w module wszystko to, co Ty. Usunięcie zawsze czeka na Twoje kliknięcie, a zmiany można cofać, dopóki nic do nich nie dojdzie. W Pieniądzach widzi pojedyncze wpisy, a w Podróżach także wydatki i rezerwacje bez ich numerów. Dane z rozmowy trafiają bezpośrednio do Anthropic, także do Stanów Zjednoczonych, a zapytania do wyszukiwarki układa asystent, który widzi Twoje dane. Doszły też szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
 
 // Part of the consent too
 export const WEB_SEARCH = {
   label: "Szukaj w internecie",
-  description: "Asystent sam układa krótkie zapytanie, które trafia do wyszukiwarki używanej przez Anthropic albo do firmy Parallel. Ma nie wpisywać w nie niczego osobistego, ale może się pomylić. Każde zapytanie widać w krokach odpowiedzi.",
+  description: "Asystent sam układa krótkie zapytanie, które trafia do wyszukiwarki używanej przez Anthropic. Ma nie wpisywać w nie niczego osobistego, ale może się pomylić. Każde zapytanie widać w krokach odpowiedzi.",
 };
 
 // Which grammatical forms the assistant uses when it writes to this person
@@ -63,24 +63,23 @@ export const offeredModules = (accountModules: readonly AccountModule[]) =>
 // The keys match the checks in the assistant migration (a test compares them). "month" = the name of the current month;
 // short: the name in citations.
 export const SOURCES = {
-  calendar: { module: "calendar", short: "Kalendarz", period: "14 dni", deepPeriod: "30 dni", description: "bloki: plan i wykonanie", color: "#3f3f46" },
-  projects: { module: "projects", short: "Projekty", period: null, deepPeriod: null, description: "terminy, zadania, bloki z 14 dni", color: "#3f7350" },
-  sport: { module: "sport", short: "Sport", period: "month", deepPeriod: "30 dni", description: "biegi, siłownia, plan tygodnia", color: "#c2410c" },
-  sleep: { module: "habits", short: "Sen", period: "14 nocy", deepPeriod: "30 nocy", description: "godziny, pora zaśnięcia, notatki", color: "#6d4bb3" },
-  habits: { module: "habits", short: "Nawyki", period: "30 dni", deepPeriod: "30 dni", description: "odhaczenia i serie", color: "#0e7490" },
-  money: { module: "money", short: "Pieniądze", period: "month", deepPeriod: "month", description: "wydatki według kategorii, limity", color: "#a16207" },
-  learn: { module: "learn", short: "Nauka", period: null, deepPeriod: null, description: "kursy, książki, terminy", color: "#2643a8" },
-  travel: { module: "travel", short: "Podróże", period: null, deepPeriod: null, description: "wyjazdy i plan dni", color: "#be185d" },
-  food: { module: "food", short: "Odżywianie", period: "tydzień", deepPeriod: "30 dni", description: "posiłki, makro, cel kcal", color: "#4d7c0f" },
-} as const satisfies Record<string, { module: ReadModule; short: string; period: string | null; deepPeriod: string | null; description: string; color: string }>;
+  calendar: { module: "calendar", short: "Kalendarz", period: "14 dni", description: "bloki: plan i wykonanie", color: "#3f3f46" },
+  projects: { module: "projects", short: "Projekty", period: null, description: "terminy, zadania, bloki z 14 dni", color: "#3f7350" },
+  sport: { module: "sport", short: "Sport", period: "month", description: "biegi, siłownia, plan tygodnia", color: "#c2410c" },
+  sleep: { module: "habits", short: "Sen", period: "14 nocy", description: "godziny, pora zaśnięcia, notatki", color: "#6d4bb3" },
+  habits: { module: "habits", short: "Nawyki", period: "30 dni", description: "odhaczenia i serie", color: "#0e7490" },
+  money: { module: "money", short: "Pieniądze", period: "month", description: "wydatki według kategorii, limity", color: "#a16207" },
+  learn: { module: "learn", short: "Nauka", period: null, description: "kursy, książki, terminy", color: "#2643a8" },
+  travel: { module: "travel", short: "Podróże", period: null, description: "wyjazdy i plan dni", color: "#be185d" },
+  food: { module: "food", short: "Odżywianie", period: "tydzień", description: "posiłki, makro, cel kcal", color: "#4d7c0f" },
+} as const satisfies Record<string, { module: ReadModule; short: string; period: string | null; description: string; color: string }>;
 
 export type SourceKey = keyof typeof SOURCES;
 
-export function sourceLabel(source: SourceKey, today: IsoDate, deep: boolean): string {
-  const { short, period, deepPeriod } = SOURCES[source];
-  const shown = deep ? deepPeriod : period;
-  if (shown === null) return short;
-  return `${short} · ${shown === "month" ? monthNameOf(today) : shown}`;
+export function sourceLabel(source: SourceKey, today: IsoDate): string {
+  const { short, period } = SOURCES[source];
+  if (period === null) return short;
+  return `${short} · ${period === "month" ? monthNameOf(today) : period}`;
 }
 
 // Texts straight from the database: an unknown module allows nothing

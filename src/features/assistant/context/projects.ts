@@ -4,14 +4,14 @@ import { condition, conditionTip, currentMilestone, daysBetween, dm, milestoneSt
 import { plPlural } from "@/features/sport/model";
 import type { TodayBlock } from "@/features/today/status-model";
 import { isDone } from "./calendar";
-import { clean, hours, periodDays, sourceContext, WITH_PARTIAL, type Budget, type SourceContext } from "./facts";
+import { clean, hours, PERIOD_DAYS, sourceContext, WITH_PARTIAL, type SourceContext } from "./facts";
 
 const byDue = (a: { due: IsoDate | null }, b: { due: IsoDate | null }) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
 
 // blocks: from calendarBlocks; projectOf: the project id of a linked block
-export function projectsContext(d: ProjectsData, o: Budget & { blocks: TodayBlock[]; projectOf: Map<string, string> }): SourceContext {
+export function projectsContext(d: ProjectsData, o: { blocks: TodayBlock[]; projectOf: Map<string, string> }): SourceContext {
   const { today } = d;
-  const days = periodDays(o.deep);
+  const days = PERIOD_DAYS;
   const active = d.projects.filter((p) => p.status === "wip").sort(byDue);
   const count = (status: ProjectStatus) => d.projects.filter((p) => p.status === status).length;
   const due = (date: IsoDate) => `${formatDatePl(date)} (${relDays(daysBetween(today, date))})`;
@@ -39,9 +39,8 @@ export function projectsContext(d: ProjectsData, o: Budget & { blocks: TodayBloc
   const late = tasks.filter((t) => t.due !== null && t.due < today);
   const undated = tasks.filter((t) => t.due === null);
 
-  return sourceContext("projects", { today, deep: o.deep }, plPlural(active.length, "projekt", "projekty", "projektów"), [
+  return sourceContext("projects", plPlural(active.length, "projekt", "projekty", "projektów"), [
     `Projekty w toku: ${active.length}. Planowane: ${count("plan")}, wstrzymane: ${count("hold")}, zrobione: ${count("done")}.`,
-    // Their names are in the facts about what is missing (changes/gaps.ts)
     `Otwarte zadania w projektach w toku: ${tasks.length}, po terminie: ${late.length}, bez terminu: ${undated.length}.`,
     ...active.flatMap((p) => [state(p), worked(p)]),
     ...tasks.map((t) => `Zadanie „${clean(t.title)}” (${clean(t.project)}): ${t.due ? `termin ${due(t.due)}` : "bez terminu"}${t.status === "doing" ? ", w trakcie" : ""}.`),

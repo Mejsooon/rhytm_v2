@@ -27,12 +27,12 @@ import type { Access } from "./access";
 import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { ChatData } from "./load-chat";
 import type { AnswerDetails, AssistantUsage, Message } from "./load-conversations";
-import type { AnswerEvent } from "./write-answer";
+import type { AnswerEvent } from "./answer-store";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 4, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral" };
-const usage: AssistantUsage = { question: 16, deep: 12, plan: 0, resetsOn: "2026-12-01" };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 5, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral" };
+const usage: AssistantUsage = { question: 16, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
-  id, role, text, status: "done", deep: false, sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
+  id, role, text, status: "done", sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
 });
 const details = (rest: Partial<AnswerDetails> = {}): AnswerDetails => ({ citations: {}, counts: [], suggestions: [], unverified: [], ...rest });
 const TALK = [message("q1", "user", "Pierwsze"), message("a1", "assistant", "Raz"), message("q2", "user", "Drugie"), message("a2", "assistant", "Dwa", { details: details() })];
@@ -108,8 +108,7 @@ describe("answers", () => {
   });
 
   it("tells and unfolds what was used", async () => {
-    open([message("q", "user", "Jak?"), message("a", "assistant", "Tak", { deep: true, details: details({ period: "18.10–16.11", counts: [["sleep", "30 nocy"], ["calendar", "96 bloków"]] }) })]);
-    expect(screen.getByText("Mocniejszy model · 18.10–16.11")).toBeInTheDocument();
+    open([message("q", "user", "Jak?"), message("a", "assistant", "Tak", { details: details({ counts: [["sleep", "30 nocy"], ["calendar", "96 bloków"]] }) })]);
     const button = screen.getByRole("button", { name: "Użyto 2 źródeł danych" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     await user.click(button);
@@ -129,7 +128,7 @@ describe("answers", () => {
     await user.click(good);
     expect(actions.rateAnswer).toHaveBeenLastCalledWith("a2", null);
     await user.click(screen.getByRole("button", { name: "Odpowiedz jeszcze raz" }));
-    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", sources: ["sleep"], deep: false, lastMessageId: "a2" });
+    expect(post).toHaveBeenCalledWith({ kind: "again", conversationId: "a", sources: ["sleep"], lastMessageId: "a2" });
     expect(field()).toHaveFocus();
     expect(screen.getByText("Przygotowuję odpowiedź")).toBeInTheDocument();
   });
@@ -262,7 +261,7 @@ describe("the field", () => {
     await user.click(screen.getAllByRole("button", { name: "Edytuj" })[1]);
     expect(screen.getByText("Edytujesz wiadomość. Odpowiedź powstanie od nowa.")).toBeInTheDocument();
     await user.type(field(), "!{Enter}");
-    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "q2", text: "Drugie!", sources: ["sleep"], deep: false, lastMessageId: "a2" });
+    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "q2", text: "Drugie!", sources: ["sleep"], lastMessageId: "a2" });
   });
 
   it("the @ list works with the keyboard; sources without a consent lead to the settings", async () => {
@@ -320,7 +319,7 @@ describe("the field", () => {
     const group = screen.getByRole("group", { name: "Podpowiedzi" });
     expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["Jak minął mi tydzień?", "Co odkładam najczęściej?", "Czy śpię lepiej, kiedy biegam rano?"]);
     await user.click(within(group).getByRole("button", { name: "Jak minął mi tydzień?" }));
-    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak minął mi tydzień?", sources: [], deep: false });
+    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Jak minął mi tydzień?", sources: [] });
     expect(screen.queryByRole("group", { name: "Podpowiedzi" })).toBeNull();
   });
 
@@ -365,36 +364,6 @@ describe("limits", () => {
     expect(screen.queryByRole("button", { name: "Odpowiedz jeszcze raz" })).toBeNull();
   });
 
-  it("the stronger model has its own counter next to the ordinary one and turns itself off", async () => {
-    open(null, { access: { ...access, plan: "pro" }, usage: { ...usage, deep: 0 } });
-    // Nothing used yet, so there is nothing to count
-    expect(screen.getByRole("button", { name: "16 / 300" })).toBeInTheDocument();
-    const toggle = screen.getByRole("button", { name: "Mocniejszy model" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await user.click(toggle);
-    expect(screen.getByRole("button", { name: /^16 \/ 300, ?0 \/ 30 mocniejszych$/ })).toBeInTheDocument();
-    await user.type(field(), "Cały miesiąc?{Enter}");
-    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Cały miesiąc?", sources: [], deep: true });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getAllByText("Mocniejszy model")).toHaveLength(2);
-  });
-
-  it("with no stronger answers left the button is off and says why", () => {
-    open(null, { access: { ...access, plan: "pro" }, usage: { ...usage, deep: 30 } });
-    const toggle = screen.getByRole("button", { name: "Mocniejszy model" });
-    expect(toggle).toBeDisabled();
-    expect(toggle).toHaveAttribute("title", "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane. Kolejne od wtorku 1.12.");
-    expect(screen.getByRole("button", { name: /^16 \/ 300, ?30 \/ 30 mocniejszych$/ })).toBeInTheDocument();
-  });
-
-  it("in Free the button only explains and leads to the plans", async () => {
-    open(null);
-    await user.click(screen.getByRole("button", { name: /Mocniejszy model/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Mocniejszy model" });
-    expect(within(dialog).getByRole("link", { name: "Porównaj plany" })).toHaveAttribute("href", "/ustawienia/plan");
-    await user.click(within(dialog).getByRole("button", { name: "Nie teraz" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
 });
 
 describe("deleting", () => {

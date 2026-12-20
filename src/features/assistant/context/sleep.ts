@@ -1,15 +1,15 @@
 import type { HabitsPageData } from "@/features/habits/load-habits";
 import { nightDates, nightLog, sleepStats, sleepSummary } from "@/features/habits/sleep";
 import { nightsText } from "@/features/travel/list-model";
-import { clean, hours, listed, periodDays, sourceContext, time, type Budget, type SourceContext } from "./facts";
+import { clean, hours, listed, PERIOD_DAYS, sourceContext, time, type SourceContext } from "./facts";
 
 const MIN_NIGHTS = 10;
 // "06:30" → "6:30"
 const clockText = (t: string) => t.replace(/^0/, "");
 
 // How the night felt, tags and wake-ups stay out: the consent names hours and notes
-export function sleepContext(d: HabitsPageData, { deep }: Budget): SourceContext {
-  const days = periodDays(deep) as 14 | 30;
+export function sleepContext(d: HabitsPageData): SourceContext {
+  const days = PERIOD_DAYS;
   const { avg, metGoal, nights, avgSleptAt } = sleepSummary(d.sleepLogs, d.today, days, d.sleepGoalMin);
   const saved = sleepStats(d.sleepLogs, d.today, days, d.sleepGoalMin).bars.flatMap((b) => (b.minutes === null ? [] : [{ date: b.date, minutes: b.minutes, log: nightLog(d.sleepLogs, b.date)! }]));
   const byLength = [...saved].sort((a, b) => a.minutes - b.minutes);
@@ -19,7 +19,7 @@ export function sleepContext(d: HabitsPageData, { deep }: Budget): SourceContext
     return `${equal.length > 1 ? many : one}: ${listed(equal, 7)}, ${hours(minutes)}${equal.length > 1 ? " każda" : ""}.`;
   };
 
-  return sourceContext("sleep", { today: d.today, deep }, nightsText(nights), [
+  return sourceContext("sleep", nightsText(nights), [
     ...(nights < MIN_NIGHTS ? [`Za mało danych do wniosku: ${nights} z ${MIN_NIGHTS} nocy.`] : []),
     ...(avg !== null && avgSleptAt !== null
       ? [

@@ -8,8 +8,8 @@ import { loadAccess, type Access } from "../access";
 import type { SourceKey } from "../sources";
 import { isUntouched, slotIn, undoBlock, type Now, type Snapshot } from "./block-undo";
 import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, menuOf, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
-import type { ChangeCard, Decision } from "./decide";
-import { BadValue, readFill, savedCard, type FillForm } from "./fill";
+import type { Decision } from "./cards";
+import { BadValue, readFill, savedCard } from "./fill";
 import { fromMenu, NO_PICKS, readPicks, type MenuForm } from "./menu";
 import { scopeOf } from "../app-actions";
 import { hasLaterChildren, withoutLater, type Part as ScopePart, type Rows } from "../app-actions/core";
@@ -477,10 +477,6 @@ export async function runFill(supabase: Db, userId: string, row: ChangeRow, valu
   return { ...outcome, row: named ?? outcome.row };
 }
 
-// The card under an answer that names a gap. Nothing is chosen on it yet.
-export const storeFill = (supabase: Db, userId: string, form: FillForm, at: { id: string; conversationId: string; messageId: string }): Promise<ChangeRow> =>
-  insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...savedCard(form, []), text: "", fill: form }, ops: form.ops as StoredOp[], conversation_id: at.conversationId, message_id: at.messageId });
-
 // The meal plan ------------------------------------------------------------------------------------------------------
 
 // Adds the picked days with the picked dinners. value: straight from the browser. The caller has checked the permission.
@@ -502,9 +498,10 @@ export async function runMenu(supabase: Db, userId: string, row: ChangeRow, valu
 
 // A card that code has made for an answer. Nothing happens without a click.
 type At = { id: string; conversationId: string; messageId: string };
-export const storeProposal = (supabase: Db, userId: string, { card, op }: { card: ChangeCard; op: ResolvedOp }, at: At, menu?: MenuForm): Promise<ChangeRow> =>
-  insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...card, text: "", ...(menu && { menu: { form: menu, picks: null } }) }, ops: [op], conversation_id: at.conversationId, message_id: at.messageId });
-export const storeMenu = (supabase: Db, userId: string, form: MenuForm, at: At) => storeProposal(supabase, userId, fromMenu(form, NO_PICKS), at, form);
+export function storeMenu(supabase: Db, userId: string, form: MenuForm, at: At): Promise<ChangeRow> {
+  const { card, op } = fromMenu(form, NO_PICKS);
+  return insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...card, text: "", menu: { form, picks: null } }, ops: [op], conversation_id: at.conversationId, message_id: at.messageId });
+}
 
 // Choosing ------------------------------------------------------------------------------------------------------------
 
@@ -585,21 +582,20 @@ export async function settle(supabase: Db, userId: string, row: ChangeRow): Prom
 // For the answer of the model -----------------------------------------------------------------------------------------
 
 // Stores the card of a decision and, when the person plainly asked for it, carries the change out. Call it only after
-// the answer itself is saved: a stopped answer must not change anything. null = a refusal, which has no card.
+// the answer itself is saved: a stopped answer must not change anything.
 export async function runDecision(
   supabase: Db,
   userId: string,
   decision: Decision,
   { id, conversationId, messageId, busy, sources }: { id?: string; conversationId: string; messageId: string; busy: Busy[]; sources: readonly SourceKey[] },
-): Promise<Outcome | null> {
-  if (decision.outcome === "refusal") return null;
-  const known = withClashes(busy);
+): Promise<Outcome> {
   const row = await insertRow(supabase, userId, {
     // Known before, so that the saved answer can name its card
     ...(id && { id }),
-    kind: decision.outcome === "done" ? "request" : decision.outcome,
+    kind: decision.outcome === "done" ? "request" : "proposal",
     card: { ...decision.card, text: decision.text },
-    ops: decision.outcome === "choice" ? decision.ops.map(known) : known(decision.ops),
+    // What the new time runs into already is known, so only a later clash stops the change
+    ops: withClashes(busy)(decision.ops),
     conversation_id: conversationId,
     message_id: messageId,
   });

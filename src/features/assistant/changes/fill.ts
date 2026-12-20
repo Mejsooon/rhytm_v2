@@ -9,7 +9,7 @@ import { sleepMinutes } from "@/features/habits/sleep";
 import { shortDay } from "@/features/sport/week-model";
 import { hours } from "../context/facts";
 import type { ChangeModule } from "../sources";
-import type { ChangeCard } from "./decide";
+import type { ChangeCard } from "./cards";
 import type { ResolvedOp } from "./operations";
 import type { CardRow, Link } from "./planned-change";
 
