@@ -145,6 +145,62 @@ describe("a new question", () => {
   });
 });
 
+describe("outside Rozmowy", () => {
+  const card: ChangeView["card"] = { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [], link: { href: "/", label: "" } };
+  const change = (id: string, state: ChangeView["state"]): ChangeView => ({ id, messageId: "a1", state, card, kind: "request", text: "", note: null, chosen: null, createdAt: "", appliedAt: null, canUndo: state === "applied", isExpired: false });
+  const about = { module: "today", kind: "block", label: "Trening", text: "Trening 18:00" } as never;
+
+  async function bubbleOn(path: string, onChange = vi.fn()) {
+    window.history.replaceState(null, "", path);
+    const replace = vi.spyOn(window.history, "replaceState");
+    const push = vi.spyOn(window.history, "pushState");
+    const conversations = [entry("x")];
+    const hook = renderHook(() => useAssistantChat({ conversations, usage: USAGE, routed: false, onChange }));
+    await settle();
+    return { hook, replace, push, onChange };
+  }
+
+  it("a question starts a conversation without touching the address, and the path opens nothing", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const { hook, replace, push } = await bubbleOn("/rozmowy/x");
+    expect(hook.result.current.openId).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+    await write(hook, "Co dalej?");
+    await stream.send(started("c1"));
+    expect(hook.result.current.openId).toBe("c1");
+    act(() => hook.result.current.openNew());
+    expect(hook.result.current.openId).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/rozmowy/x");
+  });
+
+  it("sends the place only with the first question of a new conversation", async () => {
+    const first = fakeStream();
+    const second = fakeStream();
+    post.mockResolvedValueOnce(first.response).mockResolvedValueOnce(second.response);
+    const { hook } = await bubbleOn("/dzis");
+    act(() => hook.result.current.send("Co to jest?", about));
+    expect(post).toHaveBeenLastCalledWith({ kind: "new", text: "Co to jest?", sources: [], about });
+    await first.send(started("c1"), { t: "done", message: message("a1", "assistant", "Trening") });
+    await first.close();
+    act(() => hook.result.current.send("A jutro?", about));
+    expect(post).toHaveBeenLastCalledWith({ kind: "new", conversationId: "c1", text: "A jutro?", sources: [] });
+  });
+
+  it("tells the screen underneath about a change made with the answer and about an undo", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const { hook, onChange } = await bubbleOn("/dzis");
+    await write(hook, "Przesuń");
+    await stream.send(started("c1"), { t: "done", message: message("a1", "assistant", "Gotowe"), change: change("k1", "applied") });
+    expect(onChange).toHaveBeenCalledOnce();
+    act(() => hook.result.current.putChanges(change("k1", "undone")));
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("cards of changes", () => {
   const card: ChangeView["card"] = { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [], link: { href: "/", label: "" } };
   const change = (id: string, messageId: string, state: ChangeView["state"] = "applied"): ChangeView => ({ id, messageId, state, card, kind: "request", text: "", note: null, chosen: null, createdAt: "", appliedAt: null, canUndo: state === "applied", isExpired: false });

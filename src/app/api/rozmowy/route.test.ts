@@ -705,13 +705,14 @@ describe("GET /api/rozmowy", () => {
     mocks.session.mockImplementation(async () => ({ ...(await session()), rpc: async () => ({ data: { question: 3, plan: 0, spent: 0 }, error: null }) }));
   });
 
-  it("gives the account's own conversations and the usage, never stored", async () => {
+  it("gives the account's own conversations, the usage and the access, never stored", async () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
       usage: { question: 3, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
+      access: { plan: "free", consented: true },
     });
   });
 

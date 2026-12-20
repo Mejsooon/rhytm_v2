@@ -34,7 +34,7 @@ const bodySchema = z.discriminatedUnion("kind", [
 const NO_STORE = { "Cache-Control": "no-store" };
 const refuse = (status: number, code: string, more: object = {}) => Response.json({ code, ...more }, { status, headers: NO_STORE });
 
-// The list and the counter: after a lost connection it tells whether a new conversation was stored
+// The list, the counter and the access: after a lost connection it tells whether a new conversation was stored
 export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const {
@@ -43,7 +43,9 @@ export async function GET(): Promise<Response> {
   if (!user) return refuse(401, "session");
   try {
     const [access, conversations, usage] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase)]);
-    return access.enabled ? Response.json({ conversations, usage }, { headers: NO_STORE }) : refuse(404, "missing");
+    if (!access.enabled) return refuse(404, "missing");
+    // For the "Zapytaj" bubble, which has no page of its own to tell it
+    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access) } }, { headers: NO_STORE });
   } catch {
     console.error("Assistant conversations not read");
     return refuse(500, "server");
