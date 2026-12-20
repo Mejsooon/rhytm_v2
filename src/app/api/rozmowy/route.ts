@@ -12,6 +12,7 @@ import { SOURCES, type SourceKey } from "@/features/assistant/sources";
 import { aboutSchema, storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
 import { writeSimpleAnswer } from "@/features/assistant/write-simple-answer";
 import { idSchema } from "@/features/calendar/schemas";
+import { loadTripProfile } from "@/features/travel/load-travel";
 import { createClient } from "@/lib/supabase/server";
 
 // Shorter than ABANDONED_AFTER_MS, longer than the timeout of an answer
@@ -42,10 +43,10 @@ export async function GET(): Promise<Response> {
   } = await supabase.auth.getUser();
   if (!user) return refuse(401, "session");
   try {
-    const [access, conversations, usage] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase)]);
+    const [access, conversations, usage, { timezone, today, weekStart, clock }] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase), loadTripProfile(supabase, user.id)]);
     if (!access.enabled) return refuse(404, "missing");
     // For the "Zapytaj" bubble, which has no page of its own to tell it
-    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access) } }, { headers: NO_STORE });
+    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access) }, clock: { timezone, today, weekStart, clock } }, { headers: NO_STORE });
   } catch {
     console.error("Assistant conversations not read");
     return refuse(500, "server");

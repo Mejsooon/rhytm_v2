@@ -39,6 +39,16 @@
     "vitest.setup.ts"
   ],
   "keep": {
+    "src/features/assistant/ask/pick-place.ts": [
+      "dzis",
+      "kalendarz",
+      "projekty",
+      "nawyki",
+      "pieniadze",
+      "nauka",
+      "odzywianie",
+      "podroze"
+    ],
     "src/components/shell": [
       "kalendarz",
       "nawyki",

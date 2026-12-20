@@ -28,7 +28,7 @@ const Done = () => <Check size={13} aria-hidden="true" className="flex-none text
 
 // What the assistant is doing, one line under another. They stay for a moment under the first words of the answer, where
 // they fade out, so nothing on the page moves. Screen readers hear them from the status in ChatScreen.
-export function LiveSteps({ message }: { message: ChatMessage }) {
+export function LiveSteps({ message, waiting = WAITING }: { message: ChatMessage; waiting?: string }) {
   const isWorking = message.text === "";
   const steps = message.steps ?? [];
   return (
@@ -43,7 +43,7 @@ export function LiveSteps({ message }: { message: ChatMessage }) {
       {steps.length === 0 && (
         <li className="flex min-h-[26px] items-center gap-2">
           <Dot />
-          <Sweep>{WAITING}</Sweep>
+          <Sweep>{waiting}</Sweep>
         </li>
       )}
       {steps.map(({ id, text, now, isCurrent }) => (

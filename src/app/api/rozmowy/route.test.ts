@@ -713,6 +713,7 @@ describe("GET /api/rozmowy", () => {
       conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
       usage: { question: 3, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
       access: { plan: "free", consented: true },
+      clock: { timezone: expect.any(String), today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), weekStart: "mon", clock: "24" },
     });
   });
 

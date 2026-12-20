@@ -369,3 +369,23 @@
     background-position: -100% 0;
   }
 }
+
+/* The "Zapytaj" mode (CMAsk): tooltips on the screen go quiet, so they cover neither the outline nor the bubble */
+body.ak-on main :is([role="tooltip"], [data-slot="tooltip-content"]) {
+  display: none !important;
+}
+body.ak-on main :not(header, header *) {
+  cursor: help !important;
+}
+@keyframes ask-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes ask-bar-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}

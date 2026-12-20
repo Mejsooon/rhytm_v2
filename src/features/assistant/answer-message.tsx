@@ -64,7 +64,7 @@ export function CopyAction({ text, say }: { text: string; say: (text: string) =>
 }
 
 // cards: the card of this answer, and after a choice also the change that the option made
-export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, isOldMenu, onAgain }: { isOldMenu?: boolean; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
+export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, isOldMenu, onAgain, waiting }: { isOldMenu?: boolean; waiting?: string; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
   const { id, details, rating } = message;
   const text = textOver(message.text, change);
   const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
@@ -86,7 +86,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
   const answer = (
     <div ref={boxRef} className="group/message relative flex flex-col gap-2">
       <div className="relative flex flex-col gap-2">
-        {!finished && <LiveSteps message={message} />}
+        {!finished && <LiveSteps message={message} waiting={waiting} />}
         {!isWorking && (
           // After the steps have faded out
           <div className={cn("flex min-w-0 flex-col gap-2", message.steps && "animate-[assistant-appear_.2s_ease-out_.15s_both] motion-reduce:animate-none")}>

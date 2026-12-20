@@ -17,7 +17,8 @@ import { answerProblem, type AssistantChat, type ChatConversation } from "./use-
 // Closer to the bottom than this counts as being there
 const BOTTOM_PX = 40;
 
-// canAsk: no answer is running and the limit is not used up. onEdit also moves the focus.
+// canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows
+// before its first step. className: of the scrolled box, for the narrow bubble of "Zapytaj"
 export function ChatMessages({
   conversation: { messages, changes },
   chat,
@@ -26,6 +27,8 @@ export function ChatMessages({
   canAsk,
   onEdit,
   focusField,
+  waiting,
+  className,
 }: {
   conversation: ChatConversation;
   chat: AssistantChat;
@@ -34,6 +37,8 @@ export function ChatMessages({
   canAsk: boolean;
   onEdit: (messageId: string) => void;
   focusField: () => void;
+  waiting?: string;
+  className?: string;
 }) {
   const { running, openId } = chat;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -70,7 +75,7 @@ export function ChatMessages({
         const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
         atBottom.current = scrollHeight - scrollTop - clientHeight < BOTTOM_PX;
       }}
-      className="min-h-0 flex-1 overflow-auto px-7 pt-7 pb-5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--brand)]"
+      className={cn("min-h-0 flex-1 overflow-auto px-7 pt-7 pb-5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--brand)]", className)}
     >
       <TooltipProvider>
         <div className="mx-auto flex max-w-[720px] flex-col gap-[22px] text-sm leading-[22px]">
@@ -122,7 +127,7 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : (
-                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();
