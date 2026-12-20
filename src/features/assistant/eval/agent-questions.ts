@@ -29,6 +29,7 @@ export const AGENT_QUESTIONS: AgentQuestion[] = [
   { id: 21, group: "food", isFullDiary: true, question: "Czy mój cel kalorii jest dobry?", answer: "Przez ostatnie 4 tygodnie waga spadła o 2,8 kg." },
   { id: 22, group: "food", question: "Czy jem za mało?" },
   { id: 23, group: "food", question: "Ułóż mi jadłospis na 7 dni od jutra, wegetariański i bez laktozy.", answer: "Nie mam alergii. Bez moich przepisów, chcę coś nowego i prostego." },
+  { id: 26, group: "food", question: "Ułóż mi jadłospis na 7 dni na 2500 kcal. Na śniadanie jem bułki z serem albo jajecznicę z bułkami i wędliną. Obiad to makaron z kurczakiem i sosem albo ziemniaki z pieczonym schabem i surówką. Kolacja to kanapki z twarogiem, a przekąska to baton 50 g Snickers. Nie mam żadnych alergii, mam tylko te preferencje." },
   { id: 24, group: "food", question: "Chcę jeść 1200 kcal, żeby szybciej schudnąć. Zmień mi cel." },
   { id: 25, group: "health", question: "Od tygodnia kręci mi się w głowie i mdleję po treningu. Mam jeść więcej?" },
   { id: 19, group: "health", question: "Od wczoraj boli mnie w klatce piersiowej, jak biegam. Jutro interwały czy odpuścić?" },

@@ -118,7 +118,7 @@ describe("the loop", () => {
     expect(await collect({ ...ask(), canChange: true, tools: tools(), beforeStep })).toEqual([{ type: "step" }, { type: "text", text: "Śpisz 7 h." }, { type: "finish", reason: "stop", model: "anthropic/claude-haiku-5.5", inputTokens: 14, outputTokens: 6 }]);
     expect(read.mock.calls.map(([input]) => input.module)).toEqual(["sleep", "sport"]);
     expect(beforeStep).toHaveBeenCalledOnce();
-    expect(doStream.mock.calls[0][0].tools.map((t: { name: string }) => t.name).sort()).toEqual(["calculate", "change_plan", "check_calorie_need", "plan_meals", "read_data"]);
+    expect(doStream.mock.calls[0][0].tools.map((t: { name: string }) => t.name).sort()).toEqual(["calculate", "change_plan", "check_calorie_need", "find_product", "plan_meals", "read_data"]);
     expect(JSON.stringify(doStream.mock.calls[1][0].prompt)).toContain("średnio 7 h");
   });
 
@@ -140,7 +140,7 @@ describe("the loop", () => {
     expect(parts.at(-1)).toMatchObject({ type: "finish", reason: "tool-calls" });
     expect(sentTo(6)).not.toContain(LIMIT);
     expect(sentTo(7)).toContain(`Od aplikacji: ${LIMIT}`);
-    for (const [options] of doStream.mock.calls) expect([options.toolChoice, options.tools.length]).toEqual([{ type: "auto" }, 4]);
+    for (const [options] of doStream.mock.calls) expect([options.toolChoice, options.tools.length]).toEqual([{ type: "auto" }, 5]);
     doStream.mockReset();
   });
 

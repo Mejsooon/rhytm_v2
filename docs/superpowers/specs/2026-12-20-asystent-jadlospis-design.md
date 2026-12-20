@@ -102,3 +102,12 @@ Testy przed kodem: dzień nigdy nie wychodzi bez sprawdzenia, wykluczenia także
 | 3 | Posiłki już zaplanowane zostają, plan wypełnia puste | mały |
 | 4 | „Zamień” wybiera kolację bez pytania modelu | mały: mniejszy wybór |
 | 5 | Cel w dół tylko po potwierdzeniu pełnych wpisów i nie poniżej 1500 kcal | mały |
+
+## Zmiana po pierwszym użyciu (20.12): decyduje model, nie kod
+
+Prośba Mejsona z własnymi potrawami, markowym batonem i 2500 kcal skończyła się odmową. Przyczyna: jeden produkt spoza bazy skreślał dzień, jeden taki dzień skreślał cały plan, a kod zastępował odpowiedź modelu ogólnym zdaniem. Decyzja Mejsona: model ma swobodę, kod tylko pilnuje bezpieczeństwa i liczy.
+
+- **Model decyduje** o potrawach, składnikach, kaloriach dnia (`kcal` z rozmowy wygrywa z celem w aplikacji) i o tym, czy dzień odbiegający od celu zostaje. Porcję może podać dokładnie („cały baton”), resztę dobiera kod.
+- **Kod pilnuje** tylko wykluczeń, limitu od 1500 kcal, zapisu po kliknięciu i sum. Odchylenie od celu to uwaga dla modelu i procent na karcie, nie odmowa.
+- **Produkt spoza bazy:** zwykły pod inną nazwą łączy się z tym z bazy, markowy model sprawdza w sieci (`find_product`, zapytanie tylko ze słów tej osoby) albo szacuje. Na karcie jest wtedy „ok.”, a po zapisie produkt trafia do **własnej** bazy tej osoby.
+- **Wspólna baza dla wszystkich** (pomysł Mejsona) jest osobnym krokiem: wymaga migracji i sprawdzania wpisów, bo błąd albo brak alergenu trafiłby do każdego.

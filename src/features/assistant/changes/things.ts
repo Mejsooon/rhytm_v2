@@ -9,6 +9,7 @@ import { mapHabits } from "@/features/habits/load-habits";
 import { activeVersion, archivedSince, canCheck, type Habit } from "@/features/habits/model";
 import { ensureProducts, refresh as refreshFood } from "@/features/food/food-db";
 import { saveFoodGoal } from "@/features/food/goal-actions";
+import { guessAisle } from "@/features/food/library";
 import { DEFAULT_KCAL, goalOn, type Goal, type GoalKind } from "@/features/food/model";
 import { loadProjects } from "@/features/projects/load-projects";
 import type { Project } from "@/features/projects/model";
@@ -24,6 +25,7 @@ import { setBlockStatus } from "@/features/today/status-actions";
 import type { Database, Json } from "@/types/database";
 import { same } from "./block-undo";
 import type { Db } from "./change-store";
+import type { MenuProduct } from "./menu";
 import type { ResolvedOp } from "./operations";
 import type { Schedule, Slot } from "./targets";
 
@@ -426,9 +428,27 @@ const endOf = (s: Slot) => {
   return { endDate: end.slice(0, 10), end: end.slice(11, 16) };
 };
 
-async function addMeals({ supabase, userId }: Env, { recipes, entries }: Extract<ResolvedOp, { kind: "add_meals" }>): Promise<Reply> {
-  const ids = await ensureProducts(supabase, userId, recipes.flatMap((r) => r.items.map(([id]) => id)));
-  if (!ids) return { ok: false, message: "Nie udało się zapisać składników." };
+// The products that the plan brought. They stay after undoing, as library products do. A name that is taken is the same
+// product: the person has added it meanwhile.
+async function addProducts(supabase: Db, userId: string, products: MenuProduct[], ids: Map<string, string>): Promise<boolean> {
+  if (products.length === 0) return true;
+  const { data, error } = await supabase.from("food_products").select("id, name").eq("user_id", userId).is("deleted_at", null);
+  if (error) return false;
+  const missing = products.filter((p) => {
+    const known = data.find((x) => x.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+    if (known) ids.set(p.id, known.id);
+    return !known;
+  });
+  if (missing.length === 0) return true;
+  const rows = missing.map(({ name, per100: { kcal, p, f, c } }) => ({ id: crypto.randomUUID(), name, unit: "g", kcal, protein: p, fat: f, carbs: c, aisle: guessAisle(name) }));
+  missing.forEach((p, i) => ids.set(p.id, rows[i].id));
+  const { error: insertError } = await supabase.from("food_products").insert(rows);
+  return !insertError;
+}
+
+async function addMeals({ supabase, userId }: Env, { products = [], recipes, entries }: Extract<ResolvedOp, { kind: "add_meals" }>): Promise<Reply> {
+  const ids = await ensureProducts(supabase, userId, recipes.flatMap((r) => r.items.map(([id]) => id)).filter((id) => !id.startsWith("new:")));
+  if (!ids || !(await addProducts(supabase, userId, products, ids))) return { ok: false, message: "Nie udało się zapisać składników." };
   const { error } = await supabase.rpc("save_meal_plan", {
     p_recipes: recipes.map(({ id, name, meal, timeMin, items }) => ({ id, name, meal, time_min: timeMin, items: items.map(([product, qty]) => ({ product_id: ids.get(product) ?? product, qty })) })),
     p_entries: entries.map(({ id, date, meal, recipeId, qty }) => ({ id, date, meal, recipe_id: recipeId, qty })),
