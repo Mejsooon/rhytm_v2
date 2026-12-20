@@ -21,9 +21,9 @@ export const MAX_STEPS = 8;
 // Not toolChoice "none": the gateway gets it together with the tools, and what it makes of them for a provider that has
 // no such choice cannot be seen from here. So the tools stay, and from this moment they only say this.
 const LIMIT = "To był limit czytania i liczenia. Odpowiedz teraz z tego, co już jest.";
-const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, calculate ani check_meal_plan.)` };
+const ANSWER_NOW: ModelMessage = { role: "user", content: `(Od aplikacji: ${LIMIT} Nie używaj już read_data, calculate, plan_meals ani check_calorie_need.)` };
 // Of the descriptions and schemas of the tools
-const TOOL_TOKENS = 2500;
+const TOOL_TOKENS = 3200;
 // With the queries it writes about a hundred tokens more
 const CHOOSE_TIMEOUT_MS = 4000;
 // When no provider meets all three conditions, the request fails instead of going elsewhere
@@ -210,7 +210,7 @@ ZASADY
 STRONG I WEB
 - strong = true tylko wtedy, gdy trzeba coś ułożyć albo doradzić na dłużej: jadłospis, dieta, co zjeść, plan treningowy, plan na kilka dni lub tygodni, przygotowanie do egzaminu albo zawodów, porównanie co najmniej trzech źródeł naraz. Także wtedy, gdy web = true. Ciąg dalszy takiej rozmowy („bez ryb”, „nie mam alergii”) też jest strong.
 - strong = false przy zwykłym pytaniu o to, co jest albo było w danych, o jeden dzień, jedną liczbę albo jedną rzecz, przy prośbie o zmianę w planie (przesuń, dodaj, usuń, odhacz), przy rozmowie i przy sprawach zdrowia. Przy wątpliwości false.
-- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości, albo gdy ktoś wprost prosi o sprawdzenie w sieci. Przy objawach, bólu i innych dolegliwościach zawsze false.
+- web = true tylko wtedy, gdy bez internetu nie da się dobrze odpowiedzieć: badania, ceny, zasady, aktualne terminy, pogoda, nowości, albo gdy ktoś wprost prosi o sprawdzenie w sieci. Przy objawach, bólu i innych dolegliwościach zawsze false. Jadłospis, własny cel kalorii i pytanie, czy ktoś je za mało, nie potrzebują internetu, chyba że ta osoba prosi o badania.
 
 ZAPYTANIA (queries)
 - Gdy web = false, pusta lista. Gdy web = true, ułóż od 1 do ${MAX_QUERIES} zapytań do wyszukiwarki, każde po 3–10 słów i każde o czym innym. Zwykle wystarczą 1–2.

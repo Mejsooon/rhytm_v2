@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import type { Meal } from "@/features/food/model";
 import type { SportTarget } from "@/features/sport/session-actions";
 import type { ChangeModule } from "../sources";
 import type { Schedule, Slot, TargetType } from "./targets";
@@ -27,6 +28,8 @@ export type Kind = (typeof KINDS)[number];
 
 // Only of the card "Uzupełnij" (fill.ts); never offered to the model
 type FillKind = "confirm_block" | "log_sleep";
+// Only of cards that code makes: the meal plan (menu.ts) and the calorie goal (agent/calorie-need.ts)
+type FoodKind = "add_meals" | "set_food_goal";
 
 export const MAX_OPERATIONS = 5;
 
@@ -47,7 +50,7 @@ export const operationsSchema = z.array(operationSchema).min(1).max(MAX_OPERATIO
 export type Operation = z.infer<typeof operationSchema>;
 
 // target: null = the operation adds something and points to nothing
-export const KIND_INFO: Record<Kind | FillKind, { module: ChangeModule; target: TargetType | null }> = {
+export const KIND_INFO: Record<Kind | FillKind | FoodKind, { module: ChangeModule; target: TargetType | null }> = {
   move_block: { module: "calendar", target: "block" },
   resize_block: { module: "calendar", target: "block" },
   add_block: { module: "calendar", target: null },
@@ -66,6 +69,8 @@ export const KIND_INFO: Record<Kind | FillKind, { module: ChangeModule; target: 
   change_project_due: { module: "projects", target: "project" },
   confirm_block: { module: "calendar", target: null },
   log_sleep: { module: "habits", target: null },
+  add_meals: { module: "food", target: null },
+  set_food_goal: { module: "food", target: null },
 };
 
 // What execution carries out: exact ids, the state the card was based on (`before`) and the new values. Plain JSON for
@@ -91,7 +96,11 @@ export type ResolvedOp =
   // at: where the occurrence was when the card was made; it has ended, so it is not a time to change
   | { kind: "confirm_block"; name: string; block: string; date: IsoDate; at: Slot; status: "done" | "partial" | "missed" }
   // date: the day of waking up
-  | { kind: "log_sleep"; name: string; date: IsoDate; sleptAt: string; wokeAt: string };
+  | { kind: "log_sleep"; name: string; date: IsoDate; sleptAt: string; wokeAt: string }
+  // recipes: the new ones. Their ids and those of the meals are made together with the card.
+  | { kind: "add_meals"; name: string; recipes: { id: string; name: string; meal: Meal; timeMin: number; items: [productId: string, grams: number][] }[]; entries: { id: string; date: IsoDate; meal: Meal; recipeId: string; qty: number }[] }
+  // kcal without workouts, before the factor of the goal
+  | { kind: "set_food_goal"; name: string; before: number; after: number };
 
 // What an operation is about, the same before and after it: a moved one-off block gets another date, a day of a series
 // and a workout from a template keep the day they were planned for. New things have no key to come back to.

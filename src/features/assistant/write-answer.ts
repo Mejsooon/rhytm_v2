@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { loadFood } from "@/features/food/load-food";
+import { MAX_WEEKS_AHEAD } from "@/features/food/model";
 import { GOALS } from "@/features/onboarding/model";
 import { localClock } from "@/features/travel/model";
 import { loadTripProfile } from "@/features/travel/load-travel";
@@ -14,13 +15,14 @@ import { createReader, unavailableOf } from "./agent/reader";
 import type { Cost } from "./agent/budget";
 import { searchAll, type ReadPage } from "./agent/search";
 import { createSteps, FIRST_STEP, readLine, searchLine, thinking, writingLine, type StepEvent } from "./agent/steps";
-import { agentTools } from "./agent/tools";
+import { agentTools, type Made } from "./agent/tools";
 import { createAnswerParser } from "./answer-parser";
 import { changeTexts, composeAnswer, readRequest, wholeSentences } from "./answer-text";
-import { loadConversationChanges, loadLastCardKeys, toView, type ChangeView } from "./changes/change-store";
+import { loadConversationChanges, loadLastCardKeys, loadLastMenu, toView, type ChangeView } from "./changes/change-store";
 import { decide, type Decision } from "./changes/decide";
-import { runDecision, storeFill, type Outcome } from "./changes/execute";
+import { runDecision, storeFill, storeMenu, storeProposal, type Outcome } from "./changes/execute";
 import { gapOfAnswer, isFillAny, wishedGap, type Gap } from "./changes/gaps";
+import { fromMenu, NO_PICKS, type MenuForm } from "./changes/menu";
 import { plain } from "./changes/request";
 import { startTargets, type TargetList } from "./changes/targets";
 import { unverifiedNumbers } from "./check-numbers";
@@ -85,6 +87,11 @@ const OUT_OF_STRONG = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane, w
 const WEB_OFF = "Szukanie w internecie jest wyłączone w Ustawieniach, więc to wiedza ogólna, bez sprawdzenia w sieci.";
 const NOT_SEARCHED = "Tym razem nic nie zostało wyszukane w internecie, więc to wiedza ogólna, bez sprawdzenia w sieci.";
 const CUT_SHORT = "Odpowiedź trwała za długo, więc jest urwana.";
+const MENU_FAILED = "Nie udało się ułożyć jadłospisu, w którym każdy dzień mieści się w celu i w tym, czego nie jesz. Nic nie zostało zapisane. Spróbuj z innymi potrawami albo mniejszą liczbą wykluczeń.";
+const MENU_READY = "Jadłospis jest gotowy do sprawdzenia. Nic się nie zapisze, dopóki nie klikniesz „Dodaj wybrane”.";
+const GOAL_READY = "Cel w aplikacji nie pasuje do tego, ile naprawdę jesz i jak zmienia się waga. Propozycja jest poniżej.";
+// "Dodaj ten jadłospis" is about the button of the card, not about a change of the plan of the day
+const ABOUT_FOOD = /\b(?:jadlospis\w*|posil\w+|jedzeni\w*|kalori\w*|kcal|dani\w+|diet\w+)\b/;
 const MARKERS = /\[\[([A-Z]\d+)\]\]/g;
 
 async function loadHistory({ supabase, userId, conversation, question }: Input) {
@@ -212,6 +219,8 @@ export async function writeAnswer(input: Input): Promise<void> {
   let change: { id: string; decision: Decision; details: AnswerDetails; list: TargetList; sources: SourceKey[] } | null = null;
   // The card "Uzupełnij", when there is no change; details: without the card
   let fill: { id: string; gap: Gap; details: AnswerDetails } | null = null;
+  // A card that the tools have made: a meal plan or a new calorie goal
+  let made: { id: string; menu: MenuForm | null; proposal: NonNullable<Made["goal"]>; details: AnswerDetails } | null = null;
   const steps = createSteps(send);
 
   try {
@@ -372,7 +381,11 @@ export async function writeAnswer(input: Input): Promise<void> {
     // The numbers of the text that come from nowhere. decision: its card counts too
     const unverified = (text: string, decision: Decision | null = null, isForNote = false) =>
       unverifiedNumbers(text, [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps], [header, question.text, ...(weightKg === null ? [] : [weightText(weightKg)]), ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)], { pages, counted: reader.computedFromWeb }, isForNote);
+    const cards: Made = { menu: null, goal: null };
     const tools = agentTools({
+      made: cards,
+      readLastMenu: () => loadLastMenu(supabase, userId, conversation.id),
+      hasGoalCard: changes.some((c) => c.card.type === "change" && c.card.modules[0] === "food" && !c.menu),
       reader,
       steps,
       talk: [...history, { role: "user", text: question.text }],
@@ -381,7 +394,7 @@ export async function writeAnswer(input: Input): Promise<void> {
       readFood: async () => {
         const { sources: readableNow } = await checkAccess();
         if (reader.isClosed("food") || !readableNow.includes("food")) return null;
-        return { data: await (food ??= loadFood(supabase, userId, { now })), hasSport: readableNow.includes("sport") };
+        return { data: await (food ??= loadFood(supabase, userId, { now, weeksAhead: MAX_WEEKS_AHEAD })), hasSport: readableNow.includes("sport") };
       },
     });
     let reason = "none";
@@ -443,25 +456,33 @@ export async function writeAnswer(input: Input): Promise<void> {
     const { text: parsed, citations, suggestions, gaps: cited } = parser.end();
     const own = isCut ? wholeSentences(parsed) : parsed;
     // A new thing points to nothing, so the model may name it without a look at the plan; code has to look
+    // Days in it have been checked in their final form; without such a plan nothing of it is shown
+    const menu = cards.menu?.finish() ?? null;
+    const isMenuFailed = menu === null && cards.menu !== null && cards.menu.hasOpenDays();
+    const proposal = menu ? fromMenu(menu, NO_PICKS) : cards.goal;
+    // One card for one answer
+    if (proposal || isMenuFailed) operations = null;
     if (operations && canChange) operations = await reader.prepareChange(operations);
     const list = reader.list();
     const decision = operations && list && decide({ ...list, operations, question: question.text, lastCard, sources: reader.sources, changeModules: access!.changeModules, hasUsedWeb: pages.length > 0 });
     // The last change that came about; "cofnij to" without a name is about it
     const canUndo = changes.findLast((c) => c.appliedAt !== null)?.canUndo ?? false;
     // A request for something else keeps its own answer
-    const isFree = !request.isUndo && (wished !== null ? !decision || decision.outcome === "refusal" : !decision && !request.isWish);
+    const isFree = !request.isUndo && !proposal && !isMenuFailed && (wished !== null ? !decision || decision.outcome === "refusal" : !decision && !request.isWish);
     const gap = isFree ? gapOfAnswer(reader.gaps, { cited, wished, declined }) : null;
     const isFillable = gap !== null && mayFill(gap);
-    const composed = isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo, hasUsedWeb: pages.length > 0 });
+    const isAboutFood = request.isWish && !decision && ABOUT_FOOD.test(plain(question.text));
+    const ready = own.replace(MARKERS, "").trim() ? own : menu ? MENU_READY : GOAL_READY;
+    const composed = isMenuFailed ? MENU_FAILED : proposal ? ready : isAboutFood && own.trim() ? own : isFillable && wished ? gap.sentence : composeAnswer(own, decision, request, { canChange, canUndo, hasUsedWeb: pages.length > 0 });
     const isWebOff = !decision && !request.isUndo && picked.web && !access!.webSearch && pages.length === 0;
     const isUnsearched = !request.isUndo && picked.web && access!.webSearch && !isSearched;
     const notes = !decision && !(isFillable && wished) && composed.replace(MARKERS, "").trim() ? [...(isCut ? [CUT_SHORT] : []), ...(isOut ? [OUT_OF_STRONG] : []), ...(isWebOff ? [WEB_OFF] : []), ...(isUnsearched ? [NOT_SEARCHED] : [])] : [];
     const text = notes.length > 0 ? [composed.trimEnd(), ...notes].join("\n\n") : composed;
-    if (reason !== "stop" && !(reason === "tool-calls" && decision)) failure = `finish ${reason}`;
+    if (reason !== "stop" && !(reason === "tool-calls" && (decision || proposal || isMenuFailed))) failure = `finish ${reason}`;
     else if (!text.replace(MARKERS, "").trim()) failure = "empty";
     else {
       // With a card the held back text waits for the result
-      if (isCut) replace(text);
+      if (isCut || isMenuFailed) replace(text);
       else if (!decision || !isHeld || isFillable) show(text.slice(sent.length));
       const details: AnswerDetails = {
         citations: Object.fromEntries(Object.entries(citations).filter(([id]) => text.includes(`[[${id}]]`))),
@@ -474,7 +495,12 @@ export async function writeAnswer(input: Input): Promise<void> {
       // Nothing from the web without its source: when the text points to none, the app shows what was found
       if (pages.length > 0 && citedPages(text, citations).length === 0) details.pages = pages.map(({ url, title, date }) => ({ url, title, date }));
       if (deep) details.period = `${day(addDays(profile.today, 1 - periodDays(true)))}–${day(profile.today)}`;
-      if (decision && decision.outcome !== "refusal") {
+      if (proposal) {
+        made = { id: crypto.randomUUID(), menu, proposal, details: { ...details } };
+        details.change = { id: made.id, card: proposal.card };
+        // The card shows the plan anyway, and only saving it needs the permission
+        if (!access!.changeModules.includes("food")) details.link = SETTINGS;
+      } else if (decision && decision.outcome !== "refusal") {
         change = { id: crypto.randomUUID(), decision, details: { ...details }, list: list!, sources: [...reader.sources] };
         details.change = { id: change.id, card: decision.card };
       } else if (isFillable) {
@@ -525,6 +551,15 @@ export async function writeAnswer(input: Input): Promise<void> {
     if (outcome) view = toView(outcome.row);
     if (!outcome) message = await correctAnswer(input, message, CARD_ERROR, details);
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
+  }
+  if (message && made) {
+    const at = { id: made.id, conversationId: conversation.id, messageId };
+    try {
+      view = toView(await (made.menu ? storeMenu(supabase, userId, made.menu, at) : storeProposal(supabase, userId, made.proposal, at)));
+    } catch {
+      console.error("Assistant: card not stored");
+      message = await correctAnswer(input, message, CARD_ERROR, made.details);
+    }
   }
   if (message && fill) {
     try {

@@ -13,6 +13,7 @@ import type { GapKind } from "./changes/fill";
 import { useChange, type Click } from "./changes/use-change";
 import type { ChatClock } from "./conversation-groups";
 import { FillRows, readDraft, type Draft } from "./fill-rows";
+import { MenuChangeCard } from "./menu-card";
 import { SOURCE_ICONS } from "./source-icons";
 import { SOURCES, type SourceKey } from "./sources";
 import type { AssistantChat } from "./use-assistant-chat";
@@ -32,8 +33,11 @@ export function textOver(text: string, change: ChangeView | undefined): string {
 
 export const CARD_LINK = "mr-auto text-[13px] font-medium text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus";
 
+type CardProps = { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock; isOld?: boolean };
 // above: the sentence over the card, which must not be repeated on it
-export function ChangeCard({ change, above, chat, clock }: { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock }) {
+export const ChangeCard = (props: CardProps) => (props.change.menu ? <MenuChangeCard {...props} /> : <PlanChangeCard {...props} />);
+
+function PlanChangeCard({ change, above, chat, clock }: CardProps) {
   const { boxRef, pending, problem, click, leave } = useChange(change, { onResult: chat.putChanges, reload: chat.reloadChanges, say: chat.say });
   const { card, state, canUndo, isExpired } = change;
   // Here and not in the rows, which are gone while another card is shown in their place

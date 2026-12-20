@@ -462,6 +462,39 @@ test.describe("assistant: Rozmowy", () => {
     expect(await dated()).toEqual([]);
   });
 
+  test("a meal plan: a day is unticked, a dinner swapped, the rest saved to Food and taken back", async ({ page }, info) => {
+    const { email, password, userId, admin } = await createAccount(info, { consent: true });
+    expect((await admin.from("profiles").update({ modules: ["odzywianie"] }).eq("user_id", userId)).error).toBeNull();
+    expect((await admin.from("assistant_settings").update({ read_modules: ["food"], change_modules: ["food"] }).eq("user_id", userId)).error).toBeNull();
+    const planned = async () => (await admin.from("food_entries").select("date").eq("user_id", userId)).data!.length;
+    const recipes = async () => (await admin.from("food_recipes").select("name").eq("user_id", userId).is("deleted_at", null)).data!.length;
+    await signIn(page, email, password);
+    await page.goto("/rozmowy");
+
+    await ask(page, "Nie mam alergii. [jadłospis]");
+    const card = page.getByRole("group", { name: /^Jadłospis / });
+    await expect(card.getByText("szkic", { exact: true })).toBeVisible();
+    expect([await planned(), await recipes()]).toEqual([0, 0]);
+
+    await card.getByRole("checkbox").last().click();
+    const first = card.getByRole("listitem").first();
+    const before = await first.innerText();
+    await first.getByRole("button", { name: /^Zamień kolację/ }).click();
+    await expect(first).not.toHaveText(before, { useInnerText: true });
+    await card.getByRole("button", { name: "Dodaj wybrane (6)", exact: true }).click();
+    await expect(card.getByText("dodane: 6 dni", { exact: true })).toBeVisible();
+    expect(await planned()).toBe(24);
+    expect(await recipes()).toBeGreaterThan(2);
+
+    // The card knows its state after a reload too
+    await page.reload();
+    await expect(card.getByText("dodane: 6 dni", { exact: true })).toBeVisible();
+    await card.getByRole("button", { name: "Cofnij wszystko", exact: true }).click();
+    await expect(card.getByText("cofnięte", { exact: true })).toBeVisible();
+    expect([await planned(), await recipes()]).toEqual([0, 0]);
+    await expect(card.getByRole("button", { name: "Wróć do szkicu", exact: true })).toBeVisible();
+  });
+
   test("without a permission nothing changes and the answer leads to the settings", async ({ page }, info) => {
     const { userId, admin, dayAfter, url } = await openPlan(page, info, []);
     const blockId = await seedBlock(userId, { title: "Fryzjer", date: dayAfter, startMin: 600 });

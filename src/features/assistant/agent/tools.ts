@@ -2,14 +2,18 @@ import { tool } from "ai";
 import { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { sameWord, words } from "@/features/food/library";
 import type { FoodData } from "@/features/food/model";
 import { daysBetween } from "@/features/projects/model";
 import { clean } from "../context/facts";
 import type { HistoryMessage } from "../history";
 import { SOURCES, type SourceKey } from "../sources";
-import { checkMealPlan, countFoods, foodList, macroText, planCheckText, type PlanDay } from "./nutrition";
+import type { MenuForm } from "../changes/menu";
+import { estimateNeed, fullDays, goalChange, isSaidWeightChange, MIN_FULL_DAYS, needText, saysLogsAll } from "./calorie-need";
+import { createMenuDraft, type DayInput, type MenuDraft } from "./menu-draft";
+import { countFoods, foodList, macroText } from "./nutrition";
 import type { Reader } from "./reader";
-import { countLine, planLine, type Steps } from "./steps";
+import { countLine, NEED_STEP, planLine, type Steps } from "./steps";
 
 type Input = {
   reader: Pick<Reader, "read" | "take" | "use" | "computed">;
@@ -22,7 +26,14 @@ type Input = {
   isKnown: (text: string) => boolean;
   // The same, or it is on a page that was found
   isKnownWithWeb?: (text: string) => boolean;
+  // The meal plan on the last card of this conversation, to change a part of it
+  readLastMenu?: () => Promise<MenuForm | null>;
+  // A card with a new calorie goal was shown in this conversation already
+  hasGoalCard?: boolean;
+  // What the tools have made for a card. Code stores it after the answer; the model cannot.
+  made?: Made;
 };
+export type Made = { menu: MenuDraft | null; goal: ReturnType<typeof goalChange> | null };
 
 const isoDate = z.iso.date();
 const portion = z.object({ food: z.string().max(80).describe("prosta nazwa po polsku, np. „ryż jaśminowy” albo nazwa własnego przepisu"), grams: z.number().positive().max(2000) });
@@ -58,7 +69,12 @@ const knowsAllergies = (talk: readonly HistoryMessage[]) =>
   talk.some(({ role, text }, i) => role === "user" && (told(text).some((clause) => ALLERGIES.test(clause)) || (saysAllergies(text) && talk[i - 1]?.role === "assistant" && talk[i - 1].text.split(/(?<=[.!?])\s+/).some((s) => s.includes("?") && ALLERGIES.test(s)))));
 
 // Tools with execute. They only read and count; a change is named with change_plan, which carries nothing out.
-export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWithWeb = isKnown }: Input) {
+export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWithWeb = isKnown, readLastMenu = async () => null, hasGoalCard = false, made = { menu: null, goal: null } }: Input) {
+  let menu: Promise<MenuDraft> | null = null;
+  const lastWords = words(talk.at(-1)?.text ?? "");
+  const saidNow = (exclusion: string) => words(exclusion).some((w) => lastWords.some((x) => sameWord(w, x)));
+  // Says why, and the link to the settings comes with it
+  const noFood = () => reader.read({ module: "food" });
   return {
     read_data: tool({
       description: "Czyta dane tej osoby z jednego modułu. Bez dat i nazwy daje podsumowanie ostatnich dni i najbliższy plan. Z datami albo nazwą daje pojedyncze pozycje: bloki, treningi z seriami, noce, zadania, lekcje, posiłki, składniki przepisów. Pieniądze i podróże mają tylko podsumowanie.",
@@ -104,22 +120,61 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
         return reader.take(lines.join("\n") || "Nie ma czego liczyć.", computed, fromWeb);
       },
     }),
-    check_meal_plan: tool({
-      description: "Dopasowuje wagi jadłospisu do celu kalorii i białka każdego dnia (razem z treningiem z planu), liczy makro i szuka składników, których ta osoba nie może albo nie chce jeść. Najpierw trzeba znać alergie. Wystarczą wagi w przybliżeniu.",
+    plan_meals: tool({
+      description: "Układa jadłospis na karcie w aplikacji: Ty podajesz potrawy i to, co kiedy, a aplikacja dobiera porcje do celu każdego dnia (razem z treningiem z planu), sprawdza wykluczenia i przygotowuje zapis do Odżywiania. Najpierw trzeba znać alergie.",
       inputSchema: z.object({
-        dayCount: z.number().int().nullish().describe("ile dni ma ten plan, podaj najpierw"),
+        dayCount: z.number().int().nullish().describe("ile dni podajesz w tym wywołaniu, podaj najpierw"),
+        isNew: z.boolean().describe("true: nowy plan od zera. false: zmiana w planie, który już jest, podaj wtedy same zmienione potrawy i dni"),
         goal: z.enum(["cut", "keep", "bulk"]).nullish().describe("cel z rozmowy: redukcja, utrzymanie, masa; pomiń, gdy ma być ten z aplikacji"),
-        exclude: z.array(z.string().max(40)).max(10).describe("alergie i to, czego nie je, np. „ryby”, „orzechy”"),
-        days: z.array(z.object({ date: isoDate, meals: z.array(z.object({ name: z.string().max(60), isEaten: z.boolean().nullish().describe("true, gdy to jest już zjedzone i wag nie wolno zmieniać"), items: z.array(portion).min(1).max(12) })).min(1).max(7) })).min(1).max(7),
+        exclude: z.array(z.string().max(40)).max(10).describe("alergie i to, czego ta osoba nie je, np. „ryby”, „orzechy”"),
+        allowAgain: z.array(z.string().max(40)).max(10).nullish().describe("wykluczenia, które już nie obowiązują, bo ta osoba sama to napisała"),
+        dishes: z
+          .array(z.object({ name: z.string().max(80), minutes: z.number().nullish().describe("czas przygotowania"), items: z.array(portion).max(12).describe("składniki na jedną porcję, suche i surowe, razem z tłuszczem do smażenia") }))
+          .max(20)
+          .describe("nowe potrawy, każda raz. Własnych przepisów tej osoby nie opisuj, wystarczy ich nazwa w days"),
+        days: z.array(z.object({ date: isoDate, meals: z.array(z.object({ meal: z.enum(["br", "lu", "sn", "di"]).describe("śniadanie, obiad, przekąska, kolacja"), dish: z.string().max(120).describe("nazwa z dishes albo własnego przepisu") })).min(1).max(4) })).max(7),
       }),
-      execute: async ({ goal, exclude, days }) => {
+      execute: async ({ isNew, goal, exclude, allowAgain, dishes, days }) => {
         if (!knowsAllergies(talk)) return "Nie wiadomo nic o alergiach. Nie układaj jeszcze jadłospisu: zakończ jednym pytaniem o alergie, nietolerancje i rzeczy, których ta osoba nie je.";
-        const done = steps.say(planLine(days.length));
-        const plan = days.map((day) => ({ ...day, meals: day.meals.map((meal) => ({ ...meal, isEaten: meal.isEaten ?? undefined })) })) as PlanDay[];
+        if (made.goal) return "Najpierw decyzja o celu kalorii, bo od niego zależą porcje. Nie układaj teraz jadłospisu i powiedz, że ułożysz go po niej.";
         const food = await readFood();
+        if (!food) return noFood();
+        const done = steps.say(planLine(days.length));
         // The goal of every day is in the result
-        if (food) reader.use("food");
-        const text = planCheckText(checkMealPlan(plan, { food: food?.data ?? null, goal: goal ?? undefined, exclude }), food?.hasSport ?? false);
+        reader.use("food");
+        menu ??= (async () => createMenuDraft(food.data, await readLastMenu()))();
+        made.menu = await menu;
+        const text = made.menu.add({ isNew, goal: goal ?? undefined, exclude, allowAgain: allowAgain ?? undefined, saidNow, dishes, days: days as DayInput[] });
+        done();
+        return reader.take(text, [text]);
+      },
+    }),
+    check_calorie_need: tool({
+      description: "Sprawdza, czy cel kalorii pasuje do tej osoby: liczy prawdziwe zapotrzebowanie ze zjedzonych kalorii i zmiany wagi z ostatnich 3–4 tygodni. Zmianę wagi podaj tylko wtedy, gdy ta osoba ją napisała.",
+      inputSchema: z.object({
+        weightChangeKg: z.number().min(-20).max(20).nullish().describe("zmiana wagi w całym okresie, spadek na minusie, 0 = bez zmian; pomiń, gdy nie wiadomo"),
+        days: z.number().int().min(7).max(60).nullish().describe("w ile dni, zwykle 28"),
+      }),
+      execute: async ({ weightChangeKg, days }) => {
+        const food = await readFood();
+        if (!food) return noFood();
+        reader.use("food");
+        const done = steps.say(NEED_STEP);
+        const period = days ?? 28;
+        const isKnownChange = weightChangeKg != null && isSaidWeightChange(talk, weightChangeKg, period);
+        const isFew = fullDays(food.data).length < MIN_FULL_DAYS;
+        let text: string;
+        if (!isFew && !isKnownChange) text = "Nie wiadomo, jak zmieniła się waga. Zapytaj, o ile zmieniła się w ostatnich 3–4 tygodniach.";
+        else if (!isFew && period < 14) text = "To za krótki okres, bo na wagę wpływa wtedy głównie woda. Zapytaj o zmianę z ostatnich 3–4 tygodni.";
+        else {
+          // One card for one answer
+          const hasCard = hasGoalCard || made.menu !== null;
+          const need = estimateNeed({ food: food.data, weightChangeKg: weightChangeKg ?? 0, days: period, logsEverything: saysLogsAll(talk) });
+          if (need.kind === "estimate" && need.proposal !== null && !hasCard) made.goal = goalChange(need, need.proposal);
+          text = needText(need.kind === "estimate" && hasCard ? { ...need, proposal: null } : need);
+          if (need.kind === "estimate" && need.proposal !== null && made.menu) text += "\nCel nie pasuje, ale na tę odpowiedź jest już karta jadłospisu. Powiedz, że o cel można zapytać osobno.";
+          else if (need.kind === "estimate" && need.proposal !== null && hasGoalCard) text += "\nKarta z nowym celem jest już wyżej w tej rozmowie. Przypomnij o niej jednym zdaniem, a jadłospis układaj z obecnym celem.";
+        }
         done();
         return reader.take(text, [text]);
       },

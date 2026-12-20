@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const changes = vi.hoisted(() => ({ applyChange: vi.fn(), applyFill: vi.fn(), chooseChange: vi.fn(), declineChange: vi.fn(), redoChange: vi.fn(), refreshChange: vi.fn(), undoChange: vi.fn() }));
+const changes = vi.hoisted(() => ({ applyChange: vi.fn(), applyFill: vi.fn(), applyMenu: vi.fn(), chooseChange: vi.fn(), declineChange: vi.fn(), redoChange: vi.fn(), refreshChange: vi.fn(), undoChange: vi.fn() }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("./changes/change-actions", () => changes);
 vi.mock("./actions", () => ({ openConversation: vi.fn(async () => ({ ok: true })) }));
@@ -357,5 +357,55 @@ describe("the card to fill in", () => {
     open(talk([dates({ isExpired: true })]));
     expect(within(card("Uzupełnij terminy")).queryByRole("button")).toBeNull();
     expect(button("Odpowiedz jeszcze raz")).toBeInTheDocument();
+  });
+});
+
+describe("a meal plan", () => {
+  const day = (date: string, kcal: number, other: string) => ({ date, training: null, need: 2000, fixed: [], variants: [{ kcal, dishes: [["Owsianka", 1.5], ["Makaron", 1]] as [string, number][] }, { kcal: 2040, dishes: [["Owsianka", 1.5], [other, 1.25]] as [string, number][] }] });
+  const MENU = { card: { unchecked: [], days: [day("2026-11-23", 1900, "Zupa"), day("2026-11-24", 2000, "Tarta")] }, picks: null };
+  const SAVED: ChangeCard = { type: "change", modules: ["food"], title: "Jadłospis dodany", openTitle: "Jadłospis 23–24.11", rows: [["Jadłospis 23–24.11", "", "2 dni"]], link: { href: "/odzywianie/plan", label: "Pokaż w Odżywianiu" } };
+  const menu = (o: Partial<ChangeView> = {}) => proposal({ card: SAVED, menu: MENU, ...o });
+
+  it("sends what was unticked and which dinner was chosen, and only with the button", async () => {
+    open(talk([menu()]));
+    const box = card("Jadłospis 23–24.11");
+    expect(box).toHaveTextContent("szkic");
+    expect(box).toHaveTextContent("1\u00a0900 / 2\u00a0000 kcal".replaceAll("\u00a0", " "));
+    await click("Zamień kolację: pon. 23.11 · bez treningu");
+    expect(box).toHaveTextContent("Owsianka ×1,5, Zupa ×1,25");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Pomiń: wt. 24.11 · bez treningu" }));
+    expect(changes.applyMenu).not.toHaveBeenCalled();
+    changes.applyMenu.mockResolvedValue({ ok: true, change: menu({ state: "applied", canUndo: true, appliedAt: NOW, menu: { ...MENU, picks: { off: [1], swaps: { "0": 1 } } } }) });
+    await click("Dodaj wybrane (1)");
+    expect(changes.applyMenu).toHaveBeenCalledExactlyOnceWith("c1", { off: [1], swaps: { "0": 1 } });
+    expect(box).toHaveTextContent("dodane: 1 dzień");
+    expect(screen.getByRole("link", { name: "Pokaż w Odżywianiu" })).toHaveAttribute("href", "/odzywianie/plan?tydzien=1");
+    expect(screen.getByRole("checkbox", { name: /23\.11/ })).toBeDisabled();
+    changes.undoChange.mockResolvedValue({ ok: true, change: menu({ state: "undone", appliedAt: NOW }) });
+    await click("Cofnij wszystko");
+    await click("Wróć do szkicu");
+    expect(button("Dodaj wybrane (1)")).toBeEnabled();
+  });
+
+  it("an older plan is put aside when there is a newer one, and an unchecked exclusion is named", async () => {
+    const older = message("a0", "assistant", "Starszy", { details: details({ change: { id: "c0", card: SAVED } }) });
+    const newer = menu({ menu: { ...MENU, card: { ...MENU.card, unchecked: ["lukrecja"] } } });
+    open({ ...talk([newer], "Nowszy", [older]), changes: [menu({ id: "c0", messageId: "a0" }), newer] });
+    const [first, second] = screen.getAllByRole("group", { name: "Jadłospis 23–24.11" });
+    expect(within(first).queryByRole("button", { name: /^Dodaj wybrane/ })).toBeNull();
+    expect(within(first).getByRole("button", { name: "Wróć do szkicu" })).toBeEnabled();
+    expect(within(second).getByRole("button", { name: "Dodaj wybrane (2)" })).toBeEnabled();
+    expect(second).toHaveTextContent("obejrzyj skład: lukrecja");
+  });
+
+  it("cannot be saved without any day, and tells why a save was refused", async () => {
+    open(talk([menu()]));
+    for (const box of screen.getAllByRole("checkbox")) await userEvent.click(box);
+    expect(button("Dodaj wybrane (0)")).toBeDisabled();
+    await userEvent.click(screen.getAllByRole("checkbox")[0]);
+    changes.applyMenu.mockResolvedValue({ ok: false, message: "Te posiłki są już w planie.", change: menu() });
+    await click("Dodaj wybrane (1)");
+    expect(screen.getByRole("alert")).toHaveTextContent("Te posiłki są już w planie.");
+    expect(button("Dodaj wybrane (1)")).toBeEnabled();
   });
 });

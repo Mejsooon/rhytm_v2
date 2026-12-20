@@ -145,3 +145,14 @@ it("the questions of the evaluation are there once each", () => {
   expect(new Set(PICK_QUESTIONS.map((q) => q.text)).size).toBe(PICK_QUESTIONS.length);
   for (const { must, mustNot } of PICK_QUESTIONS) expect(must.filter((s) => mustNot.includes(s))).toEqual([]);
 });
+
+it("the own goal and a meal plan are counted from the own data, without the web unless the person asks for it", async () => {
+  const isWeb = async (question: string) => {
+    askModel.mockResolvedValue({ sources: ["food"], strong: true, web: true, queries: ["calorie deficit"], usage });
+    const { web, queries, strong } = await pick(question);
+    expect(strong).toBe(true);
+    return web && queries.length > 0;
+  };
+  for (const question of ["Czy mój cel kalorii jest dobry?", "Czy jem za mało?", "Ułóż mi jadłospis na tydzień"]) expect(await isWeb(question), question).toBe(false);
+  for (const question of ["Co mówią badania o celu kalorii przy bieganiu?", "Ułóż jadłospis i sprawdź w internecie ceny", "Jaka będzie pogoda?"]) expect(await isWeb(question), question).toBe(true);
+});

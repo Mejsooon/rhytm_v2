@@ -16,6 +16,7 @@ import { buildTodayBlocks, type TodayBlock } from "@/features/today/status-model
 import type { CalendarInput } from "../context/calendar";
 import { clean, hours, listed, time } from "../context/facts";
 import type { SourceKey } from "../sources";
+import { goalOrigin } from "./calorie-need";
 import { macroText } from "./nutrition";
 
 // date: null = the row belongs to no day
@@ -127,6 +128,7 @@ export function extraTexts(input: Extract<RowsData, { source: "sport" | "food" }
   });
   return [
     `Cel w aplikacji: ${GOALS[goal].label.toLowerCase()}, ${base} kcal bez treningów${p === null ? "" : `, białko ${p} g, tłuszcz ${f} g`}. Kalorie treningu z planu dochodzą do celu dnia.`,
+    goalOrigin(d),
     ...(recipes.length > 0 ? [`Własne przepisy (jedna porcja): ${listed(recipes, 20, "; ")}.`] : []),
   ];
 }

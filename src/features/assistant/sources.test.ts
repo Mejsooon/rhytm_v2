@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { allowedSources, CHANGES, MODULES, SOURCES, sourceLabel, type SourceKey } from "./sources";
 
 const sql = readFileSync("supabase/migrations/20270103100000_assistant.sql", "utf8");
-const changesSql = readFileSync("supabase/migrations/20270104100000_assistant_changes.sql", "utf8");
+const changesSql = readFileSync("supabase/migrations/20270107100000_assistant_meals.sql", "utf8");
 const listAfter = (column: string, text = sql) =>
   [...text.matchAll(new RegExp(`${column} <@ array\\[([^\\]]+)\\]`, "g"))].map((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]).sort());
 

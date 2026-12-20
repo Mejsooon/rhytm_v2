@@ -64,7 +64,7 @@ export function CopyAction({ text, say }: { text: string; say: (text: string) =>
 }
 
 // cards: the card of this answer, and after a choice also the change that the option made
-export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, onAgain }: { message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
+export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, isOldMenu, onAgain }: { isOldMenu?: boolean; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
   const { id, details, rating, deep } = message;
   const text = textOver(message.text, change);
   const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
@@ -111,7 +111,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
               {`${unverified.length === 1 ? "Tej liczby" : "Tych liczb"} nie ma w Twoich danych${pages.length > 0 ? " ani we wskazanym źródle" : ""}: ${unverified.join(", ")}.`}
             </p>
           )}
-          {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} />}
+          {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} isOld={isOldMenu} />}
           {details?.link && (
             <Link href={details.link.href} className={CARD_LINK}>
               {details.link.label}

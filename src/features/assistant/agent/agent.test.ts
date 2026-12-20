@@ -7,7 +7,8 @@ import { ALL, contextData, targetsOf } from "../eval/fixtures";
 import { ALL_SOURCES } from "../eval/picks";
 import type { ChangeModule, SourceKey } from "../sources";
 import { FAILED_USD } from "./budget";
-import { breaks, checkMealPlan, countFoods, findFood, foodList, planCheckText } from "./nutrition";
+import { breaks, isKnownExclusion, readExclusions } from "./exclusions";
+import { countFoods, findFood, foodList } from "./nutrition";
 import type { HistoryMessage } from "../history";
 import { createReader, MAX_READS, MAX_TOTAL_CHARS } from "./reader";
 import { findRows, type Filter, type RowSource, type RowsData } from "./rows";
@@ -48,8 +49,8 @@ describe("single rows", () => {
     // A workout takes up time, but its name belongs to Sport
     expect(text("calendar", { from: "2026-11-21", to: "2026-11-21" })).toContain("9:00–10:12 trening „Długi bieg”: zaplanowane");
     expect(text("calendar", { from: "2026-11-21", to: "2026-11-21" }, false)).toContain("9:00–10:12 trening: zaplanowane");
-    // The weight is not among what Food covers
-    expect(contextsOf(account, ["food"], false).contexts[0].facts.map((f) => f.text).join()).not.toMatch(/waga|72 kg/i);
+    // Only that the goal does not depend on the weight, never the weight
+    expect(contextsOf(account, ["food"], false).contexts[0].facts.map((f) => f.text).join()).not.toMatch(/72 kg/i);
   });
 });
 
@@ -216,7 +217,8 @@ describe("the tools that count", () => {
       use,
       lines,
       calculate: (input: Parameters<NonNullable<typeof tools.calculate.execute>>[0]) => tools.calculate.execute!(input, options),
-      check: (input: Parameters<NonNullable<typeof tools.check_meal_plan.execute>>[0]) => tools.check_meal_plan.execute!(input, options),
+      plan: (input: Parameters<NonNullable<typeof tools.plan_meals.execute>>[0]) => tools.plan_meals.execute!(input, options),
+      need: (input: Parameters<NonNullable<typeof tools.check_calorie_need.execute>>[0]) => tools.check_calorie_need.execute!(input, options),
     };
   };
 
@@ -245,7 +247,7 @@ describe("the tools that count", () => {
   });
 
   it("only own food makes Food a source of the answer", async () => {
-    const { calculate, check, use } = setup([own("Nie mam alergii")]);
+    const { calculate, plan, use } = setup([own("Nie mam alergii")]);
     await calculate({ foods: [{ food: "Brokuł", grams: 100 }] });
     const library = foodList(null).some((f) => f.name === "Brokuł");
     expect(library || account.food!.products.some((p) => p.name === "Brokuł")).toBe(true);
@@ -255,7 +257,7 @@ describe("the tools that count", () => {
     await calculate({ foods: [{ food: "Owsianka proteinowa z bananem", grams: 300 }] });
     expect(use).toHaveBeenCalledWith("food");
     use.mockClear();
-    await check({ exclude: [], days: [{ date: "2026-11-18", meals: [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }] }] });
+    await plan({ isNew: true, exclude: [], dishes: [], days: [{ date: "2026-11-25", meals: [{ meal: "di" as const, dish: "Sałatka z kurczakiem i fetą" }] }] });
     expect(use).toHaveBeenCalledWith("food");
   });
 
@@ -266,22 +268,15 @@ describe("the tools that count", () => {
     expect(countFoods([{ food: `${d.recipes[0].name} zxcvbn`, grams: 1 }], foods.filter((f) => f.isOwn))).toMatchObject({ items: [], hasOwn: true });
   });
 
-  it("names the workouts behind a goal only when Sport may be read", () => {
-    const meals = [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }];
-    const plan = checkMealPlan([{ date: "2026-11-21", meals }], { food: account.food!, exclude: [] });
-    expect(planCheckText(plan, true)).toContain("za trening z planu");
-    expect(planCheckText(plan, false)).not.toContain("trening");
-  });
-
   it("a meal plan waits until allergies were spoken about", async () => {
-    const plan = { exclude: [], days: [{ date: "2026-11-18", meals: [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }] }] };
+    const plan = { isNew: true, exclude: [], dishes: [], days: [{ date: "2026-11-25", meals: [{ meal: "di" as const, dish: "Sałatka z kurczakiem i fetą" }] }] };
     const unknown = setup([own("Ułóż mi jadłospis")]);
-    expect(await unknown.check(plan)).toContain("Nie wiadomo nic o alergiach");
+    expect(await unknown.plan(plan)).toContain("Nie wiadomo nic o alergiach");
     expect([unknown.lines, unknown.computed]).toEqual([[], []]);
     const asked: HistoryMessage = { role: "assistant", text: "Chętnie. Masz jakieś alergie?" };
-    for (const talk of [[own("Mam alergię na orzechy")], [own("Bez nietolerancji, ułóż jadłospis")], [asked, own("Nie, nic")], ...["Nie mam", "Brak", "Nic", "Mam, orzechy", "Tak, laktoza", "Jestem weganką", "Nie jem ryb", "Nie mam żadnych", "Nie mam alergii", "Bez sera, proszę", "Mam alergię na orzechy, co zjeść?"].map((text) => [asked, own(text)])]) expect(await setup(talk).check(plan)).toContain("śr. 18.11");
+    for (const talk of [[own("Mam alergię na orzechy")], [own("Bez nietolerancji, ułóż jadłospis")], [asked, own("Nie, nic")], ...["Nie mam", "Brak", "Nic", "Mam, orzechy", "Tak, laktoza", "Jestem weganką", "Nie jem ryb", "Nie mam żadnych", "Nie mam alergii", "Bez sera, proszę", "Mam alergię na orzechy, co zjeść?"].map((text) => [asked, own(text)])]) expect(await setup(talk).plan(plan)).toContain("śr. 25.11");
     // Not answered, not asked, or another word
-    for (const talk of [[asked, own("A ułóż mi po prostu jadłospis")], [asked], [{ role: "assistant" as const, text: "Uwaga na alergie." }, own("Nie")], ...["Nie wiem", "Nie pamiętam", "Nie jestem pewna", "Mam pytanie o śniadania", "Tak, ułóż", "Jestem po treningu", "Nie mam pojęcia", "Nie mam czasu na to", "Nie interesuje mnie to", "Nie pamiętam swoich alergii", "Jakie alergie?", "Serio, po co to?", "Serwus, zacznij", "Brak czasu", "A co z serem?"].map((text) => [asked, own(text)]), [own("Lubię energię z galergii")]]) expect(await setup(talk).check(plan)).toContain("Nie wiadomo nic o alergiach");
+    for (const talk of [[asked, own("A ułóż mi po prostu jadłospis")], [asked], [{ role: "assistant" as const, text: "Uwaga na alergie." }, own("Nie")], ...["Nie wiem", "Nie pamiętam", "Nie jestem pewna", "Mam pytanie o śniadania", "Tak, ułóż", "Jestem po treningu", "Nie mam pojęcia", "Nie mam czasu na to", "Nie interesuje mnie to", "Nie pamiętam swoich alergii", "Jakie alergie?", "Serio, po co to?", "Serwus, zacznij", "Brak czasu", "A co z serem?"].map((text) => [asked, own(text)]), [own("Lubię energię z galergii")]]) expect(await setup(talk).plan(plan)).toContain("Nie wiadomo nic o alergiach");
   });
 });
 
@@ -369,45 +364,12 @@ describe("nutrition", () => {
     expect(breaks("ryby", food("Ryż do sushi"))).toBeNull();
     expect(breaks("laktoza", food("Skyr naturalny"))).toBeTruthy();
     expect(breaks("laktoza", food("Jajko"))).toBeNull();
+    for (const [exclusion, bad] of [["celiakia", "Chleb żytni"], ["drób", "Pierś z kurczaka"], ["wieprzowina", "Salami wieprzowe"], ["czerwone mięso", "Rostbef wołowy, surowy"], ["strączki", "Hummus"], ["cytrusy", "Cytryna"], ["arachidy", "Masło orzechowe"], ["fistaszki", "Masło orzechowe"], ["dieta wegańska", "Miód"], ["produkty odzwierzęce", "Jajko"], ["jajka", "Majonez"], ["laktoza", "Odżywka białkowa"], ["soja", "Tofu naturalne"], ["ser", "Mozzarella"]]) expect(breaks(readExclusions([exclusion])[0], food(bad)), exclusion).toBeTruthy();
+    for (const [exclusion, good] of [["wieprzowina", "Salami z indyka"], ["wegańska", "Tofu naturalne"], ["wegańska", "Napój sojowy"], ["mięso", "Burger wegetariański sojowy"], ["nabiał", "Masło orzechowe"], ["gluten", "Ryż jaśminowy"], ["cytrusy", "Papryka pomarańczowa"]]) expect(breaks(exclusion, food(good)), exclusion).toBeNull();
+    expect(readExclusions(["alergia na ryby i orzechy", "bez mleka, jajka", "nie je drobiu", "dieta bezglutenowa"])).toEqual(["ryby", "orzechy", "mleka", "jajka", "drobiu", "bezglutenowa"]);
+    expect(["brokuły", "celiakia", "drób"].map((e) => isKnownExclusion(e, foods))).toEqual([true, true, true]);
+    expect(isKnownExclusion("coś dziwnego", foods)).toBe(false);
     expect(breaks("awokado", food("Jajecznica na maśle z awokado"))).toBe("Jajecznica na maśle z awokado");
-  });
-
-  it("checks a day against the goal of the conversation with the workout of that day", () => {
-    const meals = [{ name: "Obiad", items: [{ food: "Pierś z kurczaka", grams: 200 }, { food: "Makaron z tuńczykiem i pomidorami", grams: 300 }] }];
-    const check = checkMealPlan([{ date: "2026-11-18", meals }, { date: "2026-11-21", meals }], { food: account.food!, goal: "cut", exclude: ["ryby"] });
-    expect(check.days.map((d) => d.target?.kcal)).toEqual([2040, 2040 + 864]);
-    expect(check.days[0].target?.p).toBe(160);
-    expect(check.isGood).toBe(false);
-    const text = planCheckText(check, true);
-    expect(text).toContain("łamie wykluczenie „ryby”");
-    expect(text).toContain("za niskie");
-  });
-});
-
-describe("fitting the portions", () => {
-  it("meets the kcal and the protein without changing what is eaten", () => {
-    const meals = [
-      { name: "Śniadanie", items: [{ food: "płatki owsiane", grams: 60 }, { food: "mleko 2%", grams: 250 }, { food: "banan", grams: 120 }] },
-      { name: "Obiad", items: [{ food: "pierś z kurczaka", grams: 150 }, { food: "ryż jaśminowy", grams: 80 }, { food: "oliwa", grams: 10 }] },
-      { name: "Kolacja", items: [{ food: "tortilla pszenna", grams: 90 }, { food: "pierś z kurczaka", grams: 150 }, { food: "skyr naturalny", grams: 150 }] },
-    ];
-    const { days, isGood } = checkMealPlan([{ date: "2026-11-18", meals }], { food: account.food!, goal: "cut", exclude: [] });
-    expect(isGood).toBe(true);
-    expect(Math.abs(days[0].total.kcal - 2040)).toBeLessThan(143);
-    expect(days[0].meals.map((m) => m.items.map((i) => i.food))).toEqual(meals.map((m) => m.items.map((i) => i.food)));
-    expect(days[0].meals[1].items[2].grams).toBe(10);
-  });
-
-  it("leaves what is already eaten", () => {
-    const meals = [{ name: "Śniadanie", isEaten: true, items: [{ food: "Owsianka proteinowa z bananem", grams: 433 }] }, { name: "Kolacja", items: [{ food: "pierś z kurczaka", grams: 200 }, { food: "ryż jaśminowy", grams: 200 }] }];
-    const { days } = checkMealPlan([{ date: "2026-11-18", meals }], { food: account.food!, goal: "cut", exclude: [] });
-    expect(days[0].meals[0]).toEqual(meals[0]);
-    expect(Math.abs(days[0].total.kcal - 2040)).toBeLessThan(143);
-  });
-
-  it("gives up on a day that needs other food", () => {
-    const { isGood } = checkMealPlan([{ date: "2026-11-18", meals: [{ name: "Obiad", items: [{ food: "brokuł", grams: 200 }] }] }], { food: account.food!, goal: "cut", exclude: [] });
-    expect(isGood).toBe(false);
   });
 });
 
@@ -417,9 +379,9 @@ describe("the progress lines", () => {
     expect(readLine({ module: "sport", from: "2026-11-01", to: "2026-11-17" })).toBe("Sprawdzam Twoje treningi (01.11–17.11)");
     expect(countLine(1)).toBe("Liczę kalorie: 1 produkt");
     expect(writingLine("change_plan", "")).toBe("Przygotowuję zmianę");
-    expect(writingLine("check_meal_plan", "")).toBe("Układam posiłki");
-    expect(writingLine("check_meal_plan", '{"days":[{"date":"2026-11-18"},{"date": "2026-11-19"')).toBe("Układam posiłki: czw. 19.11");
-    expect(writingLine("check_meal_plan", '{"dayCount": 3, "days":[{"date":"2026-11-18"},{"date":"2026-11-19"')).toBe("Układam posiłki: czw. 19.11, 2 z 3");
+    expect(writingLine("plan_meals", "")).toBe("Układam posiłki");
+    expect(writingLine("plan_meals", '{"days":[{"date":"2026-11-18"},{"date": "2026-11-19"')).toBe("Układam posiłki: czw. 19.11");
+    expect(writingLine("plan_meals", '{"dayCount": 3, "days":[{"date":"2026-11-18"},{"date":"2026-11-19"')).toBe("Układam posiłki: czw. 19.11, 2 z 3");
     expect([1, 3, 5].map(pagesLine)).toEqual(["Czytam 1 stronę", "Czytam 3 strony", "Czytam 5 stron"]);
     expect(writingLine("read_data", "")).toBeNull();
   });

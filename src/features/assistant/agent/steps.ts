@@ -8,6 +8,7 @@ import type { SourceKey } from "../sources";
 export const FIRST_STEP = "Zastanawiam się, czego potrzebuję";
 export const JOIN_STEP = "Łączę to w całość";
 export const WRITE_STEP = "Układam odpowiedź";
+export const NEED_STEP = "Liczę prawdziwe zapotrzebowanie";
 const CHANGE_STEP = "Przygotowuję zmianę";
 
 const READS: Record<SourceKey, string> = {
@@ -37,7 +38,7 @@ export const pagesLine = (pages: number) => `Czytam ${plPlural(pages, "stronę",
 // While the model is still writing the input of a tool. input: the JSON so far. null = the call will tell for itself
 export function writingLine(tool: string, input: string): string | null {
   if (tool === "change_plan") return CHANGE_STEP;
-  if (tool !== "check_meal_plan") return null;
+  if (tool !== "plan_meals") return null;
   const dates = [...input.matchAll(/"date"\s*:\s*"(\d{4}-\d\d-\d\d)"/g)].map(([, date]) => date);
   const all = Number(/"dayCount"\s*:\s*(\d+)/.exec(input)?.[1] ?? 0);
   return dates.length > 0 ? `Układam posiłki: ${shortDay(dates.at(-1)!)}${all > 1 && all >= dates.length ? `, ${dates.length} z ${all}` : ""}` : "Układam posiłki";

@@ -288,6 +288,29 @@ export function planDb({ before }: { before?: Hook } = {}) {
     restoreBlocks(u.blocks_before);
   }
 
+  function saveMealPlan({ p_recipes, p_entries }: { p_recipes: Row[]; p_entries: Row[] }) {
+    const live = (table: string) => all(table).filter((x) => !x.deleted_at);
+    const known = (id: unknown) => all("food_recipes").find((x) => x.id === id);
+    const isTaken = ({ id, name }: Row) => live("food_recipes").some((x) => x.id !== id && String(x.name).toLowerCase() === String(name).toLowerCase());
+    if (p_recipes.some(isTaken)) throw { code: "23505", message: "name" };
+    if (p_recipes.some((r) => !known(r.id) && (r.items as Row[]).some((i) => !live("food_products").some((p) => p.id === i.product_id)))) throw { code: "P0002", message: "food_product_missing" };
+    if (p_entries.some((e) => !p_recipes.some((r) => r.id === e.recipe_id) && !live("food_recipes").some((r) => r.id === e.recipe_id))) throw { code: "P0002", message: "food_recipe_missing" };
+    for (const { items, ...r } of p_recipes) {
+      const old = known(r.id);
+      if (old) old.deleted_at = null;
+      else {
+        all("food_recipes").push({ ...r, user_id: USER, servings: 1, steps: [], favorite: false, created_at: now(), updated_at: now(), deleted_at: null });
+        all("food_recipe_items").push(...(items as Row[]).map((i, position) => ({ ...i, id: crypto.randomUUID(), user_id: USER, recipe_id: r.id, in_measure: false, position })));
+      }
+    }
+    for (const e of p_entries) if (!all("food_entries").some((x) => x.id === e.id)) all("food_entries").push({ ...e, user_id: USER, position: 0, product_id: null, measure_qty: null, status: "plan", eaten_at: null, snap_name: null, snap_kcal: null, snap_protein: null, snap_fat: null, snap_carbs: null, created_at: now() });
+  }
+
+  function undoMealPlan({ p_entries, p_recipes }: { p_entries: string[]; p_recipes: string[] }) {
+    remove("food_entries", (e) => p_entries.includes(e.id as string) && e.status !== "eaten");
+    for (const r of all("food_recipes")) if (p_recipes.includes(r.id as string) && !r.deleted_at && !all("food_entries").some((e) => e.recipe_id === r.id && e.status !== "eaten")) r.deleted_at = now();
+  }
+
   const functions: Record<string, (args: never) => unknown> = {
     block_snapshot: ({ p_block }: { p_block: string }) => snapshot(p_block),
     undo_block_changes: undoBlockChanges,
@@ -298,6 +321,8 @@ export function planDb({ before }: { before?: Hook } = {}) {
       return null;
     },
     save_project: saveProject,
+    save_meal_plan: saveMealPlan,
+    undo_meal_plan: undoMealPlan,
     undo_project: ({ p_undo }: { p_undo: ReturnType<typeof saveProject> }) => undoProject(p_undo),
   };
 
@@ -323,6 +348,8 @@ export function planDb({ before }: { before?: Hook } = {}) {
       ...(table === "sport_sessions" && session("x", TODAY, "00:00", { id: crypto.randomUUID() })),
       ...(table === "assistant_changes" && { state: "open", undo: null, after: null, applied_at: null, created_at: nextInsertTime() }),
       ...(table === "habit_checks" && { minutes: null }),
+      ...(table.startsWith("food_") && { user_id: USER }),
+      ...(table === "food_products" && { id: crypto.randomUUID(), deleted_at: null, created_at: now() }),
     }),
     embed: (table, columns, row): Row => {
       if (table === "workout_templates" && columns.includes("workout_template_items")) return { workout_template_items: all("workout_template_items").filter((x) => x.template_id === row.id) };

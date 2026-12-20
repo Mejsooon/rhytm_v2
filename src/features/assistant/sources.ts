@@ -17,7 +17,7 @@ export const MODULES: Record<ReadModule, { label: string; description: string; a
   food: { label: "Odżywianie", description: "Posiłki, kalorie, makro i cel, waga, przepisy i produkty. To też dane o zdrowiu", account: "odzywianie" },
 };
 
-export type ChangeModule = "calendar" | "sport" | "habits" | "projects";
+export type ChangeModule = "calendar" | "sport" | "habits" | "projects" | "food";
 
 // What the assistant may be allowed to change
 export const CHANGES: Record<ChangeModule, string> = {
@@ -25,6 +25,7 @@ export const CHANGES: Record<ChangeModule, string> = {
   sport: "Przesuwa i planuje biegi oraz treningi",
   habits: "Odhacza, zapisuje sen, zmienia częstotliwość, wstrzymuje nawyk",
   projects: "Dodaje zadania, zmienia ich stan i terminy",
+  food: "Dodaje jadłospis z nowymi przepisami i zmienia cel kalorii",
 };
 
 // The modules of a list that can also be changed
