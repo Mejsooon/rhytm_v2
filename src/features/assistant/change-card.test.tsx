@@ -184,7 +184,7 @@ describe("a proposal", () => {
     changes.applyChange.mockResolvedValue({ ok: true, change: proposal({ state: "applied", appliedAt: NOW, canUndo: true }) });
     open(talk([proposal()], "Będzie spokojniej. Nic się jeszcze nie zmieniło."));
     await click("Nie teraz");
-    expect(card("Przesunąć bieg?")).toHaveTextContent("nic się nie zmieniło");
+    expect(card("Przesunąć bieg?")).toHaveTextContent("nic nie zmieniłem");
     await click("Jednak zastosuj");
     expect(card()).toHaveTextContent("zastosowane");
     expect(screen.queryByText(/Nic się jeszcze nie zmieniło/)).toBeNull();
@@ -217,7 +217,7 @@ describe("a card of a deletion", () => {
 
   it("an ordinary open card says that nothing has changed yet", () => {
     open(talk([proposal()]));
-    expect(card("Przesunąć bieg?")).toHaveTextContent("nic się jeszcze nie zmieniło");
+    expect(card("Przesunąć bieg?")).toHaveTextContent("nic jeszcze nie zmieniłem");
     expect(button("Nie teraz")).toBeEnabled();
     expect(button("Zastosuj")).toBeEnabled();
   });
@@ -356,7 +356,7 @@ describe("the card to fill in", () => {
     open(talk([dates()]));
     await click("Nie teraz");
     expect(changes.declineChange).toHaveBeenCalledExactlyOnceWith("c1");
-    expect(card("Uzupełnij terminy")).toHaveTextContent("nic się nie zmieniło");
+    expect(card("Uzupełnij terminy")).toHaveTextContent("nic nie zmieniłem");
     expect(screen.queryByRole("button", { name: /^Termin:/ })).toBeNull();
     await click("Jednak uzupełnij");
     expect(picker("Umowa")).toBeEnabled();

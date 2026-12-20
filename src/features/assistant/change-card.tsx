@@ -69,7 +69,7 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
           ? [{ label: "Cofnij", kind: "undo" }]
           : isOpen
             ? isDelete
-              ? [{ label: "Nie usuwaj", kind: "decline", variant: "ghost" }, { label: "Przenieś do Kosza", kind: "apply", variant: "default" }]
+              ? [{ label: "Nie usuwaj", kind: "decline", variant: "ghost" }, { label: "Przenieś do Kosza", kind: "apply" }]
               : [{ label: "Nie teraz", kind: "decline", variant: "ghost" }, { label: "Zastosuj", kind: "apply", variant: "default" }]
             : state === "declined" && !isExpired
               ? [{ label: isDelete ? "Jednak usuń" : "Jednak zastosuj", kind: "apply" }]
