@@ -1,0 +1,133 @@
+import type { Page } from "@playwright/test";
+
+import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/account";
+import { seedBlock } from "./helpers/calendar";
+import { shiftDate, warsawToday } from "./helpers/habits";
+import { expect, test } from "./helpers/test";
+
+// Temporary: screenshots of the assistant for the comparison with the mockups (20.12). Not a test of looks.
+test.describe("assistant: screenshots for the mockup comparison", () => {
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
+  test.use({ actionTimeout: 15_000 });
+
+  const shot = async (page: Page, name: string, fullPage = false) => {
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `test-results/assistant-screens/${name}.png`, fullPage });
+  };
+  const field = (page: Page) => page.getByRole("textbox", { name: "Wiadomość" });
+  const ask = async (page: Page, text: string) => {
+    await field(page).fill(text);
+    await page.getByRole("button", { name: "Wyślij", exact: true }).click();
+  };
+  const call = (tool: string, input: object) => `[call ${tool} ${JSON.stringify(input)}]`;
+  const READ_CALENDAR = call("read", { module: "calendar" });
+
+  async function account({ plan = "free", consent = true, modules = ["calendar", "sleep", "habits"] } = {}) {
+    const email = uniqueEmail("screens");
+    const password = randomPassword();
+    const userId = await createConfirmedUser(email, password);
+    const admin = adminClient();
+    expect((await admin.from("profiles").update({ plan, assistant_enabled: true }).eq("user_id", userId)).error).toBeNull();
+    if (consent) {
+      const settings = await admin
+        .from("assistant_settings")
+        .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 5, read_modules: modules, change_modules: ["calendar", "food"] });
+      expect(settings.error).toBeNull();
+    }
+    const today = warsawToday();
+    for (const [title, day, start] of [["Bieg regeneracyjny 6 km", 1, 420], ["Fryzjer", 2, 960], ["Nauka do kolokwium", 1, 1110]] as const)
+      await seedBlock(userId, { title, date: shiftDate(today, day), startMin: start, durationMin: 60 });
+    for (const title of ["Sen a poranne treningi", "Wydatki na jedzenie", "Plan nauki na sesję"]) {
+      const conversation = await admin.from("assistant_conversations").insert({ user_id: userId, title, sources: ["calendar"] }).select("id").single();
+      const own = { user_id: userId, conversation_id: conversation.data!.id };
+      await admin.from("assistant_messages").insert({ ...own, role: "user", text: title });
+      await admin.from("assistant_messages").insert({ ...own, role: "assistant", text: "Czyli raczej pora snu niż sam bieg. Spróbujesz przez tydzień?" });
+    }
+    await logInViaForm(page_, email, password);
+    await expect(page_).toHaveURL(/\/dzis$/);
+    return { userId, admin, today };
+  }
+  let page_: Page;
+  test.beforeEach(({ page }) => {
+    page_ = page;
+  });
+
+  test("first run and an empty conversation", async ({ page }) => {
+    await account({ consent: false });
+    await page.goto("/rozmowy");
+    await expect(page.getByRole("button", { name: "Zacznij", exact: true })).toBeVisible();
+    await shot(page, "01-start");
+    await shot(page, "01-start-full", true);
+  });
+
+  test("empty, an answer with steps, the web off, an error", async ({ page }) => {
+    await account();
+    await page.goto("/rozmowy");
+    await expect(field(page)).toBeVisible();
+    await shot(page, "02-new");
+    await ask(page, `Jak spałem w tym tygodniu? ${READ_CALENDAR} ${call("read", { module: "sleep" })}`);
+    await expect(page.getByRole("button", { name: /^Sprawdzono 2 rzeczy/ })).toBeVisible({ timeout: 20_000 });
+    await shot(page, "03-answer");
+    await page.getByRole("button", { name: /^Sprawdzono 2 rzeczy/ }).click();
+    await shot(page, "04-answer-steps-open");
+    await ask(page, "[fail] Co dalej?");
+    await expect(page.getByRole("button", { name: "Spróbuj ponownie" })).toBeVisible({ timeout: 20_000 });
+    await shot(page, "05-error");
+  });
+
+  test("change cards: done, waiting for a deletion, sources from the web", async ({ page }) => {
+    const { userId, admin, today } = await account();
+    await admin.from("assistant_settings").update({ web_search: true }).eq("user_id", userId);
+    await page.goto("/rozmowy");
+    const tomorrow = shiftDate(today, 1);
+    await ask(page, `Przesuń bieg na jutro na 7:30 ${READ_CALENDAR} ${call("change", { changes: [{ kind: "move_block", id: "@Bieg", date: tomorrow, start: "07:30" }] })}`);
+    await expect(page.getByRole("group", { name: "Blok przesunięty", exact: true })).toBeVisible({ timeout: 20_000 });
+    await shot(page, "06-change-done");
+    await ask(page, `Usuń fryzjera ${READ_CALENDAR} ${call("change", { changes: [{ kind: "delete_block", id: "@Fryzjer" }] })}`);
+    await expect(page.getByRole("group", { name: "Usunąć blok?", exact: true })).toBeVisible({ timeout: 20_000 });
+    await shot(page, "07-change-waiting");
+    await ask(page, "Ile snu potrzebuje dorosły? [search ile snu potrzebuje dorosły]");
+    await expect(page.getByRole("region", { name: "Znalezione strony" }).last()).toBeVisible({ timeout: 20_000 });
+    await shot(page, "08-web-sources");
+  });
+
+  test("limits: questions and cost", async ({ page }) => {
+    const { userId, admin } = await account();
+    await admin.from("assistant_requests").insert(Array.from({ length: 30 }, () => ({ user_id: userId, kind: "question", status: "done" })));
+    await page.goto("/rozmowy");
+    await expect(page.getByText("Limit pytań na ten miesiąc wykorzystany")).toBeVisible();
+    await shot(page, "09-limit");
+    await page.getByRole("link", { name: /^Sen a poranne/ }).click();
+    await shot(page, "09-limit-in-conversation");
+  });
+
+  test("a meal plan card", async ({ page }) => {
+    const { userId, admin, today } = await account({ modules: ["food"] });
+    await admin.from("profiles").update({ modules: ["odzywianie"] }).eq("user_id", userId);
+    await page.goto("/rozmowy");
+    const dishes = [
+      { name: "Owsianka z bananem", items: [{ food: "płatki owsiane", grams: 80 }, { food: "banan", grams: 120 }] },
+      { name: "Kurczak z ryżem", items: [{ food: "pierś z kurczaka", grams: 180 }, { food: "ryż biały", grams: 90 }] },
+      { name: "Twarożek z pieczywem", items: [{ food: "twaróg półtłusty", grams: 150 }, { food: "chleb żytni", grams: 80 }] },
+    ];
+    const days = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      date: shiftDate(today, n),
+      meals: [{ meal: "br", dish: "Owsianka z bananem", portions: 1 }, { meal: "lu", dish: "Kurczak z ryżem", portions: 1.5 }, { meal: "di", dish: "Twarożek z pieczywem", portions: 1 }],
+    }));
+    await ask(page, `Ułóż mi jadłospis na tydzień ${call("plan_meals", { dishes, days })}`);
+    await expect(page.getByRole("group", { name: /^Jadłospis / })).toBeVisible({ timeout: 20_000 });
+    await shot(page, "10-meal-plan");
+    await shot(page, "10-meal-plan-full", true);
+  });
+
+  test("settings: Free and Ultra", async ({ page }) => {
+    const { userId, admin } = await account();
+    await page.goto("/ustawienia/asystent");
+    await expect(page.getByTestId("assistant-limit-card")).toBeVisible();
+    await shot(page, "11-settings-free", true);
+    await admin.from("profiles").update({ plan: "ultra" }).eq("user_id", userId);
+    await page.reload();
+    await expect(page.getByTestId("assistant-limit-card")).toBeVisible();
+    await shot(page, "12-settings-ultra", true);
+  });
+});
