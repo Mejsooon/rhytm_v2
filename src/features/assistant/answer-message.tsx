@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Copy, Layers, RotateCw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, RotateCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -65,7 +65,7 @@ export function CopyAction({ text, say }: { text: string; say: (text: string) =>
 
 // cards: the card of this answer, and after a choice also the change that the option made
 export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, isOldMenu, onAgain }: { isOldMenu?: boolean; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
-  const { id, details, rating, deep } = message;
+  const { id, details, rating } = message;
   const text = textOver(message.text, change);
   const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
   const unverified = details?.unverified ?? [];
@@ -85,12 +85,6 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
   }, [isWorking, isLast, message.steps]);
   const answer = (
     <div ref={boxRef} className="group/message relative flex flex-col gap-2">
-      {deep && (
-        <span className="inline-flex items-center gap-1.5 text-[12.5px] leading-[18px] font-medium text-brand-foreground">
-          <Layers size={13} aria-hidden="true" />
-          {["Mocniejszy model", details?.period].filter(Boolean).join(" · ")}
-        </span>
-      )}
       <div className="relative flex flex-col gap-2">
         {!finished && <LiveSteps message={message} />}
         {!isWorking && (

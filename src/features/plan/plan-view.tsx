@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Pill, Row, Section, Seg } from "@/features/settings/section";
 import { SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
+import { ASSISTANT_LIMITS, COST_LIMITS } from "@/features/assistant/limits";
 import { isUnlimited, LIMIT_INFO, LIMIT_KINDS, planLabel, PRICE, type LimitKind, type Plan } from "./limits";
 
 type Period = "month" | "year";
@@ -29,10 +29,9 @@ const COMING_SOON = [
 // The assistant's plans are not built yet, so the row says so
 const ASSISTANT_ROWS = [
   { name: "Asystent · pytania do modelu rhytm", kind: "question", soon: false },
-  { name: "Asystent · mocniejsze odpowiedzi", kind: "deep", soon: false },
   { name: "Asystent · ułożone plany", kind: "plan", soon: true },
 ] as const;
-const perMonth = (n: number) => (n === 0 ? "—" : `${n} / mies.`);
+const perMonth = (n: number) => `${n} / mies.`;
 
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-4 font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-4 first:pl-6 last:pr-6";
@@ -86,7 +85,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
           {!pro && <Button onClick={() => setBuying("pro")}>Przejdź na Pro</Button>}
         </div>
         {assistant && plan === "pro" && (
-          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta zamiast ${ASSISTANT_LIMITS.pro.question} i ${ASSISTANT_LIMITS.ultra.deep} mocniejszych odpowiedzi zamiast ${ASSISTANT_LIMITS.pro.deep}`}>
+          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta w miesiącu zamiast ${ASSISTANT_LIMITS.pro.question}`}>
             <Button variant="outline" onClick={() => setBuying("ultra")}>
               Przejdź na Ultra
             </Button>
@@ -187,6 +186,16 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
                     <td className={cn(TD, PRO)}>{perMonth(ASSISTANT_LIMITS.ultra[kind])}</td>
                   </tr>
                 ))}
+              {assistant && (
+                <tr>
+                  <th scope="row" className={cn(TD, "text-left font-normal")}>
+                    Asystent · zużycie modelu
+                  </th>
+                  <td className={cn(TD, FREE, "text-[#52525b]")}>{`do ${COST_LIMITS.free} USD / mies.`}</td>
+                  <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{`do ${COST_LIMITS.pro} USD / mies.`}</td>
+                  <td className={cn(TD, PRO)}>{`do ${COST_LIMITS.ultra} USD / mies.`}</td>
+                </tr>
+              )}
               {COMING_SOON.map(([name, free, inPro]) => (
                 <tr key={name}>
                   <th scope="row" className={cn(TD, "text-left font-normal text-muted-foreground")}>

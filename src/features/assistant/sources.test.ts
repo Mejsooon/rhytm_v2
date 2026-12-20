@@ -18,11 +18,9 @@ describe("sources", () => {
     expect(listAfter("change_modules", changesSql)[0]).toEqual(Object.keys(CHANGES).sort());
   });
 
-  it("names the period, also for the deep analysis", () => {
-    const label = (key: SourceKey, deep = false) => sourceLabel(key, "2026-11-17", deep);
-    expect([label("sport"), label("money"), label("sleep"), label("calendar"), label("food")]).toEqual(["Sport · listopad", "Pieniądze · listopad", "Sen · 14 nocy", "Kalendarz · 14 dni", "Odżywianie · tydzień"]);
-    expect([label("sport", true), label("sleep", true), label("calendar", true), label("food", true)]).toEqual(["Sport · 30 dni", "Sen · 30 nocy", "Kalendarz · 30 dni", "Odżywianie · 30 dni"]);
-    expect(sourceLabel("money", "2026-12-19", true)).toBe("Pieniądze · grudzień");
+  it("names the period", () => {
+    const label = (key: SourceKey) => sourceLabel(key, "2026-11-17");
+    expect([label("sport"), label("money"), label("sleep"), label("calendar"), label("food"), label("learn")]).toEqual(["Sport · listopad", "Pieniądze · listopad", "Sen · 14 nocy", "Kalendarz · 14 dni", "Odżywianie · tydzień", "Nauka"]);
   });
 
   it("allows a source only with the consent and the module on the account", () => {
