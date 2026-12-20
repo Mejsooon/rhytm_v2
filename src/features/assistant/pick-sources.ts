@@ -87,7 +87,7 @@ function ofCommands(question: string, hasCard: boolean): { modules: ChangeModule
 
 // Counted from the own data, and a search would only cost. The model asks the web anyway, so code decides.
 const OWN_GOAL = /\bcel\w*\b.*\bkalor|\bkalor\w*\b.*\bcel|\bjem (?:za|zbyt) (?:malo|duzo)\b|\bjadlospis/;
-const ASKS_WEB = /\bbada(?:n|ni)\w*|\binternet|\bw sieci\b|\bnaukow|\bzrodl|\bdanymi\b|\bwyszuk|\bwygoogl/;
+const ASKS_WEB = /\bbada(?:n|ni)\w*|\bintern(?:et|ec)|\bw sieci\b|\bnaukow|\bzrodl|\bdanymi\b|\bwyszuk|\bwygoogl/;
 
 type Certain = Pick<PickInput, "question" | "pinned" | "allowed">;
 // The answer gets these whatever the model picks
