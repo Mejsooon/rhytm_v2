@@ -4,22 +4,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { formatDatePl, todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import type { BusySlot } from "@/features/learn/course-model";
 import { loadBusy } from "@/features/learn/load-learn";
 import { limitResult } from "@/features/plan/limits";
 import { SAVE_ERROR } from "@/features/pages/messages";
-import { plPlural } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 import type { Database, Json } from "@/types/database";
-import { blockLabel, seriesLabel, seriesLength, seriesValid } from "./blocks-model";
+import { blockLabel } from "./blocks-model";
 import { loadProjects } from "./load-projects";
-import { PROJECT_COLORS, type Project, type SeriesPlan } from "./model";
-import { newProjectChange, projectChange, type ChangeTime, type ProjectChange, type ProjectInput, type SaveChange } from "./project-change";
-import { idSchema, projectChangeSchema, projectInputSchema, projectUndoSchema, repoOk, slotsSchema, BAD_TIME, BAD_REPO } from "./schemas";
+import { PROJECT_COLORS } from "./model";
+import { newProjectChange, projectChange, projectError, type ChangeTime, type ProjectChange, type ProjectInput, type SaveChange } from "./project-change";
+import { idSchema, projectChangeSchema, projectInputSchema, projectUndoSchema, slotsSchema } from "./schemas";
 
 const PROJECT_NOT_FOUND = "Nie znaleziono projektu.";
 const AREA_NOT_FOUND = "Wybierz obszar z listy.";
@@ -71,46 +70,6 @@ async function saveChange(supabase: Client, id: string | null, version: string |
   refresh();
   const saved = data as { id: string; saved_at: string };
   return { ok: true, id: saved.id, undo: data, updatedAt: saved.saved_at };
-}
-
-// Shared by adding and editing. `p` (when editing) allows keeping what is already saved: a long name, a past due date,
-// an imported repo, a series moved in the calendar.
-function projectError(i: ProjectInput, p: Project | null, today: IsoDate): string | null {
-  if (i.title.length > 120 && i.title !== p?.title) return "Nazwa projektu może mieć maksymalnie 120 znaków.";
-  if (i.start !== null && i.due !== null && i.due < i.start) return "Termin nie może być przed startem.";
-  if (i.due !== null && i.due !== p?.due && i.due < today) return `Termin nie może być w przeszłości (dziś ${formatDatePl(today)}).`;
-  if (i.repo !== "" && i.repo !== p?.repo) {
-    if (i.repo.length > 500) return "Repozytorium może mieć maksymalnie 500 znaków.";
-    if (p) {
-      if (/\s/.test(i.repo)) return "Bez spacji, np. rhytm-v3.";
-    } else if (!repoOk(i.repo)) {
-      return BAD_REPO;
-    }
-  }
-
-  if (!p) {
-    if (i.milestones.some((m) => m.name === "")) return "Każdy kamień z datą potrzebuje nazwy.";
-    if (i.milestones.some((m) => m.from > m.to || (i.start !== null && m.from < i.start) || (i.due !== null && m.to > i.due)))
-      return "Kamienie muszą mieścić się między startem a terminem.";
-  } else {
-    for (const [index, m] of i.milestones.entries()) {
-      if (m.name === "") return `Kamień ${index + 1}: wpisz nazwę.`;
-      if (m.to < m.from) return `Kamień ${index + 1}: „do” jest przed „od”.`;
-      if (i.start !== null && m.from < i.start) return `Kamień ${index + 1}: zaczyna się przed startem projektu.`;
-    }
-    for (const m of p.milestones) {
-      const n = p.tasks.filter((task) => task.milestoneId === m.id).length;
-      if (n > 0 && !i.milestones.some((x) => x.id === m.id)) return `Kamień „${m.name}” ma ${plPlural(n, "zadanie", "zadania", "zadań")}. Przenieś je do innego kamienia, zanim go usuniesz.`;
-    }
-  }
-  // The database would silently skip a milestone of another project
-  if (i.milestones.some((m) => m.id !== null && !p?.milestones.some((x) => x.id === m.id))) return SAVE_ERROR;
-
-  const seriesMinutes = (s: SeriesPlan, h: number) => seriesLength(h, s.days.length);
-  const unchanged = (s: SeriesPlan | null | undefined) =>
-    p && s && i.series && seriesLabel(s) === seriesLabel(i.series) && seriesMinutes(s, p.planHours) === seriesMinutes(i.series, i.planHours);
-  if (i.series && !unchanged(p?.series) && !unchanged(p?.plan) && !seriesValid(i.series, i.planHours).time) return BAD_TIME;
-  return null;
 }
 
 // Undoing any change, also a new project and a delete = undoProject

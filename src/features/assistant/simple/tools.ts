@@ -16,9 +16,8 @@ import type { ResolvedOp } from "../changes/operations";
 import { Refusal } from "../changes/planned-change";
 import type { TargetList } from "../changes/targets";
 import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
-import { changesSchema, joinActions, planChanges, recordModules } from "./change";
+import { changesSchema, joinActions, planChanges } from "./change";
 import { buildMenu, mealsSchema } from "./menu";
-import type { RecordData, RECORD_MODULES } from "./records";
 
 export type ReadQuery = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?: string };
 export type MadeChange = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean; menu?: MenuForm };
@@ -27,8 +26,6 @@ export type SimpleDeps = {
   read: (query: ReadQuery) => Promise<string[] | null>;
   targets: () => Promise<TargetList>;
   food: () => Promise<FoodData | null>;
-  // Only the named modules, and only when they may be read
-  records: (modules: (typeof RECORD_MODULES)[keyof typeof RECORD_MODULES][]) => Promise<RecordData>;
   changeModules: readonly ChangeModule[];
   // For the actions of the app; null = there is no database behind this account (the old quality test)
   env: () => Promise<Env | null>;
@@ -66,12 +63,11 @@ export function simpleTools(deps: SimpleDeps) {
     }),
     change: tool({
       description:
-        "Zmienia dane tej osoby: bloki w kalendarzu, biegi i siłownię, nawyki, zadania i terminy projektów. Dodaje też wydatki i przychody (add_expense, add_income: title, amount, in), książki i ich postęp, terminy kursów i punkty planu wyjazdu. Blok, trening, nawyk, zadanie i projekt wskazuje się numerem, więc najpierw przeczytaj moduł. Kategorię, kurs, wyjazd i książkę wskazuje się nazwą. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu.",
+        "Przesuwa, skraca, dodaje, potwierdza i usuwa pojedyncze bloki w kalendarzu i pilnuje, żeby nic się nie nakładało. Tak samo przesuwa treningi, odhacza nawyki oraz dodaje i kończy zadania projektów. Rzecz wskazuje się numerem typu B4, więc najpierw przeczytaj moduł. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu. Wszystko inne robi act.",
       inputSchema: z.object({ changes: changesSchema }),
       execute: async ({ changes }) => {
         if (changes.some((c) => c.id && !seen.has(c.id))) return "Nic się nie zmieniło. Najpierw przeczytaj ten moduł, dopiero potem użyj numerów z wyniku.";
-        const modules = recordModules(changes);
-        const made = planChanges(changes, await deps.targets(), deps.changeModules, modules.length > 0 ? await deps.records(modules) : null);
+        const made = planChanges(changes, await deps.targets(), deps.changeModules);
         return "problems" in made ? `Nic się nie zmieniło.\n${made.problems.join("\n")}` : deps.apply(made);
       },
     }),

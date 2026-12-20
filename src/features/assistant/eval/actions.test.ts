@@ -13,6 +13,12 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("../requests", () => ({ finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })), upgradeRequest: vi.fn() }));
 
 import { openAccount, type Account } from "../app-actions/test-actions";
+import { seedFoodAccount } from "../app-actions/test-food";
+import { withHabits } from "../app-actions/test-habits";
+import { seedLearnAccount } from "../app-actions/test-learn";
+import { seedMoneyAccount } from "../app-actions/test-money";
+import { withProjects } from "../app-actions/test-projects";
+import { seedTravelAccount } from "../app-actions/test-travel";
 import { undoChange, applyChange } from "../changes/change-actions";
 import { NOW, uid, USER } from "../changes/test-plan";
 import type { AnswerEvent } from "../answer-store";
@@ -23,10 +29,15 @@ import { ACTION_COMMANDS } from "./action-commands";
 const TALK = "c0000000-0000-4000-8000-000000000001";
 const account = new AsyncLocalStorage<Account>();
 const IGNORED = ["assistant_", "profiles", "exercises"];
-const rowsOf = (db: Account) => new Set(Object.entries(db.tables).filter(([name]) => !IGNORED.some((x) => name.startsWith(x))).flatMap(([name, rows]) => (rows as Record<string, unknown>[]).map((row) => `${name} ${JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key, value]) => key !== "updated_at" && key !== "user_id" && value !== null).sort()))}`)));
+const rowsOf = (db: Account) => new Set(Object.entries(db.tables).filter(([name]) => !IGNORED.some((x) => name.startsWith(x))).flatMap(([name, rows]) => (rows as Record<string, unknown>[]).map((row) => `${name} ${JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key, value]) => key !== "updated_at" && key !== "last_used_at" && key !== "user_id" && value !== null).sort()))}`)));
 
-async function tryCommand(text: string) {
+const SEEDS: Record<string, (db: Account) => void> = { money: seedMoneyAccount, learn: seedLearnAccount, food: seedFoodAccount, travel: seedTravelAccount, projects: (db) => void withProjects(db), habits: withHabits };
+
+async function tryCommand(text: string, seed?: (db: Account) => void) {
   const db = openAccount();
+  seed?.(db);
+  // The account in memory does not join the block to its exceptions, which the facts of the calendar need
+  db.tables.block_exceptions = db.tables.block_exceptions.filter((e) => e.kind !== "modified");
   // A workout in today's plan
   db.tables.workout_templates[0].weekdays = [2, 5];
   db.tables.assistant_conversations = [{ id: TALK, user_id: USER, title: "A", sources: [], last_message_at: NOW.toISOString() }];
@@ -62,13 +73,18 @@ describe.skipIf(process.env.ASSISTANT_EVAL !== "actions")("the actions with the 
   it("carries out commands of every module and undoes them", { timeout: 10 * 60_000 }, async () => {
     const only = process.env.ASSISTANT_EVAL_ONLY?.split(",").map(Number);
     const maxUsd = Number(process.env.ASSISTANT_EVAL_MAX_USD ?? 1);
-    const queue = ACTION_COMMANDS.map((text, i) => ({ text, no: i + 1 })).filter(({ no }) => !only || only.includes(no));
+    const all = Object.entries(ACTION_COMMANDS).flatMap(([group, texts]) => texts.map((text) => ({ group, text }))).map((x, i) => ({ ...x, no: i + 1 })).filter(({ no }) => !only || only.includes(no));
+    let skipped = 0;
     const done: { no: number; report: string }[] = [];
     await Promise.all(
-      Array.from({ length: 6 }, async () => {
-        while (queue.length > 0 && mocks.usd < maxUsd) {
-          const { text, no } = queue.shift()!;
-          const r = await tryCommand(text).catch((e: Error) => ({ text: `WYJĄTEK ${e.stack?.slice(0, 600)}`, card: [] as string[][], isWaiting: false, applied: null, difference: [], undone: null, left: [], seconds: 0 }));
+      // The data of a module keeps one account at a time, so only different modules go together
+      [...new Set(all.map((x) => x.group))].map(async (group) => {
+        for (const { text, no } of all.filter((x) => x.group === group)) {
+          if (mocks.usd >= maxUsd) {
+            skipped++;
+            continue;
+          }
+          const r = await tryCommand(text, SEEDS[group]).catch((e: Error) => ({ text: `WYJĄTEK ${e.stack?.slice(0, 600)}`, card: [] as string[][], isWaiting: false, applied: null, difference: [], undone: null, left: [], seconds: 0 }));
           const marks = [r.card.length === 0 && "BEZ ZMIANY", r.applied && !r.applied.ok && `NIE ZAPISANE: ${JSON.stringify(r.applied).slice(0, 300)}`, r.undone && !r.undone.ok && `NIE COFNIĘTE: ${JSON.stringify(r.undone).slice(0, 300)}`, r.left.length > 0 && `PO COFNIĘCIU ZOSTAŁO: ${r.left.slice(0, 4).join(" | ").slice(0, 600)}`].filter(Boolean);
           done.push({ no, report: [`## ${no}. ${text}`, `${r.seconds} s${r.isWaiting ? ", po kliknięciu" : ""}${marks.length > 0 ? ` **${marks.join("; ")}**` : ""}`, `> ${r.text.replaceAll("\n", "\n> ")}`, ...r.card.map((row) => `- ${row.filter(Boolean).join(" → ")}`), "```", ...r.difference.slice(0, 14).map((x) => x.slice(0, 260)), ...(r.difference.length > 14 ? [`(i ${r.difference.length - 14} więcej)`] : []), "```", ""].join("\n") });
         }
@@ -77,7 +93,7 @@ describe.skipIf(process.env.ASSISTANT_EVAL !== "actions")("the actions with the 
     mkdirSync("test-results/akcje", { recursive: true });
     const file = `test-results/akcje/proba-${process.pid}.md`;
     writeFileSync(file, [`Koszt ${mocks.usd.toFixed(3)} $`, "", ...done.sort((a, b) => a.no - b.no).map((d) => d.report)].join("\n"));
-    process.stdout.write(`Raport: ${file}, ${mocks.usd.toFixed(3)} $, pominięte: ${queue.length}\n`);
+    process.stdout.write(`Raport: ${file}, ${mocks.usd.toFixed(3)} $, pominięte: ${skipped}\n`);
     expect(done.length).toBeGreaterThan(0);
   });
 });

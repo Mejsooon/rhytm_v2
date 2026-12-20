@@ -130,13 +130,6 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         if (!sources.includes("food")) sources.push("food");
         return readFood();
       },
-      records: async (modules) => {
-        const { sources: readable } = await checkAccess();
-        const may = (module: (typeof modules)[number]) => modules.includes(module) && readable.includes(module);
-        sources.push(...modules.filter((m) => may(m) && !sources.includes(m)));
-        const [money, learn, travel] = await Promise.all([may("money") ? loadMoney(supabase, userId) : null, may("learn") ? loadLearn(supabase, userId) : null, may("travel") ? loadTravel(supabase, userId, now) : null]);
-        return { money, learn, travel, today: profile.today };
-      },
       apply: async (change) => {
         const before = current();
         // A plan of meals replaces the one before it, and only it or one list of changes fits on a card

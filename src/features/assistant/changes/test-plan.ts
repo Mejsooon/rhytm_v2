@@ -355,7 +355,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
     embed: (table, columns, row): Row => {
       if (table === "workout_templates" && columns.includes("workout_template_items")) return { workout_template_items: all("workout_template_items").filter((x) => x.template_id === row.id) };
       if (table === "projects" && columns.includes("project_milestones")) return { project_milestones: all("project_milestones").filter((m) => m.project_id === row.id) };
-      return table === "project_blocks" && columns.includes("blocks(*)") ? { blocks: all("blocks").find((b) => b.id === row.block_id) } : {};
+      return ["project_blocks", "learn_course_blocks"].includes(table) && columns.includes("blocks(*)") ? { blocks: all("blocks").find((b) => b.id === row.block_id) } : {};
     },
     onDelete: cascade,
   });

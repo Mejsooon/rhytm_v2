@@ -9,13 +9,12 @@ import { KIND_INFO, KINDS, moduleOf, thingKey, type Operation, type ResolvedOp }
 import { changeBlock, clashText, deleteBlock, overlap, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
 import type { Slot, TargetList } from "../changes/targets";
 import type { ChangeModule } from "../sources";
-import { planRecord, RECORD_KINDS, RECORD_MODULES, type PlannedRecord, type RecordData } from "./records";
 
 // More at once, or a deletion, waits for a click
 export const MAX_AT_ONCE = 5;
 
 const changeSchema = z.object({
-  kind: z.enum([...KINDS, ...RECORD_KINDS]),
+  kind: z.enum(KINDS),
   id: z.string().nullish().describe("Numer rzeczy z odczytu, np. B4. Przy dodawaniu nowej: projekt (add_task) albo szablon (plan_gym), poza tym pusty"),
   wholeSeries: z.boolean().nullish().describe("true: ten dzień serii i wszystkie późniejsze"),
   date: z.string().nullish().describe("Nowy dzień albo termin, RRRR-MM-DD"),
@@ -25,13 +24,6 @@ const changeSchema = z.object({
   km: z.number().nullish(),
   weekdays: z.array(z.number()).nullish().describe("1 = poniedziałek, 7 = niedziela"),
   timesPerWeek: z.number().nullish(),
-  in: z.string().max(200).nullish().describe("Nazwa tego, do czego należy wpis: kategoria (add_expense), kurs (add_term), wyjazd (add_trip_point), książka (update_book)"),
-  amount: z.number().nullish().describe("Kwota w złotych"),
-  account: z.string().max(60).nullish().describe("Konto, tylko gdy ta osoba je podała"),
-  author: z.string().max(120).nullish(),
-  pages: z.number().int().min(1).max(4999).nullish().describe("Ile stron ma nowa książka"),
-  page: z.number().int().min(0).max(4999).nullish().describe("Na której stronie jest czytanie"),
-  status: z.enum(["now", "want", "drop"]).nullish().describe("Książka: now = czytana, want = do przeczytania, drop = odłożona"),
   evenIfBusy: z.boolean().nullish().describe("true tylko wtedy, gdy ta osoba wie, że ten czas jest zajęty, i tak chce"),
 });
 export const changesSchema = z.array(changeSchema).min(1).max(20);
@@ -64,19 +56,8 @@ export const joinActions = (list: PlannedAction[]): Planned | null => {
   };
 };
 
-const isRecord = (change: Change) => (RECORD_KINDS as string[]).includes(change.kind);
-// The modules of the entries among these changes
-export const recordModules = (changes: Change[]) => [...new Set(changes.flatMap((c) => (isRecord(c) ? [RECORD_MODULES[c.kind as keyof typeof RECORD_MODULES]] : [])))];
-
 const OFF = "Zmiany w tym module są wyłączone w Ustawieniach asystenta.";
-function planOne(change: Change, list: TargetList, context: Context, records: RecordData | null): PlannedChange | PlannedRecord {
-  if (!isRecord(change)) return planThing(change, list, context);
-  const own = RECORD_MODULES[change.kind as keyof typeof RECORD_MODULES];
-  if (!context.changeModules.includes(own) || !records?.[own]) throw new Refusal(OFF);
-  return planRecord(change, records);
-}
-
-function planThing({ id, wholeSeries, evenIfBusy, kind, title, date, start, minutes, km, weekdays, timesPerWeek }: Change, list: TargetList, context: Context): PlannedChange {
+function planOne({ id, wholeSeries, evenIfBusy, kind, title, date, start, minutes, km, weekdays, timesPerWeek }: Change, list: TargetList, context: Context): PlannedChange {
   const rest = { kind: kind as Operation["kind"], title, date, start, minutes, km, weekdays, timesPerWeek };
   const operation: Operation = rest;
   const info = KIND_INFO[rest.kind];
@@ -91,18 +72,18 @@ function planThing({ id, wholeSeries, evenIfBusy, kind, title, date, start, minu
 }
 
 // All of them or none. problems: for the agent, which can correct itself or ask.
-export function planChanges(changes: Change[], list: TargetList, changeModules: readonly ChangeModule[], records: RecordData | null = null): Planned | { problems: string[] } {
+export function planChanges(changes: Change[], list: TargetList, changeModules: readonly ChangeModule[]): Planned | { problems: string[] } {
   // The time that the other changes of this request make free
   const moved = new Set(changes.flatMap(({ kind, id }) => {
     const t = /^(?:move|delete)_/.test(kind) ? list.targets.find((x) => x.id === id) : undefined;
     return t?.type === "block" ? [`${t.blockId}:${t.origDate}`] : t?.type === "workout" ? [t.key] : [];
   }));
-  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes.filter((c): c is Change & Operation => !isRecord(c)), repeats: false, several: changes.length > 1, moved };
-  const planned: (PlannedChange | PlannedRecord)[] = [];
+  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes as Operation[], repeats: false, several: changes.length > 1, moved };
+  const planned: PlannedChange[] = [];
   const problems: string[] = [];
   for (const change of changes) {
     try {
-      planned.push(planOne(change, list, context, records));
+      planned.push(planOne(change, list, context));
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       problems.push(`${change.kind} ${change.id ?? change.title ?? ""}: ${error.text}`);

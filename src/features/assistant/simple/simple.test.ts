@@ -46,27 +46,6 @@ describe("changes of the simple agent", () => {
   });
 });
 
-describe("entries of Money, Learning and Travel", () => {
-  const records = { money: data.money, learn: data.learn, travel: data.travel, today: data.clock.today };
-  const one = (change: Change, modules: ChangeModule[] = ["money", "learn", "travel"]) => planChanges([change], list, modules, records);
-
-  it("find the category, the course and the trip by their names", () => {
-    expect(one({ kind: "add_expense", title: "Biedronka", amount: 45.99, in: "jedzenie" })).toMatchObject({ needsClick: false, ops: [{ kind: "add_transaction", type: "expense", amount: 4599, date: "2026-11-17" }] });
-    const trip = data.travel!.trips.find((t) => t.state !== "past")!.trip;
-    expect(one({ kind: "add_trip_point", title: "Oceanarium", in: trip.title, date: trip.start, start: "10:00", minutes: 90 })).toMatchObject({ ops: [{ tripId: trip.id, day: 1, startMin: 600, endMin: 690 }] });
-    const course = data.learn!.courses[0];
-    expect(one({ kind: "add_term", title: "Egzamin", in: course.title, date: "2026-12-20" })).toMatchObject({ ops: [{ courseId: course.id, startMin: null }] });
-    const book = data.learn!.books.find((b) => b.status === "now" && b.pages !== null)!;
-    expect(one({ kind: "update_book", in: book.title, page: book.page + 1 })).toMatchObject({ ops: [{ bookId: book.id, before: { page: book.page }, after: { status: "now", page: book.page + 1 } }] });
-  });
-
-  it("say what is there when the name fits nothing, and respect the settings", () => {
-    expect(one({ kind: "add_expense", title: "Kawa", amount: 12, in: "kosmos" })).toEqual({ problems: [expect.stringContaining("Kategorie: „")] });
-    expect(one({ kind: "add_expense", title: "Kawa", amount: 12, in: "jedzenie", date: "2026-11-18" })).toEqual({ problems: [expect.stringContaining("przyszłości")] });
-    expect(one({ kind: "add_expense", title: "Kawa", amount: 12, in: "jedzenie" }, ["learn"])).toEqual({ problems: [expect.stringContaining("wyłączone")] });
-  });
-});
-
 describe("a meal plan of the simple agent", () => {
   const food = foodData({ entries: [], trainings: {} });
   const input = (o: Partial<MealsInput> = {}): MealsInput => ({

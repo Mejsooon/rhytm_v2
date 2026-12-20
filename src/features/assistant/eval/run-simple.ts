@@ -54,7 +54,6 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
         food: async () => (allowed.includes("food") ? data.food : null),
         changeModules,
         env: async () => null,
-        records: async () => ({ money: allowed.includes("money") ? data.money : null, learn: allowed.includes("learn") ? data.learn : null, travel: allowed.includes("travel") ? data.travel : null, today: data.clock.today }),
         apply: async (change) => {
           made = made && !change.menu && !made.menu ? (mergeChanges(made, change) ?? change) : change;
           return change.needsClick ? CLICK : `Zrobione: ${change.card.title}. ${change.card.rows.map((r) => r.filter(Boolean).join(" → ")).join("; ")}.`;

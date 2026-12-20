@@ -13,10 +13,12 @@ const NAME_TAKEN = "Ten produkt już jest w bazie.";
 export type ProductSaveUndo = { id: string; before: ProductInput | null };
 
 // id: null = new, "lib:<key>" = edited library product, uuid = own. `recipes`: how many recipes were recomputed.
-export async function saveProduct(selected: string | null, input: ProductInput): Promise<Saved<ProductSaveUndo> & { id?: string; recipes?: number }> {
+// newId: the id of a new row when the caller has to know it before the save.
+export async function saveProduct(selected: string | null, input: ProductInput, newId?: string): Promise<Saved<ProductSaveUndo> & { id?: string; recipes?: number }> {
   const { supabase, userId } = await authenticate();
   const parsed = productInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
+  if (newId !== undefined && !idSchema.safeParse(newId).success) return { ok: false, message: SAVE_ERROR };
   const p = parsed.data;
   const row = { name: p.name, unit: p.unit, kcal: p.kcal, protein: p.p, fat: p.f, carbs: p.c, measure: p.measure, measure_weight: p.weight };
   let id = selected;
@@ -35,7 +37,7 @@ export async function saveProduct(selected: string | null, input: ProductInput):
     if (FOOD_LIBRARY.some((l) => l.key !== previousEntries?.key && l.name.toLowerCase() === p.name.toLowerCase())) return { ok: false, message: NAME_TAKEN };
     const { data, error } = await supabase
       .from("food_products")
-      .insert({ ...row, library_key: previousEntries?.key ?? null, aisle: previousEntries?.aisle ?? guessAisle(p.name) })
+      .insert({ ...(newId && { id: newId }), ...row, library_key: previousEntries?.key ?? null, aisle: previousEntries?.aisle ?? guessAisle(p.name) })
       .select("id")
       .single();
     if (error) return { ok: false, message: error.code === "23505" ? NAME_TAKEN : SAVE_ERROR };

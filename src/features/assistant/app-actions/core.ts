@@ -110,7 +110,8 @@ export async function readRows({ supabase }: Pick<Env, "supabase">, parts: Part[
 }
 
 // Puts the rows back: the new ones go, children first, then the old ones return, parents first
-export async function restoreRows({ supabase }: Pick<Env, "supabase">, parts: Part[], before: Rows, now: Rows): Promise<{ ok: boolean }> {
+export async function restoreRows(env: Pick<Env, "supabase">, parts: Part[], before: Rows, now: Rows): Promise<{ ok: boolean }> {
+  const { supabase } = env;
   for (const [i, part] of [...parts.entries()].reverse()) {
     const kept = new Set((before[i] ?? []).map((row) => keyOf(part, row)));
     for (const row of (now[i] ?? []).filter((x) => !kept.has(keyOf(part, x)))) {
@@ -121,11 +122,33 @@ export async function restoreRows({ supabase }: Pick<Env, "supabase">, parts: Pa
     }
   }
   for (const [i, part] of parts.entries()) {
-    const current = new Map((now[i] ?? []).map((row) => [keyOf(part, row), JSON.stringify(row)]));
-    const changed = (before[i] ?? []).filter((row) => current.get(keyOf(part, row)) !== JSON.stringify(row));
-    if (changed.length === 0) continue;
-    const { error } = await supabase.from(part.table as "habits").upsert(changed as never, { onConflict: (part.key ?? ["id"]).join(",") });
-    if (error) return { ok: false };
+    const key = part.key ?? ["id"];
+    if (!before[i]?.length) continue;
+    // Read again: triggers have already changed some of them together with the rows above
+    const [present] = await readRows(env, [part]);
+    const current = new Map(present.map((row) => [keyOf(part, row), row]));
+    // An existing row gets only what differs: an insert would also meet the limits of the plan and needs more rights
+    const gone = (before[i] ?? []).filter((row) => !current.has(keyOf(part, row)));
+    const patches = new Map<string, Row[]>();
+    for (const row of before[i] ?? []) {
+      const is = current.get(keyOf(part, row));
+      const patch = is && Object.entries(row).filter(([column, value]) => JSON.stringify(is[column]) !== JSON.stringify(value));
+      if (patch && patch.length > 0) patches.set(JSON.stringify(patch), [...(patches.get(JSON.stringify(patch)) ?? []), row]);
+    }
+    if (gone.length > 0) {
+      const { error } = await supabase.from(part.table as "habits").upsert(gone as never, { onConflict: key.join(","), ignoreDuplicates: true });
+      if (error) return { ok: false };
+    }
+    for (const [json, rows] of patches) {
+      const patch = Object.fromEntries(JSON.parse(json) as [string, Json][]) as never;
+      for (const group of key.length === 1 ? chunks(rows) : rows.map((row) => [row])) {
+        let query = supabase.from(part.table as "habits").update(patch);
+        for (const column of key) query = query.in(column as "id", [...new Set(group.map((row) => row[column] as string))]);
+        const { error } = await query;
+        if (error) return { ok: false };
+      }
+    }
   }
   return { ok: true };
 }
+const chunks = (rows: Row[]) => Array.from({ length: Math.ceil(rows.length / IN_ONE_READ) }, (_, i) => rows.slice(i * IN_ONE_READ, (i + 1) * IN_ONE_READ));
