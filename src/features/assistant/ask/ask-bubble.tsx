@@ -29,9 +29,11 @@ const WIDTH = 384;
 // As in the mockup: the bubble at its usual height decides between above and below
 const HEIGHT = 440;
 const MARGIN = 16;
+const MAX_HEIGHT = 560;
 
-// Beside the place: on the right, on the left when there is no room, and under a row
-function bubbleAt({ x: left, y: top, w, h }: Box, below: boolean) {
+// Beside the place: on the right, on the left when there is no room, and under a row. It grows down to the screen's
+// edge and no further, so the field stays on the screen
+export function bubbleAt({ x: left, y: top, w, h }: Box, below: boolean) {
   const [screenW, screenH] = [window.innerWidth, window.innerHeight];
   let x = left + w + 12;
   let y = top;
@@ -41,7 +43,8 @@ function bubbleAt({ x: left, y: top, w, h }: Box, below: boolean) {
     y = top + h + 10;
   }
   if (y + HEIGHT > screenH - MARGIN) y = Math.max(MARGIN, below ? top - HEIGHT - 10 : screenH - HEIGHT - MARGIN);
-  return { left: Math.round(x), top: Math.round(Math.max(MARGIN, y)) };
+  const shownTop = Math.round(Math.max(MARGIN, y));
+  return { left: Math.round(x), top: shownTop, maxHeight: Math.min(MAX_HEIGHT, screenH - shownTop - MARGIN) };
 }
 
 const ICON = "grid size-7 flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-[#6b6b73] outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus";
@@ -55,7 +58,7 @@ export function AskBubble({ opened, conversationId, onClose, children }: { opene
       aria-label={`Pytanie o: ${label}`}
       data-ask-ui=""
       style={bubbleAt(opened.anchor, opened.kind === "row")}
-      className="fixed z-[72] flex max-h-[min(560px,calc(100vh-32px))] w-[384px] animate-[ask-bubble-in_.22s_cubic-bezier(.16,1,.3,1)_both] flex-col rounded-xl border border-border bg-white shadow-[0_1px_2px_rgba(0,0,0,.05),0_24px_48px_-16px_rgba(16,24,40,.28)] motion-reduce:animate-none"
+      className="fixed z-[72] flex w-[384px] animate-[ask-bubble-in_.22s_cubic-bezier(.16,1,.3,1)_both] flex-col rounded-xl border border-border bg-white shadow-[0_1px_2px_rgba(0,0,0,.05),0_24px_48px_-16px_rgba(16,24,40,.28)] motion-reduce:animate-none"
     >
       <div className="flex items-center gap-2 border-b border-border py-2.5 pr-2 pl-3.5">
         <span title={detail} className="inline-flex h-6 min-w-0 items-center gap-1.5 rounded-[5px] bg-[#eef4ef] px-2 text-[12.5px] font-medium text-[#1d3527]">

@@ -159,7 +159,7 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
   async function bubbleScreens(page: Page, prefix: string, today: string) {
     const bubble = await openBubble(page, block(page, "Trening siłowy"), prefix);
     await shot(page, `${prefix}-empty`);
-    await askInBubble(page, bubble, `Jak mi idą treningi? ${READ_CALENDAR}`);
+    await askInBubble(page, bubble, "Jak mi idą treningi?");
     await expect(bubble.getByRole("button", { name: /^Użyto 1 źródła danych/ })).toBeVisible({ timeout: 20_000 });
     await shot(page, `${prefix}-answer`);
     await askInBubble(page, bubble, `Przesuń na 18:00 ${READ_CALENDAR} ${call("change", { changes: [{ kind: "move_block", id: "@Trening siłowy", date: today, start: "18:00" }] })}`);
@@ -189,7 +189,7 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
     await expect(place).toBeVisible();
     const bubble = await openBubble(page, place, "15-projects");
     await shot(page, "15-projects-empty");
-    await askInBubble(page, bubble, `Czy zdążę z tym projektem? ${READ_CALENDAR}`);
+    await askInBubble(page, bubble, "Czy zdążę z tym projektem?");
     await expect(bubble.getByRole("button", { name: /^Użyto 1 źródła danych/ })).toBeVisible({ timeout: 20_000 });
     await shot(page, "15-projects-answer");
   });

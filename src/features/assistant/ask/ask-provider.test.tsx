@@ -7,7 +7,7 @@ vi.mock("../actions", () => ({ openConversation: vi.fn(async () => ({ ok: true }
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/projekty", useRouter: () => ({ refresh }) }));
 
-import type { AskData } from "./ask-bubble";
+import { bubbleAt, type AskData } from "./ask-bubble";
 import { AskProvider } from "./ask-provider";
 import { AskSwitch } from "./ask-switch";
 
@@ -219,5 +219,16 @@ describe("the ask mode", () => {
     await clickProject();
     await act(settle);
     expect(screen.getByRole("dialog", { name: "Pytanie o: Projekt z baz danych — drony" })).toHaveTextContent("Do terminu zostały 3 dni.");
+  });
+});
+
+describe("the place of the bubble", () => {
+  it("never reaches below the screen, so its field can be clicked", () => {
+    Object.assign(window, { innerWidth: 1440, innerHeight: 900 });
+    for (const y of [100, 400, 700]) {
+      const { top, maxHeight } = bubbleAt({ x: 200, y, w: 300, h: 60 }, false);
+      expect(top + maxHeight).toBeLessThanOrEqual(900 - 16);
+      expect(maxHeight).toBeGreaterThanOrEqual(440);
+    }
   });
 });
