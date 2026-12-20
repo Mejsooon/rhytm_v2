@@ -28,7 +28,7 @@ vi.mock("../context/load-context", async (original) => {
     },
   };
 });
-vi.mock("../requests", () => ({ finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
+vi.mock("../requests", () => ({ finishRequest: vi.fn(), saveCost: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
 
 import type * as LoadContext from "../context/load-context";
 import { openAccount, type Account } from "../app-actions/test-actions";

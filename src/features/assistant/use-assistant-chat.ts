@@ -85,7 +85,7 @@ export function answerProblem({ status, failure }: ChatMessage): string | null {
   if (status !== "error") return null;
   if (!failure) return "Nie udało się dokończyć odpowiedzi. Twoja wiadomość została.";
   const what = failure.code === "credit" ? "Asystent ma przerwę: skończyły się środki na ten miesiąc." : failure.code === "provider" ? "Nie udało się połączyć z modelem." : "Nie udało się wczytać danych.";
-  return `${what} Twoja wiadomość została${failure.refunded ? ", a pytanie nie odjęło się od limitu." : ". Pytanie policzyło się do limitu."}`;
+  return `${what} Twoja wiadomość została${failure.refunded ? ", a pytanie nie odjęło się od limitu pytań." : ". Pytanie policzyło się do limitu."}`;
 }
 
 const idFromPath = (path: string) => /^\/rozmowy\/([^/]+)$/.exec(path)?.[1] ?? null;

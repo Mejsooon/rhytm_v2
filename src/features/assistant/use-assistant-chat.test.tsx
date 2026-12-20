@@ -911,9 +911,9 @@ describe("a late stop while polling", () => {
 
 describe("a failed answer", () => {
   it.each([
-    ["provider", true, 4, "Nie udało się połączyć z modelem. Twoja wiadomość została, a pytanie nie odjęło się od limitu."],
+    ["provider", true, 4, "Nie udało się połączyć z modelem. Twoja wiadomość została, a pytanie nie odjęło się od limitu pytań."],
     ["provider", false, 5, "Nie udało się połączyć z modelem. Twoja wiadomość została. Pytanie policzyło się do limitu."],
-    ["source", true, 4, "Nie udało się wczytać danych. Twoja wiadomość została, a pytanie nie odjęło się od limitu."],
+    ["source", true, 4, "Nie udało się wczytać danych. Twoja wiadomość została, a pytanie nie odjęło się od limitu pytań."],
   ] as const)("%s, refunded %s", async (code, refunded, used, text) => {
     const stream = fakeStream();
     post.mockResolvedValue(stream.response);

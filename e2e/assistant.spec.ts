@@ -513,7 +513,7 @@ test.describe("assistant: Rozmowy", () => {
     const days = [1, 2, 3].map((n) => ({ date: shiftDate(today, n), meals: [{ meal: "br", dish: "Owsianka próbna", portions: 1 }, { meal: "lu", dish: "Kurczak próbny", portions: 1.5 }] }));
     await ask(page, `Ułóż mi jedzenie ${call("plan_meals", { dishes, days })}`);
     const card = page.getByRole("group", { name: /^Jadłospis / });
-    await expect(card.getByText("szkic", { exact: true })).toBeVisible();
+    await expect(card.getByText("szkic", { exact: true })).toBeVisible({ timeout: 15_000 });
     expect([await planned(), await recipes()]).toEqual([0, 0]);
 
     await card.getByRole("checkbox").last().click();

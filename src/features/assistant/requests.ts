@@ -50,6 +50,12 @@ export async function linkRequest(id: string, userId: string, conversationId: st
   if (error) console.error("Assistant: request not linked", error.code);
 }
 
+// After every step, so that a function killed in the middle does not lose what was already paid for. Never throws.
+export async function saveCost(id: string, userId: string, usd: number): Promise<void> {
+  const { error } = await secretClient().from("assistant_requests").update({ cost_usd: usd }).eq("id", id).eq("user_id", userId).eq("status", "reserved");
+  if (error) console.error("Assistant: cost not stored", error.code);
+}
+
 // Never throws. Only a reserved row changes, so a repeated call is safe; when every try fails, the next question refunds it.
 export async function finishRequest(id: string, userId: string, status: "done" | "refunded", usage: ModelUsage | null = null): Promise<void> {
   const values = { status, model: usage?.model ?? null, input_tokens: usage?.inputTokens ?? null, output_tokens: usage?.outputTokens ?? null, cost_usd: usage?.usd ?? null, finished_at: new Date().toISOString() };

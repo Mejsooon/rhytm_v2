@@ -471,6 +471,18 @@ describe("failures", () => {
     expect(request().status).toBe("refunded");
   });
 
+  it("what was paid for is stored while the answer is still being made", async () => {
+    const costs: unknown[] = [];
+    mocks.askSimple.mockImplementation(async function* () {
+      yield SPENT;
+      costs.push(request().status, request().cost_usd);
+      yield { type: "text", text: "Tak." };
+      yield finishWith("stop");
+    });
+    await answered(ASK);
+    expect(costs).toEqual(["reserved", 0.0004]);
+  });
+
   it("the browser leaving does not stop the answer", async () => {
     let go = () => {};
     const gate = new Promise<void>((resolve) => (go = resolve));

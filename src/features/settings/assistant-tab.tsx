@@ -156,7 +156,7 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
         </tbody>
       </table>
       <p className={cn(LINE, "m-0 px-6 py-3.5 text-[13px] leading-5 text-[#52525b] [&>b]:font-medium [&>b]:text-foreground")}>
-        <b>Zużycie</b> to koszt pracy modelu, który pokrywa rhytm. Zwykła odpowiedź to około 0,03 USD, a jadłospis na tydzień około 0,09 USD. Gdy skończą się pytania albo
+        <b>Zużycie</b> to koszt pracy modelu, który pokrywa rhytm. Zwykła odpowiedź to około 0,03 USD, a jadłospis na tydzień około 0,09 USD. Liczy się też nieudana odpowiedź, nawet gdy pytanie wraca. Gdy skończą się pytania albo
         zużycie, asystent wraca pierwszego dnia następnego miesiąca.
       </p>
       <Foot text="Rocznie płacisz za 10 miesięcy">
@@ -306,7 +306,7 @@ function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: 
         nr="05"
         title="Co asystent może zmieniać"
         name="Zmiany"
-        description="Gdy prosisz wprost, robi od razu i daje „Cofnij”. Na Twoje kliknięcie czeka każde usunięcie, więcej niż 5 zmian naraz i zmiana po szukaniu w internecie."
+        description="Gdy prosisz wprost, robi od razu i daje „Cofnij”. Na Twoje kliknięcie czeka między innymi każde usunięcie, jadłospis, więcej niż 5 zmian naraz i zmiana po szukaniu w internecie."
         meta={`${value.changes.length} z ${changeable.length}`}
       >
         <RowError>{clicked === "change" && error}</RowError>

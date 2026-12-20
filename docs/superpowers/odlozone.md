@@ -214,3 +214,7 @@ Reszta:
 - Gdy serwer padnie dokładnie między dzieleniem serii a zapisem numeru nowego bloku, „Cofnij” go nie znajdzie i zostanie duplikat.
 - Po cofnięciu zostają drobiazgi, jak przy „Cofnij” w samej aplikacji: produkt z bazy użyty pierwszy raz, kategoria „Kursy” albo „Projekty”, nowe ćwiczenie w bazie ćwiczeń.
 - Bloki zadań i stałe bloki projektu agent dodaje bez sprawdzania, czy ten czas jest zajęty (aplikacja też na to pozwala).
+
+## Asystent: po usunięciu starego kodu (20.12)
+
+- W bazie zostały rzeczy, których kod już nie używa: funkcja `upgrade_assistant_request`, rodzaj `deep` w `assistant_limit` i `assistant_usage`, kolumna `assistant_messages.deep`. Do usunięcia w osobnej migracji, po tym jak nowy kod będzie na produkcji.

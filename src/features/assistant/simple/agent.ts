@@ -132,7 +132,8 @@ export async function* askSimple({ question, history = [], header, addressForm =
       else if (part.type === "finish") yield { type: "finish", reason: part.finishReason, usd: simpleUsd(part.totalUsage, searches), steps, searches, inputTokens: part.totalUsage.inputTokens ?? 0, outputTokens: part.totalUsage.outputTokens ?? 0 };
     }
   } catch (error) {
-    // A step that broke off says nothing about its tokens, so it counts as a full one
+    // A step that broke off says nothing about its tokens, so it counts as the longest answer. Its
+    // input is left out, which is little next to that.
     if (isOpen || (error as Error | null)?.name === "TimeoutError") {
       isOpen = true;
       used.outputTokens += MAX_OUTPUT_TOKENS;

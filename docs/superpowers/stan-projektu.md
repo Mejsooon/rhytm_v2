@@ -1,8 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-20 (asystent: agent działa w każdym module, scalony).
+Ostatnia aktualizacja: 2026-12-20 (asystent: limit zużycia i usunięcie starego kodu, PR 166 czeka na migrację).
 
 ## Następny krok (start w nowym czacie)
+
+**W toku 20.12: limit zużycia i usunięcie starego asystenta** (`feat/assistant-cost-limit`, PR 166). Kolejność: Mejson uruchamia migrację `20270109100000_assistant_cost_limit.sql`, potem „scal do main”. Po scaleniu odpowiada tylko agent (`src/features/assistant/write-simple-answer.ts` i `simple/`), zgoda ma wersję 5. Dalej: dokumenty prawne, potem MCP.
 
 **Asystent: zmiana kierunku 20.12.** Prosty agent z narzędziami jak w MCP i klucz Anthropic zamiast AI Gateway: projekt `specs/2026-12-20-prosty-agent-design.md`, zatwierdzony. Scalony 20.12 (PR 163), migracja `20270108100000` jest na produkcji; odpowiada, gdy w Vercel jest `ANTHROPIC_API_KEY`. Czeka na sprawdzenie przez Mejsona. Dalej: dokumenty prawne, usunięcie starego kodu, MCP. Wspólna baza produktów (`feat/shared-products`) porzucona. Na produkcji działa dotychczasowy asystent (PR 161). Scalony 20.12 (PR 164, bez migracji): agent robi w każdym module to, co człowiek ręcznie, ze wspólnym „Cofnij” (`src/features/assistant/app-actions/`).
 

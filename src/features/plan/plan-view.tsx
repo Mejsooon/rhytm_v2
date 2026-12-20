@@ -85,7 +85,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
           {!pro && <Button onClick={() => setBuying("pro")}>Przejdź na Pro</Button>}
         </div>
         {assistant && plan === "pro" && (
-          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta w miesiącu zamiast ${ASSISTANT_LIMITS.pro.question}`}>
+          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta w miesiącu zamiast ${ASSISTANT_LIMITS.pro.question}, do ${COST_LIMITS.ultra} USD zużycia`}>
             <Button variant="outline" onClick={() => setBuying("ultra")}>
               Przejdź na Ultra
             </Button>

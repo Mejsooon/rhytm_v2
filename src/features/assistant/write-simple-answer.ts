@@ -24,7 +24,7 @@ import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
 import type { AnswerDetails, Message } from "./load-conversations";
 import { weightText } from "./person";
-import { finishRequest, refundRequest, type ModelUsage } from "./requests";
+import { finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMock, mockModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
@@ -202,8 +202,10 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         else if (part.name === "plan_meals") steps.say(planLine(call?.days?.length ?? 0));
       } else if (part.type === "source") {
         if (pages.size < MAX_PAGES && isWebUrl(part.url)) pages.set(part.url, { url: part.url, title: part.title });
-      } else if (part.type === "usage") usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens, usd: part.usd };
-      else if (part.type === "finish") reason = part.reason;
+      } else if (part.type === "usage") {
+        usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens, usd: part.usd };
+        await saveCost(requestId, userId, part.usd);
+      } else if (part.type === "finish") reason = part.reason;
     }
     steps.pause();
 
