@@ -114,6 +114,7 @@ export function BooksView({ data: serverData }: { data: LearnData }) {
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title="Książki"
         webParent="Nauka"
         webAction={

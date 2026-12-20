@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ConditionBadge } from "./condition-badge";
 import { condition, dm, type Project, type ProjectsData, type ProjectStatus } from "./model";
 import { BAR, ProjectMenu, type QuickChange } from "./projects-table";
+import { projectAsk } from "./project-ask";
 
 export const COLUMNS: Record<ProjectStatus, { label: string; color: string }> = {
   wip: { label: "W toku", color: "#3f7350" },
@@ -72,6 +73,7 @@ export function ProjectsBoard({
                 <article
                   key={p.id}
                   aria-label={p.title}
+                  {...projectAsk(p, due ? dm(due) : null, c.done, c.total)}
                   draggable
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = "move";

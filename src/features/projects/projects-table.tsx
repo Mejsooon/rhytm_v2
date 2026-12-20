@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { ConditionBadge } from "./condition-badge";
 import { condition, currentMilestone, dm, daysBetween, milestoneState, relDays, type Project, type ProjectsData, type ProjectStatus } from "./model";
 import type { ProjectChange } from "./project-change";
+import { projectAsk } from "./project-ask";
 
 export type ProjectSort = "condition" | "due";
 // A change from the menu or from dragging; editing has its own dialog
@@ -120,7 +121,7 @@ export function ProjectsTable({
             const due = finished ? (p.finishedOn ?? p.due) : p.due;
             const worked = p.weeks.at(-1)?.done ?? 0;
             return (
-              <tr key={p.id} className="group/k hover:bg-[#fcfcfb]">
+              <tr key={p.id} {...projectAsk(p, due ? dm(due) : null, c.done, c.total)} className="group/k hover:bg-[#fcfcfb]">
                 <td className={TD}>
                   <Link href={`/projekty/${p.id}`} title={p.title} className="group/n flex min-w-0 flex-col rounded-sm text-inherit no-underline outline-none focus-visible:shadow-focus">
                     <b className={cn("truncate leading-5 font-medium underline-offset-3 group-hover/n:underline", finished && "text-muted-foreground")}>{p.title}</b>

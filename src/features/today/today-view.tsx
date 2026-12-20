@@ -676,6 +676,7 @@ export function TodayView({
     <>
       <div data-testid="web-today" className="flex min-w-0 flex-1 flex-col">
         <ModuleHeader
+          ask
           title="Dziś"
           webBefore={
             <span className="mr-1 inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-[#52525b] tabular-nums">

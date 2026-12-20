@@ -51,7 +51,7 @@ export function FoodPage({
   const title = VIEWS.find((item) => item[0] === view)![1];
   return (
     <div className="flex min-w-0 flex-col">
-      <ModuleHeader title={title} webParent="Odżywianie" webParentHref="/odzywianie" webAction={action} />
+      <ModuleHeader ask title={title} webParent="Odżywianie" webParentHref="/odzywianie" webAction={action} />
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
         <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
           <div>

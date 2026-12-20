@@ -98,6 +98,7 @@ export function CalendarHeader({
   return (
     <>
       <ModuleHeader
+        ask={!agenda && view !== "miesiac"}
         title="Kalendarz"
         webAction={
           <>

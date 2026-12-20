@@ -200,6 +200,7 @@ export function HabitsView({
     <>
       <div data-testid="web-habits" className="flex min-w-0 flex-col">
         <ModuleHeader
+          ask
           title="Nawyki i sen"
           webAction={
             <>

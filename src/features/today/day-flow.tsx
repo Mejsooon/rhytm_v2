@@ -25,6 +25,7 @@ import type { HabitBlockItem } from "@/features/habits/block-items";
 import { formatQty, HabitQtyPopover } from "@/features/habits/habit-qty-popover";
 import type { HabitQty } from "@/features/habits/load-habits";
 import type { TaskRow } from "@/features/tasks/model";
+import { refOf } from "@/features/assistant/app-actions/core";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { TRIP_CATEGORY, type FlowRow, type flowBar } from "./flow-model";
@@ -79,6 +80,29 @@ const SEG: Partial<Record<FlowRow["state"], string>> = {
   trip: "opacity-45",
 };
 const hasCategory = (r: { kind: FlowRow["kind"] }) => r.kind === "block" || r.kind === "trip";
+
+// What the "Zapytaj" mode says about a row of the day (trips stay plain rows)
+function askMarks(r: FlowRow, doneCount: number, total: number) {
+  const day = r.yesterday ? "wczoraj" : "dziś";
+  if (r.kind === "block" && r.block)
+    return {
+      "data-ask": "block",
+      "data-ask-module": "calendar",
+      "data-ask-label": r.title,
+      "data-ask-detail": `${day} ${r.time}${total > 0 ? ` · ${doneCount} z ${total} zadań` : ""}`,
+      "data-ask-ref": refOf(r.block.blockId),
+    };
+  if (r.kind === "habit" && r.habitId)
+    return {
+      "data-ask": "habit",
+      "data-ask-module": "habits",
+      "data-ask-label": r.title,
+      "data-ask-detail": `${day} ${r.time}`,
+      "data-ask-ref": refOf(r.habitId),
+    };
+  if (r.kind === "sleep") return { "data-ask": "row", "data-ask-module": "habits", "data-ask-label": r.title, "data-ask-detail": r.time };
+  return {};
+}
 
 export function DayFlow({
   rows,
@@ -321,6 +345,7 @@ export function DayFlow({
               key={r.key}
               inert={isHidden}
               aria-hidden={isHidden || undefined}
+              {...askMarks(r, doneCount, total)}
               className={cn(
                 "group/r relative grid h-auto grid-cols-[104px_24px_minmax(0,1fr)_120px_48px_232px] grid-rows-[48px_auto] items-center gap-x-3 border-t border-black/[.07] px-6 text-sm transition-[background-color,height,opacity,transform,border-width] duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] [interpolate-size:allow-keywords] first:border-t-0 hover:bg-black/[.02]",
                 isHidden

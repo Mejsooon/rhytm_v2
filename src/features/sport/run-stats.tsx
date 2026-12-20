@@ -116,7 +116,7 @@ export function RunStats({ data }: { data: SportData }) {
 
   return (
     <div data-testid="web-run" className="flex min-w-0 flex-col">
-      <ModuleHeader title="Bieg" webParent="Sport" webParentHref="/sport" />
+      <ModuleHeader ask title="Bieg" webParent="Sport" webParentHref="/sport" />
 
       <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
         <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>

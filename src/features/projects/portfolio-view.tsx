@@ -235,6 +235,7 @@ export function PortfolioView({ data: serverData }: { data: ProjectsData }) {
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title="Projekty"
         webAction={
           <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setDialog("add")}>

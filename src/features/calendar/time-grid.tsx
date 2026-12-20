@@ -8,6 +8,8 @@ import Link from "next/link";
 import { Activity, Check, CreditCard, Flag, Table2, X } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { refOf } from "@/features/assistant/app-actions/core";
+import { useAsk } from "@/features/assistant/ask/ask-provider";
 import { formatMoney } from "@/features/pages/fields";
 import {
   SPORT_COLOR,
@@ -66,6 +68,7 @@ export function tint(hex: string): { background: string; border: string; text: s
 
 const WEEKDAYS_SHORT = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 // For the accessible names of blocks
+const askDay = (day: IsoDate) => `${WEEKDAYS_SHORT[weekdayOf(day)]} ${day.slice(8, 10)}.${day.slice(5, 7)}`;
 const WEEKDAYS = ["", "Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
 
 export function TimeGrid({
@@ -148,6 +151,7 @@ export function TimeGrid({
   onTripDrag?: (event: TripBlock, result: DragResult) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const askOn = useAsk()?.on ?? false;
   const hourHeight = HOUR_HEIGHT[variant];
   const gridHeight = 24 * hourHeight;
   const gridColumns = `64px repeat(${days.length}, minmax(0, 1fr))`;
@@ -394,7 +398,7 @@ export function TimeGrid({
                 : day === today
                   ? (nowMinutes / 60) * hourHeight
                   : 0;
-            const ghost = preview
+            const ghost = preview || askOn
               ? null
               : activeSlot?.date === day
                 ? activeSlot
@@ -453,6 +457,20 @@ export function TimeGrid({
                 }}
                 onMouseLeave={() => setHoverSlot(null)}
               >
+                {askOn &&
+                  Array.from({ length: 24 }, (_, hour) =>
+                    day < today || (day === today && hour < Math.floor(nowMinutes / 60)) ? null : (
+                      <div
+                        key={hour}
+                        data-ask="free"
+                        data-ask-module="calendar"
+                        data-ask-label="Wolne"
+                        data-ask-detail={`${askDay(day)}, ${String(hour).padStart(2, "0")}:00`}
+                        className="absolute right-0 left-0"
+                        style={{ top: hour * hourHeight, height: hourHeight }}
+                      />
+                    ),
+                  )}
                 {pastHeight > 0 && (
                   <div
                     data-testid={`past-${day}`}
@@ -542,6 +560,11 @@ export function TimeGrid({
                       <div
                         key={o.key}
                         data-testid={`block-${o.key}`}
+                        data-ask="block"
+                        data-ask-module="calendar"
+                        data-ask-label={o.title}
+                        data-ask-detail={`${askDay(day)} ${timeRange}${statuses.get(o.key)?.tasksTotal ? ` · ${statuses.get(o.key)!.tasksDone} z ${statuses.get(o.key)!.tasksTotal} zadań` : ""}`}
+                        data-ask-ref={refOf(o.blockId)}
                         data-entering={entering || undefined}
                         className={`absolute box-border px-1 focus-within:z-[2]${enteringClass} ${isSelected ? "z-[1]" : ""}${compact ? "" : " pt-px pb-0.5"}${preview?.key === o.key ? " opacity-40" : ""}`}
                         style={{

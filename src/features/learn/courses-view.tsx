@@ -239,6 +239,7 @@ export function CoursesView({ data: serverData, openCourse }: { data: LearnData;
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title="Kursy"
         webParent="Nauka"
         webParentHref="/nauka"
