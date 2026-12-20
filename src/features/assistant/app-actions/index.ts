@@ -33,7 +33,7 @@ export async function planAction(name: string, input: unknown, changeModules: re
   return {
     op: { kind: "app", name: plan.name, module: own, action: name, input: plan.input },
     card: { type: "change", modules: [own], title: plan.title, openTitle: plan.openTitle, rows: [[plan.name, plan.before ?? "", plan.after ?? ""]], link: plan.link },
-    needsClick: Boolean(action.isRemoval),
+    needsClick: Boolean(action.isRemoval || plan.needsClick),
   };
 }
 
@@ -45,8 +45,10 @@ function actionOf(op: AppOp): AnyAction {
 }
 export const scopeOf = (op: AppOp, id?: string): Part[] => actionOf(op).scope(op.input, id);
 export const runAction = (op: AppOp, env: Env) => actionOf(op).run(op.input, env);
-// What an action changes: the first part of its scope. null = something new.
-export function changedThing(op: AppOp): string | null {
+// The same names as in thingKey(), so that a block of the other tool is recognized too
+const THING: Partial<Record<Part["table"], string>> = { blocks: "block", habits: "habit", sport_sessions: "workout", project_tasks: "task", projects: "project", learn_books: "book" };
+// What an action changes: the first part of its scope. Empty = something new.
+export function changedThings(op: AppOp): string[] {
   const [{ table, values, also }] = scopeOf(op);
-  return values.some((v) => v !== undefined) ? JSON.stringify([table, values, also]) : null;
+  return values.flatMap((v) => (v === undefined ? [] : [[THING[table] ?? table, v, ...Object.values(also ?? {})].join(":")]));
 }

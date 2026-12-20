@@ -51,6 +51,7 @@ import { TRAVELS, type Travel } from "@/features/travel/routes";
 import { bookingProblem, itemSchema, newTripSchema, pointSchema, type BookingInput, type ExpenseInput, type NewTripInput, type PointInput } from "@/features/travel/schemas";
 import { dayText, Refusal } from "../changes/planned-change";
 import { clean, listed } from "../context/facts";
+import { label } from "./pick";
 import { action, hasRef, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
 
 const date = isoDateSchema;
@@ -392,6 +393,7 @@ const saveTrip = action({
         dropped.length > 0 && `usunięte z planu: ${listed(dropped.map((p) => clean(p.title)), 10)}`,
         skipped > 0 && `pominięte w kalendarzu: ${plPlural(skipped, "zajęcie", "zajęcia", "zajęć")}`,
       ].filter(Boolean).join(" · "),
+      needsClick: dropped.length > 0 || Boolean(found && input.template && found.items.length > 0),
       title: old ? "Wyjazd zmieniony" : "Wyjazd dodany",
       openTitle: old ? "Zmienić wyjazd?" : "Dodać wyjazd?",
       link: old ? linkTo(old) : listLink,
@@ -499,7 +501,7 @@ const whenOf = (b: Pick<TripBooking, "date" | "startMin" | "date2" | "start2">) 
 function accountOf(data: TravelData, name: string | null | undefined): string {
   const found = name ? data.accounts.find((a) => plain(a.name) === plain(name)) : (data.accounts.find((a) => a.id === data.defaultAccountId) ?? data.accounts[0]);
   if (found) return found.id;
-  throw new Refusal(name && data.accounts.length > 0 ? `Nie ma konta „${clean(name)}”. Są: ${data.accounts.map((a) => clean(a.name)).join(", ")}.` : "Nie ma jeszcze żadnego konta. Najpierw trzeba otworzyć Pieniądze.");
+  throw new Refusal(name && data.accounts.length > 0 ? `Nie ma konta „${clean(name)}”. Są: ${data.accounts.map((a) => label(a.name)).join(", ")}.` : "Nie ma jeszcze żadnego konta. Najpierw trzeba otworzyć Pieniądze.");
 }
 
 const saveBookingAction = action({
@@ -576,6 +578,8 @@ const saveBookingAction = action({
       name: clean(old?.title ?? title),
       before: old && soFar ? [whenOf(old), modeSoFar && payText(modeSoFar, soFar.gross, soFar.paidIn, old.dueDate)].filter(Boolean).join(" · ") : "",
       after: [old && old.title !== title && clean(title), whenOf(booking), payText(mode, gross, deposit, booking.dueDate)].filter(Boolean).join(" · ") || KIND_LABEL[kind],
+      // The payments written down before disappear from Money
+      needsClick: Boolean(soFar && soFar.paidIn > 0 && mode !== "paid" && deposit < soFar.paidIn),
       title: old ? "Rezerwacja zmieniona" : "Rezerwacja dodana",
       openTitle: old ? "Zmienić rezerwację?" : "Dodać rezerwację?",
       link: linkTo(t.trip),
@@ -667,7 +671,7 @@ const deleteExpense = action({
   async plan({ id }, env) {
     const data = await load(env);
     const { trip: t, found: p } = findIn(data, id, (x) => otherExpenses(x.payments), "wydatek");
-    return { input: { tripId: t.trip.id, id: p.id }, name: clean(p.description), before: `${tripMoney(p.amount, data.currency)} · ${dayText(p.date, data.today)}`, title: "Wydatek usunięty", openTitle: "Usunąć wydatek?", link: linkTo(t.trip) };
+    return { input: { tripId: t.trip.id, id: p.id }, name: label(p.description), before: `${tripMoney(p.amount, data.currency)} · ${dayText(p.date, data.today)}`, title: "Wydatek usunięty", openTitle: "Usunąć wydatek?", link: linkTo(t.trip) };
   },
   scope: ({ id }) => [{ table: "money_transactions", column: "id", values: [id] }],
   run: ({ tripId, id }) => deleteTripExpense(tripId, id),
@@ -688,7 +692,7 @@ function rowsOf(t: TripSummary, currency: string): string[] {
       const { left } = bookingMoney(b, trip.people, payments);
       return `${refOf(b.id)} rezerwacja (${KIND_LABEL[b.kind]}) ${[`„${clean(b.title)}”`, whenOf(b)].filter(Boolean).join(" ")}${left > 0 ? `, do zapłaty ${money(left)}${b.dueDate ? ` do ${b.dueDate}` : ""}` : ""}`;
     }),
-    ...otherExpenses(payments).map((p) => `${refOf(p.id)} wydatek ${p.date} „${clean(p.description)}” ${money(p.amount)}`),
+    ...otherExpenses(payments).map((p) => `${refOf(p.id)} wydatek ${p.date} „${label(p.description)}” ${money(p.amount)}`),
     ...(items.length > 0 ? [`Pakowanie „${clean(trip.title)}”: spakowane: ${things(true)}; niespakowane: ${things(false)}`] : []),
   ];
 }

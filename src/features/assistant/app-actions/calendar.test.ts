@@ -120,13 +120,11 @@ describe("blocks for the agent", () => {
     expect(planned.needsClick).toBe(true);
   });
 
-  it("asks before it throws away what was added to the new part of a series", async () => {
-    const before = tables(db, ...ALL);
+  it("never throws away what was added to the new part of a series", async () => {
     const { undo } = await carryOut(db, "edit_block", { id: ref("Nauka"), date: THU, scope: "following", title: "Kurs" });
     await carryOut(db, "add_block_tasks", { id: refOf(named("Kurs")[0].id as string), date: FRI, titles: ["Nowe"] });
-    expect(await undo()).toMatchObject({ ok: false, conflict: expect.any(String) });
-    expect(await undo({ force: true })).toMatchObject({ ok: true });
-    expect(tables(db, ...ALL)).toEqual(before);
+    expect(await undo({ force: true })).toMatchObject({ ok: false, message: expect.stringContaining("doszło później") });
+    expect(db.all("tasks").some((t) => t.title === "Nowe")).toBe(true);
   });
 
   it("leaves the days of a trip to the database", async () => {

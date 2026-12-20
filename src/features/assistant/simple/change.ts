@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 import type { ChangeCard } from "../changes/decide";
-import { changedThing, type PlannedAction } from "../app-actions";
+import { changedThings, type PlannedAction } from "../app-actions";
 import { KIND_INFO, KINDS, moduleOf, thingKey, type Operation, type ResolvedOp } from "../changes/operations";
 import { changeBlock, clashText, deleteBlock, overlap, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
 import type { Slot, TargetList } from "../changes/targets";
@@ -38,14 +38,14 @@ const collide = (a: readonly ResolvedOp[], b: readonly ResolvedOp[]) => slotsOf(
 // Several calls in one answer are one card. null = they cannot be: the same thing twice, or two at the same time.
 export function mergeChanges(a: Planned, b: Planned): Planned | null {
   const ops = [...a.ops, ...b.ops];
-  const keys = ops.map((op) => (op.kind === "app" ? (changedThing(op) ?? "new:") : thingKey(op))).filter((key) => !key.startsWith("new:"));
+  const keys = ops.flatMap((op) => (op.kind === "app" ? changedThings(op) : thingKey(op))).filter((key) => !key.startsWith("new:"));
   if (new Set(keys).size < keys.length || collide(a.ops, b.ops)) return null;
   return { ops, card: { ...a.card, modules: [...new Set([...a.card.modules, ...b.card.modules])], title: "Zmiany w planie", openTitle: "Wprowadzić zmiany?", rows: [...a.card.rows, ...b.card.rows] }, needsClick: a.needsClick || b.needsClick || ops.length > MAX_AT_ONCE };
 }
 
 // null = two of them change the same thing
 export const joinActions = (list: PlannedAction[]): Planned | null => {
-  const things = list.flatMap((x) => changedThing(x.op) ?? []);
+  const things = list.flatMap((x) => changedThings(x.op));
   if (new Set(things).size < things.length) return null;
   const [{ card }] = list;
   const isOne = list.length === 1;

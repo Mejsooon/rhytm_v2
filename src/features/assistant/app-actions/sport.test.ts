@@ -88,6 +88,23 @@ describe("sport for the agent", () => {
     expect(await plan(db, "delete_workout", { id: refOf(uid("Bieg")), date: THU })).toMatchObject({ needsClick: true });
   });
 
+  it("never writes into a log that is open at the moment, and what was logged after a change stays", async () => {
+    const { undo } = await carryOut(db, "save_template", { id: refOf(uid("Klatka")), exercises: [{ name: "Przysiad", sets: 5 }] });
+    await carryOut(db, "log_workout", DONE);
+    expect(await undo({ force: true })).toMatchObject({ ok: true });
+    expect(sets()).toHaveLength(16);
+    Object.assign(db.all("sport_sessions").at(-1)!, { completed: false, draft: true });
+    await expect(plan(db, "log_workout", { ...DONE, date: "2026-11-16" })).rejects.toThrow(/niedokończony dziennik/);
+  });
+
+  it("done: false only changes the exercises of a planned workout", async () => {
+    await expect(plan(db, "log_workout", { exercises: DONE.exercises, done: false, start: "20:00" })).rejects.toThrow(/narzędzie change/);
+    const { undo } = await carryOut(db, "log_workout", { exercises: DONE.exercises, done: false });
+    expect(db.all("gym_sets")).toHaveLength(16);
+    expect(sets()).toEqual([]);
+    expect(await undo()).toMatchObject({ ok: true });
+  });
+
   it("lists workouts with their references", async () => {
     const lines = await sport.list(envOf(db), {});
     expect(lines).toEqual(expect.arrayContaining([expect.stringContaining(`${refOf(uid("Bieg"))} czw. 19.11 (${THU}) 7:00 bieg`), expect.stringContaining("szablon „Klatka”")]));

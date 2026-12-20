@@ -57,6 +57,16 @@ const setText = (s: WorkoutExercise["sets"][number]) =>
 // "Dipy 4 × 8" or, when the sets differ, "Dipy 8, 8, 6"
 const exerciseText = ({ name, sets }: WorkoutExercise) => `${clean(name)} ${new Set(sets.map(setText)).size === 1 ? `${sets.length} × ${setText(sets[0])}` : sets.map(setText).join(", ")}`;
 
+// A workout that this person is writing down at the moment is hidden from the plan, and the log would be put into it
+async function refuseOpenLog({ supabase, userId }: Env): Promise<void> {
+  const { data, error } = await supabase.from("sport_sessions").select("id").eq("user_id", userId).eq("type", "gym").eq("draft", true);
+  if (error) throw new Error(`Assistant action: drafts ${error.code}`);
+  if (data.length === 0) return;
+  const { data: sets, error: setsError } = await supabase.from("gym_sets").select("id").in("session_id", data.map((s) => s.id)).or("done.eq.true,reps.not.is.null").limit(1);
+  if (setsError) throw new Error(`Assistant action: sets ${setsError.code}`);
+  if (sets.length > 0) throw new Refusal("Ta osoba ma w Sporcie otwarty, niedokończony dziennik treningu. Poproś, żeby go najpierw zapisała albo odrzuciła.");
+}
+
 type Workout = {
   sessionId: string | null;
   templateId: string | null;
@@ -92,6 +102,11 @@ const logWorkout = action({
     const data = await load(env, day);
     const found = findItem(data, input.id, day, ["gym"]);
     const on = (input.date ?? found?.date ?? today) as IsoDate;
+    if (!isDone && (input.minutes || input.difficulty || input.note)) throw new Refusal("minutes, difficulty i note ma tylko zrobiony trening.");
+    if (!isDone && found) {
+      if (!found.planned) throw new Refusal("Ten trening jest już zrobiony. Bez done: false zmienisz jego wyniki.");
+      if (!input.exercises || input.start || on !== found.date) throw new Refusal("done: false zmienia tylko exercises. Dzień i godzinę zmienia narzędzie change.");
+    }
     if (isDone && on > today) throw new Refusal("Treningu z przyszłości nie da się oznaczyć jako zrobiony.");
     const known = new Map(data.exercises.map((e) => [plain(e.name), e.name]));
     const exercises = input.exercises?.map(({ name, sets, each, ...one }): WorkoutExercise => {
@@ -103,6 +118,7 @@ const logWorkout = action({
     if (!exercises && !found) throw new Refusal("Nie ma takiego treningu w planie. Podaj exercises, żeby dodać nowy.");
     const hasSets = data.setsHistory.some((s) => s.sessionId === found?.sessionId && s.sets.some((x) => x.done));
     if (isDone && !exercises && !hasSets) throw new Refusal("Ten trening nie ma jeszcze wpisanych serii. Zapytaj, co było zrobione, i podaj exercises.");
+    if (!found?.sessionId) await refuseOpenLog(env);
     const length = input.minutes ?? found?.durationMin ?? DEFAULT_MINUTES;
     // A new workout that is done today has just ended
     const usual = isDone && on === today ? Math.max(0, nowMin - length) : EVENING;
@@ -342,8 +358,8 @@ const saveTemplateAction = action({
   // New days of the week first write the missed workouts of the old ones into the history
   scope: (t, id) => [
     { table: "workout_templates", column: "id", values: [t.id ?? id] },
-    { table: "workout_template_items", column: "template_id", values: [t.id ?? id] },
     { table: "sport_sessions", column: "template_id", values: [t.id ?? id] },
+    { table: "workout_template_items", column: "template_id", values: [t.id ?? id] },
   ],
   run: (t) => saveTemplate(t),
 });

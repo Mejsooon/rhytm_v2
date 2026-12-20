@@ -6,7 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
-import { changedThing } from ".";
+import { changedThings } from ".";
 import { NOW, TODAY, uid, USER, WED } from "../changes/test-plan";
 import { refOf } from "./core";
 import { habits } from "./habits";
@@ -82,11 +82,20 @@ describe("habits for the agent", () => {
     expect(planned.card.rows[0]).toEqual(["Czytanie, dziś", "10 z 30 min", "35 z 30 min, odhaczone"]);
   });
 
+  it("undoing a new habit never takes the days ticked later along", async () => {
+    const { undo } = await carryOut(db, "save_habit", { name: "Spacer" });
+    db.all("habit_checks").push({ habit_id: habit("Spacer").id, user_id: USER, date: TODAY, minutes: null });
+    expect(await undo({ force: true })).toMatchObject({ ok: false, message: expect.stringContaining("doszło później") });
+    expect(habit("Spacer")).toBeDefined();
+    db.tables.habit_checks = db.all("habit_checks").filter((c) => c.habit_id !== habit("Spacer").id);
+    expect(await undo()).toMatchObject({ ok: true });
+  });
+
   it("several days of one habit are different things", async () => {
     const days = await Promise.all(["2026-11-12", "2026-11-13"].map((date) => plan(db, "set_habit_day", { id: MEDITATION, date })));
-    expect(new Set(days.map((x) => changedThing(x.op))).size).toBe(2);
+    expect(new Set(days.map((x) => changedThings(x.op)[0])).size).toBe(2);
     const nights = await Promise.all(["2026-11-15", "2026-11-16"].map((date) => plan(db, "save_night", { date, slept: "23:00", woke: "07:00" })));
-    expect(new Set(nights.map((x) => changedThing(x.op))).size).toBe(2);
+    expect(new Set(nights.map((x) => changedThings(x.op)[0])).size).toBe(2);
   });
 
   it("adds and deletes a note", async () => {

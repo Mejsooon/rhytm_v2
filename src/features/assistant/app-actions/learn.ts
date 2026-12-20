@@ -188,6 +188,7 @@ const saveCourse = action({
         input.rename_lessons && `nowe nazwy lekcji: ${input.rename_lessons.map((x) => `${x.number}. ${clean(x.name)}`).join(", ")}`,
         terms.length > 0 && terms.map((t) => `${clean(t.name)} ${dayText(t.date, today)}`).join(", "),
       ]),
+      needsClick: found != null && ((input.blocks === "none" && rows.blocks.length > 0) || lessons.length < found.lessons.length),
       title: found ? "Kurs zmieniony" : "Kurs dodany",
       openTitle: found ? "Zmienić kurs?" : "Dodać kurs?",
       link: coursesLink,

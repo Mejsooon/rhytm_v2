@@ -29,6 +29,8 @@ export type Planned<R> = {
   title: string;
   openTitle: string;
   link: Link;
+  // Something disappears on the way, so it waits for a click like a deletion
+  needsClick?: boolean;
 };
 export type Action<I, R> = {
   // For the agent, in one line: "name { field: type, … } what it does". Optional fields with "?"
@@ -152,3 +154,56 @@ export async function restoreRows(env: Pick<Env, "supabase">, parts: Part[], bef
   return { ok: true };
 }
 const chunks = (rows: Row[]) => Array.from({ length: Math.ceil(rows.length / IN_ONE_READ) }, (_, i) => rows.slice(i * IN_ONE_READ, (i + 1) * IN_ONE_READ));
+
+// What the undoing must not touch --------------------------------------------------------------------------------------
+
+// The rows that were added later stay where they are. after: right after the change.
+export function withoutLater(parts: Part[], before: Rows, after: Rows, now: Rows): Rows {
+  return parts.map((part, i) => {
+    const known = new Set([...(before[i] ?? []), ...(after[i] ?? [])].map((row) => keyOf(part, row)));
+    return (now[i] ?? []).filter((row) => known.has(keyOf(part, row)));
+  });
+}
+
+// Who points at a row: deleting it would take these rows along, or cut them off. Of the foreign keys in the migrations.
+const REFERENCES: Partial<Record<Table, [table: Table, column: string, key?: string[]][]>> = {
+  habits: [["habit_checks", "habit_id", ["habit_id", "date"]], ["habit_progress", "habit_id", ["habit_id", "date"]], ["habit_notes", "habit_id"], ["habit_blocks", "habit_id", ["habit_id", "valid_from"]]],
+  blocks: [["tasks", "block_id"], ["block_statuses", "block_id", ["block_id", "occurrence_date"]], ["block_exceptions", "block_id", ["block_id", "occurrence_date"]], ["habit_blocks", "block_id", ["habit_id", "valid_from"]], ["project_blocks", "block_id", ["block_id"]], ["learn_course_blocks", "block_id", ["block_id"]]],
+  categories: [["blocks", "category_id"]],
+  projects: [["project_tasks", "project_id"], ["project_milestones", "project_id"], ["project_log", "project_id"], ["project_blocks", "project_id", ["block_id"]]],
+  project_milestones: [["project_tasks", "milestone_id"]],
+  project_tasks: [["tasks", "project_task_id"]],
+  project_areas: [["projects", "area_id"]],
+  sport_sessions: [["gym_sets", "session_id"]],
+  workout_templates: [["sport_sessions", "template_id"], ["workout_template_items", "template_id"]],
+  money_categories: [["money_transactions", "category_id"], ["money_limits", "category_id", ["category_id", "month"]]],
+  money_accounts: [["money_transactions", "account_id"], ["money_transactions", "to_account_id"], ["money_subscriptions", "account_id", ["row_id"]]],
+  learn_courses: [["learn_terms", "course_id"], ["learn_lesson_log", "course_id"], ["learn_course_blocks", "course_id", ["block_id"]]],
+  learn_genres: [["learn_books", "genre_id"]],
+  food_recipes: [["food_entries", "recipe_id"], ["food_recipe_items", "recipe_id"]],
+  food_products: [["food_entries", "product_id"], ["food_recipe_items", "product_id"]],
+  trips: [["trip_points", "trip_id"], ["trip_items", "trip_id"], ["trip_bookings", "trip_id"], ["money_transactions", "trip_id"]],
+  trip_bookings: [["money_transactions", "booking_id"]],
+};
+const at = (table: string, key: string[] | undefined, row: Row) => `${table} ${(key ?? ["id"]).map((column) => String(row[column])).join(" ")}`;
+
+// Has anything been added to what the undoing would delete? It is nowhere else, so it would be lost for good.
+export async function hasLaterChildren(env: Pick<Env, "supabase">, list: { parts: Part[]; before: Rows; now: Rows }[]): Promise<boolean> {
+  const known = new Set<string>();
+  const deleted = new Map<Table, Set<string>>();
+  for (const { parts, before, now } of list) {
+    for (const [i, part] of parts.entries()) {
+      const kept = new Set((before[i] ?? []).map((row) => at(part.table, part.key, row)));
+      for (const name of kept) known.add(name);
+      for (const row of now[i] ?? []) {
+        const name = at(part.table, part.key, row);
+        known.add(name);
+        if (!kept.has(name) && typeof row.id === "string") deleted.set(part.table, (deleted.get(part.table) ?? new Set()).add(row.id));
+      }
+    }
+  }
+  const children = [...deleted].flatMap(([table, ids]) => (REFERENCES[table] ?? []).map(([child, column, key]): Part => ({ table: child, column, values: [...ids], key })));
+  const rows = await readRows(env, children);
+  // The days skipped by a trip are kept by the database
+  return rows.some((found, i) => found.some((row) => !(children[i].table === "block_exceptions" && row.trip_id) && !known.has(at(children[i].table, children[i].key, row))));
+}

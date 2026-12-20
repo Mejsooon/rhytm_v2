@@ -13,7 +13,7 @@ import { plPlural } from "@/features/sport/model";
 import { dayText, Refusal } from "../changes/planned-change";
 import { clean } from "../context/facts";
 import { action, byRef, hasRef, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
-import { pick } from "./pick";
+import { label, pick } from "./pick";
 
 const date = isoDateSchema;
 const word = z.string().trim().min(1).max(200);
@@ -30,9 +30,6 @@ const COLORS = [
 const COLOR_NAMES = COLORS.map(([name]) => name);
 // Their ids go into the stored change, which has a size limit
 const MAX_MOVED = 300;
-
-// Names and descriptions from a bank statement can hold an account number, which never leaves the app
-const label = (text: string) => clean(text.replace(/\d(?:[ -]?\d){9,}/g, "…"));
 
 const read = <T>({ data, error }: { data: T | null; error: { code?: string } | null }, what: string): T => {
   if (error || data === null) throw new Error(`Assistant action: ${what} ${error?.code}`);

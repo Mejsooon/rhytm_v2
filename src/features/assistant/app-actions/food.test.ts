@@ -45,10 +45,10 @@ describe("food for the agent", () => {
     expect(planned.card.rows[0][2]).toContain("nowe produkty: Pierogi babci");
   });
 
-  it("a new product that is already used elsewhere is not undone without asking", async () => {
+  it("a new product that is already used elsewhere stays", async () => {
     const { undo } = await carryOut(db, "log_food", { meal: "sn", foods: [{ food: "Baton", grams: 50, per100: PER_100 }] });
     db.all("food_entries").push(entryRow({ id: uid("later"), date: WED, product_id: find("food_products", (p) => p.name === "Baton")!.id, qty: 50 }));
-    expect(await undo()).toMatchObject({ ok: false, conflict: expect.any(String) });
+    expect(await undo({ force: true })).toMatchObject({ ok: false, message: expect.stringContaining("doszło później") });
     expect(find("food_products", (p) => p.name === "Baton")).toBeDefined();
   });
 

@@ -11,6 +11,8 @@ import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, menuOf, MAX_
 import type { ChangeCard, Decision } from "./decide";
 import { BadValue, readFill, savedCard, type FillForm } from "./fill";
 import { fromMenu, NO_PICKS, readPicks, type MenuForm } from "./menu";
+import { scopeOf } from "../app-actions";
+import { hasLaterChildren, withoutLater, type Part as ScopePart, type Rows } from "../app-actions/core";
 import { moduleOf, type OpKind, type ResolvedOp } from "./operations";
 import { quoted } from "./planned-change";
 import { checkWords, loadEnv, prepare, readBlock, Stop, withClashes, type Env, type Undo } from "./prepare";
@@ -98,6 +100,7 @@ async function isSkipped({ supabase, userId }: Env, target: { templateId: string
 // What undoing would do now. What `after` does not know counts as unchanged, so the caller asks first.
 async function judge(env: Env, ops: ResolvedOp[], undo: Undo, after: After, present: Present): Promise<Verdict> {
   const v: Verdict = { blocked: null, edits: [], isBack: true, items: [], restore: [], remove: [], trash: [] };
+  const apps: { parts: ScopePart[]; before: Rows; now: Rows; name: string }[] = [];
   const name = (text: string, list: string[]) => list.length > 0 && v.edits.push(`${quoted(text)}: ${list.join(", ")}`);
 
   for (const [i, op] of ops.entries()) {
@@ -117,8 +120,15 @@ async function judge(env: Env, ops: ResolvedOp[], undo: Undo, after: After, pres
     }
     if (isBlockOp(op)) continue;
 
+    const base = i < after.items.length ? after.items[i] : present.items[i];
+    if (op.kind === "app" && present.items[i]) {
+      // What was added later stays, so it is no difference either
+      const [parts, was] = [scopeOf(op, id), before!.record as Rows];
+      const now = withoutLater(parts, was, (base?.record ?? []) as Rows, present.items[i].record as Rows);
+      present.items[i] = { record: now };
+      apps.push({ parts, before: was, now, name: op.name });
+    }
     const now = present.items[i];
-    const base = i < after.items.length ? after.items[i] : now;
     if (now === null) {
       // Deleting a workout of a template also takes its day out of the plan
       const isGone = before !== null || (op.kind === "move_workout" && "templateId" in op.target && id !== undefined && (await isSkipped(env, op.target)));
@@ -140,6 +150,8 @@ async function judge(env: Env, ops: ResolvedOp[], undo: Undo, after: After, pres
     v.blocked ??= refusedUndo(op, undo.items[i], now, env.clock.today);
     name(op.name, laterEdits(before, base, now));
   }
+
+  if (apps.length > 0 && !v.blocked && (await hasLaterChildren(env, apps))) v.blocked = `${quoted(apps[0].name)}: cofnięcie skasowałoby też to, co doszło później. Zmień albo usuń to ręcznie.`;
 
   for (const [id, before] of Object.entries(undo.blocks)) {
     const part = ops.flatMap((op, i) => ("blockId" in op && op.blockId === id ? (undo.items[i].id ?? []) : []))[0];

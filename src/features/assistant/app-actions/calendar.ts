@@ -311,6 +311,8 @@ const editBlock = action({
       title: "Blok zmieniony",
       openTitle: "Zmienić blok?",
       link: link(occurrence.date),
+      // The days that fall out of a series take their tasks and marks along
+      needsClick: current !== null && patch.recurrence !== undefined,
     };
   },
   scope({ blockId, date, scope, isWide, dates }, id) {
@@ -475,9 +477,10 @@ const editTasks = action({
   // The project task, the log of the project and other copies of the task follow by database triggers. The copies come
   // last: a task written back takes over the state that the project task has at that moment.
   scope: ({ items, linked, projects, today }) => [
-    { table: "tasks", column: "id", values: items.map((t) => t.id) },
+    // Before the tasks: then the trigger between them finds both sides equal and writes nothing more into the log
     { table: "project_tasks", column: "id", values: linked },
     { table: "project_log", column: "project_id", values: projects, also: { day: today } },
+    { table: "tasks", column: "id", values: items.map((t) => t.id) },
     { table: "tasks", column: "project_task_id", values: linked },
   ],
   async run({ items }) {
