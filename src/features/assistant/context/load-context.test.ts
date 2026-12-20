@@ -19,7 +19,7 @@ import { lisbon, travelData } from "@/features/travel/test-data";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import type { Database } from "@/types/database";
 import { SOURCES, type SourceKey } from "../sources";
-import { loadContext, SourceError, startContext } from "./load-context";
+import { SourceError, startContext } from "./load-context";
 import { calendarInput, habit, habitsData, night, texts, TODAY } from "./test-data";
 
 const ALL = Object.keys(SOURCES) as SourceKey[];
@@ -39,7 +39,7 @@ const now = new Date("2026-11-17T15:05:00Z");
 const table = fakeTable({ data: [] });
 const from = vi.fn(() => table);
 const supabase = { from } as unknown as SupabaseClient<Database>;
-const load = (sources: Parameters<typeof loadContext>[2], deep = false) => loadContext(supabase, "u1", sources, { deep, now });
+const load = (sources: SourceKey[]) => startContext(supabase, "u1", now)(sources);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,13 +52,12 @@ beforeEach(() => {
   vi.mocked(loadSport).mockResolvedValue(sportData());
 });
 
-describe("loadContext", () => {
+describe("startContext", () => {
   it("returns contexts in the given order and the time in the profile's zone", async () => {
-    const { header, contexts, links } = await load(["sleep", "money", "habits", "sport"]);
+    const { header, contexts } = await load(["sleep", "money", "habits", "sport"]);
     expect(header).toBe("Dziś jest wtorek, 17 listopada 2026, godzina 16:05.");
     expect(contexts.map((c) => c.source)).toEqual(["sleep", "money", "habits", "sport"]);
     expect(contexts[1].facts[0].id).toBe("M1");
-    expect(links).toEqual([]);
   });
 
   it("runs only the needed loaders and the shared ones once", async () => {
@@ -66,9 +65,9 @@ describe("loadContext", () => {
     expect(loadHabitsPage).toHaveBeenCalledTimes(1);
     for (const other of [loadCalendar, loadMoney, loadProjects, loadSport]) expect(other).not.toHaveBeenCalled();
 
-    await load(["calendar", "projects"], true);
+    await load(["calendar", "projects"]);
     expect(loadCalendar).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(loadCalendar).mock.calls[0][2]).toEqual({ from: "2026-10-19", to: "2026-11-24" });
+    expect(vi.mocked(loadCalendar).mock.calls[0][2]).toEqual({ from: "2026-11-04", to: "2026-11-24" });
     expect(loadHabitsPage).toHaveBeenCalledTimes(1);
   });
 
@@ -78,18 +77,8 @@ describe("loadContext", () => {
     expect(texts(contexts[0])).toContain("Projekt „rhytm v3”: w ostatnich 14 dniach 1:30 h w zrobionych blokach (razem z częściowymi) z 16 h planu (8 h tygodniowo).");
   });
 
-  it("what is read ahead is not read again, and a failure of what is not needed is dropped", async () => {
-    vi.mocked(loadMoney).mockRejectedValueOnce(new Error("database"));
-    const read = startContext(supabase, "u1", ["calendar", "money"], { deep: false, now });
-    const { contexts } = await read(["calendar", "sleep"]);
-    expect(contexts.map((c) => c.source)).toEqual(["calendar", "sleep"]);
-    expect([loadCalendar, loadMoney, loadHabitsPage].map((x) => vi.mocked(x).mock.calls.length)).toEqual([1, 1, 1]);
-    expect(loadProjects).not.toHaveBeenCalled();
-    await expect(read(["money"])).rejects.toMatchObject({ source: "money" });
-  });
-
   it("reads single entries of the days that were asked for, with the user's own id", async () => {
-    const read = startContext(supabase, "u1", [], { deep: false, now });
+    const read = startContext(supabase, "u1", now);
     const { rows, contexts } = await read(["calendar"], { source: "calendar", from: "2026-11-16", to: "2026-11-16", showWorkouts: false });
     expect(vi.mocked(loadCalendar).mock.calls.map(([, user, range]) => [user, range])).toContainEqual(["u1", { from: "2026-11-16", to: "2026-11-16" }]);
     expect(rows).toEqual(["pon. 16.11 10:00–11:30 Blok x (bez kategorii): zrobione"]);
@@ -117,16 +106,8 @@ describe("loadContext", () => {
     await expect(load(["calendar"])).rejects.toMatchObject({ source: "calendar" });
   });
 
-  it("relates only sources that are included, although their data is already read", async () => {
-    const days = ["10", "11", "12", "13", "14", "15"];
-    vi.mocked(loadHabitsPage).mockResolvedValue(habitsData({ sleepLogs: days.map((x, i) => night(`2026-11-${x}`, "23:00", i < 3 ? "05:00" : "07:00")) }));
-    vi.mocked(loadCalendar).mockResolvedValue({ ...calendarInput(days.map((x) => [x, `2026-11-${x}T10:00`, 60, "done"])), statusSince: TODAY, profile: await loadTripProfile(supabase, "u1") });
-    expect((await load(["projects", "sleep"])).links).toEqual([]);
-    expect((await load(["calendar", "habits"])).links).toEqual([]);
-    expect((await load(["calendar", "sleep"])).links.map((f) => f.id)).toEqual(["X1"]);
-  });
-
-  it.each([[false, 4500], [true, 7000]])("each of nine full sources stays within its limit (deep: %s)", async (deep, total) => {
+  it("each of nine full sources stays within its limit", async () => {
+    const total = 4500;
     const long = "Bardzo długa nazwa, która ma dokładnie tyle znaków, ile zmieści się w jednym tytule";
     const profile = await loadTripProfile(supabase, "u1");
     vi.mocked(loadCalendar).mockResolvedValue({
@@ -146,8 +127,7 @@ describe("loadContext", () => {
     const trip = lisbon();
     vi.mocked(loadTravel).mockResolvedValue(travelData([{ ...trip, points: many(5, (i) => i + 1).flatMap((day) => many(12, (i) => ({ ...trip.points[0], id: `${day}:${i}`, day, title: long }))) }]));
 
-    const { contexts, links } = await load(ALL, deep);
-    expect(links.length).toBeGreaterThan(0);
+    const { contexts } = await load(ALL);
     // The goal and the recipes, and the workouts after this week, come on top
     const extras: Partial<Record<SourceKey, number>> = { food: 2, sport: 1 };
     for (const c of contexts) {
@@ -160,24 +140,7 @@ describe("loadContext", () => {
   });
 
   it("works without any source", async () => {
-    expect(await load([])).toMatchObject({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.", contexts: [], links: [] });
-  });
-
-  it("knows whether the app asks after a block, and asks by default", async () => {
-    const asks = async () => (await load(["calendar"])).gapInput.calendar?.asksToConfirm;
-    expect(await asks()).toBe(true);
-    const profiles = fakeTable({ single: { confirm_ask: false } });
-    from.mockImplementation(((name: string) => (name === "profiles" ? profiles : table)) as never);
-    expect(await asks()).toBe(false);
-    from.mockImplementation(() => table);
-  });
-
-  it("looks for what is missing only in the included sources, also when a read brought more", async () => {
-    const given = async (...sources: SourceKey[]) => Object.entries((await load(sources)).gapInput).filter(([key, value]) => key !== "clock" && value !== null).map(([key]) => key);
-    expect(await given("projects")).toEqual(["projects"]);
-    expect(await given("sleep")).toEqual(["sleepLogs"]);
-    expect(await given("habits", "calendar")).toEqual(["calendar", "habits"]);
-    expect(await given("money")).toEqual([]);
+    expect(await load([])).toMatchObject({ header: "Dziś jest wtorek, 17 listopada 2026, godzina 16:05.", contexts: [] });
   });
 
   it("a failed loader throws an error with the name of the source", async () => {

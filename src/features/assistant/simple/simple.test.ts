@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { entry, foodData } from "@/features/food/test-data";
 import { COMMANDS } from "../eval/commands";
-import { ALL, contextData, targetsOf } from "../eval/fixtures";
-import { ALL_SOURCES } from "../eval/picks";
+import { ALL, ALL_SOURCES, contextData, targetsOf } from "../eval/fixtures";
 import { askOnAccount, judgeSimple } from "../eval/run-simple";
 import { simpleUsd } from "./agent";
 import type { ChangeModule } from "../sources";
 import { planChanges, type Change } from "./change";
 import { buildMenu, type MealsInput } from "./menu";
+import { MOCK_PAGES, mockModel } from "./mock-model";
 
 const data = contextData({ plan: true });
 const list = targetsOf(data, ALL_SOURCES, ALL);
@@ -98,6 +98,20 @@ const modelOf = (...steps: ({ text: string } | { tool: string; input: object })[
     },
   });
 };
+
+describe("the model of e2e", () => {
+  const ask = (question: string) => askOnAccount({ question, data, model: mockModel(question) });
+
+  it("does what the marks say, and finds a thing by its name", async () => {
+    const moved = await ask('Na 17 [call read {"module":"calendar"}] [call change {"changes":[{"kind":"move_block","id":"@Fryzjer","start":"17:00"}]}]');
+    expect(moved).toMatchObject({ outcome: "done", error: null, made: { ops: [{ kind: "move_block", blockId: "fryzjer", after: { startMin: 1020 } }] } });
+    const searched = await ask("Ile spać? [search ile snu]");
+    expect(searched).toMatchObject({ searches: 1, error: null, tools: ['web_search {"query":"ile snu"}'], links: MOCK_PAGES.map((p) => p.url) });
+    expect(searched.text).toContain("7–9 godzin");
+    expect(await ask("[fail] Co dalej?")).toMatchObject({ error: "Mock provider error" });
+    expect((await ask("Co mam jutro?")).text).toBe("To jest próbna odpowiedź na podstawie Twoich danych.");
+  }, 20_000);
+});
 
 describe("the loop", () => {
   it("reads, changes and answers, and the change is the one that the command asked for", async () => {

@@ -1,7 +1,6 @@
-// What every way of answering shares: the events for the browser, the history and the saving of the answer
+// The events for the browser, the history and the saving of the answer
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { AccountModule } from "@/features/modules/model";
 import { GOALS } from "@/features/onboarding/model";
 import type { Database, Json } from "@/types/database";
 import type { StepEvent } from "./agent/steps";
@@ -10,20 +9,16 @@ import { SourceError } from "./context/load-context";
 import type { AddressForm } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
-import type { ChangeModule, SourceKey } from "./sources";
+import type { SourceKey } from "./sources";
 import type { StoredQuestion } from "./store-question";
 
 type Db = SupabaseClient<Database>;
 
 // One line of the response each
 export type AnswerEvent =
-  // deep: whether used and max are of the counter of stronger answers
-  | { t: "start"; conversationId: string; title: string; userMessageId: string; messageId: string; used: number; max: number; deep?: boolean }
+  | { t: "start"; conversationId: string; title: string; userMessageId: string; messageId: string; used: number; max: number }
   // What is going on before the text. The same id again: the line changes.
   | StepEvent
-  // The stronger model answers: the question moved from its counter to the one of stronger answers
-  | { t: "strong"; used: number; max: number }
-  | { t: "cite"; id: string; source: string; text: string; url?: string; date?: string | null }
   | { t: "delta"; text: string }
   // The whole text so far is this one: what came before a tool is not a part of the answer
   | { t: "replace"; text: string }
@@ -37,15 +32,8 @@ export type Input = StoredQuestion & {
   supabase: Db;
   userId: string;
   requestId: string;
-  // The person asked for the stronger model, and the request is reserved on its counter
-  deep: boolean;
-  // Asked for, but none is left this month
-  isOutOfStrong?: boolean;
   // Sources the user lets the assistant read now. Those of the conversation are pinned, the rest is picked by the question.
   allowed: SourceKey[];
-  accountModules: AccountModule[];
-  // What it may change now
-  changeModules: ChangeModule[];
   // Must not throw, also after the browser has left
   send: (event: AnswerEvent) => void;
 };
@@ -95,15 +83,14 @@ export const errorInfo = (error: unknown) => {
   return { name, statusCode, source: error instanceof SourceError ? error.source : undefined };
 };
 
-// The goals chosen at the beginning, only of modules that may be read, and the form of address. name: only for the check of
-// the queries, null = not known
-export async function loadPerson({ supabase, userId }: Input, sources: readonly SourceKey[]): Promise<{ goals: string[]; addressForm: AddressForm; name: string | null; weightKg: number | null }> {
-  const { data, error } = await supabase.from("profiles").select("goals, address_form, display_name, weight_kg").eq("user_id", userId).maybeSingle();
+// The goals chosen at the beginning, only of modules that may be read, and the form of address
+export async function loadPerson({ supabase, userId }: Input, sources: readonly SourceKey[]): Promise<{ goals: string[]; addressForm: AddressForm; weightKg: number | null }> {
+  const { data, error } = await supabase.from("profiles").select("goals, address_form, weight_kg").eq("user_id", userId).maybeSingle();
   // The answer is right also without them
   if (error) console.error("Assistant: goals not read", error.code);
   const readable: string[] = sources.map((source) => GOAL_OF[source] ?? "");
   const form = data?.address_form;
-  return { goals: GOALS.filter(({ key }) => data?.goals?.includes(key) && readable.includes(key)).map(({ title }) => title), addressForm: form === "m" || form === "f" ? form : "neutral", name: error ? null : (data?.display_name ?? ""), weightKg: data?.weight_kg ?? null };
+  return { goals: GOALS.filter(({ key }) => data?.goals?.includes(key) && readable.includes(key)).map(({ title }) => title), addressForm: form === "m" || form === "f" ? form : "neutral", weightKg: data?.weight_kg ?? null };
 }
 const GOAL_OF: Partial<Record<SourceKey, (typeof GOALS)[number]["key"]>> = { sport: "train", sleep: "sleep", learn: "learn", projects: "proj", money: "money", food: "food", travel: "travel" };
 

@@ -8,7 +8,6 @@ import type { SourceKey } from "../sources";
 export const FIRST_STEP = "Zastanawiam się, czego potrzebuję";
 export const JOIN_STEP = "Łączę to w całość";
 export const WRITE_STEP = "Układam odpowiedź";
-export const NEED_STEP = "Liczę prawdziwe zapotrzebowanie";
 export const CHANGE_STEP = "Przygotowuję zmianę";
 
 const READS: Record<SourceKey, string> = {
@@ -32,53 +31,12 @@ export const planLine = (days: number) => `Sprawdzam jadłospis: ${plPlural(days
 
 // The whole query, also after a reload: the person sees everything that left
 export const searchLine = (query: string) => `Szukam: „${query}”`;
-// While the model reads what was found
-export const pagesLine = (pages: number) => `Czytam ${plPlural(pages, "stronę", "strony", "stron")}`;
-
 // While the model is still writing the input of a tool. input: the JSON so far. null = the call will tell for itself
 export function writingLine(tool: string, input: string): string | null {
-  if (tool === "change_plan" || tool === "change" || tool === "act") return CHANGE_STEP;
+  if (tool === "change" || tool === "act") return CHANGE_STEP;
   if (tool !== "plan_meals") return null;
   const dates = [...input.matchAll(/"date"\s*:\s*"(\d{4}-\d\d-\d\d)"/g)].map(([, date]) => date);
-  const all = Number(/"dayCount"\s*:\s*(\d+)/.exec(input)?.[1] ?? 0);
-  return dates.length > 0 ? `Układam posiłki: ${shortDay(dates.at(-1)!)}${all > 1 && all >= dates.length ? `, ${dates.length} z ${all}` : ""}` : "Układam posiłki";
-}
-
-// What the model has in front of it while nobody sees a word yet, with the counts of the sources that were really read.
-// with: what the facts have to contain before the line may say that something is compared with it
-type Thought = { text: string; with?: RegExp; plain?: string };
-const DUE = /(?<!bez )(?<!\p{L})termin(?!\p{L})/iu;
-const THOUGHTS: Record<SourceKey, Thought> = {
-  calendar: { text: "Szukam wzorców w planie" },
-  projects: { text: "Porównuję zadania z terminami", with: DUE, plain: "Analizuję zadania" },
-  sport: { text: "Zestawiam treningi z celem", with: /Cel tygodnia/, plain: "Analizuję treningi" },
-  sleep: { text: "Szukam wzorców we śnie" },
-  habits: { text: "Porównuję odhaczenia z planem" },
-  money: { text: "Porównuję wydatki z limitami", with: /, limit |z limitem/, plain: "Przeglądam wydatki" },
-  learn: { text: "Porównuję naukę z terminami", with: DUE, plain: "Analizuję naukę" },
-  travel: { text: "Zestawiam plan wyjazdów" },
-  food: { text: "Porównuję posiłki z celem", with: /(?<!\p{L})cel(?!\p{L})/iu, plain: "Analizuję posiłki" },
-};
-type Read = { source: SourceKey; count: string; facts: readonly { text: string }[] };
-const thoughtOf = ({ source, facts }: Read) => {
-  const thought = THOUGHTS[source];
-  return !thought.with || facts.some((f) => thought.with!.test(f.text)) ? thought.text : thought.plain!;
-};
-// Nothing is said about a source without any entries. The last line is true until the first word.
-function thoughtLines(read: readonly Read[]): string[] {
-  const lines = read.flatMap((one) => (/^[1-9]/.test(one.count) ? [`${thoughtOf(one)}: ${one.count}`] : []));
-  return [...lines, ...(lines.length === 1 || read.length === 0 ? [] : [JOIN_STEP]), WRITE_STEP];
-}
-
-// Every thought is about what was read since the one before. pages: how many were found on the web
-export function thinking(steps: { think: (texts: string[]) => void }, reader: { contexts: readonly Read[] }) {
-  const known = new Set<SourceKey>();
-  return (pages = 0) => {
-    const fresh = reader.contexts.filter((c) => !known.has(c.source));
-    const lines = fresh.length > 0 || known.size === 0 ? thoughtLines(fresh) : [JOIN_STEP, WRITE_STEP];
-    fresh.forEach((c) => known.add(c.source));
-    steps.think([...(pages > 0 ? [pagesLine(pages)] : []), ...lines]);
-  };
+  return dates.length > 0 ? `Układam posiłki: ${shortDay(dates.at(-1)!)}` : "Układam posiłki";
 }
 
 export type Step = { text: string; seconds: number };

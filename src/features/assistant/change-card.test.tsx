@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname,
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import type { ChangeView } from "./changes/change-store";
-import type { ChangeCard, ChoiceCard } from "./changes/decide";
+import type { ChangeCard, ChoiceCard } from "./changes/cards";
 import type { FillCard } from "./changes/fill";
 import { ChatScreen, LoadedConversation } from "./chat-screen";
 import type { AnswerDetails, Conversation, Message } from "./load-conversations";
@@ -25,18 +25,18 @@ const change = (o: Partial<ChangeView> = {}): ChangeView => ({ id: "c1", kind: "
 const proposal = (o: Partial<ChangeView> = {}) => change({ kind: "proposal", state: "open", text: "Nic się jeszcze nie zmieniło.", appliedAt: null, canUndo: false, ...o });
 const choice = (o: Partial<ChangeView> = {}) => proposal({ kind: "choice", card: CHOICE, ...o });
 
-const usage = { question: 1, deep: 0, plan: 0, spent: 0, resetsOn: "2026-12-01" };
+const usage = { question: 1, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const get = vi.fn<() => Promise<Response>>();
 const post = vi.fn<(body: object) => Promise<Response>>();
 const details = (o: Partial<AnswerDetails> = {}): AnswerDetails => ({ citations: {}, counts: [], suggestions: [], unverified: [], ...o });
-const message = (id: string, role: Message["role"], text: string, o: Partial<Message> = {}): Message => ({ id, role, text, status: "done", deep: false, sources: [], details: role === "user" ? null : details(), rating: null, createdAt: NOW, ...o });
+const message = (id: string, role: Message["role"], text: string, o: Partial<Message> = {}): Message => ({ id, role, text, status: "done", sources: [], details: role === "user" ? null : details(), rating: null, createdAt: NOW, ...o });
 
 function talk(list: ChangeView[], text = "Jutro masz wolne.", before: Message[] = []): Conversation {
   const { id, card } = list[0];
   return { id: "a", title: "Bieg", sources: [], messages: [...before, message("q", "user", "Przesuń bieg"), message("a", "assistant", text, { details: details({ change: { id, card } }) })], changes: list };
 }
 function screenOf(conversation: Conversation) {
-  const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 4, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const } as const;
+  const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 5, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const } as const;
   const data = { access: { ...access, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const }, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } as const };
   return <ChatScreen data={data}><LoadedConversation conversation={conversation} /></ChatScreen>;
 }

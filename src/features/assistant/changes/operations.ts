@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Meal } from "@/features/food/model";
 import type { SportTarget } from "@/features/sport/session-actions";
@@ -29,28 +27,13 @@ export const KINDS = [
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
-// Only of the card "Uzupełnij" (fill.ts); never offered to the model
+// Only of the card "Uzupełnij" (fill.ts), which no answer makes any more
 type FillKind = "confirm_block" | "log_sleep";
-// Only of cards that code makes: the meal plan (menu.ts) and the calorie goal (agent/calorie-need.ts)
+// Only of cards that code makes: the meal plan (menu.ts) and, from before the simple agent, the calorie goal
 type FoodKind = "add_meals" | "set_food_goal";
 
-export const MAX_OPERATIONS = 5;
-
-// Flat, because a small model fills a flat list better. What a kind needs is checked by decide(), which can say it.
-const operationSchema = z.object({
-  kind: z.enum(KINDS).describe("Co zrobić"),
-  targets: z.array(z.string()).max(3).nullish().describe("Numery rzeczy z listy, np. B4. Więcej niż jeden tylko wtedy, gdy nie wiadomo, o którą chodzi"),
-  series: z.boolean().nullish().describe("true tylko wtedy, gdy chodzi o całą serię"),
-  date: z.string().nullish().describe("Nowy dzień albo termin, RRRR-MM-DD"),
-  start: z.string().nullish().describe("Nowa godzina początku, GG:MM"),
-  minutes: z.number().nullish().describe("Długość po zmianie, w minutach"),
-  title: z.string().nullish().describe("Nazwa nowego bloku albo zadania"),
-  km: z.number().nullish().describe("Dystans po zmianie, w kilometrach"),
-  weekdays: z.array(z.number()).nullish().describe("Dni nawyku, 1 = poniedziałek, 7 = niedziela. Codziennie = wszystkie"),
-  timesPerWeek: z.number().nullish().describe("Ile razy w tygodniu"),
-});
-export const operationsSchema = z.array(operationSchema).min(1).max(MAX_OPERATIONS);
-export type Operation = z.infer<typeof operationSchema>;
+// What the agent asks for; planChange checks it
+export type Operation = { kind: Kind; date?: string | null; start?: string | null; minutes?: number | null; title?: string | null; km?: number | null; weekdays?: number[] | null; timesPerWeek?: number | null };
 
 // target: null = the operation adds something and points to nothing
 export const KIND_INFO: Record<Kind | FillKind | FoodKind | RecordKind, { module: ChangeModule; target: TargetType | null }> = {

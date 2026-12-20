@@ -6,7 +6,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { GoalKind } from "@/features/food/goals";
 import type { Macro, Meal } from "@/features/food/model";
 import { plPlural } from "@/features/sport/model";
-import type { ChangeCard } from "./decide";
+import type { ChangeCard } from "./cards";
 import type { ResolvedOp } from "./operations";
 
 export type MenuRecipe = { meal: Meal; timeMin: number; items: [productId: string, grams: number][] };

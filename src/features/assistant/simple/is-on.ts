@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isMock } from "../mock-answer";
+import { isMock } from "./mock-model";
 
-// With the key of Anthropic the simple agent answers, without it the assistant from before
-export const isSimpleAgentOn = () => Boolean(process.env.ANTHROPIC_API_KEY) && !isMock();
+// Without the key of Anthropic nobody can answer
+export const isAssistantOn = () => Boolean(process.env.ANTHROPIC_API_KEY) || isMock();

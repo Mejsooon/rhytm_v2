@@ -7,7 +7,7 @@ import { MIN_DONE_BLOCKS } from "@/features/today/insight-model";
 import { blocksCountLabel } from "@/features/today/model";
 import { gaps, type Busy } from "@/features/today/slots-model";
 import { buildTodayBlocks, type TodayBlock } from "@/features/today/status-model";
-import { clean, day, hours, listed, namedDay, periodDays, share, sourceContext, time, WITH_PARTIAL, type Budget, type SourceContext } from "./facts";
+import { clean, day, hours, listed, namedDay, PERIOD_DAYS, share, sourceContext, time, WITH_PARTIAL, type SourceContext } from "./facts";
 
 export type CalendarInput = Pick<CalendarData, "blocks" | "exceptions" | "tasks" | "statuses" | "categories" | "sport"> & { moved?: MovedBlock[] };
 // moves: how many times to a later day, over all days of a series and since the beginning: only the day of the last move
@@ -17,7 +17,7 @@ export type MovedBlock = { title: string; moves: number };
 // Days ahead: the plan and free windows
 const AHEAD = 7;
 export const MOVED_DAYS = 30;
-export const calendarRange = (today: IsoDate, deep: boolean) => ({ from: addDays(today, 1 - periodDays(deep)), to: addDays(today, AHEAD) });
+export const calendarRange = (today: IsoDate) => ({ from: addDays(today, 1 - PERIOD_DAYS), to: addDays(today, AHEAD) });
 
 export const isDone = (b: TodayBlock) => b.status === "done" || b.status === "partial";
 // An unconfirmed block is neither done nor undone.
@@ -27,14 +27,14 @@ const minutes = (blocks: TodayBlock[]) => blocks.reduce((a, b) => a + b.duration
 
 // The screens show an old block without a decision as done (block_status_since). Here that would be an invented result,
 // so the boundary is before every date and such a block stays unconfirmed.
-export function calendarBlocks(c: CalendarInput, { today, nowMin }: SportClock, deep: boolean): TodayBlock[] {
-  const { from, to } = calendarRange(today, deep);
+export function calendarBlocks(c: CalendarInput, { today, nowMin }: SportClock): TodayBlock[] {
+  const { from, to } = calendarRange(today);
   return buildTodayBlocks({ occurrences: expandOccurrences(c.blocks, c.exceptions, from, to), tasks: c.tasks, statuses: c.statuses, today, nowMin, since: "0000-01-01" });
 }
 
-export function calendarContext(c: CalendarInput, { today, nowMin, deep }: SportClock & Budget): SourceContext {
-  const { from } = calendarRange(today, deep);
-  const blocks = calendarBlocks(c, { today, nowMin }, deep);
+export function calendarContext(c: CalendarInput, { today, nowMin }: SportClock): SourceContext {
+  const { from } = calendarRange(today);
+  const blocks = calendarBlocks(c, { today, nowMin });
   const past = blocks.filter((b) => b.day <= today);
   const decided = past.filter(isDecided);
   const done = past.filter(isDone);
@@ -62,9 +62,9 @@ export function calendarContext(c: CalendarInput, { today, nowMin, deep }: Sport
   });
   const days = Array.from({ length: AHEAD + 1 }, (_, i) => addDays(today, i));
 
-  return sourceContext("calendar", { today, deep }, blocksCountLabel(past.length), [
+  return sourceContext("calendar", blocksCountLabel(past.length), [
     ...(done.length < MIN_DONE_BLOCKS ? [`Za mało danych do wniosku: ${done.length} z ${MIN_DONE_BLOCKS} zrobionych bloków ${WITH_PARTIAL}.`] : []),
-    `Ostatnie ${periodDays(deep)} dni (${day(from)}–${day(today)}): ${blocksCountLabel(past.length)}. Zrobione: ${count("done")}, częściowo: ${count("partial")}, niezrobione: ${count("missed")}, bez potwierdzenia: ${count("pending")}, dziś jeszcze w planie lub w trakcie: ${past.filter(isAhead).length}.`,
+    `Ostatnie ${PERIOD_DAYS} dni (${day(from)}–${day(today)}): ${blocksCountLabel(past.length)}. Zrobione: ${count("done")}, częściowo: ${count("partial")}, niezrobione: ${count("missed")}, bez potwierdzenia: ${count("pending")}, dziś jeszcze w planie lub w trakcie: ${past.filter(isAhead).length}.`,
     ...(decided.length > 0
       ? [
           `Udział zrobionych ${WITH_PARTIAL} w rozliczonych blokach: ${share(done.length, decided.length)}. Bloki bez potwierdzenia się nie liczą.`,

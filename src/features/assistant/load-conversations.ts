@@ -7,7 +7,7 @@ import { readAllPages } from "@/features/learn/load-learn";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { loadConversationChanges, type ChangeView } from "./changes/change-store";
-import type { Card } from "./changes/decide";
+import type { Card } from "./changes/cards";
 import { ABANDONED_AFTER_MS } from "./limits";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
@@ -26,8 +26,6 @@ const detailsSchema = z.object({
   counts: z.array(z.tuple([z.string() as z.ZodType<SourceKey>, z.string()])),
   suggestions: z.array(z.string()),
   unverified: z.array(z.string()),
-  // Only a deep analysis, for example "18.10–16.11"
-  period: z.string().optional(),
   // What was done before the answer, in order
   steps: z.array(z.object({ text: z.string(), seconds: z.number() })).optional().catch(undefined),
   // The card under the answer as it was made; its present state is in assistant_changes
@@ -43,7 +41,6 @@ export type Message = {
   role: "user" | "assistant";
   status: MessageStatus;
   text: string;
-  deep: boolean;
   // Also sources known only from earlier answers; to show what was used, take details.counts
   sources: SourceKey[];
   // null for the user's messages. An answer without text has only the steps, when it asked something on the web
@@ -55,10 +52,10 @@ export type ConversationSummary = { id: string; title: string; sources: SourceKe
 // changes: the cards as they are now, the oldest first
 export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[]; changes: ChangeView[] };
 // spent: USD
-export type AssistantUsage = { question: number; deep: number; plan: number; spent: number; resetsOn: IsoDate };
+export type AssistantUsage = { question: number; plan: number; spent: number; resetsOn: IsoDate };
 
-export const MESSAGE_COLUMNS = "id, role, status, text, deep, sources, details, rating, created_at";
-type MessageRow = Pick<Database["public"]["Tables"]["assistant_messages"]["Row"], "id" | "role" | "status" | "text" | "deep" | "sources" | "details" | "rating" | "created_at">;
+export const MESSAGE_COLUMNS = "id, role, status, text, sources, details, rating, created_at";
+type MessageRow = Pick<Database["public"]["Tables"]["assistant_messages"]["Row"], "id" | "role" | "status" | "text" | "sources" | "details" | "rating" | "created_at">;
 
 // The function that wrote it was killed
 const currentStatus = ({ status, created_at }: Pick<MessageRow, "status" | "created_at">, now: number) =>
@@ -71,7 +68,6 @@ export function toMessage(row: MessageRow, now = Date.now()): Message {
     role: row.role as Message["role"],
     status: currentStatus(row, now),
     text: row.text,
-    deep: row.deep,
     sources: row.sources as SourceKey[],
     details: details.success ? details.data : null,
     rating: row.rating as Message["rating"],
@@ -164,7 +160,7 @@ export async function loadHistorySummary(supabase: Db, userId: string): Promise<
   return { count: count ?? 0, oldest: data[0] ? todayIso(safeTimezone(profile.data?.timezone), new Date(data[0].created_at)) : null };
 }
 
-const usageSchema = z.object({ question: z.number(), deep: z.number(), plan: z.number(), spent: z.number() });
+const usageSchema = z.object({ question: z.number(), plan: z.number(), spent: z.number() });
 
 // Requests used this month; the limits are in ASSISTANT_LIMITS and COST_LIMITS. Throws on a read error.
 export async function loadUsage(supabase: Db, now = new Date()): Promise<AssistantUsage> {

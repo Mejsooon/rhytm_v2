@@ -53,7 +53,7 @@ export function buildMenu({ products, dishes, days }: MealsInput, food: FoodData
     // The database has it already, under this very name
     if (foods.some((x) => keyOf(x.name) === keyOf(name))) continue;
     const product: MenuProduct = { id: `new:${crypto.randomUUID()}`, name: name.trim(), per100: { kcal, p, f, c }, contains: [] };
-    added.set(keyOf(name), { product, food: { id: product.id, kind: "product", name: product.name, isOwn: true, per100: product.per100, parts: [] } });
+    added.set(keyOf(name), { product, food: { id: product.id, kind: "product", name: product.name, per100: product.per100 } });
   }
   const usedAs = new Map<string, string>();
   const made = new Map<string, { dish: MenuDish; macro: Macro }>();

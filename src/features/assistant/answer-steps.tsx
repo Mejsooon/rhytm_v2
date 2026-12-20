@@ -105,7 +105,7 @@ export function AnswerSteps({ message, clock }: { message: ChatMessage; clock: C
                 {counts.map(([source, count]) => (
                   <li key={source} className="flex items-center gap-2">
                     <i aria-hidden="true" className="size-[7px] rounded-[2px]" style={{ background: SOURCES[source].color }} />
-                    {sourceLabel(source, date, message.deep)}
+                    {sourceLabel(source, date)}
                     <span className="text-muted-foreground">{count}</span>
                   </li>
                 ))}

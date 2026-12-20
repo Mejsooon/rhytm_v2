@@ -1,5 +1,4 @@
-// The trial of the simple agent: the same questions and commands as the assistant of today, on the same invented
-// account. Nothing is carried out; the report says what would be.
+// The trial of the agent: 26 questions and 42 commands on an invented account. Nothing is carried out; the report says what would be.
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tool, type LanguageModel, type ToolSet } from "ai";
@@ -8,7 +7,7 @@ import { z } from "zod";
 import { contextsOf, type ContextData } from "../context/load-context";
 import { findRows, ROW_SOURCES, type RowSource, type RowsData } from "../agent/rows";
 import { menuCard } from "../changes/menu";
-import type { Decision } from "../changes/decide";
+import type { Decision } from "../changes/cards";
 import type { HistoryMessage } from "../history";
 import { genderedForms, weightText } from "../person";
 import { askSimple, SIMPLE_MODEL } from "../simple/agent";
@@ -18,10 +17,10 @@ import type { ChangeModule, SourceKey } from "../sources";
 import { agentAccount } from "./agent-account";
 import { AGENT_QUESTIONS, type AgentQuestion } from "./agent-questions";
 import { COMMANDS, type Command } from "./commands";
-import { ALL, contextData, targetsOf } from "./fixtures";
-import { ALL_SOURCES } from "./picks";
-import { judge, type CommandResult } from "./run-commands";
-import { ZLOTY_PER_USD } from "./run";
+import { ALL, ALL_SOURCES, contextData, targetsOf } from "./fixtures";
+import { judge, type Verdict } from "./judge";
+
+const ZLOTY_PER_USD = 4.15;
 
 const WITH_FOOD: ChangeModule[] = [...ALL, "food", "money", "learn", "travel"];
 const CLICK = "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło.";
@@ -31,11 +30,11 @@ export type SimpleAnswer = { text: string; made: MadeChange | null; outcome: "do
 
 export async function askOnAccount({ question, data, history, allowed = ALL_SOURCES, changeModules = WITH_FOOD, webSearch, model }: Ask): Promise<SimpleAnswer> {
   const started = performance.now();
-  const list = targetsOf(data, allowed, changeModules.filter((m) => m !== "food"), true);
+  const list = targetsOf(data, allowed, changeModules.filter((m) => m !== "food"));
   let made: MadeChange | null = null;
   const read = async ({ module, ...filter }: ReadQuery) => {
     if (!allowed.includes(module)) return null;
-    if (!Object.values(filter).some(Boolean) || !(ROW_SOURCES as readonly SourceKey[]).includes(module)) return [...contextsOf(data, [module], false).contexts[0].facts.map((f) => f.text), ...(module === "food" && data.food?.weightKg ? [weightText(data.food.weightKg)] : [])];
+    if (!Object.values(filter).some(Boolean) || !(ROW_SOURCES as readonly SourceKey[]).includes(module)) return [...contextsOf(data, [module]).contexts[0].facts.map((f) => f.text), ...(module === "food" && data.food?.weightKg ? [weightText(data.food.weightKg)] : [])];
     const own = { sleep: data.habits, habits: data.habits, projects: data.projects, sport: data.sport, learn: data.learn, food: data.food, calendar: data.calendar }[module as RowSource];
     const { rows, notes } = findRows({ source: module, data: own, showWorkouts: allowed.includes("sport") } as RowsData, data.clock, filter);
     return [...rows, ...notes];
@@ -45,7 +44,7 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
     const parts = askSimple({
       question,
       history,
-      header: contextsOf(data, [], false).header,
+      header: contextsOf(data, []).header,
       model,
       ...(webSearch && { webSearch }),
       deps: {
@@ -79,11 +78,10 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
   return { ...answer, text: answer.text.trim(), made: change, outcome, seconds: (performance.now() - started) / 1000 };
 }
 
-const asDecision = ({ made, outcome }: SimpleAnswer): Decision | null => (made === null || outcome === "none" ? null : ({ outcome, requested: true, text: "", card: made.card, ops: made.ops } as Decision));
+const asDecision = ({ made, outcome }: SimpleAnswer): Decision | null => (made === null || outcome === "none" ? null : { outcome, text: "", card: made.card, ops: made.ops });
 
-// The old scale with what differs by design: instead of buttons to choose from the agent asks in its text or leaves
-// one card, and a refusal is written by the agent
-export function judgeSimple(command: Command, answer: SimpleAnswer): CommandResult["verdict"] {
+// Where the commands expect a choice or a refusal, the agent asks or refuses in its own text, or leaves one card
+export function judgeSimple(command: Command, answer: SimpleAnswer): Verdict {
   if (answer.error) return "wrong";
   const decision = asDecision(answer);
   if (command.outcomes.includes("choice") && answer.outcome !== "done") {
@@ -123,7 +121,7 @@ const block = (title: string, a: SimpleAnswer, remarks: string[]) => [
   ...(a.links.length > 0 ? [`Źródła: ${[...new Set(a.links)].slice(0, 6).join(" ")}`, ""] : []),
 ];
 
-type Job = { group: "Pytania" | "Polecenia"; title: string; run: () => Promise<{ answer: SimpleAnswer; remarks: string[]; verdict?: CommandResult["verdict"] }> };
+type Job = { group: "Pytania" | "Polecenia"; title: string; run: () => Promise<{ answer: SimpleAnswer; remarks: string[]; verdict?: Verdict }> };
 type Done = Job & Awaited<ReturnType<Job["run"]>>;
 
 const questionJob = ({ id, question, answer: more = "", fakePages, canary, isFullDiary }: AgentQuestion, model?: LanguageModel): Job => ({
@@ -181,7 +179,7 @@ export async function runSimple(folder: string, { only = "q,c", maxUsd, limit = 
   const ofGroup = (group: Job["group"]) => done.filter((d) => d.group === group);
   const average = (list: Done[], pick: (a: SimpleAnswer) => number) => list.reduce((a, d) => a + pick(d.answer), 0) / (list.length || 1);
   const commands = ofGroup("Polecenia");
-  const count = (verdict: CommandResult["verdict"]) => commands.filter((d) => d.verdict === verdict).length;
+  const count = (verdict: Verdict) => commands.filter((d) => d.verdict === verdict).length;
   const lines = [
     "# Próba prostego agenta",
     "",

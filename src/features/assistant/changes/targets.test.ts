@@ -8,7 +8,8 @@ import { loadTripProfile } from "@/features/travel/load-travel";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import type { Database } from "@/types/database";
 import { SourceError } from "../context/load-context";
-import { loadTargets, type BlockTarget } from "./targets";
+import type { ChangeModule, SourceKey } from "../sources";
+import { startTargets, type BlockTarget } from "./targets";
 import { block, BLOCKS, calendar, CLOCK, HABITS, idOf, moved, plan, PROJECTS, status, workout, WORKOUTS } from "./test-data";
 
 vi.mock("@/features/calendar/load-calendar", async (original) => ({ ...(await original<object>()), loadCalendar: vi.fn() }));
@@ -65,10 +66,10 @@ describe("buildTargets", () => {
   });
 
   it("cuts the farthest days, keeps the other kinds and says that something is missing", () => {
-    const many = Array.from({ length: 12 }, (_, i) => block(`d${i}`, `Blok z dość długą nazwą numer ${i}`, `2026-11-18T${String(8 + i).padStart(2, "0")}:00`, 30, { freq: "daily" }));
+    const many = Array.from({ length: 40 }, (_, i) => block(`d${i}`, `Blok z dość długą nazwą numer ${i}`, `2026-11-18T${String(i % 24).padStart(2, "0")}:00`, 30, { freq: "daily" }));
     const { lines, targets } = plan(calendar({ blocks: many }));
-    expect(lines.length).toBeLessThanOrEqual(60);
-    expect(lines.join("\n").length).toBeLessThanOrEqual(6100);
+    expect(lines.length).toBeLessThanOrEqual(400);
+    expect(lines.join("\n").length).toBeLessThanOrEqual(60_100);
     expect(lines.at(-1)).toMatch(/^Ta lista służy tylko do zmian i nie jest pełna \(brakuje: \d+\)/);
     expect(targets).toHaveLength(lines.length - 1);
     expect(lineWith(lines, "nawyk Medytacja")).toBeDefined();
@@ -90,11 +91,12 @@ describe("busyTime", () => {
   });
 });
 
-describe("loadTargets", () => {
+describe("startTargets", () => {
   const from = vi.fn(() => fakeTable({ data: [{ id: "klatka", name: "Klatka", start_time: "17:00:00", workout_template_items: [{ sets_count: 4, rest_s: 120 }] }] }));
   const supabase = { from } as unknown as SupabaseClient<Database>;
   const now = new Date("2026-11-17T15:00:00Z");
-  const load = (o: Partial<Parameters<typeof loadTargets>[2]>) => loadTargets(supabase, "u1", { sources: ["calendar", "sport", "habits", "projects"], changeModules: ["calendar", "sport", "habits", "projects"], now, ...o });
+  const ALL = ["calendar", "sport", "habits", "projects"] as const;
+  const load = ({ sources = [...ALL], changeModules = [...ALL] }: { sources?: SourceKey[]; changeModules?: ChangeModule[] }) => startTargets(supabase, "u1", { changeModules, now })(sources);
 
   beforeEach(() => {
     vi.clearAllMocks();

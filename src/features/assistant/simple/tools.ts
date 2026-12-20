@@ -9,7 +9,7 @@ import { goalOn, type FoodData } from "@/features/food/model";
 import { guideOf, planAction, type PlannedAction } from "../app-actions";
 import type { Env } from "../app-actions/core";
 import { countFoods, foodList, macroText } from "../agent/nutrition";
-import type { ChangeCard } from "../changes/decide";
+import type { ChangeCard } from "../changes/cards";
 import { fromMenu, NO_PICKS, type MenuForm } from "../changes/menu";
 import type { ResolvedOp } from "../changes/operations";
 import { Refusal } from "../changes/planned-change";

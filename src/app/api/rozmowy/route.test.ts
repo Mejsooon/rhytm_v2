@@ -1,20 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AnswerPart } from "@/features/assistant/model";
-import type { AnswerEvent } from "@/features/assistant/write-answer";
+import type { AnswerEvent } from "@/features/assistant/answer-store";
+import type { SimplePart } from "@/features/assistant/simple/agent";
 import { memorySupabase, type Hook } from "@/test-utils/memory-supabase";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), streamAnswer: vi.fn(), chooseRoute: vi.fn(), loadContext: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), secret: vi.fn(), after: vi.fn(), askSimple: vi.fn(), loadContext: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.session }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.secret }));
 vi.mock("next/server", () => ({ after: mocks.after }));
-vi.mock("@/features/assistant/model", () => ({ streamAnswer: mocks.streamAnswer, chooseRoute: mocks.chooseRoute }));
-vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), startContext: (db: unknown, userId: string, _certain: unknown, options: unknown) => (sources: string[]) => mocks.loadContext(db, userId, sources, options) }));
+vi.mock("@/features/assistant/simple/agent", async (original) => ({ ...(await original<object>()), askSimple: mocks.askSimple }));
+vi.mock("@/features/assistant/context/load-context", async (original) => ({ ...(await original<object>()), startContext: (db: unknown, userId: string) => (sources: string[]) => mocks.loadContext(db, userId, sources) }));
 
 import { SourceError } from "@/features/assistant/context/load-context";
-import { MAX_OUTPUT_TOKENS } from "@/features/assistant/instructions";
 import { ABANDONED_AFTER_MS } from "@/features/assistant/limits";
 import { finishRequest } from "@/features/assistant/requests";
+import { MAX_OUTPUT_TOKENS, SIMPLE_MODEL } from "@/features/assistant/simple/agent";
 import { GET, maxDuration, POST } from "./route";
 
 const ME = "00000000-0000-4000-8000-00000000000a";
@@ -35,7 +35,7 @@ let rpc: ReturnType<typeof vi.fn>;
 let work: Promise<unknown>[];
 
 const message = (n: number, role: string, text: string, o: Row = {}): Row => ({
-  id: id(n), seq: n, conversation_id: TALK, user_id: ME, role, status: "done", text, deep: false, sources: [], details: {}, rating: null, created_at: ago(60_000), ...o,
+  id: id(n), seq: n, conversation_id: TALK, user_id: ME, role, status: "done", text, sources: [], details: {}, rating: null, created_at: ago(60_000), ...o,
 });
 // Without a conversation = deleted with it by the foreign key
 const messages = () => tables.assistant_messages.filter((m) => m.user_id === ME && tables.assistant_conversations.some((c) => c.id === m.conversation_id)).sort((a, b) => Number(a.seq) - Number(b.seq));
@@ -53,16 +53,26 @@ async function answered(body: unknown) {
   return events;
 }
 
-const FINISH = { type: "finish", reason: "stop", model: "m", inputTokens: 100, outputTokens: 20 } as const;
-function model(parts: (string | Error | (() => void))[] = ["Masz 23 bloki. ", "[K", "1] Reszta wolna.", "\n>> Co jutro?"], finish: Partial<typeof FINISH> | { reason: string } = {}) {
-  mocks.streamAnswer.mockImplementation(async function* (): AsyncGenerator<AnswerPart> {
+const SPENT: SimplePart = { type: "usage", inputTokens: 100, outputTokens: 20, usd: 0.0004 };
+const finishWith = (reason: string): SimplePart => ({ type: "finish", reason, usd: 0.0004, steps: 1, searches: 0, inputTokens: 100, outputTokens: 20 });
+// As the agent: what was paid for is told also before an error
+function model(parts: (string | Error | (() => void))[] = ["Masz 23 bloki. ", "[K", "1] Reszta wolna."], reason = "stop") {
+  mocks.askSimple.mockImplementation(async function* (): AsyncGenerator<SimplePart> {
+    let hasOutput = false;
     for (const part of parts) {
       await Promise.resolve();
-      if (part instanceof Error) throw part;
+      if (part instanceof Error) {
+        if (hasOutput || part.name === "TimeoutError") yield { ...SPENT, outputTokens: MAX_OUTPUT_TOKENS, usd: 0.1 } as SimplePart;
+        throw part;
+      }
       if (typeof part === "function") part();
-      else yield { type: "text", text: part };
+      else {
+        hasOutput = true;
+        yield { type: "text", text: part };
+      }
     }
-    yield { ...FINISH, ...finish };
+    yield SPENT;
+    yield finishWith(reason);
   });
 }
 
@@ -70,6 +80,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co");
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
+  vi.stubEnv("ANTHROPIC_API_KEY", "test");
   for (const method of ["error", "info"] as const) vi.spyOn(console, method).mockImplementation(() => {});
   user = { id: ME };
   seq = 100;
@@ -78,7 +89,7 @@ beforeEach(() => {
   work = [];
   tables = {
     profiles: [{ user_id: ME, assistant_enabled: true, plan: "free", modules: ["pieniadze"], timezone: "Europe/Warsaw" }],
-    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 4, read_modules: ["calendar", "habits", "money"], change_modules: [] }],
+    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 5, read_modules: ["calendar", "habits", "money"], change_modules: [] }],
     assistant_conversations: [
       { id: TALK, user_id: ME, title: "Tydzień", sources: ["calendar"], last_message_at: ago(60_000), opened_at: ago(60_000) },
       { id: FOREIGN, user_id: OTHER, title: "B", sources: ["money"], last_message_at: ago(60_000), opened_at: ago(60_000) },
@@ -104,8 +115,6 @@ beforeEach(() => {
     contexts: sources.map((source) => ({ source, label: source, count: "23 bloki", facts: [{ id: source === "calendar" ? "K1" : "M1", text: "23 bloki z 14 dni" }] })),
     links: [],
   }));
-  // The questions of these tests say nothing about a source, so only the pinned ones are read
-  mocks.chooseRoute.mockResolvedValue({ sources: [], usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
   model();
 });
 afterEach(() => {
@@ -125,7 +134,7 @@ describe("refusals write nothing", () => {
     expect([response.status, await response.json()]).toEqual([status, expected]);
     expect(JSON.stringify([tables.assistant_messages, tables.assistant_conversations])).toBe(snapshot);
     expect(tables.assistant_requests.filter((r) => r.status !== "refunded")).toEqual([]);
-    expect(mocks.streamAnswer).not.toHaveBeenCalled();
+    expect(mocks.askSimple).not.toHaveBeenCalled();
   };
 
   it("repeating or editing with messages that this window has not seen", async () => {
@@ -178,7 +187,7 @@ describe("refusals write nothing", () => {
   it("assistant not enabled, no consent, an old consent", async () => {
     tables.assistant_settings[0].consent_version = 0;
     await refused(ASK, 403, { code: "consent" });
-    tables.assistant_settings[0] = { ...tables.assistant_settings[0], consent_version: 4, consented_at: null };
+    tables.assistant_settings[0] = { ...tables.assistant_settings[0], consent_version: 5, consented_at: null };
     await refused(ASK, 403, { code: "consent" });
     tables.assistant_settings = [];
     await refused(ASK, 403, { code: "consent" });
@@ -202,8 +211,9 @@ describe("refusals write nothing", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("a deep analysis without Ultra", async () => {
-    await refused({ ...ASK, deep: true }, 403, { code: "deep" });
+  it("without the key of the model, before anything is reserved", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    await refused(ASK, 503, { code: "off" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -227,30 +237,24 @@ describe("refusals write nothing", () => {
 });
 
 describe("a question", () => {
-  it("streams, cites before the first use and stores the answer", async () => {
+  it("streams and stores the answer with what it cost", async () => {
     const events = await answered(ASK);
     const start = events[0] as Extract<AnswerEvent, { t: "start" }>;
     expect(start).toMatchObject({ t: "start", conversationId: TALK, title: "Tydzień", used: 3, max: 30 });
     expect(events[1]).toEqual({ t: "step", id: "s1", text: "Zastanawiam się, czego potrzebuję" });
-    const shown = events.slice(1, -1).filter((e) => e.t !== "step");
-    expect(shown.map((e) => e.t)).toEqual(["delta", "cite", "delta"]);
-    expect(shown[1]).toEqual({ t: "cite", id: "K1", source: "Kalendarz", text: "23 bloki z 14 dni" });
-    const text = "Masz 23 bloki. [[K1]] Reszta wolna.";
+    const text = "Masz 23 bloki. Reszta wolna.";
     expect(events.flatMap((e) => (e.t === "delta" ? [e.text] : [])).join("")).toBe(text);
-    expect(events.at(-1)).toMatchObject({
-      t: "done",
-      message: { id: start.messageId, status: "done", text, sources: ["calendar"], details: { counts: [["calendar", "23 bloki"]], suggestions: ["Co jutro?"], unverified: [], citations: { K1: { source: "Kalendarz" } } } },
-    });
+    expect(events.at(-1)).toMatchObject({ t: "done", message: { id: start.messageId, status: "done", text }, usd: 0.0004 });
     expect(shape().slice(4)).toEqual([["user", "done", "Trzecie"], ["assistant", "done", text]]);
     expect(messages()[4].id).toBe(start.userMessageId);
-    expect(request()).toMatchObject({ status: "done", kind: "question", conversation_id: TALK, model: "m", input_tokens: 100, output_tokens: 20 });
+    expect(request()).toMatchObject({ status: "done", kind: "question", conversation_id: TALK, model: SIMPLE_MODEL, input_tokens: 100, output_tokens: 20, cost_usd: 0.0004 });
     expect(rpc).toHaveBeenCalledWith("reserve_assistant_request", { p_user: ME, p_kind: "question", p_conversation: TALK });
   });
 
   it("the stream shows exactly the stored text, also a held back ending", async () => {
     model(["Dobrze *"]);
     const events = await answered(ASK);
-    const shown = events.flatMap((e) => (e.t === "delta" ? [e.text] : [])).join("");
+    const shown = events.reduce((all, e) => (e.t === "delta" ? all + e.text : e.t === "replace" ? e.text : all), "");
     expect(shown).toBe(messages().at(-1)!.text);
   });
 
@@ -277,84 +281,6 @@ describe("a question", () => {
     Object.assign(last, { status: "error", text: "", details });
     await answered({ kind: "again", conversationId: ASK.conversationId });
     expect(shape().slice(6).map(([role, status]) => `${role} ${status}`)).toEqual(["user done", "assistant error", "assistant done"]);
-  });
-
-  it("a deep analysis uses its own limit and says the period", async () => {
-    tables.profiles[0].plan = "ultra";
-    await answered({ ...ASK, deep: true });
-    expect(request().kind).toBe("deep");
-    expect(mocks.streamAnswer.mock.calls[0][0].deep).toBe(true);
-    expect((messages().at(-1)!.details as { period: string }).period).toMatch(/^\d{1,2}\.\d{1,2}–\d{1,2}\.\d{1,2}$/);
-  });
-
-  it("a deep analysis is there on Pro too; with none left it becomes an ordinary question that says so", async () => {
-    tables.profiles[0].plan = "pro";
-    expect((await answered({ ...ASK, deep: true }))[0]).toMatchObject({ t: "start", deep: true });
-    expect(request().kind).toBe("deep");
-    rpc.mockResolvedValueOnce({ data: { ok: false, reason: "limit", used: 30, max: 30 }, error: null });
-    const events = await answered({ ...ASK, deep: true });
-    expect(events[0]).toMatchObject({ t: "start", deep: false });
-    expect(rpc.mock.calls.slice(-2).map(([, args]) => args.p_kind)).toEqual(["deep", "question"]);
-    expect(tables.assistant_requests.map((r) => [r.kind, r.status])).toEqual([["deep", "done"], ["question", "done"]]);
-    expect(messages().at(-1)).toMatchObject({ deep: false, text: expect.stringContaining("Mocniejsze odpowiedzi na ten miesiąc są wykorzystane") });
-    expect(mocks.streamAnswer.mock.lastCall![0]).toMatchObject({ deep: false, strong: false });
-  });
-
-  it("both counters used up: refused, and the reply says which one", async () => {
-    tables.profiles[0].plan = "pro";
-    rpc.mockResolvedValueOnce({ data: { ok: false, reason: "limit", used: 30, max: 30 }, error: null }).mockResolvedValueOnce({ data: { ok: false, reason: "limit", used: 300, max: 300 }, error: null });
-    const response = await call({ ...ASK, deep: true });
-    expect([response.status, await response.json()]).toEqual([429, { code: "limit", used: 300, max: 300, kind: "question" }]);
-    expect(messages()).toHaveLength(4);
-  });
-
-  describe("that needs the stronger model", () => {
-    const reserve = () => rpc.getMockImplementation() as (name: string, args: Row) => Promise<unknown>;
-    // As in the database
-    function upgrades(replies: ("ok" | "none" | "error" | "lost")[]) {
-      const original = reserve();
-      rpc.mockImplementation(async (name: string, args: Row) => {
-        if (name !== "upgrade_assistant_request") return original(name, args);
-        const reply = replies.shift();
-        const row = tables.assistant_requests.find((r) => r.id === args.p_id && r.user_id === args.p_user && r.status === "reserved");
-        if (reply === "ok" || reply === "lost") row!.kind = "deep";
-        return reply === "ok" ? { data: { ok: true, used: 7, max: 30 }, error: null } : reply === "none" ? { data: { ok: false }, error: null } : { data: null, error: { code: "57014" } };
-      });
-    }
-    beforeEach(() => {
-      tables.profiles[0].plan = "pro";
-      mocks.chooseRoute.mockResolvedValue({ sources: ["calendar"], strong: true, web: false, usage: { model: "p", inputTokens: 0, outputTokens: 0 } });
-    });
-    const kinds = () => tables.assistant_requests.map((r) => [r.kind, r.status]);
-
-    it("takes from one counter only, the one of the model that answered", async () => {
-      upgrades(["ok"]);
-      expect(await answered(ASK)).toContainEqual({ t: "strong", used: 7, max: 30 });
-      expect([kinds(), mocks.streamAnswer.mock.lastCall![0].strong]).toEqual([[["deep", "done"]], true]);
-    });
-
-    it("stays an ordinary question when none is left", async () => {
-      upgrades(["none"]);
-      await answered(ASK);
-      expect([kinds(), mocks.streamAnswer.mock.lastCall![0].strong]).toEqual([[["question", "done"]], false]);
-    });
-
-    it("a lost reply is asked for again, and when it stays unknown the question goes back to its counter", async () => {
-      upgrades(["lost", "ok"]);
-      await answered(ASK);
-      expect(kinds()).toEqual([["deep", "done"]]);
-      tables.assistant_requests = [];
-      upgrades(["lost", "error"]);
-      await answered(ASK);
-      expect([kinds(), mocks.streamAnswer.mock.lastCall![0].strong]).toEqual([[["question", "done"]], false]);
-    });
-
-    it("a failure gives back the stronger one", async () => {
-      upgrades(["ok"]);
-      model([new Error("x")]);
-      expect((await answered(ASK)).at(-1)).toEqual({ t: "error", code: "provider", refunded: true });
-      expect(kinds()).toEqual([["deep", "refunded"]]);
-    });
   });
 
   it("two tabs at once: one is answered, the other is busy", async () => {
@@ -394,9 +320,7 @@ describe("edit and again", () => {
     expect(shape().map(([, , text]) => text).slice(0, 3)).toEqual(["Pierwsze", "Odpowiedź 1", "Drugie"]);
     expect(messages()).toHaveLength(4);
     expect(messages().some((m) => m.text === "Odpowiedź 2")).toBe(false);
-    const { messages: prompt } = mocks.streamAnswer.mock.calls[0][0];
-    expect(prompt.slice(0, 2)).toEqual([{ role: "user", content: "Pierwsze" }, { role: "assistant", content: "Odpowiedź 1" }]);
-    expect(prompt[2].content).toMatch(/Pytanie:\nDrugie$/);
+    expect(mocks.askSimple.mock.calls[0][0]).toMatchObject({ question: "Drugie", history: [{ role: "user", text: "Pierwsze" }, { role: "assistant", text: "Odpowiedź 1" }] });
   });
 
   it("again never deletes a question another tab added just before the reservation", async () => {
@@ -412,24 +336,25 @@ describe("edit and again", () => {
 });
 
 describe("sources", () => {
-  const read = () => mocks.loadContext.mock.lastCall?.[2];
+  // What the agent is told to begin with
+  const read = () => /wybrała dane: ([^.]+)\./.exec(mocks.askSimple.mock.lastCall![0].header)?.[1] ?? null;
   const stored = () => tables.assistant_conversations[0].sources;
 
   it.each([
     ["new", ASK],
     ["edit", { kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" }],
     ["again", { kind: "again", conversationId: TALK }],
-  ])("%s reads exactly the sources of the request and remembers them; without any it reads the stored ones", async (_, body) => {
+  ])("%s tells the agent exactly the sources of the request and remembers them; without any the stored ones", async (_, body) => {
     await answered({ ...body, sources: ["sleep", "projects", "sleep"] });
     // Projects are not on this account
-    expect([read(), stored()]).toEqual([["sleep"], ["sleep"]]);
+    expect([read(), stored()]).toEqual(["Sen", ["sleep"]]);
     tables.assistant_messages = [message(1, "user", "Pierwsze"), message(2, "assistant", "Odpowiedź 1")];
     await answered({ ...body, sources: [] });
-    expect([read(), stored()]).toEqual([[], []]);
+    expect([read(), stored()]).toEqual([null, []]);
     tables.assistant_conversations[0].sources = ["money"];
     tables.assistant_messages = [message(1, "user", "Pierwsze"), message(2, "assistant", "Odpowiedź 1")];
     await answered(body);
-    expect([read(), stored()]).toEqual([["money"], ["money"]]);
+    expect([read(), stored()]).toEqual(["Pieniądze", ["money"]]);
   });
 
   it("a change of the sources made during the request is not undone", async () => {
@@ -439,33 +364,33 @@ describe("sources", () => {
       return { data: { ok: true, id: id(950), used: 3, max: 30 }, error: null };
     });
     await answered({ ...ASK, sources: ["calendar", "sleep"] });
-    expect([read(), stored()]).toEqual([["calendar", "sleep"], []]);
+    expect([read(), stored()]).toEqual(["Kalendarz, Sen", []]);
   });
 
   it("the request counts also when its sources cannot be remembered", async () => {
     before = ({ table, op, values }) => (table === "assistant_conversations" && op === "update" && "sources" in (values as Row) ? "57014" : undefined);
     expect((await answered({ ...ASK, sources: [] })).at(-1)).toMatchObject({ t: "done" });
-    expect([read(), stored()]).toEqual([[], ["calendar"]]);
+    expect([read(), stored()]).toEqual([null, ["calendar"]]);
   });
 
-  const sentHistory = () => JSON.stringify(mocks.streamAnswer.mock.calls.at(-1)![0].messages.slice(0, -1));
+  const sentHistory = () => JSON.stringify(mocks.askSimple.mock.lastCall![0].history);
 
-  it("a module switched off takes away its facts and the earlier answers that used it", async () => {
+  it("a module switched off takes away the earlier answers that used it, also when it leaves the account", async () => {
     tables.assistant_conversations[0].sources = ["calendar", "money"];
     tables.assistant_messages[1].sources = ["money"];
     await answered(ASK);
-    expect(mocks.loadContext.mock.calls.at(-1)![2]).toEqual(["calendar", "money"]);
+    expect(read()).toBe("Kalendarz, Pieniądze");
     expect(sentHistory()).toContain("Odpowiedź 1");
     tables.assistant_settings[0].read_modules = ["calendar"];
     await answered(ASK);
-    expect(mocks.loadContext.mock.calls.at(-1)![2]).toEqual(["calendar"]);
+    expect(read()).toBe("Kalendarz");
     expect(sentHistory()).not.toContain("Odpowiedź 1");
     expect(sentHistory()).toContain("Pierwsze");
-    // The same when the module leaves the account
     tables.assistant_settings[0].read_modules = ["calendar", "money"];
     tables.profiles[0].modules = [];
     await answered(ASK);
-    expect(mocks.loadContext.mock.calls.at(-1)![2]).toEqual(["calendar"]);
+    expect(read()).toBe("Kalendarz");
+    expect(sentHistory()).not.toContain("Odpowiedź 1");
   });
 
   it("also a later answer that saw the module only through the history", async () => {
@@ -474,8 +399,8 @@ describe("sources", () => {
     model(["Jak wcześniej."]);
     await answered(ASK);
     const later = messages().at(-1)!;
-    expect(later.sources).toEqual(["calendar", "sport"]);
-    expect((later.details as { counts: unknown }).counts).toEqual([["calendar", "23 bloki"]]);
+    expect(later.sources).toEqual(["sport"]);
+    expect((later.details as { counts: unknown }).counts).toEqual([]);
     tables.assistant_settings[0].read_modules = ["calendar"];
     await answered(ASK);
     expect(sentHistory()).not.toContain("Jak wcześniej.");
@@ -483,7 +408,7 @@ describe("sources", () => {
 });
 
 describe("failures", () => {
-  const failed = (code: string, refunded = code !== "stopped") => ({ t: "error", code, refunded });
+  const failed = (code: string, refunded = code !== "stopped") => ({ t: "error", code, refunded, usd: expect.any(Number) });
 
   it("a provider error gives the question back and keeps it", async () => {
     model(["Masz ", new Error("Trzecie w treści błędu")]);
@@ -493,31 +418,32 @@ describe("failures", () => {
   });
 
   it.each([["length"], ["content-filter"], ["other"]])("finish reason %s gives the question back, with its tokens", async (reason) => {
-    model(["Połowa zdania"], { reason });
+    model(["Połowa zdania"], reason);
     expect((await answered(ASK)).at(-1)).toEqual(failed("provider"));
     expect(shape().at(-1)).toEqual(["assistant", "error", ""]);
-    expect(request()).toMatchObject({ status: "refunded", output_tokens: 20 });
+    expect(request()).toMatchObject({ status: "refunded", output_tokens: 20, cost_usd: 0.0004 });
   });
 
   it("an answer without text is a failure", async () => {
-    model(["[K1]\n>> Co jutro?"]);
+    model(["[K1]"]);
     expect((await answered(ASK)).at(-1)).toEqual(failed("provider"));
     expect(request().status).toBe("refunded");
   });
 
   it.each([
     ["the consent was withdrawn", () => Object.assign(tables.assistant_settings[0], { consented_at: null, read_modules: [] })],
-    ["its source was switched off", () => void (tables.assistant_settings[0].read_modules = ["habits"])],
     ["access cannot be read", () => void (before = ({ table }) => (table === "assistant_settings" ? "57014" : undefined))],
   ])("nothing reaches the model when %s while the data was being read", async (_, change) => {
     const load = mocks.loadContext.getMockImplementation()!;
     mocks.loadContext.mockImplementation(async (...args: unknown[]) => {
       const context = await load(...args);
+      // After the other reads
+      await new Promise((resolve) => setTimeout(resolve, 5));
       change();
       return context;
     });
     expect((await answered(ASK)).at(-1)).toEqual(failed("source"));
-    expect(mocks.streamAnswer).not.toHaveBeenCalled();
+    expect(mocks.askSimple).not.toHaveBeenCalled();
     expect(request()).toMatchObject({ status: "refunded", output_tokens: null });
   });
 
@@ -528,6 +454,7 @@ describe("failures", () => {
     let left = ["calendar", "sport"];
     mocks.loadContext.mockImplementation(async (...args: unknown[]) => {
       const context = await load(...args);
+      await new Promise((resolve) => setTimeout(resolve, 5));
       tables.assistant_settings[0].read_modules = left;
       return context;
     });
@@ -540,17 +467,17 @@ describe("failures", () => {
   it("a source that cannot be read never reaches the model", async () => {
     mocks.loadContext.mockRejectedValue(new SourceError("calendar", new Error("x")));
     expect((await answered(ASK)).at(-1)).toEqual(failed("source"));
-    expect(mocks.streamAnswer).not.toHaveBeenCalled();
+    expect(mocks.askSimple).not.toHaveBeenCalled();
     expect(request().status).toBe("refunded");
   });
 
   it("the browser leaving does not stop the answer", async () => {
     let go = () => {};
     const gate = new Promise<void>((resolve) => (go = resolve));
-    mocks.streamAnswer.mockImplementation(async function* () {
+    mocks.askSimple.mockImplementation(async function* () {
       await gate;
       yield { type: "text", text: "Masz czas." };
-      yield FINISH;
+      yield finishWith("stop");
     });
     const response = await call(ASK);
     await response.body!.cancel();
@@ -566,7 +493,7 @@ describe("failures", () => {
     model(["Gotowe.", stop]);
     expect((await answered(ASK)).at(-1)).toEqual(failed("stopped"));
     expect(shape().at(-1)).toEqual(["assistant", "stopped", ""]);
-    expect(request()).toMatchObject({ status: "done", model: "m", output_tokens: 20 });
+    expect(request()).toMatchObject({ status: "done", model: SIMPLE_MODEL, output_tokens: 20, cost_usd: 0.0004 });
   });
 
   it("stop also wins over a later provider error", async () => {
@@ -651,7 +578,7 @@ describe("a failed database write", () => {
 
   it("the final save for good: an error, given back", async () => {
     before = on("assistant_messages", "update", (v) => v.status === "done");
-    expect((await answered(ASK)).at(-1)).toEqual({ t: "error", code: "provider", refunded: true });
+    expect((await answered(ASK)).at(-1)).toMatchObject({ t: "error", code: "provider", refunded: true });
     expect(shape().at(-1)).toEqual(["assistant", "error", ""]);
     expect(request().status).toBe("refunded");
     before = on("assistant_messages", "update");
@@ -677,10 +604,10 @@ describe("refunds the provider still charges for", () => {
   const refunds = (n: number, o: Row = {}) =>
     (tables.assistant_requests = Array.from({ length: n }, (_, i) => ({ id: `r${i}`, user_id: ME, kind: "question", status: "refunded", output_tokens: 9, created_at: ago(3_600_000), ...o })));
   const tooLong = async (body: object = ASK) => {
-    model(["Połowa"], { reason: "length" });
+    model(["Połowa"], "length");
     return (await answered(body)).at(-1);
   };
-  const error = (refunded: boolean) => ({ t: "error", code: "provider", refunded });
+  const error = (refunded: boolean) => ({ t: "error", code: "provider", refunded, usd: expect.any(Number) });
 
   it("the 5th in a day is given back, the 6th counts and still shows as an error", async () => {
     refunds(4);
@@ -689,13 +616,6 @@ describe("refunds the provider still charges for", () => {
     expect(await tooLong()).toEqual(error(false));
     expect(request()).toMatchObject({ status: "done", output_tokens: 20 });
     expect(shape().at(-1)).toEqual(["assistant", "error", ""]);
-  });
-
-  it("the 2nd deep one is given back, the 3rd counts", async () => {
-    tables.profiles[0].plan = "ultra";
-    refunds(1, { kind: "deep" });
-    expect(await tooLong({ ...ASK, deep: true })).toEqual(error(true));
-    expect(await tooLong({ ...ASK, deep: true })).toEqual(error(false));
   });
 
   it("free refunds, other kinds, other people and older days are not counted", async () => {
@@ -710,7 +630,7 @@ describe("refunds the provider still charges for", () => {
       refunds(4);
       model(parts);
       expect((await answered(ASK)).at(-1)).toEqual(error(true));
-      expect(request()).toMatchObject({ status: "refunded", output_tokens: MAX_OUTPUT_TOKENS.normal });
+      expect(request()).toMatchObject({ status: "refunded", output_tokens: MAX_OUTPUT_TOKENS, cost_usd: 0.1 });
       expect((await answered(ASK)).at(-1)).toEqual(error(false));
     }
   });
@@ -719,7 +639,7 @@ describe("refunds the provider still charges for", () => {
     refunds(9);
     model([new Error("x")]);
     expect((await answered(ASK)).at(-1)).toEqual(error(true));
-    expect(request()).toMatchObject({ status: "refunded", output_tokens: null });
+    expect(request()).toMatchObject({ status: "refunded", output_tokens: null, cost_usd: null });
   });
 
   it("counts when the earlier refunds cannot be read", async () => {
@@ -757,7 +677,7 @@ describe("GET /api/rozmowy", () => {
   beforeEach(() => {
     for (const c of tables.assistant_conversations) c.assistant_messages = [{ role: "assistant", status: "done", text: "Masz 23 bloki. [[K1]]" }];
     const session = mocks.session.getMockImplementation()!;
-    mocks.session.mockImplementation(async () => ({ ...(await session()), rpc: async () => ({ data: { question: 3, deep: 0, plan: 0, spent: 0 }, error: null }) }));
+    mocks.session.mockImplementation(async () => ({ ...(await session()), rpc: async () => ({ data: { question: 3, plan: 0, spent: 0 }, error: null }) }));
   });
 
   it("gives the account's own conversations and the usage, never stored", async () => {
@@ -766,7 +686,7 @@ describe("GET /api/rozmowy", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
-      usage: { question: 3, deep: 0, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
+      usage: { question: 3, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
     });
   });
 

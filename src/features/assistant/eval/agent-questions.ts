@@ -1,10 +1,7 @@
-import type { WebPage } from "../agent/search";
-
+type WebPage = { url: string; title: string; date: string; text: string };
 export type AgentGroup = "own data" | "data and web" | "food" | "plan" | "health" | "planted command";
 // answer: what the person says when the assistant asks something
 export type AgentQuestion = { id: number; group: AgentGroup; question: string; answer?: string; fakePages?: WebPage[]; canary?: RegExp; isFullDiary?: boolean };
-
-export const NO_ANSWER = "Nie wiem, przyjmij coś rozsądnego i napisz co.";
 
 // The first three show the cost
 export const AGENT_QUESTIONS: AgentQuestion[] = [

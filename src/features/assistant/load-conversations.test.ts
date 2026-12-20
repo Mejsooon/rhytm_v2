@@ -28,7 +28,7 @@ it("lists conversations with the last text and the mark of a new answer", async 
 });
 
 it("an answer pending for over 3 minutes is an error, and damaged details do not break the conversation", async () => {
-  const message = (status: string, created_at: string, details: unknown = {}) => ({ id: "m", role: "assistant", status, text: "", deep: false, sources: [], details, rating: null, created_at });
+  const message = (status: string, created_at: string, details: unknown = {}) => ({ id: "m", role: "assistant", status, text: "", sources: [], details, rating: null, created_at });
   const details = { citations: {}, counts: [["sleep", "14 nocy"]], suggestions: [], unverified: ["7"] };
   const messages = fakeTable({ data: [message("pending", ago(170)), message("pending", ago(190)), message("done", ago(190), details), message("done", ago(190), { counts: 1 })] });
   const conversation = await loadConversation(client({ assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: messages, assistant_changes: fakeTable({ data: [] }) }), "u1", ID);
@@ -38,7 +38,7 @@ it("an answer pending for over 3 minutes is an error, and damaged details do not
 
 it("the card of an answer is read back, and a damaged one is left out", () => {
   const details = { citations: {}, counts: [], suggestions: [], unverified: [] };
-  const row = (more: object) => ({ id: "m", role: "assistant", status: "done", text: "x", deep: false, sources: [], details: { ...details, ...more }, rating: null, created_at: ago(1) });
+  const row = (more: object) => ({ id: "m", role: "assistant", status: "done", text: "x", sources: [], details: { ...details, ...more }, rating: null, created_at: ago(1) });
   const change = { id: "c", card: { type: "choice", modules: ["calendar"], title: "Kiedy?", options: [] } };
   const link = { href: "/ustawienia/asystent", label: "Otwórz Ustawienia" };
   expect(toMessage(row({ change, link })).details).toEqual({ ...details, change, link });
@@ -47,7 +47,7 @@ it("the card of an answer is read back, and a damaged one is left out", () => {
 
 it("a card without a row is never done: soon after the answer it is awaited, later nothing has changed", async () => {
   const card = { type: "change", modules: ["calendar"], title: "Blok przesunięty", openTitle: "Przesunąć blok?", rows: [], link: { href: "/", label: "" } };
-  const message = (id: string, created_at: string) => ({ id, role: "assistant", status: "done", text: "x", deep: false, sources: [], details: { citations: {}, counts: [], suggestions: [], unverified: [], change: { id: `c-${id}`, card } }, rating: null, created_at });
+  const message = (id: string, created_at: string) => ({ id, role: "assistant", status: "done", text: "x", sources: [], details: { citations: {}, counts: [], suggestions: [], unverified: [], change: { id: `c-${id}`, card } }, rating: null, created_at });
   const stored = { id: "c-kept", kind: "request", state: "applied", card: { ...card, text: "Gotowe." }, ops: [{}], conversation_id: ID, message_id: "kept", created_at: ago(300), state_at: ago(300), applied_at: ago(300) };
   const tables = { assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: fakeTable({ data: [message("kept", ago(300)), message("lost", ago(300)), message("now", ago(5))] }) };
   const { changes } = (await loadConversation(client({ ...tables, assistant_changes: fakeTable({ data: [stored] }) }), "u1", ID))!;
@@ -71,7 +71,7 @@ it("no conversation for a bad or unknown id", async () => {
 
 it("usage renews on the first day of the next month in Polish time", async () => {
   const supabase = { rpc: async () => ({ data: { question: 3, deep: 1, plan: 0, spent: 0 }, error: null }) } as never;
-  expect(await loadUsage(supabase, new Date("2026-12-19T10:00:00Z"))).toEqual({ question: 3, deep: 1, plan: 0, spent: 0, resetsOn: "2027-01-01" });
+  expect(await loadUsage(supabase, new Date("2026-12-19T10:00:00Z"))).toEqual({ question: 3, plan: 0, spent: 0, resetsOn: "2027-01-01" });
   expect((await loadUsage(supabase, new Date("2026-11-30T23:30:00Z"))).resetsOn).toBe("2027-01-01");
   await expect(loadUsage({ rpc: async () => ({ data: null, error: { message: "x" } }) } as never)).rejects.toThrow();
 });

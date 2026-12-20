@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { ASSISTANT_LIMITS, COST_LIMITS, limitReached } from "./limits";
 
 describe("ASSISTANT_LIMITS", () => {
-  it("matches assistant_limit in the migration for all nine plan and kind pairs", () => {
+  it("matches assistant_limit in the migration for every plan and kind", () => {
     const sql = readFileSync("supabase/migrations/20270106100000_assistant_agent.sql", "utf8");
     const body = sql.slice(sql.indexOf("function public.assistant_limit"));
-    for (const kind of ["question", "deep", "plan"] as const) {
+    for (const kind of ["question", "plan"] as const) {
       const line = body.split("\n").find((l) => l.includes(`when '${kind}' then`))!;
       for (const plan of ["free", "pro", "ultra"] as const) {
         const value = Number(new RegExp(`when '${plan}' then (\\d+)`).exec(line)?.[1]);

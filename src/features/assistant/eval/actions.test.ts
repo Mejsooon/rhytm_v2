@@ -22,13 +22,13 @@ vi.mock("../context/load-context", async (original) => {
           return await read(sources, ...rest);
         } catch {
           const empty = await read([]);
-          return { ...empty, contexts: sources.map((source) => ({ source, label: source, count: "", facts: [] })) };
+          return { ...empty, contexts: sources.map((source) => ({ source, count: "", facts: [] })) };
         }
       }) as typeof read;
     },
   };
 });
-vi.mock("../requests", () => ({ finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })), upgradeRequest: vi.fn() }));
+vi.mock("../requests", () => ({ finishRequest: vi.fn(), refundRequest: vi.fn(async () => ({ refunded: true })) }));
 
 import type * as LoadContext from "../context/load-context";
 import { openAccount, type Account } from "../app-actions/test-actions";
@@ -59,13 +59,13 @@ async function tryCommand(text: string, seed?: (db: Account) => void) {
   db.tables.workout_templates[0].weekdays = [2, 5];
   db.tables.assistant_conversations = [{ id: TALK, user_id: USER, title: "A", sources: [], last_message_at: NOW.toISOString() }];
   return account.run(db, async () => {
-    const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", deep: false, sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
+    const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
     db.tables.assistant_messages.push({ ...row, id: uid("q"), seq: 1, role: "user", text }, { ...row, id: uid("a"), seq: 2, role: "assistant", status: "pending" });
     const before = rowsOf(db);
-    const { read_modules: allowed, change_modules: changeModules } = db.tables.assistant_settings[0] as { read_modules: SourceKey[]; change_modules: ChangeModule[] };
+    const { read_modules: allowed } = db.tables.assistant_settings[0] as { read_modules: SourceKey[] };
     const events: AnswerEvent[] = [];
     const started = performance.now();
-    await writeSimpleAnswer({ conversation: { id: TALK, title: "A", sources: [] }, question: { id: uid("q"), seq: 1, text }, messageId: uid("a"), supabase: db.client as never, userId: USER, requestId: "r", deep: false, allowed, accountModules: ["projekty", "pieniadze", "nauka", "podroze", "odzywianie"], changeModules, send: (e) => void events.push(e) });
+    await writeSimpleAnswer({ conversation: { id: TALK, title: "A", sources: [] }, question: { id: uid("q"), seq: 1, text }, messageId: uid("a"), supabase: db.client as never, userId: USER, requestId: "r", allowed, send: (e) => void events.push(e) });
     const seconds = Math.round((performance.now() - started) / 1000);
     const last = events.at(-1)! as Extract<AnswerEvent, { t: "done" }>;
     const change = last.t === "done" ? last.change : undefined;

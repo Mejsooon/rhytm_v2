@@ -3,7 +3,7 @@ import { archivedSince, currentStreak, isPlanned, scheduleOn, successCounts, suc
 import { describeSchedule, streakUnit } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
 import { formatNumber } from "@/features/sport/week-model";
-import { clean, listed, sourceContext, type Budget, type SourceContext } from "./facts";
+import { clean, listed, sourceContext, type SourceContext } from "./facts";
 
 export function checksOf(d: Pick<HabitsPageData, "checks">): Checks {
   const checks: Checks = new Map();
@@ -11,8 +11,7 @@ export function checksOf(d: Pick<HabitsPageData, "checks">): Checks {
   return checks;
 }
 
-// 30 days also without the deep analysis
-export function habitsContext(d: HabitsPageData, { deep }: Budget): SourceContext {
+export function habitsContext(d: HabitsPageData): SourceContext {
   const { today } = d;
   const checks = checksOf(d);
   const rows = d.habits.flatMap((h) => {
@@ -31,7 +30,7 @@ export function habitsContext(d: HabitsPageData, { deep }: Budget): SourceContex
   const withRate = (rate: number) => listed(ranked.filter((r) => r.rate === rate).map((r) => `${r.name} (${r.rateText})`), 5);
   const [worst, best] = [Math.min(...rates), Math.max(...rates)];
 
-  return sourceContext("habits", { today, deep }, plPlural(rows.length, "nawyk", "nawyki", "nawyków"), [
+  return sourceContext("habits", plPlural(rows.length, "nawyk", "nawyki", "nawyków"), [
     `Aktywne nawyki: ${rows.length}. Odhaczenia z 30 dni razem z dzisiejszym.`,
     ...(rates.length > 1 && best > worst ? [`Najlepiej idzie: ${withRate(best)}. Najsłabiej: ${withRate(worst)}.`] : []),
     ...rows.map(({ h, schedule, name, rateText, counts }) => {

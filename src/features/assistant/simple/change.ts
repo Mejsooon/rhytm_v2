@@ -3,9 +3,9 @@
 // to the agent.
 import { z } from "zod";
 
-import type { ChangeCard } from "../changes/decide";
+import type { ChangeCard } from "../changes/cards";
 import { changedThings, type PlannedAction } from "../app-actions";
-import { KIND_INFO, KINDS, moduleOf, thingKey, type Operation, type ResolvedOp } from "../changes/operations";
+import { KIND_INFO, KINDS, moduleOf, thingKey, type ResolvedOp } from "../changes/operations";
 import { changeBlock, clashText, deleteBlock, overlap, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
 import type { Slot, TargetList } from "../changes/targets";
 import type { ChangeModule } from "../sources";
@@ -57,15 +57,13 @@ export const joinActions = (list: PlannedAction[]): Planned | null => {
 };
 
 const OFF = "Zmiany w tym module są wyłączone w Ustawieniach asystenta.";
-function planOne({ id, wholeSeries, evenIfBusy, kind, title, date, start, minutes, km, weekdays, timesPerWeek }: Change, list: TargetList, context: Context): PlannedChange {
-  const rest = { kind: kind as Operation["kind"], title, date, start, minutes, km, weekdays, timesPerWeek };
-  const operation: Operation = rest;
-  const info = KIND_INFO[rest.kind];
-  if (!context.changeModules.includes(info.module)) throw new Refusal(OFF);
+function planOne({ id, wholeSeries, evenIfBusy, ...operation }: Change, list: TargetList, changeModules: readonly ChangeModule[], context: Context): PlannedChange {
+  const info = KIND_INFO[operation.kind];
+  if (!changeModules.includes(info.module)) throw new Refusal(OFF);
   const target = info.target === null ? null : (list.targets.find((t) => t.id === id) ?? null);
-  if (info.target !== null && target?.type !== info.target) throw new Refusal(`Nie ma takiej rzeczy o numerze ${id ?? "(brak)"} dla ${rest.kind}. Numery są w wyniku read.`);
+  if (info.target !== null && target?.type !== info.target) throw new Refusal(`Nie ma takiej rzeczy o numerze ${id ?? "(brak)"} dla ${operation.kind}. Numery są w wyniku read.`);
   const isSeries = target?.type === "block" && wholeSeries === true && target.repeats !== null;
-  const change = !isSeries ? planChange(operation, target, context) : rest.kind === "delete_block" ? deleteBlock(target, "following", context) : changeBlock(operation, target, "following", context);
+  const change = !isSeries ? planChange(operation, target, context) : operation.kind === "delete_block" ? deleteBlock(target, "following", context) : changeBlock(operation, target, "following", context);
   const clash = evenIfBusy ? null : clashText(change, context.clock.today);
   if (clash) throw new Refusal(`${clash} Powiedz o tym i zapytaj, co zrobić.`);
   return change;
@@ -78,12 +76,12 @@ export function planChanges(changes: Change[], list: TargetList, changeModules: 
     const t = /^(?:move|delete)_/.test(kind) ? list.targets.find((x) => x.id === id) : undefined;
     return t?.type === "block" ? [`${t.blockId}:${t.origDate}`] : t?.type === "workout" ? [t.key] : [];
   }));
-  const context: Context = { ...list, lastCard: [], sources: changeModules, changeModules, question: "", list: changes as Operation[], repeats: false, several: changes.length > 1, moved };
+  const context: Context = { ...list, moved };
   const planned: PlannedChange[] = [];
   const problems: string[] = [];
   for (const change of changes) {
     try {
-      planned.push(planOne(change, list, context));
+      planned.push(planOne(change, list, changeModules, context));
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       problems.push(`${change.kind} ${change.id ?? change.title ?? ""}: ${error.text}`);

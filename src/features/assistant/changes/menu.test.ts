@@ -8,11 +8,10 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { saveFoodGoal } from "@/features/food/goal-actions";
 import { loadFood } from "@/features/food/load-food";
-import { goalChange } from "../agent/calorie-need";
-import { createMenuDraft } from "../agent/menu-draft";
+import { buildMenu, type MealsInput } from "../simple/menu";
 import { applyChange, applyMenu, declineChange, listChanges, redoChange, undoChange } from "./change-actions";
-import { loadConversationChanges, loadLastMenu, loadRow, type Db } from "./change-store";
-import { storeMenu, storeProposal } from "./execute";
+import { insertRow, loadConversationChanges, loadLastMenu, loadRow, type Db } from "./change-store";
+import { storeMenu } from "./execute";
 import type { MenuForm, MenuPicks } from "./menu";
 import { seedFood } from "./test-food";
 import { NOW, planDb, uid, USER } from "./test-plan";
@@ -35,16 +34,20 @@ const entries = () => db.all("food_entries") as { id: string; date: string; meal
 const liveRecipes = () => db.all("food_recipes").filter((r) => !r.deleted_at).map((r) => r.name);
 const eat = (e: object) => Object.assign(e, { status: "eaten", eaten_at: NOW.toISOString(), snap_name: "x", snap_kcal: 500, snap_protein: 1, snap_fat: 1, snap_carbs: 1 });
 
+async function formOf(input: MealsInput): Promise<MenuForm> {
+  const built = buildMenu(input, await loadFood(supabase(), USER, { now: NOW }));
+  if ("problems" in built) throw new Error(built.problems.join(" "));
+  return built.form;
+}
 let cards = 0;
 async function store(): Promise<{ id: string; form: MenuForm }> {
-  const draft = createMenuDraft(await loadFood(supabase(), USER, { now: NOW }));
-  draft.add({
-    isNew: true,
-    exclude: ["ryby"],
+  const form = await formOf({
     dishes: [{ name: "Tortilla z kurczakiem", minutes: 15, items: [{ food: "pierś z kurczaka", grams: 150 }, { food: "ryż jaśminowy", grams: 60 }, { food: "oliwa", grams: 10 }] }],
-    days: WEEK.map((date) => ({ date, meals: [{ meal: "br", dish: "Owsianka proteinowa z bananem" }, { meal: "lu", dish: "Kurczak teriyaki z ryżem" }, { meal: "sn", dish: "Skyr z owocami i granolą" }, { meal: "di", dish: "Tortilla z kurczakiem" }] })),
+    days: WEEK.map((date) => ({ date, meals: [{ meal: "br", dish: "Owsianka proteinowa z bananem", portions: 1 }, { meal: "lu", dish: "Kurczak teriyaki z ryżem", portions: 1 }, { meal: "sn", dish: "Skyr z owocami i granolą", portions: 1 }, { meal: "di", dish: "Tortilla z kurczakiem", portions: 1.5 }] })),
   });
-  const form = draft.finish()!;
+  // Cards from before the simple agent have a second dinner to swap to
+  const other = form.dishes.findIndex((d) => d.name === "Kurczak teriyaki z ryżem");
+  for (const day of form.days) day.variants.push({ kcal: day.variants[0].kcal, meals: day.variants[0].meals.map((m) => (m.meal === "di" ? { ...m, dish: other, qty: 0.75 } : m)) });
   const { id } = await storeMenu(supabase(), USER, form, { id: uid(`menu${++cards}`), conversationId: "c1", messageId: "m1" });
   return { id, form };
 }
@@ -109,9 +112,8 @@ describe("a meal plan", () => {
 
   it("saves a product that was not in the database, once, and uses the own one when it is there already", async () => {
     const plan = async () => {
-      const draft = createMenuDraft(await loadFood(supabase(), USER, { now: NOW }));
-      draft.add({ isNew: true, exclude: [], products: [{ name: "Fikcyjny baton", per100: { kcal: 500, p: 10, f: 28, c: 50 }, contains: ["orzechy"] }], dishes: [{ name: "Baton na przekąskę", items: [{ food: "Fikcyjny baton", grams: 50 }] }], days: [{ date: WEEK[0], meals: [{ meal: "sn", dish: "Baton na przekąskę", qty: 1 }] }] });
-      return (await storeMenu(supabase(), USER, draft.finish()!, { id: uid(`menu${++cards}`), conversationId: "c1", messageId: "m1" })).id;
+      const form = await formOf({ products: [{ name: "Fikcyjny baton", kcal: 500, protein: 10, fat: 28, carbs: 50 }], dishes: [{ name: "Baton na przekąskę", items: [{ food: "Fikcyjny baton", grams: 50 }] }], days: [{ date: WEEK[0], meals: [{ meal: "sn", dish: "Baton na przekąskę", portions: 1 }] }] });
+      return (await storeMenu(supabase(), USER, form, { id: uid(`menu${++cards}`), conversationId: "c1", messageId: "m1" })).id;
     };
     const [first, second] = [await plan(), await plan()];
     const bars = () => db.all("food_products").filter((p) => p.name === "Fikcyjny baton" && !p.deleted_at);
@@ -165,9 +167,11 @@ describe("a meal plan", () => {
   });
 });
 
-describe("a new calorie goal", () => {
+// From before the simple agent: today the goal is an action of the app
+describe("a stored card of a new calorie goal", () => {
   const goals = () => db.all("food_goals").map((g) => [g.valid_from, g.base_kcal]);
-  const propose = async (next = 2650) => (await storeProposal(supabase(), USER, goalChange({ currentBase: 2400, goal: "keep" }, next), { id: uid(`goal${++cards}`), conversationId: "c1", messageId: "m1" })).id;
+  const propose = async (next = 2650) =>
+    (await insertRow(supabase(), USER, { id: uid(`goal${++cards}`), kind: "proposal", conversation_id: "c1", message_id: "m1", ops: [{ kind: "set_food_goal", name: "Zapotrzebowanie", before: 2400, after: next }], card: { type: "change", modules: ["food"], title: "Cel kalorii zmieniony", openTitle: "Nowy cel kalorii", rows: [["Zapotrzebowanie bez treningów", "2400 kcal", `${next} kcal`]], link: { href: "/odzywianie", label: "Pokaż w Odżywianiu" }, text: "" } })).id;
 
   it("holds from today after the click, and undoing gives back exactly what was there", async () => {
     const id = await propose();

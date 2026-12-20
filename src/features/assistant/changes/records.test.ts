@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => void vi.useRealTimers());
 
 const carryOut = async (op: RecordOp) =>
-  (await runDecision(db.client as never, USER, { outcome: "done", requested: true, text: "", card: { type: "change", modules: ["money"], title: "", openTitle: "", rows: [], link: { href: "/", label: "" } }, ops: [op] }, { conversationId: "c", messageId: "m", busy: [], sources: MODULES }))!;
+  (await runDecision(db.client as never, USER, { outcome: "done", text: "", card: { type: "change", modules: ["money"], title: "", openTitle: "", rows: [], link: { href: "/", label: "" } }, ops: [op] }, { conversationId: "c", messageId: "m", busy: [], sources: MODULES }));
 const live = (table: string) => db.all(table).filter((row) => !row.deleted_at);
 
 it("an expense is in Money and goes away with \"Cofnij\"", async () => {

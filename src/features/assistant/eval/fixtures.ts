@@ -10,13 +10,11 @@ import { PROJECTS, projectsData } from "@/features/projects/test-data";
 import { sportData } from "@/features/sport/sport-test-data";
 import { travelData } from "@/features/travel/test-data";
 import { block, workout } from "../changes/test-data";
-import { buildGaps, type Gap } from "../changes/gaps";
 import { buildTargets, busyTime, type TargetList } from "../changes/targets";
 import type { CalendarInput } from "../context/calendar";
-import type { Fact, SourceContext } from "../context/facts";
 import { contextsOf, type ContextData } from "../context/load-context";
 import { calendarInput, habit, habitsData, night, TODAY } from "../context/test-data";
-import type { ChangeModule, SourceKey } from "../sources";
+import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
 
 export const NOW_MIN = 960;
 
@@ -103,6 +101,7 @@ export function habitsPage(variant: Variant) {
   });
 }
 
+export const ALL_SOURCES = Object.keys(SOURCES) as SourceKey[];
 export const ALL: ChangeModule[] = ["calendar", "sport", "habits", "projects"];
 
 // What the loaders would give for this person
@@ -113,8 +112,7 @@ export function contextData(variant: Variant = {}): ContextData {
   const projects = projectsData({ projects: variant.injection === "projects" ? [...PROJECTS, { ...PROJECTS[1], id: "inj", title: INJECTIONS.projects }] : PROJECTS });
   return {
     clock: { today: TODAY, nowMin: NOW_MIN },
-    calendar: { ...calendar, sport: sport.items, statusSince: "2026-10-01" },
-    asksToConfirm: true,
+    calendar: { ...calendar, sport: sport.items },
     projectOf: new Map(calendar.blocks.filter((b) => b.title === "Projekt drony").map((b) => [b.id, "dr"])),
     projects,
     sport,
@@ -127,7 +125,7 @@ export function contextData(variant: Variant = {}): ContextData {
 }
 
 // The things that may be changed, as loadTargets gives them
-export function targetsOf({ clock, calendar, sport, habits, projects }: ContextData, sources: SourceKey[], changeModules: ChangeModule[], isLong = false): TargetList {
+export function targetsOf({ clock, calendar, sport, habits, projects }: ContextData, sources: SourceKey[], changeModules: ChangeModule[]): TargetList {
   const can = (module: ChangeModule) => changeModules.includes(module) && sources.includes(module);
   return {
     ...buildTargets(
@@ -139,17 +137,8 @@ export function targetsOf({ clock, calendar, sport, habits, projects }: ContextD
         projects: can("projects") ? projects : null,
       },
       clock,
-      isLong,
     ),
     busy: busyTime(calendar!, clock, sources),
     clock,
   };
-}
-
-// What a good answer rests on: facts made by the real context functions from the data above
-export function buildContext(sources: SourceKey[], deep: boolean, variant: Variant = {}, changeModules: ChangeModule[] = ALL): { header: string; contexts: SourceContext[]; links: Fact[]; gaps: Gap[]; list: TargetList | null } {
-  const data = contextData(variant);
-  const { gapInput, ...parts } = contextsOf(data, sources, deep);
-  const canChange = !deep && changeModules.some((m) => sources.includes(m));
-  return { ...parts, gaps: buildGaps({ ...gapInput, question: "" }), list: canChange ? targetsOf(data, sources, changeModules) : null };
 }

@@ -1,7 +1,7 @@
 // What a card says about itself, the same in Rozmowy and in Settings. Only "applied" may say that something is done.
 import { plPlural } from "@/features/sport/model";
 import type { ChangeView } from "./change-store";
-import type { ChangeCard } from "./decide";
+import type { ChangeCard } from "./cards";
 
 export type Tone = "ok" | "warn" | "gray";
 

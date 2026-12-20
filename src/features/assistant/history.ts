@@ -32,15 +32,14 @@ function changeLine({ card, state, chosen, menu }: ChangeView, day: string): str
   return `(Karta w aplikacji z dnia ${day}: ${what}${days}; ${STATE_TEXT[state]})`;
 }
 
-// The sentence over a card is from the moment of the question, so the model gets the cards instead. Only the reason of a
-// proposal stays.
-// keepsText: the text was written by the model, so it stays next to the cards
-export function withChanges<T extends StoredMessage>(messages: T[], changes: ChangeView[], dayOf: (createdAt: string) => string, keepsText = false): T[] {
+// The model gets the cards as they are now next to its own text. The sentence that the app wrote over an older card is from
+// the moment of the question, so it goes.
+export function withChanges<T extends StoredMessage>(messages: T[], changes: ChangeView[], dayOf: (createdAt: string) => string): T[] {
   return messages.map((m) => {
     const own = m.id === undefined || m.role !== "assistant" ? [] : changes.filter((c) => c.messageId === m.id);
     // A card without a row: the function died before the change
     if (own.length === 0) return m.role === "assistant" && repeatsChange([{ details: m.details }]) ? { ...m, text: "(zmiana nie doszła do skutku)" } : m;
-    const reason = (keepsText || own[0].kind === "proposal") && m.text !== own[0].text ? [m.text] : [];
+    const reason = m.text !== own[0].text ? [m.text] : [];
     return { ...m, text: [...reason, ...own.map((c) => changeLine(c, dayOf(c.createdAt)))].join("\n") };
   });
 }
