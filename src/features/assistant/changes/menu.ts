@@ -21,12 +21,13 @@ export type MenuProduct = { id: string; name: string; per100: Macro; contains: s
 // fixed: what is in Food already, counted in kcal of every variant. variants: the first is the plan, the rest have
 // another dinner.
 export type MenuDay = { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: MenuVariant[] };
-// kcal: of a day, as the person asked. unchecked: exclusions that code could not check; uncounted: foods without values
-export type MenuForm = { dishes: MenuDish[]; days: MenuDay[]; exclude: string[]; goal?: GoalKind; kcal?: number; products?: MenuProduct[]; unchecked?: string[]; uncounted?: string[] };
+// kcal: of a day, as the person asked. unchecked: exclusions that code could not check; uncounted: foods without values; guessed: foods
+// counted as the closest one in the database
+export type MenuForm = { dishes: MenuDish[]; days: MenuDay[]; exclude: string[]; goal?: GoalKind; kcal?: number; products?: MenuProduct[]; unchecked?: string[]; uncounted?: string[]; guessed?: string[] };
 
 // By the index of the day
 export type MenuPicks = { off: number[]; swaps: Record<string, number> };
-export type MenuCard = { unchecked: string[]; uncounted: string[]; newProducts: string[]; days: { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: { dishes: [name: string, qty: number][]; kcal: number; isRough?: true }[] }[] };
+export type MenuCard = { unchecked: string[]; uncounted: string[]; guessed: string[]; newProducts: string[]; days: { date: IsoDate; training: string | null; need: number; fixed: string[]; variants: { dishes: [name: string, qty: number][]; kcal: number; isRough?: true }[] }[] };
 
 export const MAX_MENU_DAYS = 7;
 export const NO_PICKS: MenuPicks = { off: [], swaps: {} };
@@ -36,9 +37,10 @@ const picksSchema = z.object({
   swaps: z.record(z.string().regex(/^\d$/), z.number().int().min(0)),
 });
 
-export const menuCard = ({ dishes, days, unchecked = [], uncounted = [], products = [] }: MenuForm): MenuCard => ({
+export const menuCard = ({ dishes, days, unchecked = [], uncounted = [], guessed = [], products = [] }: MenuForm): MenuCard => ({
   unchecked,
   uncounted,
+  guessed,
   newProducts: products.map((p) => p.name),
   days: days.map(({ variants, ...day }) => ({ ...day, variants: variants.map(({ meals, kcal, isRough }) => ({ kcal, ...(isRough && { isRough }), dishes: meals.map((m): [string, number] => [dishes[m.dish].name, m.qty]) })) })),
 });

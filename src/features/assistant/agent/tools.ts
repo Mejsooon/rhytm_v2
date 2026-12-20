@@ -165,7 +165,7 @@ export function agentTools({ reader, steps, talk, readFood, isKnown, isKnownWith
       },
     }),
     find_product: tool({
-      description: "Szuka w internecie wartości odżywczych i składu markowego produktu, którego nie ma w bazie. Tylko produkty, które ta osoba sama nazwała w rozmowie.",
+      description: "Szuka w internecie wartości odżywczych i składu markowego produktu, którego nie ma w bazie. Tylko produkty, które ta osoba sama nazwała w rozmowie. Gdy w prośbie o jadłospis jest marka, użyj go od razu, razem z pierwszym czytaniem, a wartości podaj w products już w pierwszym plan_meals.",
       inputSchema: z.object({ names: z.array(z.string().max(80)).min(1).max(3).describe("marka i nazwa") }),
       execute: async ({ names }) => {
         // Only words that the person wrote, so nothing from the data can leave with the query

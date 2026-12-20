@@ -33,7 +33,7 @@ const portion = (qty: number) => (qty === 1 ? "" : ` ×${String(qty).replace("."
 export function MenuChangeCard({ change, above, chat, clock, isOld = false }: { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock; isOld?: boolean }) {
   const { boxRef, pending, problem, click, leave } = useChange(change, { onResult: chat.putChanges, reload: chat.reloadChanges, say: chat.say });
   const { state, canUndo, isExpired, note } = change;
-  const { days, unchecked, uncounted, newProducts } = change.menu!.card;
+  const { days, unchecked, uncounted, guessed, newProducts } = change.menu!.card;
   const [draft, setPicks] = useState<MenuPicks>(change.menu!.picks ?? NO_PICKS);
   const [isReopened, setIsReopened] = useState(false);
   // What was saved can come from another window
@@ -113,6 +113,7 @@ export function MenuChangeCard({ change, above, chat, clock, isOld = false }: { 
           </p>
         )}
         {!problem && uncounted.length > 0 && <p className="m-0 flex-[1_1_100%] text-[12.5px] leading-[18px] text-[#7a271a]">{`Niepoliczone, bo brak wartości: ${uncounted.join(", ")}.`}</p>}
+        {!problem && isDraft && guessed.length > 0 && <p className="m-0 flex-[1_1_100%] text-[12.5px] leading-[18px] text-[#52525b]">{`Policzone jako podobne: ${guessed.join(", ")}.`}</p>}
         {!problem && isDraft && newProducts.length > 0 && <p className="m-0 flex-[1_1_100%] text-[12.5px] leading-[18px] text-[#52525b]">{`Nowe w Twojej bazie produktów: ${newProducts.join(", ")}. Wartości są przybliżone, poprawisz je w Przepisach.`}</p>}
         {!problem && unchecked.length > 0 && <p className="m-0 flex-[1_1_100%] text-[12.5px] leading-[18px] text-[#7a271a]">{`Tego aplikacja nie umie sprawdzić, więc obejrzyj skład: ${unchecked.join(", ")}.`}</p>}
         {!problem && (reason || isDraft) && <p className="m-0 flex-[1_1_240px] text-[12.5px] leading-[18px] text-[#52525b]">{reason ?? "Zamiana dotyczy kolacji. Nowe potrawy trafią do Przepisów, a lista zakupów ułoży się sama."}</p>}

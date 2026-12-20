@@ -19,8 +19,9 @@ export type ProductInput = { name: string; sameAs?: string | null; per100?: Macr
 // their last message names it
 export type MenuInput = { isNew: boolean; saidNow?: (exclusion: string) => boolean; goal?: GoalKind; kcal?: number; products?: ProductInput[]; exclude: string[]; allowAgain?: string[]; dishes: DishInput[]; days: DayInput[] };
 
-// food: for the exclusions; macro: of one serving; missing: ingredients without values; isRough: some of it is estimated
-type Dish = { id: string; name: string; macro: Macro; food: Food; recipe?: MenuRecipe; missing: string[]; isRough: boolean };
+// food: for the exclusions; macro: of one serving; missing: ingredients without values; guessed: counted as the
+// closest product; isRough: some of it is estimated
+type Dish = { id: string; name: string; macro: Macro; food: Food; recipe?: MenuRecipe; missing: string[]; guessed: [asked: string, as: string][]; isRough: boolean };
 type Layout = DayInput["meals"];
 // blocks: what must not be eaten; notes: how far from the goal, for the model to judge. score: the lower the better
 type Fitted = { meals: { meal: Meal; dish: Dish; qty: number }[]; total: Macro; blocks: string[]; notes: string[]; score: number };
@@ -50,7 +51,7 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
   const ownRecipes = new Map<string, Dish & { meal: Meal }>(food.recipes.flatMap((r) => {
     const { grams, ...macro } = recipeMacro(r, index.products);
     const own = foods.find((f) => f.kind === "recipe" && f.id === r.id);
-    return own && grams > 0 ? [[keyOf(r.name), { id: r.id, name: r.name, macro, food: own, missing: [], isRough: false, meal: r.meal }] as [string, Dish & { meal: Meal }]] : [];
+    return own && grams > 0 ? [[keyOf(r.name), { id: r.id, name: r.name, macro, food: own, missing: [], guessed: [], isRough: false, meal: r.meal }] as [string, Dish & { meal: Meal }]] : [];
   }));
   // Not in the database: new products by their id, and what a name of the model stands for
   const added = new Map<string, MenuProduct>();
@@ -67,6 +68,21 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
 
   const foodOf = (p: MenuProduct): Food => ({ id: p.id, kind: "product", name: p.name, isOwn: true, per100: p.per100, parts: [p.name, ...p.contains].map((name) => ({ name, aisle: guessAisle(name) })) });
   const findProduct = (name: string): Food | undefined => aliases.get(keyOf(name)) ?? findFood(name, products)?.food;
+
+  // Products that share the most words with the name; the first word says what it is, so it weighs more
+  function similarTo(name: string): Food[] {
+    const [head = "", ...rest] = words(name);
+    const has = (names: string[], w: string) => names.some((n) => sameWord(w, n));
+    const ranked = products.map((f) => ({ f, own: words(f.name) })).map(({ f, own }) => ({ f, rank: Number(has(own, head)) * 2 + rest.filter((w) => has(own, w)).length }));
+    const best = Math.max(0, ...ranked.map((x) => x.rank));
+    return best === 0 ? [] : ranked.filter((x) => x.rank === best).map((x) => x.f);
+  }
+  // The middle one by kcal: a plain roll, not the crumbs and not the gluten free one. Good enough to add up, and the model
+  // and the person are told.
+  function closest(name: string): Food | undefined {
+    const list = similarTo(name).sort((a, b) => a.per100.kcal - b.per100.kcal);
+    return list[Math.floor((list.length - 1) / 2)];
+  }
 
   // Returns why it cannot be used
   function addProduct({ name, sameAs, per100, contains }: ProductInput): string | null {
@@ -90,8 +106,12 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
 
   function makeDish({ name, minutes, items }: DishInput, id: string = crypto.randomUUID()): Dish {
     const title = clean(name, 80);
-    const found = items.map((item) => ({ grams: Math.max(1, Math.round(item.grams)), asked: item.food, food: findProduct(item.food) }));
+    const found = items.map((item) => {
+      const known = findProduct(item.food);
+      return { grams: Math.max(1, Math.round(item.grams)), asked: item.food, food: known ?? closest(item.food), isGuess: !known };
+    });
     const missing = found.filter((x) => !x.food).map((x) => x.asked);
+    const guessed = found.flatMap((x): [string, string][] => (x.food && x.isGuess ? [[x.asked, x.food.name]] : []));
     const used = new Map<string, { food: Food; grams: number }>();
     for (const { food: product, grams } of found) if (product) used.set(product.id, { food: product, grams: Math.min(2000, (used.get(product.id)?.grams ?? 0) + grams) });
     const list = [...used.values()];
@@ -99,11 +119,12 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       id,
       name: title,
       macro: list.reduce((a, { food: p, grams }) => plus(a, times(p.per100, grams / 100)), ZERO),
-      // Also the missing ones: their names alone can say that they must not be there
-      food: { id, kind: "recipe", name: title, isOwn: true, per100: ZERO, parts: [...list.flatMap(({ food: p }) => p.parts), ...[title, ...missing].map((x): Food["parts"][number] => ({ name: x, aisle: "inne" }))] },
+      // Also the ones that are not in the database: their names alone can say that they must not be there
+      food: { id, kind: "recipe", name: title, isOwn: true, per100: ZERO, parts: [...list.flatMap(({ food: p }) => p.parts), ...[title, ...missing, ...guessed.map(([asked]) => asked)].map((x): Food["parts"][number] => ({ name: x, aisle: "inne" }))] },
       recipe: { meal: "lu", timeMin: Math.min(600, Math.max(1, Math.round(minutes ?? DEFAULT_MINUTES))), items: list.map(({ food: p, grams }) => [p.id, grams]) },
       missing: items.length === 0 ? [title] : missing,
-      isRough: missing.length > 0 || items.length === 0 || list.some(({ food: p }) => added.has(p.id)),
+      guessed,
+      isRough: missing.length > 0 || guessed.length > 0 || items.length === 0 || list.some(({ food: p }) => added.has(p.id)),
     };
   }
 
@@ -264,19 +285,9 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
     return result;
   }
 
-  // Names in the database to choose from, those with the same first word first
-  function similarTo(name: string): string[] {
-    const [head = "", ...rest] = words(name);
-    const has = (names: string[], w: string) => names.some((n) => sameWord(w, n));
-    return products
-      .map((f) => ({ name: f.name, own: words(f.name) }))
-      .map((f) => ({ name: f.name, rank: Number(has(f.own, head)) * 2 + rest.filter((w) => has(f.own, w)).length }))
-      .filter((x) => x.rank > 0)
-      .sort((a, b) => b.rank - a.rank)
-      .slice(0, 5)
-      .map((x) => x.name);
-  }
-  const missingNow = () => [...new Set(openDays().flatMap(([date, layout]) => layout.filter((m) => !plannedOn(date).some((e) => e.meal === m.meal)).flatMap((m) => dishOf(m.dish).missing)))];
+  const usedDishes = () => openDays().flatMap(([date, layout]) => layout.filter((m) => !plannedOn(date).some((e) => e.meal === m.meal)).map((m) => dishOf(m.dish)));
+  const missingNow = () => [...new Set(usedDishes().flatMap((d) => d.missing))];
+  const guessedNow = () => [...new Map(usedDishes().flatMap((d) => d.guessed)).entries()].map(([asked, as]) => `„${clean(asked)}” jako „${as}”`);
 
   return {
     // Why nothing is left to show although there was a plan: only because of what must not be eaten. null otherwise.
@@ -297,7 +308,7 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
 
       const refused = (input.products ?? []).flatMap((p) => addProduct(p) ?? []);
       // Dishes from before get the products that were missing then. A new id, because their ingredients are others now.
-      for (const [key, dish] of inputs) if (dishes.get(key)!.missing.length > 0) dishes.set(key, makeDish(dish));
+      for (const [key, dish] of inputs) if (dishes.get(key)!.missing.length + dishes.get(key)!.guessed.length > 0) dishes.set(key, makeDish(dish));
       // A new id also for the old name: the recipe saved under the old one keeps its old ingredients
       for (const dish of input.dishes) {
         inputs.set(keyOf(dish.name), dish);
@@ -307,6 +318,7 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
 
       const { changed, dropped } = settle();
       const missing = missingNow();
+      const guessed = guessedNow();
       const names = (dates: IsoDate[]) => dates.map(shortDay).join(", ");
       const closed = sortedDays().map(([date]) => date);
       const full = closed.filter((date) => canPlan(date) && isFull(date));
@@ -333,16 +345,11 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       const isLast = rounds >= MAX_ROUNDS;
       failure = openDays().length === 0 && dropped.length > 0 ? [...new Set(dropped.map((d) => d.why))].join(" ") : null;
       if (openDays().length === 0) return [...lines, "Nie ma czego pokazać na karcie. Powiedz dlaczego i nie pisz, że plan jest gotowy."].join("\n");
-      if (missing.length > 0 && !isLast)
-        return [
-          ...lines,
-          `Tych produktów nie ma w bazie, więc nie są policzone: ${missing.map((name) => `„${clean(name)}” (podobne: ${similarTo(name).join(", ") || "brak"})`).join("; ")}.`,
-          "Wywołaj plan_meals z isNew = false, bez dishes i days, z samym products: dla zwykłego produktu podaj sameAs z listy podobnych, dla markowego albo nietypowego per100 i contains. Wartości markowego produktu sprawdź najpierw przez find_product, a gdy nic nie znajdzie, oszacuj.",
-        ].join("\n");
       if (unknown.length > 0 && rounds === 1) return [...lines, `Aplikacja nie rozpoznaje wykluczeń: ${listed(unknown)}. Wywołaj plan_meals z isNew = false i podaj w exclude konkretne produkty, których dotyczą, po jednym na pozycję, a w allowAgain nierozpoznane nazwy.`].join("\n");
       return [
         ...lines,
-        ...(missing.length > 0 ? [`Niepoliczone, bo nie ma ich w bazie: ${listed(missing)}. Powiedz to.`] : []),
+        ...(guessed.length > 0 ? [`Nie ma ich w bazie, więc są policzone jako najbliższy produkt: ${guessed.join(", ")}. Zwykłym produktom to wystarcza.${isLast ? "" : " Dla markowego albo źle dobranego podaj lepsze wartości: wywołaj plan_meals z isNew = false i samym products (sameAs albo per100 i contains, z find_product lub oszacowane)."}`] : []),
+        ...(missing.length > 0 ? [`Niepoliczone, bo nie ma ich w bazie ani niczego podobnego: ${listed(missing)}. ${isLast ? "Powiedz to." : "Podaj je w products: per100 i contains, z find_product albo oszacowane."}`] : []),
         ...(unknown.length > 0 ? [`Tych wykluczeń aplikacja nie umie sprawdzić: ${listed(unknown)}. Powiedz, że trzeba samodzielnie obejrzeć skład.`] : []),
         isLast ? "Plan jest na karcie w tej postaci. Nie zmieniaj go już." : "Plan jest na karcie w tej postaci. Uwagi o kaloriach i białku to informacja, nie zakaz: prośba tej osoby jest ważniejsza. Gdy warto, popraw go przez plan_meals z isNew = false i tylko tym, co się zmienia.",
         `Na karcie są te dni: ${names(openDays().map(([date]) => date))}.`,
@@ -391,6 +398,7 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       if (result.length === 0) return null;
       const unchecked = uncheckedOnes();
       const uncounted = missingNow().map((name) => clean(name));
+      const guessed = guessedNow();
       const usedIds = new Set(list.flatMap((d) => d.recipe?.items.map(([id]) => id) ?? []));
       const made = [...added.values()].filter((p) => usedIds.has(p.id));
       return {
@@ -401,6 +409,7 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
         ...(kcal !== undefined && { kcal }),
         ...(made.length > 0 && { products: made }),
         ...(unchecked.length > 0 && { unchecked }),
+        ...(guessed.length > 0 && { guessed }),
         ...(uncounted.length > 0 && { uncounted }),
       };
     },

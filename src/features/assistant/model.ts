@@ -97,6 +97,10 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
     const last = steps.at(-1)?.usage;
     return last ? (last.inputTokens ?? firstInput) + (last.outputTokens ?? 0) + tokensOf(toolChars) : firstInput;
   };
+  const cachedAfter = (steps: readonly { usage: LanguageModelUsage }[]) => {
+    const { cacheReadTokens = 0, cacheWriteTokens = 0 } = steps.at(-1)?.usage.inputTokenDetails ?? {};
+    return cacheReadTokens + cacheWriteTokens;
+  };
   const { stream } = streamText({
     model,
     instructions,
@@ -118,7 +122,7 @@ export async function* streamAnswer({ instructions, messages, deep, strong = dee
           throw error;
         }
       }
-      const room = roomForTools(kind, model, usdOf(steps), inputAfter(steps), MAX_OUTPUT_TOKENS[kind]);
+      const room = roomForTools(kind, model, usdOf(steps), inputAfter(steps), MAX_OUTPUT_TOKENS[kind], cachedAfter(steps));
       toolChars = 0;
       if (answerFrom !== null) return { maxOutputTokens: BUDGET[kind].answerTokens };
       const isLast = stepNumber >= maxSteps - 1 || performance.now() - startedAt > BUDGET[kind].lateMs;

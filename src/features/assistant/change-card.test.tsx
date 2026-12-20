@@ -362,7 +362,7 @@ describe("the card to fill in", () => {
 
 describe("a meal plan", () => {
   const day = (date: string, kcal: number, other: string) => ({ date, training: null, need: 2000, fixed: [], variants: [{ kcal, dishes: [["Owsianka", 1.5], ["Makaron", 1]] as [string, number][] }, { kcal: 2040, dishes: [["Owsianka", 1.5], [other, 1.25]] as [string, number][] }] });
-  const MENU = { card: { unchecked: [], uncounted: [], newProducts: [], days: [day("2026-11-23", 1900, "Zupa"), day("2026-11-24", 2000, "Tarta")] }, picks: null };
+  const MENU = { card: { unchecked: [], uncounted: [], guessed: [], newProducts: [], days: [day("2026-11-23", 1900, "Zupa"), day("2026-11-24", 2000, "Tarta")] }, picks: null };
   const SAVED: ChangeCard = { type: "change", modules: ["food"], title: "Jadłospis dodany", openTitle: "Jadłospis 23–24.11", rows: [["Jadłospis 23–24.11", "", "2 dni"]], link: { href: "/odzywianie/plan", label: "Pokaż w Odżywianiu" } };
   const menu = (o: Partial<ChangeView> = {}) => proposal({ card: SAVED, menu: MENU, ...o });
 

@@ -139,7 +139,7 @@ describe("the draft of a meal plan", () => {
     again.add({ isNew: false, exclude: [], dishes: [], days: [] });
     expect(again.finish()!.dishes.map((d) => [d.name, d.recipe!.items.length]).sort()).toEqual(form.dishes.map((d) => [d.name, d.recipe!.items.length]).sort());
     const broken = { ...form, dishes: form.dishes.map((d) => ({ ...d, recipe: { ...d.recipe!, items: [...d.recipe!.items, ["gone", 10] as [string, number]] } })) };
-    expect(createMenuDraft(library, broken).add({ isNew: false, exclude: [], dishes: [], days: [] })).toContain("nie ma w bazie, więc nie są policzone");
+    expect(createMenuDraft(library, broken).add({ isNew: false, exclude: [], dishes: [], days: [] })).toContain("Niepoliczone, bo nie ma ich w bazie");
   });
 
   it("an exclusion of the last plan holds for a new one until the person takes it back", () => {
@@ -191,28 +191,31 @@ describe("a plan from the own wishes of the person", () => {
   const BAR = { name: "Fikcyjny Baton Orzechowy Max", per100: { kcal: 500, p: 10, f: 28, c: 50 }, contains: ["orzechy"] };
   const draft = () => createMenuDraft(foodData({ recipes: [], trainings: { [WEEK[0]]: [{ title: "Bieg", kcal: 900 } as never] } }));
 
-  it("asks for what the database does not have, with names that are close, and then counts all of it", () => {
+  it("the plan is there at once, with the closest products in place of the unknown ones, and the model can do better", () => {
     const d = draft();
-    const asked = d.add(wishes);
-    expect(asked).toMatch(/„bułka pszenna” \(podobne: Bułka/);
-    expect(asked).toContain("„Fikcyjny Baton Orzechowy Max”");
-    const text = d.add({ isNew: false, exclude: [], dishes: [], days: [], products: [{ name: "bułka pszenna", sameAs: "Bułka kajzerka" }, BAR] });
-    expect(text).toContain(READY);
+    const first = d.add(wishes);
+    expect(first).toContain(READY);
+    expect(first).toMatch(/„bułka pszenna” jako „Bułka/);
+    const rough = menuCard(d.finish()!);
+    expect(rough.days).toHaveLength(7);
+    expect(rough.days.every((x) => x.variants[0].isRough)).toBe(true);
+    expect(rough.guessed.join()).toContain("Fikcyjny Baton Orzechowy Max");
+    d.add({ isNew: false, exclude: [], dishes: [], days: [], products: [{ name: "bułka pszenna", sameAs: "Bułka kajzerka" }, BAR] });
     const form = d.finish()!;
     // The number of the person, also on a day with a workout, and the bar is eaten whole
     expect(form.days.map((x) => x.need)).toEqual(WEEK.map(() => 2500));
     expect(form.days.every((x) => x.variants[0].isRough && isInGoal(x.variants[0].kcal, 2500))).toBe(true);
     expect(mealsOf(form, 0).find(([meal]) => meal === "sn")).toEqual(["sn", "Baton", 1]);
     expect(form.products).toEqual([expect.objectContaining({ name: BAR.name, per100: BAR.per100 })]);
-    expect(menuCard(form)).toMatchObject({ newProducts: [BAR.name], uncounted: [] });
+    expect(menuCard(form)).toMatchObject({ newProducts: [BAR.name], uncounted: [], guessed: [] });
   });
 
-  it("shows the plan also when the model never says what the product is", () => {
+  it("names what is like nothing in the database, and still shows the plan", () => {
     const d = draft();
-    for (let i = 0; i < 3; i++) d.add(i === 0 ? wishes : { isNew: false, exclude: [], dishes: [], days: [] });
+    d.add({ ...wishes, dishes: wishes.dishes.map((x) => (x.name === "Baton" ? { name: "Baton", items: items(["ektoplazma", 50]) } : x)) });
     const form = d.finish()!;
     expect(form.days).toHaveLength(7);
-    expect(form.uncounted).toEqual(["bułka pszenna", BAR.name]);
+    expect(form.uncounted).toEqual(["ektoplazma"]);
     // A dish without a single known ingredient cannot be saved as a recipe
     expect(form.dishes.every((x) => (x.recipe?.items.length ?? 1) > 0)).toBe(true);
   });

@@ -41,12 +41,13 @@ export function paidUsd(model: string, { usage, providerMetadata }: PaidStep): n
 // cached and written: the input tokens that came from the prompt cache or went into it
 export type Cost = { usd: number; cached: number; written: number };
 
-// spent: in USD so far; input: the tokens that the next step will probably read. How much the next step may write when it
+// spent: in USD so far; input: the tokens that the next step will probably read, cached: how many of them come from the
+// prompt cache. How much the next step may write when it
 // still has tools; null = it has to answer.
-export function roomForTools(kind: keyof typeof BUDGET, model: string, spent: number, input: number, max: number): number | null {
+export function roomForTools(kind: keyof typeof BUDGET, model: string, spent: number, input: number, max: number, cached = 0): number | null {
   const { usd } = BUDGET[kind];
   const price = PRICES[model];
-  const room = Math.floor(((usd - spent) * 1_000_000 - input * price.in) / price.out);
+  const room = Math.floor(((usd - spent) * 1_000_000 - (input - cached * (1 - CACHE_READ)) * price.in) / price.out);
   return room < MIN_STEP_TOKENS ? null : Math.min(max, room);
 }
 
