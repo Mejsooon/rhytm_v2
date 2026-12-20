@@ -1,6 +1,6 @@
 # Asystent, część 4: jadłospis z zapisem i sprawdzenie celu kalorii (projekt, 20.12)
 
-**Stan:** szkic, czeka na zgodę Mejsona. Uzupełnia `2026-12-19-asystent-agent-design.md`. Makieta: `CMChatPlanMenu` i karta PLAN w `CMChat`.
+**Stan:** zatwierdzony przez Mejsona 20.12. Uzupełnia `2026-12-19-asystent-agent-design.md`. Makieta: `CMChatPlanMenu` i karta PLAN w `CMChat`.
 
 ## Po co
 
