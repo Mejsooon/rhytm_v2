@@ -66,7 +66,7 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask): Pro
     }
     // One statement: either both rows exist or none
     const { data, error } = await messages()
-      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, ...(ask.about && { details: { about: ask.about } }) }, answerRow(conversation.id)])
+      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, ...(ask.about && { details: { about: ask.about } }) }, answerRow(conversation.id)], { defaultToNull: false })
       .select("id, seq, text");
     const question = data?.find((m) => m.id === questionId);
     if (error || !question) {

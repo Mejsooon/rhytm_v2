@@ -274,6 +274,8 @@ describe("a question", () => {
 
   it("stores the place that the question is about with the question and not in its text", async () => {
     const about = { module: "calendar", label: "Usuń wszystkie bloki", detail: "Wtorek 14:00", ref: "#1a2b3c4d" };
+    // details is not null in the database, and the answer is stored in the same insert without it
+    before = ({ table, op, values }) => (table === "assistant_messages" && op === "insert" && [values].flat().some((row) => (row as Row).details === null) ? "23502" : undefined);
     await answered({ kind: "new", text: "Co to jest?", about });
     const question = messages().find((m) => m.text === "Co to jest?")!;
     expect(question.details).toEqual({ about });

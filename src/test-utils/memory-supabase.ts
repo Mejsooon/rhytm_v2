@@ -53,9 +53,14 @@ export function memorySupabase(tables: Record<string, Row[]>, { before, defaults
     let max = Infinity;
     const filters: ((row: Row) => boolean)[] = [];
     const orders: { column: string; ascending: boolean }[] = [];
-    const write = (next: Op) => (input?: Row | Row[]) => {
+    const write = (next: Op) => (input?: Row | Row[], options?: { defaultToNull?: boolean }) => {
       op = next;
       values = input;
+      // As PostgREST: a list of rows gets every column of all of them, and a missing one is null, not its default
+      if (Array.isArray(input) && options?.defaultToNull !== false) {
+        const keys = [...new Set(input.flatMap(Object.keys))];
+        values = input.map((row) => ({ ...Object.fromEntries(keys.map((key) => [key, null])), ...row }));
+      }
       return query;
     };
     const filter = (test: (a: unknown, b: never) => boolean) => (column: string, value: never) => {

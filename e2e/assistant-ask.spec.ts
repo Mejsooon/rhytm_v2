@@ -14,6 +14,14 @@ test.describe("assistant: the ask mode", () => {
   const READ_CALENDAR = call("read", { module: "calendar" });
   const toggle = (page: Page) => page.getByRole("switch", { name: /Zapytaj/ });
 
+  // The header comes from the server before the page listens to keys, so a press too early is pressed again
+  async function switchOn(page: Page) {
+    await expect(async () => {
+      if (!(await toggle(page).isChecked())) await page.keyboard.press("Control+j");
+      await expect(toggle(page)).toBeChecked({ timeout: 1000 });
+    }).toPass();
+  }
+
   async function openAccount(page: Page, projectName: string) {
     const { userId, today } = await createNoonAccount(page, projectName);
     const admin = adminClient();
@@ -29,9 +37,7 @@ test.describe("assistant: the ask mode", () => {
   // The place is clicked in the mode, the move asked in the bubble, carried out on the screen underneath and undone
   async function moveFromBubble(page: Page, today: string) {
     const block = page.locator('#tresc [data-ask="block"][data-ask-label="Fryzjer"]');
-    await expect(toggle(page)).toBeVisible();
-    await page.keyboard.press("Control+j");
-    await expect(toggle(page)).toBeChecked();
+    await switchOn(page);
     await expect(page.getByText("Kliknij to, o co chcesz zapytać")).toBeVisible();
     await expect(block).toHaveAttribute("data-ask-detail", /15:00/);
     await block.click();

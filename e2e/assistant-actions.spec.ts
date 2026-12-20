@@ -59,7 +59,7 @@ test.describe("assistant: actions of the app", () => {
         await page.goto(`/rozmowy/${conversation.data!.id}`);
         await page.getByRole("textbox", { name: "Wiadomość" }).fill(`[actions] ${JSON.stringify(actions.map(([action, input]) => ({ action, input })))}`);
         await page.getByRole("button", { name: "Wyślij", exact: true }).click();
-        const [undo, apply] = [page.getByRole("button", { name: "Cofnij", exact: true }), page.getByRole("button", { name: "Zastosuj", exact: true })];
+        const [undo, apply] = [page.getByRole("button", { name: "Cofnij", exact: true }), page.getByRole("button", { name: /^(Zastosuj|Przenieś do Kosza)$/ })];
         await expect(undo.or(apply), what).toBeVisible({ timeout: 20_000 });
         if (await apply.isVisible()) await apply.click();
         await expect(undo, what).toBeVisible({ timeout: 20_000 });

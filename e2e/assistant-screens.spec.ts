@@ -69,9 +69,9 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
     await expect(field(page)).toBeVisible();
     await shot(page, "02-new");
     await ask(page, `Jak spałem w tym tygodniu? ${READ_CALENDAR} ${call("read", { module: "sleep" })}`);
-    await expect(page.getByRole("button", { name: /^Sprawdzono 2 rzeczy/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: /^Użyto 2 źródeł danych/ })).toBeVisible({ timeout: 20_000 });
     await shot(page, "03-answer");
-    await page.getByRole("button", { name: /^Sprawdzono 2 rzeczy/ }).click();
+    await page.getByRole("button", { name: /^Użyto 2 źródeł danych/ }).click();
     await shot(page, "04-answer-steps-open");
     await ask(page, "[fail] Co dalej?");
     await expect(page.getByRole("button", { name: "Spróbuj ponownie" })).toBeVisible({ timeout: 20_000 });
@@ -137,8 +137,12 @@ test.describe("assistant: screenshots for the mockup comparison", () => {
   // The ask mode on the screens
   const bubbleOf = (page: Page) => page.getByRole("dialog", { name: /^Pytanie o: / });
   async function openBubble(page: Page, place: ReturnType<Page["locator"]>, prefix: string) {
-    await expect(page.getByRole("switch", { name: /Zapytaj/ })).toBeVisible();
-    await page.keyboard.press("Control+j");
+    const toggle = page.getByRole("switch", { name: /Zapytaj/ });
+    // The header comes from the server before the page listens to keys
+    await expect(async () => {
+      if (!(await toggle.isChecked())) await page.keyboard.press("Control+j");
+      await expect(toggle).toBeChecked({ timeout: 1000 });
+    }).toPass();
     await expect(page.getByText("Kliknij to, o co chcesz zapytać")).toBeVisible();
     await place.hover();
     await shot(page, `${prefix}-hover`);
