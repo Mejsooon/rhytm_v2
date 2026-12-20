@@ -1,10 +1,16 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-20 (asystent: limit zużycia i usunięcie starego kodu, PR 166 czeka na migrację).
+Ostatnia aktualizacja: 2026-12-20 (asystent: porównanie z makietami, potem etap 3 „Zapytaj”).
 
 ## Następny krok (start w nowym czacie)
 
-**W toku 20.12: limit zużycia i usunięcie starego asystenta** (`feat/assistant-cost-limit`, PR 166). Kolejność: Mejson uruchamia migrację `20270109100000_assistant_cost_limit.sql`, potem „scal do main”. Po scaleniu odpowiada tylko agent (`src/features/assistant/write-simple-answer.ts` i `simple/`), zgoda ma wersję 5. Dalej: dokumenty prawne, potem MCP.
+**Asystent nie jest skończony (Mejson, 20.12): następne są etapy 3–6, nie dokumenty prawne ani MCP.** Zrobione: etap 1 (Rozmowy) i etap 2 (zmiany z „Cofnij”), rozszerzone 20.12 na osiem modułów przez jednego agenta, karta jadłospisu, miesięczny limit kosztu, usunięcie starego kodu (PR 160–167, wszystko scalone, migracje do `20270109100000` na produkcji). Kolejność według `specs/2026-12-19-asystent-wdrozenie-design.md`:
+1. **Zgodność z makietami** (lista różnic w `dziennik/2026-12-20.md`, wpis „Asystent: porównanie z makietami”), czeka na wybór Mejsona.
+2. **Etap 3 „Zapytaj”:** przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz, Strony, miesiąc i agenda.
+3. **Etap 4:** powroty i pamięć. **Etap 5:** głosówki. **Etap 6:** plan tygodnia i plan treningu (jadłospis już jest). Każdy z własnym krótkim planem.
+Dokumenty prawne i MCP dopiero po asystencie.
+
+**Wcześniej 20.12: limit zużycia i usunięcie starego asystenta** (`feat/assistant-cost-limit`, PR 166). Kolejność: Mejson uruchamia migrację `20270109100000_assistant_cost_limit.sql`, potem „scal do main”. Po scaleniu odpowiada tylko agent (`src/features/assistant/write-simple-answer.ts` i `simple/`), zgoda ma wersję 5. Scalony (PR 166).
 
 **Asystent: zmiana kierunku 20.12.** Prosty agent z narzędziami jak w MCP i klucz Anthropic zamiast AI Gateway: projekt `specs/2026-12-20-prosty-agent-design.md`, zatwierdzony. Scalony 20.12 (PR 163), migracja `20270108100000` jest na produkcji; odpowiada, gdy w Vercel jest `ANTHROPIC_API_KEY`. Czeka na sprawdzenie przez Mejsona. Dalej: dokumenty prawne, usunięcie starego kodu, MCP. Wspólna baza produktów (`feat/shared-products`) porzucona. Na produkcji działa dotychczasowy asystent (PR 161). Scalony 20.12 (PR 164, bez migracji): agent robi w każdym module to, co człowiek ręcznie, ze wspólnym „Cofnij” (`src/features/assistant/app-actions/`).
 
