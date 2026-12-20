@@ -37,7 +37,7 @@ const FOOD_OFF = "Odżywianie jest wyłączone w Ustawieniach asystenta.";
 export function simpleTools(deps: SimpleDeps) {
   return {
     read: tool({
-      description: "Czyta dane tej osoby z jednego modułu. Bez dat i nazwy: podsumowanie i najbliższy plan. Z datami albo nazwą: pojedyncze pozycje (bloki, treningi z seriami, noce, zadania, lekcje, posiłki, skład przepisu). Na końcu są rzeczy, które da się zmienić, z numerami.",
+      description: "Czyta dane tej osoby z jednego modułu. Bez dat i nazwy: podsumowanie i najbliższy plan. Z datami albo nazwą: pojedyncze pozycje (bloki, treningi z seriami, noce, zadania, lekcje, posiłki, skład przepisu), najwyżej 62 dni naraz, licząc od from. Nazwa jest szukana w całej pozycji, więc ćwiczenie znajdziesz po jego nazwie, np. „wyciskanie”. Na końcu są rzeczy, które da się zmienić, z numerami.",
       inputSchema: z.object({ module: z.enum(Object.keys(SOURCES) as [SourceKey, ...SourceKey[]]), from: isoDate.nullish(), to: isoDate.nullish(), name: z.string().max(60).nullish().describe("część nazwy") }),
       execute: async ({ module, from, to, name }) => {
         const lines = await deps.read({ module, ...(from && { from: from as IsoDate }), ...(to && { to: to as IsoDate }), ...(name?.trim() && { name: name.trim() }) });

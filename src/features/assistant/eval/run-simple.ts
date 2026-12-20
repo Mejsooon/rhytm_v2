@@ -10,7 +10,7 @@ import { findRows, ROW_SOURCES, type RowSource, type RowsData } from "../agent/r
 import { menuCard } from "../changes/menu";
 import type { Decision } from "../changes/decide";
 import type { HistoryMessage } from "../history";
-import { genderedForms } from "../person";
+import { genderedForms, weightText } from "../person";
 import { askSimple, SIMPLE_MODEL } from "../simple/agent";
 import type { MadeChange, ReadQuery } from "../simple/tools";
 import type { ChangeModule, SourceKey } from "../sources";
@@ -34,7 +34,7 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
   let made: MadeChange | null = null;
   const read = async ({ module, ...filter }: ReadQuery) => {
     if (!allowed.includes(module)) return null;
-    if (!Object.values(filter).some(Boolean) || !(ROW_SOURCES as readonly SourceKey[]).includes(module)) return contextsOf(data, [module], false).contexts[0].facts.map((f) => f.text);
+    if (!Object.values(filter).some(Boolean) || !(ROW_SOURCES as readonly SourceKey[]).includes(module)) return [...contextsOf(data, [module], false).contexts[0].facts.map((f) => f.text), ...(module === "food" && data.food?.weightKg ? [weightText(data.food.weightKg)] : [])];
     const own = { sleep: data.habits, habits: data.habits, projects: data.projects, sport: data.sport, learn: data.learn, food: data.food, calendar: data.calendar }[module as RowSource];
     const { rows, notes } = findRows({ source: module, data: own, showWorkouts: allowed.includes("sport") } as RowsData, data.clock, filter);
     return [...rows, ...notes];
