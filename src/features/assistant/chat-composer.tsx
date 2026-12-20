@@ -33,33 +33,43 @@ const PANEL = "rounded-[10px] border border-border bg-white shadow-[0_10px_15px_
 
 const Dot = ({ source }: { source: SourceKey }) => <i aria-hidden="true" className="block size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[source].color }} />;
 
+const percentOf = (used: number, max: number) => Math.min(100, Math.round((used / max) * 100));
+
+// The stronger answers have a counter of their own, which shows once it matters
 function Usage({ chat, plan, deep }: { chat: AssistantChat; plan: Access["plan"]; deep: boolean }) {
   const { usage } = chat;
   const limits = ASSISTANT_LIMITS[plan];
-  const [used, max] = deep ? [usage.deep, limits.deep] : [usage.question, limits.question];
-  const percent = Math.min(100, Math.round((used / max) * 100));
-  const again = `Od nowa ${onDay(usage.resetsOn)}.`;
+  const counters = [
+    { used: usage.question, max: limits.question, short: "", long: "zwykłych pytań" },
+    ...(limits.deep > 0 && (deep || usage.deep > 0) ? [{ used: usage.deep, max: limits.deep, short: " mocniejszych", long: "mocniejszych odpowiedzi" }] : []),
+  ];
   return (
     <Tooltip>
       <TooltipTrigger
         type="button"
         onPointerDown={(e) => e.preventDefault()}
         onClick={(e) => e.preventDefault()}
-        className="inline-flex h-[30px] cursor-default items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-[12.5px] text-muted-foreground outline-none hover:bg-black/[.04] focus-visible:shadow-focus"
+        className="inline-flex h-[30px] cursor-default items-center gap-3 rounded-md border-0 bg-transparent px-2 text-[12.5px] whitespace-nowrap text-muted-foreground tabular-nums outline-none hover:bg-black/[.04] focus-visible:shadow-focus"
       >
-        <i aria-hidden="true" className="size-3.5 rounded-full" style={{ background: `conic-gradient(#3f7350 ${percent}%, rgba(63,115,80,.18) 0)` }} />
-        {deep ? `${used} / ${max} analiz` : `${used} / ${max}`}
+        {counters.map(({ used, max, short }, i) => (
+          <span key={short} className="inline-flex items-center gap-1.5">
+            <i aria-hidden="true" className="size-3.5 rounded-full" style={{ background: `conic-gradient(#3f7350 ${percentOf(used, max)}%, rgba(63,115,80,.18) 0)` }} />
+            {i > 0 && <span className="sr-only">, </span>}
+            {`${used} / ${max}${short}`}
+          </span>
+        ))}
       </TooltipTrigger>
       <TooltipContent align="end" sideOffset={8} className={cn(PANEL, "flex w-[260px] flex-col gap-2 p-3 text-[12.5px] leading-[18px] text-wrap text-[#3f3f46] [&_svg]:hidden!")}>
         <b className="font-medium text-foreground">{`Model rhytm · plan ${planLabel[plan]}`}</b>
-        <span>
-          {deep
-            ? `${used} z ${max} głębokich analiz w tym miesiącu. Zwykłe pytania liczą się osobno: ${usage.question} z ${limits.question}. ${again}`
-            : `${used} z ${max} pytań w tym miesiącu. ${again}`}
-        </span>
-        <span aria-hidden="true" className="block h-[5px] rounded-[2px] bg-brand/15">
-          <i className="block h-full rounded-[2px] bg-brand" style={{ width: `${percent}%` }} />
-        </span>
+        {counters.map(({ used, max, long }) => (
+          <span key={long} className="flex flex-col gap-1.5">
+            {`${used} z ${max} ${counters.length > 1 ? long : "pytań"}`}
+            <span aria-hidden="true" className="block h-[5px] rounded-[2px] bg-brand/15">
+              <i className="block h-full rounded-[2px] bg-brand" style={{ width: `${percentOf(used, max)}%` }} />
+            </span>
+          </span>
+        ))}
+        <span className="text-muted-foreground">{`W tym miesiącu, od nowa ${onDay(usage.resetsOn)}.`}</span>
       </TooltipContent>
     </Tooltip>
   );
@@ -71,7 +81,7 @@ const offsetAbove = (button: HTMLElement | null) => {
   return button && box ? button.getBoundingClientRect().top - box.getBoundingClientRect().top + 6 : 6;
 };
 
-// Outside Ultra the button only explains what it would do
+// In Free the button only explains what it would do
 function DeepOffer() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -86,17 +96,17 @@ function DeepOffer() {
         setOpen(next);
       }}
     >
-      <PopoverTrigger ref={buttonRef} type="button" title="Głęboka analiza: plan Ultra" className={TOOL}>
+      <PopoverTrigger ref={buttonRef} type="button" title="Mocniejszy model: plany Pro i Ultra" className={TOOL}>
         <Layers size={15} aria-hidden="true" />
-        Głęboka analiza
-        <span className="rounded-[4px] border border-black/[.14] px-[5px] font-mono text-[10.5px] leading-4 text-muted-foreground">Ultra</span>
+        Mocniejszy model
+        <span className="rounded-[4px] border border-black/[.14] px-[5px] font-mono text-[10.5px] leading-4 text-muted-foreground">Pro</span>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" sideOffset={offset} aria-label="Głęboka analiza" className={cn(PANEL, "flex w-[348px] flex-col gap-2.5 px-4 pt-3.5 pb-3")}>
-        <b className="text-sm leading-5 font-medium">Głęboka analiza jest w planie Ultra</b>
+      <PopoverContent side="top" align="start" sideOffset={offset} aria-label="Mocniejszy model" className={cn(PANEL, "flex w-[348px] flex-col gap-2.5 px-4 pt-3.5 pb-3")}>
+        <b className="text-sm leading-5 font-medium">Mocniejszy model jest w planach Pro i Ultra</b>
         <p className="m-0 text-[13px] leading-[19px] text-[#52525b]">
-          {`Szuka związków w danych z całego miesiąca: snu, sportu, nawyków i Kalendarza naraz. Odpowiada mocniejszy model, więc trwa dłużej i ma osobny limit: ${ASSISTANT_LIMITS.ultra.deep} w miesiącu.`}
+          {`Sam włącza się przy jedzeniu, planach i porównywaniu wielu danych naraz. Odpowiada dokładniej, ale dłużej, i ma osobny limit: ${ASSISTANT_LIMITS.pro.deep} odpowiedzi w miesiącu w Pro i ${ASSISTANT_LIMITS.ultra.deep} w Ultra.`}
         </p>
-        <p className="m-0 text-[13px] leading-[19px] text-[#52525b]">Zwykłe pytanie wystarczy, gdy chodzi o jedną rzecz.</p>
+        <p className="m-0 text-[13px] leading-[19px] text-[#52525b]">Przy pytaniu o jedną rzecz zwykły model wystarczy.</p>
         <div className="mt-0.5 flex justify-end gap-1.5">
           <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
             Nie teraz
@@ -255,7 +265,7 @@ export function ChatComposer({
                 limited
                   ? `Kolejne pytania ${fromDay(usage.resetsOn)}`
                   : deep
-                    ? "Zapytaj o dłuższy okres albo o kilka rzeczy naraz"
+                    ? "Zapytaj o plan, dłuższy okres albo kilka rzeczy naraz"
                     : openId
                       ? "Odpowiedz albo dopytaj"
                       : "Napisz, o czym chcesz pomyśleć"
@@ -338,11 +348,11 @@ export function ChatComposer({
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {plan === "ultra" ? (
+              {ASSISTANT_LIMITS[plan].deep > 0 ? (
                 <button
                   type="button"
                   aria-pressed={deep}
-                  title={deepLeft ? "Dane z całego miesiąca i mocniejszy model. Działa na jedno pytanie" : "Limit analiz na ten miesiąc wykorzystany"}
+                  title={deepLeft ? "Sam włącza się przy jedzeniu, planach i szukaniu w sieci. Tu możesz go wymusić." : `Mocniejsze odpowiedzi na ten miesiąc są wykorzystane. Kolejne ${fromDay(usage.resetsOn)}.`}
                   disabled={limited || running !== null || !deepLeft}
                   onClick={() => {
                     chat.setDeep(!deep);
@@ -351,7 +361,7 @@ export function ChatComposer({
                   className={cn(TOOL, "aria-pressed:bg-[#e3eee6] aria-pressed:text-[#1d3527]")}
                 >
                   <Layers size={15} aria-hidden="true" />
-                  Głęboka analiza
+                  Mocniejszy model
                 </button>
               ) : (
                 <DeepOffer />

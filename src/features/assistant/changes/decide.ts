@@ -65,8 +65,11 @@ export type DecisionInput = {
   clock: SportClock;
   sources: readonly SourceKey[];
   changeModules: readonly ChangeModule[];
+  // This answer searched the web, so a page could be behind the change: nothing happens without a click
+  hasUsedWeb?: boolean;
 };
 
+const FROM_WEB = "Przy tej odpowiedzi był przeszukiwany internet, więc to tylko propozycja.";
 const NOT_YET = "Nic się jeszcze nie zmieniło.";
 const STAYS = "Zostaje tak, jak było.";
 
@@ -183,9 +186,20 @@ function deleteQuestion(t: BlockTarget, c: Context): Question {
   };
 }
 
-function seriesQuestion(o: Operation, t: BlockTarget, c: Context): Question {
+// "Na 19" of a whole series read as the 19th: the message says the hour, so that is what the model meant. A day of the
+// series next to the hour is only the day that the model looked at. A day that the message names stays.
+function withoutSeriesDay(o: Operation, t: BlockTarget, { values }: Reading, c: Context): Operation {
+  const date = readDate(o.date, c.clock.today);
+  if (o.kind !== "move_block" || date === null || values.some((v) => v.field === "day" && v.role !== "from")) return o;
+  const hour = values.find((v) => v.field === "hour" && v.role !== "from" && v.sign === undefined)?.values[0];
+  if (!o.start && typeof hour === "number" && hour === Number(date.slice(8)) * 60) return { ...o, date: null, start: time(hour) };
+  return o.start && c.busy.some((b) => b.key === `${t.blockId}:${date}`) ? { ...o, date: null } : o;
+}
+
+function seriesQuestion(asked: Operation, t: BlockTarget, reading: Reading, c: Context): Question {
   const { today } = c.clock;
   const rest = t.rest!;
+  const o = withoutSeriesDay(asked, t, reading, c);
   const date = readDate(o.date, today);
   if (o.kind === "move_block" && date !== null && date !== t.slot.date) throw new Refusal("Tu da się zmienić godzinę całej serii albo przenieść jeden dzień. Dni serii zmienisz w Kalendarzu.");
   const whole = changeBlock({ ...o, date: null }, t, "following", c);
@@ -341,7 +355,7 @@ function resolve(o: Operation, reading: Reading, c: Context): Resolved {
   if (candidates.length > 1 && reading.asked) return { question: whichQuestion(o, candidates, wholeSeries, c) };
 
   if (t.type === "block" && o.kind === "delete_block") return { question: deleteQuestion(t, c) };
-  if (t.type === "block" && wholeSeries && t.rest !== null) return { question: seriesQuestion(o, t, c) };
+  if (t.type === "block" && wholeSeries && t.rest !== null) return { question: seriesQuestion(o, t, reading, c) };
   if (t.type === "habit" && o.kind === "pause_habit") return { question: pauseQuestion(t) };
   const change = planChange(o, t, c);
   const planned = t.type === "template" ? plannedQuestion(t, change.slot!, c) : null;
@@ -475,11 +489,11 @@ export function decide(input: DecisionInput): Decision {
     const card = cardOf(changes);
     const ops = changes.map((x) => x.op);
     const notes = changes.flatMap((x) => [clashText(x, input.clock.today) ?? [], x.pastMidnight ? `${quoted(x.op.name)}: koniec wypada po północy.` : []].flat());
-    if (requested && notes.length === 0 && changes.every((x) => !x.doubt)) return { outcome: "done", requested: true, text: doneText(changes), card, ops };
+    if (requested && !input.hasUsedWeb && notes.length === 0 && changes.every((x) => !x.doubt)) return { outcome: "done", requested: true, text: doneText(changes), card, ops };
     // "Codziennie" of a card with several changes may be about a habit
     const days = !c.repeats ? [] : changes.filter((x) => x.slot && (changes.length === 1 || isOneOfSeries(x.op)));
     if (days.length > 0) notes.push(days.length > 1 ? "Zmienią się tylko te dni." : changes.length === 1 ? "Zmieni się tylko ten jeden dzień." : `${quoted(days[0].op.name)}: zmieni się tylko ten jeden dzień.`);
-    return { outcome: "proposal", requested, text: [...notes, ...(requested ? ["Sprawdź, czy o to chodzi."] : []), NOT_YET].join(" "), card, ops };
+    return { outcome: "proposal", requested, text: [...notes, ...(input.hasUsedWeb ? [FROM_WEB] : []), ...(requested ? ["Sprawdź, czy o to chodzi."] : []), NOT_YET].join(" "), card, ops };
   } catch (e) {
     if (e instanceof Refusal) return { outcome: "refusal", requested, text: e.text, link: e.link };
     throw e;

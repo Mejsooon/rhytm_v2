@@ -6,6 +6,12 @@ type Reply = { data: unknown; count?: number; error: { code: string; message: st
 // before: runs ahead of every query (also to change the rows). A returned code fails the query; lost = it still took effect
 export type Hook = (query: { table: string; op: Op; values?: Row | Row[] }) => string | { lost: string } | void;
 
+// Also one step into JSON: "details->steps"
+const valueOf = (row: Row, column: string): unknown => {
+  const [name, key] = column.split("->");
+  return key === undefined ? row[name] : (row[name] as Row | null | undefined)?.[key];
+};
+
 // The text of PostgREST or(): "a.is.null,and(b.gte.1,b.lt.5),c.not.is.null"
 function parseOr(text: string): (row: Row) => boolean {
   const parts = text.match(/(?:and|or)\((?:[^()]|\([^()]*\))*\)|[^,]+/g) ?? [];
@@ -13,7 +19,7 @@ function parseOr(text: string): (row: Row) => boolean {
     if (part.startsWith("and(")) return (part.slice(4, -1).match(/(?:and|or)\([^()]*\)|[^,]+/g) ?? []).map(parseOr).reduce((a, b) => (row: Row) => a(row) && b(row));
     const [, column, not, operator, value] = /^([^.]+)\.(not\.)?(is|eq|gte|lte|gt|lt)\.(.*)$/.exec(part)!;
     const test = (row: Row) => {
-      const a = row[column] ?? null;
+      const a = valueOf(row, column) ?? null;
       if (operator === "is") return a === null;
       if (a === null) return false;
       const order = compare(a, value);
@@ -53,7 +59,7 @@ export function memorySupabase(tables: Record<string, Row[]>, { before, defaults
       return query;
     };
     const filter = (test: (a: unknown, b: never) => boolean) => (column: string, value: never) => {
-      filters.push((row) => test(row[column], value));
+      filters.push((row) => test(valueOf(row, column), value));
       return query;
     };
     const run = (): Reply => {

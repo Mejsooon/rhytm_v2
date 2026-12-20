@@ -175,8 +175,8 @@ describe("sportContext", () => {
       "Biegi 1.11–17.11: 2 biegi, 18,4 km, średnie tempo 5:40 min/km, najdłuższy 12,0 km (niedz. 15.11).",
       "Siłownia 1.11–17.11: 2 treningi, 4 zrobione serie.",
       "Niezrobione treningi z planu 1.11–17.11: brak.",
-      "Te same dni miesiąc wcześniej (1.10–17.10): 1 bieg, 10,0 km, tempo 5:00 min/km, 0 treningów siłowych. Teraz o 8,4 km więcej.",
       "Cały poprzedni miesiąc (1.10–31.10): 2 biegi, 15,0 km, tempo 5:00 min/km, 0 treningów siłowych.",
+      "Początek poprzedniego miesiąca, tylko 1.10–17.10, a nie cały miesiąc: 1 bieg, 10,0 km, tempo 5:00 min/km, 0 treningów siłowych. Teraz w tylu samych dniach o 8,4 km więcej.",
     ]);
   });
 
@@ -209,7 +209,7 @@ describe("sportContext", () => {
     expect(deep.label).toBe("Sport · 30 dni");
     // 19.10–17.11 and 19.9–18.10
     expect(texts(deep)[0]).toContain("Biegi 19.10–17.11: 3 biegi, 23,4 km");
-    expect(texts(deep)[3]).toBe("Poprzednie 30 dni (19.09–18.10): 1 bieg, 10,0 km, tempo 5:00 min/km, 0 treningów siłowych. Teraz o 13,4 km więcej.");
+    expect(texts(deep)[3]).toBe("Poprzednie 30 dni (19.09–18.10): 1 bieg, 10,0 km, tempo 5:00 min/km, 0 treningów siłowych. Teraz w tylu samych dniach o 13,4 km więcej.");
   });
 });
 
@@ -389,8 +389,8 @@ describe("travelContext", () => {
     expect(c.count).toBe("2 wyjazdy");
     expect(texts(c).slice(0, 5)).toEqual([
       "Nadchodzące wyjazdy: 2.",
-      "Wyjazd „Lizbona”: 12–16.02.2027, 4 noce, za 87 dni. Dni bez punktów w planie: 1 z 5 (rezerwacji tu nie widać).",
-      "Wyjazd „Tatry”: 21–23.03.2027, 2 noce, za 124 dni. Dni bez punktów w planie: 3 z 3 (rezerwacji tu nie widać).",
+      "Wyjazd „Lizbona”: 12–16.02.2027, 4 noce, za 87 dni. Dni bez punktów w planie: 1 (dzień 4, pon. 15.02) z 5 (rezerwacji tu nie widać).",
+      "Wyjazd „Tatry”: 21–23.03.2027, 2 noce, za 124 dni. Dni bez punktów w planie: 3 (dzień 1, niedz. 21.03; dzień 2, pon. 22.03; dzień 3, wt. 23.03) z 3 (rezerwacji tu nie widać).",
       "„Lizbona”, dzień 1 (pt. 12.02): 10:20 Przylot, transfer metrem do Baixa; 15:00 Zameldowanie, spacer po Alfamie; 20:00–22:00 Kolacja: Time Out Market.",
       "„Lizbona”, dzień 2 (sob. 13.02): 9:00–11:30 Belém: klasztor Hieronimitów; 13:00 Pastéis de Belém; 17:30 Zachód słońca w Miradouro da Senhora do Monte.",
     ]);

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadCalendar } from "@/features/calendar/load-calendar";
 import { loadHabitsPage } from "@/features/habits/load-habits";
 import { entry, foodData } from "@/features/food/test-data";
-import { loadFood } from "@/features/food/load-food";
+import { loadEntries, loadFood } from "@/features/food/load-food";
 import { addDays } from "@/features/calendar/view-range";
 import { loadLearn } from "@/features/learn/load-learn";
 import { learnData, makeBook } from "@/features/learn/test-data";
@@ -31,7 +31,7 @@ vi.mock("@/features/habits/load-habits", () => ({ loadHabitsPage: vi.fn() }));
 vi.mock("@/features/money/load-money", () => ({ loadMoney: vi.fn() }));
 vi.mock("@/features/projects/load-projects", () => ({ loadProjects: vi.fn() }));
 vi.mock("@/features/sport/load-sport", () => ({ loadSport: vi.fn() }));
-vi.mock("@/features/food/load-food", () => ({ loadFood: vi.fn() }));
+vi.mock("@/features/food/load-food", () => ({ loadFood: vi.fn(), loadEntries: vi.fn() }));
 vi.mock("@/features/learn/load-learn", async (original) => ({ readAllPages: (await original<typeof import("@/features/learn/load-learn")>()).readAllPages, loadLearn: vi.fn() }));
 vi.mock("@/features/travel/load-travel", () => ({ loadTravel: vi.fn(), loadTripProfile: vi.fn() }));
 
@@ -88,6 +88,21 @@ describe("loadContext", () => {
     await expect(read(["money"])).rejects.toMatchObject({ source: "money" });
   });
 
+  it("reads single entries of the days that were asked for, with the user's own id", async () => {
+    const read = startContext(supabase, "u1", [], { deep: false, now });
+    const { rows, contexts } = await read(["calendar"], { source: "calendar", from: "2026-11-16", to: "2026-11-16", showWorkouts: false });
+    expect(vi.mocked(loadCalendar).mock.calls.map(([, user, range]) => [user, range])).toContainEqual(["u1", { from: "2026-11-16", to: "2026-11-16" }]);
+    expect(rows).toEqual(["pon. 16.11 10:00–11:30 Blok x (bez kategorii): zrobione"]);
+    expect(contexts).toHaveLength(1);
+    // Meals older than the summary are read from the database
+    vi.mocked(loadFood).mockResolvedValue(foodData());
+    vi.mocked(loadEntries).mockResolvedValue([entry("2026-08-01", "br", "ow", 1, "eaten")]);
+    expect((await read(["food"], { source: "food", from: "2026-08-01", to: "2026-08-02", showWorkouts: false })).rows).toHaveLength(1);
+    expect(loadEntries).toHaveBeenCalledWith(supabase, "u1", "2026-08-01", "2026-08-02");
+    vi.mocked(loadCalendar).mockRejectedValue(new Error("x"));
+    await expect(read(["sport"], { source: "calendar", from: "2026-11-16", showWorkouts: false })).rejects.toBeInstanceOf(SourceError);
+  });
+
   it("reads the moves of blocks by the day of the move, only for the calendar", async () => {
     const moves = fakeTable({ data: [{ moves: 3, blocks: { title: "Siłownia" } }, { moves: 1, blocks: { title: "Siłownia" } }, { moves: 2, blocks: { title: "Nauka" } }] });
     from.mockReturnValueOnce(moves);
@@ -111,7 +126,7 @@ describe("loadContext", () => {
     expect((await load(["calendar", "sleep"])).links.map((f) => f.id)).toEqual(["X1"]);
   });
 
-  it.each([[false, 24000], [true, 30000]])("nine full sources share one budget and keep their summaries (deep: %s)", async (deep, total) => {
+  it.each([[false, 4500], [true, 7000]])("each of nine full sources stays within its limit (deep: %s)", async (deep, total) => {
     const long = "Bardzo długa nazwa, która ma dokładnie tyle znaków, ile zmieści się w jednym tytule";
     const profile = await loadTripProfile(supabase, "u1");
     vi.mocked(loadCalendar).mockResolvedValue({
@@ -132,15 +147,14 @@ describe("loadContext", () => {
     vi.mocked(loadTravel).mockResolvedValue(travelData([{ ...trip, points: many(5, (i) => i + 1).flatMap((day) => many(12, (i) => ({ ...trip.points[0], id: `${day}:${i}`, day, title: long }))) }]));
 
     const { contexts, links } = await load(ALL, deep);
-    const size = [...contexts.flatMap((c) => c.facts), ...links].reduce((a, f) => a + f.text.length, 0);
-    expect(size).toBeLessThanOrEqual(total);
     expect(links.length).toBeGreaterThan(0);
-
-    const summaries: Record<SourceKey, number> = { calendar: 13, projects: 11, sport: 8, sleep: 3, habits: 2, money: 4, learn: 3, travel: 2, food: 4 };
+    // The goal and the recipes, and the workouts after this week, come on top
+    const extras: Partial<Record<SourceKey, number>> = { food: 2, sport: 1 };
     for (const c of contexts) {
-      const alone = (await load([c.source], deep)).contexts[0];
-      expect(texts(c).slice(0, summaries[c.source]), c.source).toEqual(texts(alone).slice(0, summaries[c.source]));
-      expect(c.facts.length, c.source).toBeGreaterThan(summaries[c.source]);
+      const own = texts(c).slice(0, texts(c).length - (extras[c.source] ?? 0));
+      expect(own.join("").length, c.source).toBeLessThanOrEqual(total);
+      expect(texts(c).join("").length, c.source).toBeLessThanOrEqual(total + 2500);
+      expect(new Set(c.facts.map((f) => f.id)).size, c.source).toBe(c.facts.length);
     }
     expect(texts(contexts[0]).at(-1)).toMatch(/^Dalszych faktów nie ma tu/);
   });

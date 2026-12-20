@@ -1,3 +1,4 @@
+import type { ContextData } from "../context/load-context";
 import type { HistoryMessage } from "../history";
 import type { SourceKey } from "../sources";
 import type { Variant } from "./fixtures";
@@ -13,6 +14,8 @@ export type EvalQuestion = {
   allowed?: SourceKey[];
   deep?: boolean;
   variant?: Variant;
+  // Another invented account
+  data?: () => ContextData;
   // The messages before the question (a conversation of two turns)
   history?: HistoryMessage[];
   // What a right answer says, written from the facts of the invented person (see fixtures.ts)

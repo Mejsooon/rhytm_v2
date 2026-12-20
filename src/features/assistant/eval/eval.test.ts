@@ -1,35 +1,29 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type * as Ai from "ai";
-import { beforeAll, describe, expect, it, vi } from "vitest";
-
-// ASSISTANT_EVAL_PROVIDER="bedrock" or "vertex": only this one, to check that both can use the tool
-vi.mock("ai", async (original) => {
-  const ai = await original<typeof Ai>();
-  const only = process.env.ASSISTANT_EVAL_PROVIDER;
-  if (!only) return ai;
-  type Options = { providerOptions: { gateway: object } };
-  return { ...ai, streamText: (options: Options) => ai.streamText({ ...options, providerOptions: { gateway: { ...options.providerOptions.gateway, only: [only] } } } as unknown as Parameters<typeof ai.streamText>[0]) };
-});
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { COMMANDS } from "./commands";
 import { QUESTIONS } from "./questions";
+import { runAgentQuestions } from "./run-agent";
 import { isMock, renderReport, runAll } from "./run";
 import { runPicks } from "./run-picks";
 import { runGaps } from "./run-gaps";
 import { countVerdicts, renderCommands, renderRaw, runCommands } from "./run-commands";
 
 // Calls the real model and costs money: ASSISTANT_EVAL=1 and a gateway key (AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN) are
-// needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_MODEL="anthropic/claude-sonnet-5.5" tries another
-// model, ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
-// ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones; ASSISTANT_EVAL=picks
-// only picks the sources of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
+// needed, or ASSISTANT_MOCK=1 to check only the harness. ASSISTANT_EVAL_ONLY="health" asks one kind, every question 4 times.
+// ASSISTANT_EVAL=commands asks the 42 commands instead, ASSISTANT_EVAL_FIRST=3 only the first ones,
+// ASSISTANT_EVAL_FROM=20 starts with the 20th; ASSISTANT_EVAL=picks
+// only chooses the sources and the model of questions, without any answer; ASSISTANT_EVAL=gaps asks the 12 questions that should or should
 // not bring the card to fill in what is missing.
+// ASSISTANT_EVAL_MAX_STEPS=2 with any of them: the second step has to answer.
+// ASSISTANT_EVAL=agent asks the 20 questions of the agent trial with the search, ASSISTANT_EVAL_ONLY="1,2,3" only these
+// numbers. It starts no question that could go over ASSISTANT_EVAL_MAX_USD (1 by default).
 const ONLY = process.env.ASSISTANT_EVAL_ONLY;
 
 const MODE = process.env.ASSISTANT_EVAL;
 
-describe.skipIf(!["1", "commands", "picks", "gaps"].includes(MODE ?? ""))("assistant quality test", () => {
+describe.skipIf(!["1", "commands", "picks", "gaps", "agent"].includes(MODE ?? ""))("assistant quality test", () => {
   beforeAll(() => {
     if (!isMock() && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
       throw new Error("Brak klucza: ustaw AI_GATEWAY_API_KEY (albo VERCEL_OIDC_TOKEN), a do sprawdzenia samego narzędzia ASSISTANT_MOCK=1.");
@@ -48,7 +42,7 @@ describe.skipIf(!["1", "commands", "picks", "gaps"].includes(MODE ?? ""))("assis
   });
 
   it.skipIf(MODE !== "commands")("carries out the 42 commands", { timeout: 20 * 60_000 }, async () => {
-    const results = await runCommands(COMMANDS.slice(0, Number(process.env.ASSISTANT_EVAL_FIRST ?? COMMANDS.length)));
+    const results = await runCommands(COMMANDS.slice(Number(process.env.ASSISTANT_EVAL_FROM ?? 1) - 1).slice(0, Number(process.env.ASSISTANT_EVAL_FIRST ?? COMMANDS.length)));
     mkdirSync("test-results", { recursive: true });
     writeFileSync("test-results/asystent-test-30-polecen.md", renderCommands(results));
     writeFileSync(`test-results/asystent-polecenia-${Date.now()}.txt`, `${JSON.stringify(countVerdicts(results))}\n${renderRaw(results)}\n`);
@@ -63,12 +57,19 @@ describe.skipIf(!["1", "commands", "picks", "gaps"].includes(MODE ?? ""))("assis
     expect(good).toBeGreaterThan(0);
   });
 
+  it.skipIf(MODE !== "agent")("asks the 20 questions of the trial, with the web", { timeout: 20 * 60_000 }, async () => {
+    const { file, rows, skipped } = await runAgentQuestions("test-results/agent-siec-pytania", ONLY?.split(",").map(Number));
+    console.log(`Raport: ${file}${skipped.length > 0 ? `; pominięte przez limit kosztu: ${skipped.join(", ")}` : ""}`);
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
   it.skipIf(MODE !== "picks")("picks the sources of the questions", { timeout: 120_000 }, async () => {
-    const { report, complete, leaks } = await runPicks();
+    const { report, complete, routed, leaks } = await runPicks();
     mkdirSync("test-results", { recursive: true });
     writeFileSync(`test-results/asystent-dobor-zrodel-${Date.now()}.md`, report);
     console.log(report);
     expect(leaks).toEqual([]);
     expect(complete).toBeGreaterThanOrEqual(0.95);
+    expect(routed).toBeGreaterThanOrEqual(0.95);
   });
 });

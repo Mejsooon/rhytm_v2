@@ -1,6 +1,7 @@
 "use client";
 
-// The assistant settings tab: who answers, the limit, what it may read and change, what it changed, and the history.
+// The assistant settings tab: who answers, the limit, what it may read and change, what it changed, how it talks, and
+// the history.
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,19 +11,21 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
-import { deleteAllConversations, saveChangeModules, saveConsent, withdrawConsent } from "@/features/assistant/actions";
+import { CONSENT_VERSION } from "@/features/assistant/access";
+import { deleteAllConversations, saveAddressForm, saveChangeModules, saveConsent, saveWebSearch, withdrawConsent } from "@/features/assistant/actions";
+import type { AddressForm } from "@/features/assistant/instructions";
 import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
-import { changeableModules, CHANGES, DATA_DESTINATION, MODULES, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
+import { ADDRESS_FORMS, changeableModules, CHANGES, CONSENT_NEWS, DATA_DESTINATION, MODULES, WEB_SEARCH, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
 import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
 import { RecentChanges } from "./assistant-changes";
 import { useAutosave, useTrackSave } from "./autosave";
-import { BTN_DNG, BTN_S, Foot, Pill, Row, RowError, RowIcon, Section, Toggle } from "./section";
+import { BTN_DNG, BTN_S, Foot, Pick, Pill, Row, RowError, RowIcon, Section, Toggle } from "./section";
 
 const { free, pro, ultra } = ASSISTANT_LIMITS;
 const LINE = "border-t border-black/[.07]";
@@ -37,8 +40,8 @@ const LATER = [
 
 const PLANS: { plan: Plan; price: string; includes: string }[] = [
   { plan: "free", price: "0 zł", includes: `${free.question} pytań i ${free.plan} ułożony plan (wkrótce) w miesiącu` },
-  { plan: "pro", price: `${PRICE.pro.month} / mies.`, includes: `${pro.question} pytań i ${pro.plan} ułożonych planów (wkrótce) w miesiącu` },
-  { plan: "ultra", price: `${PRICE.ultra.month} / mies.`, includes: `${ultra.question} pytań, ${ultra.plan} ułożonych planów (wkrótce) i ${ultra.deep} głębokich analiz w miesiącu` },
+  { plan: "pro", price: `${PRICE.pro.month} / mies.`, includes: `${pro.question} pytań, ${pro.deep} mocniejszych odpowiedzi i ${pro.plan} ułożonych planów (wkrótce) w miesiącu` },
+  { plan: "ultra", price: `${PRICE.ultra.month} / mies.`, includes: `${ultra.question} pytań, ${ultra.deep} mocniejszych odpowiedzi i ${ultra.plan} ułożonych planów (wkrótce) w miesiącu` },
 ];
 
 // Only looks like a choice: there is one provider so far
@@ -74,7 +77,7 @@ function Providers() {
             </Pill>
           </span>
         }
-        description={`Działa bez podłączania. W miesiącu: Free ${free.question} pytań, Pro ${pro.question}, Ultra ${ultra.question} i ${ultra.deep} głębokich analiz.`}
+        description={`W miesiącu: Free ${free.question} pytań, Pro ${pro.question} i ${pro.deep} mocniejszych, Ultra ${ultra.question} i ${ultra.deep} mocniejszych.`}
       />
       {LATER.map(({ name, short, color, background, description }) => (
         <Row
@@ -127,7 +130,7 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
     >
       <div className={cn(LINE, "pt-4")}>
         <Used used={usage.question} max={limits.question} what="pytań" />
-        {limits.deep > 0 && <Used used={usage.deep} max={limits.deep} what="głębokich analiz" />}
+        {limits.deep > 0 && <Used used={usage.deep} max={limits.deep} what="mocniejszych odpowiedzi" />}
       </div>
       <table className="w-full border-collapse">
         <thead>
@@ -153,8 +156,9 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
         </tbody>
       </table>
       <p className={cn(LINE, "m-0 px-6 py-3.5 text-[13px] leading-5 text-[#52525b] [&>b]:font-medium [&>b]:text-foreground")}>
-        <b>Pytanie</b> to szybka odpowiedź o jednej rzeczy, np. „Zdążę z dronami do piątku?”. <b>Głęboka analiza</b> szuka związków w danych z całego
-        miesiąca i używa mocniejszego modelu, np. „Czemu jedne tygodnie wychodzą, a inne nie?”. Włączasz ją w Rozmowach, przy polu wiadomości.
+        <b>Pytanie</b> to zwykła odpowiedź, np. „Zdążę z dronami do piątku?”. <b>Mocniejsza odpowiedź</b> (Pro i Ultra) jest dokładniejsza i liczy się osobno. Asystent sam
+        po nią sięga przy jedzeniu, planach i porównywaniu wielu danych naraz, np. „Ułóż mi posiłki na tydzień”. W Rozmowach włączysz ją też ręcznie, przyciskiem
+        „Mocniejszy model”. Gdy się skończą, odpowiada zwykły model.
       </p>
       <Foot text="Rocznie płacisz za 10 miesięcy">
         <Button asChild variant="outline" className={BTN_S}>
@@ -165,16 +169,16 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
   );
 }
 
-type Clicks = { before: ReadModule[] | null; changesBefore: ChangeModule[]; withdraw: boolean };
+type Clicks = { before: ReadModule[] | null; changesBefore: ChangeModule[]; webBefore: boolean; withdraw: boolean };
 
-// Reading and changing. allowed: null = there is no valid consent. One autosave for both lists, so a withdrawal and the
-// switches pressed just before it are saved in their order.
-function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; allowed: ReadModule[] | null; changes: ChangeModule[] }) {
+// Reading, the web and changing. allowed: null = there is no valid consent; isOutdated: there is one to an older text. One
+// autosave for all of them, so a withdrawal and the switches pressed just before it are saved in their order.
+function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: ReadModule[]; allowed: ReadModule[] | null; changes: ChangeModule[]; web: boolean; isOutdated: boolean }) {
   const { refresh } = useRouter();
   // Clicks waiting for one save. before, changesBefore: what the screen showed at the first of them, so the action can
   // refuse when another window has changed it. During a save that is what is being saved, so the next save builds on it.
   const waiting = React.useRef<Clicks | null>(null);
-  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null; changes: ChangeModule[] }>({ allowed, changes }, async (patch) => {
+  const { value, set, error } = useAutosave<{ allowed: ReadModule[] | null; changes: ChangeModule[]; web: boolean }>({ allowed, changes, web }, async (patch) => {
     const clicks = waiting.current;
     waiting.current = null;
     if (!clicks) return { ok: true };
@@ -184,11 +188,17 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
     // A confirmed withdrawal always reaches the server, also when a switch was pressed right after it
     let result = clicks.withdraw ? await withdrawConsent().catch(() => null) : null;
     const withdrawn = result?.ok === true;
-    if (next && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before).catch(() => null);
+    if (next && (withdrawn || !clicks.withdraw)) result = await saveConsent(next, withdrawn ? null : clicks.before, CONSENT_VERSION).catch(() => null);
     // The consent first: only what may be read may be changed. It has also ended the changes of modules that are not read.
     if (patch.changes && next !== null && (next === undefined || result?.ok)) {
       const stored = withdrawn || clicks.before === null ? [] : clicks.changesBefore.filter((key) => !next || next.includes(key));
       result = await saveChangeModules(patch.changes, stored).catch(() => null);
+    }
+    // A new consent starts without the web
+    if (patch.web !== undefined && next !== null && (result === null ? next === undefined && !patch.changes : result.ok)) {
+      const stored = !withdrawn && clicks.before !== null && clicks.webBefore;
+      // On and straight off again: nothing to save
+      result = patch.web === stored ? { ok: true } : await saveWebSearch(patch.web, stored).catch(() => null);
     }
     if (result?.ok) return result;
     // Clicks made during this save must try it again (waiting is set by them, which TypeScript cannot see)
@@ -201,8 +211,8 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
   // The error belongs to the list that was clicked last
   const [clicked, setClicked] = React.useState<"read" | "change">("read");
   function wait(withdraw: boolean) {
-    const { before, changesBefore, withdraw: earlier } = waiting.current ?? { before: value.allowed, changesBefore: value.changes, withdraw: false };
-    waiting.current = { before, changesBefore, withdraw: earlier || withdraw };
+    const { before, changesBefore, webBefore, withdraw: earlier } = waiting.current ?? { before: value.allowed, changesBefore: value.changes, webBefore: value.web, withdraw: false };
+    waiting.current = { before, changesBefore, webBefore, withdraw: earlier || withdraw };
     return { before, earlier };
   }
   function change(next: ReadModule[] | null) {
@@ -214,7 +224,13 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
       allowed: next?.length === 0 && (before === null || earlier) ? null : next,
       // Without a consent on the screen always: a withdrawal that is still being saved can fail and bring the old list back
       ...((before === null || earlier || left.length < value.changes.length) && { changes: left }),
+      ...((before === null || earlier || next === null) && { web: next !== null && next.length > 0 && value.allowed !== null && value.web }),
     });
+  }
+  function allowWeb(on: boolean) {
+    setClicked("read");
+    wait(false);
+    set({ web: on });
   }
   function allowChange(key: ChangeModule, on: boolean) {
     setClicked("change");
@@ -234,11 +250,11 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
         nr="04"
         title="Co asystent może czytać"
         name="Dane"
-        description="Do dostawcy trafia tylko wycinek danych potrzebny do pytania, nigdy całe konto. Pod każdą odpowiedzią widać, z czego korzystała. Wyłączenie działa od następnego pytania, także w starych rozmowach."
+        description="Do dostawcy trafia tylko wycinek danych potrzebny do pytania, nigdy całe konto. Przy każdej odpowiedzi widać, z czego korzystała. Wyłączenie działa od następnego pytania, także w starych rozmowach."
         meta={`${chosen.length} z ${offered.length} modułów`}
       >
         {value.allowed === null && (
-          <p className={cn(LINE, "m-0 bg-[#fafaf9] px-6 py-3.5 text-[13px] leading-5 text-[#52525b]")}>{`${DATA_DESTINATION} Włączając pierwszy moduł, zgadzasz się na to.`}</p>
+          <p className={cn(LINE, "m-0 bg-[#fafaf9] px-6 py-3.5 text-[13px] leading-5 text-[#52525b]")}>{`${DATA_DESTINATION} Włączając pierwszy moduł, zgadzasz się na to.${isOutdated ? ` ${CONSENT_NEWS} Dlatego wszystko jest wyłączone i trzeba wybrać jeszcze raz. Rozmowy i zmiany w planie zostają.` : ""}`}</p>
         )}
         <RowError>{clicked === "read" && error}</RowError>
         {offered.map((key) => (
@@ -250,6 +266,10 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
             />
           </Row>
         ))}
+        {/* A consent has to be read to its end, and a row cuts long texts */}
+        <Row title={WEB_SEARCH.label} description={<span className="whitespace-normal">{WEB_SEARCH.description}</span>}>
+          <Toggle label={WEB_SEARCH.label} checked={value.web} disabled={value.allowed === null} onChange={allowWeb} />
+        </Row>
         <Row muted title="Strony" description="Twoje tabele i notatki">
           <Pill tone="gray">wkrótce</Pill>
         </Row>
@@ -262,7 +282,7 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
           }
           description="Nigdy. Sejf jest szyfrowany na Twoim urządzeniu i asystent go nie widzi, nawet nazw wpisów."
         />
-        {value.allowed !== null && (
+        {(value.allowed !== null || isOutdated) && (
           <Foot text="Bez zgody asystent nie odpowiada">
             <Button variant="outline" className={BTN_DNG} onClick={() => setWithdrawing(true)}>
               Wycofaj zgodę
@@ -307,6 +327,18 @@ function Permissions({ offered, allowed, changes }: { offered: ReadModule[]; all
   );
 }
 
+function Talk({ addressForm }: { addressForm: AddressForm }) {
+  const { value, set, error } = useAutosave({ addressForm }, (patch) => saveAddressForm(patch.addressForm!));
+  return (
+    <Section testId="assistant-talk-card" nr="07" title="Rozmowa" description="Jak asystent do Ciebie pisze. Zmiana działa od następnej odpowiedzi.">
+      <RowError>{error}</RowError>
+      <Row title="Jak się do Ciebie zwracać" description="Formy czasowników w odpowiedziach asystenta">
+        <Pick label="Jak się do Ciebie zwracać" value={value.addressForm} options={ADDRESS_FORMS} width={240} onChange={(next) => set({ addressForm: next })} />
+      </Row>
+    </Section>
+  );
+}
+
 const fullDate = (date: IsoDate) => `${Number(date.slice(8, 10))}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 function History({ count, oldest }: HistorySummary) {
@@ -328,7 +360,7 @@ function History({ count, oldest }: HistorySummary) {
   }
 
   return (
-    <Section testId="assistant-history-card" nr="07" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
+    <Section testId="assistant-history-card" nr="08" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
       <RowError>{error}</RowError>
       <Row
         title="Zapisane rozmowy"
@@ -370,8 +402,11 @@ export function AssistantTab({
   offered,
   allowed,
   changes,
+  web,
+  isOutdated,
   recent,
   clock,
+  addressForm,
   history,
 }: {
   plan: Plan;
@@ -382,17 +417,22 @@ export function AssistantTab({
   allowed: ReadModule[] | null;
   // Only modules from allowed
   changes: ChangeModule[];
+  web: boolean;
+  // There is a consent, but to an older text
+  isOutdated: boolean;
   // What was changed within 30 days, the newest first
   recent: ChangeView[];
   clock: Pick<ChatClock, "timezone" | "today" | "clock">;
+  addressForm: AddressForm;
   history: HistorySummary;
 }) {
   return (
     <>
       <Providers />
       <Limit plan={plan} usage={usage} />
-      <Permissions offered={offered} allowed={allowed} changes={changes} />
+      <Permissions offered={offered} allowed={allowed} changes={changes} web={web} isOutdated={isOutdated} />
       <RecentChanges changes={recent} clock={clock} />
+      <Talk addressForm={addressForm} />
       <History {...history} />
     </>
   );

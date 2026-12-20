@@ -289,7 +289,7 @@ it("putting it off saves nothing, and the fields can still be filled in later", 
 });
 
 it("an unfilled card is not what a short follow-up is about", async () => {
-  db.all("assistant_messages").push({ id: "m1", conversation_id: "c1", user_id: USER, role: "assistant", seq: 1 });
+  db.all("assistant_messages").push({ id: "m1", conversation_id: "c1", user_id: USER, role: "assistant", status: "done", seq: 1 });
   const { id, at } = await store("due");
   expect(await loadLastCardKeys(supabase(), USER, "c1", "m2")).toEqual([]);
   await applyFill(id, [{ row: at("Umowa"), value: SAT }]);

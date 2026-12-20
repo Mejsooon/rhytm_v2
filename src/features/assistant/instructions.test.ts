@@ -24,7 +24,7 @@ describe("buildMessages", () => {
   });
 
   it("says that no source was picked", () => {
-    expect(last({ contexts: [], links: [] })).toContain("Do tego pytania nie dobrano żadnych danych.");
+    expect(last({ contexts: [], links: [] })).toContain("Do tego pytania nie wczytano jeszcze żadnych danych.");
   });
 
   it("sends history before the question, only as user and assistant", () => {
@@ -50,10 +50,12 @@ describe("buildMessages", () => {
     expect(() => build({ question: "a".repeat(MAX_QUESTION_CHARS + 1) })).toThrow(RangeError);
   });
 
-  it("adds the deep analysis rules only to a deep analysis", () => {
+  it("adds the rules of a longer answer only when the stronger model was asked for", () => {
     expect(build().instructions.startsWith(`${INSTRUCTIONS}\n`)).toBe(true);
-    expect(build().instructions).not.toContain("GŁĘBOKA ANALIZA");
-    expect(build({ deep: true }).instructions).toContain("GŁĘBOKA ANALIZA");
+    expect(build().instructions).not.toContain("DOKŁADNIEJSZA ODPOWIEDŹ");
+    expect(build({ deep: true }).instructions).toContain("DOKŁADNIEJSZA ODPOWIEDŹ");
+    // With the rules for changes, like for any other question
+    expect(build({ deep: true }).instructions).toContain("change_plan");
   });
 
   it("puts the things that may be changed inside the data block, and the rules for changes only with them", () => {
@@ -70,16 +72,15 @@ describe("buildMessages", () => {
   });
 
   it("says why nothing can be changed", () => {
-    const reason = (o: Partial<Parameters<typeof changesFor>[0]>) => JSON.stringify(changesFor({ sources: ["calendar", "sport", "sleep"], changeModules: [], deep: false, lines: null, ...o }));
+    const reason = (o: Partial<Parameters<typeof changesFor>[0]>) => JSON.stringify(changesFor({ sources: ["calendar", "sport", "sleep"], changeModules: [], lines: null, ...o }));
     expect(reason({})).toContain("wyłączone w Ustawieniach (Kalendarz, Sport)");
-    expect(reason({ deep: true })).toContain("Głęboka analiza");
     expect(reason({ sources: ["sleep"] })).toContain("dokładniejsze zdanie");
-    expect(changesFor({ sources: ["calendar", "sport"], changeModules: ["calendar"], deep: false, lines: ["x"] })).toEqual({ lines: ["x"], off: ["Sport"] });
+    expect(changesFor({ sources: ["calendar", "sport"], changeModules: ["calendar"], lines: ["x"] })).toEqual({ lines: ["x"], off: ["Sport"] });
   });
 
   it("names every source, and never sends the user to attach one", () => {
     for (const { short } of Object.values(SOURCES)) expect(INSTRUCTIONS).toContain(short);
-    for (const changes of [{ lines: [], off: [] }, changesFor({ sources: [], changeModules: [], deep: false, lines: null })]) expect(build({ changes }).instructions).not.toMatch(/@|[Dd]odaj \w+ przez/);
+    for (const changes of [{ lines: [], off: [] }, changesFor({ sources: [], changeModules: [], lines: null })]) expect(build({ changes }).instructions).not.toMatch(/@|[Dd]odaj \w+ przez/);
   });
 
   it("names what may not be read, inside the data block", () => {

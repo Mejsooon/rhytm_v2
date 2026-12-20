@@ -29,10 +29,10 @@ export function plain(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 }
 
-const words = (name: string) => plain(name).split(/[^a-z0-9]+/).filter((word) => word.length > 2);
+export const words = (name: string) => plain(name).split(/[^a-z0-9]+/).filter((word) => word.length > 2);
 
 // The same word in another form: a shared start and at most two different letters at the end ("pomidor" and "pomidory")
-function sameWord(a: string, b: string): boolean {
+export function sameWord(a: string, b: string): boolean {
   const stem = Math.max(4, Math.max(a.length, b.length) - 2);
   return a === b || (a.length >= stem && b.length >= stem && a.slice(0, stem) === b.slice(0, stem));
 }

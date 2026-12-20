@@ -69,6 +69,8 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask, deep
         .eq("user_id", userId)
         .eq("role", "assistant")
         .in("status", ["error", "stopped", "pending"])
+        // What was asked on the web stays visible
+        .is("details->steps", null)
         .lt("seq", question.seq);
       logged("old failed answers not deleted", deleteError);
       await touch(supabase, userId, conversation.id);
@@ -105,7 +107,9 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask, deep
       throw failed("question not saved", textError);
     }
   }
-  const { error: deleteError } = await messages().delete().eq("conversation_id", conversation.id).eq("user_id", userId).gt("seq", question.seq).neq("id", messageId);
+  // What was asked on the web for this question stays visible; the later questions go with all their answers
+  const { data: next, error: nextError } = await messages().select("seq").eq("conversation_id", conversation.id).eq("user_id", userId).eq("role", "user").gt("seq", question.seq).order("seq").limit(1).maybeSingle();
+  const { error: deleteError } = nextError ? { error: nextError } : await messages().delete().eq("conversation_id", conversation.id).eq("user_id", userId).gt("seq", question.seq).neq("id", messageId).or(`status.eq.done,details->steps.is.null${next ? `,seq.gte.${next.seq}` : ""}`);
   if (deleteError) {
     await undo();
     throw failed("later messages not deleted", deleteError);

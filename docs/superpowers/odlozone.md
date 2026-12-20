@@ -201,3 +201,10 @@ Reszta:
 - „Przywróć zmianę” po częściowym cofnięciu karty „Uzupełnij” odmawia w całości, gdy jednej rzeczy już nie ma.
 - Nazwa projektu brzmiąca jak moduł („Budżet domowy”) czasem niepotrzebnie dołącza Pieniądze.
 - Dawne przesunięcia z okienka „Przenieś” mogą obejmować zmianę godziny w tym samym dniu.
+
+## Asystent jako agent, 2026-12-19
+
+- Przed sprzedażą: miesięczny limit kosztu na konto, bo limit na pytanie nie chroni całego miesiąca.
+- Blok o nazwie ogólnego słowa („Sen”) blokuje też ogólne podpowiedzi z tym słowem.
+- Po odpowiedzi z wagą pytanie tylko o sport nie widzi tej odpowiedzi w historii.
+- Parallel jest darmowy w trybie `fast` do 31.01.2027, potem 5 $ za 1000 wyszukiwań.

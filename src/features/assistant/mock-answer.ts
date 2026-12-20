@@ -3,7 +3,20 @@ import type { ModelMessage } from "ai";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { addDays } from "@/features/calendar/view-range";
 import type { Operation } from "./changes/operations";
+import type { AgentTools } from "./agent/tools";
 import type { AnswerPart } from "./model";
+import type { RouteAnswer } from "./pick-sources";
+import { SOURCES, type SourceKey } from "./sources";
+
+export const isMock = () => process.env.ASSISTANT_MOCK === "1" && process.env.VERCEL_ENV !== "production";
+
+const SEARCH = /\[szukaj ([^\]]+)\]/;
+// Only "[szukaj …]" is a question for the web; of the others nothing is known, as after a failure
+export function mockRoute(question: string): RouteAnswer {
+  const query = SEARCH.exec(question)?.[1];
+  if (!query) throw new Error("Mock chooses nothing");
+  return { sources: [], strong: false, web: true, queries: [query], usage: { model: "mock", inputTokens: 0, outputTokens: 0 } };
+}
 
 // What e2e can ask for: "przesuń <name> [na jutro] [na 18:00]", "usuń <name>", "odhacz <name>", and a question with
 // "lepiej" and the name of a thing ("Czy <name> lepiej zrobić o 18:00?"), which gives a proposal. The name has to be
@@ -21,19 +34,33 @@ function mockOperation(prompt: string, question: string): Operation | null {
   return { kind, targets: [id], date: /jutro/i.test(question) ? addDays(today, 1) : undefined, start: /\d{1,2}:\d{2}/.exec(question)?.[0] };
 }
 
-// A question with "brak" or "bez terminu" names the first gap.
+// A question with "brak" or "bez terminu" names the first gap. "[doczytaj sport]" reads the summary of that source with the
+// real tool in a step of its own, and the answer cites its first fact too. "[szukaj ile snu]" is a question for
+// the web, and the answer cites the pages that were found, those of mock-pages.ts.
 // The answer of ASSISTANT_MOCK=1: the same for the same question
-export async function* mockAnswer(messages: ModelMessage[], canChange: boolean): AsyncGenerator<AnswerPart> {
+export async function* mockAnswer(messages: ModelMessage[], canChange: boolean, tools?: AgentTools): AsyncGenerator<AnswerPart> {
   const prompt = String(messages.at(-1)?.content);
   const question = prompt.slice(prompt.lastIndexOf("Pytanie:\n"));
   if (question.includes("[błąd]")) throw new Error("Mock provider error");
   const operation = canChange ? mockOperation(prompt, question) : null;
   const gap = /brak|bez terminu/i.test(question) ? prompt.match(/^\[(U\d+)\]/m)?.[1] : undefined;
+  const read: string[] = [];
+  for (const [, module] of question.matchAll(/\[doczytaj ([a-z]+)\]/g)) {
+    if (!tools || !Object.hasOwn(SOURCES, module)) continue;
+    // An execute can also give its result in parts, which this one never does
+    const output = (await tools.read_data.execute!({ module: module as SourceKey }, { toolCallId: "mock", messages: [], context: {} })) as string;
+    yield { type: "step" };
+    read.push(output.match(/^\[([A-Z]\d+)\]/m)?.[0] ?? output);
+  }
+  // The lines of the steps come 0.4 s apart, and the first word ends them: a real model is never this fast
+  if (read.length > 0) await new Promise((resolve) => setTimeout(resolve, 2000));
+  const pages = [...prompt.matchAll(/^\[(E\d+)\]/gm)].map(([, page]) => `[${page}]`);
+  if (pages.length > 0) read.push(`dorosłej osobie zaleca się 7–9 godzin snu. ${pages.join(" ")} Więcej na https://made-up.example/x`);
   const id = prompt.match(/\[([A-Z]\d+)\]/)?.[1];
   const off = /^Danych z tych źródeł nie ma: (.+)\.$/m.exec(prompt)?.[1];
   const text = operation
     ? "Tak będzie spokojniej."
-    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]${gap ? ` Czegoś tu brakuje. [${gap}]` : ""}` : "To jest próbna odpowiedź bez żadnych danych."}${off ? ` Tego nie widzę: ${off}.` : ""} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
+    : `${id ? `To jest próbna odpowiedź na podstawie Twoich danych. [${id}]${gap ? ` Czegoś tu brakuje. [${gap}]` : ""}` : "To jest próbna odpowiedź bez żadnych danych."}${read.length > 0 ? ` Doczytane: ${read.join(" ")}.` : ""}${off ? ` Tego nie widzę: ${off}.` : ""} Prawdziwy model nie dostał tego pytania.\n>> Co mam jutro w planie?`;
   for (const word of text.split(/(?<= )/)) {
     await new Promise((resolve) => setTimeout(resolve, 40));
     yield { type: "text", text: word };

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { hasConsent, loadAccess } from "@/features/assistant/access";
 import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
+import { ASSISTANT_LIMITS } from "@/features/assistant/limits";
 import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
 import { repeatsChange } from "@/features/assistant/repeats-change";
 import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant/requests";
@@ -108,12 +109,19 @@ async function ask(request: Request): Promise<Response> {
     if (cards.error) throw new Error(`Assistant cards: ${cards.error.code}`);
     if (repeatsChange(later.data, cards.data.map((c) => ({ messageId: c.message_id, state: c.state, appliedAt: c.applied_at })))) return refuse(409, "changed");
   }
-  if (body.deep && access.plan !== "ultra") return refuse(403, "deep");
+  if (body.deep && ASSISTANT_LIMITS[access.plan].deep === 0) return refuse(403, "deep");
 
-  const reservation = await reserveRequest(user.id, body.deep ? "deep" : "question", conversation?.id ?? null);
+  let { deep } = body;
+  let reservation = await reserveRequest(user.id, deep ? "deep" : "question", conversation?.id ?? null);
+  // No stronger answer is left this month: the ordinary model answers and says so
+  const isOutOfStrong = deep && !reservation.ok && reservation.reason === "limit";
+  if (isOutOfStrong) {
+    deep = false;
+    reservation = await reserveRequest(user.id, "question", conversation?.id ?? null);
+  }
   if (!reservation.ok) {
     if (reservation.reason === "busy") return refuse(409, "busy");
-    if (reservation.reason === "limit") return refuse(429, "limit", { used: reservation.used, max: reservation.max });
+    if (reservation.reason === "limit") return refuse(429, "limit", { used: reservation.used, max: reservation.max, ...(isOutOfStrong && { kind: "question" }) });
     return refuse(404, "missing");
   }
 
@@ -130,7 +138,7 @@ async function ask(request: Request): Promise<Response> {
         : body.kind === "edit"
           ? { kind: "edit", text: body.text, conversation: conversation!, messageId: body.messageId }
           : { kind: "again", conversation: conversation! };
-    stored = await storeQuestion(supabase, user.id, question, body.deep);
+    stored = await storeQuestion(supabase, user.id, question, deep);
   } finally {
     // Also after an error, which goes on to POST
     if (!stored) await finishRequest(reservation.id, user.id, "refunded");
@@ -159,14 +167,16 @@ async function ask(request: Request): Promise<Response> {
   const encoder = new TextEncoder();
   const send = (event: AnswerEvent) => controller?.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
   const { conversation: target, question, messageId } = stored;
-  send({ t: "start", conversationId: target.id, title: target.title, userMessageId: question.id, messageId, used: reservation.used, max: reservation.max });
+  const requestId = reservation.id;
+  send({ t: "start", conversationId: target.id, title: target.title, userMessageId: question.id, messageId, used: reservation.used, max: reservation.max, deep });
 
   const write = async () => {
     try {
-      if (!conversation) await linkRequest(reservation.id, user.id, target.id);
-      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId: reservation.id, deep: body.deep, allowed: access.sources, accountModules: access.accountModules, changeModules: access.changeModules, send });
+      if (!conversation) await linkRequest(requestId, user.id, target.id);
+      await writeAnswer({ conversation: target, question, messageId, supabase, userId: user.id, requestId, deep, isOutOfStrong, allowed: access.sources, accountModules: access.accountModules, changeModules: access.changeModules, send });
     } finally {
       controller?.close();
+      controller = null;
     }
   };
   // Does not depend on request.signal; after() keeps the function alive when the browser leaves

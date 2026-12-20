@@ -12,12 +12,14 @@ import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, 
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
 import { titleOf } from "./store-question";
+import { addStep, endSteps, isSearch, type LiveStep } from "./step-lines";
 import type { AnswerEvent } from "./write-answer";
 
-// failure: known only to the tab that asked; after a reload an error has no details
-export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean } };
+// failure: known only to the tab that asked; after a reload an error has no details. steps: of the answer that is being
+// made, also only in that tab; the finished one has them in its details.
+export type ChatMessage = Message & { failure?: { code: "provider" | "source"; refunded: boolean }; steps?: LiveStep[] };
 export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[]; changes: ChangeView[] };
-// editing: the question that this text will replace; deep: only for the next question
+// editing: the question that this text will replace; deep: the stronger model, only for the next question
 export type Draft = { text: string; editing: string | null; deep: boolean };
 // null ids: the server has not confirmed the question yet
 export type RunningAnswer = { conversationId: string | null; messageId: string | null; deep: boolean };
@@ -37,8 +39,9 @@ type State = {
   announcement: string;
 };
 // outdated: this window shows another question than the one that is being answered
-type Run = { key: string; messageId: string | null; deep: boolean; stopRequested: boolean; stopped: boolean; ended: boolean; outdated: boolean };
-// from: what a refusal gives back to the field. messages: everything above the new answer, so the last one is the question
+// kind: the counter that the question takes from
+type Run = { key: string; messageId: string | null; deep: boolean; kind: "question" | "deep"; stopRequested: boolean; stopped: boolean; ended: boolean; outdated: boolean };
+// from: what a refusal gives back to the field. messages: everything above the new answer. After the question only answers that failed or were stopped can stay, with what they asked on the web
 type Question = { from: "field" | "suggestion" | "again" | "retry"; deep: boolean; body: object; messages: ChatMessage[] };
 type Loaded = { conversation: Conversation; usage: AssistantUsage };
 // serverNow: the clock of this computer may be wrong
@@ -55,16 +58,23 @@ const ANNOUNCE_MS = 2500;
 const NO_DRAFT: Draft = { text: "", editing: null, deep: false };
 const NO_DETAILS: AnswerDetails = { citations: {}, counts: [], suggestions: [], unverified: [] };
 
+// What an answer without an end still shows: the queries that left, as the server stores them
+function askedOnWeb({ steps = [] }: ChatMessage): AnswerDetails | null {
+  const queries = steps.filter(({ text }) => isSearch(text)).map(({ text }) => ({ text, seconds: 0 }));
+  return queries.length > 0 ? { ...NO_DETAILS, steps: queries } : null;
+}
+const isKept = (m: ChatMessage) => m.role === "user" || m.status === "done" || Boolean(m.details?.steps);
+
 const OFFLINE = "Brak połączenia. Sprawdź internet i spróbuj ponownie.";
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const DELETE_ERROR = "Nie udało się usunąć. Spróbuj ponownie.";
 const MISSING = "Tej rozmowy już nie ma.";
-const DEEP_LIMIT = "Limit głębokich analiz na ten miesiąc jest wykorzystany.";
+const DEEP_LIMIT = "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane.";
 const REFUSED: Record<string, string> = {
   busy: "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę.",
   limit: "Limit pytań na ten miesiąc jest wykorzystany.",
   consent: "Najpierw wybierz, co asystent może czytać.",
-  deep: "Głęboka analiza jest w planie Ultra.",
+  deep: "Mocniejszy model jest w planach Pro i Ultra.",
   stale: "Ta rozmowa zmieniła się w innym oknie. Sprawdź i wyślij jeszcze raz.",
   changed: "Ta wiadomość ma już kartę zmiany, więc nie da się jej powtórzyć. Napisz nową.",
   missing: MISSING,
@@ -143,7 +153,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
   const viewKey = () => state.openId ?? NEW;
   const draftOf = (key: string) => state.drafts[key] ?? NO_DRAFT;
   const setDraft = (key: string, draft: Draft) => set({ drafts: { ...state.drafts, [key]: draft } });
-  const canGoDeep = () => state.plan === "ultra" && state.usage.deep < ASSISTANT_LIMITS.ultra.deep;
+  const canGoDeep = () => state.usage.deep < ASSISTANT_LIMITS[state.plan].deep;
   const isOnScreen = (id: string) => visible && state.openId === id;
   const isRunning = (messageId: string | null) => state.running !== null && state.running.messageId === messageId;
 
@@ -298,7 +308,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     if (run?.messageId === messageId) run.stopped = true;
     run = null;
     set({ running: null });
-    patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: null }));
+    patchMessage(id, messageId, (m) => ({ ...m, status: "stopped", text: "", details: askedOnWeb(m), steps: undefined }));
     const result = await stopAnswer(messageId).catch(() => null);
     if (result?.ok) return;
     // Finished a moment earlier, or not stopped at all
@@ -311,8 +321,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       const { [current.key]: conversation, ...others } = state.conversations;
       // Deleted while the question was on its way
       if (!conversation) return;
-      const messages = [...conversation.messages.slice(0, -2), { ...conversation.messages.at(-2)!, id: userMessageId }, { ...conversation.messages.at(-1)!, id: messageId }];
-      if ((question.from === "again" || question.from === "retry") && conversation.messages.at(-2)!.id !== userMessageId) current.outdated = true;
+      const asked = conversation.messages.findLastIndex((m) => m.role === "user");
+      const messages = conversation.messages.map((m, i, all) => (i === asked ? { ...m, id: userMessageId } : i === all.length - 1 ? { ...m, id: messageId, ...(event.deep === false && { deep: false }) } : m));
+      if ((question.from === "again" || question.from === "retry") && conversation.messages[asked].id !== userMessageId) current.outdated = true;
       const drafts = without(state.drafts, current.key);
       const isFirst = current.key === NEW;
       const onScreen = visible && viewKey() === current.key;
@@ -320,10 +331,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       if (!isFirst || onScreen) drafts[id] = draftOf(current.key);
       current.key = id;
       current.messageId = messageId;
+      // The ordinary model answers when no stronger answer is left
+      if (event.deep === false) current.kind = "question";
       set({
         conversations: { ...others, [id]: { ...conversation, title, messages } },
         running: { conversationId: id, messageId, deep: current.deep },
-        usage: { ...state.usage, [current.deep ? "deep" : "question"]: event.used },
+        usage: { ...state.usage, [current.kind]: event.used },
         drafts,
         ...(isFirst && { newSources: [] }),
         ...(isFirst && onScreen && { openId: id }),
@@ -336,7 +349,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     }
     const { key, messageId } = current;
     if (!messageId) return;
-    if (event.t === "done") {
+    if (event.t === "strong") {
+      // The question left one counter for the other
+      set({ usage: { ...state.usage, [current.kind]: Math.max(0, state.usage[current.kind] - 1), deep: event.used } });
+      current.kind = "deep";
+    } else if (event.t === "done") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
       patchMessage(key, messageId, () => event.message);
@@ -351,27 +368,30 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       if (isRunning(messageId)) set({ running: null });
       const { code, refunded } = event;
       if (refunded) {
-        const kind = question.deep ? "deep" : "question";
+        const { kind } = current;
         set({ usage: { ...state.usage, [kind]: Math.max(0, state.usage[kind] - 1) } });
       }
-      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: null, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
+      patchMessage(key, messageId, (m) => ({ ...m, text: "", details: m.status === "stopped" ? m.details : askedOnWeb(m), steps: undefined, ...(code === "stopped" ? { status: "stopped" } : { status: "error", failure: { code, refunded } }) }));
     } else if (!current.stopped) {
       patchMessage(key, messageId, (m) => {
-        if (event.t === "delta") return { ...m, text: m.text + event.text };
+        if (event.t === "step") return { ...m, steps: addStep(m.steps ?? [], event) };
+        if (event.t === "replace") return { ...m, text: event.text };
+        if (event.t === "delta") return { ...m, text: m.text + event.text, steps: endSteps(m.steps ?? []) };
         const details = m.details ?? NO_DETAILS;
-        return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source: event.source, text: event.text } } } };
+        const { source, text, url, date } = event;
+        return { ...m, details: { ...details, citations: { ...details.citations, [event.id]: { source, text, ...(url && { url, date }) } } } };
       });
     }
   }
 
   async function ask(key: string, question: Question) {
     const { deep, from } = question;
-    const text = question.messages.at(-1)!.text;
+    const text = question.messages.findLast((m) => m.role === "user")!.text;
     const before = state.conversations[key];
     const draft = draftOf(key);
     const knownConversations = new Set(state.entries.map((e) => e.id));
     const askedAt = Date.now();
-    const current: Run = { key, messageId: null, deep, stopRequested: false, stopped: false, ended: false, outdated: false };
+    const current: Run = { key, messageId: null, deep, kind: deep ? "deep" : "question", stopRequested: false, stopped: false, ended: false, outdated: false };
     run = current;
     set({
       running: { conversationId: key === NEW ? null : key, messageId: null, deep },
@@ -451,8 +471,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
       return findOut();
     }
     if (!response.ok) {
-      const { code, used } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number };
-      if (code === "limit" && used !== undefined) set({ usage: { ...state.usage, [deep ? "deep" : "question"]: used } });
+      const { code, used, kind = current.kind } = ((await response.json().catch(() => null)) ?? {}) as { code?: string; used?: number; kind?: "question" | "deep" };
+      if (code === "limit" && used !== undefined) set({ usage: { ...state.usage, [kind]: used } });
       if (key !== NEW && (code === "stale" || code === "missing")) {
         takeBack(null);
         if (current.stopped) return;
@@ -468,7 +488,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         if (!current.stopped) setDraft(key, { ...draftOf(key), editing: null });
         return loadAgain(key);
       }
-      takeBack(deep && code === "limit" ? DEEP_LIMIT : (REFUSED[code ?? "server"] ?? REFUSED.server), code !== "limit" && code !== "deep");
+      takeBack(kind === "deep" && code === "limit" ? DEEP_LIMIT : (REFUSED[code ?? "server"] ?? REFUSED.server), code !== "limit" && code !== "deep");
       // The screen still shows an older consent or plan
       if (code === "consent" || code === "deep") refresh();
       return;
@@ -496,7 +516,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
     const messages = state.conversations[key]?.messages ?? [];
     const last = messages.findLastIndex((m) => m.role === "user");
     if (state.running || last < 0) return;
-    void ask(key, { from, deep, body: { kind: "again", conversationId: key, sources: sourcesOf(key), deep, lastMessageId: messages.at(-1)!.id }, messages: messages.slice(0, last + 1) });
+    void ask(key, { from, deep, body: { kind: "again", conversationId: key, sources: sourcesOf(key), deep, lastMessageId: messages.at(-1)!.id }, messages: messages.filter((m, i) => i <= last || (m.status !== "done" && isKept(m))) });
   }
 
   return {
@@ -627,7 +647,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage" | "plan"
         deep,
         body: { kind: "new", ...(key !== NEW && { conversationId: key }), text, sources: sourcesOf(key), deep },
         // The server deletes failed answers too
-        messages: [...messages.filter((m) => m.role === "user" || m.status === "done"), local("user", text, deep)],
+        messages: [...messages.filter(isKept), local("user", text, deep)],
       });
     },
     // Deep only with the toggle, which then turns itself off
@@ -678,8 +698,8 @@ export function useAssistantChat({ conversations, usage, plan = "free", allowed 
     conversation: (state.conversations[key] ?? null) as ChatConversation | null,
     loadFailed: key in state.failedLoads,
     draft,
-    // The next question will be a deep analysis: the toggle is on and there is one left
-    deep: draft.deep && plan === "ultra" && state.usage.deep < ASSISTANT_LIMITS.ultra.deep,
+    // The stronger model will answer the next question: the toggle is on and there is one left
+    deep: draft.deep && state.usage.deep < ASSISTANT_LIMITS[plan].deep,
   };
 }
 export type AssistantChat = ReturnType<typeof useAssistantChat>;

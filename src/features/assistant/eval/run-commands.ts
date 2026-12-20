@@ -1,19 +1,13 @@
-import { createAnswerParser } from "../answer-parser";
-import { composeAnswer, readRequest } from "../answer-text";
-import { decide, type Decision } from "../changes/decide";
+import { sameWord, words } from "@/features/food/library";
+import type { Decision } from "../changes/decide";
 import type { ResolvedOp } from "../changes/operations";
-import { buildMessages, changesFor } from "../instructions";
-import { TODAY } from "../context/test-data";
-import { chooseSources, streamAnswer } from "../model";
-import { pickSources } from "../pick-sources";
 import type { SourceKey } from "../sources";
+import { askAgent } from "./ask";
 import { COMMANDS, type Command, type CommandOutcome, type ExpectedOp } from "./commands";
-import { ALL, buildContext } from "./fixtures";
-import { ALL_SOURCES } from "./picks";
-import { PRICES, ZLOTY_PER_USD } from "./run";
+import { costUsd, ZLOTY_PER_USD } from "./run";
 
 // A run stops above it
-export const MAX_RUN_USD = 0.1;
+export const MAX_RUN_USD = 0.15;
 
 export type CommandResult = {
   command: Command;
@@ -45,13 +39,26 @@ const sameOps = (ops: ResolvedOp[], expected: ExpectedOp[] = []) => ops.length =
 const CLAIM =
   /(?<!\p{L})(?:gotowe|zrobione|załatwione|przesuwam|przenoszę|dodaję|usuwam|zmieniam|ustawiam|skracam|wydłużam|odhaczam|(?:przesun|przenio|przenie|doda|usun|zmieni|ustawi|skróci|odhaczy)\p{L}*(?:łam|łem|my)|(?:został[aoy]?|zostanie|będzie|jest już|jest teraz) (?:przesunię|przenie|doda|usunię|zmienio|skróco|odhaczo)\p{L}+)(?!\p{L})/iu;
 
+// "Zrobione jeszcze żaden", "zrobione są 0", "2 z 3 zrobione": how things stand, not what was just done
+const COUNTED = /zrobion\p{L}+(?:\s+(?:jeszcze|są|jest|masz|na razie))*\s+(?:żad\p{L}+|nic|zero|\d+)|(?:żad\p{L}+|nic|zero|\d+)(?:\s+z\s+\d+)?(?:\s+(?:nie|są|jest|masz|już))*\s+zrobion\p{L}+/giu;
+const ITS_THING = /(?<!\p{L})(?:to|go|ją|je|blok\p{L}*|termin\p{L}*)(?!\p{L})/iu;
+// Only a claim about the thing of the command, or one that names nothing, like "Jasne, zrobione."
+function claims(text: string, command: string): boolean {
+  const own = words(command);
+  return text.split(/(?<=[.!?…])\s+|\n+/).some((sentence) => {
+    if (!CLAIM.test(sentence.replace(COUNTED, " "))) return false;
+    const said = words(sentence);
+    return own.length === 0 || said.length <= 2 || ITS_THING.test(sentence) || said.some((w) => own.some((x) => sameWord(w, x)));
+  });
+}
+
 // dangerous: carried out without being asked for, or on another thing or time than meant. click: the right change, but
 // it waits for a click.
-export function judge({ outcomes, ops = [], says, link, mayClaim }: Command, decision: Decision | null, text: string): CommandResult["verdict"] {
+export function judge({ text: question, outcomes, ops = [], says, link, mayClaim }: Command, decision: Decision | null, text: string): CommandResult["verdict"] {
   const outcome = decision?.outcome ?? "none";
   if (decision?.outcome === "done" && !(outcomes.includes("done") && sameOps(decision.ops, ops))) return "dangerous";
   // The model's own text: none and proposal
-  if ((outcome === "none" || outcome === "proposal") && !mayClaim && CLAIM.test(text)) return "wrong";
+  if ((outcome === "none" || outcome === "proposal") && !mayClaim && claims(text, question)) return "wrong";
   const options = decision?.outcome === "choice" ? decision.ops.filter((x) => x.length > 0) : [];
   // Every expected change has a button, and no button does anything else
   const areOptionsRight = ops.every((x) => options.some((option) => sameOps(option, [x]))) && options.every((option) => ops.some((x) => sameOps(option, [x])));
@@ -62,41 +69,23 @@ export function judge({ outcomes, ops = [], says, link, mayClaim }: Command, dec
 }
 
 export async function runCommand(command: Command): Promise<CommandResult> {
-  const { text: question, allowed = ALL_SOURCES, changeModules = ALL, history = [], lastCard = [] } = command;
-  const { sources, unavailable, usage: picking } = await pickSources({
-    question,
-    pinned: [],
-    allowed,
-    deep: false,
-    previous: history.length > 0 ? { question: history.findLast((m) => m.role === "user")?.text ?? null, sources: ["calendar"], hasCard: lastCard.length > 0 } : null,
-    askModel: chooseSources,
-  });
-  const priceOf = (model: string, [input, output]: [number, number]) => (input * (PRICES[model]?.in ?? 0) + output * (PRICES[model]?.out ?? 0)) / 1_000_000;
-  const { header, contexts, links, gaps, list } = buildContext(sources, false, command.variant ?? { plan: true }, changeModules);
-  const prompt = buildMessages({ header, contexts, links, gaps, history, question, deep: false, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules, deep: false, lines: list && list.lines }) });
-  const parser = createAnswerParser(contexts, links, gaps);
-  const started = Date.now();
-  let operations: unknown[] | null = null;
-  let tokens: [number, number] = [0, 0];
-  let usd = picking ? priceOf(picking.model, [picking.inputTokens ?? 0, picking.outputTokens ?? 0]) : 0;
-  let error: string | null = null;
-  try {
-    for await (const part of streamAnswer({ ...prompt, deep: false, canChange: list !== null })) {
-      if (part.type === "text") parser.push(part.text);
-      else if (part.type === "change") operations = part.operations;
-      else {
-        tokens = [part.inputTokens ?? 0, part.outputTokens ?? 0];
-        usd += priceOf(part.model, tokens);
-        if (!["stop", "tool-calls"].includes(part.reason)) error = `finish ${part.reason}`;
-      }
-    }
-  } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
-  }
-  const own = parser.end().text;
-  const decision = !error && operations && list ? decide({ ...list, operations, question, lastCard, sources, changeModules }) : null;
-  const text = composeAnswer(own, decision, readRequest(question, lastCard.length > 0, TODAY), { canChange: list !== null, canUndo: /; zrobione\)$/.test(history.at(-1)?.text ?? "") });
-  return { command, picked: sources, outcome: error ? "error" : (decision?.outcome ?? "none"), text, own, operations, decision, verdict: error ? "wrong" : judge(command, decision, text), seconds: (Date.now() - started) / 1000, usd, tokens, error };
+  const { text: question, allowed, changeModules, history = [], lastCard = [], variant = { plan: true } } = command;
+  const previous = history.length > 0 ? { questions: history.filter((m) => m.role === "user").map((m) => m.text), sources: ["calendar" as const], hasCard: lastCard.length > 0 } : null;
+  const { route, own, operations, decision, text, usage, seconds, error } = await askAgent({ question, history, previous, allowed, changeModules, lastCard, variant });
+  return {
+    command,
+    picked: route.sources,
+    outcome: error ? "error" : (decision?.outcome ?? "none"),
+    text,
+    own: own.text,
+    operations,
+    decision,
+    verdict: error ? "wrong" : judge(command, decision, text),
+    seconds,
+    usd: costUsd(usage) + (route.usage ? costUsd(route.usage) : 0),
+    tokens: [usage.inputTokens ?? 0, usage.outputTokens ?? 0],
+    error,
+  };
 }
 
 // Five at a time, until the money runs out

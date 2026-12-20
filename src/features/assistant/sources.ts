@@ -1,6 +1,7 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { AccountModule } from "@/features/modules/model";
 import { monthNameOf } from "@/features/sport/stats-model";
+import type { AddressForm } from "./instructions";
 
 export type ReadModule = "calendar" | "projects" | "sport" | "habits" | "money" | "learn" | "travel" | "food";
 
@@ -13,7 +14,7 @@ export const MODULES: Record<ReadModule, { label: string; description: string; a
   money: { label: "Pieniądze", description: "Wydatki według kategorii i limity, bez numerów kont", account: "pieniadze" },
   learn: { label: "Nauka", description: "Kursy, książki, terminy egzaminów", account: "nauka" },
   travel: { label: "Podróże", description: "Wyjazdy i plan dni, bez rezerwacji i kwot", account: "podroze" },
-  food: { label: "Odżywianie", description: "Posiłki, kalorie i makro", account: "odzywianie" },
+  food: { label: "Odżywianie", description: "Posiłki, kalorie, makro i cel, waga, przepisy i produkty. To też dane o zdrowiu", account: "odzywianie" },
 };
 
 export type ChangeModule = "calendar" | "sport" | "habits" | "projects";
@@ -30,7 +31,23 @@ export const CHANGES: Record<ChangeModule, string> = {
 export const changeableModules = (modules: readonly ReadModule[]) => (Object.keys(CHANGES) as ChangeModule[]).filter((key) => modules.includes(key));
 
 // Part of the consent: a change needs a new CONSENT_VERSION
-export const DATA_DESTINATION = "Pytanie i potrzebny do niego wycinek danych trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
+export const DATA_DESTINATION = "Pytanie z rozmową, potrzebny do niego wycinek danych i cele wybrane na koncie trafiają przez Vercel do modelu Claude na serwerach Amazon albo Google w Unii Europejskiej. Nigdy całe konto.";
+
+// What is new in the text since the version before, for people who have agreed to that one
+export const CONSENT_NEWS = "Nowe w zgodzie: szukanie w internecie, waga, przepisy i produkty w Odżywianiu oraz cele wybrane na koncie.";
+
+// Part of the consent too
+export const WEB_SEARCH = {
+  label: "Szukaj w internecie",
+  description: "Do wyszukiwarki trafia krótkie pytanie ułożone tylko z Twoich wiadomości, także z podpowiedzi, które klikniesz. Danych z aplikacji w nim nie ma. Wyszukiwarka to osobna firma (Parallel) i może działać poza Unią Europejską.",
+};
+
+// Which grammatical forms the assistant uses when it writes to this person
+export const ADDRESS_FORMS: { value: AddressForm; label: string }[] = [
+  { value: "neutral", label: "Bez form męskich i żeńskich" },
+  { value: "m", label: "On: zrobiłeś" },
+  { value: "f", label: "Ona: zrobiłaś" },
+];
 
 // What the account can let the assistant read
 export const offeredModules = (accountModules: readonly AccountModule[]) =>

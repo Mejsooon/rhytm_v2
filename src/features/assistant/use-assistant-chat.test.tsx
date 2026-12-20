@@ -370,7 +370,7 @@ describe("a refused question", () => {
     [409, { code: "busy" }, "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę."],
     [429, { code: "limit", used: 30, max: 30 }, "Limit pytań na ten miesiąc jest wykorzystany."],
     [403, { code: "consent" }, "Najpierw wybierz, co asystent może czytać."],
-    [403, { code: "deep" }, "Głęboka analiza jest w planie Ultra."],
+    [403, { code: "deep" }, "Mocniejszy model jest w planach Pro i Ultra."],
     [500, { code: "server" }, "Nie udało się wysłać wiadomości. Spróbuj ponownie."],
   ])("%i %o gives the text back", async (status, body, text) => {
     post.mockResolvedValue(json(body, status));
@@ -646,6 +646,39 @@ describe("sources, ratings and deleting", () => {
   });
 });
 
+describe("the counter of a question", () => {
+  const start = async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy", [], "pro", { ...USAGE, deep: 6 });
+    await write(hook, "Ułóż mi tydzień");
+    return { stream, usage: () => [hook.result.current.usage.question, hook.result.current.usage.deep], messages: () => hook.result.current.conversation!.messages };
+  };
+
+  it("moves to the stronger answers, and comes back there when the answer fails", async () => {
+    const { stream, usage, messages } = await start();
+    await stream.send(started("a"), { t: "step", id: "s1", text: "Sprawdzam Twój kalendarz" });
+    expect(usage()).toEqual([5, 6]);
+    expect(messages().at(-1)).toMatchObject({ text: "", details: null, steps: [{ id: "s1", text: "Sprawdzam Twój kalendarz", isCurrent: true }] });
+    await stream.send({ t: "strong", used: 7, max: 30 });
+    expect(usage()).toEqual([4, 7]);
+    await stream.send({ t: "error", code: "provider", refunded: true });
+    expect(usage()).toEqual([4, 6]);
+  });
+
+  it("is the one of questions when the switch was on but none was left", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy", [], "ultra", { ...USAGE, deep: 99 });
+    act(() => hook.result.current.setDeep(true));
+    await write(hook, "Cały miesiąc?");
+    await stream.send(started("a", { deep: false }));
+    expect([hook.result.current.usage.question, hook.result.current.usage.deep]).toEqual([5, 99]);
+    // The ordinary model answers, and the answer must not say otherwise
+    expect(hook.result.current.conversation?.messages.at(-1)).toMatchObject({ id: "a1", deep: false });
+  });
+});
+
 describe("a deep question", () => {
   it("is asked once and turns itself off, but a refusal turns it on again", async () => {
     post.mockResolvedValueOnce(json({ code: "busy" }, 409));
@@ -660,8 +693,8 @@ describe("a deep question", () => {
   });
 
   it.each([
-    [429, { code: "limit", used: 100, max: 100 }, "Limit głębokich analiz na ten miesiąc jest wykorzystany."],
-    [403, { code: "deep" }, "Głęboka analiza jest w planie Ultra."],
+    [429, { code: "limit", used: 100, max: 100 }, "Mocniejsze odpowiedzi na ten miesiąc są wykorzystane."],
+    [403, { code: "deep" }, "Mocniejszy model jest w planach Pro i Ultra."],
   ])("refused for good (%i) does not stay on", async (status, body, text) => {
     post.mockResolvedValueOnce(json(body, status));
     const hook = await chatOn("/rozmowy", [], "ultra");

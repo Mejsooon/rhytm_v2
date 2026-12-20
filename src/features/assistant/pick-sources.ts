@@ -1,5 +1,7 @@
-// Which sources one question needs. A small model decides, without any data; code adds what is certain: the pins, a module
-// called by its name and the modules of a command. What is picked is never more than what the settings allow.
+// The way one question goes: which sources are read before the answer starts, and whether the stronger model writes it. A
+// small model decides, without any data; code adds what is certain: the pins, a module
+// called by its name and the modules of a command. What is picked is never more than what the settings allow, and the
+// model that answers can read the rest by itself.
 import { readRequest } from "./answer-text";
 import { isFillAny } from "./changes/gaps";
 import { KIND_INFO, type Kind } from "./changes/operations";
@@ -83,29 +85,36 @@ function ofCommands(question: string, hasCard: boolean): { modules: ChangeModule
   return { modules, isAboutCard };
 }
 
-// Known without the model, so it can be read while the model picks. The calendar is needed most often.
-export function certainSources({ question, pinned, allowed }: Pick<PickInput, "question" | "pinned" | "allowed">): SourceKey[] {
+type Certain = Pick<PickInput, "question" | "pinned" | "allowed">;
+// The answer gets these whatever the model picks
+export function namedSources({ question, pinned, allowed }: Certain): SourceKey[] {
   const text = plain(question);
   const excluded = leftOut(text);
-  return unique([...pinned, ...matching(MODULE_NAMES, text), "calendar"]).filter((s) => allowed.includes(s) && !excluded.includes(s));
+  return unique([...pinned, ...matching(MODULE_NAMES, text)]).filter((s) => allowed.includes(s) && !excluded.includes(s));
 }
+// Known without the model, so it can be read while the model picks. The calendar is needed most often, but not always.
+export const certainSources = (input: Certain): SourceKey[] => unique([...namedSources(input), ...(input.allowed.includes("calendar") ? (["calendar"] as const) : [])]);
 
-// previousSources: only those that may be read now
-export type ChooseInput = { question: string; previousQuestion: string | null; previousSources: SourceKey[]; max: number; deep: boolean };
+// previousSources: only those that may be read now; today: for the year in a query
+export type ChooseInput = { question: string; previousQuestions: string[]; today: string; previousSources: SourceKey[]; max: number; deep: boolean };
 export type PickInput = {
   question: string;
   pinned: SourceKey[];
   // Sources the user lets the assistant read now
   allowed: SourceKey[];
   deep: boolean;
-  // The question before, the sources its answer really read and whether it came with a card
-  previous: { question: string | null; sources: SourceKey[]; hasCard: boolean } | null;
-  askModel: (input: ChooseInput) => Promise<{ sources: SourceKey[]; usage: ModelUsage }>;
+  today: string;
+  // The questions before, the newest last, the sources the last answer really read and whether it came with a card
+  previous: { questions: string[]; sources: SourceKey[]; hasCard: boolean } | null;
+  askModel: (input: ChooseInput) => Promise<RouteAnswer>;
 };
+// strong: a plan, food or a comparison that the ordinary model does badly. web: it cannot be answered well without the
+// internet, and then the stronger one answers too, but only when the settings allow a search. queries: for that search.
+export type RouteAnswer = { sources: SourceKey[]; strong: boolean; web: boolean; queries: string[]; usage: ModelUsage };
 // unavailable: the question needs it, but it may not be read. The pinned sources come first.
-export type Picked = { sources: SourceKey[]; unavailable: SourceKey[]; usage: ModelUsage | null };
+export type Picked = { sources: SourceKey[]; unavailable: SourceKey[]; strong: boolean; web: boolean; queries: string[]; usage: ModelUsage | null };
 
-export async function pickSources({ question, pinned, allowed, deep, previous, askModel }: PickInput): Promise<Picked> {
+export async function pickSources({ question, pinned, allowed, deep, today, previous, askModel }: PickInput): Promise<Picked> {
   const text = plain(question);
   const max = MAX_SOURCES[deep ? "deep" : "normal"];
   const excluded = leftOut(text);
@@ -117,9 +126,13 @@ export async function pickSources({ question, pinned, allowed, deep, previous, a
 
   let chosen: SourceKey[];
   let usage: ModelUsage | null = null;
+  // Without the choice of the model the cheaper one answers
+  let strong = false;
+  let web = false;
+  let queries: string[] = [];
   try {
-    const answer = await askModel({ question, previousQuestion: previous?.question ?? null, previousSources: before, max, deep });
-    ({ usage } = answer);
+    const answer = await askModel({ question, previousQuestions: previous?.questions ?? [], today, previousSources: before, max, deep });
+    ({ usage, strong, web, queries = [] } = answer);
     chosen = answer.sources.filter((s) => ALL.includes(s));
   } catch {
     // Never the error itself: it can quote the question
@@ -134,5 +147,5 @@ export async function pickSources({ question, pinned, allowed, deep, previous, a
   const wanted = unique([...needed, ...modules]).filter((s) => !pins.includes(s));
   const added = wanted.filter(isAllowed).slice(0, Math.max(max - pins.length, MIN_PICKED));
   const sources = [...pins, ...added];
-  return { sources, unavailable: (sources.length > 0 ? needed : wanted).filter((s) => !isAllowed(s)), usage };
+  return { sources, unavailable: (sources.length > 0 ? needed : wanted).filter((s) => !isAllowed(s)), strong, web, queries, usage };
 }

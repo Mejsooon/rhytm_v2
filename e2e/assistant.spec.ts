@@ -22,7 +22,7 @@ test.describe("assistant: Rozmowy", () => {
     if (consent) {
       const settings = await admin
         .from("assistant_settings")
-        .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 1, read_modules: ["calendar"] });
+        .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 2, read_modules: ["calendar"] });
       expect(settings.error).toBeNull();
     }
     return { email, password, userId, admin };
@@ -121,6 +121,46 @@ test.describe("assistant: Rozmowy", () => {
     await expect(notFound(page)).toBeVisible();
   });
 
+  test("an answer reads a second module by itself, cites both and keeps its steps", async ({ page }, info) => {
+    const { email, password, userId, admin } = await createAccount(info, { consent: true });
+    expect((await admin.from("assistant_settings").update({ read_modules: ["calendar", "habits"] }).eq("user_id", userId)).error).toBeNull();
+    await signIn(page, email, password);
+    await page.goto("/rozmowy");
+    // Without a model the words choose the calendar; the mock reads the other source with the real tool
+    const question = "Co mam jutro w planie? [doczytaj sleep]";
+    // The mock works for about two seconds, so every line that the screen showed is written down
+    await page.evaluate(() => {
+      const shown: string[] = [];
+      Object.assign(window, { shownSteps: shown });
+      new MutationObserver(() => {
+        for (const li of document.querySelectorAll('ul[aria-label="Co robi asystent"]:not([aria-hidden]) li')) if (!shown.includes(li.textContent!)) shown.push(li.textContent!);
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await ask(page, question);
+    const chat = page.getByRole("region", { name: question });
+    await expect(chat.getByText(/Doczytane:/)).toBeVisible({ timeout: 15_000 });
+    await expect(chat.getByRole("button", { name: /^Kalendarz/ })).toBeVisible();
+    await expect(chat.getByRole("button", { name: "Sen", exact: true })).toBeVisible();
+    // Seen while it worked, folded into one row with the sources when the text came
+    const row = chat.getByRole("button", { name: /^Sprawdzono 2 rzeczy · \d+ s$/ });
+    await expect(row).toHaveAttribute("aria-expanded", "false", { timeout: 15_000 });
+    await expect(chat.getByRole("list", { name: "Co robi asystent" })).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { shownSteps: string[] }).shownSteps)).toEqual(expect.arrayContaining(["Sprawdzam Twój kalendarz", "Sprawdzam Twój sen"]));
+
+    const answer = (await admin.from("assistant_messages").select("sources, details").eq("user_id", userId).eq("role", "assistant").single()).data!;
+    expect([...answer.sources].sort()).toEqual(["calendar", "sleep"]);
+    const { steps } = answer.details as { steps: { text: string; seconds: number }[] };
+    expect(steps.map((step) => step.text)).toEqual(["Zastanawiam się, czego potrzebuję", "Sprawdzam Twój kalendarz", "Łączę to w całość", "Sprawdzam Twój sen", "Łączę to w całość"]);
+
+    await page.reload();
+    await expect(chat.getByRole("button", { name: "Sen", exact: true })).toBeVisible();
+    await row.click();
+    const done = chat.getByRole("list", { name: "Co było sprawdzane" });
+    await expect(done.getByText("Sprawdzam Twój sen")).toBeVisible();
+    await expect(done.getByRole("listitem")).toHaveCount(5);
+    await expect(chat.getByText("Użyto 2 źródeł danych")).toBeVisible();
+  });
+
   test("a module switched off in the settings is not read any more, also in an old conversation", async ({ page }, info) => {
     const { email, password, userId, admin } = await createAccount(info, { consent: true });
     await signIn(page, email, password);
@@ -202,7 +242,7 @@ test.describe("assistant: Rozmowy", () => {
     expect(profile.error).toBeNull();
     const settings = await admin
       .from("assistant_settings")
-      .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 1, read_modules: ["calendar"], change_modules: changeModules });
+      .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 2, read_modules: ["calendar"], change_modules: changeModules });
     expect(settings.error).toBeNull();
     const conversation = await admin.from("assistant_conversations").insert({ user_id: userId, title: "Mój plan", sources: ["calendar"] }).select("id").single();
     expect(conversation.error).toBeNull();
@@ -305,6 +345,67 @@ test.describe("assistant: Rozmowy", () => {
     await proposal.getByRole("button", { name: "Jednak zastosuj" }).click();
     await expect(card(page, "Blok przesunięty").getByText("zastosowane", { exact: true })).toBeVisible({ timeout: 15_000 });
     expect(await startOf(blockId)).toBe(`${dayAfter}T18:00:00`);
+  });
+
+  test("the web: off it is only told, on it gives safe sources, and a change after it waits for a click", async ({ page }, info) => {
+    const { userId, admin, dayAfter, url } = await openPlan(page, info);
+    const blockId = await seedBlock(userId, { title: "Fryzjer", date: dayAfter, startMin: 600 });
+    const search = "[szukaj ile snu potrzebuje dorosły]";
+    const messages = page.getByRole("region", { name: "Wiadomości" });
+    const webSwitch = page.getByRole("switch", { name: "Szukaj w internecie" });
+
+    await page.goto(url);
+    await ask(page, `Ile powinno się spać? ${search}`);
+    await expect(messages.getByText("Szukanie w internecie jest wyłączone w Ustawieniach")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("region", { name: "Źródła" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Otwórz Ustawienia" }).click();
+    await expect(page).toHaveURL(/\/ustawienia\/asystent$/);
+    await expect(webSwitch).not.toBeChecked();
+    await webSwitch.click();
+    await expect.poll(async () => (await admin.from("assistant_settings").select("web_search").eq("user_id", userId)).data).toEqual([{ web_search: true }]);
+    const logged = await admin.from("assistant_consents").select("web_search, consent_version").eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
+    expect(logged.data).toEqual([{ web_search: true, consent_version: 2 }]);
+
+    await page.goto(url);
+    await ask(page, `A co mówią badania? ${search}`);
+    const sources = page.getByRole("region", { name: "Źródła" });
+    await expect(sources.getByRole("link")).toHaveCount(2, { timeout: 15_000 });
+    await page.reload();
+    const link = sources.getByRole("link", { name: "Ile snu potrzebuje dorosła osoba" });
+    await expect(link).toHaveAttribute("href", "https://www.example.org/sen/dorosli?wersja=2");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
+    await expect(messages.getByRole("link", { name: "example.org (otwiera się w nowej karcie)", exact: true })).toHaveAttribute("href", "https://www.example.org/sen/dorosli?wersja=2");
+    // The model wrote an address of its own
+    await expect(messages.getByText("made-up")).toHaveCount(0);
+    await messages.getByRole("button", { name: /^Sprawdzono \d+ rzecz/ }).last().click();
+    await expect(messages.getByText("Szukam: „ile snu potrzebuje dorosły”")).toBeVisible();
+
+    await ask(page, `Przesuń Fryzjer na 18:00 ${search}`);
+    const proposal = card(page, "Przesunąć blok?");
+    await expect(proposal.getByRole("button", { name: "Zastosuj" })).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(`${dayAfter}T10:00:00`);
+    await proposal.getByRole("button", { name: "Zastosuj" }).click();
+    await expect(card(page, "Blok przesunięty")).toBeVisible({ timeout: 15_000 });
+    expect(await startOf(blockId)).toBe(`${dayAfter}T18:00:00`);
+  });
+
+  test("a consent to the text before is asked for again, and the conversation stays", async ({ page }, info) => {
+    const { userId, admin, url } = await openPlan(page, info);
+    const asked = await admin.from("assistant_conversations").select("id").eq("user_id", userId).single();
+    expect((await admin.from("assistant_messages").insert({ user_id: userId, conversation_id: asked.data!.id, role: "user", status: "done", text: "Dawne pytanie" })).error).toBeNull();
+    expect((await admin.from("assistant_settings").update({ consent_version: 1 }).eq("user_id", userId)).error).toBeNull();
+    await page.goto(url);
+    await expect(page.getByRole("region", { name: "Wiadomości" }).getByText("Dawne pytanie")).toBeVisible();
+    await expect(field(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Wybierz" }).click();
+    await expect(page.getByRole("heading", { name: "Zgoda ma nową treść" })).toBeVisible();
+    await expect(page.getByRole("switch", { checked: true })).toHaveCount(0);
+    await page.getByRole("switch", { name: "Może czytać: Kalendarz i Dziś" }).click();
+    await page.getByRole("button", { name: "Zacznij", exact: true }).click();
+    await expect(field(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("region", { name: "Wiadomości" }).getByText("Dawne pytanie")).toBeVisible();
+    expect((await admin.from("assistant_settings").select("consent_version, read_modules, change_modules, web_search").eq("user_id", userId)).data).toEqual([{ consent_version: 2, read_modules: ["calendar"], change_modules: [], web_search: false }]);
   });
 
   test("a block edited by hand after the change is not undone without a question", async ({ page }, info) => {

@@ -1,8 +1,10 @@
 import type { Fact, SourceContext } from "./context/facts";
 import { SOURCES } from "./sources";
+import { siteName, type WebSource } from "./web-source";
 
 // source: the short name shown in the citation
-export type Citation = { source: string; text: string };
+// url, date: of a page from the web; source is then its site and text its title
+export type Citation = { source: string; text: string; url?: string; date?: string | null };
 // gaps: the cited facts about what is missing, the first one first. They get no marker in the text.
 export type ParsedAnswer = { text: string; citations: Record<string, Citation>; suggestions: string[]; gaps: string[] };
 
@@ -11,29 +13,47 @@ const MAX_SUGGESTION_CHARS = 40;
 
 const ID = "[A-Z]\\d+";
 const BETWEEN = "(?:[\\s,;/.–-]|i|oraz)";
-const MARKER = `\\[{1,2}\\s*${ID}(?:${BETWEEN}+${ID})*${BETWEEN}*\\]`;
+// Also "[E1, s. 3]"
+const REST = "(?:[,;:][^[\\]\\n]{0,40})?";
+// At most 20 ids, so that a long row of them cannot keep the pattern busy
+const MARKER = `\\[{1,2}\\s*${ID}(?:${BETWEEN}+${ID}){0,19}${BETWEEN}*${REST}\\]`;
 // The sticky patterns read the buffer at one position. The ones that end with $ match what the next chunk may still
 // complete.
 const marker = new RegExp(MARKER, "iy");
-const markerStart = new RegExp(`\\[{1,2}\\s*(?:(?:${ID}${BETWEEN}+)*[A-Z]?\\d*|(?:${ID}${BETWEEN}*)+or?a?)$`, "iy");
+const markerStart = new RegExp(`\\[{1,2}\\s*(?:(?:${ID}${BETWEEN}+){0,19}[A-Z]?\\d*|(?:${ID}${BETWEEN}*){1,20}or?a?|(?:${ID}${BETWEEN}*){1,20}[,;:]?[^[\\]\\n]{0,40})$`, "iy");
+// "[1]" and "(E1)" for [E1], which models write about pages out of habit
+const bareNumber = /\[{1,2}\s*\d{1,2}(?:\s*[,;–-]\s*\d{1,2}){0,19}\s*\]/y;
+const bareNumberStart = /\[{1,2}\s*(?:\d{1,2}\s*[,;–-]\s*)*\d{0,2}\s*$/y;
+const inParens = /\(\s*E\d+(?:\s*(?:[,;]|i|oraz)\s*E\d+)*\s*\)/iy;
+const parenStart = /\((?:\s*(?:E\d*)?(?:[\s,;]|i|oraz|E\d*)*)$/iy;
 const suggestion = /(?:[-*•] ?)?>>/y;
 const suggestionStart = /(?:[-*•] ?)?>?$/y;
 const heading = /#+(?: |(?=\n))/y;
 const headingStart = /#+$/y;
 const stars = /\*+/y;
 const plainText = /[^ \n*[]+/y;
+// An address up to the end of its word, with the bracket around it; addressStart: what the next chunk may make one
+const address = /\(?(?:https?:\/\/|www\.)/i;
+const addressStart = /(?:\(?(?:h(?:t(?:tp?)?)?|https?(?::\/?)?|w{1,3})|\()$/i;
 const PUNCTUATION = /^[.,;:!?)…”]/;
 
 const suggestionMarkers = new RegExp(`${MARKER}\\]*`, "gi");
 const suggestionText = (line: string) => line.replace(/\*{2,}/g, "").replace(suggestionMarkers, " ").replace(/ +/g, " ").trim();
 
+// The facts are looked up at the moment they are cited, so the lists may grow while the answer comes.
 // Feed it with the streamed answer: push returns the text to add on the screen, with citations as [[K3]]. The text
 // from end() starts with all that push returned and can be longer by a last star.
-export function createAnswerParser(contexts: SourceContext[], links: Fact[], gapFacts: Fact[] = []) {
-  const known = new Map<string, Citation>([
-    ...contexts.flatMap((c) => c.facts.map((f): [string, Citation] => [f.id, { source: SOURCES[c.source].short, text: f.text }])),
-    ...links.map((f): [string, Citation] => [f.id, { source: "Zestawienie", text: f.text }]),
-  ]);
+export function createAnswerParser(contexts: SourceContext[], links: Fact[], gapFacts: Fact[] = [], pages: readonly (WebSource & { id: string })[] = []) {
+  const citation = (id: string): Citation | null => {
+    for (const { source, facts } of contexts) {
+      const fact = facts.find((f) => f.id === id);
+      if (fact) return { source: SOURCES[source].short, text: fact.text };
+    }
+    const page = pages.find((p) => p.id === id);
+    if (page) return { source: siteName(page.url), text: page.title, url: page.url, date: page.date };
+    const link = links.find((f) => f.id === id);
+    return link ? { source: "Zestawienie", text: link.text } : null;
+  };
   const citations: Record<string, Citation> = {};
   const suggestions: string[] = [];
   const gaps: string[] = [];
@@ -64,10 +84,11 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[], gap
     run = new Set(before);
     for (const id of found.toUpperCase().match(new RegExp(ID, "g"))!) {
       if (gapFacts.some((f) => f.id === id) && !gaps.includes(id)) gaps.push(id);
-      if (!known.has(id) || run.has(id)) continue;
+      const found = citation(id);
+      if (!found || run.has(id)) continue;
       if (run.size > 0) space = false;
       run.add(id);
-      citations[id] = known.get(id)!;
+      citations[id] = found;
       show(`[[${id}]]`);
     }
   };
@@ -120,16 +141,20 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[], gap
           at -= found.length;
           break;
         }
-        if (found.length === 1) {
-          lineStart = false;
-          showPlain(found);
-        }
+        // Bold stays for the screen to draw
+        lineStart = false;
+        showPlain(found.length === 1 ? found : "**");
       } else if (char === "[") {
         const found = take(marker);
-        if (found !== null) {
-          showMarkers(found);
+        const number = found === null ? take(bareNumber) : null;
+        // "[12] osób" in the middle of a sentence is a number, unless there is such a page
+        if (number !== null && !/(?:[.!?…:][*”"»)]*|\]\])$/.test(text) && !number.match(/\d+/g)!.some((n) => citation(`E${n}`))) {
+          showPlain(number.replace("[[", "["));
           afterMarker = true;
-        } else if (matches(markerStart)) {
+        } else if (found !== null || number !== null) {
+          showMarkers(found ?? number!.replace(/\d+/g, "E$&"));
+          afterMarker = true;
+        } else if (matches(markerStart) || matches(bareNumberStart)) {
           if (!final) break;
           at = buffer.length;
         } else {
@@ -138,15 +163,41 @@ export function createAnswerParser(contexts: SourceContext[], links: Fact[], gap
           at++;
         }
         lineStart = false;
+      } else if (char === "(" && pages.length > 0 && (matches(inParens) || (!final && matches(parenStart)))) {
+        const found = take(inParens);
+        if (found === null) break;
+        lineStart = false;
+        showMarkers(found);
       } else {
         lineStart = false;
-        showPlain(take(plainText)!);
+        const whole = take(plainText)!;
+        // "snu(E1)": the bracket is looked at on its own
+        const bracket = pages.length > 0 ? whole.search(/\((?:E\d*)?(?:\)|$)/i) : -1;
+        const word = bracket > 0 ? whole.slice(0, bracket) : whole;
+        at -= whole.length - word.length;
+        const isOpen = at === buffer.length && !final;
+        const found = address.exec(word) ?? (isOpen ? addressStart.exec(word) : null);
+        if (!found) showPlain(word);
+        else {
+          if (found.index > 0) showPlain(word.slice(0, found.index));
+          if (isOpen) {
+            at -= word.length - found.index;
+            break;
+          }
+          // The app writes the sources, so an address in the text is made up or comes from a page. What closes the sentence stays.
+          const end = /[.,;:!?)…”|]*$/.exec(word)![0].replace(found[0].startsWith("(") ? ")" : "", "");
+          if (end) {
+            space = false;
+            showPlain(end);
+          }
+        }
       }
     }
     buffer = buffer.slice(at);
   };
 
   return {
+    citation,
     push(chunk: string): string {
       const before = text.length;
       const clean = chunk.replace(/\r/g, "").replace(/[ \t\u00a0\u202f]+/g, " ");

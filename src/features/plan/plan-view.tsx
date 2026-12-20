@@ -29,8 +29,8 @@ const COMING_SOON = [
 // The assistant's plans are not built yet, so the row says so
 const ASSISTANT_ROWS = [
   { name: "Asystent · pytania do modelu rhytm", kind: "question", soon: false },
+  { name: "Asystent · mocniejsze odpowiedzi", kind: "deep", soon: false },
   { name: "Asystent · ułożone plany", kind: "plan", soon: true },
-  { name: "Asystent · głębokie analizy", kind: "deep", soon: false },
 ] as const;
 const perMonth = (n: number) => (n === 0 ? "—" : `${n} / mies.`);
 
@@ -86,7 +86,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
           {!pro && <Button onClick={() => setBuying("pro")}>Przejdź na Pro</Button>}
         </div>
         {assistant && plan === "pro" && (
-          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta zamiast ${ASSISTANT_LIMITS.pro.question} i ${ASSISTANT_LIMITS.ultra.deep} głębokich analiz`}>
+          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta zamiast ${ASSISTANT_LIMITS.pro.question} i ${ASSISTANT_LIMITS.ultra.deep} mocniejszych odpowiedzi zamiast ${ASSISTANT_LIMITS.pro.deep}`}>
             <Button variant="outline" onClick={() => setBuying("ultra")}>
               Przejdź na Ultra
             </Button>

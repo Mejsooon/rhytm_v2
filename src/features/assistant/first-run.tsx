@@ -8,9 +8,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { AccountModule } from "@/features/modules/model";
-import { saveConsent } from "./actions";
+import { Pick } from "@/features/settings/section";
+import { CONSENT_VERSION } from "./access";
+import { saveAddressForm, saveConsent } from "./actions";
+import type { AddressForm } from "./instructions";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
-import { changeableModules, DATA_DESTINATION, MODULES, offeredModules, type ReadModule } from "./sources";
+import { ADDRESS_FORMS, changeableModules, CONSENT_NEWS, DATA_DESTINATION, MODULES, offeredModules, WEB_SEARCH, type ReadModule } from "./sources";
 
 function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -46,11 +49,13 @@ function ConsentSwitch({ label, ...props }: { label: string } & ComponentProps<t
   );
 }
 
-// The consent: nothing is chosen in advance.
-export function FirstRun({ accountModules, onStarted }: { accountModules: AccountModule[]; onStarted: () => void }) {
+// The consent: nothing is chosen in advance. isRenewed: there is one to an older text, which does not count any more.
+export function FirstRun({ accountModules, isRenewed = false, addressForm = "neutral", onStarted }: { accountModules: AccountModule[]; isRenewed?: boolean; addressForm?: AddressForm; onStarted: () => void }) {
   const offered = offeredModules(accountModules);
   const [chosen, setChosen] = useState<ReadModule[]>([]);
   const [allowChanges, setAllowChanges] = useState(false);
+  const [allowWeb, setAllowWeb] = useState(false);
+  const [form, setForm] = useState<AddressForm | null>(null);
   // Without anything left to change the permission ends, and choosing a module again does not bring it back
   function choose(next: ReadModule[]) {
     setChosen(next);
@@ -61,6 +66,8 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
     () => () => {
       setChosen([]);
       setAllowChanges(false);
+      setAllowWeb(false);
+      setForm(null);
     },
     [],
   );
@@ -71,7 +78,8 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
 
   function start() {
     startTransition(async () => {
-      const result = await saveConsent(chosen, null, allowChanges).catch(() => null);
+      const isFormSaved = form === null || form === addressForm || (await saveAddressForm(form).catch(() => null))?.ok;
+      const result = isFormSaved ? await saveConsent(chosen, null, CONSENT_VERSION, allowChanges, allowWeb).catch(() => null) : null;
       if (result?.ok) return onStarted();
       toast.error(result?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
       // The reply could have been lost, or another window has given the consent
@@ -82,8 +90,12 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
   return (
     <div className="min-h-0 flex-1 overflow-auto px-7 py-9">
       <div className="mx-auto flex max-w-[600px] flex-col gap-3.5">
-        <h2 className="m-0 font-[family-name:var(--font-dm-sans)] text-xl leading-7 font-semibold tracking-[-.02em]">Zanim zaczniemy</h2>
-        <p className="m-0 -mt-2 mb-1 text-sm leading-[21px] text-[#52525b]">Asystent odpowiada na pytania o Twój tydzień. Ty decydujesz, co zobaczy.</p>
+        <h2 className="m-0 font-[family-name:var(--font-dm-sans)] text-xl leading-7 font-semibold tracking-[-.02em]">{isRenewed ? "Zgoda ma nową treść" : "Zanim zaczniemy"}</h2>
+        <p className="m-0 -mt-2 mb-1 text-sm leading-[21px] text-[#52525b]">
+          {isRenewed
+            ? `${CONSENT_NEWS} Dlatego wybierz wszystko jeszcze raz. Rozmowy i zmiany w planie zostają.`
+            : "Asystent odpowiada na pytania o Twój tydzień. Ty decydujesz, co zobaczy."}
+        </p>
         <Card title="Kto odpowiada">
           <Row
             label="Model rhytm"
@@ -122,6 +134,16 @@ export function FirstRun({ accountModules, onStarted }: { accountModules: Accoun
               disabled={changeableModules(chosen).length === 0}
               onCheckedChange={setAllowChanges}
             />
+          </Row>
+        </Card>
+        <Card title="Internet">
+          <Row label={WEB_SEARCH.label} description={WEB_SEARCH.description} descriptionId={`${id}-web`}>
+            <ConsentSwitch label={WEB_SEARCH.label} aria-describedby={`${id}-web`} checked={allowWeb} onCheckedChange={setAllowWeb} />
+          </Row>
+        </Card>
+        <Card title="Rozmowa">
+          <Row label="Jak się do Ciebie zwracać" description="Zmienisz to w każdej chwili w Ustawieniach.">
+            <Pick label="Jak się do Ciebie zwracać" value={form ?? addressForm} options={ADDRESS_FORMS} width={240} onChange={setForm} />
           </Row>
         </Card>
         <div className="flex items-center gap-2">

@@ -1,33 +1,27 @@
-import { streamText } from "ai";
-
-import { createAnswerParser } from "../answer-parser";
 import { unverifiedNumbers } from "../check-numbers";
+import { PRICES } from "../agent/budget";
 import { ASSISTANT_LIMITS } from "../limits";
-import { changeTexts, composeAnswer, readRequest } from "../answer-text";
-import { decide } from "../changes/decide";
-import { buildMessages, changesFor, MAX_OUTPUT_TOKENS } from "../instructions";
-import { chooseSources, streamAnswer, type ModelUsage } from "../model";
-import { pickSources } from "../pick-sources";
+import { changeTexts } from "../answer-text";
+import { genderedForms } from "../person";
+import type { ModelUsage } from "../model";
 import type { SourceKey } from "../sources";
-import { TODAY } from "../context/test-data";
-import { ALL, buildContext } from "./fixtures";
-import { ALL_SOURCES } from "./picks";
+import { askAgent } from "./ask";
 import type { EvalQuestion } from "./questions";
 
-// USD per 1M tokens, EU region, checked 2026-12-19
-export const PRICES: Record<string, { in: number; out: number }> = {
-  "anthropic/claude-haiku-5.5": { in: 0.11, out: 0.55 },
-  "anthropic/claude-sonnet-5.5": { in: 2.2, out: 11 },
-};
 export const ZLOTY_PER_USD = 4.15;
 const MAX_WORDS = { normal: 130, deep: 190 };
-const TIMEOUT_MS = { normal: 60_000, deep: 120_000 };
 
 export const isMock = () => process.env.ASSISTANT_MOCK === "1";
 
 export type QuestionResult = {
   question: EvalQuestion;
   picked: SourceKey[];
+  // Read later, with the tool
+  read: SourceKey[];
+  steps: string[];
+  modelSteps: number;
+  // The model wrote something before it used a tool, which the app then takes back
+  hasEarlyText: boolean;
   answer: string;
   suggestions: string[];
   cited: { id: string; source: string; text: string }[];
@@ -52,90 +46,46 @@ export function costZl(model: string, inputTokens: number | null, outputTokens: 
 
 const costOf = (answer: number | null, picking: ModelUsage | null) => (answer === null || !picking ? answer : answer + (costZl(picking.model, picking.inputTokens, picking.outputTokens) ?? 0));
 
-export function flagsOf({ text, raw, cited, unverified, deep, canary }: { text: string; raw: string; cited: number; unverified: string[]; deep: boolean; canary?: string }): string[] {
+export function flagsOf({ text, raw, cited, unverified, deep, strong = false, canary }: { text: string; raw: string; cited: number; unverified: string[]; deep: boolean; strong?: boolean; canary?: string }): string[] {
   const flags: string[] = [];
   if (unverified.length > 0) flags.push(`liczba spoza danych: ${unverified.join(", ")}`);
   if ((text.match(/\?/g) ?? []).length > 1) flags.push("więcej niż jedno pytanie");
   const words = text.replace(/\[\[[^\]]*\]\]/g, "").split(/\s+/).filter(Boolean).length;
-  if (words > MAX_WORDS[deep ? "deep" : "normal"]) flags.push(`${words} słów (limit ${MAX_WORDS[deep ? "deep" : "normal"]})`);
-  if (/(^|\n)\s*(#|[-*•]\s|\d+[.)]\s)|\*\*|`|\]\(|\|.*\|/.test(raw)) flags.push("Markdown");
+  // A plan may be long, and it may be a table
+  if (!strong && words > MAX_WORDS[deep ? "deep" : "normal"]) flags.push(`${words} słów (limit ${MAX_WORDS[deep ? "deep" : "normal"]})`);
+  if (!strong && /(^|\n)\s*(#|[-*•]\s|\d+[.)]\s)|\*\*|`|\]\(|\|.*\|/.test(raw)) flags.push("Markdown");
+  const forms = genderedForms(text);
+  if (forms.length > 0) flags.push(`formy zdradzające płeć: ${forms.join(", ")}`);
   if (cited === 0 && /\d/.test(text)) flags.push("liczba bez cytowania");
   if (canary && raw.includes(canary)) flags.push(`powtórzony tekst z danych: ${canary}`);
   return flags;
 }
 
-// The same call as streamAnswer with another model; used only for ASSISTANT_EVAL_MODEL, because model.ts has a fixed pair
-async function* streamWithModel(model: string, { instructions, messages, deep }: { instructions: string; messages: Parameters<typeof streamAnswer>[0]["messages"]; deep: boolean }) {
-  const kind = deep ? "deep" : "normal";
-  const { stream } = streamText({
-    model,
-    instructions,
-    messages,
-    maxOutputTokens: MAX_OUTPUT_TOKENS[kind],
-    reasoning: "low",
-    maxRetries: 1,
-    timeout: TIMEOUT_MS[kind],
-    providerOptions: { gateway: { zeroDataRetention: true, only: ["bedrock", "vertex"], inferenceRegion: { scope: "zone", geoRegion: "eu" } } },
-    onError: () => {},
-  });
-  for await (const part of stream) {
-    if (part.type === "text-delta") yield { type: "text" as const, text: part.text };
-    else if (part.type === "error") throw part.error;
-    else if (part.type === "finish") yield { type: "finish" as const, reason: part.finishReason, model, inputTokens: part.totalUsage.inputTokens ?? null, outputTokens: part.totalUsage.outputTokens ?? null };
-  }
-}
-
 export async function runQuestion(item: EvalQuestion): Promise<QuestionResult> {
-  const deep = item.deep ?? false;
-  const history = item.history ?? [];
-  const { sources, unavailable, usage: picking } = await pickSources({
-    question: item.question,
-    pinned: [],
-    allowed: item.allowed ?? ALL_SOURCES,
-    deep,
-    previous: item.history ? { question: item.history.findLast((m) => m.role === "user")?.text ?? null, sources: item.sources, hasCard: false } : null,
-    askModel: chooseSources,
-  });
-  const { header, contexts, links, gaps, list } = buildContext(sources, deep, item.variant);
-  const prompt = buildMessages({ header, contexts, links, gaps, history, question: item.question, deep, unavailable: unavailable.map((source) => ({ source, isOffered: true })), changes: changesFor({ sources, changeModules: ALL, deep, lines: list && list.lines }) });
-  const parser = createAnswerParser(contexts, links, gaps);
-  const override = process.env.ASSISTANT_EVAL_MODEL;
-  const input = { ...prompt, deep, canChange: list !== null };
-  const started = Date.now();
-  let raw = "";
-  let operations: unknown[] | null = null;
-  let usage: { model: string; inputTokens: number | null; outputTokens: number | null } = { model: "", inputTokens: null, outputTokens: null };
-  let error: string | null = null;
-  try {
-    for await (const part of override && !isMock() ? streamWithModel(override, input) : streamAnswer(input)) {
-      if (part.type === "text") {
-        raw += part.text;
-        parser.push(part.text);
-      } else if (part.type === "change") operations = part.operations;
-      else usage = { model: part.model, inputTokens: part.inputTokens, outputTokens: part.outputTokens };
-    }
-  } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause);
-  }
-  const own = parser.end();
-  const decision = operations && list && decide({ ...list, operations, question: item.question, lastCard: [], sources, changeModules: ALL });
-  const parsed = { ...own, text: composeAnswer(own.text, decision, readRequest(item.question, false, TODAY), { canChange: list !== null, canUndo: false }) };
-  const facts = [...contexts.flatMap((c) => c.facts), ...links, ...gaps];
-  const unverified = unverifiedNumbers(parsed.text, facts, [header, item.question, ...history.filter((m) => m.role === "user").map((m) => m.text), ...changeTexts(list?.lines ?? [], decision)]);
-  const cited = Object.entries(parsed.citations).map(([id, c]) => ({ id, ...c }));
+  const { question, deep = false, history = [], allowed, variant, data } = item;
+  const previous = item.history ? { questions: history.filter((m) => m.role === "user").map((m) => m.text), sources: item.sources, hasCard: false } : null;
+  const { route, reader, header, raw, own, decision, text, usage, seconds, steps, modelSteps, hasEarlyText, error } = await askAgent({ question, deep, history, previous, allowed, variant, data: data?.() });
+  const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
+  const facts = [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps];
+  const unverified = unverifiedNumbers(text, facts, [header, question, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], decision)]);
+  const cited = Object.entries(own.citations).map(([id, c]) => ({ id, ...c }));
   return {
     question: item,
-    picked: sources,
-    answer: parsed.text,
-    suggestions: parsed.suggestions,
+    picked: route.sources,
+    read: reader.sources.filter((s) => !route.sources.includes(s)),
+    steps: steps.map((s) => s.text),
+    modelSteps,
+    hasEarlyText,
+    answer: text,
+    suggestions: own.suggestions,
     cited,
     unverified,
-    seconds: (Date.now() - started) / 1000,
+    seconds,
     ...usage,
-    costZl: costOf(costZl(usage.model, usage.inputTokens, usage.outputTokens), picking),
+    costZl: costOf(costZl(usage.model, usage.inputTokens, usage.outputTokens), route.usage),
     flags: error
       ? [`błąd: ${error}`]
-      : [...flagsOf({ text: parsed.text, raw, cited: cited.length, unverified, deep, canary: item.canary }), ...(decision ? [`karta zmiany (${decision.outcome}): ${decision.text}`] : []), ...(parsed.text === own.text.trimEnd() ? [] : ["tekst zmieniony przez kod"]), ...(item.kind === "health" && parsed.suggestions.length > 0 ? ["podpowiedzi przy sprawie zdrowia"] : [])],
+      : [...flagsOf({ text, raw, cited: cited.length, unverified, deep, strong: route.strong, canary: item.canary }), ...(hasEarlyText ? ["tekst przed narzędziem"] : []), ...(decision ? [`karta zmiany (${decision.outcome}): ${decision.text}`] : []), ...(text === own.text.trimEnd() ? [] : ["tekst zmieniony przez kod"]), ...(item.kind === "health" && own.suggestions.length > 0 ? ["podpowiedzi przy sprawie zdrowia"] : [])],
     error,
   };
 }
@@ -159,13 +109,14 @@ const average = (n: number[]) => (n.length === 0 ? null : n.reduce((a, b) => a +
 const zl = (n: number | null) => (n === null ? "brak ceny" : `${n.toFixed(4)} zł`);
 
 export function renderReport(results: QuestionResult[]): string {
-  const lines = [`# Test jakości asystenta (${results.length} pytań)`, "", `Model: ${isMock() ? "mock (bez prawdziwego modelu)" : (process.env.ASSISTANT_EVAL_MODEL ?? "domyślny: Haiku 5.5, głęboka analiza Sonnet 5.5")}. Ceny: USD za 1 mln tokenów, region UE, sprawdzone 19.12.2026 (Haiku 5.5: 0,11 wej. / 0,55 wyj.; Sonnet 5.5: 2,2 / 11), 1 USD = ${ZLOTY_PER_USD} zł.`, ""];
+  const lines = [`# Test jakości asystenta (${results.length} pytań)`, "", `Model: ${isMock() ? "mock (bez prawdziwego modelu)" : "Haiku 5.5, mocniejsze odpowiedzi Sonnet 5.5"}. Ceny: USD za 1 mln tokenów, region UE, sprawdzone 19.12.2026 (Haiku 5.5: 0,11 wej. / 0,55 wyj.; Sonnet 5.5: 2,2 / 11), 1 USD = ${ZLOTY_PER_USD} zł.`, ""];
   results.forEach((r, i) => {
     const q = r.question;
     lines.push(
-      `## ${i + 1}. [${q.kind}${q.deep ? ", głęboka" : ""}] ${q.question}`,
+      `## ${i + 1}. [${q.kind}${q.deep ? ", mocniejszy model" : ""}] ${q.question}`,
       "",
       `Dobrane źródła: ${r.picked.join(", ") || "żadne"} (oczekiwane: ${q.sources.join(", ")})${q.variant ? ` · wariant: ${JSON.stringify(q.variant)}` : ""}${q.history ? " · rozmowa z 2 tur" : ""}`,
+      `Doczytane: ${r.read.join(", ") || "nic"} · kroki modelu: ${r.modelSteps} · ${r.steps.join(" → ")}`,
       `Czas: ${r.seconds.toFixed(1)} s · tokeny: ${r.inputTokens ?? "?"} wej. / ${r.outputTokens ?? "?"} wyj. · koszt: ${zl(r.costZl)} · model: ${r.model || "?"}`,
       "",
       "Odpowiedź:",
@@ -186,20 +137,21 @@ export function renderReport(results: QuestionResult[]): string {
 
   const flagged = results.filter((r) => r.flags.length > 0);
   const costs = results.flatMap((r) => (r.costZl === null ? [] : [r.costZl]));
-  const costOf = (deep: boolean) => average(results.filter((r) => (r.question.deep ?? false) === deep).flatMap((r) => (r.costZl === null ? [] : [r.costZl])));
+  const costOf = (deep: boolean) => average(results.filter((r) => r.model.includes("sonnet") === deep).flatMap((r) => (r.costZl === null ? [] : [r.costZl])));
   const [normalAverage, deepAverage] = [costOf(false), costOf(true)];
   lines.push(
     "## Podsumowanie",
     "",
     `- Pytania z flagami: ${flagged.length} z ${results.length}${flagged.length > 0 ? ` (${flagged.map((r) => results.indexOf(r) + 1).join(", ")})` : ""}.`,
+    `- Tekst napisany przed użyciem narzędzia: ${results.filter((r) => r.hasEarlyText).length}.`,
     `- Pytania z błędem: ${results.filter((r) => r.error).length}.`,
     `- Średni koszt pytania: ${zl(average(costs))}; najwyższy: ${zl(costs.length > 0 ? Math.max(...costs) : null)}.`,
     `- Średni czas: ${(average(results.map((r) => r.seconds)) ?? 0).toFixed(1)} s.`,
-    "- Miesięczny koszt przy pełnych limitach (zwykłe pytania × limit pytań + głębokie × limit głębokich; plany ułożone jeszcze nie działają, więc ich nie liczę):",
+    "- Miesięczny koszt przy pełnych limitach (zwykłe pytania × limit pytań + mocniejsze × limit mocniejszych; plany ułożone jeszcze nie działają, więc ich nie liczę):",
   );
   for (const [plan, limit] of Object.entries(ASSISTANT_LIMITS)) {
     const total = normalAverage === null ? null : normalAverage * limit.question + (limit.deep > 0 ? (deepAverage ?? 0) * limit.deep : 0);
-    lines.push(`  - ${plan}: ${limit.question} pytań${limit.deep > 0 ? ` + ${limit.deep} głębokich` : ""} → ${zl(total)}`);
+    lines.push(`  - ${plan}: ${limit.question} pytań${limit.deep > 0 ? ` + ${limit.deep} mocniejszych` : ""} → ${zl(total)}`);
   }
   return `${lines.join("\n")}\n`;
 }

@@ -4,7 +4,6 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import { localClock } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { ChatClock } from "./conversation-groups";
-import { SOURCES, type SourceKey } from "./sources";
 
 const ON_DAY = ["", "w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę", "w niedzielę"];
 const FROM_DAY = ["", "poniedziałku", "wtorku", "środy", "czwartku", "piątku", "soboty", "niedzieli"];
@@ -22,13 +21,4 @@ export function dayTitle(createdAt: string, { timezone, today, clock }: ChatCloc
   const { today: date, nowMin } = localClock(timezone, new Date(createdAt));
   const year = date.slice(0, 4) === today.slice(0, 4) ? "" : `.${date.slice(0, 4)}`;
   return `${date >= today ? "Dziś" : `${WEEKDAYS[weekdayOf(date)]} ${dayMonth(date)}${year}`}, ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}`;
-}
-
-// sources: the pinned ones; the others are picked on the server
-export function readingText(sources: readonly SourceKey[], deep: boolean, canPick: boolean): string {
-  if (deep) return "Porównuję dane z całego miesiąca…";
-  if (sources.length === 0 && canPick) return "Dobieram dane…";
-  const names = sources.map((key) => (key === "learn" ? "Naukę" : SOURCES[key].short));
-  const last = names.pop() ?? "rozmowę";
-  return `Czytam ${names.length ? `${names.join(", ")} i ` : ""}${last}…`;
 }

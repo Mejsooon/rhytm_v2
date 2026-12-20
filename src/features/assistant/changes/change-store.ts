@@ -176,6 +176,8 @@ export async function loadLastCardKeys(supabase: Db, userId: string, conversatio
     .eq("conversation_id", conversationId)
     .eq("user_id", userId)
     .eq("role", "assistant")
+    // Failed and stopped answers can stay because of what they asked on the web
+    .eq("status", "done")
     .neq("id", exceptMessageId)
     .order("seq", { ascending: false })
     .limit(1);

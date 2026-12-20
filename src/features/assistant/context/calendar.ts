@@ -32,7 +32,7 @@ export function calendarBlocks(c: CalendarInput, { today, nowMin }: SportClock, 
   return buildTodayBlocks({ occurrences: expandOccurrences(c.blocks, c.exceptions, from, to), tasks: c.tasks, statuses: c.statuses, today, nowMin, since: "0000-01-01" });
 }
 
-export function calendarContext(c: CalendarInput, { today, nowMin, deep, maxChars }: SportClock & Budget): SourceContext {
+export function calendarContext(c: CalendarInput, { today, nowMin, deep }: SportClock & Budget): SourceContext {
   const { from } = calendarRange(today, deep);
   const blocks = calendarBlocks(c, { today, nowMin }, deep);
   const past = blocks.filter((b) => b.day <= today);
@@ -62,7 +62,7 @@ export function calendarContext(c: CalendarInput, { today, nowMin, deep, maxChar
   });
   const days = Array.from({ length: AHEAD + 1 }, (_, i) => addDays(today, i));
 
-  return sourceContext("calendar", { today, deep, maxChars }, blocksCountLabel(past.length), [
+  return sourceContext("calendar", { today, deep }, blocksCountLabel(past.length), [
     ...(done.length < MIN_DONE_BLOCKS ? [`Za mało danych do wniosku: ${done.length} z ${MIN_DONE_BLOCKS} zrobionych bloków ${WITH_PARTIAL}.`] : []),
     `Ostatnie ${periodDays(deep)} dni (${day(from)}–${day(today)}): ${blocksCountLabel(past.length)}. Zrobione: ${count("done")}, częściowo: ${count("partial")}, niezrobione: ${count("missed")}, bez potwierdzenia: ${count("pending")}, dziś jeszcze w planie lub w trakcie: ${past.filter(isAhead).length}.`,
     ...(decided.length > 0

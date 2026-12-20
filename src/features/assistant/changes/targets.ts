@@ -274,40 +274,51 @@ export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList
 }
 
 // The things the assistant may change now, from attached sources only, and the time already taken. A failed read throws
-// SourceError. The clock is the one the decision has to use too.
-export async function loadTargets(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-  { sources, changeModules, now }: { sources: SourceKey[]; changeModules: ChangeModule[]; now: Date },
-): Promise<TargetList> {
-  const profile = await loadTripProfile(supabase, userId, now);
-  const clock: SportClock = { today: profile.today, nowMin: profile.nowMin };
-  const can = (module: ChangeModule) => changeModules.includes(module) && sources.includes(module);
-  const read = async <T>(source: ChangeModule, needed: boolean, load: () => Promise<T>): Promise<T | null> => {
-    if (!needed) return null;
-    try {
-      return await load();
-    } catch (cause) {
-      throw new SourceError(source, cause);
-    }
+// SourceError. The clock is the one the decision has to use too. Everything is read once, so a later call with more
+// sources gives the same things the same numbers.
+export function startTargets(supabase: SupabaseClient<Database>, userId: string, { changeModules, now }: { changeModules: ChangeModule[]; now: Date }) {
+  const once = <T>(source: ChangeModule, load: () => Promise<T>) => {
+    let started: Promise<T> | null = null;
+    return () =>
+      (started ??= load().catch((cause) => {
+        throw new SourceError(source, cause);
+      }));
   };
+  let started: ReturnType<typeof loadTripProfile> | null = null;
+  const readProfile = () => (started ??= loadTripProfile(supabase, userId, now));
+  const readCalendar = (source: ChangeModule) =>
+    once(source, async () => {
+      const profile = await readProfile();
+      const range = { from: addDays(profile.today, -1), to: addDays(profile.today, HORIZON_DAYS + 1) };
+      return loadCalendar(supabase, userId, range, profile, profile.today, { allWorkouts: true, withStatuses: true });
+    });
+  let calendarOnce: ReturnType<typeof readCalendar> | null = null;
+  const readTemplates = once("sport", async () => {
+    const { data, error } = await supabase.from("workout_templates").select("id, name, start_time, workout_template_items(sets_count, rest_s)").eq("user_id", userId).order("last_used_at", { ascending: false, nullsFirst: false });
+    if (error) throw new Error(error.message);
+    return data as TemplateInput[];
+  });
+  const readHabits = once("habits", () => loadHabitsPage(supabase, userId));
+  const readProjects = once("projects", () => loadProjects(supabase, userId));
 
-  const range = { from: addDays(clock.today, -1), to: addDays(clock.today, HORIZON_DAYS + 1) };
-  const [calendar, templates, habits, projects] = await Promise.all([
-    // Both sources take up time, so either needs both
-    read(can("calendar") ? "calendar" : "sport", can("calendar") || can("sport"), () => loadCalendar(supabase, userId, range, profile, clock.today, { allWorkouts: true, withStatuses: true })),
-    read("sport", can("sport"), async () => {
-      const { data, error } = await supabase.from("workout_templates").select("id, name, start_time, workout_template_items(sets_count, rest_s)").eq("user_id", userId).order("last_used_at", { ascending: false, nullsFirst: false });
-      if (error) throw new Error(error.message);
-      return data as TemplateInput[];
-    }),
-    read("habits", can("habits"), () => loadHabitsPage(supabase, userId)),
-    read("projects", can("projects"), () => loadProjects(supabase, userId)),
-  ]);
-
-  return {
-    ...buildTargets({ blocks: can("calendar") ? calendar : null, workouts: can("sport") ? calendar : null, templates: templates ?? [], habits, projects }, clock),
-    busy: calendar ? busyTime(calendar, clock, sources) : [],
-    clock,
+  return async (sources: SourceKey[]): Promise<TargetList> => {
+    const can = (module: ChangeModule) => changeModules.includes(module) && sources.includes(module);
+    const { today, nowMin } = await readProfile();
+    const clock: SportClock = { today, nowMin };
+    const [calendar, templates, habits, projects] = await Promise.all([
+      // Both sources take up time, so either needs both
+      can("calendar") || can("sport") ? (calendarOnce ??= readCalendar(can("calendar") ? "calendar" : "sport"))() : null,
+      can("sport") ? readTemplates() : null,
+      can("habits") ? readHabits() : null,
+      can("projects") ? readProjects() : null,
+    ]);
+    return {
+      ...buildTargets({ blocks: can("calendar") ? calendar : null, workouts: can("sport") ? calendar : null, templates: templates ?? [], habits, projects }, clock),
+      busy: calendar ? busyTime(calendar, clock, sources) : [],
+      clock,
+    };
   };
 }
+
+export const loadTargets = (supabase: SupabaseClient<Database>, userId: string, { sources, ...options }: { sources: SourceKey[]; changeModules: ChangeModule[]; now: Date }): Promise<TargetList> =>
+  startTargets(supabase, userId, options)(sources);
