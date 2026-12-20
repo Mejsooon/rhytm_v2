@@ -104,6 +104,8 @@ describe("food for the agent", () => {
   it("marks shopping and changes the kind of goal", async () => {
     await thereAndBack("mark_shopping", { products: ["ryż jaśminowy", "łosoś"], bought: true }, () => expect(db.all("food_shopping")).toMatchObject([{ product_id: uid("p-ryz"), bought_qty: 100, at_home: false }, { product_id: uid("p-los"), bought_qty: 120 }]));
     await thereAndBack("set_food_goal", { goal: "cut" }, () => expect(find("food_goals", (g) => g.valid_from === TODAY)).toMatchObject({ goal: "cut", base_kcal: 2400, own: false, protein_g: 160 }));
+    const both = await thereAndBack("set_food_goal", { need: 2600, goal: "cut" }, () => expect(find("food_goals", (g) => g.valid_from === TODAY)).toMatchObject({ goal: "cut", base_kcal: 2600 }));
+    expect(both).toMatchObject({ needsClick: true, card: { rows: [[expect.anything(), expect.anything(), expect.stringContaining("przy zapotrzebowaniu 2600 kcal")]] } });
     await thereAndBack("set_food_goal", { protein: 170 }, () => expect(find("food_goals", (g) => g.valid_from === TODAY)).toMatchObject({ goal: "keep", own: true, protein_g: 170, fat_g: 70 }));
   });
 

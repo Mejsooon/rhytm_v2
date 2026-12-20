@@ -522,23 +522,23 @@ const markShopping = action({
 });
 
 const setGoal = action({
-  signature: "set_food_goal { goal?: cut|keep|bulk (redukcja, utrzymanie, masa), protein?: g dziennie, fat?: g dziennie, auto_macro?: true (makro znów liczone z wagi) } zmienia rodzaj celu i makro od dziś; węglowodany wynikają z reszty kalorii. Zapotrzebowanie w kcal zmienia change_calorie_goal",
-  schema: z.object({ goal: z.enum(["cut", "keep", "bulk"]).nullish(), protein: z.number().int().min(0).max(600).nullish(), fat: z.number().int().min(0).max(400).nullish(), auto_macro: z.literal(true).nullish() }),
+  signature: "set_food_goal { need?: zapotrzebowanie w kcal na dzień bez treningów, 1200–5000 (kalorie treningu aplikacja dolicza sama), goal?: cut|keep|bulk (redukcja, utrzymanie, masa: cel dnia to odpowiednio mniej, tyle samo albo więcej niż need), protein?: g dziennie, fat?: g dziennie, auto_macro?: true (makro znów liczone z wagi) } zmienia od dziś zapotrzebowanie, rodzaj celu i makro, wszystko naraz; węglowodany wynikają z reszty kalorii",
+  schema: z.object({ need: z.number().int().min(1200).max(5000).nullish(), goal: z.enum(["cut", "keep", "bulk"]).nullish(), protein: z.number().int().min(0).max(600).nullish(), fat: z.number().int().min(0).max(400).nullish(), auto_macro: z.literal(true).nullish() }),
   async plan(input, env) {
     const d = await load(env);
     const now = goalOn(d.goals, d.today, d.weightKg);
     const isNamed = input.protein != null || input.fat != null;
     if (isNamed && input.auto_macro) throw new Refusal("Podaj protein i fat albo auto_macro, nie oba naraz.");
-    if (!input.goal && !isNamed && !input.auto_macro) throw new Refusal("Podaj goal, protein i fat albo auto_macro.");
+    if (!input.need && !input.goal && !isNamed && !input.auto_macro) throw new Refusal("Podaj need, goal, protein i fat albo auto_macro.");
     const own = isNamed || (now.own && !input.auto_macro);
     const [proteinG, fatG] = [input.protein ?? now.proteinG, input.fat ?? now.fatG];
     if (own && (proteinG === null || fatG === null)) throw new Refusal("Podaj i protein, i fat, bo w profilu nie ma wagi.");
-    const goal = check(goalInputSchema, { baseKcal: now.baseKcal, goal: input.goal ?? now.goal, own, proteinG: proteinG ?? 0, fatG: fatG ?? 0 });
+    const goal = check(goalInputSchema, { baseKcal: input.need ?? now.baseKcal, goal: input.goal ?? now.goal, own, proteinG: proteinG ?? 0, fatG: fatG ?? 0 });
     const next = goalOn([{ ...goal, validFrom: d.today, ...(own ? {} : { proteinG: null, fatG: null }) }], d.today, d.weightKg);
-    const text = (g: typeof now) => `${GOALS[g.goal].label}, ${goalKcal(g)} kcal${g.proteinG === null || g.fatG === null ? "" : `, białko ${g.proteinG} g, tłuszcz ${g.fatG} g`}${g.own ? "" : " (z wagi)"}`;
+    const text = (g: typeof now) => `${GOALS[g.goal].label}, cel ${goalKcal(g)} kcal${goalKcal(g) === g.baseKcal ? "" : ` przy zapotrzebowaniu ${g.baseKcal} kcal`}${g.proteinG === null || g.fatG === null ? "" : `, białko ${g.proteinG} g, tłuszcz ${g.fatG} g`}${g.own ? "" : " (z wagi)"}`;
     if (own && restCarbs(goalKcal(goal), goal.proteinG, goal.fatG) < 0) throw new Refusal(`Takie białko i tłuszcz mają więcej kalorii niż cel ${goalKcal(goal)} kcal.`);
     if (text(next) === text(now)) throw new Refusal("Taki cel już jest.");
-    return { input: { date: d.today, goal }, name: "Cel żywieniowy", before: text(now), after: text(next), title: "Cel zmieniony", openTitle: "Zmienić cel?", link };
+    return { input: { date: d.today, goal }, name: "Cel żywieniowy", before: text(now), after: text(next), title: "Cel zmieniony", openTitle: "Zmienić cel?", link, needsClick: goal.baseKcal !== now.baseKcal };
   },
   scope: ({ date: on }) => [{ table: "food_goals", column: "valid_from", values: [on], key: ["user_id", "valid_from"] }],
   run: ({ goal }) => saveFoodGoal(goal),

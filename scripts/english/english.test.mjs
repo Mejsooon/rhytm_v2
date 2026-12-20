@@ -37,7 +37,8 @@ function polishIn(file, sf = parse(file)) {
 describe("English code", () => {
   it.each(done)("%s has no Polish names, test titles or comments", (folder) => {
     expect(trackedFiles(folder).filter((f) => !f.startsWith("scripts/english")).flatMap((f) => polishIn(f))).toEqual([]);
-  });
+    // It parses every file of the folder, which takes long next to other tests
+  }, 30_000);
 
   it("joins adjacent comment lines and skips tool directives", () => {
     const sf = parse("x.ts", "// one\n// two\nconst a = 1; // three\n// eslint-disable-next-line no-console\nconsole.log(a);\n");

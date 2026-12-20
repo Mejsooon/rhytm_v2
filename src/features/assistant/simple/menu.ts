@@ -33,6 +33,14 @@ export function describeMenu(form: MenuForm, food: FoodData): string {
   ].join("\n");
 }
 
+// The goal of a day grows by the calories of its workout only when the workout is in the plan
+function trainingLines(days: MealsInput["days"], food: FoodData): string[] {
+  if (days.some((d) => food.trainings[d.date as IsoDate]?.length)) return [];
+  const burned = Object.entries(food.trainings).filter(([date, list]) => date <= food.today && list.length > 0).map(([, list]) => list.reduce((a, t) => a + t.kcal, 0));
+  const usual = burned.length > 0 ? ` Ostatnio było to średnio ${Math.round(burned.reduce((a, b) => a + b, 0) / burned.length)} kcal.` : "";
+  return [`W tych dniach nie ma w Sporcie żadnego treningu. Gdy ta osoba będzie ćwiczyć, cel takiego dnia urośnie o spalone kalorie.${usual} Jeśli wiadomo, że ćwiczy, powiedz jej o tym i zaproponuj, co dojeść w dni treningu.`];
+}
+
 export type BuiltMenu = { form: MenuForm; text: string };
 
 // What cannot be found is said back, so the agent gives its values or another name
@@ -90,18 +98,19 @@ export function buildMenu({ products, dishes, days }: MealsInput, food: FoodData
       return [{ meal: m.meal, dish: at, qty: m.portions, macro: times(known.macro, m.portions) }];
     });
     const total = planned.reduce((a, m) => plus(a, m.macro), ZERO);
-    const need = dayTarget(food, date).kcal;
+    const { kcal: need, training } = dayTarget(food, date);
     const taken = food.entries.filter((e) => e.date === date);
     const fixed = [...new Set(taken.map((e) => mealOf(e.meal).label))];
     const planKcal = Math.round(taken.reduce((a, e) => a + (entryValue(e, index)?.kcal ?? 0), 0));
-    lines.push(`${date}: ${macroText(total)} (cel w aplikacji ${Math.round(need)} kcal)${fixed.length > 0 ? `. UWAGA: ten dzień ma już w aplikacji ${fixed.join(", ")}, razem ${planKcal} kcal. Nowe posiłki dołożą się do nich, nie zastąpią ich. Pomiń te posiłki, wybierz inne dni albo powiedz o tym tej osobie` : ""}`);
+    lines.push(`${date}: ${macroText(total)} (cel w aplikacji ${Math.round(need)} kcal${training > 0 ? `, w tym ${Math.round(training)} kcal na trening z planu` : ""})${fixed.length > 0 ? `. UWAGA: ten dzień ma już w aplikacji ${fixed.join(", ")}, razem ${planKcal} kcal. Nowe posiłki dołożą się do nich, nie zastąpią ich. Pomiń te posiłki, wybierz inne dni albo powiedz o tym tej osobie` : ""}`);
     const trainings = food.trainings[date] ?? [];
     return { date, training: trainings.length > 0 ? trainings.map((t) => t.title).join(", ") : null, need: Math.round(need), fixed, variants: [{ kcal: Math.round(total.kcal), meals: planned.map(({ meal: at, dish, qty }) => ({ meal: at, dish, qty })) }] };
   });
   if (problems.length > 0) return { problems: [...new Set(problems)] };
   const needed = new Set(list.flatMap((d) => d.recipe?.items.map(([id]) => id) ?? []));
+  const own = [...added.values()].map((x) => x.product).filter((p) => needed.has(p.id));
   return {
-    form: { dishes: list, days: formDays, exclude: [], products: [...added.values()].map((x) => x.product).filter((p) => needed.has(p.id)) },
-    text: [...lines, ...(usedAs.size > 0 ? [`Policzone jako: ${[...usedAs].map(([asked, name]) => `„${asked}” = „${name}”`).join(", ")}.`] : [])].join("\n"),
+    form: { dishes: list, days: formDays, exclude: [], products: own },
+    text: [...lines, ...trainingLines(days, food), ...(usedAs.size > 0 ? [`Policzone jako: ${[...usedAs].map(([asked, name]) => `„${asked}” = „${name}”`).join(", ")}.`] : []), own.length > 0 ? `Spoza bazy są tylko: ${own.map((p) => p.name).join(", ")}.` : "Wszystkie produkty były w bazie."].join("\n"),
   };
 }

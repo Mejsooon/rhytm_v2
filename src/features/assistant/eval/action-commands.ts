@@ -37,6 +37,8 @@ export const ACTION_COMMANDS: Record<string, string[]> = {
   food: [
     "Na śniadanie zjadłem 80 g płatków owsianych i 200 g skyru, wpisz to",
     "Dodaj przepis na omlet: 3 jajka, 30 g sera, 10 g masła, jedna porcja",
+    "Ustaw zapotrzebowanie 2500 kcal i utrzymanie",
+    "Ułóż mi dietę na jutro i pojutrze na 2500 kcal: rano bułki z twarogiem, potem banan, makaron z kurczakiem, baton, na kolację znowu bułki z twarogiem. Ćwiczę 4 razy w tygodniu na siłowni",
   ],
   several: [
     "Jestem chory. Oznacz dzisiejszy trening jako niezrobiony i dodaj na jutro na 10 wizytę u lekarza, pół godziny",
