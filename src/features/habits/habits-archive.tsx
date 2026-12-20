@@ -122,7 +122,7 @@ export function HabitsArchive({
 
   return (
     <div data-testid="web-habits-archive" className="flex min-w-0 flex-col">
-      <header className="flex min-h-14 items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
+      <header data-ask-keep="" className="flex min-h-14 items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
         <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
           <Link href="/dzis" className={CRUMB}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ExternalLink, X } from "lucide-react";
@@ -90,11 +90,14 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
   const { plan, consented } = data.access;
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const conversationOf = useRef(new Map<string, string>());
-  // The place whose first question is on its way
-  const askedFrom = useRef<string | null>(null);
+  // The place whose first question waits for the id of its conversation; the ref for the store, the state for the screen
+  const askedFromRef = useRef<string | null>(null);
+  const [askedFrom, setAskedFrom] = useState<string | null>(null);
   const key = opened?.key ?? null;
+  const shownKey = useRef(key);
 
   useLayoutEffect(() => {
+    shownKey.current = key;
     if (key === null) return;
     const id = conversationOf.current.get(key);
     if (id) open(id);
@@ -102,18 +105,32 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
     fieldRef.current?.focus({ preventScroll: true });
   }, [key, open, openNew]);
 
-  // The new conversation has its id: the list in Rozmowy has to show it
-  useEffect(() => {
-    const from = askedFrom.current;
-    if (!openId || !from || [...conversationOf.current.values()].includes(openId)) return;
-    conversationOf.current.set(from, openId);
-    askedFrom.current = null;
-    refresh();
-  }, [openId, refresh]);
+  // From the run, not from what is open: the bubble may already show another place
+  const { subscribe, getState } = chat;
+  useEffect(
+    () =>
+      subscribe(() => {
+        const from = askedFromRef.current;
+        const { running: now } = getState();
+        if (!from || (now && !now.conversationId)) return;
+        askedFromRef.current = null;
+        setAskedFrom(null);
+        // Refused or lost before the id
+        if (!now?.conversationId) return;
+        conversationOf.current.set(from, now.conversationId);
+        // The list in Rozmowy has to show it
+        refresh();
+        // The chat opens a new conversation where it was asked, which is now the other place
+        if (shownKey.current !== from) openNew();
+      }),
+    [subscribe, getState, refresh, openNew],
+  );
 
   // The question that is being answered may be the last one, so the notice waits for its end
   const limited = running ? null : limitReached(plan, usage);
-  const loading = openId !== null && !conversation;
+  // Another place's first question is still on its way and is not this place's conversation
+  const shown = askedFrom !== null && askedFrom !== key ? null : conversation;
+  const loading = openId !== null && !shown;
   const length = draft.text.trim().length;
   const canSend = consented && length > 0 && length <= MAX_QUESTION_CHARS && !running && !limited && !loading;
   const max = ASSISTANT_LIMITS[plan].question;
@@ -123,7 +140,10 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
   const { kind, about } = opened;
 
   function send(suggestion?: string) {
-    if (!openId) askedFrom.current = key;
+    if (!openId && !running) {
+      askedFromRef.current = key;
+      setAskedFrom(key);
+    }
     chat.send(suggestion, about);
     focusField();
   }
@@ -138,10 +158,10 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
         </Button>
       </div>
     );
-  } else if (conversation) {
+  } else if (shown) {
     body = (
       <ChatMessages
-        conversation={conversation}
+        conversation={shown}
         chat={chat}
         clock={data.clock}
         consented
@@ -227,7 +247,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
           />
           <div className="flex items-center gap-1.5 pt-1 pr-1.5 pb-1.5 pl-2.5">
             <span className="flex-1" />
-            <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+            <span title={`Model rhytm · ${usage.question} z ${max} w tym miesiącu`} className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
               <i
                 aria-hidden="true"
                 className="size-[13px] rounded-full"

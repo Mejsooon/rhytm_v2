@@ -18,6 +18,7 @@ export function AskSwitch() {
     <button
       type="button"
       role="switch"
+      data-ask-switch=""
       aria-checked={on}
       aria-keyshortcuts="Control+J"
       title="Tryb „Zapytaj”: kliknij sekcję albo wiersz, żeby zapytać o niego asystenta"

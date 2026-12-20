@@ -1,3 +1,4 @@
+import { ReadableStream } from "node:stream/web";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +20,10 @@ const DATA: AskData = {
 const followed = vi.fn();
 let data: AskData;
 const post = vi.fn();
+// null: the answer comes at once
+let held: { enqueue: (chunk: Uint8Array) => void; close: () => void } | null;
+let holding: boolean;
+const lines = (list: object[]) => new TextEncoder().encode(list.map((e) => `${JSON.stringify(e)}\n`).join(""));
 const answer = { id: "a1", role: "assistant", status: "done", text: "Do terminu zostały 3 dni.", sources: [], details: null, rating: null, createdAt: "2026-12-20T10:00:00Z" };
 const question = { ...answer, id: "q1", role: "user", text: "Co tu widać?" };
 const events = [
@@ -30,10 +35,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.history.replaceState(null, "", "/projekty");
   data = DATA;
+  held = null;
+  holding = false;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
       post(JSON.parse(init.body as string));
-      return new Response(events.map((e) => `${JSON.stringify(e)}\n`).join(""), { headers: { "content-type": "application/x-ndjson" } });
+      const body = holding ? new ReadableStream<Uint8Array>({ start: (c) => void (held = c) }) : lines(events);
+      return new Response(body as BodyInit, { headers: { "content-type": "application/x-ndjson" } });
     }
     if (url === "/api/rozmowy") return new Response(JSON.stringify(data));
     return new Response(JSON.stringify({ conversation: { id: "c1", title: "Drony", sources: [], changes: [], messages: [question, answer] }, usage: DATA.usage }));
@@ -44,11 +52,16 @@ function screenWithAsk() {
   render(
     <AskProvider>
       <main>
-        <header>
+        <header data-ask-keep="">
           <AskSwitch />
         </header>
         <section aria-labelledby="h">
-          <h2 id="h">:: 02 · Projekty</h2>
+          <header>
+            <h2 id="h">:: 02 · Projekty</h2>
+            <button type="button" onClick={followed}>
+              Sortuj
+            </button>
+          </header>
           <table>
             <tbody>
               <tr>
@@ -59,6 +72,9 @@ function screenWithAsk() {
                   </a>
                 </td>
                 <td>3/5</td>
+              </tr>
+              <tr>
+                <td>Strona Fanaberia</td>
               </tr>
             </tbody>
           </table>
@@ -76,8 +92,8 @@ const ctrlJ = () =>
 const escape = () => act(() => void fireEvent.keyDown(document, { key: "Escape" }));
 const toggle = () => screen.getByRole("switch", { name: /Zapytaj/ });
 const bar = () => screen.queryByText("Kliknij to, o co chcesz zapytać");
-async function clickProject() {
-  const link = screen.getByRole("link", { name: "Projekt z baz danych — drony" });
+async function clickProject(name = "Projekt z baz danych — drony") {
+  const link = screen.getAllByText(name)[0];
   let followedByBrowser = true;
   await act(async () => void (followedByBrowser = fireEvent.click(link)));
   return followedByBrowser;
@@ -121,6 +137,7 @@ describe("the ask mode", () => {
     await escape();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(toggle()).toHaveAttribute("aria-checked", "true");
+    expect(toggle()).toHaveFocus();
     await escape();
     expect(toggle()).toHaveAttribute("aria-checked", "false");
   });
@@ -167,5 +184,40 @@ describe("the ask mode", () => {
     expect(screen.getByText("Do terminu zostały 3 dni.")).toBeInTheDocument();
     for (const link of screen.getAllByRole("link", { name: "Otwórz w Rozmowach" })) expect(link).toHaveAttribute("href", "/rozmowy/c1");
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("a header inside a section is part of it: its button is swallowed and asks about the section", async () => {
+    screenWithAsk();
+    await ctrlJ();
+    expect(await clickProject("Sortuj")).toBe(false);
+    expect(followed).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Pytanie o: Projekty" })).toBeInTheDocument();
+  });
+
+  it("another place opened before the first question has its id does not take over that conversation", async () => {
+    holding = true;
+    screenWithAsk();
+    await ctrlJ();
+    await clickProject();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Co tu widać?" }));
+      await settle();
+    });
+    await clickProject("Strona Fanaberia");
+    const other = screen.getByRole("dialog", { name: "Pytanie o: Strona Fanaberia" });
+    // One answer at a time
+    expect(within(other).getByRole("button", { name: "Wyślij" })).toBeDisabled();
+    await act(async () => {
+      held!.enqueue(lines(events));
+      held!.close();
+      await settle();
+    });
+    expect(screen.getByRole("dialog", { name: "Pytanie o: Strona Fanaberia" })).not.toHaveTextContent("Do terminu zostały 3 dni.");
+    for (const link of within(screen.getByRole("dialog")).getAllByRole("link", { name: "Otwórz w Rozmowach" })) expect(link).toHaveAttribute("href", "/rozmowy");
+    expect(refresh).toHaveBeenCalledOnce();
+
+    await clickProject();
+    await act(settle);
+    expect(screen.getByRole("dialog", { name: "Pytanie o: Projekt z baz danych — drony" })).toHaveTextContent("Do terminu zostały 3 dni.");
   });
 });

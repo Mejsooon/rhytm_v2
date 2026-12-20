@@ -5,8 +5,9 @@ export type PlaceKind = "block" | "free" | "task" | "habit" | "project" | "row" 
 export type Place = AskAbout & { kind: PlaceKind };
 
 const KINDS: PlaceKind[] = ["block", "free", "task", "habit", "project", "row", "section"];
-// The header, dialogs and the "Zapytaj" bar and bubble keep working in the mode
-const KEPT = "header, [role=dialog], [role=alertdialog], [role=menu], [data-ask-ui]";
+// The page header (data-ask-keep), dialogs and the "Zapytaj" bar and bubble keep working in the mode. A header inside a
+// section is part of the section.
+export const KEPT = "[data-ask-keep], [role=dialog], [role=alertdialog], [role=menu], [data-ask-ui]";
 const ROW = "main tbody tr, main ul > li, main ol > li";
 const SECTION = "main section[aria-labelledby], main section[aria-label]";
 const LABEL_CHARS = 48;

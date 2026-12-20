@@ -10,8 +10,8 @@ beforeEach(() => {
   document.body.innerHTML = `
     <aside><ul><li id="side">Dziś</li></ul></aside>
     <main>
-      <header><button id="head">Dodaj</button></header>
-      <section aria-labelledby="h1"><h2 id="h1">:: 02 · Przebieg dnia</h2>
+      <header data-ask-keep><button id="head">Dodaj</button></header>
+      <section aria-labelledby="h1"><header><h2 id="h1">:: 02 · Przebieg dnia</h2><button id="inner">Sortuj</button></header>
         <table><tbody>
           <tr id="row"><td><b id="name">Projekt z baz danych — drony</b></td><td>3/5</td><td>termin 20.11</td></tr>
           <tr id="marked-row"><td><span id="block" data-ask="block" data-ask-module="calendar" data-ask-label="Nauka do kolokwium" data-ask-detail="dziś 18:30–20:00" data-ask-ref="#a1b2c3d4">Nauka</span></td></tr>
@@ -37,6 +37,8 @@ describe("pickPlace", () => {
     expect(pickPlace($("#link"))).toBe($("#item"));
     expect(pickPlace($("#loose"))).toBe($("section"));
     expect(pickPlace($("#nowhere"))).toBeNull();
+    // A header inside a section is part of it
+    expect(pickPlace($("#inner"))).toBe($("section"));
   });
 
   it("nothing outside main, in the header, a dialog or the bubble", () => {

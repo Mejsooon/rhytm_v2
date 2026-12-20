@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,13 @@ const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 };
+// The switch of the screen on view; <Activity> hides the others with display: none
+const focusSwitch = () =>
+  Array.from(document.querySelectorAll<HTMLElement>("[data-ask-switch]"))
+    .find((el) => !el.closest('[style*="display: none"]'))
+    ?.focus();
+// Their own Esc closes them
+const OTHER_LAYER = "[role=menu], [role=listbox], [role=alertdialog], [role=dialog]:not([data-ask-ui])";
 const isShown = (el: Element) => el.isConnected && el.getBoundingClientRect().height > 8;
 const keyOf = (el: Element) => {
   const { module, label, ref } = describePlace(el);
@@ -80,7 +87,7 @@ export function AskLayer({ onEnd }: { onEnd: () => void }) {
     document.body.classList.add("ak-on");
     // The browser's own tooltips too
     for (const el of document.querySelectorAll("main [title]")) {
-      if (el.closest("header")) continue;
+      if (el.closest("[data-ask-keep]")) continue;
       el.setAttribute("data-ask-title", el.getAttribute("title")!);
       el.removeAttribute("title");
     }
@@ -103,7 +110,12 @@ export function AskLayer({ onEnd }: { onEnd: () => void }) {
       return { ...current, el, pin: box, anchor: withBubble ? box : current.anchor };
     });
   }, []);
-  const afterChange = useCallback(() => void setTimeout(() => follow(false), LATE_MS), [follow]);
+  const lateFollow = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const afterChange = useCallback(() => {
+    clearTimeout(lateFollow.current);
+    lateFollow.current = setTimeout(() => follow(false), LATE_MS);
+  }, [follow]);
+  useEffect(() => () => clearTimeout(lateFollow.current), []);
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
@@ -149,17 +161,21 @@ export function AskLayer({ onEnd }: { onEnd: () => void }) {
   // Esc closes the bubble first, then the mode
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || (e.target instanceof Element && e.target.closest(OTHER_LAYER))) return;
       e.preventDefault();
       e.stopPropagation();
       if (isOpen) setOpened(null);
       else onEnd();
+      focusSwitch();
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, [isOpen, onEnd]);
 
-  const close = () => setOpened(null);
+  const close = () => {
+    setOpened(null);
+    focusSwitch();
+  };
   const shownHover = hover && hover.el !== opened?.el ? hover : null;
   const isRow = (kind: string) => kind !== "section";
   return (
@@ -205,7 +221,14 @@ export function AskLayer({ onEnd }: { onEnd: () => void }) {
           <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#7fbf94]" />
           Kliknij to, o co chcesz zapytać
           <span className="font-mono text-[11px] text-[#a1a1aa]">Esc kończy</span>
-          <button type="button" onClick={onEnd} className="h-7 cursor-pointer rounded-md border-0 bg-white/12 px-2.5 text-[#fafafa] outline-none hover:bg-white/20 focus-visible:shadow-focus">
+          <button
+            type="button"
+            onClick={() => {
+              onEnd();
+              focusSwitch();
+            }}
+            className="h-7 cursor-pointer rounded-md border-0 bg-white/12 px-2.5 text-[#fafafa] outline-none hover:bg-white/20 focus-visible:shadow-focus"
+          >
             Zakończ
           </button>
         </div>
