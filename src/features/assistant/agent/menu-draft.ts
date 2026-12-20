@@ -116,8 +116,8 @@ export function createMenuDraft(food: FoodData, previous: MenuForm | null = null
       if (!meal) {
         const kcal = Math.abs(total.kcal - target.kcal) / target.kcal;
         const protein = target.p ? Math.max(0, 1 - total.p / target.p) : 0;
-        // Meeting both comes first, then portions close to one
-        const score = Math.max(0, kcal - KCAL_TOLERANCE) * 100 + Math.max(0, protein - PROTEIN_TOLERANCE) * 50 + kcal + protein + qty.reduce((a, q) => a + Math.abs(q - 1), 0) * 0.02;
+        // Meeting both comes first, then portions that are easy to cook: close to one and without quarters
+        const score = Math.max(0, kcal - KCAL_TOLERANCE) * 100 + Math.max(0, protein - PROTEIN_TOLERANCE) * 50 + kcal + protein + qty.reduce((a, q) => a + Math.abs(q - 1) * 0.04 + (q % 0.5 === 0 ? 0 : 0.015), 0);
         if (!best || score < best.score) best = { qty, total, score };
         return;
       }

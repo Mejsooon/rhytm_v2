@@ -86,7 +86,7 @@ export function MenuChangeCard({ change, above, chat, clock }: { change: ChangeV
           const struck = !isOn && "text-[#6b6b73] line-through";
           return (
             <li key={date} className="flex min-h-11 items-center gap-2.5 border-border py-[5px] pr-2 pl-3.5 [&+li]:border-t">
-              <Checkbox aria-label={`${isOn ? "Pomiń" : "Dodaj"}: ${name}`} checked={isOn} disabled={!isDraft || isBusy} onCheckedChange={() => toggle(i)} className="size-[18px] border-[#a1a1aa]" />
+              <Checkbox aria-label={`${isOn ? "Pomiń" : "Dodaj"}: ${name}`} checked={isOn} disabled={!isDraft || isBusy} onCheckedChange={() => toggle(i)} className="size-[18px] border-[#a1a1aa] data-[state=checked]:border-brand data-[state=checked]:bg-brand" />
               <div className="min-w-0 flex-1">
                 <b className={cn("block text-[13.5px] leading-[19px] font-medium break-words", struck)}>{name}</b>
                 <small className={cn("block text-[12.5px] leading-[17px] break-words text-[#52525b]", struck)}>

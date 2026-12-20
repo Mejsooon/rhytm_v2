@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { entry, foodData } from "@/features/food/test-data";
 import type { FoodData } from "@/features/food/model";
 import { fromMenu, menuCard, menuTitle, readPicks, type MenuForm } from "../changes/menu";
+import { MENU_DISHES, mockMenuDays } from "../mock-answer";
 import { createMenuDraft, type DayInput, type DishInput, type MenuInput } from "./menu-draft";
 
 // The week after the one of the mockups, with nothing planned in it
@@ -111,6 +112,12 @@ describe("the draft of a meal plan", () => {
     expect(mealsOf(form, 0)).toEqual([["di", SALAD, 1]]);
     expect(draftOf(plan({ days: WEEK.slice(0, 2).map((date) => ({ date, meals: [{ meal: "di", dish: SALAD }] })) })).text).toContain("Za mało posiłków");
   });
+});
+
+it("the plan of the mock model is right for a new account, so e2e can save it", () => {
+  const draft = createMenuDraft(foodData({ goals: [], entries: [], trainings: {}, products: [], recipes: [], weightKg: null }));
+  expect(draft.add({ isNew: true, exclude: [], dishes: MENU_DISHES, days: mockMenuDays("2026-11-17") })).toContain("Cały plan jest sprawdzony");
+  expect(draft.finish()!.days.every((d) => d.variants.length > 1)).toBe(true);
 });
 
 describe("what was picked on the card", () => {

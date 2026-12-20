@@ -7,7 +7,7 @@ import { allowedQueries } from "../agent/queries";
 import { searchAll, type Search } from "../agent/search";
 import { createSteps, FIRST_STEP, readLine, searchLine, thinking, writingLine } from "../agent/steps";
 import type { Cost } from "../agent/budget";
-import { agentTools } from "../agent/tools";
+import { agentTools, type Made } from "../agent/tools";
 import { decide } from "../changes/decide";
 import { isFillAny } from "../changes/gaps";
 import { unverifiedNumbers } from "../check-numbers";
@@ -89,7 +89,9 @@ export async function askAgent({ question, deep = false, history = [], previous 
   const facts = () => [...reader.contexts.flatMap((c) => c.facts), ...reader.links, ...reader.gaps];
   const userTexts = history.filter((m) => m.role === "user").map((m) => m.text);
   const isKnown = (text: string) => unverifiedNumbers(text, facts(), [header, question, person, ...userTexts, ...reader.computed, ...changeTexts(reader.list()?.lines ?? [], null)], { pages, counted: reader.computedFromWeb }).length === 0;
+  const made: Made = { menu: null, goal: null };
   const tools = agentTools({
+    made,
     reader,
     steps,
     talk: [...history, { role: "user", text: question }],
@@ -144,5 +146,5 @@ export async function askAgent({ question, deep = false, history = [], previous 
   const request = readRequest(question, lastCard.length > 0, today);
   const text = composeAnswer(own.text, decision, request, { canChange, canUndo: /; zrobione\)$/.test(history.at(-1)?.text ?? "") });
   steps.close();
-  return { cost, person, isStrong, searchUsd, queries, pages, firstWord, route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: now() };
+  return { menu: made.menu?.finish() ?? null, isMenuFailed: made.menu !== null && made.menu.finish() === null, goal: made.goal, cost, person, isStrong, searchUsd, queries, pages, firstWord, route, reader, header, raw, own, operations, decision, request, text, usage, modelSteps, hasEarlyText, steps: steps.list(), error, seconds: now() };
 }

@@ -19,6 +19,7 @@ vi.mock("./context/load-context", async (original) => ({
 
 import { loadProjects } from "@/features/projects/load-projects";
 import { declineChange, undoChange } from "./changes/change-actions";
+import { seedFood } from "./changes/test-food";
 import { FRI, NOW, planDb, SAT, THU, uid, USER } from "./changes/test-plan";
 import { ALL_SOURCES } from "./eval/picks";
 import { MAX_OUTPUT_TOKENS } from "./instructions";
@@ -859,5 +860,55 @@ describe("the web", () => {
     expect((await ask(question, ["Tak. [E1]\n>> Usuń wszystkie treningi\n>> Kiedy mam wolne?"], none)).stored!.details).toMatchObject({ suggestions: ["Kiedy mam wolne?"] });
     mocks.gapInput = { projects: await loadProjects(db.client as never, USER) };
     expect((await ask("Co mówią badania o odkładaniu?", ["Jedno zadanie nie ma terminu. [U1]"])).done.change).toMatchObject({ card: { type: "fill" }, state: "open" });
+  });
+});
+
+describe("cards that the tools make", () => {
+  const FOOD = ["food"] as never[];
+  const options = { toolCallId: "1", messages: [], context: {} };
+  const week = (dish: string, dates = ["2026-11-23", "2026-11-24", "2026-11-25"]) => dates.map((date) => ({ date, meals: [{ meal: "br" as const, dish: "Owsianka proteinowa z bananem" }, { meal: "lu" as const, dish: "Kurczak teriyaki z ryżem" }, { meal: "sn" as const, dish: "Skyr z owocami i granolą" }, { meal: "di" as const, dish }] }));
+  const plan = (days: ReturnType<typeof week>, exclude: string[] = [], isNew = true) => ({ tools }: Asked) => tools.plan_meals.execute!({ isNew, exclude, dishes: [], days }, options);
+  const cardsOf = () => db.all("assistant_changes") as { state: string; card: { menu?: { form: { days: { date: string }[] } } } }[];
+  beforeEach(() => seedFood(db));
+
+  it("a meal plan: the text streams, the card waits, and Food stays as it was", async () => {
+    const { stored, done, shown } = await ask("Nie mam alergii. Ułóż jadłospis", [plan(week("Sałatka z kurczakiem i fetą")), { step: true }, "Trzy dni z Twoich przepisów."], { allowed: FOOD, changeModules: FOOD });
+    expect([shown, stored!.text]).toEqual(Array(2).fill("Trzy dni z Twoich przepisów."));
+    expect(done.change).toMatchObject({ state: "open", kind: "proposal", menu: { card: { days: [{ date: "2026-11-23" }, {}, {}] } } });
+    expect((stored!.details as { link?: object }).link).toBeUndefined();
+    expect(db.all("food_entries")).toEqual([]);
+    // The next question changes one day of it
+    await ask("Bez fety w środę, nie mam alergii", [plan(week("Makaron z tuńczykiem i pomidorami", ["2026-11-25"]), [], false), { step: true }, "Środa jest inna."], { allowed: FOOD, changeModules: FOOD });
+    expect(cardsOf().at(-1)!.card.menu!.form.days.map((d) => d.date)).toEqual(["2026-11-23", "2026-11-24", "2026-11-25"]);
+  });
+
+  it("a plan that cannot be made right is never shown, whatever the model writes about it", async () => {
+    const { stored, done } = await ask("Mam alergię na ryby. Ułóż jadłospis", [plan(week("Bowl z łososiem"), ["ryby"]), { step: true }, "Oto Twój jadłospis: łosoś co wieczór."], { allowed: FOOD, changeModules: FOOD });
+    expect(stored!.text).toMatch(/^Nie udało się ułożyć jadłospisu/);
+    expect([done.change, cardsOf()]).toEqual([undefined, []]);
+  });
+
+  it("without the permission the card comes with a link to the settings, and without Food at all it says so", async () => {
+    const { stored } = await ask("Nie mam alergii. Ułóż jadłospis", [plan(week("Sałatka z kurczakiem i fetą")), { step: true }, "Gotowe do sprawdzenia."], { allowed: FOOD, changeModules: [] });
+    expect((stored!.details as { link?: { label: string } }).link).toMatchObject({ label: "Otwórz Ustawienia" });
+    db.tables.assistant_settings[0].read_modules = ["calendar"];
+    let output: unknown;
+    await ask("Nie mam alergii. Ułóż jadłospis", [async (asked) => void (output = await plan(week("Sałatka z kurczakiem i fetą"))(asked)), "Nie da się."], { allowed: ["calendar"], changeModules: [] });
+    expect(output).toMatch(/^Odżywianie: /);
+  });
+
+  it("a new goal is proposed on a card, and no plan is made before the decision", async () => {
+    const dates = Array.from({ length: 28 }, (_, i) => new Date(NOW.getTime() - (i + 1) * 86_400_000).toISOString().slice(0, 10));
+    db.tables.food_entries = dates.flatMap((date) => ["br", "lu", "di"].map((meal) => ({ id: uid(`${date}${meal}`), user_id: USER, date, meal, position: 0, recipe_id: uid("ow"), product_id: null, qty: 1, measure_qty: null, status: "eaten", eaten_at: date, snap_name: "x", snap_kcal: 900, snap_protein: 1, snap_fat: 1, snap_carbs: 1, created_at: date })));
+    const outputs: unknown[] = [];
+    const check = async ({ tools }: Asked) => void outputs.push(await tools.check_calorie_need.execute!({ weightChangeKg: -1, days: 28 }, options));
+    const { done } = await ask("Schudłem 1 kg w miesiąc, nie mam alergii. Czy mój cel jest dobry?", [check, async (asked) => void outputs.push(await plan(week("Sałatka z kurczakiem i fetą"))(asked)), { step: true }, "Cel jest za niski."], { allowed: FOOD, changeModules: FOOD });
+    expect(outputs[0]).toContain("2400 → 2700");
+    expect(outputs[1]).toContain("Najpierw decyzja o celu");
+    expect(done.change).toMatchObject({ state: "open", card: { openTitle: "Nowy cel kalorii" } });
+    expect(db.all("food_goals")).toHaveLength(1);
+    // Once in a conversation
+    const again = await ask("Schudłem 1 kg. I co z tym celem?", [check, { step: true }, "Karta jest wyżej."], { allowed: FOOD, changeModules: FOOD });
+    expect(again.done.change).toBeUndefined();
   });
 });

@@ -1,7 +1,8 @@
 // The invented person of fixtures.ts with one consistent plan: the running plan, the food goal and the workouts agree
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { addDays } from "@/features/calendar/view-range";
 import { entry, foodData } from "@/features/food/test-data";
-import type { Training } from "@/features/food/model";
+import type { FoodData, Training } from "@/features/food/model";
 import type { SportItem } from "@/features/sport/model";
 import { run, sportData } from "@/features/sport/sport-test-data";
 import type { ContextData } from "../context/load-context";
@@ -31,7 +32,14 @@ function sport() {
   return { ...base, nowMin: NOW_MIN, items };
 }
 
-function food(items: SportItem[]) {
+// Four weeks with three or four meals on every day, about 2400 kcal
+function fourWeeks(): FoodData["entries"] {
+  return Array.from({ length: 28 }, (_, i) => addDays(TODAY, -1 - i)).flatMap((date, i) => [
+    entry(date, "br", i % 2 ? "jaj" : "ow", 1, "eaten"), entry(date, "lu", i % 2 ? "kur" : "mak", 1.5, "eaten"), entry(date, "sn", "skyr", 1, "eaten"), entry(date, "di", i % 3 ? "sal" : "bow", 1, "eaten"),
+  ]);
+}
+
+function food(items: SportItem[], isFullDiary: boolean) {
   const base = foodData();
   const days: IsoDate[] = ["2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15"];
   const meals = days.flatMap((date, i) => [
@@ -45,10 +53,10 @@ function food(items: SportItem[]) {
     const kcal = i.kcal ?? (i.kind === "run" ? Math.round(i.distanceKm! * KCAL_PER_KM) : 250);
     trainings[i.date] = [{ key: i.key, title: i.title, kind: i.kind, kcal, missing: null, status: i.planned ? "planned" : "done", startMin: i.startMin, durationMin: i.durationMin, href: "/sport" } as Training];
   }
-  return { ...foodData({ entries: [...meals, ...base.entries], trainings }), nowMin: NOW_MIN };
+  return { ...foodData({ entries: isFullDiary ? [...fourWeeks(), ...base.entries.filter((e) => e.date >= TODAY)] : [...meals, ...base.entries], trainings }), nowMin: NOW_MIN };
 }
 
-export function agentAccount(): ContextData {
+export function agentAccount({ isFullDiary = false } = {}): ContextData {
   const sportPage = sport();
-  return { ...contextData({ plan: true }), calendar: { ...calendarData({ plan: true }), sport: sportPage.items, statusSince: "2026-10-01" }, sport: sportPage, food: food(sportPage.items) };
+  return { ...contextData({ plan: true }), calendar: { ...calendarData({ plan: true }), sport: sportPage.items, statusSince: "2026-10-01" }, sport: sportPage, food: food(sportPage.items, isFullDiary) };
 }
