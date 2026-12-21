@@ -378,7 +378,9 @@ export function SubscriptionDialog({
         </Button>
       }
     >
-      {steps}
+      {steps[0]}
+      {steps[1]}
+      {steps[2]}
     </SportDialog>
   );
 }

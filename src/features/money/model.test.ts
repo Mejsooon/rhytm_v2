@@ -319,13 +319,13 @@ describe("subscription tiles", () => {
       return subsKpis(d, monthStats(d))[3].tip?.note;
     };
     expect(tooltip({})).toBe(
-      "W Kalendarzu widać je w dniu płatności. Przypomnienie pojawia się dzień wcześniej. Na Dziś są w przycisku „Odnowienia” dzień wcześniej i w dniu płatności.",
+      "W Kalendarzu widać je w dniu płatności. Przypomnienie pojawia się dzień wcześniej. Na ekranie Dziś są w przycisku „Odnowienia” dzień przed płatnością i w jej dniu.",
     );
     expect(tooltip({ showRenewals: false, todayRenewals: false })).toBe("Odnowienia są ukryte w Kalendarzu. Przypomnienie pojawia się dzień wcześniej.");
     // A field switched off in the old menu switches off notifications too
     const fields = FIELDS.map((f) => (f.type === "renewal" ? { ...f, config: { ...f.config, show_in_calendar: false } } : f));
     const hidden = { showRenewals: false, subs: { ...moneyData().subs, fields } };
-    expect(tooltip(hidden)).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień. Na Dziś są w przycisku „Odnowienia” dzień wcześniej i w dniu płatności.");
+    expect(tooltip(hidden)).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień. Na ekranie Dziś są w przycisku „Odnowienia” dzień przed płatnością i w jej dniu.");
     expect(tooltip({ ...hidden, todayRenewals: false })).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień.");
     const d = moneyData("2026-11", hidden);
     expect(tipRows(subsKpis(d, monthStats(d))[3]).at(-1)).toBe("Kalendarz: bez przypomnienia");

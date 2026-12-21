@@ -431,7 +431,7 @@ export function subsKpis(d: MoneyData, s: MonthStats): Kpi[] {
   // The profile setting alone hides renewals only in the calendar, and a switched-off field switches off notifications
   // too
   const noReminders = subscriptionFields(d.subs.fields).renewalField?.config.show_in_calendar === false;
-  const today = d.todayRenewals ? " Na Dziś są w przycisku „Odnowienia” dzień wcześniej i w dniu płatności." : "";
+  const today = d.todayRenewals ? " Na ekranie Dziś są w przycisku „Odnowienia” dzień przed płatnością i w jej dniu." : "";
   const withoutTrips = s.spent - s.trips;
   return [
     {

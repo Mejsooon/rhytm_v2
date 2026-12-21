@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useOptimistic } from "react";
+import { startTransition, useEffect, useOptimistic, useRef } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -42,6 +42,14 @@ export function SubsPanels({
   const cheapestFirst = [...clouds].sort((a, b) => a.monthly - b.monthly);
   const cheapest = cheapestFirst[0]?.sub;
   const dearest = cheapestFirst.at(-1);
+  const insightReady = clouds.length >= 2;
+  // "Wstrzymaj" leaves one cloud: the button that had focus becomes disabled, so focus stays beside it
+  const wasReady = useRef(insightReady);
+  useEffect(() => {
+    if (wasReady.current && !insightReady && document.activeElement === document.body)
+      document.querySelector<HTMLElement>("[data-heading-buttons]")?.focus();
+    wasReady.current = insightReady;
+  }, [insightReady]);
 
   return (
     <>

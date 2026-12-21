@@ -91,7 +91,7 @@ export function Budgets({
                 key={c.id}
                 type="button"
                 aria-pressed={on}
-                aria-label={on ? `Usuń filtr: ${c.name}` : text}
+                aria-label={text}
                 title={on ? `Usuń filtr: ${c.name}` : text}
                 className={cn(SEGMENT, selected !== null && !on && "opacity-25")}
                 style={{ width: `${(spent / total) * 100}%`, background: categoryColor(c.color) }}

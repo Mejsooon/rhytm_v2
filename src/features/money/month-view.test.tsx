@@ -123,8 +123,7 @@ describe("MonthView", () => {
 
     // The chip beside the heading clears the filter too
     await user.click(transport);
-    // The pressed part of the stripe has the same name; the chip in the heading comes first
-    await user.click(screen.getAllByRole("button", { name: "Usuń filtr: Transport" })[0]);
+    await user.click(screen.getByRole("button", { name: "Usuń filtr: Transport" }));
     expect(transport).toHaveAttribute("aria-pressed", "false");
 
     // Income has no category, so this tab clears the filter
