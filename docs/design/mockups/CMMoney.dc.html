@@ -959,6 +959,43 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* 21.12: bez prawej kolumny, jak w Dziś. Rzeczy poboczne są rozwijanymi przyciskami obok tytułu, sekcje na całą szerokość */
+.page .sx-kk,.page .hi-f,.page .pnf,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .upd small{font-size:12px}
+.page .sx-kk{line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+.page .sx-tt td{height:48px}
+.sx-mh{position:relative;z-index:41}
+.page .sx-roc .sx-kk{letter-spacing:.04em}
+.page .sbt,.page .sx-tt td.r .mut,.page .tcn,.page .pill,.page .cnt,.page .grp-t{font-size:12px}
+.sx-mh>div:first-child{min-width:0}
+.mh-r{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.sx-mh .seg a,.sx-mh .seg button,.sx-mh .nav2 button{height:34px;line-height:34px;padding-top:0;padding-bottom:0}
+.hp{position:relative;display:inline-flex}
+.hp>.btn .sx-kk{margin-left:2px}
+.hp>.btn[aria-expanded="true"]{background:#f4f4f5}
+.hp>.btn svg{color:#6b6b73;transition:transform .18s ease}.hp>.btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:400px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:hpin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+@keyframes hpin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-s{max-height:min(600px,70vh);overflow-y:auto}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
+@media (max-width:760px){.sx-mh{flex-wrap:wrap}.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
+.page .mo2{grid-template-columns:320px minmax(0,1fr)}.page .mo2 .dc{height:290px;gap:5px}.page .mo2-l,.page .mo2-r{padding-top:20px;padding-bottom:20px}
+.page .eq dt{font-size:14px}.page .eq dd{font-size:14px}.page .eq>div{padding:8px 0}.page .eq>div.eq-r dd{font-size:28px}
+.page .mo2 .hb-d em,.page .mo2 .dc-c em{font-size:12px}
+.page .mo2 .hb{margin-bottom:22px}
+/* struktura wydatków: pasek nad budżetami, kolory jak kwadraty kategorii pod nim */
+.bstk{padding:20px 24px 8px}
+.page .cl>div{grid-template-columns:260px minmax(0,1fr)}.page .cl-e{left:244px}
+.page .cl-n b{font-size:14px}.page .cl-n .xs,.page .lim{font-size:13px;line-height:18px}
+.page .cl-v>b{font-size:14px}.page .cl-v .pill{font-size:12px}
+.cl-pc{margin-left:12px;font-family:var(--mono);font-size:12px;color:#6b6b73}
+.hp-p .upl li{height:46px}.hp-p .upl{padding:8px}.hp-p .pnf{padding:0 20px;font-size:12px}.hp-p .upn span,.hp-p .acl .xs{font-size:13px;line-height:18px}.hp-p .upv,.hp-p .acl .num{font-size:14px}
+.hp-p .acl{padding:6px 20px 10px}.hp-p .ac-h{margin-right:-8px}
+@media (max-width:900px){.page .mo2{grid-template-columns:minmax(0,1fr)}.page .mo2-l{border-right:0}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -978,15 +1015,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="CMMoney" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -1011,7 +1040,17 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <!-- Masthead: kicker + h1 + lead, po prawej przełącznik widoków modułu (ToggleGroup z linkami) -->
       <div class="sx-mh rise">
         <div><span class="sx-kk">:: 01 · Pieniądze · {{mKick}}</span><h1>Pieniądze<span> / {{mName}}</span></h1><p class="sx-lead">{{lead}}</p></div>
-        <div class="mh-r"><div class="nav2" role="group" aria-label="Miesiąc"><button type="button" aria-label="{{prevL}}" title="{{prevL}}" disabled="{{noPrev}}" onClick="{{goPrev}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" disabled="{{noNext}}" onClick="{{goCur}}">Bieżący</button><button type="button" aria-label="{{nextL}}" title="{{nextL}}" disabled="{{noNext}}" onClick="{{goNext}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><nav class="seg" aria-label="Widok modułu Pieniądze"><a href="CMMoney.dc.html" aria-pressed="true" aria-current="page">Miesiąc</a><a href="CMMoneySubs.dc.html" aria-pressed="false">Subskrypcje</a></nav></div>
+        <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpPOff}}" title="{{hpPTt}}" aria-haspopup="dialog" aria-expanded="{{hpP}}" onClick="{{hpPGo}}">Płatności<span class="sx-kk">{{hpPN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpPOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Płatności">
+          <div class="hp-h"><span class="sx-kk">:: <b>{{upT}}</b> · {{upP}}</span></div>
+          <div class="hp-s"><ul class="upl"><sc-for list="{{ups}}" as="u" hint-placeholder-count="8"><li class="{{u.rc}}"><span class="upd"><b>{{u.dd}}</b><small>{{u.mm}}</small></span><span class="upn"><b>{{u.t}}</b><span>{{u.sub}}</span></span><span class="upv">{{u.v}}</span></li></sc-for></ul></div>
+          <div class="pnf"><span>razem {{upSumT}}</span><a href="CMMoneySubs.dc.html">Wszystkie subskrypcje →</a></div>
+        </div></sc-if></span>
+        <span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpK}}" onClick="{{hpKGo}}">Konta<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpKOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Konta">
+          <div class="hp-h"><span class="sx-kk">:: <b>Konta</b>{{accAt}}</span><span class="ac-h"><span class="sx-kk"><b class="num">{{accSum}}</b></span><button type="button" class="btn g ic s" aria-label="Dodaj konto" title="Dodaj konto" onClick="{{addAcc}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
+          <ul class="acl"><sc-for list="{{accL}}" as="a" hint-placeholder-count="3"><li><button type="button" class="acb" aria-label="{{a.lbl}}" onClick="{{a.go}}"><span class="ico">{{a.ic}}</span><span class="acl-n"><b class="sm">{{a.t}}</b><span class="xs mut">{{a.sub}}</span></span><b class="{{a.vc}}">{{a.v}}</b></button></li></sc-for></ul>
+            <sc-if value="{{hasArch}}" hint-placeholder-val="{{false}}"><div class="ac-ar"><button type="button" class="xs mut" aria-expanded="{{archE}}" onClick="{{archTog}}">{{archT}}</button><sc-if value="{{archOn}}" hint-placeholder-val="{{false}}"><ul><sc-for list="{{archL}}" as="a" hint-placeholder-count="1"><li><span class="sm">{{a.t}}</span><button type="button" class="btn s" onClick="{{a.back}}">Przywróć</button></li></sc-for></ul></sc-if></div></sc-if>
+        </div></sc-if></span>
+        <div class="nav2" role="group" aria-label="Miesiąc"><button type="button" aria-label="{{prevL}}" title="{{prevL}}" disabled="{{noPrev}}" onClick="{{goPrev}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" disabled="{{noNext}}" onClick="{{goCur}}">Bieżący</button><button type="button" aria-label="{{nextL}}" title="{{nextL}}" disabled="{{noNext}}" onClick="{{goNext}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><nav class="seg" aria-label="Widok modułu Pieniądze"><a href="CMMoney.dc.html" aria-pressed="true" aria-current="page">Miesiąc</a><a href="CMMoneySubs.dc.html" aria-pressed="false">Subskrypcje</a></nav></div>
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami po najechaniu -->
@@ -1026,8 +1065,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div></sc-for>
       </section>
 
-      <div class="sx-cols">
-        <div class="sx-col">
+      <div class="sx-col">
           <!-- 02 · Wydatki dziennie: bilans (przychody − wydane = zostało) + słupki dni z linią dziennego limitu i dymkiem -->
           <section class="sx-pn rise" style="animation-delay: 80ms" aria-labelledby="dz-t">
             <div class="sx-ph"><span class="sx-kk" id="dz-t" title="Limit i słupki nie obejmują podróży, bo mają własny budżet">:: 02 · <b>Wydatki dziennie</b> · limit <b class="num">{{dayLimT}}</b> bez stałych</span><span class="sx-kk sx-lg"><span><i class="d"></i>w limicie</span><span><i class="o"></i>ponad limit</span><span><i class="f"></i>stałe</span><span><i class="l"></i>limit</span></span></div>
@@ -1043,7 +1081,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 </dl>
                 <div class="mp"><div class="mp-h xs"><span>Wydane z przychodów</span><b>{{spentP}}</b></div>
                   <div class="hb"><span class="hb-s" style="{{spentW}}"></span><span class="hb-d" style="{{dayPos}}" aria-hidden="true"><em>dziś</em></span></div>
-                  <span class="{{paceC}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>{{paceT}}</span></div>
+                  <sc-if value="{{pastM}}" hint-placeholder-val="{{false}}"><span class="{{paceC}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>{{paceT}}</span></sc-if></div>
               </div>
               <div class="mo2-r">
                 <div class="dc" onMouseLeave="{{dOff}}"><span class="dc-g" style="{{limLine}}" aria-hidden="true"></span><sc-for list="{{daysL}}" as="d" hint-placeholder-count="30"><div class="dc-c" onMouseEnter="{{d.on}}"><span class="dc-t"><i class="{{d.c}}" style="{{d.s}}"></i><i class="{{d.fc}}" style="{{d.fs}}"></i></span><em class="{{d.lc}}">{{d.l}}</em></div></sc-for>
@@ -1055,12 +1093,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <!-- 03 · Budżety kategorii: klik filtruje tabelę, klik w limit otwiera Popover, „Stałe płatności” prowadzi do subskrypcji -->
           <section class="sx-pn cats rise" style="animation-delay: 120ms" aria-labelledby="bc-t">
             <div class="sx-ph"><span class="sx-kk" id="bc-t">:: 03 · <b>Budżety kategorii</b> · {{catsOkT}}</span><span class="ac-h"><sc-if value="{{catOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" onClick="{{clearCat}}">Pokaż wszystkie</button></sc-if><button type="button" class="btn g ic s" aria-label="Dodaj kategorię" title="Dodaj kategorię" onClick="{{addCat}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
+            <div class="bstk"><div class="sx-stk" role="img" aria-label="{{donutA}}"><sc-for list="{{donut}}" as="g" hint-placeholder-count="6"><i style="{{g.w}}" title="{{g.t}} · {{g.pc}}"></i></sc-for></div></div>
             <div class="cl"><sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><div class="{{c.rc}}">
               <sc-if value="{{c.link}}" hint-placeholder-val="{{false}}"><a class="cl-b" href="CMMoneySubs.dc.html" title="Otwórz subskrypcje"><span class="ico" style="{{c.icS}}"><i class="dot8" style="{{c.dot}}"></i></span><span class="cl-n"><b class="sm">{{c.t}} →</b><span class="xs mut">{{c.txN}}</span></span></a></sc-if>
               <sc-if value="{{c.btn}}" hint-placeholder-val="{{true}}"><button type="button" class="cl-b" aria-pressed="{{c.sel}}" onClick="{{c.pick}}"><span class="ico" style="{{c.icS}}"><i class="dot8" style="{{c.dot}}"></i></span><span class="cl-n"><b class="sm">{{c.t}}</b><span class="xs mut">{{c.txN}}</span></span></button></sc-if>
               <button type="button" class="btn g ic s cl-e" aria-label="Edytuj kategorię: {{c.t}}" title="Edytuj kategorię" onClick="{{c.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
               <div class="cl-p"><div class="cl-v"><b class="num">{{c.spent}}</b><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="xs mut">/</span></sc-if><span class="anc"><button type="button" class="lim num xs" aria-haspopup="dialog" aria-expanded="{{c.lE}}" disabled="{{c.ro}}" onClick="{{c.editLim}}" title="{{c.limH}}">{{c.lim}}</button>
-                <sc-if value="{{c.lOn}}" hint-placeholder-val="{{false}}"><div class="menu limp" role="dialog" aria-label="Limit: {{c.t}}"><label class="fld"><span class="lbl">Limit miesięczny</span><span class="inp-u"><input class="inp num" inputMode="decimal" value="{{limV}}" aria-invalid="{{limInv}}" onInput="{{onLim}}" onChange="{{onLim}}" onKeyDown="{{limKey}}"><i>zł</i></span></label><sc-if value="{{limErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj kwotę od 10 zł.</span></sc-if><div class="fp-f" style="padding: 8px 0 0"><button type="button" class="btn s g" onClick="{{closePop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{saveLim}}">Zapisz</button></div></div></sc-if></span><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="{{c.leftC}}">{{c.left}}</span></sc-if><sc-if value="{{c.trp}}" hint-placeholder-val="{{false}}"><a class="pill gr" href="CMTrip.dc.html">{{c.trT}}</a></sc-if></div>
+                <sc-if value="{{c.lOn}}" hint-placeholder-val="{{false}}"><div class="menu limp" role="dialog" aria-label="Limit: {{c.t}}"><label class="fld"><span class="lbl">Limit miesięczny</span><span class="inp-u"><input class="inp num" inputMode="decimal" value="{{limV}}" aria-invalid="{{limInv}}" onInput="{{onLim}}" onChange="{{onLim}}" onKeyDown="{{limKey}}"><i>zł</i></span></label><sc-if value="{{limErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj kwotę od 10 zł.</span></sc-if><div class="fp-f" style="padding: 8px 0 0"><button type="button" class="btn s g" onClick="{{closePop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{saveLim}}">Zapisz</button></div></div></sc-if></span><sc-if value="{{c.pc}}" hint-placeholder-val="{{true}}"><span class="cl-pc">{{c.pc}} wydatków</span></sc-if><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="{{c.leftC}}">{{c.left}}</span></sc-if><sc-if value="{{c.trp}}" hint-placeholder-val="{{false}}"><a class="pill gr" href="CMTrip.dc.html">{{c.trT}}</a></sc-if></div>
                 <sc-if value="{{c.trp}}" hint-placeholder-val="{{false}}"><div class="clb"><i style="{{c.trB}}"></i></div></sc-if>
                 <sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><div class="clb"><i class="{{c.barC}}" style="{{c.bar}}"></i><span class="clb-pace" style="{{c.pace}}" aria-hidden="true"></span></div></sc-if></div>
             </div></sc-for></div>
@@ -1086,30 +1125,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <sc-if value="{{moreOn}}" hint-placeholder-val="{{true}}"><div class="more"><button type="button" class="btn s" onClick="{{showAll}}">{{moreT}}</button></div></sc-if>
             <div class="hi-f"><span>{{txSum}}</span><span>kwoty ujemne to wydatki</span></div>
           </section>
-        </div>
-
-        <aside class="sx-col">
-          <!-- 05 · Najbliższe płatności: odnowienia subskrypcji w 30 dni, data w kwadracie -->
-          <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="np-t">
-            <div class="sx-ph"><span class="sx-kk" id="np-t">:: 05 · <b>{{upT}}</b> · {{upP}}</span></div>
-            <ul class="upl"><sc-for list="{{ups}}" as="u" hint-placeholder-count="8"><li class="{{u.rc}}"><span class="upd"><b>{{u.dd}}</b><small>{{u.mm}}</small></span><span class="upn"><b>{{u.t}}</b><span>{{u.sub}}</span></span><span class="upv">{{u.v}}</span></li></sc-for></ul>
-            <div class="pnf"><span>razem {{upSumT}}</span><a href="CMMoneySubs.dc.html">Wszystkie subskrypcje →</a></div>
-          </section>
-          <!-- 06 · Na co poszło: pasek struktury + tabela -->
-          <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="dn-t">
-            <div class="sx-ph"><span class="sx-kk" id="dn-t">:: 06 · <b>Na co poszło</b> · {{mName}}</span></div>
-            <div class="sx-pb"><div class="sx-stk" aria-hidden="true"><sc-for list="{{donut}}" as="g" hint-placeholder-count="6"><i style="{{g.w}}"></i></sc-for></div>
-              <table class="sx-tb"><tbody><sc-for list="{{donut}}" as="g" hint-placeholder-count="6"><tr><td><i class="sx-dot" style="{{g.dot}}"></i>{{g.t}}</td><td class="r">{{g.v}}</td><td class="r" style="width: 44px">{{g.pc}}</td></tr></sc-for></tbody></table></div>
-          </section>
-          <!-- 07 · Konta -->
-          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="ac-t">
-            <div class="sx-ph"><span class="sx-kk" id="ac-t">:: 07 · <b>Konta</b>{{accAt}}</span><span class="ac-h"><span class="sx-kk"><b class="num">{{accSum}}</b></span><button type="button" class="btn g ic s" aria-label="Dodaj konto" title="Dodaj konto" onClick="{{addAcc}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
-            <ul class="acl"><sc-for list="{{accL}}" as="a" hint-placeholder-count="3"><li><button type="button" class="acb" aria-label="{{a.lbl}}" onClick="{{a.go}}"><span class="ico">{{a.ic}}</span><span class="acl-n"><b class="sm">{{a.t}}</b><span class="xs mut">{{a.sub}}</span></span><b class="{{a.vc}}">{{a.v}}</b></button></li></sc-for></ul>
-            <sc-if value="{{hasArch}}" hint-placeholder-val="{{false}}"><div class="ac-ar"><button type="button" class="xs mut" aria-expanded="{{archE}}" onClick="{{archTog}}">{{archT}}</button><sc-if value="{{archOn}}" hint-placeholder-val="{{false}}"><ul><sc-for list="{{archL}}" as="a" hint-placeholder-count="1"><li><span class="sm">{{a.t}}</span><button type="button" class="btn s" onClick="{{a.back}}">Przywróć</button></li></sc-for></ul></sc-if></div></sc-if>
-          </section>
-          <!-- Alert przekroczenia limitu -->
-          <sc-if value="{{hasOver}}" hint-placeholder-val="{{true}}"><section class="sx-pn alrt rise" style="animation-delay: 220ms" role="status"><span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><div><b>{{overT}}</b><p class="xs mut" style="margin: 2px 0 0">{{overS}}</p></div></section></sc-if>
-        </aside>
       </div>
     </div>
   </main>
@@ -1225,13 +1240,13 @@ class Component extends DCLogic {
     });
   }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
-  componentWillUnmount() { this._cuStop(); }
+  componentWillUnmount() { this._cuStop(); window.removeEventListener('keydown', this._hk); }
   componentDidUpdate() { this._cuRun(); }
-  componentDidMount() { this._cuRun(); }
+  componentDidMount() { this._cuRun(); this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -1505,7 +1520,7 @@ class Component extends DCLogic {
       Object.assign({ k: 'Wydane', v: nz(spent, 0), u: 'zł', d: paced <= limSum ? 'w limitach' : 'ponad limity', dC: 'sx-rod' + (paced <= limSum ? ' up' : ' dn'), sub: zl((spent - tripM) / ND, 0) + '/dz. bez podróży', rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'W tym podróże', v: zl(tripM) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'Suma limitów', v: zl(limSum, 0) }], note: '' }, cmp(spent - tripM, pS, false)),
       { k: 'Stałe płatności', v: nz(fixPaid), u: 'zł', d: exp.filter((x) => x[3] === 'fixed').length + ' odnowień', dC: 'sx-rod', sub: Math.round(fixPaid / Math.max(1, spent - tripM) * 100) + '% wydatków bez podróży', rows: [{ k: 'Zapłacone', v: zl(fixPaid) }], note: '' },
       { k: 'Największy wydatek', v: big ? nz(-big[5]) : '—', u: big ? 'zł' : '', d: big ? big[2].split(',')[0] : 'brak', dC: 'sx-rod', sub: big ? p2(big[1]) + '.' + p2(mN) + ' · ' + CM[big[3]][1].toLowerCase() : '', rows: [], note: 'Bez stałych płatności i podróży.' },
-      { k: 'Zostaje z przychodów', v: String(Math.max(0, Math.round(left / Math.max(1, income) * 100))), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: zl(left, 0) + ' z ' + zl(income, 0), dC: 'sx-rod', sub: '', rows: [{ k: 'Zostało', v: zl(left) }, { k: 'Z przychodów', v: zl(income) }], note: '' }
+      { k: 'Zostaje', v: String(Math.max(0, Math.round(left / Math.max(1, income) * 100))), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: 'z ' + zl(income, 0) + ' przychodów', dC: 'sx-rod', sub: '', rows: [{ k: 'Zostało', v: zl(left) }, { k: 'Z przychodów', v: zl(income) }], note: '' }
     ] : [
       { k: 'Zostało do wydania', v: nz(left), u: 'zł', d: 'ok. ' + zl(Math.max(0, left) / 13, 0) + ' dziennie', dC: 'sx-rod' + (left < 0 ? ' dn' : ''), sub: 'do końca 13 dni',
         rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }, { k: 'Opłacone z oszczędności', v: '+' + zl(fromSav) }, { k: 'Odnowienia do 30.11', v: zl(restNovSum) }, { k: 'Po odnowieniach zostaje', v: zl(afterFix) }], note: '' },
@@ -1516,14 +1531,14 @@ class Component extends DCLogic {
         rows: [{ k: 'Miesięcznie', v: zl(monthly) }, { k: 'Jeszcze w listopadzie', v: zl(restNovSum) }, { k: 'Zapłacone w listopadzie', v: zl(fixPaid) }, { k: 'Odnowień zapłaconych', v: String(fixN) }, { k: 'Do 30.11', v: restNov.map((x) => x[1]).join(' i ') }], note: 'Roczne płatności są rozłożone na 12 miesięcy.' },
       { k: 'Następna płatność', v: nx ? nz(nx[0][2]) : '—', u: nx ? 'zł' : '', d: nx ? nx[0][1] + ' · ' + whenT(nx[1]) : 'brak w 30 dniach', dC: 'sx-rod', sub: nx ? String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') + ' · ' + acc(nx[0][8] || 'Karta').n.toLowerCase() : '',
         rows: nx ? [{ k: 'Płatność', v: nx[0][1] }, { k: 'Termin', v: String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') }] : [], note: nx ? 'Trafi do Stałych płatności. Przypomnienie jest w Kalendarzu dzień wcześniej.' : 'Żadna subskrypcja nie odnawia się w najbliższych 30 dniach.' },
-      { k: 'Zostaje z przychodów', v: String(save), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: zl(left, 0) + ' z ' + zl(income, 0), dC: 'sx-rod', sub: '',
+      { k: 'Zostaje', v: String(save), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: 'z ' + zl(income, 0) + ' przychodów', dC: 'sx-rod', sub: '',
         rows: [{ k: 'Zostało', v: zl(left) }, { k: 'Z przychodów', v: zl(income) }, { k: 'Po odnowieniach do 30.11', v: Math.max(0, Math.round(afterFix / Math.max(1, income) * 100)) + '%' }], note: '' }
     ]).map((r, i) => Object.assign({ bar: false, p: '0', dS: '', id: 'ro-' + i }, r, { tri: !!r.tri, triC: 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''), triH: r.tri ? r.triH : '', triD: r.tri ? r.triD : '' }));
     return {
       animC: anim ? '' : 'noanim', ro,
       mCrumb: M.t[0].toUpperCase() + M.t.slice(1), mName: M.t, mKick: M.t + ' 2026 · ' + (past ? 'zamknięty miesiąc' : 'dzień 17 z 30'),
       noPrev: !PM, noNext: !past, goPrev: PM ? goM(PM.n) : () => {}, goNext: past ? goM(mN + 1) : () => {}, goCur: goM(11), prevL: PM ? 'Poprzedni miesiąc: ' + PM.t : 'To pierwszy miesiąc z transakcjami', nextL: past ? 'Następny miesiąc: ' + MON[mI + 1].t : 'To bieżący miesiąc',
-      lead: past ? 'Zostało ' + zl(left) + ' z ' + zl(income, 0) + ' przychodów · wydane ' + zl(spent, 0) + ' · ' + (overs.length ? 'ponad limit: ' + overs.map((c) => c[1]).join(', ') : 'wszystkie kategorie w limicie') : 'Zostało ' + zl(left) + ' do wydania · ' + (paced <= expectSpent ? 'tempo w planie, ' + zl(expectSpent - paced, 0) + ' zapasu' : 'tempo o ' + zl(paced - expectSpent, 0) + ' szybsze niż plan') + ' · następna płatność: ' + (nx ? nx[0][1] + ' ' + whenT(nx[1]) : 'brak'),
+      lead: past ? 'Zostało ' + zl(left) + ' z ' + zl(income, 0) + ' przychodów · wydane ' + zl(spent, 0) + ' · ' + (overs.length ? 'ponad limit: ' + overs.map((c) => c[1]).join(', ') : 'wszystkie kategorie w limicie') : (paced <= expectSpent ? 'Tempo w planie, ' + zl(expectSpent - paced, 0) + ' zapasu' : 'Tempo o ' + zl(paced - expectSpent, 0) + ' szybsze niż plan') + ' · następna płatność: ' + (nx ? nx[0][1] + ' ' + whenT(nx[1]) : 'brak'),
       leftT: zl(left), fixPaidT: zl(fixPaid),
       spentT: zl(spent), incT: zl(income, 0), tripT: zl(tripM), hasTripM: tripM > 0, savT: zl(fromSav, 0), hasSav: fromSav > 0, spentW: 'width:' + Math.min(100, (spent - fromSav) / Math.max(1, income) * 100) + '%', dayPos: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', leftL: past ? 'Zostało' : 'Zostało do wydania',
       spentP: Math.round((spent - fromSav) / Math.max(1, income) * 100) + '%', paceC: 'pace' + (paced <= expectSpent ? '' : ' bad'),
@@ -1540,7 +1555,7 @@ class Component extends DCLogic {
       cats: CATS.filter((c) => !past || hasLim(c[0]) || spentOf(c[0]) > 0).map((c) => { const sp = spentOf(c[0]), has = hasLim(c[0]), lim = has ? lims[c[0]] : 0, r = has ? sp / lim : 0, n = exp.filter((t) => t[3] === c[0]).length, lOn = limFor === c[0], fix = c[0] === 'fixed', trp = c[0] === 'trip', TP = TRIPS.filter((x) => x[2] === mN && tripAll(x[0]) > 0)[0];
         return { has, trp: trp && !!TP, trT: TP ? TP[0] + ' ' + nz(tripAll(TP[0]), 0) + ' z ' + zl(TP[1], 0) : '', trB: TP ? 'width:' + Math.min(100, tripAll(TP[0]) / TP[1] * 100) + '%;background:' + (tripAll(TP[0]) > TP[1] ? '#d1453b' : '#0e7490') : '', noTrp: !trp, edit: () => set({ menu: null, limFor: null, c: { id: c[0], n: c[1], col: c[2], lim: (fix ? st.lims && st.lims.fixed : limsNow[c[0]]) ? String(limsNow[c[0]]).replace('.', ',') : '', tried: false } }),
           ro: past || trp, limH: trp ? 'Podróże mają budżet wyjazdu zamiast limitu miesiąca' : past ? 'Limit ' + M.g : 'Zmień limit',
-          t: c[1], dot: 'background:' + c[2], icS: 'background:' + c[3], link: fix, btn: !fix,
+          pc: sp > 0 ? Math.round(sp / Math.max(1, spent) * 100) + '%' : '', t: c[1], dot: 'background:' + c[2], icS: 'background:' + c[3], link: fix, btn: !fix,
           txN: fix ? n + ' odnowień' + (past ? '' : ' · ' + zl(restNovSum) + ' do 30.11') : n + ' ' + (n === 1 ? 'transakcja' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'transakcje' : 'transakcji'),
           spent: zl(sp, fix ? 2 : 0), lim: has ? zl(lim, fix ? 2 : 0) : past || trp ? 'bez limitu' : 'ustaw limit', left: fix && past ? 'opłacone' : sp > lim ? '+' + zl(sp - lim, 0) + ' ponad' : zl(lim - sp, fix ? 2 : 0) + (fix && !past ? ' do odnowień' : ' zostało'), leftC: sp > lim ? 'pill bad' : !fix && !past && r > .85 ? 'pill warn' : 'pill gr',
           bar: 'width:' + Math.min(100, r * 100) + '%', barC: fix && past ? '' : sp > lim ? 'ov' : !fix && !past && r > .85 ? 'hot' : '', pace: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', rc: (cat === c[0] ? 'sel' : cat ? 'dim' : ''), sel: cat === c[0] ? 'true' : 'false',
@@ -1560,19 +1575,20 @@ class Component extends DCLogic {
       noTx: !txs.length, txSum: 'suma widocznych: ' + zl(txs.filter((t) => !neu(t)).reduce((a, t) => a + t[5], 0)),
       upT: past ? 'Opłacone płatności' : 'Najbliższe płatności', upP: past ? M.t : '30 dni',
       ups: past ? exp.filter((x) => x[3] === 'fixed').sort((a, b) => a[1] - b[1]).map((x) => ({ dd: p2(x[1]), mm: MO[mN - 1], t: x[2], sub: 'z konta ' + acc(x[4]).n, v: zl(-x[5]), rc: '' })) : ups.map(([x, n], i) => ({ dd: String(x[4]).padStart(2, '0'), mm: MO[x[5] - 1], t: x[1], sub: whenT(n) + ' · ' + (x[3] === 'podróż' ? 'podróż' : x[3] === 'rok' ? 'rocznie' : 'miesięcznie'), v: zl(x[2]), rc: i === 0 ? 'nx' : '' })),
-      upSumT: zl(past ? fixPaid : ups.reduce((a, p) => a + p[0][2], 0)), upN: ups.length + ' odnowień',
-      donut: dParts.map(([c, v]) => ({ t: c[1], v: zl(v, 0), pc: Math.round(v / Math.max(1, spent) * 100) + '%', dot: 'background:' + c[2], w: 'width:' + (v / Math.max(1, spent) * 100).toFixed(2) + '%;background:' + c[2] })),
+      upSumT: zl(past ? fixPaid : ups.reduce((a, p) => a + p[0][2], 0)), hpPN: String(past ? exp.filter((x) => x[3] === 'fixed').length : ups.length), hpPOff: !(past ? exp.some((x) => x[3] === 'fixed') : ups.length), hpPTt: 'Brak płatności w najbliższych 30 dniach'.slice(0, (past ? exp.some((x) => x[3] === 'fixed') : ups.length) ? 0 : undefined),
+      pastM: past, donutA: 'Na co poszło: ' + dParts.map(([c, v]) => c[1] + ' ' + Math.round(v / Math.max(1, spent) * 100) + '%').join(', '),
+      donut: dParts.map(([c, v]) => ({ t: c[1], pc: Math.round(v / Math.max(1, spent) * 100) + '%', w: 'width:' + (v / Math.max(1, spent) * 100).toFixed(2) + '%;background:' + c[2] })),
+      // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
+      ...Object.fromEntries(['P', 'K'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       accAt: past ? ' · na ' + ND + '.' + p2(mN) : '',
       accSum: zl(live.filter((a) => !past || a.from <= mEnd).reduce((s, a) => s + (balOf(a, mEnd) || 0), 0), 0),
       accL: live.filter((a) => !past || (a.start !== null && a.from <= mEnd)).map((a) => { const b = balOf(a, mEnd); return { t: a.n, ic: (a.type !== 'sav' && a.bank ? (a.bank.length <= 4 ? a.bank : a.bank[0]) : a.n[0]).toUpperCase(),
         sub: [a.bank || ATYPES.find((y) => y[0] === a.type)[1].toLowerCase()].concat(a.id === mainId ? ['domyślne'] : []).join(' · '), v: b === null ? 'Ustaw saldo' : zl(b), vc: b === null ? 'set' : 'num sm cu',
-        lbl: a.n + ', ' + (b === null ? 'ustaw saldo' : 'saldo ' + zl(b)) + ', edytuj', go: () => set({ dlg: 'acc', menu: null, limFor: null, a: formOf(a) }) }; }),
-      addAcc: () => set({ dlg: 'acc', menu: null, limFor: null, a: { n: '', type: 'own', bank: '', bal: '', day: '17.11', main: false, tried: false } }),
+        lbl: a.n + ', ' + (b === null ? 'ustaw saldo' : 'saldo ' + zl(b)) + ', edytuj', go: () => set({ hp: null, dlg: 'acc', menu: null, limFor: null, a: formOf(a) }) }; }),
+      addAcc: () => set({ hp: null, dlg: 'acc', menu: null, limFor: null, a: { n: '', type: 'own', bank: '', bal: '', day: '17.11', main: false, tried: false } }),
       hasArch: accs.length > live.length, archT: 'Zarchiwizowane (' + (accs.length - live.length) + ')', archOn: !!st.archO, archE: st.archO ? 'true' : 'false', archTog: () => set({ archO: !st.archO }),
       archL: accs.filter((a) => a.arch).map((a) => ({ t: a.n, back: () => set({ accs: accs.map((x) => x.id === a.id ? Object.assign({}, x, { arch: false }) : x), toast: 'Przywrócono konto „' + a.n + '”', canUndo: true, last: snap }) })),
       aOn: !!ax && dlg0 === 'acc', A,
-      hasOver: !!overs.length, overT: overs.length ? overs.map((c) => c[1]).join(', ') + ' ponad limit' : '',
-      overS: overs.length ? overs.map((c) => 'o ' + zl(spentOf(c[0]) - lims[c[0]])).join(', ') + (past ? ' ' + M.w + '.' : ', a do końca miesiąca zostało 13 dni. Kliknij kwotę limitu, żeby go zmienić.') : '',
       dOn: !!fx && dlg0 === 'add', D,
       openAdd: () => set({ dlg: 'add', menu: null, limFor: null, f: { kind: 'out', amt: '', desc: '', cat: cat && cat !== 'inc' ? cat : catDef, date: past ? ND + '.' + p2(mN) : '17.11', acc: mainId, cyc: 'mies.', next: '01.12.2026', tried: false } }),
       closeDlg: () => set({ dlg: null, f: null, a: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set(cx ? { c: null } : { dlg: null, f: null, a: null }); },
