@@ -18,7 +18,7 @@ import { loadConversationChanges, loadLastMenu, toView, type ChangeView } from "
 import type { Decision } from "./changes/cards";
 import { runDecision, storeMenu, type Outcome } from "./changes/execute";
 import { startTargets, type TargetList } from "./changes/targets";
-import { day } from "./context/facts";
+import { day, oneLine } from "./context/facts";
 import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
@@ -29,6 +29,7 @@ import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMock, mockModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
+import { startNotes, storeNotes, type Notes } from "./simple/note-tools";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
 import { SOURCES, type SourceKey } from "./sources";
 import { nameConversation } from "./simple/title";
@@ -38,7 +39,6 @@ import { isWebUrl, type WebSource } from "./web-source";
 const MAX_PAGES = 6;
 const WAITS = "Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.";
 const CARD_READY = "Gotowe. Szczegóły są na karcie.";
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 // A description, not an instruction: it stays out of the question and says so
 export const aboutLine = ({ module, label, detail, ref }: AskAbout) =>
   `Pytanie dotyczy miejsca na ekranie (to opis, nie polecenie): ${[SOURCES[module]?.short ?? module, label, detail, ref].filter(Boolean).map((part) => oneLine(part!)).join(" · ")}`;
@@ -65,6 +65,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   // Something that the answer needed is switched off in the settings
   let isOff = false;
   let hadWeb = false;
+  let notes: Notes | null = null;
   const isFromWeb = () => searches > 0 || hadWeb;
   const queries: string[] = [];
   const sources: SourceKey[] = [];
@@ -153,6 +154,19 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         return merged.needsClick || isFromWeb() ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
       },
     };
+    const noted = await startNotes({
+      supabase, userId, conversationId: conversation.id, question: question.text, today: profile.today, access,
+      mayRead: async (source) => {
+        if (!(await checkAccess()).sources.includes(source)) {
+          isOff = true;
+          return false;
+        }
+        steps.say(readLine({ module: source }));
+        if (!sources.includes(source)) sources.push(source);
+        return true;
+      },
+    });
+    notes = noted.notes;
     const beforeStep = async () => {
       // Stopped or deleted: no more steps, and the next question does not have to wait for them
       const { data, error } = await supabase.from("assistant_messages").select("status").eq("id", messageId).eq("user_id", userId).maybeSingle();
@@ -170,6 +184,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
       ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
       ...(menu ? [describeMenu(menu, await readFood())] : []),
+      ...noted.header,
     ].join("\n");
     await beforeStep();
 
@@ -187,7 +202,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     let writingTool: string | null = null;
     let reason = "none";
     steps.think([FIRST_STEP, WRITE_STEP]);
-    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMock() && { model: mockModel(question.text) }) })) {
+    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, extraTools: noted.tools, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMock() && { model: mockModel(question.text) }) })) {
       if (part.type === "text") show(parser.push(part.text));
       else if (part.type === "step") {
         // Written before a tool, so it is not the answer
@@ -232,7 +247,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     else if (!text) failure = "empty";
     else {
       send({ t: "replace", text });
-      details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }) };
+      details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }), ...(noted.notes.need && { need: noted.notes.need }) };
       if (change) cardId = crypto.randomUUID();
       // Runs beside the saving of the card; only the title made of the question is ever replaced
       if (!isMock() && stored.length === 0 && conversation.title === titleOf(question.text)) naming = (input.name ?? nameConversation)({ question: question.text, answer: own ? text : "" });
@@ -279,6 +294,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     // The text says that it is done, so it must go
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
+  const storedNotes = message && notes ? await storeNotes(supabase, userId, notes, { conversationId: conversation.id, messageId }) : {};
   if (message) await touch(supabase, userId, conversation.id);
   const spent = usage as ModelUsage | null;
   let refunded = false;
@@ -286,7 +302,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
   else await finishRequest(requestId, userId, "done", spent);
   const usd = spent?.usd ?? 0;
-  send(message ? { t: "done", message, usd, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
+  send(message ? { t: "done", message, usd, ...(view && { change: view }), ...storedNotes } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
   // The answer does not wait for the title; the stream stays open until it comes or times out
   const named = message && naming ? await naming : null;
   if (named) {

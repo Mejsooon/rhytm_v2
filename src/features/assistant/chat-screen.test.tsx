@@ -160,7 +160,7 @@ describe("first run", () => {
     window.history.replaceState(null, "", "/rozmowy/a");
     render(
       <ChatScreen data={{ ...first, conversations: [entry("a")] }}>
-        <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], changes: [], messages: [{ id: "q", role: "user", status: "done", text: "Dawne pytanie", sources: [], details: null, rating: null, createdAt: "2026-12-01T00:00:00Z" }] }} />
+        <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], changes: [], returns: [], memories: [], messages: [{ id: "q", role: "user", status: "done", text: "Dawne pytanie", sources: [], details: null, rating: null, createdAt: "2026-12-01T00:00:00Z" }] }} />
       </ChatScreen>,
     );
     expect(screen.getByText("Dawne pytanie")).toBeInTheDocument();
@@ -179,6 +179,8 @@ describe("a consent refused in an open conversation", () => {
           title: "Rozmowa a",
           sources: [],
           changes: [],
+          returns: [],
+          memories: [],
           messages: [
             { id: "q", role: "user", status: "done", text: "Pytanie", sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },
             { id: "e", role: "assistant", status: "error", text: "", sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" },

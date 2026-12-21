@@ -347,6 +347,8 @@ export function planDb({ before }: { before?: Hook } = {}) {
       ...(table === "blocks" && { created_at: now(), updated_at: now() }),
       ...(table === "sport_sessions" && session("x", TODAY, "00:00", { id: crypto.randomUUID() })),
       ...(table === "assistant_changes" && { state: "open", undo: null, after: null, applied_at: null, created_at: nextInsertTime() }),
+      ...(table === "assistant_returns" && { id: crypto.randomUUID(), state: "waiting", habit_id: null, created_at: nextInsertTime() }),
+      ...(table === "assistant_memories" && { id: crypto.randomUUID(), created_at: nextInsertTime() }),
       ...(table === "habit_checks" && { minutes: null }),
       ...(table.startsWith("food_") && { user_id: USER }),
       ...((table.startsWith("learn_") || table === "money_transactions") && { deleted_at: null, done_at: null }),

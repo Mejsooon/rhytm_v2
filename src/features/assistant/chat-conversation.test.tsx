@@ -56,7 +56,7 @@ function open(messages: Message[] | null, rest: Partial<ChatData> = {}) {
     clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" },
     ...rest,
   };
-  return render(<ChatScreen data={data}>{messages && <LoadedConversation conversation={{ id: "a", title: "Drony", sources: ["sleep"], messages, changes: [] }} />}</ChatScreen>);
+  return render(<ChatScreen data={data}>{messages && <LoadedConversation conversation={{ id: "a", title: "Drony", sources: ["sleep"], messages, changes: [], returns: [], memories: [] }} />}</ChatScreen>);
 }
 const field = () => screen.getByRole("textbox", { name: "Wiadomość" });
 

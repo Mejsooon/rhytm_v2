@@ -22,6 +22,8 @@ export function sourceContext(source: SourceKey, count: string, texts: string[])
   return { source, count, facts: numbered(LETTERS[source], kept) };
 }
 
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
 // Text typed by the user: one line, without the characters that mark facts and tags
 export function clean(text: string, max = 80): string {
   const line = text.replace(/[[\]<>]/g, "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();

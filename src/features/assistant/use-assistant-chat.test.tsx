@@ -28,7 +28,7 @@ const details = { citations: {}, counts: [], suggestions: [], unverified: [] };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", sources: [], details: role === "user" ? null : details, rating: null, createdAt: "2026-12-19T10:00:00Z", ...rest,
 });
-const talk = (id: string, messages = [message(`${id}-q`, "user", "Pytanie"), message(`${id}-a`, "assistant", "Odpowiedź")]): Conversation => ({ id, title: `Rozmowa ${id}`, sources: [], messages, changes: [] });
+const talk = (id: string, messages = [message(`${id}-q`, "user", "Pytanie"), message(`${id}-a`, "assistant", "Odpowiedź")]): Conversation => ({ id, title: `Rozmowa ${id}`, sources: [], messages, changes: [], returns: [], memories: [] });
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-19T10:00:00Z", preview: "Odpowiedź", isNew: false, ...rest });
 const started = (conversationId: string, rest: object = {}): AnswerEvent => ({ t: "start", conversationId, title: `Rozmowa ${conversationId}`, userMessageId: "q1", messageId: "a1", used: 5, max: 30, ...rest });
 

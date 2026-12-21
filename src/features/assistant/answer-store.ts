@@ -8,6 +8,7 @@ import type { ChangeView } from "./changes/change-store";
 import { SourceError } from "./context/load-context";
 import type { AddressForm } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage, type AnswerDetails, type Message } from "./load-conversations";
+import type { StoredNotes } from "./simple/note-tools";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import type { SourceKey } from "./sources";
 import type { StoredQuestion } from "./store-question";
@@ -26,7 +27,7 @@ export type AnswerEvent =
   | { t: "title"; title: string; usd: number }
   // change: the card under the answer as it is now
   // usd: what it cost, for the monthly limit
-  | { t: "done"; message: Message; change?: ChangeView; usd?: number }
+  | ({ t: "done"; message: Message; change?: ChangeView; usd?: number } & StoredNotes)
   // refunded: false = the question counts towards the limit
   | { t: "error"; code: "provider" | "source" | "credit" | "stopped"; refunded: boolean; usd?: number };
 

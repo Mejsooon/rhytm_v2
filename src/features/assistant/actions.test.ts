@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
 import { memorySupabase, type Hook } from "@/test-utils/memory-supabase";
@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import { deleteAllConversations, deleteConversation, openConversation, rateAnswer, saveAddressForm, saveChangeModules, saveConsent, saveTalkSwitch, saveWebSearch, setConversationSources, stopAnswer, withdrawConsent } from "./actions";
+import { deleteAllConversations, deleteConversation, dropReturn, editMemory, forgetAllMemories, forgetMemory, openConversation, rateAnswer, saveAddressForm, saveChangeModules, saveConsent, saveTalkSwitch, saveWebSearch, setConversationSources, setReturn, stopAnswer, waitForData, withdrawConsent } from "./actions";
 import { loadAccess } from "./access";
 import type { ReadModule } from "./sources";
 
@@ -326,6 +326,87 @@ describe("consent", () => {
     before = ({ op }) => (op === "select" ? "57014" : undefined);
     expect(await saveConsent([], ["calendar"], 6)).toMatchObject({ ok: false });
     expect(stored()?.read_modules).toEqual(["calendar"]);
+  });
+});
+
+describe("returns and memory", () => {
+  const OTHER = "c0000000-0000-4000-8000-000000000002";
+  type Row = Record<string, unknown>;
+  let tables: Record<string, Row[]>;
+  let failing: string | null;
+  const need = { rows: [{ key: "nights", have: 3, need: 10 }, { key: "blocks", have: 25, need: 20 }], expectedOn: null };
+  const agreement = (o: Row = {}): Row => ({ id: "r1", user_id: "u1", conversation_id: ID, message_id: "m", kind: "agreement", text: "bieg", due_on: "2026-11-20", state: "ready", habit_id: null, card: {}, answer_message_id: "x", days_shown: 2, last_shown_on: "2026-11-17", ...o });
+  const shown = () => tables.assistant_returns.map((r) => [r.user_id, r.kind, r.text, r.due_on, r.state]);
+  beforeEach(() => {
+    // Already Wednesday in Warsaw, still Tuesday in UTC
+    vi.useFakeTimers({ now: new Date("2026-11-17T23:30:00Z"), toFake: ["Date"] });
+    failing = null;
+    const message = (id: string, seq: number, role: string, text: string, details: object = {}, user_id = "u1") => ({ id, seq, role, text, details, user_id, conversation_id: ID, status: "done", sources: [], rating: null, created_at: "2026-11-17T10:00:00Z" });
+    tables = {
+      profiles: [{ user_id: "u1", timezone: "Europe/Warsaw" }],
+      assistant_messages: [message("q0", 1, "user", "Dawne"), message("q1", 2, "user", "😀".repeat(201)), message(ID, 3, "assistant", "Jeszcze nie wiem.", { citations: {}, counts: [], suggestions: [], unverified: [], need }), message(OTHER, 4, "assistant", "x", { citations: {}, counts: [], suggestions: [], unverified: [], need }, "u2")],
+      assistant_returns: [],
+      assistant_habit_reviews: [],
+      assistant_memories: [{ id: ID, user_id: "u1", text: "Ma psa" }, { id: OTHER, user_id: "u2", text: "Cudze" }],
+    };
+    const db = memorySupabase(tables, { before: ({ table: name, op }) => (failing === `${op} ${name}` ? "57014" : undefined), defaults: () => ({ state: "waiting" }) });
+    createClient.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) }, from: db.from });
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it("a day is set by hand, from tomorrow on the clock of the person", async () => {
+    for (const date of ["2026-11-18", "2027-05-18", "2026-02-30"]) expect(await setReturn(ID, date), date).toMatchObject({ ok: false });
+    expect(await setReturn(ID, "2026-11-19")).toEqual({ ok: true });
+    expect(shown()).toEqual([["u1", "agreement", "", "2026-11-19", "waiting"]]);
+  });
+
+  it("another day moves the open agreement and forgets what was prepared", async () => {
+    tables.assistant_returns.push(agreement({ user_id: "u2", id: "r2" }), agreement());
+    await setReturn(ID, "2026-12-01");
+    expect(shown()).toEqual([["u2", "agreement", "bieg", "2026-11-20", "ready"], ["u1", "agreement", "bieg", "2026-12-01", "waiting"]]);
+    expect(tables.assistant_returns[1]).toMatchObject({ message_id: "m", card: null, answer_message_id: null, days_shown: 0, last_shown_on: null });
+  });
+
+  it("waiting for data takes what the answer has said is missing, and replaces the open return", async () => {
+    tables.assistant_returns.push(agreement());
+    expect(await waitForData(ID)).toEqual({ ok: true });
+    expect(tables.assistant_returns.map((r) => r.state)).toEqual(["dropped", "waiting"]);
+    expect(tables.assistant_returns[1]).toMatchObject({ user_id: "u1", conversation_id: ID, message_id: ID, kind: "data", needs: ["nights", "blocks"], text: "😀".repeat(200), expires_on: "2027-01-17" });
+    expect(tables.assistant_returns[1].due_on ?? null).toBeNull();
+    // Not a card with missing data, or not an own one
+    tables.assistant_messages[2].details = {};
+    for (const id of [ID, OTHER, "x"]) expect(await waitForData(id)).toMatchObject({ ok: false });
+    expect(tables.assistant_returns).toHaveLength(2);
+  });
+
+  it("a dropped return stays dropped, with the reviewed habit left out", async () => {
+    tables.assistant_returns.push(agreement({ kind: "review", habit_id: "h1" }));
+    tables.assistant_habit_reviews.push({ user_id: "u1", habit_id: "h1", skip: false }, { user_id: "u2", habit_id: "h1", skip: false });
+    expect(await dropReturn(ID)).toEqual({ ok: true });
+    expect(tables.assistant_returns[0].state).toBe("dropped");
+    expect(tables.assistant_habit_reviews.map((r) => r.skip)).toEqual([true, false]);
+  });
+
+  it("a failed save is told and loses nothing", async () => {
+    tables.assistant_returns.push(agreement());
+    failing = "insert assistant_returns";
+    expect(await waitForData(ID)).toMatchObject({ ok: false });
+    expect(tables.assistant_returns.map((r) => r.state)).toEqual(["ready"]);
+    failing = "update assistant_returns";
+    expect(await setReturn(ID, "2026-12-01")).toMatchObject({ ok: false });
+    expect(await dropReturn(ID)).toMatchObject({ ok: false });
+  });
+
+  it("a memory is corrected and forgotten only on the own account", async () => {
+    expect(await editMemory(ID, "  Ma psa\ni kota ")).toEqual({ ok: true });
+    for (const text of [" ", "x".repeat(161)]) expect(await editMemory(ID, text)).toMatchObject({ ok: false });
+    expect(await editMemory(OTHER, "x")).toMatchObject({ ok: false });
+    await forgetMemory(OTHER);
+    expect(tables.assistant_memories.map((m) => m.text)).toEqual(["Ma psa i kota", "Cudze"]);
+    expect(await forgetMemory(ID)).toEqual({ ok: true });
+    tables.assistant_memories.push({ id: "n", user_id: "u1", text: "x" });
+    expect(await forgetAllMemories()).toEqual({ ok: true });
+    expect(tables.assistant_memories.map((m) => m.text)).toEqual(["Cudze"]);
   });
 });
 

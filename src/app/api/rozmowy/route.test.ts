@@ -331,6 +331,27 @@ describe("edit and again", () => {
     expect(shape().slice(4).map(([role, status, text]) => `${role} ${status} ${role === "user" ? text : ""}`.trim())).toEqual(["user done C", "assistant stopped", "assistant done"]);
   });
 
+  it("what was remembered in the deleted answers goes with them, and only then", async () => {
+    const memory = (n: number, more: Row = {}): Row => ({ id: `m${n}`, user_id: ME, conversation_id: TALK, message_id: id(n), text: `Rzecz ${n}`, created_at: ago(1000), ...more });
+    const left = () => tables.assistant_memories.map((m) => m.id);
+    tables.assistant_memories = [memory(2), memory(4), memory(51, { conversation_id: null }), memory(52, { message_id: null })];
+    before = (q) => (q.table === "assistant_messages" && q.op === "delete" ? "57014" : undefined);
+    expect((await call({ kind: "again", conversationId: TALK })).status).toBe(500);
+    expect(left()).toEqual(["m2", "m4", "m51", "m52"]);
+    before = undefined;
+    await answered({ kind: "again", conversationId: TALK });
+    expect(left()).toEqual(["m2", "m51", "m52"]);
+    await answered({ kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" });
+    expect(left()).toEqual(["m51", "m52"]);
+  });
+
+  it("a memory that cannot be deleted does not stop the question", async () => {
+    tables.assistant_memories = [{ id: "m4", user_id: ME, conversation_id: TALK, message_id: id(4), text: "Rzecz", created_at: ago(1000) }];
+    before = (q) => (q.table === "assistant_memories" && q.op === "delete" ? "57014" : undefined);
+    expect((await answered({ kind: "again", conversationId: TALK })).at(-1)).toMatchObject({ t: "done" });
+    expect(messages()).toHaveLength(4);
+  });
+
   it("again answers the last question and keeps what is before it", async () => {
     await answered({ kind: "again", conversationId: TALK });
     expect(shape().map(([, , text]) => text).slice(0, 3)).toEqual(["Pierwsze", "Odpowiedź 1", "Drugie"]);

@@ -33,6 +33,8 @@ type Input = {
   header: string;
   addressForm?: AddressForm;
   deps: SimpleDeps;
+  // Of this answer only, such as the notes of the chat
+  extraTools?: ToolSet;
   // null = the switch "Szukaj w internecie" is off. The test of a planted command gives its own.
   webSearch?: ToolSet[string] | null;
   // Before every step after the first: throws when the answer is no longer wanted or allowed
@@ -53,8 +55,8 @@ export const anthropicSearch = () => anthropic.tools.webSearch_20250305({ maxUse
 
 // Throws on a provider error and on a timeout. No choice of sources, no rules about the question: the model has the
 // conversation, the tools and the search, and goes on until it answers.
-export async function* askSimple({ question, history = [], header, addressForm = "neutral", deps, webSearch = anthropicSearch(), beforeStep, model = anthropic(SIMPLE_MODEL), abortSignal }: Input): AsyncGenerator<SimplePart> {
-  const tools: ToolSet = { ...simpleTools(deps), ...(webSearch && { web_search: webSearch }) };
+export async function* askSimple({ question, history = [], header, addressForm = "neutral", deps, extraTools, webSearch = anthropicSearch(), beforeStep, model = anthropic(SIMPLE_MODEL), abortSignal }: Input): AsyncGenerator<SimplePart> {
+  const tools: ToolSet = { ...simpleTools(deps), ...extraTools, ...(webSearch && { web_search: webSearch }) };
   const messages: ModelMessage[] = [...history.map(({ role, text }): ModelMessage => ({ role, content: text })), { role: "user", content: `(${header})\n\n${question}` }];
   let searches = 0;
   let steps = 0;

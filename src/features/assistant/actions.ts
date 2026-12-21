@@ -5,12 +5,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { idSchema } from "@/features/calendar/schemas";
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { addDays } from "@/features/calendar/view-range";
+import { loadTripProfile } from "@/features/travel/load-travel";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { CONSENT_VERSION, hasConsent, loadAccess, type Access } from "./access";
+import { oneLine } from "./context/facts";
 import type { AddressForm } from "./instructions";
+import { MESSAGE_COLUMNS, toMessage } from "./load-conversations";
+import { MAX_MEMORY_CHARS } from "./memory/memory-store";
+import { dropReturn as dropStoredReturn, isReturnDate, MAX_RETURN_CHARS, setReturnDate, storeReturn } from "./returns/return-store";
 import { changeableModules, CHANGES, MODULES, offeredModules, SOURCES, type ChangeModule, type ReadModule, type SourceKey } from "./sources";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -19,11 +26,15 @@ const CONSENT_CHANGED = "Zgody zmieniły się w innym oknie. Sprawdź i wybierz 
 const CONSENT_OUTDATED = "Treść zgody właśnie się zmieniła. Odśwież stronę i wybierz jeszcze raz.";
 const NO_MESSAGE = "Nie znaleziono wiadomości.";
 const NO_CONVERSATION = "Nie znaleziono rozmowy.";
+const NO_MEMORY = "Tego już nie ma na liście.";
+// A return for data that never comes ends without a card
+const DATA_EXPIRES_DAYS = 60;
 
 const ratingSchema = z.enum(["up", "down"]).nullable();
 const sourcesSchema = z.array(z.enum(Object.keys(SOURCES) as [SourceKey, ...SourceKey[]])).max(20);
 const addressFormSchema = z.enum(["neutral", "m", "f"] satisfies AddressForm[]);
 const modulesSchema = z.array(z.enum(Object.keys(MODULES) as [ReadModule, ...ReadModule[]])).max(20);
+const memorySchema = z.string().transform(oneLine).pipe(z.string().min(1).max(MAX_MEMORY_CHARS));
 const changesSchema = z.array(z.enum(Object.keys(CHANGES) as [ChangeModule, ...ChangeModule[]])).max(20);
 
 async function session(): Promise<{ supabase: SupabaseClient<Database>; userId: string }> {
@@ -197,6 +208,76 @@ export async function saveTalkSwitch(key: keyof typeof TALK_SWITCHES, on: boolea
   const values: { returns_on?: boolean; habit_review_on?: boolean; memory_on?: boolean } = { [TALK_SWITCHES[parsed.data[0]]]: parsed.data[1] };
   const reply = await supabase.from("assistant_settings").update(values).eq("user_id", userId).select("user_id");
   return finish(reply, SAVE_ERROR, SAVE_ERROR);
+}
+
+// The stores throw with the code of the database and without any contents
+async function tried(save: () => Promise<unknown>): Promise<ActionResult> {
+  try {
+    await save();
+  } catch (error) {
+    console.error("Assistant action:", (error as Error).message);
+    return { ok: false, message: SAVE_ERROR };
+  }
+  return finish({ error: null }, SAVE_ERROR);
+}
+
+// The day when the assistant comes back to the conversation
+export async function setReturn(conversationId: string, date: IsoDate): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  if (!idSchema.safeParse(conversationId).success) return { ok: false, message: NO_CONVERSATION };
+  if (!isoDateSchema.safeParse(date).success) return { ok: false, message: SAVE_ERROR };
+  return tried(async () => {
+    const { today } = await loadTripProfile(supabase, userId);
+    if (!isReturnDate(date, today)) throw new Error("return outside the range");
+    await setReturnDate(supabase, userId, conversationId, date);
+  });
+}
+
+export async function dropReturn(conversationId: string): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  if (!idSchema.safeParse(conversationId).success) return { ok: false, message: NO_CONVERSATION };
+  return tried(() => dropStoredReturn(supabase, userId, conversationId));
+}
+
+// "Daj znać, gdy się uzbiera" under an answer that had too little data: the return waits for the same data
+export async function waitForData(messageId: string): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  if (!idSchema.safeParse(messageId).success) return { ok: false, message: NO_MESSAGE };
+  const messages = () => supabase.from("assistant_messages");
+  const { data: row, error } = await messages().select(`${MESSAGE_COLUMNS}, conversation_id, seq`).eq("id", messageId).eq("user_id", userId).eq("role", "assistant").maybeSingle();
+  if (error) return finish({ error }, SAVE_ERROR);
+  const need = row && toMessage(row).details?.need;
+  if (!need) return { ok: false, message: NO_MESSAGE };
+  return tried(async () => {
+    // What was asked, because the answer comes back to it
+    const { data: question, error: questionError } = await messages().select("text").eq("conversation_id", row.conversation_id).eq("user_id", userId).eq("role", "user").lt("seq", row.seq).order("seq", { ascending: false }).limit(1).maybeSingle();
+    if (questionError) throw new Error(questionError.code);
+    const { today } = await loadTripProfile(supabase, userId);
+    await storeReturn(supabase, userId, {
+      conversation_id: row.conversation_id, message_id: messageId, kind: "data", text: [...oneLine(question?.text ?? "")].slice(0, MAX_RETURN_CHARS).join(""),
+      needs: need.rows.map((r) => r.key), expires_on: addDays(today, DATA_EXPIRES_DAYS),
+    });
+  });
+}
+
+// Memory can be corrected and forgotten also without a consent and with the switch off
+export async function editMemory(id: string, text: string): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  const parsed = memorySchema.safeParse(text);
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NO_MEMORY };
+  if (!parsed.success) return { ok: false, message: `Wpisz od 1 do ${MAX_MEMORY_CHARS} znaków.` };
+  return finish(await supabase.from("assistant_memories").update({ text: parsed.data }).eq("id", id).eq("user_id", userId).select("id"), SAVE_ERROR, NO_MEMORY);
+}
+
+export async function forgetMemory(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NO_MEMORY };
+  return finish(await supabase.from("assistant_memories").delete().eq("id", id).eq("user_id", userId), DELETE_ERROR);
+}
+
+export async function forgetAllMemories(): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  return finish(await supabase.from("assistant_memories").delete().eq("user_id", userId), DELETE_ERROR);
 }
 
 export async function withdrawConsent(): Promise<ActionResult> {
