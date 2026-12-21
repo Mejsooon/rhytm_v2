@@ -14,11 +14,11 @@ import { mealOf, recipeMacro, type FoodIndex, type Macro, type Meal, type Recipe
 
 export const ingredients = (n: number) => plPlural(n, "składnik", "składniki", "składników");
 export const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
-export const TD = "border-t border-black/[.07] px-1.5 py-0 whitespace-nowrap group-first/row:border-t-0 first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+export const TD = "border-t border-black/[.07] px-3 py-0 whitespace-nowrap group-first/row:border-t-0 first:pl-6 last:pr-6";
 export const NUMBER = "text-right font-mono text-[12.5px] text-[#3f3f46] tabular-nums";
 export const HIGHLIGHT = "bg-[#f3f7f4] first:shadow-[inset_3px_0_0_#3f7350]";
-export const FOOTER = "m-0 flex min-h-12 items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5 font-mono text-[11.5px] leading-5 text-muted-foreground";
+export const FOOTER = "m-0 flex min-h-12 items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5 font-mono text-xs leading-5 text-muted-foreground";
 export const ADD_BUTTON = "h-7 gap-1 rounded-[6px] border-black/10 bg-white text-[12.5px] shadow-xs hover:bg-[#f6f6f6] has-[>svg]:px-2";
 // The name is a button, and the whole row handles a click on it
 export const NAME_BUTTON =
@@ -104,14 +104,14 @@ type SortKey = "name" | "kcal" | "p" | "f" | "c" | "time" | "cooked";
 type Column = [key: SortKey, label: string, description: string, width: string];
 const LEADING: Column[] = [
   ["name", "Przepis", "nazwa", ""],
-  ["kcal", "kcal", "kcal na porcję", "w-14"],
-  ["p", "B", "białko", "w-11"],
-  ["f", "T", "tłuszcz", "w-11"],
-  ["c", "W", "węglowodany", "w-11"],
+  ["kcal", "kcal", "kcal na porcję", "w-[88px]"],
+  ["p", "B", "białko", "w-[68px]"],
+  ["f", "T", "tłuszcz", "w-[68px]"],
+  ["c", "W", "węglowodany", "w-[68px]"],
 ];
 const TRAILING: Column[] = [
-  ["time", "Czas", "czas", "w-[60px]"],
-  ["cooked", "Gotow.", "najczęściej gotowane", "w-16"],
+  ["time", "Czas", "czas", "w-[92px]"],
+  ["cooked", "Gotow.", "najczęściej gotowane", "w-[92px]"],
 ];
 
 export function RecipesTable({
@@ -169,7 +169,7 @@ export function RecipesTable({
   return (
     <section aria-labelledby="rc-t" className={cn(PANEL, ENTRANCE, "[animation-delay:80ms]")}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="rc-t" className="kk whitespace-nowrap">
+        <span id="rc-t" className="kk-13 whitespace-nowrap">
           {":: 02 · "}
           <b>Przepisy</b>
           {` · ${recipes.length}`}
@@ -201,12 +201,12 @@ export function RecipesTable({
                     className="h-7 flex-none cursor-pointer rounded-[4px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
                   >
                     {`${name} `}
-                    <span className="font-mono text-[11px] text-muted-foreground">{recipes.filter((r) => inTab(r, k)).length}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{recipes.filter((r) => inTab(r, k)).length}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>
             </Tabs>
-            <span className="kk min-w-0 truncate">
+            <span className="kk-12 min-w-0 truncate">
               {/* On a laptop only the sort order fits next to the tabs */}
               <span className="max-[1500px]:hidden">{"sortuj: "}</span>
               <b>{`${[...LEADING, ...TRAILING].find((x) => x[0] === sort.k)![2]} ${sort.d < 0 ? "↓" : "↑"}`}</b>
@@ -214,25 +214,25 @@ export function RecipesTable({
           </div>
           <div id="rc-list" role="tabpanel" aria-label={TABS.find((tab) => tab[0] === state.tab)![1]} className="overflow-x-auto">
             {rows.length > 0 ? (
-              <table className="w-full min-w-[740px] table-fixed border-collapse text-sm">
+              <table className="w-full min-w-[960px] table-fixed border-collapse text-sm">
                 <thead>
                   <tr>
                     {LEADING.map(header)}
-                    <th scope="col" className={cn(TH, "w-[66px]")}>
+                    <th scope="col" className={cn(TH, "w-[120px]")}>
                       Makro
                     </th>
                     {TRAILING.map(header)}
-                    <th scope="col" className={cn(TH, "w-12 text-center")}>
+                    <th scope="col" className={cn(TH, "w-[76px] text-center")}>
                       Ulub.
                     </th>
-                    <th scope="col" className={cn(TH, "w-[104px]")}>
+                    <th scope="col" className={cn(TH, "w-[126px]")}>
                       <span className="sr-only">Do dziś</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(({ r, m }) => {
-                    const td = cn(TD, "h-[52px]", r.id === addedId && HIGHLIGHT);
+                    const td = cn(TD, "h-[60px]", r.id === addedId && HIGHLIGHT);
                     return (
                       <tr key={r.id} onClick={() => onOpen(r)} className={cn("group/row cursor-pointer transition-colors hover:bg-[#fcfcfb]", r.id === addedId && ENTRANCE)}>
                         <td className={td}>

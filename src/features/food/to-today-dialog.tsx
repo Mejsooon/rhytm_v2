@@ -31,7 +31,7 @@ import {
   type Recipe,
 } from "./model";
 
-export const HINT = "font-mono text-[11.5px] leading-5 text-muted-foreground";
+export const HINT = "font-mono text-xs leading-5 text-muted-foreground";
 
 export function MealSeg({ value, onChange, label, className, item }: { value: Meal; onChange: (m: Meal) => void; label: string; className?: string; item?: string }) {
   return (
@@ -83,7 +83,7 @@ export function PortionStepper({
 
 export function MacroName({ color, children }: { color: string | null; children: ReactNode }) {
   return (
-    <em className="flex items-center gap-1.5 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase not-italic">
+    <em className="flex items-center gap-1.5 font-mono text-xs leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase not-italic">
       {color && <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: color }} />}
       {children}
     </em>
@@ -105,7 +105,7 @@ export function LiveMacro({ m, kcalLabel = "kcal", places = 0, children }: { m: 
           <MacroName color={color}>{name}</MacroName>
           <b className="font-mono text-lg leading-[22px] font-semibold tracking-[-.02em] whitespace-nowrap">
             {m === null && color === null ? "—" : <NumberTicker value={v} decimalPlaces={1} format={color === null || places === 0 ? fmt : dec} />}
-            {color !== null && <small className="ml-0.5 text-[11px] font-normal text-muted-foreground">g</small>}
+            {color !== null && <small className="ml-0.5 text-xs font-normal text-muted-foreground">g</small>}
           </b>
         </span>
       ))}

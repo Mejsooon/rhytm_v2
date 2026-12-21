@@ -135,7 +135,7 @@ test.describe("assistant: actions of the app", () => {
     await act([["delete_trip", { id: trip, payments: "remove" }]]);
 
     await page.goto("/odzywianie");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^Odżywianie/ })).toBeVisible();
     await act([["save_recipe", { name: "Omlet", meal: "br", ingredients: [{ food: "Jajko", grams: 180 }, { food: "Masło", grams: 10 }] }]], { keep: true });
     const recipe = await ref("food_recipes", "name", "Omlet");
     await act([["log_food", { meal: "br", foods: [{ food: "Omlet", portions: 1 }, { food: "Batonik", grams: 50, per100: { kcal: 480, protein: 8, fat: 24, carbs: 58 } }] }]], { keep: true });

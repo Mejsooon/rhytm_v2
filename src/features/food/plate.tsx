@@ -4,15 +4,16 @@
 import Link from "next/link";
 import { Plus, Sparkle, X } from "lucide-react";
 
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { amountText, fmt, mac, MACRO_COLORS, MealTile, PANEL, portions, ENTRANCE } from "./food-ui";
+import { amountText, fmt, mac, MACRO_COLORS, MealTile, portions, ENTRANCE } from "./food-ui";
 import { entryGrams, entryValue, mealEntries, MEALS, suggestions, type DayTarget, type DayTotals, type Entry, type EntryOp, type FoodData, type FoodIndex, type Meal, type Recipe } from "./model";
 
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
-const TD = "h-11 border-t border-black/[.07] px-3 first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TD = "h-12 border-t border-black/[.07] px-3 first:pl-6 last:pr-6";
 const NUMBER = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 const ADD_BUTTON = "h-7 gap-1 border-black/10 bg-white px-2.5 text-[12.5px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
 export const LINK = "rounded-sm border-0 bg-transparent p-0 text-[13px] font-medium text-[#3f7350] no-underline underline-offset-2 outline-none hover:text-[#1f3a28] hover:underline focus-visible:shadow-focus";
@@ -65,10 +66,10 @@ export function Plate({
             <b title={v.name} className={cn("truncate font-medium", eaten && "text-[#52525b]", e.status === "skipped" && "text-muted-foreground")}>
               {v.name}
             </b>
-            {e.status === "skipped" && <span className="kk">pominięte</span>}
+            {e.status === "skipped" && <span className="kk-12">pominięte</span>}
           </div>
         </td>
-        <td className={cn(TD, "font-mono text-[12.5px] leading-4 text-[#3f3f46]")}>{e.recipeId ? portions(e.qty) : amountText(entryGrams(e, index), e.measureQty, product)}</td>
+        <td className={cn(TD, "font-mono text-[13px] leading-4 text-[#3f3f46]")}>{e.recipeId ? portions(e.qty) : amountText(entryGrams(e, index), e.measureQty, product)}</td>
         <td className={cn(TD, NUMBER)}>{fmt(v.kcal)}</td>
         <td className={cn(TD, NUMBER)} style={{ color: MACRO_COLORS.p }}>
           {mac(v.p)}
@@ -96,14 +97,12 @@ export function Plate({
   }
 
   return (
-    <section aria-labelledby="nd-plate" className={cn(PANEL, "[animation-delay:90ms]", ENTRANCE)}>
-      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="nd-plate" className="kk whitespace-nowrap">
-          {":: 02 · "}
-          <b>Dziś na talerzu</b>
-          {` · ${totals.count}`}
-        </span>
-        <span className="kk inline-flex gap-3 whitespace-nowrap">
+    <SectionCard
+      num="02"
+      name="Dziś na talerzu"
+      meta={totals.count}
+      side={
+        <span className="kk-12 inline-flex gap-3 whitespace-nowrap">
           <span className="inline-flex items-center gap-1.5">
             <i aria-hidden="true" className="h-2 w-3 rounded-[2px] bg-[#3f7350]" />
             {`zjedzone ${totals.eatenCount}`}
@@ -113,19 +112,20 @@ export function Plate({
             {`w planie ${totals.count - totals.eatenCount}`}
           </span>
         </span>
-      </div>
-
+      }
+      className={cn(SECTION_LOW_HEADING, "[animation-delay:90ms]", ENTRANCE)}
+    >
       <table className="w-full table-fixed border-collapse text-sm">
         <thead>
           <tr>
-            <th className={cn(TH, "w-[76px]")}>Zjedz</th>
+            <th className={cn(TH, "w-[84px]")}>Zjedz</th>
             <th className={cn(TH, "pl-0")}>Pozycja</th>
-            <th className={cn(TH, "w-[132px]")}>Ilość</th>
-            <th className={cn(TH, "w-14 pl-0 text-right")}>kcal</th>
-            <th className={cn(TH, "w-[60px] text-right")}>B</th>
-            <th className={cn(TH, "w-[60px] text-right")}>T</th>
-            <th className={cn(TH, "w-[60px] text-right")}>W</th>
-            <th className={cn(TH, "w-14")}>
+            <th className={cn(TH, "w-[170px]")}>Ilość</th>
+            <th className={cn(TH, "w-[100px] text-right")}>kcal</th>
+            <th className={cn(TH, "w-[84px] text-right")}>B</th>
+            <th className={cn(TH, "w-[84px] text-right")}>T</th>
+            <th className={cn(TH, "w-[84px] text-right")}>W</th>
+            <th className={cn(TH, "w-[72px]")}>
               <span className="sr-only">Usuń</span>
             </th>
           </tr>
@@ -152,7 +152,7 @@ export function Plate({
                     <MealTile meal={m.key} kind="slot" />
                     <b className="font-semibold">{m.label}</b>
                     <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
-                    <span className={cn("ml-3 font-mono text-[11px] tracking-[.06em] whitespace-nowrap uppercase", color)}>{state}</span>
+                    <span className={cn("ml-3 font-mono text-xs tracking-[.06em] whitespace-nowrap uppercase", color)}>{state}</span>
                     <span className="ml-auto font-mono text-[12.5px] whitespace-nowrap tabular-nums">{counted.length ? `${fmt(kcal)} kcal` : "— kcal"}</span>
                     <Button variant="outline" aria-label={`Dodaj produkt: ${m.label}`} className={ADD_BUTTON} onClick={() => onOpen("product", m.key)}>
                       <Plus aria-hidden="true" className="size-[13px]" />
@@ -196,10 +196,10 @@ export function Plate({
                             >
                               <MealTile meal={r.meal} />
                               <span className="flex min-w-0 flex-1 flex-col">
-                                <b title={r.name} className="truncate font-medium text-[#18181b]">
+                                <b title={r.name} className="truncate text-sm font-medium text-[#18181b]">
                                   {r.name}
                                 </b>
-                                <small className="truncate font-mono text-[11px] text-muted-foreground">{`${fmt(macro.kcal)} kcal · B ${mac(macro.p)} g`}</small>
+                                <small className="truncate font-mono text-xs text-muted-foreground">{`${fmt(macro.kcal)} kcal · B ${mac(macro.p)} g`}</small>
                               </span>
                               <em className="flex-none text-xs font-medium text-[#2f5239] not-italic">Wstaw</em>
                             </button>
@@ -215,7 +215,7 @@ export function Plate({
         })}
       </table>
 
-      <p className={FOOTER}>
+      <p className={cn(FOOTER, "text-xs")}>
         <span>
           {"z planem "}
           <b className="font-medium text-[#18181b]">{fmt(totals.total.kcal)}</b>
@@ -225,6 +225,6 @@ export function Plate({
           Dodaj posiłek →
         </button>
       </p>
-    </section>
+    </SectionCard>
   );
 }

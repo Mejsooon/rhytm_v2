@@ -30,38 +30,46 @@ test.describe("Food", () => {
     const { userId } = await createNoonAccount(page, info.project.name);
 
     await page.goto("/odzywianie/przepisy?nowy=1");
-    const dialog = page.getByRole("dialog", { name: "Nowy przepis" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa przepisu").fill("Ryż z bananem");
     await dialog.getByLabel("Czas w minutach").fill("20");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     for (const product of ["Ryż jaśminowy", "Banan"]) {
       await dialog.getByRole("combobox").fill(product);
       await dialog.getByRole("option", { name: new RegExp(`^${product}`) }).first().click();
       await expect(dialog.getByRole("textbox", { name: `Ilość: ${product}`, exact: true })).toBeFocused();
     }
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Zapisz przepis" }).click();
     await expect(toast(page, "Ryż z bananem")).toBeVisible();
     await expect(dialog).toBeHidden();
 
     await page.goto("/odzywianie");
     await page.getByRole("button", { name: "Dodaj przepis: Obiad" }).click();
-    const addDialog = page.getByRole("dialog", { name: "Dodaj posiłek" });
+    const addDialog = page.getByRole("dialog");
     await addDialog.getByRole("radio", { name: "Ryż z bananem" }).click();
+    await addDialog.getByRole("button", { name: "Dalej" }).click();
     const saved = waitForSave(page);
     await addDialog.getByRole("button", { name: "Dodaj na obiad" }).click();
     await saved;
-    const shopping = page.getByRole("region", { name: /Zakupy na dziś/ });
+    // Shopping for today is under the "Zakupy" button beside the title
+    const openShopping = () => page.getByRole("button", { name: /^Zakupy/ }).click();
+    const shopping = page.getByRole("dialog", { name: "Zakupy" });
+    await openShopping();
     await shopping.getByRole("checkbox", { name: "Ryż jaśminowy" }).click();
     await expect(shopping.getByRole("checkbox", { name: "Ryż jaśminowy" })).toBeChecked();
+    await page.keyboard.press("Escape");
 
     const eaten = page.getByRole("checkbox", { name: "Zjedz: Ryż z bananem" });
     await eaten.click();
     await expect(page.getByRole("checkbox", { name: "Cofnij „zjedzone”: Ryż z bananem" })).toBeChecked();
-    await expect(readout(page, "Zjedzone")).not.toContainText(/^Zjedzone0/);
+    await expect(readout(page, "Białko")).not.toContainText(/^Białko0[\s\u00a0]/);
     await toast(page, "zjedzone").getByRole("button", { name: "Cofnij" }).click();
     await expect(eaten).not.toBeChecked();
 
     await page.reload();
     await expect(eaten).not.toBeChecked();
+    await openShopping();
     await expect(shopping.getByRole("checkbox", { name: "Ryż jaśminowy" })).toBeChecked();
     const { data } = await adminClient().from("food_entries").select("status, snap_kcal").eq("user_id", userId);
     expect(data).toEqual([{ status: "plan", snap_kcal: null }]);

@@ -4,19 +4,20 @@
 import Link from "next/link";
 import { Activity } from "lucide-react";
 
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { DAYS } from "@/features/projects/model";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { weekLabel } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
+import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { fmt, MACRO_COLORS, PANEL, ENTRANCE } from "./food-ui";
-import { dayTarget, dayTotals, goalOn, weekDays, type DayTarget, type DayTotals, type FoodData, type FoodIndex } from "./model";
+import { fmt, ENTRANCE } from "./food-ui";
+import { dayTarget, dayTotals, goalOn, weekDays, type DayTarget, type DayTotals, type FoodData, type FoodIndex, type Training } from "./model";
 import { LINK, FOOTER } from "./plate";
 
 const GREEN = "#3f7350";
 const STRIPES = `repeating-linear-gradient(-45deg,${GREEN} 0 2px,#d7e5db 2px 5px)`;
-const HEADER = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
-const LEGEND = "flex flex-wrap gap-x-3.5 gap-y-1 font-mono text-[11px] leading-5 whitespace-nowrap text-[#52525b] [&_i]:size-2 [&_i]:rounded-[2px] [&_span]:inline-flex [&_span]:items-center [&_span]:gap-1.5";
+const LEGEND = "flex flex-wrap gap-x-3.5 gap-y-1 font-mono text-xs leading-5 whitespace-nowrap text-[#52525b] [&_i]:size-2 [&_i]:rounded-[2px] [&_span]:inline-flex [&_span]:items-center [&_span]:gap-1.5";
 const pct = (v: number, total: number) => `${total > 0 ? Math.max(0, Math.min(100, (v / total) * 100)) : 0}%`;
 const LAYER = "absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)] animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards]";
 
@@ -33,11 +34,80 @@ export function EatBar({ eaten, plan, of, color, label, className }: { eaten: nu
   );
 }
 
-const MACROS = [
-  ["p", "Białko"],
-  ["f", "Tłuszcz"],
-  ["c", "Węgle"],
-] as const;
+// Where the workout kcal come from, or what is missing to count them
+function describeWorkout(t: Training): { source: string; header: string; text: string; link: string; href: string } {
+  const without = (what: string) => `Bez ${what} nie policzymy kcal, więc nic nie dokładamy.`;
+  if (t.missing === "weight") return { source: "brak wagi", header: "Podaj wagę", text: without("wagi"), link: "Otwórz Ustawienia →", href: "/ustawienia" };
+  // A run counts from kilometers, so it lacks distance, not time
+  if (t.missing === "time" && t.kind === "run") return { source: "brak dystansu", header: "Uzupełnij dystans biegu", text: without("dystansu"), link: "Uzupełnij w Sporcie →", href: t.href };
+  if (t.missing === "time") return { source: "brak czasu", header: "Uzupełnij czas treningu", text: without("czasu"), link: "Uzupełnij w Sporcie →", href: t.href };
+  return t.status === "done"
+    ? { source: "zrobiony", header: "Liczone z wyniku", text: "Sam wysiłek, bez kcal, które spalasz w spoczynku.", link: "Otwórz w Sporcie →", href: t.href }
+    : { source: "z planu", header: "Liczone z planu", text: "Po zapisie w Sporcie weźmiemy wynik.", link: "Otwórz w Sporcie →", href: t.href };
+}
+
+const NOTE = "m-0 rounded-[6px] border border-black/[.07] bg-[#fafaf8] px-3 py-2.5 text-[13px] leading-[18px] text-[#52525b] [&_b]:font-medium [&_b]:text-[#18181b]";
+
+// Today's workouts from Sport: each one raises the need by the kcal it burns
+function TodayWorkouts({ data, target }: { data: FoodData; target: DayTarget }) {
+  const workouts = data.trainings[data.today] ?? [];
+  const single = workouts.length === 1;
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, data.clock);
+  const extraCarbs = (target.c ?? 0) - (target.baseC ?? 0);
+  const addsText = target.training ? ` Dokłada ${fmt(target.training)} kcal${extraCarbs ? ` i ${extraCarbs} g węglowodanów` : ""}.` : "";
+  function state(t: Training): string {
+    const doneWord = t.kind === "gym" ? "zrobiona" : "zrobiony";
+    if (t.status === "toConfirm") return `${time(t.startMin)} · do potwierdzenia`;
+    if (t.status !== "done") return `dziś ${time(t.startMin)} · ${t.status === "live" ? "trwa" : "w planie"}`;
+    return t.missing === "time" ? `dziś · ${doneWord}` : `${time(t.startMin)}–${time(t.startMin + t.durationMin)} · ${doneWord}`;
+  }
+
+  if (!workouts.length) return <p className="m-0 border-t border-black/[.07] pt-4 text-[13px] leading-[18px] text-[#52525b]">Dziś bez treningu. Każdy trening ze Sportu podnosi zapotrzebowanie o spalone kcal.</p>;
+  return (
+    <div className="flex flex-col gap-3 border-t border-black/[.07] pt-4">
+      {workouts.map((t) => {
+        const o = describeWorkout(t);
+        return (
+          <div key={t.key} className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className={cn("grid size-9 flex-none place-items-center rounded-lg text-white", t.kind === "gym" ? "bg-[#475569]" : "bg-[#c2410c]")}>
+                <Activity className="size-5" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <b title={t.title} className="truncate text-[15px] leading-5 font-semibold">
+                  {t.title}
+                </b>
+                <small className="truncate font-mono text-xs leading-5 text-muted-foreground">{state(t)}</small>
+              </div>
+              <span className="font-mono text-[22px] leading-5 font-medium whitespace-nowrap text-[#c2410c] tabular-nums">{t.kcal ? `+${fmt(t.kcal)}` : "—"}</span>
+            </div>
+            {/* With several workouts only the one missing something gets a description; the total is under the list */}
+            {(single || t.missing) && (
+              <p className={NOTE}>
+                <b>{`${o.header}.`}</b>
+                {` ${o.text}${single ? addsText : ""}`}
+                {!single && (
+                  <>
+                    {" "}
+                    <Link href={o.href} className={LINK}>
+                      {o.link}
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      {workouts.length > 1 && addsText && (
+        <p className={NOTE}>
+          <b>Razem.</b>
+          {addsText}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function DayBalance({ data, target, totals }: { data: FoodData; target: DayTarget; totals: DayTotals }) {
   const { eaten, plan, total } = totals;
@@ -46,21 +116,16 @@ export function DayBalance({ data, target, totals }: { data: FoodData; target: D
   const baseLabel = goalOn(data.goals, data.today, data.weightKg).goal === "keep" ? "podstawa" : "cel bez treningu";
   const part = (v: number) => ({ flexGrow: Math.max(0, v) });
   const BAR = "flex h-2 gap-0.5 overflow-hidden rounded-full bg-black/[.06] *:h-full *:min-w-0 *:basis-0 *:transition-[flex-grow] *:duration-500";
+  const workouts = data.trainings[data.today] ?? [];
+  const workoutLink = workouts.length === 1 ? describeWorkout(workouts[0]) : { link: "Otwórz Sport →", href: "/sport" };
 
   return (
-    <section aria-labelledby="nd-balance" className={cn(PANEL, "flex flex-col [animation-delay:120ms]", ENTRANCE)}>
-      <div className={HEADER}>
-        <span id="nd-balance" className="kk">
-          {":: 03 · "}
-          <b>Bilans dnia</b>
-        </span>
-        <span className="kk">{`${Math.round((total.kcal / target.kcal) * 100)}% z planem`}</span>
-      </div>
+    <SectionCard num="03" name="Bilans dnia" side={<span className="kk-12">{`${Math.round((total.kcal / target.kcal) * 100)}% z planem`}</span>} className={cn(SECTION_LOW_HEADING, "flex flex-col [animation-delay:120ms]", ENTRANCE)}>
       <div className="flex flex-1 flex-col gap-3.5 px-6 pt-4 pb-[18px]">
         <div className="flex flex-col gap-[7px]">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[13px] font-medium">Zapotrzebowanie</span>
-            <b className="font-mono text-[12.5px] font-medium tabular-nums">{`${fmt(target.kcal)} kcal`}</b>
+            <span className="text-sm font-medium">Zapotrzebowanie</span>
+            <b className="font-mono text-[13px] font-medium tabular-nums">{`${fmt(target.kcal)} kcal`}</b>
           </div>
           <span role="img" aria-label={`Zapotrzebowanie ${target.kcal} kcal: ${baseLabel} ${target.base} i trening ${target.training}`} className={BAR}>
             <i className="bg-[#a1a1aa]" style={part(target.base)} />
@@ -81,8 +146,8 @@ export function DayBalance({ data, target, totals }: { data: FoodData; target: D
 
         <div className="flex flex-col gap-[7px]">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[13px] font-medium">Jedzenie</span>
-            <b className="font-mono text-[12.5px] font-medium tabular-nums">{`${fmt(total.kcal)} kcal`}</b>
+            <span className="text-sm font-medium">Jedzenie</span>
+            <b className="font-mono text-[13px] font-medium tabular-nums">{`${fmt(total.kcal)} kcal`}</b>
           </div>
           {/* The surplus is part of eaten and plan, so it gets its own red end, not extra length */}
           <span
@@ -110,40 +175,17 @@ export function DayBalance({ data, target, totals }: { data: FoodData; target: D
           </span>
         </div>
 
-        <div className="flex flex-col gap-3.5 border-t border-black/[.07] pt-3">
-          {MACROS.map(([m, name]) => {
-            const goal = target[m];
-            return (
-              <div key={m} className="grid grid-cols-[64px_minmax(0,1fr)_150px] items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 text-[13px]">
-                  <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: MACRO_COLORS[m] }} />
-                  {name}
-                </span>
-                <EatBar
-                  eaten={eaten[m]}
-                  plan={plan[m]}
-                  of={goal ?? 0}
-                  color={MACRO_COLORS[m]}
-                  label={`${name}: zjedzone ${Math.round(eaten[m])} g, w planie ${Math.round(plan[m])} g, ${goal === null ? "bez celu" : `cel ${goal} g`}`}
-                />
-                <b className="text-right font-mono text-[12.5px] font-medium whitespace-nowrap tabular-nums">
-                  {Math.round(eaten[m])}
-                  <small className="text-xs font-normal text-muted-foreground">{` / ${goal ?? "—"} g · plan +${Math.round(plan[m])}`}</small>
-                </b>
-              </div>
-            );
-          })}
-        </div>
+        <TodayWorkouts data={data} target={target} />
       </div>
-      <p className={FOOTER}>
-        <span>
-          {target.p === null ? "brak wagi, więc nie ma celów makro · " : "trening: +1 g węgli na każde 4 kcal · "}
-          <Link href="/ustawienia" className="rounded-sm text-inherit underline underline-offset-2 outline-none focus-visible:shadow-focus">
-            {target.p === null ? "podaj wagę" : "zmień cele"}
-          </Link>
-        </span>
+      <p className={cn(FOOTER, "text-xs")}>
+        <Link href="/ustawienia" className="rounded-sm text-inherit underline underline-offset-2 outline-none focus-visible:shadow-focus">
+          {target.p === null ? "Podaj wagę" : "Zmień cele"}
+        </Link>
+        <Link href={workoutLink.href} className={cn(LINK, "ml-auto flex-none font-sans")}>
+          {workoutLink.link}
+        </Link>
       </p>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -164,15 +206,13 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
   const goal = confirmedDays.reduce((a, x) => a + x.goal, 0);
 
   return (
-    <section aria-labelledby="nd-week" className={cn(PANEL, "flex flex-col [animation-delay:150ms]", ENTRANCE)}>
-      <div className={HEADER}>
-        <span id="nd-week" className="kk">
-          {":: 04 · "}
-          <b>Tydzień</b>
-          {" · kcal"}
-        </span>
-        <span className="kk">{`${Math.round((sum / goal) * 100)}% potrzeby`}</span>
-      </div>
+    <SectionCard
+      num="04"
+      name="Tydzień"
+      meta="kcal"
+      side={<span className="kk-12">{`${Math.round((sum / goal) * 100)}% potrzeby`}</span>}
+      className={cn(SECTION_LOW_HEADING, "flex flex-col [animation-delay:150ms]", ENTRANCE)}
+    >
       <div
         role="img"
         aria-label={`Tydzień ${weekLabel(days)}: ${days.map((x) => `${x.name} ${x.total} z ${x.goal}${x.confirmed ? "" : `, do potwierdzenia ${x.pending}`}`).join(", ")}`}
@@ -181,7 +221,7 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
         <div className="pointer-events-none absolute top-4 right-4 left-10 h-[168px]">
           {Array.from({ length: max / 1200 }, (_, i) => (i + 1) * 1200).map((v) => (
             <span key={v} className="absolute inset-x-0 border-t border-dashed border-black/[.08]" style={{ bottom: px(v) }}>
-              <em className="absolute -left-[34px] w-7 -translate-y-1/2 text-right font-mono text-[11px] leading-4 text-muted-foreground not-italic">{`${(v / 1000).toFixed(1).replace(".", ",")}k`}</em>
+              <em className="absolute -left-[34px] w-7 -translate-y-1/2 text-right font-mono text-xs leading-4 text-muted-foreground not-italic">{`${(v / 1000).toFixed(1).replace(".", ",")}k`}</em>
             </span>
           ))}
         </div>
@@ -200,9 +240,9 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
                 </span>
               </span>
             </div>
-            <span className={cn("font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase", x.date === data.today && "font-medium text-[#18181b]")}>{x.name}</span>
-            <span className="font-mono text-[11px] leading-5 whitespace-nowrap">{x.total || !x.confirmed ? `${fmt(x.total)}${x.confirmed ? "" : " ?"}` : "—"}</span>
-            <span className={cn("inline-flex h-4 items-center gap-[3px] font-mono text-[11px] whitespace-nowrap", x.training ? "text-[#c2410c]" : "text-muted-foreground")}>
+            <span className={cn("font-mono text-xs leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase", x.date === data.today && "font-medium text-[#18181b]")}>{x.name}</span>
+            <span className="font-mono text-xs leading-5 whitespace-nowrap">{x.total || !x.confirmed ? `${fmt(x.total)}${x.confirmed ? "" : " ?"}` : "—"}</span>
+            <span className={cn("inline-flex h-4 items-center gap-[3px] font-mono text-xs whitespace-nowrap", x.training ? "text-[#c2410c]" : "text-muted-foreground")}>
               {x.training > 0 && <Activity aria-hidden="true" className="size-[11px]" strokeWidth={2.4} />}
               {x.training ? `+${x.training}` : "bez"}
             </span>
@@ -223,7 +263,7 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
           zapotrzebowanie
         </span>
       </div>
-      <p className={FOOTER}>
+      <p className={cn(FOOTER, "text-xs")}>
         <span className="tabular-nums">
           <b className="font-medium text-[#18181b]">{fmt(sum)}</b>
           {` / ${fmt(goal)} kcal${confirmedDays.length < 7 ? ` z ${plPlural(confirmedDays.length, "dnia", "dni", "dni")}` : ""}`}
@@ -232,6 +272,6 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
           Plan tygodnia →
         </Link>
       </p>
-    </section>
+    </SectionCard>
   );
 }

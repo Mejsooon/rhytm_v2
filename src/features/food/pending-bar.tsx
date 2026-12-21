@@ -57,7 +57,7 @@ export function PendingBar({ data, index, save }: { data: FoodData; index: FoodI
           const { name, kcal } = entryValue(e, index);
           return (
             <li key={e.id} className="grid min-h-12 grid-cols-[96px_minmax(0,1fr)_auto_auto] items-center gap-4 border-t border-black/[.07] px-6 py-1.5">
-              <span className="kk">{mealOf(e.meal).label}</span>
+              <span className="kk-12">{mealOf(e.meal).label}</span>
               <b title={name} className="truncate font-medium">
                 {name}
               </b>

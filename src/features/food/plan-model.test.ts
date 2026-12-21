@@ -8,18 +8,18 @@ import { entry, foodData, products } from "./test-data";
 const compute = (d: FoodData) => {
   const index = foodIndex(d);
   const days = planDays(d, index);
-  return { days, avg: weekAverage(days), readout: planReadout(d, index, days, shoppingRows(d, periodDays("week", d)), "wt 17.11 – nd 22.11"), comments: weekComments(d, days) };
+  return { days, avg: weekAverage(days), readout: planReadout(d, days, shoppingRows(d, periodDays("week", d)), "wt 17.11 – nd 22.11"), comments: weekComments(d, days) };
 };
 
 describe("week from the mockup", () => {
   const { avg, readout, comments } = compute(foodData());
 
   it("the readout has the mockup numbers", () => {
-    expect(readout.map((r) => r.v)).toEqual(["5", "2 367", "174", "5", "23", "18"]);
-    expect(readout[0].d).toBe("2 niepełne: wt, nd");
-    expect(readout[0].rows).toEqual([{ k: "wt", v: "bez kolacji" }, { k: "nd", v: "pusta" }]);
-    expect(readout[1]).toMatchObject({ u: "/ 2 892", d: "82% zapotrzebowania", sub: "z 6 dni z planem" });
-    expect(readout[3]).toMatchObject({ u: "· +2 950 kcal", d: "1 zrobiony · 4 w planie" });
+    expect(readout.map((r) => r.value)).toEqual(["5 z 7", "2 367 kcal", "174 g", "23 pozycje"]);
+    expect(readout[0].text).toBe("niepełne: wt, nd");
+    expect(readout[0].tip?.rows).toEqual([["wt", "bez kolacji"], ["nd", "pusta"]]);
+    expect(readout[1].text).toBe("82% zapotrzebowania");
+    expect(readout[3].text).toBe("6 masz już w domu");
   });
 
   it("macro and hints", () => {
@@ -37,15 +37,15 @@ it("a day with an unconfirmed meal drops out of the averages, and a skipped one 
   );
   expect(days[0].totals.pending).toHaveLength(1);
   expect(avg).toMatchObject({ days: 1, kcal: 524 });
-  expect(readout[1].sub).toBe("z 1 dnia, 1 czeka");
+  expect(readout[1].tip?.rows).toContainEqual(["Czeka na potwierdzenie", "1"]);
   expect(comments.at(-1)!.text).toBe("Bez pn 16.11 w średnich, bo jeden posiłek czeka na potwierdzenie.");
 });
 
 it("an empty week without weight and goals gives no NaN", () => {
   const { avg, readout, comments } = compute(foodData({ entries: [], goals: [], weightKg: null, trainings: {}, recipes: [], shopping: [] }));
   expect(JSON.stringify([readout, macroRows(avg)])).not.toMatch(/NaN|Infinity|undefined/);
-  expect(readout[1]).toMatchObject({ v: "0", u: "/ 2 400" });
-  expect(readout[2].d).toBe("podaj wagę w Profilu");
+  expect(readout.map((r) => r.value)).toEqual(["0 z 7", "—", "—", "0 pozycji"]);
+  expect(readout[2].text).toBe("podaj wagę w Profilu");
   expect(comments).toEqual([{ warn: false, text: "Zaplanuj posiłki, a policzymy makro tygodnia." }]);
 });
 
