@@ -22,7 +22,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 6. Pieniądze.
 7. Nauka.
 8. Odżywianie.
-9. Hasła.
+9. **Hasła**: gotowe 21.12 na gałęzi `feat/hasla-nowy-uklad`, bez migracji, czekają na przegląd i „scal do main” oraz odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Haseł”).
 10. Drobne ekrany (Ustawienia, Strony, logowanie, onboarding) i kontrola spójności.
 
 Jak używać części wspólnych: `dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Dziś i części wspólne”.
