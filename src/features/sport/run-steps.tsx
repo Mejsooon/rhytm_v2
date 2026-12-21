@@ -15,7 +15,7 @@ import type { SportProfile } from "./load-sport";
 import { DISTANCE_ERROR, formatDuration, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, type IsoDate, type RunKind, type SportItem } from "./model";
 import { KINDS, PaceBadge } from "./run-dialog";
 import { deleteItems } from "./session-actions";
-import { FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
+import { FERR, FLD, LBL_12 as LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
 import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";

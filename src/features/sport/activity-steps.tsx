@@ -17,7 +17,7 @@ import { metKcal } from "./kcal";
 import type { SportProfile } from "./load-sport";
 import { hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model";
 import { deleteItems } from "./session-actions";
-import { SAVE_ERROR, FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
+import { SAVE_ERROR, FERR, FLD, LBL_12 as LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay } from "./week-model";
 

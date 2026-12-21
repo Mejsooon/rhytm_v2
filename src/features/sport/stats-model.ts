@@ -1,14 +1,15 @@
 import { MONTHS } from "@/components/controls/calendar-math";
+import type { Kpi } from "@/components/kpi-row";
 import { addDays } from "@/features/calendar/view-range";
 import { ACTIVITY_COLORS } from "./activities";
 import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem } from "./model";
 import { periodRange, shiftPeriod, sportRecords, weekStartOf, itemsInRange, type SportDetails } from "./overview-model";
-import { isOwn } from "./week-model";
+import { formatNumber, isOwn, type WeekGoal } from "./week-model";
 
 // bar: widths in percent (done, planned). Monthly badge against the previous month: only growth or "=", because the
 // current month is still growing; `difference` is already rounded as on the screen
 export const growth = (before: number, difference: number, where: string, h: string, d: string): Pick<Readout, "tri"> =>
-  before <= 0 || difference < 0 ? {} : { tri: { dir: difference === 0 ? "eq" : "up", h: difference === 0 ? `Tyle samo co w ${where}` : h, d } };
+  before <= 0 || difference < 0 ? {} : { tri: { dir: difference === 0 ? "eq" : "up", h: difference === 0 ? `Tyle samo co ${withPreposition(where)}` : h, d } };
 
 export type Readout = { k: string; v: string; u: string; sub: string; bar?: { done: number; planned: number }; note?: string; tri?: { dir: "up" | "dn" | "eq"; h: string; d: string } };
 export type TimeSegment = { name: string; color: string; minutes: number };
@@ -22,6 +23,9 @@ export const MUTED: Record<string, string> = {
 const LOCATIVE = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"];
 export const monthNameOf = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
 export const locative = (iso: string) => LOCATIVE[Number(iso.slice(5, 7)) - 1];
+const withPreposition = (month: string) => `${month === "wrześniu" ? "we" : "w"} ${month}`;
+// "w listopadzie", "we wrześniu"
+export const inMonthOf = (iso: string) => withPreposition(locative(iso));
 
 // The saved duration, otherwise the length of the entry
 const minutesOf = (i: SportItem) => (i.durationS !== null ? Math.round(i.durationS / 60) : i.durationMin);
@@ -32,7 +36,20 @@ function sportOf(i: SportItem): { name: string; color: string } {
   return { name: i.title, color: i.color ?? ACTIVITY_COLORS[0] };
 }
 
-export function monthReadouts(items: SportItem[], details: SportDetails, c: SportClock): Readout[] {
+// The four tiles of the main screen: the goals of the week, then as many numbers of the month as fit
+export function sportKpis(goals: WeekGoal[], month: Kpi[]): Kpi[] {
+  const week = goals.map((g): Kpi => {
+    const unit = g.key === "km" ? " km" : "";
+    return {
+      name: `${g.label} w tym tygodniu`,
+      value: `${formatNumber(g.done)} z ${formatNumber(g.goal)}${unit}`,
+      text: `razem z planem ${formatNumber(g.done + g.planned)}${unit}`,
+    };
+  });
+  return [...week, ...month].slice(0, 4);
+}
+
+export function monthReadouts(items: SportItem[], details: SportDetails, c: SportClock): Kpi[] {
   const range = periodRange("month", c.today, details.profile.weekStart);
   const previousRange = periodRange("month", shiftPeriod("month", c.today, -1), details.profile.weekStart);
   const withBodyweight = new Set(details.exercises.filter((e) => e.bodyweight).map((e) => e.id));
@@ -66,34 +83,36 @@ export function monthReadouts(items: SportItem[], details: SportDetails, c: Spor
   const inMonth = records.filter((r) => r.date >= range.from && r.date <= range.to).length;
   const inPrevious = recordsBefore.filter((r) => r.date >= previousRange.from && r.date <= previousRange.to).length;
 
-  const where = locative(c.today);
-  const whereBefore = locative(previousRange.from);
+  const where = inMonthOf(c.today);
+  const whereBefore = inMonthOf(previousRange.from);
+  const monthBefore = locative(previousRange.from);
   const nameBefore = monthNameOf(previousRange.from);
   const percent = (a: number, b: number) => Math.round(((a - b) / b) * 100);
 
+  // In the order of importance: with two goals of the week only the first two fit
   return [
     {
-      k: `Bieg w ${where}`, v: formatKm(current.km), u: "km", sub: `${nameBefore}: ${formatKm(before.km)} km`,
-      ...growth(before.km, current.km - before.km, whereBefore, `+${formatKm(current.km - before.km)} km więcej niż w ${whereBefore}`, `${nameBefore.charAt(0).toUpperCase()}${nameBefore.slice(1)}: ${formatKm(before.km)} km, ${monthNameOf(c.today)}: ${formatKm(current.km)} km.`),
+      name: `Bieg ${where}`, value: `${formatKm(current.km)} km`, text: `${whereBefore} ${formatKm(before.km)} km`,
+      ...growth(before.km, current.km - before.km, monthBefore, `+${formatKm(current.km - before.km)} km więcej niż ${whereBefore}`, `${nameBefore.charAt(0).toUpperCase()}${nameBefore.slice(1)}: ${formatKm(before.km)} km, ${monthNameOf(c.today)}: ${formatKm(current.km)} km.`),
     },
     {
-      k: "Objętość siłowni", v: formatVolume(current.kg), u: "kg",
-      sub: `${plPlural(current.gym, "trening", "treningi", "treningów")} · ${plPlural(current.sets, "seria", "serie", "serii")}`,
-      ...growth(before.kg, percent(current.kg, before.kg), whereBefore, `+${percent(current.kg, before.kg)}% więcej niż w ${whereBefore}`, "Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu."),
+      name: `Rekordy ${where}`, value: String(inMonth), text: `${whereBefore} ${inPrevious}`,
+      ...growth(inPrevious, inMonth - inPrevious, monthBefore, `Więcej rekordów niż ${whereBefore}`, `Nowe rekordy w miesiącu: ${inMonth}, miesiąc wcześniej: ${inPrevious}.`),
     },
     {
-      k: "Treningi zrobione", v: String(current.done), u: "", sub: `niezrobione: ${current.missed}`,
+      name: `Treningi ${where}`, value: String(current.done), text: `niezrobione: ${current.missed}`,
       ...growth(
         before.done,
         current.done - before.done,
-        whereBefore,
-        `+${plPlural(current.done - before.done, "trening", "treningi", "treningów")} więcej niż w ${whereBefore}`,
+        monthBefore,
+        `+${plPlural(current.done - before.done, "trening", "treningi", "treningów")} więcej niż ${whereBefore}`,
         "Liczą się treningi oznaczone jako zrobione.",
       ),
     },
     {
-      k: "Rekordy", v: String(inMonth), u: "", sub: `wszystkich: ${records.length}`,
-      ...growth(inPrevious, inMonth - inPrevious, whereBefore, `Więcej rekordów niż w ${whereBefore}`, `Nowe rekordy w miesiącu: ${inMonth}, miesiąc wcześniej: ${inPrevious}.`),
+      name: `Siłownia ${where}`, value: `${formatVolume(current.kg)} kg`,
+      text: `${plPlural(current.gym, "trening", "treningi", "treningów")}, ${plPlural(current.sets, "seria", "serie", "serii")}`,
+      ...growth(before.kg, percent(current.kg, before.kg), monthBefore, `+${percent(current.kg, before.kg)}% więcej niż ${whereBefore}`, "Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu."),
     },
   ];
 }
@@ -161,7 +180,7 @@ function rateDifficulty(done: SportItem[]): { average: number | null; last: numb
   return { average: ratings.length > 0 ? Math.round((ratings.reduce((a, d) => a + d, 0) / ratings.length) * 10) / 10 : null, last: ratings.at(-1) ?? null };
 }
 
-export function ownReadouts(items: SportItem[], name: string, c: SportClock): Readout[] {
+export function ownReadouts(items: SportItem[], name: string, c: SportClock): Kpi[] {
   const month = c.today.slice(0, 7);
   const previousMonth = shiftPeriod("month", c.today, -1).slice(0, 7);
   const ownItems = items.filter((i) => isOwn(i, name));
@@ -173,21 +192,22 @@ export function ownReadouts(items: SportItem[], name: string, c: SportClock): Re
   };
   const t = countUp(month);
   const p = countUp(previousMonth);
-  const where = locative(c.today);
-  const whereBefore = locative(previousMonth);
+  const where = inMonthOf(c.today);
+  const whereBefore = inMonthOf(previousMonth);
+  const monthBefore = locative(previousMonth);
   const { average, last } = t.ratingSummary;
   const hours = (h: number) => String(h).replace(".", ",");
   return [
     {
-      k: `Sesje w ${where}`, v: String(t.n), u: "", sub: `${monthNameOf(previousMonth)}: ${p.n}`,
-      ...growth(p.n, t.n - p.n, whereBefore, `+${plPlural(t.n - p.n, "sesja", "sesje", "sesji")} więcej niż w ${whereBefore}`, "Liczą się sesje oznaczone jako zrobione."),
+      name: `Sesje ${where}`, value: String(t.n), text: `${whereBefore} ${p.n}`,
+      ...growth(p.n, t.n - p.n, monthBefore, `+${plPlural(t.n - p.n, "sesja", "sesje", "sesji")} więcej niż ${whereBefore}`, "Liczą się sesje oznaczone jako zrobione."),
     },
     {
-      k: `Czas w ${where}`, v: hours(t.h), u: "h", sub: `${monthNameOf(previousMonth)}: ${hours(p.h)} h`,
-      ...growth(p.h, t.h - p.h, whereBefore, `+${hours(Math.round((t.h - p.h) * 10) / 10)} h więcej niż w ${whereBefore}`, "Suma czasu zrobionych sesji w miesiącu."),
+      name: `Czas ${where}`, value: `${hours(t.h)} h`, text: `${whereBefore} ${hours(p.h)} h`,
+      ...growth(p.h, t.h - p.h, monthBefore, `+${hours(Math.round((t.h - p.h) * 10) / 10)} h więcej niż ${whereBefore}`, "Suma czasu zrobionych sesji w miesiącu."),
     },
-    { k: "Śr. trudność", v: average === null ? "—" : hours(average), u: average === null ? "" : "/10", sub: last === null ? "brak ocen" : `ostatnio ${last}/10` },
-    { k: "Niezrobione", v: String(t.missed), u: "", sub: `w ${where}` },
+    { name: "Średnia trudność", value: average === null ? "—" : `${hours(average)} z 10`, text: last === null ? "brak ocen" : `ostatnio ${last} z 10` },
+    { name: `Niezrobione ${where}`, value: String(t.missed), text: t.missed ? "pominięte albo bez wyniku" : "wszystko według planu" },
   ];
 }
 

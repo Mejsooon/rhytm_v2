@@ -267,7 +267,7 @@ export function SportTable({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f2] px-4 py-2.5 font-mono text-[11px] leading-4 text-[#52525b] tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f2] px-4 py-2.5 font-mono text-xs leading-4 text-[#52525b] tabular-nums">
         <span className="inline-flex items-center gap-2.5">
           <span role="status">
             {`${plPlural(total, "trening", "treningi", "treningów")} ${note}${total > items.length ? ` · pokazano ${items.length} z ${total}` : ""}`}

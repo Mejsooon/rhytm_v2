@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
-import { NO_FILTER, calendarWeek, historyRows, sportSubline, type HistoryFilter } from "./sport-table-model";
+import { NO_FILTER, calendarWeek, historyRows, type HistoryFilter } from "./sport-table-model";
 
 const TODAY = "2026-12-02"; // Wednesday
 const NOW = { today: TODAY, nowMin: 430 }; // 7:10, during the workout from 7:00
@@ -127,15 +127,5 @@ describe("calendarWeek: the user's own sport", () => {
     const week = calendarWeek([yoga], "2026-11-30", "2026-12", null, NOW, { names: ["Pole dance", "Joga"], goal: 2 });
     expect(week).toMatchObject({ value: "1 ses." });
     expect(week.bar).toEqual({ done: 0, planned: 0 });
-  });
-});
-
-describe("sportSubline", () => {
-  it("builds the subtitle from the month", () => {
-    const l = [item({ key: "1", date: "2026-12-01", distanceKm: 10, durationS: 3000 }), item({ key: "2", kind: "gym", date: "2026-12-01" })];
-    expect(sportSubline(l, TODAY, 3)).toBe("Grudzień: 10,0 km biegu · 1 trening na siłowni · 3 rekordy");
-  });
-  it("leaves out records and other sports when there are none", () => {
-    expect(sportSubline([], TODAY, 0)).toBe("Grudzień: 0,0 km biegu · 0 treningów na siłowni");
   });
 });

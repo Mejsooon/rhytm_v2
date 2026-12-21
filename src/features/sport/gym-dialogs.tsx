@@ -10,7 +10,7 @@ import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { foldText } from "@/features/pages/table-model";
 import { catalogMeta, MUSCLE_GROUPS, type CatalogItem } from "./library";
-import { FERR, FLD, LBL, INPUT, SportDialog, SwitchRow } from "./sport-dialog";
+import { FERR, FLD, LBL_12 as LBL, INPUT, SportDialog, SwitchRow } from "./sport-dialog";
 import { RequiredRpe, MUTED_BUTTON } from "./steps";
 
 const COLORS: Record<string, string> = {
@@ -27,7 +27,7 @@ export function ExerciseIcon({ name, group, className }: { name: string; group: 
   return (
     <span
       aria-hidden="true"
-      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[11px] font-bold tracking-[.02em]", COLORS[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
+      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-xs font-bold tracking-[.02em]", COLORS[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
     >
       {(name.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("") || name.slice(0, 1)).toUpperCase()}
     </span>
@@ -41,7 +41,7 @@ export function NewExerciseRow({ label, hint, hintClass = "text-xs leading-4 tex
       onClick={onClick}
       className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left outline-none hover:bg-[#f4f4f5] focus-visible:shadow-[inset_0_0_0_2px_#3f7350]"
     >
-      <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[11px] font-bold text-[#52525b]">
+      <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-xs font-bold text-[#52525b]">
         +
       </span>
       <span className="flex min-w-0 flex-1 flex-col">

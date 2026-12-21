@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calcKind, exerciseReadouts, exerciseRecords, exerciseSessions, inRange, metrics, nextGoal } from "./exercise-stats";
+import { calcKind, exerciseKpis, exerciseRecords, exerciseSessions, inRange, metrics, nextGoal } from "./exercise-stats";
 import { workoutSet } from "./gym-test-data";
 import type { GymSetRow } from "./model";
 
@@ -109,33 +109,33 @@ describe("range, kinds and readout", () => {
   });
 
   it("readout with badges against the previous workout and progress since the first one", () => {
-    const r = exerciseReadouts(sessions, "wr", "wr");
-    expect(r.map((x) => x.k)).toEqual(["Szac. 1RM", "Najlepsza seria", "Objętość ostatnio", "Postęp od sierpnia"]);
-    expect(r[0]).toMatchObject({ v: "84,5", u: "kg", sub: "z serii 72,5 × 5" });
+    const r = exerciseKpis(sessions, "wr", "wr");
+    expect(r.map((x) => x.name)).toEqual(["Szacowany rekord", "Najlepsza seria", "Łączny ciężar ostatnio", "Postęp od sierpnia"]);
+    expect(r[0]).toMatchObject({ value: "84,5 kg", text: "na jedno powtórzenie" });
     expect(r[0].tri).toMatchObject({ dir: "up", h: "+5,5 kg więcej niż 15.10" });
-    expect(r[1]).toMatchObject({ v: "72,5 × 5", sub: "12.11 · rekord" });
-    expect(r[3]).toMatchObject({ v: "+12,5", u: "kg", sub: "najcięższa seria: 60 → 72,5 kg" });
+    expect(r[1]).toMatchObject({ value: "72,5 kg × 5", text: "12 listopada, rekord" });
+    expect(r[3]).toMatchObject({ value: "+12,5 kg", text: "z 60 na 72,5 kg w serii" });
   });
 
   it("a difference that rounds to zero is \"=\"", () => {
     // 10 000 → 10 040 kg is 0.4%, 10 000 → 10 060 kg is 1%
-    const volumeOf = (kg: number) => exerciseReadouts(exerciseSessions([daySession("a", "2026-11-05", [[100, 100]]), daySession("b", "2026-11-12", [[kg, 100]])], "e", "wr", null), "wr", "wr")[2].tri;
+    const volumeOf = (kg: number) => exerciseKpis(exerciseSessions([daySession("a", "2026-11-05", [[100, 100]]), daySession("b", "2026-11-12", [[kg, 100]])], "e", "wr", null), "wr", "wr")[2].tri;
     expect(volumeOf(100.4)).toMatchObject({ dir: "eq", h: "Tyle samo co 05.11" });
     expect(volumeOf(100.6)).toMatchObject({ dir: "up", h: "+1% więcej niż 05.11" });
   });
 
-  it("one workout: no badges and no progress", () => {
-    const r = exerciseReadouts(sessions.slice(0, 1), "wr", "wr");
-    expect(r.map((x) => x.k)).toEqual(["Szac. 1RM", "Najlepsza seria", "Objętość ostatnio"]);
+  it("one workout: no badges, and progress waits for the second one", () => {
+    const r = exerciseKpis(sessions.slice(0, 1), "wr", "wr");
+    expect(r.map((x) => x.name)).toEqual(["Szacowany rekord", "Najlepsza seria", "Łączny ciężar ostatnio", "Postęp"]);
     expect(r.some((x) => x.tri)).toBe(false);
   });
 
   it("bodyweight: readout from reps only", () => {
     const pushUps = exerciseSessions([daySession("a", "2026-11-05", [[null, 10]]), daySession("b", "2026-11-12", [[null, 12]])], "e", "bw", 72);
-    const r = exerciseReadouts(pushUps, "bw", "bw");
-    expect(r.map((x) => x.k)).toEqual(["Najwięcej powtórzeń", "Powtórzenia ostatnio", "Postęp od listopada"]);
-    expect(r[0]).toMatchObject({ v: "12", u: "powt." });
-    expect(r.some((x) => `${x.v}${x.u}${x.sub}`.includes("kg"))).toBe(false);
+    const r = exerciseKpis(pushUps, "bw", "bw");
+    expect(r.map((x) => x.name)).toEqual(["Najwięcej powtórzeń", "Powtórzenia ostatnio", "Postęp od listopada", "Treningi z tym ćwiczeniem"]);
+    expect(r[0]).toMatchObject({ value: "12 powt." });
+    expect(r.some((x) => `${x.value}${x.text}`.includes("kg"))).toBe(false);
   });
 });
 

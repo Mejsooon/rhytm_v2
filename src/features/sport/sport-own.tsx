@@ -17,7 +17,7 @@ export function SportOwn({ name, color, summary }: { name: string; color?: strin
   return (
     <section aria-labelledby="sport-own" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex items-center justify-between gap-3 px-6 pt-4 pb-3">
-        <h2 id="sport-own" className="kk m-0">
+        <h2 id="sport-own" className="kk-13 m-0 text-[#18181b]">
           Twój sport: {name}
         </h2>
         <Link

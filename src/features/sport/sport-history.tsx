@@ -29,6 +29,7 @@ const TABS: { tab: HistoryFilter["tab"]; t: string }[] = [
 ];
 
 export function SportHistory({
+  num,
   items,
   details,
   clock,
@@ -41,6 +42,8 @@ export function SportHistory({
   onAdd,
   ...actions
 }: HistoryActions & {
+  // Number of the section on the screen
+  num: string;
   items: SportItem[];
   details: SportDetails;
   clock: SportClock;
@@ -124,8 +127,8 @@ export function SportHistory({
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0f0f2] px-4 py-3">
           <div className="flex flex-wrap items-center gap-3.5">
-            <h2 id="sport-history" className="kk m-0">
-              :: 05 · <b>Treningi</b>
+            <h2 id="sport-history" className="kk-13 m-0">
+              :: {num} · <b>Treningi</b>
             </h2>
             <TabsList aria-label="Rodzaj treningu" className={cn(SEG, "gap-0 p-0 group-data-[orientation=horizontal]/tabs:h-[34px]")}>
               {tabs.map(({ tab, t }) => (
@@ -136,7 +139,7 @@ export function SportHistory({
                 >
                   {t}
                   {/* Number without filters: in the month or (on the list) in the search results */}
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{rowsFor({ ...NO_FILTER, tab, query: filter.query }).length}</span>
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">{rowsFor({ ...NO_FILTER, tab, query: filter.query }).length}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -202,7 +205,7 @@ export function SportHistory({
             />
           ) : (
             <>
-              <div className="flex items-center gap-2.5 px-6 pt-2.5 font-mono text-[11px] leading-4 text-[#52525b]">
+              <div className="flex items-center gap-2.5 px-6 pt-2.5 font-mono text-xs leading-4 text-[#52525b]">
                 {monthName}
                 {nav}
               </div>
@@ -219,7 +222,7 @@ export function SportHistory({
                 onAdd={onAdd}
                 {...actions}
               />
-              <div className="flex flex-wrap justify-between gap-2 border-t border-[#f0f0f2] px-4 py-2.5 font-mono text-[11px] leading-4 text-[#52525b]">
+              <div className="flex flex-wrap justify-between gap-2 border-t border-[#f0f0f2] px-4 py-2.5 font-mono text-xs leading-4 text-[#52525b]">
                 <span className="inline-flex gap-3.5">
                   {[
                     ["zrobiony", "border-[#f3c6a8] bg-[#fff1e8]"],

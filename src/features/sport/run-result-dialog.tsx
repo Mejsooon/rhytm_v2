@@ -28,7 +28,7 @@ import {
 } from "./model";
 import { weekStartOf } from "./overview-model";
 import { undoSession } from "./session-actions";
-import { FERR, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
+import { FERR, LBL_12 as LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import { HowFields, INPUT_UNIT, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 

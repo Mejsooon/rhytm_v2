@@ -1,6 +1,6 @@
 // A warm-up (W) does not count anywhere (it is only visible in the history). A drop set (D) counts for volume and
 // totals (reps, time, distance), but not for 1RM, the heaviest set, best reps or working sets.
-import type { Readout } from "./stats-model";
+import type { Kpi } from "@/components/kpi-row";
 import {
   effectiveKg,
   epley1rm,
@@ -293,14 +293,16 @@ const monthSince = (d: string) =>
     .formatToParts(new Date(`${d}T00:00:00Z`))
     .find((p) => p.type === "month")?.value ?? "";
 
-// `kind` decides about the numbers (without weight only reps), `setKind` about the text of a set
-export function exerciseReadouts(sessions: ExerciseSession[], kind: ExerciseKind, setKind: ExerciseKind): Readout[] {
+const longDay = (d: string) => new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+
+// Always four tiles. `kind` decides about the numbers (without weight only reps), `setKind` about the text of a set
+export function exerciseKpis(sessions: ExerciseSession[], kind: ExerciseKind, setKind: ExerciseKind): Kpi[] {
   const last = sessions.at(-1);
   if (!last) return [];
   const prev = sessions.length > 1 ? sessions[sessions.length - 2] : undefined;
   const first = sessions[0];
 
-  const change = (cur: number | null, was: number | null | undefined, toText: (v: number) => string, as: "abs" | "pct"): Readout["tri"] => {
+  const change = (cur: number | null, was: number | null | undefined, toText: (v: number) => string, as: "abs" | "pct"): Kpi["tri"] => {
     if (!prev || cur === null || was === null || was === undefined || (as === "pct" && was <= 0)) return undefined;
     const amount = as === "pct" ? `${Math.round((Math.abs(cur - was) / was) * 100)}%` : toText(Math.abs(cur - was));
     // Direction from the difference rounded as on the screen: no "+0,0" and "+0%"
@@ -312,56 +314,59 @@ export function exerciseReadouts(sessions: ExerciseSession[], kind: ExerciseKind
       d: `${dm(prev.day)}: ${toText(was)}, ${dm(last.day)}: ${toText(cur)}.`,
     };
   };
-  const noPrevious = prev ? undefined : "pierwszy trening";
-  const previously = (v: number | null | undefined, toText: (x: number) => string) => (prev && v != null ? `${dm(prev.day)}: ${toText(v)}` : (noPrevious ?? ""));
-  const progress = (from: number | null | undefined, to: number | null | undefined, bare: (v: number) => string, u: string, description: string): Readout[] => {
-    if (sessions.length < 2 || from == null || to == null) return [];
+  const previously = (v: number | null | undefined, toText: (x: number) => string) => (prev && v != null ? `poprzednio ${toText(v)}` : "pierwszy trening");
+  const progress = (from: number | null | undefined, to: number | null | undefined, bare: (v: number) => string, unit: string, where: string): Kpi => {
+    if (sessions.length < 2 || from == null || to == null) return { name: "Postęp", value: "—", text: "po drugim treningu" };
     const difference = Math.round((to - from) * 100) / 100;
     const zero = bare(Math.abs(difference)) === bare(0);
-    return [
-      {
-        k: `Postęp od ${monthSince(first.day)}`,
-        v: zero ? bare(0) : `${difference > 0 ? "+" : "−"}${bare(Math.abs(difference))}`,
-        u,
-        sub: `${description}: ${bare(from)} → ${bare(to)}${u ? ` ${u}` : ""}`,
-      },
-    ];
+    const u = unit && ` ${unit}`;
+    return {
+      name: `Postęp od ${monthSince(first.day)}`,
+      value: `${zero ? bare(0) : `${difference > 0 ? "+" : "−"}${bare(Math.abs(difference))}`}${u}`,
+      text: zero ? `nadal ${bare(to)}${u} ${where}` : `z ${bare(from)} na ${bare(to)}${u} ${where}`,
+    };
   };
-  const dataSub = `${dm(last.day)}${last.record ? " · rekord" : ""}`;
+  const dayText = `${longDay(last.day)}${last.record ? ", rekord" : ""}`;
+  const count: Kpi = { name: "Treningi z tym ćwiczeniem", value: String(sessions.length), text: `od ${monthSince(first.day)}` };
 
-  if (kind === "bw")
+  if (kind === "bw") {
+    const reps = (v: number) => `${v} powt.`;
     return [
-      { k: "Najwięcej powtórzeń", v: last.reps === null ? "—" : String(last.reps), u: last.reps === null ? "" : "powt.", sub: dataSub, tri: change(last.reps, prev?.reps, (v) => `${v} powt.`, "abs") },
-      { k: "Powtórzenia ostatnio", v: String(last.totalReps), u: "powt.", sub: previously(prev?.totalReps, (v) => `${v} powt.`), tri: change(last.totalReps, prev?.totalReps, (v) => `${v} powt.`, "abs") },
-      ...progress(first.reps, last.reps, String, "powt.", "najwięcej powtórzeń"),
+      { name: "Najwięcej powtórzeń", value: last.reps === null ? "—" : reps(last.reps), text: dayText, tri: change(last.reps, prev?.reps, reps, "abs") },
+      { name: "Powtórzenia ostatnio", value: reps(last.totalReps), text: previously(prev?.totalReps, reps), tri: change(last.totalReps, prev?.totalReps, reps, "abs") },
+      progress(first.reps, last.reps, String, "powt.", "w serii"),
+      count,
     ];
+  }
   if (kind === "dur")
     return [
-      { k: "Najdłuższa seria", v: last.longestS === null ? "—" : formatDuration(last.longestS), u: "", sub: dataSub, tri: change(last.longestS, prev?.longestS, formatDuration, "abs") },
-      { k: "Łączny czas ostatnio", v: formatDuration(last.totalS), u: "", sub: previously(prev?.totalS, formatDuration), tri: change(last.totalS, prev?.totalS, formatDuration, "abs") },
-      ...progress(first.longestS, last.longestS, formatDuration, "", "najdłuższa seria"),
+      { name: "Najdłuższa seria", value: last.longestS === null ? "—" : formatDuration(last.longestS), text: dayText, tri: change(last.longestS, prev?.longestS, formatDuration, "abs") },
+      { name: "Łączny czas ostatnio", value: formatDuration(last.totalS), text: previously(prev?.totalS, formatDuration), tri: change(last.totalS, prev?.totalS, formatDuration, "abs") },
+      progress(first.longestS, last.longestS, formatDuration, "", "w serii"),
+      count,
     ];
   if (kind === "dist")
     return [
-      { k: "Najdłuższy dystans", v: last.longestKm === null ? "—" : hundredths(last.longestKm), u: last.longestKm === null ? "" : "km", sub: dataSub, tri: change(last.longestKm, prev?.longestKm, km, "abs") },
-      { k: "Dystans ostatnio", v: hundredths(last.totalKm), u: "km", sub: previously(prev?.totalKm, km), tri: change(last.totalKm, prev?.totalKm, km, "abs") },
-      ...progress(first.longestKm, last.longestKm, hundredths, "km", "najdłuższy dystans"),
+      { name: "Najdłuższy dystans", value: last.longestKm === null ? "—" : `${hundredths(last.longestKm)} km`, text: dayText, tri: change(last.longestKm, prev?.longestKm, km, "abs") },
+      { name: "Dystans ostatnio", value: `${hundredths(last.totalKm)} km`, text: previously(prev?.totalKm, km), tri: change(last.totalKm, prev?.totalKm, km, "abs") },
+      progress(first.longestKm, last.longestKm, hundredths, "km", "w serii"),
+      count,
     ];
+  const best = last.heaviest?.set;
+  const volume = (v: number) => `${formatVolume(v)} kg`;
   return [
     {
-      k: "Szac. 1RM",
-      v: last.rm === null ? "—" : oneDecimal(last.rm),
-      u: last.rm === null ? "" : "kg",
-      sub: last.best ? `z serii ${formatSet(last.best, setKind)}` : "",
+      name: "Szacowany rekord",
+      value: last.rm === null ? "—" : `${oneDecimal(last.rm)} kg`,
+      text: "na jedno powtórzenie",
       tri: change(last.rm, prev?.rm, (v) => `${oneDecimal(v)} kg`, "abs"),
     },
     {
-      k: "Najlepsza seria",
-      v: last.heaviest ? (formatSet(last.heaviest.set, setKind) ?? "—") : "—",
-      u: "",
-      sub: dataSub,
+      name: "Najlepsza seria",
+      value: !best ? "—" : best.weight_kg ? `${setKind === "wbw" ? "+" : ""}${kgText(best.weight_kg)} × ${best.reps}` : (formatSet(best, setKind) ?? "—"),
+      text: dayText,
     },
-    { k: "Objętość ostatnio", v: formatVolume(last.volume), u: "kg", sub: previously(prev?.volume, (v) => `${formatVolume(v)} kg`), tri: change(last.volume, prev?.volume, (v) => `${formatVolume(v)} kg`, "pct") },
-    ...progress(first.heaviest?.kg, last.heaviest?.kg, hundredths, "kg", "najcięższa seria"),
+    { name: "Łączny ciężar ostatnio", value: volume(last.volume), text: previously(prev?.volume, volume), tri: change(last.volume, prev?.volume, volume, "pct") },
+    progress(first.heaviest?.kg, last.heaviest?.kg, hundredths, "kg", "w serii"),
   ];
 }

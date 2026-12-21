@@ -7,6 +7,8 @@ import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PencilIcon, PlusIcon, Search
 import { toast } from "sonner";
 
 import { TimePicker } from "@/components/controls";
+import { KpiRow, type Kpi } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/features/notifications/inbox";
@@ -17,11 +19,9 @@ import { ExerciseDialog } from "./exercise-dialog";
 import { ExerciseIcon, NewExerciseRow } from "./gym-dialogs";
 import { catalogMeta, EXERCISE_LIBRARY, exerciseCatalog, type CatalogItem } from "./library";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
-import { DEFAULT_REST_S, estimateMinutes, EXERCISE_KINDS, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
+import { DEFAULT_REST_S, estimateMinutes, EXERCISE_KINDS, formatRest, parseRest, type ExerciseRow } from "./model";
 import { SAVE_ERROR } from "./sport-dialog";
-import { SportReadouts } from "./sport-readouts";
 import { plainText } from "./sport-table-model";
-import type { Readout } from "./stats-model";
 
 export type TemplateEditorData = {
   profile: SportProfile;
@@ -44,7 +44,7 @@ const DEFAULT_TIME = "17:00";
 const CARD = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 // Cells of the exercise table have 12 px at the sides (24 px in the header), like .sx-tt.et in the mockup
 const TD = "border-t border-black/[.07] px-3 py-1.5 align-middle";
 const INPUT =
@@ -202,28 +202,22 @@ export function TemplateEditor({
     setSaving(false);
   }
 
-  const readoutItems: Readout[] = [
-    { k: "Ćwiczenia", v: String(rows.length), u: "ćw.", sub: "", note: "kolejność = kolejność w treningu" },
+  const kpis: Kpi[] = [
+    { name: "Ćwiczenia", value: String(rows.length), text: "w tej kolejności na treningu" },
     {
-      k: "Serie",
-      v: String(setCount),
-      u: "serii",
-      sub: "",
-      note: rows.length > 0 ? `śr. ${(setCount / rows.length).toFixed(1).replace(".", ",")} na ćwiczenie` : "dodaj ćwiczenia",
+      name: "Serie",
+      value: String(setCount),
+      text: rows.length > 0 ? `średnio ${(setCount / rows.length).toFixed(1).replace(".", ",")} na ćwiczenie` : "dodaj ćwiczenia",
     },
     {
-      k: "Szacowany czas",
-      v: rows.length > 0 ? String(estimateMinutes(rows.map((r) => ({ sets_count: r.sets, rest_s: parseRest(r.rest) ?? 0 })))) : "—",
-      u: rows.length > 0 ? "min" : "",
-      sub: "",
-      note: "serie, przerwy i 5 min rozgrzewki",
+      name: "Szacowany czas",
+      value: rows.length > 0 ? `${estimateMinutes(rows.map((r) => ({ sets_count: r.sets, rest_s: parseRest(r.rest) ?? 0 })))} min` : "—",
+      text: "z przerwami i rozgrzewką",
     },
     {
-      k: "Dni",
-      v: String(days.length),
-      u: "/ 7",
-      sub: "",
-      note: days.length > 0 ? [...days].sort((a, b) => a - b).map((d) => DAYS[d - 1]).join(", ") : "bez dnia",
+      name: "Dni treningu",
+      value: `${days.length} z 7`,
+      text: days.length > 0 ? [...days].sort((a, b) => a - b).map((d) => DAYS[d - 1]).join(", ") : "bez dnia",
     },
   ];
 
@@ -258,40 +252,31 @@ export function TemplateEditor({
       </header>
 
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", ENTRANCE)}>
-          <div className="min-w-0">
-            <span className="kk">:: 01 · Sport · szablony · edycja</span>
-            <h1 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              {template ? `Edytuj: ${trimmedName}` : "Nowy szablon"}
-            </h1>
-            <p className="m-0 mt-1.5 max-w-[640px] text-sm leading-5 text-[#52525b]">
-              {template
-                ? `${template.last_used_at ? `ostatnio ${formatLastUsed(template.last_used_at, profile.timezone).replace(" ", ". ")}` : "jeszcze nieużywany"} · zmiany obejmą kolejne treningi`
-                : "Nazwij szablon, wybierz dni i dodaj ćwiczenia."}
-            </p>
-          </div>
-          {template && (
-            <Button variant="ghost" className="text-[#b42318] hover:bg-[#fdecec] hover:text-[#b42318]" disabled={saving} onClick={() => router.push(`/sport/szablony?usun=${template.id}`)}>
-              Usuń szablon
-            </Button>
-          )}
+        <div className="pb-4">
+          <PageHeading label="01 · Sport · szablony · edycja" title={template ? `Edytuj: ${trimmedName}` : "Nowy szablon"} spaceBelow>
+            {template && (
+              <Button variant="ghost" className="text-[#b42318] hover:bg-[#fdecec] hover:text-[#b42318]" disabled={saving} onClick={() => router.push(`/sport/szablony?usun=${template.id}`)}>
+                Usuń szablon
+              </Button>
+            )}
+          </PageHeading>
         </div>
 
         <div className={cn(ENTRANCE, "mb-4")} style={{ animationDelay: "30ms" }}>
-          <SportReadouts goals={[]} month={readoutItems} label="Podsumowanie" />
+          <KpiRow label="Podsumowanie" items={kpis} />
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4">
           <div className="flex min-w-0 flex-col gap-4">
             <section aria-labelledby="ed-template" className={cn(CARD, ENTRANCE)} style={{ animationDelay: "60ms" }}>
               <div className={HEADER}>
-                <h2 id="ed-template" className="kk m-0 font-normal">
+                <h2 id="ed-template" className="kk-13 m-0 font-normal">
                   :: 02 · <b>Szablon</b> · nazwa i dni
                 </h2>
               </div>
               <div className="grid grid-cols-2 gap-4 px-6 py-4">
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <label htmlFor="ed-name" className="kk">
+                  <label htmlFor="ed-name" className="kk-12">
                     Nazwa szablonu
                   </label>
                   <input
@@ -307,7 +292,7 @@ export function TemplateEditor({
                   {tried && trimmedName === "" && <span className="text-xs text-[#b42318]">Wpisz nazwę szablonu.</span>}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="kk">Dni w tygodniu</span>
+                  <span className="kk-12">Dni w tygodniu</span>
                   <div role="group" aria-label="Dni w tygodniu" className="grid grid-cols-7 overflow-hidden rounded-md border border-black/10 bg-white">
                     {DAYS.map((label, i) => {
                       const day = i + 1;
@@ -320,7 +305,7 @@ export function TemplateEditor({
                           aria-label={FULL_DAYS[i]}
                           onClick={() => setForm((f) => ({ ...f, days: enabled ? f.days.filter((d) => d !== day) : [...f.days, day] }))}
                           className={cn(
-                            "h-[34px] cursor-pointer border-0 border-l border-black/10 font-mono text-[11.5px] tracking-[.07em] uppercase outline-none first:border-l-0 focus-visible:shadow-focus-inset",
+                            "h-[34px] cursor-pointer border-0 border-l border-black/10 font-mono text-xs tracking-[.07em] uppercase outline-none first:border-l-0 focus-visible:shadow-focus-inset",
                             enabled ? "bg-[#3f7350] text-white" : "bg-white text-[#52525b] hover:bg-[#f4f4f5]",
                           )}
                         >
@@ -342,10 +327,10 @@ export function TemplateEditor({
 
             <section aria-labelledby="ed-exercises" className={cn(CARD, ENTRANCE)} style={{ animationDelay: "90ms" }}>
               <div className={HEADER}>
-                <h2 id="ed-exercises" className="kk m-0 font-normal">
+                <h2 id="ed-exercises" className="kk-13 m-0 font-normal">
                   :: 03 · <b>Ćwiczenia</b> · {rows.length}
                 </h2>
-                <span className="kk">kolejność = kolejność w treningu</span>
+                <span className="kk-12">kolejność = kolejność w treningu</span>
               </div>
               <table className="w-full border-collapse text-sm">
                 <thead>
@@ -389,7 +374,7 @@ export function TemplateEditor({
                         <td className={TD}>
                           <span className="inline-flex items-center gap-2">
                             <input type="text" value={r.reps} maxLength={20} aria-label={`${target}: ${r.name}`} onChange={(e) => changeRow(i, { reps: e.target.value })} className={INPUT} />
-                            <span className="kk">{target}</span>
+                            <span className="kk-12">{target}</span>
                           </span>
                         </td>
                         <td className={TD}>
@@ -450,7 +435,7 @@ export function TemplateEditor({
                   {error}
                 </p>
               )}
-              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] text-muted-foreground">
+              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs text-muted-foreground">
                 Powtórzenia możesz wpisać jako zakres (8–10), czas jako 45 s albo 1:30. Przerwa w formacie m:ss, liczy się do szacowanego czasu.
               </p>
             </section>
@@ -459,7 +444,7 @@ export function TemplateEditor({
           <aside className="flex min-w-0 flex-col gap-4">
             <section aria-labelledby="ed-library" className={cn(CARD, ENTRANCE)} style={{ animationDelay: "120ms" }}>
               <div className={HEADER}>
-                <h2 id="ed-library" className="kk m-0 font-normal">
+                <h2 id="ed-library" className="kk-13 m-0 font-normal">
                   :: 04 · <b>Dodaj ćwiczenie</b>
                 </h2>
                 <Link href="/sport/cwiczenia" className="rounded-sm text-xs leading-4 whitespace-nowrap text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus">
@@ -501,7 +486,7 @@ export function TemplateEditor({
                     <ExerciseIcon name={p.name} group={p.group} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <b className="truncate text-sm leading-5 font-medium">{p.name}</b>
-                      <span className="kk truncate">{catalogMeta(p)}</span>
+                      <span className="kk-12 truncate">{catalogMeta(p)}</span>
                     </span>
                     <PlusIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
                   </button>
@@ -509,7 +494,7 @@ export function TemplateEditor({
                 <NewExerciseRow
                   label={newName ? `Utwórz „${newName}”` : "Nowe ćwiczenie"}
                   hint="podasz partię, sprzęt i pomiar"
-                  hintClass="kk mt-0.5"
+                  hintClass="kk-12 mt-0.5"
                   onClick={() => setDialog({ item: null, name: newName })}
                 />
               </div>

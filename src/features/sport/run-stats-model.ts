@@ -1,9 +1,10 @@
 // Pure functions. The month and 8 weeks count from today, records from the whole history.
+import type { Kpi } from "@/components/kpi-row";
 import { addDays } from "@/features/calendar/view-range";
 import type { SportProfile } from "./load-sport";
-import { formatDuration, formatKm, formatPace, plPlural, sportStatus, type RunKind, type SportClock, type SportItem, type SportStatus } from "./model";
+import { formatDuration, formatKm, formatPace, sportStatus, type RunKind, type SportClock, type SportItem, type SportStatus } from "./model";
 import { shiftPeriod, weekStartOf } from "./overview-model";
-import { locative, monthNameOf, growth, type Readout } from "./stats-model";
+import { growth, inMonthOf, locative, monthNameOf } from "./stats-model";
 import { formatNumber, weekModel, type WeekGap } from "./week-model";
 
 const KIND_LABEL: Record<RunKind | "other", string> = {
@@ -21,7 +22,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const isPlanned = (s: SportStatus) => s === "planned" || s === "live" || s === "toConfirm";
 const hasPace = (i: SportItem) => !!i.distanceKm && !!i.durationS;
 const pace = (i: SportItem) => i.durationS! / i.distanceKm!;
-// The best pace (readout, record, badge, highlighted point) counts runs from 1 km: a fraction of a kilometer would give
+// The best pace (record, badge, highlighted point) counts runs from 1 km: a fraction of a kilometer would give
 // a senseless pace
 const countsForBestPace = (i: SportItem) => hasPace(i) && i.distanceKm! >= 1;
 const shortDate = (d: string, year: string) => `${Number(d.slice(8, 10))}.${d.slice(5, 7)}${d.slice(0, 4) === year ? "" : `.${d.slice(0, 4)}`}`;
@@ -67,47 +68,31 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
   const avgS = points.length > 0 ? points.reduce((a, x) => a + x.item.durationS!, 0) / totalKm : null;
 
   const longestInMonth = [...doneInMonth].filter((i) => i.distanceKm).sort((a, b) => b.distanceKm! - a.distanceKm!)[0];
-  const fastestInMonth = [...withPace.filter(countsForBestPace)].sort((a, b) => pace(a) - pace(b))[0];
-  const countWith = (s: SportStatus) => inMonth.filter((i) => status.get(i.key) === s).length;
-  const [doneCount, liveCount, toConfirmCount, missedCount] = [countWith("done"), countWith("live"), countWith("toConfirm"), countWith("missed")];
   const goalKm = p.kmGoalOn && p.weeklyKmGoal > 0 ? p.weeklyKmGoal : null;
-  const readouts: Readout[] = [
+  const where = inMonthOf(c.today);
+  const whereBefore = inMonthOf(`${previousMonth}-01`);
+  const kpis: Kpi[] = [
     {
-      k: "Km · tydz.", v: formatNumber(week.km), u: goalKm ? `/ ${formatNumber(goalKm)} km` : "km", sub: `w planie ${formatNumber(week.km + week.plannedKm)} km`,
-      ...(goalKm && {
-        bar: { done: Math.min(100, (week.km / goalKm) * 100), planned: Math.min(100 - Math.min(100, (week.km / goalKm) * 100), (week.plannedKm / goalKm) * 100) },
-      }),
+      name: "Bieg w tym tygodniu", value: `${formatNumber(week.km)}${goalKm ? ` z ${formatNumber(goalKm)}` : ""} km`,
+      text: `razem z planem ${formatNumber(week.km + week.plannedKm)} km`,
     },
     {
-      k: `Km · ${monthNameOf(c.today)}`, v: formatKm(monthKm), u: "km", sub: "",
+      name: `Bieg ${where}`, value: `${formatKm(monthKm)} km`, text: `${whereBefore} ${formatKm(previousKm)} km`,
       ...growth(
         previousKm,
         r1(monthKm - previousKm),
         locative(`${previousMonth}-01`),
-        `+${formatKm(r1(monthKm - previousKm))} km więcej niż w ${locative(`${previousMonth}-01`)}`,
+        `+${formatKm(r1(monthKm - previousKm))} km więcej niż ${whereBefore}`,
         `${capitalize(monthNameOf(`${previousMonth}-01`))}: ${formatKm(previousKm)} km, ${monthNameOf(c.today)}: ${formatKm(monthKm)} km.`,
       ),
     },
     {
-      k: "Śr. tempo", v: avgS === null ? "—" : formatPace(avgS), u: avgS === null ? "" : "/km",
-      sub: avgS === null ? "brak biegów z czasem" : easyOnly ? `z ${points.length === 1 ? "1 spokojnego" : `${points.length} spokojnych`}` : `z ${points.length === 1 ? "1 biegu" : `${points.length} biegów`}`,
+      name: "Średnie tempo", value: avgS === null ? "—" : `${formatPace(avgS)} /km`,
+      text: avgS === null ? "brak biegów z czasem" : `z ${points.length} ${easyOnly ? (points.length === 1 ? "spokojnego " : "spokojnych ") : ""}${points.length === 1 ? "biegu" : "biegów"}`,
     },
     {
-      k: "Najdłuższy", v: longestInMonth ? formatKm(longestInMonth.distanceKm!) : "—", u: longestInMonth ? "km" : "",
-      sub: longestInMonth ? `${longestInMonth.title} · ${shortDate(longestInMonth.date, year)}` : "brak biegów",
-    },
-    {
-      k: "Biegi", v: String(doneCount + liveCount + toConfirmCount), u: "",
-      sub: [
-        `${plPlural(doneCount, "zrobiony", "zrobione", "zrobionych")}`,
-        liveCount > 0 && `${liveCount} trwa`,
-        toConfirmCount > 0 && `${toConfirmCount} do potwierdzenia`,
-        missedCount > 0 && plPlural(missedCount, "niezrobiony", "niezrobione", "niezrobionych"),
-      ].filter(Boolean).join(" · "),
-    },
-    {
-      k: "Najszybsze tempo", v: fastestInMonth ? formatPace(pace(fastestInMonth)) : "—", u: fastestInMonth ? "/km" : "",
-      sub: fastestInMonth ? `${fastestInMonth.title} · ${shortDate(fastestInMonth.date, year)}` : "brak biegów z czasem",
+      name: "Najdłuższy bieg", value: longestInMonth ? `${formatKm(longestInMonth.distanceKm!)} km` : "—",
+      text: longestInMonth ? `${longestInMonth.title}, ${shortDate(longestInMonth.date, year)}` : `${where} jeszcze bez biegów`,
     },
   ];
 
@@ -154,5 +139,5 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
   const weekGap = weekModel(items, p, c).gap;
   const gap: WeekGap | null = weekGap && (weekGap.action.kind === "extend" || weekGap.action.what === "run") ? weekGap : null;
 
-  return { readouts, weeks, pace: { points, avgS }, rows, records, kinds, next, gap, recordKeys };
+  return { kpis, weeks, pace: { points, avgS }, rows, records, kinds, next, gap, recordKeys };
 }

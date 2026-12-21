@@ -14,11 +14,12 @@ test.describe("Exercises", () => {
 
     await page.goto("/sport/cwiczenia");
     await page.getByRole("button", { name: "Nowe ćwiczenie" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Nowe ćwiczenie" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa").fill("Spacer farmera");
-    await dialog.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await expect(dialog.getByText("Wybierz partię mięśni.")).toBeVisible();
     await dialog.getByRole("radio", { name: "Plecy" }).click();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
     await expect(dialog).toBeHidden();
 

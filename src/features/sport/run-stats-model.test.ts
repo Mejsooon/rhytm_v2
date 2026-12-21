@@ -24,16 +24,14 @@ describe("runStats", () => {
     const easyRuns = stat(items, true);
     expect(allRuns.pace.points).toHaveLength(5);
     expect(easyRuns.pace.points.map((p) => p.item.runKind)).toEqual(["easy", "long"]);
-    // The average and caption change, the best pace and the number of runs do not
-    expect(easyRuns.readouts[2]).toMatchObject({ v: "6:05", sub: "z 2 spokojnych" });
-    expect(allRuns.readouts[2].sub).toBe("z 5 biegów");
-    expect(easyRuns.readouts[5]).toEqual(allRuns.readouts[5]);
-    expect(easyRuns.readouts[4]).toEqual(allRuns.readouts[4]);
+    // Only the average and its caption change
+    expect(easyRuns.kpis[2]).toMatchObject({ value: "6:05 /km", text: "z 2 spokojnych biegów" });
+    expect(allRuns.kpis[2].text).toBe("z 5 biegów");
+    expect(easyRuns.kpis[3]).toEqual(allRuns.kpis[3]);
   });
 
   it("the best pace counts runs from 1 km", () => {
     const stats = stat([b("2026-11-03", 0.5, 100), b("2026-11-04", 5, 1500), b("2026-10-01", 0.2, 30)]);
-    expect(stats.readouts[5]).toMatchObject({ v: "5:00", sub: "Spokojny · 4.11" });
     expect(stats.records.find((r) => r.label === "Najszybsze tempo")).toMatchObject({ value: "5:00 /km", when: "4.11" });
     expect(stats.recordKeys).not.toContain(stats.rows.find((i) => i.distanceKm === 0.5)!.key);
     expect(stats.pace.points.map((p) => [p.item.distanceKm, p.best])).toEqual([[0.5, false], [5, true]]);
@@ -44,7 +42,7 @@ describe("runStats", () => {
     // 2 km at 6:00 and 10 km at 5:00: simple average 5:30, weighted 5:10
     const stats = stat([b("2026-11-03", 2, 720), b("2026-11-04", 10, 3000)]);
     expect(stats.pace.avgS).toBeCloseTo(3720 / 12, 5);
-    expect(stats.readouts[2].v).toBe("5:10");
+    expect(stats.kpis[2].value).toBe("5:10 /km");
   });
 
   it("one run gives a point and an average", () => {
@@ -64,7 +62,7 @@ describe("runStats", () => {
     expect(stats.next).toBeNull();
     // A goal of 25 km without a plan: a gap that plans a run
     expect(stats.gap?.action).toMatchObject({ kind: "plan", what: "run" });
-    expect(JSON.stringify(stats.readouts)).not.toMatch(/NaN|undefined|Infinity/);
+    expect(JSON.stringify(stats.kpis)).not.toMatch(/NaN|undefined|Infinity/);
   });
 
   it("the fastest 10 km takes runs of 9.8–10.4 km", () => {
@@ -85,15 +83,6 @@ describe("runStats", () => {
     const inWeek = (p: typeof profile) => stat(items, false, p).records.find((r) => r.label === "Najwięcej w tygodniu");
     expect(inWeek({ ...profile, weekStart: "mon" })).toEqual({ label: "Najwięcej w tygodniu", value: "10,0 km", when: "2–8.11" });
     expect(inWeek({ ...profile, weekStart: "sun" })).toEqual({ label: "Najwięcej w tygodniu", value: "18,0 km", when: "8–14.11" });
-  });
-
-  it.each([
-    [1, "1 niezrobiony"],
-    [2, "2 niezrobione"],
-    [5, "5 niezrobionych"],
-  ])("plural form of missed runs: %i", (count, text) => {
-    const items = Array.from({ length: count }, (_, i) => b(`2026-11-0${i + 2}`, 10, 0, { planned: true, durationS: null }));
-    expect(stat(items).readouts.find((r) => r.k === "Biegi")?.sub).toContain(text);
   });
 
   it("month table: the current plan and a missed run without numbers, descending; a future plan is next", () => {

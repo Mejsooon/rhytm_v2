@@ -34,7 +34,7 @@ export function ExerciseChart({ points, format, bare }: { points: ChartPoint[]; 
   return (
     <div>
       <div className="grid grid-cols-[44px_minmax(0,1fr)] gap-2 px-6 pt-4" onMouseLeave={() => setHovered(null)}>
-        <div aria-hidden="true" className="-mt-[7px] flex h-[220px] flex-col justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+        <div aria-hidden="true" className="-mt-[7px] flex h-[220px] flex-col justify-between font-mono text-xs text-muted-foreground tabular-nums">
           {[top, bottom + ((top - bottom) * 2) / 3, bottom + (top - bottom) / 3, bottom].map((v, i) => (
             <span key={i}>{bare(v)}</span>
           ))}
@@ -108,7 +108,7 @@ export function ExerciseChart({ points, format, bare }: { points: ChartPoint[]; 
           )}
         </div>
       </div>
-      <div aria-hidden="true" className={cn("flex pt-2 pr-6 pb-5 pl-[76px] font-mono text-[11px] text-muted-foreground tabular-nums", n === 1 ? "justify-center" : "justify-between")}>
+      <div aria-hidden="true" className={cn("flex pt-2 pr-6 pb-5 pl-[76px] font-mono text-xs text-muted-foreground tabular-nums", n === 1 ? "justify-center" : "justify-between")}>
         {ticks.map((i) => (
           <span key={points[i].id} className={cn(tip === i && "text-foreground")}>
             {points[i].label}

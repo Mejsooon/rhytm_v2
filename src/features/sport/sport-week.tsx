@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { ChartLine, X } from "lucide-react";
 
+import { SECTION_LINK, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { STATUS } from "./missed-dialog";
 import { hhmm, plPlural, SKIP_REASONS, type IsoDate, type RunKind, type SportItem, type SportStatus } from "./model";
-import type { SportDetails } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
+import { SportNow, type NowProps } from "./sport-now";
 import { shortDay, DAYS, formatNumber, type ExtendableRun, type weekModel } from "./week-model";
 
 // Without `kind` the dialog first asks what to plan; with `templateId` (null = empty workout) it goes straight to the
@@ -50,15 +52,15 @@ export function SportWeek({
   details,
   busy,
   onExtend,
-  onCalendar,
+  items,
+  queue,
+  clock,
   ...actions
-}: WeekActions & {
+}: WeekActions & Pick<NowProps, "items" | "queue" | "details" | "clock"> & {
   model: ReturnType<typeof weekModel>;
   today: IsoDate;
-  details: Pick<SportDetails, "setsHistory" | "templates">;
   busy: boolean;
   onExtend: (item: ExtendableRun, toKm: number) => void;
-  onCalendar: () => void;
 }) {
   const { gap, goals } = model;
   const gapAction = gap?.action;
@@ -76,37 +78,41 @@ export function SportWeek({
   }
 
   return (
-    <section
-      aria-labelledby={model.title ? "sport-week" : undefined}
-      aria-label={model.title ? undefined : "Tydzień"}
+    <SectionCard
+      num="02"
+      name={goals.length > 0 ? "Cel tygodnia" : "Tydzień"}
+      meta={weekRange(model.from, model.to)}
+      side={
+        <span className="flex flex-none items-center gap-5">
+          {goals.length > 0 && (
+            <span className="kk-12 inline-flex gap-3">
+              {[["zrobione", "#3f7350"], ["w planie", "#c9dccd"], ...(gap ? [["brakuje", "#f3c7a8"]] : [])].map(([name, color]) => (
+                <span key={name} className="inline-flex items-center gap-1.5">
+                  <i className="size-2 rounded-[2px]" style={{ background: color }} />
+                  {name}
+                </span>
+              ))}
+            </span>
+          )}
+          <Link href={`/kalendarz?widok=tydzien&data=${today}`} className={SECTION_LINK}>
+            Kalendarz →
+          </Link>
+        </span>
+      }
       // Focus target after the missed dialog when the tile is gone
       tabIndex={-1}
-      className="rounded-[12px] outline-none focus-visible:shadow-focus border border-black/[.07] bg-white shadow-xs"
+      className="outline-none focus-visible:shadow-focus"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-        <span className="kk">
-          :: 02 · <b>{goals.length > 0 ? "Cel tygodnia" : "Tydzień"}</b> · {weekRange(model.from, model.to)}
-        </span>
-        {goals.length > 0 && (
-          <span className="kk inline-flex gap-3">
-            {[["zrobione", "#3f7350"], ["w planie", "#c9dccd"], ...(gap ? [["brakuje", "#f3c7a8"]] : [])].map(([name, color]) => (
-              <span key={name} className="inline-flex items-center gap-1.5">
-                <i className="size-2 rounded-[2px]" style={{ background: color }} />
-                {name}
-              </span>
-            ))}
-          </span>
-        )}
-      </div>
-
       <div className="px-6 pt-4 pb-1">
         {model.title && (
-          <h2 id="sport-week" className="m-0 mb-1 font-[family-name:var(--font-dm-sans)] text-[22px] leading-7 font-medium tracking-[-.02em]">
+          <h2 className="m-0 mb-1 font-[family-name:var(--font-dm-sans)] text-[22px] leading-7 font-medium tracking-[-.02em]">
             {model.title}
           </h2>
         )}
         <p className="m-0 text-[13.5px] leading-5 text-[#52525b]">{model.next}</p>
       </div>
+
+      <SportNow items={items} queue={queue} details={details} clock={clock} busy={busy} onResult={actions.onResult} onMissed={actions.onMissed} />
 
       <div
         role="list"
@@ -118,8 +124,8 @@ export function SportWeek({
             key={d.date}
             role="listitem"
             className={cn(
-              "flex min-h-28 min-w-0 flex-col gap-1.5 border-l border-black/[.07] p-2 first:border-l-0",
-              d.date === today && "bg-black/[.025]",
+              "flex min-h-32 min-w-0 flex-col gap-1.5 border-l border-black/[.07] p-2.5 first:border-l-0",
+              d.date === today && "bg-black/[.025] shadow-[inset_0_0_0_1px_#e4e4e7]",
               d.date < today && "bg-black/[.015]",
             )}
           >
@@ -130,7 +136,7 @@ export function SportWeek({
                 d.date < today && "text-muted-foreground",
               )}
             >
-              <span className="text-[11px] tracking-[.07em] uppercase">{DAYS[weekdayOf(d.date)]}</span>
+              <span className="text-xs tracking-[.07em] uppercase">{DAYS[weekdayOf(d.date)]}</span>
               <b
                 className={cn(
                   "text-sm font-medium tabular-nums",
@@ -144,7 +150,7 @@ export function SportWeek({
               <Tile key={item.key} item={item} status={status} caption={captionOf(item)} delay={120 + i * 50 + j * 40} today={today} busy={busy} {...actions} />
             ))}
             {d.items.length === 0 && (
-              <span className="my-auto text-center font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">
+              <span className="my-auto text-center font-mono text-xs tracking-[.06em] text-muted-foreground uppercase">
                 {d.date < today ? "odpoczynek" : "wolne"}
               </span>
             )}
@@ -171,19 +177,9 @@ export function SportWeek({
               {gapAction.kind === "extend" ? `Wydłuż do ${formatNumber(gapAction.toKm)} km` : gapAction.label}
             </Button>
           )}
-          <a
-            href="#historia"
-            onClick={(e) => {
-              e.preventDefault();
-              onCalendar();
-            }}
-            className="ml-1 rounded-sm text-xs font-medium text-[#3f7350] no-underline outline-none hover:underline focus-visible:shadow-focus"
-          >
-            Plan w Kalendarzu →
-          </a>
         </div>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -228,7 +224,7 @@ function Tile({
       aria-label={`${item.title}, ${whenText}, ${STATUS[status]}`}
       onClick={status === "done" ? () => onOpen(item) : undefined}
       className={cn(
-        "relative flex w-full animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_backwards] cursor-pointer flex-col items-start gap-0.5 rounded-md border border-l-[3px] border-[#e4e4e7] bg-white p-2 text-left text-[#18181b] transition-[transform,box-shadow] duration-150 outline-none hover:-translate-y-px focus-visible:shadow-focus",
+        "relative flex w-full animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_backwards] cursor-pointer flex-col items-start gap-0.5 rounded-md border border-l-[3px] border-[#e4e4e7] bg-white p-2.5 text-left text-[#18181b] transition-[transform,box-shadow] duration-150 outline-none hover:-translate-y-px focus-visible:shadow-focus",
         status === "planned" && "[border-style:dashed_dashed_dashed_solid]",
         status === "live" || status === "toConfirm"
           ? "shadow-[0_0_0_3px_color-mix(in_srgb,var(--c)_18%,transparent)]"
@@ -238,11 +234,11 @@ function Tile({
       style={{ "--c": c, borderLeftColor: status === "missed" ? "#d4d4d8" : c, animationDelay: `${delay}ms` } as CSSProperties}
     >
       <SportIcon kind={item.kind} color={item.color} size={13} className={cn("mb-1 size-[22px]", status === "missed" && "opacity-60 grayscale")} />
-      <b className={cn("max-w-full text-xs leading-4 font-medium wrap-anywhere", status === "missed" && "text-[#52525b]")}>{item.title}</b>
-      <span className="font-mono text-[11px] leading-5 text-muted-foreground tabular-nums">{caption}</span>
+      <b className={cn("max-w-full text-sm leading-5 font-medium wrap-anywhere", status === "missed" && "text-[#52525b]")}>{item.title}</b>
+      <span className="font-mono text-[13px] leading-[18px] text-muted-foreground tabular-nums">{caption}</span>
       <span
         className={cn(
-          "absolute top-[7px] right-[7px] inline-flex items-center gap-1 font-mono text-[11px] leading-[15px] font-semibold tracking-[.06em] text-muted-foreground uppercase",
+          "absolute top-[7px] right-[7px] inline-flex items-center gap-1 font-mono text-xs leading-[15px] font-semibold tracking-[.06em] text-muted-foreground uppercase",
           status === "live" && "text-[#dc2626] before:size-1.5 before:animate-pulse before:rounded-full before:bg-[#dc2626] before:[animation-duration:1.4s]",
           status === "toConfirm" && "text-[13px] text-[#b45309]",
           status === "done" && "text-[#3f7350]",

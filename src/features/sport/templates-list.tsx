@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { DumbbellIcon, MoreHorizontal, PlusIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow, type Kpi } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
+import { SectionCard } from "@/components/section-card";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -24,20 +27,17 @@ import { SAVE_ERROR } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
 import { plainText } from "./sport-table-model";
 import { weekRange } from "./sport-week";
-import { SportReadouts } from "./sport-readouts";
-import type { Readout } from "./stats-model";
 
 const DAYS = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 const FULL_DAYS = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
 const CARD = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "border-t border-black/[.07] px-3 py-2.5 align-middle first:pl-6 last:pr-6";
 const NUMBERS = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 
 type Deletion = { id: string; name: string };
-const wordFor = (n: number, a: string, b: string, c: string) => plPlural(n, a, b, c).replace(/^\d+ /, "");
 
 export function TemplatesList({
   data,
@@ -110,28 +110,18 @@ export function TemplatesList({
   const setCount = templates.reduce((a, t) => a + t.items.reduce((b, i) => b + i.sets_count, 0), 0);
   const durations = templates.filter((t) => t.items.length > 0).map((t) => ({ name: t.name, min: estimateMinutes(t.items) }));
   const longest = durations.reduce<(typeof durations)[number] | null>((a, c) => (a === null || c.min > a.min ? c : a), null);
-  const readoutItems: Readout[] = [
+  const kpis: Kpi[] = [
+    { name: "Szablony", value: String(templates.length), text: withoutDay.length > 0 ? `${withoutDay.length} bez przypisanego dnia` : "każdy ma swój dzień" },
     {
-      k: "Szablony",
-      v: String(templates.length),
-      u: wordFor(templates.length, "szablon", "szablony", "szablonów"),
-      sub: "",
-      note: `z dniem ${withDay.length} · bez dnia ${withoutDay.length}`,
+      name: "Dni z treningiem",
+      value: `${plannedDays} z 7`,
+      text: freeDays.length > 0 ? `wolne: ${freeDays.join(", ")}` : "każdy dzień z planem",
     },
+    { name: "Ćwiczenia w szablonach", value: String(exerciseCount), text: `${plPlural(setCount, "seria", "serie", "serii")} razem` },
     {
-      k: "Dni z planem",
-      v: String(plannedDays),
-      u: "/ 7 dni",
-      sub: freeDays.length > 0 ? `wolne: ${freeDays.join(", ")}` : "każdy dzień z planem",
-      bar: { done: (plannedDays / 7) * 100, planned: 0 },
-    },
-    { k: "Ćwiczeń razem", v: String(exerciseCount), u: "ćw.", sub: "", note: `${plPlural(setCount, "seria", "serie", "serii")} we wszystkich` },
-    {
-      k: "Śr. czas",
-      v: durations.length > 0 ? String(Math.round(durations.reduce((a, c) => a + c.min, 0) / durations.length)) : "—",
-      u: durations.length > 0 ? "min" : "",
-      sub: "",
-      ...(longest && { note: `najdłuższy: ${longest.name} · ${longest.min} min` }),
+      name: "Średni czas treningu",
+      value: durations.length > 0 ? `${Math.round(durations.reduce((a, c) => a + c.min, 0) / durations.length)} min` : "—",
+      text: longest ? `najdłuższy ${longest.name}, ${longest.min} min` : "dodaj ćwiczenia do szablonu",
     },
   ];
 
@@ -229,22 +219,13 @@ export function TemplatesList({
       </header>
 
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("pb-4", ENTRANCE)}>
-          <span className="kk">:: 01 · Sport · szablony treningów</span>
-          <h1 className="m-0 mt-1.5 -mb-1 pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Szablony
-            {templates.length > 0 && (
-              <span aria-hidden="true" className="text-[#8a8a86]">
-                {" "}
-                / {plPlural(templates.length, "szablon", "szablony", "szablonów")}
-              </span>
-            )}
-          </h1>
-          {templates.length > 0 && (
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {`${plPlural(templates.length, "szablon", "szablony", "szablonów")} · ${plPlural(plannedDays, "dzień", "dni", "dni")} w tygodniu z planem`}
-            </p>
-          )}
+        <div className="pb-4">
+          <PageHeading
+            label="01 · Sport · szablony treningów"
+            title="Szablony"
+            after={templates.length > 0 ? plPlural(templates.length, "szablon", "szablony", "szablonów") : undefined}
+            spaceBelow
+          />
         </div>
 
         {templates.length === 0 ? (
@@ -264,16 +245,17 @@ export function TemplatesList({
         ) : (
           <>
             <div className={cn(ENTRANCE, "mb-4")} style={{ animationDelay: "30ms" }}>
-              <SportReadouts goals={[]} month={readoutItems} label="Odczyty szablonów" />
+              <KpiRow label="Odczyty szablonów" items={kpis} />
             </div>
 
-            <section aria-labelledby="tpl-week" className={cn(CARD, ENTRANCE)} style={{ animationDelay: "60ms" }}>
-              <div className={HEADER}>
-                <h2 id="tpl-week" className="kk m-0 font-normal">
-                  :: 02 · <b>Plan tygodnia</b> · {weekRange(weekStartDay, weekEndDay)}
-                </h2>
-                <span className="kk">dni przypisane w szablonach · dziś {FULL_DAYS[todayWeekday]}</span>
-              </div>
+            <SectionCard
+              num="02"
+              name="Plan tygodnia"
+              meta={weekRange(weekStartDay, weekEndDay)}
+              side={<span className="kk-12">dni przypisane w szablonach · dziś {FULL_DAYS[todayWeekday]}</span>}
+              className={ENTRANCE}
+              style={{ animationDelay: "60ms" }}
+            >
               <div className="px-6 py-4">
                 <div className="grid grid-cols-7 overflow-hidden rounded-md border border-black/[.07]">
                   {week.map((x) => (
@@ -285,24 +267,24 @@ export function TemplatesList({
                         x.d === todayWeekday && "bg-[#f6faf7] shadow-[inset_0_2px_0_#3f7350]",
                       )}
                     >
-                      <span className={cn("kk", x.d === todayWeekday && "text-[#2f5239]")}>{`${DAYS[x.d]} · ${x.date.slice(8)}.${x.date.slice(5, 7)}`}</span>
+                      <span className={cn("kk-12", x.d === todayWeekday && "text-[#2f5239]")}>{`${DAYS[x.d]} · ${x.date.slice(8)}.${x.date.slice(5, 7)}`}</span>
                       {x.templates.map((t) => (
                         <span key={t.id} className="block truncate rounded-[4px] border-l-[3px] border-[#3f7350] bg-[#eef1f5] px-2 py-1.5 text-[13px] leading-4 font-medium text-[#334155]">
                           {t.name}
                         </span>
                       ))}
-                      {x.templates.length === 0 && <span className="kk m-auto">wolne</span>}
+                      {x.templates.length === 0 && <span className="kk-12 m-auto">wolne</span>}
                     </div>
                   ))}
                 </div>
               </div>
-            </section>
+            </SectionCard>
 
             <Tabs asChild className="gap-0" value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
               <section aria-labelledby="tpl-templates" className={cn(CARD, ENTRANCE)} style={{ animationDelay: "90ms" }}>
                 <div className={cn(HEADER, "flex-wrap")}>
                   <div className="flex flex-wrap items-center gap-4">
-                    <h2 id="tpl-templates" className="kk m-0 font-normal">
+                    <h2 id="tpl-templates" className="kk-13 m-0 font-normal">
                       :: 03 · <b>Szablony</b>
                     </h2>
                     <TabsList aria-label="Filtr szablonów" className="h-8 gap-0 overflow-hidden rounded-md border border-black/10 bg-white p-0 shadow-xs group-data-[orientation=horizontal]/tabs:h-8">
@@ -319,7 +301,7 @@ export function TemplatesList({
                           className={cn(SEG_ITEM, "flex-none rounded-none border-0 border-l border-black/10 first:border-l-0 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none data-[state=active]:bg-black/[.06] data-[state=active]:text-[#18181b]")}
                         >
                           {name}
-                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{count}</span>
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>
                         </TabsTrigger>
                       ))}
                     </TabsList>
@@ -368,7 +350,7 @@ export function TemplatesList({
                                   <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
                                     {t.items.slice(0, 4).map((i, idx) => (
                                       <span key={idx} className="whitespace-nowrap before:mx-[7px] before:text-muted-foreground before:content-['·'] first:before:content-none">
-                                        {i.exerciseName} <i className="text-[11.5px] text-muted-foreground not-italic tabular-nums">{`${i.sets_count} × ${i.reps_text}`}</i>
+                                        {i.exerciseName} <i className="text-xs text-muted-foreground not-italic tabular-nums">{`${i.sets_count} × ${i.reps_text}`}</i>
                                       </span>
                                     ))}
                                     {t.items.length > 4 && (
@@ -382,11 +364,11 @@ export function TemplatesList({
                             <td className={TD}>
                               <span className="flex flex-nowrap gap-1">
                                 {days.map((d) => (
-                                  <span key={d} className="inline-flex h-[22px] items-center rounded-[4px] bg-[#ecf5ee] px-[7px] font-mono text-[11px] tracking-[.07em] text-[#2f5239] uppercase">
+                                  <span key={d} className="inline-flex h-[22px] items-center rounded-[4px] bg-[#ecf5ee] px-[7px] font-mono text-xs tracking-[.07em] text-[#2f5239] uppercase">
                                     {DAYS[d]}
                                   </span>
                                 ))}
-                                {days.length === 0 && <span className="kk">bez dnia</span>}
+                                {days.length === 0 && <span className="kk-12 whitespace-nowrap">bez dnia</span>}
                               </span>
                             </td>
                             <td className={cn(TD, NUMBERS)}>{t.items.length}</td>
@@ -449,7 +431,7 @@ export function TemplatesList({
                 >
                   <PlusIcon aria-hidden="true" className="size-4 text-[#3f7350]" />
                   <b className="font-medium">Nowy szablon</b>
-                  <span className="kk">np. Full body, Góra / Dół</span>
+                  <span className="kk-12">np. Full body, Góra / Dół</span>
                 </Link>
               </section>
             </Tabs>

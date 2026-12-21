@@ -77,21 +77,38 @@ describe("ExercisesView", () => {
     render(<ExercisesView data={data()} />);
     await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "Wioślarz");
     await userEvent.click(screen.getByRole("button", { name: /^Utwórz „Wioślarz”/ }));
-    const dialog = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Jakie to ćwiczenie?" }));
     const name = dialog.getByRole("textbox", { name: "Nazwa" });
     expect(name).toHaveValue("Wioślarz");
     await userEvent.clear(name);
     await userEvent.type(name, "deska");
-    await userEvent.click(dialog.getByRole("button", { name: "Dodaj ćwiczenie" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Dalej" }));
     expect(dialog.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Takie ćwiczenie już jest.", "Wybierz partię mięśni."]);
     expect(m.saveExercise).not.toHaveBeenCalled();
     await userEvent.clear(name);
     await userEvent.type(name, "Wioślarz");
     await userEvent.click(dialog.getByRole("radio", { name: "Plecy" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Dodaj ćwiczenie" }));
+    await userEvent.type(name, "{Enter}");
+    expect(m.saveExercise).not.toHaveBeenCalled();
+    // The second step keeps the first one as a crumb that leads back
+    await userEvent.click(screen.getByRole("button", { name: "Zmień: Wioślarz · Plecy" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dalej" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj ćwiczenie" }));
     expect(screen.getByRole("tab", { name: /^Moje/ })).toHaveAttribute("aria-selected", "true");
     await undo();
     expect(m.deleteExercise).toHaveBeenCalledWith("n1");
+  });
+
+  it("a name taken on the server leads back to the first step", async () => {
+    m.saveExercise.mockResolvedValue({ ok: false, field: "name", message: "Takie ćwiczenie już jest." });
+    render(<ExercisesView data={data()} />);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "Wioślarz");
+    await userEvent.click(screen.getByRole("button", { name: /^Utwórz „Wioślarz”/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("radio", { name: "Plecy" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dalej" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj ćwiczenie" }));
+    expect(await screen.findByRole("textbox", { name: "Nazwa" })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("Takie ćwiczenie już jest.");
   });
 
   it("\"Cofnij\" after an edit saves the state from before the change", async () => {
@@ -117,8 +134,9 @@ describe("ExercisesView", () => {
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Edytuj: Rozciąganie bioder" }));
     await userEvent.click(screen.getByRole("button", { name: "Utwórz nowe" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Jakie to ćwiczenie?" }));
     await userEvent.type(dialog.getByRole("textbox", { name: "Nazwa" }), "Mostek{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj ćwiczenie" }));
     expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Mostek", group: "Nogi", note: "" }));
   });
 

@@ -120,12 +120,11 @@ export function weekModel(items: SportItem[], p: SportProfile, c: SportClock) {
   }
 
   const nextItem = all.find((x) => x.status === "planned" && x.item.date >= c.today);
-  const liveItem = all.find((x) => x.status === "live");
   let next = "Do końca tygodnia nic więcej w planie.";
   if (nextItem) {
     const daysLeft = Math.round((Date.parse(nextItem.item.date) - Date.parse(c.today)) / 86400000);
     const whenText = daysLeft === 0 ? "dziś" : daysLeft === 1 ? "jutro" : `za ${daysLeft} dni`;
-    next = `Następny: ${nextItem.item.title} · ${shortDay(nextItem.item.date)} · ${whenText}${liveItem ? ` · teraz trwa ${liveItem.item.title}` : ""}`;
+    next = `Następny: ${nextItem.item.title} · ${shortDay(nextItem.item.date)} · ${whenText}`;
   }
 
   return { from, to, goals, days, title, next, gap, covered: goals.length > 0 && gap === null };

@@ -571,7 +571,7 @@ test.describe("screens with a session", () => {
     await page.goto("/sport");
     const web = page.getByTestId("web-sport");
     await expect(
-      web.getByRole("heading", { name: "Sport", level: 1 }),
+      web.getByRole("heading", { name: "Sport", level: 1, exact: true }),
     ).toBeVisible();
     await screenshot(page, "sport", projectName);
 
@@ -590,7 +590,7 @@ test.describe("screens with a session", () => {
 
     await page.goto("/sport/bieg");
     await expect(
-      page.getByRole("heading", { name: "Bieg / statystyki", level: 2 }),
+      page.getByRole("heading", { name: "Bieg / statystyki", level: 1 }),
     ).toBeVisible();
     await screenshot(page, "sport-bieg", projectName);
 
