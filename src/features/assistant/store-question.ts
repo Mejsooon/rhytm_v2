@@ -68,9 +68,10 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask): Pro
         throw failed("conversation not saved", error);
       }
     }
+    const details = { ...(ask.about && { about: ask.about }), ...(ask.voice && { voice: ask.voice }) };
     // One statement: either both rows exist or none
     const { data, error } = await messages()
-      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, ...((ask.about || ask.voice) && { details: { ...(ask.about && { about: ask.about }), ...(ask.voice && { voice: ask.voice }) } }) }, answerRow(conversation.id)], { defaultToNull: false })
+      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, details }, answerRow(conversation.id)], { defaultToNull: false })
       .select("id, seq, text");
     const question = data?.find((m) => m.id === questionId);
     if (error || !question) {

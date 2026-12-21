@@ -10,7 +10,7 @@ import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant
 import type { AnswerEvent } from "@/features/assistant/answer-store";
 import { isAssistantOn } from "@/features/assistant/simple/is-on";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
-import { aboutSchema, storeQuestion, type Ask, type StoredConversation, type StoredQuestion, voiceSchema } from "@/features/assistant/store-question";
+import { aboutSchema, voiceSchema, storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
 import { writeSimpleAnswer } from "@/features/assistant/write-simple-answer";
 import { idSchema } from "@/features/calendar/schemas";
 import { loadTripProfile } from "@/features/travel/load-travel";
