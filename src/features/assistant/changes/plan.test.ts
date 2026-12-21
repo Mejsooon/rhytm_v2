@@ -102,6 +102,10 @@ describe("fromPlan", () => {
   });
 });
 
+it("a workout without a known weight still says that it comes from a plan, so it may take the template's own day", () => {
+  expect(fromPlan({ ...TRAINING, weights: { "tpl-secret": {} } }, { off: [1], swaps: {} }).ops).toMatchObject([{ kind: "plan_gym", weights: {} }]);
+});
+
 describe("planCard", () => {
   it("has no id for the browser", () => {
     for (const form of [WEEK, TRAINING, RUNS] as PlanForm[]) {

@@ -66,7 +66,10 @@ const toAfter = (p: Present): After => ({ blocks: Object.fromEntries(Object.entr
 // strict: also the tasks of that day, which an action cut in the middle leaves behind
 function isBlockDone(op: BlockOp, saved: Saved, present: Present, strict: boolean): boolean {
   const live = (id: string | undefined) => (id === undefined || present.blocks[id].inTrash ? null : present.blocks[id].snapshot);
-  if (op.kind === "add_block") return live(saved.id) !== null;
+  if (op.kind === "add_block") {
+    const made = live(saved.id);
+    return made !== null && (!op.projectId || made.project_link?.project_id === op.projectId);
+  }
   const found = live(saved.id) ?? live(op.blockId);
   const slot = slotIn(found, op.date);
   const isSeries = found !== null && found.block.recurrence !== null;

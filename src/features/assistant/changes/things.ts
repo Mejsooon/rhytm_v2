@@ -52,6 +52,7 @@ const LABELS = {
   note: "notatka",
   title: "nazwa",
   sets: "ćwiczenia",
+  weights: "ciężary",
   checked: "odhaczenie",
   qty: "wpisana ilość",
   schedule: "częstotliwość",
@@ -72,6 +73,8 @@ export type State = Partial<Record<keyof typeof LABELS, unknown>> & {
   // Needed to write the thing back or to know that this will be refused; never compared
   isDone?: boolean;
   isFilled?: boolean;
+  // Does every set have its planned weight?
+  isWeighted?: boolean;
   isShown?: boolean;
   isCheckable?: boolean;
   goalQty?: number | null;
@@ -112,16 +115,36 @@ export const localStart = (s: Slot) => `${s.date}T${hhmm(s.startMin)}:00`;
 
 // Reading -------------------------------------------------------------------------------------------------------------
 
-async function readSession({ supabase, userId }: Env, id: string): Promise<State | null> {
+type Weights = Extract<ResolvedOp, { kind: "plan_gym" }>["weights"];
+// As the database keeps them: numeric(6,2)
+const toKg = (kg: unknown) => Math.round(Number(kg) * 100) / 100;
+
+// A set without a result; a weight alone is none, because a plan writes it
+const updateOpenSets = ({ supabase, userId }: Env, sessionId: string, weight_kg: number | null) =>
+  supabase.from("gym_sets").update({ weight_kg }).eq("session_id", sessionId).eq("user_id", userId).eq("done", false).is("reps", null).is("duration_s", null).is("distance_km", null);
+
+async function writeWeights(env: Env, sessionId: string, weights: NonNullable<Weights>): Promise<boolean> {
+  const results = await Promise.all(Object.entries(weights).map(([exercise, kg]) => updateOpenSets(env, sessionId, toKg(kg)).eq("exercise_id", exercise).is("weight_kg", null)));
+  return results.every((r) => !r.error);
+}
+// all: also those that the person has changed
+async function clearWeights(env: Env, sessionId: string, weights: NonNullable<Weights>, all: boolean): Promise<boolean> {
+  const results = await Promise.all(all ? [updateOpenSets(env, sessionId, null)] : Object.entries(weights).map(([exercise, kg]) => updateOpenSets(env, sessionId, null).eq("exercise_id", exercise).eq("weight_kg", toKg(kg))));
+  return results.every((r) => !r.error);
+}
+
+// planned: the weights that a made plan wrote; they are no results
+async function readSession({ supabase, userId }: Env, id: string, planned?: Weights): Promise<State | null> {
   const [session, run, sets, filled] = await Promise.all([
     supabase.from("sport_sessions").select("*").eq("id", id).eq("user_id", userId).maybeSingle(),
     supabase.from("runs").select("distance_km").eq("session_id", id).eq("user_id", userId).maybeSingle(),
-    supabase.from("gym_sets").select("exercise_id, set_no").eq("session_id", id).eq("user_id", userId),
+    supabase.from("gym_sets").select("exercise_id, set_no, weight_kg, reps, duration_s, distance_km, done").eq("session_id", id).eq("user_id", userId),
     sessionsWithValues(supabase, userId, [id]),
   ]);
   READ(session.error ?? run.error ?? sets.error ?? (filled ? null : { code: "sets" }), "session");
   const s = session.data;
   if (!s) return null;
+  const rows = (sets.data ?? []).map((x) => ({ ...x, key: `${x.exercise_id}:${x.set_no}`, kg: x.weight_kg === null ? null : toKg(x.weight_kg), plannedKg: planned?.[x.exercise_id] === undefined ? null : toKg(planned[x.exercise_id]) }));
   return {
     start: s.start_local,
     minutes: s.end_local && (Date.parse(`${s.end_local}Z`) - Date.parse(`${s.start_local}Z`)) / 60_000,
@@ -129,9 +152,11 @@ async function readSession({ supabase, userId }: Env, id: string): Promise<State
     skipped: s.skipped_at && [s.skipped_at, s.skip_reason],
     note: s.note || null,
     title: s.title,
-    sets: (sets.data ?? []).map((x) => `${x.exercise_id}:${x.set_no}`).sort(),
+    sets: rows.map((x) => x.key).sort(),
+    // Only those typed by hand: an emptied set has nothing that undoing would take away, also when the undo itself was cut
+    ...(planned && { weights: rows.filter((x) => x.kg !== null && x.kg !== x.plannedKg).map((x) => `${x.key}:${x.kg}`).sort(), isWeighted: rows.every((x) => x.plannedKg === null || x.kg === x.plannedKg) }),
     isDone: s.completed,
-    isFilled: filled!.size > 0,
+    isFilled: planned ? rows.some((x) => x.done || [x.reps, x.duration_s, x.distance_km].some((v) => v != null)) : filled!.size > 0,
     isShown: s.show_in_calendar,
   };
 }
@@ -246,7 +271,7 @@ export async function readThing(env: Env, op: ThingOp, id: string | undefined): 
     case "plan_run":
     case "plan_gym":
     case "change_distance":
-      return id ? readSession(env, id) : null;
+      return id ? readSession(env, id, op.kind === "plan_gym" ? op.weights : undefined) : null;
     case "check_habit":
     case "uncheck_habit":
       return readCheck(env, op.habitId, op.date);
@@ -318,13 +343,17 @@ export function isDone(op: ThingOp, state: State | null, { sets }: Saved): boole
   if (op.kind === "pause_habit") return state.paused !== null;
   if (op.kind === "add_meals") return op.entries.every((e) => (state.meals as string[]).some((meal) => meal.startsWith(e.id)));
   if (op.kind === "set_food_goal") return (state.foodGoal as unknown[])[0] === op.after;
+  if (state.isWeighted === false) return false;
   // A run without an end has no length of its own
   if (op.kind === "change_distance" && state.minutes !== null && state.minutes !== op.after.durationMin) return false;
   return (!sets || same(state.sets, sets)) && Object.entries(goalOf(op)).every(([key, value]) => same(state[key as keyof State], value));
 }
-// Made by the change, but the action was cut before its second write. Of no use to anyone, so it can go.
+// Made by the change, but the action was cut before its last write. Of no use to anyone, so it can go.
 export const isUnfinished = (op: ThingOp, state: State | null, saved: Saved) =>
-  saved.state === null && state !== null && !state.isDone && ((op.kind === "plan_run" && op.km !== null && state.km === null) || (Boolean(saved.sets?.length) && same(state.sets, [])));
+  saved.state === null &&
+  state !== null &&
+  !state.isDone &&
+  ((op.kind === "plan_run" && op.km !== null && state.km === null) || (Boolean(saved.sets?.length) && same(state.sets, [])) || (state.isWeighted === false && !state.isFilled && same(state.weights, []) && same(state.sets, saved.sets)));
 
 // What an action would refuse while undoing; known before anything is written
 export function refusedUndo(op: ThingOp, saved: Saved, now: State, today: IsoDate): string | null {
@@ -390,7 +419,8 @@ export async function saveThing(env: Env, op: ThingOp): Promise<Saved> {
     // An unfinished log of that day takes over the plan
     const { data: draft, error } = await supabase.from("sport_sessions").select("*").eq("user_id", userId).eq("template_id", templateId).eq("template_date", day).eq("draft", true).maybeSingle();
     READ(error, "draft");
-    if (draft) return { state: await readSession(env, draft.id), id: draft.id, session: sessionBefore(draft) };
+    // Read without the planned weights: whatever is typed there was typed by the person
+    if (draft) return { state: { ...(await readSession(env, draft.id)), ...(op.kind === "plan_gym" && op.weights && { weights: [] }) }, id: draft.id, session: sessionBefore(draft) };
     const { data: items, error: itemsError } = await supabase.from("workout_template_items").select("exercise_id, sets_count").eq("template_id", templateId).eq("user_id", userId).order("position", { ascending: true });
     READ(itemsError, "template");
     // An exercise repeated in the template is taken once, as in setsFromTemplate
@@ -498,7 +528,7 @@ export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
   }
   switch (op.kind) {
     case "add_block": {
-      const result = await createBlock({ title: op.name, categoryId: null, date: op.after.date, startMin: op.after.startMin, durationMin: op.after.durationMin, recurrence: null, note: "", remind: false });
+      const result = await createBlock({ title: op.name, categoryId: null, date: op.after.date, startMin: op.after.startMin, durationMin: op.after.durationMin, recurrence: null, note: "", remind: false, project: op.projectId ? { id: op.projectId, origin: "calendar" } : null });
       return reply(result, { id: result.ok ? result.id : undefined });
     }
     case "delete_block":
@@ -520,12 +550,13 @@ export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
       return reply(result, result.ok ? { id: result.id } : undefined);
     }
     case "plan_run": {
-      const run = { kind: "easy", distanceKm: op.km, durationS: null, difficulty: null, note: "", showInCalendar: true, feeling: null } as const;
+      const run = { kind: op.runKind ?? "easy", distanceKm: op.km, durationS: null, difficulty: null, note: op.note ?? "", showInCalendar: true, feeling: null } as const;
       const result = await saveRun({ ...run, date: op.after.date, start: hhmm(op.after.startMin), plannedMin: op.after.durationMin });
       return reply(result, result.ok ? { id: result.id } : undefined);
     }
     case "plan_gym": {
       const result = await planGymSession({ templateId: op.templateId, date: op.after.date, start: hhmm(op.after.startMin), ...endOf(op.after), showInCalendar: true });
+      if (result.ok && op.weights && !(await writeWeights(env, result.id, op.weights))) return { ok: false, message: "Nie udało się zapisać ciężarów." };
       return reply(result, result.ok ? { id: result.id } : undefined);
     }
     case "change_distance":
@@ -580,6 +611,9 @@ export async function undoThing(env: Env, op: ThingOp, saved: Saved, now: State,
     case "plan_run":
     case "plan_gym":
     case "change_distance": {
+      // undoSession takes any weight for a result. A log that was there before keeps the ones changed by hand.
+      // shortcut: a set typed between the check and this write is kept, but the other sets lose their planned weights; move to a database function when it happens
+      if (op.kind === "plan_gym" && op.weights && !(await clearWeights(env, saved.id!, op.weights, force && !saved.session))) return { ok: false, message: "Nie udało się cofnąć ciężarów." };
       if (before === null || saved.session) return reply(await undoSession(saved.id!, saved.session ?? null));
       const start = (op.kind === "change_distance" ? now : before).start as string;
       const minutes = (op.kind === "change_distance" ? before : now).minutes as number | null;

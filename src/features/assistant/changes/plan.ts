@@ -67,7 +67,7 @@ export function fromPlan(form: PlanForm, { off, swaps }: MenuPicks): { ops: Reso
     const { week } = training;
     if ("run" in training) return { kind: "plan_run", name: item.name, after, km: training.run.km, runKind: training.run.runKind, ...(item.detail && { note: item.detail }) };
     const kg = Object.entries(form.weights?.[training.gym.templateId] ?? {}).flatMap(([exercise, list]) => (list[week - 1] === undefined ? [] : [[exercise, list[week - 1]] as const]));
-    return { kind: "plan_gym", name: item.name, templateId: training.gym.templateId, after, ...(kg.length > 0 && { weights: Object.fromEntries(kg) }) };
+    return { kind: "plan_gym", name: item.name, templateId: training.gym.templateId, after, weights: Object.fromEntries(kg) };
   });
   const name = planTitle(form);
   const first = kept.map((k) => k.after.date).sort()[0];

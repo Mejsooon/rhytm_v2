@@ -75,6 +75,11 @@ const OPS = {
   moveGym: { kind: "move_workout", name: "Klatka", target: { templateId: uid("Klatka"), date: FRI }, before: slot(FRI, 17, 10), after: slot(SAT, 17, 10) },
   run: { kind: "plan_run", name: "Bieg", after: slot(SAT, 12, 60), km: 8 },
   gym: { kind: "plan_gym", name: "Klatka", templateId: uid("Klatka"), after: slot(MON, 23, 120) },
+  // Of made plans
+  addOfProject: { kind: "add_block", name: "Makieta", after: slot(SAT, 12, 60), projectId: uid("Fanaberia") },
+  runOfPlan: { kind: "plan_run", name: "Długi bieg", after: slot(SAT, 12, 60), km: 8, runKind: "long", note: "2 km dalej niż tydzień wcześniej" },
+  // In place of the template's own day, which has no session yet
+  gymOfPlan: { kind: "plan_gym", name: "Klatka", templateId: uid("Klatka"), after: slot(FRI, 17, 60), weights: { [uid("press")]: 62.5 } },
   distance: { kind: "change_distance", name: "Bieg · Spokojny", sessionId: uid("Bieg"), before: { ...slot(THU, 7, 40), km: 6 }, after: { ...slot(THU, 7, 60), km: 9 } },
   distanceWithoutEnd: { kind: "change_distance", name: "Bieg · Spokojny", sessionId: uid("Długi"), before: { ...slot(SAT, 9, 60), km: null }, after: { ...slot(SAT, 9, 60), km: 12 } },
   check: { kind: "check_habit", name: "Medytacja", habitId: uid("Medytacja"), date: TODAY },
@@ -112,6 +117,9 @@ describe("every operation on the real actions", () => {
     moveGym: () => db.all("sport_sessions").filter((s) => s.template_date === FRI).map((s) => s.start_local),
     run: () => db.all("runs").at(-1)?.distance_km,
     gym: () => db.all("sport_sessions").at(-1)?.end_local,
+    addOfProject: () => db.all("project_blocks").filter((x) => x.block_id === db.all("blocks").at(-1)?.id).map((x) => [x.project_id, x.origin]),
+    runOfPlan: () => [db.all("runs").at(-1)?.kind, db.all("sport_sessions").at(-1)?.note],
+    gymOfPlan: () => [db.all("sport_sessions").filter((s) => s.template_date === FRI).length, db.all("gym_sets").map((s) => s.weight_kg)],
     distance: () => db.all("sport_sessions").find((s) => s.id === uid("Bieg"))?.end_local,
     distanceWithoutEnd: () => db.all("runs").find((s) => s.session_id === uid("Długi"))?.distance_km,
     check: () => db.all("habit_checks").length,
@@ -145,6 +153,9 @@ describe("every operation on the real actions", () => {
     moveGym: [`${SAT}T17:00:00`],
     run: 8,
     gym: "2026-11-24T01:00:00",
+    addOfProject: [[uid("Fanaberia"), "calendar"]],
+    runOfPlan: ["long", "2 km dalej niż tydzień wcześniej"],
+    gymOfPlan: [1, [62.5, 62.5]],
     distance: `${THU}T08:00:00`,
     distanceWithoutEnd: 12,
     check: 2,
@@ -190,7 +201,7 @@ describe("every operation on the real actions", () => {
     expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("nie wiadomo") });
     expect(db.plan()).toEqual(applied);
     expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
-    if (kind === "add") expect(db.all("trash_items")).toHaveLength(1);
+    if (OPS[kind].kind === "add_block") expect(db.all("trash_items")).toHaveLength(1);
     else expect(db.plan()).toEqual(start);
 
     // Undone, but the card does not know
@@ -583,6 +594,168 @@ describe("all or nothing", () => {
     expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.any(String) });
     expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
     expect(db.plan()).toEqual(start);
+  });
+});
+
+describe("a made plan", () => {
+  const PLAN = [OPS.addOfProject, { ...OPS.runOfPlan, after: slot(MON, 7, 60) }, OPS.gymOfPlan];
+  const sets = () => db.all("gym_sets");
+  const later = () => vi.setSystemTime(NOW.getTime() + 370_000);
+
+  it("is applied and undone as a whole, also after an undo that failed halfway", async () => {
+    const start = db.plan();
+    const id = await apply(PLAN);
+    before = ({ table, op }) => (table === "sport_sessions" && op === "delete" ? "XX000" : undefined);
+    expect(await undoChange(id)).toMatchObject({ ok: false, change: { state: "failed" } });
+    before = undefined;
+    expect(await undoChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it.each([["deleted", { deleted_at: "2026-11-17T10:00:00+00:00" }, "już nie ma"], ["finished", { status: "done" }, "nie jest już w toku"]])("a %s project stops it before anything is written", async (_name, change, text) => {
+    Object.assign(db.all("projects")[0], change);
+    const start = db.plan();
+    const id = await store([PLAN[1], PLAN[0]]);
+    expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining(text), change: { state: "open" } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it.each([
+    ["the weights are refused", "gym_sets", "update", "XX000"],
+    ["the weights were saved, but the answer was lost", "gym_sets", "update", { lost: "timeout" }],
+    ["the workout is refused", "gym_sets", "insert", "XX000"],
+  ] as const)("the third fails (%s): the first two are taken back", async (_name, table, op, code) => {
+    const start = db.plan();
+    const id = await store(PLAN);
+    let isFailed = false;
+    before = (query) => {
+      if (isFailed || query.table !== table || query.op !== op) return;
+      isFailed = true;
+      return code;
+    };
+    expect(await applyChange(id)).toMatchObject({ ok: false, message: expect.stringContaining("Wszystko jest tak, jak było"), change: { state: "failed" } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("a project that cannot be linked leaves no block", async () => {
+    const start = db.plan();
+    db.failRpc((name) => (name === "set_block_project" ? "XX000" : undefined));
+    expect(await applyChange(await store(PLAN))).toMatchObject({ ok: false, change: { state: "failed" } });
+    expect(db.plan()).toEqual(start);
+  });
+
+  // The function dies together with its connection, before the given write of weights
+  const killedAt = async (ops: ResolvedOp[], write: number) => {
+    let writes = 0;
+    const isDead = () => writes >= write;
+    before = ({ table, op }) => {
+      if (!isDead() && table === "gym_sets" && op === "update") writes++;
+      return isDead() ? "dead" : undefined;
+    };
+    db.failRpc(() => (isDead() ? "dead" : undefined));
+    const id = await store(ops);
+    await applyChange(id);
+    before = undefined;
+    db.failRpc(null);
+    expect((await row(id)).state).toBe("applying");
+    later();
+    return id;
+  };
+  const withSquat = () => {
+    db.all("exercises").push({ id: uid("squat"), user_id: USER, name: "Squat", rest_s: 90 });
+    db.all("workout_template_items").push({ id: uid("item2"), template_id: uid("Klatka"), user_id: USER, exercise_id: uid("squat"), position: 1, sets_count: 1, rest_s: 90, reps_text: "8" });
+    return { ...OPS.gymOfPlan, weights: { [uid("press")]: 62.5, [uid("squat")]: 80 } };
+  };
+
+  it("killed before or between the weights: the workout is not finished, so all goes back", async () => {
+    for (const write of [1, 2]) {
+      db = planDb({ before: (query) => before?.(query) });
+      vi.setSystemTime(NOW);
+      const op = withSquat();
+      const start = db.plan();
+      const id = await killedAt([PLAN[0], op], write);
+      expect(sets()).toHaveLength(3);
+      expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", note: expect.stringContaining("tak, jak było") } });
+      expect(db.plan()).toEqual(start);
+    }
+  });
+
+  it.each([["reps", { reps: 8 }], ["a weight", { weight_kg: 70 }]])("killed before the weights, then %s typed by hand: the workout stays and is named", async (_name, typed) => {
+    const id = await killedAt([OPS.gymOfPlan], 1);
+    Object.assign(sets()[0], typed);
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", note: expect.stringContaining("W planie zostało: „Klatka”") } });
+    expect(sets()[0]).toMatchObject(typed);
+  });
+
+  it("killed before the block got its project: it is not called done", async () => {
+    const id = await apply([OPS.addOfProject]);
+    db.tables.project_blocks = db.all("project_blocks").slice(0, 1);
+    Object.assign(db.all("assistant_changes")[0], { state: "applying", applied_at: null, after: null });
+    later();
+    expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", note: expect.stringContaining("„Makieta”") } });
+  });
+
+  it.each([["reps", { reps: 8 }], ["a done set", { done: true }], ["seconds", { duration_s: 30 }], ["a distance", { distance_km: 1 }]])("%s in a workout: the undo refuses with its name, and nothing changes", async (_name, typed) => {
+    const id = await apply(PLAN);
+    Object.assign(sets()[0], typed);
+    const edited = db.plan();
+    for (const force of [false, true]) {
+      expect(await undoChange(id, { force })).toMatchObject({ ok: false, message: expect.stringContaining("„Klatka” ma już wpisane serie"), change: { state: "applied" } });
+      expect(db.plan()).toEqual(edited);
+    }
+  });
+
+  it("a changed weight is a later edit: the undo asks first", async () => {
+    const start = db.plan();
+    const id = await apply(PLAN);
+    Object.assign(sets()[1], { weight_kg: 65 });
+    const edited = db.plan();
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("„Klatka”: ciężary") });
+    expect(db.plan()).toEqual(edited);
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("a weight of an exercise without a planned one counts too", async () => {
+    const id = await apply([{ ...withSquat(), weights: { [uid("press")]: 62.5 } }]);
+    Object.assign(sets().find((s) => s.exercise_id === uid("squat"))!, { weight_kg: 20 });
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringContaining("ciężary") });
+  });
+
+  it("a weight that is no exact fraction is saved and undone", async () => {
+    const start = db.plan();
+    const id = await apply([{ ...OPS.gymOfPlan, weights: { [uid("press")]: 64.1 + 2.5 + 1e-9 } }]);
+    expect(sets()[0].weight_kg).toBe(66.6);
+    expect(await undoChange(id)).toMatchObject({ ok: true });
+    expect(db.plan()).toEqual(start);
+  });
+
+  it("a day of the template with a session is still taken, another thing at that time still clashes", async () => {
+    await moveSession({ templateId: uid("Klatka"), date: FRI }, FRI, "19:00");
+    expect(await applyChange(await store([OPS.gymOfPlan]))).toMatchObject({ ok: false, message: expect.stringContaining("jest już w planie") });
+    db = planDb();
+    db.all("blocks").push({ ...db.all("blocks")[0], id: uid("Nowy"), title: "Nowy", start_local: `${FRI}T17:00:00` });
+    expect(await applyChange(await store([OPS.gymOfPlan]))).toMatchObject({ ok: false, message: expect.stringContaining("„Nowy”") });
+  });
+
+  describe("an unfinished log of that day", () => {
+    const draft = async (values: object) => {
+      const { id } = (await moveSession({ templateId: uid("Klatka"), date: FRI }, FRI, "18:00")) as { id: string };
+      Object.assign(db.all("sport_sessions").find((s) => s.id === id)!, { draft: true });
+      Object.assign(sets()[0], values);
+    };
+    it("that is empty is taken over and comes back empty", async () => {
+      await draft({});
+      const start = db.plan();
+      const id = await apply([OPS.gymOfPlan]);
+      expect(sets().map((s) => s.weight_kg)).toEqual([62.5, 62.5]);
+      expect(await undoChange(id)).toMatchObject({ ok: true });
+      expect(db.plan()).toEqual(start);
+    });
+    it("with a typed value stops the change", async () => {
+      await draft({ weight_kg: 62.5 });
+      expect(await applyChange(await store([OPS.gymOfPlan]))).toMatchObject({ ok: false, message: expect.stringContaining("niedokończony wpis"), change: { state: "open" } });
+    });
   });
 });
 

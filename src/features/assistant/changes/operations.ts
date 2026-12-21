@@ -76,6 +76,7 @@ export type ResolvedOp =
   | { kind: "delete_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; series?: true; before: Slot }
   | { kind: "move_workout"; name: string; target: SportTarget; before: Slot; after: Slot }
   | { kind: "plan_run"; name: string; after: Slot; km: number | null; runKind?: RunKind; note?: string }
+  // weights: of a made plan, also when none is known; then it may take the template's own day
   | { kind: "plan_gym"; name: string; templateId: string; after: Slot; weights?: Record<string, number> }
   | { kind: "change_distance"; name: string; sessionId: string; before: Slot & { km: number | null }; after: Slot & { km: number } }
   | { kind: "check_habit" | "uncheck_habit"; name: string; habitId: string; date: IsoDate }

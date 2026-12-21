@@ -314,6 +314,10 @@ export function planDb({ before }: { before?: Hook } = {}) {
   const functions: Record<string, (args: never) => unknown> = {
     block_snapshot: ({ p_block }: { p_block: string }) => snapshot(p_block),
     undo_block_changes: undoBlockChanges,
+    set_block_project: ({ p_block, p_project, p_origin }: { p_block: string; p_project: string; p_origin: string }) => {
+      remove("project_blocks", (x) => x.block_id === p_block);
+      all("project_blocks").push({ block_id: p_block, user_id: USER, project_id: p_project, origin: p_origin });
+    },
     split_block_series: splitSeries,
     trash_block: ({ p_id }: { p_id: string }) => {
       const error = trashBlock(p_id);
@@ -337,6 +341,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
         for (const key of Object.keys(row)) row[key] = structuredClone(row[key]);
         // numeric(6,2)
         if (table === "runs" && row.distance_km) row.distance_km = Math.round(Number(row.distance_km) * 100) / 100;
+        if (table === "gym_sets" && row.weight_kg) row.weight_kg = Math.round(Number(row.weight_kg) * 100) / 100;
         if (table === "assistant_changes" && ["undo", "after"].some((key) => JSON.stringify(row[key] ?? null).length > 500_000)) return "23514";
         if (table === "sport_sessions" && op === "insert" && row.template_date && all(table).some((x) => x.template_id === row.template_id && x.template_date === row.template_date)) return "23505";
       }
