@@ -45,7 +45,7 @@ export function PageHeading({
           {after !== undefined && <span className="text-[#8a8a86]"> / {after}</span>}
         </h1>
       </div>
-      {children && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
+      {children && <div tabIndex={-1} data-heading-buttons="" className="flex min-w-0 flex-wrap items-center justify-end gap-2 outline-none">{children}</div>}
     </div>
   );
 }
@@ -115,6 +115,12 @@ export function HeadingPanel({
         align="end"
         sideOffset={8}
         aria-label={label}
+        onCloseAutoFocus={(e) => {
+          // The last row went away: a disabled button takes no focus, so it stays beside it
+          if (!trigger.current?.disabled) return;
+          e.preventDefault();
+          trigger.current.closest<HTMLElement>("[data-heading-buttons]")?.focus();
+        }}
         className={cn("max-h-(--radix-popover-content-available-height) w-[380px] overflow-y-auto rounded-[12px] border-black/[.08] p-0 text-sm", className)}
       >
         <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-5 py-3.5">

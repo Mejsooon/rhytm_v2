@@ -91,7 +91,7 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
       text: avgS === null ? "brak biegów z czasem" : `z ${points.length} ${easyOnly ? (points.length === 1 ? "spokojnego " : "spokojnych ") : ""}${points.length === 1 ? "biegu" : "biegów"}`,
     },
     {
-      name: "Najdłuższy bieg", value: longestInMonth ? `${formatKm(longestInMonth.distanceKm!)} km` : "—",
+      name: `Najdłuższy bieg ${where}`, value: longestInMonth ? `${formatKm(longestInMonth.distanceKm!)} km` : "—",
       text: longestInMonth ? `${longestInMonth.title}, ${shortDate(longestInMonth.date, year)}` : `${where} jeszcze bez biegów`,
     },
   ];

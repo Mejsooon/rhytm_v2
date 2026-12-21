@@ -33,6 +33,7 @@ import {
   isBodyweightKind,
   kindOf,
   parseHour,
+  plPlural,
   INTERRUPTED_CHANGE,
   recordSetIds,
   sessionVolume,
@@ -259,7 +260,7 @@ export function GymLog({
     {
       name: "Wpisane serie",
       value: noSets ? "0" : `${store.doneCount} z ${store.totalCount}`,
-      text: noSets ? "dodaj pierwsze ćwiczenie" : emptyCount > 0 ? `zostało ${emptyCount}` : "wszystkie wpisane",
+      text: noSets ? "dodaj pierwsze ćwiczenie" : emptyCount > 0 ? plPlural(emptyCount, "pusta", "puste", "pustych") : "wszystkie wpisane",
     },
     {
       name: "Wpisane ćwiczenia",

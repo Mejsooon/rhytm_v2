@@ -113,8 +113,17 @@ describe("range, kinds and readout", () => {
     expect(r.map((x) => x.name)).toEqual(["Szacowany rekord", "Najlepsza seria", "Łączny ciężar ostatnio", "Postęp od sierpnia"]);
     expect(r[0]).toMatchObject({ value: "84,5 kg", text: "na jedno powtórzenie" });
     expect(r[0].tri).toMatchObject({ dir: "up", h: "+5,5 kg więcej niż 15.10" });
-    expect(r[1]).toMatchObject({ value: "72,5 kg × 5", text: "12 listopada, rekord" });
+    expect(r[1]).toMatchObject({ value: "72,5 kg × 5", text: "12 listopada" });
     expect(r[3]).toMatchObject({ value: "+12,5 kg", text: "z 60 na 72,5 kg w serii" });
+  });
+
+  it("the best results come from all workouts, not only the last one; progress skips workouts without the value", () => {
+    const list = exerciseSessions([daySession("a", "2026-10-01", [[null, 10]]), daySession("b", "2026-11-05", [[80, 5]]), daySession("c", "2026-11-12", [[70, 5]])], "e", "wr", null);
+    const r = exerciseKpis(list, "wr", "wr");
+    expect(r[0]).toMatchObject({ value: "93,5 kg", tri: undefined });
+    expect(r[1]).toMatchObject({ value: "80 kg × 5", text: "5 listopada" });
+    expect(r[3]).toMatchObject({ name: "Postęp od listopada", value: "−10 kg" });
+    expect(exerciseKpis(list.slice(0, 2), "wr", "wr")[3]).toMatchObject({ value: "—", text: "za mało danych do porównania" });
   });
 
   it("a difference that rounds to zero is \"=\"", () => {

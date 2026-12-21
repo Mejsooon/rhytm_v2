@@ -177,6 +177,6 @@ describe("ownSummary", () => {
       "pole dance",
       CLOCK,
     );
-    expect(r).toMatchObject({ last: { note: "ayesha", date: "2026-11-12" }, count: 2, avgMin: 75, avgDifficulty: 6, lastDifficulty: 7, month: "listopad" });
+    expect(r).toMatchObject({ last: { note: "ayesha", date: "2026-11-12" }, count: 2, avgMin: 75, avgDifficulty: 6, lastDifficulty: 7, monthIn: "listopadzie" });
   });
 });

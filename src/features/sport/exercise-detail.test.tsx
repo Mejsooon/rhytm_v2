@@ -136,8 +136,10 @@ describe("ExerciseDetail", () => {
 
   it("readout: badge against the previous workout and progress since the first one", () => {
     render(<ExerciseDetail data={data()} />);
-    expect(readout("Szacowany rekord")).toHaveTextContent("84,0");
-    expect(within(readout("Szacowany rekord")).getByRole("img", { name: /^−0,5 kg mniej|0,5 kg mniej niż 05.11/ })).toBeInTheDocument();
+    // The record is from 05.11 (84.5), the last workout has 84.0: no badge at the record
+    expect(readout("Szacowany rekord")).toHaveTextContent("84,5");
+    expect(within(readout("Szacowany rekord")).queryByRole("img")).toBeNull();
+    expect(within(readout("Łączny ciężar ostatnio")).getByRole("img", { name: /mniej niż 05.11/ })).toBeInTheDocument();
     expect(readout("Postęp od lutego")).toHaveTextContent("+20");
   });
 
@@ -293,10 +295,10 @@ describe("ExerciseDetail: \"Z masą ciała\"", () => {
     render(<ExerciseDetail data={data()} />);
     expect(screen.getByTestId("chart-value")).toHaveTextContent("84,0");
     await userEvent.click(screen.getByRole("switch", { name: "Z masą ciała" }));
-    // D: (72 + 70) × (1 + 6/30) = 170.5; the chart and the numbers use the profile weight
+    // D: (72 + 70) × (1 + 6/30) = 170.5; the best is C: (72 + 60) × (1 + 12/30) ≈ 185
     expect(screen.getByTestId("chart-value")).toHaveTextContent("170,5");
-    expect(readout("Szacowany rekord")).toHaveTextContent("170,5 kg");
-    expect(readout("Najlepsza seria")).toHaveTextContent("+70 kg × 6");
+    expect(readout("Szacowany rekord")).toHaveTextContent("185,0 kg");
+    expect(readout("Najlepsza seria")).toHaveTextContent("+72,5 kg × 5");
     expect(screen.getByText(/waga z profilu \(72 kg\)/)).toBeInTheDocument();
     expect(setExerciseBodyweight).toHaveBeenCalledWith(BENCH_PRESS, true);
     expect(refresh).toHaveBeenCalled();

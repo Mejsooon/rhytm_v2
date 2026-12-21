@@ -15,7 +15,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 
 **Nowe układy w aplikacji, kolejność (Mejson może ją zmienić):**
 1. **Dziś i części wspólne**: scalone 21.12 (PR 174), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7.
-2. **Sport**: gotowy na gałęzi `feat/sport-nowy-uklad`, bez migracji, czeka na „scal do main” i odpowiedzi na „Do decyzji” 1–7 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Sportu”).
+2. **Sport**: gotowy na gałęzi `feat/sport-nowy-uklad`, bez migracji, czeka na „scal do main” i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Sportu”).
 3. Nawyki i sen (następne, po scaleniu Sportu).
 4. Projekty.
 5. Podróże.

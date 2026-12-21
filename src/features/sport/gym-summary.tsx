@@ -188,7 +188,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       value: durationMin === null ? "—" : formatMinutes(durationMin),
       text: [
         session.end_local ? `od ${clock(session.start_local)} do ${clock(session.end_local)}` : `start ${clock(session.start_local)}`,
-        kcal !== null ? `≈ ${kcal} kcal` : durationMin !== null && "uzupełnij wagę, żeby liczyć kcal",
+        kcal !== null ? `≈ ${kcal} kcal` : durationMin === null ? "uzupełnij czas" : "bez kcal",
       ].filter(Boolean).join(", "),
     },
     {
@@ -326,7 +326,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
           </HeadingPanel>
           <HeadingPanel
             label={`Następny ${name}`}
-            emptyReason={data.next ? undefined : "Brak w planie na najbliższe 14 dni"}
+            emptyReason={data.next ? undefined : session.template_id ? "Brak w planie na najbliższe 14 dni" : "Działa tylko dla treningów z szablonu"}
             title={
               <>
                 <b>Następny {name}</b>

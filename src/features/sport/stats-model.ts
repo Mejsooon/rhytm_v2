@@ -224,8 +224,6 @@ export function ownSummary(items: SportItem[], name: string, c: SportClock) {
     avgMin: inMonth.length > 0 ? Math.round(inMonth.reduce((a, i) => a + minutesOf(i), 0) / inMonth.length) : null,
     avgDifficulty: average,
     lastDifficulty: lastRating,
-    // "listopadzie" for "3 sesje w listopadzie", "listopad" for the subtitle
-    month: monthNameOf(c.today),
     monthIn: locative(c.today),
   };
 }

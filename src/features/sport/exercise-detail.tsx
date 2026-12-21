@@ -368,9 +368,6 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                 </>
               ) : (
                 <div className="px-6 py-14 text-center">
-                  <h2 className="sr-only">
-                    Wykres
-                  </h2>
                   <p className="m-0 text-sm text-[#52525b]">Za mało danych, żeby narysować wykres tej miary.</p>
                 </div>
               )}

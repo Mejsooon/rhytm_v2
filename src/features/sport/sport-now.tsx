@@ -153,7 +153,7 @@ export function SportNow({ items, queue, details, clock, busy, onResult, onMisse
 
 function Row({ label, icon, title, meta, className, children }: { label: string; icon: ReactNode; title: string; meta: string; className: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className={cn("relative mx-6 mt-4 flex items-center gap-3.5 overflow-hidden rounded-lg border px-4 py-3", className)}>
+    <div role="group" aria-label={label} data-ask="row" data-ask-label={title} data-ask-detail={`${label} · ${meta}`} className={cn("relative mx-6 mt-4 flex items-center gap-3.5 overflow-hidden rounded-lg border px-4 py-3", className)}>
       {icon}
       <span className="flex min-w-0 flex-1 flex-col">
         <b className="truncate text-[15px] leading-5 font-semibold">{title}</b>
