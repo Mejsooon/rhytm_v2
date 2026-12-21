@@ -20,6 +20,7 @@ function Harness({ resetKey = "a" }: { resetKey?: string | null }) {
     <>
       <VoiceError voice={voice} disabled={false} />
       {voice.state === "idle" || voice.state === "failed" ? <button onClick={voice.start}>Nagraj</button> : <VoiceBar voice={voice} />}
+      <button onClick={voice.retry}>Wyślij znowu</button>
     </>
   );
 }
@@ -66,6 +67,24 @@ describe("a recording", () => {
     await click("Nagraj");
     await click("Gotowe");
     expect(onText).toHaveBeenCalledExactlyOnceWith("Tak.", 1, 0.0001);
+  });
+
+  it("survives a second press of the same button", async () => {
+    const answer = pending<Response>();
+    post.mockReturnValue(answer.promise);
+    render(<Harness />);
+    await click("Nagraj");
+    const status = screen.getByRole("status");
+    await click("Gotowe");
+    expect(screen.getByRole("status")).toBe(status);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Gotowe" }));
+    fireEvent.click(document.activeElement!);
+    await settle();
+    expect(post).toHaveBeenCalledOnce();
+    expect(post.mock.calls[0][1].signal!.aborted).toBe(false);
+    answer.resolve(reply({ text: "Plecy.", usd: 0.001 }));
+    await settle();
+    expect(onText).toHaveBeenCalledExactlyOnceWith("Plecy.", 1, 0.001);
   });
 
   it("finishes by itself after two minutes", async () => {
@@ -192,6 +211,9 @@ describe("errors", () => {
     await click("Gotowe");
     expect(screen.getByRole("alert")).toHaveTextContent(text);
     expect(retry() !== null).toBe(again);
+    // Without the button the recording itself is gone too
+    await click("Wyślij znowu");
+    expect(post).toHaveBeenCalledTimes(again ? 2 : 1);
   });
 
   it("a silent recording gives no text but its cost, and is not sent again", async () => {
@@ -202,6 +224,8 @@ describe("errors", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Nic nie słychać. Nagraj jeszcze raz, bliżej mikrofonu.");
     expect(retry()).toBeNull();
     expect(onText).toHaveBeenCalledExactlyOnceWith("", 0, 0.001);
+    await click("Wyślij znowu");
+    expect(post).toHaveBeenCalledOnce();
   });
 
   it.each([

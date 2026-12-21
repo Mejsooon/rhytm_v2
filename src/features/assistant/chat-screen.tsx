@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { MessageCircleQuestionMark, Settings, Trash2 } from "lucide-react";
 
@@ -151,7 +152,8 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                   canAsk={!chat.running && !limited}
                   canReturn={access.returnsOn}
                   onEdit={(id) => {
-                    chat.edit(id);
+                    // At once, because it ends a recording, and only then the field is back
+                    flushSync(() => chat.edit(id));
                     focusField();
                   }}
                   focusField={focusField}

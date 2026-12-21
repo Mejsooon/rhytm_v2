@@ -37,7 +37,11 @@ function createVoice(setView: (view: View) => void) {
   let run: Run | null = null;
 
   const show = (state: View["state"], { seconds }: Run) => setView({ ...IDLE, state, seconds });
-  const fail = (error: string, canRetry = false) => setView({ ...IDLE, state: "failed", error, canRetry });
+  function fail(error: string, canRetry = false) {
+    // Not needed any more, and the screen promises to delete it at once
+    if (run && !canRetry) run.wav = undefined;
+    setView({ ...IDLE, state: "failed", error, canRetry });
+  }
 
   function cancel() {
     if (!run) return;

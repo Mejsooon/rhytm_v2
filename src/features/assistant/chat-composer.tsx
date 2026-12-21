@@ -115,7 +115,8 @@ export function ChatComposer({
       if (text) focusAfter.current = "field";
       chat.addVoice(text, seconds, usd);
     },
-    resetKey: openId,
+    // Starting or leaving an edit replaces the draft that the text was meant for
+    resetKey: `${openId} ${draft.editing}`,
   });
   const voiceOpen = voice.state !== "idle" && voice.state !== "failed";
   useLayoutEffect(() => {
@@ -156,8 +157,8 @@ export function ChatComposer({
   const toggle = (key: SourceKey) => void chat.setSources(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]);
   function send(suggestion?: string) {
     if (suggestion === undefined && !canSend) return;
-    // A recording that can still be sent again waits; any other error is an old one now
-    if (!voice.canRetry) voice.cancel();
+    // A recording that failed is dropped together with its error
+    voice.cancel();
     chat.send(suggestion);
     focusField();
   }

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { Voice } from "./use-voice";
 
 const BARS = 48;
@@ -41,6 +42,7 @@ function Wave({ level }: { level: () => number }) {
 // In place of the field, from the question about the microphone to the text
 export function VoiceBar({ voice }: { voice: Voice }) {
   const { state } = voice;
+  const recording = state === "recording";
   const barRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
@@ -56,29 +58,33 @@ export function VoiceBar({ voice }: { voice: Voice }) {
       ref={barRef}
       role="group"
       aria-label="Nagrywanie"
+      // A click beside the buttons keeps the focus here, so Escape still works
+      tabIndex={-1}
+      className="outline-none"
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.preventDefault();
         voice.cancel();
       }}
     >
-      <div className="flex min-h-[60px] items-center gap-3 pt-2.5 pr-2.5 pb-1.5 pl-4">
-        {state === "recording" ? (
+      <div className="relative flex min-h-[60px] items-center gap-3 pt-2.5 pr-2.5 pb-1.5 pl-4">
+        {/* Always the same element, because screen readers announce only a change in one that they know */}
+        <span role="status" className={recording ? "sr-only" : "flex-1 text-sm text-[#52525b]"}>
+          {state === "asking" ? "Zezwól na mikrofon w przeglądarce." : state === "transcribing" ? "Zamieniam na tekst…" : ""}
+        </span>
+        {recording && (
           <>
             <i aria-hidden="true" className="size-[9px] flex-none animate-[assistant-recording_1.4s_ease-in-out_infinite] rounded-full bg-[#c2410c] motion-reduce:animate-none" />
             <time className="w-9 flex-none font-mono text-[13px] text-foreground">{timeText(voice.seconds)}</time>
             <Wave level={voice.level} />
           </>
-        ) : (
-          <span role="status" className="flex-1 text-sm text-[#52525b]">
-            {state === "asking" ? "Zezwól na mikrofon w przeglądarce." : "Zamieniam na tekst…"}
-          </span>
         )}
         <Button ref={cancelRef} type="button" variant="ghost" className={BUTTON} onClick={voice.cancel}>
           Anuluj
         </Button>
-        {state === "recording" && (
-          <Button ref={doneRef} type="button" className={BUTTON} onClick={voice.finish}>
+        {/* Stays after the click: otherwise a second one would hit "Anuluj" */}
+        {state !== "asking" && (
+          <Button ref={doneRef} type="button" aria-disabled={!recording || undefined} className={cn(BUTTON, "aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-primary")} onClick={recording ? voice.finish : undefined}>
             Gotowe
           </Button>
         )}

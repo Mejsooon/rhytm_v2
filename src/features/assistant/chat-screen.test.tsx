@@ -284,6 +284,8 @@ describe("a voice message", () => {
     await user.type(field(), "Moje");
     await user.click(microphone());
     await screen.findByRole("button", { name: "Gotowe" });
+    // Escape works also after a click beside the buttons
+    await user.click(screen.getByText(/^Do 2 minut/));
     await user.keyboard("{Escape}");
     expect(recording.cancel).toHaveBeenCalled();
     expect(microphone()).toHaveFocus();
@@ -297,5 +299,42 @@ describe("a voice message", () => {
     await user.click(microphone());
     await screen.findByRole("button", { name: "Gotowe" });
     expect(screen.queryByRole("group", { name: "Podpowiedzi" })).toBeNull();
+  });
+
+  describe("in an open conversation", () => {
+    const question = { id: "q", role: "user" as const, status: "done" as const, text: "Dawne pytanie", sources: [], details: null, rating: null, createdAt: "2026-12-17T10:00:00Z" };
+    const open = () => {
+      window.history.replaceState(null, "", "/rozmowy/a");
+      render(
+        <ChatScreen data={data({ voiceOn: true, conversations: [entry("a")] })}>
+          <LoadedConversation conversation={{ id: "a", title: "Rozmowa a", sources: [], changes: [], returns: [], memories: [], messages: [question, { ...question, id: "e", role: "assistant", text: "Odpowiedź" }] }} />
+        </ChatScreen>,
+      );
+    };
+
+    it("starting an edit cancels the recording, and one started while editing works", async () => {
+      const user = userEvent.setup();
+      open();
+      await user.click(microphone());
+      await screen.findByRole("button", { name: "Gotowe" });
+      await user.click(screen.getByRole("button", { name: /^Edytuj/ }));
+      expect(recording.cancel).toHaveBeenCalled();
+      expect(field()).toHaveValue("Dawne pytanie");
+      expect(field()).toHaveFocus();
+      await user.click(microphone());
+      await user.click(await screen.findByRole("button", { name: "Gotowe" }));
+      await waitFor(() => expect(field()).toHaveValue("Dawne pytanie Podciąganie cztery serie."));
+    });
+
+    it("a sent question drops a recording that failed", async () => {
+      const user = userEvent.setup();
+      open();
+      vi.stubGlobal("fetch", (url: string) => (url.endsWith("glosowka") ? Promise.reject(new TypeError("offline")) : new Promise(() => {})));
+      await user.click(microphone());
+      await user.click(await screen.findByRole("button", { name: "Gotowe" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się zamienić nagrania na tekst.");
+      await user.type(field(), "Napiszę sam{Enter}");
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 });
