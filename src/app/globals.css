@@ -337,6 +337,19 @@
   }
 }
 
+/* The simplified screens (mockups of 21.12): no text under 12 px, section headings 13 px. Plain kk stays on the screens
+   not moved to that layout yet */
+@utility kk-12 {
+  @apply kk;
+  font-size: 12px;
+  line-height: 16px;
+}
+@utility kk-13 {
+  @apply kk;
+  font-size: 13px;
+  line-height: 18px;
+}
+
 /* List row from the CM-BASE mockups (for example checkboxes in the row sheet); the last one has no border */
 @utility m-row {
   display: flex;

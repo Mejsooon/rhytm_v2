@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ChangeBadge } from "@/components/change-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -35,7 +36,6 @@ import {
   useSave,
   useUndoToast,
 } from "./sport-dialog";
-import { ChangeBadge } from "./sport-readouts";
 import { formatNumber } from "./week-model";
 
 // Order and labels of the chips from the mockup; the session title in the database is the full label of the kind

@@ -153,7 +153,7 @@ test.describe("sport (web)", () => {
     ]);
   });
 
-  test("\"Zapisz bieg\" 10 km in 58:00 → pace 5:48 → run in the sport calendar and the main one, run card on Today", async ({
+  test("\"Zapisz bieg\" 10 km in 58:00 → pace 5:48 → run in the sport calendar and the main one", async ({
     page,
   }, info) => {
     await createAccount(page, info.project.name);
@@ -191,11 +191,6 @@ test.describe("sport (web)", () => {
     await page.getByRole("dialog", { name: "Trening Spokojny" }).getByRole("link", { name: "Przejdź do treningu" }).click();
     await expect(page).toHaveURL(/\/sport\?miesiac=/);
     await expect(page.getByRole("dialog", { name: "Spokojny", exact: true })).toBeVisible();
-
-    await page.goto("/dzis");
-    await expect(
-      page.getByTestId("web-today").getByRole("region", { name: "Odczyt dnia" }),
-    ).toContainText("+10 km dziś");
   });
 
   test("template \"Push\" → plan in the calendar → entry with sets → \"Zapisz trening\" → summary → second entry with \"Poprzednio\" and \"Anuluj\"", async ({

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { SECTION_LINK, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
@@ -19,8 +20,8 @@ import { CK } from "./day-flow";
 import type { TodayHabit } from "./model";
 
 const LETTERS = ["P", "W", "Ś", "C", "P", "S", "N"];
-const TH = "h-10 px-2 text-[13px] font-medium text-[#18181b] first:pl-6 last:pr-6";
-const TD = "px-2 py-2 first:pl-6 last:pr-6";
+const TH = "h-10 px-2 text-sm font-medium text-[#18181b] first:pl-6 last:pr-6";
+const TD = "px-2 py-2.5 first:pl-6 last:pr-6";
 
 export function TodayHabits({
   habits,
@@ -67,16 +68,16 @@ export function TodayHabits({
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 
   return (
-    <section aria-labelledby="hb-t" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-        <span className="kk whitespace-nowrap" id="hb-t">
-          :: {num} · <b>Nawyki</b> · dziś {doneCount}/{habits.length}
-          {statusText}
-        </span>
-        <Link href="/nawyki" className="kk underline hover:text-[#18181b]">
+    <SectionCard
+      num={num}
+      name="Nawyki"
+      meta={`dziś ${doneCount}/${habits.length}${statusText}`}
+      side={
+        <Link href="/nawyki" className={SECTION_LINK}>
           Wszystkie →
         </Link>
-      </div>
+      }
+    >
       {habits.length === 0 && allHabits.some((h) => h.showOnToday && archivedSince(h, today) === null) ? (
         <p className="m-0 px-6 py-5 text-[13.5px] text-muted-foreground">
           <b className="block text-[15px] font-semibold text-foreground">Na dziś nic nie zostało</b>
@@ -104,13 +105,13 @@ export function TodayHabits({
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn(TH, "w-[52px]")} />
                 <TableHead className={TH}>Nawyk</TableHead>
-                <TableHead className={cn(TH, "w-[172px] text-center")} aria-label="Ostatnie 7 dni">
-                  <span className="mt-1 flex justify-center gap-1.5">
+                <TableHead className={cn(TH, "w-[260px] text-center")} aria-label="Ostatnie 7 dni">
+                  <span className="mt-1 flex justify-center gap-2">
                     {days.map((d) => (
                       <i
                         key={d}
                         className={cn(
-                          "w-4 text-center font-mono text-[11px] font-normal text-muted-foreground not-italic",
+                          "w-5 text-center font-mono text-xs font-normal text-muted-foreground not-italic",
                           d === today && "font-semibold text-[#18181b]",
                         )}
                       >
@@ -119,8 +120,8 @@ export function TodayHabits({
                     ))}
                   </span>
                 </TableHead>
-                <TableHead className={cn(TH, "w-[84px] text-right")}>Seria</TableHead>
-                <TableHead className={cn(TH, "w-[136px] text-right")}>Ostatnie 30 dni</TableHead>
+                <TableHead className={cn(TH, "w-[120px] text-right")}>Seria</TableHead>
+                <TableHead className={cn(TH, "w-[260px] text-right")}>Ostatnie 30 dni</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -166,9 +167,9 @@ export function TodayHabits({
                         checkbox
                       )}
                     </TableCell>
-                    <TableCell className={cn(TD, "text-[13px] font-medium")}>
+                    <TableCell className={cn(TD, "text-sm font-medium")}>
                       {h.name}
-                      <small className={cn("block text-xs font-normal text-muted-foreground", !h.done && time && "text-[#b45309]")}>
+                      <small className={cn("block text-[13px] font-normal text-muted-foreground", !h.done && time && "text-[#b45309]")}>
                         {subtitle}
                       </small>
                     </TableCell>
@@ -176,13 +177,13 @@ export function TodayHabits({
                       <span
                         role="img"
                         aria-label={`${h.name}: ${lastSeven.filter(Boolean).length} z 7 dni`}
-                        className="inline-flex gap-1.5"
+                        className="inline-flex gap-2"
                       >
                         {lastSeven.map((on, i) => (
                           <i
                             key={i === 6 ? `d${changeCount}` : i}
                             className={cn(
-                              "size-4 rounded-[4px] transition-[background] duration-250",
+                              "size-5 rounded-[5px] transition-[background] duration-250",
                               i === 6 && changeCount > 0 && on && "animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)_.05s]",
                               on ? "bg-[#3f7350]" : "bg-[#ececea]",
                               i === 6 && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
@@ -192,11 +193,11 @@ export function TodayHabits({
                         ))}
                       </span>
                     </TableCell>
-                    <TableCell className={cn(TD, "text-right text-[13px] text-[#52525b]")}>
+                    <TableCell className={cn(TD, "text-right text-sm text-[#52525b]")}>
                       <b className="font-semibold text-[#18181b]">{h.streak.value}</b>{" "}
                       {h.streak.unit === "weeks" ? "tyg." : h.streak.value === 1 ? "dzień" : "dni"}
                     </TableCell>
-                    <TableCell className={cn(TD, "text-right text-[13px]")}>
+                    <TableCell className={cn(TD, "text-right text-sm")}>
                       <span className="inline-flex items-center gap-2">
                         <span
                           role="progressbar"
@@ -204,7 +205,7 @@ export function TodayHabits({
                           aria-valuemin={0}
                           aria-valuemax={100}
                           aria-valuenow={percent ?? 0}
-                          className={cn("block h-1.5 w-14 overflow-hidden rounded-full bg-[rgba(63,115,80,.2)]", weak && "bg-[rgba(208,138,42,.2)]")}
+                          className={cn("block h-1.5 w-40 overflow-hidden rounded-full bg-[rgba(63,115,80,.2)]", weak && "bg-[rgba(208,138,42,.2)]")}
                         >
                           <i className={cn("block h-full rounded-full bg-[#3f7350] transition-[width,background] duration-500 ease-[cubic-bezier(.16,1,.3,1)]", weak && "bg-[#d08a2a]")} style={{ width: `${percent ?? 0}%` }} />
                         </span>
@@ -223,11 +224,11 @@ export function TodayHabits({
               })}
             </TableBody>
           </Table>
-          <p className="m-0 border-t border-black/[.07] px-6 pt-3 pb-4 text-xs text-muted-foreground">
+          <p className="m-0 border-t border-black/[.07] px-6 pt-3 pb-4 text-[13px] text-muted-foreground">
             Seria liczy dni z rzędu, w których nawyk był zrobiony. Kwadrat w obwódce to dziś.
           </p>
         </>
       )}
-    </section>
+    </SectionCard>
   );
 }

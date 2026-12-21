@@ -36,7 +36,7 @@ describe("FirstSteps", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Lista „Pierwsze kroki” jest ukryta. Wrócisz do niej z menu Pomoc i opinie.");
     await userEvent.click(screen.getByRole("button", { name: "Pokaż" }));
     expect(setFirstStepsHidden).toHaveBeenLastCalledWith(false);
-    expect(screen.getByRole("region", { name: "Pierwsze kroki" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Pierwsze kroki/ })).toBeInTheDocument();
   });
 
   it("an open step without an address opens a dialog on Today", async () => {

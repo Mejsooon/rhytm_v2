@@ -8,6 +8,7 @@ import { Check, ChevronDown, Ellipsis, X } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { SECTION_LINK, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -219,11 +220,12 @@ export function DayFlow({
   };
 
   return (
-    <section aria-labelledby="lg-t" className="relative rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-        <span className="kk whitespace-nowrap" id="lg-t">
-          :: {num} · <b>Przebieg dnia</b> · {empty ? "brak bloków" : summary}
-        </span>
+    <SectionCard
+      num={num}
+      name="Przebieg dnia"
+      meta={empty ? "brak bloków" : summary}
+      className="relative"
+      side={
         <span className="flex items-center gap-3">
           {filter !== null && (
             <Button
@@ -238,12 +240,12 @@ export function DayFlow({
               <X size={14} aria-hidden="true" />
             </Button>
           )}
-          <Link href="/kalendarz" className="kk underline hover:text-[#18181b]">
+          <Link href="/kalendarz" className={SECTION_LINK}>
             Kalendarz →
           </Link>
         </span>
-      </div>
-
+      }
+    >
       <div className="px-6 pt-3.5 pb-1.5">
         <div role="group" aria-label="Filtr kategorii" className="relative h-2.5 overflow-hidden rounded-full bg-black/5">
           <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-black/[.04]" style={{ width: `${bar.now}%` }} />
@@ -281,7 +283,7 @@ export function DayFlow({
           })}
           <b aria-hidden="true" className="pointer-events-none absolute -inset-y-0.5 w-0.5 -translate-x-px bg-[#d0682a]" style={{ left: `${bar.now}%` }} />
         </div>
-        <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-[11px] text-muted-foreground">
+        <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-xs text-muted-foreground">
           <span className="absolute left-0">06:00</span>
           <span className="absolute left-1/3 -translate-x-1/2">12:00</span>
           <span className="absolute left-2/3 -translate-x-1/2">18:00</span>
@@ -293,7 +295,7 @@ export function DayFlow({
 
       {empty ? (
         <div className="flex flex-col items-start gap-1.5 px-6 py-5">
-          <span className="kk">Nic teraz nie trwa</span>
+          <span className="kk-12">Nic teraz nie trwa</span>
           <b className="text-[15px] font-semibold">Zaplanuj pierwszy blok</b>
           <p className="m-0 max-w-[520px] text-[13.5px] text-muted-foreground">
             Tutaj zobaczysz, co robisz, ile zostało i listę zadań na ten blok. Bloki, nawyki i sen ułożą się w jedną tabelę
@@ -305,7 +307,7 @@ export function DayFlow({
             </Button>
             <span className="text-[13px] text-muted-foreground">
               albo wciśnij{" "}
-              <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-[11px] text-[#52525b]">Ctrl ⇧ K</kbd>{" "}
+              <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-xs text-[#52525b]">Ctrl ⇧ K</kbd>{" "}
               i wpisz „bieg 10 km jutro 7:00”
             </span>
           </div>
@@ -533,7 +535,7 @@ export function DayFlow({
                       <DropdownMenuContent align="end" className="min-w-56">
                         <DropdownMenuItem onSelect={() => onExtend(b)} className="justify-between">
                           Przedłuż o 15 min
-                          <small className="font-mono text-[11.5px] text-muted-foreground">do {time(r.endMin + 15)}</small>
+                          <small className="font-mono text-xs text-muted-foreground">do {time(r.endMin + 15)}</small>
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onFinish(b, secondsLeft)}>Zakończ teraz…</DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -638,7 +640,7 @@ export function DayFlow({
           </Link>
         </p>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -750,7 +752,7 @@ function MovePopover({
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverContent align="end" aria-label="Przenieś blok" className="flex w-auto min-w-72 flex-col gap-1.5 p-3">
-        <span className="kk px-1 pb-1">Przenieś · {block.title}</span>
+        <span className="kk-12 px-1 pb-1">Przenieś · {block.title}</span>
         {proposals.length === 0 && <p className="m-0 px-1 text-[13px] text-muted-foreground">Brak wolnych terminów w 7 dniach.</p>}
         {proposals.map((p, i) => (
           <button

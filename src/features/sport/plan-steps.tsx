@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -21,7 +22,7 @@ import { undoSession } from "./session-actions";
 import { BTN, FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import { SportIcon } from "./sport-icon";
 import type { PlanPrefill } from "./sport-week";
-import { DayPicker, TILE, TILE_ROW, INPUT_UNIT, StepDialog, MUTED_BUTTON } from "./steps";
+import { DayPicker, TILE, TILE_ROW, INPUT_UNIT, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 
 type Kind = SportItem["kind"];

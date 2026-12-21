@@ -118,7 +118,7 @@ function todayData(): TodayData {
     today: "2026-11-17",
     nowMin: 10 * 60 + 20,
     weekStartDate: "2026-11-16",
-    renewal: null,
+    renewals: null,
     statuses: [],
     statusSince: "2026-01-01",
     blocks: [],
@@ -156,7 +156,6 @@ function todayData(): TodayData {
     checks: new Map(),
     sleepLogs: [],
     occurrences: [],
-    tracked: { run: { on: true, goal: null }, gym: { on: true, goal: null } },
     sportItems: [],
   };
 }
@@ -267,15 +266,50 @@ function task(id: string, blockId: string, date: string, title: string, done: bo
   return { id, user_id: "u1", title, done, due_date: date, block_id: blockId, position, done_at: null, occurrence_date: date, created_at: null, project_task_id: null };
 }
 
-describe("TodayView — renewal card", () => {
-  it("the amount is in the profile currency", () => {
+describe("TodayView — blocks under the buttons", () => {
+  const netflix = {
+    rowId: "s1", name: "Netflix", initials: "N", kind: { id: null, label: "Inne" }, price: 4300, cycle: "month" as const, anchor: "2026-11-18",
+    next: "2026-11-18", days: 1, active: true, soon: true, remind: true, accountId: null, createdOn: "2026-10-05",
+  };
+
+  it("\"Odnowienia\" opens the list with amounts in the profile currency", async () => {
     const d = todayData();
-    const renewal = {
-      rowId: "s1", name: "Netflix", initials: "N", kind: { id: null, label: "Inne" }, price: 4300, cycle: "month" as const, anchor: "2026-11-18",
-      next: "2026-11-18", days: 1, active: true, soon: true, remind: true, accountId: null, createdOn: "2026-10-05",
-    };
-    render(<TodayView data={{ ...d, profile: { ...d.profile, currency: "€" }, renewal }} name="Mejson" />);
+    render(<TodayView data={{ ...d, profile: { ...d.profile, currency: "€" }, renewals: { due: [netflix], hasAny: true } }} name="Mejson" />);
+    expect(screen.queryByText("Netflix")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Odnowienia/ }));
     expect(screen.getByRole("link", { name: /Netflix/ })).toHaveTextContent("43,00 €");
+  });
+
+  it("without data a button is disabled and says why; with the setting off it is gone", () => {
+    const { rerender } = render(<TodayView data={{ ...todayData(), renewals: { due: [], hasAny: false } }} name="Mejson" />);
+    expect(screen.getByRole("button", { name: "Odnowienia" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Odnowienia" })).toHaveAttribute("title", "Pojawią się, gdy dodasz subskrypcje w Pieniądzach");
+    expect(screen.getByRole("button", { name: "Wniosek" })).toBeDisabled();
+    rerender(<TodayView data={{ ...todayData(), renewals: null }} name="Mejson" />);
+    expect(screen.queryByRole("button", { name: "Odnowienia" })).not.toBeInTheDocument();
+  });
+
+  it("\"Wniosek\" moves tonight's block: its block closes and the move dialog opens", async () => {
+    const d = todayData();
+    const days = Array.from({ length: 20 }, (_, i) => `2026-${i < 4 ? `10-${28 + i}` : `11-${String(i - 3).padStart(2, "0")}`}`);
+    render(
+      <TodayView
+        data={{
+          ...d,
+          occurrences: [...days.map((day) => occurrence("rano", day, 600, 60, "Rano")), occurrence("wieczor", "2026-11-17", 1110, 90, "Nauka do kolokwium")],
+          statuses: days.map((date) => ({ blockId: "rano", date, status: "done", reason: null, moves: 0, movedAt: null, decidedAt: null })),
+        }}
+        name="Mejson"
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Wniosek" }));
+    const insight = screen.getByRole("dialog", { name: "Wniosek" });
+    expect(insight).toHaveTextContent("„Nauka do kolokwium” stoi dziś na 18:30");
+    await userEvent.click(within(insight).getByRole("button", { name: /^Przenieś na / }));
+    expect(screen.queryByRole("dialog", { name: "Wniosek" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /Nauka do kolokwium/ })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Wniosek" })).toHaveFocus());
   });
 });
 
@@ -1157,7 +1191,7 @@ describe("TodayView — trip", () => {
       nowMin: trip?.trip.nowMin ?? 600,
       profile: { ...d.profile, timezone: trip?.trip.timezone ?? "Europe/Warsaw" },
       weekStartDate: "2027-02-08",
-      renewal: { name: "Netflix", price: 4300, days: 1 } as TodayData["renewal"],
+
     };
   }
 
@@ -1172,7 +1206,6 @@ describe("TodayView — trip", () => {
     expect(within(flow).getByRole("link", { name: "Zmień" })).toHaveAttribute("href", "/podroze/lis?okno=edycja");
     expect(screen.queryByText("Wolny dzień")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Podsumuj dzień/ })).toHaveTextContent("0");
-    expect(screen.queryByText("Netflix")).not.toBeInTheDocument();
   });
 
   it("the trip segment filters \"Podróże\"", async () => {
@@ -1183,10 +1216,9 @@ describe("TodayView — trip", () => {
     expect(screen.getAllByRole("button", { name: "Usuń filtr: Podróże" }).length).toBeGreaterThan(0);
   });
 
-  it("the day after the return the card is gone and the renewal is back", () => {
+  it("the day after the return the card is gone", () => {
     render(<TodayView data={onTrip("2027-02-17T09:00:00Z")} name="Mejson" />);
     expect(screen.queryByRole("region", { name: /Wyjazd/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Netflix")).toBeInTheDocument();
   });
 
   it("after landing the screen refreshes to the destination time", () => {

@@ -116,7 +116,7 @@ export function FinishDialog({
           .filter((group) => group.items.length > 0)
           .map(({ heading, items, selected, setSelected }) => (
             <Fragment key={heading}>
-              <span className="kk">{heading}</span>
+              <span className="kk-12">{heading}</span>
               <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
                 {items.map(({ id, title, goal, qty, projectTask }) => {
                   const on = selected.includes(id);
@@ -151,7 +151,7 @@ export function FinishDialog({
           </p>
         ) : (
           <div className="flex flex-col gap-2.5">
-            <span className="kk">Co z resztą?</span>
+            <span className="kk-12">Co z resztą?</span>
             <RadioGroup
               aria-label="Co z niezrobionymi zadaniami"
               value={rest}
@@ -174,7 +174,7 @@ export function FinishDialog({
                 </label>
               ))}
             </RadioGroup>
-            <span className="kk">Zapisz blok jako</span>
+            <span className="kk-12">Zapisz blok jako</span>
             <ToggleGroup
               type="single"
               variant="outline"

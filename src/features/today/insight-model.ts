@@ -1,4 +1,4 @@
-// "05 · Wniosek": the best start time against blocks after 18:00, rules without AI.
+// "Wniosek": the best start time against blocks after 18:00, rules without AI.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import type { TodayBlock } from "./status-model";

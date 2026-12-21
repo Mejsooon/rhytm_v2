@@ -15,7 +15,7 @@ vi.mock("@/features/travel/actions", () => ({
 
 import { lisbon } from "@/features/travel/test-data";
 import { todayTripData } from "./test-trip";
-import { TripDayCard, TripSoonCard } from "./trip-card";
+import { TripDayCard, TripSoonPanel } from "./trip-card";
 
 const THREE_DAYS_BEFORE = "2027-02-09T15:20:00Z";
 const DEPARTURE = "2027-02-12T04:10:00Z";
@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 const renderCard = (now: string, data = lisbon()) => {
   const trip = todayTripData(now, data)!;
-  const Card = trip.trip.mode === "soon" ? TripSoonCard : TripDayCard;
+  const Card = trip.trip.mode === "soon" ? TripSoonPanel : TripDayCard;
   return render(<Card trip={trip} nowMin={trip.trip.nowMin} />);
 };
 
@@ -38,6 +38,8 @@ it("before the trip: payment from the card and \"Cofnij\", the rest leads to the
   let finishSave!: () => void;
   actions.payBooking.mockImplementation(() => new Promise((ok) => (finishSave = () => ok({ ok: true, undo: { trip: "before" } }))));
   renderCard(THREE_DAYS_BEFORE);
+  const panelButton = screen.getByRole("button", { name: "Lizbona za 3 dni" });
+  await userEvent.click(panelButton);
   expect(screen.getByText(/^wylot pt\. 12\.02 o 06:35 · 4 noce$/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute("href", "/podroze/lis?okno=lista");
   expect(screen.getByRole("link", { name: "Zaplanuj" })).toHaveAttribute("href", "/podroze/lis?okno=punkt&dzien=4");
@@ -49,6 +51,11 @@ it("before the trip: payment from the card and \"Cofnij\", the rest leads to the
   // A second click does nothing: only "Cofnij" reverts the payment
   await userEvent.click(screen.getByRole("button", { name: "Opłacone: Casa Alfama" }));
   expect(actions.payBooking).toHaveBeenCalledTimes(1);
+  // The paid row stays after the block is closed and opened again
+  await userEvent.click(panelButton);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await userEvent.click(panelButton);
+  expect(screen.getByRole("button", { name: "Opłacone: Casa Alfama" })).toBeInTheDocument();
 
   finishSave();
   await vi.waitFor(() => expect(toast).toHaveBeenCalled());

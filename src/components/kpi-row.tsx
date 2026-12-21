@@ -1,0 +1,81 @@
+"use client";
+
+// The row of four equal number tiles at the top of a screen (.kpi in the mockups). Each tile has the same three lines:
+// the full name, the number with its unit, one sentence.
+import { useState } from "react";
+
+import { ChangeBadge } from "@/components/change-badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+export type Kpi = {
+  name: string;
+  value: string;
+  text: string;
+  // The change badge beside the number, with its own tooltip
+  tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
+  // The tooltip of the whole tile: a table and a note under it
+  tip?: { rows: [string, string][]; note?: string };
+};
+
+export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
+  // Over the change badge, which has its own tooltip, the tile's tooltip stays closed
+  const [openTile, setOpenTile] = useState<string | null>(null);
+  const [overBadge, setOverBadge] = useState(false);
+  return (
+    <TooltipProvider>
+      <section aria-label={label} className="grid grid-cols-4 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+        {items.map((kpi) => {
+          const tile = (
+            <div
+              key={kpi.name}
+              role="group"
+              aria-label={kpi.name}
+              // Focusable, so that the tooltip also opens from the keyboard
+              tabIndex={kpi.tip && 0}
+              className="min-w-0 border-l border-black/[.07] px-6 pt-5 pb-[22px] outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b] [&[tabindex]]:hover:bg-[#fafaf8] [&[tabindex]]:focus-visible:bg-[#fafaf8]"
+            >
+              <span className="block truncate text-sm leading-5 font-medium text-[#52525b]">{kpi.name}</span>
+              <span className="mt-1.5 flex h-[38px] items-center">
+                <b className="min-w-0 truncate text-[30px] leading-[38px] font-semibold tracking-[-.03em] tabular-nums">{kpi.value}</b>
+                {kpi.tri && (
+                  <span
+                    className="ml-2 flex flex-none"
+                    onPointerEnter={() => setOverBadge(true)}
+                    onPointerLeave={() => setOverBadge(false)}
+                    onFocus={() => setOverBadge(true)}
+                    onBlur={() => setOverBadge(false)}
+                  >
+                    <ChangeBadge tri={kpi.tri} />
+                  </span>
+                )}
+              </span>
+              <span className="mt-1 block truncate text-sm leading-5 text-muted-foreground" title={kpi.text}>
+                {kpi.text}
+              </span>
+            </div>
+          );
+          if (!kpi.tip) return tile;
+          return (
+            <Tooltip
+              key={kpi.name}
+              open={openTile === kpi.name && !overBadge}
+              onOpenChange={(o) => setOpenTile((openName) => (o ? kpi.name : openName === kpi.name ? null : openName))}
+            >
+              <TooltipTrigger asChild>{tile}</TooltipTrigger>
+              <TooltipContent side="bottom" align="start" className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-[17px]">
+                <b className="mb-1 font-mono text-xs font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{kpi.name}</b>
+                {kpi.tip.rows.map(([k, v], i) => (
+                  <span key={`${i}-${k}`} className="flex items-baseline justify-between gap-5 py-0.5">
+                    <span className="whitespace-nowrap text-[#a1a1aa]">{k}</span>
+                    <em className="text-right font-medium text-[#fafafa] not-italic tabular-nums">{v}</em>
+                  </span>
+                ))}
+                {kpi.tip.note && <span className="mt-1.5 border-t border-white/[.14] pt-1.5 text-[#a1a1aa]">{kpi.tip.note}</span>}
+              </TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </section>
+    </TooltipProvider>
+  );
+}

@@ -117,7 +117,7 @@ export function ReturnCard({ data }: { data: ReturnCardData }) {
             <History size={16} />
           </span>
           <div className="flex min-w-0 flex-col gap-1.5 break-words">
-            <span className="kk">:: {labelOf(card)}</span>
+            <span className="kk-12">:: {labelOf(card)}</span>
             <p className="m-0 text-sm leading-[21px] text-[#3f3f46]">
               <b className="font-medium text-[#18181b]">{card.lead}</b> {card.body}
             </p>

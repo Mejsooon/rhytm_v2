@@ -1,0 +1,38 @@
+// A section of a screen: a white card on the full width with the heading ":: 03 · TYDZIEŃ · …" (13 px)
+import { useId, type ComponentProps, type ReactNode } from "react";
+
+import { cn } from "@/lib/utils";
+
+export const SECTION_LINK = "kk-13 flex-none whitespace-nowrap underline hover:text-[#18181b]";
+
+export function SectionCard({
+  num,
+  name,
+  meta,
+  side,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"section">, "aria-labelledby"> & {
+  num?: string;
+  name: string;
+  // After the name, following "·"
+  meta?: ReactNode;
+  // On the right side of the heading: a link (SECTION_LINK), a sum or a button
+  side?: ReactNode;
+}) {
+  const headingId = useId();
+  return (
+    <section {...props} aria-labelledby={headingId} className={cn("min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs", className)}>
+      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
+        <span className="kk-13 truncate" id={headingId}>
+          :: {num && `${num} · `}
+          <b>{name}</b>
+          {meta && <> · {meta}</>}
+        </span>
+        {side}
+      </div>
+      {children}
+    </section>
+  );
+}

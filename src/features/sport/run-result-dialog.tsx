@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -28,7 +29,7 @@ import {
 import { weekStartOf } from "./overview-model";
 import { undoSession } from "./session-actions";
 import { FERR, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
-import { HowFields, INPUT_UNIT, StepDialog, WeekAfter, MUTED_BUTTON } from "./steps";
+import { HowFields, INPUT_UNIT, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 
 const ROW = "grid grid-cols-[90px_110px_1fr] items-center gap-3 border-t border-[#f4f4f5] px-3 py-2 first:border-t-0";

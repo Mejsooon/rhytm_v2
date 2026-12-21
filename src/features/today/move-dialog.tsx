@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { useReturnFocus } from "@/components/use-return-focus";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -51,6 +52,7 @@ export function MoveDialog({
   onMove: (to: { date: IsoDate; startMin: number }, scope: "all" | "rest") => Promise<void>;
   onClose: () => void;
 }) {
+  const returnFocus = useReturnFocus();
   const [proposals] = useState(() =>
     moveProposals({ durationMin: block.durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock }),
   );
@@ -118,7 +120,7 @@ export function MoveDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[560px] flex-col gap-2.5 overflow-auto p-6 sm:max-w-[560px]">
+      <DialogContent {...returnFocus} className="flex max-h-[calc(100vh-48px)] w-[560px] flex-col gap-2.5 overflow-auto p-6 sm:max-w-[560px]">
         <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">{`${block.title} — niezrobione?`}</DialogTitle>
         <DialogPrimitive.Description className="m-0 mb-1.5 font-mono text-sm text-[#6b6b73] tabular-nums">
           {description}
@@ -147,7 +149,7 @@ export function MoveDialog({
 
         {option === "leave" ? (
           <div className="flex flex-col gap-2.5">
-            <span className="kk mt-1">Powód (opcjonalnie)</span>
+            <span className="kk-12 mt-1">Powód (opcjonalnie)</span>
             <ToggleGroup
               type="single"
               aria-label="Powód"
@@ -168,7 +170,7 @@ export function MoveDialog({
           <div className="flex flex-col gap-2.5">
             {partlyDone && (
               <>
-                <span className="kk mt-1">Co przenieść?</span>
+                <span className="kk-12 mt-1">Co przenieść?</span>
                 <ToggleGroup
                   type="single"
                   variant="outline"
@@ -187,7 +189,7 @@ export function MoveDialog({
                 </ToggleGroup>
               </>
             )}
-            <span className="kk mt-1">Propozycje</span>
+            <span className="kk-12 mt-1">Propozycje</span>
             <RadioGroup
               aria-label="Propozycje terminu"
               value={String(slot)}
@@ -213,7 +215,7 @@ export function MoveDialog({
             </RadioGroup>
             {slot === "own" && (
               <div className="flex flex-col gap-2.5 rounded-lg border border-black/[.07] bg-black/[.02] p-3">
-                <span className="kk">Dzień</span>
+                <span className="kk-12">Dzień</span>
                 <ToggleGroup
                   type="single"
                   aria-label="Dzień"
@@ -228,7 +230,7 @@ export function MoveDialog({
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <span className="kk">Start · kropka = wolne w kalendarzu</span>
+                <span className="kk-12">Start · kropka = wolne w kalendarzu</span>
                 <ToggleGroup
                   type="single"
                   aria-label="Godzina startu"

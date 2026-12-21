@@ -244,10 +244,10 @@ export function QuickAddDialog({
                   lastCell,
                 ].map(([label, value], i) => (
                   <div key={label} className="min-w-0">
-                    <dt className="font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">{label}</dt>
+                    <dt className="font-mono text-xs tracking-[.06em] text-muted-foreground uppercase">{label}</dt>
                     <dd className={`m-0 mt-0.5 flex items-center gap-1.5 overflow-hidden font-semibold text-ellipsis whitespace-nowrap tabular-nums ${value === "—" ? "text-muted-foreground" : ""}`}>
                       {i === 0 && (
-                        <span aria-hidden="true" className={`grid size-[22px] flex-none place-items-center rounded-md text-[11px] font-bold ${type.color}`}>
+                        <span aria-hidden="true" className={`grid size-[22px] flex-none place-items-center rounded-md text-xs font-bold ${type.color}`}>
                           {type.letter}
                         </span>
                       )}

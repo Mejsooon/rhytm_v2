@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { SectionCard } from "@/components/section-card";
 import { Button as UiButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
@@ -83,15 +84,16 @@ export function FirstSteps({
       : `Jeszcze ${remaining} ${form === "one" ? "krok" : form === "few" ? "kroki" : "kroków"} do pełnego ekranu „Dziś”.`;
 
   return (
-    <section aria-label="Pierwsze kroki" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-        <span className="kk whitespace-nowrap">
-          :: {num} · <b>Pierwsze kroki</b> · <b className="font-mono">{`${doneCount} z ${steps.length}`}</b>
-        </span>
+    <SectionCard
+      num={num}
+      name="Pierwsze kroki"
+      meta={<b>{`${doneCount} z ${steps.length}`}</b>}
+      side={
         <UiButton variant="ghost" size="sm" className={BTN_S} onClick={() => setHidden(true)}>
           Ukryj
         </UiButton>
-      </div>
+      }
+    >
       <div className="flex flex-col gap-2 px-6 py-4">
         <Progress
           aria-label="Postęp pierwszych kroków"
@@ -106,7 +108,7 @@ export function FirstSteps({
           return (
             <li
               key={s.k}
-              className="grid min-h-14 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-black/[.07] px-6"
+              className="grid min-h-14 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-black/[.07] px-6 first:border-t-0"
             >
               <Checkbox
                 checked={checked}
@@ -142,6 +144,6 @@ export function FirstSteps({
           );
         })}
       </ol>
-    </section>
+    </SectionCard>
   );
 }

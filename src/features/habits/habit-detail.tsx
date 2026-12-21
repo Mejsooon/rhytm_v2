@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Ellipsis, PenLine } from "lucide-react";
 import { toast } from "sonner";
 
+import { ChangeBadge } from "@/components/change-badge";
 import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
-import { ReadoutValue, ChangeBadge } from "@/features/sport/sport-readouts";
+import { ReadoutValue } from "@/features/sport/sport-readouts";
 import { useSportClock } from "@/features/sport/use-sport-clock";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";

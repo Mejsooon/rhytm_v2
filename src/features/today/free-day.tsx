@@ -52,7 +52,7 @@ export function EveningBanner({
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
-          <span className={cn("kk", settled ? "text-[#2f5239]" : "text-[#b45309]")}>Koniec dnia · {clock}</span>
+          <span className={cn("kk-12", settled ? "text-[#2f5239]" : "text-[#b45309]")}>Koniec dnia · {clock}</span>
           <b className="text-base font-semibold tracking-[-.01em]">{settled ? "Dzień podsumowany" : "Czas na podsumowanie"}</b>
           <p className="m-0 text-[13.5px] text-[#52525b]">
             {settled ? `Dobranoc.${tomorrow ? ` Jutro o ${tomorrow.time}: ${tomorrow.title}.` : ""}` : pendingText}
@@ -193,7 +193,7 @@ export function FreeDayBanner({
     <div className={cn(BANNER, "border-black/[.07] bg-black/[.02]")}>
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
-          <span className="kk">Dziś bez bloków · {time(nowMin)}</span>
+          <span className="kk-12">Dziś bez bloków · {time(nowMin)}</span>
           <b className="text-base font-semibold tracking-[-.01em]">Wolny dzień</b>
           <p className="m-0 text-[13.5px] text-[#52525b]">
             {minutesLeft > 0
@@ -212,7 +212,7 @@ export function FreeDayBanner({
       </div>
       {suggestions.length > 0 && (
         <>
-          <span className="kk mt-3.5 mb-1.5 block">Podpowiedzi na dziś</span>
+          <span className="kk-12 mt-3.5 mb-1.5 block">Podpowiedzi na dziś</span>
           <ul className="m-0 flex list-none flex-col border-t border-black/[.07] p-0">
             {suggestions.map((p) => {
               const on = p.s.key in added;

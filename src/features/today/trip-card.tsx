@@ -1,13 +1,15 @@
 "use client";
 
-// The trip card on Today: a small one in the right column from 7 days before the trip, a large one above the day flow
-// on trip days. Payment, packing and expenses are saved in place, with "Cofnij" in the toast.
+// The trip on Today: a block under a button beside the title from 7 days before the trip, a card above the day flow on
+// trip days. Payment, packing and expenses are saved in place, with "Cofnij" in the toast.
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, Plane } from "lucide-react";
 import { toast } from "sonner";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { HEADING_PANEL_LINK, HeadingPanel } from "@/components/page-heading";
+import { SECTION_LINK, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -21,9 +23,6 @@ import { useTripSave } from "@/features/travel/use-trip-save";
 import { cn } from "@/lib/utils";
 import { CK } from "./day-flow";
 
-const CARD = "min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
-const LINK = "kk flex-none whitespace-nowrap underline hover:text-[#18181b]";
 const COLUMN = "min-w-0 border-l border-black/[.07] px-6 py-5 first:border-l-0";
 const BTN = "h-8 rounded-md border-black/10 bg-white px-3 shadow-xs";
 const INPUT = "h-8 min-w-0 rounded-md border-[#e4e4e7] bg-white px-2.5 text-[13.5px] md:text-[13.5px] shadow-xs";
@@ -131,22 +130,28 @@ function TodoRow({ t, s, done = false, label, onToggle, go }: { t: string; s?: s
   );
 }
 
-export function TripSoonCard({ trip, nowMin }: { trip: TodayTripData; nowMin: number }) {
+// The state of the list lives outside the block, so an item checked here is still crossed out when the block opens again
+export function TripSoonPanel({ trip, nowMin }: { trip: TodayTripData; nowMin: number }) {
   const { data, tripHref, todoRows } = useTripCard(trip, nowMin);
   const { trip: t } = data;
   const flight = flightLegs(data, trip.context.timezone)[0];
   const nightCount = nights(t);
+  const when = whenText(t, trip.trip.today);
   return (
-    <section aria-labelledby="tc-t2" className={cn(CARD, "animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:170ms]")}>
-      <div className={HEADER}>
-        <span className="kk whitespace-nowrap" id="tc-t2">
-          :: <b>Wyjazd</b> · {whenText(t, trip.trip.today)}
-        </span>
-        <Link href={tripHref} className={LINK}>
+    <HeadingPanel
+      label={`${t.title} ${when}`}
+      title={
+        <>
+          <b>Wyjazd</b> · {when}
+        </>
+      }
+      side={
+        <Link href={tripHref} className={HEADING_PANEL_LINK}>
           Otwórz →
         </Link>
-      </div>
-      <div className="flex items-center gap-3 px-6 pt-4 pb-2.5">
+      }
+    >
+      <div className="flex items-center gap-3 px-5 pt-4 pb-2.5">
         <span className="grid size-9 flex-none place-items-center rounded-[8px] bg-[#e7f1f4] text-[#0e7490]">
           <Plane size={14} aria-hidden="true" />
         </span>
@@ -158,12 +163,12 @@ export function TripSoonCard({ trip, nowMin }: { trip: TodayTripData; nowMin: nu
           </small>
         </span>
       </div>
-      <div className="px-6 pb-2.5">
+      <div className="px-5 pb-2.5">
         <ul className="m-0 list-none border-t border-black/[.07] p-0 text-sm [&>li]:min-h-12">
           {todoRows.length ? todoRows : <li className="flex items-center text-[13.5px] text-[#52525b]">Wszystko opłacone, spakowane i zaplanowane.</li>}
         </ul>
       </div>
-    </section>
+    </HeadingPanel>
   );
 }
 
@@ -193,19 +198,24 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
   const untimed = rows.filter((r) => r.startMin === null).map((r) => r.title);
 
   return (
-    <section aria-labelledby="tc-t" className={cn(CARD, "animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:60ms]")}>
-      <div className={HEADER}>
-        <span className="kk truncate" id="tc-t">
-          :: <b>Wyjazd</b> · {data.trip.title} · {phase === "fly" && `dziś ${departsToday ? "wylot" : "wyjazd"} · `}dzień {card.day} z {card.days}
-        </span>
-        <Link href={tripHref} className={LINK}>
+    <SectionCard
+      name="Wyjazd"
+      meta={
+        <>
+          {data.trip.title} · {phase === "fly" && `dziś ${departsToday ? "wylot" : "wyjazd"} · `}dzień {card.day} z {card.days}
+        </>
+      }
+      side={
+        <Link href={tripHref} className={SECTION_LINK}>
           Otwórz wyjazd →
         </Link>
-      </div>
-      <div className="grid grid-cols-3 [&_.kk]:block">
+      }
+      className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:60ms]"
+    >
+      <div className="grid grid-cols-3 [&_.kk-12]:block">
         {rows.length === 0 ? (
           <div className={cn(COLUMN, "col-span-2 flex flex-col items-start")}>
-            <span className="kk">Plan na dziś</span>
+            <span className="kk-12">Plan na dziś</span>
             <b className="mt-2 text-base leading-[22px] font-semibold">Nic w planie</b>
             <Button asChild variant="outline" size="sm" className={cn(BTN, "mt-3")}>
               <Link href={`${tripHref}?okno=punkt&dzien=${card.day}`}>Dodaj plan dnia</Link>
@@ -214,7 +224,7 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
         ) : (
           <>
             <div className={cn(COLUMN, "flex flex-col items-start")}>
-              <span className="kk">
+              <span className="kk-12">
                 Następne{next && next.startMin !== null && <> · <b>za {hoursText(card.nextIn)}</b></>}
               </span>
               {next && next.startMin !== null ? (
@@ -243,7 +253,7 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
               )}
             </div>
             <div className={COLUMN}>
-              <span className="kk">Plan na dziś</span>
+              <span className="kk-12">Plan na dziś</span>
               <ol className="m-0 mt-2 list-none p-0">
                 {rows.map((r) => {
                   const isNext = r.key === next?.key;
@@ -274,7 +284,7 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
         )}
         {phase === "fly" ? (
           <div className={COLUMN}>
-            <span className="kk">
+            <span className="kk-12">
               Przed wyjściem · <b>{todoCount ? `zostało ${todoCount}` : "wszystko gotowe"}</b>
             </span>
             <ul className="m-0 mt-2 max-h-[280px] list-none overflow-y-auto p-0 text-sm [&>li]:min-h-10 [&>li]:py-1.5">{todoRows}</ul>
@@ -298,7 +308,7 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
           />
         )}
       </div>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -342,7 +352,7 @@ function Expenses({
 
   return (
     <div className={COLUMN}>
-      <span className="kk">
+      <span className="kk-12">
         Wydatki · dziś <b>{spentToday}</b>
       </span>
       <div className="mt-3 mb-2 flex justify-between gap-3 text-[13.5px] text-[#52525b]">

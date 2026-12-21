@@ -1,0 +1,123 @@
+"use client";
+
+// The top of a screen: the label ":: 01 · …", a large title and the buttons on the right. Blocks that used to stand in a
+// right column open from those buttons (HeadingPanel).
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
+
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+
+export const HEADING_BUTTON =
+  "h-9 rounded-md border-black/10 bg-white px-4 shadow-xs hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
+
+export function PageHeading({
+  label,
+  title,
+  after,
+  spaceBelow = false,
+  children,
+}: {
+  label: ReactNode;
+  title: ReactNode;
+  // The gray part of the title, such as the time
+  after?: ReactNode;
+  // Screens that had a gray sentence under the title keep its line empty
+  spaceBelow?: boolean;
+  // Buttons
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] items-end justify-between gap-4">
+      <div className="min-w-0">
+        <span className="kk-13">:: {label}</span>
+        <h1 className={cn("m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]", spaceBelow && "mb-[26px]")}>
+          {title}
+          {after !== undefined && <span className="text-[#8a8a86]"> / {after}</span>}
+        </h1>
+      </div>
+      {children && <div className="flex flex-none items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+const PanelClose = createContext(() => {});
+
+// A button under which a block opens. Without data the button stays in its place but is disabled, and `emptyReason`
+// says why on hover.
+export function HeadingPanel({
+  label,
+  count,
+  emptyReason,
+  title,
+  side,
+  children,
+}: {
+  label: string;
+  count?: number;
+  emptyReason?: string;
+  // The header of the open block: the name in <b>, the rest after "·"
+  title: ReactNode;
+  side?: ReactNode;
+  children: ReactNode;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  // A screen left behind stays in <Activity> with its state
+  useLayoutEffect(() => () => setIsOpen(false), []);
+  function close() {
+    setIsOpen(false);
+    trigger.current?.focus();
+  }
+  return (
+    <Popover open={isOpen && !emptyReason} onOpenChange={setIsOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <Button
+          ref={trigger}
+          variant="outline"
+          disabled={!!emptyReason}
+          title={emptyReason}
+          className={cn(
+            HEADING_BUTTON,
+            "data-[state=open]:bg-[#f4f4f5] [&>svg]:size-3.5 [&>svg]:text-muted-foreground [&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180",
+            // Pointer events stay on: without them the browser does not show the reason
+            "disabled:pointer-events-auto disabled:cursor-not-allowed disabled:border-[#ececef] disabled:bg-[#fafafa] disabled:text-[#8a8a86] disabled:opacity-100 disabled:shadow-none disabled:[&>svg]:text-[#b9b9b4]",
+          )}
+        >
+          <span className="max-w-[260px] truncate">{label}</span>
+          {!!count && <span className="kk-12">{count}</span>}
+          <ChevronDown aria-hidden="true" />
+        </Button>
+      </PopoverPrimitive.Trigger>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        aria-label={label}
+        className="max-h-(--radix-popover-content-available-height) w-[380px] overflow-y-auto rounded-[12px] border-black/[.08] p-0 text-sm"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-5 py-3.5">
+          <span className="kk-12">:: {title}</span>
+          {side}
+        </div>
+        <PanelClose value={close}>{children}</PanelClose>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// A button inside the block that opens a dialog. The block closes first, so focus returns from the dialog to its button.
+export function HeadingPanelButton({ onClick, ...props }: ComponentProps<typeof Button>) {
+  const close = useContext(PanelClose);
+  return (
+    <Button
+      {...props}
+      onClick={(e) => {
+        close();
+        onClick?.(e);
+      }}
+    />
+  );
+}
+export const HEADING_PANEL_LINK = "kk-12 flex-none whitespace-nowrap text-[#2f5239] no-underline hover:text-[#2f5239] hover:underline";

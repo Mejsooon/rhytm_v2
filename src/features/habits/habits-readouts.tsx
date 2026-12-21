@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 
+import { ChangeBadge } from "@/components/change-badge";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ReadoutValue, ChangeBadge } from "@/features/sport/sport-readouts";
+import { ReadoutValue } from "@/features/sport/sport-readouts";
 import type { Readout } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
 import type { HabitReadout } from "./overview-model";
