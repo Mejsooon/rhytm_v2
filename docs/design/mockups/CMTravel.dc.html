@@ -1356,6 +1356,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .tv-tc{display:flex;flex-direction:column;width:100%;min-width:0;padding:6px 7px;border:0;border-radius:6px;background:var(--tc);color:#fff;font:inherit;text-align:left;cursor:pointer}
 .tv-tc b{font-size:13px;line-height:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.page .tv-tc small{font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-tc:hover{filter:brightness(.94)}.tv-tc[aria-pressed="true"],.tv-tc:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b;outline:none}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.tv-ro{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tv-ro .sx-roc{gap:0;padding:20px 24px 22px}
+.tv-ro .ov-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.tv-ro .ov-v{margin-top:6px;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}.tv-ro .ov-v.dn{color:#b42318}
+.tv-ro .ov-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* okienka */
 .hp-p .tv-bm{padding:16px 20px 4px}.hp-p .tv-bt th:first-child,.hp-p .tv-bt td:first-child{padding-left:20px}.hp-p .tv-bt th:last-child,.hp-p .tv-bt td:last-child{padding-right:20px}
 .hp-p .tv-bn{padding:12px 20px 16px;font-size:13px;line-height:19px}.hp-p .tv-tp>li{padding:0 20px}.hp-p .tv-bms{font-size:13px}
@@ -1424,11 +1430,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <!-- Odczyt: 6 liczb z dymkami (z-index nad panelami) -->
       <sc-if value="{{some}}" hint-placeholder-val="{{true}}"><section class="sx-pn sx-ro tv-ro rise" style="animation-delay: 60ms" aria-label="Podróże w liczbach">
         <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="cu">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="sx-pg2" aria-hidden="true"><i class="p" style="{{r.pS}}"></i><i class="d" style="{{r.dS}}"></i></span></sc-if>
-          <span class="sx-rod">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+          <span class="ov-k">{{r.k}}</span><b class="{{r.vC}}">{{r.v}}</b><span class="ov-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section></sc-if>
@@ -1626,22 +1628,14 @@ class Component extends DCLogic {
     // ---------- odczyt ----------
     const y27 = TR.filter((t) => t.y === 2027), y26 = TR.filter((t) => t.y === 2026);
     const n27 = sum(y27, 'nights'), b27 = sum(y27, 'budget'), r27 = sum(y27, 'res'), s27 = sum(y27, 'spent');
-    const bkUp = sum(up, 'bk');
+    // cztery liczby, każda z jednym zdaniem; reszta jest w dymku
+    const due = sum(up, 'due'), left27 = b27 - s27, li = (L) => L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' i ' + L[L.length - 1];
     const ro = [
-      { k: 'Nadchodzące', v: String(up.length), u: plural(up.length, ['wyjazd', 'wyjazdy', 'wyjazdów']), d: up.map((t) => t.t).join(', ') || 'brak', sub: past.length + ' ' + plural(past.length, ['miniony', 'minione', 'minionych']) + ' w 2026',
-        rows: [], note: 'Wyjazdy, które jeszcze się nie skończyły. Minione zostają w zakładce „Minione”.' },
-      { k: 'Najbliższy', v: nx ? String(Math.max(0, nx.days)) : '—', u: nx ? plural(nx.days, ['dzień', 'dni', 'dni']) : '', d: nx ? nx.t + ' · ' + dd(nx.a) + '–' + dd(nx.b) : 'nic w planie', sub: nx ? (nx.days > 0 ? 'do wyjazdu' : 'trwa') : '',
-        rows: [{ k: 'Dziś', v: 'wt. 17.11.2026' }], note: 'Liczone od dziś do dnia wyjazdu.' },
-      { k: 'Noce w 2027', v: String(n27), u: plural(n27, ['noc', 'noce', 'nocy']), d: y27.map((t) => t.t + ' ' + t.nights).join(' · ') || '—', sub: 'w 2026: ' + sum(y26, 'nights') + ' ' + plural(sum(y26, 'nights'), ['noc', 'noce', 'nocy']),
-        rows: [], note: 'Suma nocy wyjazdów zaczynających się w 2027.' },
-      { k: 'Budżet 2027', v: fmt(b27), u: 'zł', bar: true, dS: 'width:' + pct(r27, b27), pS: 'width:' + pct(s27, b27), d: 'rezerwacje ' + zl(r27), sub: 'z planem dni ' + zl(s27),
-        rows: [{ k: 'Pełny pasek', v: 'rezerwacje' }, { k: 'Jaśniejszy', v: 'z planem dni i innymi wydatkami' }].concat(nx && nx.id === 'lis' ? [{ k: 'Lizbona', v: '384 + 89 zł' }] : []), note: '' },
-      { k: 'Rezerwacje', v: String(bkUp), u: plural(bkUp, ['rezerwacja', 'rezerwacje', 'rezerwacji']), d: sum(up, 'due') ? zl(sum(up, 'due')) + ' do opłacenia' : bkUp ? 'wszystko opłacone' : 'nic w planie', sub: up.filter((t) => t.bk).map((t) => t.t + ' ' + t.bk).join(' · '),
-        rows: up.filter((t) => t.due).map((t) => ({ k: t.t + ', do opłacenia', v: zl(t.due) })), note: 'Loty, noclegi i bilety nadchodzących wyjazdów.' },
-      { k: 'Spakowane', v: nx && nx.pack ? nx.pack[0] + '/' + nx.pack[1] : '—', u: nx ? nx.t : '', bar: !!(nx && nx.pack && nx.pack[1]), dS: nx && nx.pack ? 'width:' + pct(nx.pack[0], nx.pack[1]) : '', pS: 'width:0',
-        d: nx && nx.pack ? (nx.pack[1] - nx.pack[0]) + ' ' + plural(nx.pack[1] - nx.pack[0], ['rzecz', 'rzeczy', 'rzeczy']) + ' zostało' : 'bez listy', sub: nx && nx.pack ? 'szablon ' + TPL[nx.tpl][0] : '',
-        rows: [], note: 'Lista do spakowania najbliższego wyjazdu, z szablonu. Odhaczasz na stronie wyjazdu.' }
-    ].map((r, i) => Object.assign({ bar: false }, r, { id: 'ro-' + i }));
+      { k: 'Nadchodzące wyjazdy', v: String(up.length), d: up.length ? li(up.map((t) => t.t)) : 'Nic jeszcze nie zaplanowane', rows: [], note: 'Wyjazdy, które jeszcze się nie skończyły. Minione są w zakładce „Minione”.' },
+      { k: 'Do zapłaty za rezerwacje', v: zl(due), d: due ? up.filter((t) => t.due).map((t) => t.t + ' ' + zl(t.due)).join(', ') : 'Wszystko opłacone', rows: [], note: 'Loty, noclegi i bilety nadchodzących wyjazdów, za które jeszcze nie zapłacono.' },
+      { k: left27 < 0 ? 'Ponad budżet na 2027' : 'Zostało z budżetu na 2027', v: b27 ? zl(Math.abs(left27)) : '—', bad: left27 < 0, d: b27 ? 'z ' + zl(b27) + ' na ' + y27.length + ' ' + plural(y27.length, ['wyjazd', 'wyjazdy', 'wyjazdów']) : 'Brak wyjazdów w 2027', rows: b27 ? [{ k: 'Rezerwacje', v: zl(r27) }, { k: 'Plan dni i inne', v: zl(s27 - r27) }] : [], note: 'Budżet wszystkich wyjazdów w 2027 minus rezerwacje, plan dni i inne wydatki.' },
+      { k: 'Noce poza domem w 2027', v: String(n27), d: y27.length ? y27.map((t) => t.t + ' ' + t.nights).join(', ') : 'Brak wyjazdów w 2027', rows: [{ k: 'W 2026', v: String(sum(y26, 'nights')) }], note: 'Suma nocy ze wszystkich wyjazdów w roku.' }
+    ].map((r, i) => Object.assign(r, { id: 'ro-' + i, vC: 'ov-v' + (r.bad ? ' dn' : '') }));
     // ---------- mapa ----------
     const onMap = TR.filter((t) => t.ll);
     const marks = onMap.map((t) => { const p = prj(t.ll), left = t.lbl === 'l' || p.x > 400;
