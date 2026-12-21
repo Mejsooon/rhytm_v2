@@ -8,12 +8,12 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
+import { DIALOG_CHIP } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, FLD, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategory, undoDeleteCategory } from "./category-actions";
-import { CategoryForm } from "./category-field";
+import { CategoryForm, LABEL } from "./category-field";
 import type { Category, PasswordsData } from "./model";
 import { useEntryToast } from "./use-entry-toast";
 

@@ -127,16 +127,18 @@ test.describe("vault", () => {
     await expect(page.getByText("0 z 0 · hasła i notatki nie są przeszukiwane", { exact: true })).toBeVisible();
     checkRequests();
 
-    // The dialog opens with a generated password; type our own
+    // The dialog adds in three steps and opens with a generated password; type our own
     await page.locator("header").getByRole("button", { name: "Dodaj hasło", exact: true }).click();
-    const addDialog = page.getByRole("dialog", { name: "Dodaj hasło" });
+    const addDialog = page.getByRole("dialog").filter({ hasText: "nowe hasło · krok" });
+    await addDialog.getByLabel("Serwis", { exact: true }).fill(service);
+    await addDialog.getByLabel("Login", { exact: true }).fill(login);
+    await addDialog.getByRole("button", { name: "Dalej", exact: true }).click();
     const passwordField = addDialog.getByLabel("Hasło", { exact: true });
     const initialPassword = await passwordField.inputValue();
     expect([...initialPassword]).toHaveLength(18);
     forbid(initialPassword);
-    await addDialog.getByLabel("Serwis", { exact: true }).fill(service);
-    await addDialog.getByLabel("Login", { exact: true }).fill(login);
     await passwordField.fill(password);
+    await addDialog.getByRole("button", { name: "Dalej", exact: true }).click();
     await addDialog.getByLabel("Notatka · szyfrowana, opcjonalnie", { exact: true }).fill(note);
 
     await addDialog.getByRole("button", { name: "+ Nowa", exact: true }).click();
@@ -204,9 +206,12 @@ test.describe("vault", () => {
     await expect(visiblePassword).toBeVisible();
 
     // The access history recorded the view, the copy and the change on this device: without passwords and names
-    const accessHistory = page.getByRole("region", { name: "Historia dostępu" });
+    await details.getByRole("button", { name: /^Historia/ }).click();
+    const accessHistory = page.getByRole("dialog", { name: "Historia" });
     for (const event of ["Odszyfrowano tutaj", "Skopiowano hasło", "Zmieniono hasło"])
       await expect(accessHistory.getByRole("cell", { name: event }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(accessHistory).toHaveCount(0);
     const storedHistory = await page.evaluate(() =>
       Object.entries(localStorage)
         .filter(([key]) => key.startsWith("rhytm-vault-log:"))
@@ -260,7 +265,7 @@ test.describe("vault", () => {
 
     // After unlocking the entry comes back, the secrets are hidden again, and search narrows by name
     await expect(row).toHaveCount(1);
-    await expect(page.getByRole("region", { name: "Raport bezpieczeństwa" }).getByText("1 z notatką", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Raport bezpieczeństwa" }).getByText("sejf w dobrej formie", { exact: true })).toBeVisible();
     await expect(page.getByText(password)).toHaveCount(0);
     await expect(page.getByText(note)).toHaveCount(0);
     await searchInput.fill("nie-ma-takiego-serwisu");

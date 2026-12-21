@@ -88,13 +88,31 @@ async function show(d = data()) {
 }
 const unlock = () => act(async () => void (await vault.unlock("Haslo-glowne-123")));
 const lock = () => act(async () => vault.lock());
-const click = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+// A new entry is added in three steps; each field is on one of them (an edit has all of them at once)
+const STEP: Record<string, number> = { "Serwis": 1, "Adres": 1, "Login": 1, "Hasło": 2, "Nowa kategoria": 3, "Notatka · szyfrowana, opcjonalnie": 3, "Dodaj do sejfu": 3, "+ Nowa": 3 };
+const stepNow = () => Number(screen.queryByText(/krok \d z 3/)?.textContent?.match(/krok (\d)/)?.[1] ?? 0);
+async function toStep(n = 0) {
+  for (let s = stepNow(); n && s && s !== n; ) {
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: s < n ? "Dalej" : "← Wstecz" })));
+    if (stepNow() === s) throw new Error(`The dialog stayed on step ${s}`);
+    s = stepNow();
+  }
+}
+const click = async (name: string | RegExp) => {
+  if (typeof name === "string") await toStep(STEP[name]);
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+};
 const dialog = () => screen.findByRole("dialog");
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name, { selector: "input, textarea" });
+const stepField = async (name: string) => {
+  await toStep(STEP[name]);
+  return field(name);
+};
 // Encryption waits in a queue behind PBKDF2 from other test files; this one lines up after the draft, so once it is
 // done the draft is there
 const afterDraft = () => act(async () => void (await vault.encrypt("")));
 async function fill(name: string, value: string) {
+  await toStep(STEP[name]);
   await act(async () => void fireEvent.change(field(name), { target: { value } }));
   await afterDraft();
 }
@@ -122,9 +140,18 @@ describe("new entry", () => {
   it("requires a service, login and password", async () => {
     await show();
     await openAdd();
+    // "Dalej" checks only the step on the screen
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Dalej" })));
+    for (const t of ["Podaj nazwę serwisu.", "Podaj login."]) expect(screen.getByText(t)).toBeInTheDocument();
+    expect(stepNow()).toBe(1);
+    await fillAll();
+    // Enter in a field goes to the next step
+    await act(async () => void fireEvent.keyDown(field("Login"), { key: "Enter" }));
+    expect(stepNow()).toBe(2);
     await fill("Hasło", "");
-    await click("Dodaj do sejfu");
-    for (const t of ["Podaj nazwę serwisu.", "Podaj login.", "Wpisz hasło albo je wygeneruj."]) expect(screen.getByText(t)).toBeInTheDocument();
+    await act(async () => void fireEvent.keyDown(field("Hasło"), { key: "Enter" }));
+    expect(screen.getByText("Wpisz hasło albo je wygeneruj.")).toBeInTheDocument();
+    expect(stepNow()).toBe(2);
     expect(actions.addRow).not.toHaveBeenCalled();
   });
 
@@ -133,11 +160,11 @@ describe("new entry", () => {
     await openAdd();
     await fillAll();
     await fill("Hasło", NEW_PASSWORD);
+    await toStep(3);
     const add = screen.getByRole("button", { name: "Dodaj do sejfu" });
     await act(async () => {
       fireEvent.click(add);
       fireEvent.click(add);
-      fireEvent.keyDown(field("Login"), { key: "Enter" });
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(actions.addRow).toHaveBeenCalledOnce();
@@ -162,13 +189,15 @@ describe("new entry", () => {
     await fill("Hasło", NEW_PASSWORD);
     await click("Dodaj do sejfu");
     await waitFor(() => expect(actions.addRow).toHaveBeenCalled());
-    await fill("Hasło", "inne");
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    await act(async () => void fireEvent.change(field("Notatka · szyfrowana, opcjonalnie"), { target: { value: "inne" } }));
+    expect(field("Notatka · szyfrowana, opcjonalnie")).toHaveValue("");
+    // The steps cannot be changed during a save
+    expect(screen.getByRole("button", { name: "← Wstecz" })).toBeDisabled();
     await act(async () => end({ ok: false, message: ENTRY_CHANGED }));
     // A new entry has no version, so this is about a category removed in another tab
     expect(screen.getByRole("alert").textContent).toBe("Wybrana kategoria już nie istnieje. Wybierz inną.");
     expect(router.refresh).toHaveBeenCalledOnce();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
     await click("Dodaj do sejfu");
     await waitFor(() => expect(actions.addRow).toHaveBeenCalledTimes(2));
   });
@@ -176,6 +205,7 @@ describe("new entry", () => {
   it("the same password in another service: a warning, gone after a change", async () => {
     await show();
     await openAdd();
+    await fillAll();
     await fill("Hasło", "Kanapa2024!");
     expect(await screen.findByText("To samo hasło masz już w: Moodle.")).toBeInTheDocument();
     await fill("Hasło", "Kanapa2024!!");
@@ -185,7 +215,8 @@ describe("new entry", () => {
   it("generator: the slider and the sets draw a new, visible password", async () => {
     await show();
     await openAdd();
-    const first = field("Hasło").value;
+    await fillAll();
+    const first = (await stepField("Hasło")).value;
     expect(first).toHaveLength(18);
     await act(async () => void fireEvent.change(screen.getByRole("slider", { name: "Długość hasła" }), { target: { value: "24" } }));
     expect(field("Hasło").value).toHaveLength(24);
@@ -204,6 +235,11 @@ describe("new entry", () => {
     expect(screen.queryByLabelText("Nowa kategoria")).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
+    // Leaving the step closes the form, so Esc on another step closes the dialog at once
+    await click("+ Nowa");
+    await toStep(2);
+    await toStep(3);
+    expect(screen.queryByLabelText("Nowa kategoria")).not.toBeInTheDocument();
     await click("+ Nowa");
     await fill("Nowa kategoria", "praca");
     // A name that was not added stops the save of the entry
@@ -254,7 +290,7 @@ describe("plain text in the field and in the DOM", () => {
       expect(p).not.toHaveAttribute("name");
     }
     // Only this class gives the mask, so it is checked despite the "no CSS classes" rule
-    expect(field("Hasło")).toHaveAttribute("type", "text");
+    expect(await stepField("Hasło")).toHaveAttribute("type", "text");
     expect(field("Hasło").className).toContain("text-security:disc");
     expect(fireEvent.copy(field("Hasło"))).toBe(false);
     expect(fireEvent.cut(field("Hasło"))).toBe(false);
@@ -268,8 +304,8 @@ describe("plain text in the field and in the DOM", () => {
     vi.stubGlobal("CSS", { supports: () => false });
     await show();
     await openEdit();
-    expect(field("Hasło")).toHaveAttribute("type", "password");
-    expect(field("Hasło")).toHaveAttribute("autocomplete", "new-password");
+    expect(await stepField("Hasło")).toHaveAttribute("type", "password");
+    expect(await stepField("Hasło")).toHaveAttribute("autocomplete", "new-password");
   });
 
   it("encryption error: nothing goes out, the message does not reveal the content, and the password stays in the dialog", async () => {
@@ -281,7 +317,7 @@ describe("plain text in the field and in the DOM", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się zapisać");
     expect(document.body.textContent).not.toContain(NEW_PASSWORD.trim());
     expect(actions.updateRow).not.toHaveBeenCalled();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
     spy.mockRestore();
   });
 });
@@ -295,11 +331,12 @@ describe("closing", () => {
     expect(vault.draft.current).toBeNull();
 
     await openAdd();
+    await fillAll();
     await fill("Hasło", NEW_PASSWORD);
     fireEvent.keyDown(field("Hasło"), { key: "Escape" });
     expect(await screen.findByRole("alertdialog", { name: "Odrzucić nowe hasło?" })).toBeInTheDocument();
     await click("Wróć");
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
     await click("Zamknij");
     await click("Odrzuć");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -309,6 +346,8 @@ describe("closing", () => {
   it("a generated password asks when it was shown or the entry has content", async () => {
     await show();
     await openAdd();
+    await fillAll();
+    await toStep(2);
     await click("Pokaż hasło");
     await click("Anuluj");
     await click("Odrzuć");
@@ -332,10 +371,22 @@ describe("closing", () => {
 });
 
 describe("editing", () => {
+  it("a click on \"Zapisz\" and Enter at once save once", async () => {
+    await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+      fireEvent.keyDown(field("Login"), { key: "Enter" });
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(actions.updateRow).toHaveBeenCalledOnce();
+  });
+
   it("sends only changed fields with the version, and \"Cofnij\" the old ciphertexts with the saved version", async () => {
     await show();
     await openEdit();
-    expect(field("Hasło")).toHaveValue(OLD_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(OLD_PASSWORD);
     await fill("Hasło", NEW_PASSWORD);
     await fill("Notatka · szyfrowana, opcjonalnie", "");
     await click("Zapisz");
@@ -388,7 +439,7 @@ describe("editing", () => {
     await show(data([{ ...entry, password: "broken", note: foreign }]));
     await openEdit();
     expect(screen.getAllByText("Nie da się odczytać. Wpisz nową wartość, żeby ją zastąpić.")).toHaveLength(2);
-    expect(field("Hasło")).toHaveValue("");
+    expect(await stepField("Hasło")).toHaveValue("");
     await fill("Login", "inny");
     await click("Zapisz");
     expect(actions.updateRow).toHaveBeenLastCalledWith("gh", { "f-l": "inny" }, expect.anything());
@@ -413,8 +464,8 @@ describe("editing", () => {
     await waitFor(() => expect(actions.updateRow).toHaveBeenCalledOnce());
     actions.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-3" });
     await openEdit();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
-    expect(field("Serwis")).toHaveValue("GitLab");
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Serwis")).toHaveValue("GitLab");
     await fill("Login", "inny");
     await click("Zapisz");
     expect(actions.updateRow).toHaveBeenLastCalledWith("gh", { "f-l": "inny" }, { expected: "v-2", strict: true });
@@ -422,7 +473,7 @@ describe("editing", () => {
     actions.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-4" });
     await act(() => toast.mock.lastCall![1].action.onClick());
     await openEdit();
-    expect(field("Login")).toHaveValue("mejson");
+    expect(await stepField("Login")).toHaveValue("mejson");
     await fill("Adres", "x.pl");
     await click("Zapisz");
     expect(actions.updateRow).toHaveBeenLastCalledWith("gh", { "f-u": "x.pl" }, { expected: "v-4", strict: true });
@@ -435,7 +486,7 @@ describe("editing", () => {
     await click("Zapisz");
     await refresh(data([{ ...entry, version: "v-obca", login: "z innej karty" }]));
     await openEdit();
-    expect(field("Login")).toHaveValue("z innej karty");
+    expect(await stepField("Login")).toHaveValue("z innej karty");
   });
 
   it("a conflict with the note alone tells to copy the note, and with the category nothing", async () => {
@@ -458,8 +509,8 @@ describe("editing", () => {
     await click("Zapisz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Ten wpis zmienił się albo zniknął w innej karcie. Skopiuj nowe hasło, zamknij okno i otwórz wpis jeszcze raz.");
     await refresh(data([{ ...entry, version: "v-obca", service: "Obcy" }]));
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
-    expect(field("Serwis")).toHaveValue("GitHub");
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Serwis")).toHaveValue("GitHub");
     await click("Zapisz");
     await waitFor(() => expect(actions.updateRow).toHaveBeenCalledTimes(2));
     expect(actions.updateRow.mock.lastCall![2]).toEqual({ expected: "v-gh", strict: true });
@@ -473,7 +524,7 @@ describe("editing", () => {
     await fill("Hasło", NEW_PASSWORD);
     await click("Zapisz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Sejf zmienił się w innej karcie.");
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
     expect(vault.status).toBe("unlocked");
     await click("Anuluj");
     await click("Odrzuć");
@@ -518,8 +569,8 @@ describe("draft", () => {
 
     await unlock();
     await dialog();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
-    expect(field("Notatka · szyfrowana, opcjonalnie")).toHaveValue("świeża notatka");
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Notatka · szyfrowana, opcjonalnie")).toHaveValue("świeża notatka");
     await click("Zapisz");
     await waitFor(() => expect(actions.updateRow).toHaveBeenCalled());
     expect(actions.updateRow.mock.lastCall![2]).toEqual({ expected: "v-gh", strict: true });
@@ -529,12 +580,13 @@ describe("draft", () => {
   it("a lock right after opening: a generated, untouched password returns too", async () => {
     await show();
     await openAdd();
-    const generated = field("Hasło").value;
+    await fillAll();
+    const generated = (await stepField("Hasło")).value;
     await lock();
     expect(document.body.innerHTML).not.toContain(generated);
     await unlock();
     await dialog();
-    expect(field("Hasło")).toHaveValue(generated);
+    expect(await stepField("Hasło")).toHaveValue(generated);
   });
 
   it("entry changed elsewhere before unlocking: the save goes with the old version; removed: the content returns as a new entry", async () => {
@@ -554,7 +606,7 @@ describe("draft", () => {
     await refresh(data([moodle]));
     await unlock();
     expect(await screen.findByText("Tego wpisu nie ma już w sejfie. Zapis doda nowy.")).toBeInTheDocument();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
     await click("Dodaj do sejfu");
     await waitFor(() => expect(actions.addRow).toHaveBeenCalledOnce());
   });
@@ -562,6 +614,7 @@ describe("draft", () => {
   it("vault created anew in another tab during the lock: a message that the password cannot be recovered, once", async () => {
     await show();
     await openAdd();
+    await fillAll();
     await fill("Hasło", NEW_PASSWORD);
     await lock();
     const { material: newMaterial, key } = await createVaultMaterial("Nowe-glowne-456");
@@ -580,6 +633,7 @@ describe("draft", () => {
   it("vault removed in another tab during the lock: the same message", async () => {
     await show();
     await openAdd();
+    await fillAll();
     await fill("Hasło", NEW_PASSWORD);
     await lock();
     vaultActions.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DEFAULT_VAULT_SETTINGS, vault: null });
@@ -594,7 +648,7 @@ describe("draft", () => {
     await show();
     vault.draft.current = await encryptSecret(foreignKey, "{}", 1);
     await openEdit();
-    expect(field("Hasło")).toHaveValue(OLD_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(OLD_PASSWORD);
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(DRAFT_LOST);
   });
 
@@ -616,7 +670,7 @@ describe("draft", () => {
     await act(async () => release());
     await unlock();
     await dialog();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
     expect(actions.addRow).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
     spy.mockRestore();
@@ -638,13 +692,14 @@ describe("draft", () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(message);
     await unlock();
     await dialog();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
   });
 
   it("leaving the screen: the password is not in the DOM; coming back asks for the master password, \"Anuluj\" keeps the draft, and \"Dodaj hasło\" does not replace it", async () => {
     vaultActions.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: { ...DEFAULT_VAULT_SETTINGS, askOnReveal: true }, vault: { ...material, generation: 1, created_at: "", updated_at: "w1" } });
     const { toggle } = await show();
     await openAdd();
+    await fillAll();
     await fill("Hasło", NEW_PASSWORD);
     await toggle("hidden");
     expect(document.body.innerHTML).not.toContain("zażółć");
@@ -658,8 +713,8 @@ describe("draft", () => {
     await click("Dodaj hasło");
     await fill("Hasło główne", "Haslo-glowne-123");
     await click("Potwierdź");
-    await screen.findByRole("heading", { name: "Dodaj hasło" });
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    await screen.findByRole("heading", { name: "Do czego to hasło?" });
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
   });
 
   it("leaving the screen closes the master password question with the typed password and reveals nothing", async () => {
@@ -692,7 +747,7 @@ describe("draft", () => {
     expect(router.refresh).toHaveBeenCalledOnce();
     await act(async () => rerender(tree(true)));
     await dialog();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
     await click("Zapisz");
     await waitFor(() => expect(actions.updateRow.mock.lastCall?.[2]).toEqual({ expected: "v-gh", strict: true }));
   });
@@ -700,11 +755,12 @@ describe("draft", () => {
   it("coming back to the screen without \"Pytaj o hasło\" opens the dialog at once", async () => {
     const { toggle } = await show();
     await openAdd();
+    await fillAll();
     await fill("Hasło", NEW_PASSWORD);
     await toggle("hidden");
     await toggle("visible");
     await dialog();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
   });
 
   it("a lock during a save: after success the dialog does not return and the message does not give the name", async () => {
@@ -742,7 +798,7 @@ describe("draft", () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Nie udało się zapisać. Okno wróci po odblokowaniu sejfu na ekranie Hasła.");
     await unlock();
     await dialog();
-    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
-    expect(field("Serwis")).toHaveValue(" Notion ");
+    expect(await stepField("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(await stepField("Serwis")).toHaveValue(" Notion ");
   });
 });

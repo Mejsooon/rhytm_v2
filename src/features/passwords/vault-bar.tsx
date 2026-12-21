@@ -20,11 +20,11 @@ export function VaultBar({ className }: { className: string }) {
         title="AES-256 zostaje bezpieczny także wobec komputerów kwantowych: najlepszy znany atak kwantowy (algorytm Grovera) obniża go najwyżej do ok. 128 bitów. Klucz powstaje z hasła głównego (PBKDF2) w tej przeglądarce, a serwer nigdy go nie widzi."
         className="flex min-w-0 flex-1 flex-col gap-0.5"
       >
-        <b className="text-[13.5px] leading-5 font-semibold">Sejf odblokowany · szyfrowanie odporne na komputery kwantowe · tylko Ty znasz klucz</b>
-        <span className="kk truncate tracking-[.05em]">AES-256-GCM · PBKDF2 · serwer nie widzi haseł</span>
+        <b className="text-[13.5px] leading-5 font-semibold">Sejf odblokowany · szyfrowanie odporne na komputery kwantowe</b>
+        <span className="kk-12 truncate tracking-[.05em]">AES-256-GCM · PBKDF2 · serwer nie widzi haseł</span>
       </div>
       <div aria-live="off" className="flex h-8 items-center gap-2.5 border-x border-black/[.07] px-4 whitespace-nowrap">
-        <span className="kk">auto-blokada za</span>
+        <span className="kk-12">auto-blokada za</span>
         <b className="min-w-9 font-mono text-sm font-medium tabular-nums">{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</b>
         <Progress
           aria-hidden="true"

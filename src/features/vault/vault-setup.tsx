@@ -18,8 +18,9 @@ import { CARD, CARD_ICON, CARD_LINK, CARD_TEXT, CARD_FOOTER, CARD_TITLE, DOT } f
 
 const EMPTY = { password: "", repeated: "", consent: false, tried: false };
 
-// Without `onCancel` there is no "Anuluj"
-export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
+// Without `onCancel` there is no "Anuluj". `simplified`: the layout of the mockups of 21.12 (passwords screen), without the icon and
+// with text of at least 12 px; Settings keeps the old one until its own redesign.
+export function VaultSetup({ onCancel, simplified = false }: { onCancel?: () => void; simplified?: boolean }) {
   const { setup } = useVault();
   const [form, setForm] = useState(EMPTY);
   const [pending, setPending] = useState(false);
@@ -67,11 +68,13 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
       {/* A hidden user name: a password manager saves the master password under a separate entry, not under the account */}
       <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
       <div className="flex items-center gap-3">
-        <span aria-hidden="true" className={CARD_ICON}>
-          <ShieldIcon className="size-5" />
-        </span>
+        {!simplified && (
+          <span aria-hidden="true" className={CARD_ICON}>
+            <ShieldIcon className="size-5" />
+          </span>
+        )}
         <div>
-          <span className="kk block leading-5">:: sejf · nowy</span>
+          <span className={cn(simplified ? "kk-12" : "kk", "block leading-5")}>:: sejf · nowy</span>
           <h2 id={`${id}-t`} className={CARD_TITLE}>
             Ustaw hasło główne sejfu
           </h2>
@@ -83,7 +86,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
         <span className="text-xs leading-4">Zapomnianego hasła głównego nie da się odzyskać — można tylko zresetować sejf i stracić zapisane hasła.</span>
       </div>
       <div className={FLD}>
-        <label htmlFor={`${id}-password`} className={cn(LABEL, "leading-5")}>
+        <label htmlFor={`${id}-password`} className={cn(LABEL, "leading-5", simplified && "text-xs")}>
           Hasło główne
         </label>
         <Input
@@ -107,14 +110,14 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           <span
             id={`${id}-strength`}
             aria-live="polite"
-            className={cn("font-mono text-[11.5px] leading-4 text-muted-foreground", strength >= 3 ? "text-[#2f5239]" : strength === 2 ? "text-[#c2410c]" : strength === 1 && "text-[#b42318]")}
+            className={cn("font-mono text-[11.5px] leading-4 text-muted-foreground", simplified && "text-xs", strength >= 3 ? "text-[#2f5239]" : strength === 2 ? "text-[#c2410c]" : strength === 1 && "text-[#b42318]")}
           >
             {password ? `siła: ${SCORE_LABELS[strength]}` : "siła hasła"}
           </span>
         </div>
       </div>
       <div className={FLD}>
-        <label htmlFor={`${id}-repeat`} className={cn(LABEL, "leading-5")}>
+        <label htmlFor={`${id}-repeat`} className={cn(LABEL, "leading-5", simplified && "text-xs")}>
           Powtórz hasło
         </label>
         <Input
@@ -133,7 +136,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           </span>
         )}
       </div>
-      <ul id={`${id}-requirements`} className="m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 p-0 font-mono text-[11px] leading-5 tracking-[.03em] text-muted-foreground">
+      <ul id={`${id}-requirements`} className={cn("m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 p-0 font-mono text-[11px] leading-5 tracking-[.03em] text-muted-foreground", simplified && "gap-x-3 text-xs tracking-normal")}>
         {requirements.map((r) => (
           <li key={r.text} className={cn("inline-flex items-center gap-1.5", r.ok && "text-[#2f5239]")}>
             <i aria-hidden="true" className={cn("size-2 rounded-[2px] bg-[#d4d4d8] transition-colors duration-200", r.ok && "bg-[#3f7350]")} />
@@ -165,7 +168,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
       <Button type="submit" aria-disabled={!canSubmit} className="w-full rounded-[6px] aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-primary">
         Utwórz sejf
       </Button>
-      <div className={CARD_FOOTER}>
+      <div className={cn(CARD_FOOTER, simplified && "text-xs")}>
         <span>AES-256 · odporne kwantowo</span>
         {DOT}
         <span>klucz nie opuszcza przeglądarki</span>

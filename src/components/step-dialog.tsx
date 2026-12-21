@@ -24,6 +24,7 @@ export function StepDialog({
   pending,
   onStep,
   onClose,
+  onEscapeKeyDown,
   children,
 }: {
   kick: string;
@@ -43,6 +44,8 @@ export function StepDialog({
   pending: boolean;
   onStep: (n: number) => void;
   onClose: () => void;
+  // Escape that should close something inside the dialog first (preventDefault keeps the dialog open)
+  onEscapeKeyDown?: (e: KeyboardEvent) => void;
   children: ReactNode;
 }) {
   const focus = useReturnFocus();
@@ -60,6 +63,7 @@ export function StepDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
         {...focus}
+        onEscapeKeyDown={onEscapeKeyDown}
         {...(!sub && { "aria-describedby": undefined })}
         className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none"
       >

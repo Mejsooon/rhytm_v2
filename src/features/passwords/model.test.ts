@@ -109,27 +109,30 @@ describe("report", () => {
 
 describe("readouts", () => {
   const summary = (d: PasswordsData, checks: Record<string, Check>, issue: Issue | null = null) =>
-    readouts(d, checks, issue).map((r) => `${r.k}: ${r.v}${r.u && ` ${r.u}`} | ${r.d}${r.dEnd ?? ""} | ${r.sub}`);
+    readouts(d, checks, issue).map((r) => `${r.name}: ${r.value}${r.bad ? " (czerwone)" : ""} | ${r.text}`);
 
-  it("six numbers from the mockup", () => {
+  it("four tiles from the mockup", () => {
     expect(summary(data(), CHECKS, "weak")).toEqual([
-      "Wynik: 59 / 100 | wymaga uwagi | sprawdzane lokalnie",
-      "Słabe: 1 wpis | Spotify | filtr włączony · klik czyści",
-      "Powtórzone: 2 wpisy | Moodle, Netflix | klik: pokaż w tabeli",
-      "Stare: 4 wpisy | Moodle, Netflix +2 | klik: pokaż w tabeli",
-      "Bez 2FA: 5 wpisów | Moodle, Netflix +3 | klik: pokaż w tabeli",
-      "Wpisy: 10 w sejfie | 3 kategorie | 4 z notatką",
+      "Wynik bezpieczeństwa: 59 z 100 | wymaga uwagi",
+      "Słabe hasła: 1 (czerwone) | filtr włączony, klik czyści",
+      "Powtórzone hasła: 2 | Moodle, Netflix",
+      "Bez drugiego kroku (2FA): 5 | Moodle, Netflix i jeszcze 3",
     ]);
-    expect(readouts(data(), CHECKS, null).map((r) => r.issue)).toEqual([null, "weak", "reuse", "old", "notfa", null]);
+    expect(readouts(data(), CHECKS, null).map((r) => r.issue)).toEqual([null, "weak", "reuse", "notfa"]);
   });
 
   it("without all the analysis results shows \"—\" instead of good numbers", () => {
     const incomplete = Object.fromEntries(Object.entries(CHECKS).slice(1));
-    for (const checks of [{}, incomplete]) expect(readouts(data(), checks, null).map((r) => r.v)).toEqual(["—", "—", "—", "—", "5", "10"]);
+    for (const checks of [{}, incomplete]) expect(readouts(data(), checks, null).map((r) => r.value)).toEqual(["—", "—", "—", "5"]);
   });
 
-  it("empty vault: the score is \"—\", the rest are zeros", () => {
-    expect(readouts(data({ entries: [] }), {}, null).map((r) => r.v)).toEqual(["—", "0", "0", "0", "0", "0"]);
+  it("empty vault: the score is \"—\", the rest are zeros and nothing is red", () => {
+    expect(summary(data({ entries: [] }), {})).toEqual([
+      "Wynik bezpieczeństwa: — | brak haseł",
+      "Słabe hasła: 0 | wszystko w porządku",
+      "Powtórzone hasła: 0 | wszystko w porządku",
+      "Bez drugiego kroku (2FA): 0 | wszystko w porządku",
+    ]);
   });
 });
 
