@@ -1095,6 +1095,14 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez prawej kolumny, jak w pozostałych modułach. Boczne bloki są przyciskami obok tytułu, sekcje na całą szerokość */
+.sx-cols{grid-template-columns:minmax(0,1fr)}
+.nk-a{display:flex;align-items:center;gap:8px;flex:none}
+.hp-p .hp-h{min-height:52px}.hp-p .sx-ft,.hp-p .pnf{font-size:12px;padding-left:20px;padding-right:20px}
+.shelf{grid-template-columns:repeat(7,minmax(0,1fr))}
+.shf{gap:8px}.nowg{gap:20px}
+.hp-p .sx-pb{padding:16px 20px}.hp-p .rcl,.hp-p .crl{padding:4px 20px 8px}.hp-p .xs{font-size:12px;line-height:16px}
+.hp-p .rcl li{align-items:center}.hp-p .rcl .cov.xs{align-self:center;margin:0}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1140,7 +1148,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <!-- Masthead: kicker + h1 + lead, po prawej przełącznik widoków modułu Nauka (linki) -->
       <div class="sx-mh rise">
         <div><span class="sx-kk">:: 01 · Nauka · książki · wyzwanie 2026</span><h1>Nauka<span> / książki</span></h1><p class="sx-lead">{{lead}}</p></div>
-        <nav class="seg" aria-label="Widok modułu Nauka"><a href="CMLearnBooks.dc.html" aria-pressed="true" aria-current="page">Książki</a><a href="CMLearnCourses.dc.html" aria-pressed="false">Kursy</a></nav>
+        <div class="nk-a"><span class="hp"><button type="button" class="btn" disabled="{{hpGOff}}" title="{{hpGTt}}" aria-haspopup="dialog" aria-expanded="{{hpG}}" onClick="{{hpGGo}}">Gatunki<span class="sx-kk">{{hpGN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpGOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Gatunki">
+          <div class="hp-h"><span class="sx-kk">:: <b>Gatunki</b> · 2026</span><span class="gn-h"><span class="sx-kk"><b class="num">{{readN}}</b> {{readW}}</span><button type="button" class="gn-i" aria-label="Edytuj gatunki" title="Edytuj gatunki" onClick="{{openGen}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></span></div>
+          <div class="hp-s"><div class="sx-pb"><div class="sx-stk" aria-hidden="true"><sc-for list="{{genres}}" as="g" hint-placeholder-count="5"><i style="{{g.w}}"></i></sc-for></div>
+              <table class="sx-tb"><tbody><sc-for list="{{genres}}" as="g" hint-placeholder-count="5"><tr><td><i class="sx-dot" style="{{g.dot}}"></i>{{g.t}}</td><td class="r">{{g.n}}</td><td class="r" style="width: 44px">{{g.pc}}</td></tr></sc-for></tbody></table></div>
+            <sc-if value="{{hasNoGen}}" hint-placeholder-val="{{true}}"><p class="sx-ft">{{noGenT}}<button type="button" class="lnk" onClick="{{openFill}}">Uzupełnij</button></p></sc-if></div>
+        </div></sc-if></span>
+          <span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Ostatnio skończone<span class="sx-kk">{{hpRN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Ostatnio skończone">
+          <div class="hp-h"><span class="sx-kk">:: <b>Ostatnio skończone</b></span></div>
+          <div class="hp-s"><ol class="rcl"><sc-for list="{{recent}}" as="b" hint-placeholder-count="4"><li><span class="cov xs" style="{{b.cS}}" aria-hidden="true"><b>{{b.t}}</b><em>{{b.a}}</em></span><span class="rc-n"><b class="sm">{{b.name}}</b><span class="xs mut">{{b.dateT}} · {{b.author}}</span></span><span class="xs num rc-s"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>{{b.rating}}</span></li></sc-for></ol></div>
+        </div></sc-if></span>
+          <span class="hp"><button type="button" class="btn" disabled="{{hpCOff}}" title="{{hpCTt}}" aria-haspopup="dialog" aria-expanded="{{hpC}}" onClick="{{hpCGo}}">Kursy w toku<span class="sx-kk">{{hpCN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpCOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Kursy w toku">
+          <div class="hp-h"><span class="sx-kk">:: <b>Kursy w toku</b> · <b class="num">3</b></span></div>
+          <div class="hp-s"><ul class="crl"><sc-for list="{{courses}}" as="c" hint-placeholder-count="3"><li><span class="ico" style="{{c.icS}}">{{c.ini}}</span><span class="crn"><b>{{c.t}}</b><span>{{c.sub}}</span></span><span class="crv">{{c.pct}}</span><span class="sx-pg2" role="progressbar" aria-label="Postęp: {{c.t}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{c.p}}"><i style="{{c.w}}"></i></span></li></sc-for></ul>
+            <div class="pnf"><span>{{crsFoot}}</span><a href="CMLearnCourses.dc.html">Wszystkie kursy →</a></div></div>
+        </div></sc-if></span>
+          <nav class="seg" aria-label="Widok modułu Nauka"><a href="CMLearnBooks.dc.html" aria-pressed="true" aria-current="page">Książki</a><a href="CMLearnCourses.dc.html" aria-pressed="false">Kursy</a></nav></div>
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami po najechaniu; ostatnia (czas nauki) wspólna z kursami -->
@@ -1220,27 +1243,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <div class="hi-f"><span>{{libFoot}}</span><span>ocena gwiazdkami tylko dla przeczytanych</span></div>
           </section>
         </div>
-
-        <aside class="sx-col">
-          <!-- 05 · Gatunki: pasek struktury + tabela (zamiast donuta) -->
-          <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="gn-t">
-            <div class="sx-ph"><span class="sx-kk" id="gn-t">:: 05 · <b>Gatunki</b> · 2026</span><span class="gn-h"><span class="sx-kk"><b class="num">{{readN}}</b> {{readW}}</span><button type="button" class="gn-i" aria-label="Edytuj gatunki" title="Edytuj gatunki" onClick="{{openGen}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></span></div>
-            <div class="sx-pb"><div class="sx-stk" aria-hidden="true"><sc-for list="{{genres}}" as="g" hint-placeholder-count="5"><i style="{{g.w}}"></i></sc-for></div>
-              <table class="sx-tb"><tbody><sc-for list="{{genres}}" as="g" hint-placeholder-count="5"><tr><td><i class="sx-dot" style="{{g.dot}}"></i>{{g.t}}</td><td class="r">{{g.n}}</td><td class="r" style="width: 44px">{{g.pc}}</td></tr></sc-for></tbody></table></div>
-            <sc-if value="{{hasNoGen}}" hint-placeholder-val="{{true}}"><p class="sx-ft">{{noGenT}}<button type="button" class="lnk" onClick="{{openFill}}">Uzupełnij</button></p></sc-if>
-          </section>
-          <!-- 06 · Ostatnio skończone -->
-          <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="rc-t">
-            <div class="sx-ph"><span class="sx-kk" id="rc-t">:: 06 · <b>Ostatnio skończone</b></span></div>
-            <ol class="rcl"><sc-for list="{{recent}}" as="b" hint-placeholder-count="4"><li><span class="cov xs" style="{{b.cS}}" aria-hidden="true"><b>{{b.t}}</b><em>{{b.a}}</em></span><span class="rc-n"><b class="sm">{{b.name}}</b><span class="xs mut">{{b.dateT}} · {{b.author}}</span></span><span class="xs num rc-s"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>{{b.rating}}</span></li></sc-for></ol>
-          </section>
-          <!-- 07 · Kursy w toku: skrót z planszy Kursy, ten sam postęp -->
-          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="ck-t">
-            <div class="sx-ph"><span class="sx-kk" id="ck-t">:: 07 · <b>Kursy w toku</b> · <b class="num">3</b></span></div>
-            <ul class="crl"><sc-for list="{{courses}}" as="c" hint-placeholder-count="3"><li><span class="ico" style="{{c.icS}}">{{c.ini}}</span><span class="crn"><b>{{c.t}}</b><span>{{c.sub}}</span></span><span class="crv">{{c.pct}}</span><span class="sx-pg2" role="progressbar" aria-label="Postęp: {{c.t}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{c.p}}"><i style="{{c.w}}"></i></span></li></sc-for></ul>
-            <div class="pnf"><span>{{crsFoot}}</span><a href="CMLearnCourses.dc.html">Wszystkie kursy →</a></div>
-          </section>
-        </aside>
       </div>
     </div>
   </main>
@@ -1371,9 +1373,9 @@ class Component extends DCLogic {
     });
   }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
-  componentWillUnmount() { this._cuStop(); }
+  componentWillUnmount() { this._cuStop(); window.removeEventListener('keydown', this._hk); }
   componentDidUpdate() { this._cuRun(); }
-  componentDidMount() { this._cuRun(); }
+  componentDidMount() { this._cuRun(); this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
@@ -1537,7 +1539,13 @@ class Component extends DCLogic {
         rows: [{ k: 'Kursy', v: hmL(CRS_MIN) }, { k: 'Czytanie', v: hmL(READ_MIN) }, { k: 'Do celu brakuje', v: hmL(WEEK_GOAL - learn) }], note: 'Kursy to lekcje i bloki w Kalendarzu, czytanie to nawyk „Czytanie 20 min”. Ta sama liczba jest w Kursach.' }
     ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     const CRS = [['TH', '#b91c1c', 'Jr Penetration Tester', 'TryHackMe · lekcja śr. 20:00', 14, 32], ['PY', '#1d4ed8', 'Python od podstaw', 'Udemy · bez terminu', 41, 64], ['CC', '#0e7490', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · do 20.12', 6, 17]];
+    const recN = Math.min(4, L.filter((b) => b[3] === 'read').length), genC = new Set(read26.map((b) => gen(b)).filter(Boolean)).size;
     return {
+      // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
+      hpGN: String(genC), hpGOff: !read26.length, hpGTt: read26.length ? '' : 'Pojawią się po pierwszej przeczytanej książce',
+      hpRN: String(recN), hpROff: !recN, hpRTt: recN ? '' : 'Pojawią się po pierwszej przeczytanej książce',
+      hpCN: String(CRS.length), hpCOff: !CRS.length, hpCTt: CRS.length ? '' : 'Pojawią się, gdy zaczniesz kurs',
+      ...Object.fromEntries(['G', 'R', 'C'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       ro, lead: read26.length + ' z ' + goal + ' ' + plural(goal, ['książki', 'książek', 'książek']) + ' w 2026 · ' + reading.length + ' czytane teraz · nauka 11–17.11: ' + hmL(learn).replace(' 00 min', ' h').replace(' h h', ' h') + ' z 5 h',
       courses: CRS.map((c) => { const p = Math.round(c[4] / c[5] * 100); return { ini: c[0], icS: 'background:' + c[1], t: c[2], sub: c[3], pct: c[4] + '/' + c[5], p: String(p), w: 'width:' + p + '%' }; }),
       crsFoot: 'kursy 11–17.11 · ' + hm(CRS_MIN) + ' h', libN: String(list.length),
@@ -1552,7 +1560,7 @@ class Component extends DCLogic {
       paceLine: 'bottom:calc(' + Math.min(100, goal / 12 / 3 * 100) + '% * (196 - 24) / 196 + 24px)',
       months: per.map((arr, m) => ({ l: MSH[m], n: m > 10 ? '–' : String(arr.length), c: m === 10 ? 'cur' : m > 10 ? 'fut' : arr.length ? '' : 'z', tt: MSF[m] + ': ' + (arr.length ? arr.map((b) => b[1]).join(', ') : m > 10 ? 'przed Tobą' : 'nic nie skończone') })),
       readN: String(read26.length), paceC: 'bpace' + (read26.length >= goal ? ' win' : diff >= -0.5 ? '' : ' late'),
-      shfW: 'width:min(100%,' + Math.max(goal, read26.length) * 62 + 'px)', markS: 'left:calc(6px + (100% - 12px) * ' + markF.toFixed(4) + ')',
+      shfW: 'width:min(100%,' + Math.max(goal, read26.length) * 92 + 'px)', markS: 'left:calc(6px + (100% - 12px) * ' + markF.toFixed(4) + ')',
       // napis przesuwa się względem kreski razem z tempem: na początku roku jest po prawej, pod koniec po lewej, więc nie wychodzi poza półkę; max() trzyma lewą krawędź, gdy cel to 1 książka i półka jest węższa niż napis
       markL: 'transform:translateX(max(-' + (markF * 100).toFixed(1) + '%, -' + (6 + markF * (Math.max(goal, read26.length) * 62 - 12)).toFixed(1) + 'px))',
       spines: (() => { const rs = read26.slice().sort((a, b) => { const x = toDate(a[7]), y = toDate(b[7]); return (x[1] - y[1]) || (x[2] - y[2]); }); const tot = Math.max(goal, rs.length);
@@ -1576,7 +1584,7 @@ class Component extends DCLogic {
       dOn: !!fx && (dlg === 'add' || dlg === 'finish'), D,
       openAdd: () => set({ dlg: 'add', menu: null, f: { name: '', author: '', st: 'want', pages: '', page: '', genre: '', rating: 0, date: '', note: '', tried: false }, gf: null, toast: null }),
       gfOn: !!gf && dlg0 === 'add', gmOn: dlg0 === 'genres', guOn: dlg0 === 'fill', G,
-      openGen: () => set({ dlg: 'genres', f: null, gf: null, menu: null, toast: null }), openFill: () => set({ dlg: 'fill', f: null, gf: null, gu: noGen.map((b) => b[0]), menu: null, toast: null }),
+      openGen: () => set({ hp: null, dlg: 'genres', f: null, gf: null, menu: null, toast: null }), openFill: () => set({ hp: null, dlg: 'fill', f: null, gf: null, gu: noGen.map((b) => b[0]), menu: null, toast: null }),
       readW: plural(read26.length, ['książka', 'książki', 'książek']), hasNoGen: noGen.length > 0, noGenT: 'Bez gatunku: ' + bk(noGen.length),
       gmNew: !!gf && !gf.id, gmCan: !gf, gmAdd: () => { set({ gf: newGf }); gfFocus(); },
       gl: GS.map((g) => { const ed = !!gf && gf.id === g[0], n = L.filter((b) => b[8] === g[0]).length; return { t: g[1], n: n ? bk(n) : '', d: 'background:' + g[2], ed, ro: !ed, edL: 'Edytuj gatunek: ' + g[1], delL: 'Usuń gatunek: ' + g[1], edit: () => { set({ gf: { id: g[0], n: g[1], c: g[2] } }); gfFocus(); }, del: () => set({ gs: GS.filter((x) => x[0] !== g[0]), gf: null, toast: 'Usunięto gatunek „' + g[1] + '”' + (n ? ' · ' + bk(n) + ' bez gatunku' : ''), canUndo: true, last: snap }) }; }),
