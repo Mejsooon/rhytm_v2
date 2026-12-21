@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
@@ -50,6 +50,13 @@ set local role service_role;
 -- A question in progress
 insert into public.assistant_requests (user_id, kind) values ('00000000-0000-0000-0000-00000000000a', 'question');
 select is(pg_temp.reserve() ->> 'ok', 'true', 'a question in progress does not block a transcription');
+
+delete from public.assistant_requests where user_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.reserve();
+select is(
+  public.reserve_assistant_request('00000000-0000-0000-0000-00000000000a', 'question', null) ->> 'ok',
+  'true', 'a transcription in progress does not block a question'
+);
 
 -- 30 a month on the free plan
 delete from public.assistant_requests where user_id = '00000000-0000-0000-0000-00000000000a';
