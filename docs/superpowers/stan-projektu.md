@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4 „Powroty i pamięć” i 6 „Ułożone plany” scalone).
+Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4–6 scalone; makiety po uproszczeniu scalone).
 
 ## Następny krok (start w nowym czacie)
 
@@ -10,6 +10,8 @@ Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4 „Powroty i pamięć” i 
 3. **Etap 4 „Powroty i pamięć”, scalony 21.12 (PR 170)** (`dziennik/2026-12-21.md`): migracja `20270110100000_assistant_returns_memory.sql` jest na produkcji, zgoda ma wersję 6. Czeka na sprawdzenie przez Mejsona na żywo. **Etap 5 „Głosówki”, scalony 21.12 (PR 172), czeka na sprawdzenie przez Mejsona na żywo:** dostawcą jest Microsoft przez Vercel AI Gateway, zgoda ma wersję 7. Próba na nagraniach Mejsona po wdrożeniu. W Vercel musi być `AI_GATEWAY_API_KEY`. Migracja `20270111100000_assistant_voice.sql` jest na produkcji.
 4. **Etap 6 „Ułożone plany”, scalony 21.12 (PR 169), bez migracji, czeka na sprawdzenie przez Mejsona na żywo:** ułożony tydzień, trening na 4 tygodnie, druga kolacja w jadłospisie i limit planów (`dziennik/2026-12-21.md`).
 Dokumenty prawne i MCP dopiero po asystencie.
+
+**Makiety po uproszczeniu, scalone 21.12 (PR 173), bez zmian w kodzie aplikacji** (`dziennik/2026-12-21.md`): ekrany bez prawej kolumny, z równym paskiem czterech kafelków, bloki dodatkowe pod przyciskami obok tytułu, dodawanie w 2–3 krokach, bez szarego napisu pod tytułem. Makiety asystenta są dopasowane do aplikacji. Nowe układy trzeba jeszcze wdrożyć w aplikacji, sekcja po sekcji, na sygnał Mejsona.
 
 **Wcześniej 20.12: limit zużycia i usunięcie starego asystenta** (`feat/assistant-cost-limit`, PR 166). Kolejność: Mejson uruchamia migrację `20270109100000_assistant_cost_limit.sql`, potem „scal do main”. Po scaleniu odpowiada tylko agent (`src/features/assistant/write-simple-answer.ts` i `simple/`), zgoda ma wersję 5. Scalony (PR 166).
 
