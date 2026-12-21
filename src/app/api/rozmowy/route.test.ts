@@ -89,7 +89,7 @@ beforeEach(() => {
   work = [];
   tables = {
     profiles: [{ user_id: ME, assistant_enabled: true, plan: "free", modules: ["pieniadze"], timezone: "Europe/Warsaw" }],
-    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 5, read_modules: ["calendar", "habits", "money"], change_modules: [] }],
+    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 6, read_modules: ["calendar", "habits", "money"], change_modules: [] }],
     assistant_conversations: [
       { id: TALK, user_id: ME, title: "Tydzień", sources: ["calendar"], last_message_at: ago(60_000), opened_at: ago(60_000) },
       { id: FOREIGN, user_id: OTHER, title: "B", sources: ["money"], last_message_at: ago(60_000), opened_at: ago(60_000) },
@@ -194,7 +194,7 @@ describe("refusals write nothing", () => {
   it("assistant not enabled, no consent, an old consent", async () => {
     tables.assistant_settings[0].consent_version = 0;
     await refused(ASK, 403, { code: "consent" });
-    tables.assistant_settings[0] = { ...tables.assistant_settings[0], consent_version: 5, consented_at: null };
+    tables.assistant_settings[0] = { ...tables.assistant_settings[0], consent_version: 6, consented_at: null };
     await refused(ASK, 403, { code: "consent" });
     tables.assistant_settings = [];
     await refused(ASK, 403, { code: "consent" });

@@ -193,6 +193,73 @@ export type Database = {
         };
         Relationships: [];
       };
+      assistant_habit_reviews: {
+        Row: {
+          habit_id: string;
+          resume_on: string | null;
+          reviewed_on: string;
+          skip: boolean;
+          user_id: string;
+        };
+        Insert: {
+          habit_id: string;
+          resume_on?: string | null;
+          reviewed_on: string;
+          skip?: boolean;
+          user_id?: string;
+        };
+        Update: {
+          habit_id?: string;
+          resume_on?: string | null;
+          reviewed_on?: string;
+          skip?: boolean;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_habit_reviews_habit_id_fkey";
+            columns: ["habit_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      assistant_memories: {
+        Row: {
+          conversation_id: string | null;
+          created_at: string;
+          id: string;
+          message_id: string | null;
+          text: string;
+          user_id: string;
+        };
+        Insert: {
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          message_id?: string | null;
+          text: string;
+          user_id?: string;
+        };
+        Update: {
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          message_id?: string | null;
+          text?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_memories_conversation_id_user_id_fkey";
+            columns: ["conversation_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_conversations";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       assistant_messages: {
         Row: {
           conversation_id: string;
@@ -296,12 +363,102 @@ export type Database = {
           },
         ];
       };
+      assistant_returns: {
+        Row: {
+          answer_message_id: string | null;
+          card: Json | null;
+          conversation_id: string;
+          created_at: string;
+          days_shown: number;
+          due_on: string | null;
+          expires_on: string | null;
+          habit_id: string | null;
+          id: string;
+          kind: string;
+          last_shown_on: string | null;
+          message_id: string | null;
+          needs: string[];
+          state: string;
+          text: string;
+          user_id: string;
+        };
+        Insert: {
+          answer_message_id?: string | null;
+          card?: Json | null;
+          conversation_id: string;
+          created_at?: string;
+          days_shown?: number;
+          due_on?: string | null;
+          expires_on?: string | null;
+          habit_id?: string | null;
+          id?: string;
+          kind: string;
+          last_shown_on?: string | null;
+          message_id?: string | null;
+          needs?: string[];
+          state?: string;
+          text?: string;
+          user_id?: string;
+        };
+        Update: {
+          answer_message_id?: string | null;
+          card?: Json | null;
+          conversation_id?: string;
+          created_at?: string;
+          days_shown?: number;
+          due_on?: string | null;
+          expires_on?: string | null;
+          habit_id?: string | null;
+          id?: string;
+          kind?: string;
+          last_shown_on?: string | null;
+          message_id?: string | null;
+          needs?: string[];
+          state?: string;
+          text?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assistant_returns_conversation_id_user_id_fkey";
+            columns: ["conversation_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_conversations";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "assistant_returns_message_id_user_id_fkey";
+            columns: ["message_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_messages";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "assistant_returns_answer_message_id_user_id_fkey";
+            columns: ["answer_message_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "assistant_messages";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "assistant_returns_habit_id_fkey";
+            columns: ["habit_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assistant_settings: {
         Row: {
           change_modules: string[];
           consent_version: number | null;
           consented_at: string | null;
+          habit_review_on: boolean;
+          last_card_on: string | null;
+          memory_on: boolean;
           read_modules: string[];
+          returns_on: boolean;
           user_id: string;
           web_search: boolean;
         };
@@ -309,7 +466,11 @@ export type Database = {
           change_modules?: string[];
           consent_version?: number | null;
           consented_at?: string | null;
+          habit_review_on?: boolean;
+          last_card_on?: string | null;
+          memory_on?: boolean;
           read_modules?: string[];
+          returns_on?: boolean;
           user_id?: string;
           web_search?: boolean;
         };
@@ -317,7 +478,11 @@ export type Database = {
           change_modules?: string[];
           consent_version?: number | null;
           consented_at?: string | null;
+          habit_review_on?: boolean;
+          last_card_on?: string | null;
+          memory_on?: boolean;
           read_modules?: string[];
+          returns_on?: boolean;
           user_id?: string;
           web_search?: boolean;
         };
@@ -3334,6 +3499,10 @@ export type Database = {
       };
       reserve_assistant_request: {
         Args: { p_conversation: string | null; p_kind: string; p_user: string };
+        Returns: Json;
+      };
+      reserve_assistant_return: {
+        Args: { p_conversation: string | null; p_user: string };
         Returns: Json;
       };
       restore_field: {

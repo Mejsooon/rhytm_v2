@@ -185,6 +185,20 @@ export async function saveWebSearch(on: boolean, before: boolean): Promise<Actio
   });
 }
 
+const TALK_SWITCHES = { returnsOn: "returns_on", habitReviewOn: "habit_review_on", memoryOn: "memory_on" } as const;
+const talkSwitchSchema = z.tuple([z.enum(Object.keys(TALK_SWITCHES) as [keyof typeof TALK_SWITCHES, ...(keyof typeof TALK_SWITCHES)[]]), z.boolean()]);
+
+// The three switches of returns and memory. They only matter with a current consent (loadAccess), so the consent itself is
+// left alone: no new consented_at and no entry in the consent log.
+export async function saveTalkSwitch(key: keyof typeof TALK_SWITCHES, on: boolean): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  const parsed = talkSwitchSchema.safeParse([key, on]);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const values: { returns_on?: boolean; habit_review_on?: boolean; memory_on?: boolean } = { [TALK_SWITCHES[parsed.data[0]]]: parsed.data[1] };
+  const reply = await supabase.from("assistant_settings").update(values).eq("user_id", userId).select("user_id");
+  return finish(reply, SAVE_ERROR, SAVE_ERROR);
+}
+
 export async function withdrawConsent(): Promise<ActionResult> {
   const { supabase, userId } = await session();
   return finish(await supabase.from("assistant_settings").update({ consented_at: null, read_modules: [], change_modules: [], web_search: false }).eq("user_id", userId), SAVE_ERROR);

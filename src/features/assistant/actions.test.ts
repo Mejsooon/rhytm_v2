@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import { deleteAllConversations, deleteConversation, openConversation, rateAnswer, saveAddressForm, saveChangeModules, saveConsent, saveWebSearch, setConversationSources, stopAnswer, withdrawConsent } from "./actions";
+import { deleteAllConversations, deleteConversation, openConversation, rateAnswer, saveAddressForm, saveChangeModules, saveConsent, saveTalkSwitch, saveWebSearch, setConversationSources, stopAnswer, withdrawConsent } from "./actions";
 import { loadAccess } from "./access";
 import type { ReadModule } from "./sources";
 
@@ -52,7 +52,7 @@ describe("consent", () => {
   const CONFLICT = { ok: false, message: "Zgody zmieniły się w innym oknie. Sprawdź i wybierz jeszcze raz." };
   let tables: Record<string, Record<string, unknown>[]>;
   let before: Hook | undefined;
-  const consent = (modules: string[], rest: object = {}) => ({ user_id: "u1", consented_at: "2026-12-01T10:00:00.123456+00:00", consent_version: 5, read_modules: modules, change_modules: [], ...rest });
+  const consent = (modules: string[], rest: object = {}) => ({ user_id: "u1", consented_at: "2026-12-01T10:00:00.123456+00:00", consent_version: 6, read_modules: modules, change_modules: [], ...rest });
   const stored = () => tables.assistant_settings.find((r) => r.user_id === "u1");
   function database(rows: object[]) {
     tables = {
@@ -75,8 +75,8 @@ describe("consent", () => {
   it("is created only where there is none, also an empty one", async () => {
     for (const rows of [[], [consent([], { consented_at: null })], [consent(["money"], { consent_version: 1 })]]) {
       database(rows);
-      expect(await saveConsent([], null, 5)).toEqual({ ok: true });
-      expect(stored()).toMatchObject({ consented_at: expect.any(String), consent_version: 5, read_modules: [] });
+      expect(await saveConsent([], null, 6)).toEqual({ ok: true });
+      expect(stored()).toMatchObject({ consented_at: expect.any(String), consent_version: 6, read_modules: [] });
       expect(tables.assistant_settings[tables.assistant_settings.length - (rows.length ? 1 : 2)]).toMatchObject({ user_id: "u2", consented_at: null });
     }
   });
@@ -86,34 +86,34 @@ describe("consent", () => {
       database([consent(["calendar", "money"])]);
       await withdrawConsent();
       expect(stored()).toMatchObject({ consented_at: null, read_modules: [] });
-      expect(await saveConsent(next, ["calendar", "money"], 5)).toEqual(CONFLICT);
+      expect(await saveConsent(next, ["calendar", "money"], 6)).toEqual(CONFLICT);
       expect(stored()).toMatchObject({ consented_at: null, read_modules: [] });
     }
   });
 
   it("a module switched off in another window is not switched on again", async () => {
     database([consent(["calendar"])]);
-    expect(await saveConsent(["calendar", "habits", "money"], ["calendar", "money"], 5)).toEqual(CONFLICT);
+    expect(await saveConsent(["calendar", "habits", "money"], ["calendar", "money"], 6)).toEqual(CONFLICT);
     expect(stored()?.read_modules).toEqual(["calendar"]);
   });
 
   it("a change or a withdrawal between the read and the write wins", async () => {
     database([consent(["calendar", "money"])]);
     meanwhile(() => Object.assign(stored()!, { consented_at: null, read_modules: [] }));
-    expect(await saveConsent(["calendar"], ["calendar", "money"], 5)).toEqual(CONFLICT);
+    expect(await saveConsent(["calendar"], ["calendar", "money"], 6)).toEqual(CONFLICT);
     expect(stored()?.consented_at).toBeNull();
 
     database([consent(["calendar", "money"])]);
     meanwhile(() => Object.assign(stored()!, consent(["money"], { consented_at: "2026-12-02T10:00:00+00:00" })));
-    expect(await saveConsent(["calendar"], ["calendar", "money"], 5)).toEqual(CONFLICT);
+    expect(await saveConsent(["calendar"], ["calendar", "money"], 6)).toEqual(CONFLICT);
     expect(stored()?.read_modules).toEqual(["money"]);
   });
 
   it("the first run in two windows: the second choice does not replace the first, the same one is fine", async () => {
     database([]);
-    expect(await saveConsent(["calendar"], null, 5)).toEqual({ ok: true });
-    expect(await saveConsent(["money"], null, 5)).toEqual(CONFLICT);
-    expect(await saveConsent(["calendar"], null, 5)).toEqual({ ok: true });
+    expect(await saveConsent(["calendar"], null, 6)).toEqual({ ok: true });
+    expect(await saveConsent(["money"], null, 6)).toEqual(CONFLICT);
+    expect(await saveConsent(["calendar"], null, 6)).toEqual({ ok: true });
     expect(stored()?.read_modules).toEqual(["calendar"]);
 
     // Both at the same moment: the insert of this one hits the primary key
@@ -124,13 +124,13 @@ describe("consent", () => {
       tables.assistant_settings.push(consent(["calendar"]));
       return "23505";
     };
-    expect(await saveConsent(["money"], null, 5)).toEqual(CONFLICT);
+    expect(await saveConsent(["money"], null, 6)).toEqual(CONFLICT);
     expect(stored()?.read_modules).toEqual(["calendar"]);
   });
 
   it("modules that are no longer on the account are neither compared nor kept", async () => {
     database([consent(["food", "money", "calendar"])]);
-    expect(await saveConsent(["calendar", "food"], ["calendar", "money"], 5)).toEqual({ ok: true });
+    expect(await saveConsent(["calendar", "food"], ["calendar", "money"], 6)).toEqual({ ok: true });
     expect(stored()?.read_modules).toEqual(["calendar"]);
   });
 
@@ -141,7 +141,7 @@ describe("consent", () => {
       for (const rows of [[], [consent(["sport"], { consent_version: 1, change_modules: ["sport"] })]]) {
         for (const allow of [true, false]) {
           database(rows.map((row) => ({ ...row })));
-          expect(await saveConsent(["calendar", "habits", "money"], null, 5, allow)).toEqual({ ok: true });
+          expect(await saveConsent(["calendar", "habits", "money"], null, 6, allow)).toEqual({ ok: true });
           expect(stored()).toMatchObject({ read_modules: ["calendar", "habits", "money"], change_modules: allow ? ["calendar", "habits", "money"] : [] });
         }
       }
@@ -149,15 +149,15 @@ describe("consent", () => {
 
     it("the first run in two windows does not add or drop the permission", async () => {
       database([]);
-      await saveConsent(["calendar"], null, 5, true);
-      expect(await saveConsent(["calendar"], null, 5, false)).toEqual(CONFLICT);
-      expect(await saveConsent(["calendar"], null, 5, true)).toEqual({ ok: true });
+      await saveConsent(["calendar"], null, 6, true);
+      expect(await saveConsent(["calendar"], null, 6, false)).toEqual(CONFLICT);
+      expect(await saveConsent(["calendar"], null, 6, true)).toEqual({ ok: true });
       expect(stored()?.change_modules).toEqual(["calendar"]);
     });
 
     it("reading switched off ends changing, other modules keep it", async () => {
       database([changing(["calendar", "habits", "sport"], ["calendar", "sport"])]);
-      expect(await saveConsent(["calendar", "money"], ["calendar", "sport", "habits"], 5)).toEqual({ ok: true });
+      expect(await saveConsent(["calendar", "money"], ["calendar", "sport", "habits"], 6)).toEqual({ ok: true });
       expect(stored()).toMatchObject({ read_modules: ["calendar", "money"], change_modules: ["calendar"] });
       await withdrawConsent();
       expect(stored()?.change_modules).toEqual([]);
@@ -166,7 +166,7 @@ describe("consent", () => {
     it("saves the list and leaves reading alone", async () => {
       database([changing(["calendar", "sport"], ["calendar"])]);
       expect(await saveChangeModules(["sport", "calendar"], ["calendar"])).toEqual({ ok: true });
-      expect(stored()).toMatchObject({ consent_version: 5, read_modules: ["calendar", "sport"], change_modules: ["calendar", "sport"] });
+      expect(stored()).toMatchObject({ consent_version: 6, read_modules: ["calendar", "sport"], change_modules: ["calendar", "sport"] });
       // The reply was lost and the save comes again
       expect(await saveChangeModules(["sport", "calendar"], ["calendar"])).toEqual({ ok: true });
     });
@@ -197,7 +197,7 @@ describe("consent", () => {
       // Changing was ended in another window while this one saves what may be read
       database([changing(["calendar", "sport"], ["calendar"])]);
       meanwhile(() => Object.assign(stored()!, later, { change_modules: [] }));
-      expect(await saveConsent(["calendar"], ["calendar", "sport"], 5)).toEqual({ ok: true });
+      expect(await saveConsent(["calendar"], ["calendar", "sport"], 6)).toEqual({ ok: true });
       expect(stored()).toMatchObject({ read_modules: ["calendar"], change_modules: [] });
     });
 
@@ -220,29 +220,29 @@ describe("consent", () => {
       for (const rows of [[], [consent(["sport"], { consent_version: 1, web_search: true })]]) {
         for (const web of [true, false]) {
           database(rows.map((row) => ({ ...row })));
-          expect(await saveConsent(["calendar"], null, 5, false, web)).toEqual({ ok: true });
-          expect(stored()).toMatchObject({ consent_version: 5, read_modules: ["calendar"], web_search: web });
+          expect(await saveConsent(["calendar"], null, 6, false, web)).toEqual({ ok: true });
+          expect(stored()).toMatchObject({ consent_version: 6, read_modules: ["calendar"], web_search: web });
         }
       }
       database([]);
-      await saveConsent([], null, 5);
+      await saveConsent([], null, 6);
       expect(stored()?.web_search).toBe(false);
     });
 
     it("the first run in two windows does not add or drop it", async () => {
       database([]);
-      await saveConsent(["calendar"], null, 5, false, false);
-      expect(await saveConsent(["calendar"], null, 5, false, true)).toEqual(CONFLICT);
+      await saveConsent(["calendar"], null, 6, false, false);
+      expect(await saveConsent(["calendar"], null, 6, false, true)).toEqual(CONFLICT);
       expect(stored()?.web_search).toBe(false);
     });
 
     it("is switched alone, stays when other things change, and ends with the consent", async () => {
       database([searching(["calendar", "sport"], false)]);
       expect(await saveWebSearch(true, false)).toEqual({ ok: true });
-      expect(stored()).toMatchObject({ web_search: true, read_modules: ["calendar", "sport"], consent_version: 5 });
+      expect(stored()).toMatchObject({ web_search: true, read_modules: ["calendar", "sport"], consent_version: 6 });
       // The reply was lost and the save comes again
       expect(await saveWebSearch(true, false)).toEqual({ ok: true });
-      await saveConsent(["calendar"], ["calendar", "sport"], 5);
+      await saveConsent(["calendar"], ["calendar", "sport"], 6);
       await saveChangeModules(["calendar"], []);
       expect(stored()).toMatchObject({ web_search: true, read_modules: ["calendar"], change_modules: ["calendar"] });
       await withdrawConsent();
@@ -280,16 +280,51 @@ describe("consent", () => {
     });
   });
 
+  describe("the switches of returns and memory", () => {
+    const keys = [["returnsOn", "returns_on"], ["habitReviewOn", "habit_review_on"], ["memoryOn", "memory_on"]] as const;
+
+    it("each changes its own column of the own row and leaves the consent as it was", async () => {
+      for (const [key, column] of keys) {
+        database([consent(["calendar"], { returns_on: true, habit_review_on: true, memory_on: true })]);
+        const given = stored()!.consented_at;
+        expect(await saveTalkSwitch(key, false)).toEqual({ ok: true });
+        expect(stored()).toMatchObject({ [column]: false, consented_at: given, consent_version: 6, read_modules: ["calendar"] });
+        expect(keys.filter(([, other]) => stored()![other] === false)).toEqual([[key, column]]);
+        expect(tables.assistant_settings.find((r) => r.user_id === "u2")).not.toHaveProperty(column);
+      }
+    });
+
+    it("refuses an unknown switch, a value that is not a boolean, and an account without settings", async () => {
+      database([consent(["calendar"], { memory_on: true })]);
+      expect(await saveTalkSwitch("webSearch" as never, true)).toMatchObject({ ok: false });
+      expect(await saveTalkSwitch("memoryOn", "no" as never)).toMatchObject({ ok: false });
+      expect(stored()?.memory_on).toBe(true);
+      database([]);
+      expect(await saveTalkSwitch("memoryOn", false)).toMatchObject({ ok: false });
+    });
+
+    it("count only with a current consent", async () => {
+      const read = async (row: object) => {
+        database([row]);
+        const { returnsOn, habitReviewOn, memoryOn } = await loadAccess((await createClient()) as never, "u1");
+        return [returnsOn, habitReviewOn, memoryOn];
+      };
+      expect(await read(consent([], { returns_on: true, habit_review_on: false, memory_on: true }))).toEqual([true, false, true]);
+      expect(await read(consent([], { returns_on: true, habit_review_on: true, memory_on: true, consent_version: 1 }))).toEqual([false, false, false]);
+      expect(await read(consent([], { returns_on: true, habit_review_on: true, memory_on: true, consented_at: null }))).toEqual([false, false, false]);
+    });
+  });
+
   it("to a text that is not the current one is refused", async () => {
     database([consent(["calendar"])]);
-    for (const version of [1, 4, 6, false as never]) expect(await saveConsent(["calendar", "money"], ["calendar"], version)).toMatchObject({ ok: false, message: expect.stringContaining("Treść zgody") });
+    for (const version of [1, 5, 7, false as never]) expect(await saveConsent(["calendar", "money"], ["calendar"], version)).toMatchObject({ ok: false, message: expect.stringContaining("Treść zgody") });
     expect(stored()?.read_modules).toEqual(["calendar"]);
   });
 
   it("a read error saves nothing", async () => {
     database([consent(["calendar"])]);
     before = ({ op }) => (op === "select" ? "57014" : undefined);
-    expect(await saveConsent([], ["calendar"], 5)).toMatchObject({ ok: false });
+    expect(await saveConsent([], ["calendar"], 6)).toMatchObject({ ok: false });
     expect(stored()?.read_modules).toEqual(["calendar"]);
   });
 });
@@ -303,7 +338,7 @@ it("every change is limited to the own account", async () => {
 });
 
 it("bad input writes nothing", async () => {
-  const bad = [stopAnswer("x"), rateAnswer(ID, "best" as never), setConversationSources(ID, ["passwords" as never]), openConversation("x"), deleteConversation("x"), saveConsent(["passwords" as never], null, 5), saveConsent([], ["passwords" as never], 5), saveChangeModules(["vault" as never], []), saveChangeModules([], ["passwords" as never])];
+  const bad = [stopAnswer("x"), rateAnswer(ID, "best" as never), setConversationSources(ID, ["passwords" as never]), openConversation("x"), deleteConversation("x"), saveConsent(["passwords" as never], null, 6), saveConsent([], ["passwords" as never], 6), saveChangeModules(["vault" as never], []), saveChangeModules([], ["passwords" as never])];
   for (const result of await Promise.all(bad)) expect(result.ok).toBe(false);
   expect(from).not.toHaveBeenCalled();
 });

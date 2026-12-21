@@ -21,6 +21,12 @@ const reservationSchema = z.union([
   z.object({ ok: z.literal(false), reason: z.literal("limit"), used: z.number(), max: z.number() }),
   z.object({ ok: z.literal(false), reason: z.literal("cost"), spent: z.number() }),
 ]);
+const returnReservationSchema = z.union([
+  z.object({ ok: z.literal(true), id: z.string() }),
+  z.object({ ok: z.literal(false), reason: z.enum(["disabled", "today", "cost"]) }),
+]);
+export type ReturnReservation = z.infer<typeof returnReservationSchema>;
+
 export type Reservation = z.infer<typeof reservationSchema> | { ok: false; reason: "missing" };
 
 // usd: also of a question that is given back, because it was paid for
@@ -98,4 +104,23 @@ export async function refundRequest(id: string, userId: string, spent: ModelUsag
   }
   await finishRequest(id, userId, refunded ? "refunded" : "done", spent);
   return { refunded };
+}
+
+// One preparation of a return a day, at most RETURN_COST_LIMIT USD a month. It books RETURN_BOOKED_USD at once, in a row that
+// is already done, so a question asked meanwhile is not busy. A conversation deleted meanwhile throws (23503).
+export async function reserveReturn(userId: string, conversationId: string): Promise<ReturnReservation> {
+  const { data, error } = await secretClient().rpc("reserve_assistant_return", { p_user: userId, p_conversation: conversationId });
+  if (error) throw new Error(`Assistant return reservation: ${error.code}`);
+  return returnReservationSchema.parse(data);
+}
+
+// Replaces the booked cost with the real one. Never throws: when it fails, the booked cost stays, which is the safe side.
+export async function settleReturn(id: string, userId: string, usage: ModelUsage): Promise<void> {
+  const { error } = await secretClient()
+    .from("assistant_requests")
+    .update({ model: usage.model, input_tokens: usage.inputTokens, output_tokens: usage.outputTokens, cost_usd: usage.usd })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .eq("kind", "return");
+  if (error) console.error("Assistant: return cost not stored", error.code);
 }

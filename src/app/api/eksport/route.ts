@@ -72,6 +72,9 @@ const TABLES: [string, string[], string][] = [
   ["assistant_messages", ["id"], "*"],
   ["assistant_requests", ["id"], "*"],
   ["assistant_changes", ["id"], "*"],
+  ["assistant_returns", ["id"], "*"],
+  ["assistant_memories", ["id"], "*"],
+  ["assistant_habit_reviews", ["habit_id"], "*"],
   // Deleted habits and blocks in the trash; the rest of the trash lives in its own tables
   ["trash_items", ["id"], "*"],
   ["notifications", ["id"], "*"],

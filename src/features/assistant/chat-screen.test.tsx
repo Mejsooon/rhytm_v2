@@ -15,7 +15,7 @@ import type { ChatData } from "./load-chat";
 import type { ConversationSummary } from "./load-conversations";
 import { WEB_SEARCH } from "./sources";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 5, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 6, readModules: [], accountModules: ["projekty", "pieniadze"], sources: [], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-17T15:24:00Z", preview: "Tekst", isNew: false, ...rest });
 const data = (rest: Partial<ChatData> = {}): ChatData => ({
   access,
@@ -54,7 +54,7 @@ describe("first run", () => {
     await user.click(screen.getByRole("switch", { name: /Nawyki/ }));
     expect(screen.getByText("Co może czytać · 2 z 5")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, 5, false, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["habits", "money"], null, 6, false, false);
 
     // The action refreshes the layout; nothing is pinned, the server picks
     rerender(<ChatScreen data={data({ access: { ...access, readModules: ["habits", "money"], sources: ["sleep", "habits", "money"] } })}>{null}</ChatScreen>);
@@ -70,7 +70,7 @@ describe("first run", () => {
     for (const s of readSwitches()) expect(s).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 5, false, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 6, false, false);
   });
 
   it("changes are off until asked for, and end with the last module that can be changed", async () => {
@@ -90,7 +90,7 @@ describe("first run", () => {
     await user.click(changes);
     await user.click(screen.getByRole("switch", { name: /Pieniądze/ }));
     await user.click(screen.getByRole("button", { name: "Zacznij" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, 5, true, false);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith(["calendar", "money"], null, 6, true, false);
   });
 
   it("the web is off until asked for, also without any module, and is saved with the consent", async () => {
@@ -105,7 +105,7 @@ describe("first run", () => {
     await user.click(screen.getByRole("button", { name: "Odznacz wszystkie" }));
     await user.click(web);
     await user.click(screen.getByRole("button", { name: "Zacznij bez danych" }));
-    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 5, false, true);
+    expect(saveConsent).toHaveBeenCalledExactlyOnceWith([], null, 6, false, true);
   });
 
   it("the form of address is asked for too, neutral unless changed, and saved before the consent", async () => {
