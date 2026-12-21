@@ -146,7 +146,7 @@ describe("month tiles", () => {
     expect(r[1].tri).toMatchObject({ dir: "up", h: "+12% więcej niż w październiku" });
     expect(t(r[1].tri?.d ?? "")).toBe("W listopadzie 2 100 zł, w październiku 1 875 zł.");
     expect(r[2].tri).toBeUndefined();
-    expect(r.map((x) => x.tone)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(r.some((x) => x.bad)).toBe(false);
   });
 
   it("a pace faster than the plan: a badge instead of \"zgodnie z planem\"", () => {
@@ -167,7 +167,7 @@ describe("month tiles", () => {
   it("a balance below zero is red", () => {
     const b = moneyData();
     const { d, s } = withStats({ ...b, txs: [tx({ amount: 200000 }), ...b.txs] });
-    expect(monthKpis(d, s)[0].tone).toBe("down");
+    expect(monthKpis(d, s)[0].bad).toBe(true);
   });
 
   it("closed: the second set from the mockup", () => {
