@@ -1,58 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { useHeadingPanelClose } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { itemNote, PACK_GROUPS, TEMPLATES, type PackGroup } from "./packing";
 import type { TripSideProps } from "./trip-side";
-import { LINK, PANEL_FIELD, Segment, SidePanel } from "./trip-ui";
+import { LINK, PANEL_FIELD, Segment } from "./trip-ui";
 
 const SHORT_LABELS: Record<PackGroup, string> = { Dokumenty: "Dok.", Ubrania: "Ubr.", Elektronika: "Elek.", Sprzęt: "Sprz." };
 
-export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSideProps, "page" | "save" | "onEdit"> & { highlight: boolean }) {
+export type NewItem = { title: string; group: PackGroup };
+
+// The typed item lives above the block, which unmounts when it closes, also before the server answers
+type Props = Pick<TripSideProps, "page" | "save" | "onEdit"> & { newItem: NewItem; setNewItem: Dispatch<SetStateAction<NewItem>> };
+
+export function PackingPanel({ page, save, onEdit, newItem, setNewItem }: Props) {
   const { trip, items } = page.data;
-  const [newItem, setNewItem] = useState("");
-  const [group, setGroup] = useState<PackGroup>("Ubrania");
+  const close = useHeadingPanelClose();
+  const setTitle = (title: string) => setNewItem((n) => ({ ...n, title }));
   const packed = items.filter((i) => i.done).length;
   const groups = PACK_GROUPS.map((grp) => ({ grp, items: items.filter((i) => i.grp === grp) })).filter((g) => g.items.length);
-  // The narrow column fits a fourth button only when "Sprzęt" is on the list (the mountain template)
+  // The narrow block fits a fourth button only when "Sprzęt" is on the list (the mountain template)
   const groupOptions = PACK_GROUPS.filter((g) => g !== "Sprzęt" || groups.some((x) => x.grp === g));
-  const selected = groupOptions.includes(group) ? group : "Ubrania";
+  const selected = groupOptions.includes(newItem.group) ? newItem.group : "Ubrania";
 
   async function add() {
-    const title = newItem.trim();
+    const title = newItem.title.trim();
     if (!title) return document.getElementById("pk-n")?.focus();
     if (items.some((i) => i.title.trim().toLowerCase() === title.toLowerCase())) return void toast(`„${title}” jest już na liście`);
-    setNewItem("");
+    setTitle("");
     // A failed entry returns to the field, unless it already holds the next one
-    if (!(await save.addItem(selected, title))) setNewItem((n) => n || title);
+    if (!(await save.addItem(selected, title))) setNewItem((n) => (n.title ? n : { ...n, title }));
   }
 
   return (
-    <SidePanel
-      id="tp-pack"
-      number="06"
-      title="Do spakowania"
-      delay={180}
-      highlight={highlight}
-      right={<span className="kk">{`${packed}/${items.length}`}</span>}
-      footer={
-        <>
-          <span>
-            <b>{packed}</b> z {items.length} spakowane
-          </span>
-          <button type="button" className={LINK} disabled={packed === 0} onClick={() => void save.uncheckItems("Odznaczono listę pakowania")}>
-            Odznacz wszystko
-          </button>
-        </>
-      }
-    >
-      <div className="flex flex-col px-6 pt-3 pb-4">
+      <div className="flex max-h-[min(600px,70vh)] flex-col overflow-y-auto px-5 pt-3 pb-5">
         <div className="grid h-7 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 text-[13px] whitespace-nowrap text-[#52525b]">
           <span>
             Szablon <b className="font-medium text-[#18181b]">{trip.template ? TEMPLATES[trip.template].label : "Bez listy"}</b>
@@ -67,7 +55,7 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
         {items.length === 0 && (
           <p className="mt-2.5 mb-0 text-[13.5px] leading-5 text-muted-foreground">
             Lista jest pusta. Dodaj pierwszą rzecz albo wybierz szablon w oknie{" "}
-            <button type="button" className={cn(LINK, "ml-0 text-[13.5px]")} onClick={onEdit}>
+            <button type="button" className={cn(LINK, "ml-0 text-[13.5px]")} onClick={() => (close(), onEdit())}>
               Edytuj wyjazd
             </button>
             .
@@ -76,8 +64,8 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
         {groups.map(({ grp, items }) => (
           <div key={grp} role="group" aria-label={grp}>
             <div className="mt-2.5 flex h-6 items-center justify-between">
-              <span className="kk">{grp}</span>
-              <span className="kk">{`${items.filter((i) => i.done).length}/${items.length}`}</span>
+              <span className="kk-12">{grp}</span>
+              <span className="kk-12">{`${items.filter((i) => i.done).length}/${items.length}`}</span>
             </div>
             {items.map((i) => {
               const note = itemNote(i.title, trip.country);
@@ -89,7 +77,7 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
                     className="rounded-[3px] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                   />
                   <span className={cn("min-w-0 flex-1 py-1 leading-5 break-words", i.done && "text-muted-foreground line-through")}>{i.title}</span>
-                  {note && <small className="flex-none font-mono text-[11px] text-muted-foreground">{note}</small>}
+                  {note && <small className="flex-none font-mono text-xs text-muted-foreground">{note}</small>}
                 </label>
               );
             })}
@@ -110,16 +98,15 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
             maxLength={80}
             placeholder="Dodaj rzecz"
             aria-label="Nowa rzecz do spakowania"
-            value={newItem}
-            onChange={(e) => setNewItem(e.target.value)}
+            value={newItem.title}
+            onChange={(e) => setTitle(e.target.value)}
             className={PANEL_FIELD}
           />
-          <Segment label="Grupa" value={selected} options={groupOptions.map((g) => [g, SHORT_LABELS[g]] as const)} onChange={setGroup} className="px-2 text-[12.5px]" />
+          <Segment label="Grupa" value={selected} options={groupOptions.map((g) => [g, SHORT_LABELS[g]] as const)} onChange={(group) => setNewItem((n) => ({ ...n, group }))} className="px-2 text-[12.5px]" />
           <Button type="submit" variant="outline" size="icon-sm" aria-label="Dodaj rzecz" className="size-8 border-black/10 bg-white hover:bg-[#f4f4f5]">
             <Plus aria-hidden="true" className="size-3.5" />
           </Button>
         </form>
       </div>
-    </SidePanel>
   );
 }

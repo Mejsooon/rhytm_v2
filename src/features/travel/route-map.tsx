@@ -3,16 +3,17 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Bed, CarFront, Footprints, MapPin } from "lucide-react";
 
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
 import { BaseMap, MapMarker, useMapSize, useMapView, type MapLine } from "./base-map";
-import { dayColor, KIND_ICON, rowsText } from "./day-plan";
+import { dayColor, KIND_ICON } from "./day-plan";
 import { boundsOf, project, type MapSize } from "./map-math";
-import { dayPoints, dayRoute, dayText, hasMap, kmText, mapMarks, nights, placeKey, rangeText, routeCodes, timeText, tripDays, tripMoney, type LatLon, type PointKind, type TripPage } from "./model";
+import { dayRoute, dayText, hasMap, kmText, mapMarks, nights, placeKey, rangeText, routeCodes, timeText, tripDays, tripMoney, type LatLon, type PointKind, type TripPage } from "./model";
 import type { Travel } from "./routes";
+import { ENTRANCE, FOOT } from "./trip-ui";
 
 const PADDING = 60;
 
@@ -27,7 +28,7 @@ export function placeLabels(marks: { x: number; y: number; label: string; half: 
   const overlaps = (a: Box, b: Box) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
   return marks.map((m, i) => {
     // The width from the number of letters, at most 178 px as in the label style
-    const width = Math.min(178, m.label.length * 6.6 + 32) + 6;
+    const width = Math.min(178, m.label.length * 6.9 + 32) + 6;
     for (const side of ["right", "left"] as const) {
       const x1 = side === "right" ? m.x + m.half : m.x - m.half - width;
       const box = { x1, x2: x1 + width, y1: m.y - 11, y2: m.y + 11 };
@@ -61,7 +62,7 @@ export function RouteMap({
   // null = the default mode
   onTravel: (pointIds: string[], travel: Travel | null, message: string) => void;
 }) {
-  const { data, currency, clock, timezone } = page;
+  const { data, currency, clock } = page;
   const { trip, points, bookings } = data;
   const days = tripDays(trip);
   const allDays = days.map((d) => d.day);
@@ -122,23 +123,19 @@ export function RouteMap({
   const noFlightNote = flight ? ` · bez lotu${codes ? ` ${codes.join(" ⇄ ")}` : ""}` : "";
   const footer = !km ? (day === null ? "Trasa policzy się z punktów planu" : `${dayLabel(day)} · bez trasy`) : day === null ? `Cała trasa na miejscu ≈ ${kmText(km)}${noFlightNote}` : `Odległość dnia ≈ ${kmText(km)} · ${dayLabel(day)}`;
 
-  // On a long trip the chosen day stays visible in the switch and the legend; the page does not scroll
+  // On a long trip the chosen day stays visible in the switch; the page does not scroll
   const daySwitch = useRef<HTMLDivElement>(null);
-  const legend = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    for (const container of [daySwitch.current, legend.current]) {
-      const el = container?.querySelector<HTMLElement>(`[data-day="${day ?? "all"}"]`);
-      if (container && el) container.scrollTo?.({ left: el.offsetLeft - (container.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
-    }
+    const container = daySwitch.current;
+    const el = container?.querySelector<HTMLElement>(`[data-day="${day ?? "all"}"]`);
+    if (container && el) container.scrollTo?.({ left: el.offsetLeft - (container.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
   }, [day]);
 
   return (
-    <section aria-labelledby="mp-t" className={cn(PANEL, "min-w-0 overflow-hidden [animation-delay:90ms]")}>
-      <div className={HEADER}>
-        <span id="mp-t" className="kk whitespace-nowrap">
-          {":: 02 · "}
-          <b>Mapa trasy</b>
-        </span>
+    <SectionCard
+      num="02"
+      name="Mapa trasy"
+      side={
         <div ref={daySwitch} className="relative min-w-0 overflow-x-auto [scrollbar-width:none]">
           <ToggleGroup type="single" aria-label="Dzień na mapie" value={String(day ?? "all")} onValueChange={(v) => v && onDay(v === "all" ? null : Number(v))} className={cn(SEG, "w-max")}>
             {[null, ...allDays].map((n) => (
@@ -149,62 +146,32 @@ export function RouteMap({
             ))}
           </ToggleGroup>
         </div>
-      </div>
-
+      }
+      className={cn("overflow-hidden [animation-delay:90ms]", SECTION_LOW_HEADING, ENTRANCE)}
+    >
       {hasPoints && bounds ? (
-        <>
-          <div className="relative">
-          <BaseMap style="streets" look="route" interactive pageScroll bounds={bounds} padding={PADDING} lines={[...lines.values()]} label={day === null ? "Mapa trasy: wszystkie dni" : `Mapa trasy: ${dayLabel(day)}`} className="h-[490px] border-b border-black/[.07]">
+        <div className="relative">
+          <BaseMap style="streets" look="route" interactive pageScroll bounds={bounds} padding={PADDING} lines={[...lines.values()]} label={day === null ? "Mapa trasy: wszystkie dni" : `Mapa trasy: ${dayLabel(day)}`} className="h-[440px] border-b border-black/[.07]">
             <Markers items={markers} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
           </BaseMap>
-            {legs.length > 0 && (
-              <ToggleGroup
-                type="single"
-                aria-label={`Jak się poruszasz: ${scopeText}`}
-                value={commonTravel}
-                // A second click returns to the default: near on foot, farther by car
-                onValueChange={(v) => onTravel(legs.map((l) => l.pointId), (v || null) as Travel | null, `Trasa, ${scopeText}: ${v === "walk" ? "pieszo" : v === "car" ? "samochodem" : "blisko pieszo, dalej samochodem"}`)}
-                className={cn(SEG, "absolute top-2.5 left-2.5 z-10 bg-white shadow-[0_1px_2px_rgba(0,0,0,.1)]")}
-              >
-                {([["walk", "Pieszo", Footprints], ["car", "Samochodem", CarFront]] as const).map(([v, name, Icon]) => (
-                  <ToggleGroupItem key={v} value={v} className={cn(SEG_ITEM, "h-[30px] gap-1.5 px-2.5 text-[12.5px]")}>
-                    <Icon aria-hidden="true" className="size-3.5" />
-                    {name}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-          </div>
-          <div ref={legend} className="relative grid auto-cols-[minmax(146px,1fr)] grid-flow-col overflow-x-auto">
-            {days.map((d) => {
-              const rows = dayPoints(data, d.day, timezone);
-              const t = routes.get(d.day)!;
-              const isCurrent = day === d.day;
-              return (
-                <button
-                  key={d.day}
-                  type="button"
-                  data-day={d.day}
-                  aria-pressed={isCurrent}
-                  onClick={() => onDay(isCurrent ? null : d.day)}
-                  className={cn(
-                    "flex min-w-0 cursor-pointer flex-col items-start gap-[3px] border-0 border-l border-black/[.07] bg-transparent px-4 py-3 text-left outline-none first:border-l-0 first:pl-6 last:pr-6 hover:bg-[#fafaf8] focus-visible:shadow-focus-inset *:max-w-full",
-                    isCurrent ? "bg-[#f4f4f3] shadow-[inset_0_-2px_0_#18181b] hover:bg-[#f4f4f3]" : day !== null && "opacity-80",
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: dayColor(d.day) }} />
-                    <b className="truncate text-[12.5px] font-semibold">{`Dzień ${d.day}`}</b>
-                  </span>
-                  <span className="truncate text-[12.5px] text-[#52525b]">
-                    {rows.length ? `${rowsText(rows.filter((r) => r.point)) || "lot"} · ${tripMoney(rows.reduce((a, r) => a + (r.point?.cost ?? 0), 0), currency)}` : "pusty · dodaj plan"}
-                  </span>
-                  <span className="truncate font-mono text-[11px] text-muted-foreground">{`${dayText(d.date)}${t.km ? ` · ${kmText(t.km)}` : ""}`}</span>
-                </button>
-              );
-            })}
-          </div>
-        </>
+          {legs.length > 0 && (
+            <ToggleGroup
+              type="single"
+              aria-label={`Jak się poruszasz: ${scopeText}`}
+              value={commonTravel}
+              // A second click returns to the default: near on foot, farther by car
+              onValueChange={(v) => onTravel(legs.map((l) => l.pointId), (v || null) as Travel | null, `Trasa, ${scopeText}: ${v === "walk" ? "pieszo" : v === "car" ? "samochodem" : "blisko pieszo, dalej samochodem"}`)}
+              className={cn(SEG, "absolute top-2.5 left-2.5 z-10 bg-white shadow-[0_1px_2px_rgba(0,0,0,.1)]")}
+            >
+              {([["walk", "Pieszo", Footprints], ["car", "Samochodem", CarFront]] as const).map(([v, name, Icon]) => (
+                <ToggleGroupItem key={v} value={v} className={cn(SEG_ITEM, "h-[30px] gap-1.5 px-2.5 text-[13px]")}>
+                  <Icon aria-hidden="true" className="size-3.5" />
+                  {name}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
+        </div>
       ) : (
         <div className="flex h-[220px] flex-col items-center justify-center gap-1 border-b border-black/[.07] bg-[#fafaf8] px-6 text-center text-[13.5px] text-muted-foreground">
           <MapPin aria-hidden="true" className="size-[22px]" strokeWidth={1.75} />
@@ -213,7 +180,7 @@ export function RouteMap({
         </div>
       )}
 
-      <p className={cn("m-0 flex items-center justify-between gap-3 px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground", hasPoints && "border-t border-black/[.07]")}>
+      <p className={cn(FOOT, "justify-between border-t-0")}>
         <span className="truncate">{footer}</span>
         <span className="inline-flex flex-none items-center gap-1.5">
           <i aria-hidden="true" className="w-[18px] border-t-[3px] border-dotted border-[#52525b]" />
@@ -224,7 +191,7 @@ export function RouteMap({
           linia prosta
         </span>
       </p>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -253,7 +220,7 @@ function Markers({ items, selected, hovered, onSelect, onHover }: { items: Marke
         >
           <span
             className={cn(
-              "grid size-full place-items-center bg-[var(--c)] font-mono text-[11px] leading-none font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_4px_rgba(0,0,0,.25)] transition-shadow group-hover/marker:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)] group-focus-visible/marker:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)]",
+              "grid size-full place-items-center bg-[var(--c)] font-mono text-xs leading-none font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_4px_rgba(0,0,0,.25)] transition-shadow group-hover/marker:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)] group-focus-visible/marker:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)]",
               marker.number === null ? "rounded-[6px]" : "rounded-[4px]",
               active && "shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)]",
             )}
@@ -263,7 +230,7 @@ function Markers({ items, selected, hovered, onSelect, onHover }: { items: Marke
           {sides[i] && (
             <span
               className={cn(
-                "absolute top-1/2 flex h-5 max-w-[178px] -translate-y-1/2 items-center gap-[5px] rounded-[4px] border border-black/[.07] bg-white/95 px-1.5 text-[11.5px] font-medium whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.05)]",
+                "absolute top-1/2 flex h-5 max-w-[178px] -translate-y-1/2 items-center gap-[5px] rounded-[4px] border border-black/[.07] bg-white/95 px-1.5 text-xs font-medium whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.05)]",
                 sides[i] === "right" ? "left-[calc(100%+6px)]" : "right-[calc(100%+6px)]",
               )}
             >

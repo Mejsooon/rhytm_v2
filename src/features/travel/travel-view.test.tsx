@@ -53,6 +53,13 @@ const pickDate = async (user: U, field: string, months: number, day: RegExp) => 
   await user.click(dialog.getByRole("button", { name: day }));
 };
 
+const fillFirstStep = async (user: U) => {
+  await user.type(screen.getByLabelText("Dokąd"), "Kopenhaga");
+  await pickDate(user, "Data wyjazdu", 5, /\b23 kwietnia/);
+  await pickDate(user, "Data powrotu", 0, /\b26 kwietnia/);
+  await user.click(screen.getByRole("button", { name: "Dalej" }));
+};
+
 describe("entry from Ctrl K (`?nowy=1`)", () => {
   it("opens the dialog once and cleans the address; the next entry opens it again", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
@@ -112,43 +119,44 @@ describe("deleting a trip", () => {
   });
 });
 
-describe("new trip", () => {
-  it("without data it shows errors and does not save", async () => {
+// Long tests: the date picker is clicked month by month, which is slow on a loaded computer
+describe("new trip", { timeout: 15_000 }, () => {
+  it("each step checks its own fields before the next one", async () => {
     const user = renderView(travelData([]));
     await user.click(screen.getByRole("button", { name: "Zaplanuj pierwszy wyjazd" }));
+    await user.click(screen.getByRole("button", { name: "Dalej" }));
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+    await fillFirstStep(user);
     await user.type(screen.getByLabelText("Budżet"), "0,50");
-    await user.click(screen.getByRole("button", { name: "Utwórz wyjazd" }));
-    expect(screen.getAllByRole("alert")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Dalej" }));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "Ile osób i za ile?" })).toBeVisible();
     expect(actions.createTrip).not.toHaveBeenCalled();
   });
 
-  it("a return before the departure stops the save", async () => {
+  it("a return before the departure stops the first step", async () => {
     const user = renderView();
     await user.click(screen.getByRole("button", { name: "Nowy wyjazd" }));
     await user.type(screen.getByLabelText("Dokąd"), "Kopenhaga");
-    await user.type(screen.getByLabelText("Budżet"), "2500");
     await pickDate(user, "Data wyjazdu", 0, /\b20 listopada/);
     await pickDate(user, "Data powrotu", 0, /\b22 listopada/);
     await pickDate(user, "Data wyjazdu", 0, /\b25 listopada/);
-    await user.click(screen.getByRole("button", { name: "Utwórz wyjazd" }));
+    await user.click(screen.getByRole("button", { name: "Dalej" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Powrót nie może być wcześniej niż wyjazd.");
-    expect(actions.createTrip).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Dokąd i kiedy?" })).toBeVisible();
   });
 
   it("saves also without a found city, with a choice for a one-off block, and opens the trip page", async () => {
     const user = renderView();
     await user.click(screen.getByRole("button", { name: "Nowy wyjazd" }));
-    await user.type(screen.getByLabelText("Dokąd"), "Kopenhaga");
-    await user.tab();
+    await fillFirstStep(user);
+    await user.type(screen.getByLabelText("Budżet"), "2 500,50{Enter}");
     expect(await screen.findByText(/Miasta nie ma w bazie mapy/)).toBeVisible();
-    await user.type(screen.getByLabelText("Budżet"), "2 500,50");
-    await pickDate(user, "Data wyjazdu", 5, /\b23 kwietnia/);
-    await pickDate(user, "Data powrotu", 0, /\b26 kwietnia/);
     await user.click(screen.getByRole("radio", { name: /Przenieś na 27\.04/ }));
     await user.click(screen.getByRole("button", { name: "Utwórz wyjazd" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/podroze/nowy"));
     expect(actions.createTrip).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Kopenhaga", start: "2027-04-23", end: "2027-04-26", budget: 250050, people: 2, keep: ["Czytanie"], oneOff: [{ id: "b-raz", action: "move" }] }),
+      expect.objectContaining({ title: "Kopenhaga", start: "2027-04-23", end: "2027-04-26", budget: 250050, people: 2, inCalendar: true, inMoney: true, keep: ["Czytanie"], oneOff: [{ id: "b-raz", action: "move" }] }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Cofnij" }));
     expect(actions.undoCreateTrip).toHaveBeenCalledWith({ id: "nowy", blocks: [] });
@@ -163,12 +171,12 @@ describe("choosing a trip", () => {
     expect(screen.getByRole("link", { name: "Gdańsk" })).toHaveAttribute("href", "/podroze/gdn");
   });
 
-  it("a trip without coordinates is in the list and the table, but has no marker", () => {
+  it("a trip without coordinates is on the months and in the table, but has no marker", () => {
     const unplaced = gdansk();
     unplaced.trip.at = null;
     renderView(travelData([unplaced]));
     expect(screen.getByRole("link", { name: "Gdańsk" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Wybierz wyjazd: Gdańsk" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Wybierz wyjazd: Gdańsk, 10–12.10.2026" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Wybierz wyjazd: Gdańsk, minione" })).toBeNull();
   });
 });

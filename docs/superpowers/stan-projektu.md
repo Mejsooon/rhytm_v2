@@ -18,7 +18,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 2. **Sport**: scalony 21.12 (PR 176), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Sportu”).
 3. **Nawyki i sen**: scalone 21.12 (PR 177), bez migracji, czekają na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nawyków i snu”).
 4. **Projekty**: scalone 21.12 (PR 182), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Projektów”).
-5. Podróże (następne).
+5. **Podróże**: gotowe na gałęzi `feat/podroze-nowy-uklad`, bez migracji, czekają na „scal do main” i odpowiedzi na „Do decyzji” 1–10 (`dziennik/2026-12-22.md`, wpis „Aplikacja: nowy układ Podróży”).
 6. **Pieniądze**: scalone 21.12 (PR 179), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Pieniędzy”).
 7. **Nauka**: scalone 21.12 (PR 180), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nauki”).
 8. **Odżywianie**: scalone 21.12 (PR 181), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Odżywiania”).

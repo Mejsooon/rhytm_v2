@@ -19,7 +19,7 @@ import { BookingDialog } from "./booking-dialog";
 import { EditTripDialog } from "./edit-trip-dialog";
 import { nextPayments, type TripData, type TripPage } from "./model";
 import { lisbon, tripPage } from "./test-data";
-import { TripSide } from "./trip-side";
+import { TripSide, type TripPanel } from "./trip-side";
 import { useTripSave } from "./use-trip-save";
 
 beforeEach(() => {
@@ -32,9 +32,10 @@ function TripHarness({ initial, editing }: { initial: TripPage; editing: boolean
   const page = { ...initial, data: save.data };
   const [booking, setBooking] = useState<string | null | undefined>(undefined);
   const [dialog, setDialog] = useState(editing);
+  const [panel, setPanel] = useState<TripPanel | null>(null);
   return (
     <>
-      <TripSide page={page} save={save} onBooking={setBooking} onEdit={() => setDialog(true)} />
+      <TripSide page={page} save={save} onBooking={setBooking} onEdit={() => setDialog(true)} panel={panel} onPanel={setPanel} />
       {booking !== undefined && <BookingDialog page={page} save={save} bookingId={booking} onClose={() => setBooking(undefined)} />}
       {dialog && <EditTripDialog page={page} save={save} onClose={() => setDialog(false)} />}
     </>
@@ -52,7 +53,13 @@ const clickOn = (u: User, role: "button" | "radio" | "menuitem" | "checkbox" | "
 function type(name: string | RegExp, text: string) {
   fireEvent.change(field(name), { target: { value: text } });
 }
+const openPanel = (u: User, name: RegExp) => clickOn(u, "button", name);
+async function newBooking(u: User) {
+  await openPanel(u, /^Rezerwacje/);
+  await clickOn(u, "button", "Dodaj rezerwację");
+}
 async function menu(u: User, booking: string, item: string | RegExp) {
+  if (!screen.queryByRole("button", { name: `Akcje: ${booking}` })) await openPanel(u, /^Rezerwacje/);
   await clickOn(u, "button", `Akcje: ${booking}`);
   await u.click(await screen.findByRole("menuitem", { name: item }));
 }
@@ -66,23 +73,29 @@ const afterSave = (id: string, gross: number) => {
 };
 
 describe("booking", () => {
-  it("new: errors only after a try to save, then a paid one is saved with an uppercase code", async () => {
+  it("new: each step checks its own fields, then a paid one is saved with an uppercase code", async () => {
     const u = renderTrip();
-    await clickOn(u, "button", "rezerwacja");
-    type("Data", "15.03");
-    type("Cena", "40");
+    await newBooking(u);
     expect(alerts()).toEqual([]);
-    await clickOn(u, "button", "Dodaj rezerwację");
-    expect(alerts()).toEqual(["Wpisz nazwę rezerwacji.", "Data w terminie wyjazdu (12–16.02), godzina 00:00–23:59."]);
+    await clickOn(u, "button", "Dalej");
+    expect(alerts()).toEqual(["Wpisz nazwę rezerwacji."]);
     await waitFor(() => expect(field("Nazwa")).toHaveFocus());
-
     type("Nazwa", "Oceanarium");
+    await clickOn(u, "button", "Dalej");
+
+    type("Data", "15.03");
+    expect(alerts()).toEqual([]);
+    await clickOn(u, "button", "Dalej");
+    expect(alerts()).toEqual(["Data w terminie wyjazdu (12–16.02), godzina 00:00–23:59."]);
     type("Data", "15.02");
     type("Od", "1730");
     type("Do", "16:00");
     expect(alerts()).toEqual(["„Do” musi być po godzinie startu."]);
     type("Do", "19:30");
     type("Kod", "oc-5521");
+    await clickOn(u, "button", "Dalej");
+
+    type("Cena", "40");
     expect(screen.getByText(/^budżet 3\s053 \/ 3\s000 zł · ponad o 53 zł$/)).toBeInTheDocument();
     await clickOn(u, "button", "Dodaj rezerwację");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -94,8 +107,10 @@ describe("booking", () => {
 
   it("deposit and due date: an amount below the price, paid today at the latest, due from today", async () => {
     const u = renderTrip();
-    await clickOn(u, "button", "rezerwacja");
+    await newBooking(u);
     type("Nazwa", "Hostel");
+    await clickOn(u, "button", "Dalej");
+    await clickOn(u, "button", "Dalej");
     type("Cena", "320");
     await clickOn(u, "radio", "za grupę");
     await clickOn(u, "radio", "Zaliczka");
@@ -179,11 +194,14 @@ describe("booking", () => {
   it("a failed save keeps the dialog with the typed data", async () => {
     actions.saveBooking.mockResolvedValue({ ok: false, message: "Błąd" });
     const u = renderTrip();
-    await clickOn(u, "button", "rezerwacja");
+    await newBooking(u);
     type("Nazwa", "Auto");
+    await clickOn(u, "button", "Dalej");
+    await clickOn(u, "button", "Dalej");
+    type("Cena", "50");
     await clickOn(u, "button", "Dodaj rezerwację");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Błąd"));
-    expect(field("Nazwa")).toHaveValue("Auto");
+    expect(field("Cena")).toHaveValue("50");
     // The retry uses the same id
     await clickOn(u, "button", "Dodaj rezerwację");
     await waitFor(() => expect(actions.saveBooking).toHaveBeenCalledTimes(2));
@@ -223,6 +241,7 @@ describe("booking", () => {
 describe("budget and packing", () => {
   it("other expense: name and amount, saved with Enter", async () => {
     const u = renderTrip();
+    await openPanel(u, /^Budżet/);
     await u.type(field("Nowy wydatek: nazwa"), "Metro{Enter}");
     expect(alerts()).toEqual(["Wpisz nazwę i kwotę, np. 25 albo 12,50."]);
     expect(actions.addTripExpense).not.toHaveBeenCalled();
@@ -234,6 +253,7 @@ describe("budget and packing", () => {
   it("after deleting an expense the focus moves to its neighbour, and after the last one to the new expense field", async () => {
     actions.deleteTripExpense.mockImplementation(() => new Promise(() => {}));
     const user = renderTrip();
+    await openPanel(user, /^Budżet/);
     screen.getByRole("button", { name: "Usuń wydatek: Karta SIM" }).focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByRole("button", { name: "Usuń wydatek: Ubezpieczenie podróżne" })).toHaveFocus());
@@ -244,6 +264,7 @@ describe("budget and packing", () => {
   it("a failed expense returns to the fields and is retried with the same id, the next one has a new id", async () => {
     actions.addTripExpense.mockResolvedValueOnce({ ok: false, message: "Błąd" });
     const u = renderTrip();
+    await openPanel(u, /^Budżet/);
     await u.type(field("Nowy wydatek: nazwa"), "Metro");
     await u.type(field("Nowy wydatek: kwota"), "12{Enter}");
     await waitFor(() => expect(field("Nowy wydatek: nazwa")).toHaveValue("Metro"));
@@ -256,8 +277,24 @@ describe("budget and packing", () => {
     expect([b === a, c === a]).toEqual([true, false]);
   });
 
+  it("a failed expense returns also when the block was closed before the answer", async () => {
+    let respond!: (x: unknown) => void;
+    actions.addTripExpense.mockImplementation(() => new Promise((r) => (respond = r)));
+    const u = renderTrip();
+    await openPanel(u, /^Budżet/);
+    await u.type(field("Nowy wydatek: nazwa"), "Metro");
+    await u.type(field("Nowy wydatek: kwota"), "12{Enter}");
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument());
+    respond({ ok: false, message: "Błąd" });
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await openPanel(u, /^Budżet/);
+    expect(field("Nowy wydatek: nazwa")).toHaveValue("Metro");
+  });
+
   it("an item goes to the chosen group, a repeated one does not", async () => {
     const u = renderTrip();
+    await openPanel(u, /^Do spakowania/);
     await u.type(field("Nowa rzecz do spakowania"), "paszport{Enter}");
     expect(toast).toHaveBeenCalledWith("„paszport” jest już na liście");
     type("Nowa rzecz do spakowania", "Aparat");

@@ -1,18 +1,18 @@
 "use client";
 
 // Dates, times and payments are validated by bookingProblem, the same as on the server
-import { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
-import { LABEL } from "@/features/learn/genres-dialog";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL_12, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { blockEnd, bookingMoney, dm, nextPayments, parseDay, parseTime, timeText, tripBudget, tripMoney, type BookingKind, type PayForm, type TripBooking, type TripPage } from "./model";
 import { bookingProblem, type BookingInput } from "./schemas";
-import { AccountChips, Field, PREVIEW, Segment } from "./trip-ui";
+import { AccountChips, DIALOG_LABEL, Field, PREVIEW, Segment } from "./trip-ui";
 import { applyBooking, type useTripSave } from "./use-trip-save";
 
 export type BookingDialogProps = { page: TripPage; save: ReturnType<typeof useTripSave>; bookingId: string | null; preset?: "flight"; onClose: () => void };
@@ -68,6 +68,8 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
     onChange: (e: ChangeEvent<HTMLInputElement>) => update({ [k]: e.target.value }),
   });
   const [tried, setTried] = useState(false);
+  // A new booking is added in steps; editing shows everything at once
+  const [step, setStep] = useState(1);
   const [pending, setPending] = useState(false);
 
   const isFlight = f.kind === "flight";
@@ -163,8 +165,11 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
 
   async function submit() {
     if (pending) return;
-    setTried(true);
-    if (!input.title || badPrice || problem) {
+    const inSteps = !existing && step < 3;
+    const wrong = !inSteps ? !input.title || badPrice || !!problem : step === 1 ? !input.title : problem?.field === "when" || problem?.field === "back";
+    setTried(wrong);
+    if (inSteps && !wrong) return setStep(step + 1);
+    if (wrong) {
       // The first invalid field, once the errors are drawn
       return requestAnimationFrame(() => document.querySelector<HTMLElement>("#nb-form [aria-invalid=true]")?.focus());
     }
@@ -175,119 +180,179 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
     else setPending(false);
   }
 
+  const what = (
+    <>
+      <div className={FLD}>
+        <span className={LBL_12}>Rodzaj</span>
+        <Segment label="Rodzaj rezerwacji" value={f.kind} options={KINDS} onChange={(kind) => update({ kind })} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Field id="nb-n" label="Nazwa" maxLength={120} placeholder={TITLE_HINT[f.kind]} aria-invalid={noTitle} aria-describedby={noTitle ? "nb-e-n" : undefined} {...fieldProps("title")} />
+        {noTitle && (
+          <span id="nb-e-n" role="alert" className={FERR}>
+            Wpisz nazwę rezerwacji.
+          </span>
+        )}
+      </div>
+      <Field id="nb-d" label="Szczegóły" maxLength={200} placeholder="np. adres, numer lotu, bagaż" {...fieldProps("details")} />
+    </>
+  );
+  const when = (
+    <>
+      <div className={FOUR_COLUMNS}>
+        <Field id="nb-dt" data-step-focus="" label="Data" placeholder="dd.mm" {...fieldProps("date")} {...errorProps("nb-dt", "when")} />
+        <Field id="nb-tm" label={isFlight ? "Wylot" : "Od"} placeholder="09:30" {...fieldProps("start")} {...errorProps("nb-tm", "when")} />
+        <Field id="nb-te" label={isFlight ? "Lądowanie" : "Do"} placeholder="11:00" {...fieldProps("end")} {...errorProps("nb-te", "when")} />
+        {/* CSS makes the capitals and the save uses toUpperCase: replacing the value while typing would lose the caret */}
+        <Field id="nb-c" label="Kod" maxLength={60} placeholder="np. QX7R2M" spellCheck={false} className="uppercase placeholder:normal-case" {...fieldProps("code")} />
+      </div>
+      {isFlight && (
+        <div className={FOUR_COLUMNS}>
+          <Field id="nb-dt2" label="Powrót" aria-label="Data powrotu" placeholder="dd.mm" {...fieldProps("date2")} {...errorProps("nb-dt2", "back")} />
+          <Field id="nb-tm2" label="Wylot" aria-label="Powrót: wylot" placeholder="19:40" {...fieldProps("start2")} {...errorProps("nb-tm2", "back")} />
+          <Field id="nb-te2" label="Lądowanie" aria-label="Powrót: lądowanie" placeholder="00:35" {...fieldProps("end2")} {...errorProps("nb-te2", "back")} />
+          <span className="self-end pb-1 text-xs leading-4 text-[#52525b]">Godziny jak na bilecie, lokalne dla lotniska.</span>
+        </div>
+      )}
+      {(dateError || returnError) && (
+        <span id={dateError ? "nb-e-when" : "nb-e-back"} role="alert" className={FERR}>
+          {dateError || returnError}
+        </span>
+      )}
+    </>
+  );
+  const cost = (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          id="nb-p"
+          data-step-focus=""
+          label="Cena"
+          unit={page.currency}
+          inputMode="decimal"
+          placeholder="0"
+          aria-invalid={tried && badPrice}
+          aria-describedby={tried && badPrice ? "nb-e-p" : undefined}
+          {...fieldProps("price")}
+        />
+        <div className={FLD}>
+          <span className={LBL_12}>Cena dotyczy</span>
+          <Segment label="Cena dotyczy" value={f.per} options={[["group", "za grupę"], ["person", "za osobę"]]} onChange={(per) => update({ per })} />
+        </div>
+      </div>
+      {tried && badPrice && (
+        <span id="nb-e-p" role="alert" className={FERR}>
+          Kwota w złotych, np. 80 albo 79,90.
+        </span>
+      )}
+      {gross > 0 && (
+        <div className="flex flex-col gap-3 rounded-[8px] border border-black/[.07] bg-[#fafafa] p-3.5">
+          <div className={FLD}>
+            <span className={LBL_12}>Płatność</span>
+            <Segment label="Płatność" value={f.mode} options={[["paid", "Opłacona"], ["deposit", "Zaliczka"], ["due", "Do opłacenia"]]} onChange={(mode) => update({ mode })} />
+          </div>
+          <div className="flex gap-3 *:flex-1">
+            {f.mode === "deposit" && (
+              <Field id="nb-dep" label="Zaliczka" aria-label="Kwota zaliczki" unit={page.currency} inputMode="decimal" placeholder="0" {...fieldProps("deposit")} {...errorProps("nb-dep", "pay")} />
+            )}
+            {f.mode !== "due" && (
+              <Field id="nb-pd" label={f.mode === "deposit" ? "Data zaliczki" : "Zapłacone dnia"} placeholder="dd.mm.rrrr" {...fieldProps("payDate")} value={paidOn} {...errorProps("nb-pd", "pay")} />
+            )}
+            {f.mode !== "paid" && <Field id="nb-du" label={f.mode === "deposit" ? "Reszta do" : "Termin płatności"} placeholder="dd.mm.rrrr" {...fieldProps("due")} {...errorProps("nb-du", "pay")} />}
+          </div>
+          {f.mode !== "due" && <AccountChips label="Z konta" accounts={page.accounts} value={accountId} onChange={(account) => update({ account })} />}
+          {paymentError && (
+            <span id="nb-e-pay" role="alert" className={FERR}>
+              {paymentError}
+            </span>
+          )}
+          {paymentNote && <span className={cn("text-xs leading-4", f.mode === "due" && paidBefore ? "text-[#b42318]" : "text-[#52525b]")}>{paymentNote}</span>}
+        </div>
+      )}
+      <div className={PREVIEW} aria-live="polite">
+        <span className="kk-12">Do budżetu</span>
+        <b className="font-mono text-[13px] font-medium">
+          {badPrice ? "—" : gross ? `+${money(gross)}${f.per === "person" ? ` (${plainAmount(price)} × ${trip.people} os.)` : ""}` : "bez ceny"}
+        </b>
+        <span className={cn("ml-auto min-w-0 truncate text-[12.5px]", !badPrice && overBudget > 0 ? "text-[#b42318]" : "text-[#52525b]")}>
+          {badPrice ? "popraw kwotę" : `budżet ${plainAmount(total)} / ${money(trip.budget)}${overBudget > 0 ? ` · ponad o ${money(overBudget)}` : ""}`}
+        </span>
+      </div>
+    </>
+  );
+  const calendar = (
+    <div className="[&>label]:rounded-[6px] [&>label]:border-black/10">
+      <SwitchRow label="W Kalendarzu" hint={calendarNote} checked={f.cal} onChange={(cal) => update({ cal })} />
+    </div>
+  );
+  const form = (children: ReactNode) => (
+    <form
+      id="nb-form"
+      noValidate
+      className="flex flex-none flex-col gap-3.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      {children}
+    </form>
+  );
+  const submitButton = (label: string) => (
+    <Button type="submit" form="nb-form" className="px-4" disabled={pending}>
+      {label}
+    </Button>
+  );
+
+  if (!existing) {
+    return (
+      <StepDialog
+        kick="nowa rezerwacja"
+        step={step}
+        of={3}
+        title={["Co rezerwujesz?", "Kiedy?", "Ile to kosztuje?"][step - 1]}
+        crumbs={[input.title, startDate ? `${dm(startDate)}${typeof startMin === "number" ? `, ${timeText(startMin, page.clock)}` : ""}` : "bez daty"].slice(0, step - 1)}
+        pending={pending}
+        onStep={(n) => {
+          setTried(false);
+          setStep(n);
+        }}
+        onClose={onClose}
+        actions={submitButton(step < 3 ? "Dalej" : "Dodaj rezerwację")}
+      >
+        {form(
+          step === 1 ? (
+            what
+          ) : step === 2 ? (
+            <>
+              {when}
+              {calendar}
+            </>
+          ) : (
+            cost
+          ),
+        )}
+      </StepDialog>
+    );
+  }
   return (
     <SportDialog
       kk={`:: podróże · ${trip.title} · rezerwacja`}
-      title={existing ? "Edytuj rezerwację" : "Nowa rezerwacja"}
+      className={DIALOG_LABEL}
+      title="Edytuj rezerwację"
       description={trip.inMoney ? "Do Pieniędzy trafi tylko to, co zapłacone, w dniu zapłaty." : "Ten wyjazd jest poza Pieniędzmi, płatności widać tylko tutaj."}
       pending={pending}
       onClose={onClose}
-      actions={
-        <Button type="submit" form="nb-form" className="px-4" disabled={pending}>
-          {existing ? "Zapisz zmiany" : "Dodaj rezerwację"}
-        </Button>
-      }
+      actions={submitButton("Zapisz zmiany")}
     >
-      <form
-        id="nb-form"
-        noValidate
-        className="flex flex-none flex-col gap-3.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className={FLD}>
-          <span className={LABEL}>Rodzaj</span>
-          <Segment label="Rodzaj rezerwacji" value={f.kind} options={KINDS} onChange={(kind) => update({ kind })} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Field id="nb-n" label="Nazwa" maxLength={120} placeholder={TITLE_HINT[f.kind]} aria-invalid={noTitle} aria-describedby={noTitle ? "nb-e-n" : undefined} {...fieldProps("title")} />
-          {noTitle && (
-            <span id="nb-e-n" role="alert" className={FERR}>
-              Wpisz nazwę rezerwacji.
-            </span>
-          )}
-        </div>
-        <Field id="nb-d" label="Szczegóły" maxLength={200} placeholder="np. adres, numer lotu, bagaż" {...fieldProps("details")} />
-        <div className={FOUR_COLUMNS}>
-          <Field id="nb-dt" label="Data" placeholder="dd.mm" {...fieldProps("date")} {...errorProps("nb-dt", "when")} />
-          <Field id="nb-tm" label={isFlight ? "Wylot" : "Od"} placeholder="09:30" {...fieldProps("start")} {...errorProps("nb-tm", "when")} />
-          <Field id="nb-te" label={isFlight ? "Lądowanie" : "Do"} placeholder="11:00" {...fieldProps("end")} {...errorProps("nb-te", "when")} />
-          {/* CSS makes the capitals and the save uses toUpperCase: replacing the value while typing would lose the caret */}
-          <Field id="nb-c" label="Kod" maxLength={60} placeholder="np. QX7R2M" spellCheck={false} className="uppercase placeholder:normal-case" {...fieldProps("code")} />
-        </div>
-        {isFlight && (
-          <div className={FOUR_COLUMNS}>
-            <Field id="nb-dt2" label="Powrót" aria-label="Data powrotu" placeholder="dd.mm" {...fieldProps("date2")} {...errorProps("nb-dt2", "back")} />
-            <Field id="nb-tm2" label="Wylot" aria-label="Powrót: wylot" placeholder="19:40" {...fieldProps("start2")} {...errorProps("nb-tm2", "back")} />
-            <Field id="nb-te2" label="Lądowanie" aria-label="Powrót: lądowanie" placeholder="00:35" {...fieldProps("end2")} {...errorProps("nb-te2", "back")} />
-            <span className="self-end pb-1 text-xs leading-4 text-[#52525b]">Godziny jak na bilecie, lokalne dla lotniska.</span>
-          </div>
-        )}
-        {(dateError || returnError) && (
-          <span id={dateError ? "nb-e-when" : "nb-e-back"} role="alert" className={FERR}>
-            {dateError || returnError}
-          </span>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <Field
-            id="nb-p"
-            label="Cena"
-            unit={page.currency}
-            inputMode="decimal"
-            placeholder="0"
-            aria-invalid={tried && badPrice}
-            aria-describedby={tried && badPrice ? "nb-e-p" : undefined}
-            {...fieldProps("price")}
-          />
-          <div className={FLD}>
-            <span className={LABEL}>Cena dotyczy</span>
-            <Segment label="Cena dotyczy" value={f.per} options={[["group", "za grupę"], ["person", "za osobę"]]} onChange={(per) => update({ per })} />
-          </div>
-        </div>
-        {tried && badPrice && (
-          <span id="nb-e-p" role="alert" className={FERR}>
-            Kwota w złotych, np. 80 albo 79,90.
-          </span>
-        )}
-        {gross > 0 && (
-          <div className="flex flex-col gap-3 rounded-[8px] border border-black/[.07] bg-[#fafafa] p-3.5">
-            <div className={FLD}>
-              <span className={LABEL}>Płatność</span>
-              <Segment label="Płatność" value={f.mode} options={[["paid", "Opłacona"], ["deposit", "Zaliczka"], ["due", "Do opłacenia"]]} onChange={(mode) => update({ mode })} />
-            </div>
-            <div className="flex gap-3 *:flex-1">
-              {f.mode === "deposit" && (
-                <Field id="nb-dep" label="Zaliczka" aria-label="Kwota zaliczki" unit={page.currency} inputMode="decimal" placeholder="0" {...fieldProps("deposit")} {...errorProps("nb-dep", "pay")} />
-              )}
-              {f.mode !== "due" && (
-                <Field id="nb-pd" label={f.mode === "deposit" ? "Data zaliczki" : "Zapłacone dnia"} placeholder="dd.mm.rrrr" {...fieldProps("payDate")} value={paidOn} {...errorProps("nb-pd", "pay")} />
-              )}
-              {f.mode !== "paid" && <Field id="nb-du" label={f.mode === "deposit" ? "Reszta do" : "Termin płatności"} placeholder="dd.mm.rrrr" {...fieldProps("due")} {...errorProps("nb-du", "pay")} />}
-            </div>
-            {f.mode !== "due" && <AccountChips label="Z konta" accounts={page.accounts} value={accountId} onChange={(account) => update({ account })} />}
-            {paymentError && (
-              <span id="nb-e-pay" role="alert" className={FERR}>
-                {paymentError}
-              </span>
-            )}
-            {paymentNote && <span className={cn("text-xs leading-4", f.mode === "due" && paidBefore ? "text-[#b42318]" : "text-[#52525b]")}>{paymentNote}</span>}
-          </div>
-        )}
-        <div className={PREVIEW} aria-live="polite">
-          <span className="kk">Do budżetu</span>
-          <b className="font-mono text-[13px] font-medium">
-            {badPrice ? "—" : gross ? `+${money(gross)}${f.per === "person" ? ` (${plainAmount(price)} × ${trip.people} os.)` : ""}` : "bez ceny"}
-          </b>
-          <span className={cn("ml-auto min-w-0 truncate text-[12.5px]", !badPrice && overBudget > 0 ? "text-[#b42318]" : "text-[#52525b]")}>
-            {badPrice ? "popraw kwotę" : `budżet ${plainAmount(total)} / ${money(trip.budget)}${overBudget > 0 ? ` · ponad o ${money(overBudget)}` : ""}`}
-          </span>
-        </div>
-        <div className="[&>label]:rounded-[6px] [&>label]:border-black/10">
-          <SwitchRow label="W Kalendarzu" hint={calendarNote} checked={f.cal} onChange={(cal) => update({ cal })} />
-        </div>
-      </form>
+      {form(
+        <>
+          {what}
+          {when}
+          {cost}
+          {calendar}
+        </>,
+      )}
     </SportDialog>
   );
 }

@@ -43,14 +43,16 @@ test.describe("Travel", () => {
     };
 
     await page.goto("/podroze?nowy=1");
-    const newTrip = page.getByRole("dialog", { name: "Nowy wyjazd" });
+    const newTrip = page.getByRole("dialog", { name: /^(Dokąd i kiedy|Ile osób i za ile|Co zmienić w planie)\?$/ });
     await expect(newTrip).toBeVisible();
     await expect(page).toHaveURL(/\/podroze$/);
     await newTrip.getByRole("textbox", { name: "Dokąd" }).fill("Lizbona");
     await pickDate(page, newTrip.getByRole("button", { name: /^Data wyjazdu/ }), start, today);
     // An empty "Powrót" opens on the month of the trip
     await pickDate(page, newTrip.getByRole("button", { name: /^Data powrotu/ }), end, start);
+    await newTrip.getByRole("button", { name: "Dalej" }).click();
     await newTrip.getByRole("textbox", { name: "Budżet" }).fill("3000");
+    await newTrip.getByRole("button", { name: "Dalej" }).click();
     await newTrip.getByRole("button", { name: "Utwórz wyjazd" }).click();
     await expect(page).toHaveURL(/\/podroze\/[0-9a-f-]{36}$/);
     const address = new URL(page.url()).pathname;
@@ -62,18 +64,26 @@ test.describe("Travel", () => {
     await day2.getByRole("textbox", { name: "Dzień 2: do godziny" }).fill("11:30");
     await day2.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }).fill("Spacer po Alfamie");
     await day2.getByRole("button", { name: "Dodaj", exact: true }).click();
-    await day2.getByRole("switch", { name: "Dodaj do Kalendarza: Spacer po Alfamie" }).click();
+    // Adding to the calendar is in the dialog of the point
+    await day2.getByRole("button", { name: "Edytuj: Spacer po Alfamie" }).click();
+    const pointDialog = page.getByRole("dialog", { name: "Edytuj punkt planu" });
+    await pointDialog.getByRole("switch", { name: /^W Kalendarzu/ }).click();
+    await pointDialog.getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect(pointDialog).toBeHidden();
     await expect
       .poll(async () => (await admin.from("trip_points").select("title, day, start_min, end_min, in_calendar").eq("user_id", userId)).data)
       .toEqual([{ title: "Spacer po Alfamie", day: 2, start_min: 600, end_min: 690, in_calendar: true }]);
 
-    await page.getByRole("button", { name: "rezerwacja", exact: true }).click();
-    const bookingDialog = page.getByRole("dialog", { name: "Nowa rezerwacja" });
+    // The header and the first steps card both have this button
+    await page.getByRole("button", { name: "Dodaj rezerwację" }).first().click();
+    const bookingDialog = page.getByRole("dialog", { name: /^(Co rezerwujesz|Kiedy|Ile to kosztuje)\?$/ });
     await bookingDialog.getByRole("textbox", { name: "Nazwa" }).fill("Muzeum Azulejo");
+    await bookingDialog.getByRole("button", { name: "Dalej" }).click();
     await bookingDialog.getByRole("textbox", { name: "Data", exact: true }).fill(dayMonth(middle));
     await bookingDialog.getByRole("textbox", { name: "Od", exact: true }).fill("14:00");
     await bookingDialog.getByRole("textbox", { name: "Do", exact: true }).fill("15:30");
     await bookingDialog.getByRole("textbox", { name: "Kod" }).fill("QX7R2M");
+    await bookingDialog.getByRole("button", { name: "Dalej" }).click();
     await bookingDialog.getByRole("textbox", { name: "Cena" }).fill("80");
     await bookingDialog.getByRole("radio", { name: "za grupę" }).click();
     await expect(bookingDialog.getByRole("radio", { name: "Opłacona" })).toBeChecked();

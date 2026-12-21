@@ -166,7 +166,7 @@ export function PlacePicker({
               Zmień nazwę albo kliknij miejsce na mapie.
             </p>
           ) : (
-            (searching || list.length > 0) && <span className="kk mx-2 mt-1 mb-1.5">{!searching ? "W tym wyjeździe" : ready && !searchingExact ? "Wyniki" : "Szukam…"}</span>
+            (searching || list.length > 0) && <span className="kk-12 mx-2 mt-1 mb-1.5">{!searching ? "W tym wyjeździe" : ready && !searchingExact ? "Wyniki" : "Szukam…"}</span>
           )}
         </div>
         <div id="pp-list" role="listbox" aria-label="Miejsca" className="min-h-0 overflow-y-auto">

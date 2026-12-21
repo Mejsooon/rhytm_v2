@@ -2,138 +2,94 @@
 
 // The selected place and day live here because both the map and the plan change them; all dialogs open here too
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Check, Pencil, Plus } from "lucide-react";
+import { Check, Pencil, Plus } from "lucide-react";
 
+import { KpiRow, type Kpi } from "@/components/kpi-row";
+import { HEADING_BUTTON, PageHeading } from "@/components/page-heading";
+import { SectionCard } from "@/components/section-card";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
-import type { ReadoutCardItem } from "@/features/habits/habits-readouts";
-import { formatAmount } from "@/features/money/model";
-import { MoneyReadouts } from "@/features/money/readouts";
-import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { BookingDialog } from "./booking-dialog";
 import { DayPlan, EMPTY_DRAFT, type Adding } from "./day-plan";
 import { EditTripDialog } from "./edit-trip-dialog";
-import { bookingName, dayText, daysTo, emptyDays, flightLegs, nights, rangeLong, rangeText, timeText, tripBudget, tripDays, tripState, tripMoney, whenText, type BookingKind, type TripPage } from "./model";
-import { itemNote, TEMPLATES } from "./packing";
+import { bookingName, daysTo, dm, emptyDays, flightLegs, nights, rangeText, timeText, tripBudget, tripDays, tripState, tripMoney, type TripPage } from "./model";
+import { TEMPLATES } from "./packing";
 import { PointDialog } from "./point-dialog";
 import { RouteMap } from "./route-map";
 import { useRoutes } from "./use-routes";
-import { TripSide } from "./trip-side";
+import { TripSide, type TripPanel } from "./trip-side";
+import { ENTRANCE } from "./trip-ui";
 import { useTripSave } from "./use-trip-save";
 
-const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const ACTION = "h-9 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4";
-const MONTHS = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
-const KIND_NAME: Record<BookingKind, string> = { flight: "lot", stay: "nocleg", ticket: "bilet", other: "inne" };
-const amountText = (cents: number) => formatAmount(cents, cents % 100 ? 2 : 0);
 const daysText = (n: number) => plPlural(n, "dzień", "dni", "dni");
-const pointsText = (n: number) => plPlural(n, "punkt", "punkty", "punktów");
 const templateLabel = (page: TripPage) => (page.data.trip.template ? TEMPLATES[page.data.trip.template].label : null);
+// Links from the list of trips: /podroze/<id>#tp-pack. "#tp-plan" is a section, so the browser scrolls to it itself.
+const HASH_PANEL: Record<string, TripPanel> = { "#tp-book": "book", "#tp-budget": "budget", "#tp-pack": "pack" };
 
 // From the address: `?okno=edycja`, `?okno=punkt&dzien=N` or `?okno=lista`; `dialog` keeps the address values. Every entry is a new object
 // from the server.
 export type TripEntry = { dialog: "edycja" | "punkt" | "lista"; day: number | null };
 type OpenDialog = null | { kind: "booking"; bookingId: string | null; preset?: "flight" } | { kind: "edit" } | { kind: "point"; pointId: string; place?: boolean };
 
-function readoutItems(page: TripPage): ReadoutCardItem[] {
-  const { data, today, currency, timezone, clock } = page;
-  const { trip, points, bookings, items } = data;
+function tripKpis({ data, today, currency, timezone, clock }: TripPage): Kpi[] {
+  const { trip, points, bookings } = data;
   const money = (cents: number) => tripMoney(cents, currency);
-  const m = tripBudget(data);
+  const budget = tripBudget(data);
   const state = tripState(trip, today);
-  const allDays = tripDays(trip);
-  const emptyDayNumbers = emptyDays(data, timezone).map((d) => d.day);
-  const packed = items.filter((i) => i.done).length;
+  const dayCount = tripDays(trip).length;
+  const empty = emptyDays(data, timezone).map((d) => d.day);
+  const emptyText = empty.length === dayCount ? "nic jeszcze nie zaplanowane" : empty.length ? `${empty.length === 1 ? "pusty dzień" : "puste dni"}: ${empty.join(", ")}` : "wszystkie dni zaplanowane";
   const departure = flightLegs(data, timezone)[0];
   const untilTrip = daysTo(trip, today);
-  const daysSinceReturn = -daysTo({ start: trip.end }, today);
-  const start = dayText(trip.start);
-
-  const scale = Math.max(m.total, trip.budget, 1);
-  let offset = 0;
-  const parts = [
-    [m.bookings, "#2f5fd0"],
-    [m.plan, "#3f7350"],
-    [m.other, "#a1a1aa"],
-  ].map(([v, background]) => {
-    const left = `${(offset / scale) * 100}%`;
-    offset += Number(v);
-    return { left, width: `${(Math.max(0, Number(v)) / scale) * 100}%`, background: String(background) };
-  });
+  const sinceReturn = -daysTo({ start: trip.end }, today);
 
   return [
     {
-      k: state === "soon" ? "Do wyjazdu" : state === "now" ? "Dzień wyjazdu" : "Po powrocie",
-      v: String(state === "soon" ? untilTrip : state === "now" ? 1 - untilTrip : daysSinceReturn),
-      u: state === "now" ? `z ${allDays.length}` : (state === "soon" ? untilTrip : daysSinceReturn) === 1 ? "dzień" : "dni",
-      note: `${start}${departure ? ` · wylot ${timeText(departure.startMin, clock)}` : trip.route ? ` · ${trip.route}` : ""}`,
-      noteTone: "up",
-      sub: `dziś ${dayText(today)}.${today.slice(0, 4)}`,
-      tip: { rows: [], note: state === "soon" ? "Liczone od dziś do dnia wylotu. Od 7 dni przed wyjazdem jest też na Dziś." : state === "now" ? "W trakcie wyjazdu jego karta jest na Dziś." : "Liczone od ostatniego dnia wyjazdu." },
-    },
-    {
-      k: "Termin",
-      v: rangeText(trip.start, trip.end),
-      u: "",
-      note: `${plPlural(nights(trip), "noc", "noce", "nocy")} · ${MONTHS[Number(trip.start.slice(5, 7)) - 1]} ${trip.start.slice(0, 4)}`,
-      sub: `${start.slice(0, 2)}${trip.start === trip.end ? "" : ` → ${dayText(trip.end).slice(0, 2)}`} · ${daysText(allDays.length)}`,
-      tip: { rows: [{ k: "Od", v: start }, { k: "Do", v: dayText(trip.end) }], note: "Zmienisz w oknie Edytuj wyjazd." },
-    },
-    {
-      k: "Budżet",
-      // From 10,000 without decimals, so the budget fits next to it; the exact sum is in the budget panel
-      v: m.total >= 1_000_000 ? formatAmount(m.total, 0) : amountText(m.total),
-      u: `/ ${amountText(trip.budget)}`,
-      customBar: (
-        <span role="img" aria-label={`Wydane i zarezerwowane ${money(m.total)} z ${money(trip.budget)}`} className="relative block h-2 w-full overflow-hidden rounded-full bg-black/[.06]">
-          {parts.map((s) => (
-            <i key={s.background} className="absolute inset-y-0 transition-[left,width] duration-500" style={s} />
-          ))}
-        </span>
-      ),
-      note: m.left >= 0 ? `zostaje ${money(m.left)}` : `ponad budżet o ${money(-m.left)}`,
-      noteTone: m.left >= 0 ? "up" : "down",
-      sub: `${amountText(m.bookings)} + ${amountText(m.plan)} + ${money(m.other)}`,
+      name: state === "soon" ? "Do wyjazdu" : state === "now" ? "Dzień wyjazdu" : "Po powrocie",
+      value: state === "soon" ? daysText(untilTrip) : state === "now" ? `${1 - untilTrip} z ${dayCount}` : daysText(sinceReturn),
+      text: state !== "soon" ? `powrót ${dm(trip.end)}` : departure ? `wylot ${dm(departure.date)} o ${timeText(departure.startMin, clock)}` : `start ${dm(trip.start)}`,
       tip: {
         rows: [
-          { k: "Rezerwacje", v: money(m.bookings) },
-          { k: "Koszty z planu dni", v: money(m.plan) },
-          { k: "Inne wydatki", v: money(m.other) },
-          { k: "Już w Pieniądzach", v: trip.inMoney ? money(m.paid) : "—" },
+          ["Termin", rangeText(trip.start, trip.end, true)],
+          ["Długość", `${daysText(dayCount)}, ${plPlural(nights(trip), "noc", "noce", "nocy")}`],
+        ],
+        note: state === "soon" ? "Od 7 dni przed wyjazdem jest też na Dziś." : state === "now" ? "W trakcie wyjazdu jego karta jest na Dziś." : "Liczone od ostatniego dnia wyjazdu.",
+      },
+    },
+    {
+      name: budget.left >= 0 ? "Zostało z budżetu" : "Ponad budżet",
+      value: money(Math.abs(budget.left)),
+      bad: budget.left < 0,
+      text: `z ${money(trip.budget)}`,
+      tip: {
+        rows: [
+          ["Rezerwacje", money(budget.bookings)],
+          ["Koszty z planu dni", money(budget.plan)],
+          ["Inne wydatki", money(budget.other)],
+          ["Już w Pieniądzach", trip.inMoney ? money(budget.paid) : "—"],
         ],
         note: "Koszty z planu dni to szacunek. Do Pieniędzy trafi dopiero wpisany wydatek.",
       },
     },
     {
-      k: "Rezerwacje",
-      v: String(bookings.length),
-      u: money(m.bookings),
-      note: bookings.map((b) => KIND_NAME[b.kind]).join(" · ") || "jeszcze żadnej",
-      sub: m.due ? `${money(m.due)} do opłacenia` : bookings.length ? "wszystko opłacone" : undefined,
-      tip: { rows: bookings.filter((b) => b.code).map((b) => ({ k: bookingName(b.title), v: b.code })), note: "Kody skopiujesz w panelu Rezerwacje." },
+      name: "Do zapłaty za rezerwacje",
+      value: money(budget.due),
+      text: !bookings.length ? "brak rezerwacji" : budget.due ? `z ${money(budget.bookings)} za ${plPlural(bookings.length, "rezerwację", "rezerwacje", "rezerwacji")}` : "wszystko opłacone",
+      tip: { rows: bookings.filter((b) => b.code).map((b) => [bookingName(b.title), b.code]), note: bookings.length ? "Kody skopiujesz w panelu Rezerwacje." : "Kody rezerwacji będą w panelu Rezerwacje." },
     },
     {
-      k: "Plan",
-      v: String(allDays.length - emptyDayNumbers.length),
-      u: `z ${allDays.length} ${allDays.length === 1 ? "dnia" : "dni"}`,
-      note: emptyDayNumbers.length === allDays.length ? "nic nie zaplanowane" : emptyDayNumbers.length ? `${emptyDayNumbers.length === 1 ? "dzień" : "dni"} ${emptyDayNumbers.join(", ")} ${emptyDayNumbers.length === 1 ? "pusty" : "puste"}` : "wszystkie dni zaplanowane",
-      noteTone: emptyDayNumbers.length ? "warn" : "up",
-      sub: `${pointsText(points.length)} · ${money(m.plan)}`,
-      tip: { rows: [], note: "Dni z co najmniej jednym punktem planu albo lotem. Punkty z godziną wyślesz do Kalendarza ikoną przy punkcie." },
-    },
-    {
-      k: "Spakowane",
-      v: String(packed),
-      u: `/ ${items.length}`,
-      bar: items.length ? (packed / items.length) * 100 : 0,
-      note: packed < items.length ? `${items.length - packed} do spakowania` : items.length ? "wszystko spakowane" : "pusta lista",
-      sub: templateLabel(page) ? `szablon ${templateLabel(page)}` : "bez szablonu",
+      name: "Zaplanowane dni",
+      value: `${dayCount - empty.length} z ${dayCount}`,
+      text: emptyText,
       tip: {
-        rows: [{ k: "Szablon", v: templateLabel(page) ?? "—" }],
-        note: items.some((i) => itemNote(i.title, trip.country)) ? `Adapter niepotrzebny: ${trip.country} ma gniazdka jak w Polsce.` : "Odhaczasz w panelu Do spakowania.",
+        rows: [
+          ["Punkty planu", String(points.length)],
+          ["Koszt", money(budget.plan)],
+        ],
+        // The tile cuts a long list
+        note: `Dni z co najmniej jednym punktem planu albo lotem.${empty.length > 5 && empty.length < dayCount ? ` Teraz ${emptyText}.` : ""}`,
       },
     },
   ];
@@ -150,7 +106,9 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [adding, setAdding] = useState<Adding | null>(null);
-  const [highlighted, setHighlighted] = useState<"pack" | undefined>(undefined);
+  const [panel, setPanel] = useState<TripPanel | null>(null);
+  // The last booking went away: "Cofnij" must not open its block again
+  if (panel === "book" && !bookings.length) setPanel(null);
 
   // A shortened trip no longer has the chosen day
   const dayCount = nights(trip) + 1;
@@ -158,6 +116,11 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
 
   const firstEmpty = emptyDays(page.data, page.timezone)[0]?.day ?? 1;
   const addPoint = (day: number) => setAdding((a) => ({ day, draft: a?.draft ?? EMPTY_DRAFT }));
+  const showDay = (day: number | null) => {
+    setPickedDay(day);
+    setSelected(null);
+    setHovered(null);
+  };
   const select = (key: string | null, day?: number) => {
     setSelected(key);
     // A point of another day than the one on the map switches the map to its day
@@ -171,8 +134,24 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
     window.history.replaceState(null, "", window.location.pathname);
     if (e.dialog === "edycja") setDialog({ kind: "edit" });
     if (e.dialog === "punkt") addPoint(Math.min(Math.max(1, e.day ?? firstEmpty), dayCount));
-    if (e.dialog === "lista") setHighlighted("pack");
+    if (e.dialog === "lista") setPanel("pack");
   });
+  const openFromHash = useEffectEvent(() => {
+    const target = HASH_PANEL[window.location.hash];
+    if (!target) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (target === "book" && !bookings.length) setDialog({ kind: "booking", bookingId: null });
+    else setPanel(target);
+  });
+  useEffect(() => {
+    const t = setTimeout(() => openFromHash());
+    const onHash = () => openFromHash();
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, []);
   useEffect(() => {
     if (!entry || handledEntry.current === entry) return;
     // After the cleanup below, which strict mode runs right after mounting
@@ -185,7 +164,7 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
     () => () => {
       setDialog(null);
       setAdding(null);
-      setHighlighted(undefined);
+      setPanel(null);
       setHovered(null);
     },
     [],
@@ -207,7 +186,7 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
       ok: trip.packingSeen || items.some((i) => i.done),
       pick: () => {
         void save.markPackingSeen();
-        setHighlighted("pack");
+        setPanel("pack");
       },
     },
   ];
@@ -226,59 +205,46 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
         webParent="Podróże"
         webParentHref="/podroze"
         webAction={
-          <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => addPoint(shownDay ?? firstEmpty)}>
-            <Plus aria-hidden="true" className="size-[15px]" />
-            Dodaj punkt planu
-          </Button>
+          <>
+            <Button variant="outline" className="gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4" onClick={() => setDialog({ kind: "booking", bookingId: null })}>
+              <Plus aria-hidden="true" className="size-[15px]" />
+              Dodaj rezerwację
+            </Button>
+            <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => addPoint(shownDay ?? firstEmpty)}>
+              <Plus aria-hidden="true" className="size-[15px]" />
+              Dodaj punkt planu
+            </Button>
+          </>
         }
       />
 
-      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex items-end justify-between gap-4 max-[1100px]:flex-wrap", ENTRANCE)}>
-          <div className="min-w-0">
-            <span className="kk block truncate">
-              <i aria-hidden="true" className="mr-2 inline-block size-2 rounded-[2px]" style={{ background: trip.color }} />
-              {[":: 01", "Podróże", trip.route, trip.country].filter(Boolean).join(" · ")}
-            </span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em] break-words">
-              {trip.title}
-              <span className="text-[#8a8a86]"> / wyjazd</span>
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {[rangeLong(trip.start, trip.end), plPlural(nights(trip), "noc", "noce", "nocy"), plPlural(trip.people, "osoba", "osoby", "osób"), whenText(trip, page.today)].join(" · ")}
-            </p>
-          </div>
-          <div className="flex flex-none items-center gap-2">
-            <Button asChild variant="outline" className={ACTION}>
-              <Link href="/podroze">
-                <ArrowLeft aria-hidden="true" className="size-[15px]" />
-                Wyjazdy
-              </Link>
-            </Button>
-            <Button variant="outline" className={ACTION} onClick={() => setDialog({ kind: "edit" })}>
+      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
+        <div className="mb-1">
+          <PageHeading
+            icon={<i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: trip.color }} />}
+            label={["01", "Podróże", trip.route, trip.country, rangeText(trip.start, trip.end), plPlural(trip.people, "osoba", "osoby", "osób")].filter(Boolean).join(" · ")}
+            title={trip.title}
+            after="wyjazd"
+            spaceBelow
+          >
+            <TripSide page={page} save={save} onBooking={(bookingId) => setDialog({ kind: "booking", bookingId })} onEdit={() => setDialog({ kind: "edit" })} panel={panel} onPanel={setPanel} />
+            <Button variant="outline" className={HEADING_BUTTON} onClick={() => setDialog({ kind: "edit" })}>
               <Pencil aria-hidden="true" className="size-[15px]" />
               Edytuj
             </Button>
-          </div>
+          </PageHeading>
         </div>
 
-        <div className={cn("[animation-delay:60ms] [&_b]:font-sans!", ENTRANCE)}>
-          <MoneyReadouts fitUnits label="Wyjazd w liczbach" items={readoutItems(page)} />
+        <div className={cn("mb-1 [animation-delay:60ms]", ENTRANCE)}>
+          <KpiRow label="Wyjazd w liczbach" items={tripKpis(page)} />
         </div>
 
         {showSteps && tripState(trip, page.today) !== "past" && (
-          <section aria-labelledby="st-t" className={cn(PANEL, "[animation-delay:80ms]")}>
-            <div className={HEADER}>
-              <span id="st-t" className="kk">
-                {":: "}
-                <b>Od czego zacząć</b>
-              </span>
-              <span className="kk">{`${doneCount} z ${steps.length}`}</span>
-            </div>
+          <SectionCard name="Od czego zacząć" side={<span className="kk-13">{`${doneCount} z ${steps.length}`}</span>} className={cn("mb-1 [animation-delay:80ms]", ENTRANCE)}>
             <ol className="m-0 grid list-none grid-cols-3 p-0">
               {steps.map((step, i) => (
                 <li key={step.t} className="flex gap-3 border-l border-black/[.07] px-6 py-5 first:border-l-0">
-                  <span className={cn("grid size-[22px] flex-none place-items-center rounded-[4px] border border-black/10 font-mono text-[11.5px] text-[#52525b]", step.ok && "border-[#3f7350] bg-[#3f7350] text-white")}>
+                  <span className={cn("grid size-[22px] flex-none place-items-center rounded-[4px] border border-black/10 font-mono text-xs text-[#52525b]", step.ok && "border-[#3f7350] bg-[#3f7350] text-white")}>
                     {step.ok ? <Check role="img" aria-label="Zrobione" className="size-[11px]" strokeWidth={3} /> : i + 1}
                   </span>
                   <div className="min-w-0">
@@ -292,40 +258,33 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
                 </li>
               ))}
             </ol>
-          </section>
+          </SectionCard>
         )}
 
-        <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-4 max-[1100px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
-            <RouteMap
-              page={page}
-              day={shownDay}
-              selected={selected}
-              hovered={hovered}
-              onDay={(d) => {
-                setPickedDay(d);
-                setSelected(null);
-                setHovered(null);
-              }}
-              onSelect={(key) => select(key)}
-              onHover={setHovered}
-              onTravel={(ids, travel, message) => void save.setTravel(ids, travel, message)}
-            />
-            <DayPlan
-              page={page}
-              save={save}
-              selected={selected}
-              hovered={hovered}
-              onSelect={select}
-              onHover={setHovered}
-              adding={adding}
-              onAdding={setAdding}
-              onPoint={(pointId, place) => setDialog({ kind: "point", pointId, place })}
-              onBooking={(bookingId) => setDialog({ kind: "booking", bookingId })}
-            />
-          </div>
-          <TripSide page={page} save={save} onBooking={(bookingId) => setDialog({ kind: "booking", bookingId })} onEdit={() => setDialog({ kind: "edit" })} highlight={highlighted} />
-        </div>
+        <RouteMap
+          page={page}
+          day={shownDay}
+          selected={selected}
+          hovered={hovered}
+          onDay={showDay}
+          onSelect={(key) => select(key)}
+          onHover={setHovered}
+          onTravel={(ids, travel, message) => void save.setTravel(ids, travel, message)}
+        />
+        <DayPlan
+          page={page}
+          save={save}
+          shown={shownDay}
+          onAllDays={() => showDay(null)}
+          selected={selected}
+          hovered={hovered}
+          onSelect={select}
+          onHover={setHovered}
+          adding={adding}
+          onAdding={setAdding}
+          onPoint={(pointId, place) => setDialog({ kind: "point", pointId, place })}
+          onBooking={(bookingId) => setDialog({ kind: "booking", bookingId })}
+        />
       </div>
 
       {dialog?.kind === "booking" && <BookingDialog page={page} save={save} bookingId={dialog.bookingId} preset={dialog.preset} onClose={() => setDialog(null)} />}

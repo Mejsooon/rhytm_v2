@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { laneText, moneyPanel, nearestTodo, onAxis, splitTrips, travelLead, travelReadout, weekdaysText, yearAxis } from "./list-model";
+import { moneyPanel, nearestTodo, splitTrips, tileDays, travelKpis, yearMonths } from "./list-model";
 import { gdansk, lisbon, tatras, TODAY, travelData } from "./test-data";
 
 const data = travelData();
@@ -8,14 +8,14 @@ const s = splitTrips(data);
 const plainSpaces = (t: string) => t.replaceAll("\u00a0", " ");
 
 describe("trip list: numbers from the mockup", () => {
-  it("the readout and the sentence above it", () => {
-    expect(travelLead(s, TODAY)).toBe("2 nadchodzące · najbliższy Lizbona za 87 dni · 6 nocy w 2027");
+  it("the four tiles", () => {
     // Non-breaking space in amounts
-    const ro = travelReadout(s, data).map((r) => ({ ...r, v: plainSpaces(r.v), d: plainSpaces(r.d), sub: plainSpaces(r.sub) }));
-    expect(ro.map((r) => `${r.v} ${r.u}`)).toEqual(["2 wyjazdy", "87 dni", "6 nocy", "4 200 zł", "4 rezerwacje", "3/9 Lizbona"]);
-    expect(ro[3]).toMatchObject({ d: "rezerwacje 3 140 zł", sub: "z planem dni 3 613 zł" });
-    expect(ro[4].d).toBe("1 460 zł do opłacenia");
-    expect(ro[5].d).toBe("6 rzeczy zostało");
+    expect(travelKpis(s, "zł").map((k) => [k.name, k.value, k.text].map(plainSpaces).join(" | "))).toEqual([
+      "Nadchodzące wyjazdy | 2 | Lizbona i Tatry",
+      "Do zapłaty za rezerwacje | 1 460 zł | Lizbona 820 zł, Tatry 640 zł",
+      "Zostało z budżetu na 2027 | 587 zł | z 4 200 zł na 2 wyjazdy",
+      "Noce poza domem w 2027 | 6 | Lizbona 4, Tatry 2",
+    ]);
   });
 
   it("the budget in money counts what is paid and skips trips outside money", () => {
@@ -32,30 +32,28 @@ describe("trip list: numbers from the mockup", () => {
     expect(todo.filter((t) => !t.done)).toHaveLength(3);
   });
 
-  it("only past trips: no nearest one, current year", () => {
-    const pastOnly = splitTrips(travelData([gdansk()]));
-    expect(travelLead(pastOnly, TODAY)).toBe("Brak nadchodzących wyjazdów · 1 miniony");
-    expect(travelReadout(pastOnly, data).map((r) => r.k)).toContain("Noce w 2026");
+  it("only past trips: the current year", () => {
+    const names = travelKpis(splitTrips(travelData([gdansk()])), "zł").map((k) => k.name);
+    expect(names).toContain("Noce poza domem w 2026");
   });
 });
 
-describe("year axis", () => {
-  it("has 12 months from the month before the current one, also in January", () => {
-    const axis = yearAxis(TODAY);
-    expect(axis.months.map((m) => m.label).join(" ")).toBe("paź lis gru sty 27 lut mar kwi maj cze lip sie wrz");
-    expect(yearAxis("2027-01-05").months[0].label).toBe("gru");
+describe("twelve months", () => {
+  it("start from the month before the current one, also in January", () => {
+    expect(yearMonths([], TODAY).map((m) => m.label).join(" ")).toBe("paź 2026 lis gru sty 2027 lut mar kwi maj cze lip sie wrz");
+    expect(yearMonths([], "2027-01-05")[0].label).toBe("gru 2026");
+  });
+
+  it("each trip stands in the month of its start, one outside the window nowhere", () => {
+    const distant = tatras();
+    distant.trip = { ...distant.trip, id: "x", start: "2027-10-02", end: "2027-10-05" };
+    const months = yearMonths(travelData([lisbon(), distant]).trips, TODAY);
+    expect(months.flatMap((m) => m.trips.map((t) => [m.label, t.trip.id]))).toEqual([["lut", "lis"]]);
   });
 
   it("a trip without a night has one day instead of a range", () => {
     const d = tatras();
     d.trip.end = d.trip.start;
-    const [t] = travelData([d]).trips;
-    expect([laneText(t), weekdaysText(t.trip.start, t.trip.end), travelReadout(splitTrips(travelData([d])), data)[1].d]).toEqual(["Tatry · 21.03 · 0 nocy", "nd · mar", "Tatry · 21.03"]);
-  });
-
-  it("a trip outside the window has no bar", () => {
-    const distant = tatras();
-    distant.trip = { ...distant.trip, id: "x", start: "2027-10-02", end: "2027-10-05" };
-    expect(onAxis(travelData([lisbon(), distant]).trips, yearAxis(TODAY)).map((t) => t.trip.id)).toEqual(["lis"]);
+    expect(tileDays(travelData([d]).trips[0])).toBe("21");
   });
 });
