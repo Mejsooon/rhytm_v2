@@ -1262,19 +1262,6 @@ button.sx-roc:focus-visible{outline:0}
 .dlg .tv-pvr>.t{font-family:var(--mono);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dlg .tv-pvn{font-size:12px;color:#6b6b73}
 /* oś roku nad tabelą: miesiące, linia dziś, pas na wyjazd */
-.tv-tl{position:relative;display:flex;flex-direction:column;gap:4px;padding:12px 24px 14px;border-bottom:1px solid var(--bd)}
-.tv-tla{position:relative;height:22px;margin-bottom:2px;border-bottom:1px solid var(--bd)}
-.tv-tla>span{position:absolute;top:0;height:22px;padding-left:6px;border-left:1px solid var(--bd);font-family:var(--mono);font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#6b6b73;white-space:nowrap}
-.tv-tla>span.y{color:#18181b}
-.tv-now{position:absolute;top:12px;bottom:14px;z-index:1;width:0;border-left:1.5px dashed #d0682a;pointer-events:none}
-.tv-now>b{position:absolute;left:4px;top:3px;font-family:var(--mono);font-size:12px;font-weight:500;line-height:12px;color:#b54708;background:#fff;padding:0 2px}
-.tv-tr{position:relative;display:block;width:100%;height:24px;padding:0;border:0;border-radius:4px;background:#fff;font:inherit;color:#18181b;cursor:pointer;text-align:left}
-.tv-tr:hover{background:#fafaf8}
-.tv-tr[aria-pressed="true"]{background:#f4f4f3}
-.tv-tr.past{color:#6b6b73}
-.tv-tlb{position:absolute;top:7px;height:10px;border-radius:2px;background:var(--tc)}
-.tv-tr.past>.tv-tlb{opacity:.8}
-.tv-tll{position:absolute;top:2px;z-index:2;padding:0 4px;border-radius:3px;background:inherit;font-size:12.5px;line-height:20px;white-space:nowrap}
 .tv-tb td.c-m{overflow:visible}
 
 /* branding: nagłówki DM Sans 500 */
@@ -1350,7 +1337,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .tv-tb td{height:60px}.page .tv-tb th,.page .tv-tb td{padding-left:12px;padding-right:12px}.page .tv-tb th:first-child,.page .tv-tb td:first-child{padding-left:24px}.page .tv-tb th:last-child,.page .tv-tb td:last-child{padding-right:20px}
 .tv-tb .c-term{width:180px}.tv-tb .c-n{width:80px}.tv-tb .c-o{width:84px}.tv-tb .c-b{width:210px}.tv-tb .c-r{width:120px}.tv-tb .c-d{width:140px}.tv-tb .c-m{width:68px}
 .tv-nt>a{font-size:14px}.tv-nt>small,.tv-c2>small{font-size:13px;line-height:18px}.tv-c2>b,.tv-bg>b,.tv-dd{font-size:13px}
-.tv-tll{font-size:13px}
 /* wyjazdy: pięć kolumn, jeden krój i rozmiar; mono tylko w nagłówkach */
 .page .tv-tb th,.page .tv-tb td{padding-left:16px;padding-right:16px}.page .tv-tb td{height:76px}
 .tv-tb .c-term{width:230px}.tv-tb .c-d{width:140px}.tv-tb .c-b{width:300px}.tv-tb .c-r{width:170px}.tv-tb .c-m{width:68px}
@@ -1360,6 +1346,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .tv-s{display:block;font-size:13px;line-height:18px;color:#6b6b73;white-space:nowrap}
 .tv-bl{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}.tv-bl .ov{color:#b42318}
 .page .tv-tb td.r{font-family:'Inter',system-ui,sans-serif}
+/* rok w miesiącach: 12 kratek, wyjazd jest nazwanym kafelkiem w swoim miesiącu */
+.tv-yr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;padding:16px 24px 20px;border-bottom:1px solid var(--bd)}
+.tv-mo{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:92px;padding:8px 6px 6px;border:1px solid var(--bd);border-radius:8px;background:#fff}
+.tv-mo>em{padding:0 2px;font-style:normal;font-family:var(--mono);font-size:12px;line-height:16px;text-transform:uppercase;color:#52525b;white-space:nowrap}
+.tv-mo.past{background:#fafaf8}.tv-mo.past>em{color:#8a8a86}
+.tv-mo.now{background:#eef5f0;border-color:#cfe3d5}.tv-mo.now>em{color:#2f5239;font-weight:500}
+.tv-mo>span{padding:0 2px;font-size:12px;line-height:16px;color:#8a8a86}.tv-mo.now>span{color:#2f5239}
+.tv-tc{display:flex;flex-direction:column;width:100%;min-width:0;padding:6px 7px;border:0;border-radius:6px;background:var(--tc);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.tv-tc b{font-size:13px;line-height:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.page .tv-tc small{font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-tc:hover{filter:brightness(.94)}.tv-tc[aria-pressed="true"],.tv-tc:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b;outline:none}
 /* okienka */
 .hp-p .tv-bm{padding:16px 20px 4px}.hp-p .tv-bt th:first-child,.hp-p .tv-bt td:first-child{padding-left:20px}.hp-p .tv-bt th:last-child,.hp-p .tv-bt td:last-child{padding-right:20px}
 .hp-p .tv-bn{padding:12px 20px 16px;font-size:13px;line-height:19px}.hp-p .tv-tp>li{padding:0 20px}.hp-p .tv-bms{font-size:13px}
@@ -1498,10 +1494,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <sc-if value="{{some}}" hint-placeholder-val="{{true}}"><section class="sx-pn rise" style="animation-delay: 120ms; z-index: 36" aria-labelledby="tr-t">
             <div class="sx-ph"><span class="sx-kk" id="tr-t">:: 04 · <b>Wyjazdy</b> · <span class="num">{{rowsN}}</span></span>
               <div class="tabs" role="tablist" aria-label="Które wyjazdy"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}">{{t.t}}<span class="tcn num">{{t.n}}</span></button></sc-for></div></div>
-            <div class="tv-tl" role="group" aria-label="Oś wyjazdów od października 2026 do września 2027">
-              <div class="tv-tla" aria-hidden="true"><sc-for list="{{tl.months}}" as="m" hint-placeholder-count="12"><span class="{{m.c}}" style="{{m.s}}">{{m.t}}</span></sc-for></div><i class="tv-now" style="{{tl.now}}"><b>dziś</b></i>
-              <sc-for list="{{tl.lanes}}" as="l" hint-placeholder-count="3"><button type="button" class="{{l.c}}" style="{{l.s}}" aria-pressed="{{l.p}}" aria-label="{{l.a}}" onClick="{{l.pick}}"><i class="tv-tlb" style="{{l.bS}}"></i><span class="tv-tll" style="{{l.lS}}">{{l.t}}</span></button></sc-for>
-            </div>
+            <div class="tv-yr" role="group" aria-label="Wyjazdy w miesiącach od października 2026 do września 2027"><sc-for list="{{year}}" as="m" hint-placeholder-count="12"><div class="{{m.c}}"><em>{{m.t}}</em><sc-if value="{{m.now}}" hint-placeholder-val="{{false}}"><span>{{m.nowT}}</span></sc-if><sc-for list="{{m.trips}}" as="l" hint-placeholder-count="0"><button type="button" class="tv-tc" style="{{l.s}}" aria-pressed="{{l.p}}" aria-label="{{l.a}}" title="{{l.a}}" onClick="{{l.pick}}"><b>{{l.t}}</b><small>{{l.d}}</small></button></sc-for></div></sc-for></div>
             <table class="sx-tt tv-tb">
               <thead><tr><th>Wyjazd</th><th class="c-term">Termin</th><th class="c-d">Do wyjazdu</th><th class="c-b">Budżet</th><th class="c-r r">Do opłacenia</th><th class="c-m"><span class="sr">Menu</span></th></tr></thead>
               <tbody><sc-for list="{{rows}}" as="w" hint-placeholder-count="2"><tr class="{{w.c}}" style="{{w.s}}" aria-selected="{{w.p}}" onClick="{{w.pick}}">
@@ -1682,15 +1675,10 @@ class Component extends DCLogic {
       del: (e) => { if (e) e.stopPropagation(); if (t.pay > 0) return set({ dq: t.id, menu: null }); rmTrip(t, ''); } }));
     const tabs = [['up', 'Nadchodzące', up.length], ['past', 'Minione', past.length], ['all', 'Wszystkie', TR.length]].map(([k, t, n]) => ({ t, n: String(n), on: tab === k ? 'true' : 'false', pick: () => set({ tab: k, menu: null }) }));
     const tN = sum(inTab, 'nights'), tB = sum(inTab, 'budget');
-    // ---------- oś roku: X.2026 – IX.2027 ----------
-    const R0 = new Date(2026, 9, 1), R1 = new Date(2027, 9, 1), xp = (d) => Math.max(0, Math.min(100, (d - R0) / (R1 - R0) * 100));
-    const tl = { now: 'left:calc(24px + (100% - 48px) * ' + (xp(TODAY) / 100).toFixed(4) + ')',
-      months: Array.from({ length: 12 }, (_, i) => { const d = new Date(2026, 9 + i, 1), e = new Date(2026, 10 + i, 1);
-        return { t: MS[d.getMonth()] + (d.getMonth() === 0 ? ' ' + String(d.getFullYear()).slice(2) : ''), c: d.getMonth() === 0 ? 'y' : '', s: 'left:' + xp(d).toFixed(2) + '%;width:' + (xp(e) - xp(d)).toFixed(2) + '%' }; }),
-      lanes: TR.map((t) => { const x0 = xp(t.a), x1 = xp(t.b), rt = x1 > 70;
-        return { c: 'tv-tr' + (t.up ? '' : ' past'), s: '--tc:' + t.col, p: sel === t.id ? 'true' : 'false', a: 'Wybierz wyjazd: ' + t.t + ', ' + t.term, pick: () => pick(t),
-          bS: 'left:' + x0.toFixed(2) + '%;width:max(8px,' + (x1 - x0).toFixed(2) + '%)', lS: rt ? 'right:calc(' + (100 - x0).toFixed(2) + '% + 8px)' : 'left:calc(' + x1.toFixed(2) + '% + 14px)',
-          t: t.t }; }) };
+    // ---------- rok w miesiącach: X.2026 – IX.2027; wyjazd stoi w miesiącu, w którym się zaczyna ----------
+    const year = Array.from({ length: 12 }, (_, i) => { const d = new Date(2026, 9 + i, 1), y = d.getFullYear(), mo = d.getMonth(), now = y === TODAY.getFullYear() && mo === TODAY.getMonth();
+      return { t: MS[mo] + (i === 0 || mo === 0 ? ' ' + y : ''), c: 'tv-mo' + (now ? ' now' : d < TODAY ? ' past' : ''), now, nowT: 'dziś ' + dd(TODAY),
+        trips: TR.filter((t) => t.a.getFullYear() === y && t.a.getMonth() === mo).map((t) => ({ t: t.t, d: t.b.getMonth() === mo ? t.a.getDate() + '–' + t.b.getDate() : dd(t.a) + '–' + dd(t.b), s: '--tc:' + t.col, p: sel === t.id ? 'true' : 'false', a: 'Wybierz wyjazd: ' + t.t + ', ' + t.term, pick: () => pick(t) })) }; });
     // ---------- najbliższy ----------
     let NX = { when: '—', s: 'background:#71717a', route: '', t: 'Brak wyjazdów', sub: 'Dodaj nowy wyjazd', days: '—', daysU: '', bud: '', budA: '', parts: [], lg: [], todo: [], ft: '' };
     if (nx) {
@@ -1791,12 +1779,12 @@ class Component extends DCLogic {
       // przyciski obok tytułu; bez wyjazdów „Budżet” zostaje na miejscu, ale jest nieaktywny
       hpBOff: !TR.length, hpBTt: TR.length ? '' : 'Pojawi się przy pierwszym wyjeździe', hpSN: String(tpls.length),
       ...Object.fromEntries(['B', 'S'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
-      lead: !TR.length ? 'Nie masz jeszcze żadnego wyjazdu.' : !up.length ? 'Brak nadchodzących wyjazdów · ' + past.length + ' ' + plural(past.length, ['miniony', 'minione', 'minionych']) : 'Kliknij wyjazd na mapie, na osi albo w tabeli, a zaznaczy się wszędzie.',
+      lead: !TR.length ? 'Nie masz jeszcze żadnego wyjazdu.' : !up.length ? 'Brak nadchodzących wyjazdów · ' + past.length + ' ' + plural(past.length, ['miniony', 'minione', 'minionych']) : 'Kliknij wyjazd na mapie, w miesiącu albo w tabeli, a zaznaczy się wszędzie.',
       ro, marks, lines, arc, mapKk: !TR.length ? '' : onMap.length + ' ' + plural(onMap.length, ['znacznik', 'znaczniki', 'znaczników']),
       far: farT ? farT.t + ' · ' + fmt(farT.dist) + ' km' : '—', countries: cos.length + ' · ' + cos.join(', '), km27: '≈ ' + fmt(km27) + ' km',
       tabs, rows, rowsN: String(inTab.length), noRows: !rows.length,
       tblFt: inTab.length + ' ' + plural(inTab.length, ['wyjazd', 'wyjazdy', 'wyjazdów']) + ' · ' + tN + ' ' + plural(tN, ['noc', 'noce', 'nocy']) + ' · budżet ' + zl(tB),
-      nx: NX, bm, tpls, tl,
+      nx: NX, bm, tpls, year,
       upN: up.length ? String(up.length) : '', some: TR.length > 0, zero: !TR.length, hasNx: !!nx, noNx: TR.length > 0 && !nx, hasL: up.some((t) => t.id === 'lis'), dqOn: !!dqT, DQ,
       dOn: !!fx, D,
       openAdd: () => set({ f: { t: '', co: '', from: '', to: '', ppl: 2, bud: '', tpl: 'miasto', cal: true, mon: true, tried: false }, menu: null }),
