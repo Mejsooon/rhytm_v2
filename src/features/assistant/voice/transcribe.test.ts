@@ -60,6 +60,13 @@ it.each([401, 403, 429, 500, 503])("an answer with the status %s is a refusal, w
   expect(send).toHaveBeenCalledOnce();
 });
 
+it.each([[403, { error: SAID, type: "permission_denied" }], [413, SAID]])("so is a %s in another shape", async (status, body) => {
+  answer(body, status);
+  const error = await failure();
+  expect(error).toBeInstanceOf(VoiceRefused);
+  expect(error?.message).toContain(String(status));
+});
+
 it.each([["not JSON", SAID], ["another shape", { transcript: SAID }]])("an unreadable success (%s) may have been billed", async (_name, body) => {
   answer(body);
   expect(await failure()).not.toBeInstanceOf(VoiceRefused);

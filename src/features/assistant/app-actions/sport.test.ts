@@ -46,6 +46,8 @@ describe("sport for the agent", () => {
     const each = (...sets: [reps: number, kg: number][]) => sets.map(([reps, kg]) => ({ reps, kg }));
     const { card } = await plan(db, "log_workout", { exercises: [{ name: "Wiosłowanie", each: each([10, 60], [10, 60], [8, 60]) }, { name: "Przysiad", each: each([8, 80], [6, 90]) }, { name: "Plank", sets: 3, seconds: 60 }] });
     expect(card.rows.slice(1)).toEqual([["Wiosłowanie", "", "10, 10, 8 · 60 kg"], ["Przysiad", "", "8 × 80 kg, 6 × 90 kg"], ["Plank", "", "3 × 60 s"]]);
+    const planned = await plan(db, "log_workout", { done: false, exercises: [{ name: "Wiosłowanie", sets: 2, kg: 60 }, { name: "Dipy", sets: 3 }] });
+    expect(planned.card.rows.slice(1)).toEqual([["Wiosłowanie", "", "2 × 60 kg"], ["Dipy", "", "3 × seria"]]);
   });
 
   it("a workout that is done already is corrected, and a later change of it is not undone without asking", async () => {

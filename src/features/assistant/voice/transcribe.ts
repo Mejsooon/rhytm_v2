@@ -32,7 +32,8 @@ export async function transcribe(wav: Uint8Array<ArrayBuffer>): Promise<string> 
     return text.trim();
   } catch (error) {
     const { name, statusCode } = error as { name?: string; statusCode?: number };
-    const isRefused = statusCode !== undefined && name !== "GatewayResponseError" && name !== "GatewayTimeoutError";
+    // GatewayResponseError is an unreadable answer: a refusal with a 4xx, unknown with a 200 or a broken connection
+    const isRefused = statusCode !== undefined && name !== "GatewayTimeoutError" && (name !== "GatewayResponseError" || (statusCode >= 400 && statusCode < 500));
     if (isRefused) throw new VoiceRefused(`Assistant voice: ${statusCode}`);
     throw new Error(`Assistant voice: ${name ?? "unknown"}`);
   }

@@ -61,7 +61,9 @@ function setsText(sets: Sets): string {
   if (!isSame(sets.map((s) => s.kg))) return sets.map(setText).join(", ");
   const amounts = sets.map((s) => setText({ ...s, kg: null }));
   const [{ kg }] = sets;
-  return [isSame(amounts) ? `${sets.length} × ${amounts[0]}` : amounts.join(", "), kg !== null && `${formatNumber(kg)} kg`].filter(Boolean).join(" · ");
+  // A planned workout may have no repetitions yet
+  if (amounts.every((amount) => amount === "")) return `${sets.length} × ${kg === null ? "seria" : `${formatNumber(kg)} kg`}`;
+  return [isSame(amounts) ? `${sets.length} × ${amounts[0]}` : amounts.map((amount) => amount || "–").join(", "), kg !== null && `${formatNumber(kg)} kg`].filter(Boolean).join(" · ");
 }
 
 // A workout that this person is writing down at the moment is hidden from the plan, and the log would be put into it
