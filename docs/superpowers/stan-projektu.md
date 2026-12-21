@@ -20,7 +20,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 4. Projekty (następne).
 5. Podróże.
 6. Pieniądze.
-7. **Nauka**: w toku na `feat/nauka-nowy-uklad`, bez migracji (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nauki”).
+7. **Nauka**: PR 180 otwarty i po przeglądzie (`feat/nauka-nowy-uklad`), bez migracji, czeka na „scal do main” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nauki”).
 8. Odżywianie.
 9. Hasła.
 10. Drobne ekrany (Ustawienia, Strony, logowanie, onboarding) i kontrola spójności.
