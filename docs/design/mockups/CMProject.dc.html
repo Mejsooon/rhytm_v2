@@ -1212,6 +1212,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hp-p .pj-kd{width:calc(100% - 40px);margin:4px 20px 0;font-size:14px}.hp-p .pj-bn{margin-left:20px;margin-right:20px}
 .hp-p .hp-n{margin:0;padding:12px 20px 16px;font-size:13px;line-height:19px;color:#52525b}
 .hp-p .pj-lgl{padding-left:20px;padding-right:20px}.hp-s:has(.pj-wk){max-height:min(680px,78vh)}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1285,13 +1292,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami, przeliczane przy każdej zmianie statusu zadania -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt projektu">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.barS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt projektu">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1687,14 +1692,11 @@ class Component extends DCLogic {
     const nb = fut[0], tNm = (b) => tksOf(b).map((id) => (tasks.find((t) => t.id === id) || {}).t).filter(Boolean), tName = (b) => tNm(b).join(', ') || b.n || 'blok';
     const totB = fut.reduce((a, b) => a + b.t - b.f, 0);
     const ro = [
-      ['Postęp', String(K0.done), '/ ' + K0.total, pct + '% · ' + (skipN ? skipN + ' ' + plural(skipN, ['pominięte', 'pominięte', 'pominiętych']) : K0.open + ' ' + plural(K0.open, ['otwarte', 'otwarte', 'otwartych'])), 'sx-rod', curMs ? curMs.sh + ' ' + curMs.d + '/' + curMs.tot : 'kamienie ' + K0.ms.length + '/' + K0.ms.length, { rows: [], note: 'Zamknięte zadania ze wszystkich 3 kamieni milowych. Przeniesienie karty do „Zrobione” od razu zmienia postęp, tempo i prognozę.' }, '', pct],
-      ['Kondycja', COND[K0.cond], '', isEnd ? (K0.cond === 'all' ? 'wszystko zrobione' : skipN ? 'pominięto ' + skipN + ' ' + plural(skipN, ['zadanie', 'zadania', 'zadań']) : 'wszystko zrobione') : K0.fc !== null && K0.cond !== 'no' ? 'prognoza ' + fd(K0.fc) : 'bez oceny', 'sx-rod c-' + cc, K0.cond === 'fin' ? 'oddany' + (prj.fin ? ' ' + prj.fin.slice(0, 5) : '') : K0.cond === 'all' ? 'można zakończyć' : K0.cond === 'no' ? prj.st.toLowerCase() : K0.cond === 'new' ? 'ocena od ' + fd(K0.evalAt) : K0.zap !== null && K0.zap < 0 ? zapT(K0.zap) : zapT(K0.zap) + ' do ' + dueT, { rows: lineRows, note: (lineNote ? lineNote + ' ' : '') + 'Na czas, gdy prognoza wypada co najmniej 3 dni przed terminem.' }, 'txt c-' + cc + (COND[K0.cond].length > 8 ? ' lg2' : '')],
-      ['Termin', dueT, '', K0.cond === 'fin' && prj.fin ? ((x) => x > 0 ? x + ' ' + plural(x, ['dzień', 'dni', 'dni']) + ' przed czasem' : x < 0 ? -x + ' ' + plural(-x, ['dzień', 'dni', 'dni']) + ' po terminie' : 'oddany w terminie')(Math.round((DUE - pd(prj.fin)) / DAY)) : dueD >= 0 ? 'za ' + dueD + ' ' + plural(dueD, ['dzień', 'dni', 'dni']) : -dueD + ' dni po terminie', dueD >= 0 ? 'sx-rod' : 'sx-rod c-late', 'start ' + fd(START) + ' · dzień ' + Math.round((TODAY - START) / DAY + 1) + ' z ' + SPAN, { rows: [{ k: 'Termin projektu', v: prj.b }, { k: 'Start', v: prj.a }, { k: 'Dziś', v: Math.round((TODAY - START) / DAY + 1) + '. dzień z ' + SPAN }], note: '' }],
-      K0.young ? ['Tempo', '—', '', 'za wcześnie', 'sx-rod', isEnd ? '' : 'potrzeba ' + n1(need) + '/tydz.', { rows: [{ k: 'Zamknięte od ' + fd(K0.win), v: String(K0.closed) }, { k: 'Ocena od', v: fd(K0.evalAt) }], note: 'Tempo policzymy 7 dni po starcie albo wznowieniu.' }] : ['Tempo', n1(K0.tempo), 'zad./tydz.', K0.closed + ' ' + plural(K0.closed, ['zadanie', 'zadania', 'zadań']) + ' w ' + K0.span + ' ' + plural(K0.span, ['dzień', 'dni', 'dni']), 'sx-rod', isEnd ? '' : 'potrzeba ' + n1(need) + '/tydz.', { rows: [{ k: 'Okres', v: fd(K0.win) + '–' + fd(TODAY - DAY) + ' i dziś' }, { k: 'Zamknięte', v: String(K0.closed) }, { k: 'Podzielone przez', v: n1(K0.span / 7) + ' tyg.' }], note: 'Okno przesuwa się codziennie. Dzisiejszy dzień dolicza zadania, ale nie obniża tempa.' }],
-      ['Czas w tygodniu', wkH, '/ ' + prj.plan + ' h', wkP + '% · ' + (WKM >= planM ? 'plan osiągnięty' : 'zostało ' + tt(planM - WKM).replace(/^0/, '')), 'sx-rod', 'tydz. 16–22.11', { rows: [{ k: 'Wykonane', v: wkH }, { k: 'Zaplanowane', v: tt(totB).replace(/^0/, '') }, { k: 'Plan', v: prj.plan + ':00' }], note: 'Wykonane to zrobione bloki z Kalendarza przypięte do ' + prj.n + '. Zaplanowane jeszcze się nie liczą.' }, '', wkP],
-      nb ? ['Następny blok', tt(nb.f), nb.d === TODAY ? 'dziś' : nb.d === TODAY + DAY ? 'jutro' : WD[new Date(nb.d).getUTCDay()], prj.n + ' · ' + tName(nb), 'sx-rod nx', fd(nb.d) + ', ' + tt(nb.f) + '–' + tt(nb.t) + ' · ' + n1((nb.t - nb.f) / 60) + ' h', { rows: [{ k: tNm(nb).length > 1 ? 'Zadania' : tNm(nb).length ? 'Zadanie' : 'Blok', v: tName(nb) }].concat(fut.length > 1 ? [{ k: 'Kolejne', v: fut.slice(1, 3).map((b) => blkLbl(b).split(' · ')[0].replace(/^dziś .*/, 'dziś') + ' ' + tt(b.f)).join(', ') }] : []), note: 'Blok w Kalendarzu przypięty do projektu.' }]
-        : ['Następny blok', '—', '', 'brak bloków', 'sx-rod', '', { rows: [], note: 'Zaplanuj blok w karcie 05 albo w oknie zadania.' }]
-    ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, rows: tip.rows, note: tip.note, vc: vc || '', bar: bar !== undefined, barS: 'width:' + Math.min(100, bar || 0) + '%' }));
+      { k: 'Zrobione zadania', v: K0.done + ' z ' + K0.total, d: skipN ? skipN + ' ' + plural(skipN, ['pominięte', 'pominięte', 'pominiętych']) : K0.open ? plural(K0.open, ['zostało', 'zostały', 'zostało']) + ' ' + K0.open : 'wszystkie zamknięte', rows: curMs ? [{ k: 'Kamień ' + curMs.sh, v: curMs.d + ' z ' + curMs.tot }] : [], note: 'Zadania ze wszystkich kamieni milowych.' },
+      { k: 'Kondycja', v: K0.cond === 'no' ? '—' : COND[K0.cond], bad: K0.cond === 'risk' || K0.cond === 'late', d: K0.cond === 'fin' ? 'oddany' + (prj.fin ? ' ' + prj.fin.slice(0, 5) : '') : K0.cond === 'all' ? 'można zakończyć' : K0.cond === 'no' ? 'projekt ' + prj.st.toLowerCase() : K0.cond === 'new' ? 'ocena od ' + fd(K0.evalAt) : K0.fc !== null ? 'prognoza końca ' + fd(K0.fc) : 'brak tempa', rows: lineRows, note: (lineNote ? lineNote + ' ' : '') + 'Na czas, gdy prognoza wypada co najmniej 3 dni przed terminem.' },
+      { k: 'Termin', v: dueT, d: K0.cond === 'fin' && prj.fin ? ((x) => x > 0 ? x + ' ' + plural(x, ['dzień', 'dni', 'dni']) + ' przed czasem' : x < 0 ? -x + ' ' + plural(-x, ['dzień', 'dni', 'dni']) + ' po terminie' : 'oddany w terminie')(Math.round((DUE - pd(prj.fin)) / DAY)) : dueD === 0 ? 'dziś' : dueD > 0 ? 'za ' + dueD + ' ' + plural(dueD, ['dzień', 'dni', 'dni']) : -dueD + ' ' + plural(-dueD, ['dzień', 'dni', 'dni']) + ' po terminie', rows: [{ k: 'Start', v: prj.a }, { k: 'Termin', v: prj.b }, { k: 'Dziś', v: Math.round((TODAY - START) / DAY + 1) + '. dzień z ' + SPAN }], note: '' },
+      { k: 'Czas w tym tygodniu', v: wkH + ' z ' + prj.plan + ' h', d: WKM >= planM ? 'plan osiągnięty' : 'zostało ' + tt(planM - WKM).replace(/^0/, '') + ' h', rows: [{ k: 'W blokach', v: tt(totB).replace(/^0/, '') + ' h' }].concat(nb ? [{ k: 'Następny blok', v: (nb.d === TODAY ? 'dziś' : nb.d === TODAY + DAY ? 'jutro' : fd(nb.d)) + ' ' + tt(nb.f) }] : []), note: 'Liczą się zrobione bloki z Kalendarza przypięte do ' + prj.n + '.' }
+    ].map((r, i) => Object.assign({}, r, { id: 'ro' + (i + 1), vC: 'kpi-v' + (r.bad ? ' dn' : '') }));
     // czas z Kalendarza: [tydzień, wykonanie min, plan min]; skala 10 h
     // plan z okna projektu dotyczy bieżącego tygodnia; wcześniejsze tygodnie mają plan, który wtedy obowiązywał
     const WK = [['12.10', 0, 0], ['19.10', 0, 0], ['26.10', 90, 0], ['02.11', 420, 480], ['09.11', 570, 480], ['16.11', WKM, planM]];

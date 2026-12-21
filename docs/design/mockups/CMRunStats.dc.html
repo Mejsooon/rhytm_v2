@@ -691,6 +691,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .rs-g .pn-h{gap:8px}.rs-g .pn-h>.kk{letter-spacing:.03em}
 .page .rs-tb td{height:48px}
 .hp-p .pn-b{padding:16px 20px 20px}.hp-p .rs-tb td:first-child{padding-left:20px}.hp-p .rs-tb td:last-child{padding-right:20px}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -760,12 +767,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div></sc-if></span><button type="button" class="btn p" aria-haspopup="dialog" onClick="{{addRun}}">Zapisz bieg</button></div>
         </div>
 
-        <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt biegów">
-          <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c">
-            <span class="kk">{{r.k}}</span>
-            <span class="ro-v">{{r.v}}<small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
-            <span class="{{r.bc}}"><span class="pg" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span></span>
-            <span class="{{r.dc}}">{{r.d}}</span>
+        <section class="pn ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt biegów">
+          <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="ro-c">
+            <span class="kpi-k">{{r.k}}</span>
+            <span class="ro-v kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+            <span class="kpi-d">{{r.d}}</span>
           </div></sc-for>
         </section>
 
@@ -863,8 +869,12 @@ class Component extends DCLogic {
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       hpRN: '4', hpROff: !RUNS.length, hpRTt: '', hpTOff: !RUNS.length, hpTTt: '',
       ...Object.fromEntries(['N', 'R', 'T'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
-      ro: [['Km · tydz.', num(now), '/ 25 km', Math.min(100, Math.round(now * 4)), 'w planie ' + plan + ' km', ''], ['Km · listopad', kmF(tot), 'km', -1, '', 'up', 'up', '+' + kmF(tot - 36.3) + ' km więcej niż w październiku', 'Październik: 36,3 km, listopad: ' + kmF(tot) + ' km.'], ['Śr. tempo', mm(avg), '/km', -1, 'z ' + done.length + (easy ? ' spokojnych' : ' biegów'), ''], ['Najdłuższy', kmF(far[2]), 'km', -1, far[1] + ' · ' + far[0] + '.11', ''], ['Biegi', String(RUNS.length), '', -1, D.length + ' zrobionych · 1 trwa', ''], ['Najszybsze tempo', mm(fast[4]), '/km', -1, fast[1].split(' ')[0] + ' · ' + fast[0] + '.11', '']]
-        .map(([k, v, u, p, d, dc, tri, triH, triD]) => ({ k, v, u, p: String(Math.max(0, p)), pS: 'width:' + Math.max(0, p) + '%', bc: p < 0 ? 'rs-nob' : '', d, dc: 'ro-s ' + dc, tri: !!tri, triC: 'cmp-tri' + (tri === 'dn' ? ' dn' : tri === 'eq' ? ' eq' : ''), triH: triH || '', triD: triD || '' })),
+      ro: [
+        ['Bieg w tym tygodniu', num(now) + ' z 25 km', 'razem z planem ' + num(plan) + ' km'],
+        ['Bieg w listopadzie', kmF(tot) + ' km', 'w październiku 36,3 km', 'up', '+' + kmF(tot - 36.3) + ' km więcej niż w październiku', 'Październik: 36,3 km, listopad: ' + kmF(tot) + ' km.'],
+        ['Średnie tempo', mm(avg) + ' /km', 'z ' + done.length + (easy ? ' spokojnych biegów' : ' biegów')],
+        ['Najdłuższy bieg', kmF(far[2]) + ' km', far[1] + ', ' + far[0] + '.11']
+      ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),
       wk, goalS: 'bottom:' + (25 / MAXK * 170 + 18).toFixed(1) + 'px', kmAria: 'Kilometry tygodniowo: ' + W.map((w) => w[0] + ' ' + kmF(w[1])).join(', '),
       pf: [['Wszystkie', false], ['Spokojne', true]].map(([t, e]) => ({ t, p: easy === e ? 'true' : 'false', go: () => easy === e ? null : set({ easy: e, easyN: (st.easyN || 0) + 1, easyAt: Date.now() }) })),
       ppC: 'rs-pp' + (st.easyAt && Date.now() - st.easyAt < 700 ? ' sw' + (st.easyN % 2) : ''),

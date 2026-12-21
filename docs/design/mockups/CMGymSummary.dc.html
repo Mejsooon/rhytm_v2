@@ -773,6 +773,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .sx-ex b,.page .sx-exl b{font-size:14px}
 .sx-nt{display:flex;gap:16px;align-items:baseline;padding:16px 24px;border-top:1px solid var(--bd)}.sx-nt p{font-size:14px}
 .hp-p .sx-pb{padding:16px 20px 20px}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -817,7 +824,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Sport · podsumowanie · czw. 12.11</span><h1>Push<span> / zakończony</span></h1><p class="sx-lead">czwartek 12.11.2026 · 16:00–17:02 · z szablonu Push</p></div>
+        <div><span class="sx-kk">:: 01 · Sport · podsumowanie · czw. 12.11</span><h1>Push<span> / zakończony</span></h1><p class="sx-lead">czwartek 12.11.2026 · 16:00–17:02 · z szablonu Push · ≈ 370 kcal</p></div>
         <div class="acts"><span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Rekordy<span class="sx-kk">{{hpRN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Rekordy">
           <div class="hp-h"><span class="sx-kk">:: <b>Rekordy</b> · ten trening</span></div>
           <div class="hp-s"><div class="sx-pb" style="padding-top: 4px; padding-bottom: 8px"><table class="sx-tb sx-prt"><tbody><sc-for list="{{prs}}" as="r" hint-placeholder-count="3"><tr><td><b>{{r.n}}</b><small>{{r.v}}</small></td><td class="r sx-up">{{r.d}}</td></tr></sc-for></tbody></table></div></div>
@@ -827,9 +834,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="hp-s"><div class="sx-pb"><span class="sx-kk">Cel · ostatnia seria wyciskania</span><div class="sx-rov" style="margin-top: 6px"><b class="num" style="font-size: 26px; line-height: 30px">72,5 × 6</b><small>+1 powtórzenie</small></div><a href="CMSport.dc.html" class="btn s" style="margin-top: 14px">Zobacz plan tygodnia</a></div></div>
         </div></sc-if></span><a href="CMCalendar.dc.html" class="btn" title="W Kalendarzu trening jest tylko do odczytu, zmiany robisz tutaj">W Kalendarzu</a></div>
       </div>
-      <section class="sx-pn sx-ro rise" style="animation-delay: 60ms" aria-label="Odczyt treningu">
-        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><div class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small><sc-if value="{{s.tri}}" hint-placeholder-val="{{false}}"><span class="{{s.triC}}" tabindex="0" role="img" aria-label="{{s.triH}}: {{s.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{s.triH}}</b><span>{{s.triD}}</span></span></span></sc-if></div><sc-if value="{{s.hasPg}}" hint-placeholder-val="{{false}}"><span class="sx-pg2"><i class="d" style="{{s.pgS}}"></i></span></sc-if><sc-if value="{{s.hasD}}" hint-placeholder-val="{{false}}"><span class="sx-rod up">{{s.d}}</span></sc-if><span class="sx-ros">{{s.sub}}</span></div></sc-for>
-        <div class="sx-roc"><span class="sx-kk">Rekordy</span><div class="sx-rov"><b class="num cu">3</b><small>nowe</small></div><span class="sx-ros">ławka · hantle skos · poręcze</span></div>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 60ms" aria-label="Odczyt treningu">
+        <sc-for list="{{stats}}" as="r" hint-placeholder-count="4"><div class="sx-roc">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+          <span class="kpi-d">{{r.d}}</span>
+        </div></sc-for>
       </section>
       <div class="sx-col">
           <section class="sx-pn rise" style="animation-delay: 120ms" aria-labelledby="ex-t">
@@ -927,7 +937,12 @@ class Component extends DCLogic {
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       hpRN: '3', hpROff: false, hpRTt: '',
       ...Object.fromEntries(['R', 'N'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
-      stats: [['Czas', '1 h 02', ' min', '', '16:00–17:02'], ['Objętość', '4 322,5', ' kg', '', 'poprzedni Push: 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'], ['Serie', '13', '', '', '1 rozgrzewkowa, 1 drop set'], ['Trudność', '8', ' / 10', '', 'ciężko, ale czysto technicznie'], ['Kcal', '≈ 370', '', '', 'ponad spoczynek']].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : s[5] === 'eq' ? ' eq' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      stats: [
+        ['Czas treningu', '1 h 02 min', 'od 16:00 do 17:02'],
+        ['Objętość treningu', '4 322,5 kg', 'poprzedni Push 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'],
+        ['Nowe rekordy', '3', 'ławka, hantle skos, poręcze'],
+        ['Trudność', '8 z 10', 'ciężko, ale czysto technicznie']
+      ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),
       ex: EX.map((e, i) => ({ n: e[0], ini: e[1], icS: 'background:' + e[2][0] + ';color:' + e[2][1], plan: e[3], pr: e[4],
         sets: e[5].map((s) => ({ l: s[0], t: s[1], c: s[2] })), vol: e[6] ? String(e[6]).replace('.', ',') + ' kg' : 'masa ciała',
         open: !!open[i], exp: open[i] ? 'true' : 'false', tog: () => set({ open: Object.assign({}, open, { [i]: !open[i] }) }), detail: e[8] })),

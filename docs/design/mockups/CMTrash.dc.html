@@ -1273,6 +1273,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1320,14 +1327,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: sześć liczb, dymek mówi, skąd liczba -->
-      <section class="sx-pn sx-ro tr-ro rise" style="animation-delay: 60ms" aria-label="Kosz w liczbach">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i class="{{r.bC}}" style="{{r.bS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.kt}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
+      <section class="sx-pn sx-ro tr-ro kpi rise" style="animation-delay: 60ms" aria-label="Kosz w liczbach">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1443,13 +1448,11 @@ class Component extends DCLogic {
     const backN = 2 + back.length;
     const leftT = (n) => n === 1 ? 'jutro' : 'za ' + n + ' dni';
     const ro = [
-      { k: 'Elementy', v: String(L.length), u: plural(L.length, ['element', 'elementy', 'elementów']), d: ((n) => n ? n + ' ' + plural(n, ['zniknie', 'znikną', 'zniknie']) + ' w ciągu 3 dni' : 'nic nie znika wkrótce')(L.filter((b) => b[6] <= 3).length), sub: 'każdy leży tu do 30 dni', rows: [], note: 'Wszystko, co usunąłeś w ostatnich 30 dniach, ze wszystkich modułów i stron.' },
-      { k: 'Najbliższy', kt: 'Najbliższy do usunięcia', v: near ? String(near[6]) : '—', u: near ? plural(near[6], ['dzień', 'dni', 'dni']) : '', vc: near && near[6] <= 3 ? 'dn' : '', bar: !!near, bS: near ? 'width:' + Math.round(near[6] / 30 * 100) + '%' : '', bC: near && near[6] <= 3 ? 'dn' : '', d: near ? near[1] : 'nic nie czeka', dn: !!near && near[6] <= 3, sub: '', rows: [], note: 'Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz.' },
-      { k: 'Z modułów', v: String(mods.length), u: plural(mods.length, ['moduł', 'moduły', 'modułów']), d: top ? M[top[0]][0] + ' ×' + top[1] : 'brak', sub: top ? 'najwięcej z jednego' : '', rows: [], note: 'Z ilu modułów i stron pochodzą elementy w koszu.' },
-      { k: 'Najstarszy', v: old ? old[5].slice(0, 5) : '—', u: old ? old[5].slice(6) : '', d: old ? old[1] : 'brak', sub: old ? (30 - old[6]) + ' dni w koszu' : '', rows: [], note: 'Element, który leży w koszu najdłużej. Zniknie razem z upływem 30 dni.' },
-      { k: 'W środku', v: String(inside), u: plural(inside, ['wpis', 'wpisy', 'wpisów']), d: big && big[7] ? big[1] : 'brak wpisów', sub: big && big[7] ? 'najwięcej: ' + big[7] : '', rows: [], note: 'Wpisy, podzadania, notatki i płatności zapisane w usuniętych elementach. Znikną razem z nimi.' },
-      { k: 'Przywrócone', kt: 'Przywrócone w tym miesiącu', v: String(backN), u: plural(backN, ['element', 'elementy', 'elementów']), d: back.length ? back[back.length - 1] : 'Czytanie 20 min', sub: 'ostatnio przywrócony', rows: [], note: 'Ile elementów wróciło z kosza do modułów w tym miesiącu.' }
-    ].map((r, i) => Object.assign({ vc: '', bar: false, bS: '', bC: '', dn: false }, r, { id: 'tr-ro' + i, kt: r.kt || r.k, dC: 'sx-rod' + (r.dn ? ' dn' : '') }));
+      { k: 'Elementy w koszu', v: String(L.length), d: 'każdy leży tu do 30 dni', rows: mods.map((k) => ({ k: M[k][0], v: String(L.filter((b) => b[2] === k).length) })), note: '' },
+      { k: 'Najbliższe usunięcie', v: near ? near[6] + ' ' + plural(near[6], ['dzień', 'dni', 'dni']) : '—', bad: !!near && near[6] <= 3, d: near ? near[1] : 'nic nie czeka', rows: [], note: 'Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz.' },
+      { k: 'Wpisy w środku', v: String(inside), d: inside ? 'znikną razem z elementami' : 'brak wpisów', rows: big && big[7] ? [{ k: big[1], v: String(big[7]) }] : [], note: 'Wpisy, podzadania, notatki i płatności zapisane w usuniętych elementach.' },
+      { k: 'Przywrócone w tym miesiącu', v: String(backN), d: 'ostatnio ' + (back.length ? back[back.length - 1] : 'Czytanie 20 min'), rows: [], note: 'Ile elementów wróciło z kosza do modułów.' }
+    ].map((r, i) => Object.assign({}, r, { id: 'tr-ro' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     return {
       animC: anim ? '' : 'noanim',
       h1n: elT(L.length), allN: String(L.length), ro,

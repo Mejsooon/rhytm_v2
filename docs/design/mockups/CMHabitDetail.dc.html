@@ -831,6 +831,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .sx-ht>tbody>tr>td{height:48px}
 .hp-p .sx-pb.nx{padding:16px 20px!important;border-bottom:1px solid var(--bd)}.hp-p .tl2{padding:16px 20px 12px}.hp-p .tl2+p{padding:0 20px 16px!important}
 .hp-p .xs{font-size:13px;line-height:19px}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -888,8 +895,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div></sc-if></span><div class="seg" role="group" aria-label="Zakres statystyk"><sc-for list="{{rng}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div></div>
       </div>
       <!-- pasek odczytu zamiast kart liczb -->
-      <section class="sx-pn sx-ro rise" style="margin-bottom: 0" aria-label="Podsumowanie">
-        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><span class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small><sc-if value="{{s.tri}}" hint-placeholder-val="{{false}}"><span class="{{s.triC}}" tabindex="0" role="img" aria-label="{{s.triH}}: {{s.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{s.triH}}</b><span>{{s.triD}}</span></span></span></sc-if></span><span class="{{s.dC}}">{{s.d}}</span><span class="sx-ros num">{{s.sub}}</span></div></sc-for>
+      <section class="sx-pn sx-ro kpi rise" style="margin-bottom: 0" aria-label="Podsumowanie">
+        <sc-for list="{{stats}}" as="r" hint-placeholder-count="4"><div class="sx-roc">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+          <span class="kpi-d">{{r.d}}</span>
+        </div></sc-for>
       </section>
       <div class="sx-col">
           <!-- Historia: kalendarz miesiąca + panel dnia -->
@@ -1061,15 +1072,12 @@ class Component extends DCLogic {
       ...Object.fromEntries(['H'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }), gAnim: st.gk ? 'go' : '',
       name: 'Rozciąganie', pinned, archived: !!st.arch,
       rng: [['7', '7 dni'], ['30', '30 dni'], ['all', 'Od początku']].map(([k, t]) => ({ t, on: R === k ? 'true' : 'false', pick: () => set({ r: k }) })),
-      // pasek odczytu: każda komórka ma linię zmiany i podpis, żeby wiersze były równe
       stats: [
-        ['Seria', String(streak), streak === 1 ? 'raz' : 'razy', 'pn · śr · pt', 'sx-rod eq', 'z rzędu w dni z planu'],
-        // zmiana względem poprzedniego okresu: znaczek przy wyniku z dymkiem zamiast linijki
-        ['Skuteczność', String(rate), '%', R === 'all' ? 'od 1 października' : '', 'sx-rod', R === '7' ? 'ostatnie 3 dni z planu' : R === '30' ? 'listopad, 7 dni z planu' : 'od początku śledzenia',
-          R === 'all' ? null : 'up', '+8 pkt więcej niż w poprzednich ' + R + ' dniach', 'Teraz ' + rate + '%, w poprzednich ' + R + ' dniach ' + (rate - 8) + '%.'],
-        ['Odhaczeń łącznie', String(doneTot), 'razy', 'paź ' + doneOct + ' · lis ' + doneNov, 'sx-rod', 'od 1 października'],
-        ['Najdłuższa seria', '6', 'razy', '20–31 października', 'sx-rod', 'rekord nawyku']
-      ].map((s) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4] + ' num', sub: s[5], tri: !!s[6], triC: 'cmp-tri' + (s[6] === 'dn' ? ' dn' : s[6] === 'eq' ? ' eq' : ''), triH: s[7] || '', triD: s[8] || '' })),
+        ['Obecna seria', streak + (streak === 1 ? ' raz' : ' razy'), 'z rzędu w dni z planu'],
+        ['Skuteczność', rate + '%', R === '7' ? 'z ostatnich 3 dni z planu' : R === '30' ? 'z 7 dni z planu w listopadzie' : 'od 1 października', R === 'all' ? null : 'up', '+8 pkt więcej niż w poprzednich ' + R + ' dniach', 'Teraz ' + rate + '%, w poprzednich ' + R + ' dniach ' + (rate - 8) + '%.'],
+        ['Odhaczone łącznie', doneTot + ' razy', 'od 1 października'],
+        ['Najdłuższa seria', '6 razy', '20–31 października']
+      ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),
       mLabel: MONF[month].charAt(0).toUpperCase() + MONF[month].slice(1) + ' 2026',
       prevDis: off <= -1 ? 'true' : 'false', nextDis: off >= 0 ? 'true' : 'false',
       prevM: () => off > -1 && set({ off: off - 1, gk: (st.gk || 0) + 1, sel: '9-31' }), nextM: () => off < 0 && set({ off: off + 1, gk: (st.gk || 0) + 1, sel: '10-16' }),

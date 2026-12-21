@@ -755,6 +755,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hp-p .sx-pb{padding:16px 20px 20px}
 .sx-pn:has(.ec){overflow-x:clip} /* ostatnie pole najechania wychodziło poza stronę */
 .page .sx-ft{margin:0;padding:12px 24px 14px;border-top:1px solid var(--bd);font-family:var(--mono);color:#6b6b73}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -813,8 +820,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             </div></div>
         </div></sc-if></span><a href="CMGymLog.dc.html" class="btn p">Zapisz trening</a></div>
       </div>
-      <section class="sx-pn sx-ro rise" style="margin-bottom: 0" aria-label="Podsumowanie">
-        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><span class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small><sc-if value="{{s.tri}}" hint-placeholder-val="{{false}}"><span class="{{s.triC}}" tabindex="0" role="img" aria-label="{{s.triH}}: {{s.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{s.triH}}</b><span>{{s.triD}}</span></span></span></sc-if></span><span class="sx-ros num">{{s.sub}}</span></div></sc-for>
+      <section class="sx-pn sx-ro kpi rise" style="margin-bottom: 0" aria-label="Podsumowanie">
+        <sc-for list="{{stats}}" as="r" hint-placeholder-count="4"><div class="sx-roc">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+          <span class="kpi-d">{{r.d}}</span>
+        </div></sc-for>
       </section>
       <div class="sx-col">
           <section class="sx-pn rise" style="animation-delay: 120ms" aria-labelledby="ch-t">
@@ -1004,11 +1015,11 @@ class Component extends DCLogic {
       subline: 'Klatka · sztanga · przerwa ' + me.rest + ' · 12 treningów od 20 sierpnia' + (bwOn ? ' · liczone z masą ciała (72 kg)' : ''),
       bw: bwOn ? 'true' : 'false', togBw: () => set({ bw: !bwOn }),
       stats: [
-        ['Szac. 1RM', fmt(rm(H[0])).replace(/\s/g, ' '), ' kg', '', 'z serii 72,5 × 5', Math.abs(dRm) < 0.05 ? 'eq' : dRm >= 0 ? 'up' : 'dn', Math.abs(dRm) < 0.05 ? 'Tyle samo co ' + H[1][0] : (dRm >= 0 ? '+' : '−') + num(Math.abs(dRm).toFixed(1)) + ' kg ' + (dRm >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + num(rm(H[1]).toFixed(1)) + ' kg, ' + H[0][0] + ': ' + num(rm(H[0]).toFixed(1)) + ' kg.'],
-        ['Najlepsza seria', '72,5 × 5', '', '', '12.11 · rekord'],
-        ['Objętość ostatnio', Math.round(vol(H[0])).toLocaleString('pl-PL'), ' kg', '', H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg', !dVol ? 'eq' : dVol >= 0 ? 'up' : 'dn', !dVol ? 'Tyle samo co ' + H[1][0] : (dVol >= 0 ? '+' : '−') + Math.abs(dVol) + '% ' + (dVol >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg, ' + H[0][0] + ': ' + Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg.'],
-        ['Postęp od sierpnia', '+12,5', ' kg', '', 'najcięższa seria: 60 → 72,5 kg']
-      ].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : s[5] === 'eq' ? ' eq' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+        ['Szacowany rekord', fmt(rm(H[0])).replace(/\s/g, ' ') + ' kg', 'na jedno powtórzenie', Math.abs(dRm) < 0.05 ? 'eq' : dRm >= 0 ? 'up' : 'dn', Math.abs(dRm) < 0.05 ? 'Tyle samo co ' + H[1][0] : (dRm >= 0 ? '+' : '−') + num(Math.abs(dRm).toFixed(1)) + ' kg ' + (dRm >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + num(rm(H[1]).toFixed(1)) + ' kg, ' + H[0][0] + ': ' + num(rm(H[0]).toFixed(1)) + ' kg.'],
+        ['Najlepsza seria', '72,5 kg × 5', '12 listopada'],
+        ['Łączny ciężar ostatnio', Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg', 'poprzednio ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg', !dVol ? 'eq' : dVol >= 0 ? 'up' : 'dn', !dVol ? 'Tyle samo co ' + H[1][0] : (dVol >= 0 ? '+' : '−') + Math.abs(dVol) + '% ' + (dVol >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg, ' + H[0][0] + ': ' + Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg.'],
+        ['Postęp od sierpnia', '+12,5 kg', 'z 60 na 72,5 kg w serii']
+      ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),
       metrics: [['rm', 'Szac. 1RM'], ['max', 'Najcięższa seria'], ['vol', 'Objętość']].map(([k, t]) => ({ t, on: metric === k ? 'true' : 'false', pick: () => set({ m: k, h: null }) })),
       ranges: [['3m', '3 mies.'], ['6m', '6 mies.'], ['all', 'Wszystko']].map(([k, t]) => ({ t, on: range === k ? 'true' : 'false', pick: () => set({ r: k, h: null }) })),
       chT: metric === 'rm' ? 'szacowany 1RM' : metric === 'max' ? 'najcięższa seria' : 'objętość',

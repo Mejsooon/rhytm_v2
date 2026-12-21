@@ -726,6 +726,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -769,11 +776,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
         <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony treningów</span><h1>Szablony<span> / {{tplHead}}</span></h1><p class="sx-lead">{{listSub}}</p></div></div>
-        <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Odczyty szablonów">
-          <div class="sx-roc"><span class="sx-kk">Szablony</span><span class="sx-rov"><b class="num cu">{{roN}}</b><small>{{roWord}}</small></span><span class="sx-rod">{{roNd}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Dni z planem</span><span class="sx-rov"><b class="num cu">{{roDays}}</b><small>/ 7 dni</small></span><span class="sx-pg2"><i class="d" style="{{roDaysW}}"></i></span><span class="sx-ros">{{roFree}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Ćwiczeń razem</span><span class="sx-rov"><b class="num cu">{{roEx}}</b><small>ćw.</small></span><span class="sx-rod">{{roSets}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Śr. czas</span><span class="sx-rov"><b class="num cu">{{roAvg}}</b><small>min</small></span><span class="sx-rod">{{roLong}}</span></div>
+        <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty szablonów">
+          <div class="sx-roc"><span class="kpi-k">Szablony</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roN}}</b></span><span class="kpi-d">{{roNd}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Dni z treningiem</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roDays}} z 7</b></span><span class="kpi-d">{{roFree}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Ćwiczenia w szablonach</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roEx}}</b></span><span class="kpi-d">{{roSets}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Średni czas treningu</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roAvg}} min</b></span><span class="kpi-d">{{roLong}}</span></div>
         </section>
         <!-- Plan tygodnia: 7 kolumn jak tydzień na ekranie Sport -->
         <section class="sx-pn rise" style="animation-delay: 60ms" aria-labelledby="wk-t">
@@ -809,11 +816,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 
       <sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}">
         <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony · edycja</span><h1>{{editTitle}}</h1><p class="sx-lead">{{editMeta}}</p></div><div class="acts"><sc-if value="{{canDelete}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" style="color: #b42318" onClick="{{delT}}">Usuń szablon</button></sc-if></div></div>
-        <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Podsumowanie">
-          <div class="sx-roc"><span class="sx-kk">Ćwiczenia</span><span class="sx-rov"><b class="num cu">{{sumEx}}</b><small>ćw.</small></span><span class="sx-rod">kolejność = kolejność w treningu</span></div>
-          <div class="sx-roc"><span class="sx-kk">Serie</span><span class="sx-rov"><b class="num cu">{{sumSets}}</b><small>serii</small></span><span class="sx-rod">{{edSetsD}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Szacowany czas</span><span class="sx-rov"><b class="num cu">{{edTime}}</b><small>min</small></span><span class="sx-rod">serie, przerwy i 5 min rozgrzewki</span></div>
-          <div class="sx-roc"><span class="sx-kk">Dni</span><span class="sx-rov"><b class="num cu">{{edDays}}</b><small>/ 7</small></span><span class="sx-rod">{{sumDays}}</span></div>
+        <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Podsumowanie">
+          <div class="sx-roc"><span class="kpi-k">Ćwiczenia</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{sumEx}}</b></span><span class="kpi-d">w tej kolejności na treningu</span></div>
+          <div class="sx-roc"><span class="kpi-k">Serie</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{sumSets}}</b></span><span class="kpi-d">{{edSetsD}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Szacowany czas</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{edTime}} min</b></span><span class="kpi-d">z przerwami i rozgrzewką</span></div>
+          <div class="sx-roc"><span class="kpi-k">Dni treningu</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{edDays}} z 7</b></span><span class="kpi-d">{{sumDays}}</span></div>
         </section>
         <div class="sx-cols">
           <div class="sx-col">
@@ -1063,12 +1070,12 @@ class Component extends DCLogic {
     const nEx = +v.sumEx, nSets = +v.sumSets;
     return Object.assign(v, {
       tplHead: n + ' ' + word, roN: String(n), roWord: word,
-      roNd: 'z dniem ' + T.filter((t) => t.days.length).length + ' · bez dnia ' + T.filter((t) => !t.days.length).length,
+      roNd: ((x) => x ? x + ' bez przypisanego dnia' : 'każdy ma swój dzień')(T.filter((t) => !t.days.length).length),
       roDays: String(nDays), roDaysW: 'width:' + Math.round(nDays / 7 * 100) + '%', roFree: free.length ? 'wolne: ' + free.join(', ') : 'każdy dzień z planem',
-      roEx: String(T.reduce((a, t) => a + t.ex.length, 0)), roSets: T.reduce((a, t) => a + t.ex.reduce((b, x) => b + x[1], 0), 0) + ' serii we wszystkich',
-      roAvg: n ? String(Math.round(mins.reduce((a, x) => a + x, 0) / n)) : '0', roLong: n ? 'najdłuższy: ' + T[longI].name + ' · ' + mins[longI] + ' min' : '',
+      roEx: String(T.reduce((a, t) => a + t.ex.length, 0)), roSets: ((x) => x + (x % 10 >= 2 && x % 10 <= 4 && (x % 100 < 12 || x % 100 > 14) ? ' serie razem' : ' serii razem'))(T.reduce((a, t) => a + t.ex.reduce((b, x) => b + x[1], 0), 0)),
+      roAvg: n ? String(Math.round(mins.reduce((a, x) => a + x, 0) / n)) : '0', roLong: n ? 'najdłuższy ' + T[longI].name + ', ' + mins[longI] + ' min' : '',
       edTime: (v.sumTime || '').replace(/\D/g, '') || '0', edDays: String(dOn),
-      edSetsD: nEx ? 'śr. ' + (nSets / nEx).toFixed(1).replace('.', ',') + ' na ćwiczenie' : 'dodaj ćwiczenia'
+      edSetsD: nEx ? 'średnio ' + (nSets / nEx).toFixed(1).replace('.', ',') + ' na ćwiczenie' : 'dodaj ćwiczenia'
     });
   }
 }

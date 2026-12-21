@@ -730,6 +730,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -772,11 +779,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · ćwiczenia</span><h1>Ćwiczenia<span> / {{roN}}</span></h1><p class="sx-lead">Gotowe i własne w jednym miejscu. Z tej listy wybierasz ćwiczenia do szablonu i treningu.</p></div></div>
-      <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Odczyty ćwiczeń">
-        <div class="sx-roc"><span class="sx-kk">Do wyboru</span><span class="sx-rov"><b class="num cu">{{roN}}</b><small>ćw.</small></span><span class="sx-rod">{{roHid}}</span></div>
-        <div class="sx-roc"><span class="sx-kk">Moje</span><span class="sx-rov"><b class="num cu">{{roOwn}}</b><small>ćw.</small></span><span class="sx-rod">dodane przez Ciebie</span></div>
-        <div class="sx-roc"><span class="sx-kk">W szablonach</span><span class="sx-rov"><b class="num cu">{{roTpl}}</b><small>ćw.</small></span><span class="sx-rod">4 szablony</span></div>
-        <div class="sx-roc"><span class="sx-kk">Trenowane w listopadzie</span><span class="sx-rov"><b class="num cu">{{roNov}}</b><small>ćw.</small></span><span class="sx-rod">4 treningi na siłowni</span></div>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty ćwiczeń">
+        <div class="sx-roc"><span class="kpi-k">Ćwiczenia do wyboru</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roN}}</b></span><span class="kpi-d">{{roHid}}</span></div>
+        <div class="sx-roc"><span class="kpi-k">Moje ćwiczenia</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roOwn}}</b></span><span class="kpi-d">dodane przez Ciebie</span></div>
+        <div class="sx-roc"><span class="kpi-k">Ćwiczenia w szablonach</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roTpl}}</b></span><span class="kpi-d">w 4 szablonach</span></div>
+        <div class="sx-roc"><span class="kpi-k">Trenowane w listopadzie</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roNov}}</b></span><span class="kpi-d">na 4 treningach</span></div>
       </section>
       <section class="sx-pn rise" style="animation-delay: 60ms" aria-labelledby="ex-t">
         <div class="sx-ph"><div style="display: flex; align-items: center; gap: 16px"><span class="sx-kk" id="ex-t">:: 02 · <b>Lista</b></span>

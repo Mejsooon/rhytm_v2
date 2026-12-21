@@ -692,6 +692,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -735,11 +742,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Nawyki · archiwum</span><h1>Nawyki<span> / archiwum</span></h1><p class="sx-lead">Nie liczą się do limitu i nie przypominają. Historia zostaje, a po przywróceniu seria liczy się dalej.</p></div></div>
       <!-- pasek odczytu -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Odczyty archiwum">
-        <div class="sx-roc"><span class="sx-kk">W archiwum</span><span class="sx-rov"><b class="num cu">{{leftN}}</b><small>{{leftW}}</small></span><span class="sx-rod">nie liczą się do limitu planu</span></div>
-        <div class="sx-roc"><span class="sx-kk">Limit Free</span><span class="sx-rov"><b class="num cu">{{activeN}}</b><small>/ 8 aktywnych</small></span><span class="sx-pg2" role="progressbar" aria-label="Aktywne nawyki w planie Free" aria-valuemin="0" aria-valuemax="8" aria-valuenow="{{activeN}}"><i class="d" style="{{limS}}"></i></span><span class="sx-ros {{limC}}">{{limT}}</span></div>
-        <div class="sx-roc"><span class="sx-kk">Najdłuższa seria</span><span class="sx-rov"><b class="num cu">{{bestN}}</b><small>dni</small></span><span class="sx-rod">{{bestT}}</span></div>
-        <div class="sx-roc"><span class="sx-kk">Odhaczeń w historii</span><span class="sx-rov"><b class="num cu">{{doneN}}</b><small>razem</small></span><span class="sx-rod">zostają po przywróceniu</span></div>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty archiwum">
+        <div class="sx-roc"><span class="kpi-k">Nawyki w archiwum</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{leftN}}</b></span><span class="kpi-d">nie liczą się do limitu planu</span></div>
+        <div class="sx-roc"><span class="kpi-k">Aktywne nawyki</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{activeN}} z 8</b></span><span class="kpi-d">{{limT}}</span></div>
+        <div class="sx-roc"><span class="kpi-k">Najdłuższa seria</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{bestN}} dni</b></span><span class="kpi-d">{{bestT}}</span></div>
+        <div class="sx-roc"><span class="kpi-k">Odhaczenia w historii</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{doneN}}</b></span><span class="kpi-d">zostają po przywróceniu</span></div>
       </section>
       <!-- Archiwum: tabela (shadcn Table) z mini wykresem 12 tygodni i akcjami -->
       <section class="sx-pn rise" style="animation-delay: 60ms" aria-labelledby="ar-t">
@@ -853,7 +860,7 @@ class Component extends DCLogic {
       animC: anim ? '' : 'noanim',
       q, onQ: (e) => set({ q: e.target.value }),
       activeN: String(activeN), limS: 'width:' + (activeN / 8 * 100) + '%',
-      limT: activeN >= 8 ? 'limit pełny · przywrócenie wymaga Pro' : 'przywrócenie zajmie jedno miejsce', limC: activeN >= 8 ? 'full' : '',
+      limT: activeN >= 8 ? 'limit pełny, więcej w planie Pro' : 'przywrócenie zajmie 1 miejsce', limC: activeN >= 8 ? 'full' : '',
       leftN: String(left.length), leftW: nw(left.length),
       bestN: best ? String(best[5]) : '0', bestT: best ? best[1] : 'brak nawyków w archiwum',
       doneN: String(left.reduce((a, h) => a + h[6], 0)),

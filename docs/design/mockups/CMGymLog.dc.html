@@ -807,6 +807,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sx-exb{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:0 40px;align-items:start}.sx-exb>.sx-note{order:2;margin-top:8px}.sx-exb>.sx-sets{order:1;margin-top:0;table-layout:fixed}
 .page .sx-sets td{height:44px}.sx-sets th:nth-child(1){width:72px}.sx-sets th:nth-child(3),.sx-sets th:nth-child(4){width:150px}.sx-sets th:nth-child(5){width:64px}
 .hp-h .lnk{white-space:nowrap}.hp-p .sx-vb{padding:16px 20px 8px}.hp-p .hp-n{margin:0;padding:4px 20px 16px;font-size:13px;color:#52525b}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -856,8 +863,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <p class="hp-n">{{histTxt}}</p></div>
         </div></sc-if></span><span class="sx-kk">Zacznij od szablonu</span><div class="seg" role="radiogroup" aria-label="Szablon"><sc-for list="{{tpls}}" as="t" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{t.on}}" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></div>
       </div>
-      <section class="sx-pn sx-ro rise" style="margin-bottom: 0">
-        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{k.l}}</span><span class="sx-rov"><b class="num cu">{{k.v}}</b><small>{{k.u}}</small><sc-if value="{{k.tri}}" hint-placeholder-val="{{false}}"><span class="{{k.triC}}" tabindex="0" role="img" aria-label="{{k.triH}}: {{k.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{k.triH}}</b><span>{{k.triD}}</span></span></span></sc-if></span><sc-if value="{{k.pgOn}}" hint-placeholder-val="{{true}}"><span class="sx-pg2"><i class="d" style="{{k.pgD}}"></i><i class="p" style="{{k.pgP}}"></i></span></sc-if><sc-if value="{{k.hasD}}" hint-placeholder-val="{{false}}"><span class="sx-rod {{k.dC}}">{{k.d}}</span></sc-if><span class="sx-ros">{{k.s}}</span></div></sc-for>
+      <section class="sx-pn sx-ro kpi rise" style="margin-bottom: 0">
+        <sc-for list="{{kpis}}" as="r" hint-placeholder-count="4"><div class="sx-roc">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+          <span class="kpi-d">{{r.d}}</span>
+        </div></sc-for>
       </section>
       <div class="sx-col">
           <section class="sx-pn sx-meta rise" style="animation-delay: 40ms">
@@ -1048,7 +1059,9 @@ class Component extends DCLogic {
     // dopisane: numery paneli ćwiczeń i paski postępu w odczycie
     const volN = parseInt(String(v.kpis[0].v).replace(/s/g, ""), 10) || 0;
     const sd = String(v.kpis[1].v).split("/"), dn = +sd[0] || 0, tn = +sd[1] || 0;
-    v.kpis = v.kpis.map((k, i) => Object.assign(k, { pgOn: i < 2, pgD: "width:" + Math.min(100, i ? (tn ? dn / tn * 100 : 0) : volN / 4322.5 * 100) + "%", pgP: "width:100%" }));
+    // cztery liczby, każda z jednym zdaniem
+    const KT = ['Objętość treningu', 'Wpisane serie', 'Wpisane ćwiczenia', 'Czas treningu'];
+    v.kpis = v.kpis.map((k, i) => Object.assign(k, { k: KT[i], v: !tn && (i === 1 || i === 2) ? '0' : (k.v + k.u).replace('/', ' z '), d: !tn && (i === 1 || i === 2) ? 'dodaj pierwsze ćwiczenie' : i === 1 ? (tn > dn ? 'zostało ' + (tn - dn) : 'wszystkie wpisane') : i === 2 ? 'ze wszystkimi seriami' : String(k.s).replace(': ', ' '), vC: 'kpi-v cu', tri: !!k.tri }));
     v.ex = v.ex.map((e, i) => Object.assign(e, { no: String(i + 2).padStart(2, "0") }));
     return v;
   }
