@@ -13,7 +13,7 @@ import { countFoods, foodList, macroText } from "../agent/nutrition";
 import type { ChangeCard } from "../changes/cards";
 import { fromMenu, menuFitsInRow, NO_PICKS, type MenuForm } from "../changes/menu";
 import type { ResolvedOp } from "../changes/operations";
-import type { PlanForm } from "../changes/plan";
+import type { PlanForm, WeekForm } from "../changes/plan";
 import { fitsLimit } from "../changes/row-size";
 import { Refusal } from "../changes/planned-change";
 import type { TargetList } from "../changes/targets";
@@ -32,6 +32,8 @@ export type SimpleDeps = {
   targets: () => Promise<TargetList>;
   food: () => Promise<FoodData | null>;
   sport: () => Promise<SportData | null>;
+  // The last week drafted in this conversation, which a correction starts from
+  lastWeek?: WeekForm | null;
   // Why this plan cannot be made in this month; null = it can
   planRefusal: (next: Planned) => Promise<string | null>;
   // Puts a question with buttons under the answer. false = there is a change already

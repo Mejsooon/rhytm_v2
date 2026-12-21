@@ -2,8 +2,8 @@ import { ReadableStream } from "node:stream/web";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock("../actions", () => ({ openConversation: vi.fn(async () => ({ ok: true })), stopAnswer: vi.fn() }));
+const { refresh, waitForData } = vi.hoisted(() => ({ refresh: vi.fn(), waitForData: vi.fn() }));
+vi.mock("../actions", () => ({ openConversation: vi.fn(async () => ({ ok: true })), stopAnswer: vi.fn(), waitForData }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/projekty", useRouter: () => ({ refresh }) }));
 
@@ -15,7 +15,7 @@ import { AskSwitch } from "./ask-switch";
 const DATA: AskData = {
   conversations: [],
   usage: { question: 3, plan: 0, spent: 0, resetsOn: "2027-01-01" },
-  access: { plan: "free", consented: true },
+  access: { plan: "free", consented: true, returnsOn: true },
   clock: { timezone: "Europe/Warsaw", today: "2026-12-20", weekStart: "mon", clock: "24" },
 };
 const followed = vi.fn();
@@ -45,7 +45,7 @@ beforeEach(() => {
       return new Response(body as BodyInit, { headers: { "content-type": "application/x-ndjson" } });
     }
     if (url === "/api/rozmowy") return new Response(JSON.stringify(data));
-    return new Response(JSON.stringify({ conversation: { id: "c1", title: "Drony", sources: [], changes: [], messages: [question, answer] }, usage: DATA.usage }));
+    return new Response(JSON.stringify({ conversation: { id: "c1", title: "Drony", sources: [], changes: [], returns: [], memories: [], messages: [question, answer] }, usage: DATA.usage }));
   });
 });
 
@@ -155,7 +155,7 @@ describe("the ask mode", () => {
   });
 
   it("without a consent the bubble sends to Rozmowy, where the consent is given", async () => {
-    data = { ...DATA, access: { plan: "free", consented: false } };
+    data = { ...DATA, access: { plan: "free", consented: false, returnsOn: false } };
     screenWithAsk();
     await ctrlJ();
     await clickProject();
@@ -193,6 +193,30 @@ describe("the ask mode", () => {
     expect(await clickProject("Sortuj")).toBe(false);
     expect(followed).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Pytanie o: Projekty" })).toBeInTheDocument();
+  });
+
+  it("shows what the answer agreed, remembered and lacks, as in Rozmowy", async () => {
+    holding = true;
+    waitForData.mockResolvedValue({ ok: true });
+    screenWithAsk();
+    await ctrlJ();
+    await clickProject();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Co tu widać?" }));
+      await settle();
+    });
+    const details = { citations: {}, counts: [], suggestions: [], unverified: [], need: { rows: [{ key: "nights", have: 3, need: 10 }], expectedOn: null } };
+    const own = { conversationId: "c1", messageId: "a1", createdAt: answer.createdAt };
+    await act(async () => {
+      held!.enqueue(lines([events[0], { t: "done", message: { ...answer, details }, returns: [{ ...own, id: "r", kind: "agreement", text: "bieg w piątek", dueOn: "2026-12-28", state: "waiting" }], memories: [{ ...own, id: "m", text: "Ma psa", conversationTitle: "Drony" }] }]));
+      held!.close();
+      await settle();
+    });
+    const bubble = within(screen.getByRole("dialog"));
+    expect(bubble.getByRole("note")).toHaveTextContent("bieg w piątek");
+    expect(bubble.getByRole("button", { name: "Zapomnij: Ma psa" })).toBeInTheDocument();
+    await act(async () => void fireEvent.click(bubble.getByRole("button", { name: "Daj znać, gdy się uzbiera" })));
+    expect(waitForData).toHaveBeenCalledExactlyOnceWith("a1");
   });
 
   it("another place opened before the first question has its id does not take over that conversation", async () => {

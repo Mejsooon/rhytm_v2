@@ -70,7 +70,8 @@ const takenOn = (date: IsoDate, busy: Slot[]) => {
   return busy.reduce((sum, b) => sum + Math.max(0, Math.min(minuteOf(b) + b.durationMin, start + 1440) - Math.max(minuteOf(b), start)), 0);
 };
 
-export function buildWeek({ from, days: count, blocks }: WeekInput, list: TargetList): Built<WeekForm> {
+// last: a correction often leaves the projects out, so a block of the same name keeps its own
+export function buildWeek({ from, days: count, blocks }: WeekInput, list: TargetList, last: WeekForm | null = null): Built<WeekForm> {
   const { clock, busy } = list;
   const days = Array.from({ length: count }, (_, i) => addDays(from, i));
   const problems = horizonProblems(days.at(-1)!, clock);
@@ -79,7 +80,8 @@ export function buildWeek({ from, days: count, blocks }: WeekInput, list: Target
     const name = oneLine(b.title);
     const label = quoted(name);
     const slot = readSlot(b.date, b.start, b.minutes);
-    const project = b.project ? list.targets.find((t) => t.type === "project" && t.id === b.project) : undefined;
+    const lastId = last?.items.find((i) => i.name === name)?.projectId;
+    const project = list.targets.find((t) => t.type === "project" && (b.project ? t.id === b.project : t.projectId === lastId));
     if (!name) problems.push("Blok bez nazwy.");
     if (!days.includes(slot.date)) problems.push(`${label}: ${slot.date} jest poza dniami planu (${days[0]}–${days.at(-1)}).`);
     problems.push(...slotProblems(label, slot, list));

@@ -26,10 +26,10 @@ const ZLOTY_PER_USD = 4.15;
 const WITH_FOOD: ChangeModule[] = [...ALL, "food", "money", "learn", "travel"];
 export const CLICK = "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło.";
 
-type Ask = { question: string; data: ContextData; history?: HistoryMessage[]; allowed?: SourceKey[]; changeModules?: ChangeModule[]; webSearch?: ToolSet[string]; model?: LanguageModel; about?: string[]; planRefusal?: SimpleDeps["planRefusal"] };
+type Ask = { question: string; data: ContextData; history?: HistoryMessage[]; allowed?: SourceKey[]; changeModules?: ChangeModule[]; webSearch?: ToolSet[string]; model?: LanguageModel; about?: string[]; planRefusal?: SimpleDeps["planRefusal"]; lastWeek?: SimpleDeps["lastWeek"] };
 export type SimpleAnswer = { text: string; made: MadeChange | null; asked: Question | null; outcome: "done" | "proposal" | "none"; tools: string[]; links: string[]; usd: number; steps: number; searches: number; seconds: number; tokens: [number, number]; error: string | null };
 
-export async function askOnAccount({ question, data, history, allowed = ALL_SOURCES, changeModules = WITH_FOOD, webSearch, model, about = [], planRefusal = async () => null }: Ask): Promise<SimpleAnswer> {
+export async function askOnAccount({ question, data, history, allowed = ALL_SOURCES, changeModules = WITH_FOOD, webSearch, model, about = [], planRefusal = async () => null, lastWeek }: Ask): Promise<SimpleAnswer> {
   const started = performance.now();
   const list = targetsOf(data, allowed, changeModules.filter((m) => m !== "food"));
   let made: MadeChange | null = null;
@@ -54,6 +54,7 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
         targets: async () => list,
         food: async () => (allowed.includes("food") ? data.food : null),
         sport: async () => (allowed.includes("sport") ? data.sport : null),
+        lastWeek,
         planRefusal,
         ask: (question) => {
           if (made) return false;

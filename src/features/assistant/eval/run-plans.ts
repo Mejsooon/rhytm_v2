@@ -4,13 +4,12 @@ import path from "node:path";
 import { anthropic } from "@ai-sdk/anthropic";
 import { wrapLanguageModel, type LanguageModel } from "ai";
 
-import { addDays } from "@/features/calendar/view-range";
 import { formatNumber, shortDay } from "@/features/sport/week-model";
 import { toView, type ChangeView } from "../changes/change-store";
 import { menuCard } from "../changes/menu";
-import { countText, planTitle, type PlanForm } from "../changes/plan";
+import { countText, planTitle, type PlanForm, type WeekForm } from "../changes/plan";
 import type { Slot } from "../changes/targets";
-import { day, endTime, time } from "../context/facts";
+import { aheadLine, day, endTime, time } from "../context/facts";
 import { TODAY } from "../context/test-data";
 import { historyForModel, withChanges, type StoredMessage } from "../history";
 import { genderedForms } from "../person";
@@ -141,6 +140,7 @@ export async function runPlans(folder: string, { only, maxUsd, limit = 3, cases 
     // Of the last cards, as writeSimpleAnswer tells them
     let menu: string | null = null;
     let plan: string | null = null;
+    let lastWeek: WeekForm | null = null;
     for (const [i, turn] of turns.entries()) {
       if (usd() >= maxUsd) return;
       const { wrapped, calls } = recorded(modelOf(turn.say));
@@ -148,7 +148,8 @@ export async function runPlans(folder: string, { only, maxUsd, limit = 3, cases 
         question: turn.say,
         data,
         history: historyForModel(withChanges(messages, changes, () => day(TODAY)), ALL_SOURCES),
-        about: [`Jutro jest ${addDays(TODAY, 1)}.`, ...(menu ? [menu] : []), ...(plan ? [plan] : [])],
+        about: [aheadLine(TODAY, "mon"), ...(menu ? [menu] : []), ...(plan ? [plan] : [])],
+        lastWeek,
         ...(isLimitUsed && { planRefusal: async () => limitText("free", { question: 1, plan: 1, spent: 0, resetsOn: "2026-12-01" }) }),
         model: wrapped,
       });
@@ -163,7 +164,10 @@ export async function runPlans(folder: string, { only, maxUsd, limit = 3, cases 
       if (!made) continue;
       changes.push(viewOf(made, id));
       if (made.menu) menu = describeMenu(made.menu, data.food!);
-      if (made.plan) plan = describeLastPlan(made.plan, null);
+      if (made.plan) {
+        plan = describeLastPlan(made.plan, null);
+        lastWeek = made.plan.kind === "week" ? made.plan : null;
+      }
     }
   }
   const queue = [...chosen];

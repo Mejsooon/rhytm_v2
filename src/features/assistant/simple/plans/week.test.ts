@@ -73,4 +73,14 @@ describe("buildWeek", () => {
     expect(weekSchema.safeParse(input([entry("2026-11-18", "10:00")], { days: 8 })).success).toBe(false);
     expect(weekSchema.safeParse(input(Array.from({ length: 15 }, () => entry("2026-11-18", "10:00")))).success).toBe(false);
   });
+
+  it("keeps the project of a block that a correction repeats without it", () => {
+    const first = buildWeek(input([entry("2026-11-18", "12:00", { title: "Makieta", project: "Q1" })]), plan());
+    if ("problems" in first) throw new Error(first.problems.join(" "));
+    const { projectId } = first.form.items[0];
+    expect(projectId).toBeTruthy();
+    const next = buildWeek(input([entry("2026-11-19", "11:00", { title: "Makieta" }), entry("2026-11-20", "11:00", { title: "Inny" })]), plan(), first.form);
+    if ("problems" in next) throw new Error(next.problems.join(" "));
+    expect(next.form.items.map((i) => i.projectId)).toEqual([projectId, undefined]);
+  });
 });

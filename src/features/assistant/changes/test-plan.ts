@@ -94,6 +94,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
   const cascade = (table: string, row: Row) => {
     if (table === "blocks") for (const child of ["tasks", "block_exceptions", "block_statuses", "habit_blocks", "learn_course_blocks", "project_blocks"]) remove(child, (x) => x.block_id === row.id);
     if (table === "sport_sessions") for (const child of ["runs", "gym_sets"]) remove(child, (x) => x.session_id === row.id);
+    if (table === "assistant_conversations") for (const child of ["assistant_messages", "assistant_returns"]) remove(child, (x) => x.conversation_id === row.id);
   };
   const day = (local: unknown) => String(local).slice(0, 10);
   const dayIn = (from: string) => (x: Row) => String(x.occurrence_date) >= from;
@@ -352,6 +353,8 @@ export function planDb({ before }: { before?: Hook } = {}) {
       ...(table === "blocks" && { created_at: now(), updated_at: now() }),
       ...(table === "sport_sessions" && session("x", TODAY, "00:00", { id: crypto.randomUUID() })),
       ...(table === "assistant_changes" && { state: "open", undo: null, after: null, applied_at: null, created_at: nextInsertTime() }),
+      ...(table === "assistant_returns" && { id: crypto.randomUUID(), state: "waiting", habit_id: null, created_at: nextInsertTime() }),
+      ...(table === "assistant_memories" && { id: crypto.randomUUID(), created_at: nextInsertTime() }),
       ...(table === "habit_checks" && { minutes: null }),
       ...(table.startsWith("food_") && { user_id: USER }),
       ...((table.startsWith("learn_") || table === "money_transactions") && { deleted_at: null, done_at: null }),
@@ -360,6 +363,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
     embed: (table, columns, row): Row => {
       if (table === "workout_templates" && columns.includes("workout_template_items")) return { workout_template_items: all("workout_template_items").filter((x) => x.template_id === row.id) };
       if (table === "projects" && columns.includes("project_milestones")) return { project_milestones: all("project_milestones").filter((m) => m.project_id === row.id) };
+      if (table === "block_statuses" && columns.includes("blocks(title)")) return { blocks: all("blocks").find((b) => b.id === row.block_id) };
       return ["project_blocks", "learn_course_blocks"].includes(table) && columns.includes("blocks(*)") ? { blocks: all("blocks").find((b) => b.id === row.block_id) } : {};
     },
     onDelete: cascade,

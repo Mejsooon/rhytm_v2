@@ -2,12 +2,13 @@
 
 import { useLayoutEffect, useState, type Ref } from "react";
 import Link from "next/link";
-import { MessageCircle, Plus, Search } from "lucide-react";
+import { Flag, MessageCircle, Plus, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { groupConversations, type ChatClock } from "./conversation-groups";
 import type { ConversationSummary } from "./load-conversations";
+import { returnText } from "./returns/return-dates";
 import { SOURCE_ICONS } from "./source-icons";
 import { SOURCES, type SourceKey } from "./sources";
 
@@ -29,6 +30,7 @@ export function ConversationList({
   entries,
   openId,
   clock,
+  showReturns,
   newRef,
   onNew,
   onOpen,
@@ -36,6 +38,7 @@ export function ConversationList({
   entries: ConversationSummary[];
   openId: string | null;
   clock: ChatClock;
+  showReturns: boolean;
   newRef: Ref<HTMLButtonElement>;
   onNew: () => void;
   onOpen: (id: string) => void;
@@ -74,6 +77,7 @@ export function ConversationList({
             {items.map(({ entry, when }) => {
               const current = entry.id === openId;
               const isNew = entry.isNew && !current;
+              const returns = showReturns && entry.returnsOn ? returnText(entry.returnsOn).toLowerCase() : null;
               return (
                 <Link
                   key={entry.id}
@@ -86,7 +90,7 @@ export function ConversationList({
                     onOpen(entry.id);
                   }}
                   aria-current={current ? "page" : undefined}
-                  aria-label={`${entry.title}, ${when}${isNew ? ", nowa odpowiedź" : ""}`}
+                  aria-label={`${entry.title}, ${when}${isNew ? ", nowa odpowiedź" : ""}${returns ? `, ${returns}` : ""}`}
                   className={cn(
                     "relative mb-0.5 flex items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-[9px] text-foreground no-underline transition-colors outline-none hover:border-border hover:bg-white focus-visible:shadow-focus",
                     current &&
@@ -102,10 +106,20 @@ export function ConversationList({
                       </time>
                     </span>
                     <span className={cn("line-clamp-2 text-[12.5px] leading-[17px]", isNew ? "text-[#3f3f46]" : "text-muted-foreground")}>{entry.preview}</span>
-                    {isNew && (
-                      <span className="mt-1 inline-flex h-5 items-center gap-1.5 self-start rounded-[5px] bg-primary px-[7px] text-[11.5px] leading-none font-medium text-white">
-                        <i aria-hidden="true" className="size-1.5 rounded-full bg-[#7fbf94]" />
-                        Nowa odpowiedź
+                    {(isNew || returns) && (
+                      <span className="mt-1 flex flex-wrap gap-1.5 text-[11.5px] leading-none font-medium">
+                        {isNew && (
+                          <span className="inline-flex h-5 items-center gap-1.5 rounded-[5px] bg-primary px-[7px] text-white">
+                            <i aria-hidden="true" className="size-1.5 rounded-full bg-[#7fbf94]" />
+                            Nowa odpowiedź
+                          </span>
+                        )}
+                        {returns && (
+                          <span className="inline-flex h-5 items-center gap-[5px] rounded-[5px] bg-[#eef4ef] px-1.5 whitespace-nowrap text-[#2f5239]">
+                            <Flag size={12} aria-hidden="true" />
+                            {returns}
+                          </span>
+                        )}
                       </span>
                     )}
                   </span>

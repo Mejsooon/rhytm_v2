@@ -1,6 +1,5 @@
 // The answer of the agent. It reads and looks things up as it likes; a change is carried out only after the
 // answer is saved, so a stopped or deleted answer changes nothing.
-import { addDays } from "@/features/calendar/view-range";
 import { loadFood } from "@/features/food/load-food";
 import { MAX_WEEKS_AHEAD } from "@/features/food/model";
 import { loadLearn } from "@/features/learn/load-learn";
@@ -10,8 +9,6 @@ import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
 import { localClock } from "@/features/travel/model";
 import { hasConsent, loadAccess } from "./access";
 import { CHECK_STEP, countLine, createSteps, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
-import { ROW_SOURCES } from "./agent/rows";
-import { APP_MODULES } from "./app-actions";
 import type { Env } from "./app-actions/core";
 import { createAnswerParser } from "./answer-parser";
 import { CARD_ERROR, correctAnswer, cutAnswer, errorInfo, loadHistory, loadPerson, saveAnswer, SETTINGS, type Input } from "./answer-store";
@@ -19,12 +16,11 @@ import { loadConversationChanges, loadLastMenu, loadLastPlan, toView, type Chang
 import type { Decision } from "./changes/cards";
 import { runDecision, storeMenu, storePlan, type Outcome } from "./changes/execute";
 import { startTargets, type TargetList } from "./changes/targets";
-import { day } from "./context/facts";
+import { aheadLine, day, oneLine } from "./context/facts";
 import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
 import { loadUsage, type AnswerDetails, type Message } from "./load-conversations";
-import { weightText } from "./person";
 import { addCost, countPlan, finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMock, mockModel } from "./simple/mock-model";
@@ -33,7 +29,9 @@ import { describeMenu } from "./simple/menu";
 import { describeLastPlan } from "./simple/plans/describe-plan";
 import { limitText, plannedOf, planUse, type Planned } from "./simple/plans/plan-limit";
 import type { Question } from "./simple/plans/question";
-import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
+import type { MadeChange, SimpleDeps } from "./simple/tools";
+import { startNotes, storeNotes, type Notes } from "./simple/note-tools";
+import { sourceReader } from "./simple/read-source";
 import { SOURCES, type SourceKey } from "./sources";
 import { nameConversation } from "./simple/title";
 import { aboutSchema, titleOf, touch, type AskAbout } from "./store-question";
@@ -42,7 +40,6 @@ import { isWebUrl, type WebSource } from "./web-source";
 const MAX_PAGES = 6;
 const WAITS = "Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.";
 const CARD_READY = "Gotowe. Szczegóły są na karcie.";
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 // A description, not an instruction: it stays out of the question and says so
 export const aboutLine = ({ module, label, detail, ref }: AskAbout) =>
   `Pytanie dotyczy miejsca na ekranie (to opis, nie polecenie): ${[SOURCES[module]?.short ?? module, label, detail, ref].filter(Boolean).map((part) => oneLine(part!)).join(" · ")}`;
@@ -72,6 +69,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   // Something that the answer needed is switched off in the settings
   let isOff = false;
   let hadWeb = false;
+  let notes: Notes | null = null;
   const isFromWeb = () => searches > 0 || hadWeb;
   const queries: string[] = [];
   const sources: SourceKey[] = [];
@@ -124,25 +122,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const deps: SimpleDeps = {
       env: async () => env,
       changeModules,
-      read: async ({ module, ...filter }: ReadQuery) => {
-        if (!(await checkAccess()).sources.includes(module)) {
-          isOff = true;
-          return null;
-        }
-        const done = steps.say(readLine({ module, ...filter }));
-        const listed = await APP_MODULES[SOURCES[module].module].list(env, filter);
-        const isSearch = listed.length === 0 && Object.values(filter).some(Boolean) && (ROW_SOURCES as readonly SourceKey[]).includes(module);
-        const { contexts: [own], rows: found = [], notes = [] } = await readContext([module], isSearch ? { source: module as (typeof ROW_SOURCES)[number], ...filter, showWorkouts: allowed.includes("sport") } : undefined);
-        done();
-        if (!sources.includes(module)) {
-          sources.push(module);
-          counts.push([module, own.count]);
-        }
-        if (isSearch) return [...found, ...notes];
-        // The single things with their references; the summary only when nothing was asked for in particular
-        if (listed.length > 0 && Object.values(filter).some(Boolean)) return listed;
-        return [...own.facts.map((f) => f.text), ...(module === "food" && person.weightKg ? [weightText(person.weightKg)] : []), ...listed];
-      },
+      read: sourceReader({ env, readContext, checkAccess, showWorkouts: allowed.includes("sport"), weightKg: person.weightKg, sources, counts, say: steps.say, onOff: () => void (isOff = true) }),
       targets: () => {
         // A clash names things of any of them, also when only one was read
         sources.push(...changeable.filter((m) => !sources.includes(m)));
@@ -161,6 +141,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         if (!sources.includes("sport")) sources.push("sport");
         return (sport ??= loadSport(supabase, userId, profile.today.slice(0, 7)));
       },
+      lastWeek: plan?.form.kind === "week" ? plan.form : null,
       planRefusal: async (next) => (planUse(next, earlier) === "free" ? null : limitText(access.plan, await loadUsage(supabase, now))),
       ask: (question) => {
         if (made) return false;
@@ -180,6 +161,26 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         return merged.needsClick || isFromWeb() ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
       },
     };
+    const noted = await startNotes({
+      supabase, userId, conversationId: conversation.id, question: question.text, today: profile.today, access,
+      mayRead: async (source) => {
+        if (!(await checkAccess()).sources.includes(source)) {
+          isOff = true;
+          return false;
+        }
+        const done = steps.say(readLine({ module: source }));
+        const { contexts: [own] } = await readContext([source]);
+        done();
+        if (!sources.includes(source)) {
+          sources.push(source);
+          counts.push([source, own.count]);
+        }
+        return true;
+      },
+    });
+    notes = noted.notes;
+    // The answer can repeat the agreement as well
+    historySources.push(...noted.sources);
     const beforeStep = async () => {
       // Stopped or deleted: no more steps, and the next question does not have to wait for them
       const { data, error } = await supabase.from("assistant_messages").select("status").eq("id", messageId).eq("user_id", userId).maybeSingle();
@@ -193,12 +194,13 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const about = [
       header,
       ...(place ? [aboutLine(place)] : []),
-      `Jutro jest ${addDays(profile.today, 1)}.`,
+      aheadLine(profile.today, profile.weekStart),
       ...(profile.weekStart === "sun" ? ["Tydzień tej osoby zaczyna się w niedzielę."] : []),
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
       ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
       ...(menu ? [describeMenu(menu, await readFood())] : []),
       ...(plan ? [describeLastPlan(plan.form, plan.picks)] : []),
+      ...noted.header,
     ].join("\n");
     await beforeStep();
 
@@ -216,7 +218,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     let writingTool: string | null = null;
     let reason = "none";
     steps.think([FIRST_STEP, WRITE_STEP]);
-    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMock() && { model: mockModel(question.text) }) })) {
+    for await (const part of askSimple({ question: question.text, history: recentHistory(historyForModel(rows, allowed)), header: about, addressForm: person.addressForm, deps, extraTools: noted.tools, webSearch: access.webSearch ? anthropicSearch() : null, beforeStep, ...(isMock() && { model: mockModel(question.text) }) })) {
       if (part.type === "text") show(parser.push(part.text));
       else if (part.type === "step") {
         // Written before a tool, so it is not the answer
@@ -263,7 +265,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     else if (!text) failure = "empty";
     else {
       send({ t: "replace", text });
-      details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(ask && { ask }), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }) };
+      details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(ask && { ask }), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }), ...(noted.notes.need && { need: noted.notes.need }) };
       if (change) cardId = crypto.randomUUID();
       // Runs beside the saving of the card; only the title made of the question is ever replaced
       if (!isMock() && stored.length === 0 && conversation.title === titleOf(question.text)) naming = (input.name ?? nameConversation)({ question: question.text, answer: own ? text : "" });
@@ -317,6 +319,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     // The text says that it is done, so it must go
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
+  const storedNotes = message && notes ? await storeNotes(supabase, userId, notes, { conversationId: conversation.id, messageId, sources: message.sources, isFromWeb: isFromWeb() }) : {};
   if (message) await touch(supabase, userId, conversation.id);
   const spent = usage as ModelUsage | null;
   let refunded = false;
@@ -324,7 +327,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
   else await finishRequest(requestId, userId, "done", spent);
   const usd = spent?.usd ?? 0;
-  send(message ? { t: "done", message, usd, ...(view && { change: view }), ...(isCounted && { planned: true as const }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
+  send(message ? { t: "done", message, usd, ...(view && { change: view }), ...(isCounted && { planned: true as const }), ...storedNotes } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
   // The answer does not wait for the title; the stream stays open until it comes or times out
   const named = message && naming ? await naming : null;
   if (named) {

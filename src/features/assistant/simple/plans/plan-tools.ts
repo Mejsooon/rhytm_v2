@@ -12,8 +12,9 @@ import { buildTraining, trainingSchema } from "./training";
 import { buildWeek, weekSchema, type Built } from "./week";
 
 export const TOO_BIG = "Plan jest za duży, żeby go zapisać. Podziel go albo skróć.";
-const offText = (module: ChangeModule) => `Zmiany w module ${SOURCES[module].short} są wyłączone w Ustawieniach asystenta.`;
 const problemsText = (problems: string[]) => `Planu jeszcze nie ma.\n${problems.join("\n")}`;
+const NO_TEMPLATES = problemsText(["Ta osoba nie ma żadnego szablonu siłowni. Powiedz to i zaproponuj szablony w tekście. Nie twórz ich, dopóki się nie zgodzi."]);
+const offText = (module: ChangeModule) => `Zmiany w module ${SOURCES[module].short} są wyłączone w Ustawieniach asystenta.`;
 
 // seen: the numbers that the model has been shown
 export function planTools(deps: SimpleDeps, seen: ReadonlySet<string>) {
@@ -33,7 +34,7 @@ export function planTools(deps: SimpleDeps, seen: ReadonlySet<string>) {
       execute: async (input) => {
         if (!deps.changeModules.includes("calendar")) return offText("calendar");
         const refusal = (await deps.planRefusal({ kind: "week", dates: datesFrom(input.from as IsoDate, input.days) })) ?? unread(input.blocks.map((b) => b.project), "projects");
-        return refusal ?? show(buildWeek(input, await deps.targets()));
+        return refusal ?? show(buildWeek(input, await deps.targets(), deps.lastWeek));
       },
     }),
     plan_training: tool({
@@ -43,7 +44,7 @@ export function planTools(deps: SimpleDeps, seen: ReadonlySet<string>) {
         const sport = deps.changeModules.includes("sport") ? await deps.sport() : null;
         if (!sport) return offText("sport");
         // With pain there is no plan at all, so neither the limit nor the numbers matter
-        const refusal = input.pain !== "none" ? null : ((await deps.planRefusal({ kind: "training", dates: datesFrom(input.from as IsoDate, TRAINING_DAYS) })) ?? unread(input.weeks.flatMap((w) => w.workouts.map((x) => x.template)), "sport"));
+        const refusal = input.pain !== "none" ? null : ((await deps.planRefusal({ kind: "training", dates: datesFrom(input.from as IsoDate, TRAINING_DAYS) })) ?? (input.sport === "gym" && sport.templates.length === 0 ? NO_TEMPLATES : null) ?? unread(input.weeks.flatMap((w) => w.workouts.map((x) => x.template)), "sport"));
         return refusal ?? show(buildTraining(input, sport, await deps.targets()));
       },
     }),

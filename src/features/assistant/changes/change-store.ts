@@ -22,7 +22,8 @@ export type StoredOp = ResolvedOp & { clashes?: string[] };
 // answered choice, the option and the change it made; parent: the choice that a change comes from; fill: the card
 // "Uzupełnij" from which the change was made, to show it again when nothing was saved
 // menu, plan: the meal plan or the week / training behind the card, with what was picked when it was last saved
-type StoredCard = (ChangeCard | ChoiceCard) & { fill?: FillForm; menu?: { form: MenuForm; picks: MenuPicks | null }; plan?: { form: PlanForm; picks: MenuPicks | null }; text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
+// review: a choice about this habit; after pauseOption the assistant asks about it again in a month
+export type StoredCard = (ChangeCard | ChoiceCard) & { fill?: FillForm; menu?: { form: MenuForm; picks: MenuPicks | null }; plan?: { form: PlanForm; picks: MenuPicks | null }; text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string; review?: { habitId: string; pauseOption: number } };
 
 export type ChangeRow = {
   id: string;
@@ -95,6 +96,7 @@ export function toView(row: ChangeRow): ChangeView {
   delete shown.fill;
   delete shown.menu;
   delete shown.plan;
+  delete shown.review;
   const card: Card = fillOf(row)?.card ?? shown;
   return {
     id: row.id,

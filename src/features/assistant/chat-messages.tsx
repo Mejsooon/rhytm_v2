@@ -12,6 +12,7 @@ import type { ChangeView } from "./changes/change-store";
 import { dayTitle, localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
+import { AgreementLine } from "./returns/agreement-line";
 import { SOURCES } from "./sources";
 import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
 
@@ -23,13 +24,15 @@ const draftKind = ({ menu, plan }: ChangeView) => (menu ? "menu" : plan?.card.ki
 const isOldDraft = (change: ChangeView, changes: ChangeView[]) => draftKind(change) !== undefined && changes.findLast((c) => draftKind(c) === draftKind(change)) !== change;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows
-// before its first step. className: of the scrolled box, for the narrow bubble of "Zapytaj"
+// before its first step. canReturn: the assistant may come back to it. className: of the scrolled box, for the
+// narrow bubble of "Zapytaj"
 export function ChatMessages({
-  conversation: { messages, changes },
+  conversation: { messages, changes, returns, memories },
   chat,
   clock,
   consented,
   canAsk,
+  canReturn,
   onEdit,
   focusField,
   waiting,
@@ -40,6 +43,7 @@ export function ChatMessages({
   clock: ChatClock;
   consented: boolean;
   canAsk: boolean;
+  canReturn: boolean;
   onEdit: (messageId: string) => void;
   focusField: () => void;
   waiting?: string;
@@ -92,7 +96,7 @@ export function ChatMessages({
                 {isNewDay && <div className="self-center text-xs leading-5 text-muted-foreground">{dayTitle(message.createdAt, clock)}</div>}
                 {message.role === "user" ? (
                   <div className="group/message flex flex-row-reverse items-center gap-2">
-                    <div className="flex min-w-0 flex-col items-end gap-1.5">
+                    <div className="flex max-w-[80%] min-w-0 flex-col items-end gap-1.5">
                       {message.about && (
                         <span title={message.about.detail} className="inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-[5px] bg-[#eef4ef] px-2 text-[12.5px] font-medium text-[#1d3527]">
                           <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[message.about.module].color }} />
@@ -132,7 +136,7 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : (
-                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldDraft={changes.some((c) => c.messageId === message.id && isOldDraft(c, changes))} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldDraft={changes.some((c) => c.messageId === message.id && isOldDraft(c, changes))} returns={returns.filter((r) => r.messageId === message.id)} memories={memories.filter((m) => m.messageId === message.id)} canReturn={canReturn} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();
@@ -150,6 +154,7 @@ export function ChatMessages({
                     }
                   />
                 )}
+                {returns.map((r) => r.messageId === message.id && r.kind === "agreement" && <AgreementLine key={r.id} text={r.text} />)}
               </div>
             );
           })}

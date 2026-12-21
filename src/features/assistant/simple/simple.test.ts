@@ -10,7 +10,8 @@ import type { ChangeModule } from "../sources";
 import { planChanges, type Change } from "./change";
 import type { MenuForm } from "../changes/menu";
 import { buildMenu, describeMenu, type MealsInput } from "./menu";
-import { MOCK_PAGES, mockModel } from "./mock-model";
+import { splitAnswer } from "../returns/write-return";
+import { MOCK_PAGES, MOCK_RETURN, mockModel } from "./mock-model";
 
 const data = contextData({ plan: true });
 const list = targetsOf(data, ALL_SOURCES, ALL);
@@ -133,6 +134,9 @@ describe("the model of e2e", () => {
     expect(searched.text).toContain("7–9 godzin");
     expect(await ask("[fail] Co dalej?")).toMatchObject({ error: "Mock provider error" });
     expect((await ask("Co mam jutro?")).text).toBe("To jest próbna odpowiedź na podstawie Twoich danych.");
+    // A return: it reads first too
+    expect(await askOnAccount({ question: "Ustalenie", data, model: mockModel("Ustalenie", MOCK_RETURN) })).toMatchObject({ text: MOCK_RETURN, tools: ['read {"module":"calendar"}'] });
+    expect(splitAnswer(MOCK_RETURN)).toEqual({ lead: "Próbny powrót: dane są sprawdzone.", body: "Idzie zgodnie z ustaleniem.", question: "Zostawiamy to tak na kolejny tydzień?", hasQuestion: true });
   }, 20_000);
 });
 

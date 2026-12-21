@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { z } from "zod";
 
+import { deleteMemoriesOf } from "./memory/memory-store";
 import { SOURCES, type SourceKey } from "./sources";
 
 type Db = SupabaseClient<Database>;
@@ -121,11 +122,13 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask): Pro
   }
   // What was asked on the web for this question stays visible; the later questions go with all their answers
   const { data: next, error: nextError } = await messages().select("seq").eq("conversation_id", conversation.id).eq("user_id", userId).eq("role", "user").gt("seq", question.seq).order("seq").limit(1).maybeSingle();
-  const { error: deleteError } = nextError ? { error: nextError } : await messages().delete().eq("conversation_id", conversation.id).eq("user_id", userId).gt("seq", question.seq).neq("id", messageId).or(`status.eq.done,details->steps.is.null${next ? `,seq.gte.${next.seq}` : ""}`);
+  const { data: deleted, error: deleteError } = nextError ? { data: null, error: nextError } : await messages().delete().eq("conversation_id", conversation.id).eq("user_id", userId).gt("seq", question.seq).neq("id", messageId).or(`status.eq.done,details->steps.is.null${next ? `,seq.gte.${next.seq}` : ""}`).select("id");
   if (deleteError) {
     await undo();
     throw failed("later messages not deleted", deleteError);
   }
+  // Their returns went with them by the foreign key. Too late to undo, so a failure here does not stop the question.
+  if (deleted.length > 0) await deleteMemoriesOf(supabase, userId, conversation.id, deleted.map((m) => m.id)).catch((error: Error) => console.error(error.message));
   await touch(supabase, userId, conversation.id);
   return { conversation, question: ask.kind === "edit" ? { ...question, text: ask.text } : question, messageId };
 }

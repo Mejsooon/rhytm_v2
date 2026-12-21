@@ -9,7 +9,7 @@ import { makeProject, makeTask, projectsData } from "@/features/projects/test-da
 import { run, sportData } from "@/features/sport/sport-test-data";
 import { travelData } from "@/features/travel/test-data";
 import { calendarContext } from "./calendar";
-import { clean, sourceContext } from "./facts";
+import { aheadLine, clean, sourceContext } from "./facts";
 import { foodContext } from "./food";
 import { habitsContext } from "./habits";
 import { learnContext } from "./learn";
@@ -391,4 +391,10 @@ describe("travelContext", () => {
   it("never has bookings, codes, amounts or past trips", () => {
     expect(texts(c).join("\n")).not.toMatch(/QX7R2M|HB-88213|TP1245|Lot |Casa Alfama|Lisboa Card|zł|Karta|Gdańsk/);
   });
+});
+
+it("names the dates of the next week by the week start of the person", () => {
+  expect(aheadLine("2026-11-17", "mon")).toContain("od 2026-11-23 do 2026-11-29");
+  expect(aheadLine("2026-11-22", "mon")).toContain("od 2026-11-23 do 2026-11-29");
+  expect(aheadLine("2026-11-17", "sun")).toContain("od 2026-11-22 do 2026-11-28");
 });

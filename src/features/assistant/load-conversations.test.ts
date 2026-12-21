@@ -4,7 +4,7 @@ import { fakeTable } from "@/test-utils/fake-supabase";
 import { loadConversation, loadConversations, loadUsage, toMessage } from "./load-conversations";
 
 const ID = "c0000000-0000-4000-8000-000000000001";
-const client = (tables: Record<string, ReturnType<typeof fakeTable>>) => ({ from: (name: string) => tables[name] }) as never;
+const client = (tables: Record<string, ReturnType<typeof fakeTable>>) => ({ from: (name: string) => tables[name] ?? fakeTable({ data: [] }) }) as never;
 const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 
 it("lists conversations with the last text and the mark of a new answer", async () => {
@@ -65,6 +65,37 @@ it("the newest of more than a thousand cards is read too", async () => {
   const cards = fakeTable({ pages: [Array.from({ length: 1000 }, (_, i) => row(`${i}`)), [row("newest")]] });
   const { changes } = (await loadConversation(client({ assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }), assistant_messages: fakeTable({ data: [] }), assistant_changes: cards }), "u1", ID))!;
   expect([changes.length, changes.at(-1)!.id]).toEqual([1001, "newest"]);
+});
+
+it("tells when the assistant comes back, and what was agreed and remembered in the conversation", async () => {
+  const conversation = (id: string) => ({ id, title: id, sources: [], last_message_at: ago(30), opened_at: ago(10), assistant_messages: [] });
+  const open = fakeTable({ data: [
+    { conversation_id: "day", kind: "agreement", state: "waiting", due_on: "2026-11-23" }, { conversation_id: "data", kind: "data", state: "waiting", due_on: null },
+    // Prepared by the assistant itself, so there is no day to come back
+    { conversation_id: "review", kind: "review", state: "ready", due_on: null },
+  ] });
+  const list = await loadConversations(client({ assistant_conversations: fakeTable({ data: [conversation("day"), conversation("data"), conversation("review"), conversation("none")] }), assistant_returns: open }), "u1");
+  expect(list.map((c) => c.returnsOn)).toEqual(["2026-11-23", "data", undefined, undefined]);
+  expect(open.in).toHaveBeenCalledWith("state", ["waiting", "ready"]);
+
+  const tables = {
+    assistant_conversations: fakeTable({ single: { id: ID, title: "A", sources: [] } }),
+    assistant_returns: fakeTable({ data: [{ id: "r", conversation_id: ID, message_id: "m", kind: "agreement", text: "bieg", due_on: "2026-11-23", state: "done", created_at: "2026-11-17" }] }),
+    assistant_memories: fakeTable({ data: [{ id: "n", text: "Ma psa", message_id: "m", conversation_id: ID, created_at: "2026-11-17", assistant_conversations: { title: "A" } }] }),
+  };
+  expect(await loadConversation(client(tables), "u1", ID)).toMatchObject({
+    returns: [{ id: "r", conversationId: ID, messageId: "m", kind: "agreement", text: "bieg", dueOn: "2026-11-23", state: "done", createdAt: "2026-11-17" }],
+    memories: [{ id: "n", text: "Ma psa", messageId: "m", conversationId: ID, conversationTitle: "A", createdAt: "2026-11-17" }],
+  });
+  for (const table of [tables.assistant_returns, tables.assistant_memories]) expect(table.eq.mock.calls).toEqual(expect.arrayContaining([["user_id", "u1"], ["conversation_id", ID]]));
+});
+
+it("missing data is read back, and damaged ones are left out", () => {
+  const details = { citations: {}, counts: [], suggestions: [], unverified: [] };
+  const read = (more: object) => toMessage({ id: "m", role: "assistant", status: "done", text: "x", sources: [], details: { ...details, ...more }, rating: null, created_at: ago(1) }).details;
+  const need = { rows: [{ key: "nights", have: 3, need: 10 }], expectedOn: null };
+  expect(read({ need, self: true })).toEqual({ ...details, need, self: true });
+  expect(read({ need: { rows: [{ key: "steps" }] }, self: 1 })).toEqual(details);
 });
 
 it("no conversation for a bad or unknown id", async () => {

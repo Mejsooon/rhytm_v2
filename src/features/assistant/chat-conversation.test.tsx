@@ -29,7 +29,7 @@ import type { ChatData } from "./load-chat";
 import type { AnswerDetails, AssistantUsage, Message } from "./load-conversations";
 import type { AnswerEvent } from "./answer-store";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 5, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral" };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 6, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
 const usage: AssistantUsage = { question: 16, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
@@ -56,7 +56,7 @@ function open(messages: Message[] | null, rest: Partial<ChatData> = {}) {
     clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" },
     ...rest,
   };
-  return render(<ChatScreen data={data}>{messages && <LoadedConversation conversation={{ id: "a", title: "Drony", sources: ["sleep"], messages, changes: [] }} />}</ChatScreen>);
+  return render(<ChatScreen data={data}>{messages && <LoadedConversation conversation={{ id: "a", title: "Drony", sources: ["sleep"], messages, changes: [], returns: [], memories: [] }} />}</ChatScreen>);
 }
 const field = () => screen.getByRole("textbox", { name: "Wiadomość" });
 

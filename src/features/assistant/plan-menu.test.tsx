@@ -10,7 +10,7 @@ import type { AssistantChat } from "./use-assistant-chat";
 
 const ACCESS: Access = {
   enabled: true, hasSettings: true, plan: "pro", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 5, readModules: [], accountModules: ["projekty", "odzywianie"],
-  sources: ["calendar", "projects", "sport", "food"], changeModules: ["calendar", "sport", "food"], webSearch: false, addressForm: "neutral",
+  sources: ["calendar", "projects", "sport", "food"], changeModules: ["calendar", "sport", "food"], webSearch: false, addressForm: "neutral", returnsOn: false, habitReviewOn: false, memoryOn: false, lastCardOn: null,
 };
 const startPlan = vi.fn();
 const focusField = vi.fn();

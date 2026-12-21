@@ -102,6 +102,12 @@ describe("plan_training", () => {
     expect(made).toEqual([]);
   });
 
+  it("does not send the model to read or make templates when there are none", async () => {
+    const { made, run } = setup({ sport: async () => sportData({ items: [], templates: [] }) });
+    expect(await run("plan_training", gym("G1"))).toMatch(/nie ma żadnego szablonu.*Nie twórz/);
+    expect(made).toEqual([]);
+  });
+
   it("says that Sport is off, never that there are no templates", async () => {
     for (const o of [{ changeModules: ["calendar"] as ChangeModule[] }, { sport: async () => null }]) {
       const { made, run } = setup(o);

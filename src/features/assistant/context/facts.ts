@@ -1,5 +1,5 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { addDays } from "@/features/calendar/view-range";
+import { addDays, viewRange } from "@/features/calendar/view-range";
 import { formatDuration, goalLabel } from "@/features/habits/text";
 import { shortDay } from "@/features/sport/week-model";
 import type { SourceKey } from "../sources";
@@ -8,6 +8,11 @@ export type Fact = { id: string; text: string };
 export type SourceContext = { source: SourceKey; count: string; facts: Fact[] };
 
 export const LETTERS: Record<SourceKey, string> = { calendar: "K", projects: "P", sport: "S", sleep: "N", habits: "H", money: "M", learn: "L", travel: "T", food: "F" };
+// Without the dates the model takes the seven days from tomorrow for the next week
+export function aheadLine(today: IsoDate, weekStart: "mon" | "sun"): string {
+  const { from, to } = viewRange("tydzien", addDays(today, 7), weekStart);
+  return `Jutro jest ${addDays(today, 1)}. Następny (przyszły) tydzień to dni od ${from} do ${to}.`;
+}
 const LIMIT = { facts: 24, chars: 4500 };
 const skippedText = (n: number) => `Dalszych faktów nie ma tu dla długości: ${n}. Liczby podane wyżej są pełne.`;
 
@@ -21,6 +26,8 @@ export function sourceContext(source: SourceKey, count: string, texts: string[])
   for (let n = all.length - 1; n >= 0 && !fits(kept); n--) kept = [...all.slice(0, n), skippedText(all.length - n)];
   return { source, count, facts: numbered(LETTERS[source], kept) };
 }
+
+export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 // Text typed by the user: one line, without the characters that mark facts and tags
 export function clean(text: string, max = 80): string {
