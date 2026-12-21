@@ -24,7 +24,8 @@ type Action = [name: string, input: object];
 test.describe("assistant: actions of the app", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
-  test.slow();
+  // A dozen actions, each carried out and undone: 60-90 s on a runner of GitHub
+  test.describe.configure({ timeout: 180_000 });
 
   async function openAccount(page: Page, info: { project: { name: string } }) {
     const email = uniqueEmail(info.project.name);

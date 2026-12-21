@@ -227,4 +227,3 @@ Reszta:
 - Po utracie połączenia przy pierwszym pytaniu z dymka ponowne kliknięcie tego miejsca zaczyna nową rozmowę; dawna jest w Rozmowach.
 - Odpowiedź odzyskana po utracie połączenia z kartą już zastosowaną nie odświeża ekranu (tak było wcześniej).
 - Koszt tytułu dopisuje się po odpowiedzi (do 3 s), więc pytanie zadane w tym czasie jest sprawdzane bez ułamka centa.
-- e2e `assistant-actions` zbliża się do limitu 90 s na test i czasem go przekracza w CI.
