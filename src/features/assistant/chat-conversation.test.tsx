@@ -391,3 +391,21 @@ describe("deleting", () => {
     expect(screen.getByText("Tu pojawią się Twoje rozmowy.")).toBeInTheDocument();
   });
 });
+
+describe("a question with answers to click", () => {
+  const asked = (id: string) => message(id, "assistant", "Zanim coś ułożę, jedno pytanie.", { details: details({ ask: { title: "Co najważniejsze?", options: ["Fanaberia", "Po równo"] } }) });
+
+  it("a click sends the answer, and only the last question has buttons", async () => {
+    open([message("q1", "user", "Ułóż tydzień"), asked("a1"), message("q2", "user", "Jeszcze raz"), asked("a2")]);
+    const box = screen.getByRole("group", { name: "Co najważniejsze?" });
+    await user.click(within(box).getByRole("button", { name: "Po równo" }));
+    expect(post).toHaveBeenCalledExactlyOnceWith({ kind: "new", conversationId: "a", text: "Po równo", sources: ["sleep"] });
+    expect(screen.queryByRole("group", { name: "Co najważniejsze?" })).toBeNull();
+    expect(field()).toHaveFocus();
+  });
+
+  it("is gone when nothing more can be sent this month", () => {
+    open([message("q1", "user", "Ułóż tydzień"), asked("a1")], { usage: { ...usage, question: 30 } });
+    expect(screen.queryByRole("group", { name: "Co najważniejsze?" })).toBeNull();
+  });
+});

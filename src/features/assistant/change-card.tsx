@@ -5,18 +5,17 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Pill } from "@/features/settings/section";
 import { cn } from "@/lib/utils";
 import { isDeletion, isWorking, statusOf, titleOf } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import type { GapKind } from "./changes/fill";
 import { useChange, type Click } from "./changes/use-change";
-import type { ChatClock } from "./conversation-groups";
+import { CARD_BOX, CARD_FOOT, CardHead, type CardProps } from "./draft-card";
 import { FillRows, readDraft, type Draft } from "./fill-rows";
 import { MenuChangeCard } from "./menu-card";
+import { MadePlanCard } from "./plan-card";
 import { SOURCE_ICONS } from "./source-icons";
 import { SOURCES, type SourceKey } from "./sources";
-import type { AssistantChat } from "./use-assistant-chat";
 
 // The icon and the colour
 const GAP_SOURCES: Record<GapKind, SourceKey> = { due: "projects", blocks: "calendar", habits: "habits", nights: "sleep" };
@@ -36,9 +35,7 @@ export function textOver(text: string, change: ChangeView | undefined): string {
 
 export const CARD_LINK = "mr-auto text-[13px] font-medium text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus";
 
-type CardProps = { change: ChangeView; above: string; chat: AssistantChat; clock: ChatClock; isOld?: boolean };
-// above: the sentence over the card, which must not be repeated on it
-export const ChangeCard = (props: CardProps) => (props.change.menu ? <MenuChangeCard {...props} /> : <PlanChangeCard {...props} />);
+export const ChangeCard = (props: CardProps) => (props.change.menu ? <MenuChangeCard {...props} /> : props.change.plan ? <MadePlanCard {...props} /> : <PlanChangeCard {...props} />);
 
 function PlanChangeCard({ change, above, chat, clock }: CardProps) {
   const { boxRef, pending, problem, click, leave } = useChange(change, { onResult: chat.putChanges, reload: chat.reloadChanges, say: chat.say });
@@ -53,8 +50,6 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
   const rows = card.type === "change" ? card.rows : [];
   const isOff = state === "declined" || state === "undone" || (state === "failed" && !canUndo);
   const source = card.type === "fill" ? GAP_SOURCES[card.gap] : card.modules[0];
-  const Icon = SOURCE_ICONS[source];
-  const { color } = SOURCES[source];
 
   const isOpen = state === "open" && !isExpired;
   const isDelete = isDeletion(change);
@@ -85,16 +80,8 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
   const link = card.type === "change" && state === "applied" && !problem ? card.link : null;
 
   return (
-    <div ref={boxRef} role="group" aria-label={title} aria-busy={pending || isWorking(change)} tabIndex={-1} className="mt-1 overflow-hidden rounded-[10px] border border-input bg-white shadow-[0_1px_2px_rgba(0,0,0,.05)] outline-none focus-visible:shadow-focus">
-      <div className="flex min-h-12 items-center gap-2.5 py-2 pr-3.5 pl-2.5">
-        <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[7px]" style={{ color, background: `color-mix(in srgb, ${color} 14%, #fff)` }}>
-          <Icon size={14} />
-        </span>
-        <b className="min-w-0 flex-1 text-sm leading-5 font-medium break-words">{title}</b>
-        <Pill tone={tone} dot>
-          {status}
-        </Pill>
-      </div>
+    <div ref={boxRef} role="group" aria-label={title} aria-busy={pending || isWorking(change)} tabIndex={-1} className={CARD_BOX}>
+      <CardHead icon={SOURCE_ICONS[source]} color={SOURCES[source].color} title={title} tone={tone} status={status} />
       {rows.map(([name, before, after], i) => (
         <div key={i} className={cn("flex min-h-10 items-center gap-2.5 border-t border-border px-3.5 py-1.5 text-[13.5px] leading-5", isOff && "opacity-60")}>
           <span className="min-w-[35%] flex-1 break-words">{name}</span>
@@ -110,7 +97,7 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
       ))}
       {fill && <FillRows card={fill} draft={draft} onChange={setDraft} disabled={pending} clock={clock} />}
       {(problem || card.type === "fill" || notes.length > 0 || link || buttons.length > 0) && (
-        <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-t border-border bg-[#fafaf9] py-2 pr-2.5 pl-3.5">
+        <div className={CARD_FOOT}>
           {problem && (
             <p role="alert" className="m-0 flex-[1_1_240px] text-[12.5px] leading-[18px] text-[#7a271a]">
               {problem.message}

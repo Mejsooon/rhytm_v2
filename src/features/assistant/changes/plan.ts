@@ -6,9 +6,9 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { plPlural, type RunKind } from "@/features/sport/model";
 import type { ChangeCard } from "./cards";
+import { calendarLink, sportLink } from "./links";
 import { NO_PICKS, type MenuPicks } from "./menu";
 import type { ResolvedOp } from "./operations";
-import { calendarLink, sportLink } from "./planned-change";
 import { fitsLimit } from "./row-size";
 import type { Slot } from "./targets";
 
@@ -42,12 +42,12 @@ export function planDates(form: PlanForm | PlanCard): IsoDate[] {
 }
 
 const dm = (date: IsoDate) => `${Number(date.slice(8))}.${date.slice(5, 7)}`;
+// "23–29.11", "30.11–6.12"
+export const rangeText = (first: IsoDate, last: IsoDate) => (first === last ? dm(first) : `${first.slice(0, 7) === last.slice(0, 7) ? Number(first.slice(8)) : dm(first)}–${dm(last)}`);
 // "Tydzień 23–29.11", "Bieganie 23.11–20.12"
 export function planTitle(form: PlanForm | PlanCard): string {
   const dates = planDates(form);
-  const [first, last] = [dates[0], dates.at(-1)!];
-  const range = first === last ? dm(first) : `${first.slice(0, 7) === last.slice(0, 7) ? Number(first.slice(8)) : dm(first)}–${dm(last)}`;
-  return `${form.kind === "week" ? "Tydzień" : form.sport === "run" ? "Bieganie" : "Siłownia"} ${range}`;
+  return `${form.kind === "week" ? "Tydzień" : form.sport === "run" ? "Bieganie" : "Siłownia"} ${rangeText(dates[0], dates.at(-1)!)}`;
 }
 
 export const countText = (form: PlanForm | PlanCard, n: number): string =>

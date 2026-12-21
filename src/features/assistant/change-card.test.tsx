@@ -453,3 +453,16 @@ describe("a meal plan", () => {
     expect(button("Dodaj wybrane (1)")).toBeEnabled();
   });
 });
+
+it("an older draft is put aside only by a newer one of the same kind", () => {
+  const slots = [{ date: "2026-11-23", startMin: 600, durationMin: 60 }];
+  const week = (id: string, messageId: string) => proposal({ id, messageId, plan: { card: { kind: "week", days: ["2026-11-23"], fixed: [0], items: [{ name: "Kod", detail: "", slots }] }, picks: null } });
+  const training = proposal({ id: "t", messageId: "m2", plan: { card: { kind: "training", sport: "run", unit: "km", from: "2026-11-23", fixed: [0, 0, 0, 0], items: [{ name: "Bieg", detail: "", week: 1, load: 5, slots }] }, picks: null } });
+  const list = [week("w1", "m1"), training, week("w2", "a")];
+  const answers = ["m1", "m2"].map((id, i) => message(id, "assistant", "Szkic", { details: details({ change: { id: list[i].id, card: CARD } }) }));
+  open({ ...talk([list[2]], "Nowszy", answers), changes: list });
+  const [older, newer] = screen.getAllByRole("group", { name: "Tydzień 23.11" });
+  expect(older).toHaveTextContent("niżej jest nowszy");
+  expect(within(newer).getByRole("button", { name: "Dodaj wybrane (1)" })).toBeEnabled();
+  expect(within(card("Bieganie 23.11–20.12")).getByRole("button", { name: "Dodaj wybrane (1)" })).toBeEnabled();
+});

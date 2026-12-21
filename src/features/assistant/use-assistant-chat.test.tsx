@@ -1039,3 +1039,55 @@ describe("fresh data from the server", () => {
     expect(hook.result.current.usage.question).toBe(9);
   });
 });
+
+describe("a made plan", () => {
+  it("is asked for in a new conversation, and what was typed stays in the old one", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    act(() => hook.result.current.setDraft("Niedokończone"));
+    act(() => hook.result.current.startPlan("Ułóż mi następny tydzień", ["calendar", "projects"]));
+    hook.rerender({ conversations: [], usage: USAGE });
+    expect(post).toHaveBeenCalledExactlyOnceWith({ kind: "new", text: "Ułóż mi następny tydzień", sources: ["calendar", "projects"] });
+    expect(window.location.pathname).toBe("/rozmowy");
+    expect(texts(hook.result.current)).toEqual([["user", "done", "Ułóż mi następny tydzień"], ["assistant", "pending", ""]]);
+    expect(hook.result.current.draft.text).toBe("");
+
+    await stream.send(started("c1"));
+    expect(window.location.pathname).toBe("/rozmowy/c1");
+    act(() => hook.result.current.open("a"));
+    expect(hook.result.current.draft.text).toBe("Niedokończone");
+  });
+
+  it("leaves a text typed in the new conversation in the field", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy");
+    act(() => hook.result.current.setDraft("Później"));
+    act(() => hook.result.current.startPlan("Ułóż mi następny tydzień", []));
+    expect(hook.result.current.draft.text).toBe("Później");
+    await stream.send(started("c1"));
+    expect(hook.result.current.draft.text).toBe("Później");
+  });
+
+  it("does nothing while another answer is running", async () => {
+    post.mockResolvedValue(fakeStream().response);
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    await write(hook, "Pytanie");
+    act(() => hook.result.current.startPlan("Ułóż mi następny tydzień", ["calendar"]));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.openId).toBe("a");
+  });
+
+  it("is counted when the answer says so", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy");
+    await write(hook, "Ułóż mi tydzień");
+    await stream.send(started("c1"), { t: "done", message: message("a1", "assistant", "Gotowe."), planned: true });
+    expect(hook.result.current.usage.plan).toBe(1);
+    post.mockResolvedValue(fakeStream().response);
+    await write(hook, "Zostaw wolny piątek");
+    expect(hook.result.current.usage.plan).toBe(1);
+  });
+});

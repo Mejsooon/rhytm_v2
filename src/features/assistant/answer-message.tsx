@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AnswerBody, AnswerSources } from "./answer-body";
 import { AnswerSteps, LiveSteps } from "./answer-steps";
+import { AskOptions } from "./ask-options";
 import { CARD_LINK, ChangeCard, textOver } from "./change-card";
 import type { ChangeView } from "./changes/change-store";
 import type { ChatClock } from "./conversation-groups";
@@ -64,7 +65,7 @@ export function CopyAction({ text, say }: { text: string; say: (text: string) =>
 }
 
 // cards: the card of this answer, and after a choice also the change that the option made
-export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, isOldMenu, onAgain, waiting }: { isOldMenu?: boolean; waiting?: string; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
+export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, isOldDraft, onAgain, onAnswer, waiting }: { isOldDraft?: boolean; waiting?: string; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null; onAnswer: ((text: string) => void) | null }) {
   const { id, details, rating } = message;
   const text = textOver(message.text, change);
   const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
@@ -106,7 +107,8 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
               {`${unverified.length === 1 ? "Tej liczby" : "Tych liczb"} nie ma w Twoich danych${pages.length > 0 ? " ani we wskazanym źródle" : ""}: ${unverified.join(", ")}.`}
             </p>
           )}
-          {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} isOld={isOldMenu} />}
+          {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} isOld={isOldDraft} />}
+          {details?.ask && isLast && onAnswer && <AskOptions question={details.ask} onAnswer={onAnswer} />}
           {details?.link && (
             <Link href={details.link.href} className={CARD_LINK}>
               {details.link.label}

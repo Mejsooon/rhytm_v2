@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ACTIONS, AnswerMessage, Bubble, CopyAction, IconAction } from "./answer-message";
 import { AnswerSteps } from "./answer-steps";
+import type { ChangeView } from "./changes/change-store";
 import { dayTitle, localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
@@ -16,6 +17,10 @@ import { answerProblem, type AssistantChat, type ChatConversation } from "./use-
 
 // Closer to the bottom than this counts as being there
 const BOTTOM_PX = 40;
+
+// A newer draft replaces the older ones of its kind
+const draftKind = ({ menu, plan }: ChangeView) => (menu ? "menu" : plan?.card.kind);
+const isOldDraft = (change: ChangeView, changes: ChangeView[]) => draftKind(change) !== undefined && changes.findLast((c) => draftKind(c) === draftKind(change)) !== change;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows
 // before its first step. className: of the scrolled box, for the narrow bubble of "Zapytaj"
@@ -127,10 +132,18 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : (
-                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldDraft={changes.some((c) => c.messageId === message.id && isOldDraft(c, changes))} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();
+                            focusField();
+                          }
+                        : null
+                    }
+                    onAnswer={
+                      consented && canAsk
+                        ? (text) => {
+                            chat.send(text);
                             focusField();
                           }
                         : null
