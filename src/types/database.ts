@@ -3508,6 +3508,10 @@ export type Database = {
         Args: { p_conversation: string | null; p_user: string };
         Returns: Json;
       };
+      reserve_assistant_voice: {
+        Args: { p_cost: number; p_user: string };
+        Returns: Json;
+      };
       restore_field: {
         Args: {
           p_block_id: string;

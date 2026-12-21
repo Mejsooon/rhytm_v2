@@ -6,9 +6,9 @@ import { z } from "zod";
 import type { Database } from "@/types/database";
 import { ABANDONED_AFTER_MS, MAX_PAID_REFUNDS } from "./limits";
 
-// The only place of the assistant with the secret key. It touches nothing but assistant_requests, and userId always
-// comes from the verified session.
-function secretClient() {
+// The only place of the assistant that makes a client with the secret key. Here and in voice-requests.ts it touches
+// nothing but assistant_requests, and userId always comes from the verified session.
+export function secretClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secretKey = process.env.SUPABASE_SECRET_KEY;
   if (!url || !secretKey) throw new Error("Assistant: no SUPABASE_SECRET_KEY");
@@ -32,19 +32,22 @@ export type Reservation = z.infer<typeof reservationSchema> | { ok: false; reaso
 // usd: also of a question that is given back, because it was paid for
 export type ModelUsage = { model: string; inputTokens: number; outputTokens: number; usd: number };
 
-export async function reserveRequest(userId: string, conversationId: string | null): Promise<Reservation> {
-  const db = secretClient();
-  // A function killed in the middle left its reservation open: give the question back, or it would count for the month
-  const { error: staleError } = await db
+// A function killed in the middle left its reservation open: give it back, or it would count for the month
+export async function refundAbandoned(userId: string): Promise<void> {
+  const { error } = await secretClient()
     .from("assistant_requests")
     .update({ status: "refunded", finished_at: new Date().toISOString() })
     .eq("user_id", userId)
     .eq("status", "reserved")
     .lt("created_at", new Date(Date.now() - ABANDONED_AFTER_MS).toISOString());
-  if (staleError) console.error("Assistant: abandoned requests not refunded", staleError.code);
+  if (error) console.error("Assistant: abandoned requests not refunded", error.code);
+}
+
+export async function reserveRequest(userId: string, conversationId: string | null): Promise<Reservation> {
+  await refundAbandoned(userId);
 
   // When only the reply is lost, the account stays busy until the refund above takes the reservation back in 3 minutes
-  const { data, error } = await db.rpc("reserve_assistant_request", { p_user: userId, p_kind: "question", p_conversation: conversationId });
+  const { data, error } = await secretClient().rpc("reserve_assistant_request", { p_user: userId, p_kind: "question", p_conversation: conversationId });
   // The conversation was deleted after the check
   if (error?.code === "23503") return { ok: false, reason: "missing" };
   if (error) throw new Error(`Assistant reservation: ${error.code}`);
@@ -64,11 +67,16 @@ export async function saveCost(id: string, userId: string, usd: number): Promise
 
 // Never throws. Only a reserved row changes, so a repeated call is safe; when every try fails, the next question refunds it.
 export async function finishRequest(id: string, userId: string, status: "done" | "refunded", usage: ModelUsage | null = null): Promise<void> {
-  const values = { status, model: usage?.model ?? null, input_tokens: usage?.inputTokens ?? null, output_tokens: usage?.outputTokens ?? null, cost_usd: usage?.usd ?? null, finished_at: new Date().toISOString() };
+  await closeRequest(id, userId, { status, model: usage?.model ?? null, input_tokens: usage?.inputTokens ?? null, output_tokens: usage?.outputTokens ?? null, cost_usd: usage?.usd ?? null });
+}
+
+// A column that is left out keeps its value
+export async function closeRequest(id: string, userId: string, changes: { status: "done" | "refunded" } & Database["public"]["Tables"]["assistant_requests"]["Update"]): Promise<void> {
+  const values = { ...changes, finished_at: new Date().toISOString() };
   for (let attempt = 1; attempt <= 3; attempt++) {
     const { error } = await secretClient().from("assistant_requests").update(values).eq("id", id).eq("user_id", userId).eq("status", "reserved");
     if (!error) return;
-    console.error("Assistant: request not finished", { status, attempt, code: error.code });
+    console.error("Assistant: request not finished", { status: changes.status, attempt, code: error.code });
     if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
   }
 }
