@@ -28,7 +28,7 @@ test.describe("assistant: the ask mode", () => {
     expect((await admin.from("profiles").update({ plan: "free", assistant_enabled: true }).eq("user_id", userId)).error).toBeNull();
     const settings = await admin
       .from("assistant_settings")
-      .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 5, read_modules: ["calendar"], change_modules: ["calendar"] });
+      .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 6, read_modules: ["calendar"], change_modules: ["calendar"] });
     expect(settings.error).toBeNull();
     const blockId = await seedBlock(userId, { title: "Fryzjer", date: today, startMin: 900 });
     return { userId, today, blockId };

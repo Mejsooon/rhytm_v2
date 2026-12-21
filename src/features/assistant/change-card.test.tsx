@@ -33,10 +33,10 @@ const message = (id: string, role: Message["role"], text: string, o: Partial<Mes
 
 function talk(list: ChangeView[], text = "Jutro masz wolne.", before: Message[] = []): Conversation {
   const { id, card } = list[0];
-  return { id: "a", title: "Bieg", sources: [], messages: [...before, message("q", "user", "Przesuń bieg"), message("a", "assistant", text, { details: details({ change: { id, card } }) })], changes: list };
+  return { id: "a", title: "Bieg", sources: [], messages: [...before, message("q", "user", "Przesuń bieg"), message("a", "assistant", text, { details: details({ change: { id, card } }) })], changes: list, returns: [], memories: [] };
 }
 function screenOf(conversation: Conversation) {
-  const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 5, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const } as const;
+  const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 6, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const, returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null } as const;
   const data = { access: { ...access, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const }, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } as const };
   return <ChatScreen data={data}><LoadedConversation conversation={conversation} /></ChatScreen>;
 }

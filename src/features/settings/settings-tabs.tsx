@@ -12,7 +12,7 @@ export const SETTINGS_TABS = [
   { slug: "powiadomienia", label: "Powiadomienia", short: "powiadomienia", Icon: Bell, description: "Kanały, powiadomienia z modułów i cicha noc." },
   { slug: "kalendarz", label: "Kalendarz", short: "kalendarz", Icon: Calendar, description: "Widok, potwierdzanie bloków i kategorie." },
   { slug: "sejf", label: "Sejf", short: "sejf", Icon: Lock, description: "Blokada, schowek i hasło główne sejfu." },
-  { slug: "asystent", label: "Asystent", short: "asystent", Icon: MessageCircleQuestionMark, description: "Dostawca, limity, dane, które asystent może czytać, sposób zwracania się i historia rozmów." },
+  { slug: "asystent", label: "Asystent", short: "asystent", Icon: MessageCircleQuestionMark, description: "Dostawca, limity, dane, które asystent może czytać, sposób rozmowy, pamięć i historia rozmów." },
 ] as const;
 
 export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];

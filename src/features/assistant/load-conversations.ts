@@ -9,7 +9,10 @@ import type { Database } from "@/types/database";
 import { loadConversationChanges, type ChangeView } from "./changes/change-store";
 import type { Card } from "./changes/cards";
 import { ABANDONED_AFTER_MS } from "./limits";
+import { loadMemories, type MemoryView } from "./memory/memory-store";
 import { plainAnswer } from "./plain-answer";
+import type { ReturnDay } from "./returns/return-dates";
+import { loadReturnDays, loadReturns, type ReturnView } from "./returns/return-store";
 import type { SourceKey } from "./sources";
 import { aboutSchema, type AskAbout } from "./store-question";
 import { isWebUrl } from "./web-source";
@@ -33,6 +36,10 @@ const detailsSchema = z.object({
   change: z.object({ id: z.string(), card: z.looseObject({ type: z.enum(["change", "choice", "fill"]) }) as unknown as z.ZodType<Card> }).optional().catch(undefined),
   // Where a refused change can be allowed, for example Settings
   link: z.object({ href: z.string().startsWith("/"), label: z.string() }).optional().catch(undefined),
+  // The card "Czego mi brakuje". expectedOn: when there will be enough at the present pace; null = not at this pace
+  need: z.object({ rows: z.array(z.object({ key: z.enum(["nights", "blocks"]), have: z.number(), need: z.number() })).min(1), expectedOn: z.iso.date().nullable() }).optional().catch(undefined),
+  // A message that the assistant started by itself, so there is no question to answer again
+  self: z.literal(true).optional().catch(undefined),
 });
 export type AnswerDetails = z.infer<typeof detailsSchema>;
 
@@ -51,9 +58,10 @@ export type Message = {
   rating: "up" | "down" | null;
   createdAt: string;
 };
-export type ConversationSummary = { id: string; title: string; sources: SourceKey[]; lastMessageAt: string; preview: string; isNew: boolean };
-// changes: the cards as they are now, the oldest first
-export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[]; changes: ChangeView[] };
+// returnsOn: when the assistant comes back to it
+export type ConversationSummary = { id: string; title: string; sources: SourceKey[]; lastMessageAt: string; preview: string; isNew: boolean; returnsOn?: ReturnDay };
+// changes: the cards as they are now, the oldest first. returns: in every state. memories: made in this conversation
+export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[]; changes: ChangeView[]; returns: ReturnView[]; memories: MemoryView[] };
 // spent: USD
 export type AssistantUsage = { question: number; plan: number; spent: number; resetsOn: IsoDate };
 
@@ -90,7 +98,7 @@ function previewOf({ role, text }: Pick<MessageRow, "role" | "text">): string {
 
 // Newest first. Throws on a read error.
 export async function loadConversations(supabase: Db, userId: string): Promise<ConversationSummary[]> {
-  const rows = await readAllPages((first, last) =>
+  const [rows, returnDays] = await Promise.all([readAllPages((first, last) =>
     supabase
       .from("assistant_conversations")
       .select("id, title, sources, last_message_at, opened_at, assistant_messages(role, status, text)")
@@ -101,10 +109,11 @@ export async function loadConversations(supabase: Db, userId: string): Promise<C
       // Two, because an unfinished or failed answer has no text and the question is shown instead
       .limit(2, { referencedTable: "assistant_messages" })
       .range(first, last),
-  );
+  ), loadReturnDays(supabase, userId)]);
   return rows.map((c) => {
     const last = c.assistant_messages[0];
     const shown = c.assistant_messages.find((m) => m.text);
+    const returnsOn = returnDays.get(c.id);
     return {
       id: c.id,
       title: c.title,
@@ -112,6 +121,7 @@ export async function loadConversations(supabase: Db, userId: string): Promise<C
       lastMessageAt: c.last_message_at,
       preview: shown ? previewOf(shown) : "",
       isNew: last?.role === "assistant" && last.status === "done" && Date.parse(c.last_message_at) > Date.parse(c.opened_at),
+      ...(returnsOn && { returnsOn }),
     };
   });
 }
@@ -139,19 +149,21 @@ function cardsWithoutRow(messages: Message[], changes: ChangeView[], now: number
 // null = there is no such conversation on this account. Throws on a read error.
 export async function loadConversation(supabase: Db, userId: string, id: string): Promise<Conversation | null> {
   if (!idSchema.safeParse(id).success) return null;
-  const [conversation, rows, stored] = await Promise.all([
+  const [conversation, rows, stored, returns, memories] = await Promise.all([
     supabase.from("assistant_conversations").select("id, title, sources").eq("id", id).eq("user_id", userId).maybeSingle(),
     readAllPages((first, last) =>
       supabase.from("assistant_messages").select(MESSAGE_COLUMNS).eq("conversation_id", id).eq("user_id", userId).order("seq", { ascending: true }).range(first, last),
     ),
     loadConversationChanges(supabase, userId, id),
+    loadReturns(supabase, userId, id),
+    loadMemories(supabase, userId, id),
   ]);
   if (conversation.error) throw new Error(conversation.error.message);
   if (!conversation.data) return null;
   const { title, sources } = conversation.data;
   const now = Date.now();
   const messages = rows.map((m) => toMessage(m, now));
-  return { id, title, sources: sources as SourceKey[], messages, changes: [...stored, ...cardsWithoutRow(messages, stored, now)] };
+  return { id, title, sources: sources as SourceKey[], messages, changes: [...stored, ...cardsWithoutRow(messages, stored, now)], returns, memories };
 }
 
 export type HistorySummary = { count: number; oldest: IsoDate | null };
