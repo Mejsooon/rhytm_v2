@@ -38,9 +38,9 @@ const COLUMNS: { k: string; t: string; className?: string; numeric?: boolean; v:
   { k: "date", t: "Odnowienie", className: "w-[150px] pl-2.5 @max-[740px]/list:w-[102px] @min-[1000px]/list:w-[200px] @min-[1000px]/list:pl-6", v: (s) => s.next },
 ];
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
-const TD = "h-11 border-t border-black/[.07] px-1.5 py-0 align-middle whitespace-nowrap group-first/s:border-t-0 first:pl-6 last:pr-4";
-const AMOUNT = "text-right font-mono text-[12.5px]";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
+const TD = "h-12 border-t border-black/[.07] px-1.5 py-0 align-middle whitespace-nowrap group-first/s:border-t-0 first:pl-6 last:pr-4";
+const AMOUNT = "text-right font-mono text-sm";
 
 const colorsOf = (kind: string) => SUB_KINDS[kind] ?? SUB_KINDS.Inne;
 
@@ -125,7 +125,7 @@ export function SubsList({
   return (
     <section aria-labelledby="ls-t" className="@container/list min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="ls-t" className="kk whitespace-nowrap">
+        <span id="ls-t" className="kk-13 whitespace-nowrap">
           {":: 03 · "}
           <b>Subskrypcje</b>
           {` · ${subs.length}`}
@@ -150,7 +150,7 @@ export function SubsList({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {t}
-                <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{subs.filter(matchesTab).length}</span>
+                <span className="ml-0.5 font-mono text-xs text-muted-foreground">{subs.filter(matchesTab).length}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -171,14 +171,14 @@ export function SubsList({
                   size="sm"
                   variant="outline"
                   className={cn(
-                    "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3",
+                    "border-black/10 bg-white text-[13px] hover:bg-[#f6f6f6] has-[>svg]:px-3",
                     f.kinds.length > 0 && "border-[#cfe3d5] bg-[#ecf5ee] text-[#2f5239] hover:bg-[#ecf5ee] hover:text-[#2f5239]",
                   )}
                 >
                   <ListFilter aria-hidden="true" className="size-3.5" />
                   Rodzaj
                   {f.kinds.length > 0 && (
-                    <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-[4px] bg-[#3f7350] px-1 font-mono text-[11px] text-white">
+                    <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-[4px] bg-[#3f7350] px-1 font-mono text-xs text-white">
                       {f.kinds.length}
                     </span>
                   )}
@@ -203,10 +203,10 @@ export function SubsList({
                   </label>
                 ))}
                 <div className="mt-1 flex items-center justify-between border-t border-[#f0f0f2] px-2 pt-2 pb-0.5">
-                  <Button size="sm" variant="ghost" className="text-[13.5px]" onClick={() => onFilter({ ...f, kinds: [] })}>
+                  <Button size="sm" variant="ghost" className="text-[13px]" onClick={() => onFilter({ ...f, kinds: [] })}>
                     Wyczyść
                   </Button>
-                  <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px]" onClick={() => setKindOpen(false)}>
+                  <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13px]" onClick={() => setKindOpen(false)}>
                     Gotowe
                   </Button>
                 </div>
@@ -222,7 +222,7 @@ export function SubsList({
               {subs.length > 0 && (
                 <>
                   <span className="text-[13px] leading-[18px] text-[#52525b]">Zmień wyszukiwanie albo wyczyść filtr rodzaju.</span>
-                  <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px]" onClick={() => onFilter(NO_FILTER)}>
+                  <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13px]" onClick={() => onFilter(NO_FILTER)}>
                     Wyczyść filtry
                   </Button>
                 </>
@@ -269,7 +269,7 @@ export function SubsList({
                       <tr key={s.rowId} className={cn("group/s hover:bg-[#fcfcfb]", !s.active && "text-muted-foreground")}>
                         <td className={TD}>
                           <span className="flex min-w-0 items-center gap-2.5">
-                            <Initials s={s} className={cn("size-7 text-[11px]", !s.active && "opacity-95")} />
+                            <Initials s={s} className={cn("size-7 text-xs", !s.active && "opacity-95")} />
                             <span className="flex min-w-0 flex-col">
                               <b className="truncate leading-5 font-medium" title={s.name}>
                                 {s.name}
@@ -296,11 +296,11 @@ export function SubsList({
                         <td className={cn(TD, AMOUNT, "leading-4 whitespace-normal")}>
                           {s.price === null ? "—" : formatAmount(s.price)}
                           {s.price !== null && s.cycle === "year" && (
-                            <span className={cn("text-[11.5px]", s.active && "text-[#52525b]")}>{` /\u00a0rok`}</span>
+                            <span className={cn("text-xs", s.active && "text-[#52525b]")}>{` /\u00a0rok`}</span>
                           )}
                         </td>
                         <td className={cn(TD, AMOUNT)}>{monthly === null ? "—" : formatAmount(monthly)}</td>
-                        <td className={cn(TD, "pl-2.5 font-mono text-[12.5px] @min-[1000px]/list:pl-6")}>
+                        <td className={cn(TD, "pl-2.5 font-mono text-[13px] @min-[1000px]/list:pl-6")}>
                           {s.next === null || s.days === null ? (
                             "—"
                           ) : (
@@ -324,7 +324,7 @@ export function SubsList({
                 .filter(([, list]) => list.length > 0)
                 .map(([title, list]) => (
                   <div key={title}>
-                    <h3 className="kk m-0 mb-2.5 flex items-center gap-2">
+                    <h3 className="kk-12 m-0 mb-2.5 flex items-center gap-2">
                       {title}
                       <span className="inline-grid h-5 min-w-5 place-items-center rounded-[4px] bg-[#f4f4f5] px-1.5 text-[#52525b]">{list.length}</span>
                     </h3>
@@ -357,7 +357,7 @@ export function SubsList({
                                 {s.price === null ? "—" : formatMoney(s.price, currency)}
                               </b>
                               {s.price !== null && <span className="text-xs leading-4 text-[#52525b]">{s.cycle === "year" ? "/ rok" : "/ mies."}</span>}
-                              <Status s={s} className="ml-auto h-[22px] self-center px-1.5 text-[11px]" />
+                              <Status s={s} className="ml-auto h-[22px] self-center px-1.5 text-xs" />
                             </div>
                             <div>
                               <div className="mb-1.5 flex justify-between gap-2 text-xs leading-4">
@@ -371,7 +371,7 @@ export function SubsList({
                                 />
                               </div>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-x-1 border-t border-[#f4f4f5] pt-2.5 text-[11px] leading-4 tracking-[-.01em] whitespace-nowrap text-[#52525b]">
+                            <div className="flex flex-wrap items-center justify-between gap-x-1 border-t border-[#f4f4f5] pt-2.5 text-xs leading-4 tracking-[-.01em] whitespace-nowrap text-[#52525b]">
                               <span className={cn("inline-flex items-center gap-1", s.active && s.remind && s.next && "text-[#2f5239]")}>
                                 <Calendar aria-hidden="true" className="size-3 flex-none" />
                                 {s.active ? reminderText(s) : "bez przypomnienia"}
@@ -396,7 +396,7 @@ export function SubsList({
           )}
         </TabsContent>
       </Tabs>
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
         {`${shown.length} z ${subs.length}${f.kind === null ? "" : ` · rodzaj ${f.kind}`} · suma pokazanych ${formatMoney(subsTotals(shown).monthly, currency)} / mies.`}
       </p>
     </section>

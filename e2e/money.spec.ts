@@ -33,9 +33,11 @@ test.describe("Money", () => {
     await expect(leftToSpend).toContainText("500,00");
 
     await page.getByRole("button", { name: "Dodaj transakcję", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Dodaj transakcję" });
+    // Two steps, each with its own title
+    const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox", { name: "Kwota" }).fill("24,50");
     await dialog.getByRole("textbox", { name: "Opis" }).fill("Biedronka");
+    await dialog.getByRole("button", { name: "Dalej", exact: true }).click();
     const saved = waitForSave(page);
     await dialog.getByRole("button", { name: "Dodaj transakcję", exact: true }).click();
     await saved;

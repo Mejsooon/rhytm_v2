@@ -3,20 +3,21 @@
 import { useState, type KeyboardEvent } from "react";
 
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { nextRenewal } from "@/features/pages/fields";
-import { DateField, FERR, FLD, LBL, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, LBL_12, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { dayMonth, formatMoney, parseAmount, type MoneyData } from "./model";
 import { addSubscription, undoAddSubscription, undoSubscription, updateSubscription, type SubInput } from "./subscription-actions";
 import { initials, SUB_KINDS, subscriptionFields, subsTotals, type Subscription } from "./subscriptions";
 
-const LABEL = cn(LBL, "leading-5");
+const LABEL = cn(LBL_12, "leading-5");
 const DIALOG_CHIP = cn(CHIP, "text-sm font-normal");
 
 export function SubscriptionDialog({
@@ -48,6 +49,8 @@ export function SubscriptionDialog({
   const [remind, setRemind] = useState(edit?.remind ?? true);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
+  // Adding goes in three steps, editing stays one dialog
+  const [step, setStep] = useState(1);
   const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
@@ -69,12 +72,36 @@ export function SubscriptionDialog({
   const rest = subsTotals(data.subs.subs.filter((s) => s.rowId !== edit?.rowId)).yearly;
   const allMonthly = Math.round((rest + (edit?.active === false ? 0 : yearly)) / 12);
 
+  // The first missing field and its step
+  const missing: [number, () => HTMLElement | null] | null =
+    name.trim() === ""
+      ? [1, () => document.getElementById("sub-name")]
+      : cents === null
+        ? [1, () => document.getElementById("sub-price")]
+        : dueDate === null
+          ? [2, () => document.querySelector<HTMLElement>("#sub-date button")]
+          : null;
+
+  function goTo(n: number) {
+    setTried(false);
+    setError("");
+    setStep(n);
+  }
+
+  function next() {
+    setTried(true);
+    if (missing && missing[0] <= step) return missing[1]()?.focus();
+    goTo(step + 1);
+  }
+
   async function save() {
     setTried(true);
     const title = name.trim();
-    if (title === "") return document.getElementById("sub-name")?.focus();
-    if (cents === null) return document.getElementById("sub-price")?.focus();
-    if (dueDate === null) return document.querySelector<HTMLElement>("#sub-date button")?.focus();
+    if (missing || cents === null || dueDate === null) {
+      if (!missing) return;
+      if (!edit) setStep(missing[0]);
+      return window.setTimeout(() => missing[1]()?.focus());
+    }
     setError("");
     const input: SubInput = { name: title, price: cents, cycle, next: dueDate, kindId, remind, accountId: pickedAccountId };
     if (edit) {
@@ -95,28 +122,14 @@ export function SubscriptionDialog({
   }
 
   const onEnter = (e: KeyboardEvent) => {
-    if (e.key === "Enter") void save();
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!edit && step < 3) next();
+    else void save();
   };
 
-  return (
-    <SportDialog
-      title={edit ? "Edytuj subskrypcję" : "Dodaj subskrypcję"}
-      description="Przypomnimy dzień przed płatnością."
-      pending={pending}
-      onClose={onClose}
-      info={
-        error && (
-          <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
-            {error}
-          </p>
-        )
-      }
-      actions={
-        <Button className="px-4" disabled={pending} onClick={() => void save()}>
-          {edit ? "Zapisz zmiany" : "Dodaj"}
-        </Button>
-      }
-    >
+  const steps = [
+    <>
       <div className="flex flex-none items-start gap-3.5">
         <span
           aria-hidden="true"
@@ -197,6 +210,8 @@ export function SubscriptionDialog({
         </div>
       </div>
 
+    </>,
+    <>
       <div id="sub-date" className={cn(FLD, "flex-none")}>
         <span className={LABEL}>Następne odnowienie</span>
         <div className="flex items-center gap-2.5">
@@ -235,6 +250,21 @@ export function SubscriptionDialog({
         )}
       </div>
 
+      <SwitchRow
+        label="Pokaż odnowienie w kalendarzu"
+        hint={
+          !remind
+            ? "tylko na tej liście"
+            : dueDate !== null && dueDate >= tomorrow
+              ? `przypomnienie ${dayMonth(addDays(dueDate, -1))}, dzień przed płatnością`
+              : "dzień przed płatnością"
+        }
+        checked={remind}
+        onChange={setRemind}
+      />
+
+    </>,
+    <>
       <div className={cn(FLD, "flex-none")}>
         <span className={LABEL}>Rodzaj</span>
         <ToggleGroup
@@ -277,21 +307,8 @@ export function SubscriptionDialog({
         </ToggleGroup>
       </div>
 
-      <SwitchRow
-        label="Pokaż odnowienie w kalendarzu"
-        hint={
-          !remind
-            ? "tylko na tej liście"
-            : dueDate !== null && dueDate >= tomorrow
-              ? `przypomnienie ${dayMonth(addDays(dueDate, -1))}, dzień przed płatnością`
-              : "dzień przed płatnością"
-        }
-        checked={remind}
-        onChange={setRemind}
-      />
-
-      <p className="m-0 -mt-1.5 flex flex-none items-center gap-2 text-[12.5px] leading-5 text-[#52525b]">
-        <i aria-hidden="true" className="size-2 flex-none rounded-[2px] bg-[#a16207]" />
+      <p className="m-0 -mt-1.5 flex flex-none items-center gap-2 text-[13px] leading-5 text-[#52525b]">
+        <i aria-hidden="true" className="size-2 flex-none rounded-[2px] bg-[#dcc68a]" />
         <span className="min-w-0 [overflow-wrap:anywhere]">
           {`W budżecie: kategoria ${data.categories.find((c) => c.system === "fixed")?.name ?? "Stałe płatności"} · każde odnowienie to transakcja z konta „${account?.name}”`}
         </span>
@@ -317,6 +334,51 @@ export function SubscriptionDialog({
           </div>
         ))}
       </div>
+    </>,
+  ];
+
+  if (!edit)
+    return (
+      <StepDialog
+        kick="subskrypcja"
+        step={step}
+        of={3}
+        title={["Co i za ile?", "Kiedy następna płatność?", "Z czego płacisz?"][step - 1]}
+        crumbs={[`${name.trim()} · ${money(cents ?? 0)}`, dueDate === null ? "" : formatDatePl(dueDate)].slice(0, step - 1)}
+        error={error || undefined}
+        pending={pending}
+        onStep={goTo}
+        onClose={onClose}
+        actions={
+          <Button className="px-4" disabled={pending} onClick={() => (step < 3 ? next() : void save())}>
+            {step < 3 ? "Dalej" : "Dodaj"}
+          </Button>
+        }
+      >
+        {steps[step - 1]}
+      </StepDialog>
+    );
+
+  return (
+    <SportDialog
+      title="Edytuj subskrypcję"
+      description="Przypomnimy dzień przed płatnością."
+      pending={pending}
+      onClose={onClose}
+      info={
+        error && (
+          <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
+            {error}
+          </p>
+        )
+      }
+      actions={
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
+          Zapisz zmiany
+        </Button>
+      }
+    >
+      {steps}
     </SportDialog>
   );
 }

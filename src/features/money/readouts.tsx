@@ -38,12 +38,22 @@ const VIEWS = [
 ] as const;
 
 export function ViewSwitch({ active }: { active: "month" | "subscriptions" }) {
-  return <ModuleSwitch label="Widok modułu Pieniądze" items={VIEWS} active={active} />;
+  return <ModuleSwitch label="Widok modułu Pieniądze" items={VIEWS} active={active} className="[&>a]:h-[34px]" />;
 }
 
-export function ModuleSwitch({ label, items, active }: { label: string; items: readonly (readonly [key: string, name: string, href: string])[]; active: string }) {
+export function ModuleSwitch({
+  label,
+  items,
+  active,
+  className,
+}: {
+  label: string;
+  items: readonly (readonly [key: string, name: string, href: string])[];
+  active: string;
+  className?: string;
+}) {
   return (
-    <nav aria-label={label} className={cn(SEG, "inline-flex")}>
+    <nav aria-label={label} className={cn(SEG, "inline-flex", className)}>
       {items.map(([k, name, href]) => (
         <Link
           key={k}

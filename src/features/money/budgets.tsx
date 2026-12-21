@@ -2,36 +2,29 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL_12, INPUT, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { saveLimit, undoLimit } from "./actions";
-import { dayMonth, formatMoney, formatAmount, parseAmount, type Category, type MoneyData, type MonthStats } from "./model";
+import { categoryColor, categoryTile, dayMonth, formatMoney, formatAmount, parseAmount, type Category, type MoneyData, type MonthStats } from "./model";
 
 type CategoryRow = MonthStats["byCategory"][number];
 
-// Tiles of the starting colors (CATS0 in the mockup); other palette colors get 10% opacity
-const TILE_BACKGROUNDS: Record<string, string> = {
-  "#3f7350": "#ecf5ee",
-  "#a16207": "#fdf6dc",
-  "#2643a8": "#eef2fd",
-  "#b45309": "#fff4e5",
-  "#c2410c": "#fff1e8",
-  "#6366f1": "#eef0fe",
-  "#0e7490": "#e6f4f7",
-  "#71717a": "#f4f4f5",
-};
 const NAME =
   "flex min-w-0 items-center gap-2.5 rounded-md border-0 bg-transparent p-0 pr-7 text-left text-[#18181b] no-underline outline-none focus-visible:shadow-focus";
-const BADGE = "ml-auto inline-flex h-[22px] items-center rounded-md px-[9px] font-mono text-[11.5px] font-medium whitespace-nowrap";
+const BADGE = "ml-auto inline-flex h-[22px] items-center rounded-md px-[9px] font-mono text-xs font-medium whitespace-nowrap";
+// A part of the stripe that filters: 12 px of color in a 28 px click area
+export const SEGMENT =
+  "block h-7 min-w-1.5 flex-[0_1_auto] cursor-pointer rounded-[2px/10px] border-0 bg-clip-content! py-2 outline-none transition-[opacity,filter] duration-200 first:rounded-l-[6px_14px] last:rounded-r-[6px_14px] hover:brightness-90 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#18181b] motion-reduce:transition-none";
 
 export function Budgets({
   data,
@@ -54,18 +47,30 @@ export function Budgets({
   // In a closed month a category without a limit and expenses says nothing
   const rows = s.byCategory.filter((c) => !s.past || c.limit !== null || c.n > 0);
 
+  const breakdown = s.byCategory.filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent);
+  // Not s.spent: a category with a refund higher than its expenses would be subtracted from the whole
+  const total = breakdown.reduce((a, c) => a + c.spent, 0);
+  const selectedCategory = data.categories.find((c) => c.id === selected);
+
   return (
-    <section aria-labelledby="bc-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="bc-t" className="kk whitespace-nowrap">
-          {":: 03 · "}
-          <b>Budżety kategorii</b>
-          {limitedCount > 0 ? ` · ${limitedCount - s.over.length} z ${limitedCount} w limicie` : " · bez limitów"}
-        </span>
+    <SectionCard
+      num="03"
+      name="Budżety kategorii"
+      meta={limitedCount > 0 ? `${limitedCount - s.over.length} z ${limitedCount} w limicie` : "bez limitów"}
+      className={SECTION_LOW_HEADING}
+      side={
         <span className={cn("inline-flex items-center gap-1.5", onAddCategory && "-mr-2")}>
-          {selected !== null && (
-            <Button variant="outline" size="sm" className="border-black/10 bg-white text-[13.5px] font-normal hover:bg-[#f6f6f6]" onClick={() => onSelect(null)}>
-              Pokaż wszystkie
+          {selectedCategory && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Usuń filtr: ${selectedCategory.name}`}
+              className="gap-1.5 border-black/10 bg-white text-[13px] font-normal hover:bg-[#f6f6f6]"
+              onClick={() => onSelect(null)}
+            >
+              <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: categoryColor(selectedCategory.color) }} />
+              {selectedCategory.name}
+              <X aria-hidden="true" className="size-3.5 text-muted-foreground" />
             </Button>
           )}
           {onAddCategory && (
@@ -74,7 +79,28 @@ export function Budgets({
             </Button>
           )}
         </span>
-      </div>
+      }
+    >
+      {breakdown.length > 0 && (
+        <div role="group" aria-label="Na co poszło: filtr kategorii" className="flex h-7 gap-0.5 px-6 pt-3 box-content">
+          {breakdown.map(({ category: c, spent }) => {
+            const on = selected === c.id;
+            const text = `${c.name} · ${money(spent, 0)} · ${Math.round((spent / total) * 100)}%`;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={on}
+                aria-label={on ? `Usuń filtr: ${c.name}` : text}
+                title={on ? `Usuń filtr: ${c.name}` : text}
+                className={cn(SEGMENT, selected !== null && !on && "opacity-25")}
+                style={{ width: `${(spent / total) * 100}%`, background: categoryColor(c.color) }}
+                onClick={() => onSelect(on ? null : c.id)}
+              />
+            );
+          })}
+        </div>
+      )}
 
       <ul className="m-0 flex list-none flex-col px-3 pt-2 pb-3">
         {rows.map((row) => {
@@ -88,12 +114,12 @@ export function Budgets({
           const nearLimit = !isFixed && !s.past && !over && share > 0.85;
           const label = (
             <>
-              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md" style={{ background: TILE_BACKGROUNDS[c.color] ?? `${c.color}1a` }}>
-                <i className="size-2 rounded-[2px]" style={{ background: c.color }} />
+              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md" style={{ background: categoryTile(c.color) }}>
+                <i className="size-2 rounded-[2px]" style={{ background: categoryColor(c.color) }} />
               </span>
               <span className="flex min-w-0 flex-col">
-                <b className="truncate text-[13px] leading-[18px] font-medium">{isFixed ? `${c.name} →` : c.name}</b>
-                <span className="text-xs leading-4 whitespace-nowrap text-[#52525b]">
+                <b className="truncate text-sm leading-5 font-medium">{isFixed ? `${c.name} →` : c.name}</b>
+                <span className="text-[13px] leading-[18px] whitespace-nowrap text-[#52525b]">
                   {isFixed
                     ? `${plPlural(row.n, "odnowienie", "odnowienia", "odnowień")}${s.past ? "" : ` · ${money(s.fixedLeft)} do ${dayMonth(monthBounds(data.month).to)}`}`
                     : plPlural(row.n, "transakcja", "transakcje", "transakcji")}
@@ -105,7 +131,7 @@ export function Budgets({
             <li
               key={c.id}
               className={cn(
-                "group/k relative grid grid-cols-[232px_minmax(0,1fr)] items-center gap-5 rounded-lg px-3 py-2 transition-[background-color,opacity] duration-150 hover:bg-[#fcfcfb]",
+                "group/k relative grid grid-cols-[260px_minmax(0,1fr)] items-center gap-5 rounded-lg px-3 py-2 transition-[background-color,opacity] duration-150 hover:bg-[#fcfcfb]",
                 selected === c.id && "bg-[#f6faf7] shadow-[inset_0_0_0_1px_#cfe3d5] hover:bg-[#f6faf7]",
                 selected !== null && selected !== c.id && "opacity-50",
               )}
@@ -125,7 +151,7 @@ export function Budgets({
                   size="icon-sm"
                   aria-label={`Edytuj kategorię: ${c.name}`}
                   title="Edytuj kategorię"
-                  className="absolute top-1/2 left-[216px] -translate-y-1/2 opacity-0 group-hover/k:opacity-100 focus-visible:opacity-100"
+                  className="absolute top-1/2 left-[244px] -translate-y-1/2 opacity-0 group-hover/k:opacity-100 focus-visible:opacity-100"
                   onClick={() => onEditCategory(c)}
                 >
                   <Pencil aria-hidden="true" className="size-3.5" />
@@ -133,10 +159,10 @@ export function Budgets({
               )}
               <div className="flex min-w-0 flex-col gap-1.5">
                 <div className="flex h-[22px] items-baseline gap-1.5">
-                  <b className="font-mono text-[13.5px] font-medium whitespace-nowrap">
+                  <b className="font-mono text-sm font-medium whitespace-nowrap">
                     <NumberTicker value={spent} format={(v) => money(v, decimals)} />
                   </b>
-                  {limit !== null && <span className="text-xs leading-4 text-[#52525b]">/</span>}
+                  {limit !== null && <span className="text-[13px] leading-[18px] text-[#52525b]">/</span>}
                   {isTravel ? (
                     <span title="Podróże mają budżet wyjazdu zamiast limitu miesiąca" className="whitespace-nowrap text-muted-foreground">
                       bez limitu
@@ -147,6 +173,9 @@ export function Budgets({
                     </span>
                   ) : (
                     <Limit row={row} currency={data.currency} />
+                  )}
+                  {spent > 0 && total > 0 && (
+                    <span className="ml-3 font-mono text-xs whitespace-nowrap text-[#6b6b73]">{`${Math.round((spent / total) * 100)}% wydatków`}</span>
                   )}
                   {limit !== null && (
                     <span className={cn(BADGE, over ? "bg-[#fdecec] text-[#b42318]" : nearLimit ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#f4f4f5] text-[#52525b]")}>
@@ -173,7 +202,7 @@ export function Budgets({
                   <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-black/[.06]">
                     <i
                       className="block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
-                      style={{ width: `${Math.min(100, (trip.paid / trip.budget) * 100)}%`, background: trip.paid > trip.budget ? "#d1453b" : c.color }}
+                      style={{ width: `${Math.min(100, (trip.paid / trip.budget) * 100)}%`, background: trip.paid > trip.budget ? "#d1453b" : categoryColor(c.color) }}
                     />
                   </div>
                 )}
@@ -194,7 +223,7 @@ export function Budgets({
           );
         })}
       </ul>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -259,7 +288,7 @@ function LimitForm({ row: { category: c, limit, auto }, currency, onClose }: { r
       }}
     >
       <label className={FLD}>
-        <span className={cn(LBL, "leading-5")}>Limit miesięczny</span>
+        <span className={cn(LBL_12, "leading-5")}>Limit miesięczny</span>
         <span className="relative block">
           <Input
             inputMode="decimal"
@@ -285,10 +314,10 @@ function LimitForm({ row: { category: c, limit, auto }, currency, onClose }: { r
         </p>
       )}
       <div className="mt-1.5 flex justify-between border-t border-[#f0f0f2] pt-2">
-        <Button type="button" variant="ghost" size="sm" className="text-[13.5px] font-normal" disabled={pending} onClick={onClose}>
+        <Button type="button" variant="ghost" size="sm" className="text-[13px] font-normal" disabled={pending} onClick={onClose}>
           Anuluj
         </Button>
-        <Button type="submit" size="sm" className="text-[13.5px] font-normal" disabled={pending}>
+        <Button type="submit" size="sm" className="text-[13px] font-normal" disabled={pending}>
           Zapisz
         </Button>
       </div>

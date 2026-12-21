@@ -34,6 +34,13 @@ const pick = (group: string, name: string) => within(screen.getByRole("radiogrou
 // Intl and formatMoney insert non-breaking spaces
 const text = (el: HTMLElement) => el.textContent?.replace(/\s/g, " ");
 
+// Adding has two steps: the amount and description, then the rest
+async function toSecondStep(user: ReturnType<typeof userEvent.setup>, value: string, name?: string) {
+  await user.type(amount(), value);
+  if (name) await user.type(description(), name);
+  await user.click(screen.getByRole("button", { name: "Dalej" }));
+}
+
 function openDialog(o: Partial<Parameters<typeof TransactionDialog>[0]> = {}) {
   const onClose = vi.fn();
   const onSaved = vi.fn();
@@ -44,15 +51,25 @@ function openDialog(o: Partial<Parameters<typeof TransactionDialog>[0]> = {}) {
 describe("TransactionDialog", () => {
   it("an empty amount and description show errors and save nothing", async () => {
     const { user, onClose } = openDialog();
-    await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
+    await user.click(screen.getByRole("button", { name: "Dalej" }));
     expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
       "Wpisz kwotę większą od zera, np. 24,50.",
       "Dodaj krótki opis, np. nazwę sklepu.",
     ]);
     expect(amount()).toHaveFocus();
     await user.type(amount(), "0{Enter}");
+    expect(screen.getByRole("dialog", { name: "Ile i na co?" })).toBeInTheDocument();
     expect(actions.addTransaction).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("the second step keeps the first one's choices, and its crumb goes back", async () => {
+    const { user } = openDialog();
+    await toSecondStep(user, "64,90", "Rossmann");
+    expect(screen.getByRole("dialog", { name: "Gdzie to zapisać?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Zmień: 64,90/ }));
+    expect(amount()).toHaveValue("64,90");
+    expect(description()).toHaveValue("Rossmann");
   });
 
   it("two quick clicks save once", async () => {
@@ -84,7 +101,7 @@ describe("TransactionDialog", () => {
 
   it("preview: 64,90 for \"Jedzenie\" → 437 PLN of 1 000 PLN, 563,20 will be left", async () => {
     const { user } = openDialog();
-    await user.type(amount(), "64,90");
+    await toSecondStep(user, "64,90", "Rossmann");
     expect(text(screen.getByRole("group", { name: "Budżet po zapisie" }))).toBe(
       "Budżet: Jedzenie i zakupy437 zł / 1 000 złZostanie 563,20 zł do końca miesiąca.",
     );
@@ -104,12 +121,13 @@ describe("TransactionDialog", () => {
   it("the target account is never the same as the source", async () => {
     const { user } = openDialog();
     await user.click(pick("Rodzaj", "Przelew"));
+    await toSecondStep(user, "7000");
+    expect(screen.getByRole("dialog", { name: "Między którymi kontami?" })).toBeInTheDocument();
     expect(pick("Na konto", "Oszczędności")).toBeChecked();
     // Choosing the target account as the source swaps them
     await user.click(pick("Z konta", "Oszczędności"));
     expect(pick("Na konto", "Karta")).toBeChecked();
     expect(within(screen.getByRole("radiogroup", { name: "Na konto" })).queryByRole("radio", { name: "Oszczędności" })).toBeNull();
-    await user.type(amount(), "7000");
     expect(text(screen.getByRole("group", { name: "Salda po przelewie" }))).toBe(
       "Oszczędności6 200,00 zł → −800,00 złKarta412,65 zł → 7 412,65 złNa koncie „Oszczędności” zejdziesz poniżej zera. Możesz zapisać mimo to.",
     );
@@ -130,7 +148,7 @@ describe("TransactionDialog", () => {
     const accounts: MoneyData["accounts"] = moneyData().accounts.map((a) => (a.id === "card" ? { ...a, startDate: "2026-11-17" } : a));
     const { user } = openDialog({ data: moneyData("2026-11", { accounts }) });
     await user.click(pick("Rodzaj", "Przelew"));
-    await user.type(amount(), "100");
+    await toSecondStep(user, "100");
     await user.click(screen.getByRole("radio", { name: "Wczoraj" }));
     expect(screen.getByText("Sprzed salda startowego konta „Karta”, więc nie zmieni jego stanu.")).toBeInTheDocument();
     expect(text(screen.getByRole("group", { name: "Salda po przelewie" }))).toContain("Karta412,65 zł → 412,65 złOszczędności6 200,00 zł → 6 300,00 zł");
@@ -152,8 +170,8 @@ describe("TransactionDialog", () => {
   it("a fixed payment saves a subscription, and \"Cofnij\" deletes it", async () => {
     const { user, onSaved } = openDialog();
     await user.click(pick("Rodzaj", "Stała płatność"));
-    await user.type(amount(), "120");
-    await user.type(description(), "HBO Max");
+    await toSecondStep(user, "120", "HBO Max");
+    expect(screen.getByRole("dialog", { name: "Kiedy następna płatność?" })).toBeInTheDocument();
     await user.click(pick("Cykl", "Rocznie"));
     expect(text(screen.getByRole("group", { name: "Stałe koszty po dodaniu" }))).toContain("po dodaniu +10,00 zł");
     await user.click(screen.getByRole("radio", { name: "17.12" }));
@@ -174,12 +192,14 @@ describe("TransactionDialog", () => {
 
   it("tomorrow cannot be chosen, and an entry in another month says where it went", async () => {
     const { user } = openDialog();
+    // Enter in the first step goes to the second
+    await user.type(amount(), "10");
+    await user.type(description(), "Kawa{Enter}");
     await user.click(screen.getByRole("button", { name: /^Data:/ }));
     expect(screen.getByRole("button", { name: /18 listopada/ })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /previous|poprzedni/i }));
     await user.click(screen.getByRole("button", { name: /30 października/ }));
-    await user.type(amount(), "10");
-    await user.type(description(), "Kawa{Enter}");
+    await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
     expect(actions.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-10-30" }));
     expect((toast.mock.lastCall![0] as string).replace(/\s/g, " ")).toBe("Wydatek 10,00 zł · Kawa · zapisano w październiku");
   });
@@ -216,8 +236,8 @@ describe("TransactionDialog", () => {
   it("a server error stays in the dialog and lets you save again", async () => {
     actions.addTransaction.mockResolvedValueOnce({ ok: false, message: "Wybierz aktywne konto." });
     const { user, onClose } = openDialog({ data: moneyData("2026-10") });
-    await user.type(amount(), "10");
-    await user.type(description(), "Kawa{Enter}");
+    await toSecondStep(user, "10", "Kawa");
+    await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Wybierz aktywne konto.");
     expect(onClose).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
@@ -227,26 +247,26 @@ describe("TransactionDialog", () => {
 
   it("\"Podróże\": choosing a trip and a preview of its budget instead of the month's limit", async () => {
     const { user } = openDialog({ data: tripMoneyData() });
+    await toSecondStep(user, "231", "Obiad");
     expect(screen.queryByRole("radiogroup", { name: "Wyjazd" })).toBeNull();
     await user.click(pick("Kategoria", "Podróże"));
     const trips = within(screen.getByRole("radiogroup", { name: "Wyjazd" })).getAllByRole("radio");
     expect(trips.map((trip) => trip.textContent)).toEqual(["Lizbona", "Tatry", "Gdańsk", "bez wyjazdu"]);
     expect(trips[0]).toBeChecked();
-    await user.type(amount(), "231");
     const preview = () => text(screen.getByRole("group", { name: "Budżet po zapisie" }));
     expect(preview()).toBe("Budżet wyjazdu: Lizbona2 000 zł / 3 000 złW budżecie wyjazdu zostanie 1 000,00 zł. Bez wpływu na limity miesiąca.");
     await user.click(trips[2]);
     expect(preview()).toContain("Ponad budżet wyjazdu o 191,00 zł.");
-    await user.type(description(), "Obiad{Enter}");
+    await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
     expect(actions.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "trip", tripId: "gdn" }));
   });
 
   it("\"bez wyjazdu\" saves \"Podróże\" without a preview", async () => {
     const { user } = openDialog({ data: tripMoneyData(), categoryId: "trip" });
+    await toSecondStep(user, "10", "Mapa");
     await user.click(pick("Wyjazd", "bez wyjazdu"));
     expect(screen.queryByRole("group", { name: "Budżet po zapisie" })).toBeNull();
-    await user.type(amount(), "10");
-    await user.type(description(), "Mapa{Enter}");
+    await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
     expect(actions.addTransaction).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: "trip", tripId: null }));
   });
 

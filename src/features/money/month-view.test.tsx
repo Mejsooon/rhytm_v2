@@ -47,21 +47,23 @@ describe("MonthView", () => {
     expect(screen.getByRole("button", { name: "To pierwszy miesiąc z transakcjami" })).toBeDisabled();
   });
 
-  it("a closed month shows paid payments instead of upcoming ones", () => {
+  it("\"Płatności\": upcoming ones in the current month, paid ones in a closed month, disabled without any", async () => {
+    const user = userEvent.setup();
     const { rerender } = render(<MonthView data={moneyData()} />);
-    expect(screen.getByRole("region", { name: /Najbliższe płatności/ })).toHaveTextContent("jutro · miesięcznie");
+    await user.click(screen.getByRole("button", { name: /^Płatności/ }));
+    expect(screen.getByRole("dialog", { name: "Płatności" })).toHaveTextContent("Najbliższe płatności · 30 dni");
+    expect(screen.getByRole("dialog", { name: "Płatności" })).toHaveTextContent("jutro · miesięcznie");
+    await user.keyboard("{Escape}");
     rerender(<MonthView data={moneyData("2026-10")} />);
-    const paid = screen.getByRole("region", { name: /Opłacone płatności · październik/ });
+    await user.click(screen.getByRole("button", { name: /^Płatności/ }));
+    const paid = screen.getByRole("dialog", { name: "Płatności" });
+    expect(paid).toHaveTextContent("Opłacone płatności · październik");
     expect(paid).toHaveTextContent("z konta Karta");
     expect(paid).toHaveTextContent("razem 416,96 zł");
-    expect(screen.queryByRole("region", { name: /Najbliższe płatności/ })).toBeNull();
-  });
-
-  it("on the last day of the month the limit warning does not say \"zostało 0 dni\"", () => {
-    render(<MonthView data={moneyData("2026-11", { today: "2026-11-30" })} />);
-    const panel = screen.getByText(/Kliknij kwotę limitu/);
-    expect(panel).toHaveTextContent("dziś ostatni dzień miesiąca.");
-    expect(panel).not.toHaveTextContent("0 dni");
+    await user.keyboard("{Escape}");
+    rerender(<MonthView data={moneyData("2026-11", { subs: { ...moneyData().subs, subs: [] } })} />);
+    expect(screen.getByRole("button", { name: /^Płatności/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Płatności/ })).toHaveAttribute("title", "Brak płatności w najbliższych 30 dniach");
   });
 
   it("a month with trips only has bars, and the daily limit does not change because of them", () => {
@@ -74,9 +76,12 @@ describe("MonthView", () => {
   });
 
   it("without limits there is no limit line or pace", () => {
-    const { rerender } = render(<MonthView data={moneyData()} />);
+    const { rerender } = render(<MonthView data={moneyData("2026-10")} />);
+    expect(screen.getByText(/poniżej limitów/)).toBeInTheDocument();
+    rerender(<MonthView data={moneyData()} />);
     expect(screen.getByRole("img", { name: /^Wydatki dziennie/ })).toHaveAccessibleName(/Limit dzienny bez stałych: 57\s/);
-    expect(screen.getByText(/mniej niż zakłada plan/)).toBeInTheDocument();
+    // The current month's pace is in the tile "Wydatki"
+    expect(screen.getByRole("group", { name: "Wydatki w listopadzie" })).toHaveTextContent("zgodnie z planem");
     rerender(<MonthView data={moneyData("2026-11", { limits: [] })} />);
     expect(screen.getByRole("img", { name: /^Wydatki dziennie/ })).not.toHaveAccessibleName(/Limit/);
     expect(screen.queryByText(/niż zakłada plan|niż plan|ponad limit/)).toBeNull();
@@ -97,6 +102,7 @@ describe("MonthView", () => {
     actions.undoAccount.mockResolvedValue({ ok: true });
     const accounts = moneyData().accounts.map((a) => ({ ...a, archived: a.id === "savings" }));
     render(<MonthView data={moneyData("2026-11", { accounts })} />);
+    await user.click(screen.getByRole("button", { name: "Konta" }));
     await user.click(screen.getByRole("button", { name: "Zarchiwizowane (1)" }));
     await user.click(screen.getByRole("button", { name: "Przywróć konto Oszczędności" }));
     expect(actions.unarchiveAccount).toHaveBeenCalledWith("savings");
@@ -107,13 +113,19 @@ describe("MonthView", () => {
   it("a click on a category filters, a second one clears", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<MonthView data={moneyData()} />);
-    const transport = screen.getByRole("button", { name: /^Transport/ });
+    const transport = screen.getByRole("button", { name: /^Transport · / });
     await user.click(transport);
     const table = screen.getByRole("region", { name: /Transport · 2/ });
     expect(within(table).getByRole("tab", { name: "Wydatki" })).toHaveAttribute("aria-selected", "true");
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     await user.click(transport);
     expect(screen.getByRole("region", { name: /Transakcje · 16/ })).toBeInTheDocument();
+
+    // The chip beside the heading clears the filter too
+    await user.click(transport);
+    // The pressed part of the stripe has the same name; the chip in the heading comes first
+    await user.click(screen.getAllByRole("button", { name: "Usuń filtr: Transport" })[0]);
+    expect(transport).toHaveAttribute("aria-pressed", "false");
 
     // Income has no category, so this tab clears the filter
     await user.click(transport);
@@ -132,8 +144,10 @@ describe("MonthView", () => {
   it("a new transaction starts from the filter's category, and \"Edytuj\" from the entry", async () => {
     const user = userEvent.setup();
     render(<MonthView data={moneyData()} />);
-    await user.click(screen.getByRole("button", { name: /^Transport/ }));
+    await user.click(screen.getByRole("button", { name: /^Transport · / }));
     await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
+    await user.type(screen.getByRole("textbox", { name: "Kwota" }), "12");
+    await user.type(screen.getByRole("textbox", { name: "Opis" }), "Bilet{Enter}");
     expect(screen.getByRole("radio", { name: "Transport" })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Anuluj" }));
     await user.click(screen.getByRole("button", { name: "Akcje: Orlen" }));
@@ -271,13 +285,14 @@ describe("MonthView", () => {
     expect(screen.getByText(/suma widocznych/)).toHaveTextContent("972,13 zł");
   });
 
-  it("trips have links in the table, in budgets and in upcoming payments, and \"Podróże\" have no limit", () => {
+  it("trips have links in the table, in budgets and in upcoming payments, and \"Podróże\" have no limit", async () => {
     render(<MonthView data={tripMoneyData()} />);
     expect(within(screen.getByRole("row", { name: /Karta SIM/ })).getByRole("link", { name: "Lizbona" })).toHaveAttribute("href", "/podroze/lis");
     const budgets = screen.getByRole("region", { name: /Budżety kategorii/ });
     expect(within(budgets).getByRole("link", { name: /Lizbona 1\s769 z 3\s000\szł/ })).toHaveAttribute("href", "/podroze/lis");
     expect(within(budgets).queryByRole("button", { name: /limit:? Podróże/i })).toBeNull();
-    const payments = screen.getByRole("region", { name: /Najbliższe płatności/ });
+    await act(() => userEvent.setup().click(screen.getByRole("button", { name: /^Płatności/ })));
+    const payments = screen.getByRole("dialog", { name: "Płatności" });
     expect(within(payments).getByRole("link", { name: "Lisboa Card" })).toHaveAttribute("href", "/podroze/lis");
     expect(payments).toHaveTextContent("za 23 dni · podróż");
   });

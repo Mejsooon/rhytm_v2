@@ -1,25 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  formatMoney,
-  limitOn,
-  monthLead,
-  monthReadout,
-  monthStats,
-  parseAmount,
-  subsLead,
-  subsReadout,
-  upcomingPayments,
-  type MoneyData,
-  type MoneyReadout,
-  type Tx,
-} from "./model";
+import type { Kpi } from "@/components/kpi-row";
+import { categoryColor, formatMoney, limitOn, monthKpis, monthStats, parseAmount, subsKpis, upcomingPayments, type MoneyData, type Tx } from "./model";
 import { readSubscriptions } from "./subscriptions";
 import { moneyData, FIELDS, TIME_ZONE, SUB_ROWS, sumByMonth, tripMoneyData, row } from "./test-data";
 
 const t = (s: string) => s.replace(/ /g, " ");
-const cards = (r: MoneyReadout[]) => r.map((x) => t([`${x.k}: ${x.v}${x.u && ` ${x.u}`}`, x.note, x.sub].filter(Boolean).join(" | ")));
-const tipRows = (r: MoneyReadout) => r.tip.rows.map((x) => t(`${x.k}: ${x.v}`));
+const cards = (r: Kpi[]) => r.map((x) => t(`${x.name}: ${x.value} | ${x.text}`));
+const tipRows = (r: Kpi) => (r.tip?.rows ?? []).map(([k, v]) => t(`${k}: ${v}`));
 const tx = (o: Partial<Tx>): Tx => ({
   id: "x",
   kind: "expense",
@@ -114,66 +102,85 @@ describe("monthStats", () => {
     expect(s).toMatchObject({ day: 30, daysLeft: 0, left: 95213, fixedPaid: 36397, fixedLeft: 0 });
     expect(s.expected).toBe(s.limitSum);
     expect(s.byCategory.find((c) => c.category.id === "fixed")?.limit).toBe(36397);
-    expect(cards(monthReadout(d, s))[0]).toBe("Zostało do wydania: 952,13 zł | ostatni dzień miesiąca");
+    expect(cards(monthKpis(d, s))[0]).toBe("Zostało do wydania: 952,13 zł | ostatni dzień miesiąca");
   });
 
   it("an empty month: zeros and dashes, no NaN", () => {
     for (const d of [emptyMonth(), emptyMonth({ month: "2026-10" })]) {
       const { s } = withStats(d);
       expect(s).toMatchObject({ income: 0, spent: 0, left: 0, limitSum: 0, expected: null, pace: null, dayLimit: null, over: [] });
-      const texts = JSON.stringify([monthReadout(d, s), subsReadout(d, s), monthLead(d, s), subsLead(d)]);
-      expect(texts).not.toMatch(/NaN|Infinity|undefined|tempo|limit/i);
-      const share = monthReadout(d, s)[5];
-      expect([share.v, share.u, share.bar]).toEqual(["—", "", undefined]);
-      expect(monthReadout(d, s).some((r) => r.tri)).toBe(false);
+      const texts = JSON.stringify([monthKpis(d, s), subsKpis(d, s)]);
+      expect(texts).not.toMatch(/NaN|Infinity|undefined|tempo|limit|Zostaje z przychodów/i);
+      expect(monthKpis(d, s).some((r) => r.tri)).toBe(false);
     }
   });
 });
 
-describe("month readout", () => {
-  it("current: six numbers from the mockup", () => {
+describe("month tiles", () => {
+  it("current: four tiles from the mockup, the dropped ones in the tooltips", () => {
     const { d, s } = withStats(moneyData());
-    const r = monthReadout(d, s);
+    const r = monthKpis(d, s);
     expect(cards(r)).toEqual([
-      "Zostało do wydania: 972,13 zł | ok. 75 zł dziennie | do końca 13 dni",
-      "Przychody: 2 100 zł | 2 wpływy w listopadzie",
-      "Wydane: 1 128 zł | w planie | 66 zł/dz. bez podróży",
-      "Stałe płatności: 517,79 zł | 12 aktywnych | 72,99 zł do 30.11",
-      "Następna płatność: 43,00 zł | Netflix · jutro | 18.11 · karta",
-      "Zostaje z przychodów: 46 % | 972 zł z 2 100 zł",
+      "Zostało do wydania: 972,13 zł | ok. 75 zł dziennie przez 13 dni",
+      "Przychody w listopadzie: 2 100 zł | 2 wpływy",
+      "Wydatki w listopadzie: 1 128 zł | zgodnie z planem",
+      "Następna płatność: 43,00 zł | Netflix, jutro",
     ]);
-    expect(tipRows(r[0])).toEqual(["Przychody: 2 100,00 zł", "Minus wydane: 1 127,87 zł", "Odnowienia do 30.11: 72,99 zł", "Po odnowieniach zostaje: 899,14 zł"]);
+    expect(tipRows(r[0])).toEqual([
+      "Przychody: 2 100,00 zł",
+      "Minus wydane: 1 127,87 zł",
+      "Zostaje z przychodów: 46%",
+      "Odnowienia do 30.11: 72,99 zł",
+      "Po odnowieniach zostaje: 899,14 zł",
+    ]);
     expect(tipRows(r[1])).toEqual(["Stypendium (15.11): 900 zł", "Zlecenie Framer (10.11): 1 200 zł"]);
-    expect(tipRows(r[2])).toEqual(["Dokładnie: 1 127,87 zł", "Wydatków: 16", "W tym stałe płatności: 343,97 zł", "Plan na 17 dni: 1 211 zł"]);
-    expect(tipRows(r[3]).at(-1)).toBe("Do 30.11: Netflix i YouTube Premium");
-    expect(tipRows(r[5]).at(-1)).toBe("Po odnowieniach do 30.11: 43%");
-    expect(r[5].bar).toBe(46);
+    expect(tipRows(r[2])).toEqual([
+      "Dokładnie: 1 127,87 zł",
+      "Dziennie bez podróży: 66 zł",
+      "Wydatków: 16",
+      "W tym stałe płatności: 343,97 zł",
+      "Plan na 17 dni: 1 211 zł",
+      "Zapas do planu: 83 zł",
+    ]);
+    expect(tipRows(r[3])).toEqual(["Płatność: Netflix", "Termin: 18.11", "Z konta: Karta"]);
     expect(r[1].tri).toMatchObject({ dir: "up", h: "+12% więcej niż w październiku" });
     expect(t(r[1].tri?.d ?? "")).toBe("W listopadzie 2 100 zł, w październiku 1 875 zł.");
     expect(r[2].tri).toBeUndefined();
+    expect(r.map((x) => x.tone)).toEqual([undefined, undefined, undefined, undefined]);
   });
 
-  it("a pace faster than the plan: a badge instead of \"w planie\"", () => {
+  it("a pace faster than the plan: a badge instead of \"zgodnie z planem\"", () => {
     const b = moneyData();
     const { d, s } = withStats({ ...b, txs: [tx({ amount: 20000 }), ...b.txs] });
-    const spent = monthReadout(d, s)[2];
-    expect(spent.note).toBeUndefined();
+    const spent = monthKpis(d, s)[2];
+    expect(spent.text).toBe("szybciej niż w planie");
     expect(spent.tri?.dir).toBe("dn");
     expect(t(`${spent.tri?.h} ${spent.tri?.d}`)).toBe("Tempo o 117 zł szybsze niż plan W kategoriach z limitem wydane 1 328 zł, plan na 17 dni to 1 211 zł.");
-    expect(t(monthLead(d, s))).toContain("tempo o 117 zł szybsze niż plan");
+    expect(tipRows(spent).at(-1)).toBe("Ponad plan: 117 zł");
+  });
+
+  it("without limits the spending tile says the daily amount", () => {
+    const { d, s } = withStats(moneyData("2026-11", { limits: [] }));
+    expect(cards(monthKpis(d, s))[2]).toBe("Wydatki w listopadzie: 1 128 zł | 66 zł dziennie bez podróży");
+  });
+
+  it("a balance below zero is red", () => {
+    const b = moneyData();
+    const { d, s } = withStats({ ...b, txs: [tx({ amount: 200000 }), ...b.txs] });
+    expect(monthKpis(d, s)[0].tone).toBe("down");
   });
 
   it("closed: the second set from the mockup", () => {
     const { d, s } = withStats(moneyData("2026-10"));
-    const r = monthReadout(d, s);
+    const r = monthKpis(d, s);
     expect(cards(r)).toEqual([
-      "Zostało: 177,14 zł | na koniec miesiąca",
-      "Przychody: 1 875 zł | 2 wpływy",
-      "Wydane: 1 698 zł | w limitach | 55 zł/dz. bez podróży",
-      "Stałe płatności: 416,96 zł | 8 odnowień | 25% wydatków bez podróży",
-      "Największy wydatek: 156,20 zł | Lidl | 09.10 · jedzenie i zakupy",
-      "Zostaje z przychodów: 9 % | 177 zł z 1 875 zł",
+      "Zostało na koniec miesiąca: 177,14 zł | z 1 875 zł przychodów",
+      "Przychody w październiku: 1 875 zł | 2 wpływy",
+      "Wydatki w październiku: 1 698 zł | w limitach",
+      "Największy wydatek: 156,20 zł | Lidl, 09.10",
     ]);
+    expect(tipRows(r[2])).toContain("W tym stałe płatności: 416,96 zł");
+    expect(tipRows(r[3])).toEqual(["Kategoria: Jedzenie i zakupy"]);
     expect([r[1].tri?.h, r[1].tri?.dir]).toEqual(["−6% mniej niż we wrześniu", "dn"]);
     expect([r[2].tri?.h, r[2].tri?.dir]).toEqual(["+27% więcej niż we wrześniu", "dn"]);
   });
@@ -181,25 +188,24 @@ describe("month readout", () => {
   it("no badge without data from the previous month", () => {
     const b = moneyData("2026-10");
     const { d, s } = withStats({ ...b, totals: sumByMonth(b.txs) });
-    expect(monthReadout(d, s).some((r) => r.tri)).toBe(false);
+    expect(monthKpis(d, s).some((r) => r.tri)).toBe(false);
   });
 
   it("a payment from an archived account shows the default one", () => {
     const b = moneyData();
     const subs = b.subs.subs.map((x) => (x.name === "Netflix" ? { ...x, accountId: "personal" } : x));
     const personalAccount = { ...b, subs: { ...b.subs, subs } };
-    expect(monthReadout(personalAccount, monthStats(personalAccount))[4].sub).toBe("18.11 · konto osobiste");
+    expect(tipRows(monthKpis(personalAccount, monthStats(personalAccount))[3]).at(-1)).toBe("Z konta: Konto osobiste");
     const archivedAccount = { ...personalAccount, accounts: b.accounts.map((a) => (a.id === "personal" ? { ...a, archived: true } : a)) };
-    expect(monthReadout(archivedAccount, monthStats(archivedAccount))[4].sub).toBe("18.11 · karta");
+    expect(tipRows(monthKpis(archivedAccount, monthStats(archivedAccount))[3]).at(-1)).toBe("Z konta: Karta");
   });
+});
 
-  it("lead of the current month, a closed one and one without limits", () => {
-    const { d, s } = withStats(moneyData());
-    expect(t(monthLead(d, s))).toBe("Zostało 972,13 zł do wydania · tempo w planie, 83 zł zapasu · następna płatność: Netflix jutro");
-    const p = withStats(moneyData("2026-10"));
-    expect(t(monthLead(p.d, p.s))).toBe("Zostało 177,14 zł z 1 875 zł przychodów · wydane 1 698 zł · ponad limit: Rozrywka");
-    const b = withStats(moneyData("2026-11", { limits: [] }));
-    expect(t(monthLead(b.d, b.s))).toBe("Zostało 972,13 zł do wydania · następna płatność: Netflix jutro");
+describe("category colors", () => {
+  it("a stored color shows as its pastel, an unknown one as it is", () => {
+    expect(categoryColor("#2643a8")).toBe("#b2aad3");
+    expect(categoryColor("#6366f1")).toBe("#9fb1cb");
+    expect(categoryColor("#15803d")).toBe("#15803d");
   });
 });
 
@@ -211,44 +217,40 @@ describe("trips", () => {
     expect(s.trip).toMatchObject({ title: "Lizbona", paid: 176900, budget: 300000 });
     expect(s.perDay[13]).toMatchObject({ free: 14270, fixed: 0, trips: 173000, noLimit: 0 });
     expect(s.perDay[13].txs).toHaveLength(4);
-    const r = monthReadout(d, s);
+    const r = monthKpis(d, s);
     expect(cards(r)).toEqual([
-      "Zostało do wydania: 883,13 zł | ok. 68 zł dziennie | do końca 13 dni",
-      "Przychody: 2 100 zł | 2 wpływy w listopadzie",
-      "Wydane: 2 897 zł | w planie | 66 zł/dz. bez podróży",
-      "Stałe płatności: 517,79 zł | 12 aktywnych | 72,99 zł do 30.11",
-      "Następna płatność: 43,00 zł | Netflix · jutro | 18.11 · karta",
-      "Zostaje z przychodów: 42 % | 883 zł z 2 100 zł",
+      "Zostało do wydania: 883,13 zł | ok. 68 zł dziennie przez 13 dni",
+      "Przychody w listopadzie: 2 100 zł | 2 wpływy",
+      "Wydatki w listopadzie: 2 897 zł | zgodnie z planem",
+      "Następna płatność: 43,00 zł | Netflix, jutro",
     ]);
     expect(tipRows(r[0])).toContain("Opłacone z oszczędności: +1 680,00 zł");
     expect(tipRows(r[2])).toContain("W tym podróże: 1 769,00 zł");
-    expect(cards(subsReadout(d, s))[5]).toBe("Udział w wydatkach: 30,5 % | 343,97 z 1 127,87 zł | wydatków bez podróży");
+    expect(tipRows(r[2])).toContain("Dziennie bez podróży: 66 zł");
+    expect(tipRows(subsKpis(d, s)[2]).at(-1)).toBe("Udział w wydatkach bez podróży: 30,5%");
   });
 
   it("October: comparison, share of fixed payments and the largest expense without trips", () => {
     const { d, s } = withStats(tripMoneyData("2026-10"));
     expect(s).toMatchObject({ spent: 255786, trips: 86000, fromSavings: 86000, left: 17714 });
     expect(s.trip?.title).toBe("Gdańsk");
-    const r = monthReadout(d, s);
-    expect(cards(r).slice(2, 5)).toEqual([
-      "Wydane: 2 558 zł | w limitach | 55 zł/dz. bez podróży",
-      "Stałe płatności: 416,96 zł | 8 odnowień | 25% wydatków bez podróży",
-      "Największy wydatek: 156,20 zł | Lidl | 09.10 · jedzenie i zakupy",
-    ]);
+    const r = monthKpis(d, s);
+    expect(cards(r).slice(2)).toEqual(["Wydatki w październiku: 2 558 zł | w limitach", "Największy wydatek: 156,20 zł | Lidl, 09.10"]);
+    expect(tipRows(r[2])).toContain("Dziennie bez podróży: 55 zł");
     expect(r[2].tri?.h).toBe("+27% więcej niż we wrześniu");
   });
 
   it("the previous month is compared without trips too", () => {
     const b = moneyData("2026-10");
-    const trend = monthReadout(b, monthStats(b))[2].tri;
+    const trend = monthKpis(b, monthStats(b))[2].tri;
     const d = { ...b, totals: [...b.totals, { month: "2026-09", kind: "expense" as const, categoryId: "trip", total: 500000, n: 1 }] };
-    expect(monthReadout(d, monthStats(d))[2].tri).toEqual(trend);
+    expect(monthKpis(d, monthStats(d))[2].tri).toEqual(trend);
   });
 
   it("a difference below half a percent is \"=\"", () => {
     const b = moneyData();
     const d = { ...b, txs: b.txs.map((x) => (x.description === "Stypendium" ? { ...x, amount: 67900 } : x)) };
-    expect(monthReadout(d, monthStats(d))[1].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w październiku" });
+    expect(monthKpis(d, monthStats(d))[1].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w październiku" });
   });
 
   it("a refund lowers \"Wydane\", and a refund to savings does not change \"Zostało\"", () => {
@@ -278,56 +280,69 @@ describe("trips", () => {
       ["Lisboa Card", 23], ["Google One 2 TB", 25], ["iCloud+", 28],
     ]);
     const b = { ...d, subs: { ...d.subs, subs: [] } };
-    expect(cards(monthReadout(b, monthStats(b)))[4]).toBe("Następna płatność: 200,00 zł | Lisboa Card · za 23 dni | 10.12 · Lizbona");
-    expect(t(monthLead(b, monthStats(b)))).toContain("następna płatność: Lisboa Card za 23 dni");
+    const next = monthKpis(b, monthStats(b))[3];
+    expect(cards([next])).toEqual(["Następna płatność: 200,00 zł | Lisboa Card, za 23 dni"]);
+    expect(tipRows(next).at(-1)).toBe("Wyjazd: Lizbona");
   });
 });
 
-describe("subscriptions readout", () => {
-  it("six numbers and the lead from the mockup", () => {
+describe("subscription tiles", () => {
+  it("four tiles from the mockup, the dropped ones in the tooltips", () => {
     const { d, s } = withStats(moneyData());
-    const r = subsReadout(d, s);
+    const r = subsKpis(d, s);
     expect(cards(r)).toEqual([
-      "Miesięcznie: 517,79 zł | +40 zł od października | GitHub Copilot",
-      "Rocznie: 6 214 zł | szacunkowo | roczne 1 209,98 zł",
-      "Jeszcze w listopadzie: 72,99 zł | 2 odnowienia do 30.11 | zapłacone 343,97 zł",
-      "Następne odnowienie: Netflix | jutro · 43,00 zł | 18.11 · przypomnienie dziś",
-      "Aktywne: 12 z 13 | 1 wstrzymana | Disney+",
-      "Udział w wydatkach: 30,5 % | 343,97 z 1 127,87 zł | wydatków bez podróży",
+      "Koszt miesięczny: 517,79 zł | 12 aktywnych subskrypcji",
+      "Koszt roczny: 6 214 zł | przy obecnych cenach",
+      "Do zapłaty w listopadzie: 72,99 zł | 2 odnowienia do 30.11",
+      "Następne odnowienie: Netflix | jutro, 43,00 zł",
     ]);
-    expect(tipRows(r[0])).toEqual(["Aktywne miesięczne: 416,96 zł", "Roczne rozłożone na 12: 100,83 zł"]);
-    expect(tipRows(r[2])).toEqual(["Netflix: 18.11", "YouTube Premium: 24.11", "Razem w listopadzie: 416,96 zł"]);
-    expect(t(subsLead(d))).toBe("517,79 zł miesięcznie · 12 aktywnych · przypomnienie dzień wcześniej");
+    expect(tipRows(r[0])).toEqual([
+      "Aktywne miesięczne: 416,96 zł",
+      "Roczne rozłożone na 12: 100,83 zł",
+      "Od października: +40 zł · GitHub Copilot",
+      "Wstrzymane: Disney+",
+    ]);
+    expect(tipRows(r[1])).toEqual(["W tym płatne raz w roku: 1 209,98 zł"]);
+    expect(tipRows(r[2])).toEqual([
+      "Netflix: 18.11",
+      "YouTube Premium: 24.11",
+      "Już zapłacone: 343,97 zł",
+      "Razem w listopadzie: 416,96 zł",
+      "Udział w wydatkach bez podróży: 30,5%",
+    ]);
+    expect(tipRows(r[3])).toEqual(["Subskrypcja: Netflix", "Termin: 18.11", "Kalendarz: przypomnienie dziś"]);
   });
 
   it("the tooltip of the next renewal promises only what is switched on", () => {
     const tooltip = (o: Partial<MoneyData>) => {
       const d = moneyData("2026-11", o);
-      return subsReadout(d, monthStats(d))[3].tip.note;
+      return subsKpis(d, monthStats(d))[3].tip?.note;
     };
-    expect(tooltip({})).toBe("W Kalendarzu widać je w dniu płatności. Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej.");
+    expect(tooltip({})).toBe(
+      "W Kalendarzu widać je w dniu płatności. Przypomnienie pojawia się dzień wcześniej. Na Dziś są w przycisku „Odnowienia” dzień wcześniej i w dniu płatności.",
+    );
     expect(tooltip({ showRenewals: false, todayRenewals: false })).toBe("Odnowienia są ukryte w Kalendarzu. Przypomnienie pojawia się dzień wcześniej.");
     // A field switched off in the old menu switches off notifications too
     const fields = FIELDS.map((f) => (f.type === "renewal" ? { ...f, config: { ...f.config, show_in_calendar: false } } : f));
     const hidden = { showRenewals: false, subs: { ...moneyData().subs, fields } };
-    expect(tooltip(hidden)).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień. Kartka na Dziś pojawia się dzień wcześniej.");
+    expect(tooltip(hidden)).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień. Na Dziś są w przycisku „Odnowienia” dzień wcześniej i w dniu płatności.");
     expect(tooltip({ ...hidden, todayRenewals: false })).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień.");
     const d = moneyData("2026-11", hidden);
-    expect(subsReadout(d, monthStats(d))[3].sub).toBe("18.11 · bez przypomnienia");
+    expect(tipRows(subsKpis(d, monthStats(d))[3]).at(-1)).toBe("Kalendarz: bez przypomnienia");
     const subs = moneyData().subs.subs.map((x) => ({ ...x, remind: x.name !== "Netflix" }));
-    expect(tooltip({ subs: { ...moneyData().subs, subs } })).toMatch(/nie ma też przypomnienia ani kartki na Dziś/);
+    expect(tooltip({ subs: { ...moneyData().subs, subs } })).toMatch(/nie ma też przypomnienia ani miejsca w „Odnowieniach” na Dziś/);
   });
 
   it("nothing new this month: no \"od października\"; nearest in over 30 days: none", () => {
     const strava = SUB_ROWS.filter((r) => r.values.n === "Strava");
     const d = moneyData("2026-11", { subs: { ...moneyData().subs, subs: readSubscriptions(FIELDS, strava, "2026-11-17", TIME_ZONE) } });
-    const r = subsReadout(d, monthStats(d));
-    expect([r[0].note, r[0].sub]).toEqual([undefined, undefined]);
-    expect(cards([r[2], r[3], r[4]])).toEqual([
-      "Jeszcze w listopadzie: 0,00 zł | nic więcej do 30.11 | zapłacone 343,97 zł",
+    const r = subsKpis(d, monthStats(d));
+    expect(tipRows(r[0]).join()).not.toMatch(/Od października|Wstrzymane/);
+    expect(cards([r[0], r[2], r[3]])).toEqual([
+      "Koszt miesięczny: 20,83 zł | 1 aktywna subskrypcja",
+      "Do zapłaty w listopadzie: 0,00 zł | nic więcej do 30.11",
       "Następne odnowienie: — | brak w 30 dniach",
-      "Aktywne: 1 z 1 | wszystkie aktywne",
     ]);
-    expect(r[2].tip.note).toBe("Bez odnowień do 30.11. Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.");
+    expect(r[2].tip?.note).toBe("Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.");
   });
 });

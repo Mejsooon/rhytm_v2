@@ -24,8 +24,7 @@ vi.mock("./subscription-actions", () => actions);
 vi.mock("@/features/pages/actions", () => ({ restoreRow, updateField, importCsvRows: vi.fn() }));
 vi.mock("@/features/calendar/settings-actions", () => ({ saveCalendarSettings }));
 
-import { MonthSide } from "./month-side";
-import { monthStats } from "./model";
+import { MonthView } from "./month-view";
 import { SubsView } from "./subs-view";
 import type { Subscription } from "./subscriptions";
 import { moneyData } from "./test-data";
@@ -54,22 +53,26 @@ const pickFromMenu = async (user: ReturnType<typeof userEvent.setup>, name: stri
 };
 const clickUndo = () => act(() => (toast.mock.lastCall![1] as { action: { onClick: () => Promise<void> } }).action.onClick());
 
-it("on a renewal day upcoming payments are the same on both screens", () => {
+it("on a renewal day upcoming payments are the same on both screens", async () => {
   const { subs } = moneyData();
   const data = moneyData("2026-11", {
     subs: { ...subs, subs: subs.subs.map((s) => (s.name === "Netflix" ? { ...s, anchor: "2026-11-17", next: "2026-11-17", days: 0 } : s)) },
   });
-  render(<SubsView data={data} initialView="table" />);
-  render(<MonthSide data={data} stats={monthStats(data)} />);
-  const [subscriptions, month] = [/Najbliższe 30 dni/, /Najbliższe płatności/].map((name) => {
-    const panel = screen.getByRole("region", { name });
+  const read = async (screenElement: React.ReactElement, button: RegExp, name: string) => {
+    const { unmount } = render(screenElement);
+    await userEvent.click(screen.getByRole("button", { name: button }));
+    const panel = screen.getByRole("dialog", { name });
     const rows = within(panel).getAllByRole("listitem").map((item) => item.textContent!);
-    return {
+    const result = {
       count: rows.length,
       today: rows.filter((r) => r.includes("Netflix") && r.includes("dziś")).length,
       total: /razem\s[\d\s]+,\d\d/.exec(panel.textContent!)?.[0].replace(/\s/g, " "),
     };
-  });
+    unmount();
+    return result;
+  };
+  const subscriptions = await read(<SubsView data={data} initialView="table" />, /^Najbliższe/, "Najbliższe");
+  const month = await read(<MonthView data={data} />, /^Płatności/, "Płatności");
   expect(subscriptions).toEqual(month);
   // Netflix today instead of tomorrow, and once more in 30 days
   expect(month).toEqual({ count: 9, today: 1, total: "razem 459,96" });
@@ -104,21 +107,28 @@ it("sorting by price, without a price last", async () => {
   expect([names()[0], names().at(-1)]).toEqual(["Framer Mini", "Spotify"]);
 });
 
-it("one cloud: no insight", async () => {
+it("one cloud: the insight button is disabled and says why", async () => {
   openView((s) => (s.name === "iCloud+" ? { ...s, active: false } : s));
-  expect(screen.queryByRole("region", { name: /Wniosek/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Wniosek" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Wniosek" })).toHaveAttribute("title", "Pojawi się, gdy będziesz mieć co najmniej dwie aktywne chmury z ceną");
 });
 
 it("the insight pauses the cheaper cloud and can be undone", async () => {
   // A yearly one is converted to a month: 240 PLN a year is less than 46.99 PLN a month
   const user = openView((s) => (s.name === "iCloud+" ? { ...s, price: 24000, cycle: "year" } : s));
-  const insight = screen.getByRole("region", { name: /Wniosek · dwie chmury/ });
-  expect(insight.textContent!.replace(/\s/g, " ")).toContain(
+  const insight = async () => {
+    await user.click(screen.getByRole("button", { name: "Wniosek" }));
+    return screen.getByRole("dialog", { name: "Wniosek" });
+  };
+  expect((await insight()).textContent!.replace(/\s/g, " ")).toContain(
     "Dwie chmury kosztują razem 66,99 zł miesięcznie. Google One 2 TB pewnie wystarczy, iCloud+ możesz wstrzymać przed odnowieniem 15.12.",
   );
-  await user.click(within(insight).getByRole("button", { name: "Pokaż w tabeli" }));
+  await user.click(screen.getByRole("button", { name: "Pokaż w tabeli" }));
+  // The block closes, so focus goes back to its button
+  expect(screen.queryByRole("dialog", { name: "Wniosek" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Wniosek" })).toHaveFocus();
   expect(names()).toEqual(["Google One 2 TB", "iCloud+"]);
-  await user.click(within(insight).getByRole("button", { name: "Wstrzymaj iCloud+" }));
+  await user.click(within(await insight()).getByRole("button", { name: "Wstrzymaj iCloud+" }));
   expect(actions.setSubscriptionActive).toHaveBeenCalledWith("s3", false);
   await clickUndo();
   expect(actions.undoSubscription).toHaveBeenCalledWith(undo);
@@ -165,6 +175,7 @@ it("the calendar switch changes at once, and an error reverts it", async () => {
   let respond: (result: object) => void = () => {};
   saveCalendarSettings.mockReturnValue(new Promise((r) => (respond = r)));
   const user = openView();
+  await user.click(screen.getByRole("button", { name: "Kalendarz" }));
   const toggle = screen.getByRole("switch", { name: "Odnowienia w kalendarzu" });
   await user.click(toggle);
   expect(toggle).not.toBeChecked();
@@ -179,6 +190,7 @@ it("switching on renewals in the calendar also switches on the field hidden by t
   const { subs } = moneyData();
   const fields = subs.fields.map((f) => (f.type === "renewal" ? { ...f, config: { ...f.config, show_in_calendar: false } } : f));
   render(<SubsView data={moneyData("2026-11", { showRenewals: false, subs: { ...subs, fields } })} initialView="table" />);
+  await userEvent.click(screen.getByRole("button", { name: "Kalendarz" }));
   const toggle = screen.getByRole("switch", { name: "Odnowienia w kalendarzu" });
   updateField.mockResolvedValueOnce({ ok: false, message: "Błąd pola" });
   await userEvent.click(toggle);
@@ -201,6 +213,8 @@ it("\"Edytuj\" opens the dialog with that subscription, and an added one returns
   await user.click(screen.getByRole("button", { name: "Dodaj subskrypcję" }));
   await user.type(screen.getByLabelText("Nazwa"), "HBO");
   await user.type(screen.getByLabelText("Cena"), "30{Enter}");
+  await user.click(screen.getByRole("button", { name: "Dalej" }));
+  await user.click(screen.getByRole("button", { name: "Dodaj" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(names()).toHaveLength(13);
 });

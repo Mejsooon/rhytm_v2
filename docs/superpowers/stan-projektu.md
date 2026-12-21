@@ -19,7 +19,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 3. **Nawyki i sen**: scalone 21.12 (PR 177), bez migracji, czekają na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nawyków i snu”).
 4. Projekty (następne).
 5. Podróże.
-6. Pieniądze.
+6. **Pieniądze**: zrobione 21.12 na gałęzi `feat/pieniadze-nowy-uklad`, bez migracji, czeka na przegląd i „scal do main” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Pieniędzy”).
 7. Nauka.
 8. Odżywianie.
 9. Hasła.
