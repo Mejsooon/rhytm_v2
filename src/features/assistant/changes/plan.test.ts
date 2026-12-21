@@ -68,6 +68,7 @@ describe("readPlanPicks", () => {
     expect(readPlanPicks(WEEK, { off: [], swaps: { 99: 1 } })).toBeNull();
     expect(readPlanPicks(WEEK, { off: [], swaps: { 1: 1 } })).toBeNull();
     expect(readPlanPicks(WEEK, { off: [0, 1, 2], swaps: {} })).toBeNull();
+    expect(readPlanPicks(WEEK, { off: [], swaps: { "00": 1 } })).toBeNull();
     expect(readPlanPicks(WEEK, "nope")).toBeNull();
   });
 });
@@ -81,6 +82,10 @@ describe("fromPlan", () => {
     ]);
     expect(card).toMatchObject({ title: "Plan dodany", openTitle: "Tydzień 23–25.11", rows: [["Tydzień 23–25.11", "", "2 bloki"]], modules: ["calendar"] });
     expect(card.link.href).toBe("/kalendarz?widok=tydzien&data=2026-11-23");
+  });
+  it("links to the earliest day that is kept", () => {
+    const form: WeekForm = { ...WEEK, items: [{ ...WEEK.items[0], slots: [slot("2026-11-24", 600), slot("2026-11-25", 600)] }, WEEK.items[1]] };
+    expect(fromPlan(form, { off: [], swaps: { 0: 1 } }).card.link.href).toBe("/kalendarz?widok=tydzien&data=2026-11-24");
   });
   it("keeps the run kind and the note of a run", () => {
     const { ops, card } = fromPlan(RUNS, { off: [], swaps: {} });

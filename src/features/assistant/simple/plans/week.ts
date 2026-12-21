@@ -5,14 +5,17 @@ import { z } from "zod";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { isoDateSchema } from "@/features/calendar/schemas";
 import { addDays } from "@/features/calendar/view-range";
+import type { SportClock } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
 import { hours, time } from "../../context/facts";
-import type { WeekForm } from "../../changes/plan";
+import type { Item, WeekForm } from "../../changes/plan";
 import { clashText, firstClash, minuteOf, overlap, quoted } from "../../changes/planned-change";
 import { HORIZON_DAYS, type Slot, type TargetList } from "../../changes/targets";
 import { withOthers } from "./other-slot";
 
 export const MAX_WEEK_BLOCKS = 14;
+
+export const startSchema = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "GG:MM");
 
 export const weekSchema = z.object({
   from: isoDateSchema.describe("Pierwszy dzień, RRRR-MM-DD"),
@@ -21,7 +24,7 @@ export const weekSchema = z.object({
     .array(
       z.object({
         date: isoDateSchema,
-        start: z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "GG:MM"),
+        start: startSchema,
         minutes: z.number().int().min(15).max(240),
         title: z.string().min(1).max(120),
         project: z.string().max(10).nullish().describe("Numer projektu z odczytu, np. Q1"),
@@ -35,6 +38,30 @@ export type WeekInput = z.infer<typeof weekSchema>;
 
 export type Built<F> = { form: F; text: string } | { problems: string[] };
 
+// Checks of every draft -----------------------------------------------------------------------------------------------
+
+export function readSlot(date: string, start: string, durationMin: number): Slot {
+  const [hour, minute] = start.split(":").map(Number);
+  return { date: date as IsoDate, startMin: hour * 60 + minute, durationMin };
+}
+
+export const horizonProblems = (last: IsoDate, { today }: SportClock) => (last > addDays(today, HORIZON_DAYS) ? [`Plan da się układać najdalej na ${HORIZON_DAYS} dni do przodu.`] : []);
+
+// without: Busy keys that the plan replaces
+export function slotProblems(label: string, slot: Slot, { clock, busy }: TargetList, without: ReadonlySet<string> = new Set()): string[] {
+  const clash = firstClash(slot, busy, without);
+  return [
+    ...(minuteOf(slot) <= minuteOf({ date: clock.today, startMin: clock.nowMin }) ? [`${label}: ${shortDay(slot.date)} ${time(slot.startMin)} to już przeszłość (teraz jest ${time(clock.nowMin)}).`] : []),
+    ...(slot.startMin + slot.durationMin > 1440 ? [`${label}: to nie może przechodzić przez północ.`] : []),
+    ...(clash ? [`${label}: ${clashText({ clash, slot }, clock.today)}`] : []),
+  ];
+}
+
+export const overlapProblems = (items: Item[]) =>
+  items.flatMap((a, i) => items.slice(i + 1).flatMap((b) => (overlap(a.slots[0], b.slots[0]) ? [`${quoted(a.name)} i ${quoted(b.name)} wypadają w tym samym czasie (${shortDay(a.slots[0].date)}).`] : [])));
+
+// The week ------------------------------------------------------------------------------------------------------------
+
 // Minutes of busy time that fall on each day; what goes past midnight belongs to the next day
 const takenOn = (date: IsoDate, busy: Slot[]) => {
   const start = minuteOf({ date, startMin: 0 });
@@ -44,30 +71,20 @@ const takenOn = (date: IsoDate, busy: Slot[]) => {
 export function buildWeek({ from, days: count, blocks }: WeekInput, list: TargetList): Built<WeekForm> {
   const { clock, busy } = list;
   const days = Array.from({ length: count }, (_, i) => addDays(from, i));
-  const now = minuteOf({ date: clock.today, startMin: clock.nowMin });
-  const problems: string[] = [];
-  if (days.at(-1)! > addDays(clock.today, HORIZON_DAYS)) problems.push(`Plan da się układać najdalej na ${HORIZON_DAYS} dni do przodu.`);
+  const problems = horizonProblems(days.at(-1)!, clock);
 
   const items = blocks.map((b) => {
     const name = b.title.replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();
     const label = quoted(name);
-    const [hour, minute] = b.start.split(":").map(Number);
-    const slot: Slot = { date: b.date as IsoDate, startMin: hour * 60 + minute, durationMin: b.minutes };
+    const slot = readSlot(b.date, b.start, b.minutes);
     const project = b.project ? list.targets.find((t) => t.type === "project" && t.id === b.project) : undefined;
     if (!name) problems.push("Blok bez nazwy.");
     if (!days.includes(slot.date)) problems.push(`${label}: ${slot.date} jest poza dniami planu (${days[0]}–${days.at(-1)}).`);
-    else if (minuteOf(slot) <= now) problems.push(`${label}: ${shortDay(slot.date)} ${time(slot.startMin)} to już przeszłość (teraz jest ${time(clock.nowMin)}).`);
-    if (slot.startMin + slot.durationMin > 1440) problems.push(`${label}: blok nie może przechodzić przez północ.`);
-    const clash = firstClash(slot, busy, new Set());
-    if (clash) problems.push(`${label}: ${clashText({ clash, slot }, clock.today)}`);
+    problems.push(...slotProblems(label, slot, list));
     if (b.project && project?.type !== "project") problems.push(`${label}: nie ma projektu o numerze ${b.project}. Numery są w wyniku read.`);
     return { name, detail: b.reason, slots: [slot], ...(project?.type === "project" && { projectId: project.projectId }) };
   });
-  items.forEach((a, i) =>
-    items.slice(i + 1).forEach((b) => {
-      if (overlap(a.slots[0], b.slots[0])) problems.push(`${quoted(a.name)} i ${quoted(b.name)} wypadają w tym samym czasie.`);
-    }),
-  );
+  problems.push(...overlapProblems(items));
   if (count === 7 && days.every((d) => items.some((i) => i.slots[0].date === d))) problems.push("Każdy dzień tygodnia ma nowe bloki. Zostaw co najmniej jeden dzień bez nowych bloków.");
   if (problems.length > 0) return { problems: [...new Set(problems)] };
 

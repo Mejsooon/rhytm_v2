@@ -25,11 +25,11 @@ export function otherSlot(slot: Slot, taken: Slot[], { now, days = [] }: Options
 }
 
 // The first slots of all the other items and the second ones given so far are taken, whichever of them is picked
-export function withOthers<T extends Item>(items: T[], busy: Slot[], options: (item: T) => Options): T[] {
+export function withOthers<T extends Item>(items: T[], busy: Slot[], options: (item: T, seconds: Slot[]) => Options): T[] {
   const seconds: Slot[] = [];
   return items.map((item, i) => {
     const taken = [...busy, ...items.flatMap((x, j) => (j === i ? [] : [x.slots[0]])), ...seconds];
-    const other = otherSlot(item.slots[0], taken, options(item));
+    const other = otherSlot(item.slots[0], taken, options(item, seconds));
     if (other) seconds.push(other);
     return { ...item, slots: other ? [item.slots[0], other] : [item.slots[0]] };
   });

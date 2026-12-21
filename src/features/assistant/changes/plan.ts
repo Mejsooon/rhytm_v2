@@ -28,7 +28,7 @@ const MAX_ITEMS = 40;
 
 const picksSchema = z.object({
   off: z.array(z.number().int().min(0)).max(MAX_ITEMS),
-  swaps: z.record(z.string().regex(/^\d{1,2}$/), z.number().int().min(0)),
+  swaps: z.record(z.string().regex(/^(0|[1-9]\d?)$/), z.number().int().min(0)),
 });
 
 export const planCard = (form: PlanForm): PlanCard =>
@@ -70,7 +70,7 @@ export function fromPlan(form: PlanForm, { off, swaps }: MenuPicks): { ops: Reso
     return { kind: "plan_gym", name: item.name, templateId: training.gym.templateId, after, ...(kg.length > 0 && { weights: Object.fromEntries(kg) }) };
   });
   const name = planTitle(form);
-  const first = kept[0].after.date;
+  const first = kept.map((k) => k.after.date).sort()[0];
   return {
     ops,
     card: { type: "change", modules: [form.kind === "week" ? "calendar" : "sport"], title: "Plan dodany", openTitle: name, rows: [[name, "", countText(form, kept.length)]], link: form.kind === "week" ? calendarLink(first) : sportLink(first) },
