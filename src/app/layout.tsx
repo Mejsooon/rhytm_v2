@@ -11,14 +11,11 @@ const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variab
 export const metadata: Metadata = {
   title: "rhytm",
   description: "Organizer życia",
-  // Tab icon (separate for a light and a dark bar) and the iOS home screen icon. After changing an image raise ?v=,
-  // because the browser remembers the icon by its address.
+  // Tab icon (the sun of 16 squares, readable on a light and a dark bar) and the iOS home screen icon. After changing an
+  // image raise ?v=, because the browser remembers the icon by its address.
   icons: {
-    icon: [
-      { url: "/icons/karta-jasna.png?v=4", type: "image/png", media: "(prefers-color-scheme: light)" },
-      { url: "/icons/karta-ciemna.png?v=4", type: "image/png", media: "(prefers-color-scheme: dark)" },
-    ],
-    apple: "/icons/apple-touch-icon.png?v=3",
+    icon: { url: "/icons/tab.png?v=5", type: "image/png", sizes: "192x192" },
+    apple: "/icons/apple-touch-icon.png?v=4",
   },
   appleWebApp: {
     capable: true,
