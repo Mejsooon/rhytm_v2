@@ -173,7 +173,10 @@ export function AddProjectDialog({
   function next() {
     const ready = check(step);
     setTried(!ready);
-    if (ready) setStep(step + 1);
+    if (!ready) return;
+    // An empty new-area field (it did not hold the step) closes with it
+    setAddingArea(false);
+    setStep(step + 1);
   }
 
   async function save() {
@@ -214,6 +217,7 @@ export function AddProjectDialog({
             </label>
             <Input
               id="pj-name"
+              data-step-focus=""
               aria-label="Nazwa projektu"
               autoComplete="off"
               maxLength={120}
@@ -431,12 +435,14 @@ export function AddProjectDialog({
       error={error || undefined}
       pending={pending}
       onStep={(n) => {
+        setAddingArea(false);
         setTried(false);
         setError("");
         setStep(n);
       }}
       onClose={() => {
-        if (addingArea) return toggleAddingArea(false);
+        // Only on the step where the new-area field is on screen
+        if (step === 1 && addingArea) return toggleAddingArea(false);
         onClose();
       }}
       actions={

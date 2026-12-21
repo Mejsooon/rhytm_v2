@@ -27,6 +27,8 @@ const hoursText = (min: number) => `${decimal(min / 60)} h`;
 export function ProjectPanels({ data, project: p, onEdit }: { data: ProjectsData; project: Project; onEdit: (() => void) | undefined }) {
   const total = p.future.reduce((a, b) => a + b.endMin - b.startMin, 0);
   const c = condition(p, data.today);
+  // Entries added after the page was opened are highlighted; the block itself mounts anew on every opening
+  const [initialCount] = useState(p.logCount);
   return (
     <>
       <HeadingPanel
@@ -69,7 +71,7 @@ export function ProjectPanels({ data, project: p, onEdit }: { data: ProjectsData
         ask={{ detail: p.log.map((e) => `${dm(e.day)} ${e.text}`).join(", ") }}
         className="w-[400px]"
       >
-        <Log p={p} />
+        <Log p={p} initialCount={initialCount} />
       </HeadingPanel>
     </>
   );
@@ -316,9 +318,7 @@ function BurndownChart({ p, c, data }: { p: Project; c: Condition; data: Project
   );
 }
 
-function Log({ p }: { p: Project }) {
-  // Entries added after the page was opened are highlighted
-  const [initialCount] = useState(p.logCount);
+function Log({ p, initialCount }: { p: Project; initialCount: number }) {
   return (
     <div>
       {p.log.length === 0 ? (

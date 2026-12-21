@@ -1,6 +1,7 @@
 // The four tiles at the top of the portfolio and of a project page (CMProjects, CMProject)
 import type { Kpi } from "@/components/kpi-row";
 import { formatDatePl } from "@/components/controls/calendar-math";
+import { viewRange } from "@/features/calendar/view-range";
 import { hm } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -87,7 +88,7 @@ export function portfolioKpis(d: ProjectsData): Kpi[] {
     {
       name: "Zadania w tym tygodniu",
       value: `${done} z ${planned}`,
-      text: planned > done ? `zostało ${planned - done} do ${d.weekStart === "mon" ? "niedzieli" : "soboty"}` : "plan tygodnia zrobiony",
+      text: !planned ? "nic na ten tydzień" : planned > done ? `zostało ${planned - done} do ${d.weekStart === "mon" ? "niedzieli" : "soboty"}` : "plan tygodnia zrobiony",
       tip: {
         rows: [...active.map((x): [string, string] => [x.p.title, `${x.t.done} z ${x.t.planned}`]), ["Czas w blokach", `${hm(worked)} z ${plan} h`]],
         note: `Zamknięte od ${d.weekStart === "mon" ? "poniedziałku" : "niedzieli"} z zaplanowanych na tydzień.`,
@@ -103,6 +104,7 @@ export function projectKpis(p: Project, d: ProjectsData): Kpi[] {
   const daysLeft = p.due ? daysBetween(d.today, p.due) : 0;
   const worked = p.weeks.at(-1)?.done ?? 0;
   const plan = p.planHours * 60;
+  const weekEnd = viewRange("tydzien", d.today, d.weekStart).to;
   const blocks = [...p.future].sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
   const block = blocks[0];
   const clock = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, d.clock);
@@ -162,12 +164,14 @@ export function projectKpis(p: Project, d: ProjectsData): Kpi[] {
       value: p.due ? dm(p.due) : "—",
       text: !p.due
         ? "bez terminu"
-        : c.key === "done" && early !== null
-          ? early > 0
-            ? `${daysText(early)} przed czasem`
-            : early < 0
-              ? `${daysText(-early)} po terminie`
-              : "oddany w terminie"
+        : c.key === "done"
+          ? early === null
+            ? "oddany"
+            : early > 0
+              ? `${daysText(early)} przed czasem`
+              : early < 0
+                ? `${daysText(-early)} po terminie`
+                : "oddany w terminie"
           : daysLeft === 0
             ? "dziś"
             : daysLeft > 0
@@ -187,7 +191,7 @@ export function projectKpis(p: Project, d: ProjectsData): Kpi[] {
       text: worked >= plan ? "plan osiągnięty" : `zostało ${hm(plan - worked)} h`,
       tip: {
         rows: [
-          ["W blokach", `${hm(sum(blocks.map((b) => b.endMin - b.startMin)))} h`],
+          ["Zaplanowane w tym tygodniu", `${hm(sum(blocks.filter((b) => b.date <= weekEnd).map((b) => b.endMin - b.startMin)))} h`],
           ...(block ? [["Następny blok", `${block.date === d.today ? "dziś" : dm(block.date)} ${clock(block.startMin)}`] as [string, string]] : []),
         ],
         note: `Liczą się zrobione bloki z Kalendarza przypięte do ${p.title}.`,

@@ -242,6 +242,20 @@ describe("Add project", () => {
     expect(projectActions.addProject).not.toHaveBeenCalled();
   });
 
+  it("an empty new-area field closes with step 1, \"Anuluj\" then closes the dialog, and going back focuses the name", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.type(field("Nazwa projektu"), "Sieci");
+    await user.click(button("+ Nowy"));
+    await next(user);
+    await user.click(button("← Wstecz"));
+    expect(field("Nazwa projektu")).toHaveFocus();
+    expect(screen.queryByRole("textbox", { name: "Nowy obszar" })).not.toBeInTheDocument();
+    await next(user);
+    await user.click(button("Anuluj"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("two quick clicks are one project, and a server error leaves the dialog open", async () => {
     const user = userEvent.setup();
     projectActions.addProject.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });

@@ -145,6 +145,7 @@ export function TaskDialog({
             </label>
             <Input
               id="task-name"
+            data-step-focus=""
               aria-label="Nazwa zadania"
               autoComplete="off"
               maxLength={200}

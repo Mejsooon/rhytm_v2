@@ -21,7 +21,7 @@ describe("kpis", () => {
       ["Projekty w toku", "0", "0 na czas", false],
       ["Zagrożone projekty", "0", "wszystko na czas", false],
       ["Najbliższy termin", "—", "brak terminów", false],
-      ["Zadania w tym tygodniu", "0 z 0", "plan tygodnia zrobiony", false],
+      ["Zadania w tym tygodniu", "0 z 0", "nic na ten tydzień", false],
     ]);
   });
 
@@ -53,6 +53,7 @@ describe("kpis", () => {
 
   it("relative due dates, a reached plan and no NaN without dates, tasks and blocks", () => {
     expect([TODAY, "2026-11-18", "2026-11-16"].map((due) => projectKpis({ ...PROJECTS[0], due }, projectsData())[2].text)).toEqual(["dziś", "za 1 dzień", "1 dzień po terminie"]);
+    expect(projectKpis({ ...PROJECTS[0], status: "done", finishedOn: null }, projectsData())[2].text).toBe("oddany");
     expect(projectKpis({ ...PROJECTS[0], weeks: [{ from: "2026-11-16", done: 600 }] }, projectsData())[3].text).toBe("plan osiągnięty");
     for (const status of ["plan", "wip", "hold", "done"] as const) {
       expect(JSON.stringify(projectKpis(makeProject({ status }), projectsData()))).not.toMatch(/NaN|undefined|Infinity|null/);
