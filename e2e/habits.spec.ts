@@ -19,7 +19,7 @@ test.describe("habits and sleep (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("new daily habit → checked today → \"dziś 1 z 1\" and the state after a reload", async ({
+  test("new daily habit → checked today → \"1 z 1\" and the state after a reload", async ({
     page,
   }, info) => {
     await createAccount(page, info.project.name);
@@ -28,29 +28,32 @@ test.describe("habits and sleep (web)", () => {
 
     // On a new account the button is in the header and in the empty state
     await web.getByRole("button", { name: "Dodaj nawyk", exact: true }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Nowy nawyk" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa").fill("Woda 2 l");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await expect(
       dialog.getByRole("radio", { name: "Codziennie" }),
     ).toHaveAttribute("aria-checked", "true");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Dodaj nawyk" }).click();
     await expect(dialog).toBeHidden();
     await expect(web.getByRole("link", { name: "Woda 2 l" })).toBeVisible();
 
     // The field in the table row; another one with a similar name is on the day axis
     const table = web.getByRole("region", { name: /· Nawyki · / });
+    const todayTile = web.getByRole("group", { name: "Nawyki na dziś" });
     const field = table.getByRole("row", { name: /Woda 2 l/ }).getByRole("checkbox");
     await expect(field).not.toBeChecked();
-    await expect(table).toHaveAccessibleName(/dziś 0 z 1/);
+    await expect(todayTile).toContainText("0 z 1");
     const saved = waitForSave(page);
     await field.click();
     await expect(field).toBeChecked();
-    await expect(table).toHaveAccessibleName(/dziś 1 z 1/);
+    await expect(todayTile).toContainText("1 z 1");
     await saved;
 
     await page.reload();
     await expect(field).toBeChecked();
-    await expect(table).toHaveAccessibleName(/dziś 1 z 1/);
+    await expect(todayTile).toContainText("1 z 1");
   });
 
   test("a change to \"Wybrane dni\" adds a second item to the schedule history", async ({
@@ -62,10 +65,13 @@ test.describe("habits and sleep (web)", () => {
     const web = page.getByTestId("web-habit");
 
     // The schedule history starts from the newest version
-    const versions = web.getByRole("region", { name: /· Harmonogram/ }).getByRole("listitem");
+    const schedule = web.getByRole("button", { name: "Harmonogram" });
+    const versions = page.getByRole("dialog", { name: "Harmonogram" }).getByRole("listitem");
+    await schedule.click();
     await expect(versions).toHaveCount(1);
     await expect(versions).toContainText("codziennie");
 
+    await page.keyboard.press("Escape");
     await web.getByRole("button", { name: "Edytuj" }).click();
     const dialog = page.getByRole("dialog", { name: "Edytuj nawyk" });
     await dialog.getByRole("radio", { name: "Wybrane dni" }).click();
@@ -76,6 +82,7 @@ test.describe("habits and sleep (web)", () => {
     await dialog.getByRole("button", { name: "Zapisz zmiany", exact: true }).click();
     await expect(dialog).toBeHidden();
 
+    await schedule.click();
     // A new version from today, the old one with a closed range ("2–11 grudnia")
     await expect(versions).toHaveCount(2);
     await expect(versions.first()).toContainText("pn · śr · pt");
@@ -139,12 +146,13 @@ test.describe("habits and sleep (web)", () => {
     await page.goto("/nawyki");
     const web = page.getByTestId("web-habits");
     await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Wpis snu" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Zaśnięcie", { exact: true }).fill("23:30");
     await dialog.getByLabel("Pobudka", { exact: true }).fill("07:00");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     await expect(dialog).toBeHidden();
-    const sleep = web.getByRole("region", { name: /:: 07 · Sen/ });
+    const sleep = web.getByRole("region", { name: /:: 04 · Sen/ });
     await sleep.getByRole("radio", { name: "Pora", exact: true }).click();
     await expect(sleep.getByText("plan: zasypiam 23:00")).toBeVisible();
     await expect(sleep.getByRole("button", { name: /^Noc na / }).last()).toHaveAccessibleName(/7:30 h snu, 23:30 – 07:00$/);
@@ -157,17 +165,17 @@ test.describe("habits and sleep (web)", () => {
     const userId = await createAccount(page, info.project.name);
     await page.goto("/nawyki");
     const web = page.getByTestId("web-habits");
-    // The readout at the top also has "Ostatnia noc", but as a group
-    const night = web.getByRole("region", { name: /· Ostatnia noc/ });
+    const night = web.getByRole("group", { name: "Ostatnia noc" });
 
     await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Wpis snu" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Zaśnięcie", { exact: true }).fill("23:30");
     await dialog.getByLabel("Pobudka", { exact: true }).fill("07:00");
     await expect(dialog.getByRole("group", { name: "Czas snu" })).toContainText("7:30");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(night).toHaveAccessibleName(/7:30 h$/);
+    await expect(night).toContainText("7:30h");
 
     // The second "Wpis snu" opens the newest night without an entry, so it does not overwrite today's
     await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
@@ -184,7 +192,7 @@ test.describe("habits and sleep (web)", () => {
     await editDialog.getByRole("button", { name: "Zapisz zmiany", exact: true }).click();
     // A save error would leave the dialog open with a message, so closing means there was no error
     await expect(editDialog).toBeHidden();
-    await expect(night).toHaveAccessibleName(/8:00 h$/);
+    await expect(night).toContainText("8:00h");
 
     const entries = await loadSleepEntries(userId);
     expect(entries).toHaveLength(1);
@@ -267,16 +275,19 @@ test.describe("habits: archive and amount (web)", () => {
     await page.goto("/nawyki");
     const web = page.getByTestId("web-habits");
     await web.getByRole("button", { name: "Dodaj nawyk", exact: true }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Nowy nawyk" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa").fill("Woda");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("radio", { name: "Ilość" }).click();
     await dialog.getByLabel("Ilość", { exact: true }).fill("2");
     await dialog.getByLabel("Jednostka").fill("l");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Dodaj nawyk" }).click();
     await expect(dialog).toBeHidden();
 
     // The field in the table row; another one with a similar name is on the day axis
     const table = web.getByRole("region", { name: /· Nawyki · / });
+    const todayTile = web.getByRole("group", { name: "Nawyki na dziś" });
     const field = table.getByRole("row", { name: /Woda/ }).getByRole("checkbox");
     await expect(field).toHaveAccessibleName("Woda: 0 z 2 l");
     await field.click();
@@ -285,13 +296,13 @@ test.describe("habits: archive and amount (web)", () => {
     await popover.getByRole("button", { name: "Zapisz" }).click();
     await expect(field).toHaveAccessibleName("Woda: 1 z 2 l");
     await expect(field).not.toBeChecked();
-    await expect(table).toHaveAccessibleName(/dziś 0 z 1/);
+    await expect(todayTile).toContainText("0 z 1");
 
     await field.click();
     await popover.getByRole("button", { name: "Cały cel" }).click();
     await expect(field).toHaveAccessibleName("Woda: 2 z 2 l");
     await expect(field).toBeChecked();
-    await expect(table).toHaveAccessibleName(/dziś 1 z 1/);
+    await expect(todayTile).toContainText("1 z 1");
   });
 });
 
@@ -324,9 +335,11 @@ test.describe("habit in a block (web)", () => {
     await saved;
 
     await page.goto("/nawyki");
-    const table = page.getByTestId("web-habits").getByRole("region", { name: /· Nawyki · / });
+    const web = page.getByTestId("web-habits");
+    const table = web.getByRole("region", { name: /· Nawyki · / });
+    const todayTile = web.getByRole("group", { name: "Nawyki na dziś" });
     await expect(table.getByRole("row", { name: /Czytanie/ }).getByRole("checkbox")).toBeChecked();
-    await expect(table).toHaveAccessibleName(/dziś 1 z 1/);
+    await expect(todayTile).toContainText("1 z 1");
   });
 });
 
@@ -348,8 +361,10 @@ test.describe("Today: habits for today (web)", () => {
       .getByRole("button", { name: "Dodaj nawyk", exact: true })
       .first()
       .click();
-    const dialog = page.getByRole("dialog", { name: "Nowy nawyk" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa").fill("Woda");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Dodaj nawyk" }).click();
     await expect(dialog).toBeHidden();
 

@@ -88,12 +88,12 @@ describe("habit details: day", () => {
   it("starts with the last planned day selected; skipping and the undo", async () => {
     render(<HabitDetail data={detailData()} />);
     expect(day("16 listopada")).toHaveAttribute("aria-pressed", "true");
-    expect(within(card("Seria")).getByText("3")).toBeInTheDocument();
+    expect(within(card("Obecna seria")).getByText("3 razy")).toBeInTheDocument();
 
     await userEvent.click(status("Pominięte"));
     expect(actions.setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", false);
     expect(day("16 listopada, pominięte")).toBeInTheDocument();
-    expect(within(card("Seria")).getByText("0")).toBeInTheDocument();
+    expect(within(card("Obecna seria")).getByText("0 razy")).toBeInTheDocument();
 
     await clickUndo();
     expect(actions.setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", true);
@@ -261,7 +261,6 @@ describe("habit details: menu, delete dialog and plan", () => {
     actions.setHabitArchived.mockResolvedValue({ ok: true, undo: {}, hiddenFromToday: true });
     const schedules = [version("2026-11-01", "daily"), version("2026-11-14", "paused")];
     render(<HabitDetail data={detailData({ schedules })} />);
-    expect(screen.queryByText(/zadanie w bloku Poranna rutyna ·/)).toBeNull();
     await menu(/Przywróć/);
     expect(actions.setHabitArchived).toHaveBeenCalledWith("h1", false, { fitToday: true });
     expect(toast.mock.calls.at(-1)![0]).toMatch(/Nie pokazujemy go na Dziś/);
@@ -269,17 +268,22 @@ describe("habit details: menu, delete dialog and plan", () => {
 
   it("next time: a block with its time, and after checking today the following day", async () => {
     render(<HabitDetail data={detailData({ schedules: [version("2026-11-01", "daily")] })} />);
-    const nextTime = () => screen.getByRole("region", { name: /Następny raz/ });
+    const nextTime = () => screen.getByRole("group", { name: "Następny raz" });
+    const schedule = () => userEvent.click(screen.getByRole("button", { name: "Harmonogram" }));
+    await schedule();
     expect(nextTime()).toHaveTextContent("Wtorek, 17 listopada");
     expect(nextTime()).toHaveTextContent("Poranna rutyna · 07:00");
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(status("Zrobione"));
+    await schedule();
     expect(nextTime()).toHaveTextContent("Środa, 18 listopada");
   });
 
-  it("next time: no block after the series has ended", () => {
+  it("next time: no block after the series has ended", async () => {
     const blocks = detailData().series.map((s) => ({ ...s, until: "2026-11-17" }));
     render(<HabitDetail data={detailData({}, { series: blocks })} />);
-    const nextTime = screen.getByRole("region", { name: /Następny raz/ });
+    await userEvent.click(screen.getByRole("button", { name: "Harmonogram" }));
+    const nextTime = screen.getByRole("group", { name: "Następny raz" });
     expect(nextTime).toHaveTextContent("Środa, 18 listopada");
     expect(nextTime).not.toHaveTextContent("Poranna rutyna");
   });
@@ -308,16 +312,16 @@ describe("habit details: menu, delete dialog and plan", () => {
   it("the range changes only the rate; a drop waits for checking today's plan", async () => {
     const checks = Array.from({ length: 16 }, (_, i) => ({ habitId: "h1", date: `2026-11-${String(i + 1).padStart(2, "0")}` }));
     render(<HabitDetail data={detailData({ schedules: [version("2026-11-01", "daily")] }, { checks: checks.filter((c) => c.date !== "2026-11-12") })} />);
-    const totalText = card("Odhaczeń łącznie").textContent;
+    const totalText = card("Odhaczone łącznie").textContent;
     await userEvent.click(screen.getByRole("radio", { name: "7 dni" }));
-    expect(within(card("Skuteczność")).getByText("71")).toBeInTheDocument();
+    expect(within(card("Skuteczność")).getByText("71%")).toBeInTheDocument();
     expect(within(card("Skuteczność")).queryByRole("img")).toBeNull();
     await userEvent.click(status("Zrobione"));
     expect(within(card("Skuteczność")).getByRole("img")).toHaveAccessibleName(/mniej niż w poprzednich 7 dniach/);
     await userEvent.click(status("Niezrobione"));
     await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
     expect(within(card("Skuteczność")).queryByRole("img")).toBeNull();
-    expect(card("Odhaczeń łącznie").textContent).toBe(totalText);
+    expect(card("Odhaczone łącznie").textContent).toBe(totalText);
   });
 
   it("a one-day habit without checks: numbers only, no NaN", () => {

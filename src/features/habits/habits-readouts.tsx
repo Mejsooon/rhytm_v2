@@ -4,14 +4,19 @@ import { useState, type ReactNode } from "react";
 
 import { ChangeBadge } from "@/components/change-badge";
 import { Progress } from "@/components/ui/progress";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ReadoutValue } from "@/features/sport/sport-readouts";
 import type { Readout } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
-import type { HabitReadout } from "./overview-model";
 
-// Money uses the same card: descriptions are optional there, and noteTone sets the color of the line under the result
-export type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
+// The old card of a number, still used by Money, Food and Travel until they get the simplified layout (KpiRow)
+export type ReadoutCardItem = {
+  k: string;
+  v: string;
+  u: string;
+  // The end of the caption that a long name does not cut (" · 30 dni")
+  subEnd?: string;
+  bar?: number;
   // v is a name, not a number; its size depends on the card width, so the card must be a container (MoneyReadouts)
   isName?: boolean;
   // v is "3:20" and a change should count up
@@ -93,7 +98,6 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
               className={cn(
                 CAPTION,
                 r.noteEnd && "flex",
-                r.k === "Ostatnia noc" && (r.note.startsWith("−") ? "text-[#b42318]" : "text-[#2f5239]"),
                 r.noteTone && { up: "text-[#2f5239]", down: "text-[#b42318]", warn: "text-[#c2410c]" }[r.noteTone],
               )}
             >
@@ -130,20 +134,5 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
         )}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-export function HabitsReadouts({ items }: { items: HabitReadout[] }) {
-  return (
-    <TooltipProvider>
-      <section
-        aria-label="Odczyt nawyków i snu"
-        className="grid grid-cols-6 rounded-[12px] border border-black/[.07] bg-white shadow-xs max-[1100px]:grid-cols-3"
-      >
-        {items.map((r, i) => (
-          <ReadoutCard key={r.k} r={r} last={i === items.length - 1} />
-        ))}
-      </section>
-    </TooltipProvider>
   );
 }

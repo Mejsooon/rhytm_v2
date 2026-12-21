@@ -82,8 +82,8 @@ describe("habit archive", () => {
     await restore("Medytacja");
     expect(actions.setHabitArchived).toHaveBeenCalledWith("med", false, { fitToday: true });
     expect(row("Medytacja")).toBeNull();
-    expect(within(card("W archiwum")).getByText("1")).toBeInTheDocument();
-    expect(within(card("Limit Free")).getByText("7")).toBeInTheDocument();
+    expect(within(card("Nawyki w archiwum")).getByText("1")).toBeInTheDocument();
+    expect(within(card("Aktywne nawyki")).getByText("7 z 10")).toBeInTheDocument();
     expect(table()).toHaveFocus();
 
     await act(async () => toast.mock.calls[0][1].action.onClick());
@@ -93,7 +93,7 @@ describe("habit archive", () => {
     // Restored, refreshed and archived again on another screen
     await restore("Medytacja");
     rerender(<HabitsArchive data={pageData(6, [makeHabit("med", "Medytacja"), makeHabit("cw", "Ćwiczenia", "2025-10-18")])} plan="free" />);
-    expect(within(card("Limit Free")).getByText("7")).toBeInTheDocument();
+    expect(within(card("Aktywne nawyki")).getByText("7 z 10")).toBeInTheDocument();
     rerender(<HabitsArchive data={pageData()} plan="free" />);
     expect(row("Medytacja")).toBeInTheDocument();
   });
@@ -139,7 +139,6 @@ describe("habit archive", () => {
     expect(row("Medytacja")).toBeInTheDocument();
 
     rerender(<HabitsArchive data={pageData(10)} plan="pro" />);
-    expect(screen.queryByRole("progressbar")).toBeNull();
     expect(card("Aktywne nawyki")).toHaveTextContent("bez limitu w Pro");
     await restore("Medytacja");
     expect(actions.setHabitArchived).toHaveBeenCalledOnce();

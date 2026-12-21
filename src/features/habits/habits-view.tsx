@@ -7,12 +7,12 @@ import { Moon, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { KpiRow } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
 import { useUndoToast } from "@/features/sport/sport-dialog";
-import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { useSportClock } from "@/features/sport/use-sport-clock";
 import { shortDay } from "@/features/sport/week-model";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -24,13 +24,12 @@ import { HabitHeatmap } from "./habit-heatmap";
 import { formatQty } from "./habit-qty-popover";
 import { HabitsDayAxis } from "./habits-day-axis";
 import { READING, HabitsEmpty, type HabitPreset } from "./habits-empty";
-import { HabitsReadouts } from "./habits-readouts";
-import { InsightPanel, LastNight } from "./habits-side";
 import { HabitsTable } from "./habits-table";
 import { sleepInsight } from "./insight";
+import { InsightPanel } from "./insight-panel";
 import type { HabitsPageData } from "./load-habits";
 import { archivedSince, canCheck, isMinutes, type Habit } from "./model";
-import { dayAxis, dayLead, dueToday, habitReadouts } from "./overview-model";
+import { dayAxis, dueToday, habitReadouts } from "./overview-model";
 import { eveningReminder, nightLog, nightToLog, type HabitRange } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
 import { SleepPanel } from "./sleep-panel";
@@ -38,7 +37,6 @@ import { archivedChoices } from "./text";
 import { useHabitsStore, type DayValue } from "./use-habits-store";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
-const RANGES: HabitRange[] = [7, 14, 30];
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 
 export function HabitsView({
@@ -84,9 +82,9 @@ export function HabitsView({
       void flush();
       setDialog({ kind: "habit", preset });
     },
-    [flush],
+    [flush, setDialog],
   );
-  const onNight = useCallback((date: IsoDate) => setDialog({ kind: "sleep", date }), []);
+  const onNight = useCallback((date: IsoDate) => setDialog({ kind: "sleep", date }), [setDialog]);
   const newNight = nightToLog(data.sleepLogs, today);
 
   // Open the dialog (also in a running view), then clear the address, so that neither a refresh nor going back opens it
@@ -164,10 +162,7 @@ export function HabitsView({
   const remindAt = eveningReminder(bedtime);
   async function remind(h: Habit) {
     const result = await setHabitReminder(h.id, remindAt).catch(() => null);
-    if (!result?.ok) {
-      toast.error(result?.message ?? SAVE_ERROR);
-      return false;
-    }
+    if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
     const time = formatClockTime(Number(remindAt.slice(0, 2)), Number(remindAt.slice(3)), clock);
     const undo = () => setHabitReminder(h.id, h.remindAt);
     if (data.habitPushOn) undoToast(`Przypomnienie o ${time}: „${h.name}”`, undo);
@@ -177,12 +172,10 @@ export function HabitsView({
         label: "Ustawienia",
         onClick: () => push("/ustawienia/powiadomienia"),
       });
-    return true;
   }
 
   const lastNight = nightLog(data.sleepLogs, today);
   const axis = dayAxis({ habits: active, checks, sleep: lastNight, bedtime, today, nowMin, weekStart });
-  const lead = dayLead({ due: [...axis.allDay, ...axis.timed], nowMin, clock, bedtime });
   const readouts = habitReadouts({
     habits,
     checks,
@@ -229,48 +222,32 @@ export function HabitsView({
         />
 
         <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-          <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-            <div>
-              <span className="kk">
-                {`:: 01 · Nawyki i sen · ${shortDay(today)} · teraz ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}`}
-              </span>
-              <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-                Nawyki<span className="text-[#8a8a86]"> / i sen</span>
-              </h2>
-              <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-                {isEmpty
-                  ? "Nowe konto · dodaj pierwszy nawyk albo zapisz sen"
-                  : [lead.left, lead.next].filter(Boolean).join(" · ")}
-              </p>
-            </div>
-            {!isEmpty && (
-              <ToggleGroup
-                type="single"
-                aria-label="Zakres"
-                value={String(range)}
-                onValueChange={(v) => v && setRange(Number(v) as HabitRange)}
-                className={SEG}
-              >
-                {RANGES.map((n) => (
-                  <ToggleGroupItem key={n} value={String(n)} className={cn(SEG_ITEM, "text-sm")}>
-                    {`${n} dni`}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-          </div>
+          <PageHeading
+            label={`01 · Nawyki i sen · ${shortDay(today)} · teraz ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}`}
+            title="Nawyki"
+            after="i sen"
+            spaceBelow
+          >
+            <InsightPanel
+              insight={insight}
+              goalMin={data.sleepGoalMin}
+              remindAt={remindAt}
+              clock={clock}
+              pending={insight.state === "ready" && dueToday(insight.habit, checks, today, weekStart) && !checks.get(insight.habit.id)?.has(today)}
+              onRemind={(h) => void remind(h)}
+            />
+          </PageHeading>
 
           {isEmpty ? (
             <HabitsEmpty goalMin={data.sleepGoalMin} clock={clock} onNewHabit={onNewHabit} onNewSleep={() => onNight(newNight)} />
           ) : (
             <>
               <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-                <HabitsReadouts items={readouts} />
+                <KpiRow label="Odczyt nawyków i snu" items={readouts} />
               </div>
               <div className={cn("[animation-delay:80ms]", ENTRANCE)}>
                 <HabitsDayAxis
                   axis={axis}
-                  left={lead.left}
                   checks={checks}
                   progress={progress}
                   sleep={lastNight}
@@ -281,57 +258,38 @@ export function HabitsView({
                   onChange={(h, v) => changeDay(h, today, v, false)}
                 />
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-                <div className="flex min-w-0 flex-col gap-4">
-                  <div ref={table} tabIndex={-1} className={cn("outline-none [animation-delay:120ms]", ENTRANCE)}>
-                    <HabitsTable
-                      habits={active}
-                      checks={checks}
-                      progress={progress}
-                      series={data.series}
-                      today={today}
-                      weekStart={weekStart}
-                      clock={clock}
-                      pop={bounceId}
-                      onPopEnd={() => setBounceId(null)}
-                      onChange={(h, date, v, quiet) => {
-                        changeDay(h, date, v, quiet);
-                        // A checked row leaves the left tab together with the focus
-                        window.setTimeout(() => document.activeElement === document.body && table.current?.focus({ preventScroll: true }));
-                      }}
-                      onNew={() => onNewHabit()}
-                      onEdit={(habit) => setDialog({ kind: "habit", habit })}
-                      onArchive={(h) => void archive(h)}
-                      onDelete={(h) => {
-                        deferred.schedule({ id: h.id }, `Usunięto „${h.name}”`);
-                        // The menu button disappears together with the row
-                        table.current?.focus({ preventScroll: true });
-                      }}
-                      onPin={(h) => void togglePin(h)}
-                    />
-                  </div>
-                  <div className={cn("[animation-delay:160ms]", ENTRANCE)}>
-                    <HabitHeatmap habits={habits} checks={checks} today={today} weekStart={weekStart} />
-                  </div>
-                </div>
-                <aside className="flex min-w-0 flex-col gap-4">
-                  <div className={cn("[animation-delay:100ms]", ENTRANCE)}>
-                    <LastNight log={lastNight} today={today} bedtime={bedtime} clock={clock} onEdit={() => onNight(today)} onNew={() => onNight(newNight)} />
-                  </div>
-                  <div className={cn("[animation-delay:140ms]", ENTRANCE)}>
-                    <InsightPanel
-                      insight={insight}
-                      goalMin={data.sleepGoalMin}
-                      remindAt={remindAt}
-                      clock={clock}
-                      pending={insight.state === "ready" && dueToday(insight.habit, checks, today, weekStart) && !checks.get(insight.habit.id)?.has(today)}
-                      onRemind={remind}
-                    />
-                  </div>
-                  <div className={cn("[animation-delay:180ms]", ENTRANCE)}>
-                    <SleepPanel logs={data.sleepLogs} today={today} range={range} goalMin={data.sleepGoalMin} bedtime={bedtime} clock={clock} onNight={onNight} />
-                  </div>
-                </aside>
+              <div ref={table} tabIndex={-1} className={cn("outline-none [animation-delay:120ms]", ENTRANCE)}>
+                <HabitsTable
+                  habits={active}
+                  checks={checks}
+                  progress={progress}
+                  series={data.series}
+                  today={today}
+                  weekStart={weekStart}
+                  clock={clock}
+                  pop={bounceId}
+                  onPopEnd={() => setBounceId(null)}
+                  onChange={(h, date, v, quiet) => {
+                    changeDay(h, date, v, quiet);
+                    // A checked row leaves the left tab together with the focus
+                    window.setTimeout(() => document.activeElement === document.body && table.current?.focus({ preventScroll: true }));
+                  }}
+                  onNew={() => onNewHabit()}
+                  onEdit={(habit) => setDialog({ kind: "habit", habit })}
+                  onArchive={(h) => void archive(h)}
+                  onDelete={(h) => {
+                    deferred.schedule({ id: h.id }, `Usunięto „${h.name}”`);
+                    // The menu button disappears together with the row
+                    table.current?.focus({ preventScroll: true });
+                  }}
+                  onPin={(h) => void togglePin(h)}
+                />
+              </div>
+              <div className={cn("[animation-delay:160ms]", ENTRANCE)}>
+                <SleepPanel logs={data.sleepLogs} today={today} range={range} goalMin={data.sleepGoalMin} bedtime={bedtime} clock={clock} onRange={setRange} onNight={onNight} />
+              </div>
+              <div className={cn("[animation-delay:200ms]", ENTRANCE)}>
+                <HabitHeatmap habits={habits} checks={checks} today={today} weekStart={weekStart} />
               </div>
             </>
           )}

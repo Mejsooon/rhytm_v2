@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Ellipsis, Flame, Pin } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,7 +28,7 @@ import { dueToday } from "./overview-model";
 import { describeSchedule, streakUnit } from "./text";
 import type { DayValue } from "./use-habits-store";
 
-const TH = "h-10 border-b border-[#f0f0f2] bg-[#fafafa] px-3 text-left text-xs font-medium whitespace-nowrap last:pr-6";
+const TH = "h-10 border-b border-[#f0f0f2] bg-[#fafafa] px-3 text-left text-sm font-medium whitespace-nowrap last:pr-6";
 const TD = "h-14 border-b border-[#f4f4f5] px-3 py-2.5 align-middle group-last/w:border-b-0 last:pr-6";
 const DONE = "bg-[#3f7350]";
 const MISSED = "bg-[#e3ede5] shadow-[inset_0_0_0_1px_rgba(47,82,57,.18)]";
@@ -85,24 +86,21 @@ export function HabitsTable({
   const lastDays = [6, 5, 4, 3, 2, 1, 0].map((n) => addDays(today, -n));
 
   return (
-    <section aria-labelledby="naw-t" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <Tabs
-        value={tab}
-        onValueChange={(v) => {
-          setTab(v as Tab);
-          // Rows coming back to the screen must not bounce again
-          onPopEnd();
-        }}
-        className="gap-0"
-      >
-        <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
-          <span id="naw-t" className="kk whitespace-nowrap">
-            {`:: 03 · `}
-            <b>Nawyki</b>
-            {` · ${habits.length} · dziś `}
-            <b className="text-[12.5px]">{`${dueHabits.length - remaining.length} z ${dueHabits.length}`}</b>
-            {dueHabits.length > 0 && (remaining.length ? ` · zostało ${remaining.length}` : " · komplet na dziś")}
-          </span>
+    <Tabs
+      value={tab}
+      onValueChange={(v) => {
+        setTab(v as Tab);
+        // Rows coming back to the screen must not bounce again
+        onPopEnd();
+      }}
+      className="gap-0"
+    >
+      <SectionCard
+        num="03"
+        name="Nawyki"
+        meta={habits.length}
+        className={SECTION_LOW_HEADING}
+        side={
           <TabsList aria-label="Filtr nawyków" className="h-auto! gap-0.5 rounded-[9px] bg-[#f0f0f2]">
             {tabs.map(([k, label, list]) => (
               <TabsTrigger
@@ -115,7 +113,8 @@ export function HabitsTable({
               </TabsTrigger>
             ))}
           </TabsList>
-        </div>
+        }
+      >
         <TabsContent value={tab}>
           {visible.length === 0 ? (
             <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-[13px] text-[#52525b]">
@@ -132,7 +131,7 @@ export function HabitsTable({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[13px] leading-[18px]">
+              <table className="w-full border-collapse text-sm leading-5">
                 <thead>
                   <tr>
                     <th className={cn(TH, "w-[62px] pr-0 pl-6")}>Dziś</th>
@@ -209,12 +208,12 @@ export function HabitsTable({
                                 )}
                                 {h.pinned && <Pin size={12} role="img" aria-label="przypięty" className="text-muted-foreground" />}
                               </span>
-                              <span className="block text-xs leading-5 text-[#52525b]">{details.join(" · ")}</span>
+                              <span className="block text-[13px] leading-5 text-[#52525b]">{details.join(" · ")}</span>
                             </span>
                           </span>
                         </td>
                         <td className={TD}>
-                          <span role="group" aria-label={`${h.name}: ostatnie 7 dni`} className="flex gap-1">
+                          <span role="group" aria-label={`${h.name}: ostatnie 7 dni`} className="flex gap-2">
                             {lastDays.map((d) => {
                               const dayValue = dayState(h, checks, progress, d, today);
                               const text = `${shortDay(d)}: ${
@@ -231,7 +230,7 @@ export function HabitsTable({
                                   aria-pressed={dayValue.done}
                                   onAnimationEnd={onPopEnd}
                                   className={cn(
-                                    "relative size-4 rounded-[4px] border-0 p-0 after:absolute after:-inset-x-0.5 after:-inset-y-1.5 [transition:scale_.12s,background-color_.25s,box-shadow_.25s]",
+                                    "relative size-5 rounded-[4px] border-0 p-0 after:absolute after:-inset-x-1 after:-inset-y-1.5 [transition:scale_.12s,background-color_.25s,box-shadow_.25s]",
                                     dayValue.done ? DONE : dayValue.active ? MISSED : OFF_PLAN,
                                     dayValue.active ? "cursor-pointer hover:scale-[1.18]" : "cursor-default",
                                     d === today && "outline-2 outline-offset-1 outline-[#18181b]",
@@ -256,8 +255,8 @@ export function HabitsTable({
                           </span>
                         </td>
                         <td className={TD}>
-                          <span className="flex items-center gap-2">
-                            <span aria-hidden="true" className="h-1.5 w-20 flex-none overflow-hidden rounded-full bg-[#f0f0f2]">
+                          <span className="flex items-center gap-3">
+                            <span aria-hidden="true" className="h-2 w-40 flex-none overflow-hidden rounded-full bg-[#f0f0f2]">
                               <i
                                 className={cn(
                                   "block h-full rounded-full transition-[width] duration-[600ms]",
@@ -309,24 +308,24 @@ export function HabitsTable({
             </div>
           )}
         </TabsContent>
-      </Tabs>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-[#f0f0f2] px-6 py-2.5 font-mono text-[11px] leading-4 text-[#52525b]">
-        <span className="inline-flex gap-3.5">
-          {(
-            [
-              ["zrobione", DONE],
-              ["niezrobione", MISSED],
-              ["nie w planie", OFF_PLAN],
-            ] as const
-          ).map(([label, className]) => (
-            <span key={label} className="inline-flex items-center gap-1.5">
-              <i aria-hidden="true" className={cn("h-2.5 w-3 rounded-[3px]", className)} />
-              {label}
-            </span>
-          ))}
-        </span>
-        <span>Kliknij dzień w „Ostatnie 7 dni”, żeby go zmienić.</span>
-      </div>
-    </section>
+        <div className="flex flex-wrap justify-between gap-2 border-t border-[#f0f0f2] px-6 py-2.5 font-mono text-xs leading-4 text-[#52525b]">
+          <span className="inline-flex gap-3.5">
+            {(
+              [
+                ["zrobione", DONE],
+                ["niezrobione", MISSED],
+                ["nie w planie", OFF_PLAN],
+              ] as const
+            ).map(([label, className]) => (
+              <span key={label} className="inline-flex items-center gap-1.5">
+                <i aria-hidden="true" className={cn("h-2.5 w-3 rounded-[3px]", className)} />
+                {label}
+              </span>
+            ))}
+          </span>
+          <span>Kliknij dzień w „Ostatnie 7 dni”, żeby go zmienić.</span>
+        </div>
+      </SectionCard>
+    </Tabs>
   );
 }

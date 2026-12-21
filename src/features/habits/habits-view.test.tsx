@@ -113,7 +113,7 @@ describe("checking on the habits dashboard", () => {
     await userEvent.click(day("Czytanie", "wt. 17.11"));
     expect(field("Czytanie")).toBeChecked();
     expect(toast).not.toHaveBeenCalled();
-    expect(within(screen.getByRole("group", { name: "Dziś" })).getByText("2/2")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Nawyki na dziś" })).getByText("2 z 2")).toBeInTheDocument();
   });
 
   it("a day outside the plan does not react", async () => {
@@ -234,7 +234,7 @@ describe("row menu and dialogs", () => {
     // It disappears at once from the table, the axis and the numbers
     expect(screen.queryByRole("row", { name: /Czytanie/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /Czytanie/ })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Dziś" })).getByText("1/1")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Nawyki na dziś" })).getByText("1 z 1")).toBeInTheDocument();
     await clickUndo();
     await act(async () => vi.advanceTimersByTime(10_000));
     expect(actions.deleteHabit).not.toHaveBeenCalled();
@@ -287,15 +287,16 @@ describe("row menu and dialogs", () => {
     const { rerender } = show();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     rerender(<HabitsView data={pageData()} initialTab={null} openOnLoad="nawyk" />);
-    expect(screen.getByRole("dialog", { name: "Nowy nawyk" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Jaki nawyk?" })).toBeInTheDocument();
     expect(router.replace).toHaveBeenCalledWith("/nawyki");
     rerender(<HabitsView data={pageData()} initialTab="sen" openOnLoad="sen" />);
-    expect(screen.getByRole("dialog", { name: "Wpis snu" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Od której do której?" })).toBeInTheDocument();
     expect(router.replace).toHaveBeenLastCalledWith("/nawyki?tab=sen");
   });
 
   it("`?nowy=czytanie` opens a filled-in reading habit", async () => {
     show(pageData(), "czytanie");
+    await userEvent.click(screen.getByRole("button", { name: "Dalej" }));
     await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(actions.createHabit).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Czytanie 20 min", icon: "book", goal: { qty: 20, unit: "min" }, countsReading: true, remindAt: "21:30" }),
@@ -325,10 +326,10 @@ describe("row menu and dialogs", () => {
         })),
       }),
     );
-    const sleepCard = within(screen.getByRole("group", { name: "Sen, średnio" }));
-    expect(sleepCard.getByText("8:00")).toBeInTheDocument();
+    const sleepCard = within(screen.getByRole("group", { name: "Średni sen" }));
+    expect(sleepCard.getByText("8:00 h")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "30 dni" }));
-    expect(sleepCard.getByText("7:00")).toBeInTheDocument();
+    expect(sleepCard.getByText("7:00 h")).toBeInTheDocument();
   });
 });
 
@@ -344,12 +345,13 @@ describe("sleep, insight and empty state", () => {
       ...changes,
     });
   };
+  const openInsight = () => userEvent.click(screen.getByRole("button", { name: "Wniosek" }));
   const selectedNight = () => within(screen.getByRole("dialog")).getByRole("radio", { checked: true, name: /\d+\.11$/ });
 
   it("a click on an empty bar opens the dialog with that night, also an older one", async () => {
     show(pageData({ sleepLogs: [night("2026-11-17")] }));
     await userEvent.click(screen.getByRole("button", { name: /^Noc na 6\.11: brak wpisu/ }));
-    expect(screen.getByRole("dialog", { name: "Wpis snu" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Od której do której?" })).toBeInTheDocument();
     expect(selectedNight()).toHaveAccessibleName("pt. 6.11");
   });
 
@@ -362,8 +364,8 @@ describe("sleep, insight and empty state", () => {
 
   it("a new entry with today's night saved opens the latest night without an entry", async () => {
     show(pageData({ sleepLogs: [night("2026-11-17"), night("2026-11-15")] }));
-    await userEvent.click(screen.getByRole("button", { name: "Nowy wpis" }));
-    expect(screen.getByRole("dialog", { name: "Wpis snu" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Wpis snu" }));
+    expect(screen.getByRole("dialog", { name: "Od której do której?" })).toBeInTheDocument();
     expect(selectedNight()).toHaveAccessibleName("pn. 16.11");
   });
 
@@ -375,6 +377,7 @@ describe("sleep, insight and empty state", () => {
 
   it("the undo after a reminder brings back the old time", async () => {
     show(withInsight());
+    await openInsight();
     await userEvent.click(screen.getByRole("button", { name: "Przypomnij o 22:30" }));
     expect(actions.setHabitReminder).toHaveBeenLastCalledWith("h2", "22:30");
     expect(toast).toHaveBeenCalledTimes(1);
@@ -384,6 +387,7 @@ describe("sleep, insight and empty state", () => {
 
   it("with notifications off the toast leads to Settings", async () => {
     show(withInsight({ habitPushOn: false }));
+    await openInsight();
     await userEvent.click(screen.getByRole("button", { name: "Przypomnij o 22:30" }));
     await clickUndo();
     expect(router.push).toHaveBeenCalledWith("/ustawienia/powiadomienia");
@@ -393,34 +397,49 @@ describe("sleep, insight and empty state", () => {
     expect(actions.setHabitReminder).toHaveBeenLastCalledWith("h2", "21:30");
   });
 
-  it("after saving a reminder the focus moves to \"Skąd to wiem?\"", async () => {
+  it("the reminder button closes the block and the focus returns to \"Wniosek\"", async () => {
     show(withInsight());
+    await openInsight();
     screen.getByRole("button", { name: "Przypomnij o 22:30" }).focus();
     await userEvent.keyboard("{Enter}");
-    expect(screen.getByRole("button", { name: "Skąd to wiem?" })).toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wniosek" })).toHaveFocus();
+  });
+
+  it("without enough nights \"Wniosek\" is disabled and says why", () => {
+    show(pageData({ sleepLogs: [night("2026-11-17")] }));
+    const button = screen.getByRole("button", { name: "Wniosek" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", expect.stringMatching(/po 10 nocach.*Masz już 1/));
   });
 
   it("a late bedtime: the button and the save have the same time of the same evening", async () => {
     show(withInsight({ sleepBedtime: "01:00" }));
+    await openInsight();
     await userEvent.click(screen.getByRole("button", { name: "Przypomnij o 23:55" }));
     expect(actions.setHabitReminder).toHaveBeenLastCalledWith("h2", "23:55");
   });
 
   it("\"Dziś jeszcze nieodhaczony.\" only for a habit planned today and unchecked", async () => {
     const { unmount } = show(withInsight());
+    await openInsight();
     expect(screen.getByText(/Dziś jeszcze nieodhaczony\./)).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(field("Czytanie"));
+    await openInsight();
     expect(screen.queryByText(/Dziś jeszcze nieodhaczony\./)).not.toBeInTheDocument();
     unmount();
 
     const allButTuesday = { validFrom: "2026-10-01", type: "weekdays" as const, weekdays: [1, 3, 4, 5, 6, 7], timesPerWeek: null };
     show(withInsight({ habits: [makeHabit("h2", "Czytanie", { schedules: [allButTuesday] })] }));
+    await openInsight();
     expect(screen.getByText(/śpisz średnio o/)).toBeInTheDocument();
     expect(screen.queryByText(/Dziś jeszcze nieodhaczony\./)).not.toBeInTheDocument();
   });
 
-  it("a habit that already has this time gets no button", () => {
+  it("a habit that already has this time gets no button", async () => {
     show(withInsight({ habits: [makeHabit("h2", "Czytanie", { remindAt: "22:30" })] }));
+    await openInsight();
     expect(screen.getByRole("button", { name: "Skąd to wiem?" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Przypomnij o/ })).not.toBeInTheDocument();
   });
@@ -428,7 +447,7 @@ describe("sleep, insight and empty state", () => {
   it("a preset of the empty state fills the dialog", async () => {
     show(pageData({ habits: [], checks: [] }));
     await userEvent.click(screen.getByRole("button", { name: "Medytacja 10 min" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Nowy nawyk" }));
+    const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByDisplayValue("Medytacja 10 min")).toBeInTheDocument();
     expect(dialog.getByRole("radio", { name: "Liść" })).toBeChecked();
   });

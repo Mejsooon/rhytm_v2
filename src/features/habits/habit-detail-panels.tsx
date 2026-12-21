@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
+import { HEADING_PANEL_LINK, HeadingPanel } from "@/components/page-heading";
+import { SectionCard } from "@/components/section-card";
 import { WEEKDAYS } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -12,22 +14,12 @@ import type { BlockSeries } from "./block-items";
 import { archivedSince, isPlanned, linkOn, scheduleOn, weeklyRates, weekProgress, type Checks, type Habit } from "./model";
 import { describeSchedule, longDate, longRange } from "./text";
 
-const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
-const SMALL = "block text-xs leading-4 text-[#52525b]";
+const SMALL = "block text-[13px] leading-[19px] text-[#52525b]";
 
 type Clock = "24" | "12";
 const timeText = (min: number, clock: Clock) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
 
-export function NextTime({
-  habit,
-  checks,
-  series,
-  remindAt,
-  today,
-  weekStart,
-  clock,
-}: {
+type SchedulePanelProps = {
   habit: Habit;
   checks: Checks;
   series: BlockSeries[];
@@ -36,7 +28,31 @@ export function NextTime({
   today: IsoDate;
   weekStart: "mon" | "sun";
   clock: Clock;
-}) {
+};
+
+// The button "Harmonogram" beside the title: the next planned day and the history of schedules under it
+export function SchedulePanel(props: SchedulePanelProps) {
+  const { habit, today } = props;
+  const version = scheduleOn(habit, today) ?? habit.schedules[0];
+  return (
+    <HeadingPanel
+      label="Harmonogram"
+      title={<b>Następny raz i harmonogram</b>}
+      className="w-[400px]"
+      ask={{ detail: version ? describeSchedule(version) : "" }}
+      side={
+        <Link href="/kalendarz" className={HEADING_PANEL_LINK}>
+          Kalendarz →
+        </Link>
+      }
+    >
+      <NextTime {...props} />
+      <ScheduleTimeline {...props} />
+    </HeadingPanel>
+  );
+}
+
+function NextTime({ habit, checks, series, remindAt, today, weekStart, clock }: SchedulePanelProps) {
   const isArchived = archivedSince(habit, today) !== null;
   const weekly = weekProgress(habit, checks, today, weekStart);
   // The nearest planned day from today; today no longer counts once checked
@@ -65,39 +81,29 @@ export function NextTime({
           : `Dziś (${WEEKDAYS[weekdayOf(today)].toLowerCase()}) nie ma go w planie, więc seria się nie psuje.`;
 
   return (
-    <section aria-labelledby="nx-t" className={cn(PANEL, "border-[#cfe0d4]")}>
-      <div className={HEADER}>
-        <h2 id="nx-t" className="kk m-0 font-normal">
-          :: 04 · <b>Następny raz</b>
-        </h2>
-        {(isArchived || weekly || day) && (
-          <span className={cn("kk", !isArchived && "text-[#3f7350]")}>{isArchived ? "w archiwum" : "● w planie"}</span>
-        )}
-      </div>
-      <div className="flex gap-3.5 px-6 py-4">
-        {!isArchived && !weekly && day && (
-          <div
-            aria-hidden="true"
-            className="flex h-[52px] w-12 flex-none flex-col items-center overflow-hidden rounded-[6px] border border-black/[.07] bg-white font-mono"
-          >
-            <span className="w-full bg-[#3f7350] text-center text-[11px] leading-4 font-semibold tracking-[.06em] text-white uppercase">
-              {MONTHS[Number(day.slice(5, 7)) - 1].slice(0, 3)}
-            </span>
-            <b className="text-xl leading-[34px] font-semibold tabular-nums">{Number(day.slice(8))}</b>
-          </div>
-        )}
-        <div className="min-w-0">
-          <b className="block text-base leading-[22px] font-semibold">{title}</b>
-          {!isArchived && (
-            <>
-              {inBlock && <span className={cn(SMALL, "font-mono break-words")}>{`${block.title} · ${timeText(block.startMin, clock)}`}</span>}
-              {remindAt && <span className={cn(SMALL, "font-mono")}>{`przypomnienie ${remindAt}`}</span>}
-            </>
-          )}
-          <p className="m-0 mt-2 text-xs leading-4 text-[#2f5239]">{hint}</p>
+    <div role="group" aria-label="Następny raz" className="flex gap-3.5 border-b border-black/[.07] px-5 py-4">
+      {!isArchived && !weekly && day && (
+        <div
+          aria-hidden="true"
+          className="flex h-[52px] w-12 flex-none flex-col items-center overflow-hidden rounded-[6px] border border-black/[.07] bg-white font-mono"
+        >
+          <span className="w-full bg-[#3f7350] text-center text-xs leading-4 font-semibold tracking-[.06em] text-white uppercase">
+            {MONTHS[Number(day.slice(5, 7)) - 1].slice(0, 3)}
+          </span>
+          <b className="text-xl leading-[34px] font-semibold tabular-nums">{Number(day.slice(8))}</b>
         </div>
+      )}
+      <div className="min-w-0">
+        <b className="block text-base leading-[22px] font-semibold">{title}</b>
+        {!isArchived && (
+          <>
+            {inBlock && <span className={cn(SMALL, "font-mono break-words")}>{`${block.title} · ${timeText(block.startMin, clock)}`}</span>}
+            {remindAt && <span className={cn(SMALL, "font-mono")}>{`przypomnienie ${remindAt}`}</span>}
+          </>
+        )}
+        <p className="m-0 mt-2 text-[13px] leading-[19px] text-[#2f5239]">{hint}</p>
       </div>
-    </section>
+  </div>
   );
 }
 
@@ -116,13 +122,12 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
   const tooltip = hovered === null ? null : weeks[hovered];
 
   return (
-    <section aria-labelledby="wk-t" className={PANEL}>
-      <div className={HEADER}>
-        <h2 id="wk-t" className="kk m-0 font-normal">
-          :: 05 · <b>Ostatnie 8 tygodni</b>
-        </h2>
-        {goal > 0 && sameSchedule && <span className="kk">{`cel ${goal} z ${goal}`}</span>}
-      </div>
+    <SectionCard
+      num="04"
+      name="Ostatnie 8 tygodni"
+      side={goal > 0 && sameSchedule && <span className="kk-13 flex-none">{`cel ${goal} z ${goal}`}</span>}
+      className="h-full"
+    >
       <div className="relative grid h-44 grid-cols-8 gap-1 px-5 pt-4 pb-2" onMouseLeave={() => setHovered(null)}>
         {weeks.map((week, i) => (
           <div
@@ -136,7 +141,7 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
             onKeyDown={(e) => e.key === "Escape" && setHovered(null)}
             className="flex min-w-0 cursor-crosshair flex-col items-center gap-1 rounded-[4px] outline-none focus-visible:shadow-[0_0_0_2px_#3f7350]"
           >
-            <span className="font-mono text-[11px] leading-5 font-medium text-[#52525b] tabular-nums">{week.target ? `${week.done}/${week.target}` : "—"}</span>
+            <span className="font-mono text-xs leading-5 font-medium text-[#52525b] tabular-nums">{week.target ? `${week.done}/${week.target}` : "—"}</span>
             <span className="flex w-full max-w-6 flex-1 items-end rounded-[3px] bg-black/[.05]">
               {week.target > 0 && (
                 <i
@@ -152,7 +157,7 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
                 />
               )}
             </span>
-            <span className="font-mono text-[11px] leading-4 tracking-[-.01em] whitespace-nowrap text-muted-foreground tabular-nums">{week.fromLabel}</span>
+            <span className="font-mono text-xs leading-4 tracking-[-.01em] whitespace-nowrap text-muted-foreground tabular-nums">{week.fromLabel}</span>
           </div>
         ))}
         {tooltip && (
@@ -174,11 +179,11 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
           ? `Pełne słupki to tygodnie z kompletem${sameGoal ? ` ${goal} z ${goal}` : ""}. Kreskowany: bieżący tydzień.`
           : "Ciemne słupki to tygodnie z kompletem. W bieżącym nie ma dni z planu."}
       </p>
-    </section>
+    </SectionCard>
   );
 }
 
-export function ScheduleTimeline({ habit, series, today, clock }: { habit: Habit; series: BlockSeries[]; today: IsoDate; clock: Clock }) {
+function ScheduleTimeline({ habit, series, today, clock }: SchedulePanelProps) {
   const current = scheduleOn(habit, today);
   // Newest first; a version ends the day before the next one
   const versions = habit.schedules
@@ -204,19 +209,8 @@ export function ScheduleTimeline({ habit, series, today, clock }: { habit: Habit
     .reverse();
 
   return (
-    <section aria-labelledby="hs-t" className={PANEL}>
-      <div className={HEADER}>
-        <h2 id="hs-t" className="kk m-0 font-normal">
-          :: 06 · <b>Harmonogram</b>
-        </h2>
-        <Link
-          href="/kalendarz"
-          className="rounded-sm font-mono text-[11px] leading-5 font-medium tracking-[.07em] text-[#2f5239] uppercase no-underline outline-none hover:underline focus-visible:shadow-focus"
-        >
-          W kalendarzu
-        </Link>
-      </div>
-      <ol className="m-0 flex list-none flex-col gap-3.5 px-6 pt-4 pb-3">
+    <>
+      <ol className="m-0 flex list-none flex-col gap-3.5 px-5 pt-4 pb-3">
         {versions.map((v) => (
           <li
             key={v.validFrom}
@@ -228,13 +222,13 @@ export function ScheduleTimeline({ habit, series, today, clock }: { habit: Habit
               className={cn("mt-[5px] size-2.5 flex-none rounded-[2px]", v.current ? "bg-[#3f7350] shadow-[0_0_0_3px_#e3ede5]" : "bg-[#d4d4d8]")}
             />
             <div className="min-w-0">
-              <b className="block text-[13px] leading-[18px] font-bold">{describeSchedule(v).replaceAll(", ", " · ")}</b>
+              <b className="block text-sm leading-5 font-semibold">{describeSchedule(v).replaceAll(", ", " · ")}</b>
               <span className={cn(SMALL, "break-words")}>{v.details.filter(Boolean).join(" · ")}</span>
             </div>
           </li>
         ))}
       </ol>
-      <p className="m-0 px-6 pb-4 text-xs leading-4 text-[#52525b]">Zmiana harmonogramu nie przelicza przeszłych dni.</p>
-    </section>
+      <p className={cn(SMALL, "m-0 px-5 pb-4")}>Zmiana harmonogramu nie przelicza przeszłych dni.</p>
+    </>
   );
 }

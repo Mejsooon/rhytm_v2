@@ -2,15 +2,16 @@
 
 // Saving is not optimistic: the dialog is locked meanwhile, an error stays in it, and success closes it and shows a
 // toast with an undo.
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { LBL_12 as LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { shortDay } from "@/features/sport/week-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -57,6 +58,9 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
   const change = (patch: Partial<Entry>) => setDrafts((s) => ({ ...s, [date]: { ...entry, ...patch } }));
   // A time error is announced only after an attempt to save, not while typing
   const [tried, setTried] = useState(false);
+  // A new entry is added in two steps, an edit is one dialog. The night chosen inside does not change the dialog.
+  const [isEdit] = useState(savedEntry !== undefined);
+  const [step, setStep] = useState(1);
   const [error, setError] = useState("");
   const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
@@ -98,10 +102,23 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
     { label: "Pobudka", text: wokeAt, min: wokeMin, set: (t: string) => change({ wokeAt: t }) },
   ];
 
+  const focusBadTime = () => document.getElementById(sleptMin === null ? "sleep-Zaśnięcie" : "sleep-Pobudka")?.focus();
+  function next() {
+    setTried(true);
+    if (minutes === null) return focusBadTime();
+    setStep(2);
+  }
+  // Enter in a field goes on like the button on the right
+  const enter = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    if (step === 1) next();
+    else void save();
+  };
+
   async function save() {
     setTried(true);
-    if (sleptMin === null || wokeMin === null || minutes === null)
-      return document.getElementById(sleptMin === null ? "sleep-Zaśnięcie" : "sleep-Pobudka")?.focus();
+    if (sleptMin === null || wokeMin === null || minutes === null) return focusBadTime();
     setError("");
     const result = await send(() =>
       saveSleepLog({
@@ -120,27 +137,8 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
     onOpenChange(false);
   }
 
-  return (
-    <SportDialog
-      title={savedEntry ? "Edytuj wpis snu" : "Wpis snu"}
-      description={`${nightTitle(date)}${savedEntry ? " · zapisane wcześniej" : ""}`}
-      pending={pending}
-      onClose={() => onOpenChange(false)}
-      info={
-        error ? (
-          <p role="alert" className={cn(FERR, "mr-auto max-w-[240px]")}>
-            {error}
-          </p>
-        ) : (
-          <span className="mr-auto text-xs text-[#52525b]">Zapis trafi do wykresu snu</span>
-        )
-      }
-      actions={
-        <Button className="px-4" disabled={pending} onClick={() => void save()}>
-          {savedEntry ? "Zapisz zmiany" : "Zapisz sen"}
-        </Button>
-      }
-    >
+  const hoursFields = (
+    <>
       <div className={cn(FLD, "flex-none")}>
         <span className={LABEL}>Noc</span>
         <ToggleGroup type="single" variant="outline" aria-label="Dzień pobudki" value={date} onValueChange={(v) => v && changeDate(v)}>
@@ -224,7 +222,7 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
           </svg>
           <div role="group" aria-label="Czas snu" className="absolute inset-0 grid place-content-center text-center">
             <b className="font-mono text-[22px] leading-[26px] font-semibold tabular-nums">{minutes === null ? "—" : formatDuration(minutes)}</b>
-            <span className="text-[11px] leading-[14px] text-muted-foreground">{`z ${formatDuration(goalMin)}`}</span>
+            <span className="text-xs leading-[14px] text-muted-foreground">{`z ${formatDuration(goalMin)}`}</span>
           </div>
         </div>
       </div>
@@ -244,7 +242,7 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
                   background: n.m === null ? "#e4e4e7" : n.d === date ? "#2f5239" : n.m < goalMin - 30 ? "#ecdcab" : "#c9dccd",
                 }}
               />
-              <span className="text-[11px] leading-3 text-muted-foreground">{Number(n.d.slice(8))}</span>
+              <span className="text-xs leading-3 text-muted-foreground">{Number(n.d.slice(8))}</span>
             </span>
           ))}
         </div>
@@ -261,7 +259,10 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
               : `cel ${goalMin % 60 === 0 ? goalMin / 60 : formatDuration(goalMin)} h osiągnięty`}
         </span>
       </div>
-
+    </>
+  );
+  const feelingFields = (
+    <>
       <div className={cn(FLD, "flex-none")}>
         <span className={LABEL}>Samopoczucie po pobudce</span>
         <ToggleGroup
@@ -323,6 +324,63 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
           onChange={(e) => change({ note: e.target.value })}
         />
       </label>
+    </>
+  );
+  const saveLabel = savedEntry ? "Zapisz zmiany" : "Zapisz sen";
+  const clockText = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, clock);
+
+  if (!isEdit)
+    return (
+      <StepDialog
+        kick="wpis snu"
+        step={step}
+        of={2}
+        title={step === 1 ? "Od której do której?" : "Jak się spało?"}
+        sub={savedEntry ? "Ta noc ma już wpis, więc go zmienisz." : undefined}
+        crumbs={step === 2 && sleptMin !== null && wokeMin !== null && minutes !== null ? [`${clockText(sleptMin)}–${clockText(wokeMin)}, ${formatDuration(minutes)} h`] : []}
+        error={error || undefined}
+        pending={pending}
+        onStep={(n) => {
+          setTried(false);
+          setError("");
+          setStep(n);
+        }}
+        onClose={() => onOpenChange(false)}
+        actions={
+          <Button className="px-4" disabled={pending} onClick={() => (step === 1 ? next() : void save())}>
+            {step === 1 ? "Dalej" : saveLabel}
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-[18px]" onKeyDown={enter}>
+          {step === 1 ? hoursFields : feelingFields}
+        </div>
+      </StepDialog>
+    );
+
+  return (
+    <SportDialog
+      title={savedEntry ? "Edytuj wpis snu" : "Wpis snu"}
+      description={`${nightTitle(date)}${savedEntry ? " · zapisane wcześniej" : ""}`}
+      pending={pending}
+      onClose={() => onOpenChange(false)}
+      info={
+        error ? (
+          <p role="alert" className={cn(FERR, "mr-auto max-w-[240px]")}>
+            {error}
+          </p>
+        ) : (
+          <span className="mr-auto text-xs text-[#52525b]">Zapis trafi do wykresu snu</span>
+        )
+      }
+      actions={
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
+          {saveLabel}
+        </Button>
+      }
+    >
+      {hoursFields}
+      {feelingFields}
     </SportDialog>
   );
 }

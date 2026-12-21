@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { buildMonthGrid, monthTitlePl, type IsoDate } from "@/components/controls/calendar-math";
+import { SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
@@ -69,11 +70,11 @@ export function HabitMonth({
   const canGoForward = month < today.slice(0, 7);
 
   return (
-    <section aria-labelledby="mc-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-        <h2 id="mc-t" className="kk m-0 font-normal">
-          :: 02 · <b>Historia</b> · odhaczanie dni
-        </h2>
+    <SectionCard
+      num="02"
+      name="Historia"
+      meta="odhaczanie dni"
+      side={
         <div className="flex items-center gap-1.5">
           <Button
             variant="outline"
@@ -85,7 +86,7 @@ export function HabitMonth({
           >
             <ChevronLeft aria-hidden="true" />
           </Button>
-          <b aria-live="polite" className="min-w-[116px] text-center font-mono text-xs leading-5 font-medium tracking-[.04em] uppercase">
+          <b aria-live="polite" className="min-w-[116px] text-center font-mono text-[13px] leading-5 font-medium tracking-[.04em] uppercase">
             {monthTitlePl(year, m - 1)}
           </b>
           <Button
@@ -99,10 +100,11 @@ export function HabitMonth({
             <ChevronRight aria-hidden="true" />
           </Button>
         </div>
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_248px] gap-6 px-6 pt-4 pb-5">
+      }
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 px-6 pt-4 pb-5">
         <div>
-          <div aria-hidden="true" className="grid grid-cols-7 gap-1 text-center font-mono text-[11px] leading-5 tracking-[.07em] text-muted-foreground uppercase">
+          <div aria-hidden="true" className="grid grid-cols-7 gap-1 text-center font-mono text-xs leading-5 tracking-[.07em] text-muted-foreground uppercase">
             {(weekStart === "mon" ? [0, 1, 2, 3, 4, 5, 6] : [6, 0, 1, 2, 3, 4, 5]).map((i) => (
               <span key={i} className="pb-1.5">
                 {WEEKDAYS_SHORT[i]}
@@ -145,7 +147,7 @@ export function HabitMonth({
               );
             })}
           </div>
-          <div className="mt-4 flex flex-wrap gap-3.5 font-mono text-[11px] leading-5 tracking-[.04em] text-muted-foreground">
+          <div className="mt-4 flex flex-wrap gap-3.5 font-mono text-xs leading-5 tracking-[.04em] text-muted-foreground">
             {LEGEND.map(([label, className]) => (
               <span key={label} className="inline-flex items-center gap-1.5">
                 <i aria-hidden="true" className={cn("rounded-[2px]", className)} />
@@ -156,6 +158,6 @@ export function HabitMonth({
         </div>
         {children}
       </div>
-    </section>
+    </SectionCard>
   );
 }

@@ -5,6 +5,9 @@ import { cn } from "@/lib/utils";
 
 export const SECTION_LINK = "kk-13 flex-none whitespace-nowrap underline hover:text-[#18181b]";
 
+// A lower heading for sections with tabs or a switch on the right: 56 px whatever stands there (className)
+export const SECTION_LOW_HEADING = "[&>div:first-child]:min-h-14 [&>div:first-child]:py-2.5";
+
 export function SectionCard({
   num,
   name,
@@ -28,7 +31,7 @@ export function SectionCard({
         <span className="kk-13 truncate" id={headingId}>
           :: {num && `${num} · `}
           <b>{name}</b>
-          {meta && <> · {meta}</>}
+          {(meta || meta === 0) && <> · {meta}</>}
         </span>
         {side}
       </div>

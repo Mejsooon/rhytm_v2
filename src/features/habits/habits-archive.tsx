@@ -7,14 +7,15 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, RotateCcw, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow, type Kpi } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
+import { SectionCard } from "@/components/section-card";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { isUnlimited, LIMIT_INFO, planLabel, showLimit, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
-import { ReadoutValue } from "@/features/sport/sport-readouts";
 import { cn } from "@/lib/utils";
 import { foldText } from "@/features/pages/table-model";
 import { setHabitArchived, undoHabitArchive } from "./actions";
@@ -34,11 +35,10 @@ import {
 import { restoredNote, streakUnit } from "./text";
 
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const CRUMB = "rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus";
 const BTN_S = "h-8 px-3 text-[13.5px] has-[>svg]:px-3";
 const OUTLINE = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-3 py-1 align-middle group-first/w:border-t-0 first:pl-6 last:pr-6";
 const NUMBERS = "text-right font-mono text-[12.5px] whitespace-nowrap";
 const SHADES = ["bg-black/[.06]", "bg-[#dce7df]", "bg-[#a9c9b2]", "bg-[#5f9070]", "bg-[#2f5239]"];
@@ -111,13 +111,14 @@ export function HabitsArchive({
     );
   }
 
-  const readouts = [
-    { k: "W archiwum", v: rows.length, u: plPlural(rows.length, "nawyk", "nawyki", "nawyków").replace(/^\d+ /, ""), d: "nie liczą się do limitu planu" },
+  const { limit } = LIMIT_INFO.habits;
+  const kpis: Kpi[] = [
+    { name: "Nawyki w archiwum", value: String(rows.length), text: "nie liczą się do limitu planu" },
     plan === "free"
-      ? { k: "Limit Free", v: activeCount, u: `/ ${LIMIT_INFO.habits.limit} aktywnych`, limit: true }
-      : { k: "Aktywne nawyki", v: activeCount, u: "", d: plan && isUnlimited(plan) ? `bez limitu w ${planLabel[plan]}` : "" },
-    { k: "Najdłuższa seria", v: record?.streak.value ?? 0, u: record ? unitText(record) : "dni", d: record?.h.name ?? "brak nawyków w archiwum" },
-    { k: "Odhaczeń w historii", v: rows.reduce((a, row) => a + row.checkCount, 0), u: "razem", d: "zostają po przywróceniu" },
+      ? { name: "Aktywne nawyki", value: `${activeCount} z ${limit}`, text: isFull ? "limit pełny, więcej w planie Pro" : "przywrócenie zajmie 1 miejsce" }
+      : { name: "Aktywne nawyki", value: String(activeCount), text: plan && isUnlimited(plan) ? `bez limitu w ${planLabel[plan]}` : "w tabeli nawyków" },
+    { name: "Najdłuższa seria", value: record ? `${record.streak.value} ${unitText(record)}` : "—", text: record?.h.name ?? "brak nawyków w archiwum" },
+    { name: "Odhaczenia w historii", value: String(rows.reduce((a, row) => a + row.checkCount, 0)), text: "zostają po przywróceniu" },
   ];
 
   return (
@@ -147,62 +148,20 @@ export function HabitsArchive({
       </header>
 
       <div className="box-border flex w-full flex-col gap-9 px-7 pt-6 pb-10">
-        <div className={cn("leading-5", ENTRANCE)}>
-          <span className="kk">:: 01 · Nawyki · archiwum</span>
-          <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Nawyki<span className="text-[#8a8a86]"> / archiwum</span>
-          </h1>
-          <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-            Nie liczą się do limitu i nie przypominają. Historia zostaje, a po przywróceniu seria liczy się dalej.
-          </p>
+        <PageHeading label="01 · Nawyki · archiwum" title="Nawyki" after="archiwum" spaceBelow />
+
+        <div className={cn("[animation-delay:30ms]", ENTRANCE)}>
+          <KpiRow label="Odczyty archiwum" items={kpis} />
         </div>
 
-        <section
-          aria-label="Odczyty archiwum"
-          className={cn("grid grid-cols-4 [animation-delay:30ms] max-[1100px]:grid-cols-2", PANEL, ENTRANCE)}
-        >
-          {readouts.map((r) => (
-            <div
-              key={r.k}
-              role="group"
-              aria-label={r.k}
-              className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0 max-[1100px]:nth-3:border-l-0 max-[1100px]:nth-[n+3]:border-t"
-            >
-              <span className="kk truncate">{r.k}</span>
-              <ReadoutValue v={String(r.v)} u={r.u} />
-              {r.limit && (
-                <>
-                  <Progress
-                    value={Math.min(activeCount, LIMIT_INFO.habits.limit)}
-                    max={LIMIT_INFO.habits.limit}
-                    getValueLabel={() => `${activeCount} z ${LIMIT_INFO.habits.limit}`}
-                    aria-label="Aktywne nawyki w planie Free"
-                    className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-[#3f7350] *:data-[slot=progress-indicator]:duration-700"
-                  />
-                  <span className={cn("truncate text-xs leading-5", isFull ? "text-[#b42318]" : "text-muted-foreground")}>
-                    {isFull ? "limit pełny · przywrócenie wymaga Pro" : "przywrócenie zajmie jedno miejsce"}
-                  </span>
-                </>
-              )}
-              {r.d && (
-                <span title={r.d} className="truncate text-[13px] leading-5 text-[#52525b]">
-                  {r.d}
-                </span>
-              )}
-            </div>
-          ))}
-        </section>
-
-        <section
+        <SectionCard
           ref={table}
           tabIndex={-1}
-          aria-labelledby="ar-t"
-          className={cn("outline-none [animation-delay:60ms]", PANEL, ENTRANCE)}
-        >
-          <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-            <h2 id="ar-t" className="kk m-0 font-normal">
-              :: 02 · <b>Archiwum</b> · <span className="tabular-nums">{rows.length}</span>
-            </h2>
+          num="02"
+          name="Archiwum"
+          meta={rows.length}
+          className={cn("outline-none [animation-delay:60ms]", ENTRANCE)}
+          side={
             <label className="flex h-9 w-[260px] items-center gap-2 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
               <SearchIcon aria-hidden="true" className="size-3.5 flex-none" />
               <input
@@ -214,7 +173,8 @@ export function HabitsArchive({
                 className="w-full min-w-0 border-0 bg-transparent text-[13px] text-[#18181b] outline-none placeholder:text-[#757575]"
               />
             </label>
-          </div>
+          }
+        >
 
           {visible.length > 0 && (
             <div className="relative overflow-x-auto">
@@ -243,7 +203,7 @@ export function HabitsArchive({
                           <span className="flex min-w-0 items-center gap-2.5">
                             <span
                               aria-hidden="true"
-                              className="grid size-7 flex-none place-items-center rounded-[6px] text-[11px] font-bold"
+                              className="grid size-7 flex-none place-items-center rounded-[6px] text-xs font-bold"
                               style={{ background: swatch?.bg, color: swatch?.fg }}
                             >
                               {habitInitials(h.name)}
@@ -307,7 +267,7 @@ export function HabitsArchive({
           </p>
           {rows.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
-              <span className="kk">archiwum puste</span>
+              <span className="kk-12">archiwum puste</span>
               <b className="text-sm leading-5 font-bold">Nie masz zarchiwizowanych nawyków</b>
               <span className="text-[13px] leading-5 text-[#52525b]">Nawyk zarchiwizujesz z menu wiersza w tabeli nawyków.</span>
               <Button asChild variant="outline" className={cn(BTN_S, OUTLINE)}>
@@ -316,7 +276,7 @@ export function HabitsArchive({
             </div>
           )}
 
-          <p className="m-0 flex items-center border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+          <p className="m-0 flex items-center border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
             <span className="mr-4 inline-flex items-center gap-[3px]">
               <span className="mx-1">mniej</span>
               {SHADES.map((shade) => (
@@ -326,7 +286,7 @@ export function HabitsArchive({
             </span>
             kwadrat = tydzień · odcień = dni z odhaczeniem (0–7)
           </p>
-        </section>
+        </SectionCard>
       </div>
 
       {deleting && (

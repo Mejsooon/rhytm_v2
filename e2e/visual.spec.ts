@@ -498,7 +498,7 @@ test.describe("screens with a session", () => {
       .getByRole("button", { name: "Dodaj nawyk", exact: true })
       .click();
     await expect(
-      page.getByRole("dialog", { name: "Nowy nawyk" }),
+      page.getByRole("dialog", { name: "Jaki nawyk?" }),
     ).toBeVisible();
     await screenshot(page, "nawyki-okno-nawyku", projectName);
     await page.getByRole("button", { name: "Anuluj" }).click();
