@@ -16,7 +16,7 @@ import { CONSENT_VERSION, hasConsent, loadAccess, type Access } from "./access";
 import { oneLine } from "./context/facts";
 import type { AddressForm } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage } from "./load-conversations";
-import { MAX_MEMORY_CHARS } from "./memory/memory-store";
+import { MAX_MEMORIES, MAX_MEMORY_CHARS, restoreMemories as restoreStoredMemories, type MemoryView } from "./memory/memory-store";
 import { dropReturn as dropStoredReturn, endReturn as endStoredReturn, isReturnDate, MAX_RETURN_CHARS, setReturnDate, storeReturn } from "./returns/return-store";
 import { changeableModules, CHANGES, MODULES, offeredModules, SOURCES, type ChangeModule, type ReadModule, type SourceKey } from "./sources";
 
@@ -36,6 +36,10 @@ const sourcesSchema = z.array(z.enum(Object.keys(SOURCES) as [SourceKey, ...Sour
 const addressFormSchema = z.enum(["neutral", "m", "f"] satisfies AddressForm[]);
 const modulesSchema = z.array(z.enum(Object.keys(MODULES) as [ReadModule, ...ReadModule[]])).max(20);
 const memorySchema = z.string().transform(oneLine).pipe(z.string().min(1).max(MAX_MEMORY_CHARS));
+const restoredSchema = z
+  .array(z.object({ id: idSchema, text: memorySchema, messageId: idSchema.nullable(), conversationId: idSchema.nullable(), createdAt: z.iso.datetime({ offset: true }) }))
+  .min(1)
+  .max(MAX_MEMORIES);
 const changesSchema = z.array(z.enum(Object.keys(CHANGES) as [ChangeModule, ...ChangeModule[]])).max(20);
 
 async function session(): Promise<{ supabase: SupabaseClient<Database>; userId: string }> {
@@ -307,6 +311,16 @@ export async function forgetMemory(id: string): Promise<ActionResult> {
 export async function forgetAllMemories(): Promise<ActionResult> {
   const { supabase, userId } = await session();
   return finish(await supabase.from("assistant_memories").delete().eq("user_id", userId), DELETE_ERROR);
+}
+
+// "Cofnij" after forgetting. The rows come from the screen, because on the server they are already gone.
+export async function restoreMemories(rows: MemoryView[]): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  const parsed = restoredSchema.safeParse(rows);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  let fits = true;
+  const result = await tried(async () => void (fits = await restoreStoredMemories(supabase, userId, parsed.data)));
+  return fits ? result : { ok: false, message: `Pamięć mieści ${MAX_MEMORIES} rzeczy. Zapomnij coś innego i spróbuj ponownie.` };
 }
 
 export async function withdrawConsent(): Promise<ActionResult> {

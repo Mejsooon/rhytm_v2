@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ saveAddressForm: vi.fn(), saveConsent: vi.fn(), saveChangeModules: vi.fn(), saveWebSearch: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn() }));
+const actions = vi.hoisted(() => ({ saveAddressForm: vi.fn(), saveConsent: vi.fn(), saveChangeModules: vi.fn(), saveWebSearch: vi.fn(), withdrawConsent: vi.fn(), deleteAllConversations: vi.fn(), saveTalkSwitch: vi.fn() }));
 vi.mock("@/features/assistant/actions", () => actions);
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }), usePathname: () => "/ustawienia/asystent" }));
 
 import { AssistantTab } from "./assistant-tab";
 import { SettingsTabs } from "./settings-tabs";
@@ -22,9 +22,12 @@ const PROPS: Props = {
   recent: [],
   clock: { timezone: "Europe/Warsaw", today: "2026-11-17", clock: "24" },
   addressForm: "neutral",
+  talk: { habitReviewOn: true, returnsOn: true, memoryOn: true },
+  memories: [],
   history: { count: 4, oldest: "2026-11-12" },
 };
-const tab = (rest: Partial<Props> = {}) => render(<AssistantTab {...PROPS} {...rest} />);
+const NO_TALK = { habitReviewOn: false, returnsOn: false, memoryOn: false };
+const tab = (rest: Partial<Props> = {}) => render(<AssistantTab {...PROPS} {...(rest.allowed === null && { talk: NO_TALK })} {...rest} />);
 const toggle = (name: string) => screen.getByRole("switch", { name: `Może czytać: ${name}` });
 const changeToggle = (name: string) => screen.getByRole("switch", { name: `Może zmieniać: ${name}` });
 const click = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
@@ -158,7 +161,7 @@ describe("what the assistant may read", () => {
     await saving();
     expect(actions.withdrawConsent).toHaveBeenCalledOnce();
     expect(actions.saveConsent).not.toHaveBeenCalled();
-    for (const s of screen.getAllByRole("switch")) expect(s).not.toBeChecked();
+    for (const s of screen.getAllByRole("switch", { name: /^(Może|Szukaj)/ })) expect(s).not.toBeChecked();
   });
 });
 

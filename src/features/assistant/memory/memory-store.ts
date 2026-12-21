@@ -31,6 +31,24 @@ export async function storeMemories(supabase: Db, userId: string, texts: string[
   return data.map(toView);
 }
 
+// The same things again after "Cofnij", with their day. false = they would not fit. A thing that is still there stays as it is.
+export async function restoreMemories(supabase: Db, userId: string, rows: Omit<MemoryView, "conversationTitle">[]): Promise<boolean> {
+  const [stored, talks] = await Promise.all([
+    supabase.from("assistant_memories").select("id").eq("user_id", userId),
+    supabase.from("assistant_conversations").select("id").eq("user_id", userId).in("id", rows.flatMap((r) => r.conversationId ?? [])),
+  ]);
+  const error = stored.error ?? talks.error;
+  if (error) throw new Error(`Assistant memories: ${error.code}`);
+  if (new Set([...stored.data!, ...rows].map((r) => r.id)).size > MAX_MEMORIES) return false;
+  const known = new Set(talks.data!.map((c) => c.id));
+  const { error: failed } = await supabase.from("assistant_memories").upsert(
+    rows.map((r) => ({ id: r.id, user_id: userId, text: r.text, message_id: r.messageId, conversation_id: r.conversationId && known.has(r.conversationId) ? r.conversationId : null, created_at: r.createdAt })),
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (failed) throw new Error(`Assistant memories not restored: ${failed.code}`);
+  return true;
+}
+
 export async function deleteMemories(supabase: Db, userId: string, ids: string[]): Promise<void> {
   const { error } = await supabase.from("assistant_memories").delete().eq("user_id", userId).in("id", ids);
   if (error) throw new Error(`Assistant memories not deleted: ${error.code}`);

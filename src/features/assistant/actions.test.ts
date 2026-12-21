@@ -8,10 +8,11 @@ vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import { deleteAllConversations, deleteConversation, dropReturn, editMemory, forgetAllMemories, forgetMemory, openConversation, rateAnswer, saveAddressForm, saveChangeModules, saveConsent, saveTalkSwitch, saveWebSearch, setConversationSources, setReturn, stopAnswer, waitForData, withdrawConsent } from "./actions";
+import { deleteAllConversations, deleteConversation, dropReturn, editMemory, forgetAllMemories, forgetMemory, openConversation, rateAnswer, restoreMemories, saveAddressForm, saveChangeModules, saveConsent, saveTalkSwitch, saveWebSearch, setConversationSources, setReturn, stopAnswer, waitForData, withdrawConsent } from "./actions";
 import { loadAccess } from "./access";
 import type { ReadModule } from "./sources";
 
+const uid = (n: number) => `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const ID = "c0000000-0000-4000-8000-000000000001";
 let table: ReturnType<typeof fakeTable>;
 const from = vi.fn(() => table);
@@ -425,6 +426,41 @@ describe("returns and memory", () => {
     tables.assistant_memories.push({ id: "n", user_id: "u1", text: "x" });
     expect(await forgetAllMemories()).toEqual({ ok: true });
     expect(tables.assistant_memories.map((m) => m.text)).toEqual(["Cudze"]);
+  });
+
+  describe("restoring what was forgotten", () => {
+    const GONE = "c0000000-0000-4000-8000-000000000003";
+    const row = (id: string, o: object = {}) => ({ id, text: "Ma psa", messageId: OTHER, conversationId: ID, conversationTitle: "Pies", createdAt: "2026-11-13T10:00:00.123456+00:00", ...o });
+    beforeEach(() => {
+      tables.assistant_conversations = [{ id: ID, user_id: "u1" }, { id: OTHER, user_id: "u2" }];
+      tables.assistant_memories = [{ id: OTHER, user_id: "u2", text: "Cudze" }];
+    });
+
+    it("puts the same row back, and only an own conversation that still exists", async () => {
+      expect(await restoreMemories([row(ID), row(GONE, { conversationId: GONE }), row(uid(4), { conversationId: OTHER })])).toEqual({ ok: true });
+      expect(tables.assistant_memories.slice(1)).toEqual([
+        expect.objectContaining({ id: ID, user_id: "u1", text: "Ma psa", message_id: OTHER, conversation_id: ID, created_at: "2026-11-13T10:00:00.123456+00:00" }),
+        expect.objectContaining({ id: GONE, conversation_id: null }),
+        expect.objectContaining({ id: uid(4), conversation_id: null }),
+      ]);
+      // Again after a lost reply, and with the number of a foreign one
+      expect(await restoreMemories([row(ID, { text: "Inne" }), row(OTHER)])).toEqual({ ok: true });
+      expect(tables.assistant_memories).toHaveLength(4);
+      expect(tables.assistant_memories.map((m) => m.text)).toEqual(["Cudze", "Ma psa", "Ma psa", "Ma psa"]);
+    });
+
+    it("never goes above 50 and takes nothing malformed", async () => {
+      tables.assistant_memories.push(...Array.from({ length: 49 }, (_, n) => ({ id: uid(n + 10), user_id: "u1", text: "x" })));
+      expect(await restoreMemories([row(ID), row(GONE)])).toMatchObject({ ok: false, message: expect.stringContaining("50") });
+      for (const rows of [[], [row("x")], [row(ID, { text: " " })], [row(ID, { text: "x".repeat(161) })], [row(ID, { createdAt: "dziś" })], Array.from({ length: 51 }, (_, n) => row(uid(n + 10)))]) expect(await restoreMemories(rows)).toMatchObject({ ok: false });
+      expect(tables.assistant_memories).toHaveLength(50);
+      expect(await restoreMemories([row(ID)])).toEqual({ ok: true });
+    });
+
+    it("a failed save is told", async () => {
+      failing = "insert assistant_memories";
+      expect(await restoreMemories([row(ID)])).toMatchObject({ ok: false });
+    });
   });
 });
 
