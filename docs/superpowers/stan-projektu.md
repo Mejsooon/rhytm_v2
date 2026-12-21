@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4–6 scalone; makiety po uproszczeniu scalone; nowy układ Dziś scalony).
+Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4–6 scalone; makiety po uproszczeniu scalone; nowy układ Dziś scalony, Sport w pull requeście).
 
 ## Następny krok (start w nowym czacie)
 
@@ -15,8 +15,8 @@ Dokumenty prawne i MCP dopiero po asystencie.
 
 **Nowe układy w aplikacji, kolejność (Mejson może ją zmienić):**
 1. **Dziś i części wspólne**: scalone 21.12 (PR 174), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7.
-2. Sport (następny).
-3. Nawyki i sen.
+2. **Sport**: gotowy na gałęzi `feat/sport-nowy-uklad`, bez migracji, czeka na „scal do main” i odpowiedzi na „Do decyzji” 1–7 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Sportu”).
+3. Nawyki i sen (następne, po scaleniu Sportu).
 4. Projekty.
 5. Podróże.
 6. Pieniądze.
