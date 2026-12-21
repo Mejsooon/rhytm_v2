@@ -1351,6 +1351,15 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .tv-tb .c-term{width:180px}.tv-tb .c-n{width:80px}.tv-tb .c-o{width:84px}.tv-tb .c-b{width:210px}.tv-tb .c-r{width:120px}.tv-tb .c-d{width:140px}.tv-tb .c-m{width:68px}
 .tv-nt>a{font-size:14px}.tv-nt>small,.tv-c2>small{font-size:13px;line-height:18px}.tv-c2>b,.tv-bg>b,.tv-dd{font-size:13px}
 .tv-tll{font-size:13px}
+/* wyjazdy: pięć kolumn, jeden krój i rozmiar; mono tylko w nagłówkach */
+.page .tv-tb th,.page .tv-tb td{padding-left:16px;padding-right:16px}.page .tv-tb td{height:76px}
+.tv-tb .c-term{width:230px}.tv-tb .c-d{width:140px}.tv-tb .c-b{width:300px}.tv-tb .c-r{width:170px}.tv-tb .c-m{width:68px}
+.tv-tb .tv-tile{width:40px;height:40px;font-size:12px}.tv-nm{gap:14px}
+.tv-tb .tv-nt>a{font-size:15px;line-height:22px;font-weight:600}
+.tv-v{display:block;font-size:14px;line-height:20px;color:#18181b;white-space:nowrap;font-variant-numeric:tabular-nums}.tv-v.mu{color:#6b6b73}.tv-v.du{font-weight:600}
+.tv-s{display:block;font-size:13px;line-height:18px;color:#6b6b73;white-space:nowrap}
+.tv-bl{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}.tv-bl .ov{color:#b42318}
+.page .tv-tb td.r{font-family:'Inter',system-ui,sans-serif}
 /* okienka */
 .hp-p .tv-bm{padding:16px 20px 4px}.hp-p .tv-bt th:first-child,.hp-p .tv-bt td:first-child{padding-left:20px}.hp-p .tv-bt th:last-child,.hp-p .tv-bt td:last-child{padding-right:20px}
 .hp-p .tv-bn{padding:12px 20px 16px;font-size:13px;line-height:19px}.hp-p .tv-tp>li{padding:0 20px}.hp-p .tv-bms{font-size:13px}
@@ -1494,15 +1503,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <sc-for list="{{tl.lanes}}" as="l" hint-placeholder-count="3"><button type="button" class="{{l.c}}" style="{{l.s}}" aria-pressed="{{l.p}}" aria-label="{{l.a}}" onClick="{{l.pick}}"><i class="tv-tlb" style="{{l.bS}}"></i><span class="tv-tll" style="{{l.lS}}">{{l.t}}</span></button></sc-for>
             </div>
             <table class="sx-tt tv-tb">
-              <thead><tr><th>Wyjazd</th><th class="c-term">Termin</th><th class="c-n r">Noce</th><th class="c-o r">Osoby</th><th class="c-b">Budżet, zł</th><th class="c-r r" title="Do opłacenia">Do opł.</th><th class="c-d">Do wyjazdu</th><th class="c-m"><span class="sr">Menu</span></th></tr></thead>
+              <thead><tr><th>Wyjazd</th><th class="c-term">Termin</th><th class="c-d">Do wyjazdu</th><th class="c-b">Budżet</th><th class="c-r r">Do opłacenia</th><th class="c-m"><span class="sr">Menu</span></th></tr></thead>
               <tbody><sc-for list="{{rows}}" as="w" hint-placeholder-count="2"><tr class="{{w.c}}" style="{{w.s}}" aria-selected="{{w.p}}" onClick="{{w.pick}}">
                 <td><div class="tv-nm"><span class="tv-tile">{{w.code}}</span><span class="tv-nt"><a href="CMTrip.dc.html" title="Otwórz wyjazd: {{w.t}}">{{w.t}}</a><small>{{w.co}}</small></span></div></td>
-                <td class="c-term"><span class="tv-c2"><b>{{w.term}}</b><small>{{w.dow}}</small></span></td>
-                <td class="c-n r">{{w.n}}</td>
-                <td class="c-o r">{{w.o}}</td>
-                <td class="c-b"><span class="tv-bg"><span class="tv-pg" aria-hidden="true"><i style="{{w.bS}}"></i></span><b>{{w.spent}} <em>/ {{w.budget}}</em></b></span></td>
-                <td class="c-r r"><span class="tv-c2 r"><b>{{w.bkV}}</b><small class="m">{{w.bkS}}</small></span></td>
-                <td class="c-d"><span class="tv-c2"><span class="{{w.dC}}">{{w.dd}}</span><small>{{w.ddS}}</small></span></td>
+                <td class="c-term"><span class="tv-v">{{w.term}}</span><span class="tv-s">{{w.who}}</span></td>
+                <td class="c-d"><span class="{{w.dC}}">{{w.dd}}</span></td>
+                <td class="c-b"><span class="tv-bl"><span class="tv-v">{{w.bud}}</span><span class="{{w.leftC}}">{{w.left}}</span></span><span class="tv-pg" aria-hidden="true"><i style="{{w.bS}}"></i></span></td>
+                <td class="c-r r"><span class="{{w.dueC}}">{{w.due}}</span></td>
                 <td class="c-m"><span class="anc"><button type="button" class="btn g tv-mb" aria-haspopup="menu" aria-expanded="{{w.mE}}" aria-label="Więcej: {{w.t}}" onClick="{{w.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
                   <sc-if value="{{w.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu"><a role="menuitem" class="mit sm1" href="CMTrip.dc.html">Otwórz wyjazd</a><a role="menuitem" class="mit sm1" href="CMCalendarTrip.dc.html">Pokaż w Kalendarzu</a><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{w.del}}">Usuń wyjazd</button></div></sc-if></span></td>
               </tr></sc-for></tbody>
@@ -1663,11 +1670,13 @@ class Component extends DCLogic {
     const DQ = !dqT ? {} : { t: dqT.t, sub: dqT.term + ' · zapłacone ' + zl(dqT.pay), tx: dqT.tx ? dqT.tx + ' ' + plural(dqT.tx, ['transakcja zostaje', 'transakcje zostają', 'transakcji zostaje']) + ' w kategorii Podróże.' : 'Transakcje zostają w kategorii Podróże.', v: zl(dqT.pay),
       rest: 'Do Kosza na 30 dni trafią też plan dni, ' + dqT.bk + ' ' + plural(dqT.bk, ['rezerwacja', 'rezerwacje', 'rezerwacji']) + ' z kodami i lista do spakowania.' + (dqT.up ? ' Bloki wyjazdu znikną z Kalendarza, a pominięte stałe bloki wrócą.' : ''),
       keep: () => rmTrip(dqT, 'keep'), all: () => rmTrip(dqT, 'all'), x: () => set({ dq: null, f: null }) };
+    const MD = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
     const rows = inTab.map((t) => ({ c: (sel === t.id ? 'sel' : '') + (t.up ? '' : ' past'), s: '--tc:' + t.col, p: sel === t.id ? 'true' : 'false', code: t.code, t: t.t, co: t.co,
-      term: t.term, dow: DOW[t.a.getDay()] + '–' + DOW[t.b.getDay()] + ' · ' + MS[t.a.getMonth()] + (t.b.getMonth() !== t.a.getMonth() ? '–' + MS[t.b.getMonth()] : ''),
-      n: String(t.nights), o: String(t.ppl), bS: 'width:' + pct(t.spent, t.budget || 1), spent: fmt(t.spent), budget: t.budget ? fmt(t.budget) : 'bez budżetu',
-      bk: String(t.bk), bkV: t.bk ? zl(t.due) : '—', bkS: t.bk ? t.bk + ' rezerw.' : 'brak',
-      dd: dTxt(t), dC: t.up ? 'tv-dd up' : 'tv-dd past', ddS: t.up ? (t.days > 0 ? DOW[t.a.getDay()] + ' ' + dd(t.a) : 'w trakcie') : t.back + ' ' + plural(t.back, ['dzień', 'dni', 'dni']) + ' temu',
+      term: t.a.getMonth() === t.b.getMonth() ? t.a.getDate() + '–' + t.b.getDate() + ' ' + MD[t.b.getMonth()] + ' ' + t.b.getFullYear() : t.a.getDate() + ' ' + MD[t.a.getMonth()] + ' – ' + t.b.getDate() + ' ' + MD[t.b.getMonth()] + ' ' + t.b.getFullYear(),
+      who: t.nights + ' ' + plural(t.nights, ['noc', 'noce', 'nocy']) + ' · ' + t.ppl + ' ' + plural(t.ppl, ['osoba', 'osoby', 'osób']),
+      dd: t.up ? dTxt(t) : t.back + ' ' + plural(t.back, ['dzień', 'dni', 'dni']) + ' temu', dC: t.up ? 'tv-v du' : 'tv-v mu',
+      bS: 'width:' + pct(t.spent, t.budget || 1), bud: t.budget ? fmt(t.spent) + ' z ' + zl(t.budget) : zl(t.spent), left: !t.budget ? 'Brak budżetu' : t.spent > t.budget ? 'ponad o ' + zl(t.spent - t.budget) : (t.up ? 'zostaje ' : 'zostało ') + zl(t.budget - t.spent), leftC: t.budget && t.spent > t.budget ? 'tv-s ov' : 'tv-s',
+      due: !t.bk ? 'Brak rezerwacji' : t.due ? zl(t.due) : 'Opłacone', dueC: t.bk && t.due ? 'tv-v du' : 'tv-v mu',
       pick: () => set({ sel: t.id, menu: null }),
       mOn: menu === t.id, mE: menu === t.id ? 'true' : 'false', menu: (e) => { if (e) e.stopPropagation(); set({ menu: menu === t.id ? null : t.id }); },
       del: (e) => { if (e) e.stopPropagation(); if (t.pay > 0) return set({ dq: t.id, menu: null }); rmTrip(t, ''); } }));
@@ -1681,7 +1690,7 @@ class Component extends DCLogic {
       lanes: TR.map((t) => { const x0 = xp(t.a), x1 = xp(t.b), rt = x1 > 70;
         return { c: 'tv-tr' + (t.up ? '' : ' past'), s: '--tc:' + t.col, p: sel === t.id ? 'true' : 'false', a: 'Wybierz wyjazd: ' + t.t + ', ' + t.term, pick: () => pick(t),
           bS: 'left:' + x0.toFixed(2) + '%;width:max(8px,' + (x1 - x0).toFixed(2) + '%)', lS: rt ? 'right:calc(' + (100 - x0).toFixed(2) + '% + 8px)' : 'left:calc(' + x1.toFixed(2) + '% + 14px)',
-          t: t.t + ' · ' + dd(t.a) + '–' + dd(t.b) + ' · ' + t.nights + ' ' + plural(t.nights, ['noc', 'noce', 'nocy']) }; }) };
+          t: t.t }; }) };
     // ---------- najbliższy ----------
     let NX = { when: '—', s: 'background:#71717a', route: '', t: 'Brak wyjazdów', sub: 'Dodaj nowy wyjazd', days: '—', daysU: '', bud: '', budA: '', parts: [], lg: [], todo: [], ft: '' };
     if (nx) {
