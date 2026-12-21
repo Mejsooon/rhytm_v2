@@ -49,48 +49,57 @@ describe("Add project", () => {
   const onSaved = vi.fn();
   const onClose = vi.fn();
   const show = (o: Partial<ProjectsData> = {}, areaId: string | null = null) => render(<AddProjectDialog data={projectsData(o)} areaId={areaId} onClose={onClose} onSaved={onSaved} />);
+  const next = (user: User) => user.click(button("Dalej"));
   const save = (user: User) => user.click(button("Dodaj projekt"));
+  // Through the name to the step with the time plan
+  async function toPlan(user: User, name = "Sieci") {
+    await user.type(field("Nazwa projektu"), name);
+    await next(user);
+    await next(user);
+  }
 
-  it("bad fields say what to fix and save nothing", async () => {
+  it("each step says what to fix before it lets on, and nothing is saved", async () => {
     const user = userEvent.setup();
     show();
-    await save(user);
+    await next(user);
     expect(alerts()).toEqual(["Podaj nazwę projektu."]);
     expect(field("Nazwa projektu")).toHaveFocus();
 
     await user.type(field("Nazwa projektu"), "Sieci");
+    await next(user);
+    expect(screen.getByRole("heading", { name: "Od kiedy do kiedy?" })).toBeInTheDocument();
     await data(user, "Termin projektu", /20 listopada/);
     await data(user, "Start projektu", /24 listopada/);
-    await user.type(field("Repozytorium"), "sieci lab");
     await data(user, "Kamień 1 — data", /19 listopada/);
+    await next(user);
+    expect(alerts()).toEqual(["Termin nie może być przed startem.", "Każdy kamień z datą potrzebuje nazwy."]);
+
+    await user.type(field("Kamień 1 — nazwa"), "Topologia");
+    await data(user, "Termin projektu", /30 listopada/);
+    await next(user);
+    expect(alerts()).toEqual(["Kamienie muszą mieścić się między startem a terminem."]);
+    await data(user, "Kamień 1 — data", /25 listopada/);
+    await next(user);
+
+    expect(screen.getByRole("heading", { name: "Ile czasu w tygodniu?" })).toBeInTheDocument();
+    await user.type(field("Repozytorium"), "sieci lab");
     await user.click(screen.getByRole("switch"));
     await user.clear(field("Godzina bloków"));
     await user.type(field("Godzina bloków"), "23:45");
     await save(user);
-    expect(alerts()).toEqual([
-      "Termin nie może być przed startem.",
-      "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.",
-      "Każdy kamień z datą potrzebuje nazwy.",
-      "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.",
-    ]);
-
-    await user.type(field("Kamień 1 — nazwa"), "Topologia");
-    await data(user, "Termin projektu", /30 listopada/);
+    expect(alerts()).toEqual(["Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.", "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji."]);
+    expect(field("Godzina bloków")).toHaveFocus();
     for (const d of ["wtorek", "piątek"]) await user.click(dayButton(d));
-    expect(alerts()).toEqual([
-      "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.",
-      "Kamienie muszą mieścić się między startem a terminem.",
-      "Wybierz przynajmniej jeden dzień.",
-      "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.",
-    ]);
+    expect(alerts()).toEqual(["Wybierz przynajmniej jeden dzień.", "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.", "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji."]);
     expect(projectActions.addProject).not.toHaveBeenCalled();
-  });
+  }, 15_000);
 
   it("saves a project with milestones and a series, and undo deletes it", async () => {
     const user = userEvent.setup();
     show({}, "Studia");
     await user.type(field("Nazwa projektu"), " Sieci ");
     await user.click(screen.getByRole("radio", { name: "W toku" }));
+    await next(user);
     await data(user, "Termin projektu", /30 listopada/);
     await user.type(field("Kamień 1 — nazwa"), "Topologia");
     await data(user, "Kamień 1 — data", /20 listopada/);
@@ -100,6 +109,8 @@ describe("Add project", () => {
     await data(user, "Kamień 2 — data", /30 listopada/);
     // An empty row does no harm
     await user.click(button("Dodaj kamień"));
+    await next(user);
+    expect(button("Zmień: 17.11–30.11")).toBeInTheDocument();
     await user.click(screen.getByRole("switch"));
     expect(await screen.findByText("Co tydzień od 17.11 do 30.11 · termin wolny")).toBeInTheDocument();
     await save(user);
@@ -124,16 +135,17 @@ describe("Add project", () => {
     expect(onClose).toHaveBeenCalled();
     await act(() => toast.mock.lastCall![1].action.onClick());
     expect(projectActions.undoProject).toHaveBeenCalledExactlyOnceWith(UNDO);
-  });
+  }, 15_000);
 
-  it("a project without dates and milestones is saved too, and no room for blocks shows in the message", async () => {
+  it("a project without dates and milestones is saved too, Enter goes on, and no room for blocks shows in the message", async () => {
     const user = userEvent.setup();
     projectActions.addProject.mockResolvedValue({ ok: true, id: "new", undo: UNDO, notice: "due-passed" });
     show();
-    await user.type(field("Nazwa projektu"), "Pomysł");
+    await user.type(field("Nazwa projektu"), "Pomysł{Enter}");
     await user.click(button("Wyczyść start"));
+    await next(user);
     await user.click(screen.getByRole("switch"));
-    await user.type(field("Nazwa projektu"), "{Enter}");
+    await user.type(field("Repozytorium"), "{Enter}");
     expect(projectActions.addProject).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ start: null, due: null, milestones: [], status: "plan" }));
     expect(toastTexts()).toEqual(["Dodano „Pomysł” · do terminu nie ma już miejsca na stałe bloki"]);
     expect(document.body).not.toHaveTextContent(/NaN|undefined|null/);
@@ -142,6 +154,7 @@ describe("Add project", () => {
   it("an untouched suggestion follows the plan, after a day is picked only the length changes", async () => {
     const user = userEvent.setup();
     show();
+    await toPlan(user);
     await user.click(screen.getByRole("switch"));
     expect(await screen.findByText("Wt i pt, 20:00–21:30 · 2 × 1 h 30 min = 3 h")).toBeInTheDocument();
     await user.click(button("Więcej godzin w tygodniu"));
@@ -161,6 +174,7 @@ describe("Add project", () => {
     let respond!: (result: unknown) => void;
     projectActions.loadProjectBusy.mockReturnValueOnce(new Promise((r) => (respond = r)));
     const { unmount } = show();
+    await toPlan(user);
     await user.click(screen.getByRole("switch"));
     await user.click(dayButton("środa"));
     const before = screen.getByText(/, 19:00–20:00 · 3 × 1 h/).textContent;
@@ -171,6 +185,7 @@ describe("Add project", () => {
 
     projectActions.loadProjectBusy.mockResolvedValueOnce({ ok: false });
     show();
+    await toPlan(user);
     await user.click(screen.getByRole("switch"));
     expect(screen.getByText("Co tydzień od startu projektu")).toBeInTheDocument();
     expect(screen.queryByText(/zajmuje|termin wolny/)).not.toBeInTheDocument();
@@ -203,23 +218,26 @@ describe("Add project", () => {
     await user.type(field("Nowy obszar"), "Wolontariat{Enter}");
     expect(await screen.findByRole("radio", { name: "Wolontariat" })).toBeChecked();
     expect(areaActions.saveArea).toHaveBeenCalledExactlyOnceWith({ id: null, name: "Wolontariat" });
-    expect(projectActions.addProject).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Co to za projekt?" })).toBeInTheDocument();
 
+    await next(user);
+    await next(user);
     await save(user);
     expect(projectActions.addProject).toHaveBeenCalledWith(expect.objectContaining({ areaId: "vol" }));
   });
 
-  it("an unsaved new area and a milestone without a date hold the save, the focus goes to them", async () => {
+  it("an unsaved new area and a milestone without a date hold the step, the focus goes to them", async () => {
     const user = userEvent.setup();
     show();
     await user.type(field("Nazwa projektu"), "Sieci");
-    await user.type(field("Kamień 1 — nazwa"), "Topologia");
     await user.click(button("+ Nowy"));
     await user.type(field("Nowy obszar"), "Wolontariat");
-    await save(user);
+    await next(user);
     expect(field("Nowy obszar")).toHaveFocus();
     await user.keyboard("{Escape}");
-    await save(user);
+    await next(user);
+    await user.type(field("Kamień 1 — nazwa"), "Topologia");
+    await next(user);
     expect(button(/^Kamień 1 — data: /)).toHaveFocus();
     expect(projectActions.addProject).not.toHaveBeenCalled();
   });
@@ -228,7 +246,7 @@ describe("Add project", () => {
     const user = userEvent.setup();
     projectActions.addProject.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
     show();
-    await user.type(field("Nazwa projektu"), "Sieci");
+    await toPlan(user);
     const add = button("Dodaj projekt");
     await act(async () => {
       add.click();
@@ -236,7 +254,7 @@ describe("Add project", () => {
     });
     expect(projectActions.addProject).toHaveBeenCalledTimes(1);
     expect(alerts()).toEqual(["Nie udało się zapisać."]);
-    expect(field("Nazwa projektu")).toHaveValue("Sieci");
+    expect(button("Zmień: Sieci")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 });
@@ -593,11 +611,13 @@ describe("The question when leaving in the portfolio", () => {
     await user.click(screen.getByRole("radio", { name: /^Studia/ }));
     await user.type(field("Szukaj projektu"), "baz");
     await user.click(button("Dodaj projekt"));
-    const newDialog = dialog("Dodaj projekt");
+    const newDialog = dialog("Co to za projekt?");
     expect(newDialog.getByRole("radio", { name: "Studia" })).toBeChecked();
     await user.type(newDialog.getByRole("textbox", { name: "Nazwa projektu" }), "Sieci");
     await user.click(newDialog.getByRole("radio", { name: "Klient" }));
-    await user.click(newDialog.getByRole("button", { name: "Dodaj projekt" }));
+    await user.click(button("Dalej"));
+    await user.click(button("Dalej"));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dodaj projekt" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("tab", { name: /Planowane/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("radio", { name: /^Wszystkie/ })).toBeChecked();

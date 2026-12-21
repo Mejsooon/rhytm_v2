@@ -1,17 +1,18 @@
 "use client";
 
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { axisPct, condition, dm, daysBetween, milestoneLabel, milestoneState, projectAxis, type Condition, type Project, type ProjectsData } from "./model";
-import { HEADER, PANEL, BUTTON } from "./portfolio-side";
+import { BUTTON } from "./portfolio-side";
 import { BAR } from "./projects-table";
 
 const PILL: Record<string, string> = { zrobiony: "bg-[#ecf5ee] text-[#2f5239]", "w toku": "bg-[#eef2fd] text-[#2643a8]", "po terminie": "bg-[#fdecec] text-[#b42318]" };
 const DIAMOND: Partial<Record<Condition["key"], string>> = { risk: "border-[#c2410c]", late: "border-[#b42318]" };
-const MARKER = "absolute top-[62px] inline-flex h-5 -translate-x-1/2 items-center rounded-[4px] px-1.5 font-mono text-[11px] whitespace-nowrap";
-const DATE_LABEL = "absolute top-10 font-mono text-[11px] leading-[14px] whitespace-nowrap text-muted-foreground";
+const MARKER = "absolute top-[62px] inline-flex h-5 -translate-x-1/2 items-center rounded-[4px] px-1.5 font-mono text-xs whitespace-nowrap";
+const DATE_LABEL = "absolute top-10 font-mono text-xs leading-[14px] whitespace-nowrap text-muted-foreground";
 
 // onEdit undefined: a save is in progress
 export function NoDates({ p, what, onEdit }: { p: Project; what: string; onEdit: (() => void) | undefined }) {
@@ -43,15 +44,13 @@ export function Milestones({
   const range = p.start && p.due && p.due >= p.start ? `${dm(p.start)} → ${dm(p.due)} · ${plPlural(daysBetween(p.start, p.due) + 1, "dzień", "dni", "dni")}` : "";
 
   return (
-    <section aria-labelledby="ms-t" className={cn(PANEL, "[animation-delay:80ms]")}>
-      <div className={HEADER}>
-        <span id="ms-t" className="kk whitespace-nowrap">
-          {":: 02 · "}
-          <b>Kamienie milowe</b>
-          {` · ${milestones.filter((item) => item.label === "zrobiony").length}/${milestones.length} zrobione`}
-        </span>
-        <span className="kk whitespace-nowrap">{range}</span>
-      </div>
+    <SectionCard
+      num="02"
+      name="Kamienie milowe"
+      meta={`${milestones.filter((item) => item.label === "zrobiony").length}/${milestones.length} zrobione`}
+      side={<span className="kk-13 whitespace-nowrap">{range}</span>}
+      className={cn("animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]", SECTION_LOW_HEADING)}
+    >
 
       {projectAxis(p) ? <MilestoneAxis data={data} p={p} milestones={milestones} selected={selected} /> : <NoDates p={p} what="oś kamieni" onEdit={onEdit} />}
 
@@ -69,8 +68,8 @@ export function Milestones({
               className="flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-[8px] border border-black/[.07] bg-white px-3.5 py-3 text-left transition-[border-color,background] duration-150 outline-none hover:bg-[#fafaf8] focus-visible:shadow-focus aria-pressed:border-[#3f7350] aria-pressed:bg-[#f6faf7] aria-pressed:shadow-[inset_0_0_0_1px_#3f7350]"
             >
               <span className="flex w-full items-center justify-between gap-1">
-                <span title={`${dm(m.from)}–${dm(m.to)}`} className="kk truncate tracking-[.03em]">{`K${i + 1} · ${dm(m.from)}–${dm(m.to)}`}</span>
-                <span className={cn("inline-flex h-[22px] flex-none items-center gap-1.5 rounded-md px-2 text-[11.5px] font-medium whitespace-nowrap", PILL[label] ?? "bg-[#f4f4f5] text-[#52525b]")}>
+                <span title={`${dm(m.from)}–${dm(m.to)}`} className="kk-12 truncate tracking-[.03em]">{`K${i + 1} · ${dm(m.from)}–${dm(m.to)}`}</span>
+                <span className={cn("inline-flex h-[22px] flex-none items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap", PILL[label] ?? "bg-[#f4f4f5] text-[#52525b]")}>
                   <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
                   {label}
                 </span>
@@ -93,7 +92,7 @@ export function Milestones({
           ))}
         </div>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -149,7 +148,7 @@ function MilestoneAxis({ data, p, milestones, selected }: { data: ProjectsData; 
       {segments.map((o) => (
         <span key={o.m.id}>
           <span
-            className={cn("absolute top-0 flex overflow-hidden px-0.5 font-mono text-[11px] leading-[14px] tracking-[.06em] whitespace-pre text-muted-foreground uppercase", o.onRight && "justify-end")}
+            className={cn("absolute top-0 flex overflow-hidden px-0.5 font-mono text-xs leading-[14px] tracking-[.06em] whitespace-pre text-muted-foreground uppercase", o.onRight && "justify-end")}
             style={{ left: `${o.left}%`, width: `${o.caption}%` }}
           >
             <span className="truncate">{milestoneLabel(o.m, p.milestones)}</span>

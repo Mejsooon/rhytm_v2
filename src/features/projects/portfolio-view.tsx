@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, Pencil, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow } from "@/components/kpi-row";
+import { HEADING_BUTTON, PageHeading } from "@/components/page-heading";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -14,7 +17,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { weekLabel } from "@/features/learn/model";
-import { LearnReadouts } from "@/features/learn/readouts";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
@@ -25,8 +27,9 @@ import { AddProjectDialog } from "./add-project-dialog";
 import { AreasDialog } from "./areas-dialog";
 import { NO_ROOM, seriesLabel } from "./blocks-model";
 import { LeaveDialog } from "./leave-dialog";
-import { condition, DAYS, dm, filterAreas, portfolioReadout, type Project, type ProjectsData, type ProjectStatus } from "./model";
-import { PortfolioSide, type Slot } from "./portfolio-side";
+import { condition, DAYS, dm, filterAreas, type Project, type ProjectsData, type ProjectStatus } from "./model";
+import { portfolioKpis } from "./kpis";
+import { AttentionPanel, DeadlinesPanel, type Slot } from "./portfolio-side";
 import { changeProject, planAttention, undoProject, type SaveResult } from "./project-actions";
 import { leaveQuestion, projectChange, type LeaveChoice } from "./project-change";
 import { COLUMNS, ProjectsBoard } from "./projects-board";
@@ -226,8 +229,6 @@ export function PortfolioView({ data: serverData }: { data: ProjectsData }) {
     .sort((a, b) => (sort === "condition" ? byCondition(a, b) || byDue(a, b) : byDue(a, b) || byCondition(a, b)));
   const rows = matches.filter((p) => p.status === tab);
 
-  const readout = portfolioReadout(data);
-  const [active, atRisk, , , workTime] = readout;
   const week = weekLabel(viewRange("tydzien", data.today, data.weekStart).days.map((date) => ({ date })));
   const ofTotal = `z ${projects.length} ${projects.length === 1 ? "projektu" : "projektów"}`;
   const searchText = query ? ` · szukasz „${query}”` : "";
@@ -245,140 +246,129 @@ export function PortfolioView({ data: serverData }: { data: ProjectsData }) {
         }
       />
 
-      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-          <div>
-            <span className="kk">{`:: 01 · Projekty · portfel · tydz. ${week}`}</span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Projekty<span className="text-[#8a8a86]"> / portfel</span>
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {`${active.v} w toku · ${plPlural(Number(atRisk.v), "zagrożony", "zagrożone", "zagrożonych")} · ${workTime.v} z ${workTime.u.slice(2)} w tym tygodniu`}
-            </p>
-          </div>
-          <div className="flex min-w-0 items-center gap-1.5">
-            <ToggleGroup type="single" aria-label="Obszar" value={area ?? "all"} onValueChange={(v) => v && setSelected(v === "all" ? null : v)} className={cn(SEG, "min-w-0")}>
-              {[{ id: "all", name: "Wszystkie" }, ...top].map((a) => (
-                <ToggleGroupItem key={a.id} value={a.id} className={cn(SEG_ITEM, "min-w-0 shrink gap-1.5 text-sm")}>
-                  <span className="truncate">{a.name}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground">{a.id === "all" ? projects.length : count(a.id)}</span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            {rest.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="h-[34px] gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4">
-                    Więcej
-                    <ChevronDown aria-hidden="true" className="size-3.5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
-                  {rest.map((a) => (
-                    <DropdownMenuItem key={a.id} className={cn(MENU_ITEM, "justify-between")} onSelect={() => setSelected(a.id)}>
-                      <span className="truncate">{a.name}</span>
-                      <span className="font-mono text-xs font-normal text-[#52525b]">{count(a.id)}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-            <Button variant="ghost" size="icon-sm" aria-label="Edytuj obszary" title="Edytuj obszary" className="size-7 flex-none rounded-md text-muted-foreground" onClick={() => setDialog("areas")}>
-              <Pencil aria-hidden="true" className="size-3.5" />
-            </Button>
-          </div>
+      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
+        <div className="mb-1">
+          <PageHeading label={`01 · Projekty · portfel · tydz. ${week}`} title="Projekty" after="portfel" spaceBelow>
+            <AttentionPanel data={data} pending={pending} onPlan={plan} />
+            <DeadlinesPanel data={data} />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <ToggleGroup type="single" aria-label="Obszar" value={area ?? "all"} onValueChange={(v) => v && setSelected(v === "all" ? null : v)} className={cn(SEG, "min-w-0")}>
+                {[{ id: "all", name: "Wszystkie" }, ...top].map((a) => (
+                  <ToggleGroupItem key={a.id} value={a.id} className={cn(SEG_ITEM, "min-w-0 shrink gap-1.5 text-sm")}>
+                    <span className="truncate">{a.name}</span>
+                    <span className="kk-12">{a.id === "all" ? projects.length : count(a.id)}</span>
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              {rest.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className={cn(HEADING_BUTTON, "gap-1.5")}>
+                      Więcej
+                      <ChevronDown aria-hidden="true" className="size-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
+                    {rest.map((a) => (
+                      <DropdownMenuItem key={a.id} className={cn(MENU_ITEM, "justify-between")} onSelect={() => setSelected(a.id)}>
+                        <span className="truncate">{a.name}</span>
+                        <span className="font-mono text-xs font-normal text-[#52525b]">{count(a.id)}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <Button variant="ghost" size="icon-sm" aria-label="Edytuj obszary" title="Edytuj obszary" className="size-7 flex-none rounded-md text-muted-foreground" onClick={() => setDialog("areas")}>
+                <Pencil aria-hidden="true" className="size-3.5" />
+              </Button>
+            </div>
+          </PageHeading>
         </div>
 
         <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-          <LearnReadouts items={readout} label="Odczyt portfela" />
+          <KpiRow label="Odczyt portfela" items={portfolioKpis(data)} />
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
-            <section aria-labelledby="pj-t" className={cn("@container/projects min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs [animation-delay:80ms]", ENTRANCE)}>
-              <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-                <span id="pj-t" className="kk whitespace-nowrap">
-                  {":: 02 · "}
-                  <b>Projekty</b>
-                  {` · ${inArea.length}`}
+        <SectionCard
+          num="02"
+          name="Projekty"
+          meta={inArea.length}
+          className={cn("@container/projects [animation-delay:80ms]", SECTION_LOW_HEADING, ENTRANCE)}
+          side={
+            <div className="flex min-w-0 items-center gap-2">
+              <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+                <Search aria-hidden="true" className="size-3.5 flex-none" />
+                <input
+                  placeholder="Szukaj projektu"
+                  aria-label="Szukaj projektu"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
+                />
+              </label>
+              <ToggleGroup type="single" aria-label="Widok projektów" value={view} onValueChange={(v) => v && setView(v as typeof view)} className={cn(SEG, "flex-none")}>
+                <ToggleGroupItem value="table" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
+                  Tabela
+                </ToggleGroupItem>
+                <ToggleGroupItem value="board" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
+                  Tablica
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+          }
+        >
+          {view === "board" ? (
+            <ProjectsBoard data={data} projects={matches} onChange={change} onDrop={(p, to) => change(p, { kind: "status", to }, true)} />
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-3">
+                <Tabs value={tab} onValueChange={(v) => setTab(v as ProjectStatus)}>
+                  <TabsList aria-label="Stan projektów" className="h-auto! justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
+                    {STATUSES.map((s) => (
+                      <TabsTrigger
+                        key={s}
+                        value={s}
+                        aria-controls="pj-list"
+                        className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
+                      >
+                        {`${TABS[s].name} `}
+                        <span className="ml-0.5 font-mono text-xs text-muted-foreground">{inArea.filter((p) => p.status === s).length}</span>
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+                <span className="kk-12 truncate">
+                  {"sortuj: "}
+                  <b>{sort === "condition" ? "kondycja, potem termin" : "termin"}</b>
                 </span>
-                <div className="flex min-w-0 items-center gap-2">
-                  <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
-                    <Search aria-hidden="true" className="size-3.5 flex-none" />
-                    <input
-                      placeholder="Szukaj projektu"
-                      aria-label="Szukaj projektu"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
-                    />
-                  </label>
-                  <ToggleGroup type="single" aria-label="Widok projektów" value={view} onValueChange={(v) => v && setView(v as typeof view)} className={cn(SEG, "flex-none")}>
-                    <ToggleGroupItem value="table" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
-                      Tabela
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="board" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
-                      Tablica
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                </div>
               </div>
-
-              {view === "board" ? (
-                <ProjectsBoard data={data} projects={matches} onChange={change} onDrop={(p, to) => change(p, { kind: "status", to }, true)} />
-              ) : (
-                <>
-                  <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-3">
-                    <Tabs value={tab} onValueChange={(v) => setTab(v as ProjectStatus)}>
-                      <TabsList aria-label="Stan projektów" className="h-auto! justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
-                        {STATUSES.map((s) => (
-                          <TabsTrigger
-                            key={s}
-                            value={s}
-                            aria-controls="pj-list"
-                            className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
-                          >
-                            {`${TABS[s].name} `}
-                            <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{inArea.filter((p) => p.status === s).length}</span>
-                          </TabsTrigger>
-                        ))}
-                      </TabsList>
-                    </Tabs>
-                    <span className="kk truncate">
-                      {"sortuj: "}
-                      <b>{sort === "condition" ? "kondycja, potem termin" : "termin"}</b>
-                    </span>
-                  </div>
-                  <div id="pj-list" role="tabpanel" aria-label={TABS[tab].name}>
-                    {rows.length > 0 ? (
-                      <ProjectsTable data={data} projects={rows} sort={sort} onSort={setSort} onChange={change} />
-                    ) : (
-                      <div className="flex flex-col items-center gap-1.5 px-6 py-7 text-center">
-                        <b>Nic tu nie ma</b>
-                        <span className="text-[13px] leading-[18px] text-[#52525b]">{query ? `Brak projektów pasujących do „${query}”.` : TABS[tab].empty}</span>
-                        {projects.length === 0 && (
-                          <Button size="sm" variant="outline" className="mt-1 border-black/10 bg-white text-[13.5px]" onClick={() => setDialog("add")}>
-                            Dodaj projekt
-                          </Button>
-                        )}
-                      </div>
+              <div id="pj-list" role="tabpanel" aria-label={TABS[tab].name}>
+                {rows.length > 0 ? (
+                  <ProjectsTable data={data} projects={rows} sort={sort} onSort={setSort} onChange={change} />
+                ) : (
+                  <div className="flex flex-col items-center gap-1.5 px-6 py-7 text-center">
+                    <b>Nic tu nie ma</b>
+                    <span className="text-[13px] leading-[18px] text-[#52525b]">{query ? `Brak projektów pasujących do „${query}”.` : TABS[tab].empty}</span>
+                    {projects.length === 0 && (
+                      <Button size="sm" variant="outline" className="mt-1 border-black/10 bg-white text-[13.5px]" onClick={() => setDialog("add")}>
+                        Dodaj projekt
+                      </Button>
                     )}
                   </div>
-                </>
-              )}
+                )}
+              </div>
+            </>
+          )}
 
-              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
-                {view === "board"
-                  ? `${matches.length} ${ofTotal} · przeciągnij kartę, żeby zmienić stan${searchText}`
-                  : `${rows.length} ${ofTotal} · ${TABS[tab].name.toLowerCase()}${searchText} · klik w nazwę otwiera stronę projektu`}
-              </p>
-            </section>
+          <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
+            {view === "board"
+              ? `${matches.length} ${ofTotal} · przeciągnij kartę, żeby zmienić stan${searchText}`
+              : `${rows.length} ${ofTotal} · ${TABS[tab].name.toLowerCase()}${searchText} · klik w nazwę otwiera stronę projektu`}
+          </p>
+        </SectionCard>
 
-            <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
-              <Timeline data={data} areaId={area} />
-            </div>
-          </div>
-          <PortfolioSide data={data} pending={pending} onPlan={plan} />
+        <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
+          <Timeline data={data} areaId={area} />
         </div>
       </div>
 

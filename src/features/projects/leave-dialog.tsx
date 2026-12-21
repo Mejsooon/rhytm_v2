@@ -6,10 +6,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { OPT, RD } from "@/features/calendar/scope-dialog";
-import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { FLD, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
+import { LABEL } from "./area-field";
 import type { Project } from "./model";
 import { leaveQuestion, type LeaveChoice } from "./project-change";
 

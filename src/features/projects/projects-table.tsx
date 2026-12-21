@@ -24,7 +24,7 @@ export const MENU_ITEM = "cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 text-[13
 export const BAR =
   "min-w-0 flex-1 bg-black/[.06] *:data-[slot=progress-indicator]:animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-[#3f7350]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-[52px] border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
 const LINE = "truncate text-xs leading-4 text-muted-foreground";
 const NUMBER = "truncate font-mono text-[12.5px] leading-5 font-medium tabular-nums";
@@ -130,7 +130,7 @@ export function ProjectsTable({
                       {p.repo && (
                         <>
                           {" · "}
-                          <em className="font-mono text-[11.5px] not-italic">{p.repo}</em>
+                          <em className="font-mono text-xs not-italic">{p.repo}</em>
                         </>
                       )}
                     </span>

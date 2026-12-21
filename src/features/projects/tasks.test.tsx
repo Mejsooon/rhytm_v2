@@ -84,11 +84,11 @@ describe("Status change", () => {
     const saving = deferred();
     taskActions.setTaskStatus.mockReturnValueOnce(saving.promise);
     render(view(V3));
-    expect(readout("Kondycja")).toHaveTextContent("prognoza 28.11");
+    expect(readout("Kondycja")).toHaveTextContent("prognoza końca 28.11");
 
     await user.click(taskCheck("Projekty"));
-    expect(readout("Postęp")).toHaveTextContent("Makiety 7/8");
-    expect(readout("Kondycja")).toHaveTextContent("prognoza 26.11");
+    expect(readout("Zrobione zadania")).toHaveTextContent("15 z 24");
+    expect(readout("Kondycja")).toHaveTextContent("prognoza końca 26.11");
     expect(toast).not.toHaveBeenCalled();
     await act(async () => saving.resolve(OK));
     expect(toastTexts()).toEqual(["„Projekty” → Zrobione · 15/24 · prognoza 26.11"]);
@@ -429,8 +429,12 @@ describe("Task dialog", () => {
     taskActions.addTask.mockReturnValueOnce(saving.promise);
     render(view(V3));
     await user.click(button("Dodaj zadanie"));
+    // The first step does not let on without a name
+    await user.click(button("Dalej"));
+    expect(dialog().getByText("Wpisz nazwę zadania.")).toBeInTheDocument();
     await user.type(dialog().getByRole("textbox", { name: "Nazwa zadania" }), "Pomoc");
     await user.click(dialog().getByRole("radio", { name: "Bez kamienia" }));
+    await user.click(button("Dalej"));
     await user.click(dialog().getByRole("switch"));
     const save = dialog().getByRole("button", { name: "Dodaj zadanie" });
     act(() => {
@@ -463,7 +467,7 @@ describe("Deleting", () => {
     await user.click(dialog().getByRole("button", { name: "Usuń zadanie" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Wykresy" })).not.toBeInTheDocument();
-    expect(readout("Postęp")).toHaveTextContent("/ 23");
+    expect(readout("Zrobione zadania")).toHaveTextContent("14 z 23");
     expect(taskActions.deleteTask).toHaveBeenCalledExactlyOnceWith("t15");
     await act(async () => saving.resolve(OK));
     expect(toastTexts()).toEqual(["Usunięto zadanie „Wykresy”"]);

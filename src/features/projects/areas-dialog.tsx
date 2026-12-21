@@ -6,12 +6,12 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
+import { DIALOG_CHIP } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, FLD, SportDialog, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { deleteArea, saveArea, undoDeleteArea } from "./area-actions";
-import { AreaForm } from "./area-field";
+import { AreaForm, LABEL } from "./area-field";
 import type { Area, ProjectsData } from "./model";
 
 const ICON = "size-7 rounded-md text-muted-foreground hover:bg-[#f4f4f5]";

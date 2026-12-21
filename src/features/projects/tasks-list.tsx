@@ -8,7 +8,7 @@ import { blockLabel } from "./blocks-model";
 import { dm, type Milestone, type Project, type Task, type TaskStatus } from "./model";
 import { PRIORITY, TASK_STATUS, TaskCheck, TaskDue, TaskMenu, TaskName, byDue, type TaskHandlers } from "./tasks-board";
 
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-3 py-0 whitespace-nowrap first:pl-6 last:pr-6";
 const ORDER: Record<TaskStatus, number> = { doing: 0, todo: 1, done: 2 };
 const BADGE: Record<TaskStatus, string> = { todo: "bg-[#f4f4f5] text-[#52525b]", doing: "bg-[#eef2fd] text-[#2643a8]", done: "bg-[#ecf5ee] text-[#2f5239]" };
@@ -52,7 +52,7 @@ export function TasksList({
                 <th
                   scope="rowgroup"
                   colSpan={6}
-                  className={cn("h-9 bg-[#fafafa] px-6 text-left font-mono text-[11px] font-normal tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase", i > 0 && "border-t border-black/[.07]")}
+                  className={cn("h-9 bg-[#fafafa] px-6 text-left font-mono text-xs font-normal tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase", i > 0 && "border-t border-black/[.07]")}
                 >
                   <b className="font-medium text-[#18181b]">{g.name}</b>
                   {` · ${g.tasks.filter((t) => t.status === "done").length}/${g.tasks.length}${g.dates}`}
