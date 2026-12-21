@@ -22,8 +22,6 @@ export type Kpi = {
   tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
   // The tooltip of the whole tile: a table and a note under it
   tip?: { rows: [string, string][]; note?: string };
-  // A number that is bad news, in red (.kpi-v.dn)
-  bad?: boolean;
   // The end of `text` that stays visible when a long name before it does not fit
   textEnd?: string;
 };
