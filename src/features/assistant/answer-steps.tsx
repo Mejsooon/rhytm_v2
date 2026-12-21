@@ -28,7 +28,7 @@ const Done = () => <Check size={13} aria-hidden="true" className="flex-none text
 
 // What the assistant is doing, one line under another. They stay for a moment under the first words of the answer, where
 // they fade out, so nothing on the page moves. Screen readers hear them from the status in ChatScreen.
-export function LiveSteps({ message }: { message: ChatMessage }) {
+export function LiveSteps({ message, waiting = WAITING }: { message: ChatMessage; waiting?: string }) {
   const isWorking = message.text === "";
   const steps = message.steps ?? [];
   return (
@@ -43,7 +43,7 @@ export function LiveSteps({ message }: { message: ChatMessage }) {
       {steps.length === 0 && (
         <li className="flex min-h-[26px] items-center gap-2">
           <Dot />
-          <Sweep>{WAITING}</Sweep>
+          <Sweep>{waiting}</Sweep>
         </li>
       )}
       {steps.map(({ id, text, now, isCurrent }) => (
@@ -76,7 +76,7 @@ export function AnswerSteps({ message, clock }: { message: ChatMessage; clock: C
         className="-ml-1 inline-flex h-[26px] cursor-pointer items-center gap-1.5 self-start rounded-md border-0 bg-transparent pr-1.5 pl-1 text-[12.5px] text-muted-foreground outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
       >
         {now ? <Dot /> : <Icon size={13} aria-hidden="true" />}
-        {now ? <Sweep>{now}</Sweep> : steps.length > 0 ? stepsLabel(steps) : used}
+        {now ? <Sweep>{now}</Sweep> : counts.length > 0 ? used : stepsLabel(steps)}
         <ChevronRight size={13} aria-hidden="true" className={cn("transition-transform duration-[260ms] ease-[cubic-bezier(.4,0,.2,1)] motion-reduce:transition-none", open && "rotate-90")} />
       </button>
       {/* The row grows from 0 to the full height; hidden also for the keyboard and screen readers */}
@@ -100,8 +100,7 @@ export function AnswerSteps({ message, clock }: { message: ChatMessage; clock: C
           )}
           {counts.length > 0 && (
             <>
-              {steps.length > 0 && <p className="m-0 pt-2 pl-[19px] text-muted-foreground">{used}</p>}
-              <ul className="m-0 flex list-none flex-col gap-0.5 pt-1 pr-0 pb-0 pl-[19px]">
+              <ul className="m-0 flex list-none flex-col gap-0.5 pt-2 pr-0 pb-0 pl-[19px]">
                 {counts.map(([source, count]) => (
                   <li key={source} className="flex items-center gap-2">
                     <i aria-hidden="true" className="size-[7px] rounded-[2px]" style={{ background: SOURCES[source].color }} />

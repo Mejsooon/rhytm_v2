@@ -9,9 +9,10 @@ import { finishRequest, linkRequest, reserveRequest } from "@/features/assistant
 import type { AnswerEvent } from "@/features/assistant/answer-store";
 import { isAssistantOn } from "@/features/assistant/simple/is-on";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
-import { storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
+import { aboutSchema, storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
 import { writeSimpleAnswer } from "@/features/assistant/write-simple-answer";
 import { idSchema } from "@/features/calendar/schemas";
+import { loadTripProfile } from "@/features/travel/load-travel";
 import { createClient } from "@/lib/supabase/server";
 
 // Shorter than ABANDONED_AFTER_MS, longer than the timeout of an answer
@@ -24,16 +25,20 @@ const lastMessageId = idSchema.optional();
 // The pinned ones, as the screen shows them, so a pin removed a moment ago does not count. Without it (an older client)
 // the stored ones count. The rest is picked by the question.
 const sources = z.array(z.enum(sourceKeys)).max(20).optional();
+// What the user clicked on the screen. Data for the model, never part of the question.
 const bodySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources }),
-  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, sources, lastMessageId }),
-  z.object({ kind: z.literal("again"), conversationId: idSchema, sources, lastMessageId }),
+  z
+    .object({ kind: z.literal("new"), conversationId: idSchema.optional(), text, sources, about: aboutSchema.optional() })
+    // A place starts its own conversation; the stored first question of an older one would win over it
+    .refine((body) => !(body.about && body.conversationId)),
+  z.object({ kind: z.literal("edit"), conversationId: idSchema, messageId: idSchema, text, sources, lastMessageId }).strict(),
+  z.object({ kind: z.literal("again"), conversationId: idSchema, sources, lastMessageId }).strict(),
 ]);
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const refuse = (status: number, code: string, more: object = {}) => Response.json({ code, ...more }, { status, headers: NO_STORE });
 
-// The list and the counter: after a lost connection it tells whether a new conversation was stored
+// The list, the counter and the access: after a lost connection it tells whether a new conversation was stored
 export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const {
@@ -41,8 +46,10 @@ export async function GET(): Promise<Response> {
   } = await supabase.auth.getUser();
   if (!user) return refuse(401, "session");
   try {
-    const [access, conversations, usage] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase)]);
-    return access.enabled ? Response.json({ conversations, usage }, { headers: NO_STORE }) : refuse(404, "missing");
+    const [access, conversations, usage, { timezone, today, weekStart, clock }] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase), loadTripProfile(supabase, user.id)]);
+    if (!access.enabled) return refuse(404, "missing");
+    // For the "Zapytaj" bubble, which has no page of its own to tell it
+    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access) }, clock: { timezone, today, weekStart, clock } }, { headers: NO_STORE });
   } catch {
     console.error("Assistant conversations not read");
     return refuse(500, "server");
@@ -131,7 +138,7 @@ async function ask(request: Request): Promise<Response> {
   try {
     const question: Ask =
       body.kind === "new"
-        ? { kind: "new", text: body.text, conversation, newSources: asked ?? [] }
+        ? { kind: "new", text: body.text, conversation, newSources: asked ?? [], about: body.about }
         : body.kind === "edit"
           ? { kind: "edit", text: body.text, conversation: conversation!, messageId: body.messageId }
           : { kind: "again", conversation: conversation! };

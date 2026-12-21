@@ -22,6 +22,8 @@ export type AnswerEvent =
   | { t: "delta"; text: string }
   // The whole text so far is this one: what came before a tool is not a part of the answer
   | { t: "replace"; text: string }
+  // The short title that replaces the one made of the question
+  | { t: "title"; title: string; usd: number }
   // change: the card under the answer as it is now
   // usd: what it cost, for the monthly limit
   | { t: "done"; message: Message; change?: ChangeView; usd?: number }
@@ -36,6 +38,8 @@ export type Input = StoredQuestion & {
   allowed: SourceKey[];
   // Must not throw, also after the browser has left
   send: (event: AnswerEvent) => void;
+  // For tests
+  name?: (input: { question: string; answer: string }) => Promise<{ title: string; usd: number } | null>;
 };
 
 // More than MAX_HISTORY_MESSAGES, because some answers are left out

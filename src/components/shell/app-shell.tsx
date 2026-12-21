@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { AskProvider } from "@/features/assistant/ask/ask-provider";
 import { loadPages } from "@/features/pages/load-pages";
 import { getAvatarUrl } from "@/features/profile/avatar-url";
 import { CommandMenu } from "@/features/search/command-menu";
@@ -79,6 +80,26 @@ async function Shell({
   const cookieStore = await cookies();
   const collapsed = cookieStore.get("rhytm_sidebar")?.value === "collapsed";
   const closed = cookieStore.get(SECTIONS_COOKIE)?.value.split(".") ?? [];
+  const screens = (
+    <>
+      <AppSidebar
+        user={{ displayName, email, avatarUrl }}
+        pages={pages}
+        plan={plan}
+        modules={modules}
+        counts={sidebar.counts}
+        pinned={sidebar.pinned}
+        habits={sidebar.habits}
+        today={sidebar.today}
+        assistant={sidebar.assistant}
+        closedSections={closed}
+      />
+      <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
+        <OfflineBar />
+        <ModuleGate modules={modules}>{children}</ModuleGate>
+      </main>
+    </>
+  );
 
   return (
     <VaultProvider>
@@ -90,22 +111,7 @@ async function Shell({
         >
           Przejdź do treści
         </a>
-        <AppSidebar
-          user={{ displayName, email, avatarUrl }}
-          pages={pages}
-          plan={plan}
-          modules={modules}
-          counts={sidebar.counts}
-          pinned={sidebar.pinned}
-          habits={sidebar.habits}
-          today={sidebar.today}
-          assistant={sidebar.assistant}
-          closedSections={closed}
-        />
-        <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
-          <OfflineBar />
-          <ModuleGate modules={modules}>{children}</ModuleGate>
-        </main>
+        {sidebar.assistant ? <AskProvider>{screens}</AskProvider> : screens}
         <CommandMenu modules={modules} />
         <QuickAddHost />
         <NewPageHost />

@@ -200,6 +200,7 @@ export function ProjectView({ data: serverData, taskId = null }: { data: Project
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title={p.title}
         webParent="Projekty"
         webParentHref="/projekty"

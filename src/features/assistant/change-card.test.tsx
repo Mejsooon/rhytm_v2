@@ -184,7 +184,7 @@ describe("a proposal", () => {
     changes.applyChange.mockResolvedValue({ ok: true, change: proposal({ state: "applied", appliedAt: NOW, canUndo: true }) });
     open(talk([proposal()], "Będzie spokojniej. Nic się jeszcze nie zmieniło."));
     await click("Nie teraz");
-    expect(card("Przesunąć bieg?")).toHaveTextContent("nic się nie zmieniło");
+    expect(card("Przesunąć bieg?")).toHaveTextContent("nic nie zmieniłem");
     await click("Jednak zastosuj");
     expect(card()).toHaveTextContent("zastosowane");
     expect(screen.queryByText(/Nic się jeszcze nie zmieniło/)).toBeNull();
@@ -199,6 +199,27 @@ describe("a proposal", () => {
     expect(screen.getAllByText(note)).toHaveLength(1);
     expect(button("Zastosuj")).toBeEnabled();
     expect(screen.queryByText("zastosowane")).toBeNull();
+  });
+});
+
+describe("a card of a deletion", () => {
+  const DELETION: ChangeCard = { ...CARD, title: "Blok usunięty", openTitle: "Usunąć blok?", rows: [["Czytanie", "czw. 21:30", "w Koszu"]] };
+
+  it("offers to keep or to move to the bin and waits for a choice", async () => {
+    changes.declineChange.mockResolvedValue({ ok: true, change: proposal({ state: "declined", card: DELETION }) });
+    open(talk([proposal({ card: DELETION })]));
+    expect(card("Usunąć blok?")).toHaveTextContent("czekam na wybór");
+    expect(screen.queryByRole("button", { name: "Zastosuj" })).toBeNull();
+    expect(button("Przenieś do Kosza")).toBeEnabled();
+    await click("Nie usuwaj");
+    expect(button("Jednak usuń")).toBeEnabled();
+  });
+
+  it("an ordinary open card says that nothing has changed yet", () => {
+    open(talk([proposal()]));
+    expect(card("Przesunąć bieg?")).toHaveTextContent("nic jeszcze nie zmieniłem");
+    expect(button("Nie teraz")).toBeEnabled();
+    expect(button("Zastosuj")).toBeEnabled();
   });
 });
 
@@ -335,7 +356,7 @@ describe("the card to fill in", () => {
     open(talk([dates()]));
     await click("Nie teraz");
     expect(changes.declineChange).toHaveBeenCalledExactlyOnceWith("c1");
-    expect(card("Uzupełnij terminy")).toHaveTextContent("nic się nie zmieniło");
+    expect(card("Uzupełnij terminy")).toHaveTextContent("nic nie zmieniłem");
     expect(screen.queryByRole("button", { name: /^Termin:/ })).toBeNull();
     await click("Jednak uzupełnij");
     expect(picker("Umowa")).toBeEnabled();

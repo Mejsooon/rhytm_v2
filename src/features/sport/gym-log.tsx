@@ -391,6 +391,7 @@ export function GymLog({
   return (
     <div data-testid="gym" className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title={session.title}
         webParent="Sport"
         webParentHref={backHref}

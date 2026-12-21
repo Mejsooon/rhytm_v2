@@ -131,6 +131,7 @@ export function SubsView({
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title="Subskrypcje"
         webParent="Pieniądze"
         webParentHref="/pieniadze"

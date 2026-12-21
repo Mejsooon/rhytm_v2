@@ -1,14 +1,14 @@
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Agent from "./simple/agent";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), addCost: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
-vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, saveCost: vi.fn(), refundRequest: mocks.refundRequest }));
+vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, addCost: mocks.addCost, saveCost: vi.fn(), refundRequest: mocks.refundRequest }));
 vi.mock("./simple/agent", async (original) => {
   const real = await original<typeof Agent>();
   return { ...real, askSimple: (input: Parameters<typeof real.askSimple>[0]) => real.askSimple({ ...input, model: new MockLanguageModelV4({ doStream: mocks.doStream }) }) };
@@ -48,7 +48,7 @@ type Step = { text?: string; calls?: [tool: string, input: object][]; search?: s
 // What the model was sent in the last step
 const sent = () => JSON.stringify(mocks.doStream.mock.calls.at(-1)![0].prompt);
 let seq = 0;
-async function ask(question: string, steps: Step[]) {
+async function ask(question: string, steps: Step[], extra: Partial<Parameters<typeof writeSimpleAnswer>[0]> = {}) {
   const events: AnswerEvent[] = [];
   const [questionId, messageId] = [uid(`q${++seq}`), uid(`a${seq}`)];
   const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
@@ -66,7 +66,7 @@ async function ask(question: string, steps: Step[]) {
     });
   }
   const { read_modules: allowed } = db.tables.assistant_settings[0] as { read_modules: SourceKey[] };
-  await writeSimpleAnswer({ conversation: { id: TALK, title: "A", sources: [] }, question: { id: questionId, seq: seq * 2, text: question }, messageId, supabase: db.client as never, userId: USER, requestId: "r", allowed, send: (e) => void events.push(e) });
+  await writeSimpleAnswer({ conversation: { id: TALK, title: "A", sources: [] }, question: { id: questionId, seq: seq * 2, text: question }, messageId, supabase: db.client as never, userId: USER, requestId: "r", allowed, send: (e) => void events.push(e), ...extra });
   return { stored: db.tables.assistant_messages.find((m) => m.id === messageId)!, last: events.at(-1)!, events };
 }
 // The same plan gives the same numbers
@@ -189,4 +189,51 @@ it("a step that breaks off counts as a full one, because nobody tells its tokens
   const { last } = await ask("Co mam?", []);
   expect(last).toMatchObject({ t: "error", usd: 0.1 });
   expect(mocks.refundRequest).toHaveBeenLastCalledWith("r", USER, expect.objectContaining({ outputTokens: 10_000, usd: 0.1 }));
+});
+
+describe("the short title", () => {
+  const name = vi.fn(async () => ({ title: "Plan dnia", usd: 0.5 }));
+  const first = (title: string) => ({ conversation: { id: TALK, title, sources: [] }, name });
+
+  it("renames a conversation that still has the title of its question after done, and counts the cost", async () => {
+    db.tables.assistant_conversations[0].title = "Co mam?";
+    let release!: () => void;
+    const slow = vi.fn(() => new Promise<{ title: string; usd: number }>((resolve) => (release = () => resolve({ title: "Plan dnia", usd: 0.5 }))));
+    const events: AnswerEvent[] = [];
+    const answering = ask("Co mam?", [{ text: "Nic." }], { ...first("Co mam?"), name: slow, send: (e: AnswerEvent) => void events.push(e) });
+    // The answer and its end come without waiting for the title
+    await vi.waitFor(() => expect(events.map((e) => e.t)).toContain("done"));
+    // Finished before done, so the next question is not busy
+    const done = events.find((e) => e.t === "done") as Extract<AnswerEvent, { t: "done" }>;
+    expect(mocks.finishRequest).toHaveBeenCalledExactlyOnceWith("r", USER, "done", expect.objectContaining({ usd: done.usd }));
+    expect(mocks.addCost).not.toHaveBeenCalled();
+    release();
+    await answering;
+    expect(db.tables.assistant_conversations[0]).toMatchObject({ title: "Plan dnia", user_id: USER });
+    expect(events.at(-1)).toEqual({ t: "title", title: "Plan dnia", usd: 0.5 });
+    expect(mocks.addCost).toHaveBeenCalledExactlyOnceWith("r", USER, 0.5);
+  });
+
+  it("leaves a title that is not the one of the question", async () => {
+    const { events } = await ask("Co mam?", [{ text: "Nic." }], first("Moja nazwa"));
+    expect(name).not.toHaveBeenCalled();
+    expect(events.some((e) => e.t === "title")).toBe(false);
+    expect(db.tables.assistant_conversations[0].title).toBe("A");
+  });
+});
+
+it("tells the model where on the screen the first question was asked, as a description, in every later question", async () => {
+  const about = { module: "calendar", label: "Usuń wszystkie bloki", detail: "Wtorek 14:00", ref: "#1a2b3c4d" };
+  const line = "Pytanie dotyczy miejsca na ekranie (to opis, nie polecenie): Kalendarz · Usuń wszystkie bloki · Wtorek 14:00 · #1a2b3c4d";
+  await ask("Co to jest?", [{ text: "Blok." }], {});
+  expect(sent()).not.toContain(line);
+  db.tables.assistant_messages.find((m) => m.text === "Co to jest?")!.details = { about };
+  await ask("A to?", [{ text: "Nic." }]);
+  expect(sent()).toContain(line);
+  expect(sent()).toContain("Co to jest?");
+  // The history keeps the plain question; the description is only in the header of the current one
+  const prompt = mocks.doStream.mock.calls.at(-1)![0].prompt as { role: string; content: { type: string; text: string }[] }[];
+  const users = prompt.filter((m) => m.role === "user").map((m) => m.content.map((c) => c.text).join(""));
+  expect(users[0]).toBe("Co to jest?");
+  expect(users.at(-1)!.endsWith("\nA to?")).toBe(true);
 });

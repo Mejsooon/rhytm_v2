@@ -11,12 +11,14 @@ import { AnswerSteps } from "./answer-steps";
 import { dayTitle, localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
+import { SOURCES } from "./sources";
 import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
 
 // Closer to the bottom than this counts as being there
 const BOTTOM_PX = 40;
 
-// canAsk: no answer is running and the limit is not used up. onEdit also moves the focus.
+// canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows
+// before its first step. className: of the scrolled box, for the narrow bubble of "Zapytaj"
 export function ChatMessages({
   conversation: { messages, changes },
   chat,
@@ -25,6 +27,8 @@ export function ChatMessages({
   canAsk,
   onEdit,
   focusField,
+  waiting,
+  className,
 }: {
   conversation: ChatConversation;
   chat: AssistantChat;
@@ -33,6 +37,8 @@ export function ChatMessages({
   canAsk: boolean;
   onEdit: (messageId: string) => void;
   focusField: () => void;
+  waiting?: string;
+  className?: string;
 }) {
   const { running, openId } = chat;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -69,7 +75,7 @@ export function ChatMessages({
         const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
         atBottom.current = scrollHeight - scrollTop - clientHeight < BOTTOM_PX;
       }}
-      className="min-h-0 flex-1 overflow-auto px-7 pt-7 pb-5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--brand)]"
+      className={cn("min-h-0 flex-1 overflow-auto px-7 pt-7 pb-5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--brand)]", className)}
     >
       <TooltipProvider>
         <div className="mx-auto flex max-w-[720px] flex-col gap-[22px] text-sm leading-[22px]">
@@ -81,7 +87,15 @@ export function ChatMessages({
                 {isNewDay && <div className="self-center text-xs leading-5 text-muted-foreground">{dayTitle(message.createdAt, clock)}</div>}
                 {message.role === "user" ? (
                   <div className="group/message flex flex-row-reverse items-center gap-2">
-                    <Bubble>{message.text}</Bubble>
+                    <div className="flex min-w-0 flex-col items-end gap-1.5">
+                      {message.about && (
+                        <span title={message.about.detail} className="inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-[5px] bg-[#eef4ef] px-2 text-[12.5px] font-medium text-[#1d3527]">
+                          <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[message.about.module].color }} />
+                          <b className="truncate font-medium">{message.about.label}</b>
+                        </span>
+                      )}
+                      <Bubble>{message.text}</Bubble>
+                    </div>
                     <div className={ACTIONS}>
                       <CopyAction text={message.text} say={chat.say} />
                       {consented && !repeatsChange(messages.slice(i), changes) && (
@@ -113,7 +127,7 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : (
-                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} chat={chat} clock={clock} isLast={i === messages.length - 1} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();

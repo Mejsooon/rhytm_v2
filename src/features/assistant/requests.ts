@@ -67,6 +67,18 @@ export async function finishRequest(id: string, userId: string, status: "done" |
   }
 }
 
+// The cost of the short title, which comes after the request was finished. Never throws.
+export async function addCost(id: string, userId: string, usd: number): Promise<void> {
+  const db = secretClient();
+  const { data, error } = await db.from("assistant_requests").select("cost_usd").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (!error && data) {
+    // shortcut: read then write, fine while a request has one writer (its own answer)
+    const { error: updateError } = await db.from("assistant_requests").update({ cost_usd: (data.cost_usd ?? 0) + usd }).eq("id", id).eq("user_id", userId);
+    if (!updateError) return;
+    console.error("Assistant: title cost not stored", updateError.code);
+  } else console.error("Assistant: title cost not read", error?.code);
+}
+
 // Gives a failed question back. spent: null = the model gave nothing. A question that was paid for can be refused and
 // then counts. The count needs no lock: an account has one reservation at a time.
 export async function refundRequest(id: string, userId: string, spent: ModelUsage | null): Promise<{ refunded: boolean }> {

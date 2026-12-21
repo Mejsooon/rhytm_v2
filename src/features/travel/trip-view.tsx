@@ -221,6 +221,7 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title={trip.title}
         webParent="Podróże"
         webParentHref="/podroze"

@@ -142,6 +142,7 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
   return (
     <div data-testid="exercises" className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title="Ćwiczenia"
         webParent="Sport"
         webParentHref="/sport"

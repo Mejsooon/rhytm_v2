@@ -7,6 +7,10 @@ export type Tone = "ok" | "warn" | "gray";
 
 export const isWorking = ({ state }: Pick<ChangeView, "state">) => state === "applying" || state === "undoing";
 
+// Read from the title: not every deletion row says "w Koszu"
+// Deleting always waits for a choice, and the other button says where the thing goes
+export const isDeletion = ({ card }: Pick<ChangeView, "card">) => card.type === "change" && card.openTitle.startsWith("Usunąć");
+
 export function statusOf({ card, kind, state, chosen, isFilled }: ChangeView): [text: string, tone: Tone] {
   switch (state) {
     case "applying":
@@ -16,13 +20,13 @@ export function statusOf({ card, kind, state, chosen, isFilled }: ChangeView): [
     case "applied":
       return [isFilled ? "zapisane" : kind === "choice" ? "wybrane" : kind === "proposal" ? "zastosowane" : "zrobione", "ok"];
     case "declined":
-      return kind === "choice" && chosen !== null ? ["wybrane", "ok"] : ["nic się nie zmieniło", "gray"];
+      return kind === "choice" && chosen !== null ? ["wybrane", "ok"] : ["nic nie zmieniłem", "gray"];
     case "undone":
       return ["cofnięte", "gray"];
     case "failed":
       return ["nie udało się", "warn"];
     default:
-      return [card.type === "fill" ? "czekam na Ciebie" : kind === "choice" ? "czekam na wybór" : "nic się jeszcze nie zmieniło", "gray"];
+      return [card.type === "fill" ? "czekam na Ciebie" : kind === "choice" || isDeletion({ card }) ? "czekam na wybór" : "nic jeszcze nie zmieniłem", "gray"];
   }
 }
 

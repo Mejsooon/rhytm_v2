@@ -473,6 +473,7 @@ export function SportView({
   return (
     <div data-testid="web-sport" className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title="Sport"
         webBefore={
           <UiButton variant="outline" className={cn(BTN, "gap-1.5 font-normal text-[#52525b] hover:text-[#52525b]")} onClick={() => openSearch("sport")}>

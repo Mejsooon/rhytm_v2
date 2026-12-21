@@ -81,6 +81,7 @@ export function TravelView({ data: serverData, openNew = false }: { data: Travel
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title="Podróże"
         webAction={
           <>

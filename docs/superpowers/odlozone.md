@@ -218,3 +218,12 @@ Reszta:
 ## Asystent: po usunięciu starego kodu (20.12)
 
 - W bazie zostały rzeczy, których kod już nie używa: funkcja `upgrade_assistant_request`, rodzaj `deep` w `assistant_limit` i `assistant_usage`, kolumna `assistant_messages.deep`. Do usunięcia w osobnej migracji, po tym jak nowy kod będzie na produkcji.
+
+## Asystent, tryb „Zapytaj”, 2026-12-21
+
+- Dymki `title` elementów, które pojawią się dopiero w trakcie trybu, nie są wyciszone.
+- Skróty klawiatury ekranu (np. Delete na zaznaczonym bloku) działają także w trybie „Zapytaj”.
+- Pasek trybu ma `role="status"`, a zawiera przycisk.
+- Po utracie połączenia przy pierwszym pytaniu z dymka ponowne kliknięcie tego miejsca zaczyna nową rozmowę; dawna jest w Rozmowach.
+- Odpowiedź odzyskana po utracie połączenia z kartą już zastosowaną nie odświeża ekranu (tak było wcześniej).
+- Koszt tytułu dopisuje się po odpowiedzi (do 3 s), więc pytanie zadane w tym czasie jest sprawdzane bez ułamka centa.

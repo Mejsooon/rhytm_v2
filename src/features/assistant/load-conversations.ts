@@ -11,6 +11,7 @@ import type { Card } from "./changes/cards";
 import { ABANDONED_AFTER_MS } from "./limits";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
+import { aboutSchema, type AskAbout } from "./store-question";
 import { isWebUrl } from "./web-source";
 
 type Db = SupabaseClient<Database>;
@@ -45,6 +46,8 @@ export type Message = {
   sources: SourceKey[];
   // null for the user's messages. An answer without text has only the steps, when it asked something on the web
   details: AnswerDetails | null;
+  // Only on a question that was asked about a place on the screen
+  about?: AskAbout;
   rating: "up" | "down" | null;
   createdAt: string;
 };
@@ -61,8 +64,10 @@ type MessageRow = Pick<Database["public"]["Tables"]["assistant_messages"]["Row"]
 const currentStatus = ({ status, created_at }: Pick<MessageRow, "status" | "created_at">, now: number) =>
   (status === "pending" && now - Date.parse(created_at) > ABANDONED_AFTER_MS ? "error" : status) as MessageStatus;
 
+
 export function toMessage(row: MessageRow, now = Date.now()): Message {
   const details = detailsSchema.safeParse(row.details);
+  const about = row.role === "user" ? aboutSchema.safeParse((row.details as { about?: unknown } | null)?.about) : null;
   return {
     id: row.id,
     role: row.role as Message["role"],
@@ -70,6 +75,7 @@ export function toMessage(row: MessageRow, now = Date.now()): Message {
     text: row.text,
     sources: row.sources as SourceKey[],
     details: details.success ? details.data : null,
+    ...(about?.success && { about: about.data }),
     rating: row.rating as Message["rating"],
     createdAt: row.created_at,
   };

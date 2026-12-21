@@ -67,6 +67,7 @@ export function MonthView({ data }: { data: MoneyData }) {
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title={monthName.charAt(0).toUpperCase() + monthName.slice(1)}
         webParent="Pieniądze"
         webAction={

@@ -1,13 +1,25 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
-import type { SourceKey } from "./sources";
+import { z } from "zod";
+
+import { SOURCES, type SourceKey } from "./sources";
 
 type Db = SupabaseClient<Database>;
 
 export type StoredConversation = { id: string; title: string; sources: SourceKey[] };
+// The place on the screen that a question is about
+const sourceKeys = Object.keys(SOURCES) as [SourceKey, ...SourceKey[]];
+// Also used on reading: a user can edit their own rows
+export const aboutSchema = z.object({
+  module: z.enum(sourceKeys),
+  label: z.string().trim().min(1).max(80),
+  detail: z.string().trim().min(1).max(200).optional(),
+  ref: z.string().regex(/^#[0-9a-f]{4,12}$/).optional(),
+});
+export type AskAbout = z.infer<typeof aboutSchema>;
 export type Ask =
-  | { kind: "new"; text: string; conversation: StoredConversation | null; newSources: SourceKey[] }
+  | { kind: "new"; text: string; conversation: StoredConversation | null; newSources: SourceKey[]; about?: AskAbout }
   | { kind: "edit"; text: string; conversation: StoredConversation; messageId: string }
   | { kind: "again"; conversation: StoredConversation };
 export type StoredQuestion = { conversation: StoredConversation; question: { id: string; seq: number; text: string }; messageId: string };
@@ -54,7 +66,7 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask): Pro
     }
     // One statement: either both rows exist or none
     const { data, error } = await messages()
-      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text }, answerRow(conversation.id)])
+      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, ...(ask.about && { details: { about: ask.about } }) }, answerRow(conversation.id)], { defaultToNull: false })
       .select("id, seq, text");
     const question = data?.find((m) => m.id === questionId);
     if (error || !question) {

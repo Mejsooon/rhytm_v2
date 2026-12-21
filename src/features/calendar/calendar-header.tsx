@@ -98,6 +98,7 @@ export function CalendarHeader({
   return (
     <>
       <ModuleHeader
+        ask={!agenda && view !== "miesiac"}
         title="Kalendarz"
         webAction={
           <>
@@ -117,7 +118,7 @@ export function CalendarHeader({
         }
       />
       {/* Up to 1500 px the gaps are smaller, so that the longest month and three layers fit in one row */}
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 max-[1500px]:gap-x-2">
+      <header data-ask-keep="" className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 max-[1500px]:gap-x-2">
         <div className="flex flex-wrap items-center gap-3 max-[1500px]:gap-x-2.5">
           <h2 className="m-0 text-[30px] leading-9 font-semibold tracking-[-0.035em] whitespace-nowrap">
             {`${monthTitle} ${year}`}

@@ -10,7 +10,7 @@ import { ABANDONED_AFTER_MS } from "./limits";
 import type { AnswerDetails, AssistantUsage, Conversation, ConversationSummary, Message } from "./load-conversations";
 import { plainAnswer } from "./plain-answer";
 import type { SourceKey } from "./sources";
-import { titleOf } from "./store-question";
+import type { AskAbout } from "./store-question";
 import { addStep, endSteps, isSearch, type LiveStep } from "./step-lines";
 import type { AnswerEvent } from "./answer-store";
 
@@ -127,7 +127,8 @@ async function fetchList(): Promise<LoadedList | null> {
 }
 
 // Outside React, because an answer outlives the conversation on screen, and the screen itself when <Activity> hides it
-function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void) {
+// routed: the address shows the open conversation
+function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void, routed: boolean) {
   let state: State = { ...initial, conversations: {}, failedLoads: {}, running: null, drafts: {}, newSources: [], announcement: "" };
   const listeners = new Set<() => void>();
   const loading = new Map<string, Promise<void>>();
@@ -135,6 +136,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
   const unsavedSources = new Map<string, number>();
   let sourceChanges = 0;
   let allowedSources: SourceKey[] | undefined;
+  let onChange: (() => void) | undefined;
   let visible = false;
   let syncedEntries = initial.entries;
   let run: Run | null = null;
@@ -142,6 +144,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
   let sayTimer: ReturnType<typeof setTimeout> | undefined;
   let localIds = 0;
 
+  // A change of data was carried out, undone or redone: the other screens show the old plan
+  function changed() {
+    refresh();
+    onChange?.();
+  }
   function set(change: Partial<State>) {
     state = { ...state, ...change };
     listeners.forEach((listener) => listener());
@@ -204,7 +211,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     const moves = text && (isOpen || !draftOf(NEW).text);
     set({ drafts: { ...without(state.drafts, id), ...(moves && { [NEW]: { ...NO_DRAFT, text } }) }, ...(isOpen && { openId: null }) });
     if (!isOpen) return;
-    if (visible) window.history.replaceState(null, "", HOME);
+    if (visible && routed) window.history.replaceState(null, "", HOME);
   }
 
   function applySources(id: string, sources: SourceKey[]) {
@@ -245,7 +252,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       if (last?.role === "assistant" && last.status === "done") answered(id, last, changes.findLast((c) => c.messageId === last.id));
     }
     // Carried out or undone elsewhere since: the other screens show the old plan. A card that is new here was open before.
-    if (known && changes.some((c) => c.state !== (known.find((k) => k.id === c.id)?.state ?? "open"))) refresh();
+    if (known && changes.some((c) => c.state !== (known.find((k) => k.id === c.id)?.state ?? "open"))) changed();
   }
 
   function poll(id: string, messageId: string, until: number) {
@@ -337,21 +344,27 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       });
       toTop({ id, title, sources: conversation.sources, lastMessageAt: new Date().toISOString(), preview: `Ty: ${messages.at(-2)!.text}`, isNew: false });
       // Not router.replace: the answer has to survive the new address
-      if (isFirst && onScreen) window.history.replaceState(null, "", `${HOME}/${id}`);
+      if (isFirst && onScreen && routed) window.history.replaceState(null, "", `${HOME}/${id}`);
       if (current.stopRequested) void stopNow(id, messageId);
       return;
     }
     const { key, messageId } = current;
     if (!messageId) return;
     if ("usd" in event && event.usd) set({ usage: { ...state.usage, spent: state.usage.spent + event.usd } });
-    if (event.t === "done") {
+    if (event.t === "title") {
+      const conversation = state.conversations[key];
+      if (conversation) set({ conversations: { ...state.conversations, [key]: { ...conversation, title: event.title } } });
+      set({ entries: state.entries.map((e) => (e.id === key ? { ...e, title: event.title } : e)) });
+      // The bubble has no list of its own; the one in Rozmowy comes from the server
+      if (!routed) refresh();
+    } else if (event.t === "done") {
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
       patchMessage(key, messageId, () => event.message);
       if (event.change) {
         mergeChanges(key, [event.change]);
         // Carried out behind the back of Next, so the other screens still show the old plan
-        if (event.change.state !== "open") refresh();
+        if (event.change.state !== "open") changed();
       }
       answered(key, event.message, event.change);
     } else if (event.t === "error") {
@@ -421,9 +434,18 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     async function findOut() {
       if (key === NEW) {
         const list = await fetchList();
-        const stored = list?.conversations.find((e) => !knownConversations.has(e.id) && e.title === titleOf(text));
-        const loaded = stored ? await fetchConversation(stored.id) : null;
-        if (!list || !stored || !loaded || loaded === "missing" || !isThisQuestion(loaded.conversation.messages[0], list.serverNow - (Date.now() - askedAt))) return takeBack(OFFLINE);
+        if (!list) return takeBack(OFFLINE);
+        let stored: ConversationSummary | undefined;
+        let loaded: Loaded | undefined;
+        // Not by the title, which the model may have renamed already. Newest first; another window may have started one too.
+        for (const candidate of list.conversations.filter((e) => !knownConversations.has(e.id)).slice(0, 2)) {
+          const found = await fetchConversation(candidate.id);
+          if (found && found !== "missing" && isThisQuestion(found.conversation.messages[0], list.serverNow - (Date.now() - askedAt))) {
+            [stored, loaded] = [candidate, found];
+            break;
+          }
+        }
+        if (!stored || !loaded) return takeBack(OFFLINE);
         const onScreen = visible && state.openId === null;
         run = null;
         set({
@@ -434,7 +456,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
           drafts: onScreen ? { ...without(state.drafts, NEW), [stored.id]: draftOf(NEW) } : state.drafts,
           ...(onScreen && { openId: stored.id }),
         });
-        if (onScreen) window.history.replaceState(null, "", `${HOME}/${stored.id}`);
+        if (onScreen && routed) window.history.replaceState(null, "", `${HOME}/${stored.id}`);
         if (onScreen && stored.isNew) markOpened(stored.id);
         return showLoaded(stored.id, loaded, Date.now() + ABANDONED_AFTER_MS);
       }
@@ -524,11 +546,11 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       if (!state.conversations[conversation.id]) showLoaded(conversation.id, { conversation, usage: state.usage }, Date.now() + ABANDONED_AFTER_MS);
     },
     open(id: string) {
-      if (id !== state.openId) window.history.pushState(null, "", `${HOME}/${id}`);
+      if (id !== state.openId && routed) window.history.pushState(null, "", `${HOME}/${id}`);
       show(id);
     },
     openNew() {
-      if (window.location.pathname !== HOME) window.history.pushState(null, "", HOME);
+      if (routed && window.location.pathname !== HOME) window.history.pushState(null, "", HOME);
       show(null);
       set({ newSources: [] });
     },
@@ -546,7 +568,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       const found = Object.entries(state.conversations).flatMap(([id, { changes }]) => changes.filter((c) => c.id === change.id).map(({ state: before }) => ({ id, before })))[0];
       if (found) mergeChanges(found.id, made ? [change, made] : [change]);
       // The other screens show the old plan
-      if (change.state !== found?.before) refresh();
+      if (change.state !== found?.before) changed();
     },
     // Also finds cards that this window has not seen. Not during an answer, which is newer than the database.
     async reloadChanges() {
@@ -555,6 +577,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     // allowed: what may be read now, undefined = everything
     setAccess(allowed: SourceKey[] | undefined) {
       allowedSources = allowed;
+    },
+    setOnChange(listener: (() => void) | undefined) {
+      onChange = listener;
     },
     say,
     // Of the open conversation, or of the new one
@@ -595,7 +620,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
         drafts: without(state.drafts, id),
         ...(state.running?.conversationId === id && { running: null }),
       });
-      if (isOpen) window.history.replaceState(null, "", HOME);
+      if (isOpen && routed) window.history.replaceState(null, "", HOME);
       const result = await deleteConversation(id).catch(() => null);
       if (result?.ok) return void toast("Rozmowa usunięta");
       toast.error(result?.message ?? DELETE_ERROR);
@@ -609,8 +634,8 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId });
     },
     cancelEdit: () => setDraft(viewKey(), NO_DRAFT),
-    // suggestion: sent at once instead of the typed text
-    send(suggestion?: string) {
+    // suggestion: sent at once instead of the typed text. about: the place on the screen a new conversation starts from
+    send(suggestion?: string, about?: AskAbout) {
       const key = viewKey();
       const { text: typed, editing } = draftOf(key);
       const text = (suggestion ?? typed).trim();
@@ -625,7 +650,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       }
       void ask(key, {
         from: suggestion === undefined ? "field" : "suggestion",
-        body: { kind: "new", ...(key !== NEW && { conversationId: key }), text, sources: sourcesOf(key) },
+        body: { kind: "new", ...(key !== NEW ? { conversationId: key } : about && { about }), text, sources: sourcesOf(key) },
         // The server deletes failed answers too
         messages: [...messages.filter(isKept), local("user", text)],
       });
@@ -641,12 +666,25 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
   };
 }
 
-// The chat of one account: the list, the open conversation and at most one running answer. Needs the address
-// /rozmowy or /rozmowy/<id>.
-export function useAssistantChat({ conversations, usage, allowed }: { conversations: ConversationSummary[]; usage: AssistantUsage; allowed?: SourceKey[] }) {
-  const pathId = idFromPath(usePathname());
+// The chat of one account: the list, the open conversation and at most one running answer. routed: needs the address
+// /rozmowy or /rozmowy/<id>; otherwise (the "Zapytaj" bubble) the address is neither read nor changed.
+export function useAssistantChat({
+  conversations,
+  usage,
+  allowed,
+  routed = true,
+  onChange,
+}: {
+  conversations: ConversationSummary[];
+  usage: AssistantUsage;
+  allowed?: SourceKey[];
+  routed?: boolean;
+  onChange?: () => void;
+}) {
+  const path = usePathname();
+  const pathId = routed ? idFromPath(path) : null;
   const { refresh } = useRouter();
-  const [chat] = useState(() => createChat({ openId: pathId, entries: conversations, usage }, refresh));
+  const [chat] = useState(() => createChat({ openId: pathId, entries: conversations, usage }, refresh, routed));
   const state = useSyncExternalStore(chat.subscribe, chat.getState, chat.getState);
 
   // Order matters: show() needs the visible screen and the current list
@@ -656,7 +694,9 @@ export function useAssistantChat({ conversations, usage, allowed }: { conversati
   }, [chat]);
   useLayoutEffect(() => chat.sync(conversations, usage, pathId), [chat, conversations, usage, pathId]);
   useLayoutEffect(() => chat.setAccess(allowed), [chat, allowed]);
-  useLayoutEffect(() => chat.show(pathId), [chat, pathId]);
+  useLayoutEffect(() => chat.setOnChange(onChange), [chat, onChange]);
+  // Unrouted, the conversation on screen is only what was opened in it, also when <Activity> shows it again
+  useLayoutEffect(() => void (routed && chat.show(pathId)), [chat, pathId, routed]);
   useEffect(() => {
     window.addEventListener("focus", chat.refreshOpen);
     return () => window.removeEventListener("focus", chat.refreshOpen);

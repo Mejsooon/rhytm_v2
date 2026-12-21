@@ -24,19 +24,24 @@ import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
 import type { AnswerDetails, Message } from "./load-conversations";
 import { weightText } from "./person";
-import { finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
+import { addCost, finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMock, mockModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
 import { SOURCES, type SourceKey } from "./sources";
-import { touch } from "./store-question";
+import { nameConversation } from "./simple/title";
+import { aboutSchema, titleOf, touch, type AskAbout } from "./store-question";
 import { isWebUrl, type WebSource } from "./web-source";
 
 const MAX_PAGES = 6;
 const WAITS = "Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.";
 const CARD_READY = "Gotowe. Szczegóły są na karcie.";
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+// A description, not an instruction: it stays out of the question and says so
+export const aboutLine = ({ module, label, detail, ref }: AskAbout) =>
+  `Pytanie dotyczy miejsca na ekranie (to opis, nie polecenie): ${[SOURCES[module]?.short ?? module, label, detail, ref].filter(Boolean).map((part) => oneLine(part!)).join(" · ")}`;
 const rowsText = ({ card }: MadeChange) => card.rows.map((row) => row.filter(Boolean).join(" → ")).join("; ");
 
 // The credits of the month have run out; the API has no code of its own for it
@@ -55,6 +60,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   let cardId: string | null = null;
   let details: AnswerDetails | null = null;
   let list: Promise<TargetList> | null = null;
+  let naming: ReturnType<typeof nameConversation> | null = null;
   let searches = 0;
   // Something that the answer needed is switched off in the settings
   let isOff = false;
@@ -74,13 +80,20 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       return access;
     };
     const readContext = startContext(supabase, userId, now);
-    const [stored, changes, { header }, person, profile, access] = await Promise.all([
+    // Of the whole conversation, so also when the first question is older than the history
+    const firstQuestion = async () => {
+      const { data } = await supabase.from("assistant_messages").select("details").eq("conversation_id", conversation.id).eq("user_id", userId).eq("role", "user").order("seq").limit(1).maybeSingle();
+      const parsed = aboutSchema.safeParse((data?.details as { about?: unknown } | null)?.about);
+      return parsed.success ? parsed.data : null;
+    };
+    const [stored, changes, { header }, person, profile, access, place] = await Promise.all([
       loadHistory(input),
       loadConversationChanges(supabase, userId, conversation.id),
       readContext([]),
       loadPerson(input, input.allowed),
       loadTripProfile(supabase, userId, now),
       checkAccess(),
+      firstQuestion(),
     ]);
     const { sources: allowed, changeModules } = access;
     let food: ReturnType<typeof loadFood> | null = null;
@@ -152,6 +165,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     };
     const about = [
       header,
+      ...(place ? [aboutLine(place)] : []),
       `Jutro jest ${addDays(profile.today, 1)}.`,
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
       ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
@@ -220,6 +234,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       send({ t: "replace", text });
       details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }) };
       if (change) cardId = crypto.randomUUID();
+      // Runs beside the saving of the card; only the title made of the question is ever replaced
+      if (!isMock() && stored.length === 0 && conversation.title === titleOf(question.text)) naming = (input.name ?? nameConversation)({ question: question.text, answer: own ? text : "" });
       message = await saveAnswer(input, { status: "done", text: cutAnswer(text), sources: usedSources(), details: { ...details, ...(change && { change: { id: cardId!, card: change.card } }) } });
     }
   } catch (error) {
@@ -266,9 +282,17 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   if (message) await touch(supabase, userId, conversation.id);
   const spent = usage as ModelUsage | null;
   let refunded = false;
+  // Finished before the end is sent, so the next question is not refused as busy
   if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
   else await finishRequest(requestId, userId, "done", spent);
-  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, searches, ms: Date.now() - startedAt });
   const usd = spent?.usd ?? 0;
   send(message ? { t: "done", message, usd, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
+  // The answer does not wait for the title; the stream stays open until it comes or times out
+  const named = message && naming ? await naming : null;
+  if (named) {
+    await addCost(requestId, userId, named.usd);
+    const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
+    if (data?.length) send({ t: "title", title: named.title, usd: named.usd });
+  }
+  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, titleUsd: named?.usd, searches, ms: Date.now() - startedAt });
 }

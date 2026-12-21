@@ -287,6 +287,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
   return (
     <div data-testid="gym" className="flex min-w-0 flex-col">
       <ModuleHeader
+        ask
         title={`${session.title} · ${shortDay(day)}`}
         webParent="Sport"
         webParentHref={backHref}

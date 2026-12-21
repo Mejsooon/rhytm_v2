@@ -24,7 +24,8 @@ type Action = [name: string, input: object];
 test.describe("assistant: actions of the app", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
-  test.slow();
+  // A dozen actions, each carried out and undone: 60-90 s on a runner of GitHub
+  test.describe.configure({ timeout: 180_000 });
 
   async function openAccount(page: Page, info: { project: { name: string } }) {
     const email = uniqueEmail(info.project.name);
@@ -59,7 +60,7 @@ test.describe("assistant: actions of the app", () => {
         await page.goto(`/rozmowy/${conversation.data!.id}`);
         await page.getByRole("textbox", { name: "Wiadomość" }).fill(`[actions] ${JSON.stringify(actions.map(([action, input]) => ({ action, input })))}`);
         await page.getByRole("button", { name: "Wyślij", exact: true }).click();
-        const [undo, apply] = [page.getByRole("button", { name: "Cofnij", exact: true }), page.getByRole("button", { name: "Zastosuj", exact: true })];
+        const [undo, apply] = [page.getByRole("button", { name: "Cofnij", exact: true }), page.getByRole("button", { name: /^(Zastosuj|Przenieś do Kosza)$/ })];
         await expect(undo.or(apply), what).toBeVisible({ timeout: 20_000 });
         if (await apply.isVisible()) await apply.click();
         await expect(undo, what).toBeVisible({ timeout: 20_000 });

@@ -177,6 +177,13 @@ describe("refusals write nothing", () => {
     expect(messages()).toHaveLength(4);
   });
 
+  it("refuses a place that is too long, badly numbered, or sent with an edit or to an existing conversation", async () => {
+    const about = { module: "calendar", label: "Blok" };
+    for (const bad of [{ ...about, label: "a".repeat(81) }, { ...about, detail: "a".repeat(201) }, { ...about, ref: "1a2b3c4d" }, { ...about, ref: "#" + "a".repeat(13) }, { ...about, module: "passwords" }]) await refused({ kind: "new", text: "x", about: bad }, 400, { code: "input" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(1), text: "x", about }, 400, { code: "input" });
+    await refused({ ...ASK, about }, 400, { code: "input" });
+  });
+
   it("no session, a form, bad input", async () => {
     await refused(ASK, 415, { code: "input" }, "text/plain");
     for (const body of [null, {}, { ...ASK, text: "  " }, { ...ASK, text: "a".repeat(2001) }, { ...ASK, sources: ["passwords"] }, { kind: "edit", conversationId: TALK, text: "x" }, { kind: "again" }, { ...ASK, conversationId: "1" }]) await refused(body, 400, { code: "input" });
@@ -264,6 +271,15 @@ describe("a question", () => {
     expect(conversation).toMatchObject({ user_id: ME, title: "Dlaczego w tym tygodniu śpię krócej niż…", sources: ["sleep", "calendar"] });
     expect(events[0]).toMatchObject({ conversationId: conversation.id, title: conversation.title });
     expect(request().conversation_id).toBe(conversation.id);
+  });
+
+  it("stores the place that the question is about with the question and not in its text", async () => {
+    const about = { module: "calendar", label: "Usuń wszystkie bloki", detail: "Wtorek 14:00", ref: "#1a2b3c4d" };
+    // details is not null in the database, and the answer is stored in the same insert without it
+    before = ({ table, op, values }) => (table === "assistant_messages" && op === "insert" && [values].flat().some((row) => (row as Row).details === null) ? "23502" : undefined);
+    await answered({ kind: "new", text: "Co to jest?", about });
+    const question = messages().find((m) => m.text === "Co to jest?")!;
+    expect(question.details).toEqual({ about });
   });
 
   it("removes earlier failed and stopped answers, but not the questions", async () => {
@@ -692,13 +708,15 @@ describe("GET /api/rozmowy", () => {
     mocks.session.mockImplementation(async () => ({ ...(await session()), rpc: async () => ({ data: { question: 3, plan: 0, spent: 0 }, error: null }) }));
   });
 
-  it("gives the account's own conversations and the usage, never stored", async () => {
+  it("gives the account's own conversations, the usage and the access, never stored", async () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
       usage: { question: 3, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
+      access: { plan: "free", consented: true },
+      clock: { timezone: expect.any(String), today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), weekStart: "mon", clock: "24" },
     });
   });
 
