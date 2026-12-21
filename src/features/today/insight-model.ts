@@ -7,7 +7,7 @@ import type { TodayBlock } from "./status-model";
 export const MIN_DONE_BLOCKS = 20;
 
 // Partial counts as done
-const isDone = (b: TodayBlock) => b.status === "done" || b.status === "partial";
+export const isDone = (b: TodayBlock) => b.status === "done" || b.status === "partial";
 
 function decisions(blocks: TodayBlock[], today: IsoDate) {
   const from = addDays(today, -27);

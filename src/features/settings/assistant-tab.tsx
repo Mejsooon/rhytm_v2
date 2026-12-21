@@ -1,7 +1,7 @@
 "use client";
 
-// The assistant settings tab: who answers, the limit, what it may read and change, what it changed, how it talks, and
-// the history.
+// The assistant settings tab: who answers, the limit, what it may read and change, what it changed, how it talks, what it
+// remembers, and the history.
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import type { AddressForm } from "@/features/assistant/instructions";
 import { ASSISTANT_LIMITS, COST_LIMITS, usdText } from "@/features/assistant/limits";
 import type { AssistantUsage, HistorySummary } from "@/features/assistant/load-conversations";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
+import type { MemoryView } from "@/features/assistant/memory/memory-store";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
 import { ADDRESS_FORMS, changeableModules, CHANGES, CONSENT_NEWS, DATA_DESTINATION, MODULES, WEB_SEARCH, type ChangeModule, type ReadModule } from "@/features/assistant/sources";
 import { planLabel, PRICE, type Plan } from "@/features/plan/limits";
@@ -24,6 +25,8 @@ import { plPlural } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
 import { RecentChanges } from "./assistant-changes";
+import { AssistantMemory } from "./assistant-memory";
+import { TalkSwitches, type TalkSettings } from "./assistant-talk";
 import { useAutosave, useTrackSave } from "./autosave";
 import { BTN_DNG, BTN_S, Foot, Pick, Pill, Row, RowError, RowIcon, Section, Toggle } from "./section";
 
@@ -292,7 +295,7 @@ function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: 
           open={withdrawing}
           onOpenChange={setWithdrawing}
           title="Wycofać zgodę?"
-          description="Asystent przestanie odpowiadać i czytać Twoje dane. Historia rozmów zostanie."
+          description="Asystent przestanie odpowiadać i czytać Twoje dane. Historia rozmów, zapamiętane rzeczy i ustalenia zostaną, ale asystent nie będzie z nich korzystać."
           destructive={false}
           confirmLabel="Wycofaj zgodę"
           onConfirm={() => {
@@ -326,10 +329,11 @@ function Permissions({ offered, allowed, changes, web, isOutdated }: { offered: 
   );
 }
 
-function Talk({ addressForm }: { addressForm: AddressForm }) {
+function Talk({ addressForm, children }: { addressForm: AddressForm; children: React.ReactNode }) {
   const { value, set, error } = useAutosave({ addressForm }, (patch) => saveAddressForm(patch.addressForm!));
   return (
-    <Section testId="assistant-talk-card" nr="07" title="Rozmowa" description="Jak asystent do Ciebie pisze. Zmiana działa od następnej odpowiedzi.">
+    <Section testId="assistant-talk-card" nr="07" title="Rozmowa" description="Asystent najpierw dopytuje, potem coś zauważa. Nie chwali na zapas i nie daje gotowych planów, zanim zrozumie, o co chodzi.">
+      {children}
       <RowError>{error}</RowError>
       <Row title="Jak się do Ciebie zwracać" description="Formy czasowników w odpowiedziach asystenta">
         <Pick label="Jak się do Ciebie zwracać" value={value.addressForm} options={ADDRESS_FORMS} width={240} onChange={(next) => set({ addressForm: next })} />
@@ -359,11 +363,12 @@ function History({ count, oldest }: HistorySummary) {
   }
 
   return (
-    <Section testId="assistant-history-card" nr="08" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
+    <Section testId="assistant-history-card" nr="09" title="Historia rozmów" description="Rozmowy zostają, dopóki ich nie usuniesz. Pojedynczą usuniesz w Rozmowach.">
       <RowError>{error}</RowError>
       <Row
         title="Zapisane rozmowy"
-        description={oldest === null ? "Brak zapisanych rozmów." : `${plPlural(count, "rozmowa", "rozmowy", "rozmów")}, najstarsza z ${fullDate(oldest)}. Usunięcie jest od razu i bez Kosza.`}
+        // Read to its end before deleting, and a row cuts long texts
+        description={<span className="whitespace-normal">{oldest === null ? "Brak zapisanych rozmów." : `${plPlural(count, "rozmowa", "rozmowy", "rozmów")}, najstarsza z ${fullDate(oldest)}. Po usunięciu znikną od razu razem z ustaleniami i nie trafią do Kosza. Tego nie da się cofnąć. Zapamiętane rzeczy zostają w Ustawieniach.`}</span>}
       >
         {oldest !== null &&
           (asking ? (
@@ -406,6 +411,8 @@ export function AssistantTab({
   recent,
   clock,
   addressForm,
+  talk,
+  memories,
   history,
 }: {
   plan: Plan;
@@ -423,6 +430,9 @@ export function AssistantTab({
   recent: ChangeView[];
   clock: Pick<ChatClock, "timezone" | "today" | "clock">;
   addressForm: AddressForm;
+  // All off without a valid consent
+  talk: TalkSettings;
+  memories: MemoryView[];
   history: HistorySummary;
 }) {
   return (
@@ -431,7 +441,10 @@ export function AssistantTab({
       <Limit plan={plan} usage={usage} />
       <Permissions offered={offered} allowed={allowed} changes={changes} web={web} isOutdated={isOutdated} />
       <RecentChanges changes={recent} clock={clock} />
-      <Talk addressForm={addressForm} />
+      <Talk addressForm={addressForm}>
+        <TalkSwitches talk={talk} hasConsent={allowed !== null} readsHabits={allowed?.includes("habits") ?? false} />
+      </Talk>
+      <AssistantMemory memories={memories} isOn={talk.memoryOn} hasConsent={allowed !== null} clock={clock} />
       <History {...history} />
     </>
   );

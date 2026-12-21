@@ -23,3 +23,8 @@ export const ABANDONED_AFTER_MS = 3 * 60_000;
 // Failed answers that the provider still charges for and that are given back, per account in 24 hours. Without this a
 // question that always ends badly could be repeated without end.
 export const MAX_PAID_REFUNDS = 5;
+
+// USD a month that the preparations of returns may cost, and what one preparation books before its real cost is known.
+// reserve_assistant_return in the database holds the same numbers (a test compares them).
+export const RETURN_COST_LIMIT = 1;
+export const RETURN_BOOKED_USD = 0.1;

@@ -11,6 +11,7 @@ import { hasConsent, isOutdated } from "@/features/assistant/access";
 import { loadEnabledAccess } from "@/features/assistant/load-chat";
 import { loadHistorySummary, loadUsage as loadAssistantUsage } from "@/features/assistant/load-conversations";
 import { loadRecentRows, toView } from "@/features/assistant/changes/change-store";
+import { loadMemories } from "@/features/assistant/memory/memory-store";
 import { offeredModules } from "@/features/assistant/sources";
 import { AssistantTab } from "@/features/settings/assistant-tab";
 import { AppearanceCard } from "@/features/settings/appearance-card";
@@ -359,10 +360,11 @@ async function Assistant() {
 
   const access = await loadEnabledAccess(supabase, user.id);
   if (!access) notFound();
-  const [usage, history, recent, { timezone, today, clock }] = await Promise.all([
+  const [usage, history, recent, memories, { timezone, today, clock }] = await Promise.all([
     loadAssistantUsage(supabase),
     loadHistorySummary(supabase, user.id),
     loadRecentRows(supabase, user.id),
+    loadMemories(supabase, user.id),
     loadTripProfile(supabase, user.id),
   ]);
   const offered = offeredModules(access.accountModules);
@@ -379,6 +381,8 @@ async function Assistant() {
       recent={recent.map(toView)}
       clock={{ timezone, today, clock }}
       addressForm={access.addressForm}
+      talk={{ habitReviewOn: access.habitReviewOn, returnsOn: access.returnsOn, memoryOn: access.memoryOn }}
+      memories={memories}
       history={history}
     />
   );

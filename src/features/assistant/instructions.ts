@@ -19,11 +19,13 @@ export const ADDRESS: Record<AddressForm, string> = {
 - ${ABOUT_YOURSELF}`,
 };
 
+// The model needs a message of the person first. The assistant can start a conversation by itself, and a long one is cut.
+const ASSISTANT_FIRST: HistoryMessage = { role: "user", text: "(Widoczna część rozmowy zaczyna się od wiadomości asystenta.)" };
+
 export function recentHistory(history: HistoryMessage[]): HistoryMessage[] {
   let chars = 0;
   let start = history.length;
   while (start > 0 && history.length - start < MAX_HISTORY_MESSAGES && chars + history[start - 1].text.length <= MAX_HISTORY_CHARS) chars += history[--start].text.length;
   const recent = history.slice(start);
-  const firstUser = recent.findIndex((m) => m.role === "user");
-  return firstUser === -1 ? [] : recent.slice(firstUser);
+  return recent[0]?.role === "assistant" ? [ASSISTANT_FIRST, ...recent] : recent;
 }

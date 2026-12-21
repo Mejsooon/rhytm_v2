@@ -11,6 +11,7 @@ import { AnswerSteps } from "./answer-steps";
 import { dayTitle, localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
+import { AgreementLine } from "./returns/agreement-line";
 import { SOURCES } from "./sources";
 import { answerProblem, type AssistantChat, type ChatConversation } from "./use-assistant-chat";
 
@@ -18,13 +19,15 @@ import { answerProblem, type AssistantChat, type ChatConversation } from "./use-
 const BOTTOM_PX = 40;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows
-// before its first step. className: of the scrolled box, for the narrow bubble of "Zapytaj"
+// before its first step. canReturn: the assistant may come back to it. className: of the scrolled box, for the
+// narrow bubble of "Zapytaj"
 export function ChatMessages({
-  conversation: { messages, changes },
+  conversation: { messages, changes, returns, memories },
   chat,
   clock,
   consented,
   canAsk,
+  canReturn,
   onEdit,
   focusField,
   waiting,
@@ -35,6 +38,7 @@ export function ChatMessages({
   clock: ChatClock;
   consented: boolean;
   canAsk: boolean;
+  canReturn: boolean;
   onEdit: (messageId: string) => void;
   focusField: () => void;
   waiting?: string;
@@ -127,7 +131,7 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : (
-                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} returns={returns.filter((r) => r.messageId === message.id)} memories={memories.filter((m) => m.messageId === message.id)} canReturn={canReturn} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();
@@ -137,6 +141,7 @@ export function ChatMessages({
                     }
                   />
                 )}
+                {returns.map((r) => r.messageId === message.id && r.kind === "agreement" && <AgreementLine key={r.id} text={r.text} />)}
               </div>
             );
           })}

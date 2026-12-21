@@ -9,7 +9,8 @@ import type { CardRow, Link } from "./planned-change";
 export type ChangeCard = { type: "change"; modules: ChangeModule[]; title: string; openTitle: string; rows: CardRow[]; link: Link };
 // text: the sentence after picking this option; card: of the change it makes, null = everything stays as it is
 type CardOption = { label: string; note: string | null; text: string; card: ChangeCard | null };
-// Only of answers from before the simple agent (December 2026), as the card to fill in: they are still shown and can be used
+// Made by the review of a habit. The card to fill in is only of answers from before the simple agent (December 2026): it is
+// still shown and can be used
 export type ChoiceCard = { type: "choice"; modules: ChangeModule[]; title: string; options: CardOption[] };
 export type Card = ChangeCard | ChoiceCard | FillCard;
 

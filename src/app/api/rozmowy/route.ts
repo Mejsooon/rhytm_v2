@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { hasConsent, loadAccess } from "@/features/assistant/access";
+import { errorText } from "@/features/assistant/error-text";
 import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
 import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
 import { repeatsChange } from "@/features/assistant/repeats-change";
@@ -49,7 +50,7 @@ export async function GET(): Promise<Response> {
     const [access, conversations, usage, { timezone, today, weekStart, clock }] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase), loadTripProfile(supabase, user.id)]);
     if (!access.enabled) return refuse(404, "missing");
     // For the "Zapytaj" bubble, which has no page of its own to tell it
-    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access) }, clock: { timezone, today, weekStart, clock } }, { headers: NO_STORE });
+    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access), returnsOn: access.returnsOn }, clock: { timezone, today, weekStart, clock } }, { headers: NO_STORE });
   } catch {
     console.error("Assistant conversations not read");
     return refuse(500, "server");
@@ -61,8 +62,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return await ask(request);
   } catch (error) {
-    // Other messages could quote the question
-    console.error("Assistant question failed", error instanceof Error && error.message.startsWith("Assistant") ? error.message : (error as Error)?.name);
+    console.error("Assistant question failed", errorText(error));
     return refuse(500, "server");
   }
 }

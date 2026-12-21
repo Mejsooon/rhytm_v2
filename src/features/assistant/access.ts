@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { isPlan, type Plan } from "@/features/plan/limits";
 import type { Database } from "@/types/database";
@@ -7,7 +8,7 @@ import type { AddressForm } from "./instructions";
 import { allowedSources, changeableModules, offeredModules, type ChangeModule, type SourceKey } from "./sources";
 
 // Grows with every change of what the consent text promises; an older consent has to be given again
-export const CONSENT_VERSION = 5;
+export const CONSENT_VERSION = 6;
 
 export type Access = {
   enabled: boolean;
@@ -25,6 +26,12 @@ export type Access = {
   // It may search the web. false without a current consent
   webSearch: boolean;
   addressForm: AddressForm;
+  // The three switches of Settings. All false without a current consent
+  returnsOn: boolean;
+  habitReviewOn: boolean;
+  memoryOn: boolean;
+  // The day the last card of the daily screen was prepared
+  lastCardOn: IsoDate | null;
 };
 
 export const hasConsent = ({ consentedAt, consentVersion }: Pick<Access, "consentedAt" | "consentVersion">) =>
@@ -37,7 +44,7 @@ export const isOutdated = (access: Pick<Access, "consentedAt" | "consentVersion"
 export async function loadAccess(supabase: SupabaseClient<Database>, userId: string): Promise<Access> {
   const [profile, settings] = await Promise.all([
     supabase.from("profiles").select("assistant_enabled, plan, modules, address_form").eq("user_id", userId).maybeSingle(),
-    supabase.from("assistant_settings").select("consented_at, consent_version, read_modules, change_modules, web_search").eq("user_id", userId).maybeSingle(),
+    supabase.from("assistant_settings").select("consented_at, consent_version, read_modules, change_modules, web_search, returns_on, habit_review_on, memory_on, last_card_on").eq("user_id", userId).maybeSingle(),
   ]);
   const error = profile.error ?? settings.error;
   if (error) throw new Error(`Assistant access: ${error.code}`);
@@ -47,7 +54,8 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
   const consent = { consentedAt: settings.data?.consented_at ?? null, consentVersion: settings.data?.consent_version ?? null };
   const readModules = settings.data?.read_modules ?? [];
   const accountModules = MODULE_KEYS.filter((key) => modules.includes(key));
-  const readable = hasConsent(consent) ? offeredModules(accountModules).filter((key) => readModules.includes(key)) : [];
+  const isCurrent = hasConsent(consent);
+  const readable = isCurrent ? offeredModules(accountModules).filter((key) => readModules.includes(key)) : [];
   return {
     enabled: assistant_enabled === true,
     hasSettings: settings.data !== null,
@@ -57,7 +65,11 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
     accountModules,
     sources: allowedSources(readable, accountModules),
     changeModules: changeableModules(readable).filter((key) => settings.data?.change_modules.includes(key)),
-    webSearch: hasConsent(consent) && settings.data?.web_search === true,
+    webSearch: isCurrent && settings.data?.web_search === true,
     addressForm: form === "m" || form === "f" ? form : "neutral",
+    returnsOn: isCurrent && settings.data?.returns_on === true,
+    habitReviewOn: isCurrent && settings.data?.habit_review_on === true,
+    memoryOn: isCurrent && settings.data?.memory_on === true,
+    lastCardOn: settings.data?.last_card_on ?? null,
   };
 }
