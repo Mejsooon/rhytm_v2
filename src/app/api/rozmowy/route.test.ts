@@ -730,13 +730,14 @@ describe("GET /api/rozmowy", () => {
   });
 
   it("gives the account's own conversations, the usage and the access, never stored", async () => {
+    tables.assistant_settings[0].returns_on = true;
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
       usage: { question: 3, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
-      access: { plan: "free", consented: true },
+      access: { plan: "free", consented: true, returnsOn: true },
       clock: { timezone: expect.any(String), today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), weekStart: "mon", clock: "24" },
     });
   });

@@ -33,7 +33,7 @@ beforeEach(() => {
   post.mockReturnValue(new Promise(() => {}));
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return post(JSON.parse(init.body as string));
-    return Promise.resolve(new Response(JSON.stringify({ conversation: { id: url.split("/").at(-1), title: "Rozmowa a", sources: [], changes: [], messages: [] }, usage: data().usage })));
+    return Promise.resolve(new Response(JSON.stringify({ conversation: { id: url.split("/").at(-1), title: "Rozmowa a", sources: [], changes: [], returns: [], memories: [], messages: [] }, usage: data().usage })));
   });
 });
 

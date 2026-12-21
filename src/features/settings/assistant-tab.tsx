@@ -363,7 +363,7 @@ function History({ count, oldest }: HistorySummary) {
       <RowError>{error}</RowError>
       <Row
         title="Zapisane rozmowy"
-        description={oldest === null ? "Brak zapisanych rozmów." : `${plPlural(count, "rozmowa", "rozmowy", "rozmów")}, najstarsza z ${fullDate(oldest)}. Usunięcie jest od razu i bez Kosza.`}
+        description={oldest === null ? "Brak zapisanych rozmów." : `${plPlural(count, "rozmowa", "rozmowy", "rozmów")}, najstarsza z ${fullDate(oldest)}. Po usunięciu znikną od razu razem z ustaleniami i nie trafią do Kosza. Tego nie da się cofnąć. Zapamiętane rzeczy zostają w Ustawieniach.`}
       >
         {oldest !== null &&
           (asking ? (

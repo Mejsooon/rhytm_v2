@@ -16,6 +16,8 @@ import { FirstRun } from "./first-run";
 import { limitReached } from "./limits";
 import type { ChatData } from "./load-chat";
 import type { Conversation } from "./load-conversations";
+import { returnDayOf } from "./returns/return-dates";
+import { ReturnFlag } from "./returns/return-flag";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { currentText } from "./step-lines";
 import { useAssistantChat, type AssistantChat } from "./use-assistant-chat";
@@ -109,6 +111,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
           entries={chat.entries}
           openId={openId}
           clock={clock}
+          showReturns={access.returnsOn}
           newRef={newRef}
           onOpen={chat.open}
           onNew={() => {
@@ -129,6 +132,9 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
               {(openId || conversation) && (
                 <div className="flex min-h-14 items-center gap-2 border-b border-border py-2 pr-4 pl-7">
                   <h2 className="m-0 min-w-0 flex-1 truncate font-[family-name:var(--font-dm-sans)] text-[15px] leading-[22px] font-semibold">{title}</h2>
+                  {openId && conversation && access.returnsOn && (
+                    <ReturnFlag key={openId} day={returnDayOf(conversation.returns)} today={clock.today} onPick={(date) => void chat.setReturn(date)} onDrop={() => void chat.dropReturn()} />
+                  )}
                   {openId && conversation && (
                     <IconAction label="Usuń rozmowę" aria-haspopup="dialog" className="size-[30px]" onClick={() => setDeletingId(openId)}>
                       <Trash2 size={15} aria-hidden="true" />
@@ -143,6 +149,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                   clock={clock}
                   consented={consented}
                   canAsk={!chat.running && !limited}
+                  canReturn={access.returnsOn}
                   onEdit={(id) => {
                     chat.edit(id);
                     focusField();
@@ -173,7 +180,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
         open={deletingId !== null}
         onOpenChange={() => setDeletingId(null)}
         title="Usunąć rozmowę na zawsze?"
-        description={`„${title}” zniknie i nie trafi do Kosza. Tego nie da się cofnąć.`}
+        description={`„${title}” zniknie razem z ustaleniami i nie trafi do Kosza. Tego nie da się cofnąć. Zapamiętane rzeczy zostają w Ustawieniach.`}
         confirmLabel="Usuń rozmowę"
         onConfirm={() => {
           if (deletingId) void chat.remove(deletingId);

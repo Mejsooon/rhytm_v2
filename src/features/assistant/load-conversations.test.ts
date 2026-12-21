@@ -66,9 +66,13 @@ it("the newest of more than a thousand cards is read too", async () => {
 
 it("tells when the assistant comes back, and what was agreed and remembered in the conversation", async () => {
   const conversation = (id: string) => ({ id, title: id, sources: [], last_message_at: ago(30), opened_at: ago(10), assistant_messages: [] });
-  const open = fakeTable({ data: [{ conversation_id: "day", due_on: "2026-11-23" }, { conversation_id: "data", due_on: null }] });
-  const list = await loadConversations(client({ assistant_conversations: fakeTable({ data: [conversation("day"), conversation("data"), conversation("none")] }), assistant_returns: open }), "u1");
-  expect(list.map((c) => c.returnsOn)).toEqual(["2026-11-23", "data", undefined]);
+  const open = fakeTable({ data: [
+    { conversation_id: "day", kind: "agreement", state: "waiting", due_on: "2026-11-23" }, { conversation_id: "data", kind: "data", state: "waiting", due_on: null },
+    // Prepared by the assistant itself, so there is no day to come back
+    { conversation_id: "review", kind: "review", state: "ready", due_on: null },
+  ] });
+  const list = await loadConversations(client({ assistant_conversations: fakeTable({ data: [conversation("day"), conversation("data"), conversation("review"), conversation("none")] }), assistant_returns: open }), "u1");
+  expect(list.map((c) => c.returnsOn)).toEqual(["2026-11-23", "data", undefined, undefined]);
   expect(open.in).toHaveBeenCalledWith("state", ["waiting", "ready"]);
 
   const tables = {

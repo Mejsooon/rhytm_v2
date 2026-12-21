@@ -11,9 +11,11 @@ import { AnswerSteps, LiveSteps } from "./answer-steps";
 import { CARD_LINK, ChangeCard, textOver } from "./change-card";
 import type { ChangeView } from "./changes/change-store";
 import type { ChatClock } from "./conversation-groups";
+import { MemoryRow } from "./memory/memory-row";
 import { plainAnswer } from "./plain-answer";
 import { repeatsChange } from "./repeats-change";
-import type { AssistantChat, ChatMessage } from "./use-assistant-chat";
+import { NeedCard } from "./returns/need-card";
+import type { AssistantChat, ChatConversation, ChatMessage } from "./use-assistant-chat";
 import { citedPages } from "./web-source";
 
 // Inside a .group/message
@@ -63,8 +65,9 @@ export function CopyAction({ text, say }: { text: string; say: (text: string) =>
   );
 }
 
-// cards: the card of this answer, and after a choice also the change that the option made
-export function AnswerMessage({ message, cards: [change, made] = [], chat, clock, isLast, isOldMenu, onAgain, waiting }: { isOldMenu?: boolean; waiting?: string; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
+// cards: the card of this answer, and after a choice also the change that the option made. returns, memories: made by
+// this answer. canReturn: the assistant may come back to a conversation
+export function AnswerMessage({ message, cards: [change, made] = [], returns, memories, canReturn, chat, clock, isLast, isOldMenu, onAgain, waiting }: Pick<ChatConversation, "returns" | "memories"> & { canReturn: boolean; isOldMenu?: boolean; waiting?: string; message: ChatMessage; cards?: ChangeView[]; chat: AssistantChat; clock: ChatClock; isLast: boolean; onAgain: (() => void) | null }) {
   const { id, details, rating } = message;
   const text = textOver(message.text, change);
   const picked = change?.card.type === "choice" && change.chosen !== null ? change.card.options[change.chosen] : undefined;
@@ -107,12 +110,16 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
             </p>
           )}
           {change && <ChangeCard change={change} above={text} chat={chat} clock={clock} isOld={isOldMenu} />}
+          {details?.need && <NeedCard need={details.need} state={returns.findLast((r) => r.kind === "data")?.state} onWait={canReturn ? () => void chat.waitForData(id) : null} />}
           {details?.link && (
             <Link href={details.link.href} className={CARD_LINK}>
               {details.link.label}
             </Link>
           )}
           <AnswerSteps message={message} clock={clock} />
+          {memories.map((memory) => (
+            <MemoryRow key={memory.id} memory={memory} onForget={() => void chat.forgetMemory(memory.id)} />
+          ))}
           <div className={cn(ACTIONS, "-ml-1.5", isLast && !picked ? "opacity-100" : "absolute top-full left-0 mt-0.5")}>
             <CopyAction text={[plainAnswer(text), ...(pages.length > 0 ? [`${cited.length > 0 ? "Źródła" : "Znalezione strony"}:\n${pages.map((p) => `${p.title}, ${p.url}`).join("\n")}`] : [])].join("\n\n")} say={chat.say} />
             <IconAction label="Dobra odpowiedź" aria-pressed={rating === "up"} onClick={() => void chat.rate(id, rating === "up" ? null : "up")}>
@@ -121,7 +128,7 @@ export function AnswerMessage({ message, cards: [change, made] = [], chat, clock
             <IconAction label="Słaba odpowiedź" aria-pressed={rating === "down"} onClick={() => void chat.rate(id, rating === "down" ? null : "down")}>
               <ThumbsDown size={14} aria-hidden="true" />
             </IconAction>
-            {isLast && onAgain && !repeatsChange([message], change && [change]) && (
+            {isLast && onAgain && !details?.self && !repeatsChange([message], change && [change]) && (
               <IconAction label="Odpowiedz jeszcze raz" onClick={onAgain}>
                 <RotateCw size={14} aria-hidden="true" />
               </IconAction>

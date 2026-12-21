@@ -49,7 +49,7 @@ export async function GET(): Promise<Response> {
     const [access, conversations, usage, { timezone, today, weekStart, clock }] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase), loadTripProfile(supabase, user.id)]);
     if (!access.enabled) return refuse(404, "missing");
     // For the "Zapytaj" bubble, which has no page of its own to tell it
-    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access) }, clock: { timezone, today, weekStart, clock } }, { headers: NO_STORE });
+    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access), returnsOn: access.returnsOn }, clock: { timezone, today, weekStart, clock } }, { headers: NO_STORE });
   } catch {
     console.error("Assistant conversations not read");
     return refuse(500, "server");

@@ -21,7 +21,7 @@ import { suggestionsFor } from "./suggestions";
 
 export type Box = { x: number; y: number; w: number; h: number };
 // What GET /api/rozmowy gives
-export type AskData = { conversations: ConversationSummary[]; usage: AssistantUsage; access: { plan: Plan; consented: boolean }; clock: ChatClock };
+export type AskData = { conversations: ConversationSummary[]; usage: AssistantUsage; access: { plan: Plan; consented: boolean; returnsOn: boolean }; clock: ChatClock };
 // pin: the outline, null when the place is off the screen. anchor: where the bubble stands
 export type Opened = { el: Element; kind: PlaceKind; about: AskAbout; key: string; pin: Box | null; anchor: Box };
 
@@ -90,7 +90,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
   const { refresh } = useRouter();
   const chat = useAssistantChat({ conversations: data.conversations, usage: data.usage, routed: false, onChange });
   const { open, openNew, openId, conversation, running, usage, draft } = chat;
-  const { plan, consented } = data.access;
+  const { plan, consented, returnsOn } = data.access;
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const conversationOf = useRef(new Map<string, string>());
   // The place whose first question waits for the id of its conversation; the ref for the store, the state for the screen
@@ -169,6 +169,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
         clock={data.clock}
         consented
         canAsk={!running && !limited}
+        canReturn={returnsOn}
         onEdit={(id) => {
           chat.edit(id);
           focusField();

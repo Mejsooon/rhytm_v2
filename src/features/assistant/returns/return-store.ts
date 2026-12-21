@@ -7,6 +7,7 @@ import { readAllPages } from "@/features/learn/load-learn";
 import { shortDay } from "@/features/sport/week-model";
 import type { Database } from "@/types/database";
 import { clean } from "../context/facts";
+import { isOpenReturn, OPEN_STATES, returnDayOf, type ReturnDay } from "./return-dates";
 
 type Db = SupabaseClient<Database>;
 type Table = Database["public"]["Tables"]["assistant_returns"];
@@ -21,9 +22,6 @@ export const MAX_RETURN_CHARS = 200;
 export const MAX_RETURN_DAYS = 180;
 export const isReturnDate = (date: IsoDate, today: IsoDate) => date > today && date <= addDays(today, MAX_RETURN_DAYS);
 
-const OPEN: ReturnState[] = ["waiting", "ready"];
-export const isOpenReturn = ({ state }: Pick<ReturnView, "state">) => OPEN.includes(state);
-
 const COLUMNS = "id, conversation_id, message_id, kind, text, due_on, state, created_at";
 const toView = (row: Pick<Table["Row"], "id" | "conversation_id" | "message_id" | "kind" | "text" | "due_on" | "state" | "created_at">): ReturnView => ({
   id: row.id, conversationId: row.conversation_id, messageId: row.message_id, kind: row.kind as ReturnKind, text: row.text, dueOn: row.due_on, state: row.state as ReturnState, createdAt: row.created_at,
@@ -37,20 +35,23 @@ export async function loadReturns(supabase: Db, userId: string, conversationId: 
   return data.map(toView);
 }
 
-// By conversation: the day of its open return, or "data". Throws on a read error.
-export async function loadReturnDays(supabase: Db, userId: string): Promise<Map<string, IsoDate | "data">> {
+// By conversation, for the list. Throws on a read error.
+export async function loadReturnDays(supabase: Db, userId: string): Promise<Map<string, ReturnDay>> {
   const rows = await readAllPages((first, last) =>
-    supabase.from("assistant_returns").select("conversation_id, due_on").eq("user_id", userId).in("state", OPEN).order("id", { ascending: true }).range(first, last),
+    supabase.from("assistant_returns").select("conversation_id, kind, due_on, state").eq("user_id", userId).in("state", OPEN_STATES).order("id", { ascending: true }).range(first, last),
   );
-  return new Map(rows.map((r) => [r.conversation_id, r.due_on ?? "data"]));
+  return new Map(rows.flatMap((r) => {
+    const day = returnDayOf([{ kind: r.kind as ReturnKind, state: r.state as ReturnState, dueOn: r.due_on }]);
+    return day ? [[r.conversation_id, day]] : [];
+  }));
 }
 
 // Drops the open return of the conversation first; when the new one is not saved, the old one is open again.
 export async function storeReturn(supabase: Db, userId: string, row: NewReturn): Promise<{ stored: ReturnView; hasReplaced: boolean }> {
   const returns = () => supabase.from("assistant_returns");
-  const { data: old, error } = await returns().select("id, state").eq("conversation_id", row.conversation_id).eq("user_id", userId).in("state", OPEN).maybeSingle();
+  const { data: old, error } = await returns().select("id, state").eq("conversation_id", row.conversation_id).eq("user_id", userId).in("state", OPEN_STATES).maybeSingle();
   if (error) throw failed("not read", error);
-  const { data: dropped, error: dropError } = old ? await returns().update({ state: "dropped" }).eq("id", old.id).eq("user_id", userId).in("state", OPEN).select("id") : { data: [], error: null };
+  const { data: dropped, error: dropError } = old ? await returns().update({ state: "dropped" }).eq("id", old.id).eq("user_id", userId).in("state", OPEN_STATES).select("id") : { data: [], error: null };
   if (dropError) throw failed("not dropped", dropError);
   // false also when another window closed it a moment ago
   const hasReplaced = dropped.length > 0;
@@ -75,7 +76,7 @@ export async function dropReturn(supabase: Db, userId: string, conversationId: s
     const { error: skipError } = await supabase.from("assistant_habit_reviews").update({ skip: true }).eq("user_id", userId).eq("habit_id", newest.habit_id);
     if (skipError) throw failed("review not skipped", skipError);
   }
-  const { data, error: dropError } = await returns().update({ state: "dropped" }).eq("conversation_id", conversationId).eq("user_id", userId).in("state", OPEN).select("id");
+  const { data, error: dropError } = await returns().update({ state: "dropped" }).eq("conversation_id", conversationId).eq("user_id", userId).in("state", OPEN_STATES).select("id");
   if (dropError) throw failed("not dropped", dropError);
   return data.length > 0;
 }
@@ -88,7 +89,7 @@ export async function setReturnDate(supabase: Db, userId: string, conversationId
     return;
   }
   // What was prepared for the old day is no longer true on the new one
-  const { data, error } = await supabase.from("assistant_returns").update({ due_on: date, state: "waiting", card: null, answer_message_id: null, days_shown: 0, last_shown_on: null }).eq("id", open.id).eq("user_id", userId).in("state", OPEN).select("id");
+  const { data, error } = await supabase.from("assistant_returns").update({ due_on: date, state: "waiting", card: null, answer_message_id: null, days_shown: 0, last_shown_on: null }).eq("id", open.id).eq("user_id", userId).in("state", OPEN_STATES).select("id");
   if (error || data.length === 0) throw failed("not moved", error ?? { code: "closed" });
 }
 

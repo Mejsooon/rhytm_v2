@@ -11,6 +11,7 @@ import type { Card } from "./changes/cards";
 import { ABANDONED_AFTER_MS } from "./limits";
 import { loadMemories, type MemoryView } from "./memory/memory-store";
 import { plainAnswer } from "./plain-answer";
+import type { ReturnDay } from "./returns/return-dates";
 import { loadReturnDays, loadReturns, type ReturnView } from "./returns/return-store";
 import type { SourceKey } from "./sources";
 import { aboutSchema, type AskAbout } from "./store-question";
@@ -57,8 +58,8 @@ export type Message = {
   rating: "up" | "down" | null;
   createdAt: string;
 };
-// returnsOn: when the assistant comes back to it; "data" = once there is enough of it
-export type ConversationSummary = { id: string; title: string; sources: SourceKey[]; lastMessageAt: string; preview: string; isNew: boolean; returnsOn?: IsoDate | "data" };
+// returnsOn: when the assistant comes back to it
+export type ConversationSummary = { id: string; title: string; sources: SourceKey[]; lastMessageAt: string; preview: string; isNew: boolean; returnsOn?: ReturnDay };
 // changes: the cards as they are now, the oldest first. returns: in every state. memories: made in this conversation
 export type Conversation = { id: string; title: string; sources: SourceKey[]; messages: Message[]; changes: ChangeView[]; returns: ReturnView[]; memories: MemoryView[] };
 // spent: USD
