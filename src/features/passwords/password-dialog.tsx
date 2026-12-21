@@ -201,11 +201,7 @@ export function PasswordDialog({
     if (pending) return;
     setTried(true);
     const firstInvalid = invalid.service ? "ph-serwis" : invalid.login ? "ph-login" : invalid.password ? "ph-haslo" : null;
-    if (firstInvalid) {
-      if (!entry) setStep(firstInvalid === "ph-haslo" ? 2 : 1);
-      // After the step has rendered
-      return void setTimeout(() => document.getElementById(firstInvalid)?.focus());
-    }
+    if (firstInvalid) return document.getElementById(firstInvalid)?.focus();
     if (focusUnsavedCategory()) return;
 
     const { fields: f } = data;
@@ -307,11 +303,12 @@ export function PasswordDialog({
       setTried(true);
       return document.getElementById(firstInvalid)?.focus();
     }
-    setTried(false);
-    setStep(step + 1);
+    goTo(step + 1);
   }
+  // The new category form is on the last step only
   const goTo = (n: number) => {
     setTried(false);
+    setAddingCategory(false);
     setStep(n);
   };
 
@@ -496,7 +493,7 @@ export function PasswordDialog({
   };
   const requestClose = () => (hasUnsaved ? setConfirming(true) : close());
   const onEscapeKeyDown = (e: globalThis.KeyboardEvent) => {
-    if (!addingCategory) return;
+    if (!addingCategory || (!entry && step !== STEPS.length)) return;
     e.preventDefault();
     toggleCategoryForm(false);
   };

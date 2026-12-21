@@ -661,9 +661,9 @@ test.describe("screens with a session", () => {
     await dialog.getByLabel("Serwis", { exact: true }).fill("GitHub");
     await dialog.getByLabel("Adres", { exact: true }).fill("github.com");
     await dialog.getByLabel("Login", { exact: true }).fill("mejson");
-    await screenshot(page, "hasla-dodawanie", projectName);
     await dialog.getByRole("button", { name: "Dalej", exact: true }).click();
     await dialog.getByLabel("Hasło", { exact: true }).fill("Przykladowe-Haslo-1!");
+    await screenshot(page, "hasla-dodawanie", projectName);
     await dialog.getByRole("button", { name: "Dalej", exact: true }).click();
     await dialog.getByRole("button", { name: "Dodaj do sejfu", exact: true }).click();
 

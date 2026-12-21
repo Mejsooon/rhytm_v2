@@ -235,6 +235,11 @@ describe("new entry", () => {
     expect(screen.queryByLabelText("Nowa kategoria")).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
+    // Leaving the step closes the form, so Esc on another step closes the dialog at once
+    await click("+ Nowa");
+    await toStep(2);
+    await toStep(3);
+    expect(screen.queryByLabelText("Nowa kategoria")).not.toBeInTheDocument();
     await click("+ Nowa");
     await fill("Nowa kategoria", "praca");
     // A name that was not added stops the save of the entry
@@ -366,6 +371,18 @@ describe("closing", () => {
 });
 
 describe("editing", () => {
+  it("a click on \"Zapisz\" and Enter at once save once", async () => {
+    await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+      fireEvent.keyDown(field("Login"), { key: "Enter" });
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(actions.updateRow).toHaveBeenCalledOnce();
+  });
+
   it("sends only changed fields with the version, and \"Cofnij\" the old ciphertexts with the saved version", async () => {
     await show();
     await openEdit();

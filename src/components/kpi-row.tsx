@@ -15,6 +15,7 @@ export type Kpi = {
   // A number that is bad news, such as kcal over the need: red
   bad?: boolean;
   // A tile that filters the screen (passwords): a button, pressed while its filter is on
+  // Not together with `tri`: its badge is focusable and must not sit inside a button
   onClick?: () => void;
   pressed?: boolean;
   // The change badge beside the number, with its own tooltip
