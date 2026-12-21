@@ -57,7 +57,7 @@ export function ProductsTable({
   return (
     <section aria-labelledby="pr-t" className={cn(PANEL, ENTRANCE, "[animation-delay:120ms]")}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="pr-t" className="kk whitespace-nowrap">
+        <span id="pr-t" className="kk-13 whitespace-nowrap">
           {":: 03 · "}
           <b>Produkty</b>
           {` · ${library.length} · na 100 g`}
@@ -66,24 +66,24 @@ export function ProductsTable({
       </div>
       {matches.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] table-fixed border-collapse text-sm">
+          <table className="w-full min-w-[900px] table-fixed border-collapse text-sm">
             <thead>
               <tr>
                 <th scope="col" className={TH}>
                   Produkt
                 </th>
-                <th scope="col" className={cn(TH, "w-[60px] text-right")}>
+                <th scope="col" className={cn(TH, "w-[100px] text-right")}>
                   kcal
                 </th>
                 {["B", "T", "W"].map((t) => (
-                  <th key={t} scope="col" className={cn(TH, "w-[54px] text-right")}>
+                  <th key={t} scope="col" className={cn(TH, "w-[90px] text-right")}>
                     {t}
                   </th>
                 ))}
-                <th scope="col" className={cn(TH, "w-[124px] pr-4 text-right")}>
+                <th scope="col" className={cn(TH, "w-[160px] text-right")}>
                   W przepisach
                 </th>
-                <th scope="col" className={cn(TH, "w-[134px]")}>
+                <th scope="col" className={cn(TH, "w-[170px]")}>
                   <span className="sr-only">Akcje</span>
                 </th>
               </tr>
@@ -135,7 +135,7 @@ const Row = memo(function Row({
 }) {
   const dot = dominant(p.per100);
   const measure = measureHint(p);
-  const td = cn(TD, "h-11", isNew && HIGHLIGHT);
+  const td = cn(TD, "h-12", isNew && HIGHLIGHT);
   return (
     // The name and "do dziś" have no handler of their own: the click goes to the row
     <tr onClick={() => onToday(p)} className={cn("group/row cursor-pointer transition-colors hover:bg-[#fcfcfb]", isNew && ENTRANCE)}>
@@ -145,7 +145,7 @@ const Row = memo(function Row({
           <button type="button" title={p.name} className={NAME_BUTTON}>
             {p.name}
           </button>
-          <span className="min-w-0 shrink-[6] truncate font-mono text-[11px] text-muted-foreground">{`/ 100 ${p.unit}${measure && ` · ${measure}`}`}</span>
+          <span className="min-w-0 shrink-[6] truncate font-mono text-xs text-muted-foreground">{`/ 100 ${p.unit}${measure && ` · ${measure}`}`}</span>
         </span>
       </td>
       <td className={cn(td, NUMBER, "font-medium text-[#18181b]")}>{fmt(p.per100.kcal)}</td>

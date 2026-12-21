@@ -65,23 +65,26 @@ describe("Products", () => {
   it("validation: empty fields, range and a missing measure weight do not reach the server", async () => {
     const { user } = show();
     await user.click(button("Nowy produkt"));
-    const d = dialog("Nowy produkt");
-    await user.click(d.getByRole("button", { name: "Zapisz produkt" }));
+    const d = dialog("Co to za produkt?");
+    await user.click(d.getByRole("button", { name: "Dalej" }));
     expect(d.getByText("Podaj nazwę produktu.")).toBeInTheDocument();
-    expect(d.getByText("Wpisz kcal i makro jako liczby (np. 4,7).")).toBeInTheDocument();
-
     await user.type(d.getByLabelText("Nazwa produktu"), "Ser testowy");
+    await user.click(d.getByRole("radio", { name: "plaster" }));
+    await user.click(d.getByRole("button", { name: "Dalej" }));
+    expect(d.getByText("Podaj, ile to g: od 1 do 2000.")).toBeInTheDocument();
+    await user.type(d.getByLabelText("Waga miary"), "20,5");
+    await user.click(d.getByRole("button", { name: "Dalej" }));
+
+    await user.click(d.getByRole("button", { name: "Zapisz produkt" }));
+    expect(d.getByText("Wpisz kcal i makro jako liczby (np. 4,7).")).toBeInTheDocument();
     await user.type(d.getByLabelText("Kcal na 100"), "950");
     for (const field of ["Białko na 100", "Tłuszcz na 100", "Węglowodany na 100"]) await user.type(d.getByLabelText(field), "10");
     expect(d.getByText(/kcal do 900/)).toBeInTheDocument();
-    await user.clear(d.getByLabelText("Kcal na 100"));
-    await user.type(d.getByLabelText("Kcal na 100"), "170");
-    await user.click(d.getByRole("radio", { name: "plaster" }));
     await user.click(d.getByRole("button", { name: "Zapisz produkt" }));
-    expect(d.getByText("Podaj, ile to g: od 1 do 2000.")).toBeInTheDocument();
     expect(products.saveProduct).not.toHaveBeenCalled();
 
-    await user.type(d.getByLabelText("Waga miary"), "20,5");
+    await user.clear(d.getByLabelText("Kcal na 100"));
+    await user.type(d.getByLabelText("Kcal na 100"), "170");
     await user.click(d.getByRole("button", { name: "Zapisz produkt" }));
     expect(products.saveProduct).toHaveBeenCalledWith(null, { name: "Ser testowy", unit: "g", kcal: 170, p: 10, f: 10, c: 10, measure: "plaster", weight: 20.5 });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -92,7 +95,8 @@ describe("Products", () => {
   it("warns only when kcal differ by more than 15%", async () => {
     const { user } = show();
     await user.click(button("Nowy produkt"));
-    const d = dialog("Nowy produkt");
+    const d = dialog("Co to za produkt?");
+    await user.type(d.getByLabelText("Nazwa produktu"), "Jogurt testowy{Enter}");
     for (const [field, v] of [["Białko na 100", "10"], ["Tłuszcz na 100", "0"], ["Węglowodany na 100", "15"], ["Kcal na 100", "115"]]) await user.type(d.getByLabelText(field), v);
     expect(d.queryByText("Kcal nie pasują do makro")).not.toBeInTheDocument();
     await user.clear(d.getByLabelText("Kcal na 100"));
@@ -124,20 +128,22 @@ describe("Products", () => {
 });
 
 describe("Recipe", () => {
-  it("validation, then saving ingredients picked with arrows and Enter", async () => {
+  it("validation in each step, then saving ingredients picked with arrows and Enter", async () => {
     const { user } = show({}, { openNew: true });
-    const d = dialog("Nowy przepis");
-    await user.click(d.getByRole("button", { name: "Zapisz przepis" }));
+    const d = dialog("Co gotujesz?");
+    await user.click(d.getByRole("button", { name: "Dalej" }));
     expect(d.getByText("Podaj nazwę przepisu.")).toBeInTheDocument();
     expect(d.getByText("1–600 min.")).toBeInTheDocument();
-    expect(d.getByText("Dodaj co najmniej jeden składnik z bazy.")).toBeInTheDocument();
 
     await user.type(d.getByLabelText("Nazwa przepisu"), "bowl z łososiem");
     expect(d.getByText("Taki przepis już jest w bazie.")).toBeInTheDocument();
     await user.clear(d.getByLabelText("Nazwa przepisu"));
     await user.type(d.getByLabelText("Nazwa przepisu"), "Omlet");
     await user.type(d.getByLabelText("Czas w minutach"), "12");
+    await user.click(d.getByRole("button", { name: "Dalej" }));
 
+    await user.click(d.getByRole("button", { name: "Dalej" }));
+    expect(d.getByText("Dodaj co najmniej jeden składnik z bazy.")).toBeInTheDocument();
     await user.type(d.getByRole("combobox"), "ryz");
     const second = d.getAllByRole("option")[1].textContent!;
     await user.keyboard("{ArrowDown}{Enter}");
@@ -145,11 +151,11 @@ describe("Recipe", () => {
     expect(second).toContain(amount.getAttribute("aria-label")!.replace("Ilość: ", ""));
     await waitFor(() => expect(amount).toHaveFocus());
     await user.clear(amount);
-    await user.click(d.getByRole("button", { name: "Zapisz przepis" }));
+    await user.click(d.getByRole("button", { name: "Dalej" }));
     expect(d.getByText(/Ilość każdego składnika: od 1 do 2000 g/)).toBeInTheDocument();
-    expect(recipes.saveRecipe).not.toHaveBeenCalled();
-
     await user.type(amount, "80");
+    await user.click(d.getByRole("button", { name: "Dalej" }));
+
     await user.click(d.getByRole("button", { name: "Zapisz przepis" }));
     expect(recipes.saveRecipe).toHaveBeenCalledWith(null, expect.objectContaining({ name: "Omlet", timeMin: 12, servings: 1, items: [expect.objectContaining({ qty: 80, inMeasure: false })] }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -160,22 +166,23 @@ describe("Recipe", () => {
   it("a new product returns to the ingredients, and the typed recipe stays", async () => {
     const { user } = show({}, { openNew: true });
     await user.type(screen.getByLabelText("Nazwa przepisu"), "Pasta");
-    await user.type(screen.getByLabelText("Kroki przygotowania"), "Wymieszaj.");
+    await user.type(screen.getByLabelText("Czas w minutach"), "5{Enter}");
     await user.type(screen.getByRole("combobox"), "qwerty ser{Enter}");
 
-    const p = dialog("Nowy produkt");
+    const p = dialog("Co to za produkt?");
     expect(p.getByLabelText("Nazwa produktu")).toHaveValue("Qwerty ser");
+    await user.click(p.getByRole("button", { name: "Dalej" }));
     for (const field of ["Białko na 100", "Tłuszcz na 100", "Węglowodany na 100"]) await user.type(p.getByLabelText(field), "10");
     await user.type(p.getByLabelText("Kcal na 100"), "170");
     await user.click(p.getByRole("button", { name: "Zapisz produkt" }));
 
-    const d = await waitFor(() => dialog("Nowy przepis"));
+    const d = await waitFor(() => dialog("Z czego?"));
     expect(d.getByRole("textbox", { name: "Ilość: Qwerty ser" })).toHaveValue("100");
-    expect(d.getByLabelText("Nazwa przepisu")).toHaveValue("Pasta");
-    expect(d.getByLabelText("Kroki przygotowania")).toHaveValue("Wymieszaj.");
-    await user.type(d.getByLabelText("Czas w minutach"), "5");
+    expect(d.getByRole("button", { name: "Zmień: Pasta" })).toBeInTheDocument();
+    await user.click(d.getByRole("button", { name: "Dalej" }));
+    await user.type(d.getByLabelText("Kroki przygotowania"), "Wymieszaj.");
     await user.click(d.getByRole("button", { name: "Zapisz przepis" }));
-    expect(recipes.saveRecipe).toHaveBeenCalledWith(null, expect.objectContaining({ steps: ["Wymieszaj."], items: [{ productId: "np", qty: 100, inMeasure: false }] }));
+    expect(recipes.saveRecipe).toHaveBeenCalledWith(null, expect.objectContaining({ name: "Pasta", timeMin: 5, steps: ["Wymieszaj."], items: [{ productId: "np", qty: 100, inMeasure: false }] }));
   });
 
   it("editing from the sheet starts from the saved recipe", async () => {
@@ -228,5 +235,5 @@ it("an account without weight, recipes and entries: no NaN and a first-recipe bu
   const { user, container } = show({ recipes: [], products: [], entries: [], goals: [], trainings: {}, shopping: [], weightKg: null });
   expect(container.textContent).not.toMatch(/NaN|Infinity|undefined/);
   await user.click(button("Dodaj pierwszy przepis"));
-  expect(screen.getByRole("dialog", { name: "Nowy przepis" }).textContent).not.toMatch(/NaN|Infinity/);
+  expect(screen.getByRole("dialog", { name: "Co gotujesz?" }).textContent).not.toMatch(/NaN|Infinity/);
 });

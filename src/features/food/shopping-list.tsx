@@ -44,12 +44,12 @@ export function ShoppingList({ data, rows, period, periodText, onPeriod, onShop 
   return (
     <section id="shopping-list" tabIndex={-1} aria-labelledby="sl-t" className={cn(PANEL, "scroll-mt-4 outline-none [animation-delay:90ms]", ENTRANCE)}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="sl-t" className="kk">
+        <span id="sl-t" className="kk-13">
           {":: 03 · "}
           <b>Lista zakupów</b>
           {` · ${periodText}`}
         </span>
-        <span className="kk whitespace-nowrap">{`${toBuy.length} do kupienia`}</span>
+        <span className="kk-12 whitespace-nowrap">{`${toBuy.length} do kupienia`}</span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
         <ToggleGroup type="single" aria-label="Okres zakupów" value={period} onValueChange={(v) => v && onPeriod(v as Period)} className={SEG}>
@@ -63,14 +63,14 @@ export function ShoppingList({ data, rows, period, periodText, onPeriod, onShop 
       </div>
 
       {aisles.length ? (
-        <div className="columns-2 gap-8 px-6 pt-2 pb-4 max-[900px]:columns-1">
+        <div className="columns-3 gap-10 px-6 pt-2 pb-4">
           {aisles.map((a) => (
             <div key={a.key} role="group" aria-label={a.label} className="break-inside-avoid pt-2.5">
               <div className="flex h-7 items-center justify-between border-b border-black/[.07]">
-                <span className="kk">
+                <span className="kk-12">
                   <b>{a.label}</b>
                 </span>
-                <span className="kk">{a.rows.length}</span>
+                <span className="kk-12">{a.rows.length}</span>
               </div>
               {a.rows.map((r) => (
                 <Row key={r.product.id} r={r} onShop={onShop} />
@@ -88,16 +88,16 @@ export function ShoppingList({ data, rows, period, periodText, onPeriod, onShop 
       {atHomeCount.length > 0 && (
         <div role="group" aria-label="Mam w domu" className="border-t border-black/[.07] px-6 pt-1 pb-4">
           <div className="flex h-10 items-center justify-between">
-            <span className="kk">
+            <span className="kk-12">
               <b>Mam w domu</b> · nie trafia na listę
             </span>
-            <span className="kk">{atHomeCount.length}</span>
+            <span className="kk-12">{atHomeCount.length}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {atHomeCount.map((r) => (
               <span key={r.product.id} className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-black/10 bg-[#fafafa] pr-1 pl-2.5 text-[13px] whitespace-nowrap text-[#52525b]">
                 {r.product.name}
-                <span className="font-mono text-[11px] text-muted-foreground">{buyText(r.product, r.need)}</span>
+                <span className="font-mono text-xs text-muted-foreground">{buyText(r.product, r.need)}</span>
                 <button
                   type="button"
                   aria-label={`Wróć na listę: ${r.product.name}`}
@@ -114,7 +114,7 @@ export function ShoppingList({ data, rows, period, periodText, onPeriod, onShop 
       )}
 
       <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3">
-        <span className="kk">{`${items(rows.length)} · kupione ${toBuy.filter((r) => r.done).length} · w domu ${atHomeCount.length}`}</span>
+        <span className="kk-12">{`${items(rows.length)} · kupione ${toBuy.filter((r) => r.done).length} · w domu ${atHomeCount.length}`}</span>
         <Button variant="outline" size="sm" disabled={!toBuy.length} className="border-black/10 bg-white text-[13.5px]" onClick={copyList}>
           <Copy aria-hidden="true" className="size-3.5" />
           Kopiuj listę
@@ -154,7 +154,7 @@ function Row({ r, onShop }: { r: ShoppingRow; onShop: Shop }) {
         role="tooltip"
         className="pointer-events-none absolute bottom-[calc(100%-4px)] left-[26px] z-20 hidden w-max max-w-[300px] rounded-[6px] bg-[#18181b] px-2.5 py-1.5 text-xs leading-4 text-[#fafafa] group-hover/item:block group-has-[:focus-visible]/item:block"
       >
-        <b className="block font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">z przepisów</b>
+        <b className="block font-mono text-xs font-medium tracking-[.06em] text-[#a1a1aa] uppercase">z przepisów</b>
         {r.sources.map((s) => (s.product ? `produkt ${fmt(s.qty)} ${p.unit}` : `${s.name} ×${dec(s.qty)}`)).join(", ")}
       </span>
     </div>

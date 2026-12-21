@@ -73,9 +73,9 @@ export function RecipeSheet({
         <div className="flex flex-none items-center gap-3.5 border-b border-black/[.07] px-6 pt-5 pb-4">
           <MealTile meal={r.meal} tone="soft" size={48} />
           <div className="min-w-0 flex-1">
-            <span className="kk block pr-28">{`:: przepis · ${mealOf(r.meal).label}`}</span>
+            <span className="kk-12 block pr-28">{`:: przepis · ${mealOf(r.meal).label}`}</span>
             <SheetTitle className="m-0 mt-1 mb-0.5 font-[family-name:var(--font-dm-sans)] text-xl leading-[26px] tracking-[-.02em] break-words">{r.name}</SheetTitle>
-            <SheetDescription className="m-0 font-mono text-[11.5px] leading-5 text-muted-foreground">
+            <SheetDescription className="m-0 font-mono text-xs leading-5 text-muted-foreground">
               {`${r.timeMin} min · gotowane ${r.cooked}× ${inMonth(data.today.slice(0, 7))} · ${ingredients(r.items.length)}`}
             </SheetDescription>
           </div>
@@ -113,7 +113,7 @@ export function RecipeSheet({
               <span key={name} className="flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-3 py-2.5 first:border-l-0">
                 <b className="font-mono text-xl leading-6 font-semibold tracking-[-.02em] whitespace-nowrap">
                   <NumberTicker value={Math.round(v)} format={fmt} />
-                  <small className="ml-0.5 text-[11px] font-normal text-muted-foreground">{u}</small>
+                  <small className="ml-0.5 text-xs font-normal text-muted-foreground">{u}</small>
                 </b>
                 <MacroName color={color}>{name}</MacroName>
               </span>
@@ -121,11 +121,11 @@ export function RecipeSheet({
           </div>
 
           <div className="flex flex-none items-center justify-between gap-3">
-            <span className="kk">Składniki · z bazy produktów</span>
+            <span className="kk-12">Składniki · z bazy produktów</span>
             <PortionStepper label="Liczba porcji" less="Mniej porcji" more="Więcej porcji" min={1} max={8} value={servings} onChange={setServings} />
           </div>
           <ul className="m-0 flex-none list-none rounded-[8px] border border-black/[.07] p-0">
-            <li aria-hidden="true" className={cn(ROW, "h-8 rounded-t-[8px] border-t-0 bg-[#fafafa] font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase")}>
+            <li aria-hidden="true" className={cn(ROW, "h-8 rounded-t-[8px] border-t-0 bg-[#fafafa] font-mono text-xs tracking-[.07em] text-muted-foreground uppercase")}>
               <span />
               <span>produkt</span>
               <span>ilość</span>
@@ -161,12 +161,12 @@ export function RecipeSheet({
             </li>
           </ul>
 
-          <span className="kk flex-none">Przygotowanie</span>
+          <span className="kk-12 flex-none">Przygotowanie</span>
           {r.steps.length > 0 ? (
             <ol className="m-0 flex flex-none list-none flex-col gap-2.5 p-0">
               {r.steps.map((step, i) => (
                 <li key={i} className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-2.5 text-[13.5px] leading-5">
-                  <b aria-hidden="true" className="grid h-5 w-6 place-items-center rounded-[4px] bg-[#f4f4f5] font-mono text-[11px] font-medium">
+                  <b aria-hidden="true" className="grid h-5 w-6 place-items-center rounded-[4px] bg-[#f4f4f5] font-mono text-xs font-medium">
                     {i + 1}
                   </b>
                   <span className="break-words">{step}</span>

@@ -1,7 +1,7 @@
 // Week plan: grid days, readout, week macro with hints and the amount step (CMNutritionPlan)
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { weekdayOf } from "@/features/calendar/view-range";
-import type { Readout } from "@/features/learn/model";
+import type { Kpi } from "@/components/kpi-row";
 import { plPlural } from "@/features/sport/model";
 import { dec, fmt, MACRO_COLORS } from "./food-ui";
 import {
@@ -46,7 +46,6 @@ export const weekRange = (d: Pick<FoodData, "today" | "weekStart">, week: number
   const days = weekDays(d.today, d.weekStart, week);
   return `${days[0].slice(0, 7) === days[6].slice(0, 7) ? Number(days[0].slice(8)) : dm(days[0])}–${dm(days[6])}`;
 };
-const word = (n: number, a: string, b: string, c: string) => plPlural(n, a, b, c).slice(String(n).length + 1);
 
 // Within ±10% of the need; a solid color and two for striping the plan
 export type Tone = "ok" | "lo" | "hi";
@@ -89,68 +88,53 @@ export function weekAverage(days: PlanDay[]): WeekAverage {
 }
 
 const percent = (v: number, goal: number) => (goal > 0 ? Math.round((v / goal) * 100) : 0);
-const fromDays = (n: number) => plPlural(n, "dnia", "dni", "dni");
 export const items = (n: number) => plPlural(n, "pozycja", "pozycje", "pozycji");
 
-// Six numbers above the grid
-export function planReadout(d: FoodData, index: FoodIndex, days: PlanDay[], rows: ShoppingRow[], periodText: string): Readout[] {
+// Four numbers above the grid
+export function planReadout(d: FoodData, days: PlanDay[], rows: ShoppingRow[], periodText: string): Kpi[] {
   const avg = weekAverage(days);
   const incomplete = days.filter((x) => !x.totals.full);
   const waiting = days.filter((x) => x.totals.pending.length).length;
-  const workouts = days.flatMap((x) => x.trainings);
-  const doneCount = workouts.filter((t) => t.status === "done").length;
   const atHomeCount = rows.filter((r) => r.atHome).length;
+  const toBuy = rows.length - atHomeCount;
   const bought = rows.filter((r) => !r.atHome && r.done).length;
-  const count = new Map<string, number>();
-  const dates = new Set(days.map((x) => x.date));
-  for (const e of d.entries) {
-    if (!e.recipeId || !dates.has(e.date) || e.status === "skipped" || (d.week >= 0 && (e.status === "eaten" || e.date < d.today))) continue;
-    count.set(e.recipeId, (count.get(e.recipeId) ?? 0) + 1);
-  }
-  const mostFrequent = [...count].sort((a, b) => b[1] - a[1])[0];
   const isEmpty = days.every((x) => x.empty);
-  const kcal = percent(avg.kcal, avg.need);
-  const proteinPct = avg.goal && percent(avg.p, avg.goal.p);
   return [
     {
-      k: "Dni zaplanowane", v: String(7 - incomplete.length), u: "/ 7", bar: null, tone: null,
-      d: isEmpty ? "tydzień jest pusty" : incomplete.length ? `${plPlural(incomplete.length, "niepełny", "niepełne", "niepełnych")}: ${incomplete.map((x) => dayShort(x.date)).join(", ")}` : "cały tydzień pełny",
-      sub: "dzień = 4 posiłki",
-      rows: incomplete.map((x) => ({ k: dayShort(x.date), v: x.empty ? DAYS[weekdayOf(x.date)][2] : `bez ${x.missingMeals.map((m) => MEALS.find((y) => y.key === m)!.gen).join(", ")}` })),
-      note: "Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.",
+      name: "Zaplanowane dni",
+      value: `${7 - incomplete.length} z 7`,
+      text: isEmpty ? "tydzień jest pusty" : incomplete.length ? `niepełne: ${incomplete.map((x) => dayShort(x.date)).join(", ")}` : "cały tydzień pełny",
+      tip: {
+        rows: incomplete.map((x) => [dayShort(x.date), x.empty ? DAYS[weekdayOf(x.date)][2] : `bez ${x.missingMeals.map((m) => MEALS.find((y) => y.key === m)!.gen).join(", ")}`]),
+        note: "Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.",
+      },
     },
     {
-      k: "Średnio kcal / dzień", v: fmt(avg.kcal), u: `/ ${fmt(avg.need)}`, bar: Math.min(100, kcal), tone: null, d: `${kcal}% zapotrzebowania`,
-      sub: `z ${fromDays(avg.days)}${waiting ? `, ${waiting} ${waiting === 1 ? "czeka" : "czekają"}` : " z planem"}`,
-      rows: [{ k: "Dni z planem", v: String(avg.days) }, { k: "Zapotrzebowanie", v: `${fmt(avg.base)} kcal + trening` }],
-      note: "Plan (z zjedzonym) podzielony przez dni z planem. Kcal z treningu liczone dla danego dnia.",
-    },
-    avg.goal
-      ? {
-          k: "Białko średnio", v: fmt(avg.p), u: `/ ${fmt(avg.goal.p)} g`, bar: Math.min(100, proteinPct!), tone: null, d: `${proteinPct}% celu`, sub: "cel stały",
-          rows: [{ k: "Cel", v: `${fmt(avg.goal.p)} g na dzień` }, { k: "Profil", v: GOALS[goalOn(d.goals, days[6].date, d.weightKg).goal].label.toLowerCase() }],
-          note: "Średnie białko z dni z planem.",
-        }
-      : { k: "Białko średnio", v: fmt(avg.p), u: "g", bar: null, tone: null, d: "podaj wagę w Profilu", sub: "cel liczy się z wagi", rows: [], note: "Średnie białko z dni z planem." },
-    {
-      k: "Treningi w tygodniu", v: String(workouts.length), u: `· +${fmt(workouts.reduce((a, t) => a + t.kcal, 0))} kcal`, bar: null, tone: null,
-      d: workouts.length ? `${plPlural(doneCount, "zrobiony", "zrobione", "zrobionych")} · ${workouts.length - doneCount} w planie` : "brak w Sporcie",
-      sub: "z modułu Sport",
-      rows: [{ k: "Źródło kcal", v: "Sport" }, { k: "Dodatkowe kcal", v: "węgle, +1 g na 4 kcal" }],
-      note: "Trening liczy się z planu, dopóki nie zapiszesz go w Sporcie.",
+      name: "Średnio kalorii dziennie",
+      value: avg.days ? `${fmt(avg.kcal)} kcal` : "—",
+      text: avg.days ? `${percent(avg.kcal, avg.need)}% zapotrzebowania` : "brak dni z planem",
+      tip: {
+        rows: [["Dni z planem", String(avg.days)], ["Zapotrzebowanie", `${fmt(avg.need)} kcal`], ...(waiting ? [["Czeka na potwierdzenie", String(waiting)] as [string, string]] : [])],
+        note: `Plan ze zjedzonym podzielony przez dni z planem. Zapotrzebowanie to ${fmt(avg.base)} kcal i trening danego dnia.`,
+      },
     },
     {
-      k: "Lista zakupów", v: String(rows.length), u: word(rows.length, "pozycja", "pozycje", "pozycji"), bar: null, tone: null, d: `z czego ${atHomeCount} w domu`,
-      sub: bought ? `kupione ${bought} z ${rows.length - atHomeCount}` : `do kupienia ${rows.length - atHomeCount}`,
-      rows: [{ k: "Zakres", v: periodText }],
-      note: "Składniki zaplanowanych, jeszcze niezjedzonych posiłków.",
+      name: "Średnio białka dziennie",
+      value: avg.days ? `${fmt(avg.p)} g` : "—",
+      text: avg.goal ? `cel ${fmt(avg.goal.p)} g` : "podaj wagę w Profilu",
+      tip: { rows: [["Profil", GOALS[goalOn(d.goals, days[6].date, d.weightKg).goal].label.toLowerCase()]], note: "Średnie białko z dni z planem." },
     },
     {
-      k: "Przepisy w planie", v: String([...count.values()].reduce((a, n) => a + n, 0)), u: d.week ? "w tygodniu" : "od dziś", bar: null, tone: null, d: `${count.size} ${word(count.size, "różny", "różne", "różnych")}`,
-      // The number goes first, because a long name gets cut
-      sub: mostFrequent ? `×${mostFrequent[1]} ${index.recipes.get(mostFrequent[0])?.name ?? "Usunięty przepis"}` : "",
-      rows: [{ k: "Zakres", v: d.week ? weekRange(d, d.week) : `od dziś do ${lastDay(d.weekStart).gen}` }],
-      note: d.week < 0 ? "Karty przepisów z tego tygodnia, bez pominiętych." : "Karty przepisów w planie, bez zjedzonych. Produkty (np. ryż w gramach) nie są liczone.",
+      name: "Lista zakupów",
+      value: plPlural(rows.length, "pozycja", "pozycje", "pozycji"),
+      text: !rows.length ? "nic do kupienia" : bought ? `kupione ${bought} z ${toBuy}` : atHomeCount ? `${atHomeCount} masz już w domu` : `do kupienia ${toBuy}`,
+      tip: {
+        rows: [
+          ["Zakres", periodText],
+          ["Do kupienia", String(toBuy)],
+        ],
+        note: "Składniki zaplanowanych, jeszcze niezjedzonych posiłków.",
+      },
     },
   ];
 }

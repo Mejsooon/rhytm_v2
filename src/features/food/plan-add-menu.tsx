@@ -81,7 +81,7 @@ function Picker({ date, meal, data, index, library, label, onSave, onDone }: Pro
               <button key={r.id} type="button" className={ITEM} onClick={() => add({ recipeId: r.id, qty: 1 }, r.name)}>
                 <i className={SWATCH} style={{ background: recipeColor(r.id, data.recipes) }} />
                 <span className="min-w-0 truncate">{r.name}</span>
-                <small className="ml-auto font-mono text-[11px] text-muted-foreground">{`${fmt(recipeMacro(r, index.products).kcal)} kcal`}</small>
+                <small className="ml-auto font-mono text-xs text-muted-foreground">{`${fmt(recipeMacro(r, index.products).kcal)} kcal`}</small>
               </button>
             ))}
           </div>
@@ -123,7 +123,7 @@ function Picker({ date, meal, data, index, library, label, onSave, onDone }: Pro
           <b className="text-[13px] leading-[18px] font-medium">{product.name}</b>
           <AmountField product={product} value={amount} onChange={setAmount} label={`Ilość: ${product.name}`} />
           <div className="flex items-center justify-between gap-2">
-            <span aria-live="polite" className={cn("font-mono text-[11px]", grams === null ? "text-[#b42318]" : "text-muted-foreground")}>
+            <span aria-live="polite" className={cn("font-mono text-xs", grams === null ? "text-[#b42318]" : "text-muted-foreground")}>
               {grams === null ? "od 1 do 2000 " + product.unit : [`${fmt((product.per100.kcal * grams) / 100)} kcal`, measureHint(product)].filter(Boolean).join(" · ")}
             </span>
             <Button type="submit" size="sm" disabled={grams === null}>
@@ -146,7 +146,7 @@ function Picker({ date, meal, data, index, library, label, onSave, onDone }: Pro
                 }}
               >
                 <span className="min-w-0 truncate">{p.name}</span>
-                <small className="ml-auto font-mono text-[11px] text-muted-foreground">{`${fmt(p.per100.kcal)} kcal`}</small>
+                <small className="ml-auto font-mono text-xs text-muted-foreground">{`${fmt(p.per100.kcal)} kcal`}</small>
               </button>
             ))}
           </div>

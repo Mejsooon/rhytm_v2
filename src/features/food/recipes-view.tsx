@@ -1,14 +1,14 @@
 "use client";
 
-// The "Odżywianie / przepisy" screen (CMNutritionRecipes): readout, recipes, products, right column, sheet and dialogs.
+// The "Odżywianie / przepisy" screen (CMNutritionRecipes): four numbers, recipes, products, the sheet and dialogs;
+// recently added under a button.
 import { startTransition, useCallback, useLayoutEffect, useOptimistic, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow, type Kpi } from "@/components/kpi-row";
 import { Button } from "@/components/ui/button";
-import type { Readout } from "@/features/learn/model";
-import { LearnReadouts } from "@/features/learn/readouts";
 import { inMonth } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
@@ -17,10 +17,10 @@ import { FoodPage, ENTRANCE } from "./food-ui";
 import { dayTarget, recipeMacro, type FoodData, type FoodIndex, type Product, type Recipe } from "./model";
 import { ProductDialog } from "./product-dialog";
 import { ProductsTable } from "./products-table";
+import { RecentPanel } from "./recent-panel";
 import { deleteRecipe, toggleFavorite, undoDeleteRecipe } from "./recipe-actions";
 import { RecipeDialog } from "./recipe-dialog";
 import { RecipeSheet } from "./recipe-sheet";
-import { RecipesSide } from "./recipes-side";
 import { RecipesTable } from "./recipes-table";
 import { ToTodayDialog, type TodayPick } from "./to-today-dialog";
 import { useFoodSave } from "./use-food-save";
@@ -31,79 +31,41 @@ type OpenDialog = { kind: "recipe"; recipe: Recipe | null } | { kind: "product";
 
 const word = (name: string) => name.split(" ")[0];
 
-function recipesReadout(data: FoodData, library: Product[], index: FoodIndex): Readout[] {
+function recipesReadout(data: FoodData, index: FoodIndex): Kpi[] {
   const { recipes } = data;
   const favorites = recipes.filter((r) => r.favorite);
-  const inRecipes = new Set(recipes.flatMap((r) => r.items.map((i) => i.productId)));
-  const usedCount = library.filter((p) => inRecipes.has(p.id)).length;
   const [first, second] = recipes.filter((r) => r.cooked > 0).sort((a, b) => b.cooked - a.cooked);
   const byTime = [...recipes].sort((a, b) => a.timeMin - b.timeMin);
   const average = (n: number[]) => (n.length ? n.reduce((a, b) => a + b, 0) / n.length : null);
-  const proteinPct = average(recipes.map((r) => recipeMacro(r, index.products).p));
+  const protein = average(recipes.map((r) => recipeMacro(r, index.products).p));
   const time = average(recipes.map((r) => r.timeMin));
   const dayProtein = dayTarget(data, data.today).p;
-  const mealProtein = dayProtein ? dayProtein / 4 : null;
+  const mealProtein = dayProtein ? Math.round(dayProtein / 4) : null;
   const month = inMonth(data.today.slice(0, 7));
-  const shared = { bar: null, tone: null, rows: [] };
   return [
     {
-      ...shared,
-      k: "Przepisy",
-      v: String(recipes.length),
-      u: "w bazie",
-      d: `${plPlural(favorites.length, "ulubiony", "ulubione", "ulubionych")} · 4 posiłki`,
-      sub: "makro ze składników",
-      note: "Każdy przepis to produkty z gramami. Kcal i B/T/W na porcję liczą się same.",
+      name: "Przepisy",
+      value: String(recipes.length),
+      text: favorites.length ? plPlural(favorites.length, "ulubiony", "ulubione", "ulubionych") : "bez ulubionych",
+      tip: { rows: [], note: "Kcal i makro liczą się same ze składników." },
     },
     {
-      ...shared,
-      k: "Produkty",
-      v: String(library.length),
-      u: "na 100 g",
-      d: `${usedCount} w przepisach`,
-      sub: `${plPlural(library.length - usedCount, "czeka", "czekają", "czeka")} na użycie`,
-      rows: [{ k: "Kcal i makro", v: "na 100 g albo 100 ml" }],
-      note: "Biblioteka i Twoje produkty z etykiet. Zmiana produktu przelicza przepisy.",
+      name: "Najczęściej jedzone",
+      value: first ? word(first.name) : "—",
+      text: first ? `${plPlural(first.cooked, "raz", "razy", "razy")} ${month}` : "jeszcze nic",
+      tip: { rows: second ? [["Drugie", `${word(second.name)}, ${plPlural(second.cooked, "raz", "razy", "razy")}`]] : [], note: "Liczymy posiłki odhaczone jako zjedzone na Dziś." },
     },
     {
-      ...shared,
-      k: "Ulubione",
-      v: String(favorites.length),
-      u: plPlural(favorites.length, "przepis", "przepisy", "przepisów").split(" ")[1],
-      d: favorites.length ? `${favorites.slice(0, 2).map((r) => word(r.name)).join(", ")}${favorites.length > 2 ? ` +${favorites.length - 2}` : ""}` : "—",
-      sub: "gwiazdka w tabeli",
-      note: "Ulubione mają własną zakładkę i są pierwsze w „Dodaj posiłek” na Dziś.",
+      name: "Średnio białka w porcji",
+      value: protein === null ? "—" : `${Math.round(protein)} g`,
+      text: mealProtein ? `cel na posiłek ${mealProtein} g` : "cel po podaniu wagi",
+      tip: { rows: dayProtein ? [["Cel dzienny białka", `${dayProtein} g`]] : [], note: "Średnia ze wszystkich przepisów, na 1 porcję." },
     },
     {
-      ...shared,
-      k: "Najczęściej",
-      v: first ? word(first.name) : "—",
-      u: "",
-      name: true,
-      d: first ? `${first.cooked}× ${month}` : "jeszcze nic",
-      sub: second ? `potem ${word(second.name)} ${second.cooked}×` : first ? "" : month,
-      rows: [{ k: "Liczone od", v: `1.${data.today.slice(5, 7)}` }],
-      note: "Liczymy posiłki odhaczone jako zjedzone na Dziś.",
-    },
-    {
-      ...shared,
-      k: "Śr. białko / porcję",
-      v: proteinPct === null ? "—" : String(Math.round(proteinPct)),
-      u: proteinPct === null ? "" : "g",
-      bar: mealProtein ? Math.min(100, ((proteinPct ?? 0) / mealProtein) * 100) : null,
-      d: mealProtein ? `cel na posiłek: ${Math.round(mealProtein)} g` : "cel po dodaniu wagi",
-      sub: mealProtein ? `${dayProtein} g ÷ 4 posiłki` : "w Ustawieniach",
-      rows: mealProtein ? [{ k: "Cel dzienny białka", v: `${dayProtein} g` }] : [],
-      note: "Średnia ze wszystkich przepisów, na 1 porcję.",
-    },
-    {
-      ...shared,
-      k: "Śr. czas",
-      v: time === null ? "—" : String(Math.round(time)),
-      u: time === null ? "" : "min",
-      d: time === null ? "brak przepisów" : `od ${byTime[0].timeMin} do ${byTime.at(-1)!.timeMin} min`,
-      sub: time === null ? "" : `najszybszy: ${word(byTime[0].name)}`,
-      note: "Czas przygotowania z przepisu, bez czekania na piekarnik.",
+      name: "Średni czas przygotowania",
+      value: time === null ? "—" : `${Math.round(time)} min`,
+      text: time === null ? "brak przepisów" : `od ${byTime[0].timeMin} do ${byTime.at(-1)!.timeMin} min`,
+      tip: { rows: time === null ? [] : [["Najszybszy", word(byTime[0].name)]], note: "Czas z przepisu, bez czekania na piekarnik." },
     },
   ];
 }
@@ -182,7 +144,7 @@ export function RecipesView({ data: serverData, openRecipe = null, openNew = fal
       <FoodPage
         view="recipes"
         kicker="przepisy i produkty"
-        lead={`${plPlural(recipes.length, "przepis", "przepisy", "przepisów")} · ${plPlural(library.length, "produkt", "produkty", "produktów")} · makro liczone ze składników`}
+        panels={<RecentPanel data={data} addedId={addedRecipe ?? addedProduct} />}
         action={
           <span className="flex items-center gap-2">
             <Button variant="outline" className="gap-1.5 border-black/10 bg-white has-[>svg]:px-4" onClick={() => setDialog({ kind: "product", product: null })}>
@@ -197,30 +159,25 @@ export function RecipesView({ data: serverData, openRecipe = null, openNew = fal
         }
       >
         <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-          <LearnReadouts items={recipesReadout(data, library, index)} label="Podsumowanie bazy" />
+          <KpiRow items={recipesReadout(data, index)} label="Podsumowanie bazy" />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 max-[1100px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
-            <RecipesTable
-              recipes={recipes}
-              index={index}
-              addedId={addedRecipe}
-              onOpen={(r) => setPanelId(r.id)}
-              onFavorite={flipFavorite}
-              onToday={(recipe) => setDialog({ kind: "today", pick: { recipe } })}
-              onNew={newRecipe}
-            />
-            <ProductsTable
-              library={library}
-              recipes={recipes}
-              addedId={addedProduct}
-              onToday={productToToday}
-              onEdit={editProduct}
-              onNew={(name) => setDialog({ kind: "product", product: null, name })}
-            />
-          </div>
-          <RecipesSide data={data} addedId={addedRecipe ?? addedProduct} />
-        </div>
+        <RecipesTable
+          recipes={recipes}
+          index={index}
+          addedId={addedRecipe}
+          onOpen={(r) => setPanelId(r.id)}
+          onFavorite={flipFavorite}
+          onToday={(recipe) => setDialog({ kind: "today", pick: { recipe } })}
+          onNew={newRecipe}
+        />
+        <ProductsTable
+          library={library}
+          recipes={recipes}
+          addedId={addedProduct}
+          onToday={productToToday}
+          onEdit={editProduct}
+          onNew={(name) => setDialog({ kind: "product", product: null, name })}
+        />
       </FoodPage>
 
       {panel && (

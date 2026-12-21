@@ -1,6 +1,7 @@
 "use client";
 
-// "Dodaj posiłek" dialog (CMNutritionAdd): a recipe in servings or a product from the whole library, live macro
+// "Dodaj posiłek" dialog (CMNutritionAdd) in two steps: what (a recipe or a product from the whole library) and how
+// much, with live macro
 import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Check, Minus, Plus, Search } from "lucide-react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
@@ -9,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { FERR, FLD, LBL, SportDialog } from "@/features/sport/sport-dialog";
+import { StepDialog } from "@/components/step-dialog";
+import { FERR, FLD, LBL_12 as LBL } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -38,7 +40,7 @@ const ResultList = memo(function ResultList({ label, hits, selected, onPick }: {
             <b title={p.name} className="truncate text-[13.5px] font-medium">
               {p.name}
             </b>
-            <small className="truncate font-mono text-[11px] text-muted-foreground">{p.description}</small>
+            <small className="truncate font-mono text-xs text-muted-foreground">{p.description}</small>
           </span>
           <span
             aria-hidden="true"
@@ -82,6 +84,7 @@ export function AddMealDialog({
   const [servings, setServings] = useState("1");
   const [amount, setAmount] = useState<Amount>({ text: "100", inMeasure: false });
   const [tried, setTried] = useState(false);
+  const [step, setStep] = useState(1);
 
   const recipes = useMemo(
     () =>
@@ -142,8 +145,13 @@ export function AddMealDialog({
       : null;
   const remaining = preview && left - preview.kcal;
   const time = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, data.clock);
-  const step = (o: number) => setServings(dec(Math.max(0.5, Math.min(10, (validServings ?? 1) + o))));
+  const stepBy = (o: number) => setServings(dec(Math.max(0.5, Math.min(10, (validServings ?? 1) + o))));
 
+  function next() {
+    if (!selected) return setTried(true);
+    setTried(false);
+    setStep(2);
+  }
   function add() {
     if (!preview || remaining === null || qty === null) return setTried(true);
     const what = !product ? `„${preview.name}”` : `${preview.name} ${measureQty !== null && product.measure ? measureText(measureQty, product.measure) : `${fmt(qty)} ${product.unit}`}`;
@@ -154,175 +162,197 @@ export function AddMealDialog({
   }
 
   return (
-    <SportDialog
-      kk=":: odżywianie · nowa pozycja"
-      title="Dodaj posiłek"
-      description="Makro liczy się samo z przepisu albo produktu z Twojej bazy."
-      className="w-[min(560px,calc(100vw-32px))]"
+    <StepDialog
+      kick="posiłek"
+      step={step}
+      of={2}
+      title={step === 1 ? "Co jesz?" : "Ile?"}
+      crumbs={step === 1 ? [] : [preview?.name ?? (tab === "recipe" ? data.recipes.find((r) => r.id === selected)?.name : index.products.get(selected)?.name) ?? ""]}
       pending={false}
+      onStep={setStep}
       onClose={onClose}
       actions={
-        <Button className="h-9 px-4 shadow-none" onClick={add}>
-          {`Dodaj na ${mealOf(meal).acc}`}
+        <Button className="h-9 px-4 shadow-none" onClick={step === 1 ? next : add}>
+          {step === 1 ? "Dalej" : `Dodaj na ${mealOf(meal).acc}`}
         </Button>
       }
     >
-      <div className="flex flex-col gap-3.5">
-        <div className={FLD}>
-          <span className={LBL}>Posiłek</span>
-          <ToggleGroup type="single" aria-label="Posiłek" value={meal} onValueChange={(v) => v && setMeal(v as Meal)} className={cn(SEG, "grid w-full grid-cols-4")}>
-            {MEALS.map((m) => (
-              <ToggleGroupItem key={m.key} value={m.key} className={cn(SEG_ITEM, "h-11 flex-col gap-0 text-sm leading-4")}>
-                {m.label}
-                <small className="font-mono text-[11px] leading-4 font-normal text-muted-foreground">{time(m.startMin)}</small>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </div>
-
-        <Tabs
-          value={tab}
-          onValueChange={(v) => {
-            setTab(v as Kind);
-            setSelected("");
-            setSearch("");
-            setTried(false);
+      {step === 1 ? (
+        <div
+          className="flex flex-col gap-3.5"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.target instanceof HTMLElement && e.target.getAttribute("role") === "radio") {
+              e.preventDefault();
+              next();
+            }
           }}
         >
-          <TabsList aria-label="Rodzaj pozycji" className="h-auto! justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
-            {(
-              [
-                ["recipe", "Przepis", recipes.length],
-                ["product", "Produkt", products.length],
-              ] as const
-            ).map(([k, name, count]) => (
-              <TabsTrigger
-                key={k}
-                value={k}
-                aria-controls="nd-items"
-                className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
-              >
-                {name}
-                <span className="font-mono text-[11px] text-muted-foreground">{count}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-
-        <div id="nd-items" role="tabpanel" aria-label={tab === "recipe" ? "Przepis" : "Produkt"} className={FLD}>
-          <label className="flex h-9 flex-none items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
-            <Search aria-hidden="true" className="size-3.5 flex-none" />
-            <input
-              placeholder={tab === "recipe" ? "Szukaj przepisu lub składnika" : "Szukaj produktu"}
-              aria-label={tab === "recipe" ? "Szukaj przepisu lub składnika" : "Szukaj produktu"}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
-            />
-          </label>
-          {hits.length > 0 ? (
-            <ResultList label={tab === "recipe" ? "Przepisy" : "Produkty"} hits={hits} selected={selected} onPick={pick} />
-          ) : (
-            <div className="rounded-[6px] border border-black/10 px-3 py-4 text-[13px] leading-5 text-muted-foreground">
-              {query ? `Nic nie pasuje do „${search.trim()}”.` : "Nie masz jeszcze przepisów. Wybierz produkt albo dodaj przepis w widoku Przepisy."}
-            </div>
-          )}
-          {tried && !selected && (
-            <span role="alert" className={FERR}>
-              {tab === "recipe" ? "Wybierz przepis z listy." : "Wybierz produkt z listy."}
-            </span>
-          )}
-        </div>
-
-        <div className={cn("grid items-start gap-4", tab === "recipe" ? "grid-cols-2" : "grid-cols-[minmax(0,1fr)_120px]")}>
-          {tab === "recipe" ? (
-            <div className={FLD}>
-              <span className={LBL}>Porcje</span>
-              <div className="flex items-center gap-1.5">
-                <Button variant="outline" size="icon" aria-label="Mniej o pół porcji" className="border-black/10 bg-white" onClick={() => step(-0.5)}>
-                  <Minus aria-hidden="true" className="size-3.5" />
-                </Button>
-                <Input inputMode="decimal" aria-label="Porcje" aria-invalid={validServings === null} value={servings} onChange={(e) => setServings(e.target.value)} className="h-9 w-[72px] text-center font-mono text-sm" />
-                <Button variant="outline" size="icon" aria-label="Więcej o pół porcji" className="border-black/10 bg-white" onClick={() => step(0.5)}>
-                  <Plus aria-hidden="true" className="size-3.5" />
-                </Button>
-                <em className="text-[13px] text-[#52525b] not-italic">{validServings === null ? "porcji" : portions(validServings).split(" ")[1]}</em>
-              </div>
-              {validServings === null && (
-                <span role="alert" className={FERR}>
-                  Porcje od 0,5 do 10, co 0,5.
-                </span>
-              )}
-            </div>
-          ) : (
-            <div className={FLD}>
-              <span className={LBL}>Ilość</span>
-              {product ? (
-                <>
-                  <div className="flex items-center gap-2">
-                    <AmountField product={product} value={amount} onChange={setAmount} label="Ilość" className={product.measure ? "w-[200px]" : "w-[110px]"} />
-                    <span className="font-mono text-[11.5px] whitespace-nowrap text-muted-foreground">{!amount.inMeasure ? measureHint(product) : grams !== null && `= ${dec(grams)} ${product.unit}`}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(amount.inMeasure ? [0.5, 1, 2, 3] : [50, 100, 150, 200]).map((v) => (
-                      <Button
-                        key={v}
-                        variant="outline"
-                        aria-pressed={parseNumber(amount.text) === v}
-                        className="h-[30px] rounded-[6px] border-black/10 bg-white px-2 text-[13px] text-[#3f3f46] aria-pressed:border-[#18181b] aria-pressed:bg-[#18181b] aria-pressed:text-white"
-                        onClick={() => setAmount({ ...amount, text: dec(v) })}
-                      >
-                        {amount.inMeasure && product.measure ? measureText(v, product.measure) : `${v} ${product.unit}`}
-                      </Button>
-                    ))}
-                  </div>
-                  {grams === null && (
-                    <span role="alert" className={FERR}>
-                      {amount.inMeasure ? `Wpisz ilość od 1 do 2000 ${product.unit} po przeliczeniu.` : `Wpisz od 1 do 2000 ${product.unit}.`}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="text-[13px] leading-9 text-muted-foreground">Najpierw wybierz produkt.</span>
-              )}
-            </div>
-          )}
           <div className={FLD}>
-            <span className={LBL}>Na</span>
-            <span className="text-[13px] leading-9">{`${mealOf(meal).label.toLowerCase()}, ${time(mealOf(meal).startMin)}`}</span>
+            <span className={LBL}>Posiłek</span>
+            <ToggleGroup type="single" aria-label="Posiłek" value={meal} onValueChange={(v) => v && setMeal(v as Meal)} className={cn(SEG, "grid w-full grid-cols-4")}>
+              {MEALS.map((m) => (
+                <ToggleGroupItem key={m.key} value={m.key} className={cn(SEG_ITEM, "h-11 flex-col gap-0 text-sm leading-4")}>
+                  {m.label}
+                  <small className="font-mono text-xs leading-4 font-normal text-muted-foreground">{time(m.startMin)}</small>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </div>
-        </div>
 
-        <div aria-live="polite" className="flex flex-col gap-2 rounded-lg border border-black/[.07] bg-[#fafaf8] px-3.5 py-3">
-          <div className="flex flex-wrap items-baseline gap-3.5 font-mono text-[12.5px] leading-5 whitespace-nowrap tabular-nums">
-            <span className="text-[22px] leading-7 font-medium">
-              {preview ? fmt(preview.kcal) : "—"}
-              <small className="text-xs font-normal text-muted-foreground"> kcal</small>
-            </span>
-            {(
-              [
-                ["B", "p"],
-                ["T", "f"],
-                ["W", "c"],
-              ] as const
-            ).map(([letter, m]) => (
-              <span key={m} className="inline-flex items-center gap-[5px]">
-                <i aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: MACRO_COLORS[m] }} />
-                {`${letter} ${preview ? mac(preview[m]) : "—"} g`}
+          <Tabs
+            value={tab}
+            onValueChange={(v) => {
+              setTab(v as Kind);
+              setSelected("");
+              setSearch("");
+              setTried(false);
+            }}
+          >
+            <TabsList aria-label="Rodzaj pozycji" className="h-auto! justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
+              {(
+                [
+                  ["recipe", "Przepis", recipes.length],
+                  ["product", "Produkt", products.length],
+                ] as const
+              ).map(([k, name, count]) => (
+                <TabsTrigger
+                  key={k}
+                  value={k}
+                  aria-controls="nd-items"
+                  className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
+                >
+                  {name}
+                  <span className="font-mono text-xs text-muted-foreground">{count}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          <div id="nd-items" role="tabpanel" aria-label={tab === "recipe" ? "Przepis" : "Produkt"} className={FLD}>
+            <label className="flex h-9 flex-none items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+              <Search aria-hidden="true" className="size-3.5 flex-none" />
+              <input
+                placeholder={tab === "recipe" ? "Szukaj przepisu lub składnika" : "Szukaj produktu"}
+                aria-label={tab === "recipe" ? "Szukaj przepisu lub składnika" : "Szukaj produktu"}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
+              />
+            </label>
+            {hits.length > 0 ? (
+              <ResultList label={tab === "recipe" ? "Przepisy" : "Produkty"} hits={hits} selected={selected} onPick={pick} />
+            ) : (
+              <div className="rounded-[6px] border border-black/10 px-3 py-4 text-[13px] leading-5 text-muted-foreground">
+                {query ? `Nic nie pasuje do „${search.trim()}”.` : "Nie masz jeszcze przepisów. Wybierz produkt albo dodaj przepis w widoku Przepisy."}
+              </div>
+            )}
+            {tried && !selected && (
+              <span role="alert" className={FERR}>
+                {tab === "recipe" ? "Wybierz przepis z listy." : "Wybierz produkt z listy."}
               </span>
-            ))}
+            )}
           </div>
-          <span className={cn("text-[13px] leading-5", remaining === null ? "text-muted-foreground" : remaining >= 0 ? "text-[#2f5239]" : "text-[#b42318]")}>
-            {remaining === null
-              ? selected
-                ? "Popraw ilość, żeby policzyć."
-                : "Wybierz pozycję, żeby zobaczyć makro."
-              : remaining >= 0
-                ? `Po dodaniu zostanie ${fmt(remaining)} kcal z ${fmt(need)}.`
-                : `Przekroczysz zapotrzebowanie o ${fmt(-remaining)} kcal.`}
-          </span>
         </div>
-      </div>
-    </SportDialog>
+      ) : (
+        <div
+          className="flex flex-col gap-3.5"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+              e.preventDefault();
+              add();
+            }
+          }}
+        >
+          <div className={cn("grid items-start gap-4", tab === "recipe" ? "grid-cols-2" : "grid-cols-[minmax(0,1fr)_120px]")}>
+            {tab === "recipe" ? (
+              <div className={FLD}>
+                <span className={LBL}>Porcje</span>
+                <div className="flex items-center gap-1.5">
+                  <Button variant="outline" size="icon" aria-label="Mniej o pół porcji" className="border-black/10 bg-white" onClick={() => stepBy(-0.5)}>
+                    <Minus aria-hidden="true" className="size-3.5" />
+                  </Button>
+                  <Input inputMode="decimal" aria-label="Porcje" aria-invalid={validServings === null} value={servings} onChange={(e) => setServings(e.target.value)} className="h-9 w-[72px] text-center font-mono text-sm" />
+                  <Button variant="outline" size="icon" aria-label="Więcej o pół porcji" className="border-black/10 bg-white" onClick={() => stepBy(0.5)}>
+                    <Plus aria-hidden="true" className="size-3.5" />
+                  </Button>
+                  <em className="text-[13px] text-[#52525b] not-italic">{validServings === null ? "porcji" : portions(validServings).split(" ")[1]}</em>
+                </div>
+                {validServings === null && (
+                  <span role="alert" className={FERR}>
+                    Porcje od 0,5 do 10, co 0,5.
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className={FLD}>
+                <span className={LBL}>Ilość</span>
+                {product ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <AmountField product={product} value={amount} onChange={setAmount} label="Ilość" className={product.measure ? "w-[200px]" : "w-[110px]"} />
+                      <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{!amount.inMeasure ? measureHint(product) : grams !== null && `= ${dec(grams)} ${product.unit}`}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(amount.inMeasure ? [0.5, 1, 2, 3] : [50, 100, 150, 200]).map((v) => (
+                        <Button
+                          key={v}
+                          variant="outline"
+                          aria-pressed={parseNumber(amount.text) === v}
+                          className="h-[30px] rounded-[6px] border-black/10 bg-white px-2 text-[13px] text-[#3f3f46] aria-pressed:border-[#18181b] aria-pressed:bg-[#18181b] aria-pressed:text-white"
+                          onClick={() => setAmount({ ...amount, text: dec(v) })}
+                        >
+                          {amount.inMeasure && product.measure ? measureText(v, product.measure) : `${v} ${product.unit}`}
+                        </Button>
+                      ))}
+                    </div>
+                    {grams === null && (
+                      <span role="alert" className={FERR}>
+                        {amount.inMeasure ? `Wpisz ilość od 1 do 2000 ${product.unit} po przeliczeniu.` : `Wpisz od 1 do 2000 ${product.unit}.`}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[13px] leading-9 text-muted-foreground">Najpierw wybierz produkt.</span>
+                )}
+              </div>
+            )}
+            <div className={FLD}>
+              <span className={LBL}>Na</span>
+              <span className="text-[13px] leading-9">{`${mealOf(meal).label.toLowerCase()}, ${time(mealOf(meal).startMin)}`}</span>
+            </div>
+          </div>
+
+          <div aria-live="polite" className="flex flex-col gap-2 rounded-lg border border-black/[.07] bg-[#fafaf8] px-3.5 py-3">
+            <div className="flex flex-wrap items-baseline gap-3.5 font-mono text-[12.5px] leading-5 whitespace-nowrap tabular-nums">
+              <span className="text-[22px] leading-7 font-medium">
+                {preview ? fmt(preview.kcal) : "—"}
+                <small className="text-xs font-normal text-muted-foreground"> kcal</small>
+              </span>
+              {(
+                [
+                  ["B", "p"],
+                  ["T", "f"],
+                  ["W", "c"],
+                ] as const
+              ).map(([letter, m]) => (
+                <span key={m} className="inline-flex items-center gap-[5px]">
+                  <i aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: MACRO_COLORS[m] }} />
+                  {`${letter} ${preview ? mac(preview[m]) : "—"} g`}
+                </span>
+              ))}
+            </div>
+            <span className={cn("text-[13px] leading-5", remaining === null ? "text-muted-foreground" : remaining >= 0 ? "text-[#2f5239]" : "text-[#b42318]")}>
+              {remaining === null
+                ? selected
+                  ? "Popraw ilość, żeby policzyć."
+                  : "Wybierz pozycję, żeby zobaczyć makro."
+                : remaining >= 0
+                  ? `Po dodaniu zostanie ${fmt(remaining)} kcal z ${fmt(need)}.`
+                  : `Przekroczysz zapotrzebowanie o ${fmt(-remaining)} kcal.`}
+            </span>
+          </div>
+        </div>
+      )}
+    </StepDialog>
   );
 }

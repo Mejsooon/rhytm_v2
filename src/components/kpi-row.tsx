@@ -6,11 +6,14 @@ import { useState } from "react";
 
 import { ChangeBadge } from "@/components/change-badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export type Kpi = {
   name: string;
   value: string;
   text: string;
+  // A number that is bad news, such as kcal over the need: red
+  bad?: boolean;
   // The change badge beside the number, with its own tooltip
   tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
   // The tooltip of the whole tile: a table and a note under it
@@ -36,7 +39,7 @@ export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
             >
               <span className="block truncate text-sm leading-5 font-medium text-[#52525b]">{kpi.name}</span>
               <span className="mt-1.5 flex h-[38px] items-center">
-                <b className="min-w-0 truncate text-[30px] leading-[38px] font-semibold tracking-[-.03em] tabular-nums">{kpi.value}</b>
+                <b className={cn("min-w-0 truncate text-[30px] leading-[38px] font-semibold tracking-[-.03em] tabular-nums", kpi.bad && "text-[#b42318]")}>{kpi.value}</b>
                 {kpi.tri && (
                   <span
                     className="ml-2 flex flex-none"

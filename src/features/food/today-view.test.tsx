@@ -46,7 +46,7 @@ describe("Plate", () => {
 
     await user.click(field("Zjedz: Kurczak teriyaki z ryżem"));
     expect(field("Cofnij „zjedzone”: Kurczak teriyaki z ryżem")).toBeChecked();
-    expect(screen.getByText(/^1 261 z 3 120 kcal/)).toBeInTheDocument();
+    expect(region(/Bilans dnia/).getByText("zjedzone 1 261")).toBeInTheDocument();
     expect(ops()).toEqual([[expect.objectContaining({ op: "status", status: "eaten" })]]);
 
     await end();
@@ -86,7 +86,7 @@ describe("Plate", () => {
   it("an account without recipes and meals invites the first recipe and counts nothing from nothing", () => {
     const { container } = show({ recipes: [], products: [], entries: [], trainings: {}, shopping: [], goals: [], weightKg: null });
     expect(plate().getByRole("link", { name: /Dodaj przepis/ })).toHaveAttribute("href", "/odzywianie/przepisy?nowy=1");
-    expect(screen.getByText("Nic do kupienia")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Zakupy/ })).toBeDisabled();
     expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined|null/);
   });
 });
@@ -121,17 +121,17 @@ describe("Yesterday", () => {
 describe("Goals and workout", () => {
   it("without weight the macro has no goals, and the workout asks for weight in Settings", () => {
     show({ weightKg: null, goals: [], trainings: { [TODAY]: [runWorkout({ kcal: 0, missing: "weight" })] } });
-    expect(region(/Bilans dnia/).getByRole("link", { name: "podaj wagę" })).toHaveAttribute("href", "/ustawienia");
-    expect(region(/Trening dziś/).getByRole("link", { name: /Otwórz Ustawienia/ })).toHaveAttribute("href", "/ustawienia");
-    expect(screen.getByText(/^631 z 2 400 kcal/)).toBeInTheDocument();
+    expect(region(/Bilans dnia/).getByRole("link", { name: "Podaj wagę" })).toHaveAttribute("href", "/ustawienia");
+    expect(region(/Bilans dnia/).getByRole("link", { name: /Otwórz Ustawienia/ })).toHaveAttribute("href", "/ustawienia");
+    expect(screen.getByText("z 2 400 kcal, licząc z planem")).toBeInTheDocument();
   });
 
   it("several workouts add up, and the one without time links to itself", () => {
     show({ trainings: { [TODAY]: [runWorkout(), runWorkout({ key: "s:2", title: "Push", kind: "gym", kcal: 0, missing: "time", status: "done", href: "/sport?wybrany=s:2" })] } });
-    const card = region(/Trening dziś/);
+    const card = region(/Bilans dnia/);
     expect(card.getByText("Bieg 10 km")).toBeInTheDocument();
     expect(card.getByRole("link", { name: /Uzupełnij w Sporcie/ })).toHaveAttribute("href", "/sport?wybrany=s:2");
-    expect(screen.getByText(/^631 z 3 120 kcal/)).toBeInTheDocument();
+    expect(screen.getByText("z 3 120 kcal, licząc z planem")).toBeInTheDocument();
   });
 });
 
@@ -139,7 +139,8 @@ describe("Shopping for today", () => {
   it("ticking buys the needed amount, unticking puts the product back on the list", async () => {
     const user = userEvent.setup();
     show();
-    const list = region(/Zakupy na dziś/);
+    await user.click(screen.getByRole("button", { name: /Zakupy/ }));
+    const list = within(await screen.findByRole("dialog", { name: "Zakupy" }));
     await user.click(list.getByRole("checkbox", { name: "Pierś z kurczaka" }));
     expect(actions.setShopping).toHaveBeenLastCalledWith("p-kur", { boughtQty: 150 });
     expect(list.getByRole("checkbox", { name: "Sezam" })).toBeChecked();
@@ -154,11 +155,12 @@ describe("\"Dodaj posiłek\" dialog", () => {
   it("`?dodaj=1` opens the dialog on the first free meal; without a choice it does not save, and it announces a surplus", async () => {
     const user = userEvent.setup();
     show({}, true);
-    await user.click(dialog().getByRole("button", { name: "Dodaj na kolację" }));
+    await user.click(dialog().getByRole("button", { name: "Dalej" }));
     expect(dialog().getByRole("alert")).toHaveTextContent("Wybierz przepis z listy.");
     expect(ops()).toHaveLength(0);
 
     await user.click(dialog().getByRole("radio", { name: "Bowl z łososiem" }));
+    await user.click(dialog().getByRole("button", { name: "Dalej" }));
     expect(dialog().getByText("Po dodaniu zostanie 957 kcal z 3 120.")).toBeInTheDocument();
     const servings = dialog().getByRole("textbox", { name: "Porcje" });
     await user.clear(servings);
@@ -186,6 +188,7 @@ describe("\"Dodaj posiłek\" dialog", () => {
     expect(await dialog().findByText("Nic nie pasuje do „qqq”.")).toBeInTheDocument();
     typeSearch("ogorek");
     await user.click(await dialog().findByRole("radio", { name: "Ogórek" }));
+    await user.click(dialog().getByRole("button", { name: "Dalej" }));
     await user.click(dialog().getByRole("button", { name: "2 szt." }));
     await user.click(dialog().getByRole("button", { name: "Dodaj na śniadanie" }));
     await waitFor(() => expect(ops()).toEqual([[expect.objectContaining({ op: "add", meal: "br", productId: "p-ogo", qty: 400, measureQty: 2 })]]));

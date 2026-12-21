@@ -1,20 +1,21 @@
 "use client";
 
-// The "Odżywianie / plan" screen (CMNutritionPlan): readout, week grid, shopping list and week macro
+// The "Odżywianie / plan" screen (CMNutritionPlan): four numbers, week grid and shopping list; week macro under a button
 import { useLayoutEffect, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow } from "@/components/kpi-row";
+import { HeadingPanel } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
-import { LearnReadouts } from "@/features/learn/readouts";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { FoodPage, PANEL, ENTRANCE } from "./food-ui";
 import { copyGaps, MAX_WEEKS_AHEAD, type FoodData } from "./model";
 import { PlanGrid } from "./plan-grid";
-import { dayDate, items, planDays, planReadout, toneOf, TONES, weekAverage, weekRange } from "./plan-model";
+import { dayDate, items, macroRows, planDays, planReadout, TONES, weekAverage, weekRange } from "./plan-model";
 import { defaultPeriod, periodDays, shoppingRows, type Period } from "./shopping";
 import { ShoppingList } from "./shopping-list";
 import { useFoodSave } from "./use-food-save";
@@ -67,7 +68,18 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
     <FoodPage
       view="plan"
       kicker={`plan · ${range}`}
-      lead={`${days.filter((x) => x.totals.full).length} z 7 dni zaplanowanych · lista zakupów ${items(shopRows.length)}`}
+      panels={
+        <HeadingPanel
+          label="Makro tygodnia"
+          emptyReason={avg.days ? undefined : data.week < 0 ? "W tym tygodniu nie było planu" : "Zaplanuj posiłki, a policzymy makro tygodnia"}
+          title={<b>Makro tygodnia</b>}
+          side={<span className="kk-12">{`średnio z ${plPlural(avg.days, "dnia", "dni", "dni")}`}</span>}
+          ask={{ detail: macroRows(avg).map((m) => `${m.label} ${m.value}${m.goal === null ? ` ${m.unit}` : ` z ${m.goal} ${m.unit}`}`).join(", ") }}
+          className="w-[420px]"
+        >
+          <WeekMacro data={data} days={days} />
+        </HeadingPanel>
+      }
       action={
         <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={scrollToList}>
           <ShoppingCart aria-hidden="true" className="size-[15px]" />
@@ -75,18 +87,14 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
         </Button>
       }
     >
-      {/* The average kcal bar has the color of the norm, as in the grid */}
-      <div
-        style={{ "--kcal": TONES[toneOf(avg.kcal, avg.need)][0] } as React.CSSProperties}
-        className={cn("[animation-delay:30ms] [&_section>*:nth-child(2)_[data-slot=progress-indicator]]:bg-(--kcal)", ENTRANCE)}
-      >
-        <LearnReadouts items={planReadout(data, index, days, shopRows, periodLabel)} label="Podsumowanie tygodnia" />
+      <div className={cn("[animation-delay:30ms]", ENTRANCE)}>
+        <KpiRow label="Podsumowanie tygodnia" items={planReadout(data, days, shopRows, periodLabel)} />
       </div>
 
       <section aria-labelledby="wk-t" aria-busy={loading} className={cn(PANEL, "[animation-delay:60ms]", ENTRANCE)}>
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
           <span className="flex min-w-0 items-center gap-3">
-            <span id="wk-t" className="kk whitespace-nowrap">
+            <span id="wk-t" className="kk-13 whitespace-nowrap">
               {":: 02 · "}
               <b>Tydzień</b>
             </span>
@@ -112,7 +120,7 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
               </Button>
             )}
           </span>
-          <span className="inline-flex gap-3.5 font-mono text-[11px] tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase">
+          <span className="inline-flex gap-3.5 font-mono text-xs tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase">
             {LEGEND.map(([t, background]) => (
               <span key={t} className="inline-flex items-center gap-1.5">
                 <i className="size-2 rounded-[2px]" style={{ background }} />
@@ -140,7 +148,7 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
           )}
           <PlanGrid data={data} index={index} library={library} days={days} onSave={(ops, text) => void save(ops, text)} />
         </div>
-        <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+        <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
           {"przeciągnij kartę na inny dzień albo użyj „…” · miniony dzień poprawisz przez 7 dni · trening dokłada kcal ponad spoczynek · "}
           <Link href="/sport" className="text-inherit underline">
             z Sportu
@@ -148,10 +156,7 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
         </p>
       </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4 max-[1100px]:grid-cols-1">
-        <ShoppingList data={data} rows={shopRows} period={activePeriod} periodText={periodLabel} onPeriod={(period) => setSelected({ week: data.week, period })} onShop={(id, patch, text) => void shop(id, patch, text)} />
-        <WeekMacro data={data} days={days} />
-      </div>
+      <ShoppingList data={data} rows={shopRows} period={activePeriod} periodText={periodLabel} onPeriod={(period) => setSelected({ week: data.week, period })} onShop={(id, patch, text) => void shop(id, patch, text)} />
     </FoodPage>
   );
 }

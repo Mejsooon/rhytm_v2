@@ -24,6 +24,8 @@ export function StepDialog({
   pending,
   onStep,
   onClose,
+  className,
+  onEscapeKeyDown,
   children,
 }: {
   kick: string;
@@ -43,6 +45,10 @@ export function StepDialog({
   pending: boolean;
   onStep: (n: number) => void;
   onClose: () => void;
+  // A wider dialog, or one hidden under a dialog opened over it
+  className?: string;
+  // Escape that first closes something inside the dialog
+  onEscapeKeyDown?: (e: KeyboardEvent) => void;
   children: ReactNode;
 }) {
   const focus = useReturnFocus();
@@ -61,7 +67,8 @@ export function StepDialog({
       <DialogContent
         {...focus}
         {...(!sub && { "aria-describedby": undefined })}
-        className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none"
+        onEscapeKeyDown={onEscapeKeyDown}
+        className={cn("flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none", className)}
       >
         <div aria-hidden="true" className="flex flex-none gap-1 pt-[22px] pr-[60px] pl-5">
           {Array.from({ length: of }, (_, i) => (

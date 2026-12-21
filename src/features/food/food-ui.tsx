@@ -4,6 +4,7 @@
 import * as React from "react";
 import { Apple, Cherry, CookingPot, EggFried, Moon, Salad, Sun, type LucideIcon } from "lucide-react";
 
+import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -37,15 +38,16 @@ const VIEWS = [
 export function FoodPage({
   view,
   kicker,
-  lead,
   action,
+  panels,
   children,
 }: {
   view: "today" | "plan" | "recipes";
   // after ":: 01 · Odżywianie · "
   kicker: string;
-  lead: React.ReactNode;
   action: React.ReactNode;
+  // Buttons with blocks beside the title (HeadingPanel)
+  panels?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const title = VIEWS.find((item) => item[0] === view)![1];
@@ -53,16 +55,10 @@ export function FoodPage({
     <div className="flex min-w-0 flex-col">
       <ModuleHeader ask title={title} webParent="Odżywianie" webParentHref="/odzywianie" webAction={action} />
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-          <div>
-            <span className="kk">{`:: 01 · Odżywianie · ${kicker}`}</span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Odżywianie<span className="text-[#8a8a86]">{` / ${title.toLowerCase()}`}</span>
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{lead}</p>
-          </div>
+        <PageHeading label={`01 · Odżywianie · ${kicker}`} title="Odżywianie" after={title.toLowerCase()} spaceBelow>
+          {panels}
           <ModuleSwitch label="Widok modułu Odżywianie" items={VIEWS} active={view} />
-        </div>
+        </PageHeading>
         {children}
       </div>
     </div>

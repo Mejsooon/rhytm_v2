@@ -15,7 +15,7 @@ import { canEdit, entryValue, MAX_WEEKS_AHEAD, mealOf, weekDays, type Entry, typ
 import { dayDate, dayShort, stepAmount, times } from "./plan-model";
 
 export const POPOVER = "flex flex-col gap-0.5 rounded-[8px] border-black/[.07] p-1.5";
-export const HEADER = "px-1.5 pt-1 pb-0.5 font-mono text-[11px] leading-4 tracking-[.07em] text-muted-foreground uppercase";
+export const HEADER = "px-1.5 pt-1 pb-0.5 font-mono text-xs leading-4 tracking-[.07em] text-muted-foreground uppercase";
 export const ITEM =
   "flex h-[30px] w-full flex-none cursor-pointer items-center gap-2 rounded-[4px] border-0 bg-transparent px-1.5 text-left text-[13px] whitespace-nowrap text-[#18181b] no-underline outline-none hover:bg-black/[.04] focus-visible:shadow-[inset_0_0_0_2px_#18181b]";
 export const SWATCH = "mr-0.5 size-2 flex-none rounded-[2px]";
@@ -85,7 +85,7 @@ export function PlanCard({
           aria-label={`${op === "move" ? "Przenieś na" : "Duplikuj na"} ${isNextWeek ? dayDate(date) : dayShort(date)} · ${mealLabel}`}
           disabled={date < data.today || (op === "move" && date === e.date)}
           onClick={() => save({ op, id: e.id, date, meal: e.meal }, `„${value.name}” ${op === "move" ? "→ " : "zduplikowane na "}${isNextWeek ? dayDate(date) : dayShort(date)} · ${mealLabel}`)}
-          className="h-6 cursor-pointer rounded-[4px] border border-black/10 bg-white p-0 font-mono text-[11px] text-[#18181b] outline-none hover:border-[#3f7350] hover:bg-[#ecf5ee] focus-visible:shadow-[0_0_0_2px_#18181b] disabled:cursor-not-allowed disabled:border-black/10 disabled:bg-[#fafafa] disabled:opacity-35"
+          className="h-6 cursor-pointer rounded-[4px] border border-black/10 bg-white p-0 font-mono text-xs text-[#18181b] outline-none hover:border-[#3f7350] hover:bg-[#ecf5ee] focus-visible:shadow-[0_0_0_2px_#18181b] disabled:cursor-not-allowed disabled:border-black/10 disabled:bg-[#fafafa] disabled:opacity-35"
         >
           {isNextWeek ? Number(date.slice(8)) : dayShort(date)}
         </button>
@@ -123,7 +123,7 @@ export function PlanCard({
       >
         {value.name}
       </span>
-      <span className="flex min-w-0 items-center gap-1 overflow-hidden font-mono text-[11px] leading-4 whitespace-nowrap text-muted-foreground">
+      <span className="flex min-w-0 items-center gap-1 overflow-hidden font-mono text-xs leading-4 whitespace-nowrap text-muted-foreground">
         <i className={SWATCH} style={{ background: e.recipeId ? recipeColor(e.recipeId, data.recipes) : "#a1a1aa" } as CSSProperties} />
         {eaten && <Check role="img" aria-label="zjedzone" strokeWidth={3} className="size-[11px] flex-none text-[#3f7350]" />}
         {`${e.recipeId ? times(e.qty) : (measure ?? grams)} · ${fmt(value.kcal)}`}

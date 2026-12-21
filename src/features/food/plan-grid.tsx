@@ -55,12 +55,12 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
 
   return (
     <div className="overflow-x-auto">
-      <div role="grid" aria-label="Plan posiłków na tydzień" className="grid min-w-[1040px] grid-cols-[96px_repeat(7,minmax(0,1fr))] grid-rows-[auto_repeat(4,minmax(112px,auto))_36px]">
+      <div role="grid" aria-label="Plan posiłków na tydzień" className="grid min-w-[1040px] grid-cols-[104px_repeat(7,minmax(0,1fr))] grid-rows-[auto_repeat(4,minmax(112px,auto))_36px]">
         <div role="row" className="contents">
           <div role="columnheader" style={{ gridColumn: 1, gridRow: 1 }} className="flex items-end py-3 pr-2 pl-6">
-            <span className="kk whitespace-nowrap">
-              kcal plan /<br />
-              zapotrz.
+            <span className="kk-12 whitespace-nowrap">
+              plan /<br />
+              potrzeba
             </span>
           </div>
           {days.map((x, i) => (
@@ -72,7 +72,7 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
           <div key={m.key} role="row" className="contents">
             <div role="rowheader" style={{ gridColumn: 1, gridRow: rowIndex + 2 }} className={cn(CELL, "flex flex-col gap-0.5 border-l-0 py-3 pr-2 pl-6")}>
               <b className="text-[13px] leading-5 font-medium whitespace-nowrap">{m.label}</b>
-              <span className="font-mono text-[11px] leading-5 text-muted-foreground">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
+              <span className="font-mono text-xs leading-5 text-muted-foreground">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
             </div>
             {days.map((x, i) => {
               if (copy?.ok && x === last)
@@ -94,7 +94,7 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    <span className="font-mono text-[11px] text-muted-foreground">{`${fmt(copy.upsert.reduce((a, e) => a + entryValue(e, index).kcal, 0))} kcal / ${fmt(x.target.kcal)}`}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{`${fmt(copy.upsert.reduce((a, e) => a + entryValue(e, index).kcal, 0))} kcal / ${fmt(x.target.kcal)}`}</span>
                     <Button
                       variant="outline"
                       size="sm"
@@ -138,7 +138,7 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
         ))}
 
         <div role="row" className="contents">
-          <div role="rowheader" style={{ gridColumn: 1, gridRow: 6 }} className={cn(CELL, "flex items-center border-l-0 pl-6 font-mono text-[11px] tracking-[.05em] whitespace-nowrap text-muted-foreground")}>
+          <div role="rowheader" style={{ gridColumn: 1, gridRow: 6 }} className={cn(CELL, "flex items-center border-l-0 pl-6 font-mono text-xs tracking-[.05em] whitespace-nowrap text-muted-foreground")}>
             B · T · W
           </div>
           {days.map((x, i) => {
@@ -149,7 +149,7 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
                 role="gridcell"
                 aria-label={`${dayShort(x.date)}: białko ${fmt(t.p)} g, tłuszcz ${fmt(t.f)} g, węglowodany ${fmt(t.c)} g`}
                 style={{ gridColumn: i + 2, gridRow: 6 }}
-                className={cn(CELL, "flex items-center gap-1 overflow-hidden px-2.5 font-mono text-[11px] whitespace-nowrap text-[#52525b]", x.date === data.today && TODAY)}
+                className={cn(CELL, "flex items-center gap-1 overflow-hidden px-2.5 font-mono text-xs whitespace-nowrap text-[#52525b]", x.date === data.today && TODAY)}
               >
                 {(["p", "f", "c"] as const).map((k) => (
                   <Fragment key={k}>
@@ -198,15 +198,15 @@ function DayHeader({ day: x, today, column }: { day: PlanDay; today: IsoDate; co
       {/* A past day fades, unless something waits for confirmation */}
       <div className={cn("flex min-w-0 flex-col gap-1.5", past && !waiting && "opacity-95")}>
         <span className="flex h-[18px] items-center justify-between gap-1.5">
-          <b className="font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#18181b] uppercase">
+          <b className="font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-[#18181b] uppercase">
             {dayShort(x.date)}
             <span className="ml-1 font-normal text-muted-foreground">{dm(x.date)}</span>
           </b>
-          {x.date === today && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#18181b] px-1.5 font-mono text-[11px] tracking-[.06em] text-white uppercase">dziś</span>}
+          {x.date === today && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#18181b] px-1.5 font-mono text-xs tracking-[.06em] text-white uppercase">dziś</span>}
           {waiting && (
             <span
               title={`${plPlural(pending.length, "posiłek", "posiłki", "posiłków")} do potwierdzenia · ${fmt(pendingKcal)} kcal`}
-              className="inline-flex h-[18px] items-center rounded-[4px] bg-[#fff1e8] px-1.5 font-mono text-[11px] tracking-[.02em] whitespace-nowrap text-[#9a3412]"
+              className="inline-flex h-[18px] items-center rounded-[4px] bg-[#fff1e8] px-1.5 font-mono text-xs tracking-[.02em] whitespace-nowrap text-[#9a3412]"
             >
               {`${pending.length} ${pending.length === 1 ? "czeka" : "czekają"}`}
             </span>
@@ -217,7 +217,7 @@ function DayHeader({ day: x, today, column }: { day: PlanDay; today: IsoDate; co
             <Flame aria-hidden="true" className="size-3 flex-none" />
             <span className="truncate">{x.trainings[0].title}</span>
             {x.trainings.length > 1 && <span className="-ml-0.5 flex-none">{`+${x.trainings.length - 1}`}</span>}
-            <b className="ml-auto flex-none font-mono text-[11px] font-medium">{x.target.training ? `+${fmt(x.target.training)}` : "—"}</b>
+            <b className="ml-auto flex-none font-mono text-xs font-medium">{x.target.training ? `+${fmt(x.target.training)}` : "—"}</b>
           </span>
         ) : (
           <span className="h-4 text-xs leading-4 text-muted-foreground">bez treningu</span>
@@ -233,7 +233,7 @@ function DayHeader({ day: x, today, column }: { day: PlanDay; today: IsoDate; co
           />
           <i className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${eatenWidth}%`, background: solid }} />
         </span>
-        <span className="flex items-baseline justify-between gap-1 font-mono text-[11px] leading-5 whitespace-nowrap text-muted-foreground">
+        <span className="flex items-baseline justify-between gap-1 font-mono text-xs leading-5 whitespace-nowrap text-muted-foreground">
           <span>
             <b className={cn("font-medium text-[#18181b]", total.kcal > 0 && (waiting ? "text-[#52525b]" : TONE_TEXT[tone]))}>{total.kcal ? fmt(total.kcal) : "—"}</b>
             {` / ${fmt(need)}`}
