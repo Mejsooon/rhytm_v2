@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { deleteMemoriesOf } from "./memory/memory-store";
 import { SOURCES, type SourceKey } from "./sources";
+import { MAX_NOTE_SECONDS } from "./voice/wav";
 
 type Db = SupabaseClient<Database>;
 
@@ -18,9 +19,11 @@ export const aboutSchema = z.object({
   detail: z.string().trim().min(1).max(200).optional(),
   ref: z.string().regex(/^#[0-9a-f]{4,12}$/).optional(),
 });
+// How many seconds of the question were dictated. Only shown, so just the range is checked.
+export const voiceSchema = z.number().int().min(1).max(MAX_NOTE_SECONDS);
 export type AskAbout = z.infer<typeof aboutSchema>;
 export type Ask =
-  | { kind: "new"; text: string; conversation: StoredConversation | null; newSources: SourceKey[]; about?: AskAbout }
+  | { kind: "new"; text: string; conversation: StoredConversation | null; newSources: SourceKey[]; about?: AskAbout; voice?: number }
   | { kind: "edit"; text: string; conversation: StoredConversation; messageId: string }
   | { kind: "again"; conversation: StoredConversation };
 export type StoredQuestion = { conversation: StoredConversation; question: { id: string; seq: number; text: string }; messageId: string };
@@ -67,7 +70,7 @@ export async function storeQuestion(supabase: Db, userId: string, ask: Ask): Pro
     }
     // One statement: either both rows exist or none
     const { data, error } = await messages()
-      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, ...(ask.about && { details: { about: ask.about } }) }, answerRow(conversation.id)], { defaultToNull: false })
+      .insert([{ ...answerRow(conversation.id), id: questionId, role: "user", status: "done", text: ask.text, ...((ask.about || ask.voice) && { details: { ...(ask.about && { about: ask.about }), ...(ask.voice && { voice: ask.voice }) } }) }, answerRow(conversation.id)], { defaultToNull: false })
       .select("id, seq, text");
     const question = data?.find((m) => m.id === questionId);
     if (error || !question) {

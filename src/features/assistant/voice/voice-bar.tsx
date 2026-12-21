@@ -4,13 +4,12 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { minutesText } from "../chat-texts";
 import type { Voice } from "./use-voice";
 
 const BARS = 48;
 const STEP_MS = 60;
 const BUTTON = "h-[30px] px-2.5 text-[13px]";
-
-const timeText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 // The loudness of the last three seconds. Styles directly, because it changes all the time.
 function Wave({ level }: { level: () => number }) {
@@ -75,7 +74,7 @@ export function VoiceBar({ voice }: { voice: Voice }) {
         {recording && (
           <>
             <i aria-hidden="true" className="size-[9px] flex-none animate-[assistant-recording_1.4s_ease-in-out_infinite] rounded-full bg-[#c2410c] motion-reduce:animate-none" />
-            <time className="w-9 flex-none font-mono text-[13px] text-foreground">{timeText(voice.seconds)}</time>
+            <time className="w-9 flex-none font-mono text-[13px] text-foreground">{minutesText(voice.seconds)}</time>
             <Wave level={voice.level} />
           </>
         )}

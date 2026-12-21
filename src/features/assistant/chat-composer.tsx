@@ -27,7 +27,7 @@ const FIRST_QUESTIONS: [text: string, source: SourceKey][] = [
   ["Czy śpię lepiej, kiedy biegam rano?", "sleep"],
   ["Na co idą moje pieniądze?", "money"],
 ];
-const COUNTER_FROM = 1800;
+const COUNTER_FROM = 2700;
 const TOOL =
   "inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-[13px] font-medium text-[#52525b] outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 aria-expanded:bg-black/5 aria-expanded:text-foreground";
 const PANEL = "rounded-[10px] border border-border bg-white shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] motion-reduce:animate-none";

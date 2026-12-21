@@ -321,16 +321,21 @@ describe("the field", () => {
     expect(screen.getByRole("region", { name: "Wiadomości" })).not.toHaveTextContent("Trzecie");
   });
 
+  it("a dictated question says how long it was", () => {
+    open([message("q1", "user", "Plecy, cztery serie.", { voice: 81 }), message("a1", "assistant", "Zapisane")]);
+    expect(screen.getByRole("region", { name: "Wiadomości" })).toHaveTextContent("Głosówka · 1:21Plecy, cztery serie.");
+  });
+
   it("counts characters near the limit and does not send a longer text", async () => {
     open(TALK);
     await user.click(field());
-    await user.paste("a".repeat(1800));
-    expect(screen.getByText("1800 / 2000 znaków")).toBeInTheDocument();
-    await user.paste("a".repeat(201));
+    await user.paste("a".repeat(2700));
+    expect(screen.getByText("2700 / 3000 znaków")).toBeInTheDocument();
+    await user.paste("a".repeat(301));
     expect(screen.getByRole("button", { name: "Wyślij" })).toBeDisabled();
     await user.keyboard("{Enter}");
     expect(post).not.toHaveBeenCalled();
-    expect(field()).toHaveValue("a".repeat(2001));
+    expect(field()).toHaveValue("a".repeat(3001));
   });
 
   it("waits for the conversation to load before it can send", async () => {

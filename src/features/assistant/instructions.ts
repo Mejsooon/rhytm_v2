@@ -1,7 +1,7 @@
 import { MAX_HISTORY_MESSAGES, type HistoryMessage } from "./history";
 
 // The caller checks the length before it reserves a question
-export const MAX_QUESTION_CHARS = 2000;
+export const MAX_QUESTION_CHARS = 3000;
 const MAX_HISTORY_CHARS = 8000;
 
 export type AddressForm = "neutral" | "m" | "f";

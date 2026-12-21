@@ -184,9 +184,14 @@ describe("refusals write nothing", () => {
     await refused({ ...ASK, about }, 400, { code: "input" });
   });
 
+  it("refuses a voice note that is not a whole number of seconds up to an hour, or sent with an edit", async () => {
+    for (const voice of [0, 3601, 1.5, "21"]) await refused({ kind: "new", text: "x", voice }, 400, { code: "input" });
+    await refused({ kind: "edit", conversationId: TALK, messageId: id(1), text: "x", voice: 21 }, 400, { code: "input" });
+  });
+
   it("no session, a form, bad input", async () => {
     await refused(ASK, 415, { code: "input" }, "text/plain");
-    for (const body of [null, {}, { ...ASK, text: "  " }, { ...ASK, text: "a".repeat(2001) }, { ...ASK, sources: ["passwords"] }, { kind: "edit", conversationId: TALK, text: "x" }, { kind: "again" }, { ...ASK, conversationId: "1" }]) await refused(body, 400, { code: "input" });
+    for (const body of [null, {}, { ...ASK, text: "  " }, { ...ASK, text: "a".repeat(3001) }, { ...ASK, sources: ["passwords"] }, { kind: "edit", conversationId: TALK, text: "x" }, { kind: "again" }, { ...ASK, conversationId: "1" }]) await refused(body, 400, { code: "input" });
     user = null;
     await refused(ASK, 401, { code: "session" });
   });
@@ -280,6 +285,17 @@ describe("a question", () => {
     await answered({ kind: "new", text: "Co to jest?", about });
     const question = messages().find((m) => m.text === "Co to jest?")!;
     expect(question.details).toEqual({ about });
+  });
+
+  it("stores how long the question was dictated, also next to its place, and an edit keeps it", async () => {
+    const about = { module: "calendar", label: "Blok" };
+    await answered({ kind: "new", text: "Z miejscem", about, voice: 3600 });
+    expect(messages().find((m) => m.text === "Z miejscem")!.details).toEqual({ about, voice: 3600 });
+    const start = (await answered({ ...ASK, voice: 21 }))[0] as Extract<AnswerEvent, { t: "start" }>;
+    const question = () => messages().find((m) => m.id === start.userMessageId)!;
+    expect(question().details).toEqual({ voice: 21 });
+    await answered({ kind: "edit", conversationId: TALK, messageId: start.userMessageId, text: "Poprawione" });
+    expect(question()).toMatchObject({ text: "Poprawione", details: { voice: 21 } });
   });
 
   it("removes earlier failed and stopped answers, but not the questions", async () => {

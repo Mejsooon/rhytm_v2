@@ -14,7 +14,7 @@ import { plainAnswer } from "./plain-answer";
 import type { ReturnDay } from "./returns/return-dates";
 import { loadReturnDays, loadReturns, type ReturnView } from "./returns/return-store";
 import type { SourceKey } from "./sources";
-import { aboutSchema, type AskAbout } from "./store-question";
+import { aboutSchema, voiceSchema, type AskAbout } from "./store-question";
 import { isWebUrl } from "./web-source";
 
 type Db = SupabaseClient<Database>;
@@ -55,6 +55,8 @@ export type Message = {
   details: AnswerDetails | null;
   // Only on a question that was asked about a place on the screen
   about?: AskAbout;
+  // Only on a question that was dictated: for how many seconds
+  voice?: number;
   rating: "up" | "down" | null;
   createdAt: string;
 };
@@ -75,7 +77,9 @@ const currentStatus = ({ status, created_at }: Pick<MessageRow, "status" | "crea
 
 export function toMessage(row: MessageRow, now = Date.now()): Message {
   const details = detailsSchema.safeParse(row.details);
-  const about = row.role === "user" ? aboutSchema.safeParse((row.details as { about?: unknown } | null)?.about) : null;
+  const asked = row.role === "user" ? (row.details as { about?: unknown; voice?: unknown } | null) : null;
+  const about = aboutSchema.safeParse(asked?.about);
+  const voice = voiceSchema.safeParse(asked?.voice);
   return {
     id: row.id,
     role: row.role as Message["role"],
@@ -83,7 +87,8 @@ export function toMessage(row: MessageRow, now = Date.now()): Message {
     text: row.text,
     sources: row.sources as SourceKey[],
     details: details.success ? details.data : null,
-    ...(about?.success && { about: about.data }),
+    ...(about.success && { about: about.data }),
+    ...(voice.success && { voice: voice.data }),
     rating: row.rating as Message["rating"],
     createdAt: row.created_at,
   };

@@ -2,6 +2,8 @@
 // server checks it.
 export const SAMPLE_RATE = 16_000;
 export const MAX_VOICE_SECONDS = 120;
+// One message can be dictated in many parts
+export const MAX_NOTE_SECONDS = 3600;
 const HEADER_BYTES = 44;
 const SAMPLE_BYTES = 2;
 export const MAX_WAV_BYTES = HEADER_BYTES + MAX_VOICE_SECONDS * SAMPLE_RATE * SAMPLE_BYTES;
