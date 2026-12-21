@@ -42,9 +42,9 @@ export function Section({
       className={cn("grid grid-cols-[260px_minmax(0,1fr)] gap-x-10 border-t py-6 first:border-t-0 first:pt-1", LINE)}
     >
       <div>
-        <h3 id={id} className="m-0 mb-1.5 font-[family-name:var(--font-dm-sans)] text-base leading-[22px] font-medium tracking-[-.01em]">
+        <h2 id={id} className="m-0 mb-1.5 font-[family-name:var(--font-dm-sans)] text-base leading-[22px] font-medium tracking-[-.01em]">
           {title}
-        </h3>
+        </h2>
         <p className="m-0 text-[13.5px] leading-5 text-[#52525b]">{description}</p>
       </div>
       <div className={cn("min-w-0 rounded-[12px] border bg-white shadow-xs", LINE)}>

@@ -250,7 +250,7 @@ export function TrashView({
               value: String(insideCount),
               text: insideCount ? "znikną razem z elementami" : "brak wpisów",
               tip: {
-                rows: largest ? [[largest.title, String(largest.inside)]] : [],
+                rows: largest ? [[largest.title.length > 28 ? `${largest.title.slice(0, 27).trimEnd()}…` : largest.title, String(largest.inside)]] : [],
                 note: "Wiersze, zadania, odhaczenia i notatki zapisane w usuniętych elementach.",
               },
             },
@@ -468,7 +468,7 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
       kkClass="kk-12"
       kk=":: kosz · opróżnij"
       title="Opróżnić kosz?"
-      description={`${itemCount(items.length)} zniknie na zawsze${inside ? `, razem z ${inside} ${inside === 1 ? "wpisem" : "wpisami"} w środku` : ""}. Tego nie da się cofnąć.`}
+      description={`${plPlural(items.length, "element zniknie", "elementy znikną", "elementów zniknie")} na zawsze${inside ? `, razem z ${inside} ${inside === 1 ? "wpisem" : "wpisami"} w środku` : ""}. Tego nie da się cofnąć.`}
       pending={pending}
       onClose={onClose}
       actions={
