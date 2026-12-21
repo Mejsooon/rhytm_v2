@@ -1,8 +1,6 @@
 // Types and rules of the passwords screen, pure functions without plain passwords.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
-import type { Readout } from "@/features/learn/model";
-import { plPlural } from "@/features/sport/model";
 import type { SecretValue } from "@/features/vault/crypto";
 import { foldText } from "@/features/pages/table-model";
 
@@ -102,68 +100,43 @@ export function healthOf(entries: Entry[], checks: Record<string, Check>, today:
   return Math.round((healthy / n) * 85 + (entries.filter((e) => e.tfa).length / n) * 15);
 }
 
-// A click on a cell sets the filter to `issue` (an active one is removed), and null clears the filter and category.
-// "rk" is the orange of the mockup, which Readout does not have.
-export type PasswordReadout = Omit<Readout, "tone"> & { tone: Readout["tone"] | "rk"; issue: Issue | null };
+// Four tiles of the mockup; `issue` is the filter a click sets (null clears the filter and the category). Until `checks`
+// have a result for every entry (such as {} before the analysis ends), numbers that depend on passwords are "—".
+export type PasswordTile = { name: string; value: string; text: string; bad: boolean; rows: [string, string][]; note: string; issue: Issue | null };
 
-// Until `checks` have a result for every entry (such as {} before the analysis ends), numbers that depend on passwords
-// are "—"
-export function readouts(data: PasswordsData, checks: Record<string, Check>, issue: Issue | null): PasswordReadout[] {
+export function readouts(data: PasswordsData, checks: Record<string, Check>, issue: Issue | null): PasswordTile[] {
   const { entries, today } = data;
   const complete = entries.every((e) => checks[e.id]);
   const repeated = repeatedPrints(checks);
   const health = healthOf(entries, checks, today);
-  const used = usedCategories(data);
 
-  const problem = (k: Issue, name: string, note: string, rows: Readout["rows"] = []): PasswordReadout => {
+  const problem = (k: Issue, name: string, note: string, rows: [string, string][] = []): PasswordTile => {
+    if (!complete && k !== "notfa") return { name, value: "—", text: "sprawdzamy hasła", bad: false, rows, note, issue: k };
     const list = entries.filter((e) => issuesOf(e, checks, today, repeated)[k]).sort(byService);
-    const known = complete || k === "notfa";
-    const sub = issue === k ? "filtr włączony · klik czyści" : !known ? "" : list.length ? "klik: pokaż w tabeli" : "w porządku";
-    if (!known) return { k: name, v: "—", u: "", bar: null, d: "sprawdzamy hasła", tone: null, sub, rows, note, issue: k };
-    return {
-      k: name,
-      v: String(list.length),
-      u: plPlural(list.length, "wpis", "wpisy", "wpisów").split(" ")[1],
-      bar: null,
-      d: list.slice(0, 2).map((e) => e.service || "Bez nazwy").join(", ") || "brak",
-      dEnd: list.length > 2 ? ` +${list.length - 2}` : undefined,
-      tone: list.length === 0 ? "up" : k === "weak" ? "dn" : "rk",
-      sub,
-      rows,
-      note,
-      issue: k,
-    };
+    const names = list.slice(0, 2).map((e) => e.service || "Bez nazwy").join(", ") + (list.length > 2 ? ` i jeszcze ${list.length - 2}` : "");
+    const text = issue === k ? "filtr włączony, klik czyści" : list.length ? names : "wszystko w porządku";
+    return { name, value: String(list.length), text, bad: k === "weak" && list.length > 0, rows, note, issue: k };
   };
 
   return [
     {
-      k: "Wynik",
-      v: health === null ? "—" : String(health),
-      u: health === null ? "" : "/ 100",
-      bar: health,
-      d: health === null ? (entries.length ? "sprawdzamy hasła" : "brak haseł") : health >= 80 ? "sejf w dobrej formie" : health >= 60 ? "do poprawy" : "wymaga uwagi",
-      tone: health === null ? null : health >= 80 ? "up" : health >= 60 ? "rk" : "dn",
-      sub: "sprawdzane lokalnie",
-      rows: [{ k: "Hasła bez problemów", v: "85%" }, { k: "Włączone 2FA", v: "15%" }],
+      name: "Wynik bezpieczeństwa",
+      value: health === null ? "—" : `${health} z 100`,
+      text: health === null ? (entries.length ? "sprawdzamy hasła" : "brak haseł") : health >= 80 ? "sejf w dobrej formie" : health >= 60 ? "do poprawy" : "wymaga uwagi",
+      bad: false,
+      rows: [
+        ["Hasła bez problemów", "85%"],
+        ["Włączone 2FA", "15%"],
+      ],
       note: "Liczymy w przeglądarce, nic nie wysyłamy.",
       issue: null,
     },
-    problem("weak", "Słabe", "Za krótkie albo za proste. Klik pokazuje je w tabeli."),
-    problem("reuse", "Powtórzone", "To samo hasło w kilku serwisach: wyciek jednego otwiera pozostałe."),
-    problem("old", "Stare", "Klik pokazuje je w tabeli.", [{ k: "Niezmieniane od", v: "ponad roku" }]),
-    problem("notfa", "Bez 2FA", "Serwisy bez logowania 2-etapowego. Warto włączyć drugi krok."),
-    {
-      k: "Wpisy",
-      v: String(entries.length),
-      u: "w sejfie",
-      bar: null,
-      d: plPlural(used.length, "kategoria", "kategorie", "kategorii"),
-      tone: null,
-      sub: `${entries.filter((e) => e.note !== null).length} z notatką`,
-      rows: used.map((c) => ({ k: c.name, v: String(c.n) })),
-      note: "Klik czyści filtr i kategorię.",
-      issue: null,
-    },
+    problem("weak", "Słabe hasła", "Klik pokazuje je w tabeli.", [
+      ["Krótsze niż", "12 znaków"],
+      ["albo bez", "cyfr i symboli"],
+    ]),
+    problem("reuse", "Powtórzone hasła", "Klik pokazuje je w tabeli. To samo hasło w kilku serwisach: wyciek jednego otwiera pozostałe."),
+    problem("notfa", "Bez drugiego kroku (2FA)", "Klik pokazuje je w tabeli. Samo hasło wystarczy, żeby się tam zalogować. Warto włączyć drugi krok."),
   ];
 }
 

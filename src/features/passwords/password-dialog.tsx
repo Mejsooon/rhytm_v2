@@ -1,18 +1,19 @@
 "use client";
 
 // The password dialog: new entry and edit. Plain text lives only here and in the dialog state in passwords-view.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Dice3, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { todayIso } from "@/components/controls/calendar-math";
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
+import { DIALOG_CHIP } from "@/features/learn/genres-dialog";
 import { addRow, deleteRow, updateRow } from "@/features/pages/actions";
 import { ROW_CHANGED } from "@/features/pages/messages";
 import { DESCRIPTION } from "@/features/projects/add-project-dialog";
@@ -22,7 +23,7 @@ import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import { logAccess } from "./access-log";
 import type { Fingerprint } from "./analysis";
-import { CategoryField, focusUnsavedCategory, NEW_CATEGORY_ID } from "./category-field";
+import { CategoryField, focusUnsavedCategory, LABEL, NEW_CATEGORY_ID } from "./category-field";
 import { generatePassword } from "./generator";
 import { score, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type FieldIds, type PasswordsData } from "./model";
 import type { useEntryToast } from "./use-entry-toast";
@@ -39,6 +40,8 @@ const CHARACTER_SETS = [
   ["digits", "Cyfry"],
   ["symbols", "Symbole"],
 ] as const;
+// A new entry is added in three steps, an edit stays one dialog
+const STEPS = ["Do czego to hasło?", "Jakie hasło?", "Gdzie je zapisać?"];
 const UNREADABLE = "Nie da się odczytać. Wpisz nową wartość, żeby ją zastąpić.";
 // Fields without autofill, spell check and the browser's translator; data-* turn off 1Password, LastPass, Bitwarden and
 // others. The field ids stay Polish on purpose: managers also look for "password" in an id.
@@ -119,6 +122,7 @@ export function PasswordDialog({
   const [generator, setGenerator] = useState(GENERATOR);
   const [addingCategory, setAddingCategory] = useState(false);
   const [tried, setTried] = useState(false);
+  const [step, setStep] = useState(1);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
   // The vault was created anew in another tab: it is locked only after the dialog closes, so that the content does not
@@ -197,7 +201,11 @@ export function PasswordDialog({
     if (pending) return;
     setTried(true);
     const firstInvalid = invalid.service ? "ph-serwis" : invalid.login ? "ph-login" : invalid.password ? "ph-haslo" : null;
-    if (firstInvalid) return document.getElementById(firstInvalid)?.focus();
+    if (firstInvalid) {
+      if (!entry) setStep(firstInvalid === "ph-haslo" ? 2 : 1);
+      // After the step has rendered
+      return void setTimeout(() => document.getElementById(firstInvalid)?.focus());
+    }
     if (focusUnsavedCategory()) return;
 
     const { fields: f } = data;
@@ -291,6 +299,22 @@ export function PasswordDialog({
     onSaved(result.id);
   }
 
+  // "Dalej" checks only the step on the screen
+  function next() {
+    if (pending) return;
+    const firstInvalid = step === 1 ? (invalid.service ? "ph-serwis" : invalid.login ? "ph-login" : null) : invalid.password ? "ph-haslo" : null;
+    if (firstInvalid) {
+      setTried(true);
+      return document.getElementById(firstInvalid)?.focus();
+    }
+    setTried(false);
+    setStep(step + 1);
+  }
+  const goTo = (n: number) => {
+    setTried(false);
+    setStep(n);
+  };
+
   // Where the browser masks a plain field, password managers do not take it over; where it does not, type="password"
   // stays
   const cssMask = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("-webkit-text-security", "disc");
@@ -321,175 +345,221 @@ export function PasswordDialog({
     );
   };
 
+  const identity = (
+    <>
+      <div className="grid grid-cols-2 items-start gap-4">
+        {textField("service", "ph-serwis", "Serwis", "np. GitHub", "Podaj nazwę serwisu.")}
+        {textField("url", "ph-adres", "Adres", "np. github.com")}
+      </div>
+      {textField("login", "ph-login", "Login", "e-mail albo nazwa użytkownika", "Podaj login.")}
+    </>
+  );
+  const secret = (
+    <>
+      <div className={FLD}>
+        <label htmlFor="ph-haslo" className={LABEL}>
+          Hasło
+        </label>
+        <div className="flex items-center gap-1.5">
+          <Input
+            {...NO_MANAGER}
+            id="ph-haslo"
+            type={cssMask || visible ? "text" : "password"}
+            autoComplete={cssMask ? "off" : "new-password"}
+            value={plainPassword}
+            aria-invalid={tried && invalid.password}
+            aria-describedby="ph-haslo-opis"
+            onChange={(e) => change({ password: e.target.value })}
+            // Masked text cannot be copied or cut (as in an ordinary password field)
+            onCopy={(e) => !visible && e.preventDefault()}
+            onCut={(e) => !visible && e.preventDefault()}
+            className={cn(INPUT, "notranslate flex-1", !visible && "[-webkit-text-security:disc]")}
+          />
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={visible ? "Ukryj hasło" : "Pokaż hasło"}
+            className="size-9 flex-none rounded-[6px] border-black/10 bg-white hover:bg-[#f6f6f6]"
+            onClick={() => show(!visible)}
+          >
+            {visible ? <EyeOff aria-hidden="true" className="size-[15px]" /> : <Eye aria-hidden="true" className="size-[15px]" />}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 flex-none rounded-[6px] border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3"
+            onClick={() => generate(generator)}
+          >
+            <Dice3 aria-hidden="true" className="size-3.5" />
+            Generuj
+          </Button>
+        </div>
+        <div id="ph-haslo-opis" className="flex flex-col gap-1.5">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
+            <Progress
+              aria-hidden="true"
+              value={strength * 25}
+              style={{ "--strength": SCORE_COLORS[strength] } as CSSProperties}
+              className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--strength)"
+            />
+            <span className={cn("font-mono text-xs leading-4 text-muted-foreground", strength >= 3 ? "text-[#2f5239]" : strength === 2 ? "text-[#c2410c]" : strength === 1 && "text-[#b42318]")}>
+              {plainPassword ? `siła: ${SCORE_LABELS[strength]} · ${plPlural([...plainPassword].length, "znak", "znaki", "znaków")}` : "siła hasła"}
+            </span>
+          </div>
+          {stored.password === null && plainPassword === "" && <span className="text-xs leading-4 text-[#52525b]">{UNREADABLE}</span>}
+          {tried && invalid.password && (
+            <span role="alert" className={FERR}>
+              Wpisz hasło albo je wygeneruj.
+            </span>
+          )}
+        </div>
+        {duplicates.length > 0 && (
+          <span role="alert" className="flex items-start gap-1.5 text-xs leading-4 text-[#c2410c]">
+            <i aria-hidden="true" className="mt-1 size-2 flex-none rounded-[2px] bg-[#c2410c]" />
+            To samo hasło masz już w: {duplicates.join(", ")}.
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2.5 rounded-[8px] border border-black/[.07] bg-[#fafaf8] px-3.5 py-3">
+        <div className="flex items-center gap-3">
+          <label htmlFor="ph-dlugosc" className={LABEL}>
+            Długość
+          </label>
+          <input
+            id="ph-dlugosc"
+            type="range"
+            min={8}
+            max={32}
+            aria-label="Długość hasła"
+            value={generator.length}
+            onChange={(e) => generate({ ...generator, length: Number(e.target.value) })}
+            className="min-w-0 flex-1 accent-[#3f7350]"
+          />
+          <b className="w-6 text-right font-medium tabular-nums">{generator.length}</b>
+        </div>
+        <ToggleGroup
+          type="multiple"
+          aria-label="Znaki w haśle"
+          spacing={1.5}
+          value={CHARACTER_SETS.filter(([k]) => generator[k]).map(([k]) => k)}
+          onValueChange={(v) => generate({ ...generator, upper: v.includes("upper"), digits: v.includes("digits"), symbols: v.includes("symbols") })}
+          className="flex-wrap"
+        >
+          {CHARACTER_SETS.map(([k, name]) => (
+            <ToggleGroupItem key={k} value={k} className={DIALOG_CHIP}>
+              {name}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+    </>
+  );
+  const place = (
+    <>
+      <div className="grid grid-cols-2 items-start gap-4">
+        <CategoryField categories={data.categories} value={form.categoryId} onChange={(categoryId) => change({ categoryId })} adding={addingCategory} onAdding={toggleCategoryForm} />
+        <div className={FLD}>
+          <span className={LABEL}>2FA</span>
+          <SwitchRow label="Ma logowanie 2-etapowe" checked={form.tfa} onChange={(tfa) => change({ tfa })} />
+        </div>
+      </div>
+
+      <div className={FLD}>
+        <label htmlFor="ph-notatka" className={LABEL}>
+          Notatka · szyfrowana, opcjonalnie
+        </label>
+        {/* Outside editing the note is masked, as in the details */}
+        <Textarea
+          {...NO_MANAGER}
+          id="ph-notatka"
+          rows={2}
+          placeholder="np. kody zapasowe są w szufladzie"
+          value={form.note}
+          aria-describedby={stored.note === null && form.note === "" ? "ph-notatka-opis" : undefined}
+          onChange={(e) => change({ note: e.target.value })}
+          className={cn(DESCRIPTION, "notranslate min-h-[54px] resize-none not-focus:[-webkit-text-security:disc]")}
+        />
+        {stored.note === null && form.note === "" && (
+          <span id="ph-notatka-opis" className="text-xs leading-4 text-[#52525b]">
+            {UNREADABLE}
+          </span>
+        )}
+      </div>
+    </>
+  );
+  // Enter in every single-line field goes on: to the next step or saves
+  const onEnter = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+    if (!entry && step < STEPS.length) next();
+    else void save();
+  };
+  const requestClose = () => (hasUnsaved ? setConfirming(true) : close());
+  const onEscapeKeyDown = (e: globalThis.KeyboardEvent) => {
+    if (!addingCategory) return;
+    e.preventDefault();
+    toggleCategoryForm(false);
+  };
+
   return (
     <>
-      <SportDialog
-        kk={`:: sejf · ${entry ? "edycja" : "nowy wpis"}`}
-        title={entry ? "Edytuj hasło" : "Dodaj hasło"}
-        description="Hasło i notatka zostaną zaszyfrowane przed zapisem."
-        pending={pending}
-        onClose={() => (hasUnsaved ? setConfirming(true) : close())}
-        onEscapeKeyDown={(e) => {
-          if (!addingCategory) return;
-          e.preventDefault();
-          toggleCategoryForm(false);
-        }}
-        info={
-          (error || notice) && (
-            <p role="alert" className={cn(FERR, "mr-auto max-w-[280px]", !error && "text-[#52525b]")}>
-              {error || notice}
-            </p>
-          )
-        }
-        actions={
-          <Button className="px-4" disabled={pending} onClick={() => void save()}>
-            {entry ? "Zapisz" : "Dodaj do sejfu"}
-          </Button>
-        }
-      >
-        {/* Enter in every single-line field saves */}
-        <div
-          role="presentation"
-          className="flex flex-none flex-col gap-3.5"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && e.target instanceof HTMLInputElement) void save();
-          }}
+      {entry ? (
+        <SportDialog
+          kk=":: sejf · edycja"
+          title="Edytuj hasło"
+          description="Hasło i notatka zostaną zaszyfrowane przed zapisem."
+          pending={pending}
+          onClose={requestClose}
+          onEscapeKeyDown={onEscapeKeyDown}
+          info={
+            (error || notice) && (
+              <p role="alert" className={cn(FERR, "mr-auto max-w-[280px]", !error && "text-[#52525b]")}>
+                {error || notice}
+              </p>
+            )
+          }
+          actions={
+            <Button className="px-4" disabled={pending} onClick={() => void save()}>
+              Zapisz
+            </Button>
+          }
         >
-          <div className="grid grid-cols-2 items-start gap-4">
-            {textField("service", "ph-serwis", "Serwis", "np. GitHub", "Podaj nazwę serwisu.")}
-            {textField("url", "ph-adres", "Adres", "np. github.com")}
+          <div role="presentation" className="flex flex-none flex-col gap-3.5" onKeyDown={onEnter}>
+            {identity}
+            {secret}
+            {place}
           </div>
-          {textField("login", "ph-login", "Login", "e-mail albo nazwa użytkownika", "Podaj login.")}
-
-          <div className={FLD}>
-            <label htmlFor="ph-haslo" className={LABEL}>
-              Hasło
-            </label>
-            <div className="flex items-center gap-1.5">
-              <Input
-                {...NO_MANAGER}
-                id="ph-haslo"
-                type={cssMask || visible ? "text" : "password"}
-                autoComplete={cssMask ? "off" : "new-password"}
-                value={plainPassword}
-                aria-invalid={tried && invalid.password}
-                aria-describedby="ph-haslo-opis"
-                onChange={(e) => change({ password: e.target.value })}
-                // Masked text cannot be copied or cut (as in an ordinary password field)
-                onCopy={(e) => !visible && e.preventDefault()}
-                onCut={(e) => !visible && e.preventDefault()}
-                className={cn(INPUT, "notranslate flex-1", !visible && "[-webkit-text-security:disc]")}
-              />
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label={visible ? "Ukryj hasło" : "Pokaż hasło"}
-                className="size-9 flex-none rounded-[6px] border-black/10 bg-white hover:bg-[#f6f6f6]"
-                onClick={() => show(!visible)}
-              >
-                {visible ? <EyeOff aria-hidden="true" className="size-[15px]" /> : <Eye aria-hidden="true" className="size-[15px]" />}
+        </SportDialog>
+      ) : (
+        <StepDialog
+          kick="nowe hasło"
+          step={step}
+          of={STEPS.length}
+          title={STEPS[step - 1]}
+          sub={notice}
+          crumbs={[`${form.service.trim() || "Bez nazwy"} · ${form.login.trim()}`, `hasło, ${plPlural([...plainPassword].length, "znak", "znaki", "znaków")}`].slice(0, step - 1)}
+          error={error}
+          pending={pending}
+          onStep={goTo}
+          onClose={requestClose}
+          onEscapeKeyDown={onEscapeKeyDown}
+          actions={
+            step < STEPS.length ? (
+              <Button className="h-9 px-4" disabled={pending} onClick={next}>
+                Dalej
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 flex-none rounded-[6px] border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3"
-                onClick={() => generate(generator)}
-              >
-                <Dice3 aria-hidden="true" className="size-3.5" />
-                Generuj
+            ) : (
+              <Button className="h-9 px-4" disabled={pending} onClick={() => void save()}>
+                Dodaj do sejfu
               </Button>
-            </div>
-            <div id="ph-haslo-opis" className="flex flex-col gap-1.5">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
-                <Progress
-                  aria-hidden="true"
-                  value={strength * 25}
-                  style={{ "--strength": SCORE_COLORS[strength] } as CSSProperties}
-                  className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--strength)"
-                />
-                <span className={cn("font-mono text-[11.5px] leading-4 text-muted-foreground", strength >= 3 ? "text-[#2f5239]" : strength === 2 ? "text-[#c2410c]" : strength === 1 && "text-[#b42318]")}>
-                  {plainPassword ? `siła: ${SCORE_LABELS[strength]} · ${plPlural([...plainPassword].length, "znak", "znaki", "znaków")}` : "siła hasła"}
-                </span>
-              </div>
-              {stored.password === null && plainPassword === "" && <span className="text-xs leading-4 text-[#52525b]">{UNREADABLE}</span>}
-              {tried && invalid.password && (
-                <span role="alert" className={FERR}>
-                  Wpisz hasło albo je wygeneruj.
-                </span>
-              )}
-            </div>
-            {duplicates.length > 0 && (
-              <span role="alert" className="flex items-start gap-1.5 text-xs leading-4 text-[#c2410c]">
-                <i aria-hidden="true" className="mt-1 size-2 flex-none rounded-[2px] bg-[#c2410c]" />
-                To samo hasło masz już w: {duplicates.join(", ")}.
-              </span>
-            )}
+            )
+          }
+        >
+          <div role="presentation" className="flex flex-none flex-col gap-3.5" onKeyDown={onEnter}>
+            {[identity, secret, place][step - 1]}
           </div>
-
-          <div className="flex flex-col gap-2.5 rounded-[8px] border border-black/[.07] bg-[#fafaf8] px-3.5 py-3">
-            <div className="flex items-center gap-3">
-              <label htmlFor="ph-dlugosc" className={LABEL}>
-                Długość
-              </label>
-              <input
-                id="ph-dlugosc"
-                type="range"
-                min={8}
-                max={32}
-                aria-label="Długość hasła"
-                value={generator.length}
-                onChange={(e) => generate({ ...generator, length: Number(e.target.value) })}
-                className="min-w-0 flex-1 accent-[#3f7350]"
-              />
-              <b className="w-6 text-right font-medium tabular-nums">{generator.length}</b>
-            </div>
-            <ToggleGroup
-              type="multiple"
-              aria-label="Znaki w haśle"
-              spacing={1.5}
-              value={CHARACTER_SETS.filter(([k]) => generator[k]).map(([k]) => k)}
-              onValueChange={(v) => generate({ ...generator, upper: v.includes("upper"), digits: v.includes("digits"), symbols: v.includes("symbols") })}
-              className="flex-wrap"
-            >
-              {CHARACTER_SETS.map(([k, name]) => (
-                <ToggleGroupItem key={k} value={k} className={DIALOG_CHIP}>
-                  {name}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-
-          <div className="grid grid-cols-2 items-start gap-4">
-            <CategoryField categories={data.categories} value={form.categoryId} onChange={(categoryId) => change({ categoryId })} adding={addingCategory} onAdding={toggleCategoryForm} />
-            <div className={FLD}>
-              <span className={LABEL}>2FA</span>
-              <SwitchRow label="Ma logowanie 2-etapowe" checked={form.tfa} onChange={(tfa) => change({ tfa })} />
-            </div>
-          </div>
-
-          <div className={FLD}>
-            <label htmlFor="ph-notatka" className={LABEL}>
-              Notatka · szyfrowana, opcjonalnie
-            </label>
-            {/* Outside editing the note is masked, as in the details */}
-            <Textarea
-              {...NO_MANAGER}
-              id="ph-notatka"
-              rows={2}
-              placeholder="np. kody zapasowe są w szufladzie"
-              value={form.note}
-              aria-describedby={stored.note === null && form.note === "" ? "ph-notatka-opis" : undefined}
-              onChange={(e) => change({ note: e.target.value })}
-              className={cn(DESCRIPTION, "notranslate min-h-[54px] resize-none not-focus:[-webkit-text-security:disc]")}
-            />
-            {stored.note === null && form.note === "" && (
-              <span id="ph-notatka-opis" className="text-xs leading-4 text-[#52525b]">
-                {UNREADABLE}
-              </span>
-            )}
-          </div>
-        </div>
-      </SportDialog>
+        </StepDialog>
+      )}
 
       {confirming && (
         <SportDialog

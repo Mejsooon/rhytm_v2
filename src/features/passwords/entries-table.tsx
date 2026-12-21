@@ -26,7 +26,7 @@ import {
 
 export type Filter = { tab: string | null; issue: Issue | null; q: string };
 
-export const INITIALS = "grid size-6 flex-none place-items-center rounded-md border border-black/[.07] bg-[#f4f4f5] text-[11px] font-semibold text-[#18181b]";
+export const INITIALS = "grid size-6 flex-none place-items-center rounded-md border border-black/[.07] bg-[#f4f4f5] text-xs font-semibold text-[#18181b]";
 
 const FILTERS: Record<Issue, string> = { weak: "słabe", reuse: "powtórzone", old: "stare", notfa: "bez 2FA" };
 const PROBLEMS: Record<Problem, [name: string, color: string, description?: string]> = {
@@ -37,9 +37,9 @@ const PROBLEMS: Record<Problem, [name: string, color: string, description?: stri
   old: ["stare", "bg-[#fff7ed] text-[#c2410c]"],
 };
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD =
-  "h-11 border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/row:border-t-0 group-data-[selected=true]/row:bg-[#f3f7f4] first:pl-6 group-data-[selected=true]/row:first:shadow-[inset_3px_0_0_#3f7350] last:pr-4";
+  "h-12 border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/row:border-t-0 group-data-[selected=true]/row:bg-[#f3f7f4] first:pl-6 group-data-[selected=true]/row:first:shadow-[inset_3px_0_0_#3f7350] last:pr-4";
 
 export function EntriesTable({
   data,
@@ -80,11 +80,11 @@ export function EntriesTable({
   return (
     <>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="pl-t" className="kk whitespace-nowrap">
+        <h2 id="pl-t" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 02 · "}
           <b>Wpisy</b>
           {` · ${entries.length}`}
-        </span>
+        </h2>
         <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
           <Search aria-hidden="true" className="size-3.5 flex-none" />
           <input
@@ -111,7 +111,7 @@ export function EntriesTable({
                   className="h-7 flex-none cursor-pointer gap-1.5 rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
                 >
                   <span className="max-w-[84px] truncate">{c.name}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground">{c.n}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{c.n}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -140,7 +140,7 @@ export function EntriesTable({
         </div>
         {filter.issue ? (
           <span className="flex items-center gap-2">
-            <span className="kk">
+            <span className="kk-12">
               {"filtr: "}
               <b>{FILTERS[filter.issue]}</b>
             </span>
@@ -149,7 +149,7 @@ export function EntriesTable({
             </Button>
           </span>
         ) : (
-          <span className="kk">
+          <span className="kk-12">
             {"sortuj: "}
             <b>serwis a–z</b>
           </span>
@@ -273,7 +273,7 @@ export function EntriesTable({
         )}
       </div>
 
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
         {`${rows.length} z ${entries.length} · hasła i notatki nie są przeszukiwane`}
       </p>
     </>

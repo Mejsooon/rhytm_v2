@@ -6,11 +6,17 @@ import { useState } from "react";
 
 import { ChangeBadge } from "@/components/change-badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export type Kpi = {
   name: string;
   value: string;
   text: string;
+  // A number that is bad news, such as kcal over the need: red
+  bad?: boolean;
+  // A tile that filters the screen (passwords): a button, pressed while its filter is on
+  onClick?: () => void;
+  pressed?: boolean;
   // The change badge beside the number, with its own tooltip
   tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
   // The tooltip of the whole tile: a table and a note under it
@@ -25,18 +31,20 @@ export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
     <TooltipProvider>
       <section aria-label={label} className="grid grid-cols-4 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
         {items.map((kpi) => {
+          const Tag = kpi.onClick ? "button" : "div";
           const tile = (
-            <div
+            <Tag
               key={kpi.name}
-              role="group"
-              aria-label={kpi.name}
-              // Focusable, so that the tooltip also opens from the keyboard
-              tabIndex={kpi.tip && 0}
-              className="min-w-0 border-l border-black/[.07] px-6 pt-5 pb-[22px] outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b] [&[tabindex]]:hover:bg-[#fafaf8] [&[tabindex]]:focus-visible:bg-[#fafaf8]"
+              // A button is named by its text, so it keeps the value too
+              {...(kpi.onClick ? { type: "button" as const, onClick: kpi.onClick, "aria-pressed": kpi.pressed } : { role: "group", "aria-label": kpi.name, tabIndex: kpi.tip && 0 })}
+              className={cn(
+                "min-w-0 border-l border-black/[.07] px-6 pt-5 pb-[22px] text-left outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b] [&[tabindex]]:hover:bg-[#fafaf8] [&[tabindex]]:focus-visible:bg-[#fafaf8]",
+                kpi.onClick && "cursor-pointer bg-transparent hover:bg-[#fafaf8] focus-visible:bg-[#fafaf8] aria-pressed:bg-[#f4f4f3] aria-pressed:shadow-[inset_0_-2px_0_#18181b] aria-pressed:hover:bg-[#efefed]",
+              )}
             >
               <span className="block truncate text-sm leading-5 font-medium text-[#52525b]">{kpi.name}</span>
               <span className="mt-1.5 flex h-[38px] items-center">
-                <b className="min-w-0 truncate text-[30px] leading-[38px] font-semibold tracking-[-.03em] tabular-nums">{kpi.value}</b>
+                <b className={cn("min-w-0 truncate text-[30px] leading-[38px] font-semibold tracking-[-.03em] tabular-nums", kpi.bad && "text-[#b42318]")}>{kpi.value}</b>
                 {kpi.tri && (
                   <span
                     className="ml-2 flex flex-none"
@@ -52,7 +60,7 @@ export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
               <span className="mt-1 block truncate text-sm leading-5 text-muted-foreground" title={kpi.tip ? undefined : kpi.text}>
                 {kpi.text}
               </span>
-            </div>
+            </Tag>
           );
           if (!kpi.tip) return tile;
           return (

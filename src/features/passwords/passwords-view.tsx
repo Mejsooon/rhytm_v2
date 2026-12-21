@@ -7,9 +7,10 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
-import { MoneyReadouts } from "@/features/money/readouts";
 import { deleteRow, restoreRow } from "@/features/pages/actions";
 import { SAVE_ERROR } from "@/features/sport/sport-dialog";
 import { lockTimeLabel } from "@/features/vault/settings";
@@ -311,7 +312,7 @@ export function PasswordsView({ data: serverData }: { data: PasswordsData }) {
           )}
           {status === "none" && (
             <div className="z-[2] mt-9 w-[480px] justify-self-center">
-              <VaultSetup />
+              <VaultSetup simplified />
             </div>
           )}
         </div>
@@ -319,36 +320,20 @@ export function PasswordsView({ data: serverData }: { data: PasswordsData }) {
 
       {unlocked && (
         <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-          <div className={ENTRANCE}>
-            <span className="kk">:: 01 · Hasła · sejf zero-knowledge</span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Hasła<span className="text-[#8a8a86]"> / sejf</span>
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">Szyfrowane end-to-end. Odszyfrowujemy tylko w tej przeglądarce, po wpisaniu hasła głównego.</p>
-          </div>
+          <PageHeading label="01 · Hasła · sejf zero-knowledge" title="Hasła" after="sejf" spaceBelow />
 
           <VaultBar className={cn("[animation-delay:30ms]", ENTRANCE)} />
 
-          <div
-            className={cn(
-              "[animation-delay:60ms] [&_[data-slot=progress]]:mt-[7px] [&_[data-slot=progress]]:mb-[3px] [&_[data-slot=progress-indicator]]:animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards] [&_b]:font-sans! [&_b]:text-[32px]!",
-              ENTRANCE,
-            )}
-          >
-            <MoneyReadouts
+          <div className={cn("[animation-delay:60ms]", ENTRANCE)}>
+            <KpiRow
               label="Raport bezpieczeństwa"
               items={readouts(data, checks, filter.issue).map((r) => ({
-                k: r.k,
-                v: r.v,
-                u: r.u,
-                bar: r.bar ?? undefined,
-                barTone: true,
-                note: failed && r.v === "—" ? "nie sprawdzono" : r.d,
-                noteEnd: r.dEnd,
-                noteTone: r.tone ? ({ up: "up", dn: "down", rk: "warn" } as const)[r.tone] : undefined,
-                sub: r.sub,
+                name: r.name,
+                value: r.value,
+                text: failed && r.value === "—" ? "nie sprawdzono" : r.text,
+                bad: r.bad,
                 tip: { rows: r.rows, note: r.note },
-                pressed: r.issue !== null && r.issue === filter.issue,
+                pressed: r.issue === null ? undefined : r.issue === filter.issue,
                 onClick: () => setFilter((f) => ({ ...f, tab: null, issue: r.issue === f.issue ? null : r.issue })),
               }))}
             />

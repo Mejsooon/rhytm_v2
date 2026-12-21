@@ -80,7 +80,7 @@ async function show(d = data()) {
 }
 const reportButton = (k: string) => screen.getByRole("button", { name: new RegExp(`^${k}`) });
 const services = () => within(screen.getByRole("tabpanel")).getAllByRole("row").slice(1).map((r) => r.querySelector("button b")!.textContent);
-const details = () => within(screen.getByRole("heading", { level: 2, name: /zaszyfrowane/ }).closest("section")!);
+const details = () => within(screen.getByRole("heading", { level: 3, name: /zaszyfrowane/ }).closest("section")!);
 const row = (login: string) => within(screen.getByRole("tabpanel")).getByTitle(login).closest("tr")!;
 const click = (el: HTMLElement) => act(async () => void fireEvent.click(el));
 const content = () => document.body.textContent;
@@ -132,7 +132,7 @@ describe("report and table", () => {
   it("a password filter before the analysis ends: \"Sprawdzamy hasła\", not \"Brak haseł\"", async () => {
     vault.decrypt.mockReturnValue(new Promise(() => {}));
     render(<PasswordsView data={data()} />);
-    await click(reportButton("Stare"));
+    await click(reportButton("Powtórzone"));
     expect(screen.getByText("Sprawdzamy hasła")).toBeInTheDocument();
     expect(screen.queryByText("Brak haseł")).not.toBeInTheDocument();
   });
@@ -174,7 +174,11 @@ describe("reveal and copy", () => {
     await click(details().getByRole("button", { name: "Pokaż hasło" }));
     expect(content()).toContain("Gh_42!xTr8w-Lp");
     expect(readAccessLog("u1", "gh").map((event) => event.kind)).toEqual(["revealed"]);
+    // The history is under a button beside the name
+    expect(details().getByRole("button", { name: /^Historia/ })).toHaveTextContent("2");
+    await click(details().getByRole("button", { name: /^Historia/ }));
     expect(screen.getByText("Odszyfrowano tutaj")).toBeInTheDocument();
+    await act(async () => void fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
     await click(row("login-g1"));
     await click(row("login-gh"));
     expect(content()).not.toContain("Gh_42!xTr8w-Lp");
@@ -378,7 +382,7 @@ describe("closed vault", () => {
   it("an automatic lock with the password dialog open: one message, about the dialog coming back", async () => {
     const { refresh } = await show();
     await click(screen.getByRole("button", { name: "Dodaj hasło" }));
-    await screen.findByRole("heading", { name: "Dodaj hasło" });
+    await screen.findByRole("heading", { name: "Do czego to hasło?" });
     Object.assign(vault.draft, { current: secret("szkic") });
     vault.idleLock.current = true;
     lock(refresh);

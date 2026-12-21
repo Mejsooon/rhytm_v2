@@ -6,13 +6,14 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { Copy, Dice3, Ellipsis, ExternalLink, Eye, EyeOff, Lock } from "lucide-react";
 
 import { formatDatePl } from "@/components/controls/calendar-math";
+import { HeadingPanel } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 import { daysBetween } from "@/features/projects/model";
 import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { plPlural } from "@/features/sport/model";
-import { LABEL, FLD } from "@/features/sport/sport-dialog";
+import { FLD, LBL_12 } from "@/features/sport/sport-dialog";
 import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import { accessTime, readAccessLog, type AccessEvent } from "./access-log";
@@ -24,7 +25,7 @@ const HEADER = "flex min-h-14 items-center justify-between gap-3 border-b border
 const FRAME = "flex min-h-9 items-center gap-0.5 rounded-md border border-black/10 bg-[#fafafa] pr-0.5 pl-3 shadow-[0_1px_2px_rgba(0,0,0,.04)]";
 const ICON_BUTTON = "size-[30px] flex-none rounded-md text-[#18181b]";
 const META =
-  "flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-2.5 py-2 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase first:border-l-0";
+  "flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-2.5 py-2 font-mono text-xs leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase first:border-l-0";
 const META_B = "truncate font-sans text-[13px] leading-5 font-medium tracking-normal text-[#18181b] normal-case";
 const EVENTS: Record<AccessEvent["kind"], string> = { revealed: "Odszyfrowano tutaj", copied: "Skopiowano hasło", changed: "Zmieniono hasło" };
 
@@ -58,31 +59,34 @@ export function EntryDetails({
     <aside className="flex min-w-0 flex-col gap-4">
       <section aria-labelledby="dt-t" className={cn(PANEL, "[animation-delay:120ms]", className)}>
         <div className={HEADER}>
-          <span id="dt-t" className="kk truncate">
+          <h2 id="dt-t" className="kk-13 m-0 truncate font-normal">
             {":: 03 · "}
             <b>{entry ? name : "Szczegóły"}</b>
-          </span>
+          </h2>
           {entry && (
-            // modal={false}: a modal menu would block clicks in the dialog opened from it
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Akcje" className="flex-none rounded-md text-[#18181b]">
-                  <Ellipsis aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
-                <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(entry, false)}>
-                  Edytuj
-                </DropdownMenuItem>
-                <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(entry, true)}>
-                  Zmień na nowe hasło
-                </DropdownMenuItem>
-                <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
-                <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onDelete(entry)}>
-                  Usuń
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <span className="flex flex-none items-center gap-2">
+              <AccessHistory key={`${entry.id} ${logVersion}`} entry={entry} timezone={data.timezone} />
+              {/* modal={false}: a modal menu would block clicks in the dialog opened from it */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label="Akcje" className="flex-none rounded-md text-[#18181b]">
+                    <Ellipsis aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
+                  <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(entry, false)}>
+                    Edytuj
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(entry, true)}>
+                    Zmień na nowe hasło
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
+                  <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onDelete(entry)}>
+                    Usuń
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
           )}
         </div>
 
@@ -93,13 +97,13 @@ export function EntryDetails({
                 {initials(entry.service)}
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="m-0 flex items-center gap-2 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.02em]">
+                <h3 className="m-0 flex items-center gap-2 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.02em]">
                   <span className="truncate">{name}</span>
-                  <span className="inline-flex h-5 flex-none items-center gap-1 rounded-[4px] bg-[#f4f4f5] px-1.5 font-mono text-[11px] tracking-[.06em] text-[#52525b] uppercase">
+                  <span className="inline-flex h-5 flex-none items-center gap-1 rounded-[4px] bg-[#f4f4f5] px-1.5 font-mono text-xs tracking-[.06em] text-[#52525b] uppercase">
                     <Lock aria-hidden="true" className="size-2.5" />
                     zaszyfrowane
                   </span>
-                </h2>
+                </h3>
                 {href ? (
                   <a
                     href={href}
@@ -133,12 +137,6 @@ export function EntryDetails({
           </div>
         )}
       </section>
-
-      {entry && (
-        <section aria-labelledby="hs-t" className={cn(PANEL, "[animation-delay:150ms]", className)}>
-          <AccessHistory key={`${entry.id} ${logVersion}`} entry={entry} timezone={data.timezone} />
-        </section>
-      )}
     </aside>
   );
 }
@@ -176,7 +174,7 @@ function Fields({
   return (
     <div className="flex flex-col gap-3.5 px-6 pt-4 pb-5">
       <div className={FLD}>
-        <span className={cn(LABEL, "leading-5")}>Login</span>
+        <span className={cn(LBL_12, "leading-5")}>Login</span>
         <div className={FRAME}>
           <span title={entry.login} className="min-w-0 flex-1 truncate text-sm">
             {entry.login || "—"}
@@ -210,7 +208,7 @@ function Fields({
           />
           <span
             className={cn(
-              "font-mono text-[11.5px] leading-4 text-muted-foreground",
+              "font-mono text-xs leading-4 text-muted-foreground",
               c?.state === "ok" && (c.score >= 3 ? "text-[#2f5239]" : c.score === 2 ? "text-[#c2410c]" : "text-[#b42318]"),
               missing && "text-[#b42318]",
             )}
@@ -310,7 +308,7 @@ function Secret({
 
   return (
     <>
-      <span className={cn(LABEL, "leading-5")}>{label}</span>
+      <span className={cn(LBL_12, "leading-5")}>{label}</span>
       <div className={FRAME}>
         {visible ? (
           // Long text wraps and spaces stay; translate="no" keeps it away from the browser's translator
@@ -347,10 +345,11 @@ function Secret({
   );
 }
 
-const HTH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
-const HTD = "h-10 truncate border-t border-black/[.07] px-3 py-0 text-[13.5px] group-first/h:border-t-0 first:pl-6 last:pr-6";
+const HTH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-5 last:pr-5";
+const HTD = "h-12 truncate border-t border-black/[.07] px-3 py-0 text-sm group-first/h:border-t-0 first:pl-5 last:pr-5";
 
-// The events are read once: a new entry and a new record in the history change the key
+// The access history under a button beside the name. The events are read once: a new entry and a new record in the
+// history change the key.
 function AccessHistory({ entry, timezone }: { entry: Entry; timezone: string }) {
   const { userId } = useVault();
   const [events] = useState(() => {
@@ -359,24 +358,17 @@ function AccessHistory({ entry, timezone }: { entry: Entry; timezone: string }) 
   });
   const rows = [...events, { label: EVENTS.changed, when: formatDatePl(entry.changed) }];
   return (
-    <>
-      <div className={HEADER}>
-        <span id="hs-t" className="kk">
-          {":: 04 · "}
-          <b>Historia dostępu</b>
-        </span>
-        <span className="kk">{rows.length}</span>
-      </div>
+    <HeadingPanel label="Historia" count={rows.length} title={<b>Historia dostępu</b>} className="w-[340px]">
       <table className="w-full table-fixed border-collapse">
         <thead>
           <tr>
             <th scope="col" className={HTH}>Zdarzenie</th>
-            <th scope="col" className={cn(HTH, "w-[152px] text-right")}>Kiedy</th>
+            <th scope="col" className={cn(HTH, "w-[140px] text-right")}>Kiedy</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((item, i) => (
-            <tr key={i} className="group/h hover:bg-[#fcfcfb]">
+            <tr key={i} className="group/h">
               <td className={HTD}>
                 <i aria-hidden="true" className="mr-2.5 inline-block size-2 rounded-[2px] bg-[#d4d4d8] align-[1px] group-first/h:bg-[#3f7350]" />
                 {item.label}
@@ -386,7 +378,7 @@ function AccessHistory({ entry, timezone }: { entry: Entry; timezone: string }) 
           ))}
         </tbody>
       </table>
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">tylko to urządzenie · zapis lokalny</p>
-    </>
+      <p className="m-0 border-t border-black/[.07] px-5 py-3 text-xs leading-4 text-muted-foreground">Tylko to urządzenie, zapis lokalny.</p>
+    </HeadingPanel>
   );
 }

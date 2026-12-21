@@ -2,7 +2,7 @@
 
 // The master password lives only in the state of the field: it is gone after sending and after leaving the screen.
 import { useEffect, useId, useLayoutEffect, useState, type FormEvent } from "react";
-import { Eye, EyeOff, Lock } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -73,20 +73,15 @@ export function VaultUnlockCard({ count }: { count?: number }) {
       <form role="dialog" aria-labelledby={`${id}-t`} onSubmit={(e) => void submit(e)} className={CARD}>
         {/* A hidden user name: a password manager saves the master password under a separate entry, not under the account */}
         <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className={CARD_ICON}>
-            <Lock className="size-5" />
-          </span>
-          <div>
-            <span className="kk block leading-5">:: sejf · zablokowany</span>
-            <h2 id={`${id}-t`} className={CARD_TITLE}>
-              Sejf jest zablokowany
-            </h2>
-          </div>
+        <div>
+          <span className="kk-12 block leading-5">:: sejf · zablokowany</span>
+          <h2 id={`${id}-t`} className={CARD_TITLE}>
+            Sejf jest zablokowany
+          </h2>
         </div>
         <p className={CARD_TEXT}>Wpisz hasło główne sejfu, żeby zobaczyć hasła i notatki. To nie jest hasło do konta.</p>
         <div className={FLD}>
-          <label htmlFor={`${id}-password`} className={cn(LABEL, "leading-5")}>
+          <label htmlFor={`${id}-password`} className={cn(LABEL, "leading-5 text-xs")}>
             Hasło główne
           </label>
           <div className="flex items-center gap-1.5">
@@ -128,7 +123,7 @@ export function VaultUnlockCard({ count }: { count?: number }) {
         <Button type="submit" disabled={pending || locked} className="w-full rounded-[6px]">
           Odblokuj sejf
         </Button>
-        <div className={CARD_FOOTER}>
+        <div className={cn(CARD_FOOTER, "text-xs")}>
           {count !== undefined && (
             <>
               <span>
