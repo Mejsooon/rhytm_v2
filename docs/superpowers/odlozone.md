@@ -242,3 +242,7 @@ Reszta:
 - `changeWorkout` (`features/sport/actions.ts`) uznaje zaplanowany ciężar za wpisany wynik, więc treningowi z ułożonego planu nie da się zmienić szablonu.
 - `loadLastMenu` sprawdza tylko zgodę na Odżywianie, a nie na wszystkie źródła swojej odpowiedzi. Wzór jest w `loadLastPlan`.
 - Na karcie treningu słupek tygodnia maleje po odznaczeniu siłowni wypadającej we własny dzień szablonu, choć ten trening i tak zostaje w planie.
+
+## Rejestracja w trybie deweloperskim, 2026-12-22
+
+- W `next dev` StrictMode uruchamia sprzątanie `CodeScreen` (`features/auth/register-form.tsx`) zaraz po pokazaniu, więc zamiast ekranu kodu wraca pusty formularz. Na produkcji tego nie ma.
