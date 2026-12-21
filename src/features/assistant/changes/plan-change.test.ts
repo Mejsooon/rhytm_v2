@@ -13,6 +13,7 @@ import { loadConversationChanges, loadLastPlan, loadRow, type Db } from "./chang
 import { storePlan } from "./execute";
 import type { MenuPicks } from "./menu";
 import { fitsInRow, type PlanForm, type TrainingForm, type WeekForm } from "./plan";
+import type { SourceKey } from "../sources";
 import type { Slot } from "./targets";
 import { NOW, planDb, uid, USER } from "./test-plan";
 
@@ -97,7 +98,7 @@ describe("a made plan", () => {
     const other = { ...db.client, auth: { getUser: async () => ({ data: { user: { id: uid("other") } } }) } };
     createClient.mockImplementation(async () => other);
     expect(await applyPlan(id, { off: [], swaps: {} })).toMatchObject({ ok: false, change: null });
-    expect(await loadLastPlan(supabase(), uid("other"), "c1")).toBeNull();
+    expect(await loadLastPlan(supabase(), uid("other"), "c1", ["calendar"])).toBeNull();
     createClient.mockImplementation(async () => db.client);
     for (const picks of [{ off: [0, 1, 2], swaps: {} }, { off: [9], swaps: {} }, { off: [], swaps: { "0": 5 } }] as MenuPicks[]) expect(await applyPlan(id, picks)).toMatchObject({ ok: false });
     db.tables.assistant_settings[0].change_modules = ["sport"];
@@ -116,8 +117,13 @@ describe("a made plan", () => {
 
   it("is the last plan of the conversation for the next question, and is told with its days and reasons", async () => {
     await store();
-    expect(await loadLastPlan(supabase(), USER, "c1")).toEqual(WEEK);
-    expect(await loadLastPlan(supabase(), USER, "c2")).toBeNull();
+    const last = (allowed: SourceKey[], conversation = "c1") => loadLastPlan(supabase(), USER, conversation, allowed);
+    // Nobody knows what a plan without its answer was made of
+    expect(await last(["calendar", "projects"])).toBeNull();
+    db.all("assistant_messages").push({ id: "m1", user_id: USER, sources: ["calendar", "projects"] });
+    expect(await last(["calendar", "projects", "sport"])).toEqual({ form: WEEK, sources: ["calendar", "projects"] });
+    expect(await last(["calendar"])).toBeNull();
+    expect(await last(["calendar", "projects"], "c2")).toBeNull();
     expect(describePlan(WEEK).split("\n")).toEqual(["sob. 21.11 (2026-11-21) 6:00–7:00 Makieta: termin w piątek", "niedz. 22.11 (2026-11-22) 6:00–7:00 Spacer", "pon. 23.11 (2026-11-23) 6:00–7:00 Czytanie"]);
     // What a corrected plan has to repeat
     expect(describePlan({ ...gym(1), sport: "run", unit: "km", weights: undefined, items: [{ name: "Długi bieg", detail: "spokojnie", slots: [slot(SAT, 6)], week: 1, load: 8.5, run: { km: 8.5, runKind: "long" } }] })).toBe("sob. 21.11 (2026-11-21) 6:00–7:00 Długi bieg 8,5 km (tydzień 1): spokojnie");

@@ -1,6 +1,7 @@
 import { shortDay } from "@/features/sport/week-model";
 import type { ChangeState, ChangeView } from "./changes/change-store";
 import { describePlan } from "./simple/plans/describe-plan";
+import { questionSchema } from "./simple/plans/question";
 import { repeatsChange } from "./repeats-change";
 import type { SourceKey } from "./sources";
 
@@ -46,17 +47,23 @@ export function withChanges<T extends StoredMessage>(messages: T[], changes: Cha
   });
 }
 
+// The buttons are not in the text of the answer, and "Po równo" alone means nothing
+function askLine(details: unknown): string {
+  const { data } = questionSchema.safeParse((details as { ask?: unknown } | null | undefined)?.ask);
+  return data ? `\n(Karta w aplikacji z pytaniem: ${data.title} Odpowiedzi do kliknięcia: ${data.options.join(" / ")})` : "";
+}
+
 // allowed: the sources the user lets the assistant read now; withdrawing consent also works for older answers
 export function historyForModel(messages: StoredMessage[], allowed: SourceKey[]): HistoryMessage[] {
   const history: HistoryMessage[] = [];
   // From the newest, so that a long conversation is not cleaned only to be dropped
   for (let i = messages.length - 1; i >= 0 && history.length < MAX_HISTORY_MESSAGES; i--) {
-    const { role, status, text, sources } = messages[i];
+    const { role, status, text, sources, details } = messages[i];
     if (role === "user") {
       if (text.trim()) history.push({ role, text });
     } else if (role === "assistant" && status === "done" && sources.every((s) => (allowed as string[]).includes(s))) {
       const plain = text.replace(/ ?\[\[[^[\]]*\]\]/g, "").trim();
-      if (plain) history.push({ role, text: plain });
+      if (plain) history.push({ role, text: `${plain}${askLine(details)}` });
     }
   }
   return history.reverse();

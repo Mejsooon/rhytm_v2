@@ -9,6 +9,7 @@ import type { ChangeCard } from "./cards";
 import { NO_PICKS, type MenuPicks } from "./menu";
 import type { ResolvedOp } from "./operations";
 import { calendarLink, sportLink } from "./planned-change";
+import { fitsLimit } from "./row-size";
 import type { Slot } from "./targets";
 
 // slots[0] is the plan, slots[1] another free time
@@ -77,14 +78,9 @@ export function fromPlan(form: PlanForm, { off, swaps }: MenuPicks): { ops: Reso
   };
 }
 
-// The table of changes holds at most 20 000 bytes of the card and of the operations, each as the text of jsonb, which
-// has a space after every ":" and ",". Measured as the text of JSON with a margin for them; the picks are the biggest
-// they can be, because they are saved into the card at the click.
-const ROW_LIMIT = 20_000;
-const MARGIN = 1.15;
+// The picks are the biggest they can be, because they are saved into the card at the click
 export function fitsInRow(form: PlanForm): boolean {
   const { ops, card } = fromPlan(form, NO_PICKS);
   const swapped: MenuPicks = { off: [], swaps: Object.fromEntries(form.items.map((_, i) => [i, 1])) };
-  const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length * MARGIN;
-  return bytes(ops) <= ROW_LIMIT && bytes({ ...card, text: "", plan: { form, picks: swapped } }) <= ROW_LIMIT;
+  return fitsLimit(ops, { ...card, text: "", plan: { form, picks: swapped } });
 }

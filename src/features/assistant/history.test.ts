@@ -18,6 +18,12 @@ describe("historyForModel", () => {
     expect(historyForModel(rows, ["calendar"]).map((m) => m.text)).toEqual(["a", "c"]);
   });
 
+  it("tells what was asked with buttons, unless the question is damaged", () => {
+    const asked = (ask: object) => historyForModel([message("assistant", "Wybierz.", { details: { ask } })], [])[0].text;
+    expect(asked({ title: "Co ma pierwszeństwo?", options: ["Fanaberia", "Po równo"] })).toBe("Wybierz.\n(Karta w aplikacji z pytaniem: Co ma pierwszeństwo? Odpowiedzi do kliknięcia: Fanaberia / Po równo)");
+    expect(asked({ title: "Co?" })).toBe("Wybierz.");
+  });
+
   it("drops unfinished answers, other roles and empty texts", () => {
     const rows = [...["pending", "stopped", "error"].map((status) => message("assistant", "x", { status })), message("system", "x"), message("tool", "x"), message("user", " \n"), message("assistant", "[[K1]]")];
     expect(historyForModel(rows, [])).toEqual([]);

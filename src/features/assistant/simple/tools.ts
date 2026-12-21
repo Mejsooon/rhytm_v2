@@ -11,7 +11,7 @@ import { guideOf, planAction, type PlannedAction } from "../app-actions";
 import type { Env } from "../app-actions/core";
 import { countFoods, foodList, macroText } from "../agent/nutrition";
 import type { ChangeCard } from "../changes/cards";
-import { fromMenu, NO_PICKS, type MenuForm } from "../changes/menu";
+import { fromMenu, menuFitsInRow, NO_PICKS, type MenuForm } from "../changes/menu";
 import type { ResolvedOp } from "../changes/operations";
 import type { PlanForm } from "../changes/plan";
 import { Refusal } from "../changes/planned-change";
@@ -20,7 +20,7 @@ import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
 import { changesSchema, joinActions, planChanges } from "./change";
 import { buildMenu, mealsSchema } from "./menu";
 import type { Planned } from "./plans/plan-limit";
-import { planTools } from "./plans/plan-tools";
+import { planTools, TOO_BIG } from "./plans/plan-tools";
 import type { Question } from "./plans/question";
 
 export type ReadQuery = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?: string };
@@ -121,6 +121,7 @@ export function simpleTools(deps: SimpleDeps) {
         if (refusal) return refusal;
         const built = buildMenu(input, food);
         if ("problems" in built) return `Planu jeszcze nie ma.\n${built.problems.join("\n")}`;
+        if (!menuFitsInRow(built.form)) return `Planu jeszcze nie ma.\n${TOO_BIG}`;
         const { op, card } = fromMenu(built.form, NO_PICKS);
         return `${await deps.apply({ ops: [op], card, needsClick: true, menu: built.form })}\n${built.text}`;
       },

@@ -258,11 +258,25 @@ describe("made plans and their limit", () => {
     expect(sent()).toContain("Zmiany w module Sport są wyłączone");
   });
 
+  it("the last week is not told when Projects, which it was made with, is off", async () => {
+    await ask("Ułóż", [{ calls: [["read", { module: "projects" }]] }, { calls: [week()] }, answer]);
+    const on = await ask("I co?", [{ text: "Nic." }]);
+    expect(sent()).toContain("Ostatni plan z tej rozmowy");
+    expect(on.stored.sources).toEqual(expect.arrayContaining(["calendar", "projects"]));
+    Object.assign(db.tables.assistant_settings[0], { read_modules: ["calendar"], change_modules: ["calendar"] });
+    const off = await ask("A teraz?", [{ text: "Nic." }]);
+    expect(sent()).not.toContain("Ostatni plan");
+    expect(sent()).not.toContain("Makieta");
+    expect(off.stored.sources).toEqual([]);
+  });
+
   const QUESTION = { title: "Co ma pierwszeństwo?", options: ["Fanaberia", "Po równo"] };
   it("a question with buttons is kept with the answer, also when the model writes nothing more", async () => {
     const { stored, last } = await ask("Ułóż mi tydzień", [{ calls: [["ask", QUESTION]] }, { text: "Wybierz." }]);
     expect(stored.details).toMatchObject({ ask: QUESTION });
     expect((last as Done).message.details).toMatchObject({ ask: QUESTION });
+    await ask("Po równo", [{ text: "Dobrze." }]);
+    expect(sent()).toContain("Fanaberia / Po równo");
     expect((await ask("Ułóż mi tydzień", [{ calls: [["ask", QUESTION]] }, {}])).stored).toMatchObject({ status: "done", text: QUESTION.title });
   });
 

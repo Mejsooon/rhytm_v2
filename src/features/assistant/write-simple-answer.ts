@@ -113,10 +113,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const historySources = sent.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
     const menu = allowed.includes("food") && changes.some((c) => c.menu) ? await loadLastMenu(supabase, userId, conversation.id) : null;
     if (menu) sources.push("food");
-    const lastPlan = changes.some((c) => c.plan) ? await loadLastPlan(supabase, userId, conversation.id) : null;
-    const planSource = lastPlan?.kind === "week" ? "calendar" : "sport";
-    const plan = allowed.includes(planSource) ? lastPlan : null;
-    if (plan) sources.push(planSource);
+    const plan = changes.some((c) => c.plan) ? await loadLastPlan(supabase, userId, conversation.id, allowed) : null;
+    if (plan) sources.push(...plan.sources.filter((s) => !sources.includes(s)));
     // What a page said can still be in the conversation, so it could be behind the change as well
     hadWeb = sent.some((row) => Boolean((row.details as Partial<AnswerDetails> | null)?.pages));
     const usedSources = () => [...new Set([...sources, ...historySources])];
@@ -199,7 +197,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
       ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
       ...(menu ? [describeMenu(menu, await readFood())] : []),
-      ...(plan ? [describeLastPlan(plan)] : []),
+      ...(plan ? [describeLastPlan(plan.form)] : []),
     ].join("\n");
     await beforeStep();
 

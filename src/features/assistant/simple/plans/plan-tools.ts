@@ -11,6 +11,7 @@ import { questionSchema } from "./question";
 import { buildTraining, trainingSchema } from "./training";
 import { buildWeek, weekSchema, type Built } from "./week";
 
+export const TOO_BIG = "Plan jest za duży, żeby go zapisać. Podziel go albo skróć.";
 const offText = (module: ChangeModule) => `Zmiany w module ${SOURCES[module].short} są wyłączone w Ustawieniach asystenta.`;
 const problemsText = (problems: string[]) => `Planu jeszcze nie ma.\n${problems.join("\n")}`;
 
@@ -22,7 +23,7 @@ export function planTools(deps: SimpleDeps, seen: ReadonlySet<string>) {
   };
   const show = async (built: Built<PlanForm>): Promise<string> => {
     if ("problems" in built) return problemsText(built.problems);
-    if (!fitsInRow(built.form)) return problemsText(["Plan jest za duży, żeby go zapisać. Podziel go albo skróć."]);
+    if (!fitsInRow(built.form)) return problemsText([TOO_BIG]);
     return `${await deps.apply({ ...fromPlan(built.form, NO_PICKS), needsClick: true, plan: built.form })}\n${built.text}`;
   };
   return {

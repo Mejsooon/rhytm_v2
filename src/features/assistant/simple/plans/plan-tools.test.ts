@@ -6,6 +6,7 @@ import { calendar, plan } from "../../changes/test-data";
 import type { ChangeModule } from "../../sources";
 import { simpleTools, type MadeChange, type SimpleDeps } from "../tools";
 import { datesFrom } from "./plan-limit";
+import { questionSchema } from "./question";
 import type { TrainingInput } from "./training";
 import type { WeekInput } from "./week";
 
@@ -122,6 +123,11 @@ describe("plan_training", () => {
 
 describe("ask", () => {
   const QUESTION = { title: "Co ma pierwszeństwo?", options: ["Fanaberia", "Po równo"] };
+  it("does not take the same answer twice", () => {
+    expect(questionSchema.safeParse(QUESTION).success).toBe(true);
+    expect(questionSchema.safeParse({ ...QUESTION, options: ["Po równo", " po Równo "] }).success).toBe(false);
+  });
+
   it("leaves the question under the answer, but not when there is a change", async () => {
     const { deps, run } = setup();
     expect(await run("ask", QUESTION)).toContain("Pytanie jest pod odpowiedzią");
@@ -131,6 +137,21 @@ describe("ask", () => {
 });
 
 describe("plan_meals", () => {
+  // 30 new dishes, the most that the model may give
+  const sevenDays = (items: number) => {
+    const names = Array.from({ length: 30 }, (_, i) => `Nowa potrawa numer ${i}`);
+    const days = datesFrom("2026-11-18", 7).map((date, d) => ({ date, meals: ["br", "lu", "sn", "di"].map((meal, m) => ({ meal, dish: names[(5 * d + m) % 30], portions: 1 })), swap: { dish: names[(5 * d + 4) % 30], portions: 1 } }));
+    const products = Array.from({ length: 20 }, (_, i) => ({ name: `Produkt ${i}`, kcal: 100, protein: 5, fat: 5, carbs: 5 }));
+    return { products, dishes: names.map((name) => ({ name, items: products.slice(0, items).map((p) => ({ food: p.name, grams: 50 })) })), days };
+  };
+  it("sends back a menu that does not fit into its row", async () => {
+    const { made, run } = setup();
+    expect(await run("plan_meals", sevenDays(20))).toContain("Podziel go albo skróć");
+    expect(made).toEqual([]);
+    expect(await run("plan_meals", sevenDays(3))).toContain(CARD);
+    expect(made).toHaveLength(1);
+  });
+
   it("is refused at the limit", async () => {
     const { made, run, deps } = setup({ planRefusal: vi.fn(async () => LIMIT) });
     const days = datesFrom("2026-11-18", 3).map((date) => ({ date, meals: [{ meal: "br", dish: "Owsianka proteinowa z bananem", portions: 1 }] }));
