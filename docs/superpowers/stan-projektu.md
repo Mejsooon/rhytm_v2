@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4–6 scalone; makiety po uproszczeniu scalone; nowy układ Dziś w pull requeście).
+Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4–6 scalone; makiety po uproszczeniu scalone; nowy układ Dziś scalony).
 
 ## Następny krok (start w nowym czacie)
 
@@ -14,8 +14,8 @@ Dokumenty prawne i MCP dopiero po asystencie.
 **Makiety po uproszczeniu, scalone 21.12 (PR 173), bez zmian w kodzie aplikacji** (`dziennik/2026-12-21.md`): ekrany bez prawej kolumny, z równym paskiem czterech kafelków, bloki dodatkowe pod przyciskami obok tytułu, dodawanie w 2–3 krokach, bez szarego napisu pod tytułem. Makiety asystenta są dopasowane do aplikacji. Nowe układy wdrażamy w aplikacji sekcja po sekcji, każda w nowym czacie; następna rusza dopiero po scaleniu poprzedniej.
 
 **Nowe układy w aplikacji, kolejność (Mejson może ją zmienić):**
-1. **Dziś i części wspólne**: `feat/dzis-nowy-uklad`, bez migracji, czeka na „scal do main”.
-2. Sport.
+1. **Dziś i części wspólne**: scalone 21.12 (PR 174), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7.
+2. Sport (następny).
 3. Nawyki i sen.
 4. Projekty.
 5. Podróże.
