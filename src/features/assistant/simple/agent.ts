@@ -33,12 +33,18 @@ type Input = {
   header: string;
   addressForm?: AddressForm;
   deps: SimpleDeps;
+  // Of this answer only, such as the notes of the chat
+  extraTools?: ToolSet;
   // null = the switch "Szukaj w internecie" is off. The test of a planted command gives its own.
   webSearch?: ToolSet[string] | null;
   // Before every step after the first: throws when the answer is no longer wanted or allowed
   beforeStep?: () => Promise<void>;
   model?: LanguageModel;
   abortSignal?: AbortSignal;
+  // Of a short task: only these tools, fewer steps and a shorter answer
+  toolNames?: string[];
+  maxSteps?: number;
+  maxOutputTokens?: number;
 };
 export type SimplePart = { type: "text"; text: string } | { type: "step" }
   // The model works, also when nothing of it can be seen yet
@@ -53,8 +59,9 @@ export const anthropicSearch = () => anthropic.tools.webSearch_20250305({ maxUse
 
 // Throws on a provider error and on a timeout. No choice of sources, no rules about the question: the model has the
 // conversation, the tools and the search, and goes on until it answers.
-export async function* askSimple({ question, history = [], header, addressForm = "neutral", deps, webSearch = anthropicSearch(), beforeStep, model = anthropic(SIMPLE_MODEL), abortSignal }: Input): AsyncGenerator<SimplePart> {
-  const tools: ToolSet = { ...simpleTools(deps), ...(webSearch && { web_search: webSearch }) };
+export async function* askSimple({ question, history = [], header, addressForm = "neutral", deps, extraTools, webSearch = anthropicSearch(), beforeStep, model = anthropic(SIMPLE_MODEL), abortSignal, toolNames, maxSteps = MAX_STEPS, maxOutputTokens = MAX_OUTPUT_TOKENS }: Input): AsyncGenerator<SimplePart> {
+  const all: ToolSet = { ...simpleTools(deps), ...extraTools, ...(webSearch && { web_search: webSearch }) };
+  const tools: ToolSet = toolNames ? Object.fromEntries(Object.entries(all).filter(([name]) => toolNames.includes(name))) : all;
   const messages: ModelMessage[] = [...history.map(({ role, text }): ModelMessage => ({ role, content: text })), { role: "user", content: `(${header})\n\n${question}` }];
   let searches = 0;
   let steps = 0;
@@ -70,8 +77,8 @@ export async function* askSimple({ question, history = [], header, addressForm =
     instructions: { role: "system", content: simpleInstructions(addressForm), providerOptions: CACHED },
     messages,
     tools,
-    maxOutputTokens: MAX_OUTPUT_TOKENS,
-    stopWhen: isStepCount(MAX_STEPS),
+    maxOutputTokens,
+    stopWhen: isStepCount(maxSteps),
     // What was read in the earlier steps comes from the cache. The last step has to answer.
     prepareStep: async ({ stepNumber, messages: sent }) => {
       if (stepNumber > 0) {
@@ -87,7 +94,7 @@ export async function* askSimple({ question, history = [], header, addressForm =
         messages: sent.map((m, i) => (m.role === "assistant" ? m : { ...m, providerOptions: i === sent.length - 1 ? CACHED : undefined })),
         // maxUses holds for one step only
         activeTools: Object.keys(tools).filter((name) => name !== "web_search" || searches < MAX_SEARCHES),
-        ...((stepNumber === MAX_STEPS - 1 || usd + searches * SEARCH_USD > MAX_ANSWER_USD) && { toolChoice: "none" as const }),
+        ...((stepNumber === maxSteps - 1 || usd + searches * SEARCH_USD > MAX_ANSWER_USD) && { toolChoice: "none" as const }),
       };
     },
     providerOptions: { anthropic: { effort: "low" } },
@@ -136,8 +143,8 @@ export async function* askSimple({ question, history = [], header, addressForm =
     // input is left out, which is little next to that.
     if (isOpen || (error as Error | null)?.name === "TimeoutError") {
       isOpen = true;
-      used.outputTokens += MAX_OUTPUT_TOKENS;
-      usd += (MAX_OUTPUT_TOKENS * PRICE.out) / 1_000_000;
+      used.outputTokens += maxOutputTokens;
+      usd += (maxOutputTokens * PRICE.out) / 1_000_000;
     }
     if (isOpen || searches > 0) yield spent();
     throw error;

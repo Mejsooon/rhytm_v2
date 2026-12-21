@@ -84,7 +84,8 @@ export const withClashes = (busy: Busy[]) => (ops: ResolvedOp[]): StoredOp[] =>
 export function checkWords({ timezone, clock }: Env, { card, state, created_at }: ChangeRow): void {
   const shown = card.type === "change" ? [card.rows.map(([, ...values]) => values), card.text] : card.options.map((o) => [o.label, o.text, o.card?.rows]);
   const isRelative = /(?<!\p{L})(?:dziś|jutro|jutra|wczoraj)(?!\p{L})/iu.test(JSON.stringify(shown));
-  if (isRelative && state !== "undone" && localDate(created_at, timezone) !== clock.today) throw new Stop("Ta karta jest z innego dnia, więc „dziś” i „jutro” znaczą na niej co innego. Napisz o tym jeszcze raz.");
+  // The options of a reviewed habit are planned again right before
+  if (isRelative && !card.review && state !== "undone" && localDate(created_at, timezone) !== clock.today) throw new Stop("Ta karta jest z innego dnia, więc „dziś” i „jutro” znaczą na niej co innego. Napisz o tym jeszcze raz.");
 }
 
 function checkTime(op: ResolvedOp, { today, nowMin }: Env["clock"]): void {

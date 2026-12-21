@@ -1,7 +1,7 @@
 "use client";
 
 // The Today screen. Statuses and tasks change optimistically; each action has a toast with "Cofnij".
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Clock, Plus } from "lucide-react";
@@ -62,11 +62,14 @@ export function TodayView({
   data: serverData,
   name,
   openOnLoad = null,
+  returnCard,
 }: {
   data: TodayData;
   name: string;
   // "?szybko=…" (⌘K, shortcuts, the search screen) opens a dialog at once
   openOnLoad?: QuickAction | null;
+  // The assistant comes back to something
+  returnCard?: ReactNode;
 }) {
   const router = useRouter();
   const { data, pendingItems, applyOptimistic, saveHabit } = useTodayStore(serverData);
@@ -741,6 +744,8 @@ export function TodayView({
               </Button>
             )}
           </div>
+
+          {returnCard}
 
           <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:40ms]">
             <Readouts data={data} blocks={blocks} empty={newAccount} />

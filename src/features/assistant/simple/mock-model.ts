@@ -14,6 +14,9 @@ export const MOCK_PAGES = [
   { url: "https://example.net/sen", title: "Sen a nauka" },
 ];
 
+// What it says when it prepares a return: the first sentence, the rest and the question of the card
+export const MOCK_RETURN = "Próbny powrót: dane są sprawdzone. Idzie zgodnie z ustaleniem.\n\nZostawiamy to tak na kolejny tydzień?";
+
 type Model = Extract<LanguageModel, { specificationVersion: "v4" }>;
 type Chunk = Awaited<ReturnType<Model["doStream"]>>["stream"] extends ReadableStream<infer T> ? T : never;
 type Call = { tool: string; input: string };
@@ -35,7 +38,8 @@ function replyTo(question: string, last: string | undefined): string {
   return last.includes("wyłączone") ? `To jest próbna odpowiedź bez żadnych danych. ${last}` : "To jest próbna odpowiedź na podstawie Twoich danych.";
 }
 
-export function mockModel(question: string): LanguageModel {
+// reply: instead of the answer made of the question
+export function mockModel(question: string, reply?: string): LanguageModel {
   const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
   const calls = callsOf(question);
   let step = 0;
@@ -63,7 +67,7 @@ export function mockModel(question: string): LanguageModel {
       }
       const call = calls[step++];
       const input = call?.input.replace(/"@([^"]+)"/g, (_, name: string) => JSON.stringify(new RegExp(`\\[(\\w+)\\] \\S+ ${name}`).exec(results.join("\n"))?.[1] ?? name));
-      const words = call ? [] : replyTo(question, said).split(/(?<= )/);
+      const words = call ? [] : (reply ?? replyTo(question, said)).split(/(?<= )/);
       return {
         stream: new ReadableStream<Chunk>({
           async start(controller) {

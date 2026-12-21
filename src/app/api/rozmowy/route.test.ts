@@ -89,7 +89,7 @@ beforeEach(() => {
   work = [];
   tables = {
     profiles: [{ user_id: ME, assistant_enabled: true, plan: "free", modules: ["pieniadze"], timezone: "Europe/Warsaw" }],
-    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 5, read_modules: ["calendar", "habits", "money"], change_modules: [] }],
+    assistant_settings: [{ user_id: ME, consented_at: ago(1000), consent_version: 6, read_modules: ["calendar", "habits", "money"], change_modules: [] }],
     assistant_conversations: [
       { id: TALK, user_id: ME, title: "Tydzień", sources: ["calendar"], last_message_at: ago(60_000), opened_at: ago(60_000) },
       { id: FOREIGN, user_id: OTHER, title: "B", sources: ["money"], last_message_at: ago(60_000), opened_at: ago(60_000) },
@@ -194,7 +194,7 @@ describe("refusals write nothing", () => {
   it("assistant not enabled, no consent, an old consent", async () => {
     tables.assistant_settings[0].consent_version = 0;
     await refused(ASK, 403, { code: "consent" });
-    tables.assistant_settings[0] = { ...tables.assistant_settings[0], consent_version: 5, consented_at: null };
+    tables.assistant_settings[0] = { ...tables.assistant_settings[0], consent_version: 6, consented_at: null };
     await refused(ASK, 403, { code: "consent" });
     tables.assistant_settings = [];
     await refused(ASK, 403, { code: "consent" });
@@ -329,6 +329,27 @@ describe("edit and again", () => {
     tables.assistant_messages.push(message(5, "user", "A"), message(6, "assistant", "", { status: "stopped", details }), message(7, "user", "B"), message(8, "assistant", "", { status: "stopped", details }));
     await answered({ kind: "edit", conversationId: TALK, messageId: id(5), text: "C" });
     expect(shape().slice(4).map(([role, status, text]) => `${role} ${status} ${role === "user" ? text : ""}`.trim())).toEqual(["user done C", "assistant stopped", "assistant done"]);
+  });
+
+  it("what was remembered in the deleted answers goes with them, and only then", async () => {
+    const memory = (n: number, more: Row = {}): Row => ({ id: `m${n}`, user_id: ME, conversation_id: TALK, message_id: id(n), text: `Rzecz ${n}`, created_at: ago(1000), ...more });
+    const left = () => tables.assistant_memories.map((m) => m.id);
+    tables.assistant_memories = [memory(2), memory(4), memory(51, { conversation_id: null }), memory(52, { message_id: null })];
+    before = (q) => (q.table === "assistant_messages" && q.op === "delete" ? "57014" : undefined);
+    expect((await call({ kind: "again", conversationId: TALK })).status).toBe(500);
+    expect(left()).toEqual(["m2", "m4", "m51", "m52"]);
+    before = undefined;
+    await answered({ kind: "again", conversationId: TALK });
+    expect(left()).toEqual(["m2", "m51", "m52"]);
+    await answered({ kind: "edit", conversationId: TALK, messageId: id(1), text: "Trzecie" });
+    expect(left()).toEqual(["m51", "m52"]);
+  });
+
+  it("a memory that cannot be deleted does not stop the question", async () => {
+    tables.assistant_memories = [{ id: "m4", user_id: ME, conversation_id: TALK, message_id: id(4), text: "Rzecz", created_at: ago(1000) }];
+    before = (q) => (q.table === "assistant_memories" && q.op === "delete" ? "57014" : undefined);
+    expect((await answered({ kind: "again", conversationId: TALK })).at(-1)).toMatchObject({ t: "done" });
+    expect(messages()).toHaveLength(4);
   });
 
   it("again answers the last question and keeps what is before it", async () => {
@@ -709,13 +730,14 @@ describe("GET /api/rozmowy", () => {
   });
 
   it("gives the account's own conversations, the usage and the access, never stored", async () => {
+    tables.assistant_settings[0].returns_on = true;
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       conversations: [{ id: TALK, title: "Tydzień", sources: ["calendar"], lastMessageAt: expect.any(String), preview: "Masz 23 bloki.", isNew: false }],
       usage: { question: 3, plan: 0, spent: 0, resetsOn: expect.stringMatching(/-01$/) },
-      access: { plan: "free", consented: true },
+      access: { plan: "free", consented: true, returnsOn: true },
       clock: { timezone: expect.any(String), today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), weekStart: "mon", clock: "24" },
     });
   });

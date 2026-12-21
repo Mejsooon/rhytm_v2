@@ -227,3 +227,12 @@ Reszta:
 - Po utracie połączenia przy pierwszym pytaniu z dymka ponowne kliknięcie tego miejsca zaczyna nową rozmowę; dawna jest w Rozmowach.
 - Odpowiedź odzyskana po utracie połączenia z kartą już zastosowaną nie odświeża ekranu (tak było wcześniej).
 - Koszt tytułu dopisuje się po odpowiedzi (do 3 s), więc pytanie zadane w tym czasie jest sprawdzane bez ułamka centa.
+
+## Asystent, powroty i pamięć, 2026-12-21
+
+- Limit 50 zapamiętanych rzeczy pilnuje kod, więc dwa okna naraz mogą go przekroczyć o kilka.
+- Nawyk usunięty do Kosza i przywrócony traci oznaczenie „nie wracaj do tego” i datę wznowienia.
+- W odległej strefie czasowej dwa dni osoby mogą wypaść w jednym dniu warszawskim; druga karta jest wtedy bez sprawdzania danych.
+- Każde otwarcie Dziś bez karty na ten dzień czyta z bazy czekające powroty i nawyki (bez modelu, więc bez kosztu).
+- „Otwórz w nowej karcie” z menu przeglądarki na „Odpowiedz” zamyka kartę tylko wtedy, gdy rozmowa jest oznaczona jako nowa.
+- Odświeżenie Dziś dokładnie w chwili przygotowywania karty może ją ukryć do następnego wejścia.

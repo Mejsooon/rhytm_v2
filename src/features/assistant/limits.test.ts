@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { ASSISTANT_LIMITS, COST_LIMITS, limitReached } from "./limits";
+import { ASSISTANT_LIMITS, COST_LIMITS, limitReached, RETURN_BOOKED_USD, RETURN_COST_LIMIT } from "./limits";
 
 describe("ASSISTANT_LIMITS", () => {
   it("matches assistant_limit in the migration for every plan and kind", () => {
@@ -29,5 +29,13 @@ describe("COST_LIMITS", () => {
     expect(limitReached("free", { question: 30, spent: 0 })).toBe("question");
     expect(limitReached("free", { question: 4, spent: 3.01 })).toBe("cost");
     expect(limitReached("pro", { question: 4, spent: 3.01 })).toBeNull();
+  });
+});
+
+describe("returns", () => {
+  it("cost the numbers that reserve_assistant_return holds", () => {
+    const sql = readFileSync("supabase/migrations/20270110100000_assistant_returns_memory.sql", "utf8");
+    expect(RETURN_COST_LIMIT).toBe(Number(/\) >= ([\d.]+) or public\.assistant_spent/.exec(sql)?.[1]));
+    expect(RETURN_BOOKED_USD).toBe(Number(/'return', 'done', ([\d.]+), now\(\)/.exec(sql)?.[1]));
   });
 });

@@ -28,7 +28,7 @@ const details = { citations: {}, counts: [], suggestions: [], unverified: [] };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", sources: [], details: role === "user" ? null : details, rating: null, createdAt: "2026-12-19T10:00:00Z", ...rest,
 });
-const talk = (id: string, messages = [message(`${id}-q`, "user", "Pytanie"), message(`${id}-a`, "assistant", "Odpowiedź")]): Conversation => ({ id, title: `Rozmowa ${id}`, sources: [], messages, changes: [] });
+const talk = (id: string, messages = [message(`${id}-q`, "user", "Pytanie"), message(`${id}-a`, "assistant", "Odpowiedź")]): Conversation => ({ id, title: `Rozmowa ${id}`, sources: [], messages, changes: [], returns: [], memories: [] });
 const entry = (id: string, rest: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: `Rozmowa ${id}`, sources: [], lastMessageAt: "2026-12-19T10:00:00Z", preview: "Odpowiedź", isNew: false, ...rest });
 const started = (conversationId: string, rest: object = {}): AnswerEvent => ({ t: "start", conversationId, title: `Rozmowa ${conversationId}`, userMessageId: "q1", messageId: "a1", used: 5, max: 30, ...rest });
 
@@ -70,7 +70,7 @@ afterEach(() => {
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 async function chatOn(path: string, conversations: ConversationSummary[] = []) {
   window.history.replaceState(null, "", path);
-  const hook = renderHook((props: { conversations: ConversationSummary[]; usage: typeof USAGE }) => useAssistantChat(props), { initialProps: { conversations, usage: USAGE } });
+  const hook = renderHook((props: { conversations: ConversationSummary[]; usage: typeof USAGE }) => useAssistantChat({ ...props, today: "2026-12-19" }), { initialProps: { conversations, usage: USAGE } });
   await settle();
   return hook;
 }
@@ -156,7 +156,7 @@ describe("outside Rozmowy", () => {
     const replace = vi.spyOn(window.history, "replaceState");
     const push = vi.spyOn(window.history, "pushState");
     const conversations = [entry("x")];
-    const hook = renderHook(() => useAssistantChat({ conversations, usage: USAGE, routed: false, onChange }));
+    const hook = renderHook(() => useAssistantChat({ conversations, usage: USAGE, today: "2026-12-19", routed: false, onChange }));
     await settle();
     return { hook, replace, push, onChange };
   }
@@ -327,7 +327,7 @@ describe("switching conversations", () => {
     let setVisible!: (v: boolean) => void;
     const conversations: ConversationSummary[] = [];
     function Probe() {
-      chat = useAssistantChat({ conversations, usage: USAGE });
+      chat = useAssistantChat({ conversations, usage: USAGE, today: "2026-12-19" });
       return null;
     }
     function Screen() {
@@ -698,7 +698,7 @@ describe("sources, ratings and deleting", () => {
     get.mockImplementation(async () => saved(waiting));
     window.history.replaceState(null, "", "/rozmowy/a");
     const entries = [entry("a")];
-    const hook = renderHook(() => useAssistantChat({ conversations: entries, usage: USAGE }));
+    const hook = renderHook(() => useAssistantChat({ conversations: entries, usage: USAGE, today: "2026-12-19" }));
     await act(async () => vi.advanceTimersByTimeAsync(0));
     let reply!: (r: Response) => void;
     get.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)));
@@ -751,7 +751,7 @@ describe("sources of a conversation", () => {
     get.mockImplementation(async () => server(["sleep", "money"]));
     window.history.replaceState(null, "", "/rozmowy/a");
     const list = [entry("a")];
-    const hook = renderHook(() => useAssistantChat({ conversations: list, usage: USAGE, allowed }));
+    const hook = renderHook(() => useAssistantChat({ conversations: list, usage: USAGE, today: "2026-12-19", allowed }));
     await settle();
     return hook;
   }
@@ -889,7 +889,7 @@ it("a finished answer is announced once, without markers", async () => {
   const heard: string[] = [];
   const list: ConversationSummary[] = [];
   const hook = renderHook(() => {
-    const chat = useAssistantChat({ conversations: list, usage: USAGE });
+    const chat = useAssistantChat({ conversations: list, usage: USAGE, today: "2026-12-19" });
     if (chat.announcement && chat.announcement !== heard.at(-1)) heard.push(chat.announcement);
     return chat;
   });
@@ -908,7 +908,7 @@ describe("an answer pending on load", () => {
     get.mockImplementation(async () => pending());
     window.history.replaceState(null, "", "/rozmowy/a");
     const list = [entry("a"), entry("b")];
-    const hook = renderHook(() => useAssistantChat({ conversations: list, usage: USAGE }));
+    const hook = renderHook(() => useAssistantChat({ conversations: list, usage: USAGE, today: "2026-12-19" }));
     await act(async () => vi.advanceTimersByTimeAsync(0));
     expect(hook.result.current.running).toMatchObject({ conversationId: "a", messageId: "a1" });
     get.mockImplementation(async (id) => saved(talk(id)));
@@ -923,7 +923,7 @@ describe("an answer pending on load", () => {
     get.mockImplementation(async () => pending());
     window.history.replaceState(null, "", "/rozmowy/a");
     const list = [entry("a")];
-    const hook = renderHook(() => useAssistantChat({ conversations: list, usage: USAGE }));
+    const hook = renderHook(() => useAssistantChat({ conversations: list, usage: USAGE, today: "2026-12-19" }));
     await act(async () => vi.advanceTimersByTimeAsync(200_000));
     expect(hook.result.current.running).toBeNull();
     expect(hook.result.current.conversation?.messages.at(-1)?.status).toBe("error");
@@ -990,7 +990,7 @@ describe("a late stop while polling", () => {
     get.mockImplementation(async () => saved(waiting));
     window.history.replaceState(null, "", "/rozmowy/a");
     const entries = [entry("a")];
-    const hook = renderHook(() => useAssistantChat({ conversations: entries, usage: USAGE }));
+    const hook = renderHook(() => useAssistantChat({ conversations: entries, usage: USAGE, today: "2026-12-19" }));
     await act(async () => vi.advanceTimersByTimeAsync(0));
     let reply!: (r: Response) => void;
     get.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)));

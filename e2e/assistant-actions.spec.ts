@@ -35,7 +35,7 @@ test.describe("assistant: actions of the app", () => {
     const profile = await admin.from("profiles").update({ plan: "pro", assistant_enabled: true, modules: ["projekty", "pieniadze", "nauka", "podroze", "odzywianie"] }).eq("user_id", userId);
     expect(profile.error).toBeNull();
     const all = ["calendar", "projects", "sport", "habits", "money", "learn", "travel", "food"];
-    const settings = await admin.from("assistant_settings").insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 5, read_modules: all, change_modules: all });
+    const settings = await admin.from("assistant_settings").insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 6, read_modules: all, change_modules: all });
     expect(settings.error).toBeNull();
     await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
