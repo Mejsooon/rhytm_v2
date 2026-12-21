@@ -38,7 +38,7 @@ export function planTools(deps: SimpleDeps, seen: ReadonlySet<string>) {
       },
     }),
     plan_training: tool({
-      description: "Układa cztery tygodnie biegania albo siłowni i pokazuje je na karcie do zapisania. Najpierw przeczytaj sport i kalendarz. Siłownia tylko z szablonów tej osoby: numer szablonu, np. G1, jest w wyniku read modułu sport. Tygodnie biegania rosną najwyżej o 10%, a czwarty jest lżejszy. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Aplikacja sprawdza kolizje i obciążenie, a ciężary liczy sama.",
+      description: "Układa cztery tygodnie biegania albo siłowni i pokazuje je na karcie do zapisania. Najpierw przeczytaj sport i kalendarz. Siłownia tylko z szablonów tej osoby: numer szablonu, np. G1, jest w wyniku read modułu sport. Gdy nie ma żadnego szablonu, nie twórz ich sam przez act: zaproponuj je w tekście i poczekaj na zgodę. Tygodnie biegania rosną najwyżej o 10%, a czwarty jest lżejszy. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Aplikacja sprawdza kolizje i obciążenie, a ciężary liczy sama.",
       inputSchema: trainingSchema,
       execute: async (input) => {
         const sport = deps.changeModules.includes("sport") ? await deps.sport() : null;
