@@ -20,7 +20,7 @@ import { setHabitArchived } from "@/features/habits/actions";
 import type { Hook } from "@/test-utils/memory-supabase";
 import { loadAccess } from "../access";
 import { answerReturn, endReturn, openConversation, postponeReturn } from "../actions";
-import { chooseChange, undoChange } from "../changes/change-actions";
+import { chooseChange, redoChange, undoChange } from "../changes/change-actions";
 import { loadConversationChanges } from "../changes/change-store";
 import { NOW, planDb, TODAY, uid, USER, WED } from "../changes/test-plan";
 import { recentHistory } from "../instructions";
@@ -164,6 +164,20 @@ describe("an agreement whose day has come", () => {
     expect(mocks.settleReturn).not.toHaveBeenCalled();
   });
 
+  it("one that breaks off after a known cost counts at least as what was booked", async () => {
+    const usual = mocks.doStream.getMockImplementation()!;
+    for (const [tokens, usd] of [[1000, 0.1], [100_000, 0.2]]) {
+      settings().last_card_on = null;
+      db.tables.assistant_returns = [agreed()];
+      steps = [[["read", { module: "sleep" }]]];
+      usage.inputTokens = { ...usage.inputTokens, total: tokens, noCache: tokens };
+      mocks.doStream.mockImplementationOnce(usual).mockRejectedValue(new Error("down"));
+      expect(await makeCard()).toMatchObject({ lead: "Pora wrócić do: kładziesz się przed 23." });
+      expect(mocks.settleReturn.mock.lastCall![2].usd).toBeCloseTo(usd, 2);
+    }
+    usage.inputTokens = { ...usage.inputTokens, total: 1000, noCache: 1000 };
+  });
+
   it("a day set by hand is named after the conversation, in the chosen form of address", async () => {
     mocks.reserveReturn.mockResolvedValue({ ok: false, reason: "cost" });
     table("profiles")[0].address_form = "m";
@@ -293,6 +307,14 @@ describe("which card comes", () => {
     expect(states()).toEqual(["waiting", "ready"]);
   });
 
+  it("without the assistant on the account a prepared card is not shown either", async () => {
+    table("assistant_returns").push(prepared({ last_shown_on: TODAY }));
+    expect(await shownCard()).not.toBeNull();
+    table("profiles")[0].assistant_enabled = false;
+    expect(await shownCard()).toBeNull();
+    expect(await makeCard()).toBeNull();
+  });
+
   it("a card about a module switched off since then disappears, and comes back with it", async () => {
     table("assistant_returns").push(agreed());
     await makeCard();
@@ -407,6 +429,39 @@ describe("the review of habits", () => {
     expect(review().resume_on).toBeNull();
   });
 
+  it("of two clicks at once only the one that was carried out decides about the next question", async () => {
+    for (const [labelsInOrder, resumeOn] of [[["Odłóż na miesiąc", "Odpuść"], "2026-12-17"], [["Odpuść", "Odłóż na miesiąc"], null]] as const) {
+      Object.assign(db.tables, { assistant_habit_reviews: [], assistant_returns: [], assistant_changes: [] });
+      settings().last_card_on = null;
+      await makeCard();
+      const results = await Promise.all(labelsInOrder.map(choose));
+      expect(results.map((x) => x.ok)).toEqual([true, false]);
+      expect(review().resume_on).toBe(resumeOn);
+      await setHabitArchived(HABIT, false);
+    }
+  });
+
+  it("an option that the habit does not allow is left out, and with none left it is only a conversation", async () => {
+    // Too long for the form of a habit, so it can only be put away
+    table("habits").find((h) => h.id === HABIT)!.name = "x".repeat(81);
+    expect(await makeCard()).toMatchObject({ kind: "review" });
+    expect(labels()).toEqual(["Odłóż na miesiąc", "Odpuść"]);
+    expect(await choose("Odłóż na miesiąc")).toMatchObject({ ok: true });
+    expect(review().resume_on).toBe("2026-12-17");
+
+    await setHabitArchived(HABIT, false);
+    Object.assign(db.tables, { assistant_habit_reviews: [], assistant_returns: [], assistant_changes: [] });
+    settings().last_card_on = null;
+    // Archived in another window, right after the habits were read
+    before = ({ table: name, op }) => {
+      if (name !== "assistant_settings" || op !== "update") return;
+      before = undefined;
+      table("habit_schedules").push({ habit_id: HABIT, user_id: USER, valid_from: TODAY, schedule_type: "paused", weekdays: [], times_per_week: null });
+    };
+    expect(await makeCard()).toMatchObject({ kind: "review" });
+    expect(table("assistant_changes")).toEqual([]);
+  });
+
   it("letting go asks nothing later", async () => {
     await makeCard();
     expect(await choose("Odpuść")).toMatchObject({ ok: true });
@@ -418,6 +473,12 @@ describe("the review of habits", () => {
     const card = await makeCard();
     const { made } = (await choose("Odłóż na miesiąc")) as { made: { id: string } };
     expect(await undoChange(made.id)).toMatchObject({ ok: true });
+    expect(review().resume_on).toBeNull();
+    expect(await redoChange(made.id)).toMatchObject({ ok: true });
+    expect(review().resume_on).toBe("2026-12-17");
+    expect(await undoChange(made.id)).toMatchObject({ ok: true });
+    // Resumed in another way: then the day is still there and ends without a card
+    review().resume_on = "2026-12-17";
     await answerReturn(card!.id);
     // No review in December either
     review().reviewed_on = "2026-12-01";
@@ -435,14 +496,33 @@ describe("the review of habits", () => {
     expect(await makeCard()).toBeNull();
   });
 
-  it("a failure between the writes leaves no conversation and gives no card", async () => {
-    for (const failing of ["insert assistant_messages", "insert assistant_changes", "insert assistant_returns", "insert assistant_habit_reviews"]) {
+  it("a failure between the writes leaves no conversation, gives no card and does not come back every day", async () => {
+    for (const failing of ["insert assistant_messages", "insert assistant_changes", "insert assistant_returns"]) {
+      db.tables.assistant_habit_reviews = [];
       settings().last_card_on = null;
       before = ({ table: name, op }) => (failing === `${op} ${name}` ? "57014" : undefined);
       expect(await makeCard(), failing).toBeNull();
       expect(table("assistant_conversations")).toHaveLength(1);
-      expect([ownMessages(), states(), table("assistant_habit_reviews")]).toEqual([[], [], []]);
+      expect([ownMessages(), states()]).toEqual([[], []]);
+      expect(review()).toMatchObject({ reviewed_on: TODAY });
     }
+    // A paused habit is asked about a week later, and does not hold up the other cards till then
+    await setHabitArchived(HABIT, true);
+    review().resume_on = TODAY;
+    settings().last_card_on = null;
+    expect(await makeCard()).toBeNull();
+    expect(review().resume_on).toBe("2026-11-24");
+    before = undefined;
+    nextDay(7);
+    expect(await makeCard()).toMatchObject({ kind: "resume" });
+  });
+
+  it("an error with contents is logged without them", async () => {
+    before = ({ table: name }) => {
+      if (name === "assistant_messages") throw new TypeError("Medytacja");
+    };
+    expect(await makeCard()).toBeNull();
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), "TypeError");
   });
 });
 

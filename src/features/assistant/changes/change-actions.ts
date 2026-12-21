@@ -7,7 +7,7 @@ import { idSchema } from "@/features/calendar/schemas";
 import { loadTripProfile } from "@/features/travel/load-travel";
 import { createClient } from "@/lib/supabase/server";
 import { loadAccess, type Access } from "../access";
-import { prepareHabitChoice } from "../returns/review-card";
+import { followHabitChange, followHabitChoice, prepareHabitChoice } from "../returns/review-card";
 import { advance, fillOf, isUndoable, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
 import type { FilledRow } from "./fill";
 import type { MenuPicks } from "./menu";
@@ -88,7 +88,11 @@ export async function applyMenu(id: string, picks: MenuPicks): Promise<ChangeRes
 
 // "Przywróć zmianę"
 export async function redoChange(id: string): Promise<ChangeResult> {
-  return withRow(id, ["undone"], "applied", apply);
+  return withRow(id, ["undone"], "applied", async (ready) => {
+    const result = await apply(ready);
+    if (result.ok) await followHabitChange(ready.supabase, ready.userId, ready.row, true);
+    return result;
+  });
 }
 
 // "Nie teraz"
@@ -106,9 +110,11 @@ export async function chooseChange(id: string, optionIndex: number): Promise<Cha
     const ops = (row.ops as StoredOp[][])[optionIndex] ?? [];
     const message = ops.length > 0 ? await refusal(supabase, userId, access, ops) : null;
     if (message) return refused(message, row);
-    const ready = row.card.review ? await prepareHabitChoice(supabase, userId, row, optionIndex, access, await loadTripProfile(supabase, userId)) : row;
+    const clock = row.card.review ? await loadTripProfile(supabase, userId) : null;
+    const ready = clock ? await prepareHabitChoice(supabase, userId, row, optionIndex, access, clock) : row;
     if (!ready) return refused("Ten nawyk wygląda już inaczej niż na karcie. Nic się nie zmieniło.", row);
     const { outcome, child } = await runChoice(supabase, userId, ready, optionIndex, access.sources);
+    if (outcome.ok && clock) await followHabitChoice(supabase, userId, row, optionIndex, clock.today);
     const result = toResult(outcome);
     return result.ok && child ? { ...result, made: toView(child) } : result;
   });
@@ -116,9 +122,12 @@ export async function chooseChange(id: string, optionIndex: number): Promise<Cha
 
 // Also without a consent: whoever withdraws it must still be able to take the changes back
 export async function undoChange(id: string, options: { force?: boolean } = {}): Promise<ChangeResult> {
-  return withRow(id, ["applied", "failed"], "undone", async ({ supabase, userId, row }) =>
-    !isUndoable(row) ? refused("Tu nie ma czego cofać.", row) : toResult(await runUndo(supabase, userId, row, options?.force === true)),
-  );
+  return withRow(id, ["applied", "failed"], "undone", async ({ supabase, userId, row }) => {
+    if (!isUndoable(row)) return refused("Tu nie ma czego cofać.", row);
+    const outcome = await runUndo(supabase, userId, row, options?.force === true);
+    if (outcome.ok) await followHabitChange(supabase, userId, row, false);
+    return toResult(outcome);
+  });
 }
 
 // For a card that shows "applying" or "undoing": finishes what a killed function left behind, at the earliest after six

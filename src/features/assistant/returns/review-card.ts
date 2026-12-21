@@ -1,15 +1,16 @@
 // The conversations about one habit that the assistant starts by itself: the monthly review, and the question about a habit
 // that was put off for a month. The choice in them is an ordinary choice card, so every option can be undone.
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { shiftDate } from "@/features/calendar/view-range";
+import { addDays, shiftDate } from "@/features/calendar/view-range";
 import { loadHabitsPage } from "@/features/habits/load-habits";
 import { archivedSince, scheduleOn, type Habit } from "@/features/habits/model";
 import { plPlural, type SportClock } from "@/features/sport/model";
 import { formatNumber, shortDay } from "@/features/sport/week-model";
+import { loadTripProfile } from "@/features/travel/load-travel";
 import type { Access } from "../access";
 import { planAction } from "../app-actions";
 import type { ChoiceCard } from "../changes/cards";
-import { insertRow, type ChangeRow, type StoredOp } from "../changes/change-store";
+import { insertRow, loadRow, type ChangeRow, type StoredOp } from "../changes/change-store";
 import { Refusal } from "../changes/planned-change";
 import { clean } from "../context/facts";
 import { checksOf } from "../context/habits";
@@ -91,14 +92,31 @@ async function setResume(supabase: Db, userId: string, habitId: string, date: Is
   if (error) throw new Error(`Assistant resume day: ${error.code}`);
 }
 
+// Without the options that the habit does not allow. null = none is left
 async function choiceOf(supabase: Db, userId: string, { habit, options }: HabitTalk, access: Access, clock: SportClock) {
-  const planned = await Promise.all(options.map(({ action }) => action && planAction(action[0], action[1], access.changeModules, { supabase, userId, clock })));
+  const planned = (await Promise.all(options.map(async (option) => {
+    try {
+      return [{ option, plan: option.action && (await planAction(option.action[0], option.action[1], access.changeModules, { supabase, userId, clock })) }];
+    } catch (error) {
+      if (error instanceof Refusal) return [];
+      throw error;
+    }
+  }))).flat();
+  if (planned.length === 0) return null;
   const card: ChoiceCard = {
     type: "choice", modules: ["habits"], title: "Co robimy z tym nawykiem?",
-    options: options.map(({ label, text, title }, i) => ({ label, note: null, text, card: planned[i] && { ...planned[i].card, ...(title && { title }) } })),
+    options: planned.map(({ option: { label, text, title }, plan }) => ({ label, note: null, text, card: plan && { ...plan.card, ...(title && { title }) } })),
   };
-  return { card: { ...card, text: "", review: { habitId: habit.id, pauseOption: options.findIndex((o) => o.isPause) } }, ops: planned.map((p): StoredOp[] => (p ? [p.op] : [])) };
+  return { card: { ...card, text: "", review: { habitId: habit.id, pauseOption: planned.findIndex(({ option }) => option.isPause) } }, ops: planned.map(({ plan }): StoredOp[] => (plan ? [plan.op] : [])) };
 }
+
+async function markReviewed(supabase: Db, userId: string, habitId: string, today: IsoDate): Promise<void> {
+  const { error } = await supabase.from("assistant_habit_reviews").upsert({ user_id: userId, habit_id: habitId, reviewed_on: today, resume_on: null }, { onConflict: "user_id,habit_id" });
+  if (error) throw new Error(`Assistant habit review: ${error.code}`);
+}
+
+// Other messages could quote the name of a habit
+const logError = (what: string, error: unknown) => console.error(`Assistant ${what}`, error instanceof Error && error.message.startsWith("Assistant") ? error.message : (error as Error)?.name);
 
 // null = no card. A failure in the middle takes the whole conversation back.
 export async function startHabitTalk(supabase: Db, userId: string, talk: HabitTalk, access: Access, clock: SportClock): Promise<DailyCard | null> {
@@ -122,39 +140,56 @@ export async function startHabitTalk(supabase: Db, userId: string, talk: HabitTa
     check({ error });
     // Asked now, so not again until the person puts it off once more
     if (kind === "resume") await setResume(supabase, userId, habit.id, null);
-    else check(await supabase.from("assistant_habit_reviews").upsert({ user_id: userId, habit_id: habit.id, reviewed_on: today, resume_on: null }, { onConflict: "user_id,habit_id" }));
+    else await markReviewed(supabase, userId, habit.id, today);
     await touch(supabase, userId, conversationId);
     return toDailyCard(data!, access);
   } catch (error) {
-    console.error("Assistant habit talk not started", error instanceof Refusal ? "refused" : (error as Error).message);
+    logError("habit talk not started", error);
     // The message and the return go with it. A choice left without a conversation is seen nowhere and purged at night.
     const { error: undoError } = await supabase.from("assistant_conversations").delete().eq("id", conversationId).eq("user_id", userId);
     if (undoError) console.error("Assistant habit talk not removed", undoError.code);
+    // Otherwise the same failure could take every day: a review waits for the next month, a paused habit for a week
+    await (kind === "resume" ? setResume(supabase, userId, habit.id, addDays(today, 7)) : markReviewed(supabase, userId, habit.id, today)).catch((markError: unknown) => logError("habit talk not put off", markError));
     return null;
   }
 }
 
 // Before an option of such a card is carried out: the change is planned again, because saving a habit writes all its fields
-// and it can have changed since; and the day of the next question is set. null = the option does not fit the habit any more.
+// and it can have changed since. null = the option does not fit the habit any more.
 export async function prepareHabitChoice(supabase: Db, userId: string, row: ChangeRow, index: number, access: Access, clock: SportClock): Promise<ChangeRow | null> {
   const { review, ...card } = row.card;
   const option = card.type === "choice" ? card.options[index] : undefined;
   if (!review || card.type !== "choice" || !option) return row;
   const ops = [...(row.ops as StoredOp[][])];
   const [op] = ops[index] ?? [];
-  let next = row;
   if (op?.kind === "app" && option.card) {
     const { values, archived } = op.input as { values?: { schedule: { timesPerWeek: number } }; archived?: boolean };
     try {
       const planned = await planAction(op.action, { id: refOf(review.habitId), ...(values ? { timesPerWeek: values.schedule.timesPerWeek } : { archived }) }, access.changeModules, { supabase, userId, clock });
       ops[index] = [planned.op];
-      next = { ...row, ops, card: { ...card, review, options: card.options.map((o, i) => (i === index ? { ...o, card: { ...option.card!, rows: planned.card.rows } } : o)) } };
+      return { ...row, ops, card: { ...card, review, options: card.options.map((o, i) => (i === index ? { ...o, card: { ...option.card!, rows: planned.card.rows } } : o)) } };
     } catch (error) {
       if (error instanceof Refusal) return null;
       throw error;
     }
   }
-  // Before the change: a day left behind by a change that failed asks nothing, because the habit is not in the archive
-  await setResume(supabase, userId, review.habitId, index === review.pauseOption ? inMonth(clock.today) : null);
-  return next;
+  return row;
+}
+
+// After an option was carried out: only putting the habit off asks about it again. Never throws, because the change is
+// there already.
+export async function followHabitChoice(supabase: Db, userId: string, { card: { review } }: ChangeRow, index: number, today: IsoDate): Promise<void> {
+  if (review) await setResume(supabase, userId, review.habitId, index === review.pauseOption ? inMonth(today) : null).catch((error: unknown) => logError("resume day not saved", error));
+}
+
+// The change made by putting a habit off was undone, or done again
+export async function followHabitChange(supabase: Db, userId: string, { card: { parent } }: ChangeRow, isDone: boolean): Promise<void> {
+  if (!parent) return;
+  try {
+    const choice = await loadRow(supabase, userId, parent);
+    const { review, chosen } = choice?.card ?? {};
+    if (review && chosen === review.pauseOption) await setResume(supabase, userId, review.habitId, isDone ? inMonth((await loadTripProfile(supabase, userId)).today) : null);
+  } catch (error) {
+    logError("resume day not saved", error);
+  }
 }

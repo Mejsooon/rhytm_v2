@@ -13,6 +13,7 @@ import { clean, day } from "../context/facts";
 import { startContext } from "../context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "../history";
 import { recentHistory, type AddressForm } from "../instructions";
+import { RETURN_BOOKED_USD } from "../limits";
 import type { AnswerDetails } from "../load-conversations";
 import { loadMemories, memoryLines } from "../memory/memory-store";
 import { plainAnswer } from "../plain-answer";
@@ -70,7 +71,7 @@ function returnQuestion({ kind, created_at }: ReturnRow, about: string, timezone
   ].join("\n");
 }
 
-// null = the model gave no usable answer. Throws on any failure; then the booked cost stays.
+// null = the model gave no usable answer. Throws on any failure; then at least the booked cost stays.
 async function askModel({ supabase, userId, conversationId, moment: { now, timezone, today, nowMin } }: Talk, question: string, requestId: string): Promise<Answer | null> {
   const checkAccess = async () => {
     const access = await loadAccess(supabase, userId);
@@ -126,12 +127,19 @@ async function askModel({ supabase, userId, conversationId, moment: { now, timez
   let raw = "";
   let reason = "none";
   let usage: ModelUsage | null = null;
-  for await (const part of parts) {
-    if (part.type === "text") raw += part.text;
-    // Written before a tool, so it is not the answer
-    else if (part.type === "step") raw = "";
-    else if (part.type === "usage") usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens, usd: part.usd };
-    else if (part.type === "finish") reason = part.reason;
+  try {
+    for await (const part of parts) {
+      if (part.type === "text") raw += part.text;
+      // Written before a tool, so it is not the answer
+      else if (part.type === "step") raw = "";
+      else if (part.type === "usage") usage = { model: SIMPLE_MODEL, inputTokens: part.inputTokens, outputTokens: part.outputTokens, usd: part.usd };
+      else if (part.type === "finish") reason = part.reason;
+    }
+  } catch (error) {
+    // Some of the cost can be unknown, so never less than what was booked
+    const spent = usage as ModelUsage | null;
+    if (spent) await settleReturn(requestId, userId, { ...spent, usd: Math.max(RETURN_BOOKED_USD, spent.usd) });
+    throw error;
   }
   if (usage) await settleReturn(requestId, userId, usage);
   const parser = createAnswerParser();

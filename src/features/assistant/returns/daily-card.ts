@@ -11,6 +11,7 @@ export type { DailyCard };
 
 // The card that is on the screen today already. Only reads, so also for a page while it renders. Throws on a read error.
 export async function loadShownCard(supabase: Db, userId: string, access: Access, today: IsoDate): Promise<DailyCard | null> {
+  if (!access.enabled) return null;
   const { data, error } = await supabase.from("assistant_returns").select("id, conversation_id, kind, card").eq("user_id", userId).eq("state", "ready").eq("last_shown_on", today).order("created_at");
   if (error) throw new Error(`Assistant card: ${error.code}`);
   return data.map((row) => toDailyCard(row, access)).find((card) => card !== null) ?? null;
