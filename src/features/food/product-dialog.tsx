@@ -100,9 +100,12 @@ export function ProductDialog({
 
   const whatOk = Boolean(title) && !nameTaken && !measureError && !badWeight;
   function focusFirstError() {
+    const numbers = () => document.getElementById(`np-${FIELDS.find((x) => parseNumber(text[x.k]) === null)?.k ?? "kcal"}`)?.focus();
     if (!title || nameTaken) return document.getElementById("np-name")?.focus();
+    // In the edit dialog the numbers stand above the measure
+    if (!inSteps && !valid) return numbers();
     if (measureError || badWeight) return document.getElementById("np-weight")?.focus();
-    if (!valid) return document.getElementById(`np-${FIELDS.find((x) => parseNumber(text[x.k]) === null)?.k ?? "kcal"}`)?.focus();
+    if (!valid) return numbers();
   }
   function next() {
     if (whatOk) {
@@ -203,6 +206,7 @@ export function ProductDialog({
           <span className={LABEL}>Nazwa</span>
           <Input
             id="np-name"
+            data-step-focus
             placeholder="np. Twaróg półtłusty"
             aria-label="Nazwa produktu"
             aria-invalid={Boolean(nameError)}

@@ -27,11 +27,12 @@ type Item = { id: string; name: string; description: string; meal: Meal | null; 
 // Separate, so typing in the fields does not redraw the list
 const ResultList = memo(function ResultList({ label, hits, selected, onPick }: { label: string; hits: Item[]; selected: string; onPick: (id: string) => void }) {
   return (
-    <RadioGroupPrimitive.Root aria-label={label} value={selected} onValueChange={onPick} className="flex max-h-[216px] flex-none flex-col overflow-auto rounded-[6px] border border-black/10">
+    <RadioGroupPrimitive.Root data-results="" aria-label={label} value={selected} onValueChange={onPick} className="flex max-h-[216px] flex-none flex-col overflow-auto rounded-[6px] border border-black/10">
       {hits.slice(0, MAX_HITS).map((p) => (
         <RadioGroupPrimitive.Item
           key={p.id}
           value={p.id}
+          data-step-focus={p.id === selected || undefined}
           aria-label={p.name}
           className="group flex min-h-11 flex-none cursor-pointer items-center gap-2.5 border-t border-black/[.07] bg-white px-3 py-1 text-left outline-none first:border-t-0 hover:bg-[#fafafa] focus-visible:shadow-focus-inset data-[state=checked]:bg-[#f1f6f2] data-[state=checked]:shadow-[inset_3px_0_0_#3f7350]"
         >
@@ -181,7 +182,7 @@ export function AddMealDialog({
         <div
           className="flex flex-col gap-3.5"
           onKeyDown={(e) => {
-            if (e.key === "Enter" && e.target instanceof HTMLElement && e.target.getAttribute("role") === "radio") {
+            if (e.key === "Enter" && e.target instanceof HTMLElement && e.target.closest("[data-results]")) {
               e.preventDefault();
               next();
             }
@@ -271,7 +272,7 @@ export function AddMealDialog({
                   <Button variant="outline" size="icon" aria-label="Mniej o pół porcji" className="border-black/10 bg-white" onClick={() => stepBy(-0.5)}>
                     <Minus aria-hidden="true" className="size-3.5" />
                   </Button>
-                  <Input inputMode="decimal" aria-label="Porcje" aria-invalid={validServings === null} value={servings} onChange={(e) => setServings(e.target.value)} className="h-9 w-[72px] text-center font-mono text-sm" />
+                  <Input data-step-focus inputMode="decimal" aria-label="Porcje" aria-invalid={validServings === null} value={servings} onChange={(e) => setServings(e.target.value)} className="h-9 w-[72px] text-center font-mono text-sm" />
                   <Button variant="outline" size="icon" aria-label="Więcej o pół porcji" className="border-black/10 bg-white" onClick={() => stepBy(0.5)}>
                     <Plus aria-hidden="true" className="size-3.5" />
                   </Button>

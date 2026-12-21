@@ -143,6 +143,7 @@ export function RecipeDialog({
           <span className={LABEL}>Nazwa</span>
           <Input
             id="rd-name"
+            data-step-focus
             placeholder="np. Omlet z twarożkiem"
             aria-label="Nazwa przepisu"
             aria-invalid={Boolean(nameError)}
@@ -335,6 +336,7 @@ export function RecipeDialog({
       <label className={FLD}>
         <span className={LABEL}>Kroki · każdy w nowej linii</span>
         <Textarea
+          data-step-focus
           aria-label="Kroki przygotowania"
           placeholder="Rozbij jajka…"
           rows={3}

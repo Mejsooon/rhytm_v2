@@ -103,7 +103,7 @@ export function planReadout(d: FoodData, days: PlanDay[], rows: ShoppingRow[], p
     {
       name: "Zaplanowane dni",
       value: `${7 - incomplete.length} z 7`,
-      text: isEmpty ? "tydzień jest pusty" : incomplete.length ? `niepełne: ${incomplete.map((x) => dayShort(x.date)).join(", ")}` : "cały tydzień pełny",
+      text: isEmpty ? "tydzień jest pusty" : incomplete.length ? `${incomplete.length === 1 ? "niepełny" : "niepełne"}: ${incomplete.map((x) => dayShort(x.date)).join(", ")}` : "cały tydzień pełny",
       tip: {
         rows: incomplete.map((x) => [dayShort(x.date), x.empty ? DAYS[weekdayOf(x.date)][2] : `bez ${x.missingMeals.map((m) => MEALS.find((y) => y.key === m)!.gen).join(", ")}`]),
         note: "Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.",

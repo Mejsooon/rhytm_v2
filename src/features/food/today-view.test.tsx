@@ -179,6 +179,20 @@ describe("\"Dodaj posiłek\" dialog", () => {
     await waitFor(() => expect(ops()).toEqual([[expect.objectContaining({ op: "add", date: TODAY, meal: "di", recipeId: "bow", qty: 1.5 })]]));
   });
 
+  it("Enter on a meal picks the meal, and Enter on a picked result goes to the next step", async () => {
+    const user = userEvent.setup();
+    show({}, true);
+    await user.click(dialog().getByRole("radio", { name: "Bowl z łososiem" }));
+    dialog().getByRole("radio", { name: /^Obiad/ }).focus();
+    await user.keyboard("{Enter}");
+    expect(dialog().getByRole("radio", { name: /^Obiad/ })).toBeChecked();
+    expect(dialog().queryByRole("textbox", { name: "Porcje" })).not.toBeInTheDocument();
+    dialog().getByRole("radio", { name: "Bowl z łososiem" }).focus();
+    await user.keyboard("{Enter}");
+    expect(await dialog().findByRole("textbox", { name: "Porcje" })).toBeInTheDocument();
+    expect(dialog().getByRole("button", { name: "Dodaj na obiad" })).toBeInTheDocument();
+  });
+
   it("a product with a measure saves grams and the measure, and search ignores Polish letters", async () => {
     const user = userEvent.setup();
     show();
