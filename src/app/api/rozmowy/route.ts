@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { hasConsent, loadAccess } from "@/features/assistant/access";
+import { errorText } from "@/features/assistant/error-text";
 import { MAX_QUESTION_CHARS } from "@/features/assistant/instructions";
 import { loadConversations, loadUsage } from "@/features/assistant/load-conversations";
 import { repeatsChange } from "@/features/assistant/repeats-change";
@@ -61,8 +62,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return await ask(request);
   } catch (error) {
-    // Other messages could quote the question
-    console.error("Assistant question failed", error instanceof Error && error.message.startsWith("Assistant") ? error.message : (error as Error)?.name);
+    console.error("Assistant question failed", errorText(error));
     return refuse(500, "server");
   }
 }

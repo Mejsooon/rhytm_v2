@@ -1,3 +1,4 @@
+import { errorText } from "@/features/assistant/error-text";
 import { makeDailyCard } from "@/features/assistant/returns/daily-card";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,8 +19,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return reply(200, { card: await makeDailyCard(supabase, user.id) });
   } catch (error) {
-    // Other messages could quote the conversation
-    console.error("Assistant card failed", error instanceof Error && error.message.startsWith("Assistant") ? error.message : (error as Error)?.name);
+    console.error("Assistant card failed", errorText(error));
     return reply(500, { code: "server" });
   }
 }

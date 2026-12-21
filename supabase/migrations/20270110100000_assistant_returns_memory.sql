@@ -26,6 +26,10 @@ create table public.assistant_returns (
   -- Only a return waiting for data has no date
   due_on date,
   needs text[] not null default '{}' check (needs <@ array['nights', 'blocks']),
+  -- What the text was made from: it is used only while all of them may be read
+  sources text[] not null default '{}' check (
+    sources <@ array['calendar', 'projects', 'sport', 'sleep', 'habits', 'money', 'learn', 'travel', 'food']
+  ),
   habit_id uuid references public.habits (id) on delete cascade,
   state text not null default 'waiting' check (state in ('waiting', 'ready', 'done', 'dropped', 'expired')),
   -- The message that the assistant wrote when it came back

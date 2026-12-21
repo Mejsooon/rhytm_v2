@@ -4,6 +4,7 @@ import { readAllPages } from "@/features/learn/load-learn";
 import type { Access } from "../access";
 import { isEnough, measureNeeds, NEED_SOURCES, type NeedKey } from "./missing-data";
 import { OPEN_STATES } from "./return-dates";
+import { isReadable } from "./return-store";
 import { toDailyCard, type Db, type ReturnRow } from "./shown-card";
 
 export const MAX_DAYS_SHOWN = 3;
@@ -22,7 +23,8 @@ export async function pickReturn(supabase: Db, userId: string, access: Access, t
   const open = rows.filter((r) => !expired.includes(r.id)).sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? "") || a.created_at.localeCompare(b.created_at));
   const ready = open.find((r) => r.state === "ready" && isDue(r, today) && toDailyCard(r, access));
   if (ready || !access.returnsOn) return ready ?? null;
-  const waiting = open.filter((r) => r.state === "waiting");
+  // Made from a module that is switched off now, it stays and waits for it. Data still ends on its last day.
+  const waiting = open.filter((r) => r.state === "waiting" && isReadable(r, access.sources));
   const agreement = waiting.find((r) => r.kind === "agreement" && isDue(r, today));
   if (agreement) return agreement;
   for (const row of waiting.filter((r) => r.kind === "data" && r.needs.length > 0)) {

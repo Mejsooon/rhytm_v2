@@ -42,7 +42,7 @@ beforeEach(() => {
 function open(rest: Partial<Conversation> = {}, accessRest: Partial<Access> = {}) {
   window.history.replaceState(null, "", "/rozmowy/a");
   const conversation: Conversation = { id: "a", title: "Drony", sources: [], messages: [message("q1", "user", "Zdążę?"), message("a1", "assistant", "Tak.")], changes: [], returns: [], memories: [], ...rest };
-  const conversations = [{ id: "a", title: "Drony", sources: [], lastMessageAt: NOW, preview: "", isNew: false, returnsOn: returnDayOf(conversation.returns) }];
+  const conversations = [{ id: "a", title: "Drony", sources: [], lastMessageAt: NOW, preview: "", isNew: false, returnsOn: returnDayOf(conversation.returns, "2026-11-17") }];
   render(
     <ChatScreen data={{ access: { ...access, ...accessRest }, usage, conversations, clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } }}>
       <LoadedConversation conversation={conversation} />

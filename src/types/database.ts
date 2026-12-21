@@ -378,6 +378,7 @@ export type Database = {
           last_shown_on: string | null;
           message_id: string | null;
           needs: string[];
+          sources: string[];
           state: string;
           text: string;
           user_id: string;
@@ -396,6 +397,7 @@ export type Database = {
           last_shown_on?: string | null;
           message_id?: string | null;
           needs?: string[];
+          sources?: string[];
           state?: string;
           text?: string;
           user_id?: string;
@@ -414,6 +416,7 @@ export type Database = {
           last_shown_on?: string | null;
           message_id?: string | null;
           needs?: string[];
+          sources?: string[];
           state?: string;
           text?: string;
           user_id?: string;

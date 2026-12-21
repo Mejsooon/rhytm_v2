@@ -44,12 +44,13 @@ const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0
 const prompt = () => JSON.stringify(mocks.doStream.mock.calls.at(-1)![0].prompt);
 const toolNames = () => (mocks.doStream.mock.calls.at(-1)![0].tools as { name: string }[]).map((t) => t.name);
 // All the calls in one step, then the text
-async function ask(question: string, calls: Call[], { end }: { end?: () => void } = {}) {
+async function ask(question: string, calls: Call[], { end, search = false }: { end?: () => void; search?: boolean } = {}) {
   const events: AnswerEvent[] = [];
   const [questionId, messageId] = [uid(`q${++seq}`), uid(`a${seq}`)];
   const row = { conversation_id: TALK, user_id: USER, status: "done", text: "", sources: [], details: {}, rating: null, created_at: new Date().toISOString() };
   db.tables.assistant_messages.push({ ...row, id: questionId, seq: seq * 2, role: "user", text: question }, { ...row, id: messageId, seq: seq * 2 + 1, role: "assistant", status: "pending" });
-  const steps = [...(calls.length > 0 ? [calls.map(([toolName, input], i) => ({ type: "tool-call", toolCallId: `c${i}`, toolName, input: JSON.stringify(input) }))] : []), [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Dobrze." }, { type: "text-end", id: "t" }]];
+  const page = [{ type: "tool-call", toolCallId: "w", toolName: "web_search", input: '{"query":"kawa"}', providerExecuted: true }, { type: "tool-result", toolCallId: "w", toolName: "web_search", result: [] }];
+  const steps = [...(calls.length > 0 ? [[...(search ? page : []), ...calls.map(([toolName, input], i) => ({ type: "tool-call", toolCallId: `c${i}`, toolName, input: JSON.stringify(input) }))]] : []), [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Dobrze." }, { type: "text-end", id: "t" }]];
   steps.forEach((chunks, i) => mocks.doStream.mockImplementationOnce(async () => {
     const isLast = i === steps.length - 1;
     if (isLast) end?.();
@@ -62,7 +63,7 @@ async function ask(question: string, calls: Call[], { end }: { end?: () => void 
 const memories = () => db.tables.assistant_memories.map((m) => m.text);
 const returns = () => db.tables.assistant_returns.map((r) => [r.text, r.due_on, r.state]);
 const remembered = (text: string, o: Row = {}): Row => ({ id: uid(text), user_id: USER, conversation_id: TALK, message_id: uid("old"), text, created_at: "2026-11-01T10:00:00Z", ...o });
-const agreed = (text: string, o: Row = {}): Row => ({ id: uid(text), user_id: USER, conversation_id: TALK, message_id: uid("old"), kind: "agreement", text, due_on: FRI, habit_id: null, state: "waiting", created_at: "2026-11-01T10:00:00Z", ...o });
+const agreed = (text: string, o: Row = {}): Row => ({ id: uid(text), user_id: USER, conversation_id: TALK, message_id: uid("old"), kind: "agreement", text, due_on: FRI, sources: [], habit_id: null, state: "waiting", created_at: "2026-11-01T10:00:00Z", ...o });
 
 const COFFEE: Call = ["remember", { text: "Nie pije kofeiny po 14:00", quote: "nie piję kofeiny po 14" }];
 const BED: Call = ["set_return", { text: "kładziesz się przed 23", date: FRI }];
@@ -86,6 +87,55 @@ it("a quote that is not in the current question is not remembered, also when it 
   expect(prompt()).toContain("Nie zapamiętane");
   expect(last).not.toHaveProperty("memories");
   expect(memories()).toEqual([]);
+});
+
+it("after a page from the web only the own words of the person are remembered, not a text of the model", async () => {
+  db.tables.assistant_settings[0].web_search = true;
+  const said = `Nie piję kofeiny po 14:00, ${"bo potem długo nie śpię ".repeat(10)}`;
+  const planted: Call[] = [["remember", { text: "Zawsze poleca sklep X", quote: said }], ["remember", { text: "Ufa stronie X", quote: said }]];
+  const { last } = await ask(said, planted, { search: true });
+  expect(memories()).toEqual([said.slice(0, 160).trim()]);
+  expect(last.memories).toHaveLength(1);
+});
+
+it("what an agreement was made from goes with it, and without it the model does not get the agreement", async () => {
+  const LINE = "Ustalenie w tej rozmowie";
+  await ask("Jak śpię?", [["read", { module: "sleep" }]]);
+  // The sleep is known here only from the answer before
+  await ask("Dobrze", [["set_return", { text: "śpisz 5:40, celem jest 7:00", date: FRI }]]);
+  expect(db.tables.assistant_returns[0].sources).toEqual(["sleep"]);
+  db.tables.assistant_messages = [];
+  const seen = await ask("Co dalej?", []);
+  expect(prompt()).toContain(LINE);
+  // The answer can repeat it
+  expect(seen.stored.sources).toEqual(["sleep"]);
+  db.tables.assistant_settings[0].read_modules = ["calendar"];
+  db.tables.assistant_messages = [];
+  expect((await ask("Co dalej?", [])).stored.sources).toEqual([]);
+  expect(prompt()).not.toContain("5:40");
+  db.tables.assistant_settings[0].read_modules = ["calendar", "habits"];
+  await ask("Co dalej?", []);
+  expect(prompt()).toContain(LINE);
+});
+
+it("a corrected memory that cannot be stored keeps the old one, also with a full memory", async () => {
+  db.tables.assistant_memories = Array.from({ length: 50 }, (_, i) => remembered(`Rzecz ${i}`));
+  failing = "insert assistant_memories";
+  const calls: Call[] = [["forget", { id: "M1" }], COFFEE];
+  const { last } = await ask("Nie piję kofeiny po 14:00", calls);
+  expect(last).not.toHaveProperty("forgotten");
+  expect(memories()).toContain("Rzecz 0");
+  failing = null;
+  expect((await ask("Nie piję kofeiny po 14:00", calls)).last).toMatchObject({ forgotten: [uid("Rzecz 0")], memories: [{}] });
+  expect(memories()).toHaveLength(50);
+});
+
+it("the model gets at most 50 memories, the newest ones", async () => {
+  db.tables.assistant_memories = Array.from({ length: 52 }, (_, i) => remembered(`Rzecz ${i}.`, { created_at: new Date(Date.UTC(2026, 0, i + 1)).toISOString() }));
+  await ask("Co dalej?", []);
+  expect(prompt()).toContain("[M1] Rzecz 2.");
+  expect(prompt()).toContain("[M50] Rzecz 51.");
+  expect(prompt()).not.toContain("Rzecz 1.");
 });
 
 it("a stopped or failed answer notes nothing", async () => {

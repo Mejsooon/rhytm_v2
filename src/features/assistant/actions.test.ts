@@ -345,10 +345,10 @@ describe("returns and memory", () => {
     vi.useFakeTimers({ now: new Date("2026-11-17T23:30:00Z"), toFake: ["Date"] });
     failing = null;
     meanwhile = null;
-    const message = (id: string, seq: number, role: string, text: string, details: object = {}, user_id = "u1") => ({ id, seq, role, text, details, user_id, conversation_id: ID, status: "done", sources: [], rating: null, created_at: "2026-11-17T10:00:00Z" });
+    const message = (id: string, seq: number, role: string, text: string, details: object = {}, user_id = "u1", sources: string[] = []) => ({ id, seq, role, text, details, user_id, conversation_id: ID, status: "done", sources, rating: null, created_at: "2026-11-17T10:00:00Z" });
     tables = {
       profiles: [{ user_id: "u1", timezone: "Europe/Warsaw" }],
-      assistant_messages: [message("q0", 1, "user", "Dawne"), message("q1", 2, "user", "😀".repeat(201)), message(ID, 3, "assistant", "Jeszcze nie wiem.", { citations: {}, counts: [], suggestions: [], unverified: [], need }), message(OTHER, 4, "assistant", "x", { citations: {}, counts: [], suggestions: [], unverified: [], need }, "u2")],
+      assistant_messages: [message("q0", 1, "user", "Dawne"), message("q1", 2, "user", "😀".repeat(201)), message(ID, 3, "assistant", "Jeszcze nie wiem.", { citations: {}, counts: [], suggestions: [], unverified: [], need }, "u1", ["sleep"]), message(OTHER, 4, "assistant", "x", { citations: {}, counts: [], suggestions: [], unverified: [], need }, "u2")],
       assistant_returns: [],
       assistant_habit_reviews: [],
       assistant_memories: [{ id: ID, user_id: "u1", text: "Ma psa" }, { id: OTHER, user_id: "u2", text: "Cudze" }],
@@ -377,11 +377,17 @@ describe("returns and memory", () => {
     expect(tables.assistant_returns[1]).toMatchObject({ message_id: "m", card: null, answer_message_id: null, days_shown: 0, last_shown_on: null });
   });
 
+  it("a day set over a return for data keeps its question and what that was made from", async () => {
+    tables.assistant_returns.push(agreement({ kind: "data", due_on: null, state: "waiting", text: "Ile śpię?", sources: ["sleep"] }));
+    await setReturn(ID, "2026-12-01");
+    expect(tables.assistant_returns.map((r) => [r.kind, r.state, r.text, r.sources])).toEqual([["data", "dropped", "Ile śpię?", ["sleep"]], ["agreement", "waiting", "Ile śpię?", ["sleep"]]]);
+  });
+
   it("waiting for data takes what the answer has said is missing, and replaces the open return", async () => {
     tables.assistant_returns.push(agreement());
     expect(await waitForData(ID)).toEqual({ ok: true });
     expect(tables.assistant_returns.map((r) => r.state)).toEqual(["dropped", "waiting"]);
-    expect(tables.assistant_returns[1]).toMatchObject({ user_id: "u1", conversation_id: ID, message_id: ID, kind: "data", needs: ["nights", "blocks"], text: "😀".repeat(200), expires_on: "2027-01-17" });
+    expect(tables.assistant_returns[1]).toMatchObject({ user_id: "u1", conversation_id: ID, message_id: ID, kind: "data", needs: ["nights", "blocks"], text: "😀".repeat(200), expires_on: "2027-01-17", sources: ["sleep"] });
     expect(tables.assistant_returns[1].due_on ?? null).toBeNull();
     // Not a card with missing data, or not an own one
     tables.assistant_messages[2].details = {};

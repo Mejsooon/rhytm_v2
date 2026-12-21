@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "reac
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { deleteConversation, openConversation, rateAnswer, setConversationSources, stopAnswer } from "./actions";
 import { spoken } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
@@ -130,7 +131,7 @@ async function fetchList(): Promise<LoadedList | null> {
 
 // Outside React, because an answer outlives the conversation on screen, and the screen itself when <Activity> hides it
 // routed: the address shows the open conversation
-function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void, routed: boolean) {
+function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refresh: () => void, routed: boolean, today: IsoDate) {
   let state: State = { ...initial, conversations: {}, failedLoads: {}, running: null, drafts: {}, newSources: [], announcement: "" };
   const listeners = new Set<() => void>();
   const loading = new Map<string, Promise<void>>();
@@ -186,7 +187,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     set({ conversations: { ...state.conversations, [id]: next }, entries: withReturn(id, next) });
   }
   // The list, with the day of this conversation as it is now
-  const withReturn = (id: string, { returns }: Pick<ChatNotes, "returns">) => state.entries.map((e) => (e.id === id ? { ...e, returnsOn: returnDayOf(returns) } : e));
+  const withReturn = (id: string, { returns }: Pick<ChatNotes, "returns">) => state.entries.map((e) => (e.id === id ? { ...e, returnsOn: returnDayOf(returns, today) } : e));
   function say(announcement: string) {
     clearTimeout(sayTimer);
     set({ announcement });
@@ -206,7 +207,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     const conversation = state.conversations[id];
     if (!conversation) return;
     const { title, sources, returns, memories } = conversation;
-    toTop({ id, title, sources, lastMessageAt: new Date().toISOString(), preview: plainAnswer(message.text), isNew: !isOnScreen(id), returnsOn: returnDayOf(returns) });
+    toTop({ id, title, sources, lastMessageAt: new Date().toISOString(), preview: plainAnswer(message.text), isNew: !isOnScreen(id), returnsOn: returnDayOf(returns, today) });
     if (isOnScreen(id)) markOpened(id);
     say(`Asystent odpowiedział: ${[
       plainAnswer(message.text),
@@ -360,7 +361,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
         ...(isFirst && { newSources: [] }),
         ...(isFirst && onScreen && { openId: id }),
       });
-      toTop({ id, title, sources: conversation.sources, lastMessageAt: new Date().toISOString(), preview: `Ty: ${messages.at(-2)!.text}`, isNew: false, returnsOn: returnDayOf(returns) });
+      toTop({ id, title, sources: conversation.sources, lastMessageAt: new Date().toISOString(), preview: `Ty: ${messages.at(-2)!.text}`, isNew: false, returnsOn: returnDayOf(returns, today) });
       // Not router.replace: the answer has to survive the new address
       if (isFirst && onScreen && routed) window.history.replaceState(null, "", `${HOME}/${id}`);
       if (current.stopRequested) void stopNow(id, messageId);
@@ -600,6 +601,9 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     setAccess(allowed: SourceKey[] | undefined) {
       allowedSources = allowed;
     },
+    setToday(date: IsoDate) {
+      today = date;
+    },
     setOnChange(listener: (() => void) | undefined) {
       onChange = listener;
     },
@@ -701,12 +705,15 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
 export function useAssistantChat({
   conversations,
   usage,
+  today,
   allowed,
   routed = true,
   onChange,
 }: {
   conversations: ConversationSummary[];
   usage: AssistantUsage;
+  // On the clock of the person
+  today: IsoDate;
   allowed?: SourceKey[];
   routed?: boolean;
   onChange?: () => void;
@@ -714,7 +721,7 @@ export function useAssistantChat({
   const path = usePathname();
   const pathId = routed ? idFromPath(path) : null;
   const { refresh } = useRouter();
-  const [chat] = useState(() => createChat({ openId: pathId, entries: conversations, usage }, refresh, routed));
+  const [chat] = useState(() => createChat({ openId: pathId, entries: conversations, usage }, refresh, routed, today));
   const state = useSyncExternalStore(chat.subscribe, chat.getState, chat.getState);
 
   // Order matters: show() needs the visible screen and the current list
@@ -724,6 +731,7 @@ export function useAssistantChat({
   }, [chat]);
   useLayoutEffect(() => chat.sync(conversations, usage, pathId), [chat, conversations, usage, pathId]);
   useLayoutEffect(() => chat.setAccess(allowed), [chat, allowed]);
+  useLayoutEffect(() => chat.setToday(today), [chat, today]);
   useLayoutEffect(() => chat.setOnChange(onChange), [chat, onChange]);
   // Unrouted, the conversation on screen is only what was opened in it, also when <Activity> shows it again
   useLayoutEffect(() => void (routed && chat.show(pathId)), [chat, pathId, routed]);

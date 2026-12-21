@@ -20,7 +20,7 @@ import { setHabitArchived } from "@/features/habits/actions";
 import type { Hook } from "@/test-utils/memory-supabase";
 import { loadAccess } from "../access";
 import { answerReturn, endReturn, openConversation, postponeReturn } from "../actions";
-import { chooseChange, redoChange, undoChange } from "../changes/change-actions";
+import { chooseChange, redoChange, refreshChange, undoChange } from "../changes/change-actions";
 import { loadConversationChanges } from "../changes/change-store";
 import { NOW, planDb, TODAY, uid, USER, WED } from "../changes/test-plan";
 import { recentHistory } from "../instructions";
@@ -46,7 +46,7 @@ const sent = () => JSON.stringify(mocks.doStream.mock.calls.at(-1)![0].prompt);
 
 const message = (n: number, role: string, text: string): Row => ({ id: uid(`m${n}`), seq: n, conversation_id: TALK, user_id: USER, role, status: "done", text, sources: [], details: {}, rating: null, created_at: "2026-11-10T10:00:00Z" });
 const agreed = (o: Row = {}): Row => ({
-  id: RETURN, user_id: USER, conversation_id: TALK, message_id: uid("m2"), kind: "agreement", text: "kładziesz się przed 23", due_on: TODAY, needs: [], habit_id: null, state: "waiting", answer_message_id: null, card: null, days_shown: 0, last_shown_on: null, expires_on: null, created_at: "2026-11-10T10:00:00Z", ...o,
+  id: RETURN, user_id: USER, conversation_id: TALK, message_id: uid("m2"), kind: "agreement", text: "kładziesz się przed 23", due_on: TODAY, needs: [], sources: [], habit_id: null, state: "waiting", answer_message_id: null, card: null, days_shown: 0, last_shown_on: null, expires_on: null, created_at: "2026-11-10T10:00:00Z", ...o,
 });
 const forData = (o: Row = {}) => agreed({ kind: "data", due_on: null, needs: ["nights"], text: "Ile śpię?", expires_on: "2026-12-30", ...o });
 const prepared = (o: Row = {}) => agreed({ state: "ready", card: { lead: "Gotowe.", body: "", question: "I jak?", since: "2026-11-10", sources: [] }, days_shown: 1, last_shown_on: "2026-11-16", ...o });
@@ -327,6 +327,47 @@ describe("which card comes", () => {
   });
 });
 
+describe("an agreement made from a module that is switched off now", () => {
+  const FROM_SLEEP = { text: "śpisz 5:40, celem jest 7:00", sources: ["sleep"] };
+  const off = () => void (settings().read_modules = ["calendar"]);
+  const on = () => void (settings().read_modules = ["calendar", "habits"]);
+
+  it("is neither prepared nor shown and does not hold up the others, and comes when the module is on again", async () => {
+    table("assistant_returns").push(agreed({ ...FROM_SLEEP, id: uid("sleep"), due_on: "2026-11-15" }), forData({ id: uid("data"), sources: ["money"], needs: ["blocks"] }), agreed({ due_on: "2026-11-16" }));
+    off();
+    expect(await makeCard()).toMatchObject({ id: RETURN });
+    expect(sent()).not.toContain("5:40");
+    await answerReturn(RETURN);
+    nextDay(40);
+    expect(await makeCard()).toBeNull();
+    expect(settings().last_card_on).toBe(TODAY);
+    on();
+    steps = [...SHORT];
+    expect(await makeCard()).toMatchObject({ id: uid("sleep") });
+    expect(sent()).toContain("5:40");
+  });
+
+  it.each([["prepared", () => {}], ["the agreement alone", () => mocks.reserveReturn.mockResolvedValue({ ok: false, reason: "cost" })]])("its card and message (%s) are of that module too", async (_, arrange) => {
+    arrange();
+    steps = [...SHORT];
+    table("assistant_returns").push(agreed(FROM_SLEEP));
+    expect(await makeCard()).not.toBeNull();
+    expect(ownMessages()[0].sources).toEqual(["sleep"]);
+    off();
+    expect(await shownCard()).toBeNull();
+    on();
+    expect(await shownCard()).not.toBeNull();
+  });
+
+  it("switched off while it was prepared it gives no card and waits", async () => {
+    steps = [...SHORT];
+    mocks.settleReturn.mockImplementationOnce(async () => off());
+    table("assistant_returns").push(agreed(FROM_SLEEP));
+    expect(await makeCard()).toBeNull();
+    expect([ownMessages(), states()]).toEqual([[], ["waiting"]]);
+  });
+});
+
 describe("the buttons", () => {
   it("answering or opening the conversation closes a prepared card and leaves a waiting one", async () => {
     for (const run of [() => answerReturn(RETURN), () => openConversation(TALK)]) {
@@ -460,6 +501,15 @@ describe("the review of habits", () => {
     };
     expect(await makeCard()).toMatchObject({ kind: "review" });
     expect(table("assistant_changes")).toEqual([]);
+  });
+
+  it("a function killed right after a habit was put off still asks about it in a month", async () => {
+    await makeCard();
+    await choose("Odłóż na miesiąc");
+    Object.assign(choice(), { state: "applying", state_at: new Date(Date.now() - 600_000).toISOString() });
+    review().resume_on = null;
+    expect(await refreshChange(choice().id as string)).toMatchObject({ ok: true, change: { state: "applied" } });
+    expect(review().resume_on).toBe("2026-12-17");
   });
 
   it("letting go asks nothing later", async () => {

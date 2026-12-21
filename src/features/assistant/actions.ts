@@ -288,7 +288,7 @@ export async function waitForData(messageId: string): Promise<ActionResult> {
     const { today } = await loadTripProfile(supabase, userId);
     await storeReturn(supabase, userId, {
       conversation_id: row.conversation_id, message_id: messageId, kind: "data", text: [...oneLine(question?.text ?? "")].slice(0, MAX_RETURN_CHARS).join(""),
-      needs: need.rows.map((r) => r.key), expires_on: addDays(today, DATA_EXPIRES_DAYS),
+      needs: need.rows.map((r) => r.key), sources: row.sources, expires_on: addDays(today, DATA_EXPIRES_DAYS),
     });
   });
 }

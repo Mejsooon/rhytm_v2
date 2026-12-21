@@ -15,7 +15,7 @@ import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "../history";
 import { recentHistory, type AddressForm } from "../instructions";
 import { RETURN_BOOKED_USD } from "../limits";
 import type { AnswerDetails } from "../load-conversations";
-import { loadMemories, memoryLines } from "../memory/memory-store";
+import { loadModelMemories, memoryLines } from "../memory/memory-store";
 import { plainAnswer } from "../plain-answer";
 import { reserveReturn, settleReturn, type ModelUsage } from "../requests";
 import { askSimple, SIMPLE_MODEL } from "../simple/agent";
@@ -24,7 +24,7 @@ import { isMock, MOCK_RETURN, mockModel } from "../simple/mock-model";
 import { sourceReader } from "../simple/read-source";
 import type { SourceKey } from "../sources";
 import { touch } from "../store-question";
-import { MAX_RETURN_CHARS } from "./return-store";
+import { isReadable, MAX_RETURN_CHARS } from "./return-store";
 import { insertOwnMessage, toDailyCard, type CardContent, type DailyCard, type Db, type ReturnRow } from "./shown-card";
 
 const READ_TOOLS = ["read", "find_foods"];
@@ -36,7 +36,8 @@ const ASKED = "Jak poszło?";
 
 export type Moment = { now: Date; timezone: string } & SportClock;
 type Answer = { text: string; sources: SourceKey[]; counts: AnswerDetails["counts"] };
-type Talk = { supabase: Db; userId: string; conversationId: string; moment: Moment };
+// sources: what the text of the return was made from
+type Talk = { supabase: Db; userId: string; conversationId: string; sources: SourceKey[]; moment: Moment };
 
 const cut = (text: string, max: number) => (text.length > max ? `${[...text].slice(0, max - 1).join("")}…` : text);
 
@@ -72,10 +73,10 @@ function returnQuestion({ kind, created_at }: ReturnRow, about: string, timezone
 }
 
 // null = the model gave no usable answer. Throws on any failure; then at least the booked cost stays.
-async function askModel({ supabase, userId, conversationId, moment: { now, timezone, today, nowMin } }: Talk, question: string, requestId: string): Promise<Answer | null> {
+async function askModel({ supabase, userId, conversationId, sources: ownSources, moment: { now, timezone, today, nowMin } }: Talk, question: string, requestId: string): Promise<Answer | null> {
   const checkAccess = async () => {
     const access = await loadAccess(supabase, userId);
-    if (!access.returnsOn) throw new Error("Assistant consent changed");
+    if (!access.returnsOn || !isReadable({ sources: ownSources }, access.sources)) throw new Error("Assistant consent changed");
     return access;
   };
   const access = await checkAccess();
@@ -86,7 +87,7 @@ async function askModel({ supabase, userId, conversationId, moment: { now, timez
     loadConversationChanges(supabase, userId, conversationId),
     readContext([]),
     loadPerson({ supabase, userId }, allowed),
-    access.memoryOn ? loadMemories(supabase, userId) : [],
+    access.memoryOn ? loadModelMemories(supabase, userId) : [],
   ]);
   const rows = withChanges(stored, changes, (createdAt) => day(localDate(createdAt, timezone)));
   // An earlier answer can repeat what it has read
@@ -94,7 +95,7 @@ async function askModel({ supabase, userId, conversationId, moment: { now, timez
   const historySources = sent.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
   const sources: SourceKey[] = [];
   const counts: Answer["counts"] = [];
-  const usedSources = () => [...new Set([...sources, ...historySources])];
+  const usedSources = () => [...new Set([...ownSources, ...sources, ...historySources])];
 
   const parts = askSimple({
     question,
@@ -163,7 +164,7 @@ async function prepare(talk: Talk, question: string): Promise<Answer | "missing"
   }
 }
 
-// null = no card: the conversation or the return is gone, or the returns were switched off meanwhile. Throws when the card
+// null = no card: the conversation or the return is gone, or the returns or a module of this one were switched off meanwhile. Throws when the card
 // cannot be saved; the return then waits for the next day.
 export async function writeReturn(supabase: Db, userId: string, row: ReturnRow, moment: Moment): Promise<DailyCard | null> {
   const conversationId = row.conversation_id;
@@ -172,10 +173,11 @@ export async function writeReturn(supabase: Db, userId: string, row: ReturnRow, 
   if (!conversation) return null;
   // A day set by hand has no agreement
   const about = row.text.trim() || conversation.title;
-  const prepared = await prepare({ supabase, userId, conversationId, moment }, returnQuestion(row, about, moment.timezone));
+  const ownSources = row.sources as SourceKey[];
+  const prepared = await prepare({ supabase, userId, conversationId, sources: ownSources, moment }, returnQuestion(row, about, moment.timezone));
   if (prepared === "missing") return null;
   const access = await loadAccess(supabase, userId);
-  if (!access.returnsOn) return null;
+  if (!access.returnsOn || !isReadable(row, access.sources)) return null;
 
   const messageId = crypto.randomUUID();
   const since = localDate(row.created_at, moment.timezone);
@@ -187,8 +189,8 @@ export async function writeReturn(supabase: Db, userId: string, row: ReturnRow, 
     message = { ...prepared, text: hasQuestion ? prepared.text : `${prepared.text}\n\n${ASKED}` };
   } else {
     const lead = fallbackText(about, access.addressForm);
-    card = { lead, body: "", question: ASKED, since, sources: [] };
-    message = { text: `${lead}\n\n${ASKED}`, sources: [], counts: [] };
+    card = { lead, body: "", question: ASKED, since, sources: ownSources };
+    message = { text: `${lead}\n\n${ASKED}`, sources: ownSources, counts: [] };
   }
   const { error: messageError } = await insertOwnMessage(supabase, userId, { id: messageId, conversationId, ...message });
   if (messageError?.code === "23503") return null;

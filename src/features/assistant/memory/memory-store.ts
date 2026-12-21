@@ -25,6 +25,13 @@ export async function loadMemories(supabase: Db, userId: string, conversationId?
   return data.map(toView);
 }
 
+// For the model only: the newest ones, the oldest first
+export async function loadModelMemories(supabase: Db, userId: string): Promise<MemoryView[]> {
+  const { data, error } = await supabase.from("assistant_memories").select(COLUMNS).eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(MAX_MEMORIES);
+  if (error) throw new Error(`Assistant memories: ${error.code}`);
+  return data.map(toView).reverse();
+}
+
 export async function storeMemories(supabase: Db, userId: string, texts: string[], { conversationId, messageId }: { conversationId: string; messageId: string }): Promise<MemoryView[]> {
   const { data, error } = await supabase.from("assistant_memories").insert(texts.map((text) => ({ user_id: userId, conversation_id: conversationId, message_id: messageId, text }))).select(COLUMNS);
   if (error) throw new Error(`Assistant memories not saved: ${error.code}`);

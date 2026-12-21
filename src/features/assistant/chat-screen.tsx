@@ -67,7 +67,7 @@ function NoMessages({ chat }: { chat: AssistantChat }) {
 
 export function ChatScreen({ data, children }: { data: ChatData; children: ReactNode }) {
   const { access, clock } = data;
-  const chat = useAssistantChat({ ...data, allowed: access.sources });
+  const chat = useAssistantChat({ ...data, today: clock.today, allowed: access.sources });
   const { openId, conversation } = chat;
   const consented = hasConsent(access);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -133,7 +133,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                 <div className="flex min-h-14 items-center gap-2 border-b border-border py-2 pr-4 pl-7">
                   <h2 className="m-0 min-w-0 flex-1 truncate font-[family-name:var(--font-dm-sans)] text-[15px] leading-[22px] font-semibold">{title}</h2>
                   {openId && conversation && access.returnsOn && (
-                    <ReturnFlag key={openId} day={returnDayOf(conversation.returns)} today={clock.today} onPick={(date) => void chat.setReturn(date)} onDrop={() => void chat.dropReturn()} />
+                    <ReturnFlag key={openId} day={returnDayOf(conversation.returns, clock.today)} today={clock.today} onPick={(date) => void chat.setReturn(date)} onDrop={() => void chat.dropReturn()} />
                   )}
                   {openId && conversation && (
                     <IconAction label="Usuń rozmowę" aria-haspopup="dialog" className="size-[30px]" onClick={() => setDeletingId(openId)}>

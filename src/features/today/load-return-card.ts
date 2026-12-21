@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { errorText } from "@/features/assistant/error-text";
 import { loadEnabledAccess } from "@/features/assistant/load-chat";
 import { loadShownCard, mayPrepare, type DailyCard } from "@/features/assistant/returns/daily-card";
 import { loadTripProfile } from "@/features/travel/load-travel";
@@ -18,7 +19,7 @@ export async function loadReturnCard(supabase: SupabaseClient<Database>, userId:
     const { today } = await loadTripProfile(supabase, userId);
     return { today, card: await loadShownCard(supabase, userId, access, today), mayPrepare: mayPrepare(access, today) };
   } catch (error) {
-    console.error("Assistant card not loaded", error instanceof Error && error.message.startsWith("Assistant") ? error.message : (error as Error)?.name);
+    console.error("Assistant card not loaded", errorText(error));
     return null;
   }
 }

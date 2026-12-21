@@ -14,6 +14,7 @@ import { insertRow, loadRow, type ChangeRow, type StoredOp } from "../changes/ch
 import { Refusal } from "../changes/planned-change";
 import { clean } from "../context/facts";
 import { checksOf } from "../context/habits";
+import { errorText } from "../error-text";
 import { refOf } from "../ref";
 import { touch } from "../store-question";
 import { isReviewedThisMonth, pickHabits, type HabitResult } from "./habit-review";
@@ -115,8 +116,7 @@ async function markReviewed(supabase: Db, userId: string, habitId: string, today
   if (error) throw new Error(`Assistant habit review: ${error.code}`);
 }
 
-// Other messages could quote the name of a habit
-const logError = (what: string, error: unknown) => console.error(`Assistant ${what}`, error instanceof Error && error.message.startsWith("Assistant") ? error.message : (error as Error)?.name);
+const logError = (what: string, error: unknown) => console.error(`Assistant ${what}`, errorText(error));
 
 // null = no card. A failure in the middle takes the whole conversation back.
 export async function startHabitTalk(supabase: Db, userId: string, talk: HabitTalk, access: Access, clock: SportClock): Promise<DailyCard | null> {
@@ -136,7 +136,7 @@ export async function startHabitTalk(supabase: Db, userId: string, talk: HabitTa
     check(await insertOwnMessage(supabase, userId, { id: messageId, conversationId, text: `${lead} ${body}\n\n${question}`, sources: ["habits"], counts: [["habits", count]] }));
     if (choice) await insertRow(supabase, userId, { kind: "choice", ...choice, conversation_id: conversationId, message_id: messageId });
     const card: CardContent = { lead, body, question, since: today, sources: ["habits"] };
-    const { data, error } = await supabase.from("assistant_returns").insert({ user_id: userId, conversation_id: conversationId, kind, text: nameOf(habit), due_on: today, habit_id: habit.id, state: "ready", answer_message_id: messageId, card, days_shown: 1, last_shown_on: today }).select("*").single();
+    const { data, error } = await supabase.from("assistant_returns").insert({ user_id: userId, conversation_id: conversationId, kind, text: nameOf(habit), due_on: today, sources: ["habits"], habit_id: habit.id, state: "ready", answer_message_id: messageId, card, days_shown: 1, last_shown_on: today }).select("*").single();
     check({ error });
     // Asked now, so not again until the person puts it off once more
     if (kind === "resume") await setResume(supabase, userId, habit.id, null);

@@ -152,6 +152,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       },
     });
     notes = noted.notes;
+    // The answer can repeat the agreement as well
+    historySources.push(...noted.sources);
     const beforeStep = async () => {
       // Stopped or deleted: no more steps, and the next question does not have to wait for them
       const { data, error } = await supabase.from("assistant_messages").select("status").eq("id", messageId).eq("user_id", userId).maybeSingle();
@@ -279,7 +281,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     // The text says that it is done, so it must go
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
-  const storedNotes = message && notes ? await storeNotes(supabase, userId, notes, { conversationId: conversation.id, messageId }) : {};
+  const storedNotes = message && notes ? await storeNotes(supabase, userId, notes, { conversationId: conversation.id, messageId, sources: message.sources, isFromWeb: isFromWeb() }) : {};
   if (message) await touch(supabase, userId, conversation.id);
   const spent = usage as ModelUsage | null;
   let refunded = false;

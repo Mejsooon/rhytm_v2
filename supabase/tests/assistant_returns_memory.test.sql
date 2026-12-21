@@ -1,5 +1,5 @@
 begin;
-select plan(50);
+select plan(51);
 
 -- A uses the assistant and owns the rows that the tests change; B is a foreign account with one row in every table.
 insert into auth.users (id, email) values
@@ -85,8 +85,8 @@ select lives_ok($$delete from public.assistant_habit_reviews where user_id = '00
 
 -- A with the own data
 select lives_ok(
-  $$insert into public.assistant_returns (conversation_id, message_id, kind, text, due_on, needs)
-    values ('c0000000-0000-0000-0000-00000000000a', 'd0000000-0000-0000-0000-00000000000a', 'agreement', 'Back to the plan', current_date + 1, '{blocks}')$$,
+  $$insert into public.assistant_returns (conversation_id, message_id, kind, text, due_on, needs, sources)
+    values ('c0000000-0000-0000-0000-00000000000a', 'd0000000-0000-0000-0000-00000000000a', 'agreement', 'Back to the plan', current_date + 1, '{blocks}', '{calendar,sleep}')$$,
   'A writes a return'
 );
 select throws_ok(
@@ -104,6 +104,10 @@ select throws_ok(
 select throws_ok(
   $$insert into public.assistant_returns (conversation_id, kind, state, needs) values ('c0000000-0000-0000-0000-00000000000a', 'data', 'done', '{money}')$$,
   '23514', null, 'a return waits only for nights and blocks'
+);
+select throws_ok(
+  $$insert into public.assistant_returns (conversation_id, kind, due_on, state, sources) values ('c0000000-0000-0000-0000-00000000000a', 'agreement', current_date + 2, 'done', '{passwords}')$$,
+  '23514', null, 'a return is made only from the sources of the assistant'
 );
 select lives_ok(
   $$update public.assistant_returns set state = 'done' where conversation_id = 'c0000000-0000-0000-0000-00000000000a'$$,

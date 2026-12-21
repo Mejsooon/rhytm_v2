@@ -18,10 +18,20 @@ describe("the days to choose from", () => {
 });
 
 it("only an open return has a day, and a prepared review has none", () => {
+  const today = "2026-11-17";
   const agreement = { kind: "agreement", dueOn: "2026-11-23" } as const;
-  expect(returnDayOf([{ ...agreement, state: "dropped" }, { ...agreement, state: "done" }])).toBeUndefined();
-  expect(returnDayOf([{ ...agreement, state: "dropped" }, { ...agreement, state: "ready" }])).toBe("2026-11-23");
-  expect(returnDayOf([{ kind: "data", dueOn: null, state: "waiting" }])).toBe("data");
-  expect(returnDayOf([{ kind: "review", dueOn: null, state: "ready" }])).toBeUndefined();
-  expect(returnDayOf([{ kind: "resume", dueOn: "2026-11-17", state: "ready" }])).toBeUndefined();
+  expect(returnDayOf([{ ...agreement, state: "dropped" }, { ...agreement, state: "done" }], today)).toBeUndefined();
+  expect(returnDayOf([{ ...agreement, state: "dropped" }, { ...agreement, state: "waiting" }], today)).toBe("2026-11-23");
+  expect(returnDayOf([{ kind: "data", dueOn: null, state: "waiting" }], today)).toBe("data");
+  expect(returnDayOf([{ kind: "review", dueOn: "2026-11-18", state: "ready" }], today)).toBeUndefined();
+  expect(returnDayOf([{ kind: "resume", dueOn: today, state: "ready" }], today)).toBeUndefined();
+});
+
+it("a card that has come has no day any more, and one put off till tomorrow has", () => {
+  for (const kind of ["agreement", "data"] as const) {
+    expect(returnDayOf([{ kind, state: "ready", dueOn: "2026-11-17" }], "2026-11-17")).toBeUndefined();
+    expect(returnDayOf([{ kind, state: "ready", dueOn: "2026-11-18" }], "2026-11-17")).toBe("2026-11-18");
+  }
+  // Not prepared yet, so it is still to come
+  expect(returnDayOf([{ kind: "agreement", state: "waiting", dueOn: "2026-11-17" }], "2026-11-17")).toBe("2026-11-17");
 });

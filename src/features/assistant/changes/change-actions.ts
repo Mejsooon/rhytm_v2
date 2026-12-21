@@ -44,7 +44,7 @@ async function withRow(id: string, from: ChangeState[], done: ChangeState, run: 
     const access = await loadAccess(supabase, userId);
     const stored = access.enabled ? await loadRow(supabase, userId, id) : null;
     if (!stored) return refused(NO_CHANGE);
-    const row = await settle(supabase, userId, stored);
+    const row = await settled(supabase, userId, stored);
     if (row.state === done) return { ok: true, change: toView(row) };
     if (row.state === "applying" || row.state === "undoing") return refused(PROGRESS, row);
     if (!from.includes(row.state)) return refused("Ta karta wygląda już inaczej.", row);
@@ -53,6 +53,14 @@ async function withRow(id: string, from: ChangeState[], done: ChangeState, run: 
     console.error("Assistant change action", (error as { code?: string } | null)?.code ?? (error as Error)?.name);
     return refused(SAVE_ERROR);
   }
+}
+
+// Finishes what a killed function left behind, with the day of the next question about a habit that was put off
+async function settled(supabase: Db, userId: string, stored: ChangeRow): Promise<ChangeRow> {
+  const clock = stored.kind === "choice" && stored.state === "applying" && stored.card.review ? await loadTripProfile(supabase, userId) : null;
+  const row = await settle(supabase, userId, stored);
+  if (clock && row.state === "applied" && typeof row.card.chosen === "number") await followHabitChoice(supabase, userId, row, row.card.chosen, clock.today);
+  return row;
 }
 
 async function apply({ supabase, userId, access, row }: Ready): Promise<ChangeResult> {
@@ -137,7 +145,7 @@ export async function refreshChange(id: string): Promise<ChangeResult> {
   if (!idSchema.safeParse(id).success) return refused(NO_CHANGE);
   try {
     const row = await loadRow(supabase, userId, id);
-    return row ? { ok: true, change: toView(await settle(supabase, userId, row)) } : refused(NO_CHANGE);
+    return row ? { ok: true, change: toView(await settled(supabase, userId, row)) } : refused(NO_CHANGE);
   } catch (error) {
     console.error("Assistant change refresh", (error as { code?: string } | null)?.code ?? (error as Error)?.name);
     return refused(SAVE_ERROR);

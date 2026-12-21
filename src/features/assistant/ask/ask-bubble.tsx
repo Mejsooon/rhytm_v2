@@ -88,7 +88,7 @@ export function AskBubble({ opened, conversationId, onClose, children }: { opene
 // opened: null while no bubble is open
 export function AskSession({ data, opened, onClose, onChange }: { data: AskData; opened: Opened | null; onClose: () => void; onChange: () => void }) {
   const { refresh } = useRouter();
-  const chat = useAssistantChat({ conversations: data.conversations, usage: data.usage, routed: false, onChange });
+  const chat = useAssistantChat({ conversations: data.conversations, usage: data.usage, today: data.clock.today, routed: false, onChange });
   const { open, openNew, openId, conversation, running, usage, draft } = chat;
   const { plan, consented, returnsOn } = data.access;
   const fieldRef = useRef<HTMLTextAreaElement>(null);

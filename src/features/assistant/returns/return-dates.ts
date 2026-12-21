@@ -11,8 +11,9 @@ export const isOpenReturn = ({ state }: Pick<ReturnView, "state">) => OPEN_STATE
 export type ReturnDay = IsoDate | "data";
 
 // When the assistant comes back. A prepared review or question about a paused habit is its own idea, not a day that was set.
-export function returnDayOf(returns: Pick<ReturnView, "kind" | "state" | "dueOn">[]): ReturnDay | undefined {
-  const open = returns.findLast((r) => isOpenReturn(r) && !(r.state === "ready" && (r.kind === "review" || r.kind === "resume")));
+// Another prepared card has come already, unless it was put off till tomorrow.
+export function returnDayOf(returns: Pick<ReturnView, "kind" | "state" | "dueOn">[], today: IsoDate): ReturnDay | undefined {
+  const open = returns.findLast((r) => isOpenReturn(r) && !(r.state === "ready" && (r.kind === "review" || r.kind === "resume" || (r.dueOn !== null && r.dueOn <= today))));
   return open && (open.dueOn ?? "data");
 }
 
