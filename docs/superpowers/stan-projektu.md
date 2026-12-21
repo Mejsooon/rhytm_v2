@@ -21,7 +21,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 5. Podróże.
 6. Pieniądze.
 7. Nauka.
-8. Odżywianie.
+8. **Odżywianie**: w toku 21.12 na `feat/odzywianie-nowy-uklad`, bez migracji; czeka na przegląd i „scal do main” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Odżywiania”).
 9. Hasła.
 10. Drobne ekrany (Ustawienia, Strony, logowanie, onboarding) i kontrola spójności.
 
