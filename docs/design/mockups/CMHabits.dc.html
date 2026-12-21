@@ -931,12 +931,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .sx-kk{font-size:12px;line-height:16px}
 .page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
 .page .hi-f,.page .hm-m,.page .hm-d,.page .hm-f,.page .slx,.page .ntl-x span,.page .ntl-now em,.page .sls .d{font-size:12px}
-.sx-mh{position:relative;z-index:35}
+.sx-mh{position:relative;z-index:41}
 .hp{position:relative;display:inline-flex}
 .hp>.btn[aria-expanded="true"]{background:#f4f4f5}
 .hp>.btn svg,.btn:disabled svg{color:#6b6b73;transition:transform .18s ease}.hp>.btn[aria-expanded="true"] svg{transform:rotate(180deg)}
 .btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
 .btn:disabled svg{color:#b9b9b4}
+.sx-mh.rise{animation-fill-mode:backwards} /* po animacji nagłówek nie może ograniczać tła okienka (klik obok zamyka) */
 .hp-x{position:fixed;inset:0;z-index:5}
 .hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:400px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:hpin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
 @keyframes hpin{from{opacity:0;transform:translateY(-4px) scale(.98)}}

@@ -1150,6 +1150,40 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* 21.12: bez prawej kolumny, jak w Dziś. Rzeczy poboczne są rozwijanymi przyciskami obok tytułu, sekcje na całą szerokość */
+.page .sx-kk,.page .hi-f,.page .pnf,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .upd small{font-size:12px}
+.page .sx-kk{line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+.page .sx-tt td{height:48px}
+.sx-mh{position:relative;z-index:41}
+.page .sx-roc .sx-kk{letter-spacing:.04em}
+.page .sbt,.page .sx-tt td.r .mut,.page .tcn,.page .pill,.page .cnt,.page .grp-t{font-size:12px}
+.sx-mh>div:first-child{min-width:0}
+.mh-r{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.sx-mh .seg a,.sx-mh .seg button,.sx-mh .nav2 button{height:34px;line-height:34px;padding-top:0;padding-bottom:0}
+.hp{position:relative;display:inline-flex}
+.hp>.btn .sx-kk{margin-left:2px}
+.hp>.btn[aria-expanded="true"]{background:#f4f4f5}
+.hp>.btn svg{color:#6b6b73;transition:transform .18s ease}.hp>.btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:400px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:hpin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+@keyframes hpin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-s{max-height:min(600px,70vh);overflow-y:auto}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
+@media (max-width:760px){.sx-mh{flex-wrap:wrap}.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
+.sx-mh.rise{animation-fill-mode:backwards} /* po animacji nagłówek nie może ograniczać tła okienka (klik obok zamyka) */
+.sx-mh .seg{flex:none}
+.page .sx-pn small,.hp-p small{font-size:12px}
+
+.page .nr-un,.page .nr-t .r .u{font-size:12px}.hp-p .nr-pi{font-size:12px}
+.nr-nm>span:last-child{max-width:none}.nr-nm b{font-size:14px}.nr-nm small{font-size:13px;line-height:18px}
+.page .nr-t th,.page .nr-t td{padding-left:12px;padding-right:12px}.page .nr-t th:first-child,.page .nr-t td:first-child{padding-left:24px}.page .nr-t th:last-child,.page .nr-t td:last-child{padding-right:24px}
+.page .nr-t td{height:60px}.page .nr-t.p44 td{height:48px}
+.nr-t:not(.p44) th:nth-child(2){width:88px}.nr-t:not(.p44) th:nth-child(3),.nr-t:not(.p44) th:nth-child(4),.nr-t:not(.p44) th:nth-child(5){width:68px}.nr-t:not(.p44) th:nth-child(6){width:120px}.nr-t:not(.p44) th:nth-child(7){width:92px}.nr-t:not(.p44) th:nth-child(8){width:92px}.nr-t:not(.p44) th:nth-child(9){width:76px}.nr-t:not(.p44) th:nth-child(10){width:126px}
+.nr-t.p44 th:nth-child(2){width:100px}.nr-t.p44 th:nth-child(3),.nr-t.p44 th:nth-child(4),.nr-t.p44 th:nth-child(5){width:90px}.nr-t.p44 th:nth-child(6){width:160px}.nr-t.p44 th:nth-child(7){width:170px}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1172,15 +1206,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="CMNutrition" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -1208,7 +1234,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <!-- Masthead + przełącznik modułu (zwykłe linki) -->
       <div class="sx-mh rise">
         <div><span class="sx-kk">:: 01 · Odżywianie · przepisy i produkty</span><h1>Odżywianie<span> / przepisy</span></h1><p class="sx-lead">{{lead}}</p></div>
-        <nav class="seg" aria-label="Widok modułu Odżywianie"><a href="CMNutrition.dc.html">Dziś</a><a href="CMNutritionPlan.dc.html">Plan</a><a href="CMNutritionRecipes.dc.html" aria-pressed="true">Przepisy</a></nav>
+        <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Ostatnio dodane<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Ostatnio dodane">
+          <div class="hp-h"><span class="sx-kk">:: <b>Ostatnio dodane</b></span></div>
+          <div class="hp-s"><ul class="nr-li"><sc-for list="{{recent}}" as="t" hint-placeholder-count="5"><li class="{{t.rc}}">
+              <sc-if value="{{t.isR}}" hint-placeholder-val="{{true}}"><span class="nr-tile sm" style="{{t.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{t.ic}}"></use></svg></span></sc-if>
+              <sc-if value="{{t.isP}}" hint-placeholder-val="{{false}}"><span class="nr-pi" aria-hidden="true">{{t.ini}}</span></sc-if>
+              <span class="tx"><b>{{t.t}}</b><small>{{t.s}}</small></span>
+              <span class="v m">{{t.d}}</span>
+            </li></sc-for></ul></div>
+        </div></sc-if></span>
+          <nav class="seg" aria-label="Widok modułu Odżywianie"><a href="CMNutrition.dc.html">Dziś</a><a href="CMNutritionPlan.dc.html">Plan</a><a href="CMNutritionRecipes.dc.html" aria-pressed="true">Przepisy</a></nav></div>
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami -->
@@ -1223,8 +1258,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div></sc-for>
       </section>
 
-      <div class="sx-cols nr-cols">
-        <div class="sx-col">
+      <div class="sx-col">
           <!-- Przepisy: zakładki + wyszukiwarka (też po składnikach) + tabela 52 px z sortowaniem -->
           <section class="sx-pn rise" style="animation-delay: 80ms" aria-labelledby="rc-t">
             <div class="sx-ph"><span class="sx-kk" id="rc-t">:: 02 · <b>Przepisy</b> · <span class="num">{{allN}}</span></span>
@@ -1236,7 +1270,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             </div>
             <sc-if value="{{hasRows}}" hint-placeholder-val="{{true}}">
             <table class="sx-tt nr-t">
-              <colgroup><col></col><col style="width: 56px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 66px"></col><col style="width: 60px"></col><col style="width: 58px"></col><col style="width: 44px"></col><col style="width: 104px"></col></colgroup>
               <thead><tr><sc-for list="{{cols1}}" as="c" hint-placeholder-count="5"><th class="{{c.cls}}" aria-sort="{{c.ar}}"><button type="button" class="nr-sb" onClick="{{c.pick}}" aria-label="{{c.al}}">{{c.t}}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><sc-if value="{{c.up}}" hint-placeholder-val="{{false}}"><path d="m18 15-6-6-6 6"/></sc-if><sc-if value="{{c.dn}}" hint-placeholder-val="{{true}}"><path d="m6 9 6 6 6-6"/></sc-if></svg></button></th></sc-for><th>Makro</th><sc-for list="{{cols2}}" as="c" hint-placeholder-count="2"><th class="{{c.cls}}" aria-sort="{{c.ar}}"><button type="button" class="nr-sb" onClick="{{c.pick}}" aria-label="{{c.al}}">{{c.t}}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><sc-if value="{{c.up}}" hint-placeholder-val="{{false}}"><path d="m18 15-6-6-6 6"/></sc-if><sc-if value="{{c.dn}}" hint-placeholder-val="{{true}}"><path d="m6 9 6 6 6-6"/></sc-if></svg></button></th></sc-for><th class="c">Ulub.</th><th></th></tr></thead>
               <tbody><sc-for list="{{rows}}" as="p" hint-placeholder-count="8"><tr class="{{p.rc}}" onClick="{{p.open}}">
                 <td><span class="nr-nm"><span class="nr-tile" style="{{p.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{p.ic}}"></use></svg></span><span><b>{{p.t}}</b><small>{{p.tag}} · {{p.ingN}}</small></span></span></td>
@@ -1263,7 +1296,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             </div>
             <sc-if value="{{pHas}}" hint-placeholder-val="{{true}}">
             <table class="sx-tt nr-t p44">
-              <colgroup><col></col><col style="width: 84px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 120px"></col><col style="width: 142px"></col></colgroup>
               <thead><tr><th>Produkt</th><th class="r">kcal</th><th class="r">B</th><th class="r">T</th><th class="r">W</th><th class="r">W przepisach</th><th></th></tr></thead>
               <tbody><sc-for list="{{prods}}" as="p" hint-placeholder-count="10"><tr class="{{p.rc}}" onClick="{{p.today}}">
                 <td><span class="nr-nm"><i class="nr-dom" style="{{p.domS}}" title="{{p.domT}}"></i><b>{{p.t}}</b><span class="nr-un">/ 100 {{p.u}}{{p.mh}}</span></span></td>
@@ -1280,38 +1312,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <div class="sx-ft"><span class="num">{{pListN}} z {{prN}}</span> · wartości na 100 g albo 100 ml · klik w wiersz dodaje do dziś
               <span class="lnk nr-ft2"><sc-if value="{{pMore}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" onClick="{{togAll}}">{{pMoreT}}</button></sc-if></span></div>
           </section>
-        </div>
-
-        <aside class="sx-col">
-          <!-- Najczęściej gotowane w listopadzie -->
-          <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="top-t">
-            <div class="sx-ph"><span class="sx-kk" id="top-t">:: 04 · <b>Najczęściej gotowane</b></span><span class="sx-kk">listopad</span></div>
-            <ul class="nr-li"><sc-for list="{{top}}" as="t" hint-placeholder-count="5"><li>
-              <span class="nr-tile sm" style="{{t.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{t.ic}}"></use></svg></span>
-              <span class="tx"><b>{{t.t}}</b><span class="sx-pg2" aria-hidden="true"><i style="{{t.barS}}"></i></span></span>
-              <span class="v">{{t.n}}×</span>
-            </li></sc-for></ul>
-            <p class="sx-ft">z odhaczonych posiłków · 1–17.11</p>
-          </section>
-          <!-- Ostatnio dodane -->
-          <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="new-t">
-            <div class="sx-ph"><span class="sx-kk" id="new-t">:: 05 · <b>Ostatnio dodane</b></span></div>
-            <ul class="nr-li"><sc-for list="{{recent}}" as="t" hint-placeholder-count="5"><li class="{{t.rc}}">
-              <sc-if value="{{t.isR}}" hint-placeholder-val="{{true}}"><span class="nr-tile sm" style="{{t.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{t.ic}}"></use></svg></span></sc-if>
-              <sc-if value="{{t.isP}}" hint-placeholder-val="{{false}}"><span class="nr-pi" aria-hidden="true">{{t.ini}}</span></sc-if>
-              <span class="tx"><b>{{t.t}}</b><small>{{t.s}}</small></span>
-              <span class="v m">{{t.d}}</span>
-            </li></sc-for></ul>
-          </section>
-          <!-- Jak liczymy -->
-          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="how-t">
-            <div class="sx-ph"><span class="sx-kk" id="how-t">:: 06 · <b>Jak liczymy makro</b></span></div>
-            <div class="nr-how">
-              <span>Przepis to lista produktów z gramami. Makro porcji = suma <code>g × wartość / 100</code>, podzielona przez liczbę porcji.</span>
-              <span>Popraw produkt w bazie, a przeliczą się wszystkie przepisy, w których jest.</span>
-            </div>
-          </section>
-        </aside>
       </div>
     </div>
   </main>
@@ -1484,13 +1484,13 @@ class Component extends DCLogic {
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
     const P = this.props || {};
     // Escape zamyka okno i panel także wtedy, gdy fokus jest poza nimi (runtime nie woła componentDidMount)
-    if (!this._esc && typeof document !== 'undefined') { this._esc = (e) => { if (e.key === 'Escape') this.setState({ inited: true, dlg: null, sh: null, f: null, pf: null }); }; document.addEventListener('keydown', this._esc); }
+    if (!this._esc && typeof document !== 'undefined') { this._esc = (e) => { if (e.key === 'Escape') this.setState({ inited: true, hp: null, dlg: null, sh: null, f: null, pf: null }); }; document.addEventListener('keydown', this._esc); }
     const anim = P.anim !== false && P.anim !== 'false';
     const O = P.open || '';
     // stan początkowy z propsa open: '' | sheet | add | product
@@ -1713,7 +1713,10 @@ class Component extends DCLogic {
         set({ dlg: null, td: null, todayK: todayK + tm.k, toast: 'Dodano do dziś · ' + td.meal + ': ' + what + ' (' + fmt(tm.k) + ' kcal)', canUndo: true, last: snap }); } } : {};
     return {
       animC: anim ? '' : 'noanim',
-      lead: ALL.length + ' ' + plural(ALL.length, 'przepis', 'przepisy', 'przepisów') + ' · ' + PR.length + ' ' + plural(PR.length, 'produkt', 'produkty', 'produktów') + ' · makro liczone ze składników',
+      // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
+      hpROff: !recent.length, hpRTt: recent.length ? '' : 'Tu pojawią się nowe przepisy i produkty',
+      ...Object.fromEntries(['R'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
+      lead: 'Makro porcji liczymy ze składników. Popraw produkt, a przeliczą się wszystkie przepisy.',
       ro,
       allN: String(ALL.length), listN: String(L.length), q: st.q || '', onQ: (e) => set({ q: e.target.value }),
       tabs: TABS.map((t) => ({ t, n: String(RM.filter((r) => inTab(r, t)).length), p: tab === t ? 'true' : 'false', pick: () => set({ tab: t }) })),
@@ -1732,7 +1735,6 @@ class Component extends DCLogic {
           use: us.length ? us.length + ' ' + plural(us.length, 'przepis', 'przepisy', 'przepisów') : '—', useC: us.length ? 'r' : 'r mut2', useT: us.map((r) => r.t).join(', '),
           addL: 'Do dziś: ' + p.t, today: openTd('p', p.id), mh: p.mu ? ' · ' + mHint(p) : '', edL: 'Edytuj: ' + p.t,
           edit: (e) => { if (e && e.stopPropagation) e.stopPropagation(); set({ dlg: 'product', sh: null, pf: { id: p.id, t: p.t, u: p.u, k: d2(p.k), b: d2(p.b), f: d2(p.f), c: d2(p.c), mu: p.mu, mw: p.mu ? d2(p.mw) : '' } }); } }, domOf(p)); }),
-      top: topR.slice(0, 5).map((r) => ({ t: r.t, ic: r.ic, tileS: tileS(r.tag), n: String(r.n), barS: 'width:' + (r.n / topR[0].n * 100).toFixed(1) + '%' })),
       recent,
       shOn: !!sr, S, closeSh: () => set({ sh: null }),
       addOn: D0.dlg === 'add', D,
