@@ -9,7 +9,7 @@ import { isoDateSchema } from "@/features/calendar/schemas";
 import { addDays } from "@/features/calendar/view-range";
 import { shortDay } from "@/features/sport/week-model";
 import type { Database } from "@/types/database";
-import type { Access } from "../access";
+import { loadAccess, type Access } from "../access";
 import { oneLine } from "../context/facts";
 import { deleteMemories, loadMemories, MAX_MEMORIES, MAX_MEMORY_CHARS, memoryLines, memoryNumber, storeMemories, type MemoryView } from "../memory/memory-store";
 import { quoteIsIn } from "../memory/quote";
@@ -37,6 +37,8 @@ type NoteDeps = {
 const LATER = "Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.";
 
 export function noteTools({ notes, question, today, memoryOn, returnsOn, memories, mayRead, measure }: NoteDeps): ToolSet {
+  // Of every call in this answer, because there is one card
+  const asked = new Set<NeedKey>();
   return {
     ...(memoryOn && {
       remember: tool({
@@ -45,9 +47,11 @@ export function noteTools({ notes, question, today, memoryOn, returnsOn, memorie
         execute: async ({ text, quote }) => {
           const line = oneLine(text);
           if (!line || !quoteIsIn(quote, question)) return "Nie zapamiętane. Fragment musi stać dosłownie w wiadomości, na którą odpowiadasz.";
+          const accepted = `Przyjęte: ${line}. ${LATER}`;
+          if (notes.remember.includes(line)) return accepted;
           if (memories.length - notes.forget.length + notes.remember.length >= MAX_MEMORIES) return `Nie zapamiętane: pamięć jest pełna (${MAX_MEMORIES} rzeczy). Powiedz o tym i zapytaj, co można zapomnieć.`;
           notes.remember.push(line);
-          return `Przyjęte: ${line}. ${LATER}`;
+          return accepted;
         },
       }),
       forget: tool({
@@ -80,9 +84,12 @@ export function noteTools({ notes, question, today, memoryOn, returnsOn, memorie
           const off: string[] = [];
           for (const key of needs) if (!(await mayRead(NEED_SOURCES[key]))) off.push(SOURCES[NEED_SOURCES[key]].short);
           if (off.length > 0) return `${off.join(", ")}: wyłączone w Ustawieniach asystenta.`;
-          const need = await measure(needs);
-          notes.need = isEnough(need) ? null : need;
-          if (!notes.need) return "Danych wystarczy. Przeczytaj je i odpowiedz.";
+          for (const key of needs) asked.add(key);
+          const keys = [...asked];
+          const need = await measure(keys);
+          // A call that came meanwhile measures more, so its result is the one that counts
+          if (keys.length === asked.size) notes.need = isEnough(need) ? null : need;
+          if (isEnough(need)) return "Danych wystarczy. Przeczytaj je i odpowiedz.";
           const rows = need.rows.map((r) => `${r.key === "nights" ? "noce" : "zrobione bloki"}: ${r.have} z ${r.need}`).join(", ");
           return `Za mało danych do wniosku (${rows}). ${need.expectedOn ? `W tym tempie uzbiera się do ${shortDay(need.expectedOn)}.` : "W tym tempie jeszcze się nie uzbiera."} Liczby i datę pokazuje karta pod odpowiedzią, więc ich nie przepisuj. Powiedz wprost, że jeszcze tego nie wiadomo.`;
         },
@@ -113,15 +120,18 @@ export async function storeNotes(supabase: Db, userId: string, { remember, forge
       console.error("Assistant: note not stored", (error as Error).message);
     }
   };
+  // A switch turned off while the answer was being made counts. When that cannot be read, nothing new is kept.
+  let access: Pick<Access, "memoryOn" | "returnsOn"> = { memoryOn: false, returnsOn: false };
+  if (remember.length > 0 || agreement) await attempt(async () => void (access = await loadAccess(supabase, userId)));
   if (forget.length > 0) await attempt(async () => {
     await deleteMemories(supabase, userId, forget);
     stored.forgotten = forget;
   });
-  if (remember.length > 0) await attempt(async () => void (stored.memories = await storeMemories(supabase, userId, remember, at)));
+  if (remember.length > 0 && access.memoryOn) await attempt(async () => void (stored.memories = await storeMemories(supabase, userId, remember, at)));
   if (isCancelled) await attempt(async () => {
     if (await dropReturn(supabase, userId, at.conversationId)) stored.droppedReturns = true;
   });
-  if (agreement) await attempt(async () => {
+  if (agreement && access.returnsOn) await attempt(async () => {
     const { stored: view, hasReplaced } = await storeReturn(supabase, userId, { conversation_id: at.conversationId, message_id: at.messageId, kind: "agreement", text: agreement.text, due_on: agreement.dueOn });
     stored.returns = [view];
     if (hasReplaced) stored.droppedReturns = true;

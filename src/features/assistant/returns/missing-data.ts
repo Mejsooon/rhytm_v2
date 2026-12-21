@@ -39,7 +39,8 @@ function fillsAfter(days: IsoDate[], { need, window }: { need: number; window: n
   const first = [...days].sort()[0];
   const pastDays = first ? Math.min(PACE_DAYS, daysBetween(first, today) + 1) : PACE_DAYS;
   const kept = days.filter((d) => d > addDays(today, after - window)).length;
-  return kept * pastDays + recent.length * after >= need * pastDays;
+  // New ones leave the window too
+  return kept * pastDays + recent.length * Math.min(after, window) >= need * pastDays;
 }
 
 export const isEnough = ({ rows }: Pick<Need, "rows">) => rows.every((r) => r.have >= r.need);

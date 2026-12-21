@@ -53,6 +53,12 @@ describe("measureNeeds", () => {
     expect(await measure("nights", "blocks")).toEqual({ rows: [{ key: "nights", have: 3, need: 10 }, { key: "blocks", have: 6, need: 20 }], expectedOn: "2026-11-24" });
   });
 
+  it("gives no day to blocks that would need longer than their own 28 days", async () => {
+    // 9 in 13 days are 19.4 in 28 days, and 20.8 in the 30 days of the nights
+    blocks("done", ...Array<number>(9).fill(12));
+    expect((await measure("blocks")).expectedOn).toBeNull();
+  });
+
   it("gives no day when the pace is too slow, also when old nights leave the window before the last one comes", async () => {
     nights(5, 13);
     expect((await measure("nights")).expectedOn).toBeNull();

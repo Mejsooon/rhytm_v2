@@ -50,27 +50,29 @@ export async function storeReturn(supabase: Db, userId: string, row: NewReturn):
   const returns = () => supabase.from("assistant_returns");
   const { data: old, error } = await returns().select("id, state").eq("conversation_id", row.conversation_id).eq("user_id", userId).in("state", OPEN).maybeSingle();
   if (error) throw failed("not read", error);
-  const setState = async (state: string) => (old ? (await returns().update({ state }).eq("id", old.id).eq("user_id", userId)).error : null);
-  const oldState = old?.state;
-  const dropError = await setState("dropped");
+  const { data: dropped, error: dropError } = old ? await returns().update({ state: "dropped" }).eq("id", old.id).eq("user_id", userId).in("state", OPEN).select("id") : { data: [], error: null };
   if (dropError) throw failed("not dropped", dropError);
+  // false also when another window closed it a moment ago
+  const hasReplaced = dropped.length > 0;
   const { data, error: insertError } = await returns().insert({ ...row, user_id: userId }).select(COLUMNS).single();
   if (insertError) {
-    const restoreError = oldState && (await setState(oldState));
-    if (restoreError) console.error(failed("not restored", restoreError).message);
+    if (old && hasReplaced) {
+      const { error: restoreError } = await returns().update({ state: old.state }).eq("id", old.id).eq("user_id", userId).eq("state", "dropped");
+      if (restoreError) console.error(failed("not restored", restoreError).message);
+    }
     throw failed("not saved", insertError);
   }
-  return { stored: toView(data), hasReplaced: old !== null };
+  return { stored: toView(data), hasReplaced };
 }
 
-// The person does not want to come back to it. A habit reviewed in this conversation is left out of the next reviews,
-// also when its card was already answered. false = nothing was open.
+// The person does not want to come back to it. When the newest return is about a reviewed habit, the habit is left out of
+// the next reviews, also when its card was already answered. false = nothing was open.
 export async function dropReturn(supabase: Db, userId: string, conversationId: string): Promise<boolean> {
   const returns = () => supabase.from("assistant_returns");
-  const { data: reviewed, error } = await returns().select("habit_id").eq("conversation_id", conversationId).eq("user_id", userId).not("habit_id", "is", null);
+  const { data: newest, error } = await returns().select("habit_id").eq("conversation_id", conversationId).eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
   if (error) throw failed("not read", error);
-  if (reviewed.length > 0) {
-    const { error: skipError } = await supabase.from("assistant_habit_reviews").update({ skip: true }).eq("user_id", userId).in("habit_id", reviewed.map((r) => r.habit_id!));
+  if (newest?.habit_id) {
+    const { error: skipError } = await supabase.from("assistant_habit_reviews").update({ skip: true }).eq("user_id", userId).eq("habit_id", newest.habit_id);
     if (skipError) throw failed("review not skipped", skipError);
   }
   const { data, error: dropError } = await returns().update({ state: "dropped" }).eq("conversation_id", conversationId).eq("user_id", userId).in("state", OPEN).select("id");
@@ -86,8 +88,8 @@ export async function setReturnDate(supabase: Db, userId: string, conversationId
     return;
   }
   // What was prepared for the old day is no longer true on the new one
-  const { error } = await supabase.from("assistant_returns").update({ due_on: date, state: "waiting", card: null, answer_message_id: null, days_shown: 0, last_shown_on: null }).eq("id", open.id).eq("user_id", userId);
-  if (error) throw failed("not moved", error);
+  const { data, error } = await supabase.from("assistant_returns").update({ due_on: date, state: "waiting", card: null, answer_message_id: null, days_shown: 0, last_shown_on: null }).eq("id", open.id).eq("user_id", userId).in("state", OPEN).select("id");
+  if (error || data.length === 0) throw failed("not moved", error ?? { code: "closed" });
 }
 
 // For the model

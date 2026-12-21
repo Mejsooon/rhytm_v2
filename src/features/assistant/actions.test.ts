@@ -334,6 +334,8 @@ describe("returns and memory", () => {
   type Row = Record<string, unknown>;
   let tables: Record<string, Row[]>;
   let failing: string | null;
+  // Before the next update of a return
+  let meanwhile: (() => void) | null;
   const need = { rows: [{ key: "nights", have: 3, need: 10 }, { key: "blocks", have: 25, need: 20 }], expectedOn: null };
   const agreement = (o: Row = {}): Row => ({ id: "r1", user_id: "u1", conversation_id: ID, message_id: "m", kind: "agreement", text: "bieg", due_on: "2026-11-20", state: "ready", habit_id: null, card: {}, answer_message_id: "x", days_shown: 2, last_shown_on: "2026-11-17", ...o });
   const shown = () => tables.assistant_returns.map((r) => [r.user_id, r.kind, r.text, r.due_on, r.state]);
@@ -341,6 +343,7 @@ describe("returns and memory", () => {
     // Already Wednesday in Warsaw, still Tuesday in UTC
     vi.useFakeTimers({ now: new Date("2026-11-17T23:30:00Z"), toFake: ["Date"] });
     failing = null;
+    meanwhile = null;
     const message = (id: string, seq: number, role: string, text: string, details: object = {}, user_id = "u1") => ({ id, seq, role, text, details, user_id, conversation_id: ID, status: "done", sources: [], rating: null, created_at: "2026-11-17T10:00:00Z" });
     tables = {
       profiles: [{ user_id: "u1", timezone: "Europe/Warsaw" }],
@@ -349,7 +352,13 @@ describe("returns and memory", () => {
       assistant_habit_reviews: [],
       assistant_memories: [{ id: ID, user_id: "u1", text: "Ma psa" }, { id: OTHER, user_id: "u2", text: "Cudze" }],
     };
-    const db = memorySupabase(tables, { before: ({ table: name, op }) => (failing === `${op} ${name}` ? "57014" : undefined), defaults: () => ({ state: "waiting" }) });
+    const db = memorySupabase(tables, { before: ({ table: name, op }) => {
+      if (name === "assistant_returns" && op === "update") {
+        meanwhile?.();
+        meanwhile = null;
+      }
+      return failing === `${op} ${name}` ? "57014" : undefined;
+    }, defaults: () => ({ state: "waiting" }) });
     createClient.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) }, from: db.from });
   });
   afterEach(() => void vi.useRealTimers());
@@ -385,6 +394,15 @@ describe("returns and memory", () => {
     expect(await dropReturn(ID)).toEqual({ ok: true });
     expect(tables.assistant_returns[0].state).toBe("dropped");
     expect(tables.assistant_habit_reviews.map((r) => r.skip)).toEqual([true, false]);
+  });
+
+  it("a return closed in another window meanwhile is neither moved nor dropped again", async () => {
+    for (const run of [() => setReturn(ID, "2026-12-01"), () => waitForData(ID)]) {
+      tables.assistant_returns = [agreement()];
+      meanwhile = () => void (tables.assistant_returns[0].state = "done");
+      await run();
+      expect(tables.assistant_returns[0]).toMatchObject({ state: "done", due_on: "2026-11-20", days_shown: 2 });
+    }
   });
 
   it("a failed save is told and loses nothing", async () => {

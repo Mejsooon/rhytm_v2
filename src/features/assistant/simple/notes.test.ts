@@ -144,6 +144,15 @@ it("a refused topic drops the return and leaves the reviewed habit out for good,
   }
 });
 
+it("a later agreement refused in a conversation about a habit does not leave the habit out", async () => {
+  const habit = uid("Medytacja");
+  db.tables.assistant_returns = [agreed("Medytacja", { kind: "review", habit_id: habit, state: "done" }), agreed("bieg", { created_at: "2026-11-02T10:00:00Z" })];
+  db.tables.assistant_habit_reviews = [{ user_id: USER, habit_id: habit, reviewed_on: TODAY, skip: false }];
+  await ask("Nie wracaj do tego", [["cancel_return", {}]]);
+  expect(returns()).toEqual([["Medytacja", FRI, "done"], ["bieg", FRI, "dropped"]]);
+  expect(db.tables.assistant_habit_reviews[0].skip).toBe(false);
+});
+
 it("a note that cannot be stored is left out, and the answer and the other notes stay", async () => {
   db.tables.assistant_returns = [agreed("stare")];
   failing = "insert assistant_returns";
@@ -159,14 +168,33 @@ it("a note that cannot be stored is left out, and the answer and the other notes
   expect((await ask("Nie piję kofeiny po 14:00", [COFFEE, BED])).last).toMatchObject({ t: "done", returns: [{}] });
 });
 
-it("switched off, memory and returns reach neither the tools nor the model, but a return can still be cancelled", async () => {
+it("with both switched off the model gets no memories and none of the tools but the one that cancels a return, which works", async () => {
   db.tables.assistant_memories = [remembered("Ma psa")];
   Object.assign(db.tables.assistant_settings[0], { memory_on: false, returns_on: false });
-  await ask("Nie piję kofeiny po 14:00", [COFFEE, BED]);
+  db.tables.assistant_returns = [agreed("stare")];
+  await ask("Nie piję kofeiny po 14:00", [COFFEE, BED, ["cancel_return", {}]]);
   expect(prompt()).not.toContain("Ma psa");
   expect(toolNames()).toContain("cancel_return");
   expect(toolNames()).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(remember|forget|set_return|missing_data)$/)]));
-  expect([memories(), returns()]).toEqual([["Ma psa"], []]);
+  expect([memories(), returns()]).toEqual([["Ma psa"], [["stare", FRI, "dropped"]]]);
+});
+
+it("what is switched off while the answer is made is not stored, and the rest is", async () => {
+  const off = (values: object) => ({ end: () => void Object.assign(db.tables.assistant_settings[0], values) });
+  const first = await ask("Nie piję kofeiny po 14:00", [COFFEE, BED], off({ memory_on: false }));
+  expect(first.last).not.toHaveProperty("memories");
+  expect(first.last).toMatchObject({ t: "done", returns: [{}] });
+  Object.assign(db.tables.assistant_settings[0], { memory_on: true });
+  const second = await ask("Nie piję kofeiny po 14:00", [COFFEE, ["set_return", { text: "inne", date: FRI }]], off({ returns_on: false }));
+  expect(second.last).toMatchObject({ t: "done", memories: [{}] });
+  expect(second.last).not.toHaveProperty("returns");
+  expect([memories(), returns()]).toEqual([["Nie pije kofeiny po 14:00"], [["kładziesz się przed 23", FRI, "waiting"]]]);
+});
+
+it("the same thing remembered twice in one answer is stored once", async () => {
+  const { last } = await ask("Nie piję kofeiny po 14:00", [COFFEE, COFFEE]);
+  expect(last.memories).toHaveLength(1);
+  expect(memories()).toHaveLength(1);
 });
 
 it("a command inside a memory or an agreement stays on its marked line", async () => {
@@ -179,12 +207,26 @@ it("a command inside a memory or an agreement stays on its marked line", async (
 
 it("missing data goes under the answer with the numbers of the app, and enough data leaves no card", async () => {
   const { stored } = await ask("Przy czym śpię lepiej?", [["missing_data", { needs: ["nights"] }]]);
-  expect(stored).toMatchObject({ sources: ["sleep"], details: { need: { rows: [{ key: "nights", have: 5, need: 10 }], expectedOn: "2026-11-24" } } });
+  expect(stored).toMatchObject({ sources: ["sleep"], details: { counts: [["sleep", "5 nocy"]], need: { rows: [{ key: "nights", have: 5, need: 10 }], expectedOn: "2026-11-24" } } });
   expect(prompt()).toContain("5 z 10");
   db.tables.sleep_logs = Array.from({ length: 10 }, (_, i) => ({ user_id: USER, date: `2026-11-0${i}`.replace("-00", "-10"), slept_at: "23:00:00", woke_at: "07:00:00", tags: [] }));
   const enough = await ask("Przy czym śpię lepiej?", [["missing_data", { needs: ["nights"] }]]);
   expect(prompt()).toContain("wystarczy");
   expect(enough.stored.details).not.toHaveProperty("need");
+});
+
+it("two calls in one answer are one card, whichever of them has enough", async () => {
+  const [block] = db.tables.blocks;
+  for (let i = 0; i < 20; i++) {
+    db.tables.blocks.push({ ...block, id: uid(`done${i}`), start_local: "2026-11-16T08:00:00" });
+    db.tables.block_statuses.push({ block_id: uid(`done${i}`), user_id: USER, occurrence_date: "2026-11-16", status: "done", reason: null, moves: 0, moved_at: null, decided_at: null });
+  }
+  for (const keys of [["nights", "blocks"], ["blocks", "nights"]]) {
+    const { stored } = await ask("Kiedy śpię i pracuję najlepiej?", keys.map((key): Call => ["missing_data", { needs: [key] }]));
+    const { rows } = (stored.details as { need: { rows: { key: string; have: number }[] } }).need;
+    // The account itself has one confirmed day
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.have]))).toEqual({ nights: 5, blocks: 21 });
+  }
 });
 
 it("does not measure a module that is switched off", async () => {

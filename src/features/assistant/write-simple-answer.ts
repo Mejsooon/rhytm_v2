@@ -161,8 +161,13 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
           isOff = true;
           return false;
         }
-        steps.say(readLine({ module: source }));
-        if (!sources.includes(source)) sources.push(source);
+        const done = steps.say(readLine({ module: source }));
+        const { contexts: [own] } = await readContext([source]);
+        done();
+        if (!sources.includes(source)) {
+          sources.push(source);
+          counts.push([source, own.count]);
+        }
         return true;
       },
     });
