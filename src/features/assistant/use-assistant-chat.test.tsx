@@ -168,8 +168,10 @@ describe("outside Rozmowy", () => {
     await write(hook, "Co dalej?");
     await stream.send(started("c1"), { t: "done", message: message("a1", "assistant", "Tak") });
     refresh.mockClear();
-    await stream.send({ t: "title", title: "Plan dnia" });
+    const spent = hook.result.current.usage.spent;
+    await stream.send({ t: "title", title: "Plan dnia", usd: 0.01 });
     expect(refresh).toHaveBeenCalledOnce();
+    expect(hook.result.current.usage.spent).toBeCloseTo(spent + 0.01, 8);
     expect(hook.result.current.entries.find((e) => e.id === "c1")?.title).toBe("Plan dnia");
   });
 
@@ -278,7 +280,7 @@ describe("the title", () => {
     post.mockResolvedValue(stream.response);
     const hook = await chatOn("/rozmowy/a", [entry("a")]);
     await write(hook, "Dalej?");
-    await stream.send(started("a"), { t: "title", title: "Krótki tytuł" });
+    await stream.send(started("a"), { t: "title", title: "Krótki tytuł", usd: 0 });
     expect(hook.result.current.conversation?.title).toBe("Krótki tytuł");
     expect(hook.result.current.entries.find((e) => e.id === "a")?.title).toBe("Krótki tytuł");
   });

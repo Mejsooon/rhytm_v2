@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Agent from "./simple/agent";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), addCost: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
-vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, saveCost: vi.fn(), refundRequest: mocks.refundRequest }));
+vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, addCost: mocks.addCost, saveCost: vi.fn(), refundRequest: mocks.refundRequest }));
 vi.mock("./simple/agent", async (original) => {
   const real = await original<typeof Agent>();
   return { ...real, askSimple: (input: Parameters<typeof real.askSimple>[0]) => real.askSimple({ ...input, model: new MockLanguageModelV4({ doStream: mocks.doStream }) }) };
@@ -203,13 +203,15 @@ describe("the short title", () => {
     const answering = ask("Co mam?", [{ text: "Nic." }], { ...first("Co mam?"), name: slow, send: (e: AnswerEvent) => void events.push(e) });
     // The answer and its end come without waiting for the title
     await vi.waitFor(() => expect(events.map((e) => e.t)).toContain("done"));
-    expect(mocks.finishRequest).not.toHaveBeenCalled();
+    // Finished before done, so the next question is not busy
+    const done = events.find((e) => e.t === "done") as Extract<AnswerEvent, { t: "done" }>;
+    expect(mocks.finishRequest).toHaveBeenCalledExactlyOnceWith("r", USER, "done", expect.objectContaining({ usd: done.usd }));
+    expect(mocks.addCost).not.toHaveBeenCalled();
     release();
     await answering;
     expect(db.tables.assistant_conversations[0]).toMatchObject({ title: "Plan dnia", user_id: USER });
-    expect(events.at(-1)).toEqual({ t: "title", title: "Plan dnia" });
-    const done = events.find((e) => e.t === "done") as Extract<AnswerEvent, { t: "done" }>;
-    expect(mocks.finishRequest).toHaveBeenCalledExactlyOnceWith("r", USER, "done", expect.objectContaining({ usd: (done.usd ?? 0) + 0.5 }));
+    expect(events.at(-1)).toEqual({ t: "title", title: "Plan dnia", usd: 0.5 });
+    expect(mocks.addCost).toHaveBeenCalledExactlyOnceWith("r", USER, 0.5);
   });
 
   it("leaves a title that is not the one of the question", async () => {

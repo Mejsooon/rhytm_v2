@@ -24,7 +24,7 @@ import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
 import type { AnswerDetails, Message } from "./load-conversations";
 import { weightText } from "./person";
-import { finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
+import { addCost, finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMock, mockModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
@@ -280,23 +280,19 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
   }
   if (message) await touch(supabase, userId, conversation.id);
-  const answered = usage as ModelUsage | null;
-  let refunded = false;
-  if (!message) {
-    if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, answered));
-    else await finishRequest(requestId, userId, "done", answered);
-    send({ t: "error", code: stopped ? "stopped" : code, refunded, usd: answered?.usd ?? 0 });
-  } else {
-    // The answer does not wait for the title; the stream stays open until it comes or times out
-    send({ t: "done", message, usd: answered?.usd ?? 0, ...(view && { change: view }) });
-    const named = naming ? await naming : null;
-    if (named) {
-      const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
-      if (answered) usage = { ...answered, usd: answered.usd + named.usd };
-      if (data?.length) send({ t: "title", title: named.title });
-    }
-    await finishRequest(requestId, userId, "done", usage as ModelUsage | null);
-  }
   const spent = usage as ModelUsage | null;
-  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, searches, ms: Date.now() - startedAt });
+  let refunded = false;
+  // Finished before the end is sent, so the next question is not refused as busy
+  if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
+  else await finishRequest(requestId, userId, "done", spent);
+  const usd = spent?.usd ?? 0;
+  send(message ? { t: "done", message, usd, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
+  // The answer does not wait for the title; the stream stays open until it comes or times out
+  const named = message && naming ? await naming : null;
+  if (named) {
+    await addCost(requestId, userId, named.usd);
+    const { data } = await supabase.from("assistant_conversations").update({ title: named.title }).eq("id", conversation.id).eq("user_id", userId).eq("title", conversation.title).select("id");
+    if (data?.length) send({ t: "title", title: named.title, usd: named.usd });
+  }
+  console.info("Assistant answer", { result: stopped ? "stopped" : (failure ?? "done"), refunded, ...spent, titleUsd: named?.usd, searches, ms: Date.now() - startedAt });
 }
