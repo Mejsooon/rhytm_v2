@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
-import { ArrowUp, AtSign, Check, Lock, X } from "lucide-react";
+import { ArrowUp, AtSign, Check, Lock, Mic, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -18,6 +18,8 @@ import type { Access } from "./access";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { offeredModules, SOURCES, sourceLabel, type SourceKey } from "./sources";
 import type { AssistantChat } from "./use-assistant-chat";
+import { useVoice } from "./voice/use-voice";
+import { VoiceBar, VoiceError } from "./voice/voice-bar";
 
 const FIRST_QUESTIONS: [text: string, source: SourceKey][] = [
   ["Jak minął mi tydzień?", "calendar"],
@@ -82,6 +84,7 @@ export function ChatComposer({
   access,
   clock,
   limited,
+  voiceOn,
   fieldRef,
   autoFocus,
 }: {
@@ -90,6 +93,7 @@ export function ChatComposer({
   clock: ChatClock;
   // What is used up this month
   limited: "question" | "cost" | null;
+  voiceOn: boolean;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   autoFocus: boolean;
 }) {
@@ -101,10 +105,34 @@ export function ChatComposer({
   useLayoutEffect(() => () => setListOpen(false), []);
   const focusField = () => fieldRef.current?.focus();
 
+  const microphoneRef = useRef<HTMLButtonElement>(null);
+  // Where the focus goes when the recording bar gives its place back
+  const focusAfter = useRef<"field" | "microphone" | null>(null);
+  // The field that comes back after a recording must not take the focus by itself
+  const [voiceUsed, setVoiceUsed] = useState(false);
+  const voice = useVoice({
+    onText(text, seconds, usd) {
+      if (text) focusAfter.current = "field";
+      chat.addVoice(text, seconds, usd);
+    },
+    resetKey: openId,
+  });
+  const voiceOpen = voice.state !== "idle" && voice.state !== "failed";
+  useLayoutEffect(() => {
+    if (voiceOpen) {
+      focusAfter.current = "microphone";
+      return;
+    }
+    // Someone who went to another field in the meantime stays there
+    if (focusAfter.current && document.activeElement === document.body) (focusAfter.current === "field" ? fieldRef : microphoneRef).current?.focus();
+    focusAfter.current = null;
+  }, [voiceOpen, fieldRef]);
+
   const answering = running !== null && running.conversationId === openId;
   const loading = openId !== null && !conversation;
   // A first question on its way to the server: its sources cannot change any more
   const starting = openId === null && conversation !== null;
+  const voiceBlocked = limited !== null || loading || starting || answering;
   const chosen = conversation?.sources ?? chat.newSources;
   const attached = chosen.filter((key) => access.sources.includes(key));
   const length = draft.text.trim().length;
@@ -115,7 +143,7 @@ export function ChatComposer({
   const editedAt = messages.findIndex((m) => m.id === draft.editing);
   const laterQuestions = editedAt >= 0 && messages.slice(editedAt + 1).some((m) => m.role === "user");
   const suggestions: string[] =
-    running || limited || loading || editedAt >= 0
+    running || limited || loading || editedAt >= 0 || voiceOpen
       ? []
       : conversation
         ? (last?.details?.suggestions ?? [])
@@ -126,9 +154,11 @@ export function ChatComposer({
     setListOpen(open);
   }
   const toggle = (key: SourceKey) => void chat.setSources(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]);
-  function send() {
-    if (!canSend) return;
-    chat.send();
+  function send(suggestion?: string) {
+    if (suggestion === undefined && !canSend) return;
+    // A recording that can still be sent again waits; any other error is an old one now
+    if (!voice.canRetry) voice.cancel();
+    chat.send(suggestion);
     focusField();
   }
   // Every source that the account can have; those without a consent lead to the settings
@@ -145,10 +175,7 @@ export function ChatComposer({
                 <button
                   key={text}
                   type="button"
-                  onClick={() => {
-                    chat.send(text);
-                    focusField();
-                  }}
+                  onClick={() => send(text)}
                   className="min-h-[30px] max-w-full cursor-pointer rounded-full border border-input bg-white px-3 py-1 text-left text-[13px] leading-5 text-[#3f3f46] outline-none hover:bg-[#f6f6f4] focus-visible:shadow-focus"
                 >
                   {text}
@@ -169,6 +196,7 @@ export function ChatComposer({
               )}
             </div>
           )}
+          <VoiceError voice={voice} disabled={voiceBlocked} />
           <div data-chat-field="" className="flex flex-col rounded-xl border border-input bg-white shadow-[0_1px_2px_rgba(0,0,0,.05)] focus-within:border-[#a1a1aa] focus-within:shadow-[0_0_0_3px_rgba(24,24,27,.06)]">
             {editedAt >= 0 && (
               <div className="flex items-center justify-between gap-2.5 border-b border-border py-[7px] pr-2 pl-3.5 text-[12.5px] text-[#52525b]">
@@ -210,127 +238,149 @@ export function ChatComposer({
                 })}
               </ul>
             )}
-            <Textarea
-              ref={fieldRef}
-              autoFocus={autoFocus}
-              rows={2}
-              aria-label="Wiadomość"
-              aria-invalid={length > MAX_QUESTION_CHARS || undefined}
-              placeholder={
-                limited
-                  ? `Kolejne pytania ${fromDay(usage.resetsOn)}`
-                  : openId
-                    ? "Odpowiedz albo dopytaj"
-                    : "Napisz, o czym chcesz pomyśleć"
-              }
-              disabled={limited !== null}
-              value={draft.text}
-              onChange={(e) => {
-                const { value } = e.target;
-                // Not inside a word, so an e-mail address can be typed
-                if (!loading && !starting && value.length > draft.text.length && /(^|\s)@$/.test(value)) {
-                  chat.setDraft(value.slice(0, -1));
-                  openList(true);
-                } else chat.setDraft(value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && draft.editing) {
-                  e.preventDefault();
-                  chat.cancelEdit();
-                }
-                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-                e.preventDefault();
-                send();
-              }}
-              className="max-h-[180px] min-h-14 resize-none rounded-xl border-0 px-3.5 pt-3 pb-1 text-sm leading-5 shadow-none focus-visible:ring-0 disabled:opacity-100 aria-invalid:ring-0 md:text-sm"
-            />
-            <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-2">
-              <DropdownMenu modal={false} open={listOpen} onOpenChange={openList}>
-                <DropdownMenuTrigger ref={dataRef} type="button" title="Zawsze uwzględnij" disabled={limited !== null || loading || starting} className={TOOL}>
-                  <AtSign size={15} aria-hidden="true" />
-                  Dane
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  side="top"
-                  align="start"
-                  sideOffset={listOffset}
-                  aria-label="Zawsze uwzględnij"
-                  onCloseAutoFocus={(e) => {
-                    e.preventDefault();
-                    focusField();
+            {voiceOpen ? (
+              <VoiceBar voice={voice} />
+            ) : (
+              <>
+                <Textarea
+                  ref={fieldRef}
+                  autoFocus={autoFocus && !voiceUsed}
+                  rows={2}
+                  aria-label="Wiadomość"
+                  aria-invalid={length > MAX_QUESTION_CHARS || undefined}
+                  placeholder={
+                    limited
+                      ? `Kolejne pytania ${fromDay(usage.resetsOn)}`
+                      : openId
+                        ? "Odpowiedz albo dopytaj"
+                        : "Napisz, o czym chcesz pomyśleć"
+                  }
+                  disabled={limited !== null}
+                  value={draft.text}
+                  onChange={(e) => {
+                    const { value } = e.target;
+                    // Not inside a word, so an e-mail address can be typed
+                    if (!loading && !starting && value.length > draft.text.length && /(^|\s)@$/.test(value)) {
+                      chat.setDraft(value.slice(0, -1));
+                      openList(true);
+                    } else chat.setDraft(value);
                   }}
-                  className={cn(PANEL, "w-80")}
-                >
-                  <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">Zawsze uwzględnij w tej rozmowie</DropdownMenuLabel>
-                  {listed.map((key) => {
-                    if (!access.sources.includes(key)) {
-                      return (
-                        <DropdownMenuItem key={key} asChild className="min-h-9 gap-2.5 rounded-md px-2 py-1 text-muted-foreground no-underline">
-                          <Link href={ASSISTANT_SETTINGS_HREF}>
-                            <span className="opacity-50">
-                              <Dot source={key} />
-                            </span>
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && draft.editing) {
+                      e.preventDefault();
+                      chat.cancelEdit();
+                    }
+                    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                    e.preventDefault();
+                    send();
+                  }}
+                  className="max-h-[180px] min-h-14 resize-none rounded-xl border-0 px-3.5 pt-3 pb-1 text-sm leading-5 shadow-none focus-visible:ring-0 disabled:opacity-100 aria-invalid:ring-0 md:text-sm"
+                />
+                <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-2">
+                  <DropdownMenu modal={false} open={listOpen} onOpenChange={openList}>
+                    <DropdownMenuTrigger ref={dataRef} type="button" title="Zawsze uwzględnij" disabled={limited !== null || loading || starting} className={TOOL}>
+                      <AtSign size={15} aria-hidden="true" />
+                      Dane
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      side="top"
+                      align="start"
+                      sideOffset={listOffset}
+                      aria-label="Zawsze uwzględnij"
+                      onCloseAutoFocus={(e) => {
+                        e.preventDefault();
+                        focusField();
+                      }}
+                      className={cn(PANEL, "w-80")}
+                    >
+                      <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">Zawsze uwzględnij w tej rozmowie</DropdownMenuLabel>
+                      {listed.map((key) => {
+                        if (!access.sources.includes(key)) {
+                          return (
+                            <DropdownMenuItem key={key} asChild className="min-h-9 gap-2.5 rounded-md px-2 py-1 text-muted-foreground no-underline">
+                              <Link href={ASSISTANT_SETTINGS_HREF}>
+                                <span className="opacity-50">
+                                  <Dot source={key} />
+                                </span>
+                                <span className="flex flex-1 flex-col text-[13.5px] leading-5">
+                                  {sourceLabel(key, clock.today)}
+                                  <small className="text-xs leading-4">Włącz w Ustawieniach</small>
+                                </span>
+                              </Link>
+                            </DropdownMenuItem>
+                          );
+                        }
+                        const on = chosen.includes(key);
+                        return (
+                          <DropdownMenuCheckboxItem
+                            key={key}
+                            checked={on}
+                            onCheckedChange={() => toggle(key)}
+                            className="min-h-9 gap-2.5 rounded-md px-2 py-1 [&>span:first-child]:hidden"
+                          >
+                            <Dot source={key} />
                             <span className="flex flex-1 flex-col text-[13.5px] leading-5">
                               {sourceLabel(key, clock.today)}
-                              <small className="text-xs leading-4">Włącz w Ustawieniach</small>
+                              <small className="text-xs leading-4 text-muted-foreground">{SOURCES[key].description}</small>
                             </span>
-                          </Link>
-                        </DropdownMenuItem>
-                      );
-                    }
-                    const on = chosen.includes(key);
-                    return (
-                      <DropdownMenuCheckboxItem
-                        key={key}
-                        checked={on}
-                        onCheckedChange={() => toggle(key)}
-                        className="min-h-9 gap-2.5 rounded-md px-2 py-1 [&>span:first-child]:hidden"
-                      >
-                        <Dot source={key} />
-                        <span className="flex flex-1 flex-col text-[13.5px] leading-5">
-                          {sourceLabel(key, clock.today)}
-                          <small className="text-xs leading-4 text-muted-foreground">{SOURCES[key].description}</small>
-                        </span>
-                        <Check size={15} aria-hidden="true" className={cn("text-brand", !on && "invisible")} />
-                      </DropdownMenuCheckboxItem>
-                    );
-                  })}
-                  <div className="mt-1 flex min-h-[34px] items-center gap-2.5 border-t border-border px-2 py-1 text-[12.5px] text-muted-foreground">
-                    <Lock size={13} aria-hidden="true" />
-                    Hasła nigdy nie trafiają do asystenta
-                  </div>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <span className="flex-1" />
-              {length >= COUNTER_FROM && (
-                <span className={cn("text-[12.5px] tabular-nums", length > MAX_QUESTION_CHARS ? "font-medium text-destructive-foreground" : "text-muted-foreground")}>{`${length} / ${MAX_QUESTION_CHARS} znaków`}</span>
-              )}
-              <Usage chat={chat} plan={plan} />
-              {answering ? (
-                <button
-                  type="button"
-                  aria-label="Zatrzymaj odpowiedź"
-                  title="Zatrzymaj"
-                  onClick={() => {
-                    chat.stop();
-                    focusField();
-                  }}
-                  className="grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-primary p-0 outline-none focus-visible:shadow-focus"
-                >
-                  <i aria-hidden="true" className="size-[11px] rounded-[2px] bg-white" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  aria-label="Wyślij"
-                  disabled={!canSend}
-                  onClick={send}
-                  className="grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-primary p-0 text-white outline-none focus-visible:shadow-focus disabled:cursor-default disabled:bg-[#d4d4d8]"
-                >
-                  <ArrowUp size={16} aria-hidden="true" />
-                </button>
-              )}
-            </div>
+                            <Check size={15} aria-hidden="true" className={cn("text-brand", !on && "invisible")} />
+                          </DropdownMenuCheckboxItem>
+                        );
+                      })}
+                      <div className="mt-1 flex min-h-[34px] items-center gap-2.5 border-t border-border px-2 py-1 text-[12.5px] text-muted-foreground">
+                        <Lock size={13} aria-hidden="true" />
+                        Hasła nigdy nie trafiają do asystenta
+                      </div>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <span className="flex-1" />
+                  {length >= COUNTER_FROM && (
+                    <span className={cn("text-[12.5px] tabular-nums", length > MAX_QUESTION_CHARS ? "font-medium text-destructive-foreground" : "text-muted-foreground")}>{`${length} / ${MAX_QUESTION_CHARS} znaków`}</span>
+                  )}
+                  <Usage chat={chat} plan={plan} />
+                  {voiceOn && (
+                    <button
+                      ref={microphoneRef}
+                      type="button"
+                      aria-label="Nagraj głosówkę"
+                      title="Nagraj głosówkę"
+                      disabled={voiceBlocked}
+                      onClick={() => {
+                        setVoiceUsed(true);
+                        voice.start();
+                      }}
+                      className={cn(TOOL, "w-8 flex-none justify-center px-0")}
+                    >
+                      <Mic size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                  {answering ? (
+                    <button
+                      type="button"
+                      aria-label="Zatrzymaj odpowiedź"
+                      title="Zatrzymaj"
+                      onClick={() => {
+                        chat.stop();
+                        focusField();
+                      }}
+                      className="grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-primary p-0 outline-none focus-visible:shadow-focus"
+                    >
+                      <i aria-hidden="true" className="size-[11px] rounded-[2px] bg-white" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Wyślij"
+                      disabled={!canSend}
+                      onClick={() => send()}
+                      className="grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-primary p-0 text-white outline-none focus-visible:shadow-focus disabled:cursor-default disabled:bg-[#d4d4d8]"
+                    >
+                      <ArrowUp size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
           <span className="text-center text-xs text-muted-foreground">Asystent może się mylić. Sprawdzaj liczby, zanim coś zmienisz.</span>
         </div>

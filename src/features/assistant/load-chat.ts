@@ -5,9 +5,10 @@ import type { Database } from "@/types/database";
 import { loadAccess, type Access } from "./access";
 import type { ChatClock } from "./conversation-groups";
 import { loadConversations, loadUsage, type AssistantUsage, type ConversationSummary } from "./load-conversations";
+import { isVoiceOn } from "./voice/transcribe";
 
 type Db = SupabaseClient<Database>;
-export type ChatData = { access: Access; conversations: ConversationSummary[]; usage: AssistantUsage; clock: ChatClock };
+export type ChatData = { access: Access; conversations: ConversationSummary[]; usage: AssistantUsage; clock: ChatClock; voiceOn: boolean };
 
 // For links to the assistant. A database without the column or a failed read counts as "no".
 export async function hasAssistant(supabase: Db, userId: string): Promise<boolean> {
@@ -30,5 +31,5 @@ export async function loadChat(supabase: Db, userId: string): Promise<ChatData |
   const access = await loadEnabledAccess(supabase, userId);
   if (!access) return null;
   const [conversations, usage, { timezone, today, weekStart, clock }] = await Promise.all([loadConversations(supabase, userId), loadUsage(supabase), loadTripProfile(supabase, userId)]);
-  return { access, conversations, usage, clock: { timezone, today, weekStart, clock } };
+  return { access, conversations, usage, clock: { timezone, today, weekStart, clock }, voiceOn: isVoiceOn() };
 }

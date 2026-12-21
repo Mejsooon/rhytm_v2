@@ -160,7 +160,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                 <NoMessages chat={chat} />
               )}
               {consented ? (
-                <ChatComposer chat={chat} access={access} clock={clock} limited={limited} fieldRef={fieldRef} autoFocus={started} />
+                <ChatComposer chat={chat} access={access} clock={clock} limited={limited} voiceOn={data.voiceOn} fieldRef={fieldRef} autoFocus={started} />
               ) : (
                 // Old conversations can still be read, and a typed question waits in the draft
                 <div className="px-7 pt-1 pb-[18px]">

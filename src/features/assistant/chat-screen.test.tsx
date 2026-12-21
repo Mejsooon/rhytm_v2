@@ -7,6 +7,8 @@ const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("./actions", () => ({ saveConsent, saveAddressForm, openConversation, stopAnswer: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ usePathname: () => window.location.pathname, useRouter: () => ({ refresh }) }));
+const { startRecording } = vi.hoisted(() => ({ startRecording: vi.fn() }));
+vi.mock("./voice/record", () => ({ startRecording }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import type { Access } from "./access";
@@ -22,6 +24,7 @@ const data = (rest: Partial<ChatData> = {}): ChatData => ({
   conversations: [],
   usage: { question: 0, plan: 0, spent: 0, resetsOn: "2027-01-01" },
   clock: { timezone: "Europe/Warsaw", today: "2026-12-17", weekStart: "mon", clock: "24" },
+  voiceOn: false,
   ...rest,
 });
 const post = vi.fn();
@@ -237,5 +240,62 @@ describe("the list", () => {
     render(<ChatScreen data={data({ conversations: [entry("a")] })}>{null}</ChatScreen>);
     await user.type(screen.getByRole("textbox", { name: "Szukaj w rozmowach" }), "sen");
     expect(screen.getByText("Brak rozmów z „sen”.")).toBeInTheDocument();
+  });
+});
+
+describe("a voice message", () => {
+  const field = () => screen.getByRole("textbox", { name: "Wiadomość" });
+  const microphone = () => screen.getByRole("button", { name: "Nagraj głosówkę" });
+  const recording = { level: () => 0, finish: vi.fn(), cancel: vi.fn() };
+  beforeEach(() => {
+    startRecording.mockResolvedValue(recording);
+    recording.finish.mockResolvedValue(new Uint8Array([1]));
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ text: "Podciąganie cztery serie.", usd: 0.5 }))));
+  });
+
+  it("has no microphone until the voice is on", () => {
+    const { rerender } = render(<ChatScreen data={data()}>{null}</ChatScreen>);
+    expect(screen.queryByRole("button", { name: "Nagraj głosówkę" })).toBeNull();
+    rerender(<ChatScreen data={data({ voiceOn: true })}>{null}</ChatScreen>);
+    expect(microphone()).toBeEnabled();
+    rerender(<ChatScreen data={data({ voiceOn: true, usage: { ...data().usage, spent: 3.01 } })}>{null}</ChatScreen>);
+    expect(microphone()).toBeDisabled();
+  });
+
+  it("joins what was typed, can be corrected before sending, and adds its cost", async () => {
+    const user = userEvent.setup();
+    render(<ChatScreen data={data({ voiceOn: true })}>{null}</ChatScreen>);
+    await user.type(field(), "Wczoraj plecy.");
+    await user.click(microphone());
+    const done = await screen.findByRole("button", { name: "Gotowe" });
+    expect(done).toHaveFocus();
+    expect(screen.queryByRole("textbox", { name: "Wiadomość" })).toBeNull();
+    await user.click(done);
+    await waitFor(() => expect(field()).toHaveValue("Wczoraj plecy. Podciąganie cztery serie."));
+    expect(field()).toHaveFocus();
+    await user.hover(screen.getByRole("button", { name: /^0 \/ / }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("0,50 z 3 USD zużycia");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("cancelled, keeps the typed text and gives the focus back to the microphone", async () => {
+    const user = userEvent.setup();
+    render(<ChatScreen data={data({ voiceOn: true })}>{null}</ChatScreen>);
+    await user.type(field(), "Moje");
+    await user.click(microphone());
+    await screen.findByRole("button", { name: "Gotowe" });
+    await user.keyboard("{Escape}");
+    expect(recording.cancel).toHaveBeenCalled();
+    expect(microphone()).toHaveFocus();
+    expect(field()).toHaveValue("Moje");
+  });
+
+  it("cannot be crossed by a suggestion, which would start an answer", async () => {
+    const user = userEvent.setup();
+    render(<ChatScreen data={data({ voiceOn: true, access: { ...access, sources: ["calendar"] } })}>{null}</ChatScreen>);
+    expect(screen.getByRole("group", { name: "Podpowiedzi" })).toBeInTheDocument();
+    await user.click(microphone());
+    await screen.findByRole("button", { name: "Gotowe" });
+    expect(screen.queryByRole("group", { name: "Podpowiedzi" })).toBeNull();
   });
 });

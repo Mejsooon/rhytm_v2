@@ -370,6 +370,13 @@
   }
 }
 
+/* The dot while a voice message is recorded (CMChat rcd) */
+@keyframes assistant-recording {
+  50% {
+    opacity: .3;
+  }
+}
+
 /* The "Zapytaj" mode (CMAsk): tooltips on the screen go quiet, so they cover neither the outline nor the bubble */
 body.ak-on main :is([role="tooltip"], [data-slot="tooltip-content"]) {
   display: none !important;

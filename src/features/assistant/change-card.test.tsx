@@ -37,7 +37,7 @@ function talk(list: ChangeView[], text = "Jutro masz wolne.", before: Message[] 
 }
 function screenOf(conversation: Conversation) {
   const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 6, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const, returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null } as const;
-  const data = { access: { ...access, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const }, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } as const };
+  const data = { access: { ...access, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const }, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } as const, voiceOn: false };
   return <ChatScreen data={data}><LoadedConversation conversation={conversation} /></ChatScreen>;
 }
 function open(conversation: Conversation) {

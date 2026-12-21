@@ -54,6 +54,7 @@ function open(messages: Message[] | null, rest: Partial<ChatData> = {}) {
     usage,
     conversations: messages ? [{ id: "a", title: "Drony", sources: ["sleep"], lastMessageAt: "2026-11-17T15:24:00Z", preview: "", isNew: false }] : [],
     clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" },
+    voiceOn: false,
     ...rest,
   };
   return render(<ChatScreen data={data}>{messages && <LoadedConversation conversation={{ id: "a", title: "Drony", sources: ["sleep"], messages, changes: [], returns: [], memories: [] }} />}</ChatScreen>);
@@ -334,7 +335,7 @@ describe("the field", () => {
 
   it("waits for the conversation to load before it can send", async () => {
     window.history.replaceState(null, "", "/rozmowy/a");
-    render(<ChatScreen data={{ access, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } }}>{null}</ChatScreen>);
+    render(<ChatScreen data={{ access, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" }, voiceOn: false }}>{null}</ChatScreen>);
     await user.type(field(), "Pytanie @{Enter}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("button", { name: "Wyślij" })).toBeDisabled();

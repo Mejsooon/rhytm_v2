@@ -21,8 +21,8 @@ import type { AnswerEvent } from "./answer-store";
 // made, also only in that tab; the finished one has them in its details.
 export type ChatMessage = Message & { failure?: { code: "provider" | "source" | "credit"; refunded: boolean }; steps?: LiveStep[] };
 export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[]; changes: ChangeView[] } & ChatNotes;
-// editing: the question that this text will replace
-export type Draft = { text: string; editing: string | null };
+// editing: the question that this text will replace. voice: how many seconds of it were dictated
+export type Draft = { text: string; editing: string | null; voice?: number };
 // null ids: the server has not confirmed the question yet
 export type RunningAnswer = { conversationId: string | null; messageId: string | null };
 
@@ -663,6 +663,13 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       }
     },
     setDraft: (text: string) => setDraft(viewKey(), { ...draftOf(viewKey()), text }),
+    // Without a text (nothing was heard) only the cost counts
+    addVoice(text: string, seconds: number, usd: number) {
+      set({ usage: { ...state.usage, spent: state.usage.spent + usd } });
+      if (!text) return;
+      const draft = draftOf(viewKey());
+      setDraft(viewKey(), { ...draft, text: draft.text + (/\S$/.test(draft.text) ? " " : "") + text, voice: (draft.voice ?? 0) + seconds });
+    },
     edit(messageId: string) {
       const message = state.conversations[viewKey()]?.messages.find((m) => m.id === messageId);
       if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId });
