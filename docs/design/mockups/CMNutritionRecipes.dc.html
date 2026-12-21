@@ -1201,6 +1201,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1250,7 +1252,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <!-- Masthead + przełącznik modułu (zwykłe linki) -->
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Odżywianie · przepisy i produkty</span><h1>Odżywianie<span> / przepisy</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Odżywianie · przepisy i produkty</span><h1>Odżywianie<span> / przepisy</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Ostatnio dodane<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Ostatnio dodane">
           <div class="hp-h"><span class="sx-kk">:: <b>Ostatnio dodane</b></span></div>
           <div class="hp-s"><ul class="nr-li"><sc-for list="{{recent}}" as="t" hint-placeholder-count="5"><li class="{{t.rc}}">
@@ -1754,7 +1756,6 @@ class Component extends DCLogic {
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       hpROff: !recent.length, hpRTt: recent.length ? '' : 'Tu pojawią się nowe przepisy i produkty',
       ...Object.fromEntries(['R'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
-      lead: 'Makro porcji liczymy ze składników. Popraw produkt, a przeliczą się wszystkie przepisy.',
       ro,
       allN: String(ALL.length), listN: String(L.length), q: st.q || '', onQ: (e) => set({ q: e.target.value }),
       tabs: TABS.map((t) => ({ t, n: String(RM.filter((r) => inTab(r, t)).length), p: tab === t ? 'true' : 'false', pick: () => set({ tab: t }) })),

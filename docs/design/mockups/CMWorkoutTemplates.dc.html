@@ -743,6 +743,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -785,7 +787,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
-        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony treningów</span><h1>Szablony<span> / {{tplHead}}</span></h1><p class="sx-lead">{{listSub}}</p></div></div>
+        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony treningów</span><h1>Szablony<span> / {{tplHead}}</span></h1><p class="sx-lead" aria-hidden="true"></p></div></div>
         <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty szablonów">
           <div class="sx-roc"><span class="kpi-k">Szablony</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roN}}</b></span><span class="kpi-d">{{roNd}}</span></div>
           <div class="sx-roc"><span class="kpi-k">Dni z treningiem</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roDays}} z 7</b></span><span class="kpi-d">{{roFree}}</span></div>
@@ -825,7 +827,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </sc-if>
 
       <sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}">
-        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony · edycja</span><h1>{{editTitle}}</h1><p class="sx-lead">{{editMeta}}</p></div><div class="acts"><sc-if value="{{canDelete}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" style="color: #b42318" onClick="{{delT}}">Usuń szablon</button></sc-if></div></div>
+        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony · edycja</span><h1>{{editTitle}}</h1><p class="sx-lead" aria-hidden="true"></p></div><div class="acts"><sc-if value="{{canDelete}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" style="color: #b42318" onClick="{{delT}}">Usuń szablon</button></sc-if></div></div>
         <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Podsumowanie">
           <div class="sx-roc"><span class="kpi-k">Ćwiczenia</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{sumEx}}</b></span><span class="kpi-d">w tej kolejności na treningu</span></div>
           <div class="sx-roc"><span class="kpi-k">Serie</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{sumSets}}</b></span><span class="kpi-d">{{edSetsD}}</span></div>
@@ -1035,7 +1037,6 @@ class Component extends DCLogic {
       _T: T, _est: est,
       animC: anim ? '' : 'noanim',
       isList: mode === 'list', isEdit: mode === 'edit',
-      listSub: T.length + ' szablony · ' + T.reduce((a, t) => a + t.days.length, 0) + ' dni w tygodniu z planem',
       sq: st.sq || '', onSq: (e) => set({ sq: e.target.value }),
       week: WD.map((w, i) => { const its = T.filter((t) => t.days.indexOf(i) >= 0); return { d: w + ' · ' + (16 + i) + '.11', c: 'wkd' + (i === 1 ? ' td' : ''), items: its.map((t) => ({ t: t.name, s: 'background:' + colOf(t)[0] + ';color:' + colOf(t)[1] })), rest: !its.length }; }),
       tabs: [['all', 'Wszystkie', T.length], ['day', 'Z dniem', T.filter((t) => t.days.length).length], ['noday', 'Bez dnia', T.filter((t) => !t.days.length).length]].map(([k, t, n]) => ({ t, n: String(n), on: tab === k ? 'true' : 'false', pick: () => set({ tab: k }) })),

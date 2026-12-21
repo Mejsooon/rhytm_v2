@@ -1023,6 +1023,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1066,7 +1068,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <!-- Masthead: kicker + h1 + lead, po prawej przełącznik widoków modułu (ToggleGroup z linkami) -->
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Pieniądze · {{mKick}}</span><h1>Pieniądze<span> / {{mName}}</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Pieniądze · {{mKick}}</span><h1>Pieniądze<span> / {{mName}}</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpPOff}}" title="{{hpPTt}}" aria-haspopup="dialog" aria-expanded="{{hpP}}" onClick="{{hpPGo}}">Płatności<span class="sx-kk">{{hpPN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpPOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Płatności">
           <div class="hp-h"><span class="sx-kk">:: <b>{{upT}}</b> · {{upP}}</span></div>
           <div class="hp-s"><ul class="upl"><sc-for list="{{ups}}" as="u" hint-placeholder-count="8"><li class="{{u.rc}}"><span class="upd"><b>{{u.dd}}</b><small>{{u.mm}}</small></span><span class="upn"><b>{{u.t}}</b><span>{{u.sub}}</span></span><span class="upv">{{u.v}}</span></li></sc-for></ul></div>
@@ -1579,7 +1581,6 @@ class Component extends DCLogic {
       animC: anim ? '' : 'noanim', ro,
       mCrumb: M.t[0].toUpperCase() + M.t.slice(1), mName: M.t, mKick: M.t + ' 2026 · ' + (past ? 'zamknięty miesiąc' : 'dzień 17 z 30'),
       noPrev: !PM, noNext: !past, goPrev: PM ? goM(PM.n) : () => {}, goNext: past ? goM(mN + 1) : () => {}, goCur: goM(11), prevL: PM ? 'Poprzedni miesiąc: ' + PM.t : 'To pierwszy miesiąc z transakcjami', nextL: past ? 'Następny miesiąc: ' + MON[mI + 1].t : 'To bieżący miesiąc',
-      lead: past ? 'Zostało ' + zl(left) + ' z ' + zl(income, 0) + ' przychodów · wydane ' + zl(spent, 0) + ' · ' + (overs.length ? 'ponad limit: ' + overs.map((c) => c[1]).join(', ') : 'wszystkie kategorie w limicie') : (paced <= expectSpent ? 'Tempo w planie, ' + zl(expectSpent - paced, 0) + ' zapasu' : 'Tempo o ' + zl(paced - expectSpent, 0) + ' szybsze niż plan') + ' · następna płatność: ' + (nx ? nx[0][1] + ' ' + whenT(nx[1]) : 'brak'),
       leftT: zl(left), fixPaidT: zl(fixPaid),
       spentT: zl(spent), incT: zl(income, 0), tripT: zl(tripM), hasTripM: tripM > 0, savT: zl(fromSav, 0), hasSav: fromSav > 0, spentW: 'width:' + Math.min(100, (spent - fromSav) / Math.max(1, income) * 100) + '%', dayPos: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', leftL: past ? 'Zostało' : 'Zostało do wydania',
       spentP: Math.round((spent - fromSav) / Math.max(1, income) * 100) + '%', paceC: 'pace' + (paced <= expectSpent ? '' : ' bad'),

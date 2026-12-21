@@ -780,6 +780,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -824,7 +826,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Sport · podsumowanie · czw. 12.11</span><h1>Push<span> / zakończony</span></h1><p class="sx-lead">czwartek 12.11.2026 · 16:00–17:02 · z szablonu Push · ≈ 370 kcal</p></div>
+        <div><span class="sx-kk">:: 01 · Sport · podsumowanie · czw. 12.11</span><h1>Push<span> / zakończony</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="acts"><span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Rekordy<span class="sx-kk">{{hpRN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Rekordy">
           <div class="hp-h"><span class="sx-kk">:: <b>Rekordy</b> · ten trening</span></div>
           <div class="hp-s"><div class="sx-pb" style="padding-top: 4px; padding-bottom: 8px"><table class="sx-tb sx-prt"><tbody><sc-for list="{{prs}}" as="r" hint-placeholder-count="3"><tr><td><b>{{r.n}}</b><small>{{r.v}}</small></td><td class="r sx-up">{{r.d}}</td></tr></sc-for></tbody></table></div></div>
@@ -938,7 +940,7 @@ class Component extends DCLogic {
       hpRN: '3', hpROff: false, hpRTt: '',
       ...Object.fromEntries(['R', 'N'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       stats: [
-        ['Czas treningu', '1 h 02 min', 'od 16:00 do 17:02'],
+        ['Czas treningu', '1 h 02 min', 'od 16:00 do 17:02, ≈ 370 kcal'],
         ['Objętość treningu', '4 322,5 kg', 'poprzedni Push 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'],
         ['Nowe rekordy', '3', 'ławka, hantle skos, poręcze'],
         ['Trudność', '8 z 10', 'ciężko, ale czysto technicznie']

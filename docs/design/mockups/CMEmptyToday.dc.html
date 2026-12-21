@@ -640,6 +640,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -683,7 +685,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <div class="dz">
         <div class="mh rise">
-          <div><span class="kk">:: 01 · Dziś · tydz. 47 · nowe konto</span><h1><b class="hi">Cześć, {{me}}!</b><span> / {{clk}}</span></h1><p class="lead">{{lead}}</p></div>
+          <div><span class="kk">:: 01 · Dziś · tydz. 47 · nowe konto</span><h1><b class="hi">Cześć, {{me}}!</b><span> / {{clk}}</span></h1><p class="lead" aria-hidden="true"></p></div>
           <div class="acts"><button type="button" class="btn" disabled title="Pojawi się po 20 zrobionych blokach, zwykle po ok. 2 tygodniach">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn" disabled title="Pojawią się, gdy dodasz subskrypcje w Pieniądzach">Odnowienia<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
         </div>
 

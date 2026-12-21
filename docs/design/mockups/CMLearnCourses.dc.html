@@ -1090,6 +1090,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wk-w .wkc2{height:150px;margin:0;gap:12px}
 .ct2 .tnm{max-width:260px}.ct2 .nxl{max-width:260px}.ct2 .pr .sx-pg2{width:120px}
 .hp-p .up{padding:8px 20px 12px}.hp-p .bk{padding:14px 20px}.hp-p .bk:first-child{border-top:0}.hp-p .up-n .xs,.hp-p .bk .xs{font-size:13px;line-height:18px}.hp-p .up .pill{font-size:12px}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1133,7 +1135,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Nauka · kursy</span><h1>Nauka<span> / kursy</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Nauka · kursy</span><h1>Nauka<span> / kursy</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <!-- ToggleGroup jako zwykłe linki między planszami modułu -->
         <div class="nk-a"><span class="hp"><button type="button" class="btn" disabled="{{hpTOff}}" title="{{hpTTt}}" aria-haspopup="dialog" aria-expanded="{{hpT}}" onClick="{{hpTGo}}">Terminy<span class="sx-kk">{{dlN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpTOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Terminy">
           <div class="hp-h"><span class="sx-kk">:: <b>Terminy</b></span><span class="tm-h"><span class="sx-kk num">{{dlN}}</span><button type="button" class="tm-a" aria-label="Dodaj termin" title="Dodaj termin" onClick="{{tmAdd}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
@@ -1601,7 +1603,6 @@ class Component extends DCLogic {
       hpTOff: false, hpTTt: '', hpFOff: !certs.length, hpFTt: certs.length ? '' : 'Pojawią się po ukończeniu kursu', hpBN: '2', hpBOff: false, hpBTt: '',
       ...Object.fromEntries(['T', 'F', 'B'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       animC: anim ? '' : 'noanim',
-      lead: active.length + ' ' + plural(active.length, ['kurs', 'kursy', 'kursów']) + ' w trakcie · lekcje z Kalendarza liczą się do celu nauki',
       ro,
       featList: active.map((c) => ({ t: c.t.length > 22 ? c.t.slice(0, 20) + '…' : c.t, d: 'background:' + c.col, on: c.id === featId ? 'true' : 'false', pick: () => set({ feat: c.id }) })),
       hasFeat: !!fc, noFeat: !fc,

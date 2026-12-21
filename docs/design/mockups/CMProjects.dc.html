@@ -1242,6 +1242,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1286,7 +1288,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Projekty · portfel · tydz. 16–22.11</span><h1>Projekty<span> / portfel</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Projekty · portfel · tydz. 16–22.11</span><h1>Projekty<span> / portfel</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <!-- ToggleGroup obszaru: filtruje tabelę, tablicę i oś czasu -->
         <div class="ar-f"><span class="hp"><button type="button" class="btn" disabled="{{hpAOff}}" title="{{hpATt}}" aria-haspopup="dialog" aria-expanded="{{hpA}}" onClick="{{hpAGo}}">Wymaga uwagi<span class="sx-kk">{{hpAN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{hpAOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wymaga uwagi">
           <div class="hp-h"><span class="sx-kk">:: <b>Wymaga uwagi</b></span></div>
@@ -1796,7 +1798,6 @@ const akOn = st.ak !== undefined ? !!st.ak : !!P.ask;
     return {
       akOn: akOn, akP: akOn ? 'true' : 'false', akLim: P.ask === 'limit', akAct: P.ask === 'act', akDo: (o) => set({ ed: Object.assign({}, ed, o) }), akDemo: st.akSeen ? '' : (P.askAt || ''), akTog: () => set({ ak: !akOn, akSeen: true }), 
       animC: anim ? '' : 'noanim',
-      lead: 'Kondycję i prognozę liczymy z tempa ostatnich 14 dni i z terminu.',
       // filtr pokazuje tylko obszary z projektami; od piątego reszta jest pod „Więcej”, wybrany zawsze na wierzchu
       ...(() => { const cnt = (k) => L.filter((p) => p.area === k).length, full = AR.filter((a) => cnt(a[0])), top = full.slice(0, 4), sel = full.find((a) => a[0] === area); if (sel && !top.includes(sel)) top[3] = sel;
         const it = ([k, t]) => ({ t, n: String(k === 'all' ? L.length : cnt(k)), on: area === k ? 'true' : 'false', pick: () => set({ area: k, menu: null }) }), rest = full.filter((a) => !top.includes(a));

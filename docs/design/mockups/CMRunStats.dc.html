@@ -698,6 +698,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -748,7 +750,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <div class="dz">
         <div class="mh rise">
-          <div><span class="kk">:: 01 · Sport · bieg · listopad 2026</span><h1>Bieg<span> / statystyki</span></h1><p class="lead">{{lead}}</p></div>
+          <div><span class="kk">:: 01 · Sport · bieg · listopad 2026</span><h1>Bieg<span> / statystyki</span></h1><p class="lead" aria-hidden="true"></p></div>
           <div class="acts"><span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpN}}" onClick="{{hpNGo}}">Następny bieg<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpNOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Następny bieg">
           <div class="hp-h"><span class="kk">:: <b>Następny bieg</b> · sob. 21.11</span></div>
           <div class="hp-s"><div class="pn-b" style="display: flex; flex-direction: column; gap: 10px">
@@ -865,7 +867,6 @@ class Component extends DCLogic {
       ovRun: ov === 'run', runDone: (m, r) => r && r[1] === 'run' && r[7] === 'done' ? say(m, { ov: null, add: add.concat([r]), undoTo: { add } }) : say(m, { ov: null }),
       undoOn: !!st.undoTo, undo: () => set(Object.assign({ toast: '', undoTo: null }, st.undoTo)),
       extend: () => say('„Długi bieg” wydłużony do 15 km', { ext: true, undoTo: { ext: false } }), nxT: 'Długi bieg · plan ' + (st.ext ? 15 : 14) + ' km', gapOn: gap > 0, gapT: gap > 0 ? 'Do celu tygodnia brakuje ' + num(gap) + ' km. Wydłuż ten bieg do 15 km albo dołóż krótki rozruch.' : 'Z tym biegiem cel tygodnia, 25 km, będzie zrobiony.',
-      lead: 'Kilometry, tempo i rekordy liczymy z zapisanych biegów.',
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       hpRN: '4', hpROff: !RUNS.length, hpRTt: '', hpTOff: !RUNS.length, hpTTt: '',
       ...Object.fromEntries(['N', 'R', 'T'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),

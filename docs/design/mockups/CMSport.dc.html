@@ -998,6 +998,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1062,7 +1064,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Sport · listopad 2026 · tydz. 47</span><h1>Sport<span> / 16–22.11</span></h1><p class="sx-lead">{{subline}}</p></div>
+        <div><span class="sx-kk">:: 01 · Sport · listopad 2026 · tydz. 47</span><h1>Sport<span> / 16–22.11</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="acts"><span class="hp"><button type="button" class="btn" disabled="{{hpNOff}}" title="{{hpNTt}}" aria-haspopup="dialog" aria-expanded="{{hpN}}" onClick="{{hpNGo}}">Nadchodzące<sc-if value="{{hpNCnt}}" hint-placeholder-val="{{true}}"><span class="sx-kk">{{upN}}</span></sc-if><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpNOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Nadchodzące">
           <div class="hp-h"><span class="sx-kk">:: <b>Nadchodzące</b> · do niedzieli</span><a href="CMCalendar.dc.html" class="sx-kk">Kalendarz →</a></div>
           <ol class="tl">
@@ -1230,7 +1232,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </sc-if>
       <!-- Nowe konto: shadcn Empty + karty z podglądem -->
       <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
-        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · nowe konto</span><h1>Sport<span> / jeszcze bez treningów</span></h1><p class="sx-lead">Zapisz pierwszy trening, a tu pojawią się cele tygodnia, liczby i rekordy.</p></div><div class="acts"><button type="button" class="btn" disabled title="Pojawią się, gdy zaplanujesz trening">Nadchodzące<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn" disabled title="Pojawią się po pierwszych zapisanych treningach">Rekordy<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div>
+        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · nowe konto</span><h1>Sport<span> / jeszcze bez treningów</span></h1><p class="sx-lead" aria-hidden="true"></p></div><div class="acts"><button type="button" class="btn" disabled title="Pojawią się, gdy zaplanujesz trening">Nadchodzące<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn" disabled title="Pojawią się po pierwszych zapisanych treningach">Rekordy<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div>
         <section class="card emp-hero rise" style="animation-delay: 60ms" aria-labelledby="em-t">
           <div class="emp-ic" aria-hidden="true"><span style="background: #fff1e8; color: #9a3412"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0M13 8l-1.5 5M11.5 13 8 16H5M11.5 13l3 3-.5 5M13 8l3 2 3-1M13 8l-3 1-2 2"/></svg></span><span style="background: #eef1f5; color: #334155"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829zM2.5 21.5l1.4-1.4M20.1 3.9l1.4-1.4M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829zM9.6 14.4l4.8-4.8"/></svg></span><span style="background: #eef2fd; color: #1d3b8f"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></span></div>
           <h2 id="em-t">Zacznij od pierwszego treningu</h2>
@@ -2241,7 +2243,6 @@ class Component extends DCLogic {
     const closePop = () => set({ pop: null });
     const go = (t) => () => set({ pop: null, toast: t, canUndo: false });
     return {
-      subline: pole ? 'Twój sport: Pole dance · listopad · ' + nov.length + ' sesje' : 'Listopad: ' + num(runKm.toFixed(1)) + ' km biegu · ' + nov.filter((x) => x[1] === 'gym').length + ' treningów na siłowni · ' + nov.filter((x) => x[1] === 'oth').length + ' inne sporty',
       heroT: pole ? ((gG - gDone) === 1 ? 'Jedna sesja do celu tygodnia' : (gG - gDone) + ' sesje do celu tygodnia') : live ? 'Teraz biegniesz 10 km' : 'Bieg zapisany, cel coraz bliżej',
       heroS: pole ? (gMiss > 0 ? 'W planie jest czwartek 19:00, na ' + (gMiss === 1 ? 'drugą sesję' : gMiss + ' kolejne sesje') + ' nie ma jeszcze terminu. W listopadzie: ' : 'Pole dance w czwartek o 19:00 domyka cel ' + gG + ' sesji. W listopadzie: ') + nov.length + ' sesje i nowa figura.' : live ? 'Do końca tygodnia zostało 5 dni. W planie jeszcze ' + num(wkPlanKm) + ' km biegu i ' + wkPlanN + ' treningi' + (gMiss > 0 ? ' — do celu zabraknie ' + num(gMiss) + ' km.' : ', to pokrywa cel.') : 'Zostało ' + num(25 - wkKm) + ' km do celu — wystarczy niedzielny długi bieg.',
       hbDays, hbGoalT: g0[0], hbGoalV: num(Math.round(gDone * 10) / 10), hbGoalOf: ' / ' + gG + gU, hbGoalS: pole ? 'z planem ' + (gDone + gPlan) + ' z ' + gG : 'z planem ' + num(gDone + gPlan) + gU,

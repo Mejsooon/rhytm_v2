@@ -1291,6 +1291,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1333,7 +1335,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk"><i class="tp-q8 tp-tc" style="{{tripSq}}"></i>{{kick}}</span><h1>{{tripT}}<span> / wyjazd</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk"><i class="tp-q8 tp-tc" style="{{tripSq}}"></i>{{kick}}</span><h1>{{tripT}}<span> / wyjazd</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="acts"><span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Rezerwacje<span class="sx-kk">{{hpRN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p bk" role="dialog" aria-label="Rezerwacje">
           <div class="hp-h"><span class="sx-kk">:: <b>Rezerwacje</b></span></div>
           <div class="hp-s"><table class="sx-tt tp-bk">
@@ -2055,8 +2057,7 @@ class Component extends DCLogic {
       animC: anim ? '' : 'noanim',
       hpRN: String(BK.length), hpROff: !BK.length, hpRTt: BK.length ? '' : 'Pojawią się po dodaniu lotu, noclegu albo biletu', hpPN: nP + '/' + allP.length,
       ...Object.fromEntries(['R', 'B', 'P'].flatMap((k) => [['hp' + k, HP === k ? 'true' : 'false'], ['hp' + k + 'On', HP === k], ['hp' + k + 'Go', () => set({ hp: HP === k ? null : k })]])), hpX: () => set({ hp: null, bm: null }),
-      lead: rngLong(D0, D1) + ' · ' + PEOPLE + ' ' + plural(PEOPLE, ['osoba', 'osoby', 'osób']) + (NEW ? '' : '. Wybierz dzień na mapie, a plan pokaże tylko jego.'),
-      tripT: TR.t, kick: ':: 01 · Podróże · ' + TR.code + ' · ' + TR.country, tripSq: 'background:' + TCOL, tplN: TPLN,
+      tripT: TR.t, kick: ':: 01 · Podróże · ' + TR.code + ' · ' + TR.country + ' · ' + rngShort(D0, D1) + ' · ' + PEOPLE + ' ' + plural(PEOPLE, ['osoba', 'osoby', 'osób']), tripSq: 'background:' + TCOL, tplN: TPLN,
       moneyT: TR.money ? 'w Pieniądzach ' + zl(inMoney) : 'poza Pieniędzmi', calOff: !TR.cal,
       addPlanTop: () => { const di = dSel !== 'all' ? dSel : Math.max(0, PL.findIndex((d) => !d.length)); set({ addDi: di, dr: { tm: '', te: '', tx: '', c: '' } }); setTimeout(() => { const el = document.querySelector('[aria-label="Dzień ' + (di + 1) + ': godzina"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60); },
       ro: [

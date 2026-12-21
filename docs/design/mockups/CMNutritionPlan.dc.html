@@ -1151,6 +1151,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1194,7 +1196,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Odżywianie · plan · {{wkR}}</span><h1>Odżywianie<span> / plan</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Odżywianie · plan · {{wkR}}</span><h1>Odżywianie<span> / plan</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpMOff}}" title="{{hpMTt}}" aria-haspopup="dialog" aria-expanded="{{hpM}}" onClick="{{hpMGo}}">Makro tygodnia<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpMOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Makro tygodnia">
           <div class="hp-h"><span class="sx-kk">:: <b>Makro tygodnia</b></span><span class="sx-kk num">{{mkHd}}</span></div>
           <div class="hp-s np-bd">
@@ -1529,7 +1531,6 @@ class Component extends DCLogic {
       wkR: rng(w), wkPrev: () => goW(w - 1), wkNext: () => { if (w < 4) goW(w + 1); }, wkMax: w >= 4 ? 'true' : 'false', wkOther: w !== 0, wkNow: () => goW(0),
       canCopy: gaps.length > 0 && !wkEmpty, copyTt: 'Wypełni tylko puste posiłki: ' + gaps.length, copyPrev, wkEmpty, emCopy: gaps.length > 0, emT: w < 0 ? 'W tym tygodniu nie było planu' : 'Tydzień ' + rng(w) + ' jest pusty', emS: w < 0 ? 'Posiłki można poprawiać do 7 dni wstecz.' : gaps.length ? 'Skopiuj posiłki z ' + rng(w - 1) + ' albo dodaj je w siatce.' : 'Poprzedni tydzień też jest pusty. Dodaj posiłki w siatce.',
       perT, pers: [['nd', 'Do niedzieli'], ['nx', nxW === 1 ? 'Następny tydzień' : rng(nxW)], ['7d', '7 dni od dziś']].map(([k, x]) => ({ t: x, p: per === k ? 'true' : 'false', pick: () => set({ per: k, menu: null }) })), perN: noPlan.length ? 'bez planu: ' + (noPlan.length > 3 ? noPlan.length + ' ' + pl(noPlan.length, 'dzień', 'dni', 'dni') : noPlan.join(', ')) : '',
-      lead: 'Średnie i listę zakupów liczymy z zaplanowanych posiłków.',
       ro, gi, wkC: menu ? 'mo' : '',
       dragEnd: (e) => { this._drag = null; e.currentTarget.classList.remove('drg'); document.querySelectorAll('.np-cl.ov,.np-fl.ov').forEach((x) => x.classList.remove('ov')); },
       groups, hasShop: groups.length > 0, noShop: !groups.length, homeL, hasHome: homeL.length > 0, homeN: String(homeL.length),

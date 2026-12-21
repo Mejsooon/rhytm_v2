@@ -747,6 +747,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -788,7 +790,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMWorkoutTemplates.dc.html" class="btn">Szablony</a><button type="button" class="btn p" onClick="{{newEx}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowe ćwiczenie</button></div>
     </header>
     <div class="page">
-      <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · ćwiczenia</span><h1>Ćwiczenia<span> / {{roN}}</span></h1><p class="sx-lead">Gotowe i własne w jednym miejscu. Z tej listy wybierasz ćwiczenia do szablonu i treningu.</p></div></div>
+      <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · ćwiczenia</span><h1>Ćwiczenia<span> / {{roN}}</span></h1><p class="sx-lead" aria-hidden="true"></p></div></div>
       <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty ćwiczeń">
         <div class="sx-roc"><span class="kpi-k">Ćwiczenia do wyboru</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roN}}</b></span><span class="kpi-d">{{roHid}}</span></div>
         <div class="sx-roc"><span class="kpi-k">Moje ćwiczenia</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roOwn}}</b></span><span class="kpi-d">dodane przez Ciebie</span></div>

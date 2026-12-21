@@ -699,6 +699,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -740,7 +742,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMHabits.dc.html" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Wróć do nawyków</a></div>
     </header>
     <div class="page">
-      <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Nawyki · archiwum</span><h1>Nawyki<span> / archiwum</span></h1><p class="sx-lead">Nie liczą się do limitu i nie przypominają. Historia zostaje, a po przywróceniu seria liczy się dalej.</p></div></div>
+      <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Nawyki · archiwum</span><h1>Nawyki<span> / archiwum</span></h1><p class="sx-lead" aria-hidden="true"></p></div></div>
       <!-- pasek odczytu -->
       <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty archiwum">
         <div class="sx-roc"><span class="kpi-k">Nawyki w archiwum</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{leftN}}</b></span><span class="kpi-d">nie liczą się do limitu planu</span></div>

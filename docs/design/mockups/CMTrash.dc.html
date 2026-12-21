@@ -1280,6 +1280,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1323,7 +1325,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <!-- Masthead: kicker, tytuł z liczbą elementów z danych, lead -->
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Kosz · 30 dni</span><h1>Kosz<span class="pg-sl"> / {{h1n}}</span></h1><p class="sx-lead">Usunięte rzeczy znikają na dobre po 30 dniach.</p></div>
+        <div><span class="sx-kk">:: 01 · Kosz · 30 dni</span><h1>Kosz<span class="pg-sl"> / {{h1n}}</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
       </div>
 
       <!-- Odczyt: sześć liczb, dymek mówi, skąd liczba -->

@@ -1103,6 +1103,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .shf{gap:8px}.nowg{gap:20px}
 .hp-p .sx-pb{padding:16px 20px}.hp-p .rcl,.hp-p .crl{padding:4px 20px 8px}.hp-p .xs{font-size:12px;line-height:16px}
 .hp-p .rcl li{align-items:center}.hp-p .rcl .cov.xs{align-self:center;margin:0}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1147,7 +1149,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <!-- Masthead: kicker + h1 + lead, po prawej przełącznik widoków modułu Nauka (linki) -->
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Nauka · książki · wyzwanie 2026</span><h1>Nauka<span> / książki</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Nauka · książki · wyzwanie 2026</span><h1>Nauka<span> / książki</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="nk-a"><span class="hp"><button type="button" class="btn" disabled="{{hpGOff}}" title="{{hpGTt}}" aria-haspopup="dialog" aria-expanded="{{hpG}}" onClick="{{hpGGo}}">Gatunki<span class="sx-kk">{{hpGN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpGOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Gatunki">
           <div class="hp-h"><span class="sx-kk">:: <b>Gatunki</b> · 2026</span><span class="gn-h"><span class="sx-kk"><b class="num">{{readN}}</b> {{readW}}</span><button type="button" class="gn-i" aria-label="Edytuj gatunki" title="Edytuj gatunki" onClick="{{openGen}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></span></div>
           <div class="hp-s"><div class="sx-pb"><div class="sx-stk" aria-hidden="true"><sc-for list="{{genres}}" as="g" hint-placeholder-count="5"><i style="{{g.w}}"></i></sc-for></div>

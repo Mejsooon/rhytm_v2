@@ -1186,6 +1186,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
 .wz .tv-pvh,.wz .tv-pvr{display:none}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1228,7 +1230,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Odżywianie · wt. 17.11 · utrzymanie</span><h1>Odżywianie<span> / dziś</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Odżywianie · wt. 17.11 · utrzymanie</span><h1>Odżywianie<span> / dziś</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpZOff}}" title="{{hpZTt}}" aria-haspopup="dialog" aria-expanded="{{hpZ}}" onClick="{{hpZGo}}">Zakupy<span class="sx-kk">{{hpZN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpZOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Zakupy">
           <div class="hp-h"><span class="sx-kk">:: <b>Zakupy na dziś</b></span><a class="lnk" href="CMNutritionPlan.dc.html">Lista na tydzień →</a></div>
           <div class="hp-s"><ul class="nd-sh"><sc-for list="{{shop}}" as="x" hint-placeholder-count="9"><li><button type="button" class="ckr" role="checkbox" aria-checked="{{x.p}}" onClick="{{x.tog}}"><span class="cbx2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>{{x.t}}</span></button><span class="fr" title="{{x.fr}}">{{x.frS}}</span><em>{{x.q}}</em></li></sc-for></ul></div>
@@ -1617,7 +1619,6 @@ class Component extends DCLogic {
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       hpZN: String(shop.filter((x) => x.p !== 'true').length), hpZOff: !shop.length, hpZTt: shop.length ? '' : 'Wszystko z planu na dziś jest zjedzone', hpNOff: !top.length, hpNTt: top.length ? '' : 'Pojawi się po pierwszych odhaczonych posiłkach',
       ...Object.fromEntries(['Z', 'N'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null, menu: null }),
-      lead: 'Zapotrzebowanie to podstawa bez treningów plus kcal z dzisiejszego treningu.',
       ro, slots, itemN: String(itemN), eatN: String(eatN), planN: String(itemN - eatN),
       withPlan: fmt(withPlan), needT: fmt(need), baseT: fmt(BASE), trT: fmt(TR.kcal), trP: T0[1], trC2: P.training === 'noTime' ? '#475569' : '#c2410c', trT0: P.training === 'noTime' ? 'Siłownia · Push' : 'Bieg 10 km', trS: T0[2], trB: T0[3], trN: T0[4] + (TR.kcal ? ' Dokłada ' + fmt(TR.kcal) + ' kcal i ' + (Gc - G.c) + ' g węglowodanów.' : ''), trL: T0[5], trH: T0[6], trV: TR.kcal ? '+' + fmt(TR.kcal) : '—', trC: String(Gc - G.c), eatT: fmt(E.kcal), planT: fmt(PL.kcal),
       balPct: Math.round(withPlan / need * 100) + '% z planem', bal,
