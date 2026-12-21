@@ -21,7 +21,8 @@ import { signIn, type AuthFormState } from "./actions";
 const INITIAL: AuthFormState = { status: "idle" };
 // The lock takes this many seconds (LOCK_S in lib/auth/login-attempts.ts, a server-only module)
 const LOCK_S = 300;
-// How long the mascot jumps before moving on to the app
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// How long the figure jumps before moving on to the app
 const JUMP_MS = 600;
 
 // `lockedFor`: seconds left of a lock set before entering the page (after coming back the number is out of date; the
@@ -52,7 +53,7 @@ function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFo
   const succeeded = state.status === "success";
   const result = state.status === "error" && dismissed !== state && !locked ? state : null;
   const wrongCredentials = result?.fieldErrors?.password !== undefined;
-  useAuthScene(loginScene({ error: wrongCredentials, left: lockLeft, total: LOCK_S, jump: succeeded }));
+  useAuthScene(loginScene({ emailOk: EMAIL.test(email.trim()), hasPassword: password !== "", error: wrongCredentials, left: lockLeft, total: LOCK_S, jump: succeeded }));
 
   useEffect(() => {
     if (!succeeded || !state.next) return;
@@ -65,7 +66,7 @@ function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFo
     e.preventDefault();
     const address = email.trim();
     const found = {
-      email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address) ? undefined : address ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.",
+      email: EMAIL.test(address) ? undefined : address ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.",
       password: password ? undefined : "Wpisz hasło.",
     };
     setErrors(found);
@@ -95,14 +96,14 @@ function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFo
               <Lock aria-hidden="true" className="size-[18px]" />
             </span>
             <div className="flex flex-col gap-0.5">
-              <span className="kk">:: logowanie · zablokowane</span>
+              <span className="kk-12">:: logowanie · zablokowane</span>
               <b className="text-base leading-[22px] font-semibold">Za dużo nieudanych prób</b>
             </div>
           </div>
           <span className="text-[13px] leading-[18px] text-[#52525b]">Było 5 nieudanych prób w tej przeglądarce. Odczekaj albo ustaw nowe hasło.</span>
           {/* Screen readers do not announce every second */}
           <div role="timer" aria-live="off" className="flex items-baseline justify-between gap-3 rounded-md border border-black/[.07] bg-[#fafaf9] px-3 py-2.5">
-            <span className="kk">Do odblokowania</span>
+            <span className="kk-12">Do odblokowania</span>
             <span className="font-mono text-[28px] leading-8 font-medium tracking-[-.02em] tabular-nums">{clock(lockLeft)}</span>
           </div>
           <span aria-hidden="true" className="block h-1 overflow-hidden rounded-[1px] bg-[rgba(180,35,24,.15)]">

@@ -29,7 +29,7 @@ function Steps() {
   const [state, formAction, pending] = useActionState(requestPasswordReset, INITIAL);
   const [email, setEmail] = useState("");
   const sent = state.status === "success";
-  useAuthScene(resetScene(sent));
+  useAuthScene(resetScene(sent, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())));
 
   if (sent) {
     return (
@@ -40,14 +40,14 @@ function Steps() {
         </Head>
         {/* A preview of the message to look for in the inbox; the link itself is only in the e-mail */}
         <div className="flex flex-col gap-2 rounded-lg border border-black/[.07] bg-[#fafaf9] px-4 py-3.5 text-[13px] leading-[18px]">
-          <div className="kk flex items-center justify-between">
+          <div className="kk-12 flex items-center justify-between">
             <b>rhytm</b>
             <span>teraz</span>
           </div>
           <b className="font-semibold">Ustaw nowe hasło w rhytm</b>
           <span className="text-[#52525b]">Ktoś (pewnie Ty) poprosił o reset hasła. Link wygasa po godzinie.</span>
         </div>
-        <span className="kk text-center">Nie widzisz wiadomości? Zajrzyj do spamu.</span>
+        <span className="kk-12 text-center">Nie widzisz wiadomości? Zajrzyj do spamu.</span>
         <ResendForm onResend={(token) => resendLink("recovery", state.email ?? "", token)} />
         <BackToLogin />
       </div>

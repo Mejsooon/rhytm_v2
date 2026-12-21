@@ -217,7 +217,7 @@ export function StepDay({
 
       <div className="grid grid-cols-[212px_minmax(0,1fr)] items-start gap-4">
         <div className="flex flex-col gap-[7px]">
-          <span className="kk">Pod Twoje cele</span>
+          <span className="kk-12">Pod Twoje cele</span>
           {list.map((s) => (
             <button
               key={s.title}
@@ -235,7 +235,7 @@ export function StepDay({
             >
               <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: CATEGORY_COLORS[s.category] }} />
               <span className="min-w-0 flex-1 truncate">{s.title}</span>
-              <em className="font-mono text-[11.5px] font-normal text-[#6b6b73] not-italic">{lengthLabel(s.duration)}</em>
+              <em className="font-mono text-xs font-normal text-[#6b6b73] not-italic">{lengthLabel(s.duration)}</em>
             </button>
           ))}
           <div className="mt-1 flex h-[38px] items-center gap-2 rounded-[6px] border border-black/10 bg-white pr-1 pl-2.5 shadow-xs focus-within:border-[#a1a1aa] focus-within:shadow-[0_0_0_3px_rgba(24,24,27,.06)]">
@@ -277,7 +277,7 @@ export function StepDay({
             <CalendarDays size={14} aria-hidden="true" />
             Wczytaj z kalendarza
           </button>
-          <span className="kk text-center">Google, Outlook · wkrótce</span>
+          <span className="kk-12 text-center">Google, Outlook · wkrótce</span>
         </div>
 
         <div
@@ -304,7 +304,7 @@ export function StepDay({
               className={cn("absolute inset-x-0 h-0 border-t border-black/[.07]", h * 60 === DAY_FROM && "border-transparent")}
               style={{ top: (h * 60 - DAY_FROM) * PX }}
             >
-              <span className="absolute top-[3px] left-2.5 font-mono text-[11px] leading-[13px] text-[#6b6b73]">{hhmm(h * 60)}</span>
+              <span className="absolute top-[3px] left-2.5 font-mono text-xs leading-[13px] text-[#6b6b73]">{hhmm(h * 60)}</span>
             </div>
           ))}
           {!late && nowMin >= DAY_FROM && nowMin <= DAY_TO && (
@@ -329,7 +329,7 @@ export function StepDay({
                 dragged?.id === b.id && "opacity-35",
               )}
             >
-              <em className="flex-none font-mono text-[11px] font-normal text-[#52525b] not-italic">{hhmm(b.start)}</em>
+              <em className="flex-none font-mono text-xs font-normal text-[#52525b] not-italic">{hhmm(b.start)}</em>
               <b className="min-w-0 truncate font-medium">{b.title}</b>
               <button
                 type="button"
@@ -349,7 +349,7 @@ export function StepDay({
               style={position(dragged.at, dragged.at + dragged.duration, dragged.category)}
               className={cn(BLOCK, "pointer-events-none opacity-75 outline-[1.5px] -outline-offset-1 outline-[var(--c)] outline-dashed")}
             >
-              <em className="flex-none font-mono text-[11px] font-normal text-[#52525b] not-italic">{hhmm(dragged.at)}</em>
+              <em className="flex-none font-mono text-xs font-normal text-[#52525b] not-italic">{hhmm(dragged.at)}</em>
               <b className="min-w-0 truncate font-medium">{dragged.title}</b>
             </div>
           )}

@@ -74,7 +74,7 @@ export function StepHabit({ draft, onChange }: { draft: OnboardingDraft; onChang
       />
 
       <div className="flex flex-col gap-2">
-        <span className="kk">Kiedy</span>
+        <span className="kk-12">Kiedy</span>
         <div role="radiogroup" aria-label="Kiedy" onKeyDown={onArrowKeys} className="flex flex-wrap gap-1.5">
           {times.map((w, i) => (
             <button
@@ -94,7 +94,7 @@ export function StepHabit({ draft, onChange }: { draft: OnboardingDraft; onChang
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="kk">Jak często</span>
+        <span className="kk-12">Jak często</span>
         <div role="radiogroup" aria-label="Jak często" onKeyDown={onArrowKeys} className="flex flex-wrap gap-1.5">
           {FREQUENCIES.map((f) => (
             <button

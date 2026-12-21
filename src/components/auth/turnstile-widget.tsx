@@ -73,7 +73,7 @@ export function TurnstileWidget({
         }}
       />
       {status && (
-        <div role="status" className="kk flex h-8 items-center gap-2 border-y border-black/[.07] px-0.5 tracking-[.06em] text-[#52525b]">
+        <div role="status" className="kk-12 flex h-8 items-center gap-2 border-y border-black/[.07] px-0.5 tracking-[.06em] text-[#52525b]">
           <span aria-hidden="true" className={cn("grid size-3.5 place-items-center rounded-[3px]", state === "done" ? "bg-[#3f7350] text-white" : "border border-[#8a8a86] text-transparent")}>
             <Check className="size-2.5" strokeWidth={3} />
           </span>
