@@ -198,7 +198,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     icon: "lucide:globe",
     color: "#0e7490",
     desc: "Nazwa, adres, kategoria, ocena, koszt",
-    widths: { name: 156, note: 182, rate: 108 },
+    widths: { name: 156, cat: 164, note: 182, rate: 108, cost: 148 },
     fields: [
       nameField("Nazwa"),
       { key: "url", name: "Adres", type: "url" },
@@ -243,7 +243,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     icon: "lucide:clapperboard",
     color: "#9a3412",
     desc: "Tytuł, typ, status, sezon, odcinek, platforma",
-    widths: { name: 146, typ: 90, sez: 83, odc: 104, plat: 120, rate: 104, add: 100 },
+    widths: { name: 220, typ: 93, sez: 100, odc: 115, plat: 130, rate: 104, add: 104 },
     fields: [
       nameField("Tytuł"),
       { key: "typ", name: "Typ", type: "select", config: { role: "kind", options: templateOptions("select", [["film", "Film"], ["series", "Serial", "series"]]) } },

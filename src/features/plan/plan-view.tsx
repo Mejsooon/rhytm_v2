@@ -34,7 +34,7 @@ const perMonth = (n: number) => `${n} / mies.`;
 
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-4 font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-4 first:pl-6 last:pr-6";
-const FREE = "w-[150px] text-right font-mono text-[12.5px] tabular-nums";
+const FREE = "w-[170px] whitespace-nowrap text-right font-mono text-[12.5px] tabular-nums";
 const PRO = "w-[170px] text-right font-mono text-[12.5px] tabular-nums";
 
 function EmptyNote({ title, description, children }: { title: string; description: string; children?: ReactNode }) {

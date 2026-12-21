@@ -163,7 +163,7 @@ describe("page templates", () => {
     const status = field("Status").config;
     expect(status.options!.find((o) => o.id === status.default_option)!.label).toBe("Do obejrzenia");
     expect(status.options!.map((o) => o.role)).toEqual(["watching", undefined, undefined, undefined]);
-    expect((block.content.settings as TableSettings).column_widths[field("Odcinek").id]).toBe(104);
+    expect((block.content.settings as TableSettings).column_widths[field("Odcinek").id]).toBe(115);
   });
 });
 

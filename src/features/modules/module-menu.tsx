@@ -48,7 +48,7 @@ export function AddModuleMenu({ modules, plan }: { modules: AccountModule[]; pla
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72 rounded-[8px] p-1">
-        <DropdownMenuLabel className="kk-12 px-2 py-1.5 font-normal">
+        <DropdownMenuLabel className="kk-12 px-2 py-1.5 text-xs font-normal">
           {plan === "free" ? `Plan Free · ${modules.length} z ${LIMIT} modułów` : "Dostępne moduły"}
         </DropdownMenuLabel>
         {available.map((m) => {

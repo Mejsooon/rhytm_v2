@@ -296,7 +296,7 @@ export function TrashView({
                 <Tabs value={activeModule} onValueChange={(v) => setFilter((f) => ({ ...f, module: v as TrashFilter["module"] }))}>
                   <TabsList aria-label="Moduł" className="h-auto! flex-wrap justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
                     {[{ module: "all" as const, count: items.length }, ...tabs].map((tab) => (
-                      <TabsTrigger key={tab.module} value={tab.module} className="h-7 flex-none rounded-[7px] px-2.5 text-[#52525b]">
+                      <TabsTrigger key={tab.module} value={tab.module} className="h-7 flex-none rounded-[7px] px-2 text-[#52525b]">
                         {tab.module === "all" ? "Wszystkie" : TRASH_MODULES[tab.module].name}
                         <span className="text-xs text-muted-foreground tabular-nums">{tab.count}</span>
                       </TabsTrigger>
@@ -477,12 +477,12 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
         </Button>
       }
     >
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+      <ul className="m-0 flex list-none flex-col divide-y divide-black/[.07] rounded-[8px] border border-black/[.07] p-0">
         {items.slice(0, 3).map((i) => (
-          <li key={i.id} className="flex min-w-0 items-center gap-2.5 text-[13px]">
+          <li key={i.id} className="flex min-w-0 items-center gap-2.5 px-3 py-2 text-[13px]">
             <ItemIcon item={i} className="size-6" />
             <span className="min-w-0 flex-1 truncate font-medium">{i.title}</span>
-            <span className="text-xs text-muted-foreground">{TRASH_MODULES[i.module].name}</span>
+            <span className="kk-12">{TRASH_MODULES[i.module].name}</span>
           </li>
         ))}
       </ul>
