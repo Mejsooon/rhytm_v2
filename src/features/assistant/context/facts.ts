@@ -35,6 +35,8 @@ export const listed = (items: string[], max: number, separator = ", ") =>
 
 // 425 → "7:05"
 export const time = formatDuration;
+// 1440 → "24:00", 1500 → "1:00" of the next day
+export const endTime = (min: number) => time(min > 1440 ? min % 1440 : min);
 // 425 → "7:05 h", 480 → "8 h"
 export const hours = (min: number) => goalLabel(Math.round(min));
 export const percent = (part: number, all: number) => Math.round((part / all) * 100);

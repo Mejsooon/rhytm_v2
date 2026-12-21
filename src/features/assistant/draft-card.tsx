@@ -14,7 +14,6 @@ import { isWorking, statusOf, type Tone } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import { NO_PICKS, type MenuPicks } from "./changes/menu";
 import { useChange, type Click } from "./changes/use-change";
-import { CARD_LINK } from "./change-card";
 import type { ChatClock } from "./conversation-groups";
 import { SOURCE_ICONS } from "./source-icons";
 import { SOURCES, type SourceKey } from "./sources";
@@ -26,6 +25,7 @@ export type CardProps = { change: ChangeView; above: string; chat: AssistantChat
 
 export const CARD_BOX = "mt-1 overflow-hidden rounded-[10px] border border-input bg-white shadow-[0_1px_2px_rgba(0,0,0,.05)] outline-none focus-visible:shadow-focus";
 export const CARD_FOOT = "flex min-h-12 flex-wrap items-center justify-end gap-2 border-t border-border bg-[#fafaf9] py-2 pr-2.5 pl-3.5";
+export const CARD_LINK = "mr-auto text-[13px] font-medium text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus";
 const NOTE = "m-0 text-[12.5px] leading-[18px]";
 const BAR_PX = 44;
 
@@ -49,7 +49,7 @@ export function useDraft({ change, chat, isOld = false }: CardProps, saved: Menu
   const { state, canUndo, isExpired } = change;
   const [draft, setPicks] = useState<MenuPicks>(saved ?? NO_PICKS);
   const [isReopened, setIsReopened] = useState(false);
-  const isDraft = !isExpired && !canUndo && !isWorking(change) && ((state === "open" && !isOld) || state === "failed" || isReopened);
+  const isDraft = !isExpired && !canUndo && !isWorking(change) && (((state === "open" || state === "failed") && !isOld) || isReopened);
   return {
     ...actions,
     // What was saved can come from another window
@@ -57,6 +57,11 @@ export function useDraft({ change, chat, isOld = false }: CardProps, saved: Menu
     isOld,
     isReopened,
     setIsReopened,
+    // For the buttons that disappear with their click and would take the focus with them
+    reopen(value: boolean) {
+      actions.boxRef.current?.focus();
+      setIsReopened(value);
+    },
     isBusy: actions.pending || isWorking(change),
     isDraft,
     isOff: !isDraft && (isOld || state === "declined" || state === "undone") && !canUndo,
@@ -94,9 +99,9 @@ export function DraftCard({
   save: Click;
   children: ReactNode;
 }) {
-  const { boxRef, pending, problem, click, leave, isOld, isReopened, setIsReopened, isBusy, isDraft, isOff } = draft;
+  const { boxRef, pending, problem, click, leave, isOld, isReopened, setIsReopened, reopen, isBusy, isDraft, isOff } = draft;
   const { state, canUndo, isExpired } = change;
-  const [status, tone]: [string, Tone] = isBusy ? statusOf({ ...change, state: pending && !isWorking(change) ? "applying" : state }) : canUndo && state === "applied" ? [`dodane: ${added}`, "ok"] : isDraft && state !== "failed" ? ["szkic", "gray"] : isOld && state === "open" ? ["niżej jest nowszy", "gray"] : state === "declined" ? ["nic nie dodane", "gray"] : statusOf(change);
+  const [status, tone]: [string, Tone] = isBusy ? statusOf({ ...change, state: pending && !isWorking(change) ? "applying" : state }) : canUndo && state === "applied" ? [`dodane: ${added}`, "ok"] : isDraft && state !== "failed" ? ["szkic", "gray"] : isOff && isOld && (state === "open" || state === "failed") ? ["niżej jest nowszy", "gray"] : state === "declined" ? ["nic nie dodane", "gray"] : statusOf(change);
   const reason = change.note && !above.includes(change.note) ? change.note : null;
   const text = reason ?? (isDraft ? note : undefined);
 
@@ -128,8 +133,8 @@ export function DraftCard({
           </>
         ) : isDraft ? (
           <>
-            {state !== "failed" && (
-              <Button type="button" size="sm" variant="ghost" disabled={isBusy} onClick={() => (isReopened ? setIsReopened(false) : void click("decline"))} className="text-[13.5px]">
+            {(state !== "failed" || isReopened) && (
+              <Button type="button" size="sm" variant="ghost" disabled={isBusy} onClick={() => (isReopened ? reopen(false) : void click("decline"))} className="text-[13.5px]">
                 Nie teraz
               </Button>
             )}
@@ -142,7 +147,7 @@ export function DraftCard({
             Cofnij wszystko
           </Button>
         ) : isOff && !isExpired ? (
-          <Button type="button" size="sm" variant="outline" disabled={isBusy} onClick={() => setIsReopened(true)} className="bg-white text-[13.5px]">
+          <Button type="button" size="sm" variant="outline" disabled={isBusy} onClick={() => reopen(true)} className="bg-white text-[13.5px]">
             Wróć do szkicu
           </Button>
         ) : null}

@@ -11,7 +11,7 @@ import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
 import { countText, planTitle, rangeText, type PlanCard } from "./changes/plan";
 import type { Slot } from "./changes/targets";
-import { time } from "./context/facts";
+import { endTime, time } from "./context/facts";
 import { DraftBar, DraftBars, DraftCard, DraftRow, useDraft, type CardProps } from "./draft-card";
 
 const UNITS = {
@@ -20,10 +20,7 @@ const UNITS = {
   kg: { title: "Kilogramy w tygodniu", text: (kg: number) => `${formatVolume(kg)} kg` },
   sets: { title: "Serie w tygodniu", text: (n: number) => plPlural(n, "seria", "serie", "serii") },
 };
-const hoursOf = ({ startMin, durationMin }: Slot) => {
-  const end = startMin + durationMin;
-  return `${time(startMin)}–${time(end > 1440 ? end - 1440 : end)}`;
-};
+const hoursOf = ({ startMin, durationMin }: Slot) => `${time(startMin)}–${endTime(startMin + durationMin)}`;
 const sum = (list: { load: number }[]) => list.reduce((total, x) => total + x.load, 0);
 
 // column: the day of the week or the week of the training, from 0

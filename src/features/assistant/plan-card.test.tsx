@@ -23,7 +23,7 @@ const WEEK: PlanCard = {
 };
 const TRAINING: PlanCard = {
   kind: "training", sport: "run", unit: "km", from: "2026-11-23", fixed: [4, 0, 0, 0],
-  items: [1, 2, 3, 4].map((week) => ({ name: "Bieg spokojny", detail: "", week, load: 7 + week, slots: [slot(`2026-1${week === 1 ? "1-24" : `2-0${week === 2 ? 1 : 8}`}`, 960), slot(`2026-1${week === 1 ? "1-25" : `2-0${week === 2 ? 2 : 9}`}`, 870)] })),
+  items: [["2026-11-24", "2026-11-25"], ["2026-12-01", "2026-12-02"], ["2026-12-08", "2026-12-09"], ["2026-12-15", "2026-12-16"]].map(([date, other], i) => ({ name: "Bieg spokojny", detail: "", week: i + 1, load: 8 + i, slots: [slot(date, 960), slot(other, 870)] })),
 };
 const planChange = (card: PlanCard, o: Partial<ChangeView> = {}): ChangeView => ({
   id: "c1", kind: "proposal", state: "open", text: "", note: null, chosen: null, messageId: "a", createdAt: "2026-11-17T15:20:00Z", appliedAt: null, canUndo: false, isExpired: false,
@@ -78,7 +78,12 @@ describe("a made week", () => {
     await click("Cofnij wszystko");
     expect(screen.getByRole("group")).toHaveTextContent("cofnięte");
     await click("Wróć do szkicu");
+    expect(screen.getByRole("group")).toHaveFocus();
     expect(screen.getByRole("button", { name: "Dodaj wybrane (1)" })).toBeEnabled();
+    await click("Nie teraz");
+    expect(screen.getByRole("group")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Wróć do szkicu" })).toBeEnabled();
+    expect(changes.declineChange).not.toHaveBeenCalled();
   });
 
   it("put aside says that nothing was added, and without any block cannot be saved", async () => {

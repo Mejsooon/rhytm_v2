@@ -10,7 +10,7 @@ import { isDeletion, isWorking, statusOf, titleOf } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import type { GapKind } from "./changes/fill";
 import { useChange, type Click } from "./changes/use-change";
-import { CARD_BOX, CARD_FOOT, CardHead, type CardProps } from "./draft-card";
+import { CARD_BOX, CARD_FOOT, CARD_LINK, CardHead, type CardProps } from "./draft-card";
 import { FillRows, readDraft, type Draft } from "./fill-rows";
 import { MenuChangeCard } from "./menu-card";
 import { MadePlanCard } from "./plan-card";
@@ -32,8 +32,6 @@ export function textOver(text: string, change: ChangeView | undefined): string {
   }
   return withoutNothingYet(text);
 }
-
-export const CARD_LINK = "mr-auto text-[13px] font-medium text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus";
 
 export const ChangeCard = (props: CardProps) => (props.change.menu ? <MenuChangeCard {...props} /> : props.change.plan ? <MadePlanCard {...props} /> : <PlanChangeCard {...props} />);
 

@@ -17,7 +17,7 @@ import { loadTripProfile } from "@/features/travel/load-travel";
 import type { Database } from "@/types/database";
 import type { CalendarInput } from "../context/calendar";
 import { checksOf } from "../context/habits";
-import { clean, time } from "../context/facts";
+import { clean, endTime, time } from "../context/facts";
 import { SourceError } from "../context/load-context";
 import type { ChangeModule, SourceKey } from "../sources";
 
@@ -189,9 +189,6 @@ function projectTargets(d: ProjectsData): { tasks: Omit<TaskTarget, "id">[]; pro
     projects: active.map((p) => ({ type: "project", name: clean(p.title), projectId: p.id, start: p.start, due: p.due })),
   };
 }
-
-// 1440 → "24:00", 1500 → "1:00" of the next day
-export const endTime = (min: number) => time(min > 1440 ? min % 1440 : min);
 
 type TargetInput = {
   // null = the module may not be changed or its source is not attached

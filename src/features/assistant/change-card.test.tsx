@@ -454,15 +454,20 @@ describe("a meal plan", () => {
   });
 });
 
-it("an older draft is put aside only by a newer one of the same kind", () => {
+it.each(["open", "failed"] as const)("an older draft (%s) is put aside only by a newer one of the same kind", async (state) => {
   const slots = [{ date: "2026-11-23", startMin: 600, durationMin: 60 }];
-  const week = (id: string, messageId: string) => proposal({ id, messageId, plan: { card: { kind: "week", days: ["2026-11-23"], fixed: [0], items: [{ name: "Kod", detail: "", slots }] }, picks: null } });
-  const training = proposal({ id: "t", messageId: "m2", plan: { card: { kind: "training", sport: "run", unit: "km", from: "2026-11-23", fixed: [0, 0, 0, 0], items: [{ name: "Bieg", detail: "", week: 1, load: 5, slots }] }, picks: null } });
-  const list = [week("w1", "m1"), training, week("w2", "a")];
-  const answers = ["m1", "m2"].map((id, i) => message(id, "assistant", "Szkic", { details: details({ change: { id: list[i].id, card: CARD } }) }));
-  open({ ...talk([list[2]], "Nowszy", answers), changes: list });
+  const week = (id: string, messageId: string, o: Partial<ChangeView> = {}) => proposal({ id, messageId, ...o, plan: { card: { kind: "week", days: ["2026-11-23"], fixed: [0], items: [{ name: "Kod", detail: "", slots }] }, picks: null } });
+  const training = (id: string, messageId: string, sport: "run" | "gym") => proposal({ id, messageId, plan: { card: { kind: "training", sport, unit: "km", from: "2026-11-23", fixed: [0, 0, 0, 0], items: [{ name: "Bieg", detail: "", week: 1, load: 5, slots }] }, picks: null } });
+  const list = [week("w1", "m1", { state }), training("t1", "m2", "run"), training("t2", "m3", "gym"), week("w2", "a")];
+  const answers = ["m1", "m2", "m3"].map((id, i) => message(id, "assistant", "Szkic", { details: details({ change: { id: list[i].id, card: CARD } }) }));
+  open({ ...talk([list[3]], "Nowszy", answers), changes: list });
   const [older, newer] = screen.getAllByRole("group", { name: "Tydzień 23.11" });
   expect(older).toHaveTextContent("niżej jest nowszy");
+  expect(within(older).queryByRole("button", { name: /^Dodaj wybrane/ })).toBeNull();
   expect(within(newer).getByRole("button", { name: "Dodaj wybrane (1)" })).toBeEnabled();
-  expect(within(card("Bieganie 23.11–20.12")).getByRole("button", { name: "Dodaj wybrane (1)" })).toBeEnabled();
+  for (const name of ["Bieganie 23.11–20.12", "Siłownia 23.11–20.12"]) expect(within(card(name)).getByRole("button", { name: "Dodaj wybrane (1)" })).toBeEnabled();
+  await userEvent.click(within(older).getByRole("button", { name: "Wróć do szkicu" }));
+  expect(within(older).getByRole("button", { name: "Dodaj wybrane (1)" })).toBeEnabled();
+  await userEvent.click(within(older).getByRole("button", { name: "Nie teraz" }));
+  expect(older).toHaveTextContent("niżej jest nowszy");
 });

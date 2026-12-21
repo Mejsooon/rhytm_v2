@@ -1,9 +1,8 @@
 // A made plan told to the model, one line per item. No ids: the model only needs the day, the time and what it was for.
 import { formatNumber, shortDay } from "@/features/sport/week-model";
-import { time } from "../../context/facts";
+import { endTime, time } from "../../context/facts";
 import type { MenuPicks } from "../../changes/menu";
 import { planTitle, type PlanCard, type PlanForm } from "../../changes/plan";
-import { endTime } from "../../changes/targets";
 
 // picks: what was saved, so that only the kept items are told, each at its picked time; null = the plan as it was made
 export function describePlan(plan: PlanForm | PlanCard, picks: MenuPicks | null = null): string {

@@ -19,7 +19,7 @@ import { answerProblem, type AssistantChat, type ChatConversation } from "./use-
 const BOTTOM_PX = 40;
 
 // A newer draft replaces the older ones of its kind
-const draftKind = ({ menu, plan }: ChangeView) => (menu ? "menu" : plan?.card.kind);
+const draftKind = ({ menu, plan }: ChangeView) => (menu ? "menu" : plan?.card.kind === "training" ? plan.card.sport : plan?.card.kind);
 const isOldDraft = (change: ChangeView, changes: ChangeView[]) => draftKind(change) !== undefined && changes.findLast((c) => draftKind(c) === draftKind(change)) !== change;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows

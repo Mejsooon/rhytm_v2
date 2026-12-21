@@ -5,10 +5,10 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { describeSchedule } from "@/features/habits/text";
 import { formatKm, type SportClock } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
-import { time } from "../context/facts";
+import { endTime, time } from "../context/facts";
 import { calendarLink, sportLink } from "./links";
 import type { Operation, ResolvedOp } from "./operations";
-import { endTime, HORIZON_DAYS, type BlockTarget, type Busy, type HabitTarget, type ProjectTarget, type Schedule, type Slot, type Target, type TaskTarget, type TemplateTarget, type WorkoutTarget } from "./targets";
+import { HORIZON_DAYS, type BlockTarget, type Busy, type HabitTarget, type ProjectTarget, type Schedule, type Slot, type Target, type TaskTarget, type TemplateTarget, type WorkoutTarget } from "./targets";
 
 export type Link = { href: string; label: string };
 // [name, before, after]; an empty text = nothing to show there
