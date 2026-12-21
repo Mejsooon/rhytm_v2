@@ -132,7 +132,7 @@ export function targetsOf({ clock, calendar, sport, habits, projects }: ContextD
       {
         blocks: can("calendar") ? calendar : null,
         workouts: can("sport") ? calendar : null,
-        templates: can("sport") ? sport!.templates.map((t) => ({ ...t, workout_template_items: [] })) : [],
+        templates: can("sport") ? sport!.templates.map((t) => ({ workout_template_items: [], ...t })) : [],
         habits: can("habits") ? habits : null,
         projects: can("projects") ? projects : null,
       },
