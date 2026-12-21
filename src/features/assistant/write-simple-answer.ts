@@ -5,30 +5,34 @@ import { loadFood } from "@/features/food/load-food";
 import { MAX_WEEKS_AHEAD } from "@/features/food/model";
 import { loadLearn } from "@/features/learn/load-learn";
 import { loadMoney } from "@/features/money/load-money";
+import { loadSport } from "@/features/sport/load-sport";
 import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
 import { localClock } from "@/features/travel/model";
 import { hasConsent, loadAccess } from "./access";
-import { countLine, createSteps, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
+import { CHECK_STEP, countLine, createSteps, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
 import { ROW_SOURCES } from "./agent/rows";
 import { APP_MODULES } from "./app-actions";
 import type { Env } from "./app-actions/core";
 import { createAnswerParser } from "./answer-parser";
 import { CARD_ERROR, correctAnswer, cutAnswer, errorInfo, loadHistory, loadPerson, saveAnswer, SETTINGS, type Input } from "./answer-store";
-import { loadConversationChanges, loadLastMenu, toView, type ChangeView } from "./changes/change-store";
+import { loadConversationChanges, loadLastMenu, loadLastPlan, toView, type ChangeView } from "./changes/change-store";
 import type { Decision } from "./changes/cards";
-import { runDecision, storeMenu, type Outcome } from "./changes/execute";
+import { runDecision, storeMenu, storePlan, type Outcome } from "./changes/execute";
 import { startTargets, type TargetList } from "./changes/targets";
 import { day } from "./context/facts";
 import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
-import type { AnswerDetails, Message } from "./load-conversations";
+import { loadUsage, type AnswerDetails, type Message } from "./load-conversations";
 import { weightText } from "./person";
-import { addCost, finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
+import { addCost, countPlan, finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMock, mockModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
+import { describeLastPlan } from "./simple/plans/describe-plan";
+import { limitText, plannedOf, planUse, type Planned } from "./simple/plans/plan-limit";
+import type { Question } from "./simple/plans/question";
 import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
 import { SOURCES, type SourceKey } from "./sources";
 import { nameConversation } from "./simple/title";
@@ -57,6 +61,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   // null = nothing was paid for
   let usage: ModelUsage | null = null;
   let made: MadeChange | null = null;
+  let asked: Question | null = null;
+  // The plans of this conversation from before this answer, the oldest first
+  let earlier: Planned[] = [];
   let cardId: string | null = null;
   let details: AnswerDetails | null = null;
   let list: Promise<TargetList> | null = null;
@@ -96,7 +103,9 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       firstQuestion(),
     ]);
     const { sources: allowed, changeModules } = access;
+    earlier = changes.flatMap((c) => plannedOf({ menu: c.menu?.card, plan: c.plan?.card }) ?? []);
     let food: ReturnType<typeof loadFood> | null = null;
+    let sport: ReturnType<typeof loadSport> | null = null;
     const readFood = () => (food ??= loadFood(supabase, userId, { now, weeksAhead: MAX_WEEKS_AHEAD }));
     const rows = withChanges(stored, changes, (createdAt) => day(localClock(profile.timezone, new Date(createdAt)).today));
     // An earlier answer can repeat what it has read, so switching off its sources drops it too
@@ -104,6 +113,10 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const historySources = sent.filter((row) => row.role === "assistant").flatMap((row) => row.sources as SourceKey[]);
     const menu = allowed.includes("food") && changes.some((c) => c.menu) ? await loadLastMenu(supabase, userId, conversation.id) : null;
     if (menu) sources.push("food");
+    const lastPlan = changes.some((c) => c.plan) ? await loadLastPlan(supabase, userId, conversation.id) : null;
+    const planSource = lastPlan?.kind === "week" ? "calendar" : "sport";
+    const plan = allowed.includes(planSource) ? lastPlan : null;
+    if (plan) sources.push(planSource);
     // What a page said can still be in the conversation, so it could be behind the change as well
     hadWeb = sent.some((row) => Boolean((row.details as Partial<AnswerDetails> | null)?.pages));
     const usedSources = () => [...new Set([...sources, ...historySources])];
@@ -142,12 +155,28 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         if (!sources.includes("food")) sources.push("food");
         return readFood();
       },
+      sport: async () => {
+        if (!(await checkAccess()).sources.includes("sport")) {
+          isOff = true;
+          return null;
+        }
+        if (!sources.includes("sport")) sources.push("sport");
+        return (sport ??= loadSport(supabase, userId, profile.today.slice(0, 7)));
+      },
+      planRefusal: async (next) => (planUse(next, earlier) === "free" ? null : limitText(access.plan, await loadUsage(supabase, now))),
+      ask: (question) => {
+        if (made) return false;
+        asked = question;
+        return true;
+      },
       apply: async (change) => {
         const before = current();
-        // A plan of meals replaces the one before it, and only it or one list of changes fits on a card
-        const merged = !before || (before.menu && change.menu) ? change : before.menu || change.menu ? null : mergeChanges(before, change);
+        // A plan replaces the one of its kind before it, and only it or one list of changes fits on a card
+        const [was, is] = [before && plannedOf(before)?.kind, plannedOf(change)?.kind];
+        const merged = !before || (is && is === was) ? change : was || is ? null : mergeChanges(before, change);
         if (!merged) return `Tego nie da się dodać do zmiany, która już jest w tej odpowiedzi (${rowsText(before!)}). Ona zostaje. Powiedz, czego brakuje, i zaproponuj to jako następny krok.`;
         made = merged;
+        asked = null;
         // An action can come from what an earlier answer has read
         for (const op of change.ops) if (op.kind === "app" && !sources.includes(op.module)) sources.push(op.module);
         return merged.needsClick || isFromWeb() ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
@@ -170,6 +199,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
       ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
       ...(menu ? [describeMenu(menu, await readFood())] : []),
+      ...(plan ? [describeLastPlan(plan)] : []),
     ].join("\n");
     await beforeStep();
 
@@ -214,6 +244,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
           }
         } else if (part.name === "find_foods") steps.say(countLine(call?.foods?.length ?? 0));
         else if (part.name === "plan_meals") steps.say(planLine(call?.days?.length ?? 0));
+        else if (part.name === "plan_week" || part.name === "plan_training") steps.say(CHECK_STEP);
       } else if (part.type === "source") {
         if (pages.size < MAX_PAGES && isWebUrl(part.url)) pages.set(part.url, { url: part.url, title: part.title });
       } else if (part.type === "usage") {
@@ -227,12 +258,13 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const own = parser.end().trim();
     // Told before the search that it would be done, so the text can say so
     const isLate = change !== null && !change.needsClick && !hadWeb && searches > 0;
-    const text = isLate ? WAITS : own || (change ? CARD_READY : "");
+    const ask = asked as Question | null;
+    const text = isLate ? WAITS : own || (change ? CARD_READY : (ask?.title ?? ""));
     if (reason !== "stop") failure = `finish ${reason}`;
     else if (!text) failure = "empty";
     else {
       send({ t: "replace", text });
-      details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }) };
+      details = { citations: {}, counts, suggestions: [], unverified: [], steps: steps.list(), ...(ask && { ask }), ...(pages.size > 0 && { pages: [...pages.values()] }), ...((isOff || changeModules.length < allowed.length) && /wyłącz/i.test(text) && { link: SETTINGS }) };
       if (change) cardId = crypto.randomUUID();
       // Runs beside the saving of the card; only the title made of the question is ever replaced
       if (!isMock() && stored.length === 0 && conversation.title === titleOf(question.text)) naming = (input.name ?? nameConversation)({ question: question.text, answer: own ? text : "" });
@@ -260,12 +292,14 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     }
   }
   let view: ChangeView | undefined;
+  let isCounted = false;
   const change = current();
   if (message && change && cardId && details) {
     const at = { id: cardId, conversationId: conversation.id, messageId };
     let outcome: Outcome | null = null;
     try {
       if (change.menu) outcome = { ok: true, row: await storeMenu(supabase, userId, change.menu, at), message: null };
+      else if (change.plan) outcome = { ok: true, row: await storePlan(supabase, userId, change.plan, at), message: null };
       else {
         const decision: Decision = { outcome: change.needsClick || isFromWeb() ? "proposal" : "done", text: "", card: change.card, ops: change.ops };
         const { busy } = list ? await (list as Promise<TargetList>) : { busy: [] };
@@ -275,6 +309,11 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       console.error("Assistant: card not stored");
     }
     if (outcome) view = toView(outcome.row);
+    const planned = plannedOf(change);
+    if (outcome && planned && planUse(planned, earlier) === "counts") {
+      await countPlan(userId, conversation.id);
+      isCounted = true;
+    }
     if (!outcome) message = await correctAnswer(input, message, CARD_ERROR, details);
     // The text says that it is done, so it must go
     else if (!outcome.ok) message = await correctAnswer(input, message, outcome.message ?? CARD_ERROR, message.details ?? details);
@@ -286,7 +325,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   if (failure && !stopped) ({ refunded } = await refundRequest(requestId, userId, spent));
   else await finishRequest(requestId, userId, "done", spent);
   const usd = spent?.usd ?? 0;
-  send(message ? { t: "done", message, usd, ...(view && { change: view }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
+  send(message ? { t: "done", message, usd, ...(view && { change: view }), ...(isCounted && { planned: true as const }) } : { t: "error", code: stopped ? "stopped" : code, refunded, usd });
   // The answer does not wait for the title; the stream stays open until it comes or times out
   const named = message && naming ? await naming : null;
   if (named) {

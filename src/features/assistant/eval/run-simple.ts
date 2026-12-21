@@ -51,10 +51,13 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
         read,
         targets: async () => list,
         food: async () => (allowed.includes("food") ? data.food : null),
+        sport: async () => (allowed.includes("sport") ? data.sport : null),
+        planRefusal: async () => null,
+        ask: () => made === null,
         changeModules,
         env: async () => null,
         apply: async (change) => {
-          made = made && !change.menu && !made.menu ? (mergeChanges(made, change) ?? change) : change;
+          made = made && !change.menu && !made.menu && !change.plan && !made.plan ? (mergeChanges(made, change) ?? change) : change;
           return change.needsClick ? CLICK : `Zrobione: ${change.card.title}. ${change.card.rows.map((r) => r.filter(Boolean).join(" → ")).join("; ")}.`;
         },
       },

@@ -71,6 +71,9 @@ describe("the progress lines", () => {
     expect(writingLine("change", "")).toBe("Przygotowuję zmianę");
     expect(writingLine("plan_meals", "")).toBe("Układam posiłki");
     expect(writingLine("plan_meals", '{"days":[{"date":"2026-11-18"},{"date": "2026-11-19"')).toBe("Układam posiłki: czw. 19.11");
+    expect(writingLine("plan_week", '{"from":"2026-11-23","blocks":[{"date":"2026-11-25"')).toBe("Układam tydzień: śr. 25.11");
+    expect(writingLine("plan_training", "")).toBe("Układam trening");
+    expect(writingLine("plan_training", '{"weeks":[{"workouts":[{"date":"2026-11-24"}]},{"workouts":[{"date":"2026-12-01"')).toBe("Układam trening: tydzień 2");
     expect(writingLine("read", "")).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import { loadConversationChanges, type ChangeView } from "./changes/change-store
 import type { Card } from "./changes/cards";
 import { ABANDONED_AFTER_MS } from "./limits";
 import { plainAnswer } from "./plain-answer";
+import { questionSchema } from "./simple/plans/question";
 import type { SourceKey } from "./sources";
 import { aboutSchema, type AskAbout } from "./store-question";
 import { isWebUrl } from "./web-source";
@@ -31,6 +32,8 @@ const detailsSchema = z.object({
   steps: z.array(z.object({ text: z.string(), seconds: z.number() })).optional().catch(undefined),
   // The card under the answer as it was made; its present state is in assistant_changes
   change: z.object({ id: z.string(), card: z.looseObject({ type: z.enum(["change", "choice", "fill"]) }) as unknown as z.ZodType<Card> }).optional().catch(undefined),
+  // A question with answers to click
+  ask: questionSchema.optional().catch(undefined),
   // Where a refused change can be allowed, for example Settings
   link: z.object({ href: z.string().startsWith("/"), label: z.string() }).optional().catch(undefined),
 });

@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Agent from "./simple/agent";
 
-const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), addCost: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
+const mocks = vi.hoisted(() => ({ createClient: vi.fn(), doStream: vi.fn(), finishRequest: vi.fn(), addCost: vi.fn(), countPlan: vi.fn(), refundRequest: vi.fn(async (..._: unknown[]) => ({ refunded: true })) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
-vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, addCost: mocks.addCost, saveCost: vi.fn(), refundRequest: mocks.refundRequest }));
+vi.mock("./requests", () => ({ finishRequest: mocks.finishRequest, addCost: mocks.addCost, countPlan: mocks.countPlan, saveCost: vi.fn(), refundRequest: mocks.refundRequest }));
 vi.mock("./simple/agent", async (original) => {
   const real = await original<typeof Agent>();
   return { ...real, askSimple: (input: Parameters<typeof real.askSimple>[0]) => real.askSimple({ ...input, model: new MockLanguageModelV4({ doStream: mocks.doStream }) }) };
@@ -21,7 +21,7 @@ vi.mock("./context/load-context", async (original) => ({
 import type { AnswerEvent } from "./answer-store";
 import { undoChange } from "./changes/change-actions";
 import { seedFood } from "./changes/test-food";
-import { FRI, NOW, planDb, SAT, THU, uid, USER, WED } from "./changes/test-plan";
+import { FRI, MON, NOW, planDb, SAT, THU, uid, USER, WED } from "./changes/test-plan";
 import type { ChangeModule, SourceKey } from "./sources";
 import { writeSimpleAnswer } from "./write-simple-answer";
 
@@ -189,6 +189,90 @@ it("a step that breaks off counts as a full one, because nobody tells its tokens
   const { last } = await ask("Co mam?", []);
   expect(last).toMatchObject({ t: "error", usd: 0.1 });
   expect(mocks.refundRequest).toHaveBeenLastCalledWith("r", USER, expect.objectContaining({ outputTokens: 10_000, usd: 0.1 }));
+});
+
+describe("made plans and their limit", () => {
+  type Done = Extract<AnswerEvent, { t: "done" }>;
+  const useUp = (plan: number) => void vi.spyOn(db.client, "rpc").mockImplementation(async () => ({ data: { question: 1, plan, spent: 0 }, error: null }));
+  const week = (from = WED, title = "Makieta"): [string, object] => ["plan_week", { from, days: 2, blocks: [{ date: from, start: "13:00", minutes: 60, title, reason: "termin" }] }];
+  const answer: Step = { text: "Plan jest na karcie." };
+  const plans = () => db.all("assistant_changes");
+  // The account has 8 in a month
+  beforeEach(() => useUp(7));
+
+  it("a new plan waits on its card and counts once, a correction does not count, and the model knows the last plan", async () => {
+    const before = db.plan();
+    const first = await ask("Ułóż mi dwa dni", [{ calls: [week()] }, { calls: [week(WED, "Szkic")] }, answer]);
+    expect(first.last).toMatchObject({ t: "done", planned: true, change: { state: "open", plan: { card: { items: [{ name: "Szkic" }] } } } });
+    expect(plans()).toHaveLength(1);
+    expect(mocks.countPlan).toHaveBeenCalledExactlyOnceWith(USER, TALK);
+    expect(db.plan()).toEqual(before);
+
+    useUp(8);
+    const second = await ask("Przesuń to o dzień", [{ calls: [week(THU, "Poprawka")] }, answer]);
+    expect(sent()).toContain("Ostatni plan z tej rozmowy");
+    expect(sent()).toContain("13:00–14:00 Szkic: termin");
+    expect((second.last as Done).change).toMatchObject({ plan: { card: { items: [{ name: "Poprawka" }] } } });
+    expect(second.last).not.toHaveProperty("planned");
+    expect(mocks.countPlan).toHaveBeenCalledOnce();
+  });
+
+  it("at the limit a new plan is neither stored nor counted, and the model hears when the next one is", async () => {
+    useUp(8);
+    const { last } = await ask("Ułóż mi dwa dni", [{ calls: [week()] }, { text: "Limit jest wykorzystany." }]);
+    expect(sent()).toContain("następny będzie od 1.12");
+    expect(last).not.toHaveProperty("change");
+    expect(plans()).toEqual([]);
+    expect(mocks.countPlan).not.toHaveBeenCalled();
+  });
+
+  it("a failed answer, a stopped one and a card that was not stored count nothing", async () => {
+    const fail = () => { throw new Error("down"); };
+    expect((await ask("Ułóż", [{ calls: [week()] }, { before: fail }])).last).toMatchObject({ t: "error" });
+    const stop = () => void (db.tables.assistant_messages.at(-1)!.status = "stopped");
+    expect((await ask("Ułóż", [{ calls: [week()] }, { ...answer, before: stop }])).last).toMatchObject({ t: "error", code: "stopped" });
+    const { from } = db.client;
+    vi.spyOn(db.client, "from").mockImplementation(((table: string) => {
+      const query = from(table as never);
+      return table === "assistant_changes" ? Object.assign(query, { insert: () => { throw new Error("down"); } }) : query;
+    }) as never);
+    expect((await ask("Ułóż", [{ calls: [week()] }, answer])).stored.text).toContain("Nie udało się przygotować");
+    expect(plans()).toEqual([]);
+    expect(mocks.countPlan).not.toHaveBeenCalled();
+  });
+
+  it("a training plan needs Sport, and the last plan of a module that is off is not told", async () => {
+    const dates = [MON, "2026-11-30", "2026-12-07", "2026-12-14"];
+    const training: [string, object] = ["plan_training", { sport: "run", from: dates[0], pain: "none", weeks: dates.map((date, i) => ({ workouts: [{ date, start: "15:00", km: i === 3 ? 2 : 3 }] })) }];
+    const { last, stored } = await ask("Ułóż bieganie", [{ calls: [training] }, answer]);
+    expect(last).toMatchObject({ planned: true, change: { state: "open", plan: { card: { kind: "training", unit: "km" } } } });
+    expect(stored.sources).toContain("sport");
+    // A week and a training are two cards
+    await ask("Dołóż dzień", [{ calls: [week()] }, { calls: [training] }, answer]);
+    expect(sent()).toContain("Tego nie da się dodać");
+    expect(plans().at(-1)).toMatchObject({ card: { plan: { form: { kind: "week" } } } });
+    db.tables.assistant_changes = plans().slice(0, 1);
+    Object.assign(db.tables.assistant_settings[0], { read_modules: ["calendar"], change_modules: ["calendar"] });
+    await ask("A teraz?", [{ calls: [training] }, { text: "Sport jest wyłączony." }]);
+    expect(sent()).not.toContain("Ostatni plan");
+    expect(sent()).toContain("Zmiany w module Sport są wyłączone");
+  });
+
+  const QUESTION = { title: "Co ma pierwszeństwo?", options: ["Fanaberia", "Po równo"] };
+  it("a question with buttons is kept with the answer, also when the model writes nothing more", async () => {
+    const { stored, last } = await ask("Ułóż mi tydzień", [{ calls: [["ask", QUESTION]] }, { text: "Wybierz." }]);
+    expect(stored.details).toMatchObject({ ask: QUESTION });
+    expect((last as Done).message.details).toMatchObject({ ask: QUESTION });
+    expect((await ask("Ułóż mi tydzień", [{ calls: [["ask", QUESTION]] }, {}])).stored).toMatchObject({ status: "done", text: QUESTION.title });
+  });
+
+  it("a plan takes the place of the question, and a question cannot come after a plan", async () => {
+    const { stored } = await ask("Ułóż", [{ calls: [["ask", QUESTION]] }, { calls: [week()] }, answer]);
+    expect(stored.details).not.toHaveProperty("ask");
+    const after = await ask("Ułóż", [{ calls: [week()] }, { calls: [["ask", QUESTION]] }, answer]);
+    expect(sent()).toContain("Pytania nie ma");
+    expect(after.stored.details).not.toHaveProperty("ask");
+  });
 });
 
 describe("the short title", () => {

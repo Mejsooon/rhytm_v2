@@ -50,13 +50,27 @@ describe("a made plan", () => {
     expect(db.plan()).toEqual(before);
     const [view] = await loadConversationChanges(supabase(), USER, "c1");
     expect(view).toMatchObject({ state: "open", canUndo: false, plan: { picks: null, card: { kind: "week" } } });
-    expect(JSON.stringify(view)).not.toContain("projectId");
     expect(await applyPlan(id, { off: [2], swaps: { "0": 1 } })).toMatchObject({
       ok: true,
       change: { state: "applied", canUndo: true, card: { rows: [["Tydzień 21–23.11", "", "2 bloki"]] }, plan: { picks: { off: [2], swaps: { "0": 1 } } } },
     });
     expect(planned()).toEqual(["Makieta 2026-11-21 7:00 60", "Spacer 2026-11-22 6:00 60"]);
     expect(await undoChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
+    expect(db.plan()).toEqual(before);
+  });
+
+  it.each([["a project", () => bigWeek, uid("project0")], ["weights", () => gym(1), template(0)]])("with %s gives the browser no ids", async (_, form, id) => {
+    await store(form());
+    expect(JSON.stringify((await loadRow(supabase(), USER, uid(`plan${cards}`)))!.card)).toContain(id);
+    const shown = JSON.stringify(await loadConversationChanges(supabase(), USER, "c1"));
+    for (const hidden of [id, uid("exercise0-0"), "projectId", "templateId", "weights"]) expect(shown).not.toContain(hidden);
+  });
+
+  it("a training plan is refused when Sport may not be changed", async () => {
+    const id = await store(gym(1));
+    db.tables.assistant_settings[0].change_modules = ["calendar", "habits", "projects"];
+    const before = db.plan();
+    expect(await applyPlan(id, { off: [], swaps: {} })).toMatchObject({ ok: false, message: expect.stringContaining("Ustawieniach"), change: { state: "open" } });
     expect(db.plan()).toEqual(before);
   });
 
@@ -105,6 +119,9 @@ describe("a made plan", () => {
     expect(await loadLastPlan(supabase(), USER, "c1")).toEqual(WEEK);
     expect(await loadLastPlan(supabase(), USER, "c2")).toBeNull();
     expect(describePlan(WEEK).split("\n")).toEqual(["sob. 21.11 (2026-11-21) 6:00–7:00 Makieta: termin w piątek", "niedz. 22.11 (2026-11-22) 6:00–7:00 Spacer", "pon. 23.11 (2026-11-23) 6:00–7:00 Czytanie"]);
+    // What a corrected plan has to repeat
+    expect(describePlan({ ...gym(1), sport: "run", unit: "km", weights: undefined, items: [{ name: "Długi bieg", detail: "spokojnie", slots: [slot(SAT, 6)], week: 1, load: 8.5, run: { km: 8.5, runKind: "long" } }] })).toBe("sob. 21.11 (2026-11-21) 6:00–7:00 Długi bieg 8,5 km (tydzień 1): spokojnie");
+    expect(describePlan(bigWeek)).toContain("Blok numer 0 (blok projektu)");
     expect(describePlan(WEEK, { off: [1], swaps: { 0: 1 } })).not.toContain("Spacer");
     expect(describePlan(WEEK, { off: [1], swaps: { 0: 1 } })).toContain("7:00–8:00 Makieta");
   });

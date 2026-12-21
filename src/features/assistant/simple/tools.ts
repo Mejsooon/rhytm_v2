@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { isoDateSchema } from "@/features/calendar/schemas";
+import type { SportData } from "@/features/sport/load-sport";
 import { goalOn, type FoodData } from "@/features/food/model";
 import { guideOf, planAction, type PlannedAction } from "../app-actions";
 import type { Env } from "../app-actions/core";
@@ -18,6 +19,9 @@ import type { TargetList } from "../changes/targets";
 import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
 import { changesSchema, joinActions, planChanges } from "./change";
 import { buildMenu, mealsSchema } from "./menu";
+import type { Planned } from "./plans/plan-limit";
+import { planTools } from "./plans/plan-tools";
+import type { Question } from "./plans/question";
 
 export type ReadQuery = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?: string };
 export type MadeChange = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean; menu?: MenuForm; plan?: PlanForm };
@@ -26,6 +30,11 @@ export type SimpleDeps = {
   read: (query: ReadQuery) => Promise<string[] | null>;
   targets: () => Promise<TargetList>;
   food: () => Promise<FoodData | null>;
+  sport: () => Promise<SportData | null>;
+  // Why this plan cannot be made in this month; null = it can
+  planRefusal: (next: Planned) => Promise<string | null>;
+  // Puts a question with buttons under the answer. false = there is a change already
+  ask: (question: Question) => boolean;
   changeModules: readonly ChangeModule[];
   // For the actions of the app; null = there is no database behind this account (the old quality test)
   env: () => Promise<Env | null>;
@@ -103,16 +112,19 @@ export function simpleTools(deps: SimpleDeps) {
       },
     }),
     plan_meals: tool({
-      description: "Układa jadłospis na 1–7 dni i pokazuje go na karcie do zapisania. Dzień z treningiem potrzebuje więcej o spalone kalorie. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Aplikacja liczy kalorie i odpisuje sumy dni.",
+      description: "Układa jadłospis na 1–7 dni i pokazuje go na karcie do zapisania. Dzień z treningiem potrzebuje więcej o spalone kalorie. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Na każdy dzień z kolacją podaj w swap inną kolację do zamiany. Aplikacja liczy kalorie i odpisuje sumy dni.",
       inputSchema: mealsSchema,
       execute: async (input) => {
         const food = await deps.food();
         if (!food || !deps.changeModules.includes("food")) return FOOD_OFF;
+        const refusal = await deps.planRefusal({ kind: "meals", dates: input.days.map((d) => d.date as IsoDate) });
+        if (refusal) return refusal;
         const built = buildMenu(input, food);
         if ("problems" in built) return `Planu jeszcze nie ma.\n${built.problems.join("\n")}`;
         const { op, card } = fromMenu(built.form, NO_PICKS);
         return `${await deps.apply({ ops: [op], card, needsClick: true, menu: built.form })}\n${built.text}`;
       },
     }),
+    ...planTools(deps, seen),
   };
 }
