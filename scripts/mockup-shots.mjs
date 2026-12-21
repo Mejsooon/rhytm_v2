@@ -26,7 +26,9 @@ const server = createServer((req, res) => {
     res.writeHead(404).end()
     return
   }
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
+  // Obrazki z kanwy (`_blob/<id>`) nie mają rozszerzenia; w makietach laptopa to tylko logo w SVG
+  const type = path.includes('_blob') ? 'image/svg+xml' : TYPES[extname(file)]
+  res.writeHead(200, { 'content-type': type ?? 'application/octet-stream' })
   res.end(readFileSync(file))
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
