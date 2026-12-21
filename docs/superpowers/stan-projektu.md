@@ -17,7 +17,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 1. **Dziś i części wspólne**: scalone 21.12 (PR 174), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7.
 2. **Sport**: scalony 21.12 (PR 176), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Sportu”).
 3. **Nawyki i sen**: scalone 21.12 (PR 177), bez migracji, czekają na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nawyków i snu”).
-4. Projekty (następne).
+4. **Projekty**: gotowe na gałęzi `feat/projekty-nowy-uklad` (PR otwarty), bez migracji; czeka na przegląd, „scal do main” i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Projektów”).
 5. Podróże.
 6. Pieniądze.
 7. Nauka.
