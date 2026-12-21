@@ -60,6 +60,13 @@ describe("withChanges", () => {
     expect(told(view({ kind: "choice", state: "declined", card, chosen: 1 }))).toContain("Wybrane: Zostaw; odrzucone");
   });
 
+  it("lists the kept items of a made plan at their picked times", () => {
+    const item = (name: string) => ({ name, detail: "", slots: [{ date: "2026-11-23" as const, startMin: 360, durationMin: 60 }, { date: "2026-11-23" as const, startMin: 480, durationMin: 60 }] });
+    const plan: ChangeView["plan"] = { card: { kind: "week", days: ["2026-11-23"], fixed: [0], items: [item("Makieta"), item("Spacer")] }, picks: { off: [1], swaps: { 0: 1 } } };
+    expect(told(view({ plan }))).toContain("pon. 23.11 (2026-11-23) 8:00–9:00 Makieta; zrobione)");
+    expect(told(view({ plan: { ...plan, picks: null }, state: "open" }))).toMatch(/6:00–7:00 Makieta; pon\. 23\.11.*Spacer; czeka/);
+  });
+
   it("says that a card without a row changed nothing", () => {
     const row = message("assistant", "W piątek masz wolne.", { id: "m1", details: { change: { id: "c" } } });
     expect(withChanges([row], [], () => "")[0].text).toBe("(zmiana nie doszła do skutku)");

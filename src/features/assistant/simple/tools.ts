@@ -12,6 +12,7 @@ import { countFoods, foodList, macroText } from "../agent/nutrition";
 import type { ChangeCard } from "../changes/cards";
 import { fromMenu, NO_PICKS, type MenuForm } from "../changes/menu";
 import type { ResolvedOp } from "../changes/operations";
+import type { PlanForm } from "../changes/plan";
 import { Refusal } from "../changes/planned-change";
 import type { TargetList } from "../changes/targets";
 import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
@@ -19,7 +20,7 @@ import { changesSchema, joinActions, planChanges } from "./change";
 import { buildMenu, mealsSchema } from "./menu";
 
 export type ReadQuery = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?: string };
-export type MadeChange = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean; menu?: MenuForm };
+export type MadeChange = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean; menu?: MenuForm; plan?: PlanForm };
 export type SimpleDeps = {
   // Only modules that the person has allowed; null = this one is off
   read: (query: ReadQuery) => Promise<string[] | null>;

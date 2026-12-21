@@ -1,5 +1,6 @@
 import { shortDay } from "@/features/sport/week-model";
 import type { ChangeState, ChangeView } from "./changes/change-store";
+import { describePlan } from "./simple/plans/describe-plan";
 import { repeatsChange } from "./repeats-change";
 import type { SourceKey } from "./sources";
 
@@ -21,7 +22,7 @@ const STATE_TEXT: Record<ChangeState, string> = {
 
 // The card in one line, as it is now, without its note: that can name a thing from a source that is not attached.
 // day: of the card, because its texts say "dziś" and "jutro"
-function changeLine({ card, state, chosen, menu }: ChangeView, day: string): string {
+function changeLine({ card, state, chosen, menu, plan }: ChangeView, day: string): string {
   const what =
     card.type === "choice"
       ? `${card.title} ${chosen === null ? card.options.map((o) => o.label).join(" / ") : `Wybrane: ${card.options[chosen]?.label}`}`
@@ -29,7 +30,8 @@ function changeLine({ card, state, chosen, menu }: ChangeView, day: string): str
         ? `${card.title}: ${card.rows.map((r) => `${r.label} (${[r.date && shortDay(r.date), r.detail].filter(Boolean).join(", ")})`).join(", ")}`
         : `${state === "applied" ? card.title : card.openTitle} ${card.rows.map(([name, before, after]) => `${name}${before && ` z: ${before}`}${after && ` na: ${after}`}`).join(", ")}`;
   const days = menu ? ` ${menu.card.days.map((d) => `${shortDay(d.date)} (${d.date}): ${d.variants[0].dishes.map(([name]) => name).join(", ")}`).join("; ")}` : "";
-  return `(Karta w aplikacji z dnia ${day}: ${what}${days}; ${STATE_TEXT[state]})`;
+  const items = plan ? ` ${describePlan(plan.card, plan.picks).replaceAll("\n", "; ")}` : "";
+  return `(Karta w aplikacji z dnia ${day}: ${what}${days}${items}; ${STATE_TEXT[state]})`;
 }
 
 // The model gets the cards as they are now next to its own text. The sentence that the app wrote over an older card is from

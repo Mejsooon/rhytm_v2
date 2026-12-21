@@ -9,6 +9,7 @@ import type { Card, ChangeCard, ChoiceCard } from "./cards";
 import type { FillForm } from "./fill";
 import { menuCard, type MenuCard, type MenuForm, type MenuPicks } from "./menu";
 import type { ResolvedOp } from "./operations";
+import { planCard, type PlanCard, type PlanForm } from "./plan";
 
 export type Db = SupabaseClient<Database>;
 export type ChangeState = "open" | "applying" | "applied" | "declined" | "undoing" | "undone" | "failed";
@@ -19,8 +20,8 @@ export type StoredOp = ResolvedOp & { clashes?: string[] };
 // text: the sentence over the card; note: what happened to it, for example why nothing changed; chosen and child: of an
 // answered choice, the option and the change it made; parent: the choice that a change comes from; fill: the card
 // "Uzupełnij" from which the change was made, to show it again when nothing was saved
-// menu: the meal plan behind the card, with what was picked when it was last saved
-type StoredCard = (ChangeCard | ChoiceCard) & { fill?: FillForm; menu?: { form: MenuForm; picks: MenuPicks | null }; text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
+// menu, plan: the meal plan or the week / training behind the card, with what was picked when it was last saved
+type StoredCard = (ChangeCard | ChoiceCard) & { fill?: FillForm; menu?: { form: MenuForm; picks: MenuPicks | null }; plan?: { form: PlanForm; picks: MenuPicks | null }; text: string; note?: string | null; chosen?: number | null; child?: string | null; parent?: string };
 
 export type ChangeRow = {
   id: string;
@@ -58,6 +59,8 @@ export type ChangeView = {
   isFilled?: true;
   // A meal plan, which has a card of its own. picks: as saved; null = never
   menu?: { card: MenuCard; picks: MenuPicks | null };
+  // A made week or training, the same way
+  plan?: { card: PlanCard; picks: MenuPicks | null };
 };
 
 const COLUMNS = "id, kind, state, card, ops, undo, after, conversation_id, message_id, created_at, state_at, applied_at";
@@ -79,9 +82,10 @@ export const isUndoable = (row: ChangeRow) => row.kind !== "choice" && row.ops.l
 export const fillOf = ({ card, state, applied_at }: Pick<ChangeRow, "card" | "state" | "applied_at">): FillForm | null =>
   card.fill && (state === "open" || state === "declined" || (state === "failed" && applied_at === null)) ? card.fill : null;
 
-// The meal plan that can still be added, also again after undoing
-export const menuOf = ({ card, state, applied_at }: Pick<ChangeRow, "card" | "state" | "applied_at">): MenuForm | null =>
-  card.menu && (["open", "declined", "undone"].includes(state) || (state === "failed" && applied_at === null)) ? card.menu.form : null;
+// A plan that can still be added, also again after undoing
+const canAddAgain = ({ state, applied_at }: Pick<ChangeRow, "state" | "applied_at">) => ["open", "declined", "undone"].includes(state) || (state === "failed" && applied_at === null);
+export const menuOf = (row: Pick<ChangeRow, "card" | "state" | "applied_at">): MenuForm | null => (row.card.menu && canAddAgain(row) ? row.card.menu.form : null);
+export const planOf = (row: Pick<ChangeRow, "card" | "state" | "applied_at">): PlanForm | null => (row.card.plan && canAddAgain(row) ? row.card.plan.form : null);
 
 export function toView(row: ChangeRow): ChangeView {
   const { text, note, chosen, ...shown } = row.card;
@@ -89,6 +93,7 @@ export function toView(row: ChangeRow): ChangeView {
   delete shown.parent;
   delete shown.fill;
   delete shown.menu;
+  delete shown.plan;
   const card: Card = fillOf(row)?.card ?? shown;
   return {
     id: row.id,
@@ -105,6 +110,7 @@ export function toView(row: ChangeRow): ChangeView {
     isExpired: row.ops.length === 0,
     ...(row.card.fill && card.type === "change" && { isFilled: true as const }),
     ...(row.card.menu && { menu: { card: menuCard(row.card.menu.form), picks: row.card.menu.picks } }),
+    ...(row.card.plan && { plan: { card: planCard(row.card.plan.form), picks: row.card.plan.picks } }),
   };
 }
 
@@ -177,9 +183,11 @@ export async function loadRecentRows(supabase: Db, userId: string): Promise<Chan
   return data as unknown as ChangeRow[];
 }
 
-// The newest meal plan of the conversation, for a question that changes a part of it
-export async function loadLastMenu(supabase: Db, userId: string, conversationId: string): Promise<MenuForm | null> {
+// The newest meal plan or made plan of the conversation, for a question that changes a part of it
+async function loadLast<K extends "menu" | "plan">(supabase: Db, userId: string, conversationId: string, key: K): Promise<NonNullable<StoredCard[K]>["form"] | null> {
   const { data, error } = await supabase.from("assistant_changes").select("card").eq("user_id", userId).eq("conversation_id", conversationId).order("created_at", { ascending: false });
-  if (error) throw fail("menu", error.code);
-  return (data as unknown as Pick<ChangeRow, "card">[]).find((row) => row.card.menu)?.card.menu?.form ?? null;
+  if (error) throw fail(key, error.code);
+  return (data as unknown as Pick<ChangeRow, "card">[]).find((row) => row.card[key])?.card[key]?.form ?? null;
 }
+export const loadLastMenu = (supabase: Db, userId: string, conversationId: string) => loadLast(supabase, userId, conversationId, "menu");
+export const loadLastPlan = (supabase: Db, userId: string, conversationId: string) => loadLast(supabase, userId, conversationId, "plan");

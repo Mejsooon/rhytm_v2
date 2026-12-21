@@ -6,7 +6,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { plPlural, type RunKind } from "@/features/sport/model";
 import type { ChangeCard } from "./cards";
-import type { MenuPicks } from "./menu";
+import { NO_PICKS, type MenuPicks } from "./menu";
 import type { ResolvedOp } from "./operations";
 import { calendarLink, sportLink } from "./planned-change";
 import type { Slot } from "./targets";
@@ -75,4 +75,16 @@ export function fromPlan(form: PlanForm, { off, swaps }: MenuPicks): { ops: Reso
     ops,
     card: { type: "change", modules: [form.kind === "week" ? "calendar" : "sport"], title: "Plan dodany", openTitle: name, rows: [[name, "", countText(form, kept.length)]], link: form.kind === "week" ? calendarLink(first) : sportLink(first) },
   };
+}
+
+// The table of changes holds at most 20 000 bytes of the card and of the operations, each as the text of jsonb, which
+// has a space after every ":" and ",". Measured as the text of JSON with a margin for them; the picks are the biggest
+// they can be, because they are saved into the card at the click.
+const ROW_LIMIT = 20_000;
+const MARGIN = 1.15;
+export function fitsInRow(form: PlanForm): boolean {
+  const { ops, card } = fromPlan(form, NO_PICKS);
+  const swapped: MenuPicks = { off: [], swaps: Object.fromEntries(form.items.map((_, i) => [i, 1])) };
+  const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length * MARGIN;
+  return bytes(ops) <= ROW_LIMIT && bytes({ ...card, text: "", plan: { form, picks: swapped } }) <= ROW_LIMIT;
 }
