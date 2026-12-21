@@ -28,7 +28,7 @@ create table public.assistant_returns (
   needs text[] not null default '{}' check (needs <@ array['nights', 'blocks']),
   habit_id uuid references public.habits (id) on delete cascade,
   state text not null default 'waiting' check (state in ('waiting', 'ready', 'done', 'dropped', 'expired')),
-  -- The answer of the person to the card
+  -- The message that the assistant wrote when it came back
   answer_message_id uuid,
   -- What the card shows; null until prepared
   card jsonb check (octet_length(card::text) <= 8000),
