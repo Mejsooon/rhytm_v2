@@ -69,7 +69,7 @@ export function SportCard({
       testId="sport-card"
       nr="04"
       title="Twój sport"
-      description="Zaznacz, co trenujesz. Od tego zależą kafelki „Ten tydzień” na ekranie Dziś i filtr w Sporcie."
+      description="Zaznacz, co trenujesz. Od tego zależy filtr w Sporcie."
       meta={`${enabledCount} z ${rows.length} wł.`}
     >
       {rows.map((row) => {

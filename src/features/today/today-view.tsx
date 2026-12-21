@@ -8,6 +8,7 @@ import { CalendarDays, Clock, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { HEADING_BUTTON, PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { ModuleHeader } from "@/components/shell/module-header";
 import type { BlockDialogInitial } from "@/features/calendar/block-dialog";
@@ -30,6 +31,7 @@ import { FirstSteps } from "./first-steps";
 import { dayCounts, finishTargets, flowBar, flowMode, flowRows, summaryLine, templateBlocks } from "./flow-model";
 import { EveningBanner, FreeDayBanner } from "./free-day";
 import type { TodayData } from "./load-today";
+import { todayHabits } from "./model";
 import { MoveDialog } from "./move-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { Readouts } from "./readouts";
@@ -50,11 +52,13 @@ import { buildTodayBlocks, MISS_REASONS, type MissReason, type TodayBlock } from
 import { AddButton, AddDialogs, type AddWindow } from "./today-add";
 import { TripDayCard } from "./trip-card";
 import { useTodayStore } from "./use-today-store";
-import { TodayLower } from "./today-lower";
+import { TodayHabits } from "./today-habits";
+import { TodayPanels } from "./today-panels";
+import { weekTable } from "./today-stats";
+import { WeekTable } from "./week-table";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const PARTIAL_UNAVAILABLE = "Zapisano jako zrobiony (częściowo będzie dostępne po aktualizacji)";
-const BTN_OUTLINE = "h-9 rounded-md border-black/10 bg-white px-4 shadow-xs hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3.5";
 const BTN_P = "h-9 rounded-md px-4 shadow-none hover:bg-primary/90 has-[>svg]:px-3.5";
 const SHORT_MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
@@ -273,6 +277,8 @@ export function TodayView({
       .map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
     ...(trip?.events ?? []).flatMap((e) => (e.startMin === null || e.endMin === null ? [] : { day: e.date, startMin: e.startMin, endMin: e.endMin })),
   ];
+
+  const week = weekTable(blocks, data.categories, data.weekStartDate, today);
 
   // A day planned in onboarding: the plan goes before the first steps
   const planReady = newAccount && counts.total > 0;
@@ -689,7 +695,7 @@ export function TodayView({
           }
           webAction={
             <>
-              <Button asChild variant="outline" className={BTN_OUTLINE}>
+              <Button asChild variant="outline" className={HEADING_BUTTON}>
                 <Link href="/kalendarz">
                   <CalendarDays size={15} aria-hidden="true" />
                   {weekRange}
@@ -713,37 +719,32 @@ export function TodayView({
         />
 
         <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-          <div className="flex animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] items-end justify-between gap-4">
-            <div>
-              <span className="kk">
-                :: 01 · Dziś · tydz. {isoWeekNumber(today)} · {newAccount ? "nowe konto" : `dzień ${dayOfWeek} z 7`}
-              </span>
-              <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-                {newAccount ? `Cześć, ${name}!` : `${WEEKDAYS[weekday]} ${today.slice(8)}.${today.slice(5, 7)}`}
-                <span className="text-[#8a8a86]"> / {clockText}</span>
-              </h1>
-              {newAccount && (
-                <p className="m-0 mt-1 text-[#52525b]">
-                  {planReady
-                    ? "Dzień jest ułożony. Możesz zaczynać."
-                    : tomorrow
-                      ? "Jutro masz już ułożone. Dziś możesz odpocząć."
-                      : "Kilka kroków i ten ekran pokaże Twój dzień."}
-                </p>
-              )}
-            </div>
+          <PageHeading
+            label={`01 · Dziś · tydz. ${isoWeekNumber(today)} · ${newAccount ? "nowe konto" : `dzień ${dayOfWeek} z 7`}`}
+            title={newAccount ? `Cześć, ${name}!` : `${WEEKDAYS[weekday]} ${today.slice(8)}.${today.slice(5, 7)}`}
+            after={clockText}
+            spaceBelow={newAccount}
+          >
+            <TodayPanels
+              data={data}
+              blocks={blocks}
+              nowMin={now}
+              evening={flow.mode === "evening"}
+              busy={busy}
+              onMove={(block, own) => setMoving({ block, own })}
+            />
             {!newAccount && (
               <Button
                 variant={flow.mode === "evening" && toDecide > 0 ? "default" : "outline"}
-                className={flow.mode === "evening" && toDecide > 0 ? BTN_P : BTN_OUTLINE}
+                className={flow.mode === "evening" && toDecide > 0 ? BTN_P : HEADING_BUTTON}
                 aria-haspopup="dialog"
                 onClick={() => setSummary("all")}
               >
                 Podsumuj dzień
-                <span className="kk ml-1">{toDecide}</span>
+                <span className="kk-12 ml-1">{toDecide}</span>
               </Button>
             )}
-          </div>
+          </PageHeading>
 
           {returnCard}
 
@@ -829,18 +830,23 @@ export function TodayView({
             />
           </div>
 
-          <div className={cn(planReady && "order-2")}>
-            <TodayLower
-              data={data}
-              blocks={blocks}
-              nowMin={now}
-              evening={flow.mode === "evening"}
-              busy={busy}
-              fresh={newAccount}
-              onToggleHabit={(habitId, qty) => checkHabit(habitId, today, qty)}
-              onCreateHabit={() => setNewHabit(true)}
-              onSleep={() => setDialog("sen")}
-              onMove={(block, own) => setMoving({ block, own })}
+          <div className={cn("flex flex-col gap-4", planReady && "order-2")}>
+            <WeekTable
+              table={week}
+              empty={week.rows.length === 0}
+              range={`${Number(data.weekStartDate.slice(8))}–${Number(weekEnd.slice(8))}.${weekEnd.slice(5, 7)}`}
+              num={sectionNo(3)}
+            />
+            <TodayHabits
+              habits={todayHabits({ today, weekStart: profile.weekStart, habits: data.habits, checks: data.checks })}
+              allHabits={data.habits}
+              checks={data.checks}
+              onToggle={(habitId, qty) => checkHabit(habitId, today, qty)}
+              onCreate={() => setNewHabit(true)}
+              today={today}
+              clock={profile.clock}
+              num={sectionNo(4)}
+              progress={data.progress}
             />
           </div>
         </div>

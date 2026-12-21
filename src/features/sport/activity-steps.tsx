@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,7 @@ import type { SportProfile } from "./load-sport";
 import { hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model";
 import { deleteItems } from "./session-actions";
 import { SAVE_ERROR, FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
-import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, StepDialog, WeekAfter, MUTED_BUTTON } from "./steps";
+import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay } from "./week-model";
 
 const DURATIONS = [45, 60, 75, 90, 120];

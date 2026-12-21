@@ -72,7 +72,7 @@ function readoutItems(page: TripPage): ReadoutCardItem[] {
       note: `${start}${departure ? ` · wylot ${timeText(departure.startMin, clock)}` : trip.route ? ` · ${trip.route}` : ""}`,
       noteTone: "up",
       sub: `dziś ${dayText(today)}.${today.slice(0, 4)}`,
-      tip: { rows: [], note: state === "soon" ? "Liczone od dziś do dnia wylotu. Od 7 dni przed wyjazdem karta wyjazdu jest na Dziś." : state === "now" ? "W trakcie wyjazdu jego karta jest na Dziś." : "Liczone od ostatniego dnia wyjazdu." },
+      tip: { rows: [], note: state === "soon" ? "Liczone od dziś do dnia wylotu. Od 7 dni przed wyjazdem jest też na Dziś." : state === "now" ? "W trakcie wyjazdu jego karta jest na Dziś." : "Liczone od ostatniego dnia wyjazdu." },
     },
     {
       k: "Termin",

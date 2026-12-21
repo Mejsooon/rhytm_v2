@@ -57,7 +57,7 @@ function todayData(tasks: TaskRow[]): TodayData {
     today: "2026-11-17",
     nowMin: 600,
     weekStartDate: "2026-11-16",
-    renewal: null,
+    renewals: null,
     statuses: [],
     statusSince: "2026-01-01",
     blocks: [],
@@ -68,7 +68,6 @@ function todayData(tasks: TaskRow[]): TodayData {
     checks: new Map(),
     sleepLogs: [],
     occurrences: [],
-    tracked: { run: { on: true, goal: null }, gym: { on: true, goal: null } },
     sportItems: [],
   };
 }

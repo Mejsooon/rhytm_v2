@@ -192,21 +192,6 @@ describe("loadToday", () => {
     expect(countQuery?.q.eq).toHaveBeenCalledWith("draft", false);
   });
 
-  it("returns tracked sports with the defaults and from the profile", async () => {
-    const { supabase } = fakeClient({ profiles: [PROFILE] });
-    const defaults = await loadToday(supabase, "u1", NOW);
-    expect(defaults.tracked).toEqual({
-      run: { on: true, goal: null },
-      gym: { on: true, goal: null },
-    });
-    const { supabase: s2 } = fakeClient({
-      profiles: [{ single: { ...PROFILE.single, tracked_sports: { "pole dance": { on: true, goal: 2 }, run: { on: false, goal: null } } } }],
-    });
-    const custom = await loadToday(s2, "u1", NOW);
-    expect(custom.tracked.run.on).toBe(false);
-    expect(custom.tracked["pole dance"]).toEqual({ on: true, goal: 2 });
-  });
-
   it("occurrences: block occurrences of the whole data window", async () => {
     const { supabase } = fakeClient({
       profiles: [PROFILE],
@@ -435,7 +420,7 @@ describe("loadToday", () => {
     expect(statuses[0].q.lte).toHaveBeenCalledWith("occurrence_date", "2026-11-30");
   });
 
-  describe("renewal card", () => {
+  describe("renewals", () => {
     const PAGE = {
       id: "s",
       hidden: false,
@@ -459,7 +444,7 @@ describe("loadToday", () => {
       remind,
       money_subscriptions: null,
     });
-    const renewalName = async (rows: unknown[], page: object = {}, profile: object = {}) =>
+    const renewalNames = async (rows: unknown[], page: object = {}, profile: object = {}) =>
       (
         await loadToday(
           fakeClient({
@@ -470,19 +455,19 @@ describe("loadToday", () => {
           "u1",
           NOW,
         )
-      ).renewal?.name ?? null;
+      ).renewals?.due.map((s) => s.name) ?? null;
 
-    it("only today or tomorrow, the nearest one with the reminder on", async () => {
-      expect(await renewalName([row("Jutro", "2026-11-20"), row("Dziś", "2026-11-19")])).toBe("Dziś");
-      expect(await renewalName([row("Jutro", "2026-11-20"), row("Dziś", "2026-11-19", false)])).toBe("Jutro");
-      expect(await renewalName([row("Pojutrze", "2026-11-21")])).toBeNull();
+    it("all from today and tomorrow with the reminder on, the nearest first", async () => {
+      expect(await renewalNames([row("Jutro", "2026-11-20"), row("Dziś", "2026-11-19")])).toEqual(["Dziś", "Jutro"]);
+      expect(await renewalNames([row("Jutro", "2026-11-20"), row("Dziś", "2026-11-19", false)])).toEqual(["Jutro"]);
+      expect(await renewalNames([row("Pojutrze", "2026-11-21")])).toEqual([]);
     });
 
-    it("no card when the module is hidden, it is off in settings or the read failed", async () => {
-      expect(await renewalName([row("Dziś", "2026-11-19")], { hidden: true })).toBeNull();
-      expect(await renewalName([row("Dziś", "2026-11-19")], {}, { today_show_renewals: false })).toBeNull();
+    it("null when the module is hidden, it is off in settings or the read failed", async () => {
+      expect(await renewalNames([row("Dziś", "2026-11-19")], { hidden: true })).toBeNull();
+      expect(await renewalNames([row("Dziś", "2026-11-19")], {}, { today_show_renewals: false })).toBeNull();
       const { supabase } = fakeClient({ profiles: [PROFILE], pages: [{ error: { message: "x" } }, { data: [] }] });
-      expect((await loadToday(supabase, "u1", NOW)).renewal).toBeNull();
+      expect((await loadToday(supabase, "u1", NOW)).renewals).toBeNull();
     });
   });
 

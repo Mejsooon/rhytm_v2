@@ -14,7 +14,7 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { inMonth } from "@/features/money/model";
 import { DAYS } from "@/features/projects/model";
 import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
-import { useReturnFocus } from "@/features/sport/sport-dialog";
+import { useReturnFocus } from "@/components/use-return-focus";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
 import { amountText, fmt, MACRO_COLORS, MealTile, portions } from "./food-ui";

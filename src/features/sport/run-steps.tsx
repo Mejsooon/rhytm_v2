@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -16,7 +17,7 @@ import { KINDS, PaceBadge } from "./run-dialog";
 import { deleteItems } from "./session-actions";
 import { FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
-import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, StepDialog, WeekAfter, MUTED_BUTTON } from "./steps";
+import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 
 export function RunSteps({

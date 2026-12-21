@@ -1,4 +1,4 @@
-// Day and week statistics of Today from the confirmed block statuses. Unconfirmed blocks are neither done nor undone.
+// The week table of Today from the confirmed block statuses. Unconfirmed blocks are neither done nor undone.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
@@ -15,40 +15,6 @@ export const PASTEL: Record<string, string> = {
   "#0e7490": "#7cc8d4",
 };
 const OTHER_COLOR = "#d4d4d8";
-
-export function weekCounts(blocks: TodayBlock[], from: IsoDate, to: IsoDate) {
-  const counts = { done: 0, pending: 0, missed: 0, planned: 0, total: 0 };
-  for (const b of blocks) {
-    if (b.day < from || b.day > to) continue;
-    counts.total += 1;
-    if (b.status === "running" || b.status === "planned") counts.planned += 1;
-    // Partial counts as done
-    else if (b.status === "partial") counts.done += 1;
-    else counts[b.status] += 1;
-  }
-  return counts;
-}
-
-function endedShare(blocks: TodayBlock[], from: IsoDate, to: IsoDate) {
-  const c = weekCounts(blocks, from, to);
-  const ended = c.done + c.missed + c.pending;
-  return { done: c.done, ended, percent: ended > 0 ? Math.round((100 * c.done) / ended) : null };
-}
-
-// % done (with partial) of this week's blocks past their time, and the difference to the 4 previous weeks (together,
-// not an average of percentages). shortcut: 4 weeks back may go beyond the Today data window (the start of the previous
-// month); then it counts what is there
-export function weekPlanKpi(blocks: TodayBlock[], weekStartDate: IsoDate, today: IsoDate) {
-  const current = endedShare(blocks, weekStartDate, today);
-  const average = endedShare(blocks, addDays(weekStartDate, -28), addDays(weekStartDate, -1));
-  return {
-    percent: current.percent,
-    done: current.done,
-    ended: current.ended,
-    avgPercent: average.percent,
-    deltaPoints: current.percent !== null && average.percent !== null ? current.percent - average.percent : null,
-  };
-}
 
 const TABLE_DAYS = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 

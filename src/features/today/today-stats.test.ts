@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import type { OccStatus, TodayBlock } from "./status-model";
-import {
-  weekCounts,
-  weekPlanKpi,
-  weekTable,
-} from "./today-stats";
+import { weekTable } from "./today-stats";
 
 // Tuesday 2026-12-08; the week Mon 12-07 … Sun 12-13
 const TODAY = "2026-12-08";
@@ -35,66 +31,6 @@ function block(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): Tod
 }
 const category = (id: string, color: string, name = id): CategoryRow =>
   ({ id, color, name, hidden: false, is_system: false, position: 0, user_id: "u", created_at: null });
-
-describe("weekCounts", () => {
-  it("a week from Sunday skips the Saturday before the range", () => {
-    const blocks = [
-      block("2026-12-05", "done"), // the Saturday before
-      block("2026-12-06", "done"),
-      block("2026-12-07", "missed"),
-      block("2026-12-08", "pending"),
-      block("2026-12-09", "running"),
-      block("2026-12-10", "planned"),
-    ];
-    expect(weekCounts(blocks, "2026-12-06", "2026-12-12")).toEqual({
-      done: 1,
-      pending: 1,
-      missed: 1,
-      planned: 2,
-      total: 5,
-    });
-  });
-  it("an empty week", () => {
-    expect(weekCounts([], "2026-12-07", "2026-12-13")).toEqual({
-      done: 0,
-      pending: 0,
-      missed: 0,
-      planned: 0,
-      total: 0,
-    });
-  });
-});
-
-describe("partial = done", () => {
-  it("weekCounts counts partial as done", () => {
-    expect(weekCounts([block(TODAY, "partial"), block(TODAY, "missed")], TODAY, TODAY)).toMatchObject({ done: 1, missed: 1 });
-  });
-});
-
-describe("weekPlanKpi", () => {
-  it("% done of those past their time, and the difference to 4 weeks (together)", () => {
-    const kpi = weekPlanKpi(
-      [
-        block("2026-12-07", "done"),
-        block("2026-12-07", "partial"),
-        block(TODAY, "missed"),
-        block(TODAY, "planned"),
-        // the 4 previous weeks: 1 of 2 = 50%
-        block("2026-11-10", "done"),
-        block("2026-12-06", "missed"),
-        // From before 4 weeks: not counted
-        block("2026-11-08", "missed"),
-      ],
-      "2026-12-07",
-      TODAY,
-    );
-    expect(kpi).toEqual({ percent: 67, done: 2, ended: 3, avgPercent: 50, deltaPoints: 17 });
-  });
-
-  it("without ended blocks → null", () => {
-    expect(weekPlanKpi([block(TODAY, "planned")], "2026-12-07", TODAY)).toMatchObject({ percent: null, deltaPoints: null });
-  });
-});
 
 describe("weekTable", () => {
   it("category × day: done and planned in hours, Σ, \"Razem\"; without a category at the end as \"Inne\"", () => {

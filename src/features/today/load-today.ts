@@ -27,7 +27,7 @@ import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
 import { CURRENCY_SYMBOLS } from "@/features/money/model";
 import { MODULE_KEYS } from "@/features/modules/model";
-import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
+import { loadSubscriptions, type Subscription } from "@/features/money/subscriptions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
@@ -38,9 +38,7 @@ import { firstStepsDone, type FirstStepsState } from "./first-steps-model";
 import type { BlockStatusRow, MissReason } from "./status-model";
 import {
   monthBounds,
-  trackedWithDefaults,
   weekStart,
-  type TrackedSports,
 } from "./model";
 
 type HabitRow = Database["public"]["Tables"]["habits"]["Row"];
@@ -97,14 +95,15 @@ export type TodayData = {
   // derived status
   statuses: BlockStatusRow[];
   statusSince: IsoDate;
-  tracked: TrackedSports;
   habits: Habit[];
   checks: Checks;
   // Partial amounts of today and yesterday, and the minutes of checked days
   progress?: HabitQty[];
   sleepLogs: SleepLog[];
   sportItems: SportItem[];
-  renewal: Subscription | null;
+  // Subscriptions that renew today or tomorrow, the nearest first; hasAny = there is a subscription at all. null = nothing
+  // to show: the module or the setting is off, or the read failed
+  renewals: { due: Subscription[]; hasAny: boolean } | null;
   // Today's meals not checked yet; the screen shows them only in the evening
   meals: MealToConfirm[];
 };
@@ -118,7 +117,7 @@ export async function loadToday(
   const profileRes = supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals, modules",
+      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, first_steps, first_steps_hidden, block_status_since, sleep_bedtime, today_show_renewals, modules",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -238,7 +237,7 @@ export async function loadToday(
       .order("occurrence_date", { ascending: false }),
     // Apart from the profile: without the migration (deploy before it) this gives defaults instead of a screen error
     loadCalendarSettings(supabase, userId),
-    // A read error hides only the card, not the whole screen
+    // A read error hides only the button, not the whole screen
     p?.today_show_renewals === false || !modules.includes("pieniadze") ? null : loadSubscriptions(supabase, userId, today, timezone).catch(() => null),
     // A Food error hides only the meals
     modules.includes("odzywianie")
@@ -269,9 +268,15 @@ export async function loadToday(
   const [hasBlocks, hasWorkouts, hasNights, push] = countResults.map((r) => (r.count ?? 0) > 0);
   const hasHabits = (habitsRes.data ?? []).length > 0;
 
-  // A hidden module does not show the card
-  const nextRenewal =
-    subscriptions && !subscriptions.hidden ? subsTotals(subscriptions.subs.filter((s) => s.remind)).next : null;
+  const renewals =
+    subscriptions && !subscriptions.hidden
+      ? {
+          due: subscriptions.subs
+            .filter((s) => s.active && s.remind && s.price !== null && s.days !== null && s.days <= 1)
+            .sort((a, b) => a.days! - b.days!),
+          hasAny: subscriptions.subs.length > 0,
+        }
+      : null;
 
   const tasks = calendar.tasks;
 
@@ -336,13 +341,12 @@ export async function loadToday(
       windowStart,
       windowEnd,
     ),
-    tracked: trackedWithDefaults(p?.tracked_sports),
     habits,
     checks,
     sleepLogs: mapSleepLogs((sleepRes.data ?? []) as SleepRow[]),
     sportItems: calendar.sport,
     meals,
-    renewal: nextRenewal && nextRenewal.days !== null && nextRenewal.days <= 1 ? nextRenewal : null,
+    renewals,
     statuses: (statusesRes.data ?? []).map((row) => ({
       blockId: row.block_id,
       date: row.occurrence_date,

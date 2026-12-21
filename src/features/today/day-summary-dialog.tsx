@@ -160,7 +160,7 @@ export function DaySummaryDialog({
                   <div className="flex min-w-0 items-baseline gap-2">
                     <i aria-hidden="true" className="size-2 flex-none self-center rounded-[3px]" style={{ background: colorOf(b) }} />
                     <b className="font-medium whitespace-nowrap">{b.title}</b>
-                    <span className="truncate font-mono text-[11.5px] text-muted-foreground tabular-nums">{meta}</span>
+                    <span className="truncate font-mono text-xs text-muted-foreground tabular-nums">{meta}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <ToggleGroup
@@ -204,7 +204,7 @@ export function DaySummaryDialog({
                   )}
                   {choice.s === "move" && target && changingKey !== b.key && (
                     <div className="flex items-center gap-2 text-[13px]">
-                      <span className="kk">Na</span>
+                      <span className="kk-12">Na</span>
                       <b className="font-medium whitespace-nowrap tabular-nums">{target.label}</b>
                       <Button type="button" variant="ghost" size="sm" className="h-8 px-3" onClick={() => setChangingKey(b.key)}>
                         Zmień termin
@@ -228,7 +228,7 @@ export function DaySummaryDialog({
                           )}
                         >
                           <b className="text-[12.5px] font-medium tabular-nums">{p.label}</b>
-                          <small className="text-[11.5px] text-muted-foreground">{p.why}</small>
+                          <small className="text-xs text-muted-foreground">{p.why}</small>
                         </button>
                       ))}
                     </div>
@@ -240,13 +240,13 @@ export function DaySummaryDialog({
         )}
         {meals.length > 0 && (
           <div className={cn("flex flex-col", n > 0 && "mt-1 border-t border-black/[.07] pt-3")}>
-            <span className="kk">Posiłki do potwierdzenia</span>
+            <span className="kk-12">Posiłki do potwierdzenia</span>
             <ul className="m-0 mt-1 flex list-none flex-col p-0">
               {meals.map((m) => (
                 <li key={m.id} className="flex items-center justify-between gap-3 border-t border-black/[.07] py-2 first:border-t-0">
                   <div className="flex min-w-0 items-baseline gap-2">
                     <b className="truncate font-medium">{m.name}</b>
-                    <span className="flex-none font-mono text-[11.5px] text-muted-foreground tabular-nums">{`${m.meal} · ${m.kcal} kcal`}</span>
+                    <span className="flex-none font-mono text-xs text-muted-foreground tabular-nums">{`${m.meal} · ${m.kcal} kcal`}</span>
                   </div>
                   <ToggleGroup
                     type="single"
