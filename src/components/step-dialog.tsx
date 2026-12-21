@@ -2,7 +2,7 @@
 
 // A dialog that adds something in 2–3 short steps. The caller keeps the fields and the number of the step, and checks
 // only the step on the screen; editing stays one dialog without steps.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";

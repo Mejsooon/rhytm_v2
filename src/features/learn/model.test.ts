@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { Kpi } from "@/components/kpi-row";
 import {
   bookPct,
-  booksReadout,
+  booksKpis,
   challenge,
-  coursesReadout,
+  coursesKpis,
   coverColor,
   deadlines,
   genreShare,
@@ -12,14 +13,13 @@ import {
   hmLong,
   inProgress,
   studyWeek,
-  type Readout,
 } from "./model";
 import { TODAY, GENRES, BOOKS, makeBook, makeCourse, COURSES, learnData } from "./test-data";
 
 // Non-breaking spaces as plain ones; a card as one text: result | description | caption
 const t = (s: string) => s.replace(/ /g, " ");
-const cards = (r: Readout[]) => r.map((x) => t(`${x.k}: ${[x.v, x.u].filter(Boolean).join(" ")} | ${x.d} | ${x.sub}`));
-const rows = (r: Readout) => r.rows.map((x) => t(`${x.k}: ${x.v}`));
+const cards = (r: Kpi[]) => r.map((x) => t(`${x.name}: ${x.value} | ${x.text}`));
+const rows = (r: Kpi) => (r.tip?.rows ?? []).map(([k, v]) => t(`${k}: ${v}`));
 const empty = learnData({ books: [], courses: [], week: studyWeek({ today: TODAY, log: [], blocks: [], reading: [] }), weekLessons: [], readingHabits: [] });
 const readCount = (n: number, finishedOn: string) => Array.from({ length: n }, (_, i) => makeBook({ id: `p${i}`, status: "read", finishedOn }));
 
@@ -158,114 +158,99 @@ describe("terms and the counter", () => {
   });
 });
 
-describe("book readout", () => {
+describe("book tiles", () => {
   it("numbers and captions from the mockup", () => {
-    const r = booksReadout(learnData());
+    const r = booksKpis(learnData());
     expect(cards(r)).toEqual([
-      "Wyzwanie 2026: 6 / 12 | brakuje 5 do tempa | zostało 6 do końca roku",
-      "Czytam teraz: 2 książki | 44% · 20% | Atomic Habits, Hacking",
-      "Strony: 2 410 str. | w 2026, z bieżącymi | 2 172 z przeczytanych",
-      "Średnia ocena: 4,1 / 5 | 7 ocen | także z 2025",
-      "Do przeczytania: 2 | na półce czeka | 1 376 str. razem",
-      "Nauka · tydzień: 3:20 / 5 h | kursy 2:00 | czytanie 1:20 · 11–17.11",
+      "Przeczytane w 2026: 6 z 12 | o 5 mniej, niż zakłada plan",
+      "Czytam teraz: 2 książki | Atomic Habits, Hacking",
+      "Przeczytane strony: 2 410 | w 2026 roku",
+      "Nauka w ostatnich 7 dniach: 3:20 h | cel 5 h tygodniowo",
     ]);
-    expect(r.map((x) => [x.bar, x.tone])).toEqual([[50, "dn"], [null, null], [null, null], [null, null], [null, null], [67, null]]);
-    expect(rows(r[0])).toEqual(["Przeczytane w 2026: 6 z 12", "Tempo na dziś: 10,6 książki", "Ostatnia: Psychologia pieniędzy"]);
+    expect(rows(r[0])).toEqual(["Plan na dziś: 10,6 książki", "Ostatnia: Psychologia pieniędzy"]);
     expect(rows(r[1])).toEqual(["Atomic Habits: str. 142 z 320", "Hacking: str. 96 z 488"]);
     expect(rows(r[2])).toEqual(["Przeczytane w całości: 2 172 str.", "Z książek w trakcie: 238 str."]);
-    expect(rows(r[3])).toEqual(["5★: 2", "4★: 4", "3★: 1"]);
-    expect(rows(r[4])).toEqual(["Tytuły: The Web Application Hacker’s Handbook", ": Clean Code"]);
-    expect(rows(r[5])).toEqual(["Tydzień: 11–17.11", "Kursy: 2 h 00 min", "Czytanie: 1 h 20 min", "Do celu 5 h brakuje: 1 h 40 min"]);
-    expect(r[1].note).toBe("Książki liczą strony. Czas czytania dodaje nawyk „Czytanie 20 min”.");
-    expect(r[5].note).toBe("Kursy: pn 1:30, dziś 0:30 (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: nawyk „Czytanie 20 min”, pt–pn po 20 min.");
+    expect(rows(r[3])).toEqual(["Kursy: 2 h 00 min", "Czytanie: 1 h 20 min", "Do celu brakuje: 1 h 40 min"]);
+    expect(r[1].tip?.note).toBe("Książki liczą strony. Czas czytania dodaje nawyk „Czytanie 20 min”.");
+    expect(r[3].tip?.note).toBe(
+      "Kursy: pn 1:30, dziś 0:30 (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: nawyk „Czytanie 20 min”, pt–pn po 20 min. Ta sama liczba jest w Kursach.",
+    );
   });
 
-  it("an empty module: no NaN, the average is \"—\"", () => {
-    const r = booksReadout(empty);
+  it("an empty module: no NaN", () => {
+    const r = booksKpis(empty);
     expect(cards(r)).toEqual([
-      "Wyzwanie 2026: 0 / 12 | brakuje 11 do tempa | zostało 12 do końca roku",
-      "Czytam teraz: 0 książek | nic w trakcie | ",
-      "Strony: 0 str. | w 2026, z bieżącymi | 0 z przeczytanych",
-      "Średnia ocena: — / 5 | 0 ocen | ",
-      "Do przeczytania: 0 | na półce czeka | 0 str. razem",
-      "Nauka · tydzień: 0:00 / 5 h | kursy 0:00 | czytanie 0:00 · 11–17.11",
+      "Przeczytane w 2026: 0 z 12 | o 11 mniej, niż zakłada plan",
+      "Czytam teraz: 0 książek | nic w trakcie",
+      "Przeczytane strony: 0 | w 2026 roku",
+      "Nauka w ostatnich 7 dniach: 0:00 h | cel 5 h tygodniowo",
     ]);
-    expect(rows(r[0])[2]).toBe("Ostatnia: —");
+    expect(rows(r[0])[1]).toBe("Ostatnia: —");
     expect(JSON.stringify(r)).not.toMatch(/NaN|undefined|Infinity/);
   });
 
-  it("a book with only a percentage: in \"Czytam teraz\", without a share in \"Stronach\"", () => {
-    const r = booksReadout(learnData({ books: [makeBook({ title: "Stara", status: "now", pages: null, pct: 35 })] }));
-    expect(cards(r)[1]).toBe("Czytam teraz: 1 książka | 35% | Stara");
+  it("a book with only a percentage: in \"Czytam teraz\", without a share in the pages", () => {
+    const r = booksKpis(learnData({ books: [makeBook({ title: "Stara", status: "now", pages: null, pct: 35 })] }));
+    expect(cards(r)[1]).toBe("Czytam teraz: 1 książka | Stara");
     expect(rows(r[1])).toEqual(["Stara: 35%"]);
-    expect(r[2].v).toBe("0");
+    expect(r[2].value).toBe("0");
   });
 
   it("the goal reached and a week above the goal", () => {
-    const r = booksReadout(learnData({ books: readCount(13, "2026-03-01"), goalHours: 1 }));
-    expect(cards(r)[0]).toBe("Wyzwanie 2026: 13 / 12 | cel osiągnięty | możesz podnieść cel");
-    expect([r[0].bar, r[0].tone, r[5].bar]).toEqual([100, "up", 100]);
-    expect(rows(r[5])[3]).toBe("Ponad cel 1 h: 2 h 20 min");
-  });
-
-  it("a rating of a book that is not read does not count; a long list is shortened", () => {
-    const r = booksReadout(learnData({ books: [makeBook({ status: "now", rating: 5 }), ...Array.from({ length: 9 }, (_, i) => makeBook({ id: `w${i}`, title: `T${i}` }))] }));
-    expect(r[3].v).toBe("—");
-    expect(rows(r[4]).slice(-2)).toEqual([": T5", ": i 3 więcej"]);
+    const r = booksKpis(learnData({ books: readCount(13, "2026-03-01"), goalHours: 1 }));
+    expect(cards(r)[0]).toBe("Przeczytane w 2026: 13 z 12 | cel osiągnięty");
+    expect(cards(r)[3]).toBe("Nauka w ostatnich 7 dniach: 3:20 h | cel 1 h osiągnięty");
+    expect(rows(r[3])[2]).toBe("Ponad cel: 2 h 20 min");
   });
 });
 
-describe("course readout", () => {
+describe("course tiles", () => {
   it("numbers and captions from the mockup", () => {
-    const r = coursesReadout(learnData());
+    const r = coursesKpis(learnData());
     expect(cards(r)).toEqual([
-      "W trakcie: 3 z 7 | 2 planowane | + 2 książki = 5 w toku",
-      "Następna lekcja: Burp Suite | podstawy · śr. 20:00 | lekcja 15 z 32 · 45 min",
-      "Lekcje w tygodniu: 4 lekcje | 2 h 00 min kursów | pn 3 · dziś 1",
-      "Najbliższy termin: 2 dni | Test modułu 7 | 19.11, 17:00 · Sieci komputerowe — CCNA 1",
-      "Certyfikaty: 2 | ostatni 03.11 | Linux Fundamentals",
-      "Nauka · tydzień: 3:20 / 5 h | 67% · zostało 1:40 | ",
+      "Kursy w trakcie: 3 | 2 planowane",
+      "Następna lekcja: Burp Suite | środa 20:00, 45 min",
+      "Najbliższy termin: 2 dni | Test modułu 7, 19.11",
+      "Nauka w ostatnich 7 dniach: 3:20 h | cel 5 h tygodniowo",
     ]);
-    expect(r.map((x) => [x.bar, x.tone])).toEqual([[null, null], [null, "up"], [null, "up"], [null, null], [null, null], [67, null]]);
-    expect(rows(r[0])).toEqual(["Kursy W trakcie: 3", "Ukończone: 2", "Czytane książki: 2", "Licznik „Nauka”: 5"]);
-    expect(rows(r[1])).toEqual(["Najbliższy blok: środa 20:00", "Kategoria: Kursy"]);
-    expect(rows(r[2])).toEqual(["Ukończone lekcje: 4", "Okres: 7 dni do dziś", "Jedna lekcja: 20–60 min"]);
-    expect(rows(r[3])).toEqual(["Kurs: Sieci komputerowe — CCNA 1", "Termin: 19.11.2026, 17:00", "Wszystkich terminów: 5"]);
-    expect(rows(r[5])).toEqual(["Kursy: 2 h 00 min", "Czytanie: 1 h 20 min"]);
-    expect(r[5].note).toBe("Kursy to lekcje i bloki Kursy w Kalendarzu, czytanie to minuty z nawyku „Czytanie 20 min”, 4 × 20 min. Ta sama liczba na planszy Książki.");
+    expect(rows(r[0])).toEqual(["Ukończone: 2", "Czytane książki: 2", "Licznik „Nauka”: 5"]);
+    expect(rows(r[1])).toEqual(["Kurs: Jr Penetration Tester", "Lekcja: 15 z 32", "Temat: Burp Suite — podstawy"]);
+    expect(rows(r[2])).toEqual(["Kurs: Sieci komputerowe — CCNA 1", "Termin: 19.11.2026, 17:00", "Wszystkich terminów: 5"]);
+    expect(rows(r[3])).toEqual(["Kursy: 2 h 00 min", "Czytanie: 1 h 20 min", "Ukończone lekcje: 4"]);
+    expect(r[3].tip?.note).toBe(
+      "Kursy to lekcje i bloki „Kursy” w Kalendarzu, czytanie to minuty z nawyku „Czytanie 20 min”, 4 × 20 min. Ta sama liczba jest w Książkach.",
+    );
     // A missed block does not move
     expect(JSON.stringify(r)).not.toContain("przesuwa");
   });
 
   it("\"Następna lekcja\" follows the chosen course, and once it is finished returns to the first active one", () => {
-    expect(cards(coursesReadout(learnData(), "py"))[1]).toBe("Następna lekcja: Słowniki i zbiory | pt. 19:00 | lekcja 42 z 64 · 20 min");
-    expect(cards(coursesReadout(learnData(), "lin"))[1]).toContain("Burp Suite");
+    expect(cards(coursesKpis(learnData(), "py"))[1]).toBe("Następna lekcja: Słowniki i zbiory | piątek 19:00, 20 min");
+    expect(cards(coursesKpis(learnData(), "lin"))[1]).toContain("Burp Suite");
   });
 
   it("an empty module: no NaN, \"—\" instead of numbers that do not exist", () => {
-    const r = coursesReadout(empty);
+    const r = coursesKpis(empty);
     expect(cards(r)).toEqual([
-      "W trakcie: 0 z 0 | 0 planowanych | + 0 książek = 0 w toku",
-      "Następna lekcja: — | brak kursu w trakcie | ",
-      "Lekcje w tygodniu: 0 lekcji | 0 min kursów | ",
-      "Najbliższy termin: — | brak terminów | ",
-      "Certyfikaty: 0 | jeszcze żaden | ",
-      "Nauka · tydzień: 0:00 / 5 h | 0% · zostało 5:00 | ",
+      "Kursy w trakcie: 0 | żaden nie czeka",
+      "Następna lekcja: — | brak kursu w trakcie",
+      "Najbliższy termin: — | brak terminów",
+      "Nauka w ostatnich 7 dniach: 0:00 h | cel 5 h tygodniowo",
     ]);
-    expect(rows(r[5])[1]).toBe("Czytanie: brak nawyku");
+    expect(rows(r[3])[1]).toBe("Czytanie: brak nawyku");
     expect(JSON.stringify(r)).not.toMatch(/NaN|undefined|Infinity/);
   });
 
   it("a lesson without a name and without a block; a 12-hour clock; a block more than a week ahead with a date", () => {
-    const lesson = (o: Parameters<typeof makeCourse>[0], clock: "24" | "12" = "24") => cards(coursesReadout(learnData({ courses: [makeCourse(o)], clock })))[1];
-    expect(lesson({ done: 3 })).toBe("Następna lekcja: Lekcja 4 | bez bloku | z 10 · 30 min");
-    expect(lesson({ nextBlock: { date: "2026-11-18", startMin: 1200 } }, "12")).toContain("śr. 8:00 PM");
+    const lesson = (o: Parameters<typeof makeCourse>[0], clock: "24" | "12" = "24") => cards(coursesKpis(learnData({ courses: [makeCourse(o)], clock })))[1];
+    expect(lesson({ done: 3 })).toBe("Następna lekcja: Lekcja 4 | bez bloku, 30 min");
+    expect(lesson({ nextBlock: { date: "2026-11-18", startMin: 1200 } }, "12")).toContain("środa 8:00 PM");
     expect(lesson({ nextBlock: { date: "2026-11-25", startMin: 1200 } })).toContain("25.11, 20:00");
   });
 
-  it("overdue terms alone do not pretend there are none; today's is 0 days", () => {
-    const r = (due: string) => coursesReadout(learnData({ courses: [makeCourse({ due })] }))[3];
-    expect([r("2026-11-10").v, r("2026-11-10").d, r("2026-11-10").tone]).toEqual(["—", "1 po terminie", "dn"]);
-    expect(cards([r(TODAY)])[0]).toBe("Najbliższy termin: 0 dni | Kurs | 17.11 · zostało 10 lekcji");
+  it("overdue terms alone do not pretend there are none; today's says \"dziś\"", () => {
+    const r = (due: string) => coursesKpis(learnData({ courses: [makeCourse({ due })] }))[2];
+    expect([r("2026-11-10").value, r("2026-11-10").text]).toEqual(["—", "1 po terminie"]);
+    expect(cards([r(TODAY)])[0]).toBe("Najbliższy termin: dziś | ukończ „Kurs”, 17.11");
   });
 });

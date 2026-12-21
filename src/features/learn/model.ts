@@ -1,4 +1,5 @@
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
+import type { Kpi } from "@/components/kpi-row";
 import { WEEKDAYS, WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatDuration } from "@/features/habits/text";
@@ -105,8 +106,6 @@ export const hmLong = formatMinutes;
 
 const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
 const daysUntil = (date: IsoDate, today: IsoDate) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
-// Only the inflected word, because the number stands separately on the card
-const word = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).slice(String(n).length + 1);
 export const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 const dayMonth = (date: IsoDate) => formatDatePl(date).slice(0, 5);
 const decimal = (n: number) => n.toFixed(1).replace(".", ",");
@@ -204,14 +203,24 @@ export function weekLabel(week: Pick<StudyDay, "date">[]): string {
 const shortDay = (date: IsoDate, today: IsoDate) => (date === today ? "dziś" : WEEKDAYS_SHORT[weekdayOf(date)]);
 const quoted = (names: string[]) => names.map((n) => `„${n}”`).join(", ");
 
-export function booksReadout(d: LearnData): Readout[] {
+// The time studied in the 7 days up to today, the same tile in Books and Courses
+function studyKpi(d: LearnData, rows: (courses: number, reading: number) => [string, string][], note: string): Kpi {
+  const courses = sum(d.week.map((x) => x.courses));
+  const reading = sum(d.week.map((x) => x.reading));
+  const total = courses + reading;
+  const goalMin = d.goalHours * 60;
+  return {
+    name: "Nauka w ostatnich 7 dniach",
+    value: `${hm(total)} h`,
+    text: total >= goalMin ? `cel ${d.goalHours} h osiągnięty` : `cel ${d.goalHours} h tygodniowo`,
+    tip: { rows: rows(courses, reading), note },
+  };
+}
+
+export function booksKpis(d: LearnData): Kpi[] {
   const year = d.today.slice(0, 4);
   const { read, goal, expected, missing } = challenge(d);
-  const done = read.length >= goal;
   const now = d.books.filter((b) => b.status === "now");
-  const wanted = d.books.filter((b) => b.status === "want");
-  const rated = d.books.filter((b) => b.status === "read" && b.rating > 0);
-  const earlierYears = [...new Set(rated.flatMap((b) => (b.finishedOn && b.finishedOn.slice(0, 4) < year ? [b.finishedOn.slice(0, 4)] : [])))].sort();
   const readPages = sum(read.map((b) => b.pages ?? 0));
   const pagesInProgress = sum(now.map((b) => (b.pages ? b.page : 0)));
   const short = (b: Book) => b.title.split(":")[0];
@@ -222,7 +231,6 @@ export function booksReadout(d: LearnData): Readout[] {
 
   const courses = sum(d.week.map((x) => x.courses));
   const reading = sum(d.week.map((x) => x.reading));
-  const total = courses + reading;
   const goalMin = d.goalHours * 60;
   const courseDays = d.week.filter((x) => x.courses > 0).map((x) => `${shortDay(x.date, d.today)} ${hm(x.courses)}`);
   const readingDays = d.week.filter((x) => x.reading > 0);
@@ -237,91 +245,52 @@ export function booksReadout(d: LearnData): Readout[] {
 
   return [
     {
-      k: `Wyzwanie ${year}`,
-      v: String(read.length),
-      u: `/ ${goal}`,
-      bar: Math.min(100, Math.round((read.length / goal) * 100)),
-      d: done ? "cel osiągnięty" : missing > 0 ? `brakuje ${missing} do tempa` : "w tempie",
-      tone: missing > 0 ? "dn" : "up",
-      sub: done ? "możesz podnieść cel" : `zostało ${goal - read.length} do końca roku`,
-      rows: [
-        { k: `Przeczytane w ${year}`, v: `${read.length} z ${goal}` },
-        { k: "Tempo na dziś", v: `${decimal(expected)} książki` },
-        { k: "Ostatnia", v: read.at(-1)?.title ?? "—" },
+      name: `Przeczytane w ${year}`,
+      value: `${read.length} z ${goal}`,
+      text: read.length >= goal ? "cel osiągnięty" : missing > 0 ? `o ${missing} mniej, niż zakłada plan` : "zgodnie z planem",
+      tip: {
+        rows: [
+          ["Plan na dziś", `${decimal(expected)} książki`],
+          ["Ostatnia", read.at(-1)?.title ?? "—"],
+        ],
+      },
+    },
+    {
+      name: "Czytam teraz",
+      value: plPlural(now.length, "książka", "książki", "książek"),
+      text: now.map((b) => short(b).split(",")[0]).join(", ") || "nic w trakcie",
+      tip: {
+        rows: now.map((b) => [short(b), b.pages ? `str. ${b.page} z ${b.pages}` : percent(b)]),
+        note:
+          now.length === 0
+            ? "Zacznij książkę z listy „Do przeczytania”."
+            : d.readingHabits.length === 0
+              ? "Książki liczą strony. Czas czytania doda nawyk „Licz jako czytanie”."
+              : `Książki liczą strony. Czas czytania ${d.readingHabits.length > 1 ? "dodają nawyki" : "dodaje nawyk"} ${quoted(d.readingHabits)}.`,
+      },
+    },
+    {
+      name: "Przeczytane strony",
+      value: thousands(readPages + pagesInProgress),
+      text: `w ${year} roku`,
+      tip: {
+        rows: [
+          ["Przeczytane w całości", `${thousands(readPages)} str.`],
+          ["Z książek w trakcie", `${thousands(pagesInProgress)} str.`],
+        ],
+      },
+    },
+    studyKpi(
+      d,
+      () => [
+        ["Kursy", hmLong(courses)],
+        ["Czytanie", hmLong(reading)],
+        [courses + reading < goalMin ? "Do celu brakuje" : "Ponad cel", hmLong(Math.abs(goalMin - courses - reading))],
       ],
-      note: "",
-    },
-    {
-      k: "Czytam teraz",
-      v: String(now.length),
-      u: word(now.length, "książka", "książki", "książek"),
-      bar: null,
-      d: now.map(percent).join(" · ") || "nic w trakcie",
-      tone: null,
-      sub: now.map((b) => short(b).split(",")[0]).join(", "),
-      rows: now.map((b) => ({ k: short(b), v: b.pages ? `str. ${b.page} z ${b.pages}` : percent(b) })),
-      note:
-        now.length === 0
-          ? "Zacznij książkę z listy „Do przeczytania”."
-          : d.readingHabits.length === 0
-            ? "Książki liczą strony. Czas czytania doda nawyk „Licz jako czytanie”."
-            : `Książki liczą strony. Czas czytania ${d.readingHabits.length > 1 ? "dodają nawyki" : "dodaje nawyk"} ${quoted(d.readingHabits)}.`,
-    },
-    {
-      k: "Strony",
-      v: thousands(readPages + pagesInProgress),
-      u: "str.",
-      bar: null,
-      d: `w ${year}, z bieżącymi`,
-      tone: null,
-      sub: `${thousands(readPages)} z przeczytanych`,
-      rows: [
-        { k: "Przeczytane w całości", v: `${thousands(readPages)} str.` },
-        { k: "Z książek w trakcie", v: `${thousands(pagesInProgress)} str.` },
-      ],
-      note: "",
-    },
-    {
-      k: "Średnia ocena",
-      v: rated.length > 0 ? decimal(sum(rated.map((b) => b.rating)) / rated.length) : "—",
-      u: "/ 5",
-      bar: null,
-      d: plPlural(rated.length, "ocena", "oceny", "ocen"),
-      tone: null,
-      sub: earlierYears.length > 0 ? `także z ${[...new Set([earlierYears[0], earlierYears[earlierYears.length - 1]])].join("–")}` : "",
-      rows: [5, 4, 3, 2, 1].map((n) => ({ k: `${n}★`, v: String(rated.filter((b) => b.rating === n).length) })).filter((x) => x.v !== "0"),
-      note: "Ocenę zmienisz gwiazdkami w bibliotece.",
-    },
-    {
-      k: "Do przeczytania",
-      v: String(wanted.length),
-      u: "",
-      bar: null,
-      d: "na półce czeka",
-      tone: null,
-      sub: `${thousands(sum(wanted.map((b) => b.pages ?? 0)))} str. razem`,
-      // The tooltip fits a few titles, and an imported list may have hundreds
-      rows: [...wanted.slice(0, 6).map((b) => b.title), ...(wanted.length > 6 ? [`i ${wanted.length - 6} więcej`] : [])].map((v, i) => ({ k: i ? "" : "Tytuły", v })),
-      note: wanted.length > 0 ? "" : "Lista jest pusta.",
-    },
-    {
-      k: "Nauka · tydzień",
-      v: hm(total),
-      u: `/ ${d.goalHours} h`,
-      bar: Math.min(100, Math.round((total / goalMin) * 100)),
-      d: `kursy ${hm(courses)}`,
-      tone: null,
-      sub: `czytanie ${hm(reading)} · ${weekLabel(d.week)}`,
-      rows: [
-        { k: "Tydzień", v: weekLabel(d.week) },
-        { k: "Kursy", v: hmLong(courses) },
-        { k: "Czytanie", v: hmLong(reading) },
-        { k: total < goalMin ? `Do celu ${d.goalHours} h brakuje` : `Ponad cel ${d.goalHours} h`, v: hmLong(Math.abs(goalMin - total)) },
-      ],
-      note: `Kursy: ${courseDays.join(", ") || "jeszcze nic"} (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: ${
+      `Kursy: ${courseDays.join(", ") || "jeszcze nic"} (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: ${
         readingText.join(", ") || "minuty z nawyku „Licz jako czytanie”, którego jeszcze nie masz"
-      }.`,
-    },
+      }. Ta sama liczba jest w Kursach.`,
+    ),
   ];
 }
 
@@ -339,39 +308,25 @@ export function featuredCourse(courses: Course[], id?: string | null): Course | 
   return active.find((c) => c.id === id) ?? active[0];
 }
 
-export function coursesReadout(d: LearnData, featuredId?: string | null): Readout[] {
+export function coursesKpis(d: LearnData, featuredId?: string | null): Kpi[] {
   const active = d.courses.filter((c) => c.status === "active");
   const plan = d.courses.filter((c) => c.status === "plan").length;
-  const finished = d.courses.filter((c) => c.status === "fin");
-  const last = finished.reduce<Course | null>((a, c) => (a === null || (c.finishedOn ?? "") > (a.finishedOn ?? "") ? c : a), null);
+  const finished = d.courses.filter((c) => c.status === "fin").length;
   const now = d.books.filter((b) => b.status === "now").length;
   const time = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, d.clock);
 
-  // The part before " — " goes to the result, the rest to the description
+  // The part before " — " is the number of the tile, the rest is in the tooltip
   const course = featuredCourse(d.courses, featuredId);
   const name = course?.lessons[course.done];
-  const [main, ...rest] = course ? (name || `Lekcja ${course.done + 1}`).split(" — ") : ["—"];
+  const lesson = course ? name || `Lekcja ${course.done + 1}` : "";
   const block = course?.nextBlock;
-  const blockWhen = block ? blockLabel(block, d, true) : "bez bloku";
 
   const lessons = sum(d.weekLessons.map((x) => x.n));
-  const lengths = active.map((c) => c.lessonMin);
   const terms = deadlines(d.courses, d.today);
   const term = terms.find((x) => x.days >= 0);
   const termTime = term && term.startMin !== null ? `, ${time(term.startMin)}` : "";
-  const termCourse = !term
-    ? ""
-    : term.term
-      ? term.course.title
-      : term.course.status === "plan"
-        ? "nie zaczęty"
-        : `zostało ${plPlural(term.course.lessons.length - term.course.done, "lekcja", "lekcje", "lekcji")}`;
 
-  const courses = sum(d.week.map((x) => x.courses));
   const reading = sum(d.week.map((x) => x.reading));
-  const total = courses + reading;
-  const goalMin = d.goalHours * 60;
-  const percent = Math.round((total / goalMin) * 100);
   const noHabit = d.readingHabits.length === 0 && reading === 0;
   const readingDays = d.week.filter((x) => x.reading > 0).map((x) => x.reading);
   const evenText = readingDays.length > 0 && readingDays.every((m) => m === readingDays[0]) ? `, ${readingDays.length} × ${hmLong(readingDays[0])}` : "";
@@ -381,94 +336,56 @@ export function coursesReadout(d: LearnData, featuredId?: string | null): Readou
 
   return [
     {
-      k: "W trakcie",
-      v: String(active.length),
-      u: `z ${d.courses.length}`,
-      bar: null,
-      d: plPlural(plan, "planowany", "planowane", "planowanych"),
-      tone: null,
-      sub: `+ ${plPlural(now, "książka", "książki", "książek")} = ${inProgress(d)} w toku`,
-      rows: [
-        { k: "Kursy W trakcie", v: String(active.length) },
-        { k: "Ukończone", v: String(finished.length) },
-        { k: "Czytane książki", v: String(now) },
-        { k: "Licznik „Nauka”", v: String(inProgress(d)) },
+      name: "Kursy w trakcie",
+      value: String(active.length),
+      text: plan > 0 ? plPlural(plan, "planowany", "planowane", "planowanych") : "żaden nie czeka",
+      tip: {
+        rows: [
+          ["Ukończone", String(finished)],
+          ["Czytane książki", String(now)],
+          ["Licznik „Nauka”", String(inProgress(d))],
+        ],
+        note: "Kursy w trakcie razem z czytanymi książkami dają licznik „Nauka” w pasku bocznym.",
+      },
+    },
+    {
+      name: "Następna lekcja",
+      value: course ? lesson.split(" — ")[0] : "—",
+      text: course ? `${block ? blockLabel(block, d) : "bez bloku"}, ${course.lessonMin} min` : "brak kursu w trakcie",
+      tip: {
+        rows: course
+          ? [
+              ["Kurs", course.title],
+              ["Lekcja", `${course.done + 1} z ${course.lessons.length}`],
+              ...(lesson.includes(" — ") ? [["Temat", lesson] as [string, string]] : []),
+            ]
+          : [],
+        note: !course ? "Zacznij kurs, żeby zaplanować lekcję." : block ? "Blok „Kursy” w Kalendarzu." : "Termin ustawisz w panelu kursu: Wszystkie lekcje → Bloki nauki.",
+      },
+    },
+    {
+      name: "Najbliższy termin",
+      value: term ? (term.days === 0 ? "dziś" : plPlural(term.days, "dzień", "dni", "dni")) : "—",
+      text: term ? `${term.term?.name ?? `ukończ „${term.course.title}”`}, ${dayMonth(term.date)}` : terms.length > 0 ? `${terms.length} po terminie` : "brak terminów",
+      tip: {
+        rows: term
+          ? [
+              ["Kurs", term.course.title],
+              ["Termin", formatDatePl(term.date) + termTime],
+              ["Wszystkich terminów", String(terms.length)],
+            ]
+          : [],
+        note: term ? "" : terms.length > 0 ? "Wszystkie terminy już minęły." : "Żaden kurs nie ma terminu.",
+      },
+    },
+    studyKpi(
+      d,
+      (courses) => [
+        ["Kursy", hmLong(courses)],
+        ["Czytanie", noHabit ? "brak nawyku" : hmLong(reading)],
+        ["Ukończone lekcje", String(lessons)],
       ],
-      note: "Ukończone są w zakładce obok. Kursy w trakcie razem z czytanymi książkami dają licznik „Nauka” w pasku bocznym.",
-    },
-    {
-      k: "Następna lekcja",
-      v: main,
-      u: "",
-      name: course && true,
-      bar: null,
-      d: course ? (rest.length > 0 ? `${rest.join(" — ")} · ${blockWhen}` : blockWhen) : "brak kursu w trakcie",
-      tone: course ? "up" : null,
-      sub: course ? `${name ? `lekcja ${course.done + 1} ` : ""}z ${course.lessons.length} · ${course.lessonMin} min` : "",
-      rows: block
-        ? [
-            { k: "Najbliższy blok", v: blockLabel(block, d) },
-            { k: "Kategoria", v: "Kursy" },
-          ]
-        : [],
-      note: !course ? "Zacznij kurs, żeby zaplanować lekcję." : block ? "" : "Termin ustawisz w panelu kursu: Wszystkie lekcje → Bloki nauki.",
-    },
-    {
-      k: "Lekcje w tygodniu",
-      v: String(lessons),
-      u: word(lessons, "lekcja", "lekcje", "lekcji"),
-      bar: null,
-      d: `${hmLong(courses)} kursów`,
-      tone: "up",
-      sub: d.weekLessons.filter((x) => x.n > 0).map((x) => `${shortDay(x.date, d.today)} ${x.n}`).join(" · "),
-      rows: [
-        { k: "Ukończone lekcje", v: String(lessons) },
-        { k: "Okres", v: "7 dni do dziś" },
-        ...(lengths.length > 0 ? [{ k: "Jedna lekcja", v: `${[...new Set([Math.min(...lengths), Math.max(...lengths)])].join("–")} min` }] : []),
-      ],
-      note: "Wliczają się w czas nauki.",
-    },
-    {
-      k: "Najbliższy termin",
-      v: term ? String(term.days) : "—",
-      u: term ? word(term.days, "dzień", "dni", "dni") : "",
-      bar: null,
-      d: term ? (term.term?.name ?? term.course.title) : terms.length > 0 ? `${terms.length} po terminie` : "brak terminów",
-      tone: !term && terms.length > 0 ? "dn" : null,
-      sub: term ? `${dayMonth(term.date)}${termTime} · ${termCourse}` : "",
-      rows: term
-        ? [
-            { k: "Kurs", v: term.course.title },
-            { k: "Termin", v: formatDatePl(term.date) + termTime },
-            { k: "Wszystkich terminów", v: String(terms.length) },
-          ]
-        : [],
-      note: term ? "" : terms.length > 0 ? "Wszystkie terminy już minęły." : "Żaden kurs nie ma terminu.",
-    },
-    {
-      k: "Certyfikaty",
-      v: String(finished.length),
-      u: "",
-      bar: null,
-      d: last?.finishedOn ? `ostatni ${dayMonth(last.finishedOn)}` : "jeszcze żaden",
-      tone: null,
-      sub: last?.title ?? "",
-      rows: [],
-      note: "Ukończenie ostatniej lekcji kursu dodaje certyfikat do panelu 06.",
-    },
-    {
-      k: "Nauka · tydzień",
-      v: hm(total),
-      u: `/ ${d.goalHours} h`,
-      bar: Math.min(100, percent),
-      d: `${percent}% · ${total >= goalMin ? "cel osiągnięty" : `zostało ${hm(goalMin - total)}`}`,
-      tone: total >= goalMin ? "up" : null,
-      sub: "",
-      rows: [
-        { k: "Kursy", v: hmLong(courses) },
-        { k: "Czytanie", v: noHabit ? "brak nawyku" : hmLong(reading) },
-      ],
-      note: `Kursy to lekcje i bloki Kursy w Kalendarzu, czytanie to ${readingSource}. Ta sama liczba na planszy Książki.`,
-    },
+      `Kursy to lekcje i bloki „Kursy” w Kalendarzu, czytanie to ${readingSource}. Ta sama liczba jest w Książkach.`,
+    ),
   ];
 }

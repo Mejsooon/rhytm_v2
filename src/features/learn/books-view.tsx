@@ -4,21 +4,22 @@ import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
-import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { patchBook, setBookGoal, undoBook, type BookUndo } from "./book-actions";
 import { BookDialog } from "./book-dialog";
-import { BooksSide } from "./books-side";
+import { CoursesPanel, GenresPanel, RecentPanel } from "./books-side";
 import { Challenge } from "./challenge";
 import { FillGenresDialog, GenresDialog } from "./genres-dialog";
 import { Library } from "./library";
-import { booksReadout, challenge, hmLong, weekLabel, type Book, type LearnData } from "./model";
+import { booksKpis, type Book, type LearnData } from "./model";
 import { ReadingNow } from "./reading-now";
-import { LearnReadouts, LearnSwitch } from "./readouts";
+import { LearnSwitch } from "./readouts";
 
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const GOAL = "goal";
@@ -107,9 +108,6 @@ export function BooksView({ data: serverData }: { data: LearnData }) {
   const [addedId, setAddedId] = useState<string | null>(null);
 
   const year = data.today.slice(0, 4);
-  const { read, goal } = challenge(data);
-  const now = data.books.filter((b) => b.status === "now").length;
-  const studyTime = hmLong(data.week.reduce((a, d) => a + d.courses + d.reading, 0)).replace(/\s00\smin$/, "");
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -126,50 +124,39 @@ export function BooksView({ data: serverData }: { data: LearnData }) {
       />
 
       <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-          <div>
-            <span className="kk">{`:: 01 · Nauka · książki · wyzwanie ${year}`}</span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Nauka<span className="text-[#8a8a86]"> / książki</span>
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {`${read.length} z ${goal} ${goal === 1 ? "książki" : "książek"} w ${year} · ${plPlural(now, "czytana", "czytane", "czytanych")} teraz · nauka ${weekLabel(data.week)}: ${studyTime} z ${data.goalHours} h`}
-            </p>
-          </div>
+        <PageHeading label={`01 · Nauka · książki · wyzwanie ${year}`} title="Nauka" after="książki" spaceBelow>
+          <GenresPanel data={data} onEditGenres={() => setDialog({ kind: "genres" })} onFillGenres={() => setDialog({ kind: "fill" })} />
+          <RecentPanel data={data} />
+          <CoursesPanel data={data} />
           <LearnSwitch active="books" />
-        </div>
+        </PageHeading>
 
         <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-          <LearnReadouts items={booksReadout(data)} label="Odczyt nauki" />
+          <KpiRow label="Odczyt nauki" items={booksKpis(data)} />
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
-            <div className={cn("[animation-delay:80ms]", ENTRANCE)}>
-              <Challenge data={data} onGoal={(n) => void save(GOAL, n, setBookGoal)} />
-            </div>
-            <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
-              <ReadingNow
-                data={data}
-                onPage={changePage}
-                onEdit={(book) => setDialog({ kind: "edit", book })}
-                onFinish={(book) => setDialog({ kind: "finish", book })}
-                onAdd={() => setDialog({ kind: "add" })}
-              />
-            </div>
-            <div className={cn("[animation-delay:160ms]", ENTRANCE)}>
-              <Library
-                data={data}
-                addedId={addedId}
-                onHighlighted={() => setAddedId(null)}
-                onAdd={() => setDialog({ kind: "add" })}
-                onEdit={(book) => setDialog({ kind: "edit", book })}
-                onFinish={(book) => setDialog({ kind: "finish", book })}
-                onRate={rate}
-              />
-            </div>
-          </div>
-          <BooksSide data={data} onEditGenres={() => setDialog({ kind: "genres" })} onFillGenres={() => setDialog({ kind: "fill" })} />
+        <div className={cn("[animation-delay:80ms]", ENTRANCE)}>
+          <Challenge data={data} onGoal={(n) => void save(GOAL, n, setBookGoal)} />
+        </div>
+        <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
+          <ReadingNow
+            data={data}
+            onPage={changePage}
+            onEdit={(book) => setDialog({ kind: "edit", book })}
+            onFinish={(book) => setDialog({ kind: "finish", book })}
+            onAdd={() => setDialog({ kind: "add" })}
+          />
+        </div>
+        <div className={cn("[animation-delay:160ms]", ENTRANCE)}>
+          <Library
+            data={data}
+            addedId={addedId}
+            onHighlighted={() => setAddedId(null)}
+            onAdd={() => setDialog({ kind: "add" })}
+            onEdit={(book) => setDialog({ kind: "edit", book })}
+            onFinish={(book) => setDialog({ kind: "finish", book })}
+            onRate={rate}
+          />
         </div>
       </div>
       {dialog?.kind === "genres" ? (

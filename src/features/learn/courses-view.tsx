@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
@@ -16,10 +18,10 @@ import { CourseDialog } from "./course-dialog";
 import { CourseFeature } from "./course-feature";
 import { courseChange, firstPlanDay, lessonName, planLabel, type CourseChange } from "./course-model";
 import { CourseSheet } from "./course-sheet";
-import { CoursesSide } from "./courses-side";
+import { CertificatesPanel, ReadingPanel, StudyWeek, TermsPanel } from "./courses-side";
 import { CoursesTable } from "./courses-table";
-import { coursesReadout, COURSE_STATUS, featuredCourse, hmLong, type Course, type LearnData } from "./model";
-import { LearnReadouts, LearnSwitch } from "./readouts";
+import { coursesKpis, COURSE_STATUS, featuredCourse, hmLong, type Course, type LearnData } from "./model";
+import { LearnSwitch } from "./readouts";
 import { TermDialog, useTermActions } from "./term-form";
 
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -233,9 +235,6 @@ export function CoursesView({ data: serverData, openCourse }: { data: LearnData;
     setTab((t) => (t === "active" ? tab : t));
   }
 
-  const active = courses.filter((c) => c.status === "active").length;
-  const certificates = courses.filter((c) => c.status === "fin").length;
-
   return (
     <div className="flex min-w-0 flex-col">
       <ModuleHeader
@@ -252,45 +251,37 @@ export function CoursesView({ data: serverData, openCourse }: { data: LearnData;
       />
 
       <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-          <div>
-            <span className="kk">:: 01 · Nauka · kursy</span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Nauka<span className="text-[#8a8a86]"> / kursy</span>
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {`${plPlural(active, "kurs", "kursy", "kursów")} w trakcie · ${plPlural(certificates, "certyfikat", "certyfikaty", "certyfikatów")} · lekcje i bloki z Kalendarza liczą się do wspólnego celu nauki`}
-            </p>
-          </div>
+        <PageHeading label="01 · Nauka · kursy" title="Nauka" after="kursy" spaceBelow>
+          <TermsPanel data={data} onOpen={open} onAddTerm={() => setDialog({ kind: "term" })} />
+          <CertificatesPanel data={data} />
+          <ReadingPanel data={data} />
           <LearnSwitch active="courses" />
-        </div>
+        </PageHeading>
 
         <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-          <LearnReadouts items={coursesReadout(data, course?.id)} label="Odczyt nauki" />
+          <KpiRow label="Odczyt nauki" items={coursesKpis(data, course?.id)} />
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
-            <div className={cn("[animation-delay:80ms]", ENTRANCE)}>
-              <CourseFeature data={data} course={course} onPick={setSelected} onNext={(c) => void next(c)} onOpen={open} onAdd={add} />
-            </div>
-            <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
-              <CoursesTable
-                data={data}
-                tab={tab}
-                addedId={addedId}
-                onHighlighted={() => setAddedId(null)}
-                onTab={setTab}
-                onNext={(c) => void next(c)}
-                onStart={(c) => void start(c)}
-                onChange={(c, ch) => void change(c, ch)}
-                onOpen={open}
-                onEdit={(course) => setDialog({ kind: "edit", course })}
-                onAdd={add}
-              />
-            </div>
-          </div>
-          <CoursesSide data={data} onGoal={(n) => void changeGoal(n)} onOpen={open} onAddTerm={() => setDialog({ kind: "term" })} />
+        <div className={cn("[animation-delay:80ms]", ENTRANCE)}>
+          <CourseFeature data={data} course={course} onPick={setSelected} onNext={(c) => void next(c)} onOpen={open} onAdd={add} />
+        </div>
+        <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
+          <CoursesTable
+            data={data}
+            tab={tab}
+            addedId={addedId}
+            onHighlighted={() => setAddedId(null)}
+            onTab={setTab}
+            onNext={(c) => void next(c)}
+            onStart={(c) => void start(c)}
+            onChange={(c, ch) => void change(c, ch)}
+            onOpen={open}
+            onEdit={(course) => setDialog({ kind: "edit", course })}
+            onAdd={add}
+          />
+        </div>
+        <div className={cn("[animation-delay:160ms]", ENTRANCE)}>
+          <StudyWeek data={data} onGoal={(n) => void changeGoal(n)} />
         </div>
       </div>
       {panel && (

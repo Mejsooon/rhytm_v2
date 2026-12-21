@@ -31,16 +31,26 @@ const field = (name: string | RegExp) => screen.getByRole("textbox", { name });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const day = button;
 const add = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Dodaj kurs" });
+const next = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Dalej" });
 const errors = () => screen.getAllByRole("alert").map((e) => e.textContent);
 // Busy on Tuesday 17.11 at the given time
 const busyAt = (startMin: number): BusySlot[] => [{ day: "2026-11-17", startMin, endMin: startMin + 60, title: "Bieg 10 km" }];
 
+// Opens the dialog and goes to the second step, "Ile ma lekcji?"
 async function open(name = "Kryptografia") {
   const user = userEvent.setup();
   const view = render(<CoursesView data={learnData()} openCourse={null} />);
   await user.click(screen.getAllByRole("button", { name: "Dodaj kurs" })[0]);
-  if (name) await user.type(field("Nazwa kursu"), name);
+  if (name) {
+    await user.type(field("Nazwa kursu"), name);
+    await user.click(next());
+  }
   return { user, view };
+}
+// From the second step: on to the last one and save
+async function finish(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(next());
+  await user.click(add());
 }
 
 describe("lesson list", () => {
@@ -54,7 +64,7 @@ describe("lesson list", () => {
     expect(field("Liczba lekcji")).toBeDisabled();
     expect(screen.getByText("i 2 kolejne")).toBeInTheDocument();
 
-    await user.click(add());
+    await finish(user);
     expect(actions.addCourse).toHaveBeenCalledExactlyOnceWith({
       title: "Kryptografia", platform: "Udemy", lessonMin: 30, due: null, status: "plan", plan: null,
       lessons: ["Wprowadzenie", "Szyfry klasyczne", "", "Funkcje skrótu", "TLS"],
@@ -66,7 +76,7 @@ describe("lesson list", () => {
     await user.click(button("Wklej listę lekcji"));
     await user.click(field("Lista lekcji"));
     await user.paste("08:24\n12:10\n\n");
-    await user.click(add());
+    await user.click(next());
     expect(errors()).toEqual(["Wklej przynajmniej jedną lekcję."]);
     expect(field("Lista lekcji")).toHaveFocus();
     expect(actions.addCourse).not.toHaveBeenCalled();
@@ -78,7 +88,7 @@ describe("lesson list", () => {
     await user.click(field("Lista lekcji"));
     await user.paste(Array.from({ length: 501 }, (_, i) => `Temat ${i + 1}`).join("\n"));
     expect(errors()).toEqual(["Lista ma 501 lekcji, limit to 500."]);
-    await user.click(add());
+    await user.click(next());
     expect(actions.addCourse).not.toHaveBeenCalled();
   });
 
@@ -90,7 +100,7 @@ describe("lesson list", () => {
     await user.click(button("Podam samą liczbę"));
     expect(field("Liczba lekcji")).toHaveValue("3");
     expect(field("Liczba lekcji")).toBeEnabled();
-    await user.click(add());
+    await finish(user);
     expect(actions.addCourse.mock.calls[0][0].lessons).toEqual(["", "", ""]);
   });
 });
@@ -99,6 +109,7 @@ describe("study blocks", () => {
   async function withBlocks() {
     const result = await open();
     await result.user.type(field("Liczba lekcji"), "10");
+    await result.user.click(next());
     await result.user.click(screen.getByRole("switch", { name: /Zaplanuj bloki/ }));
     return result;
   }
@@ -162,21 +173,27 @@ describe("study blocks", () => {
 });
 
 describe("saving", () => {
-  it("empty fields: errors, focus on the first one and no save", async () => {
+  it("empty fields: each step stops on its own errors, with focus on the first one, and nothing is saved", async () => {
     const { user } = await open("");
-    await user.clear(field("Długość lekcji"));
-    await user.click(add());
-    expect(errors()).toEqual(["Wpisz nazwę kursu.", "Podaj liczbę od 1 do 500.", "Podaj od 5 do 480 minut."]);
+    await user.click(next());
+    expect(errors()).toEqual(["Wpisz nazwę kursu."]);
     expect(field("Nazwa kursu")).toHaveFocus();
+    await user.type(field("Nazwa kursu"), "Kryptografia{Enter}");
+    await user.clear(field("Długość lekcji"));
+    await user.click(next());
+    expect(errors()).toEqual(["Podaj liczbę od 1 do 500.", "Podaj od 5 do 480 minut."]);
+    expect(field("Liczba lekcji")).toHaveFocus();
     expect(actions.addCourse).not.toHaveBeenCalled();
   });
 
   it("a double Enter adds one course; a started one goes to \"Kontynuuj naukę\", and \"Cofnij\" removes it", async () => {
     const { user, view } = await open();
-    await user.type(field("Liczba lekcji"), "10");
+    await user.type(field("Liczba lekcji"), "10{Enter}");
     await user.click(screen.getByRole("radio", { name: "Zaczynam teraz" }));
-    fireEvent.keyDown(field("Nazwa kursu"), { key: "Enter" });
-    fireEvent.keyDown(field("Nazwa kursu"), { key: "Enter" });
+    // In the last step only the study block has a single-line field
+    await user.click(screen.getByRole("switch", { name: /Zaplanuj bloki/ }));
+    fireEvent.keyDown(field("Godzina"), { key: "Enter" });
+    fireEvent.keyDown(field("Godzina"), { key: "Enter" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(actions.addCourse).toHaveBeenCalledTimes(1);
 
@@ -191,8 +208,9 @@ describe("saving", () => {
     const { rerender } = render(<CoursesView data={learnData()} openCourse={null} />);
     await user.type(field("Szukaj kursu"), "Python");
     await user.click(button("Dodaj kurs"));
-    await user.type(field("Nazwa kursu"), "Kryptografia");
+    await user.type(field("Nazwa kursu"), "Kryptografia{Enter}");
     await user.type(field("Liczba lekcji"), "10{Enter}");
+    await user.click(add());
     rerender(<CoursesView data={learnData({ courses: [...COURSES, makeCourse({ id: "new", title: "Kryptografia", status: "plan" })] })} openCourse={null} />);
     expect(await screen.findByRole("button", { name: "Otwórz kurs: Kryptografia" })).toBeInTheDocument();
   });
@@ -200,9 +218,10 @@ describe("saving", () => {
   it("a server refusal leaves the dialog with its data", async () => {
     actions.addCourse.mockResolvedValue({ ok: false, message: "Brak sieci" });
     const { user } = await open();
-    await user.type(field("Liczba lekcji"), "10{Enter}");
+    await user.type(field("Liczba lekcji"), "10");
+    await finish(user);
     expect(await screen.findByRole("alert")).toHaveTextContent("Brak sieci");
-    expect(field("Nazwa kursu")).toHaveValue("Kryptografia");
+    expect(screen.getByRole("button", { name: "Zmień: Kryptografia" })).toBeInTheDocument();
   });
 });
 

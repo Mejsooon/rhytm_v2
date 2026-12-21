@@ -9,11 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
-import { DateField, FERR, FLD, INPUT, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { StepDialog } from "@/components/step-dialog";
+import { DateField, FERR, FLD, INPUT, LBL_12 as LABEL_12, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { addBook, deleteBook, finishBook, undoBook, updateBook, type BookInput } from "./book-actions";
 import { BookCover } from "./book-cover";
-import { DIALOG_CHIP, LABEL, GenreChip, GenreForm } from "./genres-dialog";
+import { DIALOG_CHIP, GenreChip, GenreForm } from "./genres-dialog";
 import { NO_AUTHOR, BOOK_STATUS, challenge, type Book, type BookStatus, type Genre, type LearnData } from "./model";
 import { MAX_AUTHOR, MAX_TITLE } from "./schemas";
 import { Stars } from "./stars";
@@ -129,28 +130,281 @@ export function BookDialog({
     onClose();
   }
 
+  // Adding goes in two steps; only the step on the screen is checked
+  const [step, setStep] = useState(1);
+  const adding = mode.kind === "add";
+  function next() {
+    setTried(errors.title);
+    if (errors.title) return document.getElementById("ks-title")?.focus();
+    // The genre form belongs to the first step; left open it would swallow Escape on the second
+    setAddingGenre(false);
+    setStep(2);
+  }
   const onEnter = (e: KeyboardEvent) => {
-    if (e.key === "Enter") void save();
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (adding && step === 1) next();
+    else void save();
   };
   const footer = finishing
     ? challengeText && `Wyzwanie: ${challengeText}`
     : status === "now" && n !== null && !errors.pages && !errors.page
       ? `Postęp ${Math.round((currentPage / n) * 100)}%`
       : "";
+  const escape = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
+    if (!addingGenre) return;
+    e.preventDefault();
+    closeGenre();
+  };
+
+  const whatFields = (
+    <>
+      <div className="flex flex-none items-start gap-4">
+        <span className="mt-1 flex">
+          <BookCover book={{ id: book?.id ?? "", title: title.trim() || "Tytuł", author: author.trim() || "Autor" }} size="md" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className={FLD}>
+            <label htmlFor="ks-title" className={LABEL_12}>
+              Tytuł
+            </label>
+            <Input
+              id="ks-title"
+              autoComplete="off"
+              maxLength={Math.max(MAX_TITLE, book?.title.length ?? 0)}
+              placeholder="np. Atomic Habits"
+              value={title}
+              aria-invalid={invalid("title")}
+              aria-describedby={invalid("title") ? "ks-title-error" : undefined}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={onEnter}
+              className={cn(INPUT, "font-sans")}
+            />
+            {invalid("title") && (
+              <span id="ks-title-error" role="alert" className={FERR}>
+                Podaj tytuł książki.
+              </span>
+            )}
+          </div>
+          <div className={FLD}>
+            <label htmlFor="ks-author" className={LABEL_12}>
+              Autor
+            </label>
+            <Input
+              id="ks-author"
+              autoComplete="off"
+              maxLength={Math.max(MAX_AUTHOR, book?.author.length ?? 0)}
+              placeholder="np. James Clear"
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
+              onKeyDown={onEnter}
+              className={cn(INPUT, "font-sans")}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className={cn(FLD, "flex-none")}>
+        <span className={LABEL_12}>Gatunek</span>
+        <div className="flex flex-wrap gap-1.5">
+          <ToggleGroup
+            type="single"
+            aria-label="Gatunek"
+            // Clicking the selected one again returns to "Bez gatunku"
+            value={genres.some((g) => g.id === genreId) ? genreId! : NO_GENRE.id}
+            onValueChange={(v) => setGenreId(v === "" || v === NO_GENRE.id ? null : v)}
+            spacing={1.5}
+            // contents: "+ Nowy" wraps together with the genres
+            className="contents"
+          >
+            {[NO_GENRE, ...genres].map((g) => (
+              <GenreChip key={g.id} genre={g} />
+            ))}
+          </ToggleGroup>
+          <Button
+            ref={newGenreButton}
+            type="button"
+            variant="outline"
+            aria-expanded={addingGenre}
+            className={cn(DIALOG_CHIP, "border-dashed text-[#52525b] shadow-none")}
+            onClick={() => setAddingGenre(true)}
+          >
+            + Nowy
+          </Button>
+        </div>
+      </div>
+      {addingGenre && (
+        <GenreForm
+          genres={genres}
+          genre={null}
+          onSaved={(g) => {
+            setAdded((d) => [...d, g]);
+            setGenreId(g.id);
+            closeGenre();
+          }}
+          onCancel={closeGenre}
+        />
+      )}
+    </>
+  );
+
+  const stageFields = (
+    <>
+      <div className={cn(FLD, "flex-none")}>
+        <span className={LABEL_12}>Status</span>
+        <ToggleGroup type="single" variant="outline" aria-label="Status" value={status} onValueChange={(v) => v && setStatus(v as BookStatus)}>
+          {Object.entries(BOOK_STATUS).map(([k, { label }]) => (
+            <ToggleGroupItem key={k} value={k} className={SEG}>
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+
+      <div className="grid flex-none grid-cols-2 items-start gap-4">
+        <div className={FLD}>
+          <label htmlFor="ks-pages" className={LABEL_12}>
+            Liczba stron
+            {withoutPages && <span className="text-[#18181b]"> opcjonalnie</span>}
+          </label>
+          <Input
+            id="ks-pages"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="np. 320"
+            value={pages}
+            aria-invalid={invalid("pages")}
+            aria-describedby={invalid("pages") ? "ks-pages-error" : undefined}
+            onChange={(e) => setPages(digits(e.target.value))}
+            onKeyDown={onEnter}
+            className={cn(INPUT, "font-sans")}
+          />
+          {invalid("pages") && (
+            <span id="ks-pages-error" role="alert" className={FERR}>
+              {n !== null && n > 4999 ? "Liczba stron od 1 do 4999." : "Podaj liczbę stron, np. 320."}
+            </span>
+          )}
+        </div>
+        {/* Nothing to count without a number of pages: an imported book keeps its percentage */}
+        {status === "now" && !(withoutPages && n === null) && (
+          <div className={FLD}>
+            <label htmlFor="ks-page" className={LABEL_12}>
+              Jestem na stronie
+            </label>
+            <Input
+              id="ks-page"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder={String(fromPercent)}
+              value={page}
+              aria-invalid={invalid("page")}
+              aria-describedby={invalid("page") ? "ks-page-error" : undefined}
+              onChange={(e) => setPage(digits(e.target.value))}
+              onKeyDown={onEnter}
+              className={cn(INPUT, "font-sans")}
+            />
+            {invalid("page") && (
+              <span id="ks-page-error" role="alert" className={FERR}>
+                Strona nie może być większa niż liczba stron.
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+
+  const readFields = isRead && (
+    <>
+      <div className={cn(FLD, "flex-none")}>
+        <span className={LABEL_12}>Ocena</span>
+        <span className="flex items-center gap-2">
+          <Stars size="lg" value={rating} onChange={setRating} label="Ocena" />
+          <span className="text-[13px] leading-[18px] text-[#52525b]">{rating ? `${rating} z 5 · ${RATING_LABELS[rating]}` : "kliknij gwiazdkę"}</span>
+        </span>
+      </div>
+      <div id="ks-date" className={cn(FLD, "flex-none items-start")}>
+        <span className={LABEL_12}>Data skończenia</span>
+        <DateField
+          value={date}
+          onChange={setDate}
+          today={data.today}
+          weekStart={data.weekStart}
+          min="2000-01-01"
+          max={data.today}
+          shortcuts={[
+            { label: "Dziś", date: data.today },
+            { label: "Wczoraj", date: addDays(data.today, -1) },
+          ]}
+          invalid={invalid("date")}
+          describedBy={invalid("date") ? "ks-date-error" : undefined}
+        />
+        {invalid("date") && (
+          <span id="ks-date-error" role="alert" className={FERR}>
+            Wybierz datę skończenia.
+          </span>
+        )}
+      </div>
+      <div className={cn(FLD, "flex-none")}>
+        <label htmlFor="ks-note" className={LABEL_12}>
+          Notatka
+          <span className="text-[#18181b]"> opcjonalnie</span>
+        </label>
+        <Textarea
+          id="ks-note"
+          rows={3}
+          maxLength={5000}
+          placeholder="Co z niej zostanie na dłużej?"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          className="max-h-60 min-h-[76px] resize-none rounded-[6px] border-black/10 px-3 py-2 text-sm leading-[18px]"
+        />
+      </div>
+    </>
+  );
+
+  if (adding)
+    return (
+      <StepDialog
+        kick="nowa książka"
+        step={step}
+        of={2}
+        title={step === 1 ? "Jaka to książka?" : "Na jakim jest etapie?"}
+        crumbs={step > 1 ? [title.trim()] : []}
+        error={error || undefined}
+        pending={pending}
+        onStep={(s) => {
+          setTried(false);
+          setError("");
+          setStep(s);
+        }}
+        onClose={onClose}
+        onEscapeKeyDown={escape}
+        actions={
+          <Button className="px-4" disabled={pending} onClick={() => (step === 1 ? next() : void save())}>
+            {step === 1 ? "Dalej" : "Dodaj"}
+          </Button>
+        }
+      >
+        {step === 1 ? (
+          whatFields
+        ) : (
+          <>
+            {stageFields}
+            {readFields}
+            {footer && <span className="text-xs leading-4 text-[#52525b]">{footer}</span>}
+          </>
+        )}
+      </StepDialog>
+    );
 
   return (
     <SportDialog
-      title={finishing ? "Skończone!" : book ? "Edytuj książkę" : "Dodaj książkę"}
-      description={
-        finishing ? `Oceń książkę. Trafi do przeczytanych i wyzwania ${year}.` : "Trafi do biblioteki; „Czytam” pokaże ją też na górze ekranu."
-      }
+      title={finishing ? "Skończone!" : "Edytuj książkę"}
+      description={finishing ? `Oceń książkę. Trafi do przeczytanych i wyzwania ${year}.` : "Trafi do biblioteki; „Czytam” pokaże ją też na górze ekranu."}
       pending={pending}
       onClose={onClose}
-      onEscapeKeyDown={(e) => {
-        if (!addingGenre) return;
-        e.preventDefault();
-        closeGenre();
-      }}
+      onEscapeKeyDown={escape}
       info={
         error ? (
           <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
@@ -162,7 +416,7 @@ export function BookDialog({
       }
       actions={
         <Button className="px-4" disabled={pending} onClick={() => void save()}>
-          {finishing ? "Zapisz jako przeczytaną" : book ? "Zapisz zmiany" : "Dodaj"}
+          {finishing ? "Zapisz jako przeczytaną" : "Zapisz zmiany"}
         </Button>
       }
     >
@@ -182,205 +436,11 @@ export function BookDialog({
         </div>
       ) : (
         <>
-          <div className="flex flex-none items-start gap-4">
-            <span className="mt-1 flex">
-              <BookCover book={{ id: book?.id ?? "", title: title.trim() || "Tytuł", author: author.trim() || "Autor" }} size="md" />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <div className={FLD}>
-                <label htmlFor="ks-title" className={LABEL}>
-                  Tytuł
-                </label>
-                <Input
-                  id="ks-title"
-                  autoComplete="off"
-                  maxLength={Math.max(MAX_TITLE, book?.title.length ?? 0)}
-                  placeholder="np. Atomic Habits"
-                  value={title}
-                  aria-invalid={invalid("title")}
-                  aria-describedby={invalid("title") ? "ks-title-error" : undefined}
-                  onChange={(e) => setTitle(e.target.value)}
-                  onKeyDown={onEnter}
-                  className={cn(INPUT, "font-sans")}
-                />
-                {invalid("title") && (
-                  <span id="ks-title-error" role="alert" className={FERR}>
-                    Podaj tytuł książki.
-                  </span>
-                )}
-              </div>
-              <div className={FLD}>
-                <label htmlFor="ks-author" className={LABEL}>
-                  Autor
-                </label>
-                <Input
-                  id="ks-author"
-                  autoComplete="off"
-                  maxLength={Math.max(MAX_AUTHOR, book?.author.length ?? 0)}
-                  placeholder="np. James Clear"
-                  value={author}
-                  onChange={(e) => setAuthor(e.target.value)}
-                  onKeyDown={onEnter}
-                  className={cn(INPUT, "font-sans")}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className={cn(FLD, "flex-none")}>
-            <span className={LABEL}>Status</span>
-            <ToggleGroup type="single" variant="outline" aria-label="Status" value={status} onValueChange={(v) => v && setStatus(v as BookStatus)}>
-              {Object.entries(BOOK_STATUS).map(([k, { label }]) => (
-                <ToggleGroupItem key={k} value={k} className={SEG}>
-                  {label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-
-          <div className="grid flex-none grid-cols-2 items-start gap-4">
-            <div className={FLD}>
-              <label htmlFor="ks-pages" className={LABEL}>
-                Liczba stron
-                {withoutPages && <span className="text-[#18181b]"> opcjonalnie</span>}
-              </label>
-              <Input
-                id="ks-pages"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="np. 320"
-                value={pages}
-                aria-invalid={invalid("pages")}
-                aria-describedby={invalid("pages") ? "ks-pages-error" : undefined}
-                onChange={(e) => setPages(digits(e.target.value))}
-                onKeyDown={onEnter}
-                className={cn(INPUT, "font-sans")}
-              />
-              {invalid("pages") && (
-                <span id="ks-pages-error" role="alert" className={FERR}>
-                  {n !== null && n > 4999 ? "Liczba stron od 1 do 4999." : "Podaj liczbę stron, np. 320."}
-                </span>
-              )}
-            </div>
-            {/* Nothing to count without a number of pages: an imported book keeps its percentage */}
-            {status === "now" && !(withoutPages && n === null) && (
-              <div className={FLD}>
-                <label htmlFor="ks-page" className={LABEL}>
-                  Jestem na stronie
-                </label>
-                <Input
-                  id="ks-page"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder={String(fromPercent)}
-                  value={page}
-                  aria-invalid={invalid("page")}
-                  aria-describedby={invalid("page") ? "ks-page-error" : undefined}
-                  onChange={(e) => setPage(digits(e.target.value))}
-                  onKeyDown={onEnter}
-                  className={cn(INPUT, "font-sans")}
-                />
-                {invalid("page") && (
-                  <span id="ks-page-error" role="alert" className={FERR}>
-                    Strona nie może być większa niż liczba stron.
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className={cn(FLD, "flex-none")}>
-            <span className={LABEL}>Gatunek</span>
-            <div className="flex flex-wrap gap-1.5">
-              <ToggleGroup
-                type="single"
-                aria-label="Gatunek"
-                // Clicking the selected one again returns to "Bez gatunku"
-                value={genres.some((g) => g.id === genreId) ? genreId! : NO_GENRE.id}
-                onValueChange={(v) => setGenreId(v === "" || v === NO_GENRE.id ? null : v)}
-                spacing={1.5}
-                // contents: "+ Nowy" wraps together with the genres
-                className="contents"
-              >
-                {[NO_GENRE, ...genres].map((g) => (
-                  <GenreChip key={g.id} genre={g} />
-                ))}
-              </ToggleGroup>
-              <Button
-                ref={newGenreButton}
-                type="button"
-                variant="outline"
-                aria-expanded={addingGenre}
-                className={cn(DIALOG_CHIP, "border-dashed text-[#52525b] shadow-none")}
-                onClick={() => setAddingGenre(true)}
-              >
-                + Nowy
-              </Button>
-            </div>
-          </div>
-          {addingGenre && (
-            <GenreForm
-              genres={genres}
-              genre={null}
-              onSaved={(g) => {
-                setAdded((d) => [...d, g]);
-                setGenreId(g.id);
-                closeGenre();
-              }}
-              onCancel={closeGenre}
-            />
-          )}
+          {whatFields}
+          {stageFields}
         </>
       )}
-
-      {isRead && (
-        <>
-          <div className={cn(FLD, "flex-none")}>
-            <span className={LABEL}>Ocena</span>
-            <span className="flex items-center gap-2">
-              <Stars size="lg" value={rating} onChange={setRating} label="Ocena" />
-              <span className="text-[13px] leading-[18px] text-[#52525b]">{rating ? `${rating} z 5 · ${RATING_LABELS[rating]}` : "kliknij gwiazdkę"}</span>
-            </span>
-          </div>
-          <div id="ks-date" className={cn(FLD, "flex-none items-start")}>
-            <span className={LABEL}>Data skończenia</span>
-            <DateField
-              value={date}
-              onChange={setDate}
-              today={data.today}
-              weekStart={data.weekStart}
-              min="2000-01-01"
-              max={data.today}
-              shortcuts={[
-                { label: "Dziś", date: data.today },
-                { label: "Wczoraj", date: addDays(data.today, -1) },
-              ]}
-              invalid={invalid("date")}
-              describedBy={invalid("date") ? "ks-date-error" : undefined}
-            />
-            {invalid("date") && (
-              <span id="ks-date-error" role="alert" className={FERR}>
-                Wybierz datę skończenia.
-              </span>
-            )}
-          </div>
-          <div className={cn(FLD, "flex-none")}>
-            <label htmlFor="ks-note" className={LABEL}>
-              Notatka
-              <span className="text-[#18181b]"> opcjonalnie</span>
-            </label>
-            <Textarea
-              id="ks-note"
-              rows={3}
-              maxLength={5000}
-              placeholder="Co z niej zostanie na dłużej?"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="max-h-60 min-h-[76px] resize-none rounded-[6px] border-black/10 px-3 py-2 text-sm leading-[18px]"
-            />
-          </div>
-        </>
-      )}
+      {readFields}
     </SportDialog>
   );
 }

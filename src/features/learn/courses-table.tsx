@@ -20,8 +20,8 @@ const EMPTY_TEXT: Record<Course["status"], string> = {
 };
 const MENU_ITEM = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
-const TD = "h-11 border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
+const TD = "h-12 border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
 // A narrow card: the tile shows the platform and the sheet the next lesson, and the buttons must fit
 const WIDE_ONLY = "@max-[700px]/courses:hidden";
 const BUTTON = "h-7 gap-1.5 border-black/10 bg-white px-2.5 text-[13px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
@@ -71,7 +71,7 @@ export function CoursesTable({
   return (
     <section aria-labelledby="mk-t" className="@container/courses min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="mk-t" className="kk whitespace-nowrap">
+        <span id="mk-t" className="kk-13 whitespace-nowrap">
           {":: 03 · "}
           <b>Moje kursy</b>
           {` · ${all}`}
@@ -98,7 +98,7 @@ export function CoursesTable({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {`${COURSE_STATUS[s]} `}
-                <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{data.courses.filter((c) => c.status === s).length}</span>
+                <span className="ml-0.5 font-mono text-xs text-muted-foreground">{data.courses.filter((c) => c.status === s).length}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -121,10 +121,10 @@ export function CoursesTable({
                 <thead>
                   <tr>
                     <th className={TH}>Nazwa</th>
-                    <th className={cn(TH, WIDE_ONLY, "w-[108px]")}>Platforma</th>
-                    <th className={cn(TH, "w-[112px]")}>Postęp</th>
-                    <th className={cn(TH, WIDE_ONLY, "w-[17.5%] @min-[1000px]/courses:w-[30%]")}>{tab === "fin" ? "Ukończony" : tab === "plan" ? "Start" : "Następna lekcja"}</th>
-                    <th className={cn(TH, "w-[61px]")}>Termin</th>
+                    <th className={cn(TH, WIDE_ONLY, "w-[136px]")}>Platforma</th>
+                    <th className={cn(TH, "w-[220px]")}>Postęp</th>
+                    <th className={cn(TH, WIDE_ONLY, "w-[228px]")}>{tab === "fin" ? "Ukończony" : tab === "plan" ? "Start" : "Następna lekcja"}</th>
+                    <th className={cn(TH, "w-[80px]")}>Termin</th>
                     <th className={cn(TH, "w-[138px]")}>
                       <span className="sr-only">Akcje</span>
                     </th>
@@ -148,7 +148,7 @@ export function CoursesTable({
                           >
                             <span
                               aria-hidden="true"
-                              className="grid size-7 flex-none place-items-center rounded-md text-[11px] font-bold tracking-[-.02em] text-white"
+                              className="grid size-7 flex-none place-items-center rounded-md text-xs font-bold tracking-[-.02em] text-white"
                               style={{ background: PLATFORM_ICON[c.platform].color }}
                             >
                               {courseInitials(c)}
@@ -164,7 +164,7 @@ export function CoursesTable({
                             <span
                               aria-hidden="true"
                               className={cn(
-                                "block h-2 w-14 flex-none overflow-hidden rounded-full bg-black/[.06]",
+                                "block h-2 w-30 flex-none overflow-hidden rounded-full bg-black/[.06]",
                                 c.status === "plan" && "bg-transparent bg-[repeating-linear-gradient(135deg,rgba(0,0,0,.06)_0_4px,rgba(0,0,0,.025)_4px_8px)]",
                               )}
                             >
@@ -243,7 +243,7 @@ export function CoursesTable({
         </TabsContent>
       </Tabs>
 
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
         {`${shown.length} z ${all} ${all === 1 ? "kursu" : "kursów"} · ${COURSE_STATUS[tab].toLowerCase()}${query ? ` · szukasz „${query}”` : ""}`}
       </p>
     </section>

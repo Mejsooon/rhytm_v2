@@ -70,13 +70,27 @@ describe("\"Skończone!\"", () => {
 });
 
 describe("add and edit", () => {
-  it("saves nothing without a title, pages and a finish date", async () => {
+  it("a genre form left open on the first step does not stop Escape on the second", async () => {
     const user = userEvent.setup();
     render(<BookDialog data={learnData()} mode={{ kind: "add" }} onClose={onClose} />);
+    await user.type(field("Tytuł"), "Dune");
+    await user.click(button("+ Nowy"));
+    await user.click(button("Dalej"));
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("adding: the first step needs a title, the second pages and a finish date, and nothing is saved", async () => {
+    const user = userEvent.setup();
+    render(<BookDialog data={learnData()} mode={{ kind: "add" }} onClose={onClose} />);
+    await user.click(button("Dalej"));
+    expect(screen.getAllByRole("alert").map((e) => e.textContent)).toEqual(["Podaj tytuł książki."]);
+    expect(field("Tytuł")).toHaveFocus();
+    await user.type(field("Tytuł"), "Projekt Hail Mary{Enter}");
     await user.click(screen.getByRole("radio", { name: "Przeczytane" }));
     await user.click(button("Dodaj"));
-    expect(screen.getAllByRole("alert").map((e) => e.textContent)).toEqual(["Podaj tytuł książki.", "Podaj liczbę stron, np. 320.", "Wybierz datę skończenia."]);
-    expect(field("Tytuł")).toHaveFocus();
+    expect(screen.getAllByRole("alert").map((e) => e.textContent)).toEqual(["Podaj liczbę stron, np. 320.", "Wybierz datę skończenia."]);
+    expect(field("Liczba stron")).toHaveFocus();
     expect(actions.addBook).not.toHaveBeenCalled();
   });
 
