@@ -65,7 +65,7 @@ test.describe("habits and sleep (web)", () => {
     const web = page.getByTestId("web-habit");
 
     // The schedule history starts from the newest version
-    const schedule = web.getByRole("button", { name: "Harmonogram" });
+    const schedule = web.getByRole("button", { name: "Harmonogram", exact: true });
     const versions = page.getByRole("dialog", { name: "Harmonogram" }).getByRole("listitem");
     await schedule.click();
     await expect(versions).toHaveCount(1);

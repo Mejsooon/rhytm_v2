@@ -426,6 +426,8 @@ test.describe("settings: notifications", () => {
 
     // The habits module shows the reminder time (badge "przypomnienie 21:30")
     await page.goto(`/nawyki/${id}`);
+    // The reminder is in the block under the button
+    await page.getByRole("button", { name: "Harmonogram", exact: true }).click();
     await expect(
       page
         .getByText(/przypomnienie 21:30|21:30 przypomnienie/)
