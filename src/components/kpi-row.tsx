@@ -22,6 +22,10 @@ export type Kpi = {
   tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
   // The tooltip of the whole tile: a table and a note under it
   tip?: { rows: [string, string][]; note?: string };
+  // A number that is bad news, in red (.kpi-v.dn)
+  bad?: boolean;
+  // The end of `text` that stays visible when a long name before it does not fit
+  textEnd?: string;
 };
 
 export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
@@ -58,9 +62,16 @@ export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
                   </span>
                 )}
               </span>
-              <span className="mt-1 block truncate text-sm leading-5 text-muted-foreground" title={kpi.tip ? undefined : kpi.text}>
-                {kpi.text}
-              </span>
+              {kpi.textEnd ? (
+                <span className="mt-1 flex text-sm leading-5 whitespace-nowrap text-muted-foreground" title={kpi.tip ? undefined : kpi.text + kpi.textEnd}>
+                  <span className="truncate">{kpi.text}</span>
+                  <span className="flex-none">{kpi.textEnd}</span>
+                </span>
+              ) : (
+                <span className="mt-1 block truncate text-sm leading-5 text-muted-foreground" title={kpi.tip ? undefined : kpi.text}>
+                  {kpi.text}
+                </span>
+              )}
             </Tag>
           );
           if (!kpi.tip) return tile;

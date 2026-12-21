@@ -73,7 +73,7 @@ export function TaskMenu({ task: t, onStatus, onOpen, onDelete, className }: Tas
         <DropdownMenuItem className={MENU_ITEM} onSelect={() => onOpen(t)}>
           Otwórz zadanie
         </DropdownMenuItem>
-        <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px] leading-5 font-medium text-muted-foreground">Przenieś do</DropdownMenuLabel>
+        <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-xs leading-5 font-medium text-muted-foreground">Przenieś do</DropdownMenuLabel>
         {STATUSES.filter((s) => s !== t.status).map((s) => (
           <DropdownMenuItem key={s} className={cn(MENU_ITEM, "gap-5")} onSelect={() => onStatus(t, s)}>
             <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: TASK_STATUS[s].color }} />
@@ -99,7 +99,7 @@ export function TaskDue({ task: t, project: p, today, className }: { task: Task;
         : !t.due
           ? ["bez terminu", "text-muted-foreground"]
           : [`${dm(t.due)} · ${daysLeft < 0 ? "po terminie" : relDays(daysLeft)}`, daysLeft < 0 ? "text-[#b42318]" : daysLeft <= 3 ? "text-[#c2410c]" : "text-[#52525b]"];
-  return <span className={cn("font-mono text-[11.5px] whitespace-nowrap", color, className)}>{text}</span>;
+  return <span className={cn("font-mono text-xs whitespace-nowrap", color, className)}>{text}</span>;
 }
 
 export function TasksBoard({
@@ -165,7 +165,7 @@ export function TasksBoard({
             <header className="flex h-7 items-center gap-2 pr-0.5 pl-1.5">
               <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: color }} />
               <b className="truncate text-[13px] font-semibold">{label}</b>
-              <span className="font-mono text-[11.5px] text-muted-foreground">{columnTasks.length}</span>
+              <span className="font-mono text-xs text-muted-foreground">{columnTasks.length}</span>
               <Button variant="ghost" size="icon-sm" aria-label={`Dodaj zadanie: ${label}`} className="ml-auto size-[26px] rounded-md" onClick={openField}>
                 <Plus aria-hidden="true" className="size-3.5" />
               </Button>

@@ -1,35 +1,33 @@
 "use client";
 
 // The milestone filter is here, because both the milestone tiles and the toggle above the tasks change it
-import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow } from "@/components/kpi-row";
+import { HEADING_BUTTON, PageHeading } from "@/components/page-heading";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { LearnReadouts } from "@/features/learn/readouts";
 import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
 import { blockLabel } from "./blocks-model";
 import { EditProjectDialog } from "./edit-project-dialog";
 import { Milestones } from "./milestones";
-import { condition, currentMilestone, dm, milestoneLabel, milestoneState, PROJECT_STATUS, projectReadout, type Condition, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
-import { HEADER, PANEL } from "./portfolio-side";
+import { condition, currentMilestone, dm, milestoneLabel, milestoneState, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
 import { useProjectSave } from "./portfolio-view";
-import { CONDITION_COLOR, ProjectSide, slackText } from "./project-side";
+import { projectKpis } from "./kpis";
+import { ProjectPanels } from "./project-side";
 import { addTask, deleteTask, saveTask, setTaskStatus, type TaskInput } from "./task-actions";
 import { TaskDialog } from "./task-dialog";
 import { MORE_ID, checkId, isUnsaved, TASK_STATUS, TasksBoard } from "./tasks-board";
 import { TasksList } from "./tasks-list";
 
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const CONDITION_BACKGROUND: Record<Condition["key"], string> = { ok: "#edf4ef", all: "#edf4ef", done: "#edf4ef", risk: "#fff7ed", late: "#fdecec", new: "#eef2fd", none: "#f4f4f5" };
-const ACTION = "h-8 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4";
 
 // An imported repo may be any text, so only http(s) and something shaped like a domain is a link, but not "next.js"
 const repoUrl = (r: string) =>
@@ -185,14 +183,6 @@ export function ProjectView({ data: serverData, taskId = null }: { data: Project
   const actions = { onStatus: (t: Task, to: TaskStatus) => changeStatus(t, to), onOpen: open, onDelete: removeTask };
 
   const c = condition(p, data.today);
-  const readout = projectReadout(p, data);
-  const conditionReadout = readout.find((r) => r.k === "Kondycja")!;
-  const badge =
-    c.key === "none"
-      ? PROJECT_STATUS[p.status]
-      : c.key === "done"
-        ? c.label
-        : `${c.label} · ${c.key === "all" ? "wszystko zrobione" : c.key === "new" ? `ocena od ${dm(c.evalOn!)}` : slackText(c.slack)}`;
   const repoHref = repoUrl(p.repo);
   // The dialog keeps the project version from its opening, so during a save it would be outdated at once
   const edit = pending ? undefined : () => setEditing(true);
@@ -212,110 +202,73 @@ export function ProjectView({ data: serverData, taskId = null }: { data: Project
         }
       />
 
-      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex items-end justify-between gap-4 max-[1100px]:flex-wrap", ENTRANCE)}>
-          <div className="min-w-0">
-            <span className="kk block truncate">
-              {`:: 01 · Projekty · ${data.areas.find((a) => a.id === p.areaId)?.name ?? "—"}`}
-              {p.repo && " · "}
-              {repoHref ? (
-                <a href={repoHref} target="_blank" rel="noopener noreferrer" className="rounded-sm text-inherit no-underline underline-offset-3 outline-none hover:text-[#18181b] hover:underline focus-visible:shadow-focus">
-                  {p.repo}
-                </a>
-              ) : (
-                <span>{p.repo}</span>
-              )}
-            </span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em] break-words">
-              {p.title}
-              <span className="text-[#8a8a86]"> / projekt</span>
-            </h2>
-            {p.description && <p className="m-0 mt-1.5 max-w-[90ch] text-sm leading-5 break-words whitespace-pre-line text-[#52525b]">{p.description}</p>}
-          </div>
-          <div className="flex flex-none items-center gap-2">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    tabIndex={0}
-                    className="inline-flex h-8 cursor-default items-center gap-[7px] rounded-md px-3 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:shadow-[0_0_0_2px_#1f3a2b]"
-                    style={{ color: CONDITION_COLOR[c.key], background: CONDITION_BACKGROUND[c.key] }}
-                  >
-                    <i aria-hidden="true" className="size-2 flex-none rounded-[2px] bg-current" />
-                    {badge}
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" align="end" className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-4">
-                  <b className="mb-1 font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">Kondycja</b>
-                  {conditionReadout.rows.map((x) => (
-                    <span key={x.k} className="flex items-baseline justify-between gap-5 py-0.5">
-                      <span className="whitespace-nowrap text-[#a1a1aa]">{x.k}</span>
-                      <em className="text-right font-medium text-[#fafafa] not-italic tabular-nums">{x.v}</em>
-                    </span>
-                  ))}
-                  <span className={cn(conditionReadout.rows.length > 0 && "mt-1.5 border-t border-white/[.14] pt-1.5 text-[#a1a1aa]")}>{conditionReadout.note}</span>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <Button asChild variant="outline" className={ACTION}>
-              <Link href="/projekty">
-                <ArrowLeft aria-hidden="true" className="size-[15px]" />
-                Portfel
-              </Link>
-            </Button>
+      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
+        <div className="mb-1">
+          <PageHeading
+            label={
+              <>
+                {`01 · Projekty · ${data.areas.find((a) => a.id === p.areaId)?.name ?? "—"}`}
+                {p.repo && " · "}
+                {repoHref ? (
+                  <a href={repoHref} target="_blank" rel="noopener noreferrer" className="rounded-sm text-inherit no-underline underline-offset-3 outline-none hover:text-[#18181b] hover:underline focus-visible:shadow-focus">
+                    {p.repo}
+                  </a>
+                ) : (
+                  <span>{p.repo}</span>
+                )}
+              </>
+            }
+            title={p.title}
+            after="projekt"
+            spaceBelow
+          >
+            <ProjectPanels data={data} project={p} onEdit={edit} />
             {c.key === "all" && (
-              <Button className="h-8 shadow-none" onClick={() => change(p, { kind: "status", to: "done" })}>
+              <Button className="h-9 px-4 shadow-none" onClick={() => change(p, { kind: "status", to: "done" })}>
                 Zakończ projekt
               </Button>
             )}
-            <Button variant="outline" aria-haspopup="dialog" disabled={!edit} className={ACTION} onClick={edit}>
+            <Button variant="outline" aria-haspopup="dialog" disabled={!edit} className={HEADING_BUTTON} onClick={edit}>
               <Pencil aria-hidden="true" className="size-[15px]" />
               Edytuj
             </Button>
-          </div>
+          </PageHeading>
         </div>
 
-        {/* The condition has its own colour in the readout, not only green or red */}
-        <div
-          className={cn("[animation-delay:40ms] [&_[aria-label=Kondycja]>b]:text-(--condition) [&_[aria-label=Kondycja]>b+span]:text-(--condition)", ENTRANCE)}
-          style={{ "--condition": CONDITION_COLOR[c.key] } as CSSProperties}
+        <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
+          <KpiRow label="Odczyt projektu" items={projectKpis(p, data)} />
+        </div>
+
+        <Milestones data={data} project={p} selected={milestone?.id ?? null} onSelect={setSelected} onEdit={edit} />
+
+        <SectionCard
+          num="03"
+          name="Zadania"
+          meta={tasks.length}
+          // Many milestones wrap under the title instead of being cut off
+          className={cn("[animation-delay:120ms] [&>div:first-child]:flex-wrap", SECTION_LOW_HEADING, ENTRANCE)}
+          side={
+            <div className="flex min-w-0 items-center gap-2">
+              {p.milestones.length > 0 && (
+                <ToggleGroup type="single" aria-label="Filtr kamienia milowego" value={milestone?.id ?? "all"} onValueChange={(v) => v && setSelected(v === "all" ? null : v)} className={cn(SEG, "min-w-0")}>
+                  {[{ id: "all", name: "Wszystkie", label: "Wszystkie" }, ...p.milestones.map((m) => ({ ...m, label: milestoneLabel(m, p.milestones) }))].map((m) => (
+                    <ToggleGroupItem key={m.id} value={m.id} title={m.name} className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]", m.id !== "all" && "min-w-0 shrink")}>
+                      <span className="truncate">{m.label}</span>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              )}
+              <ToggleGroup type="single" aria-label="Widok zadań" value={view} onValueChange={(v) => v && setView(v as typeof view)} className={cn(SEG, "flex-none")}>
+                <ToggleGroupItem value="board" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
+                  Tablica
+                </ToggleGroupItem>
+                <ToggleGroupItem value="list" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
+                  Lista
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+          }
         >
-          <LearnReadouts items={readout} label="Odczyt projektu" />
-        </div>
-
-        {/* Under 1340 px the axis and the milestone tiles do not fit next to the right column */}
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1340px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
-            <Milestones data={data} project={p} selected={milestone?.id ?? null} onSelect={setSelected} onEdit={edit} />
-
-            <section aria-labelledby="tk-t" className={cn(PANEL, "[animation-delay:120ms]")}>
-              {/* Many milestones wrap under the title instead of being cut off */}
-              <div className={cn(HEADER, "flex-wrap")}>
-                <span id="tk-t" className="kk whitespace-nowrap">
-                  {":: 03 · "}
-                  <b>Zadania</b>
-                  {` · ${tasks.length}`}
-                </span>
-                <div className="flex min-w-0 items-center gap-2">
-                  {p.milestones.length > 0 && (
-                    <ToggleGroup type="single" aria-label="Filtr kamienia milowego" value={milestone?.id ?? "all"} onValueChange={(v) => v && setSelected(v === "all" ? null : v)} className={cn(SEG, "min-w-0")}>
-                      {[{ id: "all", name: "Wszystkie", label: "Wszystkie" }, ...p.milestones.map((m) => ({ ...m, label: milestoneLabel(m, p.milestones) }))].map((m) => (
-                        <ToggleGroupItem key={m.id} value={m.id} title={m.name} className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]", m.id !== "all" && "min-w-0 shrink")}>
-                          <span className="truncate">{m.label}</span>
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
-                  )}
-                  <ToggleGroup type="single" aria-label="Widok zadań" value={view} onValueChange={(v) => v && setView(v as typeof view)} className={cn(SEG, "flex-none")}>
-                    <ToggleGroupItem value="board" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
-                      Tablica
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="list" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
-                      Lista
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                </div>
-              </div>
               {view === "board" ? (
                 <TasksBoard
                   project={p}
@@ -333,15 +286,12 @@ export function ProjectView({ data: serverData, taskId = null }: { data: Project
               ) : (
                 <TasksList project={p} milestone={milestone} today={data.today} {...actions} />
               )}
-              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
                 {`${milestone ? milestone.name : "wszystkie kamienie"} · ${tasks.filter((t) => t.status === "done").length}/${tasks.length} zrobione · ${
                   view === "board" ? "przeciągnij kartę albo użyj menu „…” → Przenieś do" : "odhacz zadanie albo zmień status w menu „…”"
                 }`}
               </p>
-            </section>
-          </div>
-          <ProjectSide data={data} project={p} onEdit={edit} />
-        </div>
+        </SectionCard>
       </div>
 
       {question}

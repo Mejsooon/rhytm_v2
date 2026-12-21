@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { Readout } from "@/features/learn/model";
 import {
   axisPct,
   burndown,
@@ -11,9 +10,7 @@ import {
   filterAreas,
   milestoneState,
   planFor,
-  portfolioReadout,
   projectAxis,
-  projectReadout,
   timeline,
   timelineAxis,
   timelineMonths,
@@ -22,11 +19,8 @@ import {
 } from "./model";
 import { TODAY, AREAS, PROJECTS, projectsData, makeProject, makeTasks, makeTask } from "./test-data";
 
-const cards = (r: Readout[]) => r.map((x) => `${x.k}: ${[x.v, x.u].filter(Boolean).join(" ")} | ${x.d}${x.dEnd ?? ""} | ${x.sub}`);
-const rows = (r: Readout) => r.rows.map((x) => `${x.k}: ${x.v}`);
 const p = (id: string) => PROJECTS.find((x) => x.id === id)!;
 const conditionOf = (x: Project) => condition(x, TODAY);
-const withProject = (id: string, o: Partial<Project>) => projectsData({ projects: PROJECTS.map((x) => (x.id === id ? { ...x, ...o } : x)) });
 const emptyProject = makeProject({ title: "Pusty" });
 
 describe("condition", () => {
@@ -164,8 +158,6 @@ describe("milestones", () => {
     expect(projectAxis(reversed)).toBeNull();
     expect(projectAxis({ ...reversed, milestones: [milestone("a", "2026-11-01", "2026-11-05")] })).toBeNull();
     expect(projectAxis({ ...reversed, milestones: [milestone("a", "2026-11-11", "2026-11-12")] })).toEqual({ from: "2026-11-10", to: "2026-11-12" });
-    expect(projectReadout(reversed, projectsData())[2].sub).toBe("start 10.11");
-    expect(JSON.stringify(projectReadout(reversed, projectsData()))).not.toMatch(/NaN|Infinity|null dni/);
     const axis = { from: "2026-11-01", to: "2026-11-10" };
     expect([axisPct(axis, "2026-10-01"), axisPct(axis, "2026-11-01"), axisPct(axis, "2026-11-05", 1), axisPct(axis, "2026-11-10", 1), axisPct(axis, "2026-12-01")]).toEqual([0, 0, 50, 100, 100]);
   });
@@ -252,101 +244,6 @@ describe("burndown", () => {
     expect(burndown(p("v2"), TODAY)!.forecastEnd).toBeNull();
     expect(burndown(p("ns"), TODAY)).toEqual({ actual: [], forecastEnd: null });
     expect([burndown(emptyProject, TODAY), burndown(makeProject({ start: TODAY }), TODAY), burndown(makeProject({ due: TODAY }), TODAY)]).toEqual([null, null, null]);
-  });
-});
-
-describe("portfolio readout", () => {
-  it("numbers from the mockup", () => {
-    const r = portfolioReadout(projectsData());
-    expect(cards(r)).toEqual([
-      "W toku: 4 z 8 | 2 na czas | 1 planowane · 2 wstrz.",
-      "Zagrożone: 1 | Projekt z baz danych — drony · prognoza 01.12 | termin 20.11 · +11 dni",
-      "Najbliższy termin: 3 dni | Projekt z baz danych — drony · 20.11 | zostały 2 · zagrożony",
-      "Zadania w tygodniu: 4 / 9 | 44% planu tygodnia | zostało 5 do niedzieli",
-      "Czas w tygodniu: 4:00 / 16 h | 25% · zostało 12:00 | ",
-      "Oddane w 2026: 1 | rhytm v2 · 13.11 | 2/2 zadań",
-    ]);
-    expect(rows(r[3])).toEqual(["rhytm v3: 1/3", "Projekt z baz danych — drony: 1/3", "Strona Fanaberia: 2/3", "Chainlock: 0/0"]);
-    expect(rows(r[4])[0]).toBe("rhytm v3: 2:30/8:00");
-    expect(r.map((x) => x.tone)).toEqual([null, "dn", null, null, null, null]);
-  });
-
-  it("a week starting on Sunday ends on Saturday; slack under 3 days is not a delay", () => {
-    expect(portfolioReadout(projectsData({ weekStart: "sun" }))[3].sub).toContain("do soboty");
-    expect(portfolioReadout(withProject("dr", { due: "2026-12-03" }))[1].sub).toBe("termin 03.12 · zapas 2 dni");
-  });
-
-  it("an empty account and a project without dates give no NaN", () => {
-    expect(cards(portfolioReadout(projectsData({ projects: [] })))).toEqual([
-      "W toku: 0 z 0 | 0 na czas | 0 planowane · 0 wstrz.",
-      "Zagrożone: 0 | wszystko na czas | ",
-      "Najbliższy termin: — | brak terminów | ",
-      "Zadania w tygodniu: 0 / 0 | 0% planu tygodnia | zostało 0 do niedzieli",
-      "Czas w tygodniu: 0:00 / 0 h | 0% · zostało 0:00 | ",
-      "Oddane w 2026: 0 | jeszcze żaden | ",
-    ]);
-    expect(JSON.stringify(portfolioReadout(projectsData({ projects: [emptyProject] })))).not.toMatch(/NaN|undefined|null dni/);
-  });
-});
-
-describe("project readout", () => {
-  const readoutOf = (x: Project) => projectReadout(x, projectsData());
-
-  it("rhytm v3 as in the mockup", () => {
-    const r = readoutOf(p("v3"));
-    expect(cards(r)).toEqual([
-      "Postęp: 14 / 24 | 58% · 10 otwartych | Makiety 6/8",
-      "Kondycja: Na czas | prognoza 28.11 | zapas 17 dni do 15.12",
-      "Termin: 15.12 | za 28 dni | start 01.11 · dzień 17 z 45",
-      "Tempo: 6,5 zad./tydz. | 13 zadań w 14 dni | potrzeba 2,5/tydz.",
-      "Czas w tygodniu: 2:30 / 8 h | 31% · zostało 5:30 | tydz. 16–22.11",
-      "Następny blok: 09:00 jutro | rhytm v3 · Projekty | 18.11, 09:00–11:00 · 2 h",
-    ]);
-    expect(rows(r[1])).toEqual(["Tempo: 6,5 zad./tydz.", "Zostało: 10", "Prognoza: 28.11", "Termin: 15.12", "Zapas: 17 dni"]);
-    expect(rows(r[3])).toEqual(["Okres: 03.11–16.11 i dziś", "Zamknięte: 13", "Podzielone przez: 2 tyg."]);
-    expect(rows(r[4])).toEqual(["Wykonane: 2:30", "Zaplanowane: 7:00", "Plan: 8:00"]);
-    expect(rows(r[5])).toEqual(["Zadanie: Projekty", "Kolejne: pt. 20.11 09:00, sob. 21.11 14:00"]);
-  });
-
-  it("young, at risk, ready and finished", () => {
-    expect(cards(readoutOf(p("cl"))).slice(1, 4)).toEqual([
-      "Kondycja: Za wcześnie | bez oceny | ocena od 21.11",
-      "Termin: 10.01 | za 54 dni | start 14.11 · dzień 4 z 58",
-      "Tempo: — | za wcześnie | potrzeba 0,6/tydz.",
-    ]);
-    expect(cards(readoutOf(p("dr")))[1]).toBe("Kondycja: Zagrożony | prognoza 01.12 | spóźnienie 11 dni");
-    const ready: Project = { ...p("v3"), tasks: makeTasks(2, { doneOn: "2026-11-16" }) };
-    expect(cards(readoutOf(ready))[1]).toBe("Kondycja: Gotowy | wszystko zrobione | można zakończyć");
-    const finished = cards(readoutOf({ ...p("v3"), status: "done", finishedOn: TODAY }));
-    expect(finished.slice(0, 3)).toEqual([
-      "Postęp: 14 / 24 | 58% · 10 pominiętych | Makiety 6/8",
-      "Kondycja: Oddany | pominięto 10 zadań | oddany 17.11",
-      "Termin: 15.12 | 28 dni przed czasem | start 01.11",
-    ]);
-  });
-
-  it("without dates, milestones, tasks and blocks: dashes instead of NaN", () => {
-    for (const status of ["plan", "wip", "hold", "done"] as const) {
-      const r = readoutOf({ ...emptyProject, status });
-      expect(JSON.stringify(r)).not.toMatch(/NaN|undefined|Infinity/);
-      expect([r[0], r[2], r[3], r[5]].map((x) => x.v)).toEqual(["—", "—", "—", "—"]);
-    }
-    expect(cards(readoutOf(emptyProject))[1]).toBe("Kondycja: — | bez oceny | bez terminu");
-  });
-
-  it("under 7 days only \"Za wcześnie\" promises a verdict", () => {
-    const pace = (o: Partial<Project>) => readoutOf({ ...p("cl"), ...o })[3];
-    expect(rows(pace({}))).toContain("Ocena od: 21.11");
-    for (const o of [{ status: "hold" }, { status: "plan" }, { status: "done" }, { tasks: makeTasks(2, { doneOn: TODAY }) }] as Partial<Project>[]) {
-      expect(pace(o)).toMatchObject({ v: "—", d: "bez oceny", rows: [] });
-    }
-    expect(pace({ due: "2026-11-16" })).toMatchObject({ v: "2,3", d: "1 zadanie w 3 dni" });
-  });
-
-  it("relative dates and a reached plan", () => {
-    expect([TODAY, "2026-11-18", "2026-11-16"].map((due) => readoutOf({ ...p("v3"), due })[2].d)).toEqual(["dziś", "jutro", "1 dzień po terminie"]);
-    const full = { ...p("v3"), weeks: [{ from: "2026-11-16", done: 600 }] };
-    expect(readoutOf(full)[4]).toMatchObject({ d: "125% · plan osiągnięty", bar: 100 });
   });
 });
 

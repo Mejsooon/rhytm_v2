@@ -64,7 +64,7 @@ export function ProjectsBoard({
             <header className="flex h-7 items-center gap-2 px-1 text-[13px]">
               <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: COLUMNS[status].color }} />
               <b className="truncate font-semibold">{COLUMNS[status].label}</b>
-              <span className="font-mono text-[11px] text-muted-foreground">{cards.length}</span>
+              <span className="font-mono text-xs text-muted-foreground">{cards.length}</span>
             </header>
             {cards.map((p) => {
               const c = condition(p, data.today);
@@ -87,7 +87,7 @@ export function ProjectsBoard({
                   )}
                 >
                   <div className="-mr-1.5 flex h-6 items-center justify-between gap-1.5">
-                    <span className="truncate font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">{data.areas.find((a) => a.id === p.areaId)?.name}</span>
+                    <span className="truncate font-mono text-xs tracking-[.06em] text-muted-foreground uppercase">{data.areas.find((a) => a.id === p.areaId)?.name}</span>
                     <ProjectMenu p={p} onChange={onChange} className="size-6 [&_svg]:size-3.5!" />
                   </div>
                   {/* The link is draggable by itself and would take the dragging away from the card */}
@@ -102,7 +102,7 @@ export function ProjectsBoard({
                   >
                     {p.title}
                   </Link>
-                  <div className="flex items-center gap-1 font-mono text-[11.5px] leading-5 whitespace-nowrap text-muted-foreground">
+                  <div className="flex items-center gap-1 font-mono text-xs leading-5 whitespace-nowrap text-muted-foreground">
                     <span className="font-sans">
                       <ConditionBadge p={p} today={data.today} short />
                     </span>

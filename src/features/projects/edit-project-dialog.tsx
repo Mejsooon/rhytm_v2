@@ -9,12 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, viewRange } from "@/features/calendar/view-range";
-import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { DESCRIPTION, OptionalDate } from "./add-project-dialog";
-import { AreaField, focusUnsavedArea, NEW_AREA_ID } from "./area-field";
+import { AreaField, focusUnsavedArea, NEW_AREA_ID, LABEL } from "./area-field";
 import { NO_ROOM, duration } from "./blocks-model";
 import { LeaveDialog } from "./leave-dialog";
 import { condition, dm, PROJECT_STATUS, type Project, type ProjectsData, type ProjectStatus } from "./model";
@@ -288,7 +287,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
           <span className={LABEL}>Kamienie milowe</span>
           {milestones.length > 0 && (
             <div className="flex flex-col overflow-hidden rounded-[8px] border border-black/[.07]">
-              <div aria-hidden="true" className={cn(GRID, "h-8 bg-[#fafafa] font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase")}>
+              <div aria-hidden="true" className={cn(GRID, "h-8 bg-[#fafafa] font-mono text-xs tracking-[.07em] text-muted-foreground uppercase")}>
                 <span>Nr</span>
                 <span>Nazwa</span>
                 <span>Od</span>

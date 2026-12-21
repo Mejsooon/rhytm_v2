@@ -54,9 +54,11 @@ describe("Dates", () => {
     expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined|null/);
   });
 
-  it("a finished project whose axis has already passed has no \"dziś\" on it, and the chart ends at \"oddany\"", () => {
+  it("a finished project whose axis has already passed has no \"dziś\" on it, and the chart ends at \"oddany\"", async () => {
+    const user = userEvent.setup();
     render(view(PROJECTS.find((p) => p.id === "v2")!));
     expect(within(screen.getByRole("img", { name: /Oś projektu/ })).queryByText(/dziś/)).not.toBeInTheDocument();
+    await user.click(button(/^Kondycja/));
     const chart = within(screen.getByRole("img", { name: /Spalanie/ }));
     expect(chart.getByText("oddany")).toBeInTheDocument();
     expect(chart.queryByText("dziś")).not.toBeInTheDocument();
@@ -113,13 +115,12 @@ describe("Finish project", () => {
   });
 });
 
-it("milestones with the same first word have full names on the axis and in \"Postęp\"", () => {
+it("milestones with the same first word have full names on the axis", () => {
   const milestones = V3.milestones.map((m, i) => ({ ...m, name: `Etap ${i + 1}` }));
   render(view({ ...V3, milestones }));
   const axis = within(screen.getByRole("img", { name: /Oś projektu/ }));
   expect(axis.getByText("Etap 1")).toBeInTheDocument();
   expect(axis.getByText("Etap 2")).toBeInTheDocument();
-  expect(screen.getByRole("group", { name: "Postęp" })).toHaveTextContent("Etap 1 6/8");
 });
 
 describe("Milestone filter", () => {
@@ -142,15 +143,13 @@ describe("Milestone filter", () => {
   });
 });
 
-it("\"Zaplanuj blok\" leads to the calendar with the project only when the calendar accepts it", () => {
-  const { rerender } = render(view(V3));
-  expect(screen.getByRole("link", { name: "Zaplanuj blok" })).toHaveAttribute("href", "/kalendarz?projekt=v3");
-  rerender(view({ ...V3, status: "hold" }));
-  expect(screen.queryByRole("link", { name: "Zaplanuj blok" })).not.toBeInTheDocument();
-});
-
-it("the date and time of a block in the readout are whole: \"15.12\" and \"09:00\"", () => {
-  render(view(V3));
-  expect(screen.getByRole("group", { name: "Termin" })).toHaveTextContent("15.12za 28 dni");
-  expect(screen.getByRole("group", { name: "Następny blok" })).toHaveTextContent("09:00jutro");
+it("\"Zaplanuj blok\" leads to the calendar with the project only when the calendar accepts it", async () => {
+  const user = userEvent.setup();
+  const { unmount } = render(view(V3));
+  await user.click(button(/^Czas i bloki/));
+  expect(screen.getByRole("link", { name: "Zaplanuj blok →" })).toHaveAttribute("href", "/kalendarz?projekt=v3");
+  unmount();
+  render(view({ ...V3, status: "hold" }));
+  await user.click(button(/^Czas i bloki/));
+  expect(screen.queryByRole("link", { name: /Zaplanuj blok/ })).not.toBeInTheDocument();
 });

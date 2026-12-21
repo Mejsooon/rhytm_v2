@@ -16,7 +16,13 @@ const weekdayName = (date: string) => WEEKDAYS[new Date(date).getUTCDay()];
 
 const readout = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
-const projectLog = (page: Page) => page.getByRole("region", { name: /Dziennik/ }).getByRole("listitem");
+// The log is a block under its button beside the title; it opens when it has entries
+async function projectLog(page: Page) {
+  const button = page.getByRole("button", { name: /^Dziennik/ });
+  await expect(button).toBeEnabled();
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  return page.getByRole("dialog", { name: "Dziennik" }).getByRole("listitem");
+}
 const row = (page: Page, name: string) => page.getByRole("tabpanel").getByRole("row").filter({ hasText: name });
 
 // Block title → how it was pinned to the project (null = no project)
@@ -82,15 +88,18 @@ test.describe("Projects", () => {
 
     await page.goto("/projekty");
     await page.getByRole("button", { name: "Dodaj projekt", exact: true }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Dodaj projekt" });
+    // Added in three steps; the title of the dialog changes with them
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa projektu").fill("Sieci");
     await dialog.getByRole("radio", { name: "W toku" }).click();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await pickDate(page, dialog.getByRole("button", { name: /^Termin projektu: / }), shiftDate(today, 20), today);
     await dialog.getByLabel("Kamień 1 — nazwa").fill("Topologia");
     await pickDate(page, dialog.getByRole("button", { name: /^Kamień 1 — data: / }), shiftDate(today, 7), today);
     await dialog.getByRole("button", { name: "Dodaj kamień" }).click();
     await dialog.getByLabel("Kamień 2 — nazwa").fill("Raport");
     await pickDate(page, dialog.getByRole("button", { name: /^Kamień 2 — data: / }), shiftDate(today, 14), today);
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("switch", { name: "Zaplanuj bloki w Kalendarzu" }).click();
     // The hint comes from the server; only after it pick our own time: tomorrow at 10:00, a 3 h plan is one block
     await expect(dialog.getByText(/termin wolny/)).toBeVisible();
@@ -210,8 +219,9 @@ test.describe("Projects", () => {
 
     await page.goto(`/projekty/${id}`);
     await page.getByRole("button", { name: "Dodaj zadanie", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Nowe zadanie" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa zadania").fill("Schemat bazy");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("switch", { name: "Zaplanuj blok w Kalendarzu" }).click();
     await pickDate(page, dialog.getByRole("button", { name: /^Dzień bloku: / }), today, today);
     await dialog.getByLabel("Początek bloku").fill("15:00");
@@ -236,7 +246,7 @@ test.describe("Projects", () => {
     const checkbox = page.getByRole("checkbox", { name: "Zrobione: Schemat bazy", exact: true });
     await page.reload();
     await expect(column("Zrobione")).toBeVisible();
-    await expect(projectLog(page).filter({ hasText: "zrobione: Schemat bazy" })).toHaveCount(1);
+    await expect((await projectLog(page)).filter({ hasText: "zrobione: Schemat bazy" })).toHaveCount(1);
 
     await checkbox.click();
     await expect(toast(page, "„Schemat bazy” → Do zrobienia")).toBeVisible();
@@ -254,15 +264,15 @@ test.describe("Projects", () => {
     await expect(column("Do zrobienia")).toBeVisible();
     await toggleOnToday("Odhacz");
     // "Cofnij" takes its own entry away too: the check from Today and the uncheck in the project remain
-    await expect(projectLog(page).filter({ hasText: "zrobione: Schemat bazy" })).toHaveCount(1);
-    await expect(projectLog(page).filter({ hasText: "do zrobienia: Schemat bazy" })).toHaveCount(1);
+    await expect((await projectLog(page)).filter({ hasText: "zrobione: Schemat bazy" })).toHaveCount(1);
+    await expect((await projectLog(page)).filter({ hasText: "do zrobienia: Schemat bazy" })).toHaveCount(1);
   });
 
   test("a block added in the calendar with a project and marked \"Zrobione\" raises \"Czas w tygodniu\"", async ({ page }, info) => {
     const { userId, today } = await createNoonAccount(page, info.project.name);
     const { id } = await seedProject(userId, { title: "Strona koła", resumed: today });
     await page.goto("/projekty");
-    await expect(readout(page, "Czas w tygodniu")).toContainText("0:00");
+    await expect(row(page, "Strona koła")).toContainText("0:00 /");
 
     await page.goto(`/kalendarz?widok=dzien&data=${today}`);
     await clickSlot(page, today, 540);
@@ -285,10 +295,11 @@ test.describe("Projects", () => {
     await doneSaved;
 
     await page.goto("/projekty");
-    await expect(readout(page, "Czas w tygodniu")).toContainText("1:00");
+    await expect(row(page, "Strona koła")).toContainText("1:00 /");
     await page.goto(`/projekty/${id}`);
-    await expect(readout(page, "Czas w tygodniu")).toContainText("1:00");
-    await expect(page.getByRole("region", { name: /Bloki projektu/ })).toContainText("Makieta strony");
+    await expect(readout(page, "Czas w tym tygodniu")).toContainText("1:00");
+    await page.getByRole("button", { name: /^Czas i bloki/ }).click();
+    await expect(page.getByRole("dialog", { name: "Czas i bloki" })).toContainText("Makieta strony");
   });
 
   test("\"Zakończ projekt\" with an open task and a pinned block: a question, \"Oddany · 1/2\", and \"Cofnij\" gives back the project and the block", async ({ page }, info) => {
@@ -439,7 +450,7 @@ test.describe("Projects", () => {
     await saved;
     await page.goto(`/projekty/${id}`);
     await expect(page.getByRole("region", { name: "Zrobione", exact: true }).getByRole("article", { name: "Ekran logowania", exact: true })).toBeVisible();
-    await expect(readout(page, "Postęp")).toContainText(/1\s*\/ 2/);
+    await expect(readout(page, "Zrobione zadania")).toContainText("1 z 2");
   });
 
   test("trash and Ctrl K: a deleted task comes back from the trash, the project and the task are in the search", async ({ page }, info) => {
@@ -585,7 +596,8 @@ test.describe("Projects", () => {
     await seedBlock(userId, { title: "Angielski", date: tomorrow, startMin: 1020, durationMin: 120 });
 
     await page.goto("/projekty");
-    const attention = page.getByRole("region", { name: /Wymaga uwagi/ });
+    await page.getByRole("button", { name: /^Wymaga uwagi/ }).click();
+    const attention = page.getByRole("dialog", { name: "Wymaga uwagi" });
     await expect(attention).toContainText("Brakuje 2 zadań");
     await attention.getByRole("button", { name: "Zaplanuj w Kalendarzu" }).click();
     const suggestions = attention.getByRole("list", { name: "Proponowane wolne terminy" }).getByRole("listitem");
@@ -684,12 +696,14 @@ test.describe("Projects", () => {
     const { userId } = await createNoonAccount(page, info.project.name);
     await page.goto("/projekty");
     await page.getByRole("button", { name: "Dodaj projekt", exact: true }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Dodaj projekt" });
+    const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Nazwa projektu").fill("Zbiórka");
     await dialog.getByRole("button", { name: "+ Nowy" }).click();
     await dialog.getByRole("textbox", { name: "Nowy obszar" }).fill("Wolontariat");
     await dialog.getByRole("button", { name: "Dodaj", exact: true }).click();
     await expect(dialog.getByRole("radio", { name: "Wolontariat" })).toBeChecked();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Dodaj projekt", exact: true }).click();
     await expect(toast(page, "Dodano „Zbiórka”")).toBeVisible();
     await expect(row(page, "Zbiórka")).toContainText("Wolontariat");
@@ -758,7 +772,8 @@ test.describe("Projects", () => {
       tasks: [{ title: "Kupić klej", occurrence_date: weekLater }],
     });
 
-    await page.getByRole("link", { name: "Zaplanuj blok" }).click();
+    await page.getByRole("button", { name: /^Czas i bloki/ }).click();
+    await page.getByRole("dialog", { name: "Czas i bloki" }).getByRole("link", { name: "Zaplanuj blok →" }).click();
     const dialog = page.getByRole("dialog", { name: "Nowy blok" });
     await expect(dialog.getByLabel("Tytuł")).toHaveValue("Warsztat");
     await expect(dialog.getByRole("combobox", { name: "Projekt: Warsztat" })).toBeVisible();

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { MONTHS } from "@/components/controls/calendar-math";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { cn } from "@/lib/utils";
 import { axisPct, timeline, timelineAxis, timelineMonths, type Condition, type ProjectsData } from "./model";
 
@@ -17,14 +18,13 @@ export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string 
   const withoutDates = rows.filter((row) => !row.bar).map((row) => row.project.title);
 
   return (
-    <section aria-labelledby="gt-t" className="@container/projects rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-black/[.07] px-6 py-2.5">
-        <span id="gt-t" className="kk whitespace-nowrap">
-          {":: 03 · "}
-          <b>Oś czasu</b>
-          {` · ${monthText(axis.from)} – ${monthText(axis.to)}`}
-        </span>
-        <span className="flex gap-3 font-mono text-[11px] tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase *:inline-flex *:items-center *:gap-1.5 [&_i]:size-2 [&_i]:rounded-[2px]">
+    <SectionCard
+      num="03"
+      name="Oś czasu"
+      meta={`${monthText(axis.from)} – ${monthText(axis.to)}`}
+      className={cn("@container/projects", SECTION_LOW_HEADING)}
+      side={
+        <span className="flex gap-3 font-mono text-xs tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase *:inline-flex *:items-center *:gap-1.5 [&_i]:size-2 [&_i]:rounded-[2px]">
           <span>
             <i aria-hidden="true" className="bg-[#3f7350]" />
             na czas
@@ -42,8 +42,8 @@ export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string 
             prognoza
           </span>
         </span>
-      </div>
-
+      }
+    >
       <div className="relative px-6 py-2">
         {rows.length > 0 && (
           <>
@@ -52,7 +52,7 @@ export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string 
                 <i key={m.label} className="absolute inset-y-0 w-0 border-l border-black/[.07]" style={{ left: `${m.left}%` }} />
               ))}
               <span className="absolute top-[22px] bottom-0 z-3 w-0 border-l border-dashed border-[#18181b]" style={{ left: `${axisPct(axis, data.today, data.nowMin / 1440)}%` }}>
-                <em className="absolute -top-[17px] -left-4 w-8 bg-white text-center font-mono text-[11px] leading-[14px] tracking-[.06em] text-[#18181b] uppercase not-italic">dziś</em>
+                <em className="absolute -top-[17px] -left-4 w-8 bg-white text-center font-mono text-xs leading-[14px] tracking-[.06em] text-[#18181b] uppercase not-italic">dziś</em>
               </span>
             </div>
             <div aria-hidden="true" className={cn(GRID, "h-7")}>
@@ -61,7 +61,7 @@ export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string 
                 {months.map((m) => (
                   <span
                     key={m.label}
-                    className="absolute top-[7px] pl-1.5 font-mono text-[11px] tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase"
+                    className="absolute top-[7px] pl-1.5 font-mono text-xs tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase"
                     style={{ left: `${m.left}%` }}
                   >
                     {m.label}
@@ -129,7 +129,7 @@ export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string 
                     )}
                   </>
                 ) : (
-                  <span className="absolute top-1/2 left-2 z-4 -translate-y-1/2 bg-white px-1 font-mono text-[11px] whitespace-nowrap text-muted-foreground">{row.none}</span>
+                  <span className="absolute top-1/2 left-2 z-4 -translate-y-1/2 bg-white px-1 font-mono text-xs whitespace-nowrap text-muted-foreground">{row.none}</span>
                 )}
                 <span
                   role="tooltip"
@@ -137,7 +137,7 @@ export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string 
                   className="pointer-events-none absolute top-[calc(50%+12px)] z-30 hidden w-max max-w-[260px] flex-col gap-0.5 rounded-md bg-[#18181b] px-3 py-1.5 text-xs leading-4 text-[#fafafa] group-focus-within/g:flex group-hover/g:flex"
                   style={{ left: `${Math.min(row.bar?.left ?? 0, 52)}%` }}
                 >
-                  <b className="font-mono text-[11px] font-medium tracking-[.06em] break-words text-[#a1a1aa] uppercase">{p.title}</b>
+                  <b className="font-mono text-xs font-medium tracking-[.06em] break-words text-[#a1a1aa] uppercase">{p.title}</b>
                   {row.tip}
                 </span>
               </div>
@@ -152,9 +152,9 @@ export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string 
         )}
       </div>
 
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
         {`pasek: start → termin · wypełnienie: zadania zamknięte · romb: prognoza końca${withoutDates.length > 0 ? ` · bez dat: ${withoutDates.join(", ")}` : ""}`}
       </p>
-    </section>
+    </SectionCard>
   );
 }

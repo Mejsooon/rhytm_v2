@@ -46,6 +46,11 @@ function drag(title: string, column: string) {
   fireEvent.dragOver(screen.getByRole("region", { name: column }), { dataTransfer });
   fireEvent.drop(screen.getByRole("region", { name: column }), { dataTransfer });
 }
+// The block opens under its button beside the title
+const openAttention = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole("button", { name: /^Wymaga uwagi/ }));
+  return within(screen.getByRole("dialog", { name: "Wymaga uwagi" }));
+};
 const toastTexts = () => toast.mock.calls.map((c) => c[0]);
 
 describe("Board", () => {
@@ -221,6 +226,7 @@ describe("Needs attention", () => {
   it("\"Zaplanuj w Kalendarzu\" only proposes, \"Dodaj 2 bloki\" is what saves, once despite two clicks", async () => {
     const user = userEvent.setup();
     show();
+    await openAttention(user);
     await user.click(button("Zaplanuj w Kalendarzu"));
     const proposals = within(await screen.findByRole("list", { name: "Proponowane wolne terminy" }));
     expect(proposals.getAllByRole("listitem").map((x) => x.textContent)).toEqual(["Środa, 18.1120:00–22:00", "Czwartek, 19.1117:00–19:00"]);
@@ -249,6 +255,7 @@ describe("Needs attention", () => {
     const { rerender } = show();
     const newData = (updatedAt?: string) =>
       rerender(<PortfolioView data={projectsData({ projects: PROJECTS.map((p) => ({ ...p, updatedAt: updatedAt ?? p.updatedAt })) })} />);
+    await openAttention(user);
     await user.click(button("Zaplanuj w Kalendarzu"));
     await screen.findByRole("button", { name: "Dodaj 2 bloki" });
     newData();
@@ -263,6 +270,7 @@ describe("Needs attention", () => {
   it("\"Anuluj\" returns to the button, and a calendar read error shows no slots", async () => {
     const user = userEvent.setup();
     show();
+    await openAttention(user);
     await user.click(button("Zaplanuj w Kalendarzu"));
     await user.click(await screen.findByRole("button", { name: "Anuluj" }));
     actions.loadProjectBusy.mockResolvedValueOnce({ ok: false });
@@ -283,14 +291,14 @@ describe("Needs attention", () => {
         makeProject({ id: "c", title: "Zajęty", ...atRisk, due: "2026-11-18", tasks: [makeTask()] }),
       ],
     });
-    const attention = card(/Wymaga uwagi/);
+    const attention = await openAttention(user);
     expect(attention.getByText("2 bloki w Kalendarzu · 18.11 i 19.11")).toBeInTheDocument();
     expect(attention.getByText(/termin minął/)).toBeInTheDocument();
 
     actions.loadProjectBusy.mockResolvedValueOnce({ ok: true, busy: [{ day: "2026-11-18", startMin: 0, endMin: 1440, title: "Wyjazd" }] });
     await user.click(button("Zaplanuj w Kalendarzu"));
     expect(await attention.findByText(/nie ma już wolnych 2 h/)).toBeInTheDocument();
-    expect(attention.queryByRole("button")).not.toBeInTheDocument();
+    expect(attention.queryByRole("button", { name: /Zaplanuj|Dodaj/ })).not.toBeInTheDocument();
   });
 });
 
@@ -300,7 +308,10 @@ describe("Empty and incomplete data", () => {
     show({ projects: [] });
     expect(card(/^:: 02/).getByText("Nie masz projektów w toku.")).toBeInTheDocument();
     expect(card(/^:: 02/).getByRole("button", { name: "Dodaj projekt" })).toBeInTheDocument();
-    for (const text of ["Brak projektów na osi", "Wszystko idzie na czas", "Brak terminów w projektach w toku."]) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText("Brak projektów na osi")).toBeInTheDocument();
+    // Empty blocks are disabled buttons that say why
+    expect(screen.getByRole("button", { name: /^Wymaga uwagi/ })).toHaveAttribute("title", expect.stringMatching(/^Wszystko idzie na czas/));
+    expect(screen.getByRole("button", { name: /^Terminy/ })).toHaveAttribute("title", "Brak terminów w projektach w toku.");
     expect(document.body).not.toHaveTextContent(/NaN|undefined|null/);
     await board(user);
     expect(screen.getAllByText("Przeciągnij tutaj")).toHaveLength(4);
