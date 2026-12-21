@@ -70,6 +70,16 @@ describe("\"Skończone!\"", () => {
 });
 
 describe("add and edit", () => {
+  it("a genre form left open on the first step does not stop Escape on the second", async () => {
+    const user = userEvent.setup();
+    render(<BookDialog data={learnData()} mode={{ kind: "add" }} onClose={onClose} />);
+    await user.type(field("Tytuł"), "Dune");
+    await user.click(button("+ Nowy"));
+    await user.click(button("Dalej"));
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("adding: the first step needs a title, the second pages and a finish date, and nothing is saved", async () => {
     const user = userEvent.setup();
     render(<BookDialog data={learnData()} mode={{ kind: "add" }} onClose={onClose} />);

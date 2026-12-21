@@ -144,11 +144,14 @@ describe("challenge", () => {
 });
 
 it("an empty module: the empty \"Czytam teraz\" text, and the buttons beside the title are disabled with a reason", () => {
-  render(<BooksView data={learnData({ books: [], courses: [] })} />);
+  const { rerender } = render(<BooksView data={learnData({ books: [], courses: [], genres: [] })} />);
   expect(screen.getByText("Nic w trakcie. Zacznij którąś z listy „Do przeczytania”.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Gatunki/ })).toHaveAttribute("title", "Pojawią się po pierwszej książce");
   expect(screen.getByRole("button", { name: /^Ostatnio skończone/ })).toHaveAttribute("title", "Pojawią się po pierwszej przeczytanej książce");
   expect(screen.getByRole("button", { name: /^Kursy w toku/ })).toBeDisabled();
+  // Genres left after the last book is gone can still be edited
+  rerender(<BooksView data={learnData({ books: [], courses: [] })} />);
+  expect(screen.getByRole("button", { name: /^Gatunki/ })).toBeEnabled();
 });
 
 it("with books but none read this year, genres can still be edited and filled", async () => {

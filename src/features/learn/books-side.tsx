@@ -32,8 +32,8 @@ export function GenresPanel({ data, onEditGenres, onFillGenres }: { data: LearnD
     <HeadingPanel
       label="Gatunki"
       count={genres.filter((g) => g.genre).length}
-      // Editing the genres is only here, so the button waits only for the first book
-      emptyReason={data.books.length === 0 ? "Pojawią się po pierwszej książce" : undefined}
+      // Editing the genres is only here, so the button is disabled only with neither books nor genres
+      emptyReason={data.books.length === 0 && data.genres.length === 0 ? "Pojawią się po pierwszej książce" : undefined}
       ask={{ detail: genres.map((g) => `${g.genre?.name ?? "Bez gatunku"} ${g.n}`).join(", ") || `brak przeczytanych w ${year}` }}
       className="w-[400px]"
       title={

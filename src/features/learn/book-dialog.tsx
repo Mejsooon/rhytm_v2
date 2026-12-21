@@ -136,6 +136,8 @@ export function BookDialog({
   function next() {
     setTried(errors.title);
     if (errors.title) return document.getElementById("ks-title")?.focus();
+    // The genre form belongs to the first step; left open it would swallow Escape on the second
+    setAddingGenre(false);
     setStep(2);
   }
   const onEnter = (e: KeyboardEvent) => {
