@@ -1169,6 +1169,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hp-p .nd-sh li{padding:0 20px}.hp-p .nd-top li{padding:0 20px;height:60px}.hp-p .nd-top b{font-size:14px}
 .hp-p.wide{width:440px}
 .hp-s:has(.nd-top){max-height:none;overflow:visible}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1232,13 +1239,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </section></sc-if>
 
       <!-- Odczyt: 6 liczb z dymkami -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 60ms" aria-label="Bilans kalorii dziś">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc nd-mc" tabindex="0" aria-describedby="{{r.id}}" style="{{r.mcS}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="cu">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="{{r.barC}}" aria-hidden="true"><i class="p" style="{{r.pS}}"></i><i class="d" style="{{r.dS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 60ms" aria-label="Bilans kalorii dziś">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tnote">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1500,20 +1505,14 @@ class Component extends DCLogic {
         addR: () => set({ f: { meal: k, tab: 'r', q: '', sel: null, srv: '1', g: '100', tried: false }, menu: null }) };
     });
     // ---------- odczyt ----------
-    const two = (eV, pV, of) => ({ dS: 'width:' + pct(eV, of), pS: 'width:' + pct(eV + pV, of) });
-    const mkCol = { p: '#3f7350', f: '#b7791f', c: '#2f5fd0' };
-    const roMac = (m, t, g, extra) => Object.assign({ k: t, v: String(Math.round(E[m])), u: '/ ' + g + ' g', bar: true, barC: 'sx-pg2 mk', mcS: '--mc:' + mkCol[m],
-      d: 'z planem ' + Math.round(E[m] + PL[m]) + ' g', dC: 'sx-rod', sub: Math.round(E[m] / g * 100) + '% celu zjedzone' }, two(E[m], PL[m], g), extra);
+    const roMac = (m, t, g, rows, note) => ({ k: t, v: Math.round(E[m]) + ' z ' + g + ' g', d: 'razem z planem ' + Math.round(E[m] + PL[m]) + ' g', rows, note });
     const ro = [
-      Object.assign({ k: 'Zjedzone', v: fmt(E.kcal), u: '/ ' + fmt(need) + ' kcal', bar: true, barC: 'sx-pg2', mcS: '', d: 'z planem ' + fmt(withPlan) + ' kcal', dC: 'sx-rod', sub: eatN + ' z ' + itemN + ' pozycji zjedzone',
-        rows: [{ k: 'Zaplanowane, niezjedzone', v: fmt(PL.kcal) + ' kcal' }], note: 'Pełny pasek: zjedzone. Kreskowany: zaplanowane na dziś, jeszcze niezjedzone.' }, two(E.kcal, PL.kcal, need)),
-      { k: 'Zapotrzebowanie', v: fmt(need), u: 'kcal', bar: false, mcS: '', d: TR.kcal ? fmt(BASE) + ' + ' + fmt(TR.kcal) + ' z biegu' : 'bez treningu: ' + T0[1], dC: 'sx-rod tr', sub: 'cel: utrzymanie', rows: [{ k: 'Podstawa', v: fmt(BASE) + ' kcal' }, { k: 'Trening (Sport)', v: '+' + fmt(TR.kcal) + ' kcal' }], note: 'Podstawa jest bez treningów. Z treningu dochodzą tylko kcal ponad spoczynek, szacunek z wagi i wysiłku.' },
-      { k: left >= 0 ? 'Zostało' : 'Ponad', v: fmt(Math.abs(left)), u: 'kcal', bar: false, mcS: '', d: left >= 0 ? 'bez planu: ' + fmt(need - E.kcal) + ' kcal' : 'ponad zapotrzebowanie', dC: left >= 0 ? 'sx-rod up' : 'sx-rod dn', sub: slots.filter((s) => s.empty).map((s) => s.meal.toLowerCase()).join(', ') ? slots.filter((s) => s.empty).map((s) => s.meal.toLowerCase()).join(', ') + ' wolna' : 'wszystkie posiłki zaplanowane',
-        rows: [{ k: 'Zapotrzebowanie', v: fmt(need) + ' kcal' }, { k: 'Zjedzone', v: '−' + fmt(E.kcal) + ' kcal' }, { k: 'Zaplanowane', v: '−' + fmt(PL.kcal) + ' kcal' }], note: 'Tyle zmieści się jeszcze w wolnych posiłkach.' },
-      roMac('p', 'Białko', G.p, { rows: [{ k: 'Cel', v: G.p + ' g · 1,8 g na kg' }, { k: 'Brakuje po planie', v: fmt(pLeft) + ' g' }], note: 'Kolacja może to dobić.' }),
-      roMac('f', 'Tłuszcz', G.f, { rows: [{ k: 'Cel', v: G.f + ' g · 1 g na kg' }], note: 'Pełny pasek: zjedzone, kreskowany: plan.' }),
-      roMac('c', 'Węgle', Gc, { sub: '+' + (Gc - G.c) + ' g za trening', rows: [{ k: 'Cel bazowy', v: G.c + ' g' }, { k: 'Za bieg', v: '+' + (Gc - G.c) + ' g' }], note: 'Dodatkowe kcal z treningu idą w węglowodany (1 g na 4 kcal).' })
-    ].map((r, i) => Object.assign(r, { id: 'ro-' + i }));
+      { k: left >= 0 ? 'Zostało kalorii na dziś' : 'Ponad zapotrzebowanie', v: fmt(Math.abs(left)) + ' kcal', bad: left < 0, d: 'z ' + fmt(need) + ' kcal, licząc z planem',
+        rows: [{ k: 'Podstawa', v: fmt(BASE) + ' kcal' }, { k: 'Trening (Sport)', v: '+' + fmt(TR.kcal) + ' kcal' }, { k: 'Zjedzone', v: '−' + fmt(E.kcal) + ' kcal' }, { k: 'Zaplanowane', v: '−' + fmt(PL.kcal) + ' kcal' }], note: 'Tyle zmieści się jeszcze w wolnych posiłkach.' },
+      roMac('p', 'Białko', G.p, [{ k: 'Cel', v: G.p + ' g · 1,8 g na kg' }, { k: 'Brakuje po planie', v: fmt(pLeft) + ' g' }], 'Kolacja może to dobić.'),
+      roMac('f', 'Tłuszcz', G.f, [{ k: 'Cel', v: G.f + ' g · 1 g na kg' }], ''),
+      roMac('c', 'Węglowodany', Gc, [{ k: 'Cel bazowy', v: G.c + ' g' }, { k: 'Za trening', v: '+' + (Gc - G.c) + ' g' }], 'Dodatkowe kcal z treningu idą w węglowodany (1 g na 4 kcal).')
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     // ---------- bilans ----------
     const scale = Math.max(need, withPlan);
     const fl = (v) => 'flex:' + Math.max(0, v).toFixed(1) + ' 1 0';

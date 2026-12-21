@@ -991,6 +991,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .sx-av,.page .sx-al{font-size:12px}
 @media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
 @media (max-width:760px){.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}.lvr{flex-wrap:wrap}.page .sx-ts{grid-template-columns:minmax(0,1fr)}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1078,13 +1085,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div></sc-if></span></div>
       </div>
 
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt tygodnia i miesiąca">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="num cu">{{r.v}}</b><small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="sx-pg2" role="img" aria-label="{{r.aria}}"><i class="d" style="{{r.dS}}"></i><i class="p" style="{{r.pS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt tygodnia i miesiąca">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+          <span class="kpi-d">{{r.d}}</span>
         </div></sc-for>
       </section>
 
@@ -1548,14 +1553,14 @@ class Component extends DCLogic {
     const v = this.renderVals0();
     const num = (x) => parseFloat(String(x).replace(/\s/g, '').replace(',', '.')) || 0;
     const arc = (s) => s ? (parseFloat(String(s).split(' ')[0]) || 0) / 314.16 : 0;
+    // cztery liczby: dwa cele tygodnia i dwie liczby miesiąca, każda z jednym zdaniem
     const ringRo = (v.rings || []).map((r) => {
       const goal = num(String(r.of).replace(/[^\d,.]/g, '')); const unit = String(r.of).replace(/[\/\d\s,.]+/, '').trim();
       const dp = Math.min(100, arc(r.dda) * 100), pp = Math.max(0, Math.min(100 - dp, arc(r.pda) * 100));
-      const planned = Math.round((dp + pp) / 100 * goal * 10) / 10;
-      return { k: r.t + ' · tydz.', v: r.v, u: r.of, bar: true, dS: 'width:' + dp.toFixed(1) + '%', pS: 'left:' + dp.toFixed(1) + '%;width:' + pp.toFixed(1) + '%',
-        d: 'w planie ' + String(planned).replace('.', ',') + (unit ? ' ' + unit : '') + ' z ' + String(goal).replace('.', ','), dC: 'sx-rod', sub: '', aria: r.t + ': ' + r.v + ' ' + r.of + ', w planie ' + planned };
+      const planned = String(Math.round((dp + pp) / 100 * goal * 10) / 10).replace('.', ','), u = unit === 'km' ? ' km' : '';
+      return { k: r.t + ' w tym tygodniu', v: r.v + ' z ' + String(goal).replace('.', ',') + u, d: 'razem z planem ' + planned + u };
     });
-    const statRo = (v.stats || []).map((s) => ({ k: s.k, v: s.v, u: s.u, bar: false, dS: '', pS: '', d: s.tri ? '' : s.d, dC: 'sx-rod ' + (String(s.dC || '').indexOf('up') >= 0 ? 'up' : ''), sub: s.sub, aria: '',
+    const statRo = (v.stats || []).filter((s) => ['Bieg w listopadzie', 'Rekordy', 'Sesje w listopadzie', 'Czas na drążku', 'Nowe figury'].includes(s.k)).map((s) => ({ k: s.k === 'Rekordy' ? 'Rekordy w listopadzie' : s.k, v: s.v + s.u, d: s.sub.replace('październik: ', 'w październiku ').replace('najlepszy od', 'najlepszy miesiąc od').replace('śr. ', 'średnio ').replace('cel: ', 'cel '),
       tri: !!s.tri, triC: 'cmp-tri' + (s.tri === 'dn' ? ' dn' : s.tri === 'eq' ? ' eq' : ''), triH: s.triH || '', triD: s.triD || '' }));
     // wykresy w stonowanych odcieniach kolorów sportów: pełne kolory zostają na ikonach i kafelkach
     const MUTE = { '#475569': '#a3adbb', '#c2410c': '#e3a687', '#2f5fd0': '#9fb2e6', '#be185d': '#dfa0bd', '#0e7490': '#93c2cf', '#0369a1': '#93bcd8', '#7c3aed': '#bba6ec', '#b45309': '#ddb58c', '#4d7c0f': '#adc48f', '#a16207': '#d6bd8a', '#db2777': '#eaa5c4' };
@@ -1573,7 +1578,7 @@ class Component extends DCLogic {
     const actSum = [['Średnio na tydzień', hh(avgW)], ['Najwięcej', hh(past[mxI]) + ' · ' + AW[mxI]]].map(([k, v]) => ({ k, v }));
     const actLg = AS.map((s) => ({ t: s[0], s: 'background:' + mute(s[1]) }));
     const actAria = 'Czas treningów w ostatnich 8 tygodniach: ' + AW.map((w, i) => w + ' ' + hh(tot[i])).join(', ');
-    return Object.assign(v, { ro: ringRo.concat(statRo), donBar, act, actLg, actAria, actSum });
+    return Object.assign(v, { ro: ringRo.concat(statRo).slice(0, 4).map((r) => Object.assign({ tri: false, triC: '', triH: '', triD: '', vC: 'kpi-v cu' }, r)), donBar, act, actLg, actAria, actSum });
   }
   renderVals0() {
     const st = this.state || {};

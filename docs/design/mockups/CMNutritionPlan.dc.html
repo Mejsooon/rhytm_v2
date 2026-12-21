@@ -1144,6 +1144,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 /* lista zakupów na całą szerokość */
 .np-sl{column-count:3;column-gap:40px}
 .hp-p .np-bd{padding:12px 20px 20px}.hp-p{width:420px}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1202,13 +1209,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami (dymki nad panelami: .sx-ro z-index 40) -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Podsumowanie tygodnia">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="cu">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i class="d" style="{{r.barS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Podsumowanie tygodnia">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tnote">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1497,13 +1502,11 @@ class Component extends DCLogic {
     const notFull = day.map((D, i) => (D.full ? null : DAYS[i][0] + (D.n ? ' bez ' + MEALS.filter(([m]) => !plan[i][m].length).map(([m]) => GEN[m]).join(', ') : ' pusta'))).filter(Boolean);
     const kPct = Math.round(avgK / avgNeed * 100), pPct = Math.round(avgP / G.p * 100);
     const ro = [
-      { k: 'Dni zaplanowane', v: String(fullN), u: '/ 7', d: wkEmpty ? 'tydzień jest pusty' : notFull.length ? notFull.length + ' ' + pl(notFull.length, 'niepełny', 'niepełne', 'niepełnych') + ': ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', sub: 'dzień = 4 posiłki', rows: notFull.map((s) => ({ k: s.slice(0, s.indexOf(' ')), v: s.slice(s.indexOf(' ') + 1) })), note: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.' },
-      { k: 'Średnio kcal / dzień', v: fmt(avgK), u: '/ ' + fmt(avgNeed), bar: true, barS: 'width:' + Math.min(100, kPct) + '%;background:' + SC[stat(avgK, avgNeed)][0], d: kPct + '% zapotrzebowania', sub: 'z ' + planned.length + ' ' + pl(planned.length, 'dnia', 'dni', 'dni') + (pend.length ? ', ' + pend.length + ' ' + (pend.length === 1 ? 'czeka' : 'czekają') : ' z planem'), rows: [{ k: 'Dni z planem', v: String(planned.length) }, { k: 'Zapotrzebowanie', v: '2 400 kcal + trening' }], note: 'Plan (z zjedzonym) podzielony przez dni z planem. Kcal z treningu liczone dla danego dnia.' },
-      { k: 'Białko średnio', v: fmt(avgP), u: '/ ' + G.p + ' g', bar: true, barS: 'width:' + Math.min(100, pPct) + '%;background:#3f7350', d: pPct + '% celu', sub: 'cel stały', rows: [{ k: 'Cel', v: G.p + ' g na dzień' }, { k: 'Profil', v: 'utrzymanie' }], note: 'Średnie białko z dni z planem.' },
-      { k: 'Treningi w tygodniu', v: String(trN), u: '· +' + fmt(trK) + ' kcal', d: !trN ? 'brak w Sporcie' : trDone + ' ' + pl(trDone, 'zrobiony', 'zrobione', 'zrobionych') + ' · ' + (trN - trDone) + ' w planie', sub: 'z modułu Sport', rows: [{ k: 'Źródło kcal', v: 'Sport' }, { k: 'Dodatkowe kcal', v: 'węgle, +1 g na 4 kcal' }], note: 'Trening liczy się z planu, dopóki nie zapiszesz go w Sporcie.' },
-      { k: 'Lista zakupów', v: String(allN), u: pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: 'z czego ' + inHome.length + ' w domu', sub: boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : 'do kupienia ' + toBuy.length, rows: [{ k: 'Zakres', v: perT }], note: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków.' },
-      { k: 'Przepisy w planie', v: String(recCnt), u: w ? 'w tygodniu' : 'od dziś', d: Object.keys(recBy).length + ' różnych', sub: topRec ? R[topRec].s + ' ×' + recBy[topRec] : '', rows: [{ k: 'Zakres', v: w ? rng(w) : 'od dziś do niedzieli' }], note: 'Karty przepisów w planie, bez zjedzonych. Produkty (np. ryż w gramach) nie są liczone.' }
-    ].map((x, i) => Object.assign({ id: 'ro' + i, dC: 'sx-rod', bar: false }, x));
+      { k: 'Zaplanowane dni', v: fullN + ' z 7', d: wkEmpty ? 'tydzień jest pusty' : notFull.length ? 'niepełne: ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', rows: notFull.map((s) => ({ k: s.slice(0, s.indexOf(' ')), v: s.slice(s.indexOf(' ') + 1) })), note: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.' },
+      { k: 'Średnio kalorii dziennie', v: planned.length ? fmt(avgK) + ' kcal' : '—', d: planned.length ? kPct + '% zapotrzebowania' : 'brak dni z planem', rows: [{ k: 'Dni z planem', v: String(planned.length) }, { k: 'Zapotrzebowanie', v: fmt(avgNeed) + ' kcal' }].concat(pend.length ? [{ k: 'Czeka na potwierdzenie', v: String(pend.length) }] : []), note: 'Plan (ze zjedzonym) podzielony przez dni z planem. Zapotrzebowanie to 2 400 kcal i trening danego dnia.' },
+      { k: 'Średnio białka dziennie', v: planned.length ? fmt(avgP) + ' g' : '—', d: 'cel ' + G.p + ' g', rows: [{ k: 'Profil', v: 'utrzymanie' }], note: 'Średnie białko z dni z planem.' },
+      { k: 'Lista zakupów', v: allN + ' ' + pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: !allN ? 'nic do kupienia' : boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : inHome.length + ' masz już w domu', rows: [{ k: 'Zakres', v: perT }, { k: 'Do kupienia', v: String(toBuy.length) }], note: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków.' }
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     // makro tygodnia
     const mk = [
       { t: 'Kcal', sq: 'background:#18181b', v: fmt(avgK), g: fmt(avgNeed) + ' kcal', pc: avgK / avgNeed, col: SC[stat(avgK, avgNeed)][0], s: kPct + '% · podstawa 2 400 + średnio ' + fmt(avgNeed - G.kcal) + ' z treningów' },

@@ -1078,6 +1078,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .bk-f .pill{padding-left:6px;padding-right:6px;letter-spacing:-.03em}
 /* wąska prawa kolumna: większy tekst mieści się dzięki ciaśniejszym odstępom */
 .page aside .sx-ph>.sx-kk{letter-spacing:.02em}.page aside .sx-kk:not([id]){letter-spacing:.02em}.page aside .sx-ft,.page aside .sx-ft *{letter-spacing:-.03em}.page aside .sx-ft{gap:8px}.page aside .pnf,.page aside .pnf *{letter-spacing:-.03em}.page aside .sx-lg,.page aside .sx-lg *{letter-spacing:0}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1127,13 +1134,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami po najechaniu; ostatnia (czas nauki) wspólna z kursami -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt nauki">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="num cu">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i class="d" style="{{r.dS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt nauki">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1491,19 +1496,15 @@ class Component extends DCLogic {
     const hmL = (m) => Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min';
     const chP = Math.min(100, Math.round(read26.length / goal * 100)), lrP = Math.round(learn / WEEK_GOAL * 100);
     const ro = [
-      { k: 'Wyzwanie 2026', v: String(read26.length), u: '/ ' + goal, bar: true, p: String(chP), dS: 'width:' + chP + '%', d: read26.length >= goal ? 'cel osiągnięty' : late ? 'brakuje ' + Math.ceil(-diff) + ' do tempa' : 'w tempie', dC: 'sx-rod' + (late ? ' dn' : ' up'), sub: read26.length >= goal ? 'możesz podnieść cel' : 'zostało ' + (goal - read26.length) + ' do końca roku',
-        rows: [{ k: 'Przeczytane w 2026', v: read26.length + ' z ' + goal }, { k: 'Tempo na dziś', v: expect.toFixed(1).replace('.', ',') + ' książki' }, { k: 'Ostatnia', v: lastRead ? lastRead[1] : '—' }], note: '' },
-      { k: 'Czytam teraz', v: String(reading.length), u: plural(reading.length, ['książka', 'książki', 'książek']), d: reading.map((b) => Math.round(b[5] / b[4] * 100) + '%').join(' · ') || 'nic w trakcie', dC: 'sx-rod', sub: reading.map((b) => short(b[1].split(':')[0])).join(', '),
-        rows: reading.map((b) => ({ k: b[1].split(':')[0], v: 'str. ' + b[5] + ' z ' + b[4] })), note: reading.length ? 'Książki liczą strony. Czas czytania dodaje nawyk „Czytanie 20 min”.' : 'Zacznij książkę z listy „Do przeczytania”.' },
-      { k: 'Strony', v: nbsp(pages26), u: 'str.', d: 'w 2026, z bieżącymi', dC: 'sx-rod', sub: nbsp(read26.reduce((a, b) => a + b[4], 0)) + ' z przeczytanych',
+      { k: 'Przeczytane w 2026', v: read26.length + ' z ' + goal, d: read26.length >= goal ? 'cel osiągnięty' : late ? 'o ' + Math.ceil(-diff) + ' mniej, niż zakłada plan' : 'zgodnie z planem',
+        rows: [{ k: 'Plan na dziś', v: expect.toFixed(1).replace('.', ',') + ' książki' }, { k: 'Ostatnia', v: lastRead ? lastRead[1] : '—' }], note: '' },
+      { k: 'Czytam teraz', v: reading.length + ' ' + plural(reading.length, ['książka', 'książki', 'książek']), d: reading.map((b) => short(b[1].split(':')[0])).join(', ') || 'nic w trakcie',
+        rows: reading.map((b) => ({ k: b[1].split(':')[0], v: 'str. ' + b[5] + ' z ' + b[4] })), note: reading.length ? 'Czas czytania dodaje nawyk „Czytanie 20 min”.' : 'Zacznij książkę z listy „Do przeczytania”.' },
+      { k: 'Przeczytane strony', v: nbsp(pages26), d: 'w 2026 roku',
         rows: [{ k: 'Przeczytane w całości', v: nbsp(read26.reduce((a, b) => a + b[4], 0)) + ' str.' }, { k: 'Z książek w trakcie', v: reading.reduce((a, b) => a + b[5], 0) + ' str.' }], note: '' },
-      { k: 'Średnia ocena', v: avg, u: '/ 5', d: rated.length + ' ' + plural(rated.length, ['ocena', 'oceny', 'ocen']), dC: 'sx-rod', sub: 'także z 2025',
-        rows: [5, 4, 3, 2, 1].map((n) => [n, rated.filter((b) => b[6] === n).length]).filter((x) => x[1]).map((x) => ({ k: x[0] + '★', v: String(x[1]) })), note: 'Ocenę zmienisz gwiazdkami w bibliotece.' },
-      { k: 'Do przeczytania', v: String(want.length), u: '', d: 'na półce czeka', dC: 'sx-rod', sub: nbsp(want.reduce((a, b) => a + b[4], 0)) + ' str. razem',
-        rows: want.map((b, i) => ({ k: i ? '' : 'Tytuły', v: b[1] })), note: want.length ? '' : 'Lista jest pusta.' },
-      { k: 'Nauka · tydzień', v: hm(learn), u: '/ 5 h', bar: true, p: String(lrP), dS: 'width:' + lrP + '%', d: 'kursy ' + hm(CRS_MIN), dC: 'sx-rod', sub: 'czytanie ' + hm(READ_MIN) + ' · 11–17.11',
-        rows: [{ k: 'Tydzień', v: '11–17.11' }, { k: 'Kursy', v: hmL(CRS_MIN) }, { k: 'Czytanie', v: hmL(READ_MIN) }, { k: 'Do celu 5 h brakuje', v: hmL(WEEK_GOAL - learn) }], note: 'Kursy: pn 1:30, dziś 0:30 (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: nawyk „Czytanie 20 min”, pt–pn po 20 min.' }
-    ].map((r, i) => Object.assign({ bar: false, p: '0', dS: '', sub: '', id: 'ro-' + i }, r));
+      { k: 'Nauka w ostatnich 7 dniach', v: hm(learn) + ' h', d: 'cel ' + WEEK_GOAL / 60 + ' h tygodniowo',
+        rows: [{ k: 'Kursy', v: hmL(CRS_MIN) }, { k: 'Czytanie', v: hmL(READ_MIN) }, { k: 'Do celu brakuje', v: hmL(WEEK_GOAL - learn) }], note: 'Kursy to lekcje i bloki w Kalendarzu, czytanie to nawyk „Czytanie 20 min”. Ta sama liczba jest w Kursach.' }
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     const CRS = [['TH', '#b91c1c', 'Jr Penetration Tester', 'TryHackMe · lekcja śr. 20:00', 14, 32], ['PY', '#1d4ed8', 'Python od podstaw', 'Udemy · bez terminu', 41, 64], ['CC', '#0e7490', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · do 20.12', 6, 17]];
     return {
       ro, lead: read26.length + ' z ' + goal + ' ' + plural(goal, ['książki', 'książek', 'książek']) + ' w 2026 · ' + reading.length + ' czytane teraz · nauka 11–17.11: ' + hmL(learn).replace(' 00 min', ' h').replace(' h h', ' h') + ' z 5 h',

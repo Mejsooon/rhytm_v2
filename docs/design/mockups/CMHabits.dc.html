@@ -966,6 +966,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hmx .hm{padding:20px 24px 20px 0 !important}
 @media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
 @media (max-width:900px){.sln,.hmx{grid-template-columns:minmax(0,1fr)}.sln-l{border-right:0;border-bottom:1px solid var(--bd)}.hmx .hm{padding-left:24px !important}.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1040,13 +1047,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
       </sc-if>
       <sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}">
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt nawyków i snu">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="num">{{r.v}}</b><small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i class="d" style="{{r.dS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt nawyków i snu">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1292,7 +1297,11 @@ class Component extends DCLogic {
     };
     ro.forEach((x, i) => { x.id = 'hro-' + i; const t = TIP[x.k] || { rows: [], note: x.d }; x.rows = t.rows; x.note = t.note;
       const tr = TRI[x.k]; x.tri = !!tr; x.triC = 'cmp-tri' + (tr && tr[0] === 'dn' ? ' dn' : ''); x.triH = tr ? tr[1] : ''; x.triD = tr ? tr[2] : ''; if (tr) x.d = ''; });
-    return Object.assign(v, { ro, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
+    // cztery liczby z jednym zdaniem; najsłabszy nawyk widać w tabeli, ostatnią noc w sekcji Sen
+    const OV = { 'Dziś': () => ({ k: 'Nawyki na dziś', v: done + ' z ' + due }), 'Ten tydzień': (x) => ({ k: 'Wykonanie w tym tygodniu', v: x.v + '%', d: 'od poniedziałku do dziś' }),
+      'Najdłuższa seria': (x) => ({ v: x.v + ' ' + x.u, d: 'Suplementy, od 27.10' }), 'Sen, średnio': (x) => ({ k: 'Średni sen', v: x.v + ' h', d: 'ostatnie ' + (v.nights || []).length + ' nocy, cel 8 h' }) };
+    const four = Object.keys(OV).map((k) => ro.find((x) => x.k === k)).filter(Boolean).map((x) => Object.assign({}, x, { vC: 'kpi-v cu' }, OV[x.k](x)));
+    return Object.assign(v, { ro: four, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
   }
 
   renderVals0() {

@@ -1274,6 +1274,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hp-p .tp-bn>b{font-size:14px}.hp-p .tp-bs{flex-wrap:wrap}.hp-p .tp-bs>small{font-size:13px;white-space:normal}
 .hp-p .tp-bd{padding:16px 20px 20px}.hp-p .tp-pk{padding:12px 20px 20px}
 .hp-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-top:1px solid var(--bd);font-size:13px;color:#52525b}.hp-f b{font-weight:500;color:#18181b}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1357,13 +1364,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 60ms" aria-label="Wyjazd w liczbach">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b>{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="sx-pg2 tp-bar" role="img" aria-label="{{r.barA}}"><sc-for list="{{r.segs}}" as="g" hint-placeholder-count="1"><i style="{{g.s}}"></i></sc-for></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 60ms" aria-label="Wyjazd w liczbach">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -2024,17 +2029,11 @@ class Component extends DCLogic {
       moneyT: TR.money ? 'w Pieniądzach ' + zl(inMoney) : 'poza Pieniędzmi', calOff: !TR.cal,
       addPlanTop: () => { const di = dSel !== 'all' ? dSel : Math.max(0, PL.findIndex((d) => !d.length)); set({ addDi: di, dr: { tm: '', te: '', tx: '', c: '' } }); setTimeout(() => { const el = document.querySelector('[aria-label="Dzień ' + (di + 1) + ': godzina"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60); },
       ro: [
-        { id: 'ro-go', k: 'Do wyjazdu', v: String(Math.max(0, TO_GO)), u: 'dni', bar: false, d: DAYS[0][0] + ' ' + DAYS[0][1] + ((BK.find((b) => b.k === 'pl' && b.tm) || {}).tm ? ' · wylot ' + BK.find((b) => b.k === 'pl' && b.tm).tm : ' · ' + TR.code), dC: 'sx-rod up', sub: 'dziś wt 17.11.2026', rows: [], note: 'Liczone od dziś do dnia wylotu. W dniu wyjazdu karta wyjazdu pojawi się na Dziś.' },
-        { id: 'ro-tm', k: 'Termin', v: rngShort(D0, D1), u: '', bar: false, d: nTxt(NIGHTS) + ' · ' + ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'][D0.getMonth()] + ' ' + D0.getFullYear(), dC: 'sx-rod', sub: DAYS[0][0] + ' → ' + DAYS[NDAYS - 1][0] + ' · ' + NDAYS + ' dni', rows: [{ k: 'Od', v: DAYS[0][0] + ' ' + DAYS[0][1] }, { k: 'Do', v: DAYS[NDAYS - 1][0] + ' ' + DAYS[NDAYS - 1][1] }], note: 'Zmienisz w oknie Edytuj wyjazd.' },
-        { id: 'ro-bd', k: 'Budżet', v: num(spent), u: '/ ' + num(BUDGET), bar: true, barA: 'Wydane i zarezerwowane ' + zl(spent) + ' z ' + zl(BUDGET), segs: bParts.map((p) => ({ s: p.s })),
-          d: leftV >= 0 ? 'zostaje ' + zl(leftV) : 'ponad budżet o ' + zl(-leftV), dC: leftV >= 0 ? 'sx-rod up' : 'sx-rod dn', sub: num(sumBk) + ' + ' + num(sumPl) + ' + ' + num(sumEx) + ' zł',
-          rows: [{ k: 'Rezerwacje', v: zl(sumBk) }, { k: 'Koszty z planu dni', v: zl(sumPl) }, { k: 'Inne wydatki', v: zl(sumEx) }, { k: 'Już w Pieniądzach', v: TR.money ? zl(inMoney) : '—' }], note: 'Koszty z planu dni to szacunek. Do Pieniędzy trafi dopiero wpisany wydatek.' },
-        { id: 'ro-bk', k: 'Rezerwacje', v: String(BK.length), u: zl(sumBk), bar: false, d: !BK.length ? 'jeszcze żadnej' : BK.map((b) => IC[b.k] ? { pl: 'lot', bed: 'nocleg', tic: 'bilet', oth: 'inne' }[b.k] : '').join(' · '), dC: 'sx-rod', sub: dueBk ? zl(dueBk) + ' do opłacenia' : BK.length ? 'wszystko opłacone' : '', rows: BK.filter((b) => b.code).map((b) => ({ k: b.t.split(' · ')[0], v: b.code })), note: 'Kody skopiujesz w panelu Rezerwacje.' },
-        { id: 'ro-pl', k: 'Plan', v: String(planned), u: 'z ' + NDAYS + ' dni', bar: false, d: !planned ? 'nic nie zaplanowane' : planned < NDAYS ? 'dzień ' + PL.map((d, k) => d.length ? 0 : k + 1).filter(Boolean).join(', ') + ' pusty' : 'wszystkie dni zaplanowane', dC: planned < NDAYS ? 'sx-rod rk' : 'sx-rod up',
-          sub: itemN + ' ' + plural(itemN, ['punkt', 'punkty', 'punktów']) + ' · ' + zl(sumPl), rows: [], note: 'Dni z co najmniej jednym punktem planu. Punkty z godziną wyślesz do Kalendarza ikoną przy punkcie.' },
-        { id: 'ro-pk', k: 'Spakowane', v: String(nP), u: '/ ' + allP.length, bar: true, barA: 'Spakowane ' + nP + ' z ' + allP.length, segs: [{ s: 'left:0;width:' + (allP.length ? nP / allP.length * 100 : 0).toFixed(2) + '%;background:#3f7350;border-radius:999px' }],
-          d: allP.length - nP ? allP.length - nP + ' do spakowania' : 'wszystko spakowane', dC: 'sx-rod', sub: 'szablon ' + TPLN, rows: [{ k: 'Szablon', v: TPLN }], note: TR.country !== 'Portugalia' ? 'Odhaczasz w panelu Do spakowania.' : 'Adapter niepotrzebny: Portugalia ma gniazdka typu F jak w Polsce.' }
-      ],
+        { k: 'Do wyjazdu', v: Math.max(0, TO_GO) + (TO_GO === 1 ? ' dzień' : ' dni'), d: (BK.find((b) => b.k === 'pl' && b.tm) ? 'wylot ' : 'start ') + DAYS[0][1] + (BK.find((b) => b.k === 'pl' && b.tm) ? ' o ' + BK.find((b) => b.k === 'pl' && b.tm).tm : ''), rows: [{ k: 'Termin', v: rngShort(D0, D1) }, { k: 'Długość', v: nTxt(NIGHTS) }], note: 'W dniu wyjazdu karta wyjazdu pojawi się na Dziś.' },
+        { k: leftV >= 0 ? 'Zostało z budżetu' : 'Ponad budżet', v: zl(Math.abs(leftV)), bad: leftV < 0, d: 'z ' + zl(BUDGET), rows: [{ k: 'Rezerwacje', v: zl(sumBk) }, { k: 'Koszty z planu dni', v: zl(sumPl) }, { k: 'Inne wydatki', v: zl(sumEx) }, { k: 'Już w Pieniądzach', v: TR.money ? zl(inMoney) : '—' }], note: 'Koszty z planu dni to szacunek. Do Pieniędzy trafi dopiero wpisany wydatek.' },
+        { k: 'Do zapłaty za rezerwacje', v: zl(dueBk), d: !BK.length ? 'brak rezerwacji' : dueBk ? 'z ' + zl(sumBk) + ' za ' + BK.length + ' ' + plural(BK.length, ['rezerwację', 'rezerwacje', 'rezerwacji']) : 'wszystko opłacone', rows: BK.filter((b) => b.code).map((b) => ({ k: b.t.split(' · ')[0], v: b.code })), note: 'Kody skopiujesz w panelu Rezerwacje.' },
+        { k: 'Zaplanowane dni', v: planned + ' z ' + NDAYS, d: !planned ? 'nic jeszcze nie zaplanowane' : planned < NDAYS ? (NDAYS - planned > 1 ? 'puste dni: ' : 'pusty dzień: ') + PL.map((d, k) => d.length ? 0 : k + 1).filter(Boolean).join(', ') : 'wszystkie dni zaplanowane', rows: [{ k: 'Punkty planu', v: String(itemN) }, { k: 'Koszt', v: zl(sumPl) }], note: 'Dni z co najmniej jednym punktem planu.' }
+      ].map((r, i) => Object.assign({}, r, { id: 'ro-' + i, vC: 'kpi-v' + (r.bad ? ' dn' : '') })),
       // mapa
       segs: [['all', 'Wszystkie', '#18181b']].concat(DAYS.map((d, k) => [k, 'Dzień ' + (k + 1), COL[k % COL.length]])).map(([k, t, c]) => ({ al: t, t: NDAYS > 5 && k !== 'all' ? 'D' + (k + 1) : t, on: dSel === k ? 'true' : 'false', dot: 'background:' + c, pick: () => set({ day: k, sp: null, hv: null }) })),
       mapA: dSel === 'all' ? 'Mapa trasy: wszystkie dni' : 'Mapa trasy: ' + dayTxt(dSel),

@@ -1064,6 +1064,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .sx-tt td.pl{display:table-cell;vertical-align:middle}
 /* wąska prawa kolumna: większy tekst mieści się dzięki ciaśniejszym odstępom */
 .page aside .sx-ph>.sx-kk{letter-spacing:.02em}.page aside .sx-kk:not([id]){letter-spacing:.02em}.page aside .sx-ft,.page aside .sx-ft *{letter-spacing:-.03em}.page aside .sx-ft{gap:8px}.page aside .pnf,.page aside .pnf *{letter-spacing:-.03em}.page aside .sx-lg,.page aside .sx-lg *{letter-spacing:0}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1113,13 +1120,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami; ostatnia (Nauka · tydzień) ta sama co na planszy Książki -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt nauki">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.barS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt nauki">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1187,7 +1192,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <aside class="sx-col">
           <!-- Nauka w tym tygodniu: Bar Chart z dwiema warstwami (kursy, czytanie) + stepper celu -->
           <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="wk-t">
-            <div class="sx-ph"><span class="sx-kk" id="wk-t">:: 04 · <b>Nauka w tym tygodniu</b></span><span class="{{wkPill}}">{{wkPct}}</span></div>
+            <div class="sx-ph"><span class="sx-kk" id="wk-t">:: 04 · <b>Nauka, ostatnie 7 dni</b></span><span class="{{wkPill}}">{{wkPct}}</span></div>
             <div class="wk2-v"><b>{{wkT}}</b><small>/ {{goal}} h</small><span class="stp" role="group" aria-label="Cel tygodnia"><button type="button" aria-label="Zmniejsz cel" onClick="{{goalDn}}">−</button><span>{{goal}} h</span><button type="button" aria-label="Zwiększ cel" onClick="{{goalUp}}">+</button></span></div>
             <div class="wkc2" role="img" aria-label="{{wkAria}}"><span class="wk2-g" style="{{wkGoalS}}" aria-hidden="true"></span><sc-for list="{{wk}}" as="d" hint-placeholder-count="7"><div class="{{d.c}}"><span class="wk2-t"><sc-for list="{{d.segs}}" as="g" hint-placeholder-count="1"><i class="{{g.c}}" style="{{g.s}}"></i></sc-for></span><em>{{d.l}}</em></div></sc-for></div>
             <div class="sx-lg wk2-lg"><span><i class="k"></i>Kursy <b>{{wkKs}}</b></span><sc-if value="{{hasRead}}" hint-placeholder-val="{{true}}"><span><i class="c"></i>Czytanie <b>{{wkCs}}</b></span></sc-if><span><i class="g"></i>norma</span></div>
@@ -1553,13 +1558,11 @@ class Component extends DCLogic {
     const dl0 = dlAll.find((x) => days(x.d) >= 0);
     const fb = fc && fc.bl, fbT = fb ? WF[(1 + nextOff(fb)) % 7] + ' ' + hT(hOf(fb.h)) : '', fbS = fb ? WK[(1 + nextOff(fb)) % 7] + '. ' + hT(hOf(fb.h)) : 'bez bloku';
     const ro = [
-      ['W trakcie', String(active.length), 'z ' + C.length, plan.length + ' ' + plural(plan.length, ['planowany', 'planowane', 'planowanych']), 'sx-rod', '+ 2 książki = ' + (active.length + 2) + ' w toku', { rows: [{ k: 'Kursy W trakcie', v: String(active.length) }, { k: 'Ukończone', v: String(certs.length) }, { k: 'Czytane książki', v: '2' }, { k: 'Licznik „Nauka”', v: String(active.length + 2) }], note: 'Ukończone są w zakładce obok. Kursy w trakcie razem z czytanymi książkami dają licznik „Nauka” w pasku bocznym.' }],
-      ['Następna lekcja', nxParts[0] || '—', '', fc ? (nxParts[1] ? nxParts[1] + ' · ' : '') + fbS : 'brak kursu w trakcie', 'sx-rod nx', fc ? (raw(fc, fc.done) ? 'lekcja ' + (fc.done + 1) + ' ' : '') + 'z ' + fc.tot + ' · ' + fc.mins + ' min' : '', fc ? fb ? { rows: [{ k: 'Najbliższy blok', v: fbT }, { k: 'Kategoria', v: 'Kursy' }], note: '„Ukończ lekcję” przesuwa blok na następną.' } : { rows: [], note: 'Termin ustawisz w panelu kursu: Wszystkie lekcje → Bloki nauki.' } : { rows: [], note: 'Zacznij kurs, żeby zaplanować lekcję.' }, 'txt'],
-      ['Lekcje w tygodniu', String(lessons), plural(lessons, ['lekcja', 'lekcje', 'lekcji']), hmL(kMin) + ' kursów', 'sx-rod nx', 'pn 3 · dziś ' + (1 + extraL), { rows: [{ k: 'Ukończone lekcje', v: String(lessons) }, { k: 'Okres', v: '7 dni do dziś' }, { k: 'Jedna lekcja', v: '30 min' }], note: 'Wliczają się w czas nauki.' }],
-      ['Najbliższy termin', dl0 ? String(days(dl0.d)) : '—', dl0 ? plural(days(dl0.d), ['dzień', 'dni', 'dni']) : '', dl0 ? dl0.t : 'brak terminów', 'sx-rod', dl0 ? dl0.d.slice(0, 5) + (dl0.h ? ', ' + dl0.h : '') + ' · ' + dl0.x : '', dl0 ? { rows: [{ k: 'Kurs', v: dl0.c.t }, { k: 'Termin', v: dl0.d + (dl0.h ? ', ' + dl0.h : '') }, { k: 'Wszystkich terminów', v: String(dlAll.length) }], note: '' } : { rows: [], note: 'Żaden kurs nie ma terminu.' }],
-      ['Certyfikaty', String(certs.length), '', lastCert ? 'ostatni ' + (lastCert.fin || '17.11.2026').slice(0, 5) : 'jeszcze żaden', 'sx-rod', lastCert ? lastCert.t : '', { rows: [], note: 'Ukończenie ostatniej lekcji kursu dodaje certyfikat do panelu 06.' }],
-      ['Nauka · tydzień', hm(tMin), '/ ' + goal + ' h', wkPctN + '% · ' + (tMin >= gMin ? 'cel osiągnięty' : 'zostało ' + hm(gMin - tMin)), tMin >= gMin ? 'sx-rod nx' : 'sx-rod', '', { rows: [{ k: 'Kursy', v: hmL(kMin) }, { k: 'Czytanie', v: noRead ? 'brak nawyku' : hmL(cMin) }], note: 'Kursy to lekcje i bloki Kursy w Kalendarzu, czytanie to ' + (noRead ? 'minuty z nawyku „Licz jako czytanie”, którego jeszcze nie masz.' : 'minuty z nawyku „Czytanie 20 min”, 4 × 20 min.') + ' Ta sama liczba na planszy Książki.' }, '', true]
-    ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, rows: tip.rows, note: tip.note, vc: vc || '', bar: !!bar, barS: 'width:' + Math.min(100, wkPctN) + '%' }));
+      { k: 'Kursy w trakcie', v: String(active.length), d: plan.length ? plan.length + ' ' + plural(plan.length, ['planowany', 'planowane', 'planowanych']) : 'żaden nie czeka', rows: [{ k: 'Ukończone', v: String(certs.length) }, { k: 'Czytane książki', v: '2' }, { k: 'Licznik „Nauka”', v: String(active.length + 2) }], note: 'Kursy w trakcie razem z czytanymi książkami dają licznik „Nauka” w pasku bocznym.' },
+      { k: 'Następna lekcja', v: nxParts[0] || '—', d: fc ? (fb ? fbT : 'bez bloku') + ', ' + fc.mins + ' min' : 'brak kursu w trakcie', rows: fc ? [{ k: 'Kurs', v: fc.t }, { k: 'Lekcja', v: Math.min(fc.done + 1, fc.tot) + ' z ' + fc.tot }] : [], note: !fc ? 'Zacznij kurs, żeby zaplanować lekcję.' : fb ? '„Ukończ lekcję” przesuwa blok na następną.' : 'Termin ustawisz w panelu kursu: Wszystkie lekcje → Bloki nauki.' },
+      { k: 'Najbliższy termin', v: dl0 ? days(dl0.d) + ' ' + plural(days(dl0.d), ['dzień', 'dni', 'dni']) : '—', d: dl0 ? dl0.t + ', ' + dl0.d.slice(0, 5) : 'brak terminów', rows: dl0 ? [{ k: 'Kurs', v: dl0.c.t }, { k: 'Termin', v: dl0.d + (dl0.h ? ', ' + dl0.h : '') }, { k: 'Wszystkich terminów', v: String(dlAll.length) }] : [], note: dl0 ? '' : 'Żaden kurs nie ma terminu.' },
+      { k: 'Nauka w ostatnich 7 dniach', v: hm(tMin) + ' h', d: tMin >= gMin ? 'cel ' + goal + ' h osiągnięty' : 'cel ' + goal + ' h tygodniowo', rows: [{ k: 'Kursy', v: hmL(kMin) }, { k: 'Czytanie', v: noRead ? 'brak nawyku' : hmL(cMin) }, { k: 'Ukończone lekcje', v: String(lessons) }], note: 'Kursy to lekcje i bloki w Kalendarzu, czytanie to minuty z nawyku czytania. Ta sama liczba jest w Książkach.' }
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     return {
       animC: anim ? '' : 'noanim',
       lead: active.length + ' ' + plural(active.length, ['kurs', 'kursy', 'kursów']) + ' w trakcie · ' + certs.length + ' ' + plural(certs.length, ['certyfikat', 'certyfikaty', 'certyfikatów']) + ' · lekcje i bloki z Kalendarza liczą się do wspólnego celu nauki',

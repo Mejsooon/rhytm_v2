@@ -1225,6 +1225,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hp-p .pf-at{padding:16px 20px 20px}.hp-p .pf-at p{font-size:14px;line-height:20px}.hp-p .pf-at-n{font-size:15px;white-space:normal}.hp-p .pf-at-m span{font-size:12px}.hp-p .pf-at-m b{font-size:14px}
 .hp-p .pf-okm{padding:16px 20px 20px}
 .hp-p .up{padding:8px 20px 12px}.hp-p .up-n .xs{font-size:13px;line-height:18px}.hp-p .up .pill,.hp-p .up-d em{font-size:12px}.hp-p{width:420px}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1294,13 +1301,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami (kondycja i sumy liczone w skrypcie) -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt portfela">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.barS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt portfela">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1648,13 +1653,11 @@ class Component extends DCLogic {
     const lastDone = doneY.slice().sort((a, b) => parse(b.fin) - parse(a.fin))[0];
     const r0 = risky[0];
     const ro = [
-      ['W toku', String(wip.length), 'z ' + L.length, okN + ' na czas', 'sx-rod', L.filter((p) => p.st === 'plan').length + ' planowane · ' + L.filter((p) => p.st === 'hold').length + ' wstrz.', { rows: [{ k: 'Kondycja z', v: 'tempa i dni do terminu' }, { k: 'Tempo z', v: 'ostatnich 14 dni' }], note: 'Projekty w stanie W toku. Przez pierwszy tydzień po starcie albo wznowieniu kondycja to „Za wcześnie”.' }],
-      ['Zagrożone', String(risky.length), '', r0 ? r0.short + (K[r0.id].fc ? ' · prognoza ' + dm(K[r0.id].fc) : ' · bez prognozy') : 'wszystko na czas', r0 ? 'sx-rod dn' : 'sx-rod up', r0 ? 'termin ' + r0.due.slice(0, 5) + ' · ' + (K[r0.id].slack === null ? 'brak tempa' : '+' + dni(-K[r0.id].slack)) : '', { rows: [], note: 'Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.' }, r0 ? 'rk' : ''],
-      ['Najbliższy termin', next ? String(days(next.due)) : '—', next ? plural(days(next.due), ['dzień', 'dni', 'dni']) : '', next ? next.short + ' · ' + next.due.slice(0, 5) : 'brak terminów', 'sx-rod', next ? 'zostały ' + (next.tot - next.done) + ' · ' + K[next.id].t.toLowerCase() : '', next ? { rows: [{ k: 'Projekt', v: next.name }, { k: 'Termin', v: next.due }, { k: 'Kiedy', v: rel(days(next.due)) }], note: '' } : { rows: [], note: 'Żaden projekt w toku nie ma terminu.' }],
-      ['Zadania w tygodniu', String(wkD), '/ ' + wkP, (wkP ? Math.round(wkD / wkP * 100) : 0) + '% planu tygodnia', 'sx-rod', 'zostało ' + (wkP - wkD) + ' do niedzieli', { rows: wip.map((p) => ({ k: p.short, v: p.wk[0] + '/' + p.wk[1] })), note: 'Zamknięte od poniedziałku z zaplanowanych na tydzień.' }],
-      ['Czas w tygodniu', hm(tmD), '/ ' + hP + ' h', tmPct + '% · zostało ' + hm(Math.max(0, tmPl - tmD)), 'sx-rod', '', { rows: wip.filter((p) => p.tmPlan).map((p) => ({ k: p.short, v: hm(p.tm) + '/' + hm(p.tmPlan) })), note: 'Ze zrobionych bloków w Kalendarzu przypiętych do projektów.' }, '', true],
-      ['Oddane w 2026', String(doneY.length), '', lastDone ? lastDone.short + ' · ' + lastDone.fin.slice(0, 5) : 'jeszcze żaden', 'sx-rod', lastDone ? lastDone.done + '/' + lastDone.tot + ' zadań' : '', { rows: [], note: 'Projekty oznaczone jako zrobione w 2026 roku.' }]
-    ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, rows: tip.rows, note: tip.note, vc: vc || '', bar: !!bar, barS: 'width:' + Math.min(100, tmPct) + '%' }));
+      { k: 'Projekty w toku', v: String(wip.length), d: okN + ' na czas', rows: [{ k: 'Wszystkie projekty', v: String(L.length) }, { k: 'Planowane', v: String(L.filter((p) => p.st === 'plan').length) }, { k: 'Wstrzymane', v: String(L.filter((p) => p.st === 'hold').length) }, { k: 'Oddane w 2026', v: String(doneY.length) }], note: 'Przez pierwszy tydzień po starcie albo wznowieniu kondycja to „Za wcześnie”.' },
+      { k: 'Zagrożone projekty', v: String(risky.length), bad: !!r0, d: r0 ? r0.short + (K[r0.id].slack === null ? ', brak tempa' : ', opóźnienie ' + dni(-K[r0.id].slack)) : 'wszystko na czas', rows: risky.map((p) => ({ k: p.short, v: (K[p.id].fc ? 'prognoza ' + dm(K[p.id].fc) : 'bez prognozy') + ', termin ' + p.due.slice(0, 5) })), note: 'Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.' },
+      { k: 'Najbliższy termin', v: next ? dni(days(next.due)) : '—', d: next ? next.short + ', ' + next.due.slice(0, 5) : 'brak terminów', rows: next ? [{ k: 'Projekt', v: next.name }, { k: 'Termin', v: next.due }, { k: 'Zostało zadań', v: String(next.tot - next.done) }] : [], note: next ? '' : 'Żaden projekt w toku nie ma terminu.' },
+      { k: 'Zadania w tym tygodniu', v: wkD + ' z ' + wkP, d: wkP > wkD ? 'zostało ' + (wkP - wkD) + ' do niedzieli' : 'plan tygodnia zrobiony', rows: wip.map((p) => ({ k: p.short, v: p.wk[0] + ' z ' + p.wk[1] })).concat([{ k: 'Czas w blokach', v: hm(tmD) + ' z ' + hP + ' h' }]), note: 'Zamknięte od poniedziałku z zaplanowanych na tydzień.' }
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
 
     // oś czasu: 01.11.2026 – 28.02.2027
     const G0 = Date.UTC(2026, 10, 1), G1 = Date.UTC(2027, 2, 1), GW = G1 - G0;

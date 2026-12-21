@@ -633,6 +633,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .dz .wd,.dz .d7{gap:8px}.dz .wd i,.dz .d7 i{width:20px}.dz .d7 i{height:20px;border-radius:5px}
 .dz .hb-f{font-size:13px}
 @media (max-width:760px){.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}.dz .pn:has(>table){overflow-x:auto}.dz .wk,.dz .hb{min-width:720px}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -680,12 +687,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="acts"><button type="button" class="btn" disabled title="Pojawi się po 20 zrobionych blokach, zwykle po ok. 2 tygodniach">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn" disabled title="Pojawią się, gdy dodasz subskrypcje w Pieniądzach">Odnowienia<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
         </div>
 
-        <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
-          <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c">
-            <span class="kk">{{r.k}}</span>
-            <span class="ro-v">{{r.v}}<small>{{r.u}}</small></span>
-            <span class="pg" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span>
-            <span class="ro-s">{{r.d}}</span>
+        <section class="pn ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
+          <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="ro-c">
+            <span class="kpi-k">{{r.k}}</span>
+            <span class="ro-v kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+            <span class="kpi-d">{{r.d}}</span>
           </div></sc-for>
         </section>
 
@@ -762,8 +768,7 @@ class Component extends DCLogic {
     const cH = SD ? ((c) => +c[0] + c[1] / 60)(SD.clk.split(':')) : 16.33, nowP = ((cH - 6) / .18).toFixed(1), nextB = tB.find((b) => b.s >= cH);
     const doneN = SS.filter((x) => dn[x[0]]).length, left = SS.length - doneN;
     const tog = (k) => () => { const v = !dn[k]; set({ dn: Object.assign({}, dn, { [k]: v }) }); if (v) say('„' + SS.find((x) => x[0] === k)[1] + '” — zrobione'); };
-    const ro = [['Bloki dziś', '0', tB.length ? '/' + tB.length : '', 0, tB.length ? nextB ? 'następny o ' + hm(nextB.s) : 'na dziś koniec' : 'brak planu'], ['Czas w blokach', '0,0', 'h', 0, tB.length ? 'w planie ' + hF(sumH(tB)) + ' h' : 'tylko zrobione bloki'], ['Nawyki', tH.length ? String(tHd) : '—', tH.length ? '/' + tH.length : '', tH.length ? Math.round(tHd / tH.length * 100) : 0, tH.length ? (tHd === tH.length ? 'wszystkie na dziś' : 'do odhaczenia dziś') : hab.length ? 'dziś wolne' : 'dodaj pierwszy nawyk'], ['Sen', slp ? hMin(sMin) : '—', slp ? 'h' : '', Math.min(100, Math.round(sMin / 4.8)), slp ? slp.from + '–' + slp.to : 'zapisz pierwszą noc'], SD ? ['Treningi · tydz.', '0', '', 0, 'zapisz pierwszy trening'] : ['Bieg · tydz.', '0', '/25 km', 0, 'zapisz pierwszy bieg'], ['Plan tygodnia', '—', '', 0, 'po pierwszym zrobionym bloku']]
-      .map(([k, v, u, p, d]) => ({ k, v, u, p, pS: 'width:' + p + '%', d }));
+    const ro = [['Zrobione bloki', tB.length ? '0 z ' + tB.length : '0', tB.length ? nextB ? 'następny o ' + hm(nextB.s) : 'na dziś koniec' : 'brak planu'], ['Czas w blokach', '0,0 h', tB.length ? 'w planie ' + hF(sumH(tB)) + ' h' : 'tylko zrobione bloki'], ['Nawyki na dziś', tH.length ? tHd + ' z ' + tH.length : '—', tH.length ? (tHd === tH.length ? 'wszystkie na dziś' : 'do odhaczenia dziś') : hab.length ? 'dziś wolne' : 'dodaj pierwszy nawyk'], ['Sen ostatniej nocy', slp ? hMin(sMin) + ' h' : '—', slp ? slp.from + '–' + slp.to : 'zapisz pierwszą noc']].map(([k, v, d]) => ({ k, v, d, vC: 'kpi-v' }));
     const vals = {
       ro, doneN: String(doneN), allN: String(SS.length), stepS: 'width:' + Math.round(doneN / SS.length * 100) + '%',
       stepNote: left ? 'Jeszcze ' + left + ' ' + (left === 1 ? 'krok' : left < 5 ? 'kroki' : 'kroków') + ' do pełnego ekranu „Dziś”.' : 'Gotowe. Możesz ukryć tę listę.',

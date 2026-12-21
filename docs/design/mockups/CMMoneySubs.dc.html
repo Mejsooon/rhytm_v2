@@ -891,6 +891,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sgb:focus-visible{outline:2px solid #18181b;outline-offset:-4px}
 .flt i{width:8px;height:8px;border-radius:3px}
 @media (prefers-reduced-motion:reduce){.sgb{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -957,12 +964,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt stałych płatności">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt stałych płatności">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1252,13 +1258,11 @@ class Component extends DCLogic {
     const icOn = ic ? isOn(ic) : false;
     const cloudSum = clouds.filter(isOn).reduce((a, x) => a + mon(x), 0);
     const ro = [
-      ['Miesięcznie', n2(total), 'zł', '+40 zł od października', 'sx-rod', 'GitHub Copilot', { rows: [{ k: 'Aktywne miesięczne', v: zl(monthlyOnly) }, { k: 'Roczne rozłożone na 12', v: zl(yearly.reduce((a, x) => a + x[2], 0) / 12) }], note: 'Wstrzymane się nie liczą.' }],
-      ['Rocznie', grp(String(Math.round(yearC / 100))), 'zł', 'szacunkowo', 'sx-rod', 'roczne ' + zl(yearly.reduce((a, x) => a + x[2], 0)), { rows: [], note: 'Miesięczne razy 12 plus pełne ceny rocznych subskrypcji, przy obecnych cenach.' }],
-      ['Do końca miesiąca', n2(leftMonth), 'zł', nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', 'sx-rod', 'zapłacone ' + zl(paid), { rows: nov.map((x) => ({ k: x[1], v: x[4].slice(0, 5) })).concat([{ k: 'Razem w listopadzie', v: zl(paid + leftMonth) }]), note: (nov.length ? '' : 'Bez odnowień do 30.11. ') + 'Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.' }],
-      ['Następne odnowienie', nx ? nx[1] : '—', '', nx ? whenT(days(nx[4])) + ' · ' + zl(nx[2]) : 'brak w 30 dniach', 'sx-rod nx', nx ? nx[4].slice(0, 5) + ' · ' + (st.calOff || noCal[nx[0]] ? 'bez kalendarza' : 'w kalendarzu ' + (days(nx[4]) <= 1 ? 'dziś' : dm(parse(nx[4]) - 86400000))) : '', { rows: [], note: 'Blok w Kalendarzu i kartka na Dziś pojawiają się dzień przed płatnością.' }],
-      ['Aktywne', String(act.length), 'z ' + L.length, off.length ? off.length + ' ' + plural(off.length, 'wstrzymana', 'wstrzymane', 'wstrzymanych') : 'wszystkie aktywne', 'sx-rod', off.map((x) => x[1]).join(', '), { rows: [], note: 'Wstrzymane zostają na liście, ale nie liczą się do sum, budżetu ani kalendarza.' }],
-      ['Udział w wydatkach', (paid / novAll * 100).toFixed(1).replace('.', ','), '%', n2(paid) + ' z ' + zl(novAll), 'sx-rod', 'wydatków bez podróży', { rows: [], note: 'Stałe płatności zapłacone w listopadzie podzielone przez wszystkie wydatki listopada z pulpitu Pieniądze / listopad.' }]
-    ].map((r, i) => ({ id: 'rot' + i, vc: i === 3 ? 'txt' : 'num cu', k: r[0], v: r[1], u: r[2], d: r[3], dC: r[4], sub: r[5], rows: r[6].rows, note: r[6].note }));
+      { k: 'Koszt miesięczny', v: zl(total), d: act.length + ' ' + plural(act.length, 'aktywna subskrypcja', 'aktywne subskrypcje', 'aktywnych subskrypcji'), rows: [{ k: 'Aktywne miesięczne', v: zl(monthlyOnly) }, { k: 'Roczne rozłożone na 12', v: zl(yearly.reduce((a, x) => a + x[2], 0) / 12) }, { k: 'Od października', v: '+40 zł · GitHub Copilot' }], note: 'Wstrzymane się nie liczą.' },
+      { k: 'Koszt roczny', v: zl0(yearC / 100), d: 'przy obecnych cenach', rows: [{ k: 'W tym płatne raz w roku', v: zl(yearly.reduce((a, x) => a + x[2], 0)) }], note: 'Miesięczne razy 12 plus pełne ceny rocznych subskrypcji.' },
+      { k: 'Do zapłaty w listopadzie', v: zl(leftMonth), d: nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', rows: nov.map((x) => ({ k: x[1], v: x[4].slice(0, 5) })).concat([{ k: 'Już zapłacone', v: zl(paid) }, { k: 'Razem w listopadzie', v: zl(paid + leftMonth) }]), note: 'Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.' },
+      { k: 'Następne odnowienie', v: nx ? nx[1] : '—', d: nx ? whenT(days(nx[4])) + ', ' + zl(nx[2]) : 'brak w 30 dniach', rows: nx ? [{ k: 'Kalendarz', v: st.calOff || noCal[nx[0]] ? 'bez bloku' : 'blok ' + (days(nx[4]) <= 1 ? 'dziś' : dm(parse(nx[4]) - 86400000)) }] : [], note: 'Blok w Kalendarzu i kartka na Dziś pojawiają się dzień przed płatnością.' }
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     return {
       animC: anim ? '' : 'noanim',
       lead: 'Odnowienia trafiają do Kalendarza dzień wcześniej',

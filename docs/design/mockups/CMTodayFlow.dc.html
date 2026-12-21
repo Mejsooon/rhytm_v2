@@ -766,6 +766,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .dz .wd,.dz .d7{gap:8px}.dz .wd i,.dz .d7 i{width:20px}.dz .d7 i{height:20px;border-radius:5px}
 .dz .hb-f{font-size:13px}
 @media (max-width:760px){.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}.dz .pn:has(>table){overflow-x:auto}.dz .wk,.dz .hb{min-width:720px}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -849,13 +856,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="ai-fa"><a class="btn s p" href="CMChat.dc.html">Odpowiedz</a><button type="button" class="btn s g" onClick="{{fbLater}}">Jutro</button><button type="button" class="btn s g" onClick="{{fbNo}}">Nie wracaj do tego</button></div>
         </section></sc-if>
 
-        <!-- odczyt: sześć liczb dnia, każda z miernikiem z kratek -->
-        <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
-          <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c" tabindex="0" aria-describedby="{{r.id}}">
-            <span class="kk">{{r.k}}</span>
-            <span class="ro-v">{{r.v}}<small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
-            <span class="pg" role="progressbar" aria-label="{{r.aria}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span>
-            <span class="ro-s {{r.dc}}">{{r.d}}</span>
+        <!-- odczyt: cztery liczby dnia, każda z jednym zdaniem -->
+        <section class="pn ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
+          <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="ro-c" tabindex="0" aria-describedby="{{r.id}}">
+            <span class="kpi-k">{{r.k}}</span>
+            <span class="ro-v kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+            <span class="kpi-d">{{r.d}}</span>
             <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tn">{{r.note}}</span></sc-if></span>
           </div></sc-for>
         </section>
@@ -1426,21 +1432,17 @@ class Component extends DCLogic {
     const tkN = 1;
     const cells = (n, k) => { const a = []; for (let i = 0; i < 20; i++) a.push(i < n ? k : ''); return a; };
     const ro = [
-      { k: 'Bloki dziś', v: roB.v, u: '', p: roB.p, d: roB.d, dc: '', rows: [{ k: 'Zrobione', v: 'Poranna rutyna, rhytm — kod' }, { k: 'Trwa', v: 'Bieg 10 km' }, { k: 'Do potwierdzenia', v: 'Wykład 13:00' }, { k: 'Przed Tobą', v: 'Nauka do kolokwium, Czytanie' }], note: '', aria: '2 z 6 bloków' },
-      { k: 'Czas w blokach', v: cz(czD), u: 'h', p: Math.round(czD / Math.max(1, czP) * 100), d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', dc: '', rows: [{ k: 'Zrobione', v: '3,0 h' }, { k: 'W planie', v: '7,5 h' }, { k: 'Do potwierdzenia', v: '+1,5 h · Wykład 13:00' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], note: 'Liczą się tylko zrobione bloki.', aria: '3 z 7,5 godziny' },
-      { k: 'Nawyki', v: habDone + '/5', u: '', p: habDone * 20, d: (5 - habDone) + ' zostały na dziś', dc: '', rows: [{ k: 'Zrobione', v: 'Woda 2 l, Suplementy, Bez słodyczy' }, { k: 'Czytanie 20 min', v: '21:30' }, { k: 'Bez telefonu po 23:00', v: '22:45' }], note: '', aria: habDone + ' z 5 nawyków' },
-      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn', tri: 'eq', triH: 'Tyle samo co średnio', triD: 'Ostatnia noc 7:40 h, średnia z 14 nocy 7:39 h.', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '', aria: '7 godzin 40 minut snu' },
-      { k: POLE ? 'Pole dance · tydz.' : 'Bieg · tydz.', v: POLE ? '2' : '0', u: POLE ? '/3 tren.' : '/25 km', p: POLE ? 67 : 0, d: POLE ? 'dziś trzeci trening' : '10 km w trakcie', dc: 'ac', rows: POLE ? [{ k: 'Cel tygodnia', v: '3 treningi' }, { k: 'Zrobione', v: '2' }, { k: 'Dziś', v: 'trzeci trening' }] : [{ k: 'Cel tygodnia', v: '25 km' }, { k: 'Przebiegnięte', v: '0 km' }, { k: 'Dziś, w trakcie', v: 'Bieg 10 km' }, { k: 'Sobota', v: 'Długi bieg 14 km' }], note: POLE ? '' : 'Po zaplanowanych biegach do celu brakuje 1 km.', aria: '0 z 25 km, 10 km w trakcie' },
-      { k: 'Plan tygodnia', v: '64', u: '%', p: 64, d: '', dc: '', tri: 'up', triH: '+8 pkt więcej niż średnia', triD: 'Ten tydzień 64%, średnia z 4 tygodni 56%.', rows: [{ k: 'Zrobione', v: '9 z 14 bloków' }, { k: 'Ten tydzień', v: '64%' }, { k: 'Średnia z 4 tygodni', v: '56%' }], note: 'Liczone z bloków, których termin już minął.', aria: '64 procent planu' }
+      { k: 'Zrobione bloki', v: roB.v.replace('/', ' z '), d: roB.d.replace(' · ', ', '), rows: [{ k: 'Zrobione', v: 'Poranna rutyna, rhytm — kod' }, { k: 'Trwa', v: 'Bieg 10 km' }, { k: 'Do potwierdzenia', v: 'Wykład 13:00' }, { k: 'Przed Tobą', v: 'Nauka do kolokwium, Czytanie' }], note: '' },
+      { k: 'Czas w blokach', v: cz(czD) + ' h', d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', rows: [{ k: 'Zrobione', v: '3,0 h' }, { k: 'W planie', v: '7,5 h' }, { k: 'Do potwierdzenia', v: '+1,5 h · Wykład 13:00' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], note: 'Liczą się tylko zrobione bloki.' },
+      { k: 'Nawyki na dziś', v: habDone + ' z 5', d: habDone === 5 ? 'wszystkie odhaczone' : habDone === 4 ? 'został 1' : habDone ? 'zostały ' + (5 - habDone) : 'zostało 5', rows: [{ k: 'Zrobione', v: 'Woda 2 l, Suplementy, Bez słodyczy' }, { k: 'Czytanie 20 min', v: '21:30' }, { k: 'Bez telefonu po 23:00', v: '22:45' }], note: '' },
+      { k: 'Sen ostatniej nocy', v: '7:40 h', d: '20 min poniżej celu', tri: 'eq', triH: 'Tyle samo co średnio', triD: 'Ostatnia noc 7:40 h, średnia z 14 nocy 7:39 h.', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '' }
     ];
     if (AWAY) {
       const f = TM === 'fly', left = HB.map((h, i) => hb[i] ? '' : h[0]).filter(Boolean).join(', ');
-      Object.assign(ro[0], { d: f ? 'dziś tylko wyjazd' : '1 przed Tobą', rows: f ? [] : [{ k: 'Przed Tobą', v: 'Czytanie' }], note: 'Bloki wyjazdu i pominięte stałe bloki się tu nie liczą.', aria: f ? 'brak bloków' : '0 z 1 bloku' });
-      Object.assign(ro[1], { d: f ? 'dziś tylko wyjazd' : 'z 1,0 h w planie', rows: [{ k: 'W planie', v: f ? '0 h' : '1,0 h' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], aria: 'godziny w blokach' });
+      Object.assign(ro[0], { d: f ? 'dziś tylko wyjazd' : '1 przed Tobą', rows: f ? [] : [{ k: 'Przed Tobą', v: 'Czytanie' }], note: 'Bloki wyjazdu i pominięte stałe bloki się tu nie liczą.' });
+      Object.assign(ro[1], { d: f ? 'dziś tylko wyjazd' : 'z 1,0 h w planie', rows: [{ k: 'W planie', v: f ? '0 h' : '1,0 h' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }] });
       Object.assign(ro[2], { rows: [{ k: 'Zostały', v: left || 'komplet' }] });
-      Object.assign(ro[3], f ? { tri: 'dn', triH: '1:59 h mniej niż średnia', triD: 'Ostatnia noc 5:40 h, średnia z 14 nocy 7:39 h.', v: '5:40', p: 71, d: 'krócej przez wylot', rows: [{ k: 'Zaśnięcie', v: '22:10' }, { k: 'Pobudka', v: '03:50' }, { k: 'Cel', v: '8:00 h' }], aria: '5 godzin 40 minut snu' } : { tri: 'up', triH: '11 min więcej niż średnia', triD: 'Ostatnia noc 7:50 h, średnia z 14 nocy 7:39 h.', v: '7:50', p: 98, d: '10 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:50' }, { k: 'Pobudka', v: '07:40' }, { k: 'Cel', v: '8:00 h' }], aria: '7 godzin 50 minut snu' });
-      Object.assign(ro[4], { v: '16', p: 64, d: 'zostało 9 km', dc: '', rows: [{ k: 'Cel tygodnia', v: '25 km' }, { k: 'Przebiegnięte', v: '16 km' }], note: '', aria: '16 z 25 km' });
-      Object.assign(ro[5], { rows: [{ k: 'Ten tydzień', v: '64%' }, { k: 'Średnia z 4 tygodni', v: '56%' }] });
+      Object.assign(ro[3], f ? { tri: 'dn', triH: '1:59 h mniej niż średnia', triD: 'Ostatnia noc 5:40 h, średnia z 14 nocy 7:39 h.', v: '5:40 h', d: 'krócej przez wylot', rows: [{ k: 'Zaśnięcie', v: '22:10' }, { k: 'Pobudka', v: '03:50' }, { k: 'Cel', v: '8:00 h' }] } : { tri: 'up', triH: '11 min więcej niż średnia', triD: 'Ostatnia noc 7:50 h, średnia z 14 nocy 7:39 h.', v: '7:50 h', d: '10 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:50' }, { k: 'Pobudka', v: '07:40' }, { k: 'Cel', v: '8:00 h' }] });
     }
     const tcd = st.tcd || {}, zl = (v) => (v % 1 ? v.toFixed(2) : String(v)).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g, ' ') + ' zł', tcSet = (o, msg) => act({ tcd: Object.assign({}, tcd, o) }, msg);
     // plan dnia z wyjazdu: wszystkie punkty, także te spoza Kalendarza
@@ -1464,7 +1466,7 @@ class Component extends DCLogic {
     };
     // znaczek „=”: różnica zaokrągla się do zera w jednostce wyniku, a dla snu jest mniejsza niż 5 min
     // zmiana względem średniej: znaczek przy wyniku z dymkiem zamiast linijki na karcie
-    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
+    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.vC = 'kpi-v'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
 const akOn = st.ak !== undefined ? !!st.ak : PR.ask === 'on' || PR.ask === 'limit' || PR.ask === 'act';
     return {
       akOn: akOn, fbOn: PR.ask === 'card' && !st.fbX, fbLater: () => set({ fbX: 'later' }), fbNo: () => set({ fbX: 'no' }), akP: akOn ? 'true' : 'false', akLim: PR.ask === 'limit', akAct: PR.ask === 'act', akDo: (o) => set(Object.fromEntries(Object.keys(o).filter((k) => k !== 'cal').map((k) => [k, k === 'sec' ? sec + o.sec : Object.assign({}, { mvd, ends, hb }[k], o[k])]))), akDemo: st.akSeen ? '' : (PR.askAt || ''), akTog: () => set({ ak: !akOn, akSeen: true }), 
