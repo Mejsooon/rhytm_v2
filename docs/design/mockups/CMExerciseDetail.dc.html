@@ -721,6 +721,40 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* 21.12: bez prawej kolumny, jak w Dziś. Rzeczy poboczne są rozwijanymi przyciskami obok tytułu, sekcje na całą szerokość */
+.page .sx-kk,.page .hi-f,.page .pnf,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .upd small{font-size:12px}
+.page .sx-kk{line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+.page .sx-tt td{height:48px}
+.sx-mh{position:relative;z-index:41}
+.page .sx-roc .sx-kk{letter-spacing:.04em}
+.page .sbt,.page .sx-tt td.r .mut,.page .tcn,.page .pill,.page .cnt,.page .grp-t{font-size:12px}
+.sx-mh>div:first-child{min-width:0}
+.mh-r{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.sx-mh .seg a,.sx-mh .seg button,.sx-mh .nav2 button{height:34px;line-height:34px;padding-top:0;padding-bottom:0}
+.hp{position:relative;display:inline-flex}
+.hp>.btn .sx-kk{margin-left:2px}
+.hp>.btn[aria-expanded="true"]{background:#f4f4f5}
+.hp>.btn svg{color:#6b6b73;transition:transform .18s ease}.hp>.btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:400px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:hpin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+@keyframes hpin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-s{max-height:min(600px,70vh);overflow-y:auto}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
+@media (max-width:760px){.sx-mh{flex-wrap:wrap}.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
+.sx-mh.rise,.mh.rise{animation-fill-mode:backwards} /* po animacji nagłówek nie może ograniczać tła okienka (klik obok zamyka) */
+.page .sx-pn small,.hp-p small,.page .sx-lg,.page .sx-lg span,.page .exi:not(.sm){font-size:12px}
+.sx-mh .acts{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.sx-ros{white-space:normal}
+
+.page .exi,.page .ec-y,.page .ec-x,.page .sx-bdg,.hp-p .sx-bdg{font-size:12px!important}
+.page .sx-ht>tbody>tr:not(.sx-hd)>td{height:48px}
+.hp-p .sx-pb{padding:16px 20px 20px}
+.sx-pn:has(.ec){overflow-x:clip} /* ostatnie pole najechania wychodziło poza stronę */
+.page .sx-ft{margin:0;padding:12px 24px 14px;border-top:1px solid var(--bd);font-family:var(--mono);color:#6b6b73}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -740,15 +774,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -772,13 +798,25 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <div class="sx-mh rise">
         <div><span class="sx-kk" style="display: inline-flex; align-items: center; gap: 8px"><span class="exi" style="width: 22px; height: 22px; border-radius: 4px; font-size: 11px; background: #fff1e8; color: #9a3412">WŁ</span>:: 01 · Sport · ćwiczenie · Klatka</span><h1>Wyciskanie na ławce<span> / historia i rekordy</span></h1><p class="sx-lead">{{subline}}</p><sc-if value="{{noteT}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 6px 0 0">{{noteT}}</p></sc-if></div>
-        <div class="acts"><a href="CMGymLog.dc.html" class="btn p">Zapisz trening</a></div>
+        <div class="acts"><span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpN}}" onClick="{{hpNGo}}">Następny trening<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpNOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Następny trening">
+          <div class="hp-h"><span class="sx-kk">:: <b>Następny trening</b></span></div>
+          <div class="hp-s"><div class="sx-pb">
+              <b style="display: block; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.02em">Push</b>
+              <span class="num xs mut">piątek, 20 listopada · 17:00</span>
+              <div class="sx-gl"><span class="sx-kk">Cel na ostatnią serię</span><span class="sx-rov"><b class="num">72,5 × 6</b></span><span class="sx-ros num">ostatnio 72,5 × 5 · +1 powtórzenie</span></div>
+            </div></div>
+        </div></sc-if></span>
+          <span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Rekordy<span class="sx-kk">{{hpRN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Rekordy">
+          <div class="hp-h"><span class="sx-kk">:: <b>Rekordy</b></span></div>
+          <div class="hp-s"><div class="sx-pb" style="padding-top: 4px; padding-bottom: 8px">
+              <table class="sx-tb" style="margin-top: 0"><tbody><sc-for list="{{prs}}" as="r" hint-placeholder-count="4"><tr><td style="height: 52px"><span class="sx-ros" style="display: block">{{r.t}}</span><b class="num" style="font-weight: 500">{{r.v}}</b></td><td class="r"><sc-if value="{{r.isNew}}" hint-placeholder-val="{{false}}"><span class="sx-bdg">nowy</span> </sc-if>{{r.d}}</td></tr></sc-for></tbody></table>
+            </div></div>
+        </div></sc-if></span><a href="CMGymLog.dc.html" class="btn p">Zapisz trening</a></div>
       </div>
       <section class="sx-pn sx-ro rise" style="margin-bottom: 0" aria-label="Podsumowanie">
         <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><span class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small><sc-if value="{{s.tri}}" hint-placeholder-val="{{false}}"><span class="{{s.triC}}" tabindex="0" role="img" aria-label="{{s.triH}}: {{s.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{s.triH}}</b><span>{{s.triD}}</span></span></span></sc-if></span><span class="sx-ros num">{{s.sub}}</span></div></sc-for>
       </section>
-      <div class="sx-cols" style="margin-bottom: 0">
-        <div class="sx-col">
+      <div class="sx-col">
           <section class="sx-pn rise" style="animation-delay: 120ms" aria-labelledby="ch-t">
             <div class="sx-ph"><span class="sx-kk">:: 02 · <b>Wykres</b></span><div class="acts" style="display: flex; gap: 8px"><div class="tabs" role="tablist" aria-label="Miara"><sc-for list="{{metrics}}" as="m" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div><div class="seg" role="group" aria-label="Zakres"><sc-for list="{{ranges}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div></div></div>
             <div class="sx-big"><h2 id="ch-t" class="sx-kk">{{chT}}</h2><span class="sx-rov"><b class="num cu">{{big}}</b><small>{{unit}}</small></span><span class="sx-rod up num">{{delta}}</span></div>
@@ -798,6 +836,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               </div>
             </div>
             <div class="ec-x num"><sc-for list="{{xl}}" as="x" hint-placeholder-count="4"><span>{{x.t}}</span></sc-for></div>
+            <p class="sx-ft">1RM szacujemy z najlepszej serii: ciężar × (1 + powtórzenia / 30), bez serii rozgrzewkowych</p>
           </section>
           <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="hi-t">
             <div class="sx-ph"><h2 id="hi-t" class="sx-kk" style="margin: 0; font-weight: 400">:: 03 · <b>Historia</b> · serie i objętość</h2><span class="sx-kk">{{histCount}}</span></div>
@@ -807,28 +846,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             </table>
             <div class="sx-pf"><button type="button" class="btn s g" onClick="{{togMore}}">{{moreT}}</button></div>
           </section>
-        </div>
-        <aside class="sx-col">
-          <section class="sx-pn rise" style="animation-delay: 100ms; border-color: #e3c9b5" aria-labelledby="nx-t">
-            <div class="sx-ph"><h2 id="nx-t" class="sx-kk" style="margin: 0; font-weight: 400">:: 04 · <b>Następny trening</b></h2><span class="sx-kk" style="color: #3f7350">● zaplanowany</span></div>
-            <div class="sx-pb">
-              <b style="display: block; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.02em">Push</b>
-              <span class="num xs mut">czwartek, 19 listopada · 16:00</span>
-              <div class="sx-gl"><span class="sx-kk">Cel na ostatnią serię</span><span class="sx-rov"><b class="num">72,5 × 6</b></span><span class="sx-ros num">ostatnio 72,5 × 5 · +1 powtórzenie</span></div>
-              <a href="CMGymLog.dc.html" class="btn p s" style="width: 100%; justify-content: center">Zapisz trening</a>
-            </div>
-          </section>
-          <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="pr-t">
-            <div class="sx-ph"><h2 id="pr-t" class="sx-kk" style="margin: 0; font-weight: 400">:: 05 · <b>Rekordy</b></h2><span class="sx-kk">najlepsze wyniki</span></div>
-            <div class="sx-pb" style="padding-top: 4px; padding-bottom: 8px">
-              <table class="sx-tb" style="margin-top: 0"><tbody><sc-for list="{{prs}}" as="r" hint-placeholder-count="4"><tr><td style="height: 52px"><span class="sx-ros" style="display: block">{{r.t}}</span><b class="num" style="font-weight: 500">{{r.v}}</b></td><td class="r"><sc-if value="{{r.isNew}}" hint-placeholder-val="{{false}}"><span class="sx-bdg">nowy</span> </sc-if>{{r.d}}</td></tr></sc-for></tbody></table>
-            </div>
-          </section>
-          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="rm-t">
-            <div class="sx-ph"><h2 id="rm-t" class="sx-kk" style="margin: 0; font-weight: 400">:: 06 · <b>Jak liczymy 1RM?</b></h2></div>
-            <p class="sx-pb" style="margin: 0; font-size: 13px; line-height: 20px; color: #52525b">Wzór Epleya: ciężar × (1 + powtórzenia / 30), z najlepszej serii treningu. Serie rozgrzewkowe pomijamy.</p>
-          </section>
-        </aside>
       </div>
     </div>
   </main>
@@ -919,13 +936,13 @@ class Component extends DCLogic {
       saveT: f.old ? 'Zapisz zmiany' : f.saveT || 'Dodaj ćwiczenie', save: go } };
   }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
-  componentWillUnmount() { this._cuStop(); }
+  componentWillUnmount() { this._cuStop(); window.removeEventListener('keydown', this._hk); }
   componentDidUpdate() { this._cuRun(); }
-  componentDidMount() { this._cuRun(); }
+  componentDidMount() { this._cuRun(); this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -981,6 +998,9 @@ class Component extends DCLogic {
       ...this._xDlg(st.xf || null, ['Wyciskanie na ławce'], (r) => set({ xf: null, me: { note: r.note, rest: r.rest }, toast: 'Zapisano „' + r.name + '”', canUndo: false })),
       edit: () => this._xOpen({ old: 'Wyciskanie na ławce', name: 'Wyciskanie na ławce', mus: 'Klatka', eq: 'Sztanga', kind: 'wr', note: me.note, rest: me.rest, lib: true }), noteT: me.note ? 'Notatka: ' + me.note : '',
       animC: anim ? '' : 'noanim',
+      // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
+      hpRN: '4', hpROff: false, hpRTt: '',
+      ...Object.fromEntries(['N', 'R'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       subline: 'Klatka · sztanga · przerwa ' + me.rest + ' · 12 treningów od 20 sierpnia' + (bwOn ? ' · liczone z masą ciała (72 kg)' : ''),
       bw: bwOn ? 'true' : 'false', togBw: () => set({ bw: !bwOn }),
       stats: [
