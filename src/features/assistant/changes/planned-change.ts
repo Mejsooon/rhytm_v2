@@ -77,8 +77,8 @@ export function clashText(change: Pick<PlannedChange, "clash" | "slot">, today: 
     : `${onDayText(b.date, today)} od ${time(b.startMin)} do ${end} masz już ${what}.`;
 }
 
-const calendarLink = (date: IsoDate): Link => ({ href: `/kalendarz?widok=tydzien&data=${date}`, label: "Pokaż w Kalendarzu" });
-const sportLink = (date: IsoDate): Link => ({ href: `/sport?miesiac=${date.slice(0, 7)}`, label: "Pokaż w Sporcie" });
+export const calendarLink = (date: IsoDate): Link => ({ href: `/kalendarz?widok=tydzien&data=${date}`, label: "Pokaż w Kalendarzu" });
+export const sportLink = (date: IsoDate): Link => ({ href: `/sport?miesiac=${date.slice(0, 7)}`, label: "Pokaż w Sporcie" });
 const HABITS_LINK: Link = { href: "/nawyki", label: "Pokaż w Nawykach" };
 const projectLink = (id: string): Link => ({ href: `/projekty/${id}`, label: "Pokaż w Projektach" });
 
