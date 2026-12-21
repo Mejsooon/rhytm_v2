@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -52,6 +52,7 @@ function renderDialog(props: Partial<Parameters<typeof HabitDialog>[0]> = {}) {
   );
   return { onOpenChange, u: userEvent.setup() };
 }
+const next = (u: ReturnType<typeof userEvent.setup>) => u.click(screen.getByRole("button", { name: "Dalej" }));
 const clickUndo = () => toast.mock.lastCall?.[1].action.onClick();
 
 beforeEach(() => {
@@ -60,43 +61,60 @@ beforeEach(() => {
 });
 
 describe("HabitDialog", () => {
-  it("an empty name and no days block saving with a message", async () => {
+  it("an empty name and no days block the next step with a message", async () => {
     const { u } = renderDialog();
-    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    await next(u);
     expect(screen.getByRole("alert")).toHaveTextContent(/nazwę/);
 
-    await u.type(screen.getByLabelText(/^Nazwa/), "Woda");
+    // Enter in a field goes on like the button
+    await u.type(screen.getByLabelText(/^Nazwa/), "Woda{Enter}");
     await u.click(screen.getByRole("radio", { name: "Wybrane dni" }));
     for (const d of ["poniedziałek", "wtorek", "środa", "czwartek", "piątek"]) await u.click(screen.getByRole("button", { name: d }));
-    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    await next(u);
     expect(screen.getByRole("alert")).toHaveTextContent(/dzień/);
-    expect(actions.createHabit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Dodaj nawyk" })).toBeNull();
   });
 
-  it("a bad reminder time and an empty unit block saving", async () => {
+  it("an empty unit blocks the next step, a bad reminder time blocks saving", async () => {
     const { u } = renderDialog({ preset: { name: "Woda", icon: "water", color: "lupek" } });
+    await next(u);
+    await u.click(screen.getByRole("radio", { name: "Ilość" }));
+    await u.clear(screen.getByLabelText("Jednostka"));
+    await next(u);
+    expect(screen.getByLabelText("Jednostka")).toHaveFocus();
+    await u.type(screen.getByLabelText("Jednostka"), "l");
+    await next(u);
+
     const timeField = screen.getByLabelText("Godzina przypomnienia");
     await u.clear(timeField);
     await u.type(timeField, "25:00");
     await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(timeField).toHaveFocus();
-
-    await u.click(screen.getByRole("switch", { name: "Przypomnienie" }));
-    await u.click(screen.getByRole("radio", { name: "Ilość" }));
-    await u.clear(screen.getByLabelText("Jednostka"));
-    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
-    expect(screen.getByLabelText("Jednostka")).toHaveFocus();
     expect(actions.createHabit).not.toHaveBeenCalled();
+  });
+
+  it("going back to a step keeps what was entered", async () => {
+    const { u } = renderDialog({ preset: { name: "Woda", icon: "water", color: "lupek" } });
+    await next(u);
+    await u.click(screen.getByRole("radio", { name: "X razy w tygodniu" }));
+    await next(u);
+    await u.click(screen.getByRole("button", { name: "Zmień: Woda" }));
+    expect(screen.getByLabelText(/^Nazwa/)).toHaveValue("Woda");
+    expect(screen.getByLabelText(/^Nazwa/)).toHaveFocus();
+    await next(u);
+    expect(screen.getByRole("radio", { name: "X razy w tygodniu" })).toBeChecked();
   });
 
   it("an added habit carries the icon, color, goal and block, and the undo deletes it", async () => {
     actions.createHabit.mockResolvedValue({ ok: true, id: "new" });
     const { u, onOpenChange } = renderDialog({ preset: { name: "Woda", icon: "water", color: "lupek" } });
+    await next(u);
     await u.click(screen.getByRole("radio", { name: "Ilość" }));
     await u.clear(screen.getByLabelText("Ilość"));
     await u.type(screen.getByLabelText("Ilość"), "1,5");
     await u.clear(screen.getByLabelText("Jednostka"));
     await u.type(screen.getByLabelText("Jednostka"), "l");
+    await next(u);
     await u.click(screen.getByRole("radio", { name: /Zadanie w bloku/ }));
     await u.click(screen.getByRole("radio", { name: /Wieczór/ }));
     await u.clear(screen.getByLabelText("Godzina przypomnienia"));
@@ -121,6 +139,7 @@ describe("HabitDialog", () => {
 
   it("\"Licz jako czytanie\" only with a goal in minutes; changing the unit to pages turns it off", async () => {
     const { u } = renderDialog({ preset: { name: "Czytanie", icon: "book", color: "szalwia" } });
+    await next(u);
     const readingSwitch = () => screen.queryByRole("switch", { name: "Licz jako czytanie" });
     expect(readingSwitch()).toBeNull();
     await u.click(screen.getByRole("radio", { name: "Ilość" }));
@@ -130,18 +149,18 @@ describe("HabitDialog", () => {
     await u.clear(screen.getByLabelText("Jednostka"));
     await u.type(screen.getByLabelText("Jednostka"), "stron");
     expect(readingSwitch()).toBeNull();
+    await next(u);
     await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(actions.createHabit.mock.calls[0][0]).toMatchObject({ goal: { qty: 20, unit: "stron" }, countsReading: false });
   });
 
-  it("a bad goal blocks saving with a single message", async () => {
+  it("a bad goal blocks the next step with a single message", async () => {
     const { u } = renderDialog({ preset: { name: "Czytanie", icon: "book", color: "szalwia", goal: { qty: 20, unit: "min" } } });
     await u.clear(screen.getByLabelText("Ilość"));
     await u.type(screen.getByLabelText("Ilość"), "0");
-    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    await next(u);
     expect(screen.getByRole("alert")).toHaveTextContent("Wpisz liczbę większą od zera i jednostkę.");
     expect(screen.getByLabelText("Ilość")).toHaveFocus();
-    expect(actions.createHabit).not.toHaveBeenCalled();
   });
 
   it("editing a reading habit keeps the switch", async () => {
@@ -153,6 +172,8 @@ describe("HabitDialog", () => {
 
   it("a sixth habit does not turn the today switch on", async () => {
     const { u } = renderDialog({ othersOnToday: 5, preset: { name: "Woda", icon: "water", color: "lupek" } });
+    await next(u);
+    await next(u);
     const todaySwitch = screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" });
     await u.click(todaySwitch);
     expect(todaySwitch).not.toBeChecked();
@@ -186,6 +207,15 @@ describe("HabitDialog", () => {
     expect(actions.undoHabitArchive).toHaveBeenCalledWith("a1", undo);
   });
 
+  it("a reading preset starts at its goal, but at the name when the same habit is in the archive", () => {
+    const preset = { name: "Czytanie 20 min", icon: "book" as const, color: "szalwia" as const, goal: { qty: 20, unit: "min" } };
+    renderDialog({ preset });
+    expect(screen.getByLabelText("Ilość")).toBeInTheDocument();
+    cleanup();
+    renderDialog({ preset, archived: [{ id: "a1", name: "Czytanie 20 min", note: "78 odhaczeń" }] });
+    expect(screen.getByRole("button", { name: "Przywróć z historią" })).toBeInTheDocument();
+  });
+
   it("an edit starts from the habit values, leaves an unchanged block alone and can be undone", async () => {
     const undo = { input: {} };
     actions.updateHabit.mockResolvedValue({ ok: true, undo });
@@ -215,7 +245,7 @@ describe("HabitDialog", () => {
   });
 
   it("a block that does not cover all days of the habit explains the remaining days", async () => {
-    const { u } = renderDialog();
+    const { u } = renderDialog({ habit: { ...HABIT, links: [], schedules: [{ ...HABIT.schedules[0], type: "daily", weekdays: [] }] } });
     await u.click(screen.getByRole("radio", { name: /Zadanie w bloku/ }));
     expect(screen.getByText(/W pozostałe dni/)).toBeInTheDocument();
     await u.click(screen.getByRole("radio", { name: /Wieczór/ }));
@@ -223,7 +253,7 @@ describe("HabitDialog", () => {
   });
 
   it("without block series it leads to the calendar", () => {
-    renderDialog({ series: [] });
+    renderDialog({ habit: HABIT, series: [] });
     expect(screen.getByRole("radio", { name: /Zadanie w bloku/ })).toBeDisabled();
     expect(screen.getByRole("link", { name: /Kalendarzu/ })).toHaveAttribute("href", "/kalendarz");
   });
@@ -253,6 +283,8 @@ describe("HabitDialog", () => {
     let respond: (result: unknown) => void = () => {};
     actions.createHabit.mockReturnValue(new Promise((r) => (respond = r)));
     const { u, onOpenChange } = renderDialog({ preset: { name: "Woda", icon: "water", color: "lupek" } });
+    await next(u);
+    await next(u);
     await u.dblClick(screen.getByRole("button", { name: "Dodaj nawyk" }));
     await u.keyboard("{Escape}");
     expect(actions.createHabit).toHaveBeenCalledTimes(1);

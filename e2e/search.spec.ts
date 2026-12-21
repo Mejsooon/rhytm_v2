@@ -128,7 +128,7 @@ test.describe("search", () => {
     await searchInput.fill("zapisz sen");
     await results.getByRole("option", { name: /Zapisz sen/ }).click();
     await expect(page).toHaveURL(/\/nawyki/);
-    await expect(page.getByRole("dialog", { name: "Wpis snu" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Od której do której?" })).toBeVisible();
 
     await page.goto("/dzis");
     await open();

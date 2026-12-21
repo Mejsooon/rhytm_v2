@@ -1,12 +1,13 @@
 "use client";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { SectionCard } from "@/components/section-card";
 import { cn } from "@/lib/utils";
 import { DayStatus, type HabitNote } from "./habit-day-panel";
 import { monthDayState, type Checks, type Habit } from "./model";
 
 const TH = "h-10 border-b border-black/[.07] px-3 text-left text-[13px] font-medium text-[#52525b] first:pl-6 last:pr-4";
-const TD = "h-10 border-t border-black/[.07] px-3 group-first/w:border-t-0 first:pl-6 last:pr-4";
+const TD = "h-12 border-t border-black/[.07] px-3 group-first/w:border-t-0 first:pl-6 last:pr-4";
 
 export function HabitNotes({
   habit,
@@ -23,13 +24,7 @@ export function HabitNotes({
   onDate: (date: IsoDate) => void;
 }) {
   return (
-    <section aria-labelledby="nt-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-        <h2 id="nt-t" className="kk m-0 font-normal">
-          :: 03 · <b>Notatki</b> · {notes.length}
-        </h2>
-        <span className="kk">dodajesz je po kliknięciu dnia</span>
-      </div>
+    <SectionCard num="03" name="Notatki" meta={notes.length} side={<span className="kk-13 flex-none">dodajesz je po kliknięciu dnia</span>} className="h-full">
       {notes.length === 0 ? (
         <p className="m-0 px-6 py-4 text-[13px] leading-[18px] text-[#52525b]">Brak notatek. Kliknij dzień w kalendarzu, żeby dodać pierwszą.</p>
       ) : (
@@ -38,7 +33,7 @@ export function HabitNotes({
             <tr>
               <th className={cn(TH, "w-[84px] pr-0")}>Dzień</th>
               <th className={cn(TH, "pl-0")}>Notatka</th>
-              <th className={cn(TH, "w-[200px] text-right font-mono text-[12.5px]")}>Status</th>
+              <th className={cn(TH, "w-[200px] text-right font-mono")}>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -68,6 +63,6 @@ export function HabitNotes({
           </tbody>
         </table>
       )}
-    </section>
+    </SectionCard>
   );
 }

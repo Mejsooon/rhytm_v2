@@ -3,6 +3,7 @@
 import { Check, Moon } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { dayState, HabitDayToggle } from "./habit-day-toggle";
@@ -20,7 +21,6 @@ const STRIPS = "absolute inset-y-0 block";
 
 export function HabitsDayAxis({
   axis,
-  left,
   checks,
   progress,
   sleep,
@@ -31,7 +31,6 @@ export function HabitsDayAxis({
   onChange,
 }: {
   axis: ReturnType<typeof dayAxis>;
-  left: string;
   checks: Checks;
   progress: HabitQty[];
   sleep: SleepLog | null;
@@ -89,12 +88,13 @@ export function HabitsDayAxis({
   const { sleepFrom, sleepTo } = axis;
 
   return (
-    <section aria-labelledby="axis-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="axis-t" className="kk whitespace-nowrap">
-          :: 02 · <b>Dziś</b> · oś dnia · {left}
-        </span>
-        <span aria-hidden="true" className="kk flex gap-3 whitespace-nowrap">
+    <SectionCard
+      num="02"
+      name="Dziś"
+      meta="oś dnia"
+      className={SECTION_LOW_HEADING}
+      side={
+        <span aria-hidden="true" className="kk-12 flex gap-3 whitespace-nowrap">
           {(
             [
               ["zrobione", "bg-[#3f7350]"],
@@ -108,7 +108,8 @@ export function HabitsDayAxis({
             </span>
           ))}
         </span>
-      </div>
+      }
+    >
       <div className="px-6 pt-4 pb-5">
         {axis.allDay.length > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -181,12 +182,12 @@ export function HabitsDayAxis({
             className="absolute -inset-y-1.5 -ml-px w-0.5 rounded-[2px] bg-[#dc2626] before:absolute before:-top-[3px] before:-left-[3px] before:size-2 before:rounded-full before:bg-[#dc2626]"
             style={{ left: onAxis(nowMin) }}
           >
-            <em className="absolute top-6 left-1/2 z-1 -translate-x-1/2 bg-white px-1 font-mono text-[11px] leading-5 font-semibold whitespace-nowrap text-[#dc2626] not-italic">
+            <em className="absolute top-6 left-1/2 z-1 -translate-x-1/2 bg-white px-1 font-mono text-xs leading-5 font-semibold whitespace-nowrap text-[#dc2626] not-italic">
               {timeText(nowMin)}
             </em>
           </span>
         </div>
-        <div aria-hidden="true" className="relative mt-1.5 h-[18px] font-mono text-[11px] leading-5 text-muted-foreground">
+        <div aria-hidden="true" className="relative mt-1.5 h-[18px] font-mono text-xs leading-5 text-muted-foreground">
           {TICKS.map((m, i) => (
             <span key={m} className={cn("absolute whitespace-nowrap", i > 0 && "-translate-x-1/2")} style={{ left: onAxis(m) }}>
               {timeText(m)}
@@ -194,6 +195,6 @@ export function HabitsDayAxis({
           ))}
         </div>
       </div>
-    </section>
+    </SectionCard>
   );
 }

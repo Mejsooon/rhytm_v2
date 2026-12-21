@@ -248,9 +248,11 @@ test.describe("Learn", () => {
     await createAccount(page, info.project.name);
     await page.goto("/nauka/kursy");
     await page.getByRole("link", { name: "Dodaj nawyk" }).click();
-    const dialog = page.getByRole("dialog", { name: "Nowy nawyk" });
-    await expect(dialog.getByLabel("Nazwa")).toHaveValue("Czytanie 20 min");
+    // The reading preset starts at the second step
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Zmień: Czytanie 20 min" })).toBeVisible();
     await expect(dialog.getByRole("switch", { name: "Licz jako czytanie" })).toBeChecked();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     const added = waitForSave(page);
     await dialog.getByRole("button", { name: "Dodaj nawyk" }).click();
     await added;

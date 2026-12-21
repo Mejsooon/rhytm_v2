@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/features/calendar/view-range";
 import type { Checks, Habit, ScheduleVersion } from "./model";
-import { dayAxis, dayLead, dueToday, habitHistory, habitReadouts } from "./overview-model";
+import { dayAxis, dueToday, habitHistory, habitReadouts } from "./overview-model";
 import type { SleepLog } from "./sleep";
 
 // 2026-11-17 is a Tuesday
@@ -40,47 +40,22 @@ describe("habitReadouts on the design data", () => {
   const sleepLogs = [makeNight("2026-11-17", "23:30", "07:00"), makeNight("2026-11-16", "23:30", "07:00"), makeNight("2026-11-10", "23:30", "06:51"), makeNight("2026-11-09", "23:30", "06:51")];
   const r = habitReadouts({ ...base, habits: [water, reading, supplements], checks, sleepLogs });
 
-  it("returns six numbers in the design order", () => {
-    expect(r.map((x) => x.k)).toEqual(["Dziś", "Najsłabszy nawyk", "Ten tydzień", "Najdłuższa seria", "Sen, średnio", "Ostatnia noc"]);
-  });
-
-  it("today: x/y, the bar and the next habit with a time", () => {
-    expect(r[0]).toMatchObject({ v: "2/3", u: "nawyków", bar: 67, note: "następny o 21:00" });
-    expect(r[0].tip.rows).toEqual([
-      { k: "Odhaczone dziś", v: "2 z 3" },
-      { k: "Następny", v: "Czytanie" },
-      { k: "Godzina", v: "21:00 · za 11 h" },
-    ]);
-  });
-
-  it("the weakest habit: the lowest rate in 30 days", () => {
-    expect(r[1]).toMatchObject({ v: "0", u: "%", sub: "Czytanie", subEnd: " · 30 dni" });
+  it("today: x of y and the next habit with a time", () => {
+    expect(r[0]).toMatchObject({ value: "2 z 3", text: "następny o 21:00" });
+    expect(r[0].tip?.rows).toEqual([["Odhaczone dziś", "2 z 3"], ["Następny", "Czytanie"], ["Godzina", "21:00 · za 11 h"]]);
   });
 
   it("this week: compared with the same days of the previous one", () => {
-    expect(r[2]).toMatchObject({ v: "50", u: "%", sub: "od pn do dziś", tri: { dir: "up", h: "+17 pkt więcej niż w poprzednim tygodniu" } });
-    expect(r[2].tip.rows).toEqual([
-      { k: "Od pn do dziś", v: "50%" },
-      { k: "Poprzedni tydzień", v: "33%" },
-    ]);
+    expect(r[1]).toMatchObject({ value: "50%", tri: { dir: "up", h: "+17 pkt więcej niż w poprzednim tygodniu" } });
+    expect(r[1].tip?.rows).toEqual([["Od pn do dziś", "50%"], ["Poprzedni tydzień", "33%"]]);
   });
 
   it("the longest streak: name, length and first day", () => {
-    expect(r[3]).toMatchObject({ v: "21", u: "dni", sub: "Suplementy", subEnd: " · od 28.10" });
-    expect(r[3].tip.rows).toEqual([
-      { k: "Nawyk", v: "Suplementy" },
-      { k: "Dni z rzędu", v: "21" },
-      { k: "Od", v: "28.10" },
-    ]);
+    expect(r[2]).toMatchObject({ value: "21 dni", text: "Suplementy, od 28.10" });
   });
 
   it("average sleep: the average of the range and the difference from the previous period", () => {
-    expect(r[4]).toMatchObject({ v: "7:30", u: "h", sub: "ostatnie 7 nocy", subEnd: " · cel 8 h", tri: { dir: "up", h: "+9 min więcej niż w poprzednim okresie" } });
-  });
-
-  it("last night: length, times and what is missing to the goal", () => {
-    expect(r[5]).toMatchObject({ v: "7:30", u: "h", note: "−30 min do celu", sub: "23:30–07:00" });
-    expect(r[5].tip.rows[0]).toEqual({ k: "Noc", v: "16/17.11" });
+    expect(r[3]).toMatchObject({ value: "7:30 h", text: "ostatnie 7 nocy, cel 8 h", tri: { dir: "up", h: "+9 min więcej niż w poprzednim okresie" } });
   });
 });
 
@@ -91,33 +66,34 @@ describe("habitReadouts: today with X per week, clock, range, weekly streak, arc
     const d = makeHabit("D");
     const x = makeHabit("X", "15:00", [weekly]);
     const r = habitReadouts({ ...base, habits: [d, x], checks: new Map(), sleepLogs: [] });
-    expect(r[0]).toMatchObject({ v: "0/2", bar: 0, note: "następny o 15:00" });
+    expect(r[0]).toMatchObject({ value: "0 z 2", text: "następny o 15:00" });
     const axis = dayAxis({ habits: [d, x], checks: new Map(), sleep: null, bedtime: "23:30", today: TODAY, nowMin: 600, weekStart: "mon" });
     expect(axis.allDay.length + axis.timed.length).toBe(2);
     // the goal was met earlier in the week: X leaves today
     const met: Checks = new Map([["X", new Set(["2026-11-16"])]]);
-    expect(habitReadouts({ ...base, habits: [d, makeHabit("X", "15:00", [{ ...weekly, timesPerWeek: 1 }])], checks: met, sleepLogs: [] })[0].v).toBe("0/1");
+    expect(habitReadouts({ ...base, habits: [d, makeHabit("X", "15:00", [{ ...weekly, timesPerWeek: 1 }])], checks: met, sleepLogs: [] })[0].value).toBe("0 z 1");
   });
 
-  it("last night uses the profile clock", () => {
-    const r = habitReadouts({ ...base, clock: "12", habits: [], checks: new Map(), sleepLogs: [makeNight(TODAY, "23:30", "07:00")] });
-    expect(r[5].sub).toBe("11:30 PM–7:00 AM");
-    expect(r[5].tip.rows.slice(1, 3)).toEqual([{ k: "Zaśnięcie", v: "11:30 PM" }, { k: "Pobudka", v: "7:00 AM" }]);
+  it("the next habit uses the profile clock, and a past time is not a missing time", () => {
+    const readToday = (nowMin: number, remindAt: string | null) =>
+      habitReadouts({ ...base, clock: "12", nowMin, habits: [makeHabit("A", remindAt)], checks: new Map(), sleepLogs: [] })[0].text;
+    expect(readToday(600, "21:00")).toBe("następny o 9:00 PM");
+    expect(readToday(600, "08:00")).not.toBe(readToday(600, null));
   });
 
   it("average sleep: the caption has the range, not the number of entries", () => {
     const logs = [makeNight(TODAY, "23:00", "07:00")];
-    expect(habitReadouts({ ...base, range: 30, habits: [], checks: new Map(), sleepLogs: logs })[4].sub).toBe("ostatnie 30 nocy");
+    expect(habitReadouts({ ...base, range: 30, habits: [], checks: new Map(), sleepLogs: logs })[3].text).toMatch(/^ostatnie 30 nocy/);
   });
 
   it("a weekly streak: its start is the first day of its first week", () => {
     const x = makeHabit("X", null, [{ ...weekly, timesPerWeek: 1 }]);
     const checks: Checks = new Map([["X", new Set(["2026-11-04", "2026-11-10", TODAY])]]);
     const r = habitReadouts({ ...base, habits: [x], checks, sleepLogs: [] });
-    expect(r[3]).toMatchObject({ v: "3", u: "tyg.", sub: "X", subEnd: " · od 02.11" });
+    expect(r[2]).toMatchObject({ value: "3 tyg.", text: "X, od 02.11" });
   });
 
-  it("an archived habit does not count in today, the weakest, the longest streak or on the axis", () => {
+  it("an archived habit does not count in today, the longest streak or on the axis", () => {
     const archivedSchedules: ScheduleVersion[] = [daily, { ...daily, type: "paused", validFrom: "2026-11-10" }];
     const archivedHabit = makeHabit("Stary", null, archivedSchedules);
     const archivedHabit2 = makeHabit("Stary2", null, archivedSchedules);
@@ -127,9 +103,8 @@ describe("habitReadouts: today with X per week, clock, range, weekly streak, arc
       ["Woda", new Set([TODAY, "2026-11-16"])],
     ]);
     const r = habitReadouts({ ...base, habits: [archivedHabit, archivedHabit2, water], checks, sleepLogs: [] });
-    expect(r[0].v).toBe("1/1");
-    expect(r[1].sub).toBe("Woda");
-    expect(r[3]).toMatchObject({ sub: "Woda", subEnd: " · od 16.11" });
+    expect(r[0].value).toBe("1 z 1");
+    expect(r[2].text).toBe("Woda, od 16.11");
     const axis = dayAxis({ habits: [archivedHabit, archivedHabit2, water], checks, sleep: null, bedtime: "23:30", today: TODAY, nowMin: 600, weekStart: "mon" });
     expect(axis.allDay.map((x) => x.habit.id)).toEqual(["Woda"]);
   });
@@ -140,26 +115,18 @@ describe("habitReadouts without data", () => {
     const fresh = makeHabit("Nowy", null, [{ ...daily, validFrom: TODAY }]);
     const r = habitReadouts({ ...base, habits: [fresh], checks: new Map(), sleepLogs: [] });
     expect(JSON.stringify(r)).not.toMatch(/NaN|Infinity|undefined/);
-    expect(r[2].tri).toBeUndefined();
-    expect(r[2].v).toBe("0");
-    expect(r[1].v).toBe("—"); // fewer than 7 planned days
-    expect(r[3].v).toBe("—");
-    expect(r[4].v).toBe("—");
-    expect(r[5].v).toBe("—");
+    expect(r[1].tri).toBeUndefined();
+    expect(r.map((x) => x.value)).toEqual(["0 z 1", "0%", "—", "—"]);
   });
 
   it("a single sleep entry: there is an average and no badge", () => {
     const r = habitReadouts({ ...base, habits: [], checks: new Map(), sleepLogs: [makeNight(TODAY, "23:00", "07:00")] });
     expect(JSON.stringify(r)).not.toMatch(/NaN|Infinity|undefined/);
-    expect(r[4]).toMatchObject({ v: "8:00" });
-    expect(r[4].tri).toBeUndefined();
-    expect(r[0].v).toBe("—");
+    expect(r[3].value).toBe("8:00 h");
+    expect(r[3].tri).toBeUndefined();
+    expect(r[0].value).toBe("—");
   });
 
-  it("no entry for today gives —, not an older night", () => {
-    const r = habitReadouts({ ...base, habits: [], checks: new Map(), sleepLogs: [makeNight("2026-11-16", "23:00", "07:00")] });
-    expect(r[5].v).toBe("—");
-  });
 });
 
 describe("this week: a drop", () => {
@@ -174,22 +141,22 @@ describe("this week: a drop", () => {
 
   it("the week drop only after checking today's plan", () => {
     const before = habitReadouts({ ...base, habits: [a, b], checks: checks(false), sleepLogs: [] });
-    expect(before[2].v).toBe("25");
-    expect(before[2].tri).toBeUndefined();
+    expect(before[1].value).toBe("25%");
+    expect(before[1].tri).toBeUndefined();
     const after = habitReadouts({ ...base, habits: [a, b], checks: checks(true), sleepLogs: [] });
-    expect(after[2]).toMatchObject({ v: "75", tri: { dir: "dn", h: "−25 pkt mniej niż w poprzednim tygodniu" } });
+    expect(after[1]).toMatchObject({ value: "75%", tri: { dir: "dn", h: "−25 pkt mniej niż w poprzednim tygodniu" } });
   });
 
   it("an equal result has \"=\"", () => {
     const equalChecks: Checks = new Map([["A", new Set([...earlier, "2026-11-16", TODAY])]]);
     const r = habitReadouts({ ...base, habits: [a], checks: equalChecks, sleepLogs: [] });
-    expect(r[2].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w poprzednim tygodniu" });
+    expect(r[1].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w poprzednim tygodniu" });
   });
 
   it("average sleep different by less than 5 minutes is \"=\"", () => {
     const night = (date: string, wokeAt: string) => makeNight(date, "23:00", wokeAt);
     const badge = (wokeAt: string) =>
-      habitReadouts({ ...base, habits: [], checks: new Map(), sleepLogs: [night("2026-11-08", "07:00"), night("2026-11-16", wokeAt)] })[4].tri;
+      habitReadouts({ ...base, habits: [], checks: new Map(), sleepLogs: [night("2026-11-08", "07:00"), night("2026-11-16", wokeAt)] })[3].tri;
     expect([badge("07:04")?.dir, badge("07:05")?.dir, badge("06:55")?.dir]).toEqual(["eq", "up", "dn"]);
   });
 
@@ -197,8 +164,8 @@ describe("this week: a drop", () => {
     // Sunday 15 November (a week from Sunday): 3/3 days; before, 8–10 November: only 8 November (1/3)
     const checks: Checks = new Map([["A", new Set(["2026-11-15", "2026-11-16", TODAY, "2026-11-08"])]]);
     const r = habitReadouts({ ...base, weekStart: "sun", habits: [a], checks, sleepLogs: [] });
-    expect(r[2]).toMatchObject({ v: "100", sub: "od nd do dziś", tri: { dir: "up", h: "+67 pkt więcej niż w poprzednim tygodniu" } });
-    expect(r[2].tip.rows).toEqual([{ k: "Od nd do dziś", v: "100%" }, { k: "Poprzedni tydzień", v: "33%" }]);
+    expect(r[1]).toMatchObject({ value: "100%", text: "od niedzieli do dziś", tri: { dir: "up", h: "+67 pkt więcej niż w poprzednim tygodniu" } });
+    expect(r[1].tip?.rows).toEqual([["Od nd do dziś", "100%"], ["Poprzedni tydzień", "33%"]]);
   });
 });
 
@@ -249,36 +216,6 @@ describe("dueToday", () => {
     expect(dueToday(x, goalMet, TODAY, "mon")).toBe(true); // checked today
     const once = makeHabit("J", null, [{ ...weekly, timesPerWeek: 1 }]);
     expect(dueToday(once, new Map([["J", new Set(["2026-11-16"])]]), TODAY, "mon")).toBe(false); // the goal was met yesterday
-  });
-});
-
-describe("dayLead", () => {
-  const lead = (habits: Habit[], checks: Checks = new Map(), nowMin = 980) => {
-    const axis = dayAxis({ habits, checks, sleep: null, bedtime: "23:30", today: TODAY, nowMin, weekStart: "mon" });
-    return dayLead({ due: [...axis.allDay, ...axis.timed], nowMin, clock: "24", bedtime: "23:30" });
-  };
-
-  it("inflects the number and gives the next habit with a time", () => {
-    expect(lead([makeHabit("Czytanie", "21:30"), makeHabit("Woda")])).toEqual({
-      left: "Zostały 2 nawyki na dziś",
-      next: "następny: Czytanie o 21:30 · za 5 h 10 min",
-    });
-    expect(lead([makeHabit("A")])).toEqual({ left: "Został 1 nawyk na dziś", next: "pozostałe nawyki nie mają godziny" });
-    expect(lead(["A", "B", "C", "D", "E"].map((n) => makeHabit(n))).left).toBe("Zostało 5 nawyków na dziś");
-  });
-
-  it("a past time is not a missing time", () => {
-    expect(lead([makeHabit("Rano", "08:00")]).next).toBe("na dziś nie ma już kolejnej godziny");
-    const [todayReadout] = habitReadouts({ ...base, nowMin: 980, habits: [makeHabit("Rano", "08:00")], checks: new Map(), sleepLogs: [] });
-    expect(todayReadout.note).toBe("pora minęła");
-  });
-
-  it("all done and a day without a plan", () => {
-    expect(lead([makeHabit("A")], new Map([["A", new Set([TODAY])]]))).toEqual({
-      left: "Komplet na dziś",
-      next: "wszystko odhaczone — zostaje tylko sen o 23:30",
-    });
-    expect(lead([])).toEqual({ left: "Dziś nic nie jest zaplanowane", next: "" });
   });
 });
 

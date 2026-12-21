@@ -2,18 +2,19 @@
 
 // Saving is not optimistic: the dialog is locked meanwhile, an error stays in it, and success closes it and shows a
 // toast with an undo.
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { showLimit } from "@/features/plan/limits";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { BTN, LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { BTN, LBL_12 as LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -96,11 +97,15 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
   const [showOnToday, setShowOnToday] = useState(habit?.showOnToday ?? othersOnToday < TODAY_LIMIT);
   // Empty fields turn red only after an attempt to save
   const [tried, setTried] = useState(false);
+  const trimmedName = name.trim();
+  const archivedMatch = habit ? undefined : archived.find((a) => a.name.trim().toLowerCase() === trimmedName.toLowerCase());
+  // A new habit is added in three steps, an edit is one dialog. A preset with a goal (reading) starts at its settings,
+  // unless the first step has something to say: the same habit is in the archive
+  const [step, setStep] = useState(preset?.goal && !archivedMatch ? 2 : 1);
   const [error, setError] = useState("");
   const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
-  const trimmedName = name.trim();
   const amount = Number(amountText.replace(",", "."));
   const badAmount = goalMode === "amount" && !(amount > 0);
   const badUnit = goalMode === "amount" && unit.trim() === "";
@@ -126,7 +131,6 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
   const blockMissesDays = selectedSeries && weekOrder.some((n) => (scheduleType !== "weekdays" || days.includes(n)) && !selectedSeries.weekdays.includes(n));
   // The limit concerns only turning on: a habit already shown on today loses nothing
   const todayFull = !showOnToday && !habit?.showOnToday && othersOnToday >= TODAY_LIMIT;
-  const archivedMatch = habit ? undefined : archived.find((a) => a.name.trim().toLowerCase() === trimmedName.toLowerCase());
 
   // Saving skips the schedule of an archived habit (it would restore it silently); the block is saved as usual
   const isArchived = habit !== undefined && archivedSince(habit, today) !== null;
@@ -138,6 +142,22 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       : isScheduled(today)
         ? `Dziś (${WEEKDAY_NAMES[weekdayOf(today) - 1]}) już w planie`
         : `Pierwszy raz: ${firstTime ? WEEKDAY_NAMES[weekdayOf(firstTime) - 1] : ""}`;
+
+  // Only the step on the screen is checked
+  function next() {
+    const ready = step === 1 ? trimmedName !== "" : !badAmount && !badUnit && !noDays;
+    setTried(!ready);
+    if (ready) return setStep(step + 1);
+    const missingField = step === 1 ? "habit-name" : badAmount ? "habit-amount" : badUnit ? "habit-unit" : null;
+    if (missingField) document.getElementById(missingField)?.focus();
+  }
+  // Enter in a field goes on like the button on the right
+  const enter = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    if (step < 3) next();
+    else void save();
+  };
 
   async function save() {
     setTried(true);
@@ -199,28 +219,8 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
     onOpenChange(false);
   }
 
-  return (
-    <SportDialog
-      wide
-      title={habit ? "Edytuj nawyk" : "Nowy nawyk"}
-      description={habit ? "Zmiana harmonogramu i celu nie przelicza przeszłych dni." : "Pojawi się w tabeli nawyków i na ekranie Dziś."}
-      pending={pending}
-      onClose={() => onOpenChange(false)}
-      info={
-        error ? (
-          <p role="alert" className={cn(FERR, "mr-auto max-w-[360px]")}>
-            {error}
-          </p>
-        ) : (
-          <span className="mr-auto text-xs text-[#52525b]">{footer}</span>
-        )
-      }
-      actions={
-        <Button className="px-4" disabled={pending} onClick={() => void save()}>
-          {habit ? "Zapisz zmiany" : "Dodaj nawyk"}
-        </Button>
-      }
-    >
+  const whatFields = (
+    <>
       <div className="flex flex-none items-start gap-3.5">
         <span className="mt-1">
           <HabitIcon icon={icon} color={color} size="lg" />
@@ -229,6 +229,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <span className={LABEL}>Nazwa</span>
           <Input
             id="habit-name"
+            data-step-focus=""
             className={cn(INPUT, "font-sans")}
             placeholder="np. Woda 2 l, Czytanie 20 min"
             autoComplete="off"
@@ -311,7 +312,10 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           </ToggleGroup>
         </div>
       </div>
-
+    </>
+  );
+  const howFields = (
+    <>
       <div className={cn(FLD, "flex-none")}>
         <span className={LABEL}>Cel na dzień</span>
         <div className="flex items-center gap-2.5">
@@ -426,7 +430,10 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
                   : `Seria liczy tylko zaznaczone dni (${days.length} w tygodniu); pozostałe jej nie psują.`}
         </span>
       </div>
-
+    </>
+  );
+  const whenFields = (
+    <>
       <div className={cn(FLD, "flex-none")}>
         <span className={LABEL}>W planie dnia</span>
         <ToggleGroup
@@ -541,6 +548,62 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
         </span>
         {!habit && <span className="col-span-full">seria od pierwszego odhaczenia</span>}
       </div>
+    </>
+  );
+
+  if (!habit)
+    return (
+      <StepDialog
+        kick="nowy nawyk"
+        step={step}
+        of={3}
+        title={["Jaki nawyk?", "Jak często?", "Kiedy przypomnieć?"][step - 1]}
+        crumbs={[trimmedName, `${scheduleText}${goalMode === "amount" ? `, ${amountText} ${unit.trim()}` : ""}`].slice(0, step - 1)}
+        error={error || undefined}
+        pending={pending}
+        onStep={(n) => {
+          setTried(false);
+          setError("");
+          setStep(n);
+        }}
+        onClose={() => onOpenChange(false)}
+        actions={
+          <Button className="px-4" disabled={pending} onClick={() => (step < 3 ? next() : void save())}>
+            {step < 3 ? "Dalej" : "Dodaj nawyk"}
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-[18px]" onKeyDown={enter}>
+          {[whatFields, howFields, whenFields][step - 1]}
+        </div>
+      </StepDialog>
+    );
+
+  return (
+    <SportDialog
+      wide
+      title="Edytuj nawyk"
+      description="Zmiana harmonogramu i celu nie przelicza przeszłych dni."
+      pending={pending}
+      onClose={() => onOpenChange(false)}
+      info={
+        error ? (
+          <p role="alert" className={cn(FERR, "mr-auto max-w-[360px]")}>
+            {error}
+          </p>
+        ) : (
+          <span className="mr-auto text-xs text-[#52525b]">{footer}</span>
+        )
+      }
+      actions={
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
+          Zapisz zmiany
+        </Button>
+      }
+    >
+      {whatFields}
+      {howFields}
+      {whenFields}
     </SportDialog>
   );
 }

@@ -1,7 +1,6 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
+import type { Kpi } from "@/components/kpi-row";
 import { addDays } from "@/features/calendar/view-range";
-import { rowsForm } from "@/features/pages/rows-label";
-import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import {
   activeVersion,
@@ -12,33 +11,17 @@ import {
   isPlanned,
   scheduleOn,
   startOfWeek,
-  successRate30,
   weekProgress,
   type Checks,
   type Habit,
 } from "./model";
-import { nightDates, nightLog, sleepMinutes, sleepStats, sleepSummary, type HabitRange, type SleepLog } from "./sleep";
+import { sleepMinutes, sleepStats, sleepSummary, type HabitRange, type SleepLog } from "./sleep";
 import { formatDuration, goalLabel, shortDate, streakUnit } from "./text";
 
-export type HabitReadout = {
-  k: string;
-  v: string;
-  u: string;
-  note: string;
-  sub: string;
-  // The end of the caption that a long habit name does not cut (" · 30 dni")
-  subEnd?: string;
-  bar?: number;
-  tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
-  tip: { rows: { k: string; v: string }[]; note: string };
-};
 export type AxisHabit = { habit: Habit; done: boolean; min: number | null; late: boolean; lane: number; end: boolean };
 
 type WeekStart = "mon" | "sun";
 type Clock = "24" | "12";
-
-// The weakest habit counts from this many planned days
-const MIN_PLAN_DAYS = 7;
 
 function toMin(t: string | null): number | null {
   const m = /^(\d{1,2}):(\d{2})/.exec(t ?? "");
@@ -91,7 +74,7 @@ function streakStart(habit: Habit, checks: Checks, today: IsoDate, weekStart: We
   return today;
 }
 
-// The order is fixed by the design
+// The four tiles of the screen, in the order of the design
 export function habitReadouts(i: {
   habits: Habit[];
   checks: Checks;
@@ -102,7 +85,7 @@ export function habitReadouts(i: {
   clock: Clock;
   range: HabitRange;
   goalMin: number;
-}): HabitReadout[] {
+}): Kpi[] {
   const { habits, checks, sleepLogs, today, nowMin, weekStart, clock, range, goalMin } = i;
   const active = habits.filter((h) => archivedSince(h, today) === null);
 
@@ -115,47 +98,24 @@ export function habitReadouts(i: {
     nowMin,
     clock,
   );
-  const remaining = due.planned - due.done;
-  const todayRows = [{ k: "Odhaczone dziś", v: `${due.done} z ${due.planned}` }];
-  let todayNote = "";
+  const todayRows: [string, string][] = [["Odhaczone dziś", `${due.done} z ${due.planned}`]];
+  let todayText = "";
   let todayTip = "";
   if (next) {
-    todayNote = `następny o ${next.at}`;
-    todayRows.push({ k: "Następny", v: next.name }, { k: "Godzina", v: `${next.at} · ${next.wait}` });
-  } else if (due.planned > 0) {
-    todayNote = remaining === 0 ? "komplet" : noTime ? "bez godziny" : "pora minęła";
-    todayTip = remaining === 0 ? "Wszystko odhaczone." : noTime ? "Pozostałe nawyki nie mają godziny." : "Na dziś nie ma już kolejnej godziny.";
+    todayText = `następny o ${next.at}`;
+    todayRows.push(["Następny", next.name], ["Godzina", `${next.at} · ${next.wait}`]);
+  } else {
+    const isComplete = due.done === due.planned;
+    todayText = isComplete ? "komplet na dziś" : noTime ? "pozostałe bez godziny" : "pora pozostałych już minęła";
+    todayTip = isComplete ? "Wszystko odhaczone." : noTime ? "Pozostałe nawyki nie mają godziny." : "Na dziś nie ma już kolejnej godziny.";
   }
-  const readToday: HabitReadout =
+  const readToday: Kpi =
     due.planned === 0
-      ? { k: "Dziś", v: "—", u: "nawyków", note: "", sub: "", tip: { rows: [], note: "Nic nie jest dziś zaplanowane." } }
-      : { k: "Dziś", v: `${due.done}/${due.planned}`, u: "nawyków", bar: Math.round((due.done / due.planned) * 100), note: todayNote, sub: "", tip: { rows: todayRows, note: todayTip } };
+      ? { name: "Nawyki na dziś", value: "—", text: "dziś nic nie jest zaplanowane" }
+      : { name: "Nawyki na dziś", value: `${due.done} z ${due.planned}`, text: todayText, tip: { rows: todayRows, note: todayTip } };
 
   // This week keeps the dayStats rule (X per week counts only once checked)
   const todayStats = dayStats(habits, checks, today, today);
-
-  let weakest: { habit: Habit; rate: number } | null = null;
-  for (const h of active) {
-    let plannedDays = 0;
-    for (let n = 0; n < 30; n++) {
-      const d = addDays(today, -n);
-      if (scheduleOn(h, d)?.type === "times_per_week" || isPlanned(h, d)) plannedDays++;
-    }
-    const rate = successRate30(h, checks, today);
-    if (rate === null || plannedDays < MIN_PLAN_DAYS) continue;
-    if (weakest === null || rate < weakest.rate) weakest = { habit: h, rate };
-  }
-  const readWeakest: HabitReadout = weakest
-    ? {
-        k: "Najsłabszy nawyk",
-        v: String(weakest.rate),
-        u: "%",
-        note: "",
-        sub: weakest.habit.name,
-        subEnd: " · 30 dni",
-        tip: { rows: [{ k: "Nawyk", v: weakest.habit.name }, { k: "Dni z planu", v: `${weakest.rate}%` }, { k: "Okres", v: "ostatnie 30 dni" }], note: "" },
-      }
-    : { k: "Najsłabszy nawyk", v: "—", u: "", note: "", sub: "pojawi się po pierwszym tygodniu", tip: { rows: [], note: "Potrzeba nawyku z co najmniej 7 dniami z planu." } };
 
   const firstDay = startOfWeek(today, weekStart);
   let done = 0;
@@ -173,7 +133,7 @@ export function habitReadouts(i: {
   const weekPct = planned === 0 ? null : Math.round((done / planned) * 100);
   const prevPct = prevPlanned === 0 ? null : Math.round((prevDone / prevPlanned) * 100);
   const dayLabel = weekStart === "mon" ? "pn" : "nd";
-  let weekTri: HabitReadout["tri"];
+  let weekTri: Kpi["tri"];
   if (weekPct !== null && prevPct !== null) {
     const diff = weekPct - prevPct;
     // an incomplete day lowers the result, so a drop shows only after checking the whole plan for today
@@ -185,15 +145,13 @@ export function habitReadouts(i: {
       };
     }
   }
-  const readWeek: HabitReadout = {
-    k: "Ten tydzień",
-    v: weekPct === null ? "—" : String(weekPct),
-    u: weekPct === null ? "" : "%",
-    note: "",
-    sub: `od ${dayLabel} do dziś`,
+  const readWeek: Kpi = {
+    name: "Wykonanie w tym tygodniu",
+    value: weekPct === null ? "—" : `${weekPct}%`,
+    text: weekStart === "mon" ? "od poniedziałku do dziś" : "od niedzieli do dziś",
     tri: weekTri,
     tip: {
-      rows: [{ k: `Od ${dayLabel} do dziś`, v: weekPct === null ? "—" : `${weekPct}%` }, { k: "Poprzedni tydzień", v: prevPct === null ? "—" : `${prevPct}%` }],
+      rows: [[`Od ${dayLabel} do dziś`, weekPct === null ? "—" : `${weekPct}%`], ["Poprzedni tydzień", prevPct === null ? "—" : `${prevPct}%`]],
       note: "Odsetek odhaczonych nawyków; poprzedni tydzień w tych samych dniach.",
     },
   };
@@ -205,25 +163,25 @@ export function habitReadouts(i: {
     const streakDays = s.unit === "weeks" ? s.value * 7 : s.value;
     if (s.value > 0 && (longest === null || streakDays > (longest.unit === "weeks" ? longest.value * 7 : longest.value))) longest = { habit: h, ...s };
   }
-  let readStreak: HabitReadout = { k: "Najdłuższa seria", v: "—", u: "", note: "", sub: "pojawi się po pierwszym odhaczeniu", tip: { rows: [], note: "Brak trwającej serii." } };
+  let readStreak: Kpi = { name: "Najdłuższa seria", value: "—", text: "po pierwszym odhaczeniu" };
   if (longest) {
     const since = dayMonth(streakStart(longest.habit, checks, today, weekStart, longest.value, longest.unit));
     const type = activeVersion(longest.habit, today)?.type;
     readStreak = {
-      k: "Najdłuższa seria",
-      v: String(longest.value),
-      u: streakUnit(type, longest.value),
-      note: "",
-      sub: longest.habit.name,
-      subEnd: ` · od ${since}`,
-      tip: { rows: [{ k: "Nawyk", v: longest.habit.name }, { k: type === "times_per_week" ? "Tygodni z rzędu" : type === "weekdays" ? "Razy z rzędu" : "Dni z rzędu", v: String(longest.value) }, { k: "Od", v: since }], note: "To najdłuższa trwająca seria." },
+      name: "Najdłuższa seria",
+      value: `${longest.value} ${streakUnit(type, longest.value)}`,
+      text: `${longest.habit.name}, od ${since}`,
+      tip: {
+        rows: [["Nawyk", longest.habit.name], [type === "times_per_week" ? "Tygodni z rzędu" : type === "weekdays" ? "Razy z rzędu" : "Dni z rzędu", String(longest.value)], ["Od", since]],
+        note: "To najdłuższa trwająca seria.",
+      },
     };
   }
 
   // The chosen range against as many nights before it
   const sleep = sleepSummary(sleepLogs, today, range, goalMin);
   const previousAvg = sleepStats(sleepLogs, addDays(today, -range), range, goalMin).avg;
-  let sleepTri: HabitReadout["tri"];
+  let sleepTri: Kpi["tri"];
   if (sleep.avg !== null && previousAvg !== null) {
     const diff = sleep.avg - previousAvg;
     // Under 5 minutes is the same sleep
@@ -234,49 +192,27 @@ export function habitReadouts(i: {
       d: `Średnio ${formatDuration(sleep.avg)} h z ostatnich ${sleep.nights} nocy, w poprzednim okresie ${formatDuration(previousAvg)} h.`,
     };
   }
-  const sleepRows =
+  const readSleep: Kpi =
     sleep.avg === null
-      ? []
-      : [{ k: "Średnio", v: `${formatDuration(sleep.avg)} h` }, { k: "Nocy", v: String(sleep.nights) }, { k: "Cel", v: goalLabel(goalMin) }].concat(
-          sleepTri ? [{ k: "Vs poprzedni okres", v: sleepTri.dir === "eq" ? "tyle samo" : `${Math.abs(sleep.avg - previousAvg!)} min ${sleep.avg > previousAvg! ? "więcej" : "mniej"}` }] : [],
-        );
-  const readSleep: HabitReadout = {
-    k: "Sen, średnio",
-    v: sleep.avg === null ? "—" : formatDuration(sleep.avg),
-    u: sleep.avg === null ? "" : "h",
-    note: "",
-    sub: sleep.avg === null ? "zapisz pierwszą noc" : `ostatnie ${range} nocy`,
-    subEnd: sleep.avg === null ? undefined : ` · cel ${goalLabel(goalMin)}`,
-    tri: sleepTri,
-    tip: { rows: sleepRows, note: sleep.avg === null ? "Brak wpisów w tym okresie." : "" },
-  };
+      ? { name: "Średni sen", value: "—", text: sleepLogs.length === 0 ? "zapisz pierwszą noc" : `brak wpisów z ostatnich ${range} nocy` }
+      : {
+          name: "Średni sen",
+          value: `${formatDuration(sleep.avg)} h`,
+          text: `ostatnie ${range} nocy, cel ${goalLabel(goalMin)}`,
+          tri: sleepTri,
+          tip: {
+            rows: [
+              ["Średnio", `${formatDuration(sleep.avg)} h`],
+              ["Nocy z wpisem", String(sleep.nights)],
+              ["Cel", goalLabel(goalMin)],
+              ...(sleepTri
+                ? [["Vs poprzedni okres", sleepTri.dir === "eq" ? "tyle samo" : `${Math.abs(sleep.avg - previousAvg!)} min ${sleep.avg > previousAvg! ? "więcej" : "mniej"}`] as [string, string]]
+                : []),
+            ],
+          },
+        };
 
-  // Only an entry with today's wake-up date
-  const night = nightLog(sleepLogs, today);
-  const nightMin = night ? sleepMinutes(night.sleptAt, night.wokeAt) : null;
-  let readNight: HabitReadout = { k: "Ostatnia noc", v: "—", u: "", note: "", sub: "zapisz dzisiejszą noc", tip: { rows: [], note: "Brak wpisu z dzisiaj." } };
-  if (night && nightMin !== null) {
-    const missing = goalMin - nightMin;
-    const note = missing <= 0 ? "cel osiągnięty" : `−${inText(missing)} do celu`;
-    readNight = {
-      k: "Ostatnia noc",
-      v: formatDuration(nightMin),
-      u: "h",
-      note,
-      sub: `${clockText(toMin(night.sleptAt)!, clock)}–${clockText(toMin(night.wokeAt)!, clock)}`,
-      tip: {
-        rows: [
-          { k: "Noc", v: nightDates(today) },
-          { k: "Zaśnięcie", v: clockText(toMin(night.sleptAt)!, clock) },
-          { k: "Pobudka", v: clockText(toMin(night.wokeAt)!, clock) },
-          { k: `Cel ${goalLabel(goalMin)}`, v: missing <= 0 ? "osiągnięty" : `zabrakło ${inText(missing)}` },
-        ],
-        note: "",
-      },
-    };
-  }
-
-  return [readToday, readWeakest, readWeek, readStreak, readSleep, readNight];
+  return [readToday, readWeek, readStreak, readSleep];
 }
 
 // Planned today, and X per week when the week goal is unmet or it is checked today
@@ -335,18 +271,6 @@ export function dayAxis(i: {
   const bedtimeMin = toMin(bedtime) ?? 1410;
   const planFrom = Math.min(bedtimeMin < 720 ? bedtimeMin + 1440 : bedtimeMin, 1440);
   return { allDay, timed, sleepFrom, sleepTo, planFrom };
-}
-
-export function dayLead(i: { due: AxisHabit[]; nowMin: number; clock: Clock; bedtime: string }): { left: string; next: string } {
-  const remaining = i.due.filter((h) => !h.done);
-  if (i.due.length === 0) return { left: "Dziś nic nie jest zaplanowane", next: "" };
-  if (remaining.length === 0)
-    return { left: "Komplet na dziś", next: `wszystko odhaczone — zostaje tylko sen o ${clockText(toMin(i.bedtime) ?? 0, i.clock)}` };
-  const form = rowsForm(remaining.length);
-  const left = `${form === "one" ? "Został" : form === "few" ? "Zostały" : "Zostało"} ${plPlural(remaining.length, "nawyk", "nawyki", "nawyków")} na dziś`;
-  const { next, noTime } = nextHabit(i.due, i.nowMin, i.clock);
-  if (next) return { left, next: `następny: ${next.name} o ${next.at} · ${next.wait}` };
-  return { left, next: noTime ? "pozostałe nawyki nie mają godziny" : "na dziś nie ma już kolejnej godziny" };
 }
 
 // level: saturation 0–4, null = no plan or the future
