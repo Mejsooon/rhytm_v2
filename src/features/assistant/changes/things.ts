@@ -53,6 +53,7 @@ const LABELS = {
   title: "nazwa",
   sets: "ćwiczenia",
   weights: "ciężary",
+  draft: "niedokończony wpis",
   checked: "odhaczenie",
   qty: "wpisana ilość",
   schedule: "częstotliwość",
@@ -155,6 +156,8 @@ async function readSession({ supabase, userId }: Env, id: string, planned?: Weig
     sets: rows.map((x) => x.key).sort(),
     // Only those typed by hand: an emptied set has nothing that undoing would take away, also when the undo itself was cut
     ...(planned && { weights: rows.filter((x) => x.kg !== null && x.kg !== x.plannedKg).map((x) => `${x.key}:${x.kg}`).sort(), isWeighted: rows.every((x) => x.plannedKg === null || x.kg === x.plannedKg) }),
+    // Missing when false, as in the states saved before this field
+    ...(s.draft && { draft: true }),
     isDone: s.completed,
     isFilled: planned ? rows.some((x) => x.done || [x.reps, x.duration_s, x.distance_km].some((v) => v != null)) : filled!.size > 0,
     isShown: s.show_in_calendar,
@@ -307,7 +310,7 @@ function goalOf(op: ThingOp): State {
       return { start: localStart(op.after), km: op.km };
     case "move_workout":
     case "plan_gym":
-      return { start: localStart(op.after) };
+      return { start: localStart(op.after), draft: undefined };
     case "change_distance":
       return { km: op.after.km };
     case "check_habit":
@@ -360,7 +363,7 @@ export function refusedUndo(op: ThingOp, saved: Saved, now: State, today: IsoDat
   const name = `„${op.name}”`;
   const before = saved.state;
   if (now.isDone) return `Trening ${name} jest już zapisany jako zrobiony.`;
-  if (before === null && now.isFilled) return `Trening ${name} ma już wpisane serie.`;
+  if ((before === null || (op.kind === "plan_gym" && op.weights)) && now.isFilled) return `Trening ${name} ma już wpisane serie.`;
   if (op.kind === "change_habit" && now.paused !== null) return `Nawyk ${name} jest w archiwum. Najpierw go stamtąd przywróć.`;
   if ((op.kind === "uncheck_habit" || before?.qty) && !now.isCheckable) return `Nawyku ${name} nie ma już w planie tego dnia.`;
   if (before?.qty && !now.goalQty) return `Nawyk ${name} nie ma już celu z ilością.`;

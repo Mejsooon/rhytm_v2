@@ -739,8 +739,8 @@ describe("a made plan", () => {
   });
 
   describe("an unfinished log of that day", () => {
-    const draft = async (values: object) => {
-      const { id } = (await moveSession({ templateId: uid("Klatka"), date: FRI }, FRI, "18:00")) as { id: string };
+    const draft = async (values: object, date = FRI, start = "18:00") => {
+      const { id } = (await moveSession({ templateId: uid("Klatka"), date: FRI }, date, start)) as { id: string };
       Object.assign(db.all("sport_sessions").find((s) => s.id === id)!, { draft: true });
       Object.assign(sets()[0], values);
     };
@@ -751,6 +751,42 @@ describe("a made plan", () => {
       expect(sets().map((s) => s.weight_kg)).toEqual([62.5, 62.5]);
       expect(await undoChange(id)).toMatchObject({ ok: true });
       expect(db.plan()).toEqual(start);
+    });
+    // The draft has exactly the time that the change gives it: 17:00–17:10
+    const SAME: [string, ResolvedOp, string][] = [
+      ["a plan with weights", { ...OPS.gymOfPlan, after: slot(FRI, 17, 10) }, FRI],
+      ["a plan without a known weight", { ...OPS.gymOfPlan, after: slot(FRI, 17, 10), weights: {} }, FRI],
+      ["a moved day of the template", OPS.moveGym, SAT],
+    ];
+    it.each(SAME)("in the same slot, %s: comes back as a draft, also when the next operation fails", async (_name, op, date) => {
+      await draft({}, date, "17:00");
+      const start = db.plan();
+      const id = await apply([op]);
+      expect(db.all("sport_sessions").at(-1)).toMatchObject({ draft: false });
+      expect(await undoChange(id)).toMatchObject({ ok: true, change: { state: "undone" } });
+      expect(db.plan()).toEqual(start);
+      before = ({ table, op: query }) => (table === "habit_checks" && query === "insert" ? "XX000" : undefined);
+      expect(await applyChange(await store([op, OPS.check]))).toMatchObject({ ok: false, message: expect.stringContaining("Wszystko jest tak, jak było") });
+      expect(db.plan()).toEqual(start);
+    });
+    it.each(SAME)("in the same slot, %s: a function that died before the change did nothing", async (_name, op, date) => {
+      await draft({}, date, "17:00");
+      const start = db.plan();
+      const id = await apply([op]);
+      await undoChange(id);
+      Object.assign(db.all("assistant_changes")[0], { state: "applying", applied_at: null, after: null, state_at: new Date(NOW.getTime() - 370_000).toISOString() });
+      expect(await refreshChange(id)).toMatchObject({ change: { state: "failed", note: expect.stringContaining("tak, jak było") } });
+      expect(db.plan()).toEqual(start);
+    });
+    it.each(["17:00", "18:00"])("from %s that got reps after the change: the undo refuses with its name", async (time) => {
+      await draft({}, FRI, time);
+      const id = await apply([{ ...OPS.gymOfPlan, after: slot(FRI, 17, 10) }]);
+      Object.assign(sets()[0], { reps: 8 });
+      const edited = db.plan();
+      for (const force of [false, true]) {
+        expect(await undoChange(id, { force })).toMatchObject({ ok: false, message: expect.stringContaining("„Klatka” ma już wpisane serie"), change: { state: "applied" } });
+        expect(db.plan()).toEqual(edited);
+      }
     });
     it("with a typed value stops the change", async () => {
       await draft({ weight_kg: 62.5 });
