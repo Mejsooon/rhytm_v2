@@ -772,7 +772,8 @@ test.describe("Projects", () => {
       tasks: [{ title: "Kupić klej", occurrence_date: weekLater }],
     });
 
-    await page.getByRole("link", { name: "Zaplanuj blok" }).click();
+    await page.getByRole("button", { name: /^Czas i bloki/ }).click();
+    await page.getByRole("dialog", { name: "Czas i bloki" }).getByRole("link", { name: "Zaplanuj blok →" }).click();
     const dialog = page.getByRole("dialog", { name: "Nowy blok" });
     await expect(dialog.getByLabel("Tytuł")).toHaveValue("Warsztat");
     await expect(dialog.getByRole("combobox", { name: "Projekt: Warsztat" })).toBeVisible();
