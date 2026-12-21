@@ -996,6 +996,15 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hp-p .upl li{height:46px}.hp-p .upl{padding:8px}.hp-p .pnf{padding:0 20px;font-size:12px}.hp-p .upn span,.hp-p .acl .xs{font-size:13px;line-height:18px}.hp-p .upv,.hp-p .acl .num{font-size:14px}
 .hp-p .acl{padding:6px 20px 10px}.hp-p .ac-h{margin-right:-8px}
 @media (max-width:900px){.page .mo2{grid-template-columns:minmax(0,1fr)}.page .mo2-l{border-right:0}}
+/* pasek jak w Dziś (21.12): klik w odcinek filtruje, drugi klik zdejmuje filtr. Kolor ma 12 px, obszar kliknięcia 28 px */
+.page .sgbs{height:28px;overflow:visible;background:none;border-radius:0}
+.sgb{display:block;flex:0 1 auto;min-width:6px;height:28px;padding:8px 0;border:0;border-radius:2px/10px;background-clip:content-box !important;cursor:pointer;transition:opacity .2s,filter .15s}
+.sgb:first-child,.sgb:nth-child(1 of .sgb){border-radius:6px 2px 2px 6px/14px 10px 10px 14px}.sgb:last-child{border-radius:2px 6px 6px 2px/10px 14px 14px 10px}
+.sgb:hover{filter:brightness(.9)}.sgb.dim{opacity:.25}
+.sgb:focus-visible{outline:2px solid #18181b;outline-offset:-4px}
+.flt i{width:8px;height:8px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){.sgb{transition:none}}
+.bstk{padding:12px 24px 0}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1092,8 +1101,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 
           <!-- 03 · Budżety kategorii: klik filtruje tabelę, klik w limit otwiera Popover, „Stałe płatności” prowadzi do subskrypcji -->
           <section class="sx-pn cats rise" style="animation-delay: 120ms" aria-labelledby="bc-t">
-            <div class="sx-ph"><span class="sx-kk" id="bc-t">:: 03 · <b>Budżety kategorii</b> · {{catsOkT}}</span><span class="ac-h"><sc-if value="{{catOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" onClick="{{clearCat}}">Pokaż wszystkie</button></sc-if><button type="button" class="btn g ic s" aria-label="Dodaj kategorię" title="Dodaj kategorię" onClick="{{addCat}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
-            <div class="bstk"><div class="sx-stk" role="img" aria-label="{{donutA}}"><sc-for list="{{donut}}" as="g" hint-placeholder-count="6"><i style="{{g.w}}" title="{{g.t}} · {{g.pc}}"></i></sc-for></div></div>
+            <div class="sx-ph"><span class="sx-kk" id="bc-t">:: 03 · <b>Budżety kategorii</b> · {{catsOkT}}</span><span class="ac-h"><sc-if value="{{catOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s flt" aria-label="Usuń filtr: {{catFT}}" onClick="{{clearCat}}"><i style="{{catFD}}"></i>{{catFT}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></sc-if><button type="button" class="btn g ic s" aria-label="Dodaj kategorię" title="Dodaj kategorię" onClick="{{addCat}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
+            <div class="bstk"><div class="sx-stk sgbs" role="group" aria-label="Na co poszło: filtr kategorii"><sc-for list="{{donut}}" as="g" hint-placeholder-count="6"><button type="button" class="{{g.c}}" style="{{g.w}}" aria-pressed="{{g.p}}" aria-label="{{g.lbl}}" title="{{g.lbl}}" onClick="{{g.go}}"></button></sc-for></div></div>
             <div class="cl"><sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><div class="{{c.rc}}">
               <sc-if value="{{c.link}}" hint-placeholder-val="{{false}}"><a class="cl-b" href="CMMoneySubs.dc.html" title="Otwórz subskrypcje"><span class="ico" style="{{c.icS}}"><i class="dot8" style="{{c.dot}}"></i></span><span class="cl-n"><b class="sm">{{c.t}} →</b><span class="xs mut">{{c.txN}}</span></span></a></sc-if>
               <sc-if value="{{c.btn}}" hint-placeholder-val="{{true}}"><button type="button" class="cl-b" aria-pressed="{{c.sel}}" onClick="{{c.pick}}"><span class="ico" style="{{c.icS}}"><i class="dot8" style="{{c.dot}}"></i></span><span class="cl-n"><b class="sm">{{c.t}}</b><span class="xs mut">{{c.txN}}</span></span></button></sc-if>
@@ -1261,7 +1270,7 @@ class Component extends DCLogic {
     const goM = (n) => () => set({ m: n, cat: null, kind: 'all', q: '', all: false, dh: null, menu: null, limFor: null });
     // „Stałe płatności” zastępują dawne „Subskrypcje”: każde odnowienie subskrypcji to wydatek w tej kategorii
     // kategorie na start; użytkownik dodaje własne. „fixed” (z subskrypcji) i „misc” (Inne) są stałe: tylko kolor i limit
-    const CATS0 = [['food', 'Jedzenie i zakupy', '#3f7350', '#ecf5ee'], ['fixed', 'Stałe płatności', '#a16207', '#fdf6dc'], ['trans', 'Transport', '#2643a8', '#eef2fd'], ['fun', 'Rozrywka', '#b45309', '#fff4e5'], ['sport', 'Sport i zdrowie', '#c2410c', '#fff1e8'], ['uni', 'Studia', '#6366f1', '#eef0fe'], ['trip', 'Podróże', '#0e7490', '#e6f4f7'], ['misc', 'Inne', '#71717a', '#f4f4f5']];
+    const CATS0 = [['food', 'Jedzenie i zakupy', '#9dbfa6', '#ecf5ee'], ['fixed', 'Stałe płatności', '#dcc68a', '#fdf6dc'], ['trans', 'Transport', '#b2aad3', '#f3f1f9'], ['fun', 'Rozrywka', '#edc39a', '#fff4e5'], ['sport', 'Sport i zdrowie', '#e5a57f', '#fff1e8'], ['uni', 'Studia', '#9fb1cb', '#eff3f8'], ['trip', 'Podróże', '#7fb4c2', '#e6f4f7'], ['misc', 'Inne', '#c4c4c8', '#f4f4f5']];
     const CATS = st.cats || CATS0, catDef = CATS[0][0] === 'fixed' ? 'misc' : CATS[0][0];
     const INC = [['inc', 'Przychód', '#15803d', '#ecfdf3']];
     const CM = {}; CATS.concat(INC).forEach((c) => { CM[c[0]] = c; });
@@ -1376,7 +1385,7 @@ class Component extends DCLogic {
     const limNum = parseFloat(String(limV).replace(/\s/g, '').replace(',', '.'));
     const limOk = limNum >= 10;
     const saveLim = () => { if (!limOk) return this.setState({ limErr: true }); set({ lims: Object.assign({}, st.lims || {}, { [limFor]: Math.round(limNum) }), limFor: null, limV: undefined, limErr: false, toast: 'Limit „' + CM[limFor][1] + '”: ' + zl(Math.round(limNum), 0), canUndo: true, last: snap }); };
-    const freeCol = (['#0e7490', '#be185d', '#7c3aed', '#4d7c0f', '#475569'].find((h) => !CATS.some((x) => x[2] === h)) || '#475569');
+    const freeCol = (['#dfa9c0', '#cbb0dd', '#bccb95', '#a3adba'].find((h) => !CATS.some((x) => x[2] === h)) || '#a3adba');
     // okno: wydatek, przychód albo stała płatność (subskrypcja)
     const fx = st.f || (!st.inited && P.open === 'add' ? { kind: 'out', amt: '64,90', desc: 'Rossmann', cat: 'food', date: '17.11', acc: 'Karta', cyc: 'mies.', next: '01.12.2026', tried: false } : !st.inited && P.open === 'xfer' ? { kind: 'xfer', amt: '300', desc: '', cat: 'food', date: '17.11', acc: 'Konto osobiste', to: 'Oszczędności', cyc: 'mies.', next: '01.12.2026', tried: false } : null);
     const setF = (o) => set({ f: Object.assign({}, fx, o) });
@@ -1441,8 +1450,8 @@ class Component extends DCLogic {
         } };
     }
     // okno kategorii
-    const PAL = [['#3f7350', 'zielony'], ['#2643a8', 'granatowy'], ['#0e7490', 'morski'], ['#6366f1', 'niebieski'], ['#7c3aed', 'fioletowy'], ['#be185d', 'malinowy'], ['#c2410c', 'ceglany'], ['#b45309', 'pomarańczowy'], ['#a16207', 'złoty'], ['#4d7c0f', 'oliwkowy'], ['#475569', 'grafitowy'], ['#71717a', 'szary']];
-    const cx = st.c || (!st.inited && P.open === 'cat' ? { n: 'Zwierzęta', col: '#0e7490', lim: '120', tried: false } : null);
+    const PAL = [['#9dbfa6', 'zielony'], ['#9fb1cb', 'niebieski'], ['#7fb4c2', 'morski'], ['#b2aad3', 'liliowy'], ['#cbb0dd', 'fioletowy'], ['#dfa9c0', 'różowy'], ['#e5a57f', 'ceglany'], ['#edc39a', 'pomarańczowy'], ['#dcc68a', 'złoty'], ['#bccb95', 'oliwkowy'], ['#a3adba', 'grafitowy'], ['#c4c4c8', 'szary']];
+    const cx = st.c || (!st.inited && P.open === 'cat' ? { n: 'Zwierzęta', col: '#dfa9c0', lim: '120', tried: false } : null);
     const CD = {};
     if (cx) {
       const setC = (o) => set({ c: Object.assign({}, cx, o) });
@@ -1548,12 +1557,12 @@ class Component extends DCLogic {
       daysL: dsum.map((v0, i) => { const f = dfix[i], v = v0 - f, fut = i + 1 > TD; return { fc: 'fx' + (v > 0 ? '' : ' solo'), fs: 'height:' + (fut ? 0 : f / maxV * 100) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', l: !past && i + 1 === TD ? 'dziś' : (i + 1) % 5 === 0 || i === 0 ? String(i + 1) : '', lc: !past && i + 1 === TD ? 'td' : '', c: (fut ? 'fut' : !past && i + 1 === TD ? 'td' : v - dfree[i] > dayLim ? 'ov' : '') + (f > 0 ? ' tp' : ''), s: 'height:' + (fut ? 4 : f > 0 && v <= 0 ? 0 : Math.max(2, v / maxV * 100)) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', on: () => { if (st.dh !== i) set({ dh: i }); } }; }),
       dTipOn: dh !== undefined && dh !== null, dOff: () => { if (dh !== null && dh !== undefined) set({ dh: null }); },
       dTip: dh !== undefined && dh !== null ? { a: (dh + 1) + ' ' + M.g + ' · ' + (dh + 1 > TD ? 'przed Tobą' : zl(dsum[dh])), rows: (perAll[dh] || []).map((t) => ({ t: t[2] + (t[3] === 'trip' ? ' (podróż, poza limitem)' : t[3] === 'fixed' ? ' (subskrypcja)' : ''), v: zl(t[5]) })), pos: 'left:clamp(105px,' + ((dh + .5) / ND * 100) + '%,calc(100% - 105px))' } : {},
-      catOn: !!cat, clearCat: () => set({ cat: null }),
+      catOn: !!cat, catFT: cat ? CM[cat][1] : '', catFD: cat ? 'background:' + CM[cat][2] : '', clearCat: () => set({ cat: null }),
       catsOkT: (limCats.length - overs.length) + ' z ' + limCats.length + ' w limicie',
       cOn: !!cx, CD, closeC: () => set({ c: null }), cKey: (e) => { if (e && e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); set({ c: null }); } },
       addCat: () => set({ menu: null, limFor: null, c: { n: '', col: freeCol, lim: '', tried: false } }),
       cats: CATS.filter((c) => !past || hasLim(c[0]) || spentOf(c[0]) > 0).map((c) => { const sp = spentOf(c[0]), has = hasLim(c[0]), lim = has ? lims[c[0]] : 0, r = has ? sp / lim : 0, n = exp.filter((t) => t[3] === c[0]).length, lOn = limFor === c[0], fix = c[0] === 'fixed', trp = c[0] === 'trip', TP = TRIPS.filter((x) => x[2] === mN && tripAll(x[0]) > 0)[0];
-        return { has, trp: trp && !!TP, trT: TP ? TP[0] + ' ' + nz(tripAll(TP[0]), 0) + ' z ' + zl(TP[1], 0) : '', trB: TP ? 'width:' + Math.min(100, tripAll(TP[0]) / TP[1] * 100) + '%;background:' + (tripAll(TP[0]) > TP[1] ? '#d1453b' : '#0e7490') : '', noTrp: !trp, edit: () => set({ menu: null, limFor: null, c: { id: c[0], n: c[1], col: c[2], lim: (fix ? st.lims && st.lims.fixed : limsNow[c[0]]) ? String(limsNow[c[0]]).replace('.', ',') : '', tried: false } }),
+        return { has, trp: trp && !!TP, trT: TP ? TP[0] + ' ' + nz(tripAll(TP[0]), 0) + ' z ' + zl(TP[1], 0) : '', trB: TP ? 'width:' + Math.min(100, tripAll(TP[0]) / TP[1] * 100) + '%;background:' + (tripAll(TP[0]) > TP[1] ? '#d1453b' : c[2]) : '', noTrp: !trp, edit: () => set({ menu: null, limFor: null, c: { id: c[0], n: c[1], col: c[2], lim: (fix ? st.lims && st.lims.fixed : limsNow[c[0]]) ? String(limsNow[c[0]]).replace('.', ',') : '', tried: false } }),
           ro: past || trp, limH: trp ? 'Podróże mają budżet wyjazdu zamiast limitu miesiąca' : past ? 'Limit ' + M.g : 'Zmień limit',
           pc: sp > 0 ? Math.round(sp / Math.max(1, spent) * 100) + '%' : '', t: c[1], dot: 'background:' + c[2], icS: 'background:' + c[3], link: fix, btn: !fix,
           txN: fix ? n + ' odnowień' + (past ? '' : ' · ' + zl(restNovSum) + ' do 30.11') : n + ' ' + (n === 1 ? 'transakcja' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'transakcje' : 'transakcji'),
@@ -1576,8 +1585,8 @@ class Component extends DCLogic {
       upT: past ? 'Opłacone płatności' : 'Najbliższe płatności', upP: past ? M.t : '30 dni',
       ups: past ? exp.filter((x) => x[3] === 'fixed').sort((a, b) => a[1] - b[1]).map((x) => ({ dd: p2(x[1]), mm: MO[mN - 1], t: x[2], sub: 'z konta ' + acc(x[4]).n, v: zl(-x[5]), rc: '' })) : ups.map(([x, n], i) => ({ dd: String(x[4]).padStart(2, '0'), mm: MO[x[5] - 1], t: x[1], sub: whenT(n) + ' · ' + (x[3] === 'podróż' ? 'podróż' : x[3] === 'rok' ? 'rocznie' : 'miesięcznie'), v: zl(x[2]), rc: i === 0 ? 'nx' : '' })),
       upSumT: zl(past ? fixPaid : ups.reduce((a, p) => a + p[0][2], 0)), hpPN: String(past ? exp.filter((x) => x[3] === 'fixed').length : ups.length), hpPOff: !(past ? exp.some((x) => x[3] === 'fixed') : ups.length), hpPTt: 'Brak płatności w najbliższych 30 dniach'.slice(0, (past ? exp.some((x) => x[3] === 'fixed') : ups.length) ? 0 : undefined),
-      pastM: past, donutA: 'Na co poszło: ' + dParts.map(([c, v]) => c[1] + ' ' + Math.round(v / Math.max(1, spent) * 100) + '%').join(', '),
-      donut: dParts.map(([c, v]) => ({ t: c[1], pc: Math.round(v / Math.max(1, spent) * 100) + '%', w: 'width:' + (v / Math.max(1, spent) * 100).toFixed(2) + '%;background:' + c[2] })),
+      pastM: past,
+      donut: dParts.map(([c, v]) => ({ w: 'width:' + (v / Math.max(1, spent) * 100).toFixed(2) + '%;background:' + c[2], c: 'sgb' + (cat && cat !== c[0] ? ' dim' : ''), p: cat === c[0] ? 'true' : 'false', lbl: (cat === c[0] ? 'Usuń filtr: ' + c[1] : c[1] + ' · ' + zl(v, 0) + ' · ' + Math.round(v / Math.max(1, spent) * 100) + '%'), go: () => set({ cat: cat === c[0] ? null : c[0], kind: 'out' }) })),
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       ...Object.fromEntries(['P', 'K'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       accAt: past ? ' · na ' + ND + '.' + p2(mN) : '',

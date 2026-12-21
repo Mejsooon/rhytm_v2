@@ -882,6 +882,14 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .hp-p:has(.wn2-r) .hp-h{margin-bottom:12px}
 .hp-h .lnk{font-size:13px}
 .page .sx-tt td.r{font-size:14px}.page .sx-tt .dt{font-size:13px}
+/* pasek jak w Dziś (21.12): klik w odcinek filtruje, drugi klik zdejmuje filtr. Kolor ma 12 px, obszar kliknięcia 28 px */
+.page .sgbs{height:28px;overflow:visible;background:none;border-radius:0}
+.sgb{display:block;flex:0 1 auto;min-width:6px;height:28px;padding:8px 0;border:0;border-radius:2px/10px;background-clip:content-box !important;cursor:pointer;transition:opacity .2s,filter .15s}
+.sgb:first-child,.sgb:nth-child(1 of .sgb){border-radius:6px 2px 2px 6px/14px 10px 10px 14px}.sgb:last-child{border-radius:2px 6px 6px 2px/10px 14px 14px 10px}
+.sgb:hover{filter:brightness(.9)}.sgb.dim{opacity:.25}
+.sgb:focus-visible{outline:2px solid #18181b;outline-offset:-4px}
+.flt i{width:8px;height:8px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){.sgb{transition:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -966,7 +974,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <sc-if value="{{hlOff}}" hint-placeholder-val="{{true}}"><span class="sx-kk">kliknij kategorię, żeby filtrować</span></sc-if>
             </div>
             <div class="sx-pb" style="padding-bottom: 8px">
-              <div class="sx-stk ct-stk" role="img" aria-label="{{stackA}}"><sc-for list="{{catBar}}" as="c" hint-placeholder-count="6"><i style="{{c.s}}"></i></sc-for></div>
+              <div class="sx-stk ct-stk sgbs" role="group" aria-label="Rodzaje: filtr listy"><sc-for list="{{catBar}}" as="c" hint-placeholder-count="6"><button type="button" class="sgb" style="{{c.s}}" aria-pressed="{{c.p}}" aria-label="{{c.t}} · {{c.pc}}" title="{{c.t}} · {{c.pc}}" onClick="{{c.pick}}"></button></sc-for></div>
             </div>
             <table class="sx-tt ct-tb">
               <thead><tr><th>Rodzaj</th><th>Subskrypcje</th><th class="r">Miesięcznie</th><th class="r">Udział</th></tr></thead>
@@ -1256,7 +1264,7 @@ class Component extends DCLogic {
       ro,
       views: [['table', 'Tabela'], ['cards', 'Karty']].map(([k, t]) => ({ t, on: view === k ? 'true' : 'false', pick: () => set({ view: k, menu: null }) })),
       isCards: view === 'cards', isTable: view === 'table' && rows.length > 0,
-      catBar, stackA: catSum.map(([k, v]) => k + ' ' + zl(v)).join(', '),
+      catBar,
       hlOn: !!hl, hlOff: !hl, clearHl: () => set({ hl: null }),
       listN: String(L.length),
       tabs: [['all', 'Wszystkie', L.length], ['on', 'Aktywne', act.length], ['soon', 'W 7 dni', L.filter(soon).length], ['off', 'Wstrzymane', L.length - act.length]].map(([k, t, n]) => ({ t, n: String(n), p: tab === k ? 'true' : 'false', pick: () => set({ tab: k, menu: null }) })),
