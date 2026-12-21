@@ -17,12 +17,12 @@ Dokumenty prawne i MCP dopiero po asystencie.
 1. **Dziś i części wspólne**: scalone 21.12 (PR 174), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7.
 2. **Sport**: scalony 21.12 (PR 176), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Sportu”).
 3. **Nawyki i sen**: scalone 21.12 (PR 177), bez migracji, czekają na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nawyków i snu”).
-4. **Projekty**: gotowe na gałęzi `feat/projekty-nowy-uklad` (PR otwarty), bez migracji; czeka na przegląd, „scal do main” i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Projektów”).
-5. Podróże.
-6. Pieniądze.
-7. **Nauka**: PR 180 otwarty i po przeglądzie (`feat/nauka-nowy-uklad`), bez migracji, czeka na „scal do main” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nauki”).
-8. Odżywianie.
-9. **Hasła**: gotowe 21.12 na gałęzi `feat/hasla-nowy-uklad`, bez migracji, czekają na przegląd i „scal do main” oraz odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Haseł”).
+4. **Projekty**: scalone 21.12 (PR 182), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Projektów”).
+5. Podróże (następne).
+6. **Pieniądze**: scalone 21.12 (PR 179), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Pieniędzy”).
+7. **Nauka**: scalone 21.12 (PR 180), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nauki”).
+8. **Odżywianie**: scalone 21.12 (PR 181), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Odżywiania”).
+9. **Hasła**: scalone 21.12 (PR 178), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Haseł”).
 10. Drobne ekrany (Ustawienia, Strony, logowanie, onboarding) i kontrola spójności.
 
 Jak używać części wspólnych: `dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Dziś i części wspólne”.
