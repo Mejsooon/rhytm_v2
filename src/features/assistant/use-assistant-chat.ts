@@ -16,13 +16,14 @@ import type { SourceKey } from "./sources";
 import type { AskAbout } from "./store-question";
 import { addStep, endSteps, isSearch, type LiveStep } from "./step-lines";
 import type { AnswerEvent } from "./answer-store";
+import { MAX_NOTE_SECONDS } from "./voice/wav";
 
 // failure: known only to the tab that asked; after a reload an error has no details. steps: of the answer that is being
 // made, also only in that tab; the finished one has them in its details.
 export type ChatMessage = Message & { failure?: { code: "provider" | "source" | "credit"; refunded: boolean }; steps?: LiveStep[] };
 export type ChatConversation = { title: string; sources: SourceKey[]; messages: ChatMessage[]; changes: ChangeView[] } & ChatNotes;
-// editing: the question that this text will replace
-export type Draft = { text: string; editing: string | null };
+// editing: the question that this text will replace. voice: how many seconds of it were dictated
+export type Draft = { text: string; editing: string | null; voice?: number };
 // null ids: the server has not confirmed the question yet
 export type RunningAnswer = { conversationId: string | null; messageId: string | null };
 
@@ -222,10 +223,10 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     if (!state.conversations[id] && !state.entries.some((e) => e.id === id)) return set({ failedLoads: { ...state.failedLoads, [id]: true } });
     set({ entries: state.entries.filter((e) => e.id !== id), conversations: without(state.conversations, id) });
     toast.error(MISSING);
-    const { text } = draftOf(id);
+    const { text, voice } = draftOf(id);
     const isOpen = state.openId === id;
     const moves = text && (isOpen || !draftOf(NEW).text);
-    set({ drafts: { ...without(state.drafts, id), ...(moves && { [NEW]: { ...NO_DRAFT, text } }) }, ...(isOpen && { openId: null }) });
+    set({ drafts: { ...without(state.drafts, id), ...(moves && { [NEW]: { ...NO_DRAFT, text, voice } }) }, ...(isOpen && { openId: null }) });
     if (!isOpen) return;
     if (visible && routed) window.history.replaceState(null, "", HOME);
   }
@@ -443,7 +444,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       run = null;
       const now = draftOf(key);
       const returned: Record<Question["from"], Draft> = {
-        field: { text: now.text ? `${text}\n${now.text}` : text, editing: draft.editing },
+        field: { text: now.text ? `${text}\n${now.text}` : text, editing: draft.editing, voice: (draft.voice ?? 0) + (now.voice ?? 0) || undefined },
         // What was typed stays; the suggestion takes only an empty field
         suggestion: { ...now, text: now.text || (now.editing ? "" : text) },
         again: now,
@@ -673,7 +674,17 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
         set({ entries: [...state.entries, entry].sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt)), conversations: { ...state.conversations, ...(conversation && { [id]: { ...conversation, loadedAt: 0 } }) } });
       }
     },
-    setDraft: (text: string) => setDraft(viewKey(), { ...draftOf(viewKey()), text }),
+    setDraft(text: string) {
+      const draft = draftOf(viewKey());
+      setDraft(viewKey(), { ...draft, text, voice: text.trim() ? draft.voice : undefined });
+    },
+    // Without a text (nothing was heard) only the cost counts
+    addVoice(text: string, seconds: number, usd: number) {
+      set({ usage: { ...state.usage, spent: state.usage.spent + usd } });
+      if (!text) return;
+      const draft = draftOf(viewKey());
+      setDraft(viewKey(), { ...draft, text: draft.text + (/\S$/.test(draft.text) ? " " : "") + text, voice: (draft.voice ?? 0) + seconds });
+    },
     edit(messageId: string) {
       const message = state.conversations[viewKey()]?.messages.find((m) => m.id === messageId);
       if (message && !state.running) setDraft(viewKey(), { text: message.text, editing: messageId });
@@ -682,7 +693,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     // suggestion: sent at once instead of the typed text. about: the place on the screen a new conversation starts from
     send(suggestion?: string, about?: AskAbout) {
       const key = viewKey();
-      const { text: typed, editing } = draftOf(key);
+      const { text: typed, editing, voice: dictated } = draftOf(key);
       const text = (suggestion ?? typed).trim();
       if (!text || text.length > MAX_QUESTION_CHARS || state.running) return;
       // Still loading, or it could not be loaded: its history is not known
@@ -693,11 +704,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
         void ask(key, { from: "field", body: { kind: "edit", conversationId: key, messageId: editing, text, sources: sourcesOf(key), lastMessageId: messages.at(-1)!.id }, messages: [...messages.slice(0, edited), { ...messages[edited], text }] });
         return;
       }
+      const note = suggestion === undefined && dictated ? { voice: Math.min(dictated, MAX_NOTE_SECONDS) } : {};
       void ask(key, {
         from: suggestion === undefined ? "field" : "suggestion",
-        body: { kind: "new", ...(key !== NEW ? { conversationId: key } : about && { about }), text, sources: sourcesOf(key) },
+        body: { kind: "new", ...(key !== NEW ? { conversationId: key } : about && { about }), text, sources: sourcesOf(key), ...note },
         // The server deletes failed answers too
-        messages: [...messages.filter(isKept), local("user", text)],
+        messages: [...messages.filter(isKept), { ...local("user", text), ...note }],
       });
     },
     again: () => repeat("again"),

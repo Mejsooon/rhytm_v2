@@ -36,8 +36,8 @@ function talk(list: ChangeView[], text = "Jutro masz wolne.", before: Message[] 
   return { id: "a", title: "Bieg", sources: [], messages: [...before, message("q", "user", "Przesuń bieg"), message("a", "assistant", text, { details: details({ change: { id, card } }) })], changes: list, returns: [], memories: [] };
 }
 function screenOf(conversation: Conversation) {
-  const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 6, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const, returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null } as const;
-  const data = { access: { ...access, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const }, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } as const };
+  const access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 7, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const, returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null } as const;
+  const data = { access: { ...access, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral" as const }, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } as const, voiceOn: false };
   return <ChatScreen data={data}><LoadedConversation conversation={conversation} /></ChatScreen>;
 }
 function open(conversation: Conversation) {
@@ -100,6 +100,12 @@ describe("a change that was carried out", () => {
     await click("Cofnij mimo to");
     expect(changes.undoChange).toHaveBeenLastCalledWith("c1", { force: true });
     expect(card()).toHaveTextContent("cofnięte");
+  });
+
+  it("a workout with a row for every exercise is still one change", () => {
+    const rows: ChangeCard["rows"] = [["Klatka", "", "dziś, zrobiony"], ["Dipy", "", "4 × 8"]];
+    open(talk([change({ card: { ...CARD, title: "Trening zapisany", rows, count: 1 }, state: "undone", canUndo: false })]));
+    expect(card("Trening zapisany")).toHaveTextContent("Dipy4 × 8");
   });
 
   it("says why it cannot be undone, and a lost reply is not taken for either result", async () => {

@@ -29,7 +29,7 @@ import type { ChatData } from "./load-chat";
 import type { AnswerDetails, AssistantUsage, Message } from "./load-conversations";
 import type { AnswerEvent } from "./answer-store";
 
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 6, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 7, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
 const usage: AssistantUsage = { question: 16, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
@@ -54,6 +54,7 @@ function open(messages: Message[] | null, rest: Partial<ChatData> = {}) {
     usage,
     conversations: messages ? [{ id: "a", title: "Drony", sources: ["sleep"], lastMessageAt: "2026-11-17T15:24:00Z", preview: "", isNew: false }] : [],
     clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" },
+    voiceOn: false,
     ...rest,
   };
   return render(<ChatScreen data={data}>{messages && <LoadedConversation conversation={{ id: "a", title: "Drony", sources: ["sleep"], messages, changes: [], returns: [], memories: [] }} />}</ChatScreen>);
@@ -320,21 +321,26 @@ describe("the field", () => {
     expect(screen.getByRole("region", { name: "Wiadomości" })).not.toHaveTextContent("Trzecie");
   });
 
+  it("a dictated question says how long it was", () => {
+    open([message("q1", "user", "Plecy, cztery serie.", { voice: 81 }), message("a1", "assistant", "Zapisane")]);
+    expect(screen.getByRole("region", { name: "Wiadomości" })).toHaveTextContent("Głosówka · 1:21Plecy, cztery serie.");
+  });
+
   it("counts characters near the limit and does not send a longer text", async () => {
     open(TALK);
     await user.click(field());
-    await user.paste("a".repeat(1800));
-    expect(screen.getByText("1800 / 2000 znaków")).toBeInTheDocument();
-    await user.paste("a".repeat(201));
+    await user.paste("a".repeat(2700));
+    expect(screen.getByText("2700 / 3000 znaków")).toBeInTheDocument();
+    await user.paste("a".repeat(301));
     expect(screen.getByRole("button", { name: "Wyślij" })).toBeDisabled();
     await user.keyboard("{Enter}");
     expect(post).not.toHaveBeenCalled();
-    expect(field()).toHaveValue("a".repeat(2001));
+    expect(field()).toHaveValue("a".repeat(3001));
   });
 
   it("waits for the conversation to load before it can send", async () => {
     window.history.replaceState(null, "", "/rozmowy/a");
-    render(<ChatScreen data={{ access, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } }}>{null}</ChatScreen>);
+    render(<ChatScreen data={{ access, usage, conversations: [], clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" }, voiceOn: false }}>{null}</ChatScreen>);
     await user.type(field(), "Pytanie @{Enter}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("button", { name: "Wyślij" })).toBeDisabled();

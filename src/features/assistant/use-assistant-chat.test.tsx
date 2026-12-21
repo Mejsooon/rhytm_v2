@@ -530,6 +530,96 @@ describe("a suggestion", () => {
   });
 });
 
+describe("the note of a dictated text", () => {
+  const dictate = (hook: { result: { current: AssistantChat } }, text = "Plecy.", seconds = 21) => act(() => hook.result.current.addVoice(text, seconds, 0));
+  const send = (hook: { result: { current: AssistantChat } }, suggestion?: string) => act(async () => hook.result.current.send(suggestion));
+  const notes = (chat: AssistantChat) => chat.conversation?.messages.map((m) => m.voice);
+
+  it("goes with the question, shows at once and stays after the server has answered", async () => {
+    const stream = fakeStream();
+    post.mockResolvedValue(stream.response);
+    const hook = await chatOn("/rozmowy");
+    dictate(hook);
+    dictate(hook, "I nogi.", 9);
+    await send(hook);
+    expect(post).toHaveBeenCalledWith({ kind: "new", text: "Plecy. I nogi.", sources: [], voice: 30 });
+    expect(notes(hook.result.current)).toEqual([30, undefined]);
+    await stream.send(started("c1"));
+    expect(notes(hook.result.current)).toEqual([30, undefined]);
+    expect(hook.result.current.draft).toEqual({ text: "", editing: null });
+  });
+
+  it("goes away when the field is emptied, and stays when the text is only changed", async () => {
+    const hook = await chatOn("/rozmowy");
+    dictate(hook);
+    act(() => hook.result.current.setDraft("Plecy"));
+    expect(hook.result.current.draft.voice).toBe(21);
+    act(() => hook.result.current.setDraft(" "));
+    act(() => hook.result.current.setDraft("Pisane"));
+    expect(hook.result.current.draft.voice).toBeUndefined();
+  });
+
+  it("never gets longer than the server takes", async () => {
+    post.mockReturnValue(new Promise(() => {}));
+    const hook = await chatOn("/rozmowy");
+    dictate(hook, "Długo", 3601);
+    await send(hook);
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ voice: 3600 }));
+  });
+
+  it("comes back with the text of a refused question, together with what was dictated since", async () => {
+    let refuse!: (response: Response) => void;
+    post.mockReturnValue(new Promise((resolve) => (refuse = resolve)));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    dictate(hook);
+    await send(hook);
+    dictate(hook, "I nogi.", 9);
+    await act(async () => refuse(json({ code: "busy" }, 409)));
+    expect(hook.result.current.draft).toEqual({ text: "Plecy.\nI nogi.", editing: null, voice: 30 });
+  });
+
+  it("comes back also when the connection is lost", async () => {
+    post.mockRejectedValue(new TypeError("offline"));
+    list.mockRejectedValue(new TypeError("offline"));
+    const hook = await chatOn("/rozmowy");
+    dictate(hook);
+    await send(hook);
+    await settle();
+    expect(hook.result.current.draft).toEqual({ text: "Plecy.", editing: null, voice: 21 });
+  });
+
+  it("moves with the text out of a conversation deleted elsewhere", async () => {
+    post.mockResolvedValue(json({ code: "missing" }, 404));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    get.mockResolvedValue(json({ code: "missing" }, 404));
+    dictate(hook);
+    await send(hook);
+    await settle();
+    expect(hook.result.current.openId).toBeNull();
+    expect(hook.result.current.draft).toEqual({ text: "Plecy.", editing: null, voice: 21 });
+  });
+
+  it("is not taken by a suggestion, and waits with its text", async () => {
+    post.mockResolvedValue(json({ code: "busy" }, 409));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    dictate(hook);
+    await send(hook, "Podpowiedź");
+    expect(post).toHaveBeenCalledWith({ kind: "new", conversationId: "a", text: "Podpowiedź", sources: [] });
+    expect(hook.result.current.draft).toEqual({ text: "Plecy.", editing: null, voice: 21 });
+  });
+
+  it("of an edited question stays as it was, also when something was dictated into it", async () => {
+    post.mockReturnValue(new Promise(() => {}));
+    get.mockResolvedValue(saved(talk("a", [message("a-q", "user", "Pytanie", { voice: 21 }), message("a-a", "assistant", "Odpowiedź")])));
+    const hook = await chatOn("/rozmowy/a", [entry("a")]);
+    act(() => hook.result.current.edit("a-q"));
+    dictate(hook, "I nogi.", 9);
+    await send(hook);
+    expect(post).toHaveBeenCalledWith({ kind: "edit", conversationId: "a", messageId: "a-q", text: "Pytanie I nogi.", sources: [], lastMessageId: "a-a" });
+    expect(notes(hook.result.current)).toEqual([21, undefined]);
+  });
+});
+
 describe("edit and again", () => {
   const four = () => talk("a", [message("q0", "user", "Raz"), message("a0", "assistant", "A"), message("q9", "user", "Dwa"), message("a9", "assistant", "B")]);
 

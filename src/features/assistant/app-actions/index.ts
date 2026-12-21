@@ -32,7 +32,7 @@ export async function planAction(name: string, input: unknown, changeModules: re
   const plan = await action.plan(parsed.data, env);
   return {
     op: { kind: "app", name: plan.name, module: own, action: name, input: plan.input },
-    card: { type: "change", modules: [own], title: plan.title, openTitle: plan.openTitle, rows: [[plan.name, plan.before ?? "", plan.after ?? ""]], link: plan.link },
+    card: { type: "change", modules: [own], title: plan.title, openTitle: plan.openTitle, rows: [[plan.name, plan.before ?? "", plan.after ?? ""], ...(plan.details ?? [])], ...(plan.details && { count: 1 }), link: plan.link },
     needsClick: Boolean(action.isRemoval || plan.needsClick),
   };
 }

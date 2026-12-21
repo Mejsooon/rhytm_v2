@@ -22,7 +22,7 @@ import type { ReturnView } from "./return-store";
 const NOW = "2026-11-17T15:20:00Z";
 const OK = { ok: true };
 const FAILED = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 6, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 7, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
 const usage = { question: 1, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const details = (rest: Partial<AnswerDetails> = {}): AnswerDetails => ({ citations: {}, counts: [], suggestions: [], unverified: [], ...rest });
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({ id, role, text, status: "done", sources: [], details: role === "user" ? null : details(), rating: null, createdAt: NOW, ...rest });
@@ -44,7 +44,7 @@ function open(rest: Partial<Conversation> = {}, accessRest: Partial<Access> = {}
   const conversation: Conversation = { id: "a", title: "Drony", sources: [], messages: [message("q1", "user", "Zdążę?"), message("a1", "assistant", "Tak.")], changes: [], returns: [], memories: [], ...rest };
   const conversations = [{ id: "a", title: "Drony", sources: [], lastMessageAt: NOW, preview: "", isNew: false, returnsOn: returnDayOf(conversation.returns, "2026-11-17") }];
   render(
-    <ChatScreen data={{ access: { ...access, ...accessRest }, usage, conversations, clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" } }}>
+    <ChatScreen data={{ access: { ...access, ...accessRest }, usage, conversations, clock: { timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" }, voiceOn: false }}>
       <LoadedConversation conversation={conversation} />
     </ChatScreen>,
   );

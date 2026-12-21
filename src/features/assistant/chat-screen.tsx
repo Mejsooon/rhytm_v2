@@ -75,6 +75,8 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
   // A field that is off or missing cannot take the focus
   const focusField = () => (fieldRef.current && !fieldRef.current.disabled ? fieldRef : newRef).current?.focus();
   const [started, setStarted] = useState(false);
+  // Nothing under the messages may take the place of a dictation
+  const [voiceOpen, setVoiceOpen] = useState(false);
   // The open conversation in which the consent form was asked for
   const [consentFor, setConsentFor] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -148,7 +150,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                   chat={chat}
                   clock={clock}
                   consented={consented}
-                  canAsk={!chat.running && !limited}
+                  canAsk={!chat.running && !limited && !voiceOpen}
                   canReturn={access.returnsOn}
                   onEdit={(id) => {
                     chat.edit(id);
@@ -160,7 +162,7 @@ export function ChatScreen({ data, children }: { data: ChatData; children: React
                 <NoMessages chat={chat} />
               )}
               {consented ? (
-                <ChatComposer chat={chat} access={access} clock={clock} limited={limited} fieldRef={fieldRef} autoFocus={started} />
+                <ChatComposer chat={chat} access={access} clock={clock} limited={limited} voiceOn={data.voiceOn} onVoiceOpen={setVoiceOpen} fieldRef={fieldRef} autoFocus={started} />
               ) : (
                 // Old conversations can still be read, and a typed question waits in the draft
                 <div className="px-7 pt-1 pb-[18px]">

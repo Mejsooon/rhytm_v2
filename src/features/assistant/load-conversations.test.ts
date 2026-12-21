@@ -98,6 +98,13 @@ it("missing data is read back, and damaged ones are left out", () => {
   expect(read({ need: { rows: [{ key: "steps" }] }, self: 1 })).toEqual(details);
 });
 
+it("the length of a dictation is read only from the user's messages, and a damaged one is left out", () => {
+  const read = (role: string, voice: unknown) => toMessage({ id: "m", role, status: "done", text: "x", sources: [], details: { voice } as never, rating: null, created_at: ago(1) });
+  expect(read("user", 21).voice).toBe(21);
+  expect(read("assistant", 21)).not.toHaveProperty("voice");
+  for (const bad of [0, 3601, 1.5, "21", null]) expect(read("user", bad)).not.toHaveProperty("voice");
+});
+
 it("no conversation for a bad or unknown id", async () => {
   expect(await loadConversation(client({}), "u1", "x")).toBeNull();
   expect(await loadConversation(client({ assistant_conversations: fakeTable({ single: null }), assistant_messages: fakeTable({ data: [] }), assistant_changes: fakeTable({ data: [] }) }), "u1", ID)).toBeNull();

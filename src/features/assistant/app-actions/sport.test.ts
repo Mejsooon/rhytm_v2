@@ -34,12 +34,20 @@ describe("sport for the agent", () => {
   it("today's workout of the plan gets other exercises and is done, and \"Cofnij\" puts the plan back", async () => {
     const before = tables(db, ...SPORT);
     const { planned, undo } = await carryOut(db, "log_workout", DONE);
-    expect(planned.card.rows[0]).toEqual(["Klatka", "dziś, zaplanowane", "dziś, zrobiony · Podciąganie 4 × 8; Dipy 4 × 8; Unoszenie nóg 4 × 8; Leg curl 4 × 8 × 50 kg"]);
+    expect(planned.card.rows).toEqual([["Klatka", "dziś, zaplanowane", "dziś, zrobiony"], ["Podciąganie", "", "4 × 8"], ["Dipy", "", "4 × 8"], ["Unoszenie nóg", "", "4 × 8"], ["Leg curl", "", "4 × 8 · 50 kg"]]);
     expect(sets()).toHaveLength(16);
     expect(sets()).toEqual(expect.arrayContaining(["Podciąganie 8 null", "Leg curl 8 50"]));
     expect(db.all("sport_sessions").filter((s) => s.completed)).toMatchObject([{ title: "Klatka", template_date: TODAY, draft: false }]);
     expect(await undo()).toMatchObject({ ok: true });
     expect({ ...tables(db, ...SPORT), workout_templates: [] }).toEqual({ ...before, workout_templates: [] });
+  });
+
+  it("the card says what was done in every exercise, also when its sets differ", async () => {
+    const each = (...sets: [reps: number, kg: number][]) => sets.map(([reps, kg]) => ({ reps, kg }));
+    const { card } = await plan(db, "log_workout", { exercises: [{ name: "Wiosłowanie", each: each([10, 60], [10, 60], [8, 60]) }, { name: "Przysiad", each: each([8, 80], [6, 90]) }, { name: "Plank", sets: 3, seconds: 60 }] });
+    expect(card.rows.slice(1)).toEqual([["Wiosłowanie", "", "10, 10, 8 · 60 kg"], ["Przysiad", "", "8 × 80 kg, 6 × 90 kg"], ["Plank", "", "3 × 60 s"]]);
+    const planned = await plan(db, "log_workout", { done: false, exercises: [{ name: "Wiosłowanie", sets: 2, kg: 60 }, { name: "Dipy", sets: 3 }] });
+    expect(planned.card.rows.slice(1)).toEqual([["Wiosłowanie", "", "2 × 60 kg"], ["Dipy", "", "3 × seria"]]);
   });
 
   it("a workout that is done already is corrected, and a later change of it is not undone without asking", async () => {

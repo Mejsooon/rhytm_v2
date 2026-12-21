@@ -52,10 +52,19 @@ function findItem(data: SportData, ref: string | null | undefined, day: IsoDate,
   return open[0] ?? null;
 }
 
-const setText = (s: WorkoutExercise["sets"][number]) =>
+type Sets = WorkoutExercise["sets"];
+const setText = (s: Sets[number]) =>
   [s.reps !== null && `${s.reps}`, s.kg !== null && `${formatNumber(s.kg)} kg`, s.seconds !== null && `${s.seconds} s`, s.km !== null && `${formatNumber(s.km)} km`].filter(Boolean).join(" × ");
-// "Dipy 4 × 8" or, when the sets differ, "Dipy 8, 8, 6"
-const exerciseText = ({ name, sets }: WorkoutExercise) => `${clean(name)} ${new Set(sets.map(setText)).size === 1 ? `${sets.length} × ${setText(sets[0])}` : sets.map(setText).join(", ")}`;
+const isSame = (list: unknown[]) => new Set(list).size === 1;
+// "4 × 8 · 50 kg", "10, 10, 8 · 60 kg" or, when the weights differ, "8 × 80 kg, 6 × 90 kg"
+function setsText(sets: Sets): string {
+  if (!isSame(sets.map((s) => s.kg))) return sets.map(setText).join(", ");
+  const amounts = sets.map((s) => setText({ ...s, kg: null }));
+  const [{ kg }] = sets;
+  // A planned workout may have no repetitions yet
+  if (amounts.every((amount) => amount === "")) return `${sets.length} × ${kg === null ? "seria" : `${formatNumber(kg)} kg`}`;
+  return [isSame(amounts) ? `${sets.length} × ${amounts[0]}` : amounts.map((amount) => amount || "–").join(", "), kg !== null && `${formatNumber(kg)} kg`].filter(Boolean).join(" · ");
+}
 
 // A workout that this person is writing down at the moment is hidden from the plan, and the log would be put into it
 async function refuseOpenLog({ supabase, userId }: Env): Promise<void> {
@@ -139,7 +148,8 @@ const logWorkout = action({
       input: workout,
       name: clean(found?.title ?? "Trening siłowy"),
       before: found ? `${dayText(found.date, today)}, ${SPORT_STATUS_LABEL[sportStatus(found, env.clock)].toLowerCase()}` : "",
-      after: [`${dayText(on, today)}${isDone ? ", zrobiony" : ""}`, exercises?.map(exerciseText).join("; ")].filter(Boolean).join(" · "),
+      after: `${dayText(on, today)}${isDone ? ", zrobiony" : ""}`,
+      details: exercises?.map(({ name, sets }) => [clean(name), "", setsText(sets)]),
       title: isDone ? "Trening zapisany" : "Trening zmieniony",
       openTitle: isDone ? "Zapisać trening?" : "Zmienić trening?",
       link,

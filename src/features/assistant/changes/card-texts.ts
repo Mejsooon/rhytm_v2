@@ -1,7 +1,7 @@
 // What a card says about itself, the same in Rozmowy and in Settings. Only "applied" may say that something is done.
 import { plPlural } from "@/features/sport/model";
 import type { ChangeView } from "./change-store";
-import type { ChangeCard } from "./cards";
+import { countOf, type ChangeCard } from "./cards";
 
 export type Tone = "ok" | "warn" | "gray";
 
@@ -35,7 +35,7 @@ export function titleOf({ card, state }: ChangeView): string {
   if (state === "applied") return card.title;
   if (state !== "undone" && state !== "undoing") return card.openTitle;
   // The common title of a few changes says "Zrobione"
-  return card.rows.length > 1 ? plPlural(card.rows.length, "zmiana", "zmiany", "zmian") : card.title;
+  return countOf(card) > 1 ? plPlural(countOf(card), "zmiana", "zmiany", "zmian") : card.title;
 }
 
 // For screen readers: "Blok przesunięty, zrobione"

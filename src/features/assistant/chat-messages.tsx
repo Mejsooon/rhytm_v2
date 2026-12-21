@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Pencil } from "lucide-react";
+import { Mic, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { ACTIONS, AnswerMessage, Bubble, CopyAction, IconAction } from "./answer-message";
 import { AnswerSteps } from "./answer-steps";
 import type { ChangeView } from "./changes/change-store";
-import { dayTitle, localDate } from "./chat-texts";
+import { dayTitle, localDate, minutesText } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
 import { AgreementLine } from "./returns/agreement-line";
@@ -103,7 +103,15 @@ export function ChatMessages({
                           <b className="truncate font-medium">{message.about.label}</b>
                         </span>
                       )}
-                      <Bubble>{message.text}</Bubble>
+                      <Bubble>
+                        {message.voice && (
+                          <span className="mb-0.5 flex items-center gap-[5px] text-xs leading-[18px] text-[#52525b]">
+                            <Mic size={12} aria-hidden="true" />
+                            {`Głosówka · ${minutesText(message.voice)}`}
+                          </span>
+                        )}
+                        {message.text}
+                      </Bubble>
                     </div>
                     <div className={ACTIONS}>
                       <CopyAction text={message.text} say={chat.say} />

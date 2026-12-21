@@ -7,7 +7,7 @@ import type { SportClock } from "@/features/sport/model";
 import type { Database, Json } from "@/types/database";
 import type { Db } from "../changes/change-store";
 import { refOf } from "../ref";
-import { Refusal, type Link } from "../changes/planned-change";
+import { Refusal, type CardRow, type Link } from "../changes/planned-change";
 import type { ChangeModule } from "../sources";
 
 export type Env = { supabase: Db; userId: string; clock: SportClock };
@@ -26,6 +26,8 @@ export type Planned<R> = {
   name: string;
   before?: string;
   after?: string;
+  // More rows under it, about the parts of the same thing
+  details?: CardRow[];
   // After the change, and before it as a question
   title: string;
   openTitle: string;

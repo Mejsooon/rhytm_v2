@@ -14,6 +14,9 @@ export const onDay = (date: IsoDate) => `${ON_DAY[weekdayOf(date)]} ${dayMonth(d
 // "od wtorku 1.12"
 export const fromDay = (date: IsoDate) => `od ${FROM_DAY[weekdayOf(date)]} ${dayMonth(date)}`;
 
+// 81 → "1:21"
+export const minutesText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
 export const localDate = (createdAt: string, timezone: string) => localClock(timezone, new Date(createdAt)).today;
 
 // "Dziś, 16:20" or "Piątek 13.11, 21:30"
