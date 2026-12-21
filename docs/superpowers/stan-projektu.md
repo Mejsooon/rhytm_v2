@@ -1,12 +1,12 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-20 (asystent: porównanie z makietami, potem etap 3 „Zapytaj”).
+Ostatnia aktualizacja: 2026-12-21 (asystent: etap 3 „Zapytaj” czeka na „scal do main”).
 
 ## Następny krok (start w nowym czacie)
 
 **Asystent nie jest skończony (Mejson, 20.12): następne są etapy 3–6, nie dokumenty prawne ani MCP.** Zrobione: etap 1 (Rozmowy) i etap 2 (zmiany z „Cofnij”), rozszerzone 20.12 na osiem modułów przez jednego agenta, karta jadłospisu, miesięczny limit kosztu, usunięcie starego kodu (PR 160–167, wszystko scalone, migracje do `20270109100000` na produkcji). Kolejność według `specs/2026-12-19-asystent-wdrozenie-design.md`:
-1. **Zgodność z makietami** (lista różnic w `dziennik/2026-12-20.md`, wpis „Asystent: porównanie z makietami”), czeka na wybór Mejsona.
-2. **Etap 3 „Zapytaj”:** przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz, Strony, miesiąc i agenda.
+1. **Zgodność z makietami:** pięć różnic wybranych przez Mejsona poprawionych razem z etapem 3 (lista w `dziennik/2026-12-20.md`).
+2. **Etap 3 „Zapytaj”, zbudowany 21.12 na `feat/assistant-ask`, bez migracji, czeka na sprawdzenie i „scal do main”** (`dziennik/2026-12-21.md`): przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz, Strony, miesiąc i agenda.
 3. **Etap 4:** powroty i pamięć. **Etap 5:** głosówki. **Etap 6:** plan tygodnia i plan treningu (jadłospis już jest). Każdy z własnym krótkim planem.
 Dokumenty prawne i MCP dopiero po asystencie.
 
