@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { editMemory, forgetAllMemories, forgetMemory, restoreMemories } from "@/features/assistant/actions";
+import { editMemory, forgetMemories, forgetMemory, restoreMemories } from "@/features/assistant/actions";
 import { localDate } from "@/features/assistant/chat-texts";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
 import { MAX_MEMORY_CHARS, type MemoryView } from "@/features/assistant/memory/memory-store";
@@ -170,7 +170,7 @@ export function AssistantMemory({ memories, isOn, hasConsent, clock }: { memorie
       ))}
       <Foot text="Ze snu i zdrowia zapamiętuję tylko to, co powiesz mi wprost">
         {shown.length > 0 && (
-          <Button variant="outline" className={BTN_S} onClick={() => (live.length > 0 ? forget(live, forgetAllMemories) : restore(shown))}>
+          <Button variant="outline" className={BTN_S} onClick={() => (live.length > 0 ? forget(live, () => forgetMemories(live.map((s) => s.memory.id))) : restore(shown))}>
             {live.length > 0 ? "Zapomnij wszystko" : "Przywróć wszystko"}
           </Button>
         )}

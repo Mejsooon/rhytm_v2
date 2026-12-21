@@ -308,9 +308,12 @@ export async function forgetMemory(id: string): Promise<ActionResult> {
   return finish(await supabase.from("assistant_memories").delete().eq("id", id).eq("user_id", userId), DELETE_ERROR);
 }
 
-export async function forgetAllMemories(): Promise<ActionResult> {
+// Only what the screen shows, because only that can be restored
+export async function forgetMemories(ids: string[]): Promise<ActionResult> {
   const { supabase, userId } = await session();
-  return finish(await supabase.from("assistant_memories").delete().eq("user_id", userId), DELETE_ERROR);
+  const parsed = z.array(idSchema).min(1).max(MAX_MEMORIES).safeParse(ids);
+  if (!parsed.success) return { ok: false, message: DELETE_ERROR };
+  return finish(await supabase.from("assistant_memories").delete().eq("user_id", userId).in("id", parsed.data), DELETE_ERROR);
 }
 
 // "Cofnij" after forgetting. The rows come from the screen, because on the server they are already gone.

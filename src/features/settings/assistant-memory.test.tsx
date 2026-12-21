@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ editMemory: vi.fn(), forgetMemory: vi.fn(), forgetAllMemories: vi.fn(), restoreMemories: vi.fn() }));
+const actions = vi.hoisted(() => ({ editMemory: vi.fn(), forgetMemory: vi.fn(), forgetMemories: vi.fn(), restoreMemories: vi.fn() }));
 const nav = vi.hoisted(() => ({ refresh: vi.fn(), path: "" }));
 vi.mock("@/features/assistant/actions", () => actions);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: nav.refresh }), usePathname: () => nav.path }));
@@ -86,7 +86,7 @@ it("leaving Settings ends the undo", async () => {
 it("forgets everything and brings everything back", async () => {
   render(card([DOG, CODE]));
   await press("Zapomnij wszystko");
-  expect(actions.forgetAllMemories).toHaveBeenCalledOnce();
+  expect(actions.forgetMemories).toHaveBeenCalledExactlyOnceWith(["b", "a"]);
   expect(screen.getAllByRole("button", { name: /^Cofnij/ })).toHaveLength(2);
   await press("Przywróć wszystko");
   expect(actions.restoreMemories).toHaveBeenCalledExactlyOnceWith([CODE, DOG]);

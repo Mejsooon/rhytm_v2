@@ -149,6 +149,15 @@ it("coming back to the screen neither fetches again nor shows a finished card", 
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
+it("a refresh read before the card was prepared does not hide it", async () => {
+  const { rerender } = render(<ReturnCard data={toPrepare()} />);
+  await later();
+  rerender(<ReturnCard data={toPrepare()} />);
+  await later();
+  expect(card()).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
 it("a fetched card closed in Rozmowy goes away with the next data of the page", async () => {
   const { rerender } = render(<ReturnCard data={toPrepare()} />);
   await later();

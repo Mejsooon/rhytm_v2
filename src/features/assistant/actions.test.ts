@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import { deleteAllConversations, deleteConversation, dropReturn, editMemory, forgetAllMemories, forgetMemory, openConversation, rateAnswer, restoreMemories, saveAddressForm, saveChangeModules, saveConsent, saveTalkSwitch, saveWebSearch, setConversationSources, setReturn, stopAnswer, waitForData, withdrawConsent } from "./actions";
+import { deleteAllConversations, deleteConversation, dropReturn, editMemory, forgetMemories, forgetMemory, openConversation, rateAnswer, restoreMemories, saveAddressForm, saveChangeModules, saveConsent, saveTalkSwitch, saveWebSearch, setConversationSources, setReturn, stopAnswer, waitForData, withdrawConsent } from "./actions";
 import { loadAccess } from "./access";
 import type { ReadModule } from "./sources";
 
@@ -423,9 +423,11 @@ describe("returns and memory", () => {
     await forgetMemory(OTHER);
     expect(tables.assistant_memories.map((m) => m.text)).toEqual(["Ma psa i kota", "Cudze"]);
     expect(await forgetMemory(ID)).toEqual({ ok: true });
-    tables.assistant_memories.push({ id: "n", user_id: "u1", text: "x" });
-    expect(await forgetAllMemories()).toEqual({ ok: true });
-    expect(tables.assistant_memories.map((m) => m.text)).toEqual(["Cudze"]);
+    // The last one was added in another window
+    tables.assistant_memories.push({ id: uid(5), user_id: "u1", text: "x" }, { id: uid(6), user_id: "u1", text: "Nowe" });
+    for (const ids of [[], ["x"]]) expect(await forgetMemories(ids)).toMatchObject({ ok: false });
+    expect(await forgetMemories([uid(5), OTHER])).toEqual({ ok: true });
+    expect(tables.assistant_memories.map((m) => m.text)).toEqual(["Cudze", "Nowe"]);
   });
 
   describe("restoring what was forgotten", () => {

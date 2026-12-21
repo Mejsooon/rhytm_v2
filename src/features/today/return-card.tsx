@@ -52,10 +52,11 @@ export function ReturnCard({ data }: { data: ReturnCardData }) {
   const [fetched, setFetched] = useState<DailyCard | null>(null);
   const [closedId, setClosedId] = useState<string | null>(null);
   const [seen, setSeen] = useState(data);
-  // Newer data of the page knows the card too, and also that it was closed elsewhere
+  // Newer data of the page knows the card too, and also that it was closed elsewhere. While it still says that a card may
+  // be prepared, it was read before the fetched one was there.
   if (seen !== data) {
     setSeen(data);
-    setFetched(null);
+    if (data.card || !data.mayPrepare) setFetched(null);
   }
   const current = data.card ?? fetched;
   const card = current?.id === closedId ? null : current;
