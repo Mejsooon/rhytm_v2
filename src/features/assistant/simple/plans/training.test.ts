@@ -4,6 +4,7 @@ import type { SportData } from "@/features/sport/load-sport";
 import type { SportItem } from "@/features/sport/model";
 import { BENCH_PRESS, DIPS, run, sportData, TEMPLATE_PUSH } from "@/features/sport/sport-test-data";
 import type { TrainingForm } from "../../changes/plan";
+import { overlap } from "../../changes/planned-change";
 import { calendar, workout } from "../../changes/test-data";
 import { buildTargets, busyTime, type TargetList } from "../../changes/targets";
 import { buildTraining, trainingSchema, type TrainingInput } from "./training";
@@ -68,6 +69,24 @@ describe("buildTraining of runs", () => {
     expect(problem).toMatch(/Tydzień 1.*31 km.*27,5 km.*6 km/);
     expect(formOf(buildTraining(runs(GOOD), ...setup([...HISTORY, { ...planned, skippedAt: "2026-11-16T10:00:00" }]))).fixed).toEqual([0, 0, 0, 0]);
     expect(formOf(buildTraining(runs([[12, 7], ...GOOD.slice(1)]), ...setup([...HISTORY, planned]))).fixed).toEqual([6, 0, 0, 0]);
+  });
+
+  it("does not grow from a planned run that is too long, and names it", () => {
+    const planned = run("plan", day(0, 1), { planned: true, distanceKm: 20, startMin: 480 });
+    const [first, second] = [[5], [13, 8, 6]];
+    const text = (weeks: number[][]) => buildTraining(runs(weeks), ...setup([...HISTORY, planned]));
+    const problems = problemsOf(text([first, [22, 5], GOOD[2], GOOD[3]]));
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/Tydzień 2.*22 km.*14,5 km/);
+    const built = text([first, second, GOOD[2], GOOD[3]]);
+    expect(formOf(built).items.find((i) => i.week === 2 && i.name === "Długi bieg")!.detail).toBe("7 km krócej niż tydzień wcześniej");
+    expect("text" in built && built.text).toMatch(/20 km.*dłuższy.*13,2 km/);
+  });
+
+  it("says plainly when the planned runs alone are too much", () => {
+    const planned = [1, 3, 5].map((d) => run(`p${d}`, day(0, d), { planned: true, distanceKm: 10, startMin: 480 }));
+    const [problem] = problemsOf(buildTraining(runs(GOOD), ...setup([...HISTORY, ...planned])));
+    expect(problem).toMatch(/Tydzień 1.*już.*30 km.*27,5 km.*nie ma miejsca/);
   });
 
   it("starts low without a history", () => {
@@ -151,12 +170,48 @@ describe("buildTraining of gym", () => {
     expect(problemsOf(buildTraining(gym(thursdays), ...setup([...occurrences.slice(1), session]))).join("\n")).toMatch(/Push.*już/);
   });
 
-  it("allows one workout a week more than so far", () => {
-    const input = gym(thursdays);
-    const weeks = input.weeks.map((x, w) => ({ workouts: [...x.workouts, ...[1, 2].slice(0, w === 0 ? 2 : 1).map((d) => ({ ...x.workouts[0], date: day(w, d) }))] }));
-    const problems = problemsOf(buildTraining({ ...input, weeks }, ...setup([], { templates: anyDay, setsHistory: [] })));
+  const twoOnThursday = [sportData().templates[0], { ...sportData().templates[0], id: "legs", name: "Nogi", start_time: "17:00:00" }];
+  const bothOccurrences = [...occurrences, ...thursdays.map((d) => workout(`t:legs:${d}`, d, 1020, { title: "Nogi", durationMin: 23 }))];
+  const both = (push: string, legs: string): TrainingInput => ({ ...gym(thursdays), weeks: thursdays.map((date) => ({ workouts: [{ date, start: push, template: "G1" }, { date, start: legs, template: "G2" }] })) });
+
+  it("keeps clear of the template day of an unticked workout, whatever the picks", () => {
+    // The second one from 16:00 could swap to 15:00, where Push stays when it is unticked
+    const form = formOf(buildTraining(both("10:00", "16:00"), ...setup(bothOccurrences, { templates: twoOnThursday })));
+    const week = form.items.filter((i) => i.week === 1);
+    const own = week.map((i) => bothOccurrences.find((o) => "gym" in i && o.templateId === i.gym.templateId && o.date === thursdays[0])!);
+    expect(week.every((i) => i.slots.length === 2)).toBe(true);
+    for (const a of [...week[0].slots, own[0]]) for (const b of [...week[1].slots, own[1]]) expect(overlap(a, b)).toBe(false);
+  });
+
+  it("does not put a workout on the template day of another one", () => {
+    const problems = problemsOf(buildTraining(both("17:00", "19:00"), ...setup(bothOccurrences, { templates: twoOnThursday })));
     expect(problems).toHaveLength(4);
-    expect(problems[0]).toMatch(/Tydzień 1.*3.*najwyżej 1/);
+    expect(problems[0]).toMatch(/Push.*Nogi/);
+  });
+
+  // The first days of a week, a workout on each
+  const perWeek = (n: number): TrainingInput => ({ ...gym(thursdays), weeks: MONDAYS.map((_, w) => ({ workouts: Array.from({ length: n }, (_x, i) => ({ date: day(w, i + 1), start: "15:00", template: "G1" })) })) });
+  it("allows three workouts a week without a history or template days", () => {
+    const data = setup([], { templates: anyDay, setsHistory: [] });
+    expect(formOf(buildTraining(perWeek(3), ...data)).items).toHaveLength(12);
+    const problems = problemsOf(buildTraining(perWeek(4), ...data));
+    expect(problems).toHaveLength(4);
+    expect(problems[0]).toMatch(/Tydzień 1.*4.*najwyżej 3/);
+  });
+
+  it("allows one workout a week more than so far", () => {
+    // 13 in 28 days = 4 a week, rounded up
+    const past = Array.from({ length: 13 }, (_, i) => run(`g${i}`, `2026-11-${String(i + 1).padStart(2, "0")}`, { kind: "gym", title: "Push" }));
+    const data = setup(past, { templates: anyDay });
+    expect(formOf(buildTraining(perWeek(5), ...data)).items).toHaveLength(20);
+    const planned = run("extra", day(0, 7), { kind: "gym", planned: true, title: "Push" });
+    expect(problemsOf(buildTraining(perWeek(5), ...setup([...past, planned], { templates: anyDay })))).toEqual([expect.stringMatching(/Tydzień 1.*6.*najwyżej 5.*1 już/)]);
+  });
+
+  it("counts every day of every template, also when two share a day", () => {
+    const templates = twoOnThursday.map((t) => ({ ...t, weekdays: [1, 4] }));
+    const weeks = MONDAYS.map((_, w) => ({ workouts: [1, 4].flatMap((d) => [{ date: day(w, d), start: "15:00", template: "G1" }, { date: day(w, d), start: "17:00", template: "G2" }]) }));
+    expect(formOf(buildTraining({ ...gym(thursdays), weeks }, ...setup([], { templates }))).items).toHaveLength(16);
   });
 
   it("does not crash without templates or with a wrong number", () => {

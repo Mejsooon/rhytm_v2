@@ -54,6 +54,8 @@ const RUN_NAME: Record<Exclude<RunKind, "race">, string> = { easy: "Bieg spokojn
 const DEFAULT_PACE_S = 420;
 // Below this many runs in 28 days there is nothing to grow from
 const MIN_RUNS = 3;
+// Everybody may plan this many gym workouts a week
+const MIN_WORKOUTS = 3;
 const FIRST_WEEK = { sum: 10, longest: 4 };
 const WEEKS = [0, 1, 2, 3];
 
@@ -89,16 +91,23 @@ function checkRuns(items: RunItem[], pastRuns: SportItem[], { weekOf, sessions }
   const problems: string[] = [];
   const pastKm = pastRuns.map((i) => i.distanceKm!);
   const weeks = WEEKS.map((n) => {
-    const there = sessions.filter((i) => weekOf(i.date) === n).map((i) => i.distanceKm ?? 0);
+    const old = sessions.filter((i) => weekOf(i.date) === n);
+    const there = old.map((i) => i.distanceKm ?? 0);
     const added = items.filter((i) => i.week === n + 1).map((i) => i.load);
-    return { fixed: total(there), added: most(added), sum: total([...there, ...added]), longest: most([...there, ...added]) };
+    return { old, fixed: total(there), added: most(added), sum: total([...there, ...added]), longest: most([...there, ...added]) };
   });
-  weeks.forEach(({ fixed, added, sum }, n) => {
-    const before = n === 0 ? { sum: pastKm.reduce((a, b) => a + b, 0) / 4, longest: most(pastKm) } : weeks[n - 1];
+  const tooLong: string[] = [];
+  // The next week grows from what was allowed, not from a planned run that is too long
+  let base = most(pastKm);
+  weeks.forEach(({ old, fixed, added, sum, longest }, n) => {
+    const before = n === 0 ? { sum: pastKm.reduce((a, b) => a + b, 0) / 4, longest: base } : weeks[n - 1];
     const isStart = n === 0 && pastKm.length < MIN_RUNS;
     const maxSum = limit(isStart ? FIRST_WEEK.sum : n === 3 ? before.sum * 0.85 : grown(before.sum, 2));
-    const maxLongest = limit(isStart ? FIRST_WEEK.longest : grown(before.longest, 1));
-    if (sum > maxSum) problems.push(`Tydzień ${n + 1}: razem ${kmText(sum)}, a może być najwyżej ${kmText(maxSum)}${fixed > 0 ? `, z czego ${kmText(fixed)} to biegi, które już są w planie` : ""}.`);
+    const maxLongest = limit(isStart ? FIRST_WEEK.longest : grown(base, 1));
+    base = Math.min(longest, maxLongest);
+    tooLong.push(...old.filter((i) => i.planned && (i.distanceKm ?? 0) > maxLongest).map((i) => `Bieg ${shortDay(i.date)}, który już jest w planie, ma ${kmText(i.distanceKm!)}: jest dłuższy, niż radzimy (najwyżej ${kmText(maxLongest)}). Wspomnij o tym.`));
+    if (fixed >= maxSum) problems.push(`Tydzień ${n + 1}: już zaplanowane biegi mają razem ${kmText(fixed)}, a może być najwyżej ${kmText(maxSum)}, więc nie ma miejsca na nowe. Skracanie nowych nie pomoże: powiedz to i zaproponuj zmianę tamtych biegów.`);
+    else if (sum > maxSum) problems.push(`Tydzień ${n + 1}: razem ${kmText(sum)}, a może być najwyżej ${kmText(maxSum)}${fixed > 0 ? `, z czego ${kmText(fixed)} to biegi, które już są w planie` : ""}.`);
     if (added > maxLongest) problems.push(`Tydzień ${n + 1}: bieg ${kmText(added)} jest za długi, może mieć najwyżej ${kmText(maxLongest)}.`);
     for (const item of items.filter((i) => i.week === n + 1 && i.run.runKind === "long")) {
       if (n === 3) item.detail = "lżejszy tydzień, żeby odpocząć";
@@ -113,6 +122,7 @@ function checkRuns(items: RunItem[], pastRuns: SportItem[], { weekOf, sessions }
     lines: [
       ...weeks.map((w, n) => `Tydzień ${n + 1}: razem ${kmText(w.sum)}, najdłuższy bieg ${kmText(w.longest)}${w.fixed > 0 ? `, w tym ${kmText(w.fixed)} było już w planie` : ""}.`),
       `Czas biegów policzony z tempa ${formatPace(medianPace(pastRuns))} min/km.`,
+      ...tooLong,
       ...(hurt.length > 0 ? [`Przy niedawnym biegu (${hurt.join(", ")}) zapisano, że coś bolało. Wspomnij o tym.`] : []),
     ],
   };
@@ -143,7 +153,7 @@ function checkGym(items: GymItem[], sport: SportData, busy: Busy[], { weekOf, re
   const occurrences = busy.filter((b) => b.key.startsWith("t:") && !seen.has(b.key)).map((b) => ({ date: b.date, templateId: b.key.split(":")[1] }));
   const others = WEEKS.map((n) => [...sessions, ...occurrences].filter((i) => weekOf(i.date) === n));
   const counts = WEEKS.map((n) => others[n].length + items.filter((i) => i.week === n + 1).length);
-  const maxCount = Math.max(Math.ceil(recent.length / 4), new Set(sport.templates.flatMap((t) => t.weekdays)).size) + 1;
+  const maxCount = Math.max(Math.ceil(recent.length / 4), sport.templates.flatMap((t) => t.weekdays).length, MIN_WORKOUTS - 1) + 1;
   counts.forEach((count, n) => {
     if (count > maxCount) problems.push(`Tydzień ${n + 1}: razem ${workoutsText(count)}, a może być najwyżej ${maxCount}${others[n].length > 0 ? `, z czego ${others[n].length} już jest w planie` : ""}.`);
   });
@@ -222,19 +232,18 @@ export function buildTraining(input: TrainingInput, sport: SportData, list: Targ
   if (problems.length > 0) return { problems: [...new Set(problems)] };
 
   const sorted = [...items].sort((a, b) => minuteOf(a.slots[0]) - minuteOf(b.slots[0]));
-  const replaced = new Set(items.map(ownDay));
   const workoutDays = new Set([...busy.filter((b) => b.source === "sport"), ...items.map((i) => i.slots[0])].map((s) => s.date));
   const form: TrainingForm = {
     kind: "training",
     sport: input.sport,
     from,
     ...load,
-    items: withOthers(sorted, busy.filter((b) => !replaced.has(b.key)), (item, seconds) => {
+    items: withOthers(sorted, busy, (item, seconds) => {
       const id = templateIdOf(item);
       // A template with days of its own stays on its day
       const hasDays = id !== null && sport.templates.some((t) => t.id === id && t.weekdays.length > 0);
       const isFree = (date: IsoDate) => !workoutDays.has(date) && seconds.every((s) => s.date !== date) && (id === null || !isThere(history.sessions, id, date));
-      return { now: clock, days: hasDays ? [] : daysOf(item.week - 1).filter(isFree) };
+      return { now: clock, own: busy.find((b) => b.key === ownDay(item)), days: hasDays ? [] : daysOf(item.week - 1).filter(isFree) };
     }),
   };
   const single = form.items.filter((i) => i.slots.length < 2).map((i) => `${quoted(i.name)} ${shortDay(i.slots[0].date)}`);

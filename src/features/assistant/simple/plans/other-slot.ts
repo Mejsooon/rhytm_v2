@@ -24,12 +24,14 @@ export function otherSlot(slot: Slot, taken: Slot[], { now, days = [] }: Options
   return nearest ? { ...slot, date: nearest } : null;
 }
 
+// own: the busy time that this item replaces; it stays taken for the others, because the item can be unticked.
 // The first slots of all the other items and the second ones given so far are taken, whichever of them is picked
-export function withOthers<T extends Item>(items: T[], busy: Slot[], options: (item: T, seconds: Slot[]) => Options): T[] {
+export function withOthers<T extends Item>(items: T[], busy: Slot[], options: (item: T, seconds: Slot[]) => Options & { own?: Slot }): T[] {
   const seconds: Slot[] = [];
   return items.map((item, i) => {
-    const taken = [...busy, ...items.flatMap((x, j) => (j === i ? [] : [x.slots[0]])), ...seconds];
-    const other = otherSlot(item.slots[0], taken, options(item, seconds));
+    const { own, ...choice } = options(item, seconds);
+    const taken = [...busy.filter((b) => b !== own), ...items.flatMap((x, j) => (j === i ? [] : [x.slots[0]])), ...seconds];
+    const other = otherSlot(item.slots[0], taken, choice);
     if (other) seconds.push(other);
     return { ...item, slots: other ? [item.slots[0], other] : [item.slots[0]] };
   });
