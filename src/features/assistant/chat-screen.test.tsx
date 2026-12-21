@@ -250,7 +250,7 @@ describe("a voice message", () => {
   beforeEach(() => {
     startRecording.mockResolvedValue(recording);
     recording.finish.mockResolvedValue(new Uint8Array([1]));
-    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ text: "Podciąganie cztery serie.", usd: 0.5 }))));
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ text: "Podciąganie cztery serie.", usd: 0.5 })));
   });
 
   it("has no microphone until the voice is on", () => {
@@ -312,18 +312,40 @@ describe("a voice message", () => {
       );
     };
 
-    it("starting an edit cancels the recording, and one started while editing works", async () => {
+    it("nothing beside it ends a recording: neither an answer nor an edit can start or be left", async () => {
       const user = userEvent.setup();
       open();
+      const again = () => screen.queryByRole("button", { name: "Odpowiedz jeszcze raz" });
+      const edit = () => screen.getByRole("button", { name: "Edytuj" });
+      expect(again()).toBeInTheDocument();
       await user.click(microphone());
       await screen.findByRole("button", { name: "Gotowe" });
-      await user.click(screen.getByRole("button", { name: /^Edytuj/ }));
-      expect(recording.cancel).toHaveBeenCalled();
-      expect(field()).toHaveValue("Dawne pytanie");
-      expect(field()).toHaveFocus();
+      expect(again()).toBeNull();
+      expect(edit()).toBeDisabled();
+      await user.keyboard("{Escape}");
+      expect(again()).toBeInTheDocument();
+
+      await user.click(edit());
+      await user.click(microphone());
+      const done = await screen.findByRole("button", { name: "Gotowe" });
+      expect(screen.getAllByRole("button", { name: "Anuluj" })).toEqual([within(screen.getByRole("group", { name: "Nagrywanie" })).getByRole("button", { name: "Anuluj" })]);
+      await user.click(done);
+      await waitFor(() => expect(field()).toHaveValue("Dawne pytanie Podciąganie cztery serie."));
+    });
+
+    it("a used up limit turns the microphone off for good, and says why", async () => {
+      const user = userEvent.setup();
+      const text = "Limit głosówek na ten miesiąc wykorzystany. Dalej możesz pisać.";
+      open();
+      vi.stubGlobal("fetch", (url: string) => (url.endsWith("glosowka") ? Promise.resolve(Response.json({ code: "limit" }, { status: 429 })) : new Promise(() => {})));
       await user.click(microphone());
       await user.click(await screen.findByRole("button", { name: "Gotowe" }));
-      await waitFor(() => expect(field()).toHaveValue("Dawne pytanie Podciąganie cztery serie."));
+      expect(await screen.findByRole("alert")).toHaveTextContent(text);
+      expect(microphone()).toBeDisabled();
+      expect(field()).toHaveFocus();
+      await user.click(screen.getByRole("button", { name: "Nowa rozmowa" }));
+      expect(microphone()).toBeDisabled();
+      expect(microphone()).toHaveAccessibleDescription(text);
     });
 
     it("a sent question drops a recording that failed", async () => {

@@ -7,12 +7,14 @@ vi.mock("./record", () => ({ startRecording }));
 
 import { useVoice } from "./use-voice";
 import { VoiceBar, VoiceError } from "./voice-bar";
+import { encodeWav, SAMPLE_RATE } from "./wav";
 
-const WAV = new Uint8Array([1, 2, 3]);
+const sound = (seconds: number) => encodeWav(new Float32Array(seconds * SAMPLE_RATE));
+const WAV = sound(21.4);
 const recording = { level: () => 0, finish: vi.fn(), cancel: vi.fn() };
 const onText = vi.fn();
 const post = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
-const reply = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
+const reply = (body: object, status = 200) => Response.json(body, { status });
 
 function Harness({ resetKey = "a" }: { resetKey?: string | null }) {
   const voice = useVoice({ onText, resetKey });
@@ -62,6 +64,7 @@ describe("a recording", () => {
   });
 
   it("counts as one second when it is shorter", async () => {
+    recording.finish.mockResolvedValue(sound(0.4));
     post.mockResolvedValue(reply({ text: "Tak.", usd: 0.0001 }));
     render(<Harness />);
     await click("Nagraj");
@@ -84,10 +87,11 @@ describe("a recording", () => {
     expect(post.mock.calls[0][1].signal!.aborted).toBe(false);
     answer.resolve(reply({ text: "Plecy.", usd: 0.001 }));
     await settle();
-    expect(onText).toHaveBeenCalledExactlyOnceWith("Plecy.", 1, 0.001);
+    expect(onText).toHaveBeenCalledExactlyOnceWith("Plecy.", 21, 0.001);
   });
 
   it("finishes by itself after two minutes", async () => {
+    recording.finish.mockResolvedValue(sound(120));
     post.mockResolvedValue(reply({ text: "Długo.", usd: 0.012 }));
     render(<Harness />);
     await click("Nagraj");
@@ -96,6 +100,21 @@ describe("a recording", () => {
     await settle(5000);
     expect(recording.finish).toHaveBeenCalledOnce();
     expect(onText).toHaveBeenCalledExactlyOnceWith("Długo.", 120, 0.012);
+  });
+
+  it("finishes by itself, once, when the microphone dies, and counts only what was heard", async () => {
+    recording.finish.mockResolvedValue(sound(8));
+    post.mockResolvedValue(reply({ text: "Plecy.", usd: 0.0008 }));
+    render(<Harness />);
+    await click("Nagraj");
+    // The tick of the clock can come late
+    await settle(30_000);
+    startRecording.mock.calls[0][0]();
+    startRecording.mock.calls[0][0]();
+    await settle(130_000);
+    expect(recording.finish).toHaveBeenCalledOnce();
+    expect(post).toHaveBeenCalledOnce();
+    expect(onText).toHaveBeenCalledExactlyOnceWith("Plecy.", 8, 0.0008);
   });
 });
 
@@ -194,11 +213,41 @@ describe("errors", () => {
     await click("Spróbuj ponownie");
     expect(startRecording).toHaveBeenCalledOnce();
     expect(post.mock.calls.map(([, init]) => init.body)).toEqual([WAV, WAV, WAV]);
-    expect(onText).toHaveBeenCalledExactlyOnceWith("Plecy.", 5, 0.0005);
+    expect(onText).toHaveBeenCalledExactlyOnceWith("Plecy.", 21, 0.0005);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("gives up after 160 seconds and keeps the recording", async () => {
+    post.mockImplementationOnce((_url, init) => new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))));
+    post.mockResolvedValueOnce(reply({ text: "Plecy.", usd: 0.002 }));
+    render(<Harness />);
+    await click("Nagraj");
+    await click("Gotowe");
+    await settle(159_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await settle(1000);
+    expect(screen.getByRole("alert")).toHaveTextContent(FAILED);
+    await click("Spróbuj ponownie");
+    expect(onText).toHaveBeenCalledExactlyOnceWith("Plecy.", 21, 0.002);
+    // The clock of the first try does not reach the second one
+    await settle(200_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each<[string, () => Response, string, boolean]>([
+    ["the sign-in page instead of a reply", () => new Response("<html></html>", { headers: { "content-type": "text/html" } }), "Sesja wygasła. Zaloguj się ponownie.", false],
+    ["an error page of the hosting", () => new Response("<html></html>", { status: 504, headers: { "content-type": "text/html" } }), FAILED, true],
+  ])("%s", async (_name, page, text, again) => {
+    post.mockResolvedValue(page());
+    render(<Harness />);
+    await click("Nagraj");
+    await click("Gotowe");
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(retry() !== null).toBe(again);
+  });
+
   it.each([
+    ["session", "Sesja wygasła. Zaloguj się ponownie.", false],
     ["busy", "Poprzednia głosówka jeszcze się zamienia. Poczekaj chwilę.", true],
     ["consent", "Zgoda ma nową treść. Odśwież stronę.", true],
     ["server", FAILED, true],
@@ -231,7 +280,8 @@ describe("errors", () => {
   it.each([
     ["NotAllowedError", "Przeglądarka nie ma zgody na mikrofon. Włącz go przy adresie strony i spróbuj jeszcze raz."],
     ["NotFoundError", "Nie widać mikrofonu. Podłącz go i spróbuj jeszcze raz."],
-    ["NotReadableError", FAILED],
+    ["NotReadableError", "Mikrofon jest zajęty przez inny program. Zamknij go i spróbuj jeszcze raz."],
+    ["NotSupportedError", "Nie udało się włączyć mikrofonu."],
   ])("no microphone: %s", async (name, text) => {
     startRecording.mockRejectedValue(new DOMException("", name));
     render(<Harness />);

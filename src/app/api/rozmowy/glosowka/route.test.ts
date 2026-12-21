@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { memorySupabase, type Hook } from "@/test-utils/memory-supabase";
@@ -61,7 +62,8 @@ afterEach(() => {
   // The secret key never reaches any other table, and neither the text nor the recording is ever logged
   expect(new Set(secretDb.calls.map((c) => c.table)).difference(new Set(["assistant_requests"])).size).toBe(0);
   const logged = vi.mocked(console.error).mock.calls.flat();
-  expect(JSON.stringify(logged)).not.toContain("Podciąganie");
+  // Not JSON, which shows an Error as {}
+  expect(inspect(logged, { depth: null, maxStringLength: null })).not.toContain("Podciąganie");
   expect(logged.some((value) => ArrayBuffer.isView(value) || value instanceof ArrayBuffer)).toBe(false);
   vi.unstubAllEnvs();
   vi.restoreAllMocks();

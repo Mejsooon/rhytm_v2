@@ -86,6 +86,7 @@ export function ChatComposer({
   clock,
   limited,
   voiceOn,
+  onVoiceOpen,
   fieldRef,
   autoFocus,
 }: {
@@ -95,6 +96,8 @@ export function ChatComposer({
   // What is used up this month
   limited: "question" | "cost" | null;
   voiceOn: boolean;
+  // From the question about the microphone to the text
+  onVoiceOpen: (open: boolean) => void;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   autoFocus: boolean;
 }) {
@@ -116,17 +119,17 @@ export function ChatComposer({
       if (text) focusAfter.current = "field";
       chat.addVoice(text, seconds, usd);
     },
-    // Starting or leaving an edit replaces the draft that the text was meant for
-    resetKey: `${openId} ${draft.editing}`,
+    resetKey: openId,
   });
   const voiceOpen = voice.state !== "idle" && voice.state !== "failed";
+  useLayoutEffect(() => onVoiceOpen(voiceOpen), [voiceOpen, onVoiceOpen]);
   useLayoutEffect(() => {
     if (voiceOpen) {
       focusAfter.current = "microphone";
       return;
     }
     // Someone who went to another field in the meantime stays there
-    if (focusAfter.current && document.activeElement === document.body) (focusAfter.current === "field" ? fieldRef : microphoneRef).current?.focus();
+    if (focusAfter.current && document.activeElement === document.body) (focusAfter.current === "field" || microphoneRef.current?.disabled ? fieldRef : microphoneRef).current?.focus();
     focusAfter.current = null;
   }, [voiceOpen, fieldRef]);
 
@@ -203,16 +206,19 @@ export function ChatComposer({
             {editedAt >= 0 && (
               <div className="flex items-center justify-between gap-2.5 border-b border-border py-[7px] pr-2 pl-3.5 text-[12.5px] text-[#52525b]">
                 <span>{laterQuestions ? "Edytujesz wiadomość. Wszystko pod nią, także późniejsze wiadomości, zniknie." : "Edytujesz wiadomość. Odpowiedź powstanie od nowa."}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    chat.cancelEdit();
-                    focusField();
-                  }}
-                  className="h-6 cursor-pointer rounded-[5px] border-0 bg-transparent px-2 text-[12.5px] font-medium text-foreground outline-none hover:bg-black/5 focus-visible:shadow-focus"
-                >
-                  Anuluj
-                </button>
+                {/* It would take away the draft that the dictated text is going to join */}
+                {!voiceOpen && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      chat.cancelEdit();
+                      focusField();
+                    }}
+                    className="h-6 cursor-pointer rounded-[5px] border-0 bg-transparent px-2 text-[12.5px] font-medium text-foreground outline-none hover:bg-black/5 focus-visible:shadow-focus"
+                  >
+                    Anuluj
+                  </button>
+                )}
               </div>
             )}
             {attached.length > 0 && (
@@ -346,8 +352,8 @@ export function ChatComposer({
                       ref={microphoneRef}
                       type="button"
                       aria-label="Nagraj głosówkę"
-                      title="Nagraj głosówkę"
-                      disabled={voiceBlocked}
+                      title={voice.usedUp ?? "Nagraj głosówkę"}
+                      disabled={voiceBlocked || voice.usedUp !== null}
                       onClick={() => {
                         setVoiceUsed(true);
                         voice.start();

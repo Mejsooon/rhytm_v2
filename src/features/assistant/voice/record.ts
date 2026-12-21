@@ -6,11 +6,14 @@ export type Recording = { level(): number; finish(): Promise<Uint8Array<ArrayBuf
 // Speech rarely gets above a fifth of the full scale
 const LEVEL_GAIN = 5;
 
-// Rejects with the error of getUserMedia
-export async function startRecording(): Promise<Recording> {
+// Rejects with the error of getUserMedia. onEnded: it stopped by itself, for example because the microphone was unplugged;
+// what was heard until then waits for finish.
+export async function startRecording(onEnded: () => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   let context: AudioContext | undefined;
+  let expected = false;
   function off() {
+    expected = true;
     stream.getTracks().forEach((track) => track.stop());
     // Rejects when it is closed already
     context?.close().catch(() => {});
@@ -26,8 +29,10 @@ export async function startRecording(): Promise<Recording> {
     const recorder = new MediaRecorder(stream);
     const parts: Blob[] = [];
     recorder.addEventListener("dataavailable", (e) => parts.push(e.data));
-    // From the beginning, because an unplugged microphone stops the recorder by itself
     const stopped = new Promise((resolve) => recorder.addEventListener("stop", resolve));
+    recorder.addEventListener("stop", () => {
+      if (!expected) onEnded();
+    });
     recorder.start();
 
     return {
@@ -37,6 +42,7 @@ export async function startRecording(): Promise<Recording> {
         return Math.min(1, Math.sqrt(power) * LEVEL_GAIN);
       },
       async finish() {
+        expected = true;
         try {
           if (recorder.state !== "inactive") recorder.stop();
           await stopped;

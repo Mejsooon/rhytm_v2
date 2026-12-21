@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { startRecording } from "./record";
 import { wavSeconds } from "./wav";
 
-const track = { stop: vi.fn() };
+const track = { stop: vi.fn(() => recorder?.state === "recording" && recorder.stop()) };
+const onEnded = vi.fn();
 const contexts: FakeContext[] = [];
 
 class FakeContext {
@@ -43,11 +44,12 @@ class FakeRecorder extends EventTarget {
     });
   }
 }
-let recorder: FakeRecorder;
+let recorder: FakeRecorder | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
   contexts.length = 0;
+  recorder = undefined;
   sound = "sound";
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) } });
   vi.stubGlobal("AudioContext", FakeContext);
@@ -63,30 +65,35 @@ const expectOff = () => {
 
 describe("startRecording", () => {
   it("finishes with our WAV and everything off", async () => {
-    const recording = await startRecording();
+    const recording = await startRecording(onEnded);
     expect(recording.level()).toBeGreaterThan(0);
     expect(track.stop).not.toHaveBeenCalled();
     expect(wavSeconds(await recording.finish())).toBe(0.5);
     expectOff();
+    expect(onEnded).not.toHaveBeenCalled();
   });
 
   it("finishes also when the microphone was unplugged before", async () => {
-    const recording = await startRecording();
-    recorder.stop();
-    await Promise.resolve();
+    const recording = await startRecording(onEnded);
+    recorder!.stop();
+    await vi.waitFor(() => expect(onEnded).toHaveBeenCalledOnce());
     expect(wavSeconds(await recording.finish())).toBe(0.5);
+    expect(onEnded).toHaveBeenCalledOnce();
   });
 
   it("is off after a cancel, also a second one", async () => {
-    const recording = await startRecording();
+    const recording = await startRecording(onEnded);
     recording.cancel();
     recording.cancel();
     expectOff();
+    // Stopped tracks stop the recorder too
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onEnded).not.toHaveBeenCalled();
   });
 
   it("is off when the sound cannot be read", async () => {
     sound = "";
-    await expect((await startRecording()).finish()).rejects.toThrow();
+    await expect((await startRecording(onEnded)).finish()).rejects.toThrow();
     expectOff();
   });
 
@@ -96,7 +103,7 @@ describe("startRecording", () => {
         throw new DOMException("", "NotSupportedError");
       }
     });
-    await expect(startRecording()).rejects.toThrow();
+    await expect(startRecording(onEnded)).rejects.toThrow();
     expectOff();
   });
 });
