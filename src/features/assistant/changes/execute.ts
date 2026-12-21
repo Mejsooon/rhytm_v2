@@ -332,11 +332,12 @@ const isKnown = (ops: ResolvedOp[], undo: Undo, after: After, i: number) => i < 
 const judgeEach = (env: Env, ops: ResolvedOp[], undo: Undo, after: After, present: Present): Promise<Verdict[]> =>
   Promise.all(ops.map((op, i) => judge(env, [op], onlyOf(undo, ops, [i]), { ...after, items: after.items.slice(i, i + 1) }, { ...present, items: [present.items[i]] })));
 
-// The rows of a card "Uzupełnij" have nothing to do with each other, so one that cannot go back (its thing is gone, the
-// old date has passed) must not hold the others. Of any other change, or when no row can go back, nothing is left out.
+// The rows of a card "Uzupełnij" and the items of a made plan have nothing to do with each other, so one that cannot go
+// back (its thing is gone, the old date has passed, the workout is done) must not hold the others. Of any other change, or
+// when nothing can go back, nothing is left out.
 type Part = { ops: ResolvedOp[]; undo: Undo; after: After; skipped: string[] };
 async function withoutBlocked(env: Env, row: ChangeRow, { ops, undo, after }: Omit<Part, "skipped">, present: Present): Promise<Part> {
-  const reasons = row.card.fill ? (await judgeEach(env, ops, undo, after, present)).map((v) => v.blocked) : [];
+  const reasons = row.card.fill || row.card.plan ? (await judgeEach(env, ops, undo, after, present)).map((v) => v.blocked) : [];
   const skipped = [...new Set(reasons.filter((x) => x !== null))];
   const rest = [...ops.keys()].filter((i) => !reasons[i]);
   if (skipped.length === 0 || rest.length === 0) return { ops, undo, after, skipped: [] };

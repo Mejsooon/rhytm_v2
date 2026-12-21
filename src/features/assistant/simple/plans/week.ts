@@ -13,7 +13,7 @@ import { clashText, firstClash, minuteOf, overlap, quoted } from "../../changes/
 import { HORIZON_DAYS, type Slot, type TargetList } from "../../changes/targets";
 import { withOthers } from "./other-slot";
 
-export const MAX_WEEK_BLOCKS = 14;
+const MAX_WEEK_BLOCKS = 14;
 
 export const startSchema = z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "GG:MM");
 
@@ -60,6 +60,8 @@ export function slotProblems(label: string, slot: Slot, { clock, busy }: TargetL
 export const overlapProblems = (items: Item[]) =>
   items.flatMap((a, i) => items.slice(i + 1).flatMap((b) => (overlap(a.slots[0], b.slots[0]) ? [`${quoted(a.name)} i ${quoted(b.name)} wypadają w tym samym czasie (${shortDay(a.slots[0].date)}).`] : [])));
 
+const oneLine = (text: string) => text.replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();
+
 // The week ------------------------------------------------------------------------------------------------------------
 
 // Minutes of busy time that fall on each day; what goes past midnight belongs to the next day
@@ -74,7 +76,7 @@ export function buildWeek({ from, days: count, blocks }: WeekInput, list: Target
   const problems = horizonProblems(days.at(-1)!, clock);
 
   const items = blocks.map((b) => {
-    const name = b.title.replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();
+    const name = oneLine(b.title);
     const label = quoted(name);
     const slot = readSlot(b.date, b.start, b.minutes);
     const project = b.project ? list.targets.find((t) => t.type === "project" && t.id === b.project) : undefined;
@@ -82,7 +84,7 @@ export function buildWeek({ from, days: count, blocks }: WeekInput, list: Target
     if (!days.includes(slot.date)) problems.push(`${label}: ${slot.date} jest poza dniami planu (${days[0]}–${days.at(-1)}).`);
     problems.push(...slotProblems(label, slot, list));
     if (b.project && project?.type !== "project") problems.push(`${label}: nie ma projektu o numerze ${b.project}. Numery są w wyniku read.`);
-    return { name, detail: b.reason, slots: [slot], ...(project?.type === "project" && { projectId: project.projectId }) };
+    return { name, detail: oneLine(b.reason), slots: [slot], ...(project?.type === "project" && { projectId: project.projectId }) };
   });
   problems.push(...overlapProblems(items));
   if (count === 7 && days.every((d) => items.some((i) => i.slots[0].date === d))) problems.push("Każdy dzień tygodnia ma nowe bloki. Zostaw co najmniej jeden dzień bez nowych bloków.");

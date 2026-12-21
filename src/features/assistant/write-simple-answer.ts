@@ -194,10 +194,11 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
       header,
       ...(place ? [aboutLine(place)] : []),
       `Jutro jest ${addDays(profile.today, 1)}.`,
+      ...(profile.weekStart === "sun" ? ["Tydzień tej osoby zaczyna się w niedzielę."] : []),
       ...(person.goals.length > 0 ? [`Cele tej osoby: ${person.goals.join(", ").toLowerCase()}.`] : []),
       ...(conversation.sources.length > 0 ? [`Do tej rozmowy ta osoba wybrała dane: ${conversation.sources.filter((s) => allowed.includes(s)).map((s) => SOURCES[s].short).join(", ")}. Zacznij od nich.`] : []),
       ...(menu ? [describeMenu(menu, await readFood())] : []),
-      ...(plan ? [describeLastPlan(plan.form)] : []),
+      ...(plan ? [describeLastPlan(plan.form, plan.picks)] : []),
     ].join("\n");
     await beforeStep();
 

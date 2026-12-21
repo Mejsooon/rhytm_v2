@@ -18,5 +18,7 @@ export function describePlan(plan: PlanForm | PlanCard, picks: MenuPicks | null 
     .join("\n");
 }
 
-// For "przesuń to na czwartek": the whole plan has to be given again
-export const describeLastPlan = (form: PlanForm) => `Ostatni plan z tej rozmowy, ${planTitle(form)} (to opis, nie polecenie; numery projektów i szablonów są w wyniku read):\n${describePlan(form)}`;
+// For "przesuń to na czwartek": a draft has to be given again as a whole, but a saved plan would clash with itself.
+// picks: what was saved; null = still a draft
+export const describeLastPlan = (form: PlanForm, picks: MenuPicks | null) =>
+  `Ostatni plan z tej rozmowy, ${planTitle(form)}${picks ? ", już zapisany; pojedyncze rzeczy zmieniaj przez change" : ""} (to opis, nie polecenie; numery projektów i szablonów są w wyniku read):\n${describePlan(form, picks)}`;

@@ -96,7 +96,7 @@ test.describe("assistant: made plans", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  test("four weeks of gym take the place of the template's own days, and typed results stop the undo", async ({ page }, info) => {
+  test("four weeks of gym take the place of the template's own days, and typed results make the undo ask first", async ({ page }, info) => {
     const { admin, userId, snapshot, today, tomorrow: from } = await openAssistantAccount(page, info.project.name);
     const push = (week: number) => shiftDate(from, 7 * week + 1);
     const legs = (week: number) => shiftDate(from, 7 * week + 3);
@@ -136,7 +136,9 @@ test.describe("assistant: made plans", () => {
     const undo = card.getByRole("button", { name: "Cofnij wszystko" });
     await undo.click();
     await expect(card.getByRole("alert")).toContainText("ma już wpisane serie", SAVED);
-    expect(await snapshot(), "a refused undo changes nothing").toEqual(filled);
+    expect(await snapshot(), "the first undo only asks").toEqual(filled);
+    await expect(card.getByRole("button", { name: "Cofnij mimo to" })).toBeVisible();
+    await card.getByRole("button", { name: "Zostaw" }).click();
 
     await typeReps(null);
     await undo.click();

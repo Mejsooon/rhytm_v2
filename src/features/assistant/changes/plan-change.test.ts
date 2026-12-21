@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(() => { throw new Error("red
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { withChanges } from "../history";
-import { describePlan } from "../simple/plans/describe-plan";
+import { describeLastPlan, describePlan } from "../simple/plans/describe-plan";
 import { applyPlan, undoChange } from "./change-actions";
 import { loadConversationChanges, loadLastPlan, loadRow, type Db } from "./change-store";
 import { storePlan } from "./execute";
@@ -15,7 +15,7 @@ import type { MenuPicks } from "./menu";
 import { fitsInRow, type PlanForm, type TrainingForm, type WeekForm } from "./plan";
 import type { SourceKey } from "../sources";
 import type { Slot } from "./targets";
-import { NOW, planDb, uid, USER } from "./test-plan";
+import { FRI, NOW, planDb, uid, USER } from "./test-plan";
 
 let db: ReturnType<typeof planDb>;
 const supabase = () => db.client as unknown as Db;
@@ -121,7 +121,7 @@ describe("a made plan", () => {
     // Nobody knows what a plan without its answer was made of
     expect(await last(["calendar", "projects"])).toBeNull();
     db.all("assistant_messages").push({ id: "m1", user_id: USER, sources: ["calendar", "projects"] });
-    expect(await last(["calendar", "projects", "sport"])).toEqual({ form: WEEK, sources: ["calendar", "projects"] });
+    expect(await last(["calendar", "projects", "sport"])).toEqual({ form: WEEK, picks: null, sources: ["calendar", "projects"] });
     expect(await last(["calendar"])).toBeNull();
     expect(await last(["calendar", "projects"], "c2")).toBeNull();
     expect(describePlan(WEEK).split("\n")).toEqual(["sob. 21.11 (2026-11-21) 6:00–7:00 Makieta: termin w piątek", "niedz. 22.11 (2026-11-22) 6:00–7:00 Spacer", "pon. 23.11 (2026-11-23) 6:00–7:00 Czytanie"]);
@@ -130,6 +130,25 @@ describe("a made plan", () => {
     expect(describePlan(bigWeek)).toContain("Blok numer 0 (blok projektu)");
     expect(describePlan(WEEK, { off: [1], swaps: { 0: 1 } })).not.toContain("Spacer");
     expect(describePlan(WEEK, { off: [1], swaps: { 0: 1 } })).toContain("7:00–8:00 Makieta");
+  });
+
+  it("a saved plan is told to the next question as saved, with what was picked, and after undoing as a draft again", async () => {
+    const id = await store();
+    db.all("assistant_messages").push({ id: "m1", user_id: USER, sources: ["calendar"] });
+    const told = async () => {
+      const last = (await loadLastPlan(supabase(), USER, "c1", ["calendar"]))!;
+      return describeLastPlan(last.form, last.picks);
+    };
+    const SAVED = "już zapisany; pojedyncze rzeczy zmieniaj przez change";
+    expect(await told()).toContain("6:00–7:00 Spacer");
+    expect(await told()).not.toContain(SAVED);
+    await applyPlan(id, { off: [1], swaps: { "0": 1 } });
+    expect(await told()).toContain(SAVED);
+    expect(await told()).toContain("7:00–8:00 Makieta");
+    expect(await told()).not.toContain("Spacer");
+    await undoChange(id);
+    expect(await told()).not.toContain(SAVED);
+    expect(await told()).toContain("Spacer");
   });
 
   it("is told in the history with its items and its state", async () => {
@@ -143,6 +162,72 @@ describe("a made plan", () => {
     const line = await told();
     expect(line).toMatch(/7:00–8:00 Makieta.*Czytanie.*zrobione\)$/);
     expect(line).not.toContain("Spacer");
+  });
+});
+
+describe("a made training with a workout that is already done", () => {
+  const RUNS: TrainingForm = {
+    kind: "training", sport: "run", unit: "km", from: SAT, fixed: [0, 0, 0, 0],
+    items: ["2026-11-24", "2026-12-01", "2026-12-08"].map((date, i) => ({ name: `Bieg ${i + 1}`, detail: "", slots: [slot(date, 6)], week: i + 1, load: 5, run: { km: 5, runKind: "easy" as const } })),
+  };
+  const GYM: TrainingForm = {
+    kind: "training", sport: "gym", unit: "kg", from: FRI, fixed: [0, 0, 0, 0], weights: { [uid("Klatka")]: { [uid("press")]: [60, 62.5, 65, 55] } },
+    items: [FRI, "2026-11-27"].map((date, i) => ({ name: "Klatka", detail: "", slots: [slot(date, 17)], week: i + 1, load: 960, gym: { templateId: uid("Klatka") } })),
+  };
+  const ALL = { off: [], swaps: {} };
+  const madeOn = (date: string) => db.all("sport_sessions").find((s) => String(s.start_local).startsWith(date));
+  async function saved(form: TrainingForm) {
+    const id = await store(form);
+    expect(await applyPlan(id, ALL)).toMatchObject({ ok: true });
+    return id;
+  }
+
+  it("a finished run is asked about first, and then stays while the others go back", async () => {
+    const id = await saved(RUNS);
+    madeOn("2026-11-24")!.completed = true;
+    const before = db.plan();
+    const asked = "Trening „Bieg 1” jest już zapisany jako zrobiony. Reszta wróci.";
+    expect(await undoChange(id)).toMatchObject({ ok: false, message: asked, conflict: asked, change: { state: "applied", canUndo: true } });
+    expect(db.plan()).toEqual(before);
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { state: "undone", note: "Bez zmian zostało: Trening „Bieg 1” jest już zapisany jako zrobiony." } });
+    expect(["2026-11-24", "2026-12-01", "2026-12-08"].map((date) => madeOn(date) !== undefined)).toEqual([true, false, false]);
+  });
+
+  it("typed reps keep their gym workout, and the other days are the template's own again", async () => {
+    const id = await saved(GYM);
+    const kept = madeOn(FRI)!;
+    db.all("gym_sets").find((s) => s.session_id === kept.id)!.reps = 8;
+    expect(await undoChange(id)).toMatchObject({ ok: false, conflict: expect.stringMatching(/ma już wpisane serie.*Reszta wróci/) });
+    expect(await undoChange(id, { force: true })).toMatchObject({ ok: true, change: { note: expect.stringContaining("Bez zmian zostało: Trening „Klatka”") } });
+    expect(madeOn("2026-11-27")).toBeUndefined();
+    expect(db.all("gym_sets").map((s) => [s.session_id, s.weight_kg, s.reps])).toEqual([[kept.id, 60, 8], [kept.id, 60, null]]);
+  });
+
+  it("with every workout finished there is nothing to undo, also when the person insists", async () => {
+    const id = await saved(RUNS);
+    for (const { slots } of RUNS.items) madeOn(slots[0].date)!.completed = true;
+    const before = db.plan();
+    const result = await undoChange(id, { force: true });
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("jest już zapisany jako zrobiony"), change: { state: "applied" } });
+    expect(result).not.toHaveProperty("conflict");
+    expect(db.plan()).toEqual(before);
+  });
+
+  it.each([["run", RUNS, "2026-11-24", "„Bieg"], ["gym workout", GYM, FRI, "„Klatka” jest już w planie"]])("a finished %s that stayed is not added again with the draft", async (_, form, date, reason) => {
+    const id = await saved(form);
+    madeOn(date)!.completed = true;
+    await undoChange(id, { force: true });
+    const before = db.plan();
+    expect(await applyPlan(id, ALL)).toMatchObject({ ok: false, message: expect.stringContaining(reason), change: { state: "undone" } });
+    expect(db.plan()).toEqual(before);
+    expect(await applyPlan(id, { off: [0], swaps: {} })).toMatchObject({ ok: true });
+    expect(db.all("sport_sessions").filter((s) => String(s.start_local).startsWith(date))).toHaveLength(1);
+  });
+
+  it("a day that is over stops the save with the name and the day of the item", async () => {
+    const id = await store(RUNS);
+    vi.setSystemTime(new Date("2026-11-25T07:00:00Z"));
+    expect(await applyPlan(id, ALL)).toMatchObject({ ok: false, message: expect.stringContaining("„Bieg 1”, wt. 24.11: teraz jest 8:00, więc ta godzina już minęła.") });
   });
 });
 

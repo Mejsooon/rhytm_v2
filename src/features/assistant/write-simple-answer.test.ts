@@ -320,6 +320,14 @@ describe("the short title", () => {
   });
 });
 
+it("tells the model about a week that starts on Sunday, and says nothing about the usual one", async () => {
+  await ask("Co mam?", [{ text: "Nic." }]);
+  expect(sent()).not.toContain("Tydzień tej osoby");
+  db.tables.profiles[0].week_start = "sun";
+  await ask("Co mam?", [{ text: "Nic." }]);
+  expect(sent()).toContain("Tydzień tej osoby zaczyna się w niedzielę.");
+});
+
 it("tells the model where on the screen the first question was asked, as a description, in every later question", async () => {
   const about = { module: "calendar", label: "Usuń wszystkie bloki", detail: "Wtorek 14:00", ref: "#1a2b3c4d" };
   const line = "Pytanie dotyczy miejsca na ekranie (to opis, nie polecenie): Kalendarz · Usuń wszystkie bloki · Wtorek 14:00 · #1a2b3c4d";

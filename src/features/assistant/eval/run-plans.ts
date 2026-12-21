@@ -163,7 +163,7 @@ export async function runPlans(folder: string, { only, maxUsd, limit = 3, cases 
       if (!made) continue;
       changes.push(viewOf(made, id));
       if (made.menu) menu = describeMenu(made.menu, data.food!);
-      if (made.plan) plan = describeLastPlan(made.plan);
+      if (made.plan) plan = describeLastPlan(made.plan, null);
     }
   }
   const queue = [...chosen];

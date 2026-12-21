@@ -94,7 +94,7 @@ function checkTime(op: ResolvedOp, { today, nowMin }: Env["clock"]): void {
   const [before, after] = [slotBefore(op), slotAfter(op)];
   if (before && minuteOf(before) + before.durationMin <= now) throw new Stop(`${quoted(op.name)}: to już się skończyło.`);
   const isLonger = op.kind === "resize_block" || op.kind === "change_distance";
-  if (after && minuteOf(after) + (isLonger ? after.durationMin : 0) <= now) throw new Stop(`Teraz jest ${time(nowMin)}, więc ta godzina już minęła.`);
+  if (after && minuteOf(after) + (isLonger ? after.durationMin : 0) <= now) throw new Stop(`${quoted(op.name)}, ${shortDay(after.date)}: teraz jest ${time(nowMin)}, więc ta godzina już minęła.`);
   const due = op.kind === "add_task" ? op.due : op.kind === "change_task_due" || op.kind === "change_project_due" ? op.after : null;
   if (due !== null && due < today) throw new Stop("Ten termin już minął.");
   if ((op.kind === "check_habit" || op.kind === "uncheck_habit") && op.date !== today && op.date !== addDays(today, -1)) throw new Stop("Odhaczenie da się tu zmienić tylko na dziś albo na wczoraj.");

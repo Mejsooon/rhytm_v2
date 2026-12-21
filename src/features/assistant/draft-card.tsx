@@ -133,12 +133,12 @@ export function DraftCard({
           </>
         ) : isDraft ? (
           <>
-            {(state !== "failed" || isReopened) && (
+            {(state !== "failed" || (isOld && isReopened)) && (
               <Button type="button" size="sm" variant="ghost" disabled={isBusy} onClick={() => (isReopened ? reopen(false) : void click("decline"))} className="text-[13.5px]">
                 Nie teraz
               </Button>
             )}
-            <Button type="button" size="sm" disabled={isBusy || count === 0} onClick={() => void click(save).then(() => setIsReopened(false))} className="text-[13.5px]">
+            <Button type="button" size="sm" disabled={isBusy || count === 0} onClick={() => void click(save).then((isSaved) => isSaved && setIsReopened(false))} className="text-[13.5px]">
               {`Dodaj wybrane (${count})`}
             </Button>
           </>

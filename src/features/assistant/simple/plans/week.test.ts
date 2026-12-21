@@ -22,6 +22,12 @@ describe("buildWeek", () => {
     expect(built.text).toContain("nowe 1 h, już zajęte 1 h");
   });
 
+  it("keeps a title and a reason in one line, and an empty reason empty", () => {
+    const built = buildWeek(input([entry("2026-11-18", "12:00", { title: "Makieta\nstrony", reason: " termin\n\npon. 23.11 " }), entry("2026-11-19", "12:00", { reason: "" })]), plan());
+    if ("problems" in built) throw new Error(built.problems.join(" "));
+    expect(built.form.items.map(({ name, detail }) => [name, detail])).toEqual([["Makieta strony", "termin pon. 23.11"], ["Praca", ""]]);
+  });
+
   it("says which items have no second time", () => {
     const list = plan(calendar({ blocks: [block("rano", "Rano", "2026-11-18T07:00", 120), block("potem", "Potem", "2026-11-18T10:00", 13 * 60)], sport: [] }));
     const built = buildWeek(input([entry("2026-11-18", "09:00", { title: "Sam jeden" })], { days: 1 }), list);

@@ -29,9 +29,10 @@ export function useChange(change: ChangeView, { onResult, reload, say }: { onRes
   const [problem, setProblem] = useState<{ message: string; isConflict: boolean; state: ChangeState } | null>(null);
   const { id, state, card } = change;
 
-  async function click(kind: Click) {
+  // true = the server has done it
+  async function click(kind: Click): Promise<boolean> {
     // A second click can come before the buttons are drawn as disabled
-    if (isRunning.current) return;
+    if (isRunning.current) return false;
     isRunning.current = true;
     // The pressed button is going to be disabled or gone, and the focus would go with it
     boxRef.current?.focus();
@@ -42,7 +43,8 @@ export function useChange(change: ChangeView, { onResult, reload, say }: { onRes
     setPending(false);
     if (!result) {
       setProblem({ message: LOST, isConflict: false, state });
-      return reload();
+      await reload();
+      return false;
     }
     if (result.change) onResult(result.change, result.ok ? result.made : undefined);
     if (!result.ok) setProblem({ message: result.message, isConflict: result.conflict !== undefined, state: result.change?.state ?? state });
@@ -50,6 +52,7 @@ export function useChange(change: ChangeView, { onResult, reload, say }: { onRes
     else say(typeof kind === "number" && card.type === "choice" ? [card.options[result.change.chosen ?? kind].text, result.made && spoken(result.made)].filter(Boolean).join(" ") : CLICKS[kind as keyof typeof CLICKS].said);
     // The change that the option made is known only from the database: an earlier click made it, or it was left half done
     if (typeof kind === "number" && result.change && result.change.state !== "open" && !(result.ok && result.made)) await reload();
+    return result.ok;
   }
 
   // Carried out by another window or by a function that may be dead. refreshChange finishes what such a function left.

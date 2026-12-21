@@ -227,3 +227,9 @@ Reszta:
 - Po utracie połączenia przy pierwszym pytaniu z dymka ponowne kliknięcie tego miejsca zaczyna nową rozmowę; dawna jest w Rozmowach.
 - Odpowiedź odzyskana po utracie połączenia z kartą już zastosowaną nie odświeża ekranu (tak było wcześniej).
 - Koszt tytułu dopisuje się po odpowiedzi (do 3 s), więc pytanie zadane w tym czasie jest sprawdzane bez ułamka centa.
+
+## Asystent, ułożone plany, 2026-12-21
+
+- `changeWorkout` (`features/sport/actions.ts`) uznaje zaplanowany ciężar za wpisany wynik, więc treningowi z ułożonego planu nie da się zmienić szablonu.
+- `loadLastMenu` sprawdza tylko zgodę na Odżywianie, a nie na wszystkie źródła swojej odpowiedzi. Wzór jest w `loadLastPlan`.
+- Na karcie treningu słupek tygodnia maleje po odznaczeniu siłowni wypadającej we własny dzień szablonu, choć ten trening i tak zostaje w planie.

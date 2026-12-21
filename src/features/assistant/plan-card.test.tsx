@@ -32,10 +32,10 @@ const planChange = (card: PlanCard, o: Partial<ChangeView> = {}): ChangeView => 
 });
 const say = vi.fn();
 
-function Host({ first }: { first: ChangeView }) {
+function Host({ first, isOld }: { first: ChangeView; isOld?: boolean }) {
   const [change, setChange] = useState(first);
   const chat = { putChanges: setChange, reloadChanges: async () => {}, say } as unknown as AssistantChat;
-  return <ChangeCard change={change} above="" chat={chat} clock={{ timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" }} />;
+  return <ChangeCard change={change} above="" chat={chat} clock={{ timezone: "Europe/Warsaw", today: "2026-11-17", weekStart: "mon", clock: "24" }} isOld={isOld} />;
 }
 const open = (change: ChangeView) => render(<Host first={change} />);
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
@@ -84,6 +84,22 @@ describe("a made week", () => {
     expect(screen.getByRole("group")).toHaveFocus();
     expect(screen.getByRole("button", { name: "Wróć do szkicu" })).toBeEnabled();
     expect(changes.declineChange).not.toHaveBeenCalled();
+  });
+
+  it("an older draft that was opened again stays open when the save fails, and closes when it is saved", async () => {
+    render(<Host first={planChange(WEEK)} isOld />);
+    await click("Wróć do szkicu");
+    changes.applyPlan.mockResolvedValue({ ok: false, message: "W tym czasie jest już „Nogi”.", change: planChange(WEEK) });
+    await click("Dodaj wybrane (2)");
+    expect(screen.getByRole("alert")).toHaveTextContent("W tym czasie jest już „Nogi”.");
+    expect(screen.getByRole("button", { name: "Zamień: Nauka" })).toBeEnabled();
+
+    const picks = { off: [], swaps: {} };
+    changes.applyPlan.mockResolvedValue({ ok: true, change: planChange(WEEK, { state: "applied", canUndo: true, plan: { card: WEEK, picks } }) });
+    await click("Dodaj wybrane (2)");
+    changes.undoChange.mockResolvedValue({ ok: true, change: planChange(WEEK, { state: "undone", plan: { card: WEEK, picks } }) });
+    await click("Cofnij wszystko");
+    expect(screen.getByRole("button", { name: "Wróć do szkicu" })).toBeEnabled();
   });
 
   it("put aside says that nothing was added, and without any block cannot be saved", async () => {
