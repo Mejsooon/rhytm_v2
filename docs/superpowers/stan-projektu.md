@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-21 (asystent: etap 4 „Powroty i pamięć” scalony).
+Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4 „Powroty i pamięć” i 6 „Ułożone plany” scalone).
 
 ## Następny krok (start w nowym czacie)
 
@@ -8,7 +8,7 @@ Ostatnia aktualizacja: 2026-12-21 (asystent: etap 4 „Powroty i pamięć” sca
 1. **Zgodność z makietami:** pięć różnic wybranych przez Mejsona poprawionych razem z etapem 3 (lista w `dziennik/2026-12-20.md`).
 2. **Etap 3 „Zapytaj”, scalony 21.12 (PR 168), bez migracji** (`dziennik/2026-12-21.md`): przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz, Strony, miesiąc i agenda.
 3. **Etap 4 „Powroty i pamięć”, scalony 21.12 (PR 170)** (`dziennik/2026-12-21.md`): migracja `20270110100000_assistant_returns_memory.sql` jest na produkcji, zgoda ma wersję 6. Czeka na sprawdzenie przez Mejsona na żywo. **Etap 5:** głosówki.
-4. **Etap 6, zbudowany 21.12 na `feat/assistant-plans` (PR 169), bez migracji, czeka na sprawdzenie i „scal do main”:** ułożony tydzień, trening na 4 tygodnie, druga kolacja w jadłospisie i limit planów (`dziennik/2026-12-21.md`). Etap 5 idzie równolegle na własnej gałęzi.
+4. **Etap 6 „Ułożone plany”, scalony 21.12 (PR 169), bez migracji, czeka na sprawdzenie przez Mejsona na żywo:** ułożony tydzień, trening na 4 tygodnie, druga kolacja w jadłospisie i limit planów (`dziennik/2026-12-21.md`). Etap 5 idzie równolegle na własnej gałęzi.
 Dokumenty prawne i MCP dopiero po asystencie.
 
 **Wcześniej 20.12: limit zużycia i usunięcie starego asystenta** (`feat/assistant-cost-limit`, PR 166). Kolejność: Mejson uruchamia migrację `20270109100000_assistant_cost_limit.sql`, potem „scal do main”. Po scaleniu odpowiada tylko agent (`src/features/assistant/write-simple-answer.ts` i `simple/`), zgoda ma wersję 5. Scalony (PR 166).

@@ -1022,7 +1022,7 @@ class Component extends DCLogic {
     ];
 
     const DN = [0, 1, 2, 3, 4, 5, 6].map((k) => k + (TW ? 1 + 7 * TW : 16));
-    const mv = st.mv || (P.ask === 'act' ? { w2: { s: 17, e: 18.5 } } : {}), del = st.del || {}, tk = st.tk || {}, added = st.added || [], ed = st.ed || {}, tkF = st.tkF || {};
+    const mv = st.mv || (P.ask === 'act' ? { w2: { s: 20, e: 21.5 } } : {}), del = st.del || {}, tk = st.tk || {}, added = st.added || [], ed = st.ed || {}, tkF = st.tkF || {};
     const back = st.back || {}; // pojedyncze pominięte bloki przywrócone z Kalendarza
     const snap = () => ({ pin: st.pin || {}, ptd: st.ptd || {}, adt: st.adt || {}, back, mv, del, ed, added, re, ps, cats });
     // wybrany wpis całodniowy: termin kursu, data ze Stron albo odnowienie
