@@ -8,6 +8,7 @@ Ostatnia aktualizacja: 2026-12-21 (asystent: etap 3 „Zapytaj” czeka na „sc
 1. **Zgodność z makietami:** pięć różnic wybranych przez Mejsona poprawionych razem z etapem 3 (lista w `dziennik/2026-12-20.md`).
 2. **Etap 3 „Zapytaj”, zbudowany 21.12 na `feat/assistant-ask`, bez migracji, czeka na sprawdzenie i „scal do main”** (`dziennik/2026-12-21.md`): przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz, Strony, miesiąc i agenda.
 3. **Etap 4:** powroty i pamięć. **Etap 5:** głosówki. **Etap 6:** plan tygodnia i plan treningu (jadłospis już jest). Każdy z własnym krótkim planem.
+4. **Etap 6, zbudowany 21.12 na `feat/assistant-plans` (PR 169), bez migracji, czeka na sprawdzenie i „scal do main”:** ułożony tydzień, trening na 4 tygodnie, druga kolacja w jadłospisie i limit planów (`dziennik/2026-12-21.md`). Etapy 4 i 5 idą równolegle na własnych gałęziach.
 Dokumenty prawne i MCP dopiero po asystencie.
 
 **Wcześniej 20.12: limit zużycia i usunięcie starego asystenta** (`feat/assistant-cost-limit`, PR 166). Kolejność: Mejson uruchamia migrację `20270109100000_assistant_cost_limit.sql`, potem „scal do main”. Po scaleniu odpowiada tylko agent (`src/features/assistant/write-simple-answer.ts` i `simple/`), zgoda ma wersję 5. Scalony (PR 166).
