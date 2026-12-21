@@ -15,12 +15,14 @@ export type ChatNotes = { returns: ReturnView[]; memories: ShownMemory[] };
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-const closed = (returns: ReturnView[]) => returns.map((r) => (isOpenReturn(r) ? { ...r, state: "dropped" as const } : r));
+const closed = (returns: ReturnView[], except: ReturnView[] = []) => returns.map((r) => (isOpenReturn(r) && !except.some((e) => e.id === r.id) ? { ...r, state: "dropped" as const } : r));
+const unknown = <T extends { id: string }>(added: T[], known: T[]) => added.filter((a) => !known.some((k) => k.id === a.id));
 
-// After an answer. A conversation has one open return, so a new one closes the one before.
+// After an answer. A conversation has one open return, so a new one closes the one before. A load can have brought the same
+// answer already, then nothing changes.
 export const withStored = ({ returns, memories }: ChatNotes, { droppedReturns, returns: added = [], memories: noted = [], forgotten = [] }: StoredNotes): ChatNotes => ({
-  returns: droppedReturns || added.length > 0 ? [...closed(returns), ...added] : returns,
-  memories: [...memories.filter((m) => !forgotten.includes(m.id)), ...noted],
+  returns: droppedReturns || added.length > 0 ? [...closed(returns, added), ...unknown(added, returns)] : returns,
+  memories: [...memories.filter((m) => !forgotten.includes(m.id)), ...unknown(noted, memories)],
 });
 
 type Screen = {
@@ -64,7 +66,7 @@ export function createNoteSaves({ openId, read, put, reload, say }: Screen) {
         (id) => setReturn(id, date),
         returnText(date),
       ),
-    dropReturn: () => saveReturns(closed, dropReturn, "Nie będę wracać do tej rozmowy"),
+    dropReturn: () => saveReturns((returns) => closed(returns), dropReturn, "Nie będę wracać do tej rozmowy"),
     waitForData: (messageId: string) =>
       saveReturns((returns, id) => [...closed(returns), local(id, { kind: "data", text: "", dueOn: null, messageId })], () => waitForData(messageId), "Dam znać, gdy się uzbiera"),
     async forgetMemory(memoryId: string) {
@@ -76,9 +78,12 @@ export function createNoteSaves({ openId, read, put, reload, say }: Screen) {
       };
       mark(true);
       const result = await forgetMemory(memoryId).catch(() => null);
+      // Also after a success: a load that began before the save must not bring it back
       mark(result?.ok === true);
-      if (result?.ok) say("Zapomniane");
-      else toast.error(result?.message ?? SAVE_ERROR);
+      if (result?.ok) return say("Zapomniane");
+      toast.error(result?.message ?? SAVE_ERROR);
+      // No reply does not tell whether it was deleted
+      reload(id);
     },
   };
 }

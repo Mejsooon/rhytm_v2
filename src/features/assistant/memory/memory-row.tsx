@@ -1,12 +1,17 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import type { ShownMemory } from "../returns/note-saves";
 
 // Under the answer that noted it
 export function MemoryRow({ memory: { text, isForgotten }, onForget }: { memory: ShownMemory; onForget: () => void }) {
   const rowRef = useRef<HTMLParagraphElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Forgetting failed: the button is back, and so is its focus
+  useEffect(() => {
+    if (!isForgotten && document.activeElement === rowRef.current) buttonRef.current?.focus();
+  }, [isForgotten]);
   return (
     <p ref={rowRef} tabIndex={-1} className="m-0 rounded-sm text-[12.5px] leading-[18px] break-words text-muted-foreground outline-none focus-visible:shadow-focus">
       {isForgotten ? (
@@ -15,6 +20,7 @@ export function MemoryRow({ memory: { text, isForgotten }, onForget }: { memory:
         <>
           {`Zapamiętane: ${text} · `}
           <button
+            ref={buttonRef}
             type="button"
             aria-label={`Zapomnij: ${text}`}
             onClick={() => {

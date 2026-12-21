@@ -11,7 +11,7 @@ export type TalkSettings = { habitReviewOn: boolean; returnsOn: boolean; memoryO
 const SWITCHES: { key: keyof TalkSettings; title: string; description: string }[] = [
   { key: "habitReviewOn", title: "Przegląd nawyków raz w miesiącu", description: "Rozmowa o tym, co nie idzie: zmienić, odłożyć czy odpuścić. Możesz powiedzieć „nie chcę o tym rozmawiać”." },
   { key: "returnsOn", title: "Wracaj do ustaleń", description: "Gdy coś ustalicie, asystent zapyta po kilku dniach, jak poszło. Najwyżej jedna karta na Dziś." },
-  { key: "memoryOn", title: "Pamiętaj wcześniejsze rozmowy", description: "Asystent może wrócić do tego, co mówiłeś w innych rozmowach." },
+  { key: "memoryOn", title: "Pamiętaj wcześniejsze rozmowy", description: "Asystent może wrócić do tego, co padło w innych rozmowach." },
 ];
 
 // A save of its own for each switch, so a failed one does not turn the others back

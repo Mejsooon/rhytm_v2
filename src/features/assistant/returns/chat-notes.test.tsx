@@ -14,6 +14,8 @@ import type { AnswerEvent } from "../answer-store";
 import { ChatScreen, LoadedConversation } from "../chat-screen";
 import type { AnswerDetails, Conversation, Message } from "../load-conversations";
 import type { MemoryView } from "../memory/memory-store";
+import type { StoredNotes } from "../simple/note-tools";
+import { withStored } from "./note-saves";
 import { returnDayOf } from "./return-dates";
 import type { ReturnView } from "./return-store";
 
@@ -46,6 +48,7 @@ function open(rest: Partial<Conversation> = {}, accessRest: Partial<Access> = {}
       <LoadedConversation conversation={conversation} />
     </ChatScreen>,
   );
+  return conversation;
 }
 const button = (name: string) => screen.getByRole("button", { name });
 const thread = () => screen.getByRole("region", { name: "Wiadomości" });
@@ -132,12 +135,34 @@ describe("what was remembered", () => {
     expect(button("Zapomnij: W środy rano rhytm")).toBeInTheDocument();
   });
 
-  it("comes back when forgetting fails", async () => {
+  it("a load that began before the click does not bring it back", async () => {
+    actions.forgetMemory.mockResolvedValue(OK);
+    const loaded = open({ memories: [memory("m1", "Ma psa")] });
+    let reply!: (value: Response) => void;
+    get.mockReturnValueOnce(new Promise((resolve) => (reply = resolve)));
+    act(() => void window.dispatchEvent(new Event("focus")));
+    expect(get).toHaveBeenCalledOnce();
+    await userEvent.click(button("Zapomnij: Ma psa"));
+    await act(async () => reply(Response.json({ conversation: loaded, usage })));
+    expect(thread()).toHaveTextContent("Zapomniane");
+    expect(screen.queryByRole("button", { name: "Zapomnij: Ma psa" })).toBeNull();
+  });
+
+  it("without a reply reads the conversation again, because it may be deleted", async () => {
+    actions.forgetMemory.mockRejectedValue(new Error("offline"));
+    const loaded = open({ memories: [memory("m1", "Ma psa")] });
+    get.mockResolvedValueOnce(Response.json({ conversation: { ...loaded, memories: [] }, usage }));
+    await userEvent.click(button("Zapomnij: Ma psa"));
+    await waitFor(() => expect(thread()).not.toHaveTextContent("Ma psa"));
+    expect(toast.error).toHaveBeenCalledOnce();
+  });
+
+  it("comes back when forgetting fails, with the focus on its button", async () => {
     actions.forgetMemory.mockResolvedValue(FAILED);
     open({ memories: [memory("m1", "Ma psa")] });
     await userEvent.click(button("Zapomnij: Ma psa"));
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(FAILED.message);
-    expect(button("Zapomnij: Ma psa")).toBeInTheDocument();
+    expect(button("Zapomnij: Ma psa")).toHaveFocus();
     expect(thread()).not.toHaveTextContent("Zapomniane");
   });
 });
@@ -169,11 +194,18 @@ describe("the missing data", () => {
     expect(button("Ustaw powrót")).toBeInTheDocument();
   });
 
-  it("cannot be waited for with the returns switched off", () => {
-    open({ messages: messages() }, { returnsOn: false });
-    expect(card()).toBeInTheDocument();
+  it("cannot be waited for with the returns switched off, and a waiting one promises nothing", () => {
+    open({ messages: messages(), returns: [agreement({ kind: "data", text: "", dueOn: null })] }, { returnsOn: false });
+    expect(card()).not.toHaveTextContent("dam znać");
     expect(screen.queryByRole("button", { name: "Daj znać, gdy się uzbiera" })).toBeNull();
   });
+});
+
+it("an answer that a load has already brought adds nothing twice", () => {
+  const done: StoredNotes = { droppedReturns: true, returns: [agreement({ id: "r2" })], memories: [memory("m1", "Ma psa")] };
+  const notes = withStored({ returns: [agreement()], memories: [] }, done);
+  expect(notes.returns.map((r) => [r.id, r.state])).toEqual([["r1", "dropped"], ["r2", "waiting"]]);
+  expect(withStored(notes, done)).toEqual(notes);
 });
 
 describe("a new answer", () => {

@@ -20,7 +20,7 @@ export function NeedCard({ need, state, onWait }: { need: NonNullable<AnswerDeta
   const source = need.rows.some((r) => r.key === "blocks") ? "calendar" : "sleep";
   const Icon = SOURCE_ICONS[source];
   const { color } = SOURCES[source];
-  const isWaiting = state === "waiting";
+  const isWaiting = state === "waiting" && onWait !== null;
   const isGathered = state === "ready" || state === "done";
   return (
     <div ref={boxRef} role="group" aria-label="Czego mi brakuje" tabIndex={-1} className="mt-1 overflow-hidden rounded-[10px] border border-input bg-white shadow-[0_1px_2px_rgba(0,0,0,.05)] outline-none focus-visible:shadow-focus">
