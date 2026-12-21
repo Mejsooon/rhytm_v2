@@ -73,7 +73,7 @@ function InsightContent({
   sentence: string;
 }) {
   const [isWhyOpen, setIsWhyOpen] = useState(false);
-  const { habit, withMin, withoutMin, withN, withoutN, nights } = insight;
+  const { habit, withMin, withoutMin, withN, withoutN } = insight;
   const widths = insightBars(goalMin, withMin, withoutMin);
   return (
     <div className="flex flex-col gap-3 px-5 pt-[18px] pb-5">
@@ -106,7 +106,7 @@ function InsightContent({
       </div>
       {isWhyOpen && (
         <p className="m-0 border-t border-black/[.07] pt-3 text-sm leading-5 text-[#3f3f46]">
-          {`${nightsText(nights)} z ostatniego miesiąca: ${withN} z odhaczonym nawykiem (średnio ${formatDuration(withMin)} h) i ${withoutN} bez niego (${formatDuration(withoutMin)} h). Liczymy noce z wpisem snu, a nawyk liczy się, gdy był odhaczony tego wieczoru.`}
+          {`${nightsText(withN + withoutN)} z ostatniego miesiąca: ${withN} z odhaczonym nawykiem (średnio ${formatDuration(withMin)} h) i ${withoutN} bez niego (${formatDuration(withoutMin)} h). Liczymy noce z wpisem snu, a nawyk liczy się, gdy był odhaczony tego wieczoru.`}
         </p>
       )}
     </div>

@@ -352,7 +352,8 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
           </Button>
         }
       >
-        <div className="flex flex-col gap-[18px]" onKeyDown={enter}>
+        {/* The feeling is optional, so in the second step focus stays off its buttons: Enter would choose one */}
+        <div className="flex flex-col gap-[18px] outline-none" onKeyDown={enter} {...(step === 2 && { tabIndex: -1, "data-step-focus": "" })}>
           {step === 1 ? hoursFields : feelingFields}
         </div>
       </StepDialog>

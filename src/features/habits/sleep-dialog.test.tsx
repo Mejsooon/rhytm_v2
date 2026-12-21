@@ -119,6 +119,12 @@ describe("SleepDialog", () => {
     }
   });
 
+  it("Enter goes to the second step and does not choose a feeling there", async () => {
+    const { u } = renderDialog();
+    await u.type(screen.getByLabelText("Pobudka"), "{Enter}{Enter}");
+    for (const feeling of screen.getAllByRole("radio")) expect(feeling).not.toBeChecked();
+  });
+
   it("editing an entry is one dialog without steps", async () => {
     const { u } = renderDialog({ date: "2026-11-16" });
     expect(screen.getByLabelText("Zaśnięcie")).toHaveValue("22:30");

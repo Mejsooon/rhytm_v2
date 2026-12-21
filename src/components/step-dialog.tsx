@@ -50,11 +50,11 @@ export function StepDialog({
   const [firstKey] = useState(stepKey);
   const content = useRef<HTMLDivElement>(null);
   const seen = useRef(stepKey);
-  // New step: focus on the selected choice or the first field
+  // New step: focus on the element marked by the caller (data-step-focus), the selected choice or the first field
   useEffect(() => {
     if (seen.current === stepKey) return;
     seen.current = stepKey;
-    (content.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? content.current?.querySelector<HTMLElement>("button, input"))?.focus();
+    (content.current?.querySelector<HTMLElement>("[data-step-focus]") ?? content.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? content.current?.querySelector<HTMLElement>("button, input"))?.focus();
   }, [stepKey]);
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>

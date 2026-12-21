@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -100,6 +100,7 @@ describe("HabitDialog", () => {
     await next(u);
     await u.click(screen.getByRole("button", { name: "Zmień: Woda" }));
     expect(screen.getByLabelText(/^Nazwa/)).toHaveValue("Woda");
+    expect(screen.getByLabelText(/^Nazwa/)).toHaveFocus();
     await next(u);
     expect(screen.getByRole("radio", { name: "X razy w tygodniu" })).toBeChecked();
   });
@@ -204,6 +205,15 @@ describe("HabitDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
     await clickUndo();
     expect(actions.undoHabitArchive).toHaveBeenCalledWith("a1", undo);
+  });
+
+  it("a reading preset starts at its goal, but at the name when the same habit is in the archive", () => {
+    const preset = { name: "Czytanie 20 min", icon: "book" as const, color: "szalwia" as const, goal: { qty: 20, unit: "min" } };
+    renderDialog({ preset });
+    expect(screen.getByLabelText("Ilość")).toBeInTheDocument();
+    cleanup();
+    renderDialog({ preset, archived: [{ id: "a1", name: "Czytanie 20 min", note: "78 odhaczeń" }] });
+    expect(screen.getByRole("button", { name: "Przywróć z historią" })).toBeInTheDocument();
   });
 
   it("an edit starts from the habit values, leaves an unchanged block alone and can be undone", async () => {

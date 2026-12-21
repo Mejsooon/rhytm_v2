@@ -97,13 +97,15 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
   const [showOnToday, setShowOnToday] = useState(habit?.showOnToday ?? othersOnToday < TODAY_LIMIT);
   // Empty fields turn red only after an attempt to save
   const [tried, setTried] = useState(false);
-  // A new habit is added in three steps, an edit is one dialog. A preset with a goal (reading) starts at its settings
-  const [step, setStep] = useState(preset?.goal ? 2 : 1);
+  const trimmedName = name.trim();
+  const archivedMatch = habit ? undefined : archived.find((a) => a.name.trim().toLowerCase() === trimmedName.toLowerCase());
+  // A new habit is added in three steps, an edit is one dialog. A preset with a goal (reading) starts at its settings,
+  // unless the first step has something to say: the same habit is in the archive
+  const [step, setStep] = useState(preset?.goal && !archivedMatch ? 2 : 1);
   const [error, setError] = useState("");
   const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
-  const trimmedName = name.trim();
   const amount = Number(amountText.replace(",", "."));
   const badAmount = goalMode === "amount" && !(amount > 0);
   const badUnit = goalMode === "amount" && unit.trim() === "";
@@ -129,7 +131,6 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
   const blockMissesDays = selectedSeries && weekOrder.some((n) => (scheduleType !== "weekdays" || days.includes(n)) && !selectedSeries.weekdays.includes(n));
   // The limit concerns only turning on: a habit already shown on today loses nothing
   const todayFull = !showOnToday && !habit?.showOnToday && othersOnToday >= TODAY_LIMIT;
-  const archivedMatch = habit ? undefined : archived.find((a) => a.name.trim().toLowerCase() === trimmedName.toLowerCase());
 
   // Saving skips the schedule of an archived habit (it would restore it silently); the block is saved as usual
   const isArchived = habit !== undefined && archivedSince(habit, today) !== null;
@@ -228,6 +229,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <span className={LABEL}>Nazwa</span>
           <Input
             id="habit-name"
+            data-step-focus=""
             className={cn(INPUT, "font-sans")}
             placeholder="np. Woda 2 l, Czytanie 20 min"
             autoComplete="off"
