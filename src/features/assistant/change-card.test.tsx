@@ -102,6 +102,12 @@ describe("a change that was carried out", () => {
     expect(card()).toHaveTextContent("cofnięte");
   });
 
+  it("a workout with a row for every exercise is still one change", () => {
+    const rows: ChangeCard["rows"] = [["Klatka", "", "dziś, zrobiony"], ["Dipy", "", "4 × 8"]];
+    open(talk([change({ card: { ...CARD, title: "Trening zapisany", rows, count: 1 }, state: "undone", canUndo: false })]));
+    expect(card("Trening zapisany")).toHaveTextContent("Dipy4 × 8");
+  });
+
   it("says why it cannot be undone, and a lost reply is not taken for either result", async () => {
     changes.undoChange.mockResolvedValueOnce({ ok: false, message: "Nie da się cofnąć. Ten bieg jest już zrobiony.", change: change() });
     open(talk([change()]));

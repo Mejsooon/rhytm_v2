@@ -1,6 +1,6 @@
 # Asystent, etap 5: głosówki (projekt, 21.12)
 
-**Stan:** szkic do akceptacji Mejsona. Dostawca czeka na próbę na jego nagraniach. Ustalone 21.12: próba Microsoft i OpenAI do 1 $; gdy w treningu brakuje kilogramów, asystent najpierw pyta, potem zapisuje.
+**Stan:** zatwierdzony przez Mejsona 21.12 i zbudowany bez dostawcy. Dostawca czeka na próbę na jego nagraniach. Ustalone 21.12: próba Microsoft i OpenAI do 1 $; gdy w treningu brakuje kilogramów, asystent najpierw pyta, potem zapisuje.
 
 Makiety: `CMChatVoice` i stany nagrywania w skrypcie `CMChat`.
 
@@ -28,7 +28,7 @@ Bez nowej akcji: zapisuje go obecne `log_workout`. Do instrukcji agenta dochodzi
 | Karta od razu, z „brak kg” i pytaniem | Najpierw samo pytanie, karta po odpowiedzi |
 | „Zapisz trening” | Zapis od razu, z „Cofnij” |
 | „60 kg jak ostatnio” | Bez przycisku; można odpisać „jak ostatnio” |
-| Każde ćwiczenie w osobnym wierszu | Ćwiczenia w jednym wierszu, po średniku |
+| Każde ćwiczenie w osobnym wierszu | Tak samo (Mejson, 21.12), pod wierszem z nazwą treningu i dniem |
 | „Popraw w formularzu” | „Pokaż w Sporcie” |
 
 ## Sposoby

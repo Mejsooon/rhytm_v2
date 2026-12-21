@@ -3,7 +3,7 @@
 // to the agent.
 import { z } from "zod";
 
-import type { ChangeCard } from "../changes/cards";
+import { countOf, type ChangeCard } from "../changes/cards";
 import { changedThings, type PlannedAction } from "../app-actions";
 import { KIND_INFO, KINDS, moduleOf, thingKey, type ResolvedOp } from "../changes/operations";
 import { changeBlock, clashText, deleteBlock, overlap, planChange, Refusal, type Context, type PlannedChange } from "../changes/planned-change";
@@ -40,7 +40,7 @@ export function mergeChanges(a: Planned, b: Planned): Planned | null {
   const ops = [...a.ops, ...b.ops];
   const keys = ops.flatMap((op) => (op.kind === "app" ? changedThings(op) : thingKey(op))).filter((key) => !key.startsWith("new:"));
   if (new Set(keys).size < keys.length || collide(a.ops, b.ops)) return null;
-  return { ops, card: { ...a.card, modules: [...new Set([...a.card.modules, ...b.card.modules])], title: "Zmiany w planie", openTitle: "Wprowadzić zmiany?", rows: [...a.card.rows, ...b.card.rows] }, needsClick: a.needsClick || b.needsClick || ops.length > MAX_AT_ONCE };
+  return { ops, card: { ...a.card, modules: [...new Set([...a.card.modules, ...b.card.modules])], title: "Zmiany w planie", openTitle: "Wprowadzić zmiany?", rows: [...a.card.rows, ...b.card.rows], count: countOf(a.card) + countOf(b.card) }, needsClick: a.needsClick || b.needsClick || ops.length > MAX_AT_ONCE };
 }
 
 // null = two of them change the same thing
@@ -51,7 +51,7 @@ export const joinActions = (list: PlannedAction[]): Planned | null => {
   const isOne = list.length === 1;
   return {
     ops: list.map((x) => x.op),
-    card: { ...card, modules: [...new Set(list.flatMap((x) => x.card.modules))], title: isOne ? card.title : "Zmiany", openTitle: isOne ? card.openTitle : "Wprowadzić zmiany?", rows: list.flatMap((x) => x.card.rows) },
+    card: { ...card, modules: [...new Set(list.flatMap((x) => x.card.modules))], title: isOne ? card.title : "Zmiany", openTitle: isOne ? card.openTitle : "Wprowadzić zmiany?", rows: list.flatMap((x) => x.card.rows), count: list.reduce((sum, x) => sum + countOf(x.card), 0) },
     needsClick: list.length > MAX_AT_ONCE || list.some((x) => x.needsClick),
   };
 };
