@@ -31,7 +31,7 @@ export function SortButton({ store }: { store: DatabaseStore }) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className={MENU_PANEL}>
-        <DropdownMenuLabel className={cn(KK, "px-2 py-1 text-[11px] leading-5 font-normal")}>Sortuj według</DropdownMenuLabel>
+        <DropdownMenuLabel className={cn(KK, "px-2 py-1 leading-5 font-normal")}>Sortuj według</DropdownMenuLabel>
         {fields.map((f) => {
           const dir = key?.field_id === f.id ? key.dir : null;
           return (

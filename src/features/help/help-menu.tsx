@@ -210,7 +210,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
                   key={n.date}
                   className="relative flex flex-col gap-0.5 pt-2 pb-3 before:absolute before:top-[13px] before:-left-4 before:size-[9px] before:rounded-[3px] before:border-2 before:border-[#3f7350] before:bg-white"
                 >
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{n.date}</span>
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">{n.date}</span>
                   <b className="font-semibold">{n.title}</b>
                   <span className="text-[13px] leading-[18px] text-muted-foreground">{n.description}</span>
                 </li>

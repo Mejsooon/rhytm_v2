@@ -254,7 +254,7 @@ function DatabaseContent({ full }: { full: DatabaseStore }) {
         <ListView {...shared} onNew={() => newRow()} />
       )}
       {layout === "table" && rows.length > 0 && tree.narrowed && (
-        <div role="status" className="truncate pt-2 font-mono text-[11.5px] leading-5 text-[#6b6b73]">
+        <div role="status" className="truncate pt-2 font-mono text-xs leading-5 text-[#6b6b73]">
           {`widoczne ${tree.nodes.length} z ${tree.total}`}
         </div>
       )}

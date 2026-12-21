@@ -278,7 +278,7 @@ function PageContent({ data, open, fresh }: { data: LoadedPage; open: OpenRow[];
 
         {isEmptyPage && (
           <div className="mt-[120px] flex flex-col gap-2.5">
-            <span className="kk text-[#6b6b73]">Zacznij od</span>
+            <span className="kk-12 text-[#6b6b73]">Zacznij od</span>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={START_BUTTON} onClick={() => editor.current?.add("database")}>
                 <Table aria-hidden="true" className="size-4" />

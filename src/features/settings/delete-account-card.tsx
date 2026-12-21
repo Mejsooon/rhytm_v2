@@ -8,7 +8,7 @@ import { unstable_rethrow } from "next/navigation";
 import { matchesWord } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FERR, FLD, LBL, INPUT, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL_12, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { requestAccountDeletion } from "./account-actions";
 import { BTN_DNG, Foot, Section } from "./section";
@@ -58,7 +58,7 @@ export function DeleteAccountCard() {
               i === 0 && "border-[#b42318] before:border-[#b42318]",
             )}
           >
-            <span className="kk">
+            <span className="kk-12">
               <b>{e.when}</b>
             </span>
             <span className="text-[12.5px] leading-[17px] text-muted-foreground">{e.note}</span>
@@ -80,6 +80,7 @@ export function DeleteAccountCard() {
       </Foot>
       {dialogOpen && (
         <SportDialog
+          kkClass="kk-12"
           kk=":: Konto · usunięcie"
           title="Usunąć konto?"
           description="Konto zostanie wyłączone od razu. Przez 30 dni możesz je przywrócić, logując się."
@@ -100,7 +101,7 @@ export function DeleteAccountCard() {
               remove();
             }}
           >
-            <label htmlFor={id} className={LBL}>
+            <label htmlFor={id} className={LBL_12}>
               Wpisz USUŃ, żeby potwierdzić
             </label>
             <Input

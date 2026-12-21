@@ -52,7 +52,7 @@ export function AutosaveBadge() {
     <span
       role="status"
       className={cn(
-        "inline-flex h-7 items-center gap-2 rounded-[6px] border border-black/10 bg-white px-2.5 font-mono text-[11px] tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase transition-colors duration-300",
+        "inline-flex h-7 items-center gap-2 rounded-[6px] border border-black/10 bg-white px-2.5 font-mono text-xs tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase transition-colors duration-300",
         status === "saved" && "border-[#cfe3d5] bg-[#f3f8f4] text-[#2f5239]",
         status === "error" && "border-[#f3d4d2] bg-[#fef6f6] text-[#b42318]",
       )}

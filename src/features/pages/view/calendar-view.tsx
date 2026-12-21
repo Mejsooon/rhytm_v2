@@ -40,7 +40,7 @@ export function CalendarView({ store, tree, panelRowId, onOpen, onNew }: { store
       </div>
       <div className="grid grid-cols-7 border-l border-black/[.07]">
         {WEEKDAYS.map((d) => (
-          <span key={d} aria-hidden="true" className="-ml-px border-b border-black/[.07] px-2 py-1.5 text-right font-mono text-[11px] leading-5 tracking-[.06em] text-[#6b6b73] uppercase">
+          <span key={d} aria-hidden="true" className="-ml-px border-b border-black/[.07] px-2 py-1.5 text-right font-mono text-xs leading-5 tracking-[.06em] text-[#6b6b73] uppercase">
             {d}
           </span>
         ))}

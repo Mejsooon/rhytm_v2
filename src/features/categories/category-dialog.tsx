@@ -134,7 +134,7 @@ export function CategoryDialog({
               style={{ background: color }}
             />
             {trimmedName || "Kategoria"}{" "}
-            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm bg-muted px-[5px] text-[11px] tabular-nums">
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm bg-muted px-[5px] text-xs tabular-nums">
               0
             </span>
           </span>

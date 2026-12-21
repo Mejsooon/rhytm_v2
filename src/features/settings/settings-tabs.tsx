@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
 
 // short: the end of the title "Ustawienia / ogólne"
 export const SETTINGS_TABS = [
-  { slug: "ogolne", label: "Ogólne", short: "ogólne", Icon: Settings, description: "Profil, cele, sport oraz wygląd i region aplikacji." },
-  { slug: "konto", label: "Konto i bezpieczeństwo", short: "konto", Icon: Shield, description: "E-mail, hasło, zalogowane urządzenia i Twoje dane." },
-  { slug: "plan", label: "Plan i płatności", short: "plan", Icon: CreditCard, description: "Twój plan, limity w modułach i faktury." },
-  { slug: "powiadomienia", label: "Powiadomienia", short: "powiadomienia", Icon: Bell, description: "Kanały, powiadomienia z modułów i cicha noc." },
-  { slug: "kalendarz", label: "Kalendarz", short: "kalendarz", Icon: Calendar, description: "Widok, potwierdzanie bloków i kategorie." },
-  { slug: "sejf", label: "Sejf", short: "sejf", Icon: Lock, description: "Blokada, schowek i hasło główne sejfu." },
-  { slug: "asystent", label: "Asystent", short: "asystent", Icon: MessageCircleQuestionMark, description: "Dostawca, limity, dane, które asystent może czytać, sposób rozmowy, pamięć i historia rozmów." },
+  { slug: "ogolne", label: "Ogólne", short: "ogólne", Icon: Settings },
+  { slug: "konto", label: "Konto i bezpieczeństwo", short: "konto", Icon: Shield },
+  { slug: "plan", label: "Plan i płatności", short: "plan", Icon: CreditCard },
+  { slug: "powiadomienia", label: "Powiadomienia", short: "powiadomienia", Icon: Bell },
+  { slug: "kalendarz", label: "Kalendarz", short: "kalendarz", Icon: Calendar },
+  { slug: "sejf", label: "Sejf", short: "sejf", Icon: Lock },
+  { slug: "asystent", label: "Asystent", short: "asystent", Icon: MessageCircleQuestionMark },
 ] as const;
 
 export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];
@@ -29,7 +29,7 @@ export function SettingsTabs({ active, plan, assistant = false }: { active: Sett
             href={`/ustawienia/${slug}`}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "relative inline-flex h-11 flex-none items-center gap-2 px-3 font-mono text-[11.5px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase no-underline outline-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:scale-x-0 after:bg-[#18181b] after:transition-transform after:duration-250 hover:text-foreground focus-visible:shadow-focus-inset",
+              "relative inline-flex h-11 flex-none items-center gap-2 px-3 font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase no-underline outline-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:scale-x-0 after:bg-[#18181b] after:transition-transform after:duration-250 hover:text-foreground focus-visible:shadow-focus-inset",
               isActive && "text-foreground after:scale-x-100",
             )}
           >
@@ -38,7 +38,7 @@ export function SettingsTabs({ active, plan, assistant = false }: { active: Sett
             {slug === "plan" && plan && (
               <span
                 className={cn(
-                  "inline-flex h-[18px] items-center rounded-[4px] bg-black/[.06] px-1.5 text-[11px] tracking-[.06em] text-[#52525b]",
+                  "inline-flex h-[18px] items-center rounded-[4px] bg-black/[.06] px-1.5 text-xs tracking-[.06em] text-[#52525b]",
                   isUnlimited(plan) && "bg-[#1d3527] text-[#f6e7a6]",
                 )}
               >

@@ -329,7 +329,7 @@ export function PageGrid({
                     }}
                     className={cn(
                       i === 0 && "-ml-0.5",
-                      "flex h-8 w-full cursor-pointer items-center gap-[7px] overflow-hidden rounded-[6px] border-0 bg-transparent px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] text-[#6b6b73] uppercase outline-none select-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-[inset_0_0_0_2px_#3f7350] aria-expanded:bg-black/[.06] aria-expanded:text-[#18181b]",
+                      "flex h-8 w-full cursor-pointer items-center gap-[7px] overflow-hidden rounded-[6px] border-0 bg-transparent px-2 text-left font-mono text-xs font-medium tracking-[.07em] text-[#6b6b73] uppercase outline-none select-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-[inset_0_0_0_2px_#3f7350] aria-expanded:bg-black/[.06] aria-expanded:text-[#18181b]",
                       moving && "cursor-grabbing",
                     )}
                   >
@@ -423,7 +423,7 @@ export function PageGrid({
         <td key={columns[i].id} className={cn("h-[38px] border-t border-black/[.07] px-3 py-0 font-mono whitespace-nowrap", i === 0 && "pl-1.5")}>
           {s && (
             <>
-              <span className="mr-1.5 text-[11px] tracking-[.06em] text-[#6b6b73] uppercase">{s.label}</span>
+              <span className="mr-1.5 text-xs tracking-[.06em] text-[#6b6b73] uppercase">{s.label}</span>
               <span className="text-[13px] text-[#3f3f46]">{s.text}</span>
             </>
           )}

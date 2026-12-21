@@ -32,7 +32,7 @@ import { BTN_DNG, BTN_S, Foot, Pick, Pill, Row, RowError, RowIcon, Section, Togg
 
 const { free, pro, ultra } = ASSISTANT_LIMITS;
 const LINE = "border-t border-black/[.07]";
-const TH = "kk px-6 py-2 text-left font-medium";
+const TH = "kk-12 px-6 py-2 text-left font-medium";
 const TD = "px-6 py-2.5 align-top text-[13px] leading-5 text-[#3f3f46]";
 
 const LATER = [

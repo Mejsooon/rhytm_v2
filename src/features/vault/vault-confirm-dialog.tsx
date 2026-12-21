@@ -19,6 +19,7 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
   return (
     <SportDialog
       narrow
+      kkClass="kk-12"
       kk=":: sejf · potwierdzenie"
       title="Potwierdź hasłem głównym"
       description="To hasło główne sejfu, nie hasło do konta."
@@ -49,7 +50,7 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
         }}
       >
         <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
-        <label htmlFor={`${id}-password`} className={LABEL}>
+        <label htmlFor={`${id}-password`} className={cn(LABEL, "text-xs")}>
           Hasło główne
         </label>
         <Input

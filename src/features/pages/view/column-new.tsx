@@ -134,7 +134,7 @@ export function ColumnNew({ store, onAdd, onClose }: { store: DatabaseStore; onA
             </span>
             <span className="flex min-w-0 flex-col">
               <b className="text-[13px] leading-5 font-semibold text-[#18181b]">{t.label}</b>
-              <span className="truncate text-[11.5px] leading-[15px] text-[#6b6b73]">{t.desc}</span>
+              <span className="truncate text-xs text-[#6b6b73]">{t.desc}</span>
             </span>
           </button>
         ))}

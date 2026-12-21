@@ -49,10 +49,10 @@ export function Section({
       </div>
       <div className={cn("min-w-0 rounded-[12px] border bg-white shadow-xs", LINE)}>
         <div className="flex min-h-12 items-center justify-between gap-3 px-6 py-2">
-          <span className="kk">
+          <span className="kk-13">
             :: {nr} · <b>{name}</b>
           </span>
-          {typeof meta === "string" ? <span className="kk">{meta}</span> : meta}
+          {typeof meta === "string" ? <span className="kk-12">{meta}</span> : meta}
         </div>
         {children}
       </div>
@@ -98,7 +98,7 @@ export function RowIcon({ color = "#3f3f46", background = "#f4f4f5", children }:
     <span
       aria-hidden="true"
       style={{ color, background }}
-      className="grid size-8 flex-none place-items-center rounded-[6px] font-mono text-[11px] font-medium tracking-[.02em] [&_svg]:size-4"
+      className="grid size-8 flex-none place-items-center rounded-[6px] font-mono text-xs font-medium tracking-[.02em] [&_svg]:size-4"
     >
       {children}
     </span>
@@ -112,7 +112,7 @@ export function Foot({ text, tone, danger = false, children }: { text: React.Rea
       <span
         role="status"
         className={cn(
-          "font-mono text-[11.5px] leading-[15px] tracking-[.05em] text-muted-foreground",
+          "font-mono text-xs leading-4 tracking-[.05em] text-muted-foreground",
           tone === "ok" && "text-[#2f5239]",
           tone === "bad" && "text-[#b42318]",
         )}
@@ -269,7 +269,7 @@ export function Pick<T extends string>({
           <SelectItem key={o.value} value={o.value} className={cn("rounded-[6px] text-[13.5px]", mono && "font-mono text-[12.5px] tabular-nums")}>
             <span className="flex flex-col">
               {o.label}
-              {o.hint && <span className="font-mono text-[11px] text-muted-foreground">{o.hint}</span>}
+              {o.hint && <span className="font-mono text-xs text-muted-foreground">{o.hint}</span>}
             </span>
           </SelectItem>
         ))}

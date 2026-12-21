@@ -81,7 +81,7 @@ export function OptionMenu({ row, field, anchor, onClose }: { row: PageRow; fiel
           {matching.map((o) => (
             <button key={o.id} type="button" role="option" aria-selected={o.id === selectedId} onClick={() => choose(o.id)} className={cn(MENU_ITEM, "flex-none hover:bg-black/[.04] focus-visible:bg-black/[.04]")}>
               <OptionPill option={o} />
-              <span className="ml-auto font-mono text-[11px] text-[#6b6b73]">{counts.get(o.id) ?? 0}</span>
+              <span className="ml-auto font-mono text-xs text-[#6b6b73]">{counts.get(o.id) ?? 0}</span>
               {o.id === selectedId && <Check aria-hidden="true" strokeWidth={2.5} className="size-[13px] flex-none" />}
             </button>
           ))}

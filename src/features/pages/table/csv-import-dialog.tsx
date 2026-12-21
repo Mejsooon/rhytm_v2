@@ -196,7 +196,7 @@ export function CsvImportDialog({
           >
             <span
               className={cn(
-                "inline-flex size-[18px] items-center justify-center rounded-full text-[11px]",
+                "inline-flex size-[18px] items-center justify-center rounded-full text-xs",
                 k.no < step ? "bg-[#15803d] text-white" : k.no === step ? "bg-foreground text-white" : "bg-black/[.06]",
               )}
             >

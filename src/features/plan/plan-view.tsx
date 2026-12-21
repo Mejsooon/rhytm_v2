@@ -32,7 +32,7 @@ const ASSISTANT_ROWS = [
 ] as const;
 const perMonth = (n: number) => `${n} / mies.`;
 
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-4 font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-4 font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-4 first:pl-6 last:pr-6";
 const FREE = "w-[150px] text-right font-mono text-[12.5px] tabular-nums";
 const PRO = "w-[170px] text-right font-mono text-[12.5px] tabular-nums";
@@ -84,7 +84,7 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
           {!pro && <Button onClick={() => setBuying("pro")}>Przejdź na Pro</Button>}
         </div>
         {assistant && plan === "pro" && (
-          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta w miesiącu zamiast ${ASSISTANT_LIMITS.pro.question}, do ${COST_LIMITS.ultra} USD zużycia`}>
+          <Row title={`Ultra · ${price("ultra", period)}`} description={`${ASSISTANT_LIMITS.ultra.question} pytań do asystenta w miesiącu zamiast ${ASSISTANT_LIMITS.pro.question} i ${ASSISTANT_LIMITS.ultra.plan} ułożonych planów zamiast ${ASSISTANT_LIMITS.pro.plan}`}>
             <Button variant="outline" onClick={() => setBuying("ultra")}>
               Przejdź na Ultra
             </Button>
@@ -238,9 +238,16 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
 
       {buying && (
         <SportDialog
+          kkClass="kk-12"
           kk={`:: Plan · Rhytm ${planLabel[buying]}`}
           title={`Przejdź na Rhytm ${planLabel[buying]}`}
-          description={buying === "ultra" ? "Bez limitów w modułach i więcej z asystenta." : "Bez limitów w modułach."}
+          description={
+            buying === "ultra"
+              ? `Wszystko z Pro, do tego ${ASSISTANT_LIMITS.ultra.question} pytań i ${ASSISTANT_LIMITS.ultra.plan} ułożonych planów w miesiącu.`
+              : assistant
+                ? `Bez limitów w modułach, ${ASSISTANT_LIMITS.pro.question} pytań i ${ASSISTANT_LIMITS.pro.plan} planów od asystenta w miesiącu.`
+                : "Bez limitów w modułach."
+          }
           pending={false}
           cancelLabel={null}
           onClose={() => setBuying(null)}

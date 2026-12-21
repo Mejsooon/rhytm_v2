@@ -15,7 +15,7 @@ import { countSecrets } from "./actions";
 import { useVault } from "./vault-provider";
 
 const TILE = "flex flex-col gap-0.5 rounded-[6px] px-3 py-2.5 text-[13px] leading-[18px]";
-const TILE_LABEL = "font-mono text-[11px] leading-4 font-medium tracking-[.06em] uppercase";
+const TILE_LABEL = "font-mono text-xs leading-4 font-medium tracking-[.06em] uppercase";
 
 export function VaultResetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return open ? <ResetDialog onClose={() => onOpenChange(false)} /> : null;
@@ -61,6 +61,7 @@ function ResetDialog({ onClose }: { onClose: () => void }) {
     <SportDialog
       alert
       closable
+      kkClass="kk-12"
       kk=":: sejf · reset"
       title="Zresetować sejf?"
       description="Tej operacji nie da się cofnąć."
@@ -89,7 +90,7 @@ function ResetDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <label className={FLD}>
-          <span className={LABEL}>
+          <span className={cn(LABEL, "text-xs")}>
             Wpisz <b className="font-semibold">RESETUJ</b>, żeby potwierdzić
           </span>
           <Input value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} className={INPUT} />
