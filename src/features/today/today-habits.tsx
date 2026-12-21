@@ -14,6 +14,7 @@ import { HabitQtyPopover } from "@/features/habits/habit-qty-popover";
 import type { HabitQty } from "@/features/habits/load-habits";
 import { archivedSince, lastSevenDays, scheduleOn, successRate30, type Checks, type Habit } from "@/features/habits/model";
 import { describeSchedule } from "@/features/habits/text";
+import { rowsForm } from "@/features/pages/rows-label";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { CK } from "./day-flow";
@@ -64,7 +65,7 @@ export function TodayHabits({
       ? ""
       : remaining.length === 0
         ? " · komplet"
-        : ` · ${remaining.length === 1 ? "został 1" : `zostały ${remaining.length}`}${latest ? ` do ${timeText(latest)}` : ""}`;
+        : ` · ${remaining.length === 1 ? "został 1" : `${rowsForm(remaining.length) === "few" ? "zostały" : "zostało"} ${remaining.length}`}${latest ? ` do ${timeText(latest)}` : ""}`;
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 
   return (

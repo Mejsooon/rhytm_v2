@@ -8,6 +8,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent } from "@/components/ui/popover";
+import type { SourceKey } from "@/features/assistant/sources";
 import { cn } from "@/lib/utils";
 
 export const HEADING_BUTTON =
@@ -31,14 +32,14 @@ export function PageHeading({
 }) {
   return (
     <div className="flex animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] items-end justify-between gap-4">
-      <div className="min-w-0">
+      <div className="max-w-[70%] flex-none">
         <span className="kk-13">:: {label}</span>
         <h1 className={cn("m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]", spaceBelow && "mb-[26px]")}>
           {title}
           {after !== undefined && <span className="text-[#8a8a86]"> / {after}</span>}
         </h1>
       </div>
-      {children && <div className="flex flex-none items-center gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
     </div>
   );
 }
@@ -53,6 +54,7 @@ export function HeadingPanel({
   emptyReason,
   title,
   side,
+  ask,
   children,
 }: {
   label: string;
@@ -61,6 +63,9 @@ export function HeadingPanel({
   // The header of the open block: the name in <b>, the rest after "·"
   title: ReactNode;
   side?: ReactNode;
+  // For the "Zapytaj" mode, where the block does not open: what is in it, and its module when it is not the one of the
+  // screen
+  ask?: { detail: string; module?: SourceKey };
   children: ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -79,6 +84,10 @@ export function HeadingPanel({
           variant="outline"
           disabled={!!emptyReason}
           title={emptyReason}
+          data-ask="section"
+          data-ask-label={label}
+          data-ask-detail={ask?.detail}
+          data-ask-module={ask?.module}
           className={cn(
             HEADING_BUTTON,
             "data-[state=open]:bg-[#f4f4f5] [&>svg]:size-3.5 [&>svg]:text-muted-foreground [&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180",

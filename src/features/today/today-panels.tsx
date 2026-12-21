@@ -1,7 +1,7 @@
 "use client";
 
 // The blocks under the buttons beside the title of Today: the coming trip, "Wniosek" and "Odnowienia"
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -12,7 +12,7 @@ import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatMoney } from "@/features/pages/fields";
 import { formatClockTime } from "@/lib/time/timezones";
-import { MIN_DONE_BLOCKS, startInsight } from "./insight-model";
+import { MIN_DONE_BLOCKS, startInsight, type StartInsight } from "./insight-model";
 import type { TodayData } from "./load-today";
 import type { Busy } from "./slots-model";
 import type { TodayBlock } from "./status-model";
@@ -49,7 +49,6 @@ export function TodayPanels({
 
 function InsightPanel({ data, blocks, nowMin, evening: isEvening, busy, onMove }: Parameters<typeof TodayPanels>[0]) {
   const { today, trip } = data;
-  const [isExplained, setIsExplained] = useState(false);
   const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, data.profile.clock);
   const insight = startInsight(blocks, today);
   const { best, evening } = insight;
@@ -85,6 +84,7 @@ function InsightPanel({ data, blocks, nowMin, evening: isEvening, busy, onMove }
         </>
       }
       side={<span className="kk-12">n = {insight.n}</span>}
+      ask={{ detail: [best && `start ${best.from}–${best.to}: ${best.rate}%`, evening && `po 18:00: ${evening.rate}%`].filter(Boolean).join(", ") }}
     >
       <div className="flex flex-col gap-3 px-5 pt-[18px] pb-5">
         {best && (
@@ -107,26 +107,38 @@ function InsightPanel({ data, blocks, nowMin, evening: isEvening, busy, onMove }
             {isFree && ` ${targetText.charAt(0).toUpperCase()}${targetText.slice(1)}–${time(startMin + candidate.durationMin)} jest wolne.`}
           </p>
         )}
-        <div className="flex items-center gap-1.5">
+        <InsightActions insight={insight}>
           {block && (
             <HeadingPanelButton size="sm" className="h-8 px-3 shadow-none" onClick={() => onMove(block, { date, startMin })}>
               {`Przenieś na ${targetText}`}
             </HeadingPanelButton>
           )}
-          <Button variant="ghost" size="sm" className="h-8 px-3" aria-expanded={isExplained} onClick={() => setIsExplained(!isExplained)}>
-            Skąd to wiem?
-          </Button>
-        </div>
-        {isExplained && (
-          <p className="m-0 border-t border-black/[.07] pt-3 leading-5 text-[#3f3f46]">
-            {`Bloki z 4 tygodni: ${insight.n}. `}
-            {best && `Start ${best.from}–${best.to}: zrobione ${best.done} z ${best.n}${evening ? ", " : ". "}`}
-            {evening && `${best ? "po" : "Po"} 18:00: ${evening.done} z ${evening.n}. `}
-            Liczą się bloki zrobione i niezrobione, a pora to start bloku.
-          </p>
-        )}
+        </InsightActions>
       </div>
     </HeadingPanel>
+  );
+}
+
+// Inside the block, so the explanation is closed again when the block opens the next time
+function InsightActions({ insight: { n, best, evening }, children }: { insight: StartInsight; children: ReactNode }) {
+  const [isExplained, setIsExplained] = useState(false);
+  return (
+    <>
+      <div className="flex items-center gap-1.5">
+        {children}
+        <Button variant="ghost" size="sm" className="h-8 px-3" aria-expanded={isExplained} onClick={() => setIsExplained(!isExplained)}>
+          Skąd to wiem?
+        </Button>
+      </div>
+      {isExplained && (
+        <p className="m-0 border-t border-black/[.07] pt-3 leading-5 text-[#3f3f46]">
+          {`Bloki z 4 tygodni: ${n}. `}
+          {best && `Start ${best.from}–${best.to}: zrobione ${best.done} z ${best.n}${evening ? ", " : ". "}`}
+          {evening && `${best ? "po" : "Po"} 18:00: ${evening.done} z ${evening.n}. `}
+          Liczą się bloki zrobione i niezrobione, a pora to start bloku.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -138,7 +150,7 @@ function RenewalsPanel({ renewals: { due, hasAny }, currency }: { renewals: NonN
     <HeadingPanel
       label="Odnowienia"
       count={due.length}
-      emptyReason={due.length ? undefined : hasAny ? "Brak odnowień dziś i jutro" : "Pojawią się, gdy dodasz subskrypcje w Pieniądzach"}
+      emptyReason={due.length ? undefined : hasAny ? "Brak odnowień z przypomnieniem dziś i jutro" : "Pojawią się, gdy dodasz subskrypcje w Pieniądzach"}
       title={
         <>
           <b>Odnowienia</b> · {[...new Set(due.map((s) => dayName(s.days)))].join(" i ")}
@@ -149,6 +161,7 @@ function RenewalsPanel({ renewals: { due, hasAny }, currency }: { renewals: NonN
           Wszystkie →
         </Link>
       }
+      ask={{ detail: due.map((s) => `${s.name} ${dayName(s.days)}`).join(", "), module: "money" }}
     >
       {due.map((s) => (
         <Link

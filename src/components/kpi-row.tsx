@@ -49,7 +49,7 @@ export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
                   </span>
                 )}
               </span>
-              <span className="mt-1 block truncate text-sm leading-5 text-muted-foreground" title={kpi.text}>
+              <span className="mt-1 block truncate text-sm leading-5 text-muted-foreground" title={kpi.tip ? undefined : kpi.text}>
                 {kpi.text}
               </span>
             </div>

@@ -150,6 +150,7 @@ export function TripSoonPanel({ trip, nowMin }: { trip: TodayTripData; nowMin: n
           Otwórz →
         </Link>
       }
+      ask={{ detail: `wyjazd ${t.title}`, module: "travel" }}
     >
       <div className="flex items-center gap-3 px-5 pt-4 pb-2.5">
         <span className="grid size-9 flex-none place-items-center rounded-[8px] bg-[#e7f1f4] text-[#0e7490]">

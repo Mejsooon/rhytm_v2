@@ -2,6 +2,7 @@
 
 import { KpiRow, type Kpi } from "@/components/kpi-row";
 import { addDays } from "@/features/calendar/view-range";
+import { archivedSince } from "@/features/habits/model";
 import { sleepMinutes } from "@/features/habits/sleep";
 import { rowsForm } from "@/features/pages/rows-label";
 import { dayCounts } from "./flow-model";
@@ -108,12 +109,14 @@ export function Readouts({
       name: "Nawyki na dziś",
       value: habits.length ? `${doneHabits.length} z ${habits.length}` : "—",
       text: !habits.length
-        ? data.habits.length
+        ? data.habits.some((h) => h.showOnToday && archivedSince(h, today) === null)
           ? "dziś wolne"
           : "dodaj pierwszy nawyk"
         : !remaining
           ? "wszystkie odhaczone"
-          : remaining === 1
+          : empty
+            ? "do odhaczenia dziś"
+            : remaining === 1
             ? "został 1"
             : `${rowsForm(remaining) === "few" ? "zostały" : "zostało"} ${remaining}`,
       tip: habits.length
@@ -130,7 +133,7 @@ export function Readouts({
       value: sleepMin === null ? "—" : `${hm(sleepMin)} h`,
       text:
         sleepMin === null
-          ? nights.length
+          ? data.sleepLogs.length
             ? "brak wpisu"
             : "zapisz pierwszą noc"
           : sleepMin < goal
