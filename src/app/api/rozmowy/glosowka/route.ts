@@ -1,12 +1,12 @@
 import { hasConsent, loadAccess } from "@/features/assistant/access";
 import { errorText } from "@/features/assistant/error-text";
-import { isVoiceOn, transcribe, voiceCost } from "@/features/assistant/voice/transcribe";
+import { isVoiceOn, transcribe, voiceCost, VoiceRefused } from "@/features/assistant/voice/transcribe";
 import { finishVoice, reserveVoice } from "@/features/assistant/voice/voice-requests";
 import { MAX_WAV_BYTES, wavSeconds } from "@/features/assistant/voice/wav";
 import { createClient } from "@/lib/supabase/server";
 
-// Longer than the 60 s that the provider gets
-export const maxDuration = 90;
+// The 60 s of the provider, a slow upload and the database. Below ABANDONED_AFTER_MS, or a running one would be refunded.
+export const maxDuration = 150;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const refuse = (status: number, code: string) => Response.json({ code }, { status, headers: NO_STORE });
@@ -55,7 +55,7 @@ async function toText(request: Request): Promise<Response> {
     text = await transcribe(wav);
   } catch (error) {
     console.error("Assistant voice not transcribed", errorText(error), { seconds, ms: Date.now() - start });
-    await finishVoice(reservation.id, user.id, false);
+    await finishVoice(reservation.id, user.id, !(error instanceof VoiceRefused));
     return refuse(502, "provider");
   }
   await finishVoice(reservation.id, user.id, true);

@@ -1,6 +1,6 @@
 # Asystent, etap 5: głosówki (projekt, 21.12)
 
-**Stan:** zatwierdzony przez Mejsona 21.12 i zbudowany bez dostawcy. Dostawca czeka na próbę na jego nagraniach. Ustalone 21.12: próba Microsoft i OpenAI do 1 $; gdy w treningu brakuje kilogramów, asystent najpierw pyta, potem zapisuje.
+**Stan:** zatwierdzony przez Mejsona 21.12 i zbudowany. Dostawca: Microsoft MAI-Transcribe 2.5 przez Vercel AI Gateway. Próbę na swoich nagraniach Mejson robi już w działającej aplikacji (jego decyzja z 21.12); model zmienia się jedną linią w `voice/transcribe.ts`. Ustalone 21.12: próba Microsoft i OpenAI do 1 $; gdy w treningu brakuje kilogramów, asystent najpierw pyta, potem zapisuje.
 
 Makiety: `CMChatVoice` i stany nagrywania w skrypcie `CMChat`.
 
@@ -42,7 +42,7 @@ Bez nowej akcji: zapisuje go obecne `log_workout`. Do instrukcji agenta dochodzi
 ## Jak to działa
 
 - **Nowy adres `/api/rozmowy/glosowka`** przyjmuje sam plik `audio/wav`. Kolejno: sesja, konto z asystentem, zgoda, typ, rozmiar (też gdy nagłówek kłamie), nagłówek WAV (PCM, mono, 16 bitów, 16 kHz), długość do 2 minut, rezerwacja, dostawca, tekst.
-- **Podpowiedzi:** do dostawcy idzie stała lista ćwiczeń z aplikacji, jeśli próba pokaże, że pomaga. Własne nazwy ćwiczeń nie, bo to dane osoby.
+- **Podpowiedzi:** do dostawcy idzie stała lista ćwiczeń z aplikacji, jeśli próba pokaże, że pomaga. Na razie jej nie wysyłamy. Własne nazwy ćwiczeń nie, bo to dane osoby.
 - **Nic nie zostaje:** nagranie jest tylko w pamięci przeglądarki i serwera. W logach długość, czas i kod błędu, nigdy treść.
 - **Tekst** jest zwykłą wiadomością osoby. Nie daje asystentowi nowych praw.
 - **Dłuższa wiadomość:** limit znaków rośnie z 2000 do 3000, bo dwie minuty szybkiego mówienia mogą przekroczyć 2000.
@@ -51,13 +51,13 @@ Bez nowej akcji: zapisuje go obecne `log_workout`. Do instrukcji agenta dochodzi
 ## Limit i koszt
 
 - Pytanie z limitu schodzi przy wysłaniu, nie przy przepisywaniu. Głosówka wyrzucona bez wysłania nie zabiera pytania.
-- Koszt przepisania liczy serwer z długości pliku i wpisuje w chwili rezerwacji, więc wchodzi do miesięcznego limitu. Gdy dostawca zawiedzie, koszt jest zdejmowany.
+- Koszt przepisania liczy serwer z długości pliku i wpisuje w chwili rezerwacji, więc wchodzi do miesięcznego limitu. Gdy dostawca odmówi (odpowiedź z błędem), koszt jest zdejmowany. Przy przekroczonym czasie albo nieczytelnej odpowiedzi zostaje, bo mógł zostać policzony.
 - Żeby nikt nie przepisywał bez końca, przepisań w miesiącu jest najwyżej tyle, ile pytań w planie, po jednym naraz.
 - **Migracja `20270111100000_assistant_voice.sql`:** nowy rodzaj `voice` w `assistant_requests` (obok `return` z etapu 4) i funkcja `reserve_assistant_voice`, tylko dla serwera. Niczego nie usuwa, idzie **przed** kodem.
 
 ## Zgoda
 
-`CONSENT_VERSION` = 7. Nowe zdanie: do kogo trafia nagranie, gdzie jest przetwarzane, że nie jest przechowywane, i że zapisujemy tylko tekst. Dokładna treść po wyborze dostawcy. Każde konto wyraża zgodę od nowa.
+`CONSENT_VERSION` = 7. Nowe zdanie: do kogo trafia nagranie, gdzie jest przetwarzane, że nie jest przechowywane, i że zapisujemy tylko tekst. Treść jest w `sources.ts` (`DATA_DESTINATION`, `CONSENT_NEWS`). Każde wywołanie wymaga trybu bez przechowywania i bez uczenia modeli; przez AI Gateway nie da się wymusić serwerów w Unii i zgoda mówi to wprost. Każde konto wyraża zgodę od nowa.
 
 ## Klucz
 

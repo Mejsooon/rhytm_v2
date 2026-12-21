@@ -27,7 +27,7 @@ test.describe("assistant: voice messages", () => {
     const { userId, today } = await createNoonAccount(page, projectName);
     const admin = adminClient();
     expect((await admin.from("profiles").update({ plan: "free", assistant_enabled: true }).eq("user_id", userId)).error).toBeNull();
-    const settings = await admin.from("assistant_settings").insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 6, read_modules: ["calendar"] });
+    const settings = await admin.from("assistant_settings").insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 7, read_modules: ["calendar"] });
     expect(settings.error).toBeNull();
     const requests = async (kind: string) => {
       const { data, error } = await admin.from("assistant_requests").select("status, cost_usd").eq("user_id", userId).eq("kind", kind);

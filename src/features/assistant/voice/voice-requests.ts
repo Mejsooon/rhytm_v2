@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { closeRequest, finishRequest, refundAbandoned, secretClient } from "../requests";
-import { VOICE_MODEL } from "./transcribe";
+import { voiceModel } from "./transcribe";
 
 const reservationSchema = z.union([
   z.object({ ok: z.literal(true), id: z.string() }),
@@ -19,10 +19,10 @@ export async function reserveVoice(userId: string, usd: number): Promise<VoiceRe
   return reservationSchema.parse(data);
 }
 
-// Never throws. done: the stored cost stays, also of a silent recording. Otherwise the cost is taken back.
-export async function finishVoice(id: string, userId: string, done: boolean): Promise<void> {
+// Never throws. isPaid: the stored cost stays, also of a silent recording. Otherwise it is taken back.
+export async function finishVoice(id: string, userId: string, isPaid: boolean): Promise<void> {
   try {
-    if (done) await closeRequest(id, userId, { status: "done", model: VOICE_MODEL });
+    if (isPaid) await closeRequest(id, userId, { status: "done", model: voiceModel() });
     else await finishRequest(id, userId, "refunded");
   } catch (error) {
     console.error("Assistant: voice request not finished", (error as Error).name);

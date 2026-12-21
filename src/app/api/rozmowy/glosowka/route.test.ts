@@ -10,6 +10,7 @@ vi.mock("@/features/assistant/voice/transcribe", async (original) => ({ ...(awai
 
 import { CONSENT_VERSION } from "@/features/assistant/access";
 import { ABANDONED_AFTER_MS } from "@/features/assistant/limits";
+import { voiceCost, VoiceRefused } from "@/features/assistant/voice/transcribe";
 import { encodeWav, MAX_WAV_BYTES, SAMPLE_RATE } from "@/features/assistant/voice/wav";
 import { POST } from "./route";
 
@@ -18,6 +19,7 @@ const OTHER = "00000000-0000-4000-8000-00000000000b";
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const SAID = "Podciąganie cztery serie po osiem.";
 const WAV = encodeWav(new Float32Array(2 * SAMPLE_RATE));
+const USD = voiceCost(2);
 
 type Row = Record<string, unknown>;
 let tables: Record<string, Row[]>;
@@ -150,30 +152,34 @@ describe("the reservation", () => {
 
 describe("the transcription", () => {
   it("returns only the text and its cost, and keeps the cost", async () => {
-    expect(await reply(await call(WAV, { "content-type": "Audio/WAV; rate=16000" }))).toEqual([200, { text: SAID, usd: 0.0002 }]);
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("reserve_assistant_voice", { p_user: ME, p_cost: 0.0002 });
+    expect(await reply(await call(WAV, { "content-type": "Audio/WAV; rate=16000" }))).toEqual([200, { text: SAID, usd: USD }]);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("reserve_assistant_voice", { p_user: ME, p_cost: USD });
     expect(mocks.transcribe.mock.calls).toEqual([[WAV]]);
-    expect(request()).toMatchObject({ status: "done", model: "mock", cost_usd: 0.0002, finished_at: expect.any(String) });
+    expect(request()).toMatchObject({ status: "done", model: "microsoft/mai-transcribe-2.5", cost_usd: USD, finished_at: expect.any(String) });
     expect(JSON.stringify(tables)).not.toContain("Podciąganie");
   });
 
   it("silence is a success with an empty text", async () => {
     mocks.transcribe.mockResolvedValue("");
-    expect(await reply(await call())).toEqual([200, { text: "", usd: 0.0002 }]);
-    expect(request()).toMatchObject({ status: "done", cost_usd: 0.0002 });
+    expect(await reply(await call())).toEqual([200, { text: "", usd: USD }]);
+    expect(request()).toMatchObject({ status: "done", cost_usd: USD });
   });
 
-  it("an error of the provider gives the request and its cost back", async () => {
-    for (const error of [new Error("Assistant voice: 503"), new Error(`Cannot parse: ${SAID}`)]) {
+  it("a refusal of the provider gives the request and its cost back, a failure that may be billed does not", async () => {
+    for (const [error, stored] of [
+      [new VoiceRefused("Assistant voice: 503"), { status: "refunded", cost_usd: null }],
+      [new Error("Assistant voice: TimeoutError"), { status: "done", cost_usd: USD }],
+      [new Error(`Cannot parse: ${SAID}`), { status: "done", cost_usd: USD }],
+    ] as const) {
       mocks.transcribe.mockRejectedValue(error);
       expect(await reply(await call())).toEqual([502, { code: "provider" }]);
-      expect(request()).toMatchObject({ status: "refunded", cost_usd: null });
+      expect(request()).toMatchObject(stored);
     }
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toContain("Assistant voice: 503");
   });
 
   it("the text comes back also when the request cannot be finished", async () => {
     secretBefore = () => "57014";
-    expect(await reply(await call())).toEqual([200, { text: SAID, usd: 0.0002 }]);
+    expect(await reply(await call())).toEqual([200, { text: SAID, usd: USD }]);
   });
 });

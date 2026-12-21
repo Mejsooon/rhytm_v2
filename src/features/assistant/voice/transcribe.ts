@@ -1,17 +1,39 @@
 import "server-only";
 
+import { transcribe as transcribeWith } from "ai";
+
 import { isMock } from "../simple/mock-model";
 
-// Only the mock for now. The provider comes after the trial on real recordings (Task 5 of the plan), with a timeout of
-// 60 s: the route has maxDuration 90.
-export const isVoiceOn = isMock;
-export const VOICE_MODEL = "mock";
+const MODEL = "microsoft/mai-transcribe-2.5";
+const TIMEOUT_MS = 60_000;
 
-// USD
-export const voiceCost = (seconds: number) => seconds * 0.0001;
+export const isVoiceOn = () => isMock() || Boolean(process.env.AI_GATEWAY_API_KEY);
+export const voiceModel = () => (isMock() ? "mock" : MODEL);
 
-// "" = nothing heard. Throws Error("Assistant voice: <code>"), never with a word of what was said.
+// USD, the list price of 0.10 an hour. shortcut: a fixed price, change it here when the provider does
+export const voiceCost = (seconds: number) => (seconds * 0.1) / 3600;
+
+// The provider answered with an error, so nothing was billed. Any other failure may have been.
+export class VoiceRefused extends Error {}
+
+// "" = nothing heard. Every error is "Assistant voice: <code>", without the original, which could quote what was said.
 export async function transcribe(wav: Uint8Array<ArrayBuffer>): Promise<string> {
-  void wav;
-  return "Wczoraj na siłowni robiłem plecy. Podciąganie cztery serie po osiem.";
+  if (isMock()) return "Wczoraj na siłowni robiłem plecy. Podciąganie cztery serie po osiem.";
+  try {
+    const { text } = await transcribeWith({
+      model: MODEL,
+      audio: wav,
+      // The consent promises that the recording is neither kept nor used for training
+      providerOptions: { gateway: { zeroDataRetention: true, disallowPromptTraining: true }, azure: { locales: ["pl"] } },
+      abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+      // The person has a button for it, and a second try could be billed twice
+      maxRetries: 0,
+    });
+    return text.trim();
+  } catch (error) {
+    const { name, statusCode } = error as { name?: string; statusCode?: number };
+    const isRefused = statusCode !== undefined && name !== "GatewayResponseError" && name !== "GatewayTimeoutError";
+    if (isRefused) throw new VoiceRefused(`Assistant voice: ${statusCode}`);
+    throw new Error(`Assistant voice: ${name ?? "unknown"}`);
+  }
 }

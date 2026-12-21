@@ -22,7 +22,7 @@ test.describe("assistant: returns and memory", () => {
     const userId = await createAccount(page, info.project.name);
     const admin = adminClient();
     expect((await admin.from("profiles").update({ plan: "free", assistant_enabled: enabled }).eq("user_id", userId)).error).toBeNull();
-    const settings = await admin.from("assistant_settings").insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 6, read_modules: modules, change_modules: modules });
+    const settings = await admin.from("assistant_settings").insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 7, read_modules: modules, change_modules: modules });
     expect(settings.error).toBeNull();
     return { userId, admin, today: warsawToday() };
   }

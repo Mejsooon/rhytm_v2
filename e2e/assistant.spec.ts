@@ -22,7 +22,7 @@ test.describe("assistant: Rozmowy", () => {
     if (consent) {
       const settings = await admin
         .from("assistant_settings")
-        .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 6, read_modules: ["calendar"] });
+        .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 7, read_modules: ["calendar"] });
       expect(settings.error).toBeNull();
     }
     return { email, password, userId, admin };
@@ -253,7 +253,7 @@ test.describe("assistant: Rozmowy", () => {
     expect(profile.error).toBeNull();
     const settings = await admin
       .from("assistant_settings")
-      .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 6, read_modules: ["calendar"], change_modules: changeModules });
+      .insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 7, read_modules: ["calendar"], change_modules: changeModules });
     expect(settings.error).toBeNull();
     const conversation = await admin.from("assistant_conversations").insert({ user_id: userId, title: "Mój plan", sources: ["calendar"] }).select("id").single();
     expect(conversation.error).toBeNull();
@@ -391,7 +391,7 @@ test.describe("assistant: Rozmowy", () => {
     await webSwitch.click();
     await expect.poll(async () => (await admin.from("assistant_settings").select("web_search").eq("user_id", userId)).data).toEqual([{ web_search: true }]);
     const logged = await admin.from("assistant_consents").select("web_search, consent_version").eq("user_id", userId).order("created_at", { ascending: false }).limit(1);
-    expect(logged.data).toEqual([{ web_search: true, consent_version: 6 }]);
+    expect(logged.data).toEqual([{ web_search: true, consent_version: 7 }]);
 
     await page.goto(url);
     await ask(page, `A co mówią badania? ${search}`);
@@ -431,7 +431,7 @@ test.describe("assistant: Rozmowy", () => {
     await page.getByRole("button", { name: "Zacznij", exact: true }).click();
     await expect(field(page)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("region", { name: "Wiadomości" }).getByText("Dawne pytanie")).toBeVisible();
-    expect((await admin.from("assistant_settings").select("consent_version, read_modules, change_modules, web_search").eq("user_id", userId)).data).toEqual([{ consent_version: 6, read_modules: ["calendar"], change_modules: [], web_search: false }]);
+    expect((await admin.from("assistant_settings").select("consent_version, read_modules, change_modules, web_search").eq("user_id", userId)).data).toEqual([{ consent_version: 7, read_modules: ["calendar"], change_modules: [], web_search: false }]);
   });
 
   test("a block edited by hand after the change is not undone without a question", async ({ page }, info) => {

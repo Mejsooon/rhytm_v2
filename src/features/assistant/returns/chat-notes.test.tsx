@@ -22,7 +22,7 @@ import type { ReturnView } from "./return-store";
 const NOW = "2026-11-17T15:20:00Z";
 const OK = { ok: true };
 const FAILED = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
-const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 6, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
+const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: NOW, consentVersion: 7, readModules: [], accountModules: [], sources: [], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
 const usage = { question: 1, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const details = (rest: Partial<AnswerDetails> = {}): AnswerDetails => ({ citations: {}, counts: [], suggestions: [], unverified: [], ...rest });
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({ id, role, text, status: "done", sources: [], details: role === "user" ? null : details(), rating: null, createdAt: NOW, ...rest });
