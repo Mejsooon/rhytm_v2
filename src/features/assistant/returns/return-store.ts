@@ -66,16 +66,29 @@ export async function storeReturn(supabase: Db, userId: string, row: NewReturn):
   return { stored: toView(data), hasReplaced };
 }
 
+// Neither a review nor the question about bringing it back. The habit itself stays as it is.
+async function leaveHabitOut(supabase: Db, userId: string, habitId: string): Promise<void> {
+  const { error } = await supabase.from("assistant_habit_reviews").update({ skip: true, resume_on: null }).eq("user_id", userId).eq("habit_id", habitId);
+  if (error) throw failed("review not skipped", error);
+}
+
+// "Nie wracaj do tego" on the card of the day: this return only, also when it was closed meanwhile
+export async function endReturn(supabase: Db, userId: string, id: string): Promise<void> {
+  const returns = () => supabase.from("assistant_returns");
+  const { data: row, error } = await returns().select("habit_id").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (error) throw failed("not read", error);
+  if (row?.habit_id) await leaveHabitOut(supabase, userId, row.habit_id);
+  const { error: dropError } = await returns().update({ state: "dropped" }).eq("id", id).eq("user_id", userId).in("state", OPEN_STATES);
+  if (dropError) throw failed("not dropped", dropError);
+}
+
 // The person does not want to come back to it. When the newest return is about a reviewed habit, the habit is left out of
 // the next reviews, also when its card was already answered. false = nothing was open.
 export async function dropReturn(supabase: Db, userId: string, conversationId: string): Promise<boolean> {
   const returns = () => supabase.from("assistant_returns");
   const { data: newest, error } = await returns().select("habit_id").eq("conversation_id", conversationId).eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
   if (error) throw failed("not read", error);
-  if (newest?.habit_id) {
-    const { error: skipError } = await supabase.from("assistant_habit_reviews").update({ skip: true }).eq("user_id", userId).eq("habit_id", newest.habit_id);
-    if (skipError) throw failed("review not skipped", skipError);
-  }
+  if (newest?.habit_id) await leaveHabitOut(supabase, userId, newest.habit_id);
   const { data, error: dropError } = await returns().update({ state: "dropped" }).eq("conversation_id", conversationId).eq("user_id", userId).in("state", OPEN_STATES).select("id");
   if (dropError) throw failed("not dropped", dropError);
   return data.length > 0;

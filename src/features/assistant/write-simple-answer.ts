@@ -9,8 +9,6 @@ import { loadTravel, loadTripProfile } from "@/features/travel/load-travel";
 import { localClock } from "@/features/travel/model";
 import { hasConsent, loadAccess } from "./access";
 import { countLine, createSteps, FIRST_STEP, JOIN_STEP, planLine, readLine, searchLine, WRITE_STEP, writingLine } from "./agent/steps";
-import { ROW_SOURCES } from "./agent/rows";
-import { APP_MODULES } from "./app-actions";
 import type { Env } from "./app-actions/core";
 import { createAnswerParser } from "./answer-parser";
 import { CARD_ERROR, correctAnswer, cutAnswer, errorInfo, loadHistory, loadPerson, saveAnswer, SETTINGS, type Input } from "./answer-store";
@@ -23,14 +21,14 @@ import { startContext } from "./context/load-context";
 import { historyForModel, MAX_HISTORY_MESSAGES, withChanges } from "./history";
 import { recentHistory } from "./instructions";
 import type { AnswerDetails, Message } from "./load-conversations";
-import { weightText } from "./person";
 import { addCost, finishRequest, refundRequest, saveCost, type ModelUsage } from "./requests";
 import { anthropicSearch, askSimple, SIMPLE_MODEL } from "./simple/agent";
 import { isMock, mockModel } from "./simple/mock-model";
 import { mergeChanges } from "./simple/change";
 import { describeMenu } from "./simple/menu";
 import { startNotes, storeNotes, type Notes } from "./simple/note-tools";
-import type { MadeChange, ReadQuery, SimpleDeps } from "./simple/tools";
+import { sourceReader } from "./simple/read-source";
+import type { MadeChange, SimpleDeps } from "./simple/tools";
 import { SOURCES, type SourceKey } from "./sources";
 import { nameConversation } from "./simple/title";
 import { aboutSchema, titleOf, touch, type AskAbout } from "./store-question";
@@ -114,25 +112,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
     const deps: SimpleDeps = {
       env: async () => env,
       changeModules,
-      read: async ({ module, ...filter }: ReadQuery) => {
-        if (!(await checkAccess()).sources.includes(module)) {
-          isOff = true;
-          return null;
-        }
-        const done = steps.say(readLine({ module, ...filter }));
-        const listed = await APP_MODULES[SOURCES[module].module].list(env, filter);
-        const isSearch = listed.length === 0 && Object.values(filter).some(Boolean) && (ROW_SOURCES as readonly SourceKey[]).includes(module);
-        const { contexts: [own], rows: found = [], notes = [] } = await readContext([module], isSearch ? { source: module as (typeof ROW_SOURCES)[number], ...filter, showWorkouts: allowed.includes("sport") } : undefined);
-        done();
-        if (!sources.includes(module)) {
-          sources.push(module);
-          counts.push([module, own.count]);
-        }
-        if (isSearch) return [...found, ...notes];
-        // The single things with their references; the summary only when nothing was asked for in particular
-        if (listed.length > 0 && Object.values(filter).some(Boolean)) return listed;
-        return [...own.facts.map((f) => f.text), ...(module === "food" && person.weightKg ? [weightText(person.weightKg)] : []), ...listed];
-      },
+      read: sourceReader({ env, readContext, checkAccess, showWorkouts: allowed.includes("sport"), weightKg: person.weightKg, sources, counts, say: steps.say, onOff: () => void (isOff = true) }),
       targets: () => {
         // A clash names things of any of them, also when only one was read
         sources.push(...changeable.filter((m) => !sources.includes(m)));

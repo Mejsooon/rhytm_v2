@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { idSchema } from "@/features/calendar/schemas";
+import { loadTripProfile } from "@/features/travel/load-travel";
 import { createClient } from "@/lib/supabase/server";
 import { loadAccess, type Access } from "../access";
+import { prepareHabitChoice } from "../returns/review-card";
 import { advance, fillOf, isUndoable, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
 import type { FilledRow } from "./fill";
 import type { MenuPicks } from "./menu";
@@ -104,7 +106,9 @@ export async function chooseChange(id: string, optionIndex: number): Promise<Cha
     const ops = (row.ops as StoredOp[][])[optionIndex] ?? [];
     const message = ops.length > 0 ? await refusal(supabase, userId, access, ops) : null;
     if (message) return refused(message, row);
-    const { outcome, child } = await runChoice(supabase, userId, row, optionIndex, access.sources);
+    const ready = row.card.review ? await prepareHabitChoice(supabase, userId, row, optionIndex, access, await loadTripProfile(supabase, userId)) : row;
+    if (!ready) return refused("Ten nawyk wygląda już inaczej niż na karcie. Nic się nie zmieniło.", row);
+    const { outcome, child } = await runChoice(supabase, userId, ready, optionIndex, access.sources);
     const result = toResult(outcome);
     return result.ok && child ? { ...result, made: toView(child) } : result;
   });

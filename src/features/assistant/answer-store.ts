@@ -47,7 +47,7 @@ export type Input = StoredQuestion & {
 const HISTORY_ROWS = 50;
 // Checked by the database
 const MAX_ANSWER_CHARS = 20_000;
-export async function loadHistory({ supabase, userId, conversation, question }: Input) {
+export async function loadHistory({ supabase, userId, conversation, question }: Pick<Input, "supabase" | "userId"> & { conversation: { id: string }; question: { seq: number } }) {
   const { data, error } = await supabase
     .from("assistant_messages")
     .select("id, role, status, text, sources, details")
@@ -89,7 +89,7 @@ export const errorInfo = (error: unknown) => {
 };
 
 // The goals chosen at the beginning, only of modules that may be read, and the form of address
-export async function loadPerson({ supabase, userId }: Input, sources: readonly SourceKey[]): Promise<{ goals: string[]; addressForm: AddressForm; weightKg: number | null }> {
+export async function loadPerson({ supabase, userId }: Pick<Input, "supabase" | "userId">, sources: readonly SourceKey[]): Promise<{ goals: string[]; addressForm: AddressForm; weightKg: number | null }> {
   const { data, error } = await supabase.from("profiles").select("goals, address_form, weight_kg").eq("user_id", userId).maybeSingle();
   // The answer is right also without them
   if (error) console.error("Assistant: goals not read", error.code);

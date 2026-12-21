@@ -237,3 +237,11 @@ it("tells the model where on the screen the first question was asked, as a descr
   expect(users[0]).toBe("Co to jest?");
   expect(users.at(-1)!.endsWith("\nA to?")).toBe(true);
 });
+
+it("a conversation that the assistant started goes to the model whole, after a message of the person", async () => {
+  db.tables.assistant_messages.push({ id: uid("review"), seq: -1, conversation_id: TALK, user_id: USER, role: "assistant", status: "done", text: "Najsłabiej idzie Medytacja.", sources: ["habits"], details: { self: true }, rating: null, created_at: NOW.toISOString() });
+  await ask("To dla mnie ważne", [{ text: "Dobrze." }]);
+  const roles = (mocks.doStream.mock.calls.at(-1)![0].prompt as { role: string }[]).map((m) => m.role);
+  expect(roles).toEqual(["system", "user", "assistant", "user"]);
+  expect(sent()).toContain("Najsłabiej idzie Medytacja.");
+});

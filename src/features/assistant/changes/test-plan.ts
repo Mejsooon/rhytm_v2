@@ -94,6 +94,7 @@ export function planDb({ before }: { before?: Hook } = {}) {
   const cascade = (table: string, row: Row) => {
     if (table === "blocks") for (const child of ["tasks", "block_exceptions", "block_statuses", "habit_blocks", "learn_course_blocks", "project_blocks"]) remove(child, (x) => x.block_id === row.id);
     if (table === "sport_sessions") for (const child of ["runs", "gym_sets"]) remove(child, (x) => x.session_id === row.id);
+    if (table === "assistant_conversations") for (const child of ["assistant_messages", "assistant_returns"]) remove(child, (x) => x.conversation_id === row.id);
   };
   const day = (local: unknown) => String(local).slice(0, 10);
   const dayIn = (from: string) => (x: Row) => String(x.occurrence_date) >= from;

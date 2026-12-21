@@ -17,7 +17,7 @@ import { oneLine } from "./context/facts";
 import type { AddressForm } from "./instructions";
 import { MESSAGE_COLUMNS, toMessage } from "./load-conversations";
 import { MAX_MEMORY_CHARS } from "./memory/memory-store";
-import { dropReturn as dropStoredReturn, isReturnDate, MAX_RETURN_CHARS, setReturnDate, storeReturn } from "./returns/return-store";
+import { dropReturn as dropStoredReturn, endReturn as endStoredReturn, isReturnDate, MAX_RETURN_CHARS, setReturnDate, storeReturn } from "./returns/return-store";
 import { changeableModules, CHANGES, MODULES, offeredModules, SOURCES, type ChangeModule, type ReadModule, type SourceKey } from "./sources";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -26,6 +26,7 @@ const CONSENT_CHANGED = "Zgody zmieniły się w innym oknie. Sprawdź i wybierz 
 const CONSENT_OUTDATED = "Treść zgody właśnie się zmieniła. Odśwież stronę i wybierz jeszcze raz.";
 const NO_MESSAGE = "Nie znaleziono wiadomości.";
 const NO_CONVERSATION = "Nie znaleziono rozmowy.";
+const NO_CARD = "Tej karty już nie ma.";
 const NO_MEMORY = "Tego już nie ma na liście.";
 // A return for data that never comes ends without a card
 const DATA_EXPIRES_DAYS = 60;
@@ -88,6 +89,9 @@ export async function openConversation(id: string): Promise<ActionResult> {
   const { supabase, userId } = await session();
   if (!idSchema.safeParse(id).success) return { ok: false, message: NO_CONVERSATION };
   const reply = await supabase.from("assistant_conversations").update({ opened_at: new Date().toISOString() }).eq("id", id).eq("user_id", userId).select("id");
+  // The card of the day says the same, so it has been seen. Best effort: it can still be closed on the today screen.
+  const { error } = await supabase.from("assistant_returns").update({ state: "done" }).eq("conversation_id", id).eq("user_id", userId).eq("state", "ready");
+  if (error) console.error("Assistant action:", error.code);
   return finish(reply, SAVE_ERROR, NO_CONVERSATION);
 }
 
@@ -237,6 +241,31 @@ export async function dropReturn(conversationId: string): Promise<ActionResult> 
   const { supabase, userId } = await session();
   if (!idSchema.safeParse(conversationId).success) return { ok: false, message: NO_CONVERSATION };
   return tried(() => dropStoredReturn(supabase, userId, conversationId));
+}
+
+// The three buttons of the card of the day. "Odpowiedz": the conversation goes on
+export async function answerReturn(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NO_CARD };
+  return finish(await supabase.from("assistant_returns").update({ state: "done" }).eq("id", id).eq("user_id", userId).eq("state", "ready"), SAVE_ERROR);
+}
+
+// "Jutro": the same text comes the next day, without preparing it again
+export async function postponeReturn(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NO_CARD };
+  return tried(async () => {
+    const { today } = await loadTripProfile(supabase, userId);
+    const { data, error } = await supabase.from("assistant_returns").update({ due_on: addDays(today, 1), last_shown_on: null, days_shown: 0 }).eq("id", id).eq("user_id", userId).eq("state", "ready").select("id");
+    if (error || data.length === 0) throw new Error(`card not postponed: ${error?.code ?? "closed"}`);
+  });
+}
+
+// "Nie wracaj do tego". A reviewed habit is left out of the next reviews and stays as it is.
+export async function endReturn(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await session();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NO_CARD };
+  return tried(() => endStoredReturn(supabase, userId, id));
 }
 
 // "Daj znać, gdy się uzbiera" under an answer that had too little data: the return waits for the same data

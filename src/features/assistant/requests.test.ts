@@ -38,9 +38,11 @@ describe("reserveReturn", () => {
     expect(await reserveReturn("u1", "c1")).toEqual({ ok: false, reason });
   });
 
-  it("throws on a database error and on an unknown reply", async () => {
+  it("tells a conversation deleted meanwhile from another error", async () => {
     state.rpc.mockResolvedValue({ data: null, error: { code: "23503" } });
-    await expect(reserveReturn("u1", "c1")).rejects.toThrow("23503");
+    expect(await reserveReturn("u1", "c1")).toEqual({ ok: false, reason: "missing" });
+    state.rpc.mockResolvedValue({ data: null, error: { code: "57014" } });
+    await expect(reserveReturn("u1", "c1")).rejects.toThrow("57014");
     state.rpc.mockResolvedValue({ data: { ok: false, reason: "busy" }, error: null });
     await expect(reserveReturn("u1", "c1")).rejects.toThrow();
   });
@@ -55,6 +57,8 @@ describe("settleReturn", () => {
   it("never throws", async () => {
     state.updateError = { code: "XX000" };
     vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(settleReturn("r1", "u1", { model: "m", inputTokens: 1, outputTokens: 1, usd: 0.01 })).resolves.toBeUndefined();
+    delete process.env.SUPABASE_SECRET_KEY;
     await expect(settleReturn("r1", "u1", { model: "m", inputTokens: 1, outputTokens: 1, usd: 0.01 })).resolves.toBeUndefined();
   });
 });
