@@ -173,6 +173,7 @@ export function LandscapeScene({ target }: { target: LandscapeTarget }) {
 
     let sky: ReturnType<typeof createSky> | undefined;
     let attempts = 0;
+    let triedAt = 0;
     let request = 0;
     let previous = performance.now() / 1000;
     let progress: number | null = null;
@@ -257,9 +258,10 @@ export function LandscapeScene({ target }: { target: LandscapeTarget }) {
       const key = [skyKey, x, y, shake, eyesNow, closed, hand].join();
       if (key === drawn) return;
       drawn = key;
-      // The browser can take the context away (sleep, too many tabs); a few tries, so as not to make a new one every frame
-      if (sky === undefined || (sky?.isLost() && attempts < 3)) {
+      // The browser can take the context away (sleep, too many tabs); a few tries, 2 s apart
+      if (sky === undefined || ((!sky || sky.isLost()) && attempts < 3 && now - triedAt > 2)) {
         attempts++;
+        triedAt = now;
         sky = createSky();
         drawnSky = "";
       }

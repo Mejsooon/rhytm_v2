@@ -23,11 +23,12 @@ export function LivePreview({ draft, step, today, nowMin, late }: { draft: Onboa
   const habit = step === 3 ? draft.habit.trim() : "";
   const caption = step === 1 ? "tak będzie wyglądać Twój Rhytm" : step === 2 ? (late ? "Twoje jutro" : "Twój plan dnia") : "nawyk obok planu dnia";
   const planned = blocks.reduce((sum, b) => sum + b.end - b.start, 0);
+  const next = late ? blocks[0] : blocks.find((b) => b.start >= nowMin);
   const stats = [
     {
       name: "Zrobione bloki",
       value: blocks.length ? `0 z ${blocks.length}` : "0",
-      text: blocks[0] ? `${late ? "jutro od" : "następny o"} ${hhmm(blocks[0].start)}` : "brak planu",
+      text: next ? `${late ? "jutro od" : "następny o"} ${hhmm(next.start)}` : blocks.length ? "na dziś koniec" : "brak planu",
     },
     { name: "Czas w blokach", value: "0,0 h", text: planned ? `w planie ${hours(planned)}` : "tylko zrobione" },
     { name: "Nawyki na dziś", value: habit && when ? "0 z 1" : "—", text: habit && when ? "do odhaczenia" : "w kroku 3" },

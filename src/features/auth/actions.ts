@@ -117,7 +117,7 @@ export async function signIn(
     pathProfile = legacy;
   }
 
-  // No redirect: the form first shows the mascot's jump, then moves on by itself
+  // No redirect: the form first shows the figure's jump, then moves on by itself
   return { status: "success", next: pathAfterLogin(pathProfile) };
 }
 
