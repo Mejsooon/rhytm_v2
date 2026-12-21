@@ -15,12 +15,15 @@ export const HEADING_BUTTON =
   "h-9 rounded-md border-black/10 bg-white px-4 shadow-xs hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
 
 export function PageHeading({
+  icon,
   label,
   title,
   after,
   spaceBelow = false,
   children,
 }: {
+  // Before the label
+  icon?: ReactNode;
   label: ReactNode;
   title: ReactNode;
   // The gray part of the title, such as the time
@@ -33,13 +36,16 @@ export function PageHeading({
   return (
     <div className="flex animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] items-end justify-between gap-4">
       <div className="max-w-[70%] flex-none">
-        <span className="kk-13">:: {label}</span>
-        <h1 className={cn("m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]", spaceBelow && "mb-[26px]")}>
+        <span className={cn("kk-13", icon && "flex items-center gap-2")}>
+          {icon}
+          <span>:: {label}</span>
+        </span>
+        <h1 className={cn("m-0 mt-1.5 wrap-anywhere font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]", spaceBelow && "mb-[26px]")}>
           {title}
           {after !== undefined && <span className="text-[#8a8a86]"> / {after}</span>}
         </h1>
       </div>
-      {children && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
+      {children && <div tabIndex={-1} data-heading-buttons="" className="flex min-w-0 flex-wrap items-center justify-end gap-2 outline-none">{children}</div>}
     </div>
   );
 }
@@ -55,6 +61,7 @@ export function HeadingPanel({
   title,
   side,
   ask,
+  className,
   children,
 }: {
   label: string;
@@ -66,10 +73,14 @@ export function HeadingPanel({
   // For the "Zapytaj" mode, where the block does not open: what is in it, and its module when it is not the one of the
   // screen
   ask?: { detail: string; module?: SourceKey };
+  // The width of the block when 380 px is not enough
+  className?: string;
   children: ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Its last row went away while it was open: "Cofnij" must not open it again
+  if (isOpen && emptyReason) setIsOpen(false);
   // A screen left behind stays in <Activity> with its state
   useLayoutEffect(() => () => setIsOpen(false), []);
   function close() {
@@ -77,7 +88,7 @@ export function HeadingPanel({
     trigger.current?.focus();
   }
   return (
-    <Popover open={isOpen && !emptyReason} onOpenChange={setIsOpen}>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverPrimitive.Trigger asChild>
         <Button
           ref={trigger}
@@ -104,7 +115,13 @@ export function HeadingPanel({
         align="end"
         sideOffset={8}
         aria-label={label}
-        className="max-h-(--radix-popover-content-available-height) w-[380px] overflow-y-auto rounded-[12px] border-black/[.08] p-0 text-sm"
+        onCloseAutoFocus={(e) => {
+          // The last row went away: a disabled button takes no focus, so it stays beside it
+          if (!trigger.current?.disabled) return;
+          e.preventDefault();
+          trigger.current.closest<HTMLElement>("[data-heading-buttons]")?.focus();
+        }}
+        className={cn("max-h-(--radix-popover-content-available-height) w-[380px] overflow-y-auto rounded-[12px] border-black/[.08] p-0 text-sm", className)}
       >
         <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-5 py-3.5">
           <span className="kk-12">:: {title}</span>

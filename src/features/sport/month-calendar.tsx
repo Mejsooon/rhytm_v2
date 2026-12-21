@@ -145,7 +145,7 @@ export function MonthCalendar({
                   totals.state === "current" && "bg-[#f6faf7]",
                 )}
               >
-                <span className="text-[11px] leading-[22px] text-muted-foreground">{totals.label}</span>
+                <span className="text-xs leading-[22px] text-muted-foreground">{totals.label}</span>
                 <b className={cn("font-mono text-[12.5px] leading-5 font-semibold tabular-nums", totals.state === "future" && "text-muted-foreground")}>{totals.value}</b>
                 {totals.bar && (
                   <span aria-hidden="true" className="my-0.5 flex h-1 overflow-hidden rounded-full bg-[#ececef]">

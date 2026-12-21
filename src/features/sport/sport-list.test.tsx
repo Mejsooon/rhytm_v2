@@ -16,6 +16,7 @@ function TestHistory({ items, month = "2026-11" }: { items?: SportItem[]; month?
   const noop = vi.fn();
   return (
     <SportHistory
+      num="04"
       items={items ?? data.items}
       details={data}
       clock={{ today: data.today, nowMin: data.nowMin }}

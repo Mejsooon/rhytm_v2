@@ -37,7 +37,7 @@ import { RUN_KINDS } from "./plan-steps";
 import { findClash, minutesTo } from "./plan-times";
 import { undoRunResult } from "./run-result-dialog";
 import { undoSession } from "./session-actions";
-import { DateField, FERR, FLD, LBL, INPUT, SEG, SportDialog, useSave, useUndoToast } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL_12 as LBL, INPUT, SEG, SportDialog, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
 import { shortDay } from "./week-model";
 

@@ -49,15 +49,13 @@ describe("RunStats", () => {
   it("switching to \"Spokojne\" changes the average and caption, but not the number of runs", async () => {
     renderView();
     // 26 km in 9100 s: weighted average 5:50
-    expect(within(readout("Śr. tempo")).getByText("z 3 biegów")).toBeInTheDocument();
-    expect(within(readout("Śr. tempo")).getByText("5:50")).toBeInTheDocument();
+    expect(readout("Średnie tempo")).toHaveTextContent("5:50 /kmz 3 biegów");
 
     await userEvent.click(screen.getByRole("button", { name: "Spokojne" }));
 
     expect(screen.getByRole("button", { name: "Spokojne" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(readout("Śr. tempo")).getByText("z 2 spokojnych")).toBeInTheDocument();
-    expect(within(readout("Śr. tempo")).getByText("6:05")).toBeInTheDocument();
-    expect(within(readout("Biegi")).getByText("3 zrobione")).toBeInTheDocument();
+    expect(readout("Średnie tempo")).toHaveTextContent("6:05 /kmz 2 spokojnych biegów");
+    expect(screen.getByText(/^3 biegi/)).toBeInTheDocument();
   });
 
   it("\"Zapisz bieg\" opens the dialog and stays on this screen after saving", async () => {
@@ -80,6 +78,7 @@ describe("RunStats", () => {
 
   it("\"Wydłuż do 15 km\" extends the run, shows a toast with \"Cofnij\" and refreshes", async () => {
     renderView();
+    await userEvent.click(screen.getByRole("button", { name: "Następny bieg" }));
     await userEvent.click(screen.getByRole("button", { name: "Wydłuż do 15 km" }));
     expect(m.extendRun).toHaveBeenCalledWith("a1000000-0000-4000-8000-000000000104", 15);
     await waitFor(() => expect(m.toast).toHaveBeenCalled());
@@ -91,6 +90,7 @@ describe("RunStats", () => {
   it("a failed \"Wydłuż\" shows an error, without \"Cofnij\"", async () => {
     m.extendRun.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
     renderView();
+    await userEvent.click(screen.getByRole("button", { name: "Następny bieg" }));
     await userEvent.click(screen.getByRole("button", { name: "Wydłuż do 15 km" }));
     await waitFor(() => expect(m.toast.error).toHaveBeenCalledWith("Nie udało się zapisać."));
     expect(m.toast).not.toHaveBeenCalled();

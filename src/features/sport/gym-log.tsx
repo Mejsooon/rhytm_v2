@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow, type Kpi } from "@/components/kpi-row";
+import { HEADING_PANEL_LINK, HeadingPanel, PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { saveSessionAsTemplate } from "./actions";
 import { ExerciseDialog } from "./exercise-dialog";
 import { cancelGymLog, saveGymLog, switchDraftTemplate, type GymSaveResult } from "./gym-actions";
-import { ExerciseIcon, ExercisePickDialog, FinishDialog } from "./gym-dialogs";
+import { ExercisePickDialog, FinishDialog } from "./gym-dialogs";
 import { ExerciseCard } from "./gym-exercise-card";
 import { gymMet, metKcal } from "./kcal";
 import { exerciseCatalog, type CatalogItem } from "./library";
@@ -38,19 +40,15 @@ import {
   type GymSetRow,
   type HistorySession,
 } from "./model";
-import { SAVE_ERROR, BTN, FERR, LBL, INPUT, SEG, SportDialog, useSave } from "./sport-dialog";
-import { SportReadouts } from "./sport-readouts";
-import type { Readout } from "./stats-model";
-import { isTempId, useGymStore } from "./use-gym-store";
+import { SAVE_ERROR, BTN, FERR, LBL_12 as LBL, INPUT, SEG, SportDialog, useSave } from "./sport-dialog";
+import { useGymStore } from "./use-gym-store";
 import { useSportClock } from "./use-sport-clock";
 import { shortDay } from "./week-model";
 
 const UNSAVED = "Część wpisanych wartości się nie zapisała. Popraw zaznaczone pola i spróbuj ponownie.";
 const CARD = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const BTN_RED = "bg-[#b42318] px-4 text-white hover:bg-[#9b1c13]";
-const LONG_DAYS = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
 
 // The current workout counts as finished here, so records are visible live
 export function historyWithWorkout(data: WorkoutData, sets: GymSetRow[]): HistorySession[] {
@@ -242,15 +240,13 @@ export function GymLog({
       : metKcal(gymMet(difficulty), minutes === null ? null : minutes * 60, profile.weightKg);
   const durationLabel = minutes === null ? "—" : formatHMin(minutes);
   const startLabel = startMin === null ? "—" : hhmm(startMin);
-  const readoutItems: Readout[] = [
+  const noSets = store.totalCount === 0;
+  const kpis: Kpi[] = [
     {
-      k: "Objętość",
-      v: formatVolume(volume),
-      u: "kg",
-      sub: last ? `ostatni ${session.title}: ${formatVolume(last.kg)} kg` : "pierwszy taki trening",
-      ...(percent !== null && { bar: { done: Math.min(100, percent), planned: Math.max(0, 100 - percent) } }),
-      // A smaller volume while logging is not a drop: a percentage instead of the badge
-      ...(percent !== null && percent > 0 && percent < 100 && { note: `${Math.round(percent)}% ost.` }),
+      name: "Objętość treningu",
+      value: `${formatVolume(volume)} kg`,
+      text: last ? `ostatni ${session.title} ${formatVolume(last.kg)} kg` : "pierwszy taki trening",
+      // A smaller volume while logging is not a drop, so there is no badge then
       ...(percent !== null &&
         percent >= 100 &&
         last && {
@@ -262,14 +258,16 @@ export function GymLog({
         }),
     },
     {
-      k: "Serie wpisane",
-      v: `${store.doneCount}/${store.totalCount}`,
-      u: "",
-      sub: store.totalCount === 0 ? "brak serii" : emptyCount > 0 ? `puste: ${emptyCount}` : "wszystkie wpisane",
-      bar: { done: (store.doneCount / Math.max(1, store.totalCount)) * 100, planned: (emptyCount / Math.max(1, store.totalCount)) * 100 },
+      name: "Wpisane serie",
+      value: noSets ? "0" : `${store.doneCount} z ${store.totalCount}`,
+      text: noSets ? "dodaj pierwsze ćwiczenie" : emptyCount > 0 ? plPlural(emptyCount, "pusta", "puste", "pustych") : "wszystkie wpisane",
     },
-    { k: "Ćwiczenia", v: `${filledExercises}/${exercises.length}`, u: "", sub: "wpisane w całości" },
-    { k: "Czas", v: durationLabel, u: "h", sub: `start ${startLabel}` },
+    {
+      name: "Wpisane ćwiczenia",
+      value: noSets ? "0" : `${filledExercises} z ${exercises.length}`,
+      text: noSets ? "dodaj pierwsze ćwiczenie" : "ze wszystkimi seriami",
+    },
+    { name: "Czas treningu", value: minutes === null ? "—" : `${durationLabel} h`, text: `start ${startLabel}` },
   ];
 
   function openFinish() {
@@ -420,158 +418,41 @@ export function GymLog({
       />
 
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", ENTRANCE)}>
-          <div className="min-w-0">
-            <span className="kk">{`:: 01 · Sport · trening siłowy · ${editing ? "edycja" : "wpis"}`}</span>
-            <h2 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              {session.title}
-              {day && <span className="text-[#8a8a86]">{` / ${dayOfMonth(day)}`}</span>}
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {[
-                data.templateName ? `z szablonu ${data.templateName}` : "pusty trening",
-                ...(day ? [`${LONG_DAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]} ${fullDate(day)}`] : []),
-                plPlural(exercises.length, "ćwiczenie", "ćwiczenia", "ćwiczeń"),
-              ].join(" · ")}
-            </p>
-          </div>
-          {/* Only a draft can change its template; a planned workout has it from the plan */}
-          {session.draft && !editing && data.templates.length > 0 && (
-            <div className="flex max-w-full min-w-0 items-center gap-2">
-              <span className="kk flex-none whitespace-nowrap">Zacznij od szablonu</span>
-              <ToggleGroup
-                type="single"
-                aria-label="Szablon"
-                value={session.template_id ?? "empty"}
-                onValueChange={pickTemplate}
-                disabled={busy}
-                className="min-w-0 divide-x divide-black/10 overflow-x-auto rounded-[6px] border border-black/10 bg-white shadow-xs"
-              >
-                {[...data.templates, { id: "empty", name: "Pusty" }].map((t) => (
-                  <ToggleGroupItem key={t.id} value={t.id} className={cn(SEG, "max-w-[160px]")}>
-                    <span className="truncate">{t.name}</span>
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-          )}
-        </div>
-
-        <div className={ENTRANCE}>
-          <SportReadouts goals={[]} month={readoutItems} label="Odczyt treningu" />
-        </div>
-
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-          {/* A value typed while saving or changing the template would be lost, so the fields are locked then */}
-          <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-            <section aria-label="Dane treningu" className={cn(CARD, "flex flex-wrap items-end gap-4 px-6 py-4 [animation-delay:40ms]", ENTRANCE)}>
-              <span className="kk mr-1 self-center">
-                :: <b>Dane treningu</b>
-              </span>
-              {scheduleField("Data", "dd.mm.rrrr", dateText, day === null || day > today, (v) => change({ dataTxt: v }))}
-              {scheduleField("Start", "gg:mm", startText, startMin === null, (v) => change({ startTxt: v }))}
-              {scheduleField("Czas trwania", "g:mm", durationText, minutes === null, (v) => change({ czasWpisany: v }))}
-              {scheduleError && (
-                <p id="schedule-error" role="alert" className={cn(FERR, "min-w-[160px] flex-1 self-center")}>
-                  {scheduleError}
-                </p>
-              )}
-            </section>
-
-            {exercises.length === 0 && (
-              <section aria-label="Pusty trening" className={cn(CARD, "flex flex-col items-center gap-2 p-7 text-center", ENTRANCE)}>
-                <span aria-hidden="true" className="grid size-[42px] place-items-center rounded-[6px] bg-[#ecf5ee] text-[#2f5239]">
-                  <Plus className="size-5" />
-                </span>
-                <b className="text-sm leading-5 font-semibold">Pusty trening</b>
-                <span className="text-[13px] leading-[18px] text-[#52525b]">Dodaj pierwsze ćwiczenie, żeby zacząć zapisywać serie.</span>
-                <Button className="h-8 px-3 text-[13.5px]" onClick={() => setDialog("add")}>
-                  Dodaj ćwiczenie
-                </Button>
-              </section>
-            )}
-
-            {exercises.map((e, i) => (
-              <ExerciseCard
-                key={e.id}
-                data={data}
-                store={store}
-                exercise={e}
-                index={i}
-                meta={exerciseMeta(e.name)}
-                record={records.some((r) => r.id === e.id)}
-                onEdit={() => {
-                  const item = catalog.find((k) => k.id === e.id);
-                  if (item) setForm({ item: { ...item, note: store.noteOf(e.id) } });
-                }}
-                className={ENTRANCE}
-              />
-            ))}
-
-            {exercises.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setDialog("add")}
-                className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-dashed border-black/10 bg-white text-sm font-medium text-[#52525b] outline-none hover:border-[#3f7350] hover:bg-[#f6faf7] hover:text-[#2f5239] focus-visible:shadow-focus"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                Dodaj ćwiczenie
-              </button>
-            )}
-            <p className="m-0 text-[12.5px] leading-[18px] text-muted-foreground">
-              „Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Literka serii zmienia jej typ: R rozgrzewka, D drop set, F do
-              upadku. Puste serie nie zostaną zapisane.
-            </p>
-          </fieldset>
-
-          <aside aria-label="Panel treningu" className="flex min-w-0 flex-col gap-4">
-            {exercises.length > 0 && (
-              <section aria-label="Postęp ćwiczeń" className={cn(CARD, "[animation-delay:100ms]", ENTRANCE)}>
-                <div className={HEADER}>
-                  <span className="kk">
-                    <b>Ćwiczenia</b>
-                  </span>
-                  <span className="kk">{`${filledExercises} z ${exercises.length} wpisane`}</span>
-                </div>
-                <ul className="m-0 list-none px-6 py-1">
-                  {exercises.map((e) => {
-                    const filled = e.sets.filter((s) => s.done).length;
-                    return (
-                      <li key={e.id} className="flex h-12 items-center gap-4 border-t border-black/[.07] first:border-t-0">
-                        <ExerciseIcon name={e.name} group={exerciseMeta(e.name)?.group ?? "Inne"} />
-                        <span className="min-w-0 flex-1">
-                          <span className="mb-[5px] block truncate text-[13.5px] leading-5">{e.name}</span>
-                          <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-black/[.06]">
-                            <i
-                              className="block h-full rounded-full bg-[#3f7350] transition-[width] duration-500 motion-reduce:transition-none"
-                              style={{ width: `${(filled / e.sets.length) * 100}%` }}
-                            />
-                          </span>
-                        </span>
-                        <span className="w-9 flex-none text-right font-mono text-[12.5px] tabular-nums">{`${filled}/${e.sets.length}`}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )}
-
-            {last && (
-              <section aria-label="Objętość treningów" className={cn(CARD, "[animation-delay:140ms]", ENTRANCE)}>
-                <div className={HEADER}>
-                  <span className="kk min-w-0 truncate">
-                    <b>Objętość</b> · {session.title}
-                  </span>
-                  <span className="kk whitespace-nowrap">{`${bars.length} ostatnich`}</span>
-                </div>
+        <div className="pb-4">
+          <PageHeading
+            label={`01 · Sport · trening siłowy · ${editing ? "edycja" : "wpis"}`}
+            title={session.title}
+            after={day ? dayOfMonth(day) : undefined}
+            spaceBelow
+          >
+            <HeadingPanel
+              label="Objętość"
+              emptyReason={last ? undefined : `Pojawi się po pierwszym zapisanym treningu „${session.title}”`}
+              title={
+                <>
+                  <b>Objętość</b> · {session.title}
+                </>
+              }
+              side={
+                last && (
+                  <Link href={`/sport/trening/${last.id}`} className={HEADING_PANEL_LINK}>
+                    Ostatni trening →
+                  </Link>
+                )
+              }
+              ask={{ detail: `${thisLabel} ${formatVolume(volume)} kg${last ? `, ostatnio ${formatVolume(last.kg)} kg` : ""}` }}
+              className="w-[400px]"
+            >
+              {last && (
+                <>
                 <div
                   role="img"
                   aria-label={`Objętość ostatnich treningów ${session.title}: ${bars.map((s) => `${s.day} ${formatVolume(s.kg)} kg`).join(", ")}`}
-                  className="grid h-40 items-end gap-2 px-6 pt-4 pb-2"
+                  className="grid h-40 items-end gap-2 px-5 pt-4 pb-2"
                   style={{ gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` }}
                 >
                   {bars.map((s) => (
-                    <div key={s.id} className="flex h-full flex-col items-center justify-end gap-1 font-mono text-[11px] leading-5 whitespace-nowrap tabular-nums">
+                    <div key={s.id} className="flex h-full flex-col items-center justify-end gap-1 font-mono text-xs leading-5 whitespace-nowrap tabular-nums">
                       <span>{s.kg > 0 ? `${(s.kg / 1000).toFixed(1).replace(".", ",")} t` : "—"}</span>
                       <i
                         className={cn(
@@ -584,39 +465,104 @@ export function GymLog({
                     </div>
                   ))}
                 </div>
-                <p className="m-0 px-6 pb-4 text-[12.5px] leading-[18px] text-muted-foreground">
+                <p className="m-0 px-5 pb-4 text-[13px] leading-[18px] text-[#52525b]">
                   {volume < last.kg
                     ? `Do poprzedniego wyniku brakuje ${formatVolume(last.kg - volume)} kg.`
                     : previous.every((p) => volume >= p.kg)
                       ? `Najwyższa objętość z ostatnich ${bars.length} treningów.`
                       : `O ${formatVolume(volume - last.kg)} kg więcej niż ostatnio.`}
                 </p>
-              </section>
+                </>
+              )}
+            </HeadingPanel>
+            {/* Only a draft can change its template; a planned workout has it from the plan */}
+            {session.draft && !editing && data.templates.length > 0 && (
+              <div className="flex max-w-full min-w-0 items-center gap-2">
+                <span className="kk-12 flex-none whitespace-nowrap">Zacznij od szablonu</span>
+                <ToggleGroup
+                  type="single"
+                  aria-label="Szablon"
+                  value={session.template_id ?? "empty"}
+                  onValueChange={pickTemplate}
+                  disabled={busy}
+                  className="min-w-0 divide-x divide-black/10 overflow-x-auto rounded-[6px] border border-black/10 bg-white shadow-xs"
+                >
+                  {[...data.templates, { id: "empty", name: "Pusty" }].map((t) => (
+                    <ToggleGroupItem key={t.id} value={t.id} className={cn(SEG, "max-w-[160px]")}>
+                      <span className="truncate">{t.name}</span>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
             )}
-
-            {(last || session.template_id || exercises.some((e) => !isTempId(e.id))) && (
-              <section aria-label="Skróty" className={cn(CARD, "[animation-delay:180ms]", ENTRANCE)}>
-                <div className={HEADER}>
-                  <span className="kk">
-                    <b>Skróty</b>
-                  </span>
-                </div>
-                <div className="flex flex-col px-6 py-1 [&>a]:flex [&>a]:h-10 [&>a]:items-center [&>a]:border-t [&>a]:border-black/[.07] [&>a]:text-[13.5px] [&>a]:text-foreground [&>a]:no-underline [&>a:first-child]:border-t-0 [&>a:hover]:text-[#2f5239]">
-                  {last && <Link href={`/sport/trening/${last.id}`}>Podsumowanie ostatniego treningu →</Link>}
-                  {exercises
-                    .filter((e) => !isTempId(e.id))
-                    .slice(0, 1)
-                    .map((e) => (
-                      <Link key={e.id} href={`/sport/cwiczenia/${e.id}`}>
-                        <span className="truncate">{`${e.name} — rekordy →`}</span>
-                      </Link>
-                    ))}
-                  {session.template_id && <Link href={`/sport/szablony/${session.template_id}`}>{`Edytuj szablon ${data.templateName ?? ""} →`}</Link>}
-                </div>
-              </section>
-            )}
-          </aside>
+          </PageHeading>
         </div>
+
+        <div className={ENTRANCE}>
+          <KpiRow label="Odczyt treningu" items={kpis} />
+        </div>
+
+        {/* A value typed while saving or changing the template would be lost, so the fields are locked then */}
+        <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+          <section aria-label="Dane treningu" className={cn(CARD, "flex flex-wrap items-end gap-4 px-6 py-4 [animation-delay:40ms]", ENTRANCE)}>
+            <span className="kk-12 mr-1 self-center">
+              :: <b>Dane treningu</b>
+            </span>
+            {scheduleField("Data", "dd.mm.rrrr", dateText, day === null || day > today, (v) => change({ dataTxt: v }))}
+            {scheduleField("Start", "gg:mm", startText, startMin === null, (v) => change({ startTxt: v }))}
+            {scheduleField("Czas trwania", "g:mm", durationText, minutes === null, (v) => change({ czasWpisany: v }))}
+            {scheduleError && (
+              <p id="schedule-error" role="alert" className={cn(FERR, "min-w-[160px] flex-1 self-center")}>
+                {scheduleError}
+              </p>
+            )}
+          </section>
+
+          {exercises.length === 0 && (
+            <section aria-label="Pusty trening" className={cn(CARD, "flex flex-col items-center gap-2 p-7 text-center", ENTRANCE)}>
+              <span aria-hidden="true" className="grid size-[42px] place-items-center rounded-[6px] bg-[#ecf5ee] text-[#2f5239]">
+                <Plus className="size-5" />
+              </span>
+              <b className="text-sm leading-5 font-semibold">Pusty trening</b>
+              <span className="text-[13px] leading-[18px] text-[#52525b]">Dodaj pierwsze ćwiczenie, żeby zacząć zapisywać serie.</span>
+              <Button className="h-8 px-3 text-[13.5px]" onClick={() => setDialog("add")}>
+                Dodaj ćwiczenie
+              </Button>
+            </section>
+          )}
+
+          {exercises.map((e, i) => (
+            <ExerciseCard
+              key={e.id}
+              data={data}
+              store={store}
+              exercise={e}
+              index={i}
+              meta={exerciseMeta(e.name)}
+              record={records.some((r) => r.id === e.id)}
+              onEdit={() => {
+                const item = catalog.find((k) => k.id === e.id);
+                if (item) setForm({ item: { ...item, note: store.noteOf(e.id) } });
+              }}
+              className={ENTRANCE}
+            />
+          ))}
+
+          {exercises.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setDialog("add")}
+              className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-dashed border-black/10 bg-white text-sm font-medium text-[#52525b] outline-none hover:border-[#3f7350] hover:bg-[#f6faf7] hover:text-[#2f5239] focus-visible:shadow-focus"
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Dodaj ćwiczenie
+            </button>
+          )}
+          <p className="m-0 text-[12.5px] leading-[18px] text-muted-foreground">
+            „Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Literka serii zmienia jej typ: R rozgrzewka, D drop set, F do
+            upadku. Puste serie nie zostaną zapisane.
+          </p>
+        </fieldset>
       </div>
 
       {dialog === "add" && (

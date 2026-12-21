@@ -59,7 +59,12 @@ function weekData(changes: Partial<SportData> = {}): SportData {
 const renderView = (data = weekData(), props: Partial<Parameters<typeof SportView>[0]> = {}) =>
   render(<SportView data={data} selectedKey={null} newGym={null} {...props} />);
 
-const card = () => screen.getByRole("region", { name: /Został|Cel tygodnia|Tydzień/ });
+const card = () => screen.getByRole("region", { name: /Cel tygodnia|Tydzień/ });
+// A block under a button beside the title
+const panel = async (name: string) => {
+  await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+  return screen.getByRole("dialog", { name });
+};
 const tile = (name: RegExp) => within(card()).getByRole("button", { name });
 const undo = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
 const lastToast = () => m.toast.mock.calls.at(-1)?.[0];
@@ -85,12 +90,12 @@ describe("missed workout", () => {
     expect(m.markMissed).not.toHaveBeenCalled();
   });
 
-  it("the \"Teraz\" card: \"Oznacz jako niezrobiony\" opens the same dialog, and \"Pomiń\" at the next one saves with \"Cofnij\"", async () => {
+  it("the live workout: \"Niezrobiony\" opens the same dialog, and \"Pomiń\" at the next one saves with \"Cofnij\"", async () => {
     renderView();
-    await userEvent.click(screen.getByRole("button", { name: "Oznacz jako niezrobiony" }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobiony" }));
     expect(screen.getByRole("dialog", { name: "Spokojny — niezrobiony?" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Pomiń: Push/ }));
+    await userEvent.click(within(await panel("Nadchodzące")).getByRole("button", { name: /^Pomiń: Push/ }));
     await waitFor(() => expect(m.markMissed).toHaveBeenCalledWith({ templateId: TEMPLATE_PUSH, date: "2026-11-19" }, null));
     expect(lastToast()).toMatch(/^Pominięto „Push”/);
   });
@@ -460,11 +465,11 @@ describe("history", () => {
 
   it("deleting a gym workout hides its record too and moves focus to the history", async () => {
     renderView();
-    const records = screen.getByRole("region", { name: "Rekordy" });
-    expect(within(records).getByText(/Wyciskanie/i)).toHaveTextContent("84,5 kg");
+    expect(within(await panel("Rekordy")).getByText(/Wyciskanie/i)).toHaveTextContent("84,5 kg");
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(button(/^Usuń: Push, czw\. 12\.11/));
-    expect(within(records).getByText(/Wyciskanie/i)).not.toHaveTextContent("84,5 kg");
     expect(history()).toHaveFocus();
+    expect(within(await panel("Rekordy")).getByText(/Wyciskanie/i)).not.toHaveTextContent("84,5 kg");
   });
 
   it("\"Otwórz\" at a missed template day shows the popover and creates no log", async () => {
@@ -506,7 +511,7 @@ describe("plan and result dialogs", () => {
     await userEvent.click(document.body);
     await userEvent.keyboard("{Control>}p{/Control}");
     expect(dialog()).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Oznacz jako niezrobiony" }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobiony" }));
     await userEvent.keyboard("p");
     expect(dialog()).toBeNull();
     await userEvent.keyboard("{Escape}");
@@ -516,6 +521,7 @@ describe("plan and result dialogs", () => {
 
   it("\"Oznacz jako zrobiony\" at a live run opens the result dialog in that mode", async () => {
     renderView();
+    await userEvent.click(tile(/^Spokojny, wt\. 17\.11/));
     await userEvent.click(screen.getByRole("button", { name: "Oznacz jako zrobiony" }));
     expect(screen.getByRole("dialog", { name: "Jaki wynik?" })).toHaveTextContent("oznacz jako zrobiony · krok 1 z 2");
   });
@@ -545,7 +551,7 @@ describe("plan and result dialogs", () => {
 
   it("\"Edytuj\" and \"Usuń trening\" delete the occurrence with \"Cofnij\"", async () => {
     renderView();
-    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Edytuj: Push/ }));
+    await userEvent.click(within(await panel("Nadchodzące")).getByRole("button", { name: /^Edytuj: Push/ }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Edytuj trening" })).getByRole("button", { name: "Usuń trening" }));
     expect(within(card()).queryByRole("button", { name: /^Push, czw\. 19\.11/ })).toBeNull();
     await undo();
@@ -636,7 +642,7 @@ describe("own sport", () => {
 
   it("without running and gym in the settings the goal is in sessions and there are no run stats", () => {
     renderView(ownData());
-    expect(screen.getByRole("img", { name: "Pole dance: 0 z 2, w planie 1" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Pole dance w tym tygodniu" })).toHaveTextContent("0 z 2razem z planem 1");
     expect(screen.queryByRole("link", { name: /Statystyki biegu/ })).toBeNull();
     expect(screen.queryByRole("region", { name: /Czas wg sportu/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Twój sport: Pole dance" })).toBeInTheDocument();
@@ -654,11 +660,11 @@ describe("own sport", () => {
     expect(within(history).getByRole("row", { name: /Interwały/ })).toBeInTheDocument();
   });
 
-  it("a run to confirm still goes to the \"Teraz\" card although running is not tracked", () => {
+  it("a run to confirm still shows in the week card although running is not tracked", () => {
     const data = ownData();
     data.items = [...data.items.filter((i) => i.sessionId !== RUN_TODAY), run("a1000000-0000-4000-8000-000000000054", "2026-11-17", { planned: true, distanceKm: 5, startMin: 8 * 60 })];
     renderView(data);
-    expect(within(screen.getByRole("region", { name: "Teraz" })).getByRole("button", { name: "Oznacz jako zrobiony" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Teraz" })).getByRole("button", { name: "Zapisz wynik" })).toBeInTheDocument();
   });
 
   it("several tracked sports: the week and history have all, the goal only the first", async () => {
@@ -666,7 +672,7 @@ describe("own sport", () => {
     data.profile.tracked = { ...data.profile.tracked!, joga: { on: true, goal: null } };
     data.items = [...data.items, entry("a1000000-0000-4000-8000-000000000053", "2026-11-18", { title: "Joga", planned: true })];
     renderView(data);
-    expect(screen.getByRole("img", { name: "Pole dance: 0 z 2, w planie 1" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Pole dance w tym tygodniu" })).toHaveTextContent("0 z 2razem z planem 1");
     expect(within(card()).getByRole("button", { name: /^Joga, śr\. 18\.11/ })).toBeInTheDocument();
     const history = screen.getByRole("region", { name: /Treningi/ });
     expect(within(history).getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, ""))).toEqual(["Pole dance", "Joga", "Wszystkie"]);

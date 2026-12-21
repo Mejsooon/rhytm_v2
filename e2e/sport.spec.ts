@@ -73,7 +73,7 @@ test.describe("sport (web)", () => {
 
     const tile = web.getByRole("list", { name: "Treningi w tym tygodniu" }).getByRole("button", { name: /^Trening siłowy/ });
     await expect(tile).toHaveCount(1);
-    await web.getByRole("region", { name: "Teraz", exact: true }).getByRole("button", { name: "Oznacz jako niezrobiony" }).click();
+    await web.getByRole("group", { name: "Teraz", exact: true }).getByRole("button", { name: "Niezrobiony" }).click();
     const question = page.getByRole("dialog", { name: /niezrobiony\?$/ });
     await question.getByRole("radio", { name: /^Zostaw jako niezrobiony/ }).click();
     await question.getByRole("radio", { name: "Brak czasu" }).click();
@@ -126,7 +126,7 @@ test.describe("sport (web)", () => {
     await plan.getByRole("button", { name: /^Zaplanuj na/ }).click();
     await expect(plan).toBeHidden();
 
-    await web.getByRole("region", { name: "Teraz", exact: true }).getByRole("button", { name: "Zapisz wynik" }).click();
+    await web.getByRole("group", { name: "Teraz", exact: true }).getByRole("button", { name: "Zapisz wynik" }).click();
     const resultDialog = page.getByRole("dialog");
     // The values from the plan are filled in at the start
     await expect(resultDialog.getByLabel("Dystans w kilometrach")).toHaveValue("10");
@@ -137,7 +137,7 @@ test.describe("sport (web)", () => {
     await resultDialog.getByRole("radio", { name: "Dobrze" }).click();
     await resultDialog.getByRole("button", { name: "Zapisz wynik" }).click();
     await expect(resultDialog).toBeHidden();
-    await expect(web.getByRole("region", { name: "Dziś zrobione" })).toContainText("5:48 /km");
+    await expect(web.getByRole("group", { name: "Dziś zrobione" })).toContainText("5:48 /km");
 
     const { data } = await adminClient()
       .from("sport_sessions")
@@ -244,8 +244,8 @@ test.describe("sport (web)", () => {
     await reps2.fill("8");
     await reps2.press("Enter");
     const readout = workout.getByRole("region", { name: "Odczyt treningu" });
-    await expect(readout.getByRole("group", { name: "Serie wpisane" })).toContainText("2/3");
-    await expect(readout.getByRole("group", { name: "Objętość" })).toContainText("980");
+    await expect(readout.getByRole("group", { name: "Wpisane serie" })).toContainText("2 z 3");
+    await expect(readout.getByRole("group", { name: "Objętość treningu" })).toContainText("980");
 
     // Sets save in the background while typing, and the entry is a draft until "Zapisz trening"
     await expect
@@ -434,7 +434,7 @@ test.describe("sport (web)", () => {
     await expect(
       page
         .getByTestId("gym")
-        .getByRole("heading", { name: "Trening siłowy", level: 1 }),
+        .getByRole("heading", { name: "Trening siłowy", level: 1, exact: true }),
     ).toBeVisible();
   });
 });

@@ -23,6 +23,8 @@ import { shortDay } from "./week-model";
 export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 // .lbl, .inp, .ferr, .fld, .seg, .btn from the mockup
 export const LBL = "block font-mono text-[11px] leading-4 font-normal tracking-[.07em] text-muted-foreground uppercase";
+// The same with 12 px: dialogs of the sections in the simplified layout (now Sport)
+export const LBL_12 = cn(LBL, "text-xs");
 export const INPUT =
   "h-9 rounded-[6px] border-black/10 px-2.5 font-mono text-sm tabular-nums aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
 export const FERR = "m-0 text-xs leading-4 text-[#b42318]";

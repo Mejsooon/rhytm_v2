@@ -57,11 +57,12 @@ describe("TemplateEditor", () => {
     const d = editorData();
     const { rerender } = render(<TemplateEditor data={d} />);
     await userEvent.type(search(), "Rozciąganie bioder{Enter}");
-    const dialog = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Jakie to ćwiczenie?" }));
     expect(dialog.getByRole("textbox", { name: "Nazwa" })).toHaveValue("Rozciąganie bioder");
     await userEvent.click(dialog.getByRole("radio", { name: "Nogi" }));
-    await userEvent.click(dialog.getByRole("radio", { name: /^Czas/ }));
-    await userEvent.click(dialog.getByRole("button", { name: "Dodaj do szablonu" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Dalej" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^Czas/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj do szablonu" }));
     expect(m.saveExercise).toHaveBeenCalledWith({ name: "Rozciąganie bioder", group: "Nogi", equipment: "", kind: "dur", restS: null, note: "" });
     expect(order()).toEqual([BENCH_NAME, DIPS_NAME, "Rozciąganie bioder"]);
     expect(screen.getByRole("textbox", { name: "czas: Rozciąganie bioder" })).toHaveValue("45 s");

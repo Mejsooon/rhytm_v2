@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
-import { monthReadouts, MUTED, ownReadouts, ownSummary, timeBySport } from "./stats-model";
+import { monthReadouts, MUTED, ownReadouts, ownSummary, sportKpis, timeBySport } from "./stats-model";
 import { sportData } from "./sport-test-data";
 
 const CLOCK = { today: "2026-11-17", nowMin: 600 };
@@ -22,8 +22,8 @@ const sampleDetails = () => {
 describe("monthReadouts", () => {
   it("empty account: no NaN, no badges", () => {
     const r = monthReadouts([], { ...sampleDetails(), setsHistory: [] }, CLOCK);
-    expect(r.map((x) => x.k)).toEqual(["Bieg w listopadzie", "Objętość siłowni", "Treningi zrobione", "Rekordy"]);
-    expect(r.map((x) => x.v)).toEqual(["0,0", "0", "0", "0"]);
+    expect(r.map((x) => x.name)).toEqual(["Bieg w listopadzie", "Rekordy w listopadzie", "Treningi w listopadzie", "Siłownia w listopadzie"]);
+    expect(r.map((x) => x.value)).toEqual(["0,0 km", "0", "0", "0 kg"]);
     expect(r.every((x) => x.tri === undefined)).toBe(true);
     expect(JSON.stringify(r)).not.toContain("NaN");
   });
@@ -36,10 +36,21 @@ describe("monthReadouts", () => {
       item({ key: "d", date: "2026-10-06", kind: "other", title: "Tenis", distanceKm: null }),
     ];
     const r = monthReadouts(items, { ...sampleDetails(), setsHistory: [] }, CLOCK);
-    expect(r[0]).toMatchObject({ v: "16,0", u: "km", sub: "październik: 10,0 km", tri: { dir: "up", h: "+6,0 km więcej niż w październiku" } });
+    expect(r[0]).toMatchObject({ value: "16,0 km", text: "w październiku 10,0 km", tri: { dir: "up", h: "+6,0 km więcej niż w październiku" } });
     // November: 2 workouts, October: 2
-    expect(r[2]).toMatchObject({ v: "2", sub: "niezrobione: 0" });
+    expect(r[2]).toMatchObject({ value: "2", text: "niezrobione: 0" });
     expect(r[2].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w październiku" });
+  });
+});
+
+describe("sportKpis", () => {
+  const goal = { key: "km" as const, label: "Bieg", done: 10, planned: 14.5, goal: 25, missing: 0.5 };
+  const month = ["a", "b", "c", "d"].map((name) => ({ name, value: "1", text: "" }));
+
+  it("always four tiles: goals of the week first, the month fills the rest", () => {
+    expect(sportKpis([goal], month).map((k) => k.name)).toEqual(["Bieg w tym tygodniu", "a", "b", "c"]);
+    expect(sportKpis([], month)).toHaveLength(4);
+    expect(sportKpis([goal], month)[0]).toMatchObject({ value: "10 z 25 km", text: "razem z planem 24,5 km" });
   });
 });
 
@@ -98,7 +109,12 @@ describe("monthReadouts: boundaries", () => {
   it("January compares with December of the previous year", () => {
     const items = [item({ key: "a", date: "2027-01-05", distanceKm: 12 }), item({ key: "b", date: "2026-12-20", distanceKm: 10 })];
     const r = monthReadouts(items, { ...sampleDetails(), setsHistory: [] }, { today: "2027-01-15", nowMin: 600 });
-    expect(r[0]).toMatchObject({ k: "Bieg w styczniu", sub: "grudzień: 10,0 km", tri: { h: "+2,0 km więcej niż w grudniu" } });
+    expect(r[0]).toMatchObject({ name: "Bieg w styczniu", text: "w grudniu 10,0 km", tri: { h: "+2,0 km więcej niż w grudniu" } });
+  });
+
+  it("September takes \"we\"", () => {
+    const r = monthReadouts([], { ...sampleDetails(), setsHistory: [] }, { today: "2026-10-15", nowMin: 600 });
+    expect(r[0].text).toBe("we wrześniu 0,0 km");
   });
 
   it("a difference below 0.05 km is \"=\", and a drop has no badge", () => {
@@ -122,8 +138,8 @@ describe("timeBySport: names regardless of case", () => {
 describe("ownReadouts", () => {
   it("empty data: no NaN and no badges", () => {
     const r = ownReadouts([], "Pole dance", CLOCK);
-    expect(r.map((x) => x.k)).toEqual(["Sesje w listopadzie", "Czas w listopadzie", "Śr. trudność", "Niezrobione"]);
-    expect(r.map((x) => x.v)).toEqual(["0", "0", "—", "0"]);
+    expect(r.map((x) => x.name)).toEqual(["Sesje w listopadzie", "Czas w listopadzie", "Średnia trudność", "Niezrobione w listopadzie"]);
+    expect(r.map((x) => x.value)).toEqual(["0", "0 h", "—", "0"]);
     expect(r.every((x) => x.tri === undefined)).toBe(true);
     expect(JSON.stringify(r)).not.toContain("NaN");
   });
@@ -135,10 +151,10 @@ describe("ownReadouts", () => {
       entry("c", "2026-11-12", { planned: true, skippedAt: "2026-11-12T10:00:00Z" }), entry("d", "2026-10-05"),
       item({ key: "r", date: "2026-11-04" }),
     ], "pole dance", CLOCK);
-    expect(r[0]).toMatchObject({ v: "2", sub: "październik: 1", tri: { dir: "up", h: "+1 sesja więcej niż w październiku" } });
-    expect(r[1]).toMatchObject({ v: "2", u: "h", tri: { h: "+1 h więcej niż w październiku" } });
-    expect(r[2]).toMatchObject({ v: "7", u: "/10", sub: "ostatnio 8/10" });
-    expect(r[3].v).toBe("1");
+    expect(r[0]).toMatchObject({ value: "2", text: "w październiku 1", tri: { dir: "up", h: "+1 sesja więcej niż w październiku" } });
+    expect(r[1]).toMatchObject({ value: "2 h", tri: { h: "+1 h więcej niż w październiku" } });
+    expect(r[2]).toMatchObject({ value: "7 z 10", text: "ostatnio 8 z 10" });
+    expect(r[3].value).toBe("1");
   });
 });
 
@@ -161,6 +177,6 @@ describe("ownSummary", () => {
       "pole dance",
       CLOCK,
     );
-    expect(r).toMatchObject({ last: { note: "ayesha", date: "2026-11-12" }, count: 2, avgMin: 75, avgDifficulty: 6, lastDifficulty: 7, month: "listopad" });
+    expect(r).toMatchObject({ last: { note: "ayesha", date: "2026-11-12" }, count: 2, avgMin: 75, avgDifficulty: 6, lastDifficulty: 7, monthIn: "listopadzie" });
   });
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChartScatter, ClipboardList, Trophy } from "lucide-react";
 
+import { HeadingPanel, PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SportProfile } from "./load-sport";
@@ -77,13 +78,14 @@ export function SportEmpty({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]">
-        <span className="kk">:: 01 · Sport · nowe konto</span>
-        <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-          Sport<span className="text-[#8a8a86]"> / jeszcze bez treningów</span>
-        </h2>
-        <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">Zapisz pierwszy trening, a tu pojawią się cele tygodnia, liczby i rekordy.</p>
-      </div>
+      <PageHeading label="01 · Sport · nowe konto" title="Sport" after="jeszcze bez treningów" spaceBelow>
+        <HeadingPanel label="Nadchodzące" emptyReason="Pojawią się, gdy zaplanujesz trening" title={null}>
+          {null}
+        </HeadingPanel>
+        <HeadingPanel label="Rekordy" emptyReason="Pojawią się po pierwszych zapisanych treningach" title={null}>
+          {null}
+        </HeadingPanel>
+      </PageHeading>
 
       <section
         aria-labelledby="sport-start"

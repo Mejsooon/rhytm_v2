@@ -28,7 +28,7 @@ import {
   DateField,
   FERR,
   FLD,
-  LBL,
+  LBL_12 as LBL,
   INPUT,
   RpeScale,
   SportDialog,

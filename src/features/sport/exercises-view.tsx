@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { MoreHorizontal, PlusIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow, type Kpi } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -24,12 +26,11 @@ import type { ExercisesData } from "./load-sport";
 import { plPlural } from "./model";
 import { SAVE_ERROR, BTN, useUndoToast } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
-import { SportReadouts } from "./sport-readouts";
 import { plainText } from "./sport-table-model";
-import { locative, type Readout } from "./stats-model";
+import { inMonthOf } from "./stats-model";
 
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "border-t border-black/[.07] px-3 py-2.5 align-middle whitespace-nowrap first:pl-6 last:pr-6";
 const NUMBERS = "font-mono text-[12.5px] tabular-nums";
 const MENU_ITEM = "cursor-pointer rounded-[8px] px-2 py-1.5 text-sm font-medium";
@@ -92,16 +93,18 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
   const month = today.slice(0, 7);
   const workouts = setsHistory.filter((h) => h.completed && h.startLocal.slice(0, 7) === month).length;
 
-  const readoutItems: Readout[] = [
-    { k: "Do wyboru", v: String(visible.length), u: "ćw.", sub: "", note: hidden.length > 0 ? `ukryte: ${hidden.length}` : "nic nie jest ukryte" },
-    { k: "Moje", v: String(own.length), u: "ćw.", sub: "", note: "dodane przez Ciebie" },
-    { k: "W szablonach", v: String(all.filter((r) => r.templates.length > 0).length), u: "ćw.", sub: "", note: plPlural(templates.length, "szablon", "szablony", "szablonów") },
+  const kpis: Kpi[] = [
+    { name: "Ćwiczenia do wyboru", value: String(visible.length), text: hidden.length > 0 ? `ukryte: ${hidden.length}` : "nic nie jest ukryte" },
+    { name: "Moje ćwiczenia", value: String(own.length), text: "dodane przez Ciebie" },
     {
-      k: `Trenowane ${month.endsWith("-09") ? "we" : "w"} ${locative(today)}`,
-      v: String(all.filter((r) => r.last?.slice(0, 7) === month).length),
-      u: "ćw.",
-      sub: "",
-      note: `${plPlural(workouts, "trening", "treningi", "treningów")} na siłowni`,
+      name: "Ćwiczenia w szablonach",
+      value: String(all.filter((r) => r.templates.length > 0).length),
+      text: `w ${plPlural(templates.length, "szablonie", "szablonach", "szablonach")}`,
+    },
+    {
+      name: `Trenowane ${inMonthOf(today)}`,
+      value: String(all.filter((r) => r.last?.slice(0, 7) === month).length),
+      text: `na ${plPlural(workouts, "treningu", "treningach", "treningach")}`,
     },
   ];
 
@@ -160,23 +163,17 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
       />
 
       <div className="box-border flex w-full flex-col gap-9 px-7 pt-6 pb-10">
-        <div className={ENTRANCE}>
-          <span className="kk">:: 01 · Sport · ćwiczenia</span>
-          <h2 className="m-0 mt-1.5 -mb-1 pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Ćwiczenia<span className="text-[#8a8a86]"> / {visible.length}</span>
-          </h2>
-          <p className="m-0 mt-1.5 max-w-[640px] text-sm leading-5 text-[#52525b]">Gotowe i własne w jednym miejscu. Z tej listy wybierasz ćwiczenia do szablonu i treningu.</p>
-        </div>
+        <PageHeading label="01 · Sport · ćwiczenia" title="Ćwiczenia" after={visible.length} spaceBelow />
 
         <div className={ENTRANCE} style={{ animationDelay: "30ms" }}>
-          <SportReadouts goals={[]} month={readoutItems} label="Odczyty ćwiczeń" />
+          <KpiRow label="Odczyty ćwiczeń" items={kpis} />
         </div>
 
         <Tabs asChild className="gap-0" value={selected} onValueChange={(v) => setTab(v as Tab)}>
           <section aria-labelledby="exercises-list" className={cn("rounded-[12px] border border-black/[.07] bg-white shadow-xs", ENTRANCE)} style={{ animationDelay: "60ms" }}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
               <div className="flex flex-wrap items-center gap-4">
-                <h2 id="exercises-list" className="kk m-0 font-normal">
+                <h2 id="exercises-list" className="kk-13 m-0 font-normal">
                   :: 02 · <b>Lista</b>
                 </h2>
                 <TabsList aria-label="Które ćwiczenia" className="h-8 gap-0 overflow-hidden rounded-md border border-black/10 bg-white p-0 shadow-xs group-data-[orientation=horizontal]/tabs:h-8">
@@ -196,7 +193,7 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
                       )}
                     >
                       {name}
-                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{count}</span>
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>
                     </TabsTrigger>
                   ))}
                 </TabsList>
@@ -332,7 +329,7 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
             >
               <PlusIcon aria-hidden="true" className="size-4 text-[#3f7350]" />
               <b className="font-medium">{nameFree ? `Utwórz „${q.trim()}”` : "Nowe ćwiczenie"}</b>
-              <span className="kk">partia, sprzęt i sposób mierzenia</span>
+              <span className="kk-12">partia, sprzęt i sposób mierzenia</span>
             </button>
           </section>
         </Tabs>

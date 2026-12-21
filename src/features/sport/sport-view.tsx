@@ -9,6 +9,8 @@ import { ClipboardList, Dumbbell, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
+import { KpiRow } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button as UiButton } from "@/components/ui/button";
 import { minutesNow } from "@/features/calendar/load-calendar";
@@ -46,14 +48,12 @@ import { SAVE_ERROR, useUndoToast } from "./sport-dialog";
 import { SportEmpty } from "./sport-empty";
 import { SportHistory } from "./sport-history";
 import { SportOwn } from "./sport-own";
-import { SportReadouts } from "./sport-readouts";
-import { SportSide } from "./sport-side";
-import { sportSubline } from "./sport-table-model";
+import { RecordsPanel, UpcomingPanel } from "./sport-panels";
 import { SportTime } from "./sport-time";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
-import { monthReadouts, ownReadouts, ownSummary } from "./stats-model";
+import { monthReadouts, ownReadouts, ownSummary, sportKpis } from "./stats-model";
 import { useSportClock } from "./use-sport-clock";
-import { shortDay, isOwn, formatNumber, moveDays, ownSport, ownSports, weekModel, type ExtendableRun } from "./week-model";
+import { shortDay, isOwn, moveDays, ownSport, ownSports, weekModel, type ExtendableRun } from "./week-model";
 
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
 const BTN_S = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground";
@@ -135,7 +135,7 @@ export function SportView({
     }),
     [data.exercises, data.setsHistory, data.templates, profile, hidden],
   );
-  // Own sport (without running and gym in the settings): the week, right column and numbers show only this sport; the
+  // Own sport (without running and gym in the settings): the week, side blocks and numbers show only this sport; the
   // history has the "Wszystkie" tab
   const own = useMemo(() => ownSport(profile.tracked), [profile.tracked]);
   // There may be several tracked sports: the goal, numbers and card concern the first, the other views all of them
@@ -146,7 +146,7 @@ export function SportView({
     () => (own ? ownReadouts(items, own.name, clock) : monthReadouts(items, details, clock)),
     [own, items, details, clock],
   );
-  // Records in the right column: without gym sets when gym is hidden
+  // Records: without gym sets when gym is hidden
   const visibleDetails = useMemo(() => (own ? { ...details, setsHistory: [] } : details), [own, details]);
   const summary = useMemo(() => (own ? ownSummary(items, own.name, clock) : null), [own, items, clock]);
   const ownColor = own ? activityKinds(data.activityKinds).find((k) => k.name.toLowerCase() === own.name.toLowerCase())?.color : undefined;
@@ -467,9 +467,6 @@ export function SportView({
   const draft = data.draft && !deferred.hidden.some((j) => j.draftId === data.draft?.id) ? data.draft : null;
   const isNewAccount = data.items.length === 0 && data.templates.length === 0 && data.draft === null;
 
-  const missingGoal = week.goals.find((g) => g.missing > 0);
-  const missingText = missingGoal && `${formatNumber(missingGoal.missing)} ${missingGoal.key === "km" ? "km" : missingGoal.key === "own" ? "sesji" : missingGoal.missing === 1 ? "treningu" : "treningów"}`;
-
   return (
     <div data-testid="web-sport" className="flex min-w-0 flex-col">
       <ModuleHeader
@@ -507,47 +504,18 @@ export function SportView({
         }
       />
 
-      <div className="box-border flex w-full flex-col gap-9 px-7 pt-6 pb-10">
+      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
         {!isNewAccount && (
-          <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-            <div>
-              {/* ISO number from the middle of the week (a week from Sunday starts in the previous one) */}
-              <span className="kk">{`:: 01 · Sport · ${MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)} · tydz. ${isoWeekNumber(addDays(week.from, 3))}`}</span>
-              <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-                Sport<span className="text-[#8a8a86]"> / {weekRange(week.from, week.to)}</span>
-              </h2>
-              <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-                {own && summary
-                  ? `Twój sport: ${ownList.join(", ")} · ${summary.month} · ${plPlural(
-                      visible.filter((i) => sportStatus(i, clock) === "done" && i.date.slice(0, 7) === today.slice(0, 7)).length,
-                      "sesja",
-                      "sesje",
-                      "sesji",
-                    )}`
-                  : sportSubline(items, today, 0)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {week.goals.length > 0 && (
-                <span
-                  className={cn(
-                    "inline-flex h-6 items-center gap-1.5 rounded-[4px] px-[9px] text-xs font-medium whitespace-nowrap before:size-1.5 before:rounded-[2px] before:bg-current",
-                    missingText ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#ecf5ee] text-[#2f5239]",
-                  )}
-                >
-                  {missingText ? `Planowi brakuje ${missingText}` : "Plan tygodnia pokrywa cel"}
-                </span>
-              )}
-              {!own && (
-                <UiButton asChild variant="outline" className={BTN_S}>
-                  <Link href="/sport/bieg">Statystyki biegu</Link>
-                </UiButton>
-              )}
-              <UiButton asChild variant="outline" className={BTN_S}>
-                <Link href={`/kalendarz?widok=tydzien&data=${today}`}>Plan w Kalendarzu →</Link>
-              </UiButton>
-            </div>
-          </div>
+          <PageHeading
+            // ISO number from the middle of the week (a week from Sunday starts in the previous one)
+            label={`01 · Sport · ${MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)} · tydz. ${isoWeekNumber(addDays(week.from, 3))}`}
+            title="Sport"
+            after={weekRange(week.from, week.to)}
+            spaceBelow
+          >
+            <UpcomingPanel items={visible} data={visibleDetails} clock={clock} busy={saving} onSkip={skip} onReschedule={edit} />
+            <RecordsPanel items={visible} data={visibleDetails} clock={clock} />
+          </PageHeading>
         )}
 
         {draft && (
@@ -580,56 +548,40 @@ export function SportView({
         ) : (
           <>
             <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-              <SportReadouts goals={week.goals} month={monthNumbers} />
+              <KpiRow label="Odczyt tygodnia i miesiąca" items={sportKpis(week.goals, monthNumbers)} />
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-              <div className="flex min-w-0 flex-col gap-4">
-                <div ref={card} className={cn("[animation-delay:80ms]", ENTRANCE)}>
-                  <SportWeek
-                    model={week}
-                    today={today}
-                    details={details}
-                    busy={saving}
-                    onMissed={(item) => ask(item, false)}
-                    onMove={(item) => ask(item, true)}
-                    onSkip={skip}
-                    onRestore={restore}
-                    onResult={enterResult}
-                    onOpen={openItem}
-                    onPlan={openPlan}
-                    onExtend={extend}
-                    onCalendar={() => {
-                      setMode("calendar");
-                      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-                      history.current?.scrollIntoView?.({ behavior: reducedMotion ? "auto" : "smooth" });
-                    }}
-                  />
-                </div>
-                <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
-                  {own && summary ? (
-                    <SportOwn name={own.name} color={ownColor} summary={summary} />
-                  ) : (
-                    <SportTime items={items} weekStart={profile.weekStart} clock={clock} />
-                  )}
-                </div>
-              </div>
-              <SportSide
+            <div ref={card} className={cn("[animation-delay:80ms]", ENTRANCE)}>
+              <SportWeek
+                model={week}
+                today={today}
                 items={visible}
                 queue={items}
-                data={visibleDetails}
+                details={details}
                 clock={clock}
                 busy={saving}
-                onResult={enterResult}
                 onMissed={(item) => ask(item, false)}
+                onMove={(item) => ask(item, true)}
                 onSkip={skip}
-                onReschedule={edit}
+                onRestore={restore}
+                onResult={enterResult}
+                onOpen={openItem}
+                onPlan={openPlan}
+                onExtend={extend}
               />
             </div>
+            <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
+              {own && summary ? (
+                <SportOwn name={own.name} color={ownColor} summary={summary} />
+              ) : (
+                <SportTime items={items} weekStart={profile.weekStart} clock={clock} />
+              )}
+            </div>
 
-            <div ref={history} id="historia" className={cn("[animation-delay:160ms]", ENTRANCE)}>
+            <div ref={history} className={cn("[animation-delay:160ms]", ENTRANCE)}>
               <SportHistory
                 key={own?.name ?? ""}
+                num={own ? "03" : "04"}
                 items={items}
                 details={details}
                 clock={clock}

@@ -96,11 +96,11 @@ describe("workout summary", () => {
     expect(screen.getAllByText("dziś").length).toBeGreaterThan(0);
   });
 
-  it("a previous workout without volume gives neither a comparison nor \"pierwszy taki trening\"", () => {
+  it("a previous workout without volume gives no badge and is not \"pierwszy taki trening\"", () => {
     const d = finishedData();
     d.history = d.history.map((h) => (h.sessionId === SESSION ? h : { ...h, sets: h.sets.map((s) => ({ ...s, weight_kg: null })) }));
     render(<GymSummary data={d} onEdit={() => {}} />);
-    expect(screen.queryByText(/poprzedni Push/)).toBeNull();
+    expect(screen.getByText("poprzedni Push bez ciężarów")).toBeInTheDocument();
     expect(screen.queryByText(/pierwszy taki trening/)).toBeNull();
     expect(screen.queryByRole("img", { name: /niż poprzedni/ })).toBeNull();
   });
@@ -126,14 +126,14 @@ describe("workout summary", () => {
     expect(screen.getAllByText("Usunięte ćwiczenie").length).toBeGreaterThan(0);
   });
 
-  it("the first result of an exercise is not a record, and the next one shows a gain", () => {
+  it("the first result of an exercise is not a record, and the next one shows a gain", async () => {
     const { unmount } = render(<GymSummary data={finishedData()} onEdit={() => {}} />);
-    const records = within(screen.getByRole("region", { name: /Rekordy/ }));
-    expect(records.getByText("+2,5 kg")).toBeInTheDocument();
+    await userEvent.click(button(/^Rekordy/));
+    expect(screen.getByText("+2,5 kg")).toBeInTheDocument();
     unmount();
 
     render(<GymSummary data={firstWorkout()} onEdit={() => {}} />);
-    expect(screen.queryByRole("region", { name: /Rekordy/ })).toBeNull();
+    expect(button(/^Rekordy/)).toBeDisabled();
     expect(screen.queryByText("rekord")).toBeNull();
   });
 
@@ -153,15 +153,16 @@ describe("workout summary", () => {
     expect(screen.getByRole("link", { name: /historia i rekordy/ })).toHaveAttribute("href", expect.stringContaining(BENCH_PRESS));
   });
 
-  it("\"Następny\" shows the target from the last set, and is missing without a next workout", () => {
+  it("\"Następny\" shows the target from the last set, and is disabled without a next workout", async () => {
     const items = [{ id: "i1", user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id: BENCH_PRESS, position: 1, sets_count: 3, reps_text: "8", rest_s: 90 }];
     const next = { key: `t:${TEMPLATE_PUSH}:2026-11-26`, date: "2026-11-26", title: "Push" } as SportItem;
     const { unmount } = render(<GymSummary data={finishedData({ templateItems: items, next })} onEdit={() => {}} />);
-    expect(within(screen.getByRole("region", { name: /Następny Push/ })).getByText("72,5 × 6")).toBeInTheDocument();
+    await userEvent.click(button("Następny Push"));
+    expect(screen.getByText("72,5 × 6")).toBeInTheDocument();
     unmount();
 
     render(<GymSummary data={finishedData({ templateItems: items })} onEdit={() => {}} />);
-    expect(screen.queryByRole("region", { name: /Następny/ })).toBeNull();
+    expect(button("Następny Push")).toBeDisabled();
   });
 
   it("\"Zapisz kolejny trening\" opens a new log from the same template", async () => {

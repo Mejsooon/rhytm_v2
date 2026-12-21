@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { MONTHS } from "@/components/controls/calendar-math";
+import { KpiRow } from "@/components/kpi-row";
+import { HeadingPanel, HeadingPanelButton, PageHeading } from "@/components/page-heading";
+import { SectionCard } from "@/components/section-card";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -20,19 +23,17 @@ import { RunResultDialog } from "./run-result-dialog";
 import { RunSteps } from "./run-steps";
 import type { PlanPrefill } from "./sport-week";
 import { runStats } from "./run-stats-model";
-import { SportReadouts } from "./sport-readouts";
-import { locative } from "./stats-model";
 import { useSportClock } from "./use-sport-clock";
 import { shortDay, formatNumber, weekModel, type ExtendableRun } from "./week-model";
 
 const CARD = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
+// Both charts have the same header height, with a legend and with a switch
+const CHART = "[&>div:first-child]:min-h-[68px]";
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 // Transition after the "Spokojne" switch (rsSw); whole class names so that Tailwind finds them
 const TRANSITION =
   "[&_line]:animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [&_path]:animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [&>span]:animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [&>span]:[animation-delay:.08s]";
 const BTN_S = "h-8 px-3 text-[13.5px]";
-const BTN_S_OUTLINE = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground";
 const BADGE = "inline-flex h-[22px] items-center gap-1.5 rounded-[4px] px-2 text-xs font-medium whitespace-nowrap before:size-1.5 before:rounded-[2px] before:bg-current";
 const COLOR = "#c2410c";
 
@@ -119,29 +120,94 @@ export function RunStats({ data }: { data: SportData }) {
       <ModuleHeader ask title="Bieg" webParent="Sport" webParentHref="/sport" />
 
       <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-          <div>
-            <span className="kk">{`:: 01 · Sport · bieg · ${monthLabel} ${today.slice(0, 4)}`}</span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Bieg<span className="text-[#8a8a86]"> / statystyki</span>
-            </h2>
-            {!noRuns && (
-              <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-                {`${plPlural(runsInMonth, "bieg", "biegi", "biegów")} w ${locative(today)} · ${formatKm(monthKm)} km${goalKm ? ` · cel tygodnia ${formatNumber(goalKm)} km` : ""}`}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" className={BTN_S_OUTLINE}>
-              <Link href="/sport">← Sport</Link>
+        <PageHeading label={`01 · Sport · bieg · ${monthLabel} ${today.slice(0, 4)}`} title="Bieg" after="statystyki" spaceBelow>
+          <HeadingPanel
+            label="Następny bieg"
+            title={
+              <>
+                <b>Następny bieg</b>
+                {nextRun && ` · ${shortDay(nextRun.date)}`}
+              </>
+            }
+            ask={{ detail: nextRun ? `${nextRun.title} ${shortDay(nextRun.date)}` : "brak w planie" }}
+            className="w-[400px]"
+          >
+            <div className="flex flex-col gap-2.5 px-5 pt-4 pb-5">
+              {nextRun && <b className="text-base font-semibold">{`${nextRun.title}${nextRun.distanceKm ? ` · plan ${formatNumber(nextRun.distanceKm)} km` : ""}`}</b>}
+              <span className="text-sm leading-5 text-[#52525b]">{nextText}</span>
+              <div className="flex items-center gap-2">
+                {extension ? (
+                  <Button className={BTN_S} disabled={extending} onClick={() => void extend(extension.item, extension.toKm)}>
+                    {`Wydłuż do ${formatNumber(extension.toKm)} km`}
+                  </Button>
+                ) : (
+                  (gap?.action.kind === "plan" || !nextRun) && (
+                    <HeadingPanelButton className={BTN_S} onClick={() => setDialog({ kind: "plan", prefill: { kind: "run" } })}>
+                      Zaplanuj bieg
+                    </HeadingPanelButton>
+                  )
+                )}
+                <Button asChild variant="ghost" className={BTN_S}>
+                  <Link href={`/kalendarz?widok=tydzien&data=${today}`}>W kalendarzu →</Link>
+                </Button>
+              </div>
+            </div>
+          </HeadingPanel>
+          <HeadingPanel
+            label="Rekordy"
+            count={stat.records.length}
+            emptyReason={stat.records.length ? undefined : "Pojawią się po pierwszym zapisanym biegu"}
+            title={
+              <>
+                <b>Rekordy</b> · wszystkie biegi
+              </>
+            }
+            ask={{ detail: stat.records.map((r) => `${r.label}: ${r.value}`).join(", ") }}
+            className="w-[400px]"
+          >
+            <table className="w-full border-collapse text-sm">
+              <tbody className="[&_td]:h-[52px] [&_td]:border-b [&_td]:border-black/[.07] [&_td]:px-2 [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_tr:last-child_td]:border-b-0">
+                {stat.records.map((r) => (
+                  <tr key={r.label}>
+                    <td>
+                      <span className="block text-sm leading-5">{r.label}</span>
+                      <small className="block font-mono text-xs leading-4 text-muted-foreground">{r.when}</small>
+                    </td>
+                    <td className="text-right font-mono text-[13px] font-medium whitespace-nowrap">{r.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </HeadingPanel>
+          <HeadingPanel
+            label="Rodzaje biegów"
+            emptyReason={stat.kinds.length ? undefined : "W tym miesiącu nie ma jeszcze zrobionych biegów"}
+            title={
+              <>
+                <b>Rodzaje biegów</b> · {monthLabel}
+              </>
+            }
+            ask={{ detail: stat.kinds.map((k) => `${k.label} ${formatKm(k.km)} km`).join(", ") }}
+            className="w-[400px]"
+          >
+            <div className="px-5 pt-4 pb-5">
+              {stat.kinds.map((k) => (
+                <div key={k.label} className="grid h-9 grid-cols-[90px_minmax(0,1fr)_64px] items-center gap-2.5 text-sm">
+                  <span>{k.label}</span>
+                  <span className="relative block h-2 overflow-hidden rounded-full bg-[rgba(194,65,12,.15)]">
+                    <i className="block h-full rounded-full" style={{ width: `${(k.km / monthKm) * 100}%`, background: COLOR }} />
+                  </span>
+                  <b className="text-right font-mono text-[12.5px] font-medium">{`${formatKm(k.km)} km`}</b>
+                </div>
+              ))}
+            </div>
+          </HeadingPanel>
+          {!noRuns && (
+            <Button className="px-4 shadow-none" onClick={newRun}>
+              Zapisz bieg
             </Button>
-            {!noRuns && (
-              <Button className={BTN_S} onClick={newRun}>
-                Zapisz bieg
-              </Button>
-            )}
-          </div>
-        </div>
+          )}
+        </PageHeading>
 
         {noRuns ? (
           <section aria-label="Brak biegów" className={cn(CARD, "flex flex-col items-center gap-3 px-6 py-16 text-center", ENTRANCE)}>
@@ -156,337 +222,256 @@ export function RunStats({ data }: { data: SportData }) {
         ) : (
           <TooltipProvider>
             <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-              <SportReadouts goals={[]} month={stat.readouts.map((r) => ({ ...r, note: r.sub, sub: "" }))} />
+              <KpiRow label="Odczyt biegów" items={stat.kpis} />
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-              <div className="flex min-w-0 flex-col gap-4">
-                <section aria-labelledby="run-km" className={cn(CARD, "[animation-delay:80ms]", ENTRANCE)}>
-                  <div className={HEADER}>
-                    <span id="run-km" className="kk whitespace-nowrap">
-                      :: 02 · <b>Kilometry tygodniowo</b> · 8 tygodni
+            <div className="grid grid-cols-2 gap-4">
+              <SectionCard
+                num="02"
+                name="Kilometry"
+                meta="8 tyg."
+                side={
+                  <span className="kk-12 inline-flex gap-3 tracking-[.02em] whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5">
+                      <i className="size-2 rounded-[2px]" style={{ background: COLOR }} />
+                      zrobione
                     </span>
-                    <span className="kk inline-flex gap-3 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5">
-                        <i className="size-2 rounded-[2px]" style={{ background: COLOR }} />
-                        zrobione
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <i className="size-2 rounded-[2px] bg-[#f3c7a8]" />w planie
-                      </span>
-                      {goalKm && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <i className="h-0 w-3 border-t border-dashed border-[#71717a]" />
-                          {`cel ${formatNumber(goalKm)} km`}
-                        </span>
-                      )}
+                    <span className="inline-flex items-center gap-1.5">
+                      <i className="size-2 rounded-[2px] bg-[#f3c7a8]" />w planie
                     </span>
-                  </div>
-                  <div className="px-6 py-4">
-                    <div
-                      role="img"
-                      aria-label={`Kilometry tygodniowo: ${stat.weeks.map((w) => `${w.current ? "ten tydzień" : w.label} ${formatKm(w.km)}${w.plannedKm > 0 ? `, w planie ${formatKm(w.plannedKm)}` : ""}`).join("; ")}`}
-                      className="relative grid h-[220px] grid-cols-8 items-end gap-3"
-                    >
-                      {goalKm && (
-                        <span className="absolute inset-x-0 z-1 border-t border-dashed border-[#71717a]" style={{ bottom: BAR_OFFSET + (goalKm / maxKm) * BAR_HEIGHT }}>
-                          <em className="absolute -top-4 right-0 bg-white px-0.5 font-mono text-[11px] text-muted-foreground not-italic">{formatNumber(goalKm)}</em>
+                    {goalKm && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <i className="h-0 w-3 border-t border-dashed border-[#71717a]" />
+                        {`cel ${formatNumber(goalKm)} km`}
+                      </span>
+                    )}
+                  </span>
+                }
+                className={cn(CHART, "[animation-delay:80ms]", ENTRANCE)}
+              >
+                <div className="px-6 py-4">
+                  <div
+                    role="img"
+                    aria-label={`Kilometry tygodniowo: ${stat.weeks.map((w) => `${w.current ? "ten tydzień" : w.label} ${formatKm(w.km)}${w.plannedKm > 0 ? `, w planie ${formatKm(w.plannedKm)}` : ""}`).join("; ")}`}
+                    className="relative grid h-[228px] grid-cols-8 items-end gap-3"
+                  >
+                    {goalKm && (
+                      <span className="absolute inset-x-0 z-1 border-t border-dashed border-[#71717a]" style={{ bottom: BAR_OFFSET + (goalKm / maxKm) * BAR_HEIGHT }} />
+                    )}
+                    {stat.weeks.map((w, i) => (
+                      <div
+                        key={w.label}
+                        title={`${w.label}: ${formatKm(w.km)} km${w.plannedKm > 0 ? `, w planie ${formatNumber(w.plannedKm)} km` : ""}`}
+                        className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
+                      >
+                        <span className="relative z-2 bg-white px-0.5 font-mono text-xs leading-[14px] whitespace-nowrap text-[#52525b]">
+                          {w.plannedKm > 0 ? `${formatNumber(w.km)} + ${formatNumber(w.plannedKm)}` : formatKm(w.km)}
                         </span>
-                      )}
-                      {stat.weeks.map((w, i) => (
-                        <div
-                          key={w.label}
-                          title={`${w.label}: ${formatKm(w.km)} km${w.plannedKm > 0 ? `, w planie ${formatNumber(w.plannedKm)} km` : ""}`}
-                          className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
-                        >
-                          <span className="relative z-2 bg-white px-0.5 font-mono text-[11px] leading-[14px] whitespace-nowrap text-[#52525b]">
-                            {w.plannedKm > 0 ? `${formatNumber(w.km)} + ${formatNumber(w.plannedKm)}` : formatKm(w.km)}
-                          </span>
-                          <span className="flex w-full max-w-[36px] flex-col-reverse">
-                            <i
-                              className="block w-full origin-bottom animate-[rh-grow_.8s_cubic-bezier(.16,1,.3,1)_backwards] rounded-t-[3px]"
-                              style={{ height: px(w.km), background: COLOR, animationDelay: `${150 + 60 * i}ms` }}
-                            />
-                            <i
-                              className="block w-full origin-bottom animate-[rh-grow_.8s_cubic-bezier(.16,1,.3,1)_backwards] rounded-[3px] bg-[#f3c7a8]"
-                              style={{ height: px(w.plannedKm), animationDelay: `${150 + 60 * i}ms` }}
-                            />
-                          </span>
-                          <span className={cn("font-mono bg-white px-0.5 text-[11px] leading-[14px] whitespace-nowrap", w.current ? "font-medium text-[#18181b]" : "text-muted-foreground")}>
-                            {w.label}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                        <span className="flex w-full max-w-[36px] flex-col-reverse">
+                          <i
+                            className="block w-full origin-bottom animate-[rh-grow_.8s_cubic-bezier(.16,1,.3,1)_backwards] rounded-t-[3px]"
+                            style={{ height: px(w.km), background: COLOR, animationDelay: `${150 + 60 * i}ms` }}
+                          />
+                          <i
+                            className="block w-full origin-bottom animate-[rh-grow_.8s_cubic-bezier(.16,1,.3,1)_backwards] rounded-[3px] bg-[#f3c7a8]"
+                            style={{ height: px(w.plannedKm), animationDelay: `${150 + 60 * i}ms` }}
+                          />
+                        </span>
+                        <span className={cn("font-mono bg-white px-0.5 text-xs leading-[14px] whitespace-nowrap", w.current ? "font-medium text-[#18181b]" : "text-muted-foreground")}>
+                          {w.label}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                </section>
+                </div>
+              </SectionCard>
 
-                <section aria-labelledby="run-pace" className={cn(CARD, "[animation-delay:120ms]", ENTRANCE)}>
-                  <div className={HEADER}>
-                    <span id="run-pace" className="kk whitespace-nowrap">
-                      :: 03 · <b>Tempo</b> · min/km · {monthLabel}
-                    </span>
-                    <div role="group" aria-label="Rodzaj biegu" className="inline-flex overflow-hidden rounded-md border border-input bg-white shadow-xs">
-                      {(
-                        [
-                          ["Wszystkie", false],
-                          ["Spokojne", true],
-                        ] as const
-                      ).map(([t, e]) => (
-                        <button
-                          key={t}
-                          type="button"
-                          aria-pressed={easyOnly === e}
-                          onClick={() => {
-                            if (easyOnly === e) return;
-                            setEasyOnly(e);
-                            setToggles((n) => n + 1);
-                          }}
-                          className="h-8 cursor-pointer border-0 border-l border-input bg-white px-3 text-[13.5px] text-[#52525b] outline-none transition-[background,color,box-shadow] duration-200 first:border-l-0 focus-visible:shadow-focus aria-pressed:bg-black/[.06] aria-pressed:font-medium aria-pressed:text-[#18181b]"
-                        >
-                          {t}
-                        </button>
-                      ))}
-                    </div>
+              <SectionCard
+                num="03"
+                name="Tempo"
+                meta="min/km"
+                side={
+                  <div role="group" aria-label="Rodzaj biegu" className="inline-flex overflow-hidden rounded-md border border-input bg-white shadow-xs">
+                    {(
+                      [
+                        ["Wszystkie", false],
+                        ["Spokojne", true],
+                      ] as const
+                    ).map(([t, e]) => (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={easyOnly === e}
+                        onClick={() => {
+                          if (easyOnly === e) return;
+                          setEasyOnly(e);
+                          setToggles((n) => n + 1);
+                        }}
+                        className="h-8 cursor-pointer border-0 border-l border-input bg-white px-3 text-[13.5px] text-[#52525b] outline-none transition-[background,color,box-shadow] duration-200 first:border-l-0 focus-visible:shadow-focus aria-pressed:bg-black/[.06] aria-pressed:font-medium aria-pressed:text-[#18181b]"
+                      >
+                        {t}
+                      </button>
+                    ))}
                   </div>
-                  <div className="px-6 py-4">
-                    {os ? (
-                      <>
-                        <div className="grid h-[200px] grid-cols-[40px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-2">
-                          <div aria-hidden="true" className="flex flex-col justify-between font-mono text-[11px] text-muted-foreground">
-                            {os.ticks.map((t) => (
-                              <span key={t}>{formatPace(t)}</span>
-                            ))}
-                          </div>
-                          <div
-                            key={toggles}
-                            className={cn(
-                              "relative",
-                              toggles > 0 && TRANSITION,
-                            )}
-                          >
-                            <svg
-                              viewBox="0 0 600 180"
-                              preserveAspectRatio="none"
-                              role="img"
-                              aria-label={`Tempo biegów w miesiącu ${monthLabel}: ${points.map((p) => `${dm(p.item.date)} ${formatPace(p.paceS)}`).join(", ")}`}
-                              className="absolute inset-0 block size-full"
-                            >
-                              {os.ticks.slice(1, -1).map((t) => (
-                                <line key={t} x1="0" x2="600" y1={y(t) * 180} y2={y(t) * 180} stroke="rgba(0,0,0,.06)" vectorEffect="non-scaling-stroke" />
-                              ))}
-                              {stat.pace.avgS !== null && (
-                                <line x1="0" x2="600" y1={y(stat.pace.avgS) * 180} y2={y(stat.pace.avgS) * 180} stroke="#a1a1aa" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-                              )}
-                              <path
-                                d={points.map((p, k) => `${k ? "L" : "M"}${(x(p.item.date) * 600).toFixed(1)} ${(y(p.paceS) * 180).toFixed(1)}`).join(" ")}
-                                fill="none"
-                                stroke={COLOR}
-                                strokeWidth="2"
-                                strokeLinejoin="round"
-                                vectorEffect="non-scaling-stroke"
-                              />
-                            </svg>
-                            {points.map((p) => (
-                              <Tooltip key={p.item.key}>
-                                <TooltipTrigger asChild>
-                                  <span
-                                    tabIndex={0}
-                                    className={cn(
-                                      "absolute -mt-[5px] -ml-[5px] size-2.5 cursor-default rounded-full border-2 bg-white outline-none focus-visible:shadow-focus",
-                                      p.best && "bg-[#c2410c]",
-                                    )}
-                                    style={{ left: `${x(p.item.date) * 100}%`, top: `${y(p.paceS) * 100}%`, borderColor: COLOR }}
-                                  >
-                                    <em
-                                      className={cn(
-                                        "absolute left-1/2 -translate-x-1/2 bg-white px-0.5 font-mono text-[11px] whitespace-nowrap text-[#52525b] not-italic",
-                                        // Near the top edge the caption goes below the point
-                                        y(p.paceS) < 0.14 ? "top-3" : "bottom-3",
-                                        p.best && "font-semibold text-[#c2410c]",
-                                      )}
-                                    >
-                                      {formatPace(p.paceS)}
-                                    </em>
-                                  </span>
-                                </TooltipTrigger>
-                                <TooltipContent side="top" className="text-xs">
-                                  {`${dm(p.item.date)} · ${p.item.title} · ${formatPace(p.paceS)} /km`}
-                                </TooltipContent>
-                              </Tooltip>
-                            ))}
-                            {stat.pace.avgS !== null && (
-                              <span className="kk absolute right-0 -translate-y-[120%] bg-white px-1" style={{ top: `${y(stat.pace.avgS) * 100}%` }}>
-                                {`średnio ${formatPace(stat.pace.avgS)} /km`}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div aria-hidden="true" className="relative mt-2 ml-12 h-4 font-mono text-[11px] text-muted-foreground">
-                          {axisDays.map((d, k) => (
-                            <span
-                              key={d}
-                              className={cn("absolute whitespace-nowrap", k === 0 ? "" : k === axisDays.length - 1 ? "-translate-x-full" : "-translate-x-1/2")}
-                              style={{ left: `${((d - 1) / (daysInMonth - 1)) * 100}%` }}
-                            >
-                              {`${d} ${monthLabel.slice(0, 3)}`}
-                            </span>
+                }
+                className={cn(CHART, "[animation-delay:120ms]", ENTRANCE)}
+              >
+                <div className="px-6 py-4">
+                  {os ? (
+                    <>
+                      <div className="grid h-[200px] grid-cols-[40px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-2">
+                        <div aria-hidden="true" className="flex flex-col justify-between font-mono text-xs text-muted-foreground">
+                          {os.ticks.map((t) => (
+                            <span key={t}>{formatPace(t)}</span>
                           ))}
                         </div>
-                      </>
-                    ) : (
-                      <p className="m-0 grid h-[220px] place-items-center text-center text-sm text-[#52525b]">
-                        {easyOnly ? "W tym miesiącu nie ma spokojnych biegów z czasem." : "W tym miesiącu nie ma biegów z czasem."}
-                      </p>
-                    )}
-                  </div>
-                </section>
-
-                <section aria-labelledby="run-table" className={cn(CARD, "overflow-hidden [animation-delay:160ms]", ENTRANCE)}>
-                  <div className={HEADER}>
-                    <span id="run-table" className="kk whitespace-nowrap">
-                      :: 04 · <b>Biegi</b> · {monthLabel}
-                    </span>
-                    <span className="kk whitespace-nowrap">{`${plPlural(runsInMonth, "bieg", "biegi", "biegów")} · ${formatKm(monthKm)} km`}</span>
-                  </div>
-                  {stat.rows.length > 0 ? (
-                    <table className="w-full border-collapse text-sm">
-                      <thead>
-                        <tr className="[&_th]:h-10 [&_th]:border-b [&_th]:border-black/[.07] [&_th]:px-2 [&_th]:text-left [&_th]:font-medium [&_th.r]:text-right [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
-                          <th>Data</th>
-                          <th>Bieg</th>
-                          <th className="r">Dystans</th>
-                          <th className="r">Czas</th>
-                          <th className="r">Tempo</th>
-                          <th className="r">Wysiłek</th>
-                        </tr>
-                      </thead>
-                      <tbody className="[&_td]:h-11 [&_td]:border-b [&_td]:border-black/[.07] [&_td]:px-2 [&_td.m]:font-mono [&_td.m]:text-[12.5px] [&_td.r]:text-right [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_tr:last-child_td]:border-b-0">
-                        {stat.rows.map((i) => {
-                          const st = status(i);
-                          const live = st === "live" || st === "toConfirm";
-                          const done = st === "done";
-                          return (
-                            <tr
-                              key={i.key}
-                              onClick={() => setDialog({ kind: "edit", item: i })}
-                              className={cn("cursor-pointer hover:bg-[#fafaf8]", live && "bg-[rgba(208,104,42,.05)] hover:bg-[rgba(208,104,42,.08)]")}
-                            >
-                              <td className="m whitespace-nowrap">{shortDay(i.date)}</td>
-                              <td>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDialog({ kind: "edit", item: i });
-                                  }}
-                                  className="mr-2 cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-[inherit] font-medium outline-none focus-visible:shadow-focus"
+                        <div
+                          key={toggles}
+                          className={cn(
+                            "relative",
+                            toggles > 0 && TRANSITION,
+                          )}
+                        >
+                          <svg
+                            viewBox="0 0 600 180"
+                            preserveAspectRatio="none"
+                            role="img"
+                            aria-label={`Tempo biegów w miesiącu ${monthLabel}: ${points.map((p) => `${dm(p.item.date)} ${formatPace(p.paceS)}`).join(", ")}`}
+                            className="absolute inset-0 block size-full"
+                          >
+                            {os.ticks.slice(1, -1).map((t) => (
+                              <line key={t} x1="0" x2="600" y1={y(t) * 180} y2={y(t) * 180} stroke="rgba(0,0,0,.06)" vectorEffect="non-scaling-stroke" />
+                            ))}
+                            {stat.pace.avgS !== null && (
+                              <line x1="0" x2="600" y1={y(stat.pace.avgS) * 180} y2={y(stat.pace.avgS) * 180} stroke="#a1a1aa" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+                            )}
+                            <path
+                              d={points.map((p, k) => `${k ? "L" : "M"}${(x(p.item.date) * 600).toFixed(1)} ${(y(p.paceS) * 180).toFixed(1)}`).join(" ")}
+                              fill="none"
+                              stroke={COLOR}
+                              strokeWidth="2"
+                              strokeLinejoin="round"
+                              vectorEffect="non-scaling-stroke"
+                            />
+                          </svg>
+                          {points.map((p) => (
+                            <Tooltip key={p.item.key}>
+                              <TooltipTrigger asChild>
+                                <span
+                                  tabIndex={0}
+                                  className={cn(
+                                    "absolute -mt-[5px] -ml-[5px] size-2.5 cursor-default rounded-full border-2 bg-white outline-none focus-visible:shadow-focus",
+                                    p.best && "bg-[#c2410c]",
+                                  )}
+                                  style={{ left: `${x(p.item.date) * 100}%`, top: `${y(p.paceS) * 100}%`, borderColor: COLOR }}
                                 >
-                                  {i.title}
-                                </button>
-                                {done && stat.recordKeys.includes(i.key) && <span className={cn(BADGE, "bg-[rgba(63,115,80,.1)] text-[#2f5239]")}>rekord</span>}
-                                {st === "live" && <span className={cn(BADGE, "bg-[rgba(208,138,42,.14)] text-[#7a5a06]")}>trwa</span>}
-                                {st === "toConfirm" && <span className={cn(BADGE, "bg-[rgba(208,138,42,.14)] text-[#7a5a06]")}>do potwierdzenia</span>}
-                                {st === "missed" && <span className={cn(BADGE, "bg-[rgba(180,35,24,.08)] text-[#b42318]")}>niezrobiony</span>}
-                              </td>
-                              <td className="r m whitespace-nowrap">
-                                {done && i.distanceKm ? `${formatKm(i.distanceKm)} km` : live && i.distanceKm ? `plan ${formatNumber(i.distanceKm)} km` : "—"}
-                              </td>
-                              <td className="r m">{done && i.durationS ? formatDuration(i.durationS) : "—"}</td>
-                              <td className="r m whitespace-nowrap">{done && i.distanceKm && i.durationS ? `${formatPace(i.durationS / i.distanceKm)} /km` : "—"}</td>
-                              <td className="r m">{done && i.difficulty ? `${i.difficulty}/10` : "—"}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <p className="m-0 px-6 py-8 text-center text-sm text-[#52525b]">W tym miesiącu nie ma jeszcze biegów.</p>
-                  )}
-                </section>
-              </div>
-
-              <div className="flex min-w-0 flex-col gap-4">
-                <section aria-labelledby="run-next" className={cn(CARD, "[animation-delay:100ms]", ENTRANCE)}>
-                  <div className={HEADER}>
-                    <span id="run-next" className="kk">
-                      :: 05 · <b>Następny bieg</b>
-                    </span>
-                    {nextRun && <span className="kk whitespace-nowrap">{shortDay(nextRun.date)}</span>}
-                  </div>
-                  <div className="flex flex-col gap-2.5 px-6 py-4">
-                    {nextRun && <b className="text-base font-semibold">{`${nextRun.title}${nextRun.distanceKm ? ` · plan ${formatNumber(nextRun.distanceKm)} km` : ""}`}</b>}
-                    <span className="text-sm leading-5 text-[#52525b]">{nextText}</span>
-                    <div className="flex items-center gap-2">
-                      {extension ? (
-                        <Button className={BTN_S} disabled={extending} onClick={() => void extend(extension.item, extension.toKm)}>
-                          {`Wydłuż do ${formatNumber(extension.toKm)} km`}
-                        </Button>
-                      ) : (
-                        (gap?.action.kind === "plan" || !nextRun) && (
-                          <Button className={BTN_S} onClick={() => setDialog({ kind: "plan", prefill: { kind: "run" } })}>
-                            Zaplanuj bieg
-                          </Button>
-                        )
-                      )}
-                      <Button asChild variant="ghost" className={BTN_S}>
-                        <Link href={`/kalendarz?widok=tydzien&data=${today}`}>W kalendarzu →</Link>
-                      </Button>
-                    </div>
-                  </div>
-                </section>
-
-                <section aria-labelledby="run-records" className={cn(CARD, "[animation-delay:140ms]", ENTRANCE)}>
-                  <div className={HEADER}>
-                    <span id="run-records" className="kk">
-                      :: 06 · <b>Rekordy</b>
-                    </span>
-                    <span className="kk">wszystkie biegi</span>
-                  </div>
-                  {stat.records.length > 0 ? (
-                    <table className="w-full border-collapse text-sm">
-                      <tbody className="[&_td]:h-[52px] [&_td]:border-b [&_td]:border-black/[.07] [&_td]:px-2 [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_tr:last-child_td]:border-b-0">
-                        {stat.records.map((r) => (
-                          <tr key={r.label}>
-                            <td>
-                              <span className="block text-sm leading-5">{r.label}</span>
-                              <small className="block font-mono text-[11.5px] leading-4 text-muted-foreground">{r.when}</small>
-                            </td>
-                            <td className="text-right font-mono text-[13px] font-medium whitespace-nowrap">{r.value}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <p className="m-0 px-6 py-6 text-sm text-[#52525b]">Rekordy pojawią się po pierwszym zapisanym biegu.</p>
-                  )}
-                </section>
-
-                <section aria-labelledby="run-kinds" className={cn(CARD, "[animation-delay:180ms]", ENTRANCE)}>
-                  <div className={HEADER}>
-                    <span id="run-kinds" className="kk">
-                      :: 07 · <b>Rodzaje biegów</b>
-                    </span>
-                    <span className="kk whitespace-nowrap">{monthLabel} · km</span>
-                  </div>
-                  <div className="px-6 py-4">
-                    {stat.kinds.length > 0 ? (
-                      stat.kinds.map((k) => (
-                        <div key={k.label} className="grid h-9 grid-cols-[90px_minmax(0,1fr)_64px] items-center gap-2.5 text-sm">
-                          <span>{k.label}</span>
-                          <span className="relative block h-2 overflow-hidden rounded-full bg-[rgba(194,65,12,.15)]">
-                            <i className="block h-full rounded-full" style={{ width: `${(k.km / monthKm) * 100}%`, background: COLOR }} />
-                          </span>
-                          <b className="text-right font-mono text-[12.5px] font-medium">{`${formatKm(k.km)} km`}</b>
+                                  <em
+                                    className={cn(
+                                      "absolute left-1/2 -translate-x-1/2 bg-white px-0.5 font-mono text-xs whitespace-nowrap text-[#52525b] not-italic",
+                                      // Near the top edge the caption goes below the point
+                                      y(p.paceS) < 0.14 ? "top-3" : "bottom-3",
+                                      p.best && "font-semibold text-[#c2410c]",
+                                    )}
+                                  >
+                                    {formatPace(p.paceS)}
+                                  </em>
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent side="top" className="text-xs">
+                                {`${dm(p.item.date)} · ${p.item.title} · ${formatPace(p.paceS)} /km`}
+                              </TooltipContent>
+                            </Tooltip>
+                          ))}
+                          {stat.pace.avgS !== null && (
+                            <span className="kk-12 absolute right-0 -translate-y-[120%] bg-white px-1" style={{ top: `${y(stat.pace.avgS) * 100}%` }}>
+                              {`średnio ${formatPace(stat.pace.avgS)} /km`}
+                            </span>
+                          )}
                         </div>
-                      ))
-                    ) : (
-                      <p className="m-0 text-sm text-[#52525b]">W tym miesiącu nie ma jeszcze zrobionych biegów.</p>
-                    )}
-                  </div>
-                </section>
-              </div>
+                      </div>
+                      <div aria-hidden="true" className="relative mt-2 ml-12 h-4 font-mono text-xs text-muted-foreground">
+                        {axisDays.map((d, k) => (
+                          <span
+                            key={d}
+                            className={cn("absolute whitespace-nowrap", k === 0 ? "" : k === axisDays.length - 1 ? "-translate-x-full" : "-translate-x-1/2")}
+                            style={{ left: `${((d - 1) / (daysInMonth - 1)) * 100}%` }}
+                          >
+                            {`${d} ${monthLabel.slice(0, 3)}`}
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="m-0 grid h-[220px] place-items-center text-center text-sm text-[#52525b]">
+                      {easyOnly ? "W tym miesiącu nie ma spokojnych biegów z czasem." : "W tym miesiącu nie ma biegów z czasem."}
+                    </p>
+                  )}
+                </div>
+              </SectionCard>
             </div>
+
+            <SectionCard
+              num="04"
+              name="Biegi"
+              meta={monthLabel}
+              side={<span className="kk-13 flex-none whitespace-nowrap">{`${plPlural(runsInMonth, "bieg", "biegi", "biegów")} · ${formatKm(monthKm)} km`}</span>}
+              className={cn("overflow-hidden [animation-delay:160ms]", ENTRANCE)}
+            >
+              {stat.rows.length > 0 ? (
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="[&_th]:h-10 [&_th]:border-b [&_th]:border-black/[.07] [&_th]:px-2 [&_th]:text-left [&_th]:font-medium [&_th.r]:text-right [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
+                      <th>Data</th>
+                      <th>Bieg</th>
+                      <th className="r">Dystans</th>
+                      <th className="r">Czas</th>
+                      <th className="r">Tempo</th>
+                      <th className="r">Wysiłek</th>
+                    </tr>
+                  </thead>
+                  <tbody className="[&_td]:h-12 [&_td]:border-b [&_td]:border-black/[.07] [&_td]:px-2 [&_td.m]:font-mono [&_td.m]:text-[12.5px] [&_td.r]:text-right [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_tr:last-child_td]:border-b-0">
+                    {stat.rows.map((i) => {
+                      const st = status(i);
+                      const live = st === "live" || st === "toConfirm";
+                      const done = st === "done";
+                      return (
+                        <tr
+                          key={i.key}
+                          onClick={() => setDialog({ kind: "edit", item: i })}
+                          className={cn("cursor-pointer hover:bg-[#fafaf8]", live && "bg-[rgba(208,104,42,.05)] hover:bg-[rgba(208,104,42,.08)]")}
+                        >
+                          <td className="m whitespace-nowrap">{shortDay(i.date)}</td>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDialog({ kind: "edit", item: i });
+                              }}
+                              className="mr-2 cursor-pointer rounded-sm border-0 bg-transparent p-0 font-[inherit] text-[inherit] font-medium outline-none focus-visible:shadow-focus"
+                            >
+                              {i.title}
+                            </button>
+                            {done && stat.recordKeys.includes(i.key) && <span className={cn(BADGE, "bg-[rgba(63,115,80,.1)] text-[#2f5239]")}>rekord</span>}
+                            {st === "live" && <span className={cn(BADGE, "bg-[rgba(208,138,42,.14)] text-[#7a5a06]")}>trwa</span>}
+                            {st === "toConfirm" && <span className={cn(BADGE, "bg-[rgba(208,138,42,.14)] text-[#7a5a06]")}>do potwierdzenia</span>}
+                            {st === "missed" && <span className={cn(BADGE, "bg-[rgba(180,35,24,.08)] text-[#b42318]")}>niezrobiony</span>}
+                          </td>
+                          <td className="r m whitespace-nowrap">
+                            {done && i.distanceKm ? `${formatKm(i.distanceKm)} km` : live && i.distanceKm ? `plan ${formatNumber(i.distanceKm)} km` : "—"}
+                          </td>
+                          <td className="r m">{done && i.durationS ? formatDuration(i.durationS) : "—"}</td>
+                          <td className="r m whitespace-nowrap">{done && i.distanceKm && i.durationS ? `${formatPace(i.durationS / i.distanceKm)} /km` : "—"}</td>
+                          <td className="r m">{done && i.difficulty ? `${i.difficulty}/10` : "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="m-0 px-6 py-8 text-center text-sm text-[#52525b]">W tym miesiącu nie ma jeszcze biegów.</p>
+              )}
+            </SectionCard>
           </TooltipProvider>
         )}
       </div>

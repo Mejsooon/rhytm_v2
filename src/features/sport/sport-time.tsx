@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 
 import { MONTHS } from "@/components/controls/calendar-math";
+import { SECTION_LINK, SectionCard } from "@/components/section-card";
 import { cn } from "@/lib/utils";
 import { formatMinutes, type SportClock, type SportItem } from "./model";
 import { MUTED, timeBySport } from "./stats-model";
@@ -32,24 +33,21 @@ export function SportTime({
   const maxMinutes = Math.max(1, ...weeks.map((w) => w.minutes));
 
   return (
-    <section
-      aria-labelledby="sport-time"
-      className="rounded-[12px] border border-black/[.07] bg-white shadow-xs"
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
-        <span id="sport-time" className="kk">
-          :: 03 · <b>Czas wg sportu</b> · {monthLabel}{" "}
-          <b>{hoursText(total).replace(" h", "")}</b> h · 8 tygodni
-        </span>
-        <Link
-          href="/sport/bieg"
-          className="kk rounded-sm underline decoration-[#d4d4d8] underline-offset-[3px] outline-none focus-visible:shadow-focus"
-        >
+    <SectionCard
+      num="03"
+      name="Czas wg sportu"
+      meta={
+        <>
+          {monthLabel} <b>{hoursText(total).replace(" h", "")}</b> h · 8 tygodni
+        </>
+      }
+      side={
+        <Link href="/sport/bieg" className={SECTION_LINK}>
           Statystyki biegu →
         </Link>
-      </div>
-
-      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-8 px-6 py-4 max-[1100px]:grid-cols-1">
+      }
+    >
+      <div className="grid grid-cols-[360px_minmax(0,1fr)] items-start gap-12 px-6 pt-5 pb-6">
         <div>
           <div
             role="img"
@@ -84,10 +82,10 @@ export function SportTime({
                       />
                       {s.name}
                     </td>
-                    <td className="h-10 px-2 text-right font-mono text-[12.5px] tabular-nums">
+                    <td className="h-10 px-2 text-right font-mono text-sm tabular-nums">
                       {formatMinutes(s.minutes)}
                     </td>
-                    <td className="h-10 pl-2 text-right font-mono text-[12.5px] text-[#52525b] tabular-nums">
+                    <td className="h-10 pl-2 text-right font-mono text-sm text-[#52525b] tabular-nums">
                       {s.pct}%
                     </td>
                   </tr>
@@ -111,8 +109,8 @@ export function SportTime({
                 key={k}
                 className="border-l border-black/[.07] px-3 py-2.5 first:border-l-0"
               >
-                <dt className="kk tracking-[.01em]">{k}</dt>
-                <dd className="m-0 mt-1 font-mono text-[12.5px] whitespace-nowrap tabular-nums">
+                <dt className="kk-12 tracking-[.01em]">{k}</dt>
+                <dd className="m-0 mt-1 font-mono text-[13px] whitespace-nowrap tabular-nums">
                   {v}
                 </dd>
               </div>
@@ -132,7 +130,7 @@ export function SportTime({
                 title={`${w.label}: ${w.segments.map((s) => `${s.name} ${hoursText(s.minutes)}`).join(", ") || "jeszcze nic zapisanego"}`}
                 className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
               >
-                <span className="font-mono text-[11px] whitespace-nowrap text-[#52525b] tabular-nums">
+                <span className="font-mono text-xs whitespace-nowrap text-[#52525b] tabular-nums">
                   {w.minutes > 0
                     ? hoursText(w.minutes)
                     : w.current
@@ -163,7 +161,7 @@ export function SportTime({
                 </span>
                 <span
                   className={cn(
-                    "-mb-[22px] mt-1.5 font-mono text-[11px] whitespace-nowrap tabular-nums",
+                    "-mb-[22px] mt-1.5 font-mono text-xs whitespace-nowrap tabular-nums",
                     w.current ? "font-medium text-[#18181b]" : "text-muted-foreground",
                   )}
                 >
@@ -174,6 +172,6 @@ export function SportTime({
           </div>
         </div>
       </div>
-    </section>
+    </SectionCard>
   );
 }

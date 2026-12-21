@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import type { IsoDate } from "./model";
-import { DateField, FERR, FLD, LBL, RpeScale, difficultyText } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL_12 as LBL, RpeScale, difficultyText } from "./sport-dialog";
 import { shortDay, formatNumber } from "./week-model";
 
 const FOCUS = "focus-visible:border-[#3f7350] focus-visible:ring-0 focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)]";

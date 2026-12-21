@@ -180,7 +180,8 @@ describe("sets", () => {
     await userEvent.click(o.getByRole("radio", { name: "Plecy" }));
     await userEvent.type(o.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "Wioślarz");
     await userEvent.click(o.getByRole("button", { name: /^Utwórz „Wioślarz”/ }));
-    const form = within(dialog("Nowe ćwiczenie"));
+    await userEvent.click(within(dialog("Jakie to ćwiczenie?")).getByRole("button", { name: "Dalej" }));
+    const form = within(dialog("Jak mierzysz serię?"));
     await userEvent.click(form.getByRole("radio", { name: /Dystans i czas/ }));
     await userEvent.click(form.getByRole("button", { name: "Dodaj do treningu" }));
     expect(saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Wioślarz", kind: "dist", group: "Plecy" }));

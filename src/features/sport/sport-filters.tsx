@@ -23,7 +23,7 @@ import { activeFilterCount, type HistoryFilter } from "./sport-table-model";
 // Green when a filter or the sorting differs from the default
 const BTN = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3";
 const BTN_ON = "border-[#cfe3d5] bg-[#ecf5ee] text-[#2f5239] hover:bg-[#ecf5ee] hover:text-[#2f5239]";
-const LABEL = "block px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-muted-foreground";
+const LABEL = "block px-2 pt-1.5 pb-1 text-xs leading-4 font-medium text-muted-foreground";
 // .seg from the mockup: a white box with a border, the selected one gray
 export const SEG = "overflow-hidden rounded-md border border-black/10 bg-white shadow-xs";
 export const SEG_ITEM =
@@ -65,7 +65,7 @@ export function SportFilters({
           <ListFilter aria-hidden="true" className="size-3.5" />
           Filtry
           {activeCount > 0 && (
-            <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#3f7350] px-1 font-mono text-[11px] text-white tabular-nums">
+            <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#3f7350] px-1 font-mono text-xs text-white tabular-nums">
               {activeCount}
             </span>
           )}

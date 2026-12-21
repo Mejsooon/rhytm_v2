@@ -69,7 +69,7 @@ export function StepDialog({
           ))}
         </div>
         <div className="flex-none px-5 pt-4 pb-1">
-          <span className="kk block text-muted-foreground">{`:: ${kick} · krok ${step} z ${of}`}</span>
+          <span className="kk-12 block text-muted-foreground">{`:: ${kick} · krok ${step} z ${of}`}</span>
           <DialogTitle aria-live="polite" className="m-0 mt-1 pr-9 font-[family-name:var(--font-dm-sans)] text-[22px] leading-7 font-medium tracking-[-.01em]">
             {title}
           </DialogTitle>

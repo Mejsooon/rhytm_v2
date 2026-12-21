@@ -40,7 +40,7 @@ describe("weekModel", () => {
     expect(m.covered).toBe(false);
     expect(m.days).toHaveLength(7);
     expect(m.days[1].items[0].status).toBe("live");
-    expect(m.next).toBe("Następny: Push · czw. 19.11 · za 2 dni · teraz trwa Bieg 10 km");
+    expect(m.next).toBe("Następny: Push · czw. 19.11 · za 2 dni");
   });
 
   it("a run without sessionId is not extended: the action plans a run", () => {

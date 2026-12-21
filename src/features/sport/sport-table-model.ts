@@ -1,7 +1,7 @@
-import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem, type SportStatus } from "./model";
-import { stats, itemsInRange, type SportDetails } from "./overview-model";
+import { itemsInRange, type SportDetails } from "./overview-model";
 import { isOwn } from "./week-model";
 
 export type HistoryFilter = {
@@ -121,17 +121,4 @@ export function calendarWeek(items: SportItem[], from: IsoDate, month: string, g
               ? "nic w planie"
               : "bez treningów",
   };
-}
-
-// "Listopad: 42,4 km biegu · 4 treningi na siłowni · 2 inne sporty · 3 rekordy"
-export function sportSubline(items: SportItem[], today: IsoDate, recordCount: number): string {
-  const monthStart = `${today.slice(0, 7)}-01`;
-  const s = stats(itemsInRange(items, monthStart, `${today.slice(0, 7)}-31`));
-  const monthName = MONTHS[Number(today.slice(5, 7)) - 1];
-  return [
-    `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)}: ${formatKm(s.km)} km biegu`,
-    plPlural(s.gym, "trening na siłowni", "treningi na siłowni", "treningów na siłowni"),
-    ...(s.other ? [plPlural(s.other, "inny sport", "inne sporty", "innych sportów")] : []),
-    ...(recordCount ? [plPlural(recordCount, "rekord", "rekordy", "rekordów")] : []),
-  ].join(" · ");
 }
