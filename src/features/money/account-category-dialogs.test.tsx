@@ -151,7 +151,7 @@ describe("AccountDialog", () => {
 describe("CategoryDialog", () => {
   it("new: first free color, limit in whole zloty, a repeated name is an error", async () => {
     const { user } = openCategory();
-    expect(screen.getByRole("radio", { name: "Kolor malinowy" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Kolor różowy" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Kolor zielony (już używany)" })).not.toBeChecked();
     await user.type(name(), "TRANSPORT{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Taka kategoria już jest.");
@@ -222,6 +222,7 @@ describe("CategoryDialog", () => {
     const { rerender } = render(dialog(moneyData()));
     await user.type(screen.getByRole("textbox", { name: "Kwota" }), "64,90");
     await user.type(screen.getByRole("textbox", { name: "Opis" }), "Karma");
+    await click(user, "Dalej");
     await click(user, "+ Nowa");
     await user.keyboard("{Escape}");
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
@@ -229,7 +230,7 @@ describe("CategoryDialog", () => {
     await click(user, "+ Nowa");
     await user.type(name(), "Zwierzęta{Enter}");
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox", { name: "Kwota" })).toHaveValue("64,90");
+    expect(screen.getByRole("button", { name: /^Zmień: 64,90/ })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Zwierzęta" })).toBeChecked();
     // "Cofnij" in the category toast does not close the transaction dialog
     const toasts = document.body.appendChild(document.createElement("div"));
@@ -271,22 +272,27 @@ describe("CategoryDialog", () => {
 it("a deleted category leaves the filter and does not return after \"Cofnij\"", async () => {
   const user = userEvent.setup();
   const { rerender } = render(<MonthView data={moneyData()} />);
-  await user.click(screen.getByRole("button", { name: /^Transport/ }));
+  await user.click(screen.getByRole("button", { name: /^Transport · / }));
   expect(screen.getByRole("region", { name: /Transport · 2/ })).toBeInTheDocument();
   rerender(<MonthView data={moneyData("2026-11", { categories: moneyData().categories.filter((c) => c.id !== "trans") })} />);
   rerender(<MonthView data={moneyData()} />);
-  expect(screen.getByRole("button", { name: /^Transport/ })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: /^Transport · / })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByRole("button", { name: /^Usuń filtr/ })).toBeNull();
 });
 
 it("the account row and the category pencil open their dialogs", async () => {
   const user = userEvent.setup();
   render(<MonthView data={moneyData()} />);
+  await click(user, "Konta");
   await user.click(screen.getByRole("button", { name: /^Karta, saldo/ }));
   expect(screen.getByRole("dialog", { name: "Konto „Karta”" })).toBeInTheDocument();
+  // The block closed before the dialog, so focus goes back to its button
   await user.keyboard("{Escape}");
+  expect(screen.getByRole("button", { name: "Konta" })).toHaveFocus();
   await click(user, "Edytuj kategorię: Rozrywka");
   expect(screen.getByRole("dialog", { name: "Kategoria „Rozrywka”" })).toBeInTheDocument();
   await user.keyboard("{Escape}");
+  await click(user, "Konta");
   await click(user, "Dodaj konto");
   expect(screen.getByRole("dialog", { name: "Nowe konto" })).toBeInTheDocument();
 });

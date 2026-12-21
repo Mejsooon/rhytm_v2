@@ -93,12 +93,18 @@ it("an edit without a date and a price asks for both", async () => {
   expect(actions.updateSubscription).not.toHaveBeenCalled();
 });
 
-it("adding: default fields, live sums and \"Cofnij\"", async () => {
+it("adding in three steps: each step checks only its fields, default fields, live sums and \"Cofnij\"", async () => {
   const user = openDialog();
-  expect(cost()).toBe("Miesięcznie—Rocznie—Wszystkie miesięcznie517,79 zł");
+  const next = () => user.click(screen.getByRole("button", { name: "Dalej" }));
+  await next();
+  expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Podaj nazwę subskrypcji.", "Podaj cenę większą od zera, np. 29,99."]);
   await user.type(screen.getByLabelText("Nazwa"), "Notion Plus");
-  await user.type(screen.getByLabelText("Cena"), "42");
+  await user.type(screen.getByLabelText("Cena"), "42{Enter}");
+  expect(screen.getByRole("dialog", { name: "Kiedy następna płatność?" })).toBeInTheDocument();
   await user.click(screen.getByRole("radio", { name: "Za tydzień" }));
+  await next();
+  expect(screen.getByRole("dialog", { name: "Z czego płacisz?" })).toBeInTheDocument();
+  expect(cost()).toBe("Miesięcznie42,00 złRocznie504 złWszystkie miesięcznie559,79 zł");
   await save(user);
   expect(actions.addSubscription).toHaveBeenCalledWith({
     name: "Notion Plus", price: 4200, cycle: "month", next: "2026-11-24", kindId: "Rozrywka", remind: true, accountId: "card",

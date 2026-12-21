@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { CSV_MAX_BYTES } from "@/features/pages/csv";
 import { plPlural } from "@/features/sport/model";
-import { SAVE_ERROR, FERR, FLD, LBL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, FERR, FLD, LBL_12, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { importStatement, loadKnown, undoImport } from "./import-actions";
@@ -25,10 +25,10 @@ type Choice = { on: boolean; target: string };
 
 const STEPS = ["Plik", "Konto i kolumny", "Podgląd"];
 const VISIBLE_ROWS = 200;
-const LABEL = cn(LBL, "leading-5");
+const LABEL = cn(LBL_12, "leading-5");
 const TABLE = "flex-none overflow-hidden rounded-[8px] border border-black/[.07] bg-white";
 const TH =
-  "sticky top-0 z-[1] h-9 bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase shadow-[inset_0_-1px_0_rgba(0,0,0,.07)] first:pl-3.5 last:pr-3.5";
+  "sticky top-0 z-[1] h-9 bg-[#fafafa] px-2 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase shadow-[inset_0_-1px_0_rgba(0,0,0,.07)] first:pl-3.5 last:pr-3.5";
 const TD = "h-11 border-t border-black/[.07] px-2 py-1 align-middle group-first/t:border-t-0 first:pl-3.5 last:pr-3.5";
 const LIST =
   "w-full cursor-pointer appearance-none truncate rounded-[6px] border border-black/10 bg-white pr-7 pl-2.5 text-[#18181b] outline-none hover:border-[#c4c4cc] focus-visible:border-[#3f7350] focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.15)] disabled:cursor-default disabled:opacity-50";
@@ -199,7 +199,7 @@ export function ImportDialog({
           >
             <span
               className={cn(
-                "grid size-5 place-items-center rounded-[5px] font-mono text-[11px] font-medium",
+                "grid size-5 place-items-center rounded-[5px] font-mono text-xs font-medium",
                 i < step ? "bg-[#ecf5ee] text-[#2f5239]" : i === step ? "bg-[#18181b] text-white" : "bg-[#f4f4f5] text-muted-foreground",
               )}
             >

@@ -3,26 +3,27 @@
 import { useState, type KeyboardEvent } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { nextRenewal } from "@/features/pages/fields";
-import { DateField, FERR, FLD, LBL, INPUT, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, LBL_12, INPUT, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthNameOf } from "@/features/sport/stats-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { addTransaction, discardTransaction, updateTransaction, type TxInput } from "./actions";
 import { CategoryDialog } from "./category-dialog";
-import { categoryLimit, dayMonth, formatMoney, parseAmount, inMonth, type Account, type Category, type MoneyData, type Tx } from "./model";
+import { categoryColor, categoryLimit, dayMonth, formatMoney, parseAmount, inMonth, type Account, type Category, type MoneyData, type Tx } from "./model";
 import { addSubscription, undoAddSubscription } from "./subscription-actions";
 import { subsTotals } from "./subscriptions";
 
 type EntryType = "expense" | "income" | "sub" | "transfer";
 
 // In this dialog the mockup has taller labels and larger chips than in Sport
-const LABEL = cn(LBL, "leading-5");
+const LABEL = cn(LBL_12, "leading-5");
 const DIALOG_CHIP = cn(CHIP, "text-sm font-normal");
 const PREVIEW = "flex flex-none flex-col gap-2 rounded-[8px] border border-black/[.07] bg-[#fafafa] px-3.5 py-3";
 const HINT = "text-xs leading-4 text-[#52525b]";
@@ -81,6 +82,8 @@ export function TransactionDialog({
   const [cycle, setCycle] = useState<"month" | "year">("month");
   const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
+  // Adding goes in two steps (amount and description, then where), editing stays one dialog
+  const [step, setStep] = useState(1);
   const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
@@ -155,10 +158,26 @@ export function TransactionDialog({
     ...(edit ? [] : ([["sub", "Stała płatność"], ...(activeAccounts.length > 1 ? [["transfer", "Przelew"]] : [])] as [EntryType, string][])),
   ];
 
+  const missingField = cents === null ? "tx-amount" : !isTransfer && description.trim() === "" ? "tx-description" : null;
+
+  function goTo(n: number) {
+    setTried(false);
+    setError("");
+    setStep(n);
+  }
+
+  function next() {
+    setTried(true);
+    if (missingField) return document.getElementById(missingField)?.focus();
+    goTo(2);
+  }
+
   async function save() {
     setTried(true);
-    const missing = cents === null ? "tx-amount" : !isTransfer && description.trim() === "" ? "tx-description" : null;
-    if (cents === null || missing) return document.getElementById(missing ?? "")?.focus();
+    if (cents === null || missingField) {
+      if (!edit) setStep(1);
+      return window.setTimeout(() => document.getElementById(missingField ?? "")?.focus());
+    }
     setError("");
     const title = description.trim();
 
@@ -208,7 +227,10 @@ export function TransactionDialog({
   }
 
   const onEnter = (e: KeyboardEvent) => {
-    if (e.key === "Enter") void save();
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!edit && step === 1) next();
+    else void save();
   };
 
   const accountPicker = (
@@ -236,33 +258,8 @@ export function TransactionDialog({
     </div>
   );
 
-  return (
-    <SportDialog
-      title={
-        isTransfer ? (edit ? "Edytuj przelew" : "Przelew między kontami") : edit ? "Edytuj transakcję" : isSub ? "Dodaj stałą płatność" : "Dodaj transakcję"
-      }
-      description={
-        isTransfer
-          ? "Zmienia salda, ale nie liczy się do wydatków ani przychodów."
-          : edit
-            ? "Zmiany od razu przeliczą budżety i saldo konta."
-            : "Wydatek, przychód, stała płatność albo przelew."
-      }
-      pending={pending}
-      onClose={onClose}
-      info={
-        error && (
-          <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
-            {error}
-          </p>
-        )
-      }
-      actions={
-        <Button className="px-4" disabled={pending} onClick={() => void save()}>
-          {edit ? "Zapisz zmiany" : isTransfer ? "Zapisz przelew" : isSub ? "Dodaj subskrypcję" : "Dodaj transakcję"}
-        </Button>
-      }
-    >
+  const first = (
+    <>
       {!(edit && isTransfer) && !fromBooking && (
         <ToggleGroup
           type="single"
@@ -334,6 +331,10 @@ export function TransactionDialog({
         </label>
       )}
 
+    </>
+  );
+  const second = (
+    <>
       {(type === "expense" || type === "income") && (
         <div className={cn(FLD, "flex-none")}>
           <span className={LABEL}>Kategoria</span>
@@ -355,7 +356,7 @@ export function TransactionDialog({
                   ]
               ).map((c) => (
                 <ToggleGroupItem key={c.id} value={c.id} className={cn(DIALOG_CHIP, "max-w-full gap-1.5")}>
-                  <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: c.color }} />
+                  <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: categoryColor(c.color) }} />
                   <span className="truncate">{c.name}</span>
                 </ToggleGroupItem>
               ))}
@@ -456,7 +457,7 @@ export function TransactionDialog({
         <>
           {accountPicker}
           <div className="flex flex-none items-center gap-2 rounded-[8px] bg-[#fdf6dc] px-3 py-2 text-[13px] leading-5 text-[#5c4605]">
-            <i aria-hidden="true" className="size-2 flex-none rounded-[2px] bg-[#a16207]" />
+            <i aria-hidden="true" className="size-2 flex-none rounded-[2px] bg-[#dcc68a]" />
             <span>
               W budżecie: kategoria <b>{data.categories.find((c) => c.system === "fixed")?.name}</b>. Każde odnowienie doda się samo jako wydatek z
               konta {`„${account?.name}”`}.
@@ -501,7 +502,7 @@ export function TransactionDialog({
           </div>
           <div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-black/[.06]">
             <i
-              className={cn(BAR, "rounded-full", isSub ? "bg-[#a16207]" : limit !== null && spentAfter > limit ? "bg-[#d1453b]" : "bg-[#3f7350]")}
+              className={cn(BAR, "rounded-full", isSub ? "bg-[#dcc68a]" : limit !== null && spentAfter > limit ? "bg-[#d1453b]" : "bg-[#3f7350]")}
               style={{ width: `${isSub ? fixedShare : ofLimit(Math.min(spentBefore, spentAfter))}%` }}
             />
             <i
@@ -527,6 +528,85 @@ export function TransactionDialog({
         </div>
       )}
 
+    </>
+  );
+  const saveButton = (
+    <Button className="px-4" disabled={pending} onClick={() => void save()}>
+      {edit ? "Zapisz zmiany" : isTransfer ? "Zapisz przelew" : isSub ? "Dodaj subskrypcję" : "Dodaj transakcję"}
+    </Button>
+  );
+
+  if (!edit)
+    return (
+      <StepDialog
+        kick={isTransfer ? "przelew" : isSub ? "stała płatność" : "transakcja"}
+        step={step}
+        of={2}
+        title={
+          step === 1
+            ? isTransfer
+              ? "Ile przelewasz?"
+              : isSub
+                ? "Co i za ile?"
+                : type === "expense"
+                  ? "Ile i na co?"
+                  : "Ile i skąd?"
+            : isTransfer
+              ? "Między którymi kontami?"
+              : isSub
+                ? "Kiedy następna płatność?"
+                : "Gdzie to zapisać?"
+        }
+        crumbs={[`${money(cents ?? 0)}${isTransfer ? "" : ` · ${description.trim()}`}`].slice(0, step - 1)}
+        error={error || undefined}
+        pending={pending}
+        onStep={goTo}
+        onClose={onClose}
+        actions={
+          step === 1 ? (
+            <Button className="px-4" disabled={pending} onClick={next}>
+              Dalej
+            </Button>
+          ) : (
+            saveButton
+          )
+        }
+      >
+        {step === 1 ? first : second}
+      {newCategoryOpen && (
+        <CategoryDialog
+          data={data}
+          onClose={() => setNewCategoryOpen(false)}
+          onSaved={(c) => {
+            setAddedCategory(c);
+            setPickedCategoryId(c.id);
+          }}
+        />
+      )}
+      </StepDialog>
+    );
+
+  return (
+    <SportDialog
+      title={isTransfer ? (edit ? "Edytuj przelew" : "Przelew między kontami") : edit ? "Edytuj transakcję" : isSub ? "Dodaj stałą płatność" : "Dodaj transakcję"}
+      description={
+        isTransfer
+          ? "Zmienia salda, ale nie liczy się do wydatków ani przychodów."
+          : "Zmiany od razu przeliczą budżety i saldo konta."
+      }
+      pending={pending}
+      onClose={onClose}
+      info={
+        error && (
+          <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
+            {error}
+          </p>
+        )
+      }
+      actions={saveButton}
+    >
+      {first}
+      {second}
       {newCategoryOpen && (
         <CategoryDialog
           data={data}

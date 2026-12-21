@@ -3,9 +3,12 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ellipsis, Plus, Upload } from "lucide-react";
+import { Ellipsis, Plus, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { KpiRow } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,21 +22,21 @@ import { restoreRow } from "@/features/pages/actions";
 import { CsvImportDialog } from "@/features/pages/table/csv-import-dialog";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, BTN, FERR, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
-import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
-import { dayMonth, formatMoney, monthStats, subsLead, subsReadout, type MoneyData } from "./model";
-import { MoneyReadouts, ViewSwitch } from "./readouts";
+import { SEGMENT } from "./budgets";
+import { formatMoney, monthStats, subsKpis, type MoneyData } from "./model";
+import { ViewSwitch } from "./readouts";
 import { NO_FILTER, SubsList, type SubsViewMode } from "./subs-list";
-import { SubsSide } from "./subs-side";
+import { SubsPanels } from "./subs-panels";
 import { SubscriptionDialog } from "./subscription-dialog";
 import { deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoSubscription } from "./subscription-actions";
 import { SUB_KINDS, subscriptionFields, subsTotals, type Subscription } from "./subscriptions";
 
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
-const TD = "h-[41px] border-t border-black/[.07] px-3 py-0 group-first/r:border-t-0 last:pr-6";
-const AMOUNT = "text-right font-mono text-[12.5px] whitespace-nowrap";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TD = "h-12 border-t border-black/[.07] px-3 py-0 group-first/r:border-t-0 last:pr-6";
+const AMOUNT = "text-right font-mono text-sm whitespace-nowrap";
 const MENU_ITEM = "rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 
 export function SubsView({
@@ -149,132 +152,9 @@ export function SubsView({
         }
       />
 
-      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
-          <div>
-            <span className="kk">:: 01 · Pieniądze · stałe płatności</span>
-            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Pieniądze<span className="text-[#8a8a86]"> / subskrypcje</span>
-            </h2>
-            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{subsLead(data)}</p>
-          </div>
-          <ViewSwitch active="subscriptions" />
-        </div>
-
-        {/* Narrower card margins, so that "18.11 · przypomnienie dziś" fits at 1440 px */}
-        <div className={cn("[animation-delay:40ms] max-[1500px]:[&_section>*]:px-4", ENTRANCE)}>
-          <MoneyReadouts items={subsReadout(data, s)} label="Odczyt stałych płatności" />
-        </div>
-
-        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
-            <section aria-labelledby="ct-t" className={cn("rounded-[12px] border border-black/[.07] bg-white shadow-xs [animation-delay:80ms]", ENTRANCE)}>
-              <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-                <span id="ct-t" className="kk truncate">
-                  {":: 02 · "}
-                  <b>Na co idą pieniądze</b>
-                  {" · miesięcznie, roczne / 12"}
-                </span>
-                {filter.kind !== null ? (
-                  <Button variant="ghost" size="sm" className="text-[13.5px]" onClick={() => setFilter({ ...filter, kind: null })}>
-                    Pokaż wszystkie
-                  </Button>
-                ) : (
-                  split.length > 0 && <span className="kk truncate">kliknij kategorię, żeby filtrować</span>
-                )}
-              </div>
-              {split.length === 0 ? (
-                <p className="m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground">Brak aktywnych subskrypcji z ceną.</p>
-              ) : (
-                <>
-                  <div
-                    role="img"
-                    aria-label={split.map((r) => `${r.kind} ${money(r.monthly)}`).join(", ")}
-                    className="mx-6 mt-5 mb-5 flex h-3 gap-0.5 overflow-hidden rounded-full bg-black/5"
-                  >
-                    {split.map((r) => (
-                      <i
-                        key={r.kind}
-                        className="block h-full origin-left animate-[rh-sgin_.9s_cubic-bezier(.16,1,.3,1)_both] rounded-[2px] transition-[flex-grow,opacity] duration-500"
-                        style={{ flex: `${r.yearly} 1 0`, background: r.color, opacity: filter.kind !== null && filter.kind !== r.kind ? 0.3 : 1 }}
-                      />
-                    ))}
-                  </div>
-                  <table className="w-full table-fixed border-collapse text-sm">
-                    <thead>
-                      <tr>
-                        <th className={TH}>Rodzaj</th>
-                        <th className={TH}>Subskrypcje</th>
-                        <th className={cn(TH, "w-[140px] text-right")}>Miesięcznie</th>
-                        <th className={cn(TH, "w-20 text-right")}>Udział</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {split.map((r) => {
-                        const selected = filter.kind === r.kind;
-                        return (
-                          <tr
-                            key={r.kind}
-                            className={cn(
-                              "group/r transition-[opacity,background-color] duration-150 hover:bg-[#fcfcfb]",
-                              selected && "bg-[#f3f7f4] shadow-[inset_3px_0_0_#3f7350] hover:bg-[#f3f7f4]",
-                              filter.kind !== null && !selected && "opacity-40",
-                            )}
-                          >
-                            <td className={TD}>
-                              <button
-                                type="button"
-                                aria-pressed={selected}
-                                onClick={() => setFilter({ ...filter, kind: selected ? null : r.kind })}
-                                className="inline-flex h-10 w-full cursor-pointer items-center rounded border-0 bg-transparent p-0 pl-3 text-left align-middle text-[#18181b] outline-none hover:text-[#2f5239] hover:underline focus-visible:shadow-focus-inset"
-                              >
-                                <i aria-hidden="true" className="mr-2.5 size-2 flex-none rounded-[2px]" style={{ background: r.color }} />
-                                <span className="truncate">{r.kind}</span>
-                              </button>
-                            </td>
-                            <td className={cn(TD, "truncate text-[13px] text-muted-foreground")}>
-                              {plPlural(r.active, "subskrypcja", "subskrypcje", "subskrypcji")}
-                            </td>
-                            <td className={cn(TD, AMOUNT)}>{money(r.monthly)}</td>
-                            <td className={cn(TD, AMOUNT, "text-muted-foreground")}>{`${((r.yearly / yearly) * 100).toFixed(1).replace(".", ",")}%`}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </>
-              )}
-              <p className="m-0 flex flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground [&_b]:font-medium [&_b]:text-[#18181b]">
-                <span>
-                  {"W budżecie: "}
-                  <b>{data.categories.find((c) => c.system === "fixed")?.name ?? "Stałe płatności"}</b>
-                  {" · zapłacone "}
-                  <b>{money(s.fixedPaid)}</b>
-                  {` · jeszcze ${money(s.fixedLeft)} do ${dayMonth(monthBounds(data.month).to)}`}
-                </span>
-                <Link
-                  href="/pieniadze"
-                  className="rounded-sm font-sans text-[13px] font-medium text-[#3f7350] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus"
-                >
-                  Pulpit miesiąca →
-                </Link>
-              </p>
-            </section>
-
-            <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
-              <SubsList
-                subs={subs}
-                kinds={kinds}
-                currency={data.currency}
-                filter={filter}
-                onFilter={setFilter}
-                view={view}
-                onView={changeView}
-                menu={menu}
-              />
-            </div>
-          </div>
-          <SubsSide
+      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
+        <PageHeading label="01 · Pieniądze · stałe płatności" title="Pieniądze" after="subskrypcje" spaceBelow>
+          <SubsPanels
             data={data}
             onPause={(x) => void change(x, () => setSubscriptionActive(x.rowId, false), `Wstrzymano „${x.name}”`)}
             onShowClouds={() => {
@@ -282,6 +162,110 @@ export function SubsView({
               changeView("table");
             }}
           />
+          <ViewSwitch active="subscriptions" />
+        </PageHeading>
+
+        <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
+          <KpiRow label="Odczyt stałych płatności" items={subsKpis(data, s)} />
+        </div>
+
+        <SectionCard
+          num="02"
+          name="Na co idą pieniądze"
+          meta="miesięcznie, roczne / 12"
+          className={cn("[animation-delay:80ms]", ENTRANCE, SECTION_LOW_HEADING)}
+          side={
+            filter.kind !== null ? (
+              <Button variant="outline" size="sm" aria-label={`Usuń filtr: ${filter.kind}`} className="gap-1.5 border-black/10 bg-white text-[13px] font-normal hover:bg-[#f6f6f6]" onClick={() => setFilter({ ...filter, kind: null })}>
+                <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: (SUB_KINDS[filter.kind] ?? SUB_KINDS.Inne).dot }} />
+                {filter.kind}
+                <X aria-hidden="true" className="size-3.5 text-muted-foreground" />
+              </Button>
+            ) : (
+              split.length > 0 && <span className="kk-13 truncate">kliknij kategorię, żeby filtrować</span>
+            )
+          }
+        >
+          {split.length === 0 ? (
+            <p className="m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground">Brak aktywnych subskrypcji z ceną.</p>
+          ) : (
+            <>
+              <div role="group" aria-label="Rodzaje: filtr listy" className="mx-6 mt-3 mb-3 flex h-7 gap-0.5">
+                {split.map((r) => {
+                  const on = filter.kind === r.kind;
+                  const text = `${r.kind} · ${((r.yearly / yearly) * 100).toFixed(1).replace(".", ",")}%`;
+                  return (
+                    <button
+                      key={r.kind}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={text}
+                      title={text}
+                      className={cn(SEGMENT, filter.kind !== null && !on && "opacity-25")}
+                      style={{ flex: `${r.yearly} 1 0`, background: r.color }}
+                      onClick={() => setFilter({ ...filter, kind: on ? null : r.kind })}
+                    />
+                  );
+                })}
+              </div>
+              <table className="w-full table-fixed border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className={TH}>Rodzaj</th>
+                    <th className={TH}>Subskrypcje</th>
+                    <th className={cn(TH, "w-[180px] text-right")}>Miesięcznie</th>
+                    <th className={cn(TH, "w-24 text-right")}>Udział</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {split.map((r) => {
+                    const selected = filter.kind === r.kind;
+                    return (
+                      <tr
+                        key={r.kind}
+                        className={cn(
+                          "group/r transition-[opacity,background-color] duration-150 hover:bg-[#fcfcfb]",
+                          selected && "bg-[#f3f7f4] shadow-[inset_3px_0_0_#3f7350] hover:bg-[#f3f7f4]",
+                          filter.kind !== null && !selected && "opacity-40",
+                        )}
+                      >
+                        <td className={TD}>
+                          <button
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setFilter({ ...filter, kind: selected ? null : r.kind })}
+                            className="inline-flex h-12 w-full cursor-pointer items-center rounded border-0 bg-transparent p-0 pl-3 text-left align-middle text-[#18181b] outline-none hover:text-[#2f5239] hover:underline focus-visible:shadow-focus-inset"
+                          >
+                            <i aria-hidden="true" className="mr-2.5 size-2 flex-none rounded-[2px]" style={{ background: r.color }} />
+                            <span className="truncate">{r.kind}</span>
+                          </button>
+                        </td>
+                        <td className={cn(TD, "truncate text-[13px] text-muted-foreground")}>{plPlural(r.active, "subskrypcja", "subskrypcje", "subskrypcji")}</td>
+                        <td className={cn(TD, AMOUNT)}>{money(r.monthly)}</td>
+                        <td className={cn(TD, AMOUNT, "text-muted-foreground")}>{`${((r.yearly / yearly) * 100).toFixed(1).replace(".", ",")}%`}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </>
+          )}
+          <p className="m-0 flex flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground [&_b]:font-medium [&_b]:text-[#18181b]">
+            <span>
+              {"W budżecie miesiąca to kategoria "}
+              <b>{data.categories.find((c) => c.system === "fixed")?.name ?? "Stałe płatności"}</b>
+            </span>
+            <Link
+              href="/pieniadze"
+              className="rounded-sm font-sans text-[13px] font-medium text-[#3f7350] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus"
+            >
+              Pulpit miesiąca →
+            </Link>
+          </p>
+        </SectionCard>
+
+        <div className={cn("[animation-delay:120ms]", ENTRANCE)}>
+          <SubsList subs={subs} kinds={kinds} currency={data.currency} filter={filter} onFilter={setFilter} view={view} onView={changeView} menu={menu} />
         </div>
       </div>
 

@@ -19,7 +19,7 @@ import { paymentText } from "@/features/travel/model";
 import { cn } from "@/lib/utils";
 import { foldText } from "@/features/pages/table-model";
 import { deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions } from "./actions";
-import { dayMonth, formatMoney, type MoneyData, type Tx } from "./model";
+import { categoryColor, dayMonth, formatMoney, type MoneyData, type Tx } from "./model";
 
 export type TxFilter = { kind: "all" | "expense" | "income"; categoryId: string | null; query: string; all: boolean };
 
@@ -29,8 +29,8 @@ const TABS = [
   ["income", "Przychody"],
 ] as const;
 const VISIBLE_ROWS = 8;
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
-const TD = "h-11 truncate border-t border-black/[.07] px-2.5 py-0 align-middle group-first/t:border-t-0 first:pl-6 last:pr-4";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
+const TD = "h-12 truncate border-t border-black/[.07] px-2.5 py-0 align-middle group-first/t:border-t-0 first:pl-6 last:pr-4";
 const MENU_ITEM = "rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 
 export function TransactionsTable({
@@ -99,7 +99,7 @@ export function TransactionsTable({
         className="gap-0"
       >
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
-          <span id="tx-t" className="kk min-w-0 truncate">
+          <span id="tx-t" className="kk-13 min-w-0 truncate">
             {":: 04 · "}
             <b>{category?.name ?? "Transakcje"}</b>
             {" · "}
@@ -150,7 +150,7 @@ export function TransactionsTable({
                 const trip = t.tripId === null ? undefined : data.trips.find((x) => x.id === t.tripId);
                 const txCategory = data.categories.find((c) => c.id === t.categoryId);
                 const [name, color] = {
-                  expense: [txCategory?.name ?? "—", txCategory?.color ?? "#a1a1aa"],
+                  expense: [txCategory?.name ?? "—", txCategory ? categoryColor(txCategory.color) : "#a1a1aa"],
                   income: ["Przychód", "#15803d"],
                   transfer: ["Przelew", "#a1a1aa"],
                   correction: ["Korekta salda", "#a1a1aa"],
@@ -162,14 +162,14 @@ export function TransactionsTable({
                     onAnimationEnd={(e) => e.animationName === "rh-hl" && onHighlight(null)}
                     className={cn("group/t hover:bg-[#fcfcfb]", t.id === highlightId && "animate-[rh-hl_1.6s_ease-out]")}
                   >
-                    <td className={cn(TD, "font-mono text-[12.5px] text-[#52525b]")}>{dayMonth(t.date)}</td>
+                    <td className={cn(TD, "font-mono text-[13px] text-[#52525b]")}>{dayMonth(t.date)}</td>
                     <td className={TD}>
                       <span className="flex min-w-0 items-center gap-2 max-[1400px]:flex-col max-[1400px]:items-start max-[1400px]:gap-0">
                         <b className="max-w-full truncate font-medium" title={describeTx(t)}>
                           {describeTx(t)}
                         </b>
                         {t.renewal && (
-                          <span className="inline-flex h-5 flex-none max-[1400px]:h-4 items-center rounded-[4px] bg-[#fdf6dc] px-1.5 font-mono text-[11px] tracking-[.04em] text-[#7a5a06]">
+                          <span className="inline-flex h-5 flex-none max-[1400px]:h-4 items-center rounded-[4px] bg-[#fdf6dc] px-1.5 font-mono text-xs tracking-[.04em] text-[#7a5a06]">
                             subskrypcja
                           </span>
                         )}
@@ -177,7 +177,7 @@ export function TransactionsTable({
                           <Link
                             href={`/podroze/${trip.id}`}
                             title="Otwórz wyjazd"
-                            className="inline-flex h-5 max-w-[45%] flex-none items-center rounded-[4px] bg-[#e6f4f7] px-1.5 font-mono text-[11px] tracking-[.04em] text-[#155e75] no-underline outline-none hover:underline focus-visible:shadow-focus-inset max-[1400px]:h-4 max-[1400px]:max-w-full"
+                            className="inline-flex h-5 max-w-[45%] flex-none items-center rounded-[4px] bg-[#e6f4f7] px-1.5 font-mono text-xs tracking-[.04em] text-[#155e75] no-underline outline-none hover:underline focus-visible:shadow-focus-inset max-[1400px]:h-4 max-[1400px]:max-w-full"
                           >
                             <span className="truncate">{trip.title}</span>
                           </Link>
@@ -194,7 +194,7 @@ export function TransactionsTable({
                     <td
                       className={cn(
                         TD,
-                        "pl-0 text-right font-mono text-[12.5px] font-bold",
+                        "pl-0 text-right font-mono text-sm font-bold",
                         (t.kind === "income" || (t.kind === "expense" && amount > 0)) && "text-[#2f5239]",
                         (t.kind === "transfer" || t.kind === "correction") && "font-medium text-muted-foreground",
                       )}
@@ -257,14 +257,14 @@ export function TransactionsTable({
           <Button
             variant="outline"
             size="sm"
-            className="w-full border-black/10 bg-white text-[13.5px] font-normal hover:bg-[#f6f6f6]"
+            className="w-full border-black/10 bg-white text-[13px] font-normal hover:bg-[#f6f6f6]"
             onClick={() => onFilter({ ...filter, all: true })}
           >
             {`Pokaż wszystkie (${matching.length})`}
           </Button>
         </div>
       )}
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-[11px] text-muted-foreground">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-xs text-muted-foreground">
         <span>{`suma widocznych: ${money(sum)}`}</span>
         <span>kwoty ujemne to wydatki</span>
       </div>

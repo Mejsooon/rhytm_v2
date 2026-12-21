@@ -7,29 +7,14 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL_12, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { deleteCategory, restoreCategory, saveCategory, undoCategory } from "./actions";
-import { limitOn, parseAmount, type Category, type MoneyData } from "./model";
+import { CATEGORY_COLORS, categoryColor, limitOn, parseAmount, type Category, type MoneyData } from "./model";
 
-const LABEL = cn(LBL, "leading-5");
+const LABEL = cn(LBL_12, "leading-5");
 const HINT = "text-xs leading-4 text-[#52525b]";
-// PAL from the mockup, the same colors as in schemas.ts
-const COLORS: [string, string][] = [
-  ["#3f7350", "zielony"],
-  ["#2643a8", "granatowy"],
-  ["#0e7490", "morski"],
-  ["#6366f1", "niebieski"],
-  ["#7c3aed", "fioletowy"],
-  ["#be185d", "malinowy"],
-  ["#c2410c", "ceglany"],
-  ["#b45309", "pomarańczowy"],
-  ["#a16207", "złoty"],
-  ["#4d7c0f", "oliwkowy"],
-  ["#475569", "grafitowy"],
-  ["#71717a", "szary"],
-];
 
 export function CategoryDialog({
   data,
@@ -47,7 +32,7 @@ export function CategoryDialog({
   const [name, setName] = useState(category?.name ?? "");
   const [color, setColor] = useState(
     category?.color ??
-      ["#0e7490", "#be185d", "#7c3aed", "#4d7c0f"].find((hex) => !data.categories.some((c) => c.color === hex)) ??
+      ["#be185d", "#7c3aed", "#4d7c0f"].find((hex) => !data.categories.some((c) => c.color === hex)) ??
       "#475569",
   );
   // The current month's limit, also in a closed one: saving always applies from the current month
@@ -149,7 +134,7 @@ export function CategoryDialog({
               .filter((c) => c.id !== category.id && c.system !== "fixed" && c.system !== "trip")
               .map((c) => (
                 <ToggleGroupItem key={c.id} value={c.id} className={cn(CHIP, "max-w-full gap-1.5 text-sm font-normal")}>
-                  <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: c.color }} />
+                  <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: categoryColor(c.color) }} />
                   <span className="truncate">{c.name}</span>
                 </ToggleGroupItem>
               ))}
@@ -227,7 +212,7 @@ export function CategoryDialog({
           spacing={1.75}
           className="w-full flex-wrap px-0.5 py-1"
         >
-          {COLORS.map(([hex, label]) => {
+          {CATEGORY_COLORS.map(({ key: hex, color: shown, name: label }) => {
             const busy = data.categories.some((c) => c.color === hex && c.id !== category?.id);
             return (
               <ToggleGroupItem
@@ -239,7 +224,7 @@ export function CategoryDialog({
                   busy && "opacity-[.32]",
                 )}
                 // The inline color beats the "on" background from ToggleGroup
-                style={{ background: hex }}
+                style={{ background: shown }}
               />
             );
           })}

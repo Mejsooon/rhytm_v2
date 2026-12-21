@@ -103,7 +103,8 @@ test.describe("assistant: actions of the app", () => {
   test("money and learning", async ({ page }, info) => {
     const { act, ref, today, nextWeek } = await openAccount(page, info);
     await page.goto("/pieniadze");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // The bar and the page heading both have a level 1 heading
+    await expect(page.getByRole("heading", { level: 1, name: /^Pieniądze/ })).toBeVisible();
     await act([["save_category", { name: "Zwierzaki", limit: 200 }]], { keep: true });
     await act([["save_transaction", { amount: 84.5, name: "Karma", category: "Zwierzaki", date: today }], ["save_transaction", { amount: 32, name: "Smycz", category: "Zwierzaki", date: today }]], { keep: true });
     await act([["save_transaction", { id: await ref("money_transactions", "description", "Karma"), amount: 90 }]]);
@@ -124,7 +125,8 @@ test.describe("assistant: actions of the app", () => {
   test("travel and food", async ({ page }, info) => {
     const { act, ref, today, tomorrow } = await openAccount(page, info);
     await page.goto("/pieniadze");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // The bar and the page heading both have a level 1 heading
+    await expect(page.getByRole("heading", { level: 1, name: /^Pieniądze/ })).toBeVisible();
     // A series that the trip takes out of the plan, also on a day that has passed
     await act([["new_block", { title: "Trening języka", date: shiftDate(today, -3), start: "19:00", minutes: 60, repeat: "daily" }]], { keep: true });
     await act([["save_trip", { title: "Praga", country: "Czechy", start: today, end: shiftDate(today, 3), budget: 2000, template: "city", points: [{ title: "Zamek", date: tomorrow, start: "10:00", cost: 50 }], packing: [] }]], { keep: true });

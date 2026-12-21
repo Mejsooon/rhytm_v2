@@ -1,9 +1,10 @@
 // Amounts are whole cents; zloty exist only in the database and in finished texts.
-import { formatDatePl, MONTHS, type IsoDate } from "@/components/controls/calendar-math";
+import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { addDays } from "@/features/calendar/view-range";
 import { shortDate } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
+import type { Kpi } from "@/components/kpi-row";
 import { locative, type Readout } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { renewalsBetween, subscriptionFields, subsTotals, upcomingRenewals, type Subscription, type SubscriptionsData } from "./subscriptions";
@@ -98,21 +99,26 @@ export type MonthStats = {
   perDay: { day: number; free: number; fixed: number; trips: number; noLimit: number; txs: Tx[] }[];
   over: { category: Category; by: number }[];
 };
-export type MoneyReadout = {
-  k: string;
-  v: string;
-  u: string;
-  // v is a name, not a number: text typeface, a long one ends with an ellipsis
-  isName?: boolean;
-  // v is "3:20" and a change should count up
-  isTime?: boolean;
-  note?: string;
-  noteTone?: "up" | "down";
-  sub?: string;
-  bar?: number;
-  tri?: Readout["tri"];
-  tip: { rows: { k: string; v: string }[]; note?: string };
-};
+
+// The pastel palette of the mockup (21.12) in the order of the category dialog. The database keeps the older colors as
+// keys (a check in money_categories), so a category is shown in the pastel that stands for its key.
+export const CATEGORY_COLORS: { key: string; color: string; tile: string; name: string }[] = [
+  { key: "#3f7350", color: "#9dbfa6", tile: "#ecf5ee", name: "zielony" },
+  { key: "#6366f1", color: "#9fb1cb", tile: "#eff3f8", name: "niebieski" },
+  { key: "#0e7490", color: "#7fb4c2", tile: "#e6f4f7", name: "morski" },
+  { key: "#2643a8", color: "#b2aad3", tile: "#f3f1f9", name: "liliowy" },
+  { key: "#7c3aed", color: "#cbb0dd", tile: "#f6f0fa", name: "fioletowy" },
+  { key: "#be185d", color: "#dfa9c0", tile: "#fbf0f4", name: "różowy" },
+  { key: "#c2410c", color: "#e5a57f", tile: "#fff1e8", name: "ceglany" },
+  { key: "#b45309", color: "#edc39a", tile: "#fff4e5", name: "pomarańczowy" },
+  { key: "#a16207", color: "#dcc68a", tile: "#fdf6dc", name: "złoty" },
+  { key: "#4d7c0f", color: "#bccb95", tile: "#f4f7ec", name: "oliwkowy" },
+  { key: "#475569", color: "#a3adba", tile: "#f1f3f5", name: "grafitowy" },
+  { key: "#71717a", color: "#c4c4c8", tile: "#f4f4f5", name: "szary" },
+];
+const colorOf = (key: string) => CATEGORY_COLORS.find((c) => c.key === key);
+export const categoryColor = (key: string) => colorOf(key)?.color ?? key;
+export const categoryTile = (key: string) => colorOf(key)?.tile ?? "#f4f4f5";
 
 export const CURRENCY_SYMBOLS: Record<string, string> = { PLN: "zł", EUR: "€", USD: "$", GBP: "£" };
 
@@ -275,52 +281,32 @@ function trend(d: MoneyData, kind: "income" | "expense", current: number, moreIs
   };
 }
 
-export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
+export function monthKpis(d: MoneyData, s: MonthStats): Kpi[] {
   const money = (cents: number, dec?: 0 | 2) => formatMoney(cents, d.currency, dec);
-  const u = d.currency;
   const monthText = inMonth(d.month);
   const endLabel = dayMonth(monthBounds(d.month).to);
   const incomes = d.txs.filter((t) => t.kind === "income");
   const expenseCount = String(d.txs.filter((t) => t.kind === "expense").length);
-  const fixedCount = s.byCategory.find((c) => c.category.system === "fixed")?.n ?? 0;
   const afterRenewals = s.left - s.fixedLeft;
-
-  const incomeReadout: MoneyReadout = {
-    k: "Przychody",
-    v: formatAmount(s.income, 0),
-    u,
-    sub: `${plPlural(incomes.length, "wpływ", "wpływy", "wpływów")}${s.past ? "" : ` ${monthText}`}`,
-    tri: trend(d, "income", s.income, true),
-    tip: { rows: incomes.map((t) => ({ k: `${shortName(t)} (${shortDate(t.date)})`, v: money(t.amount, 0) })) },
-  };
-  const share = Math.max(0, percent(s.left, s.income));
-  const leftReadout: MoneyReadout =
-    s.income === 0
-      ? { k: "Zostaje z przychodów", v: "—", u: "", note: "brak przychodów", tip: { rows: [{ k: "Zostało", v: money(s.left) }] } }
-      : {
-          k: "Zostaje z przychodów",
-          v: String(share),
-          u: "%",
-          bar: Math.min(100, share),
-          note: `${money(s.left, 0)} z ${money(s.income, 0)}`,
-          tip: {
-            rows: [
-              { k: "Zostało", v: money(s.left) },
-              { k: "Z przychodów", v: money(s.income) },
-              ...(s.past ? [] : [{ k: `Po odnowieniach do ${endLabel}`, v: `${Math.max(0, percent(afterRenewals, s.income))}%` }]),
-            ],
-          },
-        };
-  const balanceRows = [
-    { k: "Przychody", v: money(s.income) },
-    { k: "Minus wydane", v: money(s.spent) },
-    ...(s.fromSavings !== 0 ? [{ k: "Opłacone z oszczędności", v: `${s.fromSavings > 0 ? "+" : ""}${money(s.fromSavings)}` }] : []),
-  ];
   const withoutTrips = s.spent - s.trips;
-  const tripRows = s.trips !== 0 ? [{ k: "W tym podróże", v: money(s.trips) }] : [];
+  const tripRows: [string, string][] = s.trips !== 0 ? [["W tym podróże", money(s.trips)]] : [];
+  const balanceRows: [string, string][] = [
+    ["Przychody", money(s.income)],
+    ["Minus wydane", money(s.spent)],
+    ...(s.fromSavings !== 0 ? [["Opłacone z oszczędności", `${s.fromSavings > 0 ? "+" : ""}${money(s.fromSavings)}`] as [string, string]] : []),
+    // The former tile "Zostaje z przychodów"
+    ...(s.income > 0 ? [["Zostaje z przychodów", `${Math.max(0, percent(s.left, s.income))}%`] as [string, string]] : []),
+  ];
+  const income: Kpi = {
+    name: `Przychody ${monthText}`,
+    value: money(s.income, 0),
+    text: plPlural(incomes.length, "wpływ", "wpływy", "wpływów"),
+    tri: trend(d, "income", s.income, true),
+    tip: { rows: incomes.map((t) => [`${shortName(t)} (${shortDate(t.date)})`, money(t.amount, 0)]) },
+  };
+  const perDay = (days: number) => `${money(withoutTrips / days, 0)} dziennie bez podróży`;
 
   if (s.past) {
-    const withinLimits = s.pace !== null && s.pace >= 0;
     const skippedIds = d.categories.filter((c) => c.system === "fixed" || c.system === "trip").map((c) => c.id);
     const largest = d.txs
       .filter((t) => t.kind === "expense" && !skippedIds.includes(t.categoryId ?? ""))
@@ -328,123 +314,89 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
     const category = d.categories.find((c) => c.id === largest?.categoryId);
     return [
       {
-        k: "Zostało",
-        v: formatAmount(s.left),
-        u,
-        note: "na koniec miesiąca",
-        noteTone: s.left < 0 ? "down" : undefined,
+        name: "Zostało na koniec miesiąca",
+        value: money(s.left),
+        bad: s.left < 0,
+        text: s.income > 0 ? `z ${money(s.income, 0)} przychodów` : "brak przychodów",
         tip: { rows: balanceRows, note: "Nie przechodzi na kolejny miesiąc." },
       },
-      incomeReadout,
+      income,
       {
-        k: "Wydane",
-        v: formatAmount(s.spent, 0),
-        u,
-        ...(s.pace !== null && { note: withinLimits ? "w limitach" : "ponad limity", noteTone: withinLimits ? ("up" as const) : ("down" as const) }),
-        sub: `${money(withoutTrips / s.days, 0)}/dz. bez podróży`,
+        name: `Wydatki ${monthText}`,
+        value: money(s.spent, 0),
+        text: s.pace === null ? perDay(s.days) : s.pace >= 0 ? "w limitach" : "ponad limity",
         tri: trend(d, "expense", withoutTrips, false),
         tip: {
           rows: [
-            { k: "Dokładnie", v: money(s.spent) },
+            ["Dokładnie", money(s.spent)],
+            ["Dziennie bez podróży", money(withoutTrips / s.days, 0)],
+            ["Wydatków", expenseCount],
+            ["W tym stałe płatności", money(s.fixedPaid)],
             ...tripRows,
-            { k: "Wydatków", v: expenseCount },
-            ...(s.expected !== null ? [{ k: "Suma limitów", v: money(s.limitSum, 0) }] : []),
+            ...(s.expected !== null ? [["Suma limitów", money(s.limitSum, 0)] as [string, string]] : []),
           ],
         },
       },
       {
-        k: "Stałe płatności",
-        v: formatAmount(s.fixedPaid),
-        u,
-        note: plPlural(fixedCount, "odnowienie", "odnowienia", "odnowień"),
-        sub: withoutTrips > 0 ? `${percent(s.fixedPaid, withoutTrips)}% wydatków bez podróży` : undefined,
-        tip: {
-          rows: [
-            { k: "Zapłacone", v: money(s.fixedPaid) },
-            // The card's caption is cut off at 1440 px
-            ...(withoutTrips > 0 ? [{ k: "Wydatki bez podróży", v: money(withoutTrips) }] : []),
-          ],
-        },
+        name: "Największy wydatek",
+        value: largest ? money(largest.amount) : "—",
+        text: largest ? `${shortName(largest)}, ${dayMonth(largest.date)}` : "brak",
+        tip: { rows: category ? [["Kategoria", category.name]] : [], note: "Bez stałych płatności i podróży." },
       },
-      {
-        k: "Największy wydatek",
-        v: largest ? formatAmount(largest.amount) : "—",
-        u: largest ? u : "",
-        note: largest ? shortName(largest) : "brak",
-        sub: largest ? [dayMonth(largest.date), category?.name.toLowerCase()].filter(Boolean).join(" · ") : undefined,
-        tip: { rows: [], note: "Bez stałych płatności i podróży." },
-      },
-      leftReadout,
     ];
   }
 
-  const totals = subsTotals(d.subs.subs);
   const nx = upcomingPayments(d)[0];
   const account = d.accounts.find((a) => a.id === nx?.sub?.accountId && !a.archived) ?? d.accounts.find((a) => a.id === d.defaultAccountId);
-  const dueRenewals = renewalsBetween(d.subs.subs, addDays(d.today, 1), monthBounds(d.month).to).map((o) => o.sub.name);
   const tooFast = s.pace !== null && s.pace < 0;
   const daysText = plPlural(s.day, "dzień", "dni", "dni");
   return [
     {
-      k: "Zostało do wydania",
-      v: formatAmount(s.left),
-      u,
-      note: s.daysLeft === 0 ? "ostatni dzień miesiąca" : `ok. ${money(Math.max(0, s.left) / s.daysLeft, 0)} dziennie`,
-      noteTone: s.left < 0 ? "down" : undefined,
-      sub: s.daysLeft === 0 ? undefined : `do końca ${plPlural(s.daysLeft, "dzień", "dni", "dni")}`,
-      tip: { rows: [...balanceRows, { k: `Odnowienia do ${endLabel}`, v: money(s.fixedLeft) }, { k: "Po odnowieniach zostaje", v: money(afterRenewals) }] },
+      name: "Zostało do wydania",
+      value: money(s.left),
+      bad: s.left < 0,
+      text:
+        s.daysLeft === 0
+          ? "ostatni dzień miesiąca"
+          : `ok. ${money(Math.max(0, s.left) / s.daysLeft, 0)} dziennie przez ${plPlural(s.daysLeft, "dzień", "dni", "dni")}`,
+      tip: { rows: [...balanceRows, [`Odnowienia do ${endLabel}`, money(s.fixedLeft)], ["Po odnowieniach zostaje", money(afterRenewals)]] },
     },
-    incomeReadout,
+    income,
     {
-      k: "Wydane",
-      v: formatAmount(s.spent, 0),
-      u,
-      ...(s.expected !== null && !tooFast && { note: "w planie", noteTone: "up" as const }),
-      sub: `${money(withoutTrips / s.day, 0)}/dz. bez podróży`,
-      tri:
-        s.expected !== null && tooFast
-          ? {
-              dir: "dn",
-              h: `Tempo o ${money(Math.abs(s.pace ?? 0), 0)} szybsze niż plan`,
-              d: `W kategoriach z limitem wydane ${money(s.paced, 0)}, plan na ${daysText} to ${money(s.expected, 0)}.`,
-            }
-          : undefined,
+      name: `Wydatki ${monthText}`,
+      value: money(s.spent, 0),
+      text: s.expected === null ? perDay(s.day) : tooFast ? "szybciej niż w planie" : "zgodnie z planem",
+      tri: tooFast
+        ? {
+            dir: "dn",
+            h: `Tempo o ${money(Math.abs(s.pace ?? 0), 0)} szybsze niż plan`,
+            d: `W kategoriach z limitem wydane ${money(s.paced, 0)}, plan na ${daysText} to ${money(s.expected ?? 0, 0)}.`,
+          }
+        : undefined,
       tip: {
         rows: [
-          { k: "Dokładnie", v: money(s.spent) },
-          { k: "Wydatków", v: expenseCount },
-          { k: "W tym stałe płatności", v: money(s.fixedPaid) },
+          ["Dokładnie", money(s.spent)],
+          ["Dziennie bez podróży", money(withoutTrips / s.day, 0)],
+          ["Wydatków", expenseCount],
+          ["W tym stałe płatności", money(s.fixedPaid)],
           ...tripRows,
-          ...(s.expected !== null ? [{ k: `Plan na ${daysText}`, v: money(s.expected, 0) }] : []),
+          ...(s.expected !== null ? [[`Plan na ${daysText}`, money(s.expected, 0)] as [string, string]] : []),
+          // The former badge under "Wydane z przychodów"
+          ...(s.pace !== null ? [[s.pace >= 0 ? "Zapas do planu" : "Ponad plan", money(Math.abs(s.pace), 0)] as [string, string]] : []),
         ],
-      },
-    },
-    {
-      k: "Stałe płatności",
-      v: formatAmount(totals.monthly),
-      u,
-      note: plPlural(totals.active, "aktywna", "aktywne", "aktywnych"),
-      sub: `${money(s.fixedLeft)} do ${endLabel}`,
-      tip: {
-        rows: [
-          { k: "Miesięcznie", v: money(totals.monthly) },
-          { k: `Jeszcze ${monthText}`, v: money(s.fixedLeft) },
-          { k: `Zapłacone ${monthText}`, v: money(s.fixedPaid) },
-          { k: "Odnowień zapłaconych", v: String(fixedCount) },
-          ...(dueRenewals.length > 0 ? [{ k: `Do ${endLabel}`, v: new Intl.ListFormat("pl").format(dueRenewals) }] : []),
-        ],
-        note: "Roczne płatności są rozłożone na 12 miesięcy.",
       },
     },
     nx
       ? {
-          k: "Następna płatność",
-          v: formatAmount(nx.amount),
-          u,
-          note: `${nx.name} · ${inDays(nx.days)}`,
-          sub: [dayMonth(nx.date), nx.booking?.tripTitle ?? account?.name.toLowerCase()].filter(Boolean).join(" · "),
+          name: "Następna płatność",
+          value: money(nx.amount),
+          text: `${nx.name}, ${inDays(nx.days)}`,
           tip: {
-            rows: [{ k: "Płatność", v: nx.name }, { k: "Termin", v: dayMonth(nx.date) }],
+            rows: [
+              ["Płatność", nx.name],
+              ["Termin", dayMonth(nx.date)],
+              nx.booking ? ["Wyjazd", nx.booking.tripTitle] : ["Z konta", account?.name ?? "—"],
+            ],
             note: nx.booking
               ? "Trafi do Podróży, gdy oznaczysz rezerwację jako opłaconą."
               : nx.days === 0
@@ -453,19 +405,16 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
           },
         }
       : {
-          k: "Następna płatność",
-          v: "—",
-          u: "",
-          note: "brak w 30 dniach",
+          name: "Następna płatność",
+          value: "—",
+          text: "brak w 30 dniach",
           tip: { rows: [], note: "W najbliższych 30 dniach nie ma odnowień ani płatności za wyjazdy." },
         },
-    leftReadout,
   ];
 }
 
-export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
+export function subsKpis(d: MoneyData, s: MonthStats): Kpi[] {
   const money = (cents: number, dec?: 0 | 2) => formatMoney(cents, d.currency, dec);
-  const u = d.currency;
   const monthText = inMonth(d.month);
   const monthIndex = Number(d.month.slice(5)) - 1;
   const end = monthBounds(d.month).to;
@@ -482,114 +431,61 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
   // The profile setting alone hides renewals only in the calendar, and a switched-off field switches off notifications
   // too
   const noReminders = subscriptionFields(d.subs.fields).renewalField?.config.show_in_calendar === false;
+  const today = d.todayRenewals ? " Na ekranie Dziś są w przycisku „Odnowienia” dzień przed płatnością i w jej dniu." : "";
+  const withoutTrips = s.spent - s.trips;
   return [
     {
-      k: "Miesięcznie",
-      v: formatAmount(totals.monthly),
-      u,
-      ...(added.length > 0 && {
-        note: `+${money(added.reduce((a, x) => a + perMonth(x), 0), 0)} od ${MONTHS_GENITIVE[(monthIndex + 11) % 12]}`,
-        sub: added[0].name,
-      }),
-      tip: { rows: [{ k: "Aktywne miesięczne", v: money(monthlySum) }, { k: "Roczne rozłożone na 12", v: money(yearlySum / 12) }], note: "Wstrzymane się nie liczą." },
-    },
-    {
-      k: "Rocznie",
-      v: formatAmount(totals.yearly, 0),
-      u,
-      note: "szacunkowo",
-      sub: `roczne ${money(yearlySum)}`,
-      tip: { rows: [], note: "Miesięczne razy 12 plus pełne ceny rocznych subskrypcji, przy obecnych cenach." },
-    },
-    {
-      k: `Jeszcze ${monthText}`,
-      v: formatAmount(s.fixedLeft),
-      u,
-      note: `${dueRenewals.length > 0 ? plPlural(dueRenewals.length, "odnowienie", "odnowienia", "odnowień") : "nic więcej"} do ${dayMonth(end)}`,
-      sub: `zapłacone ${money(s.fixedPaid)}`,
+      name: "Koszt miesięczny",
+      value: money(totals.monthly),
+      text: plPlural(active.length, "aktywna subskrypcja", "aktywne subskrypcje", "aktywnych subskrypcji"),
       tip: {
-        rows: [...dueRenewals.map((o) => ({ k: o.sub.name, v: dayMonth(o.date) })), { k: `Razem ${monthText}`, v: money(s.fixedPaid + s.fixedLeft) }],
-        // With a manual limit the category's plan is different
-        note: s.byCategory.some((c) => c.auto)
-          ? `${dueRenewals.length > 0 ? "" : `Bez odnowień do ${dayMonth(end)}. `}Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.`
-          : undefined,
+        rows: [
+          ["Aktywne miesięczne", money(monthlySum)],
+          ["Roczne rozłożone na 12", money(yearlySum / 12)],
+          ...(added.length > 0
+            ? [[`Od ${MONTHS_GENITIVE[(monthIndex + 11) % 12]}`, `+${money(added.reduce((a, x) => a + perMonth(x), 0), 0)} · ${added[0].name}`] as [string, string]]
+            : []),
+          ...(paused.length > 0 ? [["Wstrzymane", paused.map((x) => x.name).join(", ")] as [string, string]] : []),
+        ],
+        note: "Wstrzymane się nie liczą.",
       },
     },
     {
-      k: "Następne odnowienie",
-      v: nx?.name ?? "—",
-      u: "",
-      isName: nx !== null,
-      noteTone: nx ? "up" : undefined,
-      note: nx ? `${inDays(nx.days)} · ${money(nx.price ?? 0)}` : "brak w 30 dniach",
-      sub: nx ? `${dayMonth(nx.next)} · ${noReminders ? "bez przypomnienia" : reminderText(nx)}` : undefined,
+      name: "Koszt roczny",
+      value: money(totals.yearly, 0),
+      text: "przy obecnych cenach",
+      tip: { rows: [["W tym płatne raz w roku", money(yearlySum)]], note: "Miesięczne razy 12 plus pełne ceny rocznych subskrypcji." },
+    },
+    {
+      name: `Do zapłaty ${monthText}`,
+      value: money(s.fixedLeft),
+      text: `${dueRenewals.length > 0 ? plPlural(dueRenewals.length, "odnowienie", "odnowienia", "odnowień") : "nic więcej"} do ${dayMonth(end)}`,
       tip: {
-        // The full name, because the card may shorten it
-        rows: nx ? [{ k: "Subskrypcja", v: nx.name }] : [],
+        rows: [
+          ...dueRenewals.map((o): [string, string] => [o.sub.name, dayMonth(o.date)]),
+          ["Już zapłacone", money(s.fixedPaid)],
+          [`Razem ${monthText}`, money(s.fixedPaid + s.fixedLeft)],
+          // The former tile "Udział w wydatkach"
+          ...(withoutTrips > 0 ? [["Udział w wydatkach bez podróży", `${((s.fixedPaid / withoutTrips) * 100).toFixed(1).replace(".", ",")}%`] as [string, string]] : []),
+        ],
+        // With a manual limit the category's plan is different
+        note: s.byCategory.some((c) => c.auto) ? "Razem tyle, ile ma plan kategorii Stałe płatności w budżecie." : undefined,
+      },
+    },
+    {
+      name: "Następne odnowienie",
+      value: nx?.name ?? "—",
+      text: nx ? `${inDays(nx.days)}, ${money(nx.price ?? 0)}` : "brak w 30 dniach",
+      tip: {
+        // The full name, because the tile may shorten it
+        rows: nx ? [["Subskrypcja", nx.name], ["Termin", dayMonth(nx.next)], ["Kalendarz", noReminders ? "bez przypomnienia" : reminderText(nx)]] : [],
         note:
           nx && !nx.remind
-            ? "Ta subskrypcja jest ukryta w Kalendarzu, więc nie ma też przypomnienia ani kartki na Dziś."
+            ? "Ta subskrypcja jest ukryta w Kalendarzu, więc nie ma też przypomnienia ani miejsca w „Odnowieniach” na Dziś."
             : noReminders
-              ? `Odnowienia są ukryte w Kalendarzu i nie mają przypomnień.${d.todayRenewals ? " Kartka na Dziś pojawia się dzień wcześniej." : ""}`
-              : `${d.showRenewals ? "W Kalendarzu widać je w dniu płatności." : "Odnowienia są ukryte w Kalendarzu."} ${
-                  d.todayRenewals ? "Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej." : "Przypomnienie pojawia się dzień wcześniej."
-                }`,
-      },
-    },
-    {
-      k: "Aktywne",
-      v: String(active.length),
-      u: `z ${d.subs.subs.length}`,
-      note:
-        paused.length > 0
-          ? plPlural(paused.length, "wstrzymana", "wstrzymane", "wstrzymanych")
-          : active.length > 0
-            ? "wszystkie aktywne"
-            : undefined,
-      sub: paused.map((x) => x.name).join(", ") || undefined,
-      tip: { rows: [], note: "Wstrzymane zostają na liście, ale nie liczą się do sum, budżetu ani kalendarza." },
-    },
-    {
-      k: "Udział w wydatkach",
-      ...(s.spent - s.trips > 0
-        ? { v: ((s.fixedPaid / (s.spent - s.trips)) * 100).toFixed(1).replace(".", ","), u: "%", note: `${formatAmount(s.fixedPaid)} z ${money(s.spent - s.trips)}` }
-        : { v: "—", u: "", note: "brak wydatków" }),
-      sub: "wydatków bez podróży",
-      tip: {
-        rows: [],
-        note: `Stałe płatności zapłacone ${monthText} podzielone przez wydatki ${MONTHS_GENITIVE[monthIndex]} bez podróży z pulpitu Pieniądze / ${MONTHS[monthIndex]}.`,
+              ? `Odnowienia są ukryte w Kalendarzu i nie mają przypomnień.${today}`
+              : `${d.showRenewals ? "W Kalendarzu widać je w dniu płatności." : "Odnowienia są ukryte w Kalendarzu."} Przypomnienie pojawia się dzień wcześniej.${today}`,
       },
     },
   ];
-}
-
-// Without limits it says nothing about the pace or limits
-export function monthLead(d: MoneyData, s: MonthStats): string {
-  const money = (cents: number, dec?: 0 | 2) => formatMoney(cents, d.currency, dec);
-  if (s.past) {
-    return [
-      `Zostało ${money(s.left)} z ${money(s.income, 0)} przychodów`,
-      `wydane ${money(s.spent, 0)}`,
-      s.over.length > 0 ? `ponad limit: ${s.over.map((o) => o.category.name).join(", ")}` : s.expected !== null ? "wszystkie kategorie w limicie" : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }
-  const nx = upcomingPayments(d)[0];
-  return [
-    `Zostało ${money(s.left)} do wydania`,
-    s.pace === null
-      ? null
-      : s.pace >= 0
-        ? `tempo w planie, ${money(s.pace, 0)} zapasu`
-        : `tempo o ${money(-s.pace, 0)} szybsze niż plan`,
-    `następna płatność: ${nx ? `${nx.name} ${inDays(nx.days)}` : "brak"}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-export function subsLead(d: MoneyData): string {
-  const totals = subsTotals(d.subs.subs);
-  return `${formatMoney(totals.monthly, d.currency)} miesięcznie · ${plPlural(totals.active, "aktywna", "aktywne", "aktywnych")} · przypomnienie dzień wcześniej`;
 }

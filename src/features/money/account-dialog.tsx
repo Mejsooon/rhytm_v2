@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
-import { DateField, FERR, FLD, LBL, INPUT, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, LBL_12, INPUT, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { removeAccount, saveAccount, undoAccount } from "./actions";
 import { dayMonth, formatMoney, parseAmount, type Account, type MoneyData } from "./model";
 
-const LABEL = cn(LBL, "leading-5");
+const LABEL = cn(LBL_12, "leading-5");
 const HINT = "text-xs leading-4 text-[#52525b]";
 const KIND_LABELS: [Account["kind"], string][] = [
   ["own", "Osobiste"],
