@@ -366,6 +366,7 @@ describe("terms", () => {
   it("the dialog from the \"Terminy\" card: the course from \"Kontynuuj naukę\", another unfinished one can be picked", async () => {
     const user = userEvent.setup();
     render(<CoursesView data={learnData()} openCourse={null} />);
+    await user.click(screen.getByRole("button", { name: /^Terminy/ }));
     await user.click(screen.getByRole("button", { name: "Dodaj termin" }));
     expect(inSheet().getByRole("radio", { name: JPT.title })).toBeChecked();
     expect(inSheet().queryByRole("radio", { name: "Git i GitHub" })).toBeNull();
@@ -376,6 +377,7 @@ describe("terms", () => {
     await user.click(button("Dodaj termin"));
     expect(actions.saveTerm).toHaveBeenCalledExactlyOnceWith({ id: null, courseId: "mat", name: "Egzamin", date: "2026-11-17", startMin: null });
     await waitFor(() => expect(panel()).toBeNull());
+    await user.click(screen.getByRole("button", { name: /^Terminy/ }));
     expect(screen.getByRole("button", { name: /^Otwórz kurs: Egzamin/ })).toBeInTheDocument();
   });
 });

@@ -37,13 +37,13 @@ export function ReadingNow({
   return (
     <section aria-labelledby="now-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="now-t" className="kk whitespace-nowrap">
+        <span id="now-t" className="kk-13 whitespace-nowrap">
           {":: 03 · "}
           <b>Czytam teraz</b>
           {" · "}
           <b>{now.length}</b>
         </span>
-        <span className="kk truncate">{`postęp w stronach · ${PAGES_PER_DAY} str. dziennie`}</span>
+        <span className="kk-13 truncate">{`postęp w stronach · ${PAGES_PER_DAY} str. dziennie`}</span>
       </div>
       {now.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">

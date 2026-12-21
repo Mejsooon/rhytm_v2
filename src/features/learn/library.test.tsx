@@ -66,6 +66,7 @@ describe("list", () => {
 
     await user.click(screen.getByRole("button", { name: "Dodaj książkę" }));
     await user.type(screen.getByRole("textbox", { name: "Tytuł" }), "Dune");
+    await user.click(screen.getByRole("button", { name: "Dalej" }));
     await user.type(screen.getByRole("textbox", { name: "Liczba stron" }), "600");
     await user.click(screen.getByRole("button", { name: "Dodaj" }));
     expect(actions.addBook).toHaveBeenCalledExactlyOnceWith({

@@ -18,9 +18,11 @@ const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-
 async function addCourse(page: Page, name: string) {
   await page.goto("/nauka/kursy");
   await page.getByRole("button", { name: "Dodaj kurs", exact: true }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Dodaj kurs" });
+  const dialog = page.getByRole("dialog"); // The title changes with each step
   await dialog.getByLabel("Nazwa kursu").fill(name);
+  await dialog.getByRole("button", { name: "Dalej" }).click();
   await dialog.getByLabel("Liczba lekcji").fill("2");
+  await dialog.getByRole("button", { name: "Dalej" }).click();
   await dialog.getByRole("radio", { name: "Zaczynam teraz" }).click();
   const saved = waitForSave(page);
   await dialog.getByRole("button", { name: "Dodaj kurs", exact: true }).click();
@@ -100,9 +102,10 @@ test.describe("Learn", () => {
     await expect(challenge(0)).toBeVisible();
 
     await page.getByRole("button", { name: "Dodaj książkę", exact: true }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Dodaj książkę" });
+    const dialog = page.getByRole("dialog"); // The title changes with each step
     await dialog.getByLabel("Tytuł").fill("Deep Work");
     await dialog.getByLabel("Autor").fill("Cal Newport");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("radio", { name: "Czytam", exact: true }).click();
     await dialog.getByLabel("Liczba stron").fill("300");
     await dialog.getByLabel("Jestem na stronie").fill("100");
@@ -144,15 +147,17 @@ test.describe("Learn", () => {
     await createAccount(page, info.project.name);
     const tomorrow = shiftDate(warsawToday(), 1);
     const tomorrowName = WEEKDAYS[new Date(tomorrow).getUTCDay()];
-    const week = readout(page, "Nauka · tydzień");
+    const week = readout(page, "Nauka w ostatnich 7 dniach");
 
     await page.goto("/nauka/kursy");
     await page.getByRole("button", { name: "Dodaj kurs", exact: true }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Dodaj kurs" });
+    const dialog = page.getByRole("dialog"); // The title changes with each step
     await dialog.getByLabel("Nazwa kursu").fill("Kryptografia");
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("button", { name: "Wklej listę lekcji" }).click();
     await dialog.getByRole("textbox", { name: "Lista lekcji" }).fill("1. Wprowadzenie 12:30\n\n2. Szyfry klasyczne (8:15)\n3. Szyfry blokowe");
     await expect(dialog.getByText("3 lekcje", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Dalej" }).click();
     await dialog.getByRole("radio", { name: "Zaczynam teraz" }).click();
     await dialog.getByRole("switch", { name: "Zaplanuj bloki nauki w Kalendarzu" }).click();
     // The calendar hint comes from the server; only after it pick our own time: tomorrow at 10:00
@@ -267,8 +272,7 @@ test.describe("Learn", () => {
     await expect(habits.getByRole("button", { name: "Odznacz: Czytanie 20 min" })).toBeVisible();
 
     await page.goto("/nauka");
-    await expect(readout(page, "Nauka · tydzień")).toContainText("0:20");
-    await expect(readout(page, "Nauka · tydzień")).toContainText("czytanie 0:20");
+    await expect(readout(page, "Nauka w ostatnich 7 dniach")).toContainText("0:20");
     await page.goto("/nauka/kursy");
     await expect(page.getByRole("img", { name: /^Nauka w 7 dniach do dziś: 0:20 z 5 h, kursy 0:00, czytanie 0:20$/ })).toBeVisible();
   });

@@ -27,7 +27,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
   return (
     <section aria-labelledby="bh-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
-        <span id="bh-t" className="kk whitespace-nowrap">
+        <span id="bh-t" className="kk-13 whitespace-nowrap">
           {":: 02 · "}
           <b>{`Wyzwanie ${year}`}</b>
           {" · "}
@@ -37,7 +37,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
           {goal === 1 ? " książki" : " książek"}
         </span>
         <span role="group" aria-label="Cel na rok" className="inline-flex items-center gap-2.5">
-          <span className="kk whitespace-nowrap">Cel na rok</span>
+          <span className="kk-13 whitespace-nowrap">Cel na rok</span>
           <span className="inline-flex items-center gap-1.5">
             <Button variant="outline" aria-label="Zmniejsz cel" disabled={goal <= 1} onClick={() => onGoal(goal - 1)} className={GOAL_STEP}>
               −
@@ -61,7 +61,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
         </span>
         <span
           className={cn(
-            "inline-flex h-6 flex-none items-center rounded-md border px-2 font-mono text-[11.5px] font-medium whitespace-nowrap transition-colors duration-300",
+            "inline-flex h-6 flex-none items-center rounded-md border px-2 font-mono text-xs font-medium whitespace-nowrap transition-colors duration-300",
             done
               ? "border-[#1d3527] bg-[#1d3527] text-[#f6e7a6]"
               : missing > 0
@@ -124,7 +124,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
                         aria-label={`Miejsce na książkę ${i + 1} z ${slots}. ${description}`}
                         className={cn(
                           SPINE,
-                          "h-28 rounded-[3px] font-mono text-[11px] font-medium",
+                          "h-28 rounded-[3px] font-mono text-xs font-medium",
                           i === read.length
                             ? "bg-[repeating-linear-gradient(135deg,#f6faf7_0_6px,#eef5f0_6px_12px)] text-[#3f7350] shadow-[inset_0_0_0_1.5px_#3f7350]"
                             : "bg-[repeating-linear-gradient(135deg,#fafafa_0_6px,#f4f4f5_6px_12px)] text-muted-foreground shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]",
@@ -135,7 +135,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
                     )}
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={4} className="flex w-max max-w-[300px] min-w-[180px] flex-col gap-0.5 text-xs leading-[18px]">
-                    <b className="font-mono text-[11px] font-medium text-[#fafafa]">{b ? b.title : `Miejsce ${i + 1} z ${slots}`}</b>
+                    <b className="font-mono text-xs font-medium text-[#fafafa]">{b ? b.title : `Miejsce ${i + 1} z ${slots}`}</b>
                     {b && <span className="text-[#a1a1aa]">{b.author || NO_AUTHOR}</span>}
                     <span className={b ? "text-[#e4e4e7]" : "text-[#a1a1aa]"}>{description}</span>
                   </TooltipContent>
@@ -150,7 +150,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
             {/* The text moves relative to the line together with the pace: right of it early in the year, left of it late, so it never leaves the shelf (the narrowest one, for 1 book, is 110 px and still fits it) */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-[26px] z-2 rounded-[4px] bg-white px-1 font-mono text-[11px] leading-5 font-medium tracking-[.06em] whitespace-nowrap text-[#b54708] uppercase transition-[left,translate] duration-500"
+              className="pointer-events-none absolute -top-[26px] z-2 rounded-[4px] bg-white px-1 font-mono text-xs leading-5 font-medium tracking-[.06em] whitespace-nowrap text-[#b54708] uppercase transition-[left,translate] duration-500"
               style={{ left: `calc(${pace})`, translate: `${(-share * 100).toFixed(1)}%` }}
             >
               tempo na dziś
@@ -171,7 +171,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
               m > current && "border-dashed bg-transparent",
             )}
           >
-            <span className={cn("font-mono text-[11px] leading-5 font-medium tracking-[.07em] text-muted-foreground uppercase", m === current && "text-[#2f5239]")}>
+            <span className={cn("font-mono text-xs leading-5 font-medium tracking-[.07em] text-muted-foreground uppercase", m === current && "text-[#2f5239]")}>
               {MONTHS[m].slice(0, 3)}
             </span>
             <b className={cn("font-mono text-sm leading-5 font-medium tabular-nums", (m > current || (m < current && books.length === 0)) && "text-muted-foreground")}>

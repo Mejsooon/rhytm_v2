@@ -15,7 +15,7 @@ import { blockLabel, courseInitials, PLATFORM_ICON, type Course, type LearnData 
 
 // A constant function: a new one on every render would restart the counter effects
 const PERCENT = (v: number) => `${v}%`;
-const TH = "h-10 bg-[#fafafa] text-left font-mono text-[11px] font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TH = "h-10 bg-[#fafafa] text-left font-mono text-xs font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
 const NUMBER = "font-mono text-[12.5px] tabular-nums";
 
 export function CourseFeature({
@@ -39,7 +39,7 @@ export function CourseFeature({
   return (
     <section aria-labelledby="kn-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="kn-t" className="kk flex-none whitespace-nowrap">
+        <span id="kn-t" className="kk-13 flex-none whitespace-nowrap">
           {":: 02 · "}
           <b>Kontynuuj naukę</b>
         </span>
@@ -81,7 +81,7 @@ export function CourseFeature({
               style={{ background: `linear-gradient(150deg, ${PLATFORM_ICON[c.platform].color}, ${PLATFORM_ICON[c.platform].color}d9)` }}
             >
               <span className="text-[30px] leading-[34px] font-bold tracking-[-.02em]">{courseInitials(c)}</span>
-              <span className="relative z-1 font-mono text-[11px] leading-5 tracking-[.04em] opacity-90">{c.platform}</span>
+              <span className="relative z-1 font-mono text-xs leading-5 tracking-[.04em] opacity-90">{c.platform}</span>
             </div>
             <div className="flex min-w-0 flex-col">
               <h3 title={c.title} className="m-0 truncate font-[family-name:var(--font-dm-sans)] text-[22px] leading-7 font-medium tracking-[-.02em]">
@@ -89,7 +89,7 @@ export function CourseFeature({
               </h3>
               <span className="truncate text-[13.5px] leading-5 text-[#52525b]">{`${c.platform} · ${plPlural(c.lessons.length, "lekcja", "lekcje", "lekcji")}`}</span>
               <div className="mt-3 flex flex-col gap-1 rounded-md border border-black/[.07] bg-[#fafaf8] px-3 py-2.5">
-                <span className="kk">
+                <span className="kk-12">
                   {"Następna lekcja · "}
                   <b>{`${c.done + 1} z ${c.lessons.length}`}</b>
                 </span>
@@ -144,20 +144,20 @@ export function CourseFeature({
                 const number = c.done + 1 + i;
                 return (
                   <tr key={`${c.id}|${number}`} className="group/l animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] border-t border-black/[.07] hover:bg-[#fcfcfb]">
-                    <td className={cn(NUMBER, "h-11 pl-6 text-muted-foreground group-first/l:text-[#2f5239]")}>{String(number + 1).padStart(2, "0")}</td>
-                    <td className="h-11 truncate group-first/l:font-medium" title={lessonName(c, number)}>
+                    <td className={cn(NUMBER, "h-12 pl-6 text-muted-foreground group-first/l:text-[#2f5239]")}>{String(number + 1).padStart(2, "0")}</td>
+                    <td className="h-12 truncate group-first/l:font-medium" title={lessonName(c, number)}>
                       {lessonName(c, number)}
                     </td>
-                    <td className={cn(NUMBER, "h-11 pr-6 text-right whitespace-nowrap")}>{`${c.lessonMin} min`}</td>
+                    <td className={cn(NUMBER, "h-12 pr-6 text-right whitespace-nowrap")}>{`${c.lessonMin} min`}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           {c.lessons.length - c.done <= 1 && (
-            <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">To już ostatnia lekcja tego kursu.</p>
+            <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">To już ostatnia lekcja tego kursu.</p>
           )}
-          <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground">
             <span>
               {"Ukończona lekcja to "}
               <b className="font-medium text-[#18181b]">{`${c.lessonMin} min`}</b>

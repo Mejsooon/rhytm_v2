@@ -49,15 +49,15 @@ const MENU =
   "flex flex-col gap-0.5 rounded-[12px] border-[#e4e4e7] p-1.5 shadow-[0_16px_40px_rgba(16,24,40,.16)] data-[state=closed]:pointer-events-none data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!";
 const MENU_ITEM = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
-const TD = "h-11 border-t border-black/[.07] px-2.5 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
+const TD = "h-12 border-t border-black/[.07] px-2.5 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
 const NUMBER = "font-mono text-[12.5px] tabular-nums";
 
 export function StatusPill({ status }: { status: BookStatus }) {
   const { label, bg, fg } = BOOK_STATUS[status];
   return (
     <span
-      className="inline-flex h-5 items-center gap-1.5 rounded-[4px] px-[7px] font-mono text-[11px] font-medium tracking-[.02em] whitespace-nowrap"
+      className="inline-flex h-5 items-center gap-1.5 rounded-[4px] px-[7px] font-mono text-xs font-medium tracking-[.02em] whitespace-nowrap"
       style={{ background: bg, color: fg }}
     >
       <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
@@ -265,7 +265,7 @@ export function Library({
   return (
     <section aria-labelledby="lib-t" className="@container/library min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
-        <span id="lib-t" className="kk whitespace-nowrap">
+        <span id="lib-t" className="kk-13 whitespace-nowrap">
           {":: 04 · "}
           <b>Biblioteka</b>
           {" · "}
@@ -316,7 +316,7 @@ export function Library({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-[9px] py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {`${t} `}
-                <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{k === "all" ? data.books.length : data.books.filter((b) => b.status === k).length}</span>
+                <span className="ml-0.5 font-mono text-xs text-muted-foreground">{k === "all" ? data.books.length : data.books.filter((b) => b.status === k).length}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -347,7 +347,7 @@ export function Library({
               )}
             </div>
           ) : view === "shelf" ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-x-5 gap-y-6 px-6 pt-5 pb-6">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-5 gap-y-6 px-6 pt-5 pb-6">
               {shown.map((b) => (
                 <BookCard key={b.id} b={b} added={b.id === addedId} actions={actions} />
               ))}
@@ -378,7 +378,7 @@ export function Library({
         </TabsContent>
       </Tabs>
 
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-[11px] leading-5 text-muted-foreground">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-xs leading-5 text-muted-foreground">
         <span>{`widoczne ${shown.length} z ${data.books.length} · ${thousands(shown.reduce((a, b) => a + (b.pages ?? 0), 0))} str.`}</span>
         <span>ocena gwiazdkami tylko dla przeczytanych</span>
       </div>

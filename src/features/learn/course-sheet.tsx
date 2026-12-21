@@ -14,14 +14,13 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { plPlural } from "@/features/sport/model";
 import { useReturnFocus } from "@/components/use-return-focus";
-import { INPUT, SEG, useSave } from "@/features/sport/sport-dialog";
+import { INPUT, LBL_12 as LABEL, SEG, useSave } from "@/features/sport/sport-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { BlocksForm, blocksPlan, blocksValue, DAYS_ID, TIME_ID, type BlocksValue } from "./blocks-form";
 import { loadStudyBusy, type CourseResult } from "./course-actions";
 import { cleanLessons, courseChange, lessonName, planLabel, suggestPlan, type BusySlot, type CourseChange } from "./course-model";
 import { LINK } from "./courses-side";
-import { LABEL } from "./genres-dialog";
 import { LIST_ID, LessonListField, LESSON_LIMIT } from "./lesson-list-field";
 import { blockLabel, COURSE_STATUS, courseInitials, PLATFORM_ICON, type Course, type LearnData, type Term } from "./model";
 import { TermForm, type TermActions } from "./term-form";

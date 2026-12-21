@@ -88,7 +88,9 @@ describe("finishing a lesson", () => {
     await user.click(button("Ukończ lekcję: Git"));
 
     expect(screen.getByText("Nie masz kursu w trakcie")).toBeInTheDocument();
-    expect(card(/Certyfikaty/).getByText("Git")).toBeInTheDocument();
+    await user.click(button(/^Certyfikaty/));
+    expect(within(screen.getByRole("dialog", { name: "Certyfikaty" })).getByText("Git")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
     expect(toast.mock.lastCall![0]).toBe("Ukończono kurs „Git” — certyfikat dodany, przyszłe bloki usunięte");
 
     await act(() => options().action.onClick());
@@ -269,7 +271,7 @@ describe("my courses", () => {
   });
 });
 
-describe("right column", () => {
+describe("blocks beside the title and the week", () => {
   it("quick clicks on the goal count at once, the first and the last are saved, an error returns the confirmed one", async () => {
     const user = userEvent.setup();
     const first = deferred();
@@ -286,18 +288,22 @@ describe("right column", () => {
   it("terms: four and \"Pokaż wszystkie\", a past one is \"po terminie\"", async () => {
     const user = userEvent.setup();
     show({ courses: [...COURSES, makeCourse({ id: "old", title: "Stary", due: "2026-11-10" })] });
-    const terms = card(/Terminy/);
+    await user.click(button(/^Terminy/));
+    const terms = within(screen.getByRole("dialog", { name: "Terminy" }));
     expect(terms.getAllByRole("listitem")).toHaveLength(4);
     expect(terms.getAllByRole("listitem")[0]).toHaveTextContent(/Stary.*po terminie/);
     await user.click(terms.getByRole("button", { name: "Pokaż wszystkie (6)" }));
     expect(terms.getAllByRole("listitem")).toHaveLength(6);
   });
 
-  it("new minutes update \"3:20\" on both cards", async () => {
+  it("new minutes update \"3:20\" in the tile and in the week section", async () => {
     const { rerender } = show();
-    expect(screen.getAllByText("3:20")).toHaveLength(2);
+    const tile = () => screen.getByRole("group", { name: "Nauka w ostatnich 7 dniach" });
+    expect(tile()).toHaveTextContent("3:20 h");
+    expect(screen.getByText("3:20")).toBeInTheDocument();
     rerender(<CoursesView data={learnData({ week: DATA.week.map((d, i) => (i === 6 ? { ...d, courses: 75 } : d)) })} openCourse={null} />);
-    await waitFor(() => expect(screen.getAllByText("4:05")).toHaveLength(2), { timeout: 3000 });
+    expect(tile()).toHaveTextContent("4:05 h");
+    await waitFor(() => expect(screen.getByText("4:05")).toBeInTheDocument(), { timeout: 3000 });
   });
 
   it("without a reading habit it leads to adding one", () => {
@@ -306,13 +312,14 @@ describe("right column", () => {
   });
 });
 
-it("an empty module: texts of empty cards instead of lists", () => {
+it("an empty module: the buttons beside the title are disabled with a reason", () => {
   show({ courses: [], books: [] });
-  expect(screen.getByText("Brak terminów.")).toBeInTheDocument();
-  expect(screen.getByText("Ukończ kurs, żeby pojawił się tutaj.")).toBeInTheDocument();
   expect(screen.getByText("Nie masz kursu w trakcie")).toBeInTheDocument();
-  expect(button("Dodaj termin")).toBeDisabled();
+  expect(button(/^Terminy/)).toHaveAttribute("title", "Dodasz je do kursu, który nie jest ukończony");
+  expect(button(/^Certyfikaty/)).toHaveAttribute("title", "Pojawią się po ukończeniu kursu");
+  expect(button(/^Czytam teraz/)).toBeDisabled();
 });
+
 
 it("a course in the address opens the sheet, closing clears the address, and the same address opens it again", () => {
   const { result, rerender } = renderHook(({ path }) => useCoursePanel(path, COURSES), { initialProps: { path: "net" as string | null } });

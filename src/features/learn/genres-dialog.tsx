@@ -76,7 +76,7 @@ export function GenreForm({
   return (
     <div className="flex flex-none flex-col gap-2.5 rounded-[8px] border border-black/[.07] bg-[#fafaf8] p-3">
       <div className={FLD}>
-        <label htmlFor="gf-n" className={LABEL}>
+        <label htmlFor="gf-n" className={cn(LABEL, "text-xs")}>
           {genre ? "Nazwa gatunku" : "Nowy gatunek"}
         </label>
         <Input

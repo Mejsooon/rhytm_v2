@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,7 @@ beforeEach(() => {
 
 const page = () => screen.getByRole("textbox", { name: "Aktualna strona: Atomic Habits" });
 const card = () => within(within(screen.getByRole("region", { name: /Czytam teraz/ })).getByRole("article", { name: "Atomic Habits" }));
+const readTile = () => screen.getByRole("group", { name: "Przeczytane w 2026" });
 
 function deferred() {
   let resolve!: (result: { ok: boolean; message?: string }) => void;
@@ -68,7 +69,7 @@ describe("reading now", () => {
     await user.click(card().getByRole("button", { name: "Dodaj 10 stron" }));
     rerender(<BooksView data={learnData({ bookGoal: 20 })} />);
     expect(page()).toHaveValue("152");
-    expect(screen.getByText(/^6 z 20 książek/)).toBeInTheDocument();
+    expect(readTile()).toHaveTextContent("6 z 20");
 
     await act(async () => pendingSave.resolve({ ok: true }));
     expect(page()).toHaveValue("152");
@@ -108,11 +109,11 @@ describe("challenge", () => {
 
     await user.click(screen.getByRole("button", { name: "Zmniejsz cel" }));
     expect(screen.getByText("Cel osiągnięty!")).toBeInTheDocument();
-    expect(screen.getByText(/^6 z 6 książek w 2026/)).toBeInTheDocument();
+    expect(readTile()).toHaveTextContent("6 z 6");
     expect(actions.setBookGoal).toHaveBeenCalledExactlyOnceWith(6);
 
     await act(async () => pendingSave.resolve({ ok: false, message: "Brak sieci" }));
-    expect(screen.getByText(/^6 z 7 książek w 2026/)).toBeInTheDocument();
+    expect(readTile()).toHaveTextContent("6 z 7");
     expect(toast.error).toHaveBeenCalledWith("Brak sieci");
   });
 
@@ -122,10 +123,10 @@ describe("challenge", () => {
     actions.setBookGoal.mockReturnValueOnce(first.promise);
     render(<BooksView data={learnData()} />);
     for (let i = 0; i < 4; i++) await user.click(screen.getByRole("button", { name: "Zwiększ cel" }));
-    expect(screen.getByText(/^6 z 16 książek/)).toBeInTheDocument();
+    expect(readTile()).toHaveTextContent("6 z 16");
     await act(async () => first.resolve({ ok: true }));
     expect(actions.setBookGoal.mock.calls).toEqual([[13], [16]]);
-    expect(screen.getByText(/^6 z 16 książek/)).toBeInTheDocument();
+    expect(readTile()).toHaveTextContent("6 z 16");
   });
 
   it("the goal buttons stop at 1 and 60", () => {
@@ -142,17 +143,27 @@ describe("challenge", () => {
   });
 });
 
-it("an empty module: texts of empty cards instead of lists", () => {
+it("an empty module: the empty \"Czytam teraz\" text, and the buttons beside the title are disabled with a reason", () => {
   render(<BooksView data={learnData({ books: [], courses: [] })} />);
   expect(screen.getByText("Nic w trakcie. Zacznij którąś z listy „Do przeczytania”.")).toBeInTheDocument();
-  expect(screen.getByText("Brak przeczytanych w 2026.")).toBeInTheDocument();
-  expect(screen.getByText("Skończ książkę, żeby pojawiła się tutaj.")).toBeInTheDocument();
-  expect(screen.getByText("Nie masz kursu w trakcie.")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Wszystkie kursy →" })).toHaveAttribute("href", "/nauka/kursy");
+  expect(screen.getByRole("button", { name: /^Gatunki/ })).toHaveAttribute("title", "Pojawią się po pierwszej książce");
+  expect(screen.getByRole("button", { name: /^Ostatnio skończone/ })).toHaveAttribute("title", "Pojawią się po pierwszej przeczytanej książce");
+  expect(screen.getByRole("button", { name: /^Kursy w toku/ })).toBeDisabled();
+});
+
+it("with books but none read this year, genres can still be edited and filled", async () => {
+  const user = userEvent.setup();
+  render(<BooksView data={learnData({ books: [makeBook({ title: "Bez gatunku" })] })} />);
+  await user.click(screen.getByRole("button", { name: /^Gatunki/ }));
+  const panel = screen.getByRole("dialog", { name: "Gatunki" });
+  expect(within(panel).getByText("Brak przeczytanych w 2026.")).toBeInTheDocument();
+  await user.click(within(panel).getByRole("button", { name: "Uzupełnij" }));
+  expect(screen.getByRole("dialog", { name: /Uzupełnij gatunki|gatunk/ })).toBeInTheDocument();
 });
 
 it("\"Ostatnio skończone\" is the four latest, an imported one without a date goes last", () => {
   render(<BooksView data={learnData({ books: [makeBook({ id: "none", title: "Bez daty", status: "read" }), ...BOOKS.slice(2, 5)] })} />);
-  const list = within(screen.getByRole("region", { name: /Ostatnio skończone/ })).getAllByRole("listitem");
+  fireEvent.click(screen.getByRole("button", { name: /^Ostatnio skończone/ }));
+  const list = within(screen.getByRole("dialog", { name: "Ostatnio skończone" })).getAllByRole("listitem");
   expect(list.map((li) => li.querySelector("[data-title]")?.textContent)).toEqual(["Psychologia pieniędzy", "Deep Work", "Zero to One", "Bez daty"]);
 });

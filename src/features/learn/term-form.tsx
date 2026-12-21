@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { SAVE_ERROR, DateField, FERR, FLD, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, DateField, FERR, FLD, INPUT, LBL_12 as LABEL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { deleteTerm, restoreTerm, saveTerm, setTermDone, undoTerm } from "./course-actions";
-import { DIALOG_CHIP, LABEL } from "./genres-dialog";
+import { DIALOG_CHIP } from "./genres-dialog";
 import { PLATFORM_ICON, type Course, type LearnData, type Term } from "./model";
 
 type TermFields = Pick<Term, "name" | "date" | "startMin">;
