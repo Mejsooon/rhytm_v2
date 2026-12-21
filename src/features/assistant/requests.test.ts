@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ rpc: vi.fn(), updates: [] as { values: unknown; filters: [string, unknown][]; error: { code: string } | null }[], updateError: null as { code: string } | null }));
+const state = vi.hoisted(() => ({ rpc: vi.fn(), updates: [] as { values: unknown; filters: [string, unknown][]; error: { code: string } | null }[], updateError: null as { code: string } | null, insert: vi.fn() }));
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     rpc: state.rpc,
-    from: () => ({
+    from: (table: string) => ({
+      insert: (values: unknown) => state.insert(table, values),
       update: (values: unknown) => {
         const call = { values, filters: [] as [string, unknown][], error: state.updateError };
         state.updates.push(call);
@@ -16,12 +17,13 @@ vi.mock("@supabase/supabase-js", () => ({
   }),
 }));
 
-import { reserveReturn, settleReturn } from "./requests";
+import { countPlan, reserveReturn, settleReturn } from "./requests";
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://localhost";
   process.env.SUPABASE_SECRET_KEY = "test";
   state.rpc.mockReset();
+  state.insert.mockReset();
   state.updates = [];
   state.updateError = null;
 });
@@ -60,5 +62,25 @@ describe("settleReturn", () => {
     await expect(settleReturn("r1", "u1", { model: "m", inputTokens: 1, outputTokens: 1, usd: 0.01 })).resolves.toBeUndefined();
     delete process.env.SUPABASE_SECRET_KEY;
     await expect(settleReturn("r1", "u1", { model: "m", inputTokens: 1, outputTokens: 1, usd: 0.01 })).resolves.toBeUndefined();
+  });
+});
+
+describe("countPlan", () => {
+  it("counts a made plan of this account as a finished request", async () => {
+    state.insert.mockResolvedValue({ error: null });
+    await countPlan("u1", "c1");
+    expect(state.insert).toHaveBeenCalledExactlyOnceWith("assistant_requests", expect.objectContaining({ user_id: "u1", conversation_id: "c1", kind: "plan", status: "done" }));
+  });
+
+  it("never throws, because the card is there already", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    log.mockClear();
+    state.insert.mockResolvedValue({ error: { code: "23503" } });
+    await countPlan("u1", "c1");
+    state.insert.mockRejectedValue(new Error("down"));
+    await countPlan("u1", "c1");
+    delete process.env.SUPABASE_SECRET_KEY;
+    await countPlan("u1", "c1");
+    expect(log).toHaveBeenCalledTimes(3);
   });
 });

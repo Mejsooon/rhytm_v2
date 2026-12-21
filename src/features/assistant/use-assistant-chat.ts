@@ -324,6 +324,12 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
     if (!known || Date.now() - known.loadedAt > FRESH_MS) void load(id);
   }
 
+  function openNew() {
+    if (routed && window.location.pathname !== HOME) window.history.pushState(null, "", HOME);
+    show(null);
+    set({ newSources: [] });
+  }
+
   async function stopNow(id: string, messageId: string) {
     if (run?.messageId === messageId) run.stopped = true;
     run = null;
@@ -380,6 +386,7 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       current.ended = true;
       if (isRunning(messageId)) set({ running: null });
       patchMessage(key, messageId, () => event.message);
+      if (event.planned) set({ usage: { ...state.usage, plan: state.usage.plan + 1 } });
       const notes = state.conversations[key];
       if (notes) putNotes(key, withStored(notes, event));
       if (event.change) {
@@ -572,10 +579,14 @@ function createChat(initial: Pick<State, "openId" | "entries" | "usage">, refres
       if (id !== state.openId && routed) window.history.pushState(null, "", `${HOME}/${id}`);
       show(id);
     },
-    openNew() {
-      if (routed && window.location.pathname !== HOME) window.history.pushState(null, "", HOME);
-      show(null);
-      set({ newSources: [] });
+    openNew,
+    // A ready request with its sources, in a new conversation. show() drops the typed text of the one that is left.
+    startPlan(text: string, sources: SourceKey[]) {
+      if (state.running) return;
+      const { drafts } = state;
+      openNew();
+      set({ drafts, newSources: sources });
+      void ask(NEW, { from: "suggestion", body: { kind: "new", text, sources: sourcesOf(NEW) }, messages: [local("user", text)] });
     },
     reload() {
       if (!state.openId) return;

@@ -236,3 +236,9 @@ Reszta:
 - Każde otwarcie Dziś bez karty na ten dzień czyta z bazy czekające powroty i nawyki (bez modelu, więc bez kosztu).
 - „Otwórz w nowej karcie” z menu przeglądarki na „Odpowiedz” zamyka kartę tylko wtedy, gdy rozmowa jest oznaczona jako nowa.
 - Odświeżenie Dziś dokładnie w chwili przygotowywania karty może ją ukryć do następnego wejścia.
+
+## Asystent, ułożone plany, 2026-12-21
+
+- `changeWorkout` (`features/sport/actions.ts`) uznaje zaplanowany ciężar za wpisany wynik, więc treningowi z ułożonego planu nie da się zmienić szablonu.
+- `loadLastMenu` sprawdza tylko zgodę na Odżywianie, a nie na wszystkie źródła swojej odpowiedzi. Wzór jest w `loadLastPlan`.
+- Na karcie treningu słupek tygodnia maleje po odznaczeniu siłowni wypadającej we własny dzień szablonu, choć ten trening i tak zostaje w planie.

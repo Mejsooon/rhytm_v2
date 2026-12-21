@@ -49,6 +49,9 @@
       "odzywianie",
       "podroze"
     ],
+    "src/features/assistant/simple/plans/training.ts": [
+      "tempo"
+    ],
     "src/components/shell": [
       "kalendarz",
       "nawyki",

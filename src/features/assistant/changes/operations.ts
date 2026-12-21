@@ -1,5 +1,6 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Meal } from "@/features/food/model";
+import type { RunKind } from "@/features/sport/model";
 import type { SportTarget } from "@/features/sport/session-actions";
 import type { ChangeModule } from "../sources";
 import type { AppOp } from "../app-actions/core";
@@ -71,11 +72,12 @@ export const KIND_INFO: Record<Kind | FillKind | FoodKind | RecordKind, { module
 // ones; `before` and `after` are then the time of the series itself on that first day. series: the block repeats.
 export type ResolvedOp =
   | { kind: "move_block" | "resize_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; series?: true; before: Slot; after: Slot }
-  | { kind: "add_block"; name: string; after: Slot }
+  | { kind: "add_block"; name: string; after: Slot; projectId?: string }
   | { kind: "delete_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; series?: true; before: Slot }
   | { kind: "move_workout"; name: string; target: SportTarget; before: Slot; after: Slot }
-  | { kind: "plan_run"; name: string; after: Slot; km: number | null }
-  | { kind: "plan_gym"; name: string; templateId: string; after: Slot }
+  | { kind: "plan_run"; name: string; after: Slot; km: number | null; runKind?: RunKind; note?: string }
+  // weights: of a made plan, also when none is known; then it may take the template's own day
+  | { kind: "plan_gym"; name: string; templateId: string; after: Slot; weights?: Record<string, number> }
   | { kind: "change_distance"; name: string; sessionId: string; before: Slot & { km: number | null }; after: Slot & { km: number } }
   | { kind: "check_habit" | "uncheck_habit"; name: string; habitId: string; date: IsoDate }
   | { kind: "change_habit"; name: string; habitId: string; before: Schedule; after: Schedule }

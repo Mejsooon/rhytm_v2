@@ -53,6 +53,8 @@ const isRest = (op: ResolvedOp) => "scope" in op && op.scope === "following";
 function busyKey(op: ResolvedOp): string | null {
   if ("blockId" in op) return `${op.blockId}:${op.date}`;
   if (op.kind === "change_distance") return `s:${op.sessionId}`;
+  // The template's own day, which it replaces
+  if (op.kind === "plan_gym" && op.weights) return `t:${op.templateId}:${op.after.date}`;
   if (op.kind !== "move_workout") return null;
   return "sessionId" in op.target ? `s:${op.target.sessionId}` : `t:${op.target.templateId}:${op.target.date}`;
 }
@@ -93,7 +95,7 @@ function checkTime(op: ResolvedOp, { today, nowMin }: Env["clock"]): void {
   const [before, after] = [slotBefore(op), slotAfter(op)];
   if (before && minuteOf(before) + before.durationMin <= now) throw new Stop(`${quoted(op.name)}: to już się skończyło.`);
   const isLonger = op.kind === "resize_block" || op.kind === "change_distance";
-  if (after && minuteOf(after) + (isLonger ? after.durationMin : 0) <= now) throw new Stop(`Teraz jest ${time(nowMin)}, więc ta godzina już minęła.`);
+  if (after && minuteOf(after) + (isLonger ? after.durationMin : 0) <= now) throw new Stop(`${quoted(op.name)}, ${shortDay(after.date)}: teraz jest ${time(nowMin)}, więc ta godzina już minęła.`);
   const due = op.kind === "add_task" ? op.due : op.kind === "change_task_due" || op.kind === "change_project_due" ? op.after : null;
   if (due !== null && due < today) throw new Stop("Ten termin już minął.");
   if ((op.kind === "check_habit" || op.kind === "uncheck_habit") && op.date !== today && op.date !== addDays(today, -1)) throw new Stop("Odhaczenie da się tu zmienić tylko na dziś albo na wczoraj.");
@@ -105,7 +107,7 @@ function checkPlan(op: ResolvedOp, calendar: Calendar, busy: Busy[], { clock }: 
   const name = quoted(op.name);
   if (op.kind === "plan_gym") {
     // planGymSession would put the new workout in its place
-    const planned = calendar.sport.find((i) => i.templateId === op.templateId && (i.templateDate ?? i.date) === op.after.date && sportStatus(i, clock) !== "missed");
+    const planned = calendar.sport.find((i) => i.templateId === op.templateId && (i.templateDate ?? i.date) === op.after.date && sportStatus(i, clock) !== "missed" && !(op.weights && i.sessionId === null));
     if (planned) throw new Stop(`${name} jest już w planie: ${whenText(planned, clock.today)}.`);
   }
   const [key, before] = [busyKey(op), slotBefore(op)];
@@ -147,8 +149,22 @@ async function checkMeals({ supabase, userId, clock: { today } }: Env, { recipes
   if (same) throw new Stop(`Przepis ${quoted(same.name)} już jest w bazie. Poproś o jadłospis jeszcze raz.`);
 }
 
+// createBlock would refuse it only after the earlier operations
+async function checkProjects({ supabase, userId }: Env, ops: ResolvedOp[]): Promise<void> {
+  const linked = ops.flatMap((op) => (op.kind === "add_block" && op.projectId ? [{ name: quoted(op.name), id: op.projectId }] : []));
+  if (linked.length === 0) return;
+  const { data, error } = await supabase.from("projects").select("id, status").eq("user_id", userId).is("deleted_at", null).in("id", linked.map((x) => x.id));
+  if (error) throw error;
+  for (const { name, id } of linked) {
+    const project = data.find((p) => p.id === id);
+    if (!project) throw new Stop(`${name}: projektu tego bloku już nie ma.`);
+    if (!["wip", "plan"].includes(project.status)) throw new Stop(`${name}: projekt tego bloku nie jest już w toku.`);
+  }
+}
+
 async function checkThing(env: Env, op: ThingOp, { state }: Saved): Promise<void> {
   const name = quoted(op.name);
+  if (op.kind === "plan_gym" && op.weights && state?.isFilled) throw new Stop(`${name} ma już niedokończony wpis na ${shortDay(op.after.date)}.`);
   if (op.kind === "move_workout" || op.kind === "change_distance" || op.kind === "plan_run" || op.kind === "plan_gym") return;
   if (op.kind === "log_sleep") {
     if (state) throw new Stop(`${name} ma już wpis.`);
@@ -208,6 +224,7 @@ export async function prepare(env: Env, row: ChangeRow, sources: readonly Source
       if (added) throw new Stop(clashText({ slot: added.slot, clash: { ...added.clash, name: sources.includes(added.clash.source) ? added.clash.name : null } }, clock.today)!);
     }
   }
+  await checkProjects(env, ops);
   const undo: Undo = { blocks: {}, items: [] };
   const keep = async (id: string) => {
     const { snapshot, inTrash } = await readBlock(env, id);

@@ -18,6 +18,12 @@ describe("historyForModel", () => {
     expect(historyForModel(rows, ["calendar"]).map((m) => m.text)).toEqual(["a", "c"]);
   });
 
+  it("tells what was asked with buttons, unless the question is damaged", () => {
+    const asked = (ask: object) => historyForModel([message("assistant", "Wybierz.", { details: { ask } })], [])[0].text;
+    expect(asked({ title: "Co ma pierwszeństwo?", options: ["Fanaberia", "Po równo"] })).toBe("Wybierz.\n(Karta w aplikacji z pytaniem: Co ma pierwszeństwo? Odpowiedzi do kliknięcia: Fanaberia / Po równo)");
+    expect(asked({ title: "Co?" })).toBe("Wybierz.");
+  });
+
   it("drops unfinished answers, other roles and empty texts", () => {
     const rows = [...["pending", "stopped", "error"].map((status) => message("assistant", "x", { status })), message("system", "x"), message("tool", "x"), message("user", " \n"), message("assistant", "[[K1]]")];
     expect(historyForModel(rows, [])).toEqual([]);
@@ -58,6 +64,13 @@ describe("withChanges", () => {
     const card: ChangeView["card"] = { type: "choice", modules: ["calendar"], title: "Kiedy „Fryzjer”?", options: [option("16:00"), option("Zostaw")] };
     expect(told(view({ kind: "choice", state: "open", card }))).toContain("Kiedy „Fryzjer”? 16:00 / Zostaw; czeka");
     expect(told(view({ kind: "choice", state: "declined", card, chosen: 1 }))).toContain("Wybrane: Zostaw; odrzucone");
+  });
+
+  it("lists the kept items of a made plan at their picked times", () => {
+    const item = (name: string) => ({ name, detail: "", slots: [{ date: "2026-11-23" as const, startMin: 360, durationMin: 60 }, { date: "2026-11-23" as const, startMin: 480, durationMin: 60 }] });
+    const plan: ChangeView["plan"] = { card: { kind: "week", days: ["2026-11-23"], fixed: [0], items: [item("Makieta"), item("Spacer")] }, picks: { off: [1], swaps: { 0: 1 } } };
+    expect(told(view({ plan }))).toContain("pon. 23.11 (2026-11-23) 8:00–9:00 Makieta; zrobione)");
+    expect(told(view({ plan: { ...plan, picks: null }, state: "open" }))).toMatch(/6:00–7:00 Makieta; pon\. 23\.11.*Spacer; czeka/);
   });
 
   it("says that a card without a row changed nothing", () => {

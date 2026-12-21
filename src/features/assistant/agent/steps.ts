@@ -27,6 +27,7 @@ export function readLine({ module, from, to, name }: { module: SourceKey; from?:
   return `${READS[module]}${name ? `: „${clean(name, 40)}”` : ""}${days.length > 0 ? ` (${days.join("–")})` : ""}`;
 }
 export const countLine = (foods: number) => (foods > 0 ? `Liczę kalorie: ${plPlural(foods, "produkt", "produkty", "produktów")}` : "Liczę");
+export const CHECK_STEP = "Sprawdzam plan";
 export const planLine = (days: number) => `Sprawdzam jadłospis: ${plPlural(days, "dzień", "dni", "dni")}`;
 
 // The whole query, also after a reload: the person sees everything that left
@@ -34,9 +35,13 @@ export const searchLine = (query: string) => `Szukam: „${query}”`;
 // While the model is still writing the input of a tool. input: the JSON so far. null = the call will tell for itself
 export function writingLine(tool: string, input: string): string | null {
   if (tool === "change" || tool === "act") return CHANGE_STEP;
-  if (tool !== "plan_meals") return null;
-  const dates = [...input.matchAll(/"date"\s*:\s*"(\d{4}-\d\d-\d\d)"/g)].map(([, date]) => date);
-  return dates.length > 0 ? `Układam posiłki: ${shortDay(dates.at(-1)!)}` : "Układam posiłki";
+  if (tool === "plan_training") {
+    const weeks = input.match(/"workouts"/g)?.length;
+    return weeks ? `Układam trening: tydzień ${weeks}` : "Układam trening";
+  }
+  const text = tool === "plan_meals" ? "Układam posiłki" : tool === "plan_week" ? "Układam tydzień" : null;
+  const date = [...input.matchAll(/"date"\s*:\s*"(\d{4}-\d\d-\d\d)"/g)].at(-1)?.[1];
+  return text && date ? `${text}: ${shortDay(date)}` : text;
 }
 
 export type Step = { text: string; seconds: number };

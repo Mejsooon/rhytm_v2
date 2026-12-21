@@ -112,6 +112,10 @@ async function askModel({ supabase, userId, conversationId, sources: ownSources,
       changeModules: [],
       targets: async () => ({ targets: [], lines: [], busy: [], clock: { today, nowMin } }),
       apply: async () => "Nic się nie zmieniło.",
+      // Of the plans, which READ_TOOLS leave out
+      sport: async () => null,
+      planRefusal: async () => null,
+      ask: () => false,
       read: sourceReader({ env: { supabase, userId, clock: { today, nowMin } }, readContext, checkAccess, showWorkouts: allowed.includes("sport"), weightKg: person.weightKg, sources, counts }),
       food: async () => {
         if (!(await checkAccess()).sources.includes("food")) return null;

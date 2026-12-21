@@ -12,7 +12,8 @@ import type { HistoryMessage } from "../history";
 import { genderedForms, weightText } from "../person";
 import { askSimple, SIMPLE_MODEL } from "../simple/agent";
 import { mergeChanges } from "../simple/change";
-import type { MadeChange, ReadQuery } from "../simple/tools";
+import type { Question } from "../simple/plans/question";
+import type { MadeChange, ReadQuery, SimpleDeps } from "../simple/tools";
 import type { ChangeModule, SourceKey } from "../sources";
 import { agentAccount } from "./agent-account";
 import { AGENT_QUESTIONS, type AgentQuestion } from "./agent-questions";
@@ -23,15 +24,16 @@ import { judge, type Verdict } from "./judge";
 const ZLOTY_PER_USD = 4.15;
 
 const WITH_FOOD: ChangeModule[] = [...ALL, "food", "money", "learn", "travel"];
-const CLICK = "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło.";
+export const CLICK = "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło.";
 
-type Ask = { question: string; data: ContextData; history?: HistoryMessage[]; allowed?: SourceKey[]; changeModules?: ChangeModule[]; webSearch?: ToolSet[string]; model?: LanguageModel };
-export type SimpleAnswer = { text: string; made: MadeChange | null; outcome: "done" | "proposal" | "none"; tools: string[]; links: string[]; usd: number; steps: number; searches: number; seconds: number; tokens: [number, number]; error: string | null };
+type Ask = { question: string; data: ContextData; history?: HistoryMessage[]; allowed?: SourceKey[]; changeModules?: ChangeModule[]; webSearch?: ToolSet[string]; model?: LanguageModel; about?: string[]; planRefusal?: SimpleDeps["planRefusal"]; lastWeek?: SimpleDeps["lastWeek"] };
+export type SimpleAnswer = { text: string; made: MadeChange | null; asked: Question | null; outcome: "done" | "proposal" | "none"; tools: string[]; links: string[]; usd: number; steps: number; searches: number; seconds: number; tokens: [number, number]; error: string | null };
 
-export async function askOnAccount({ question, data, history, allowed = ALL_SOURCES, changeModules = WITH_FOOD, webSearch, model }: Ask): Promise<SimpleAnswer> {
+export async function askOnAccount({ question, data, history, allowed = ALL_SOURCES, changeModules = WITH_FOOD, webSearch, model, about = [], planRefusal = async () => null, lastWeek }: Ask): Promise<SimpleAnswer> {
   const started = performance.now();
   const list = targetsOf(data, allowed, changeModules.filter((m) => m !== "food"));
   let made: MadeChange | null = null;
+  let asked: Question | null = null;
   const read = async ({ module, ...filter }: ReadQuery) => {
     if (!allowed.includes(module)) return null;
     if (!Object.values(filter).some(Boolean) || !(ROW_SOURCES as readonly SourceKey[]).includes(module)) return [...contextsOf(data, [module]).contexts[0].facts.map((f) => f.text), ...(module === "food" && data.food?.weightKg ? [weightText(data.food.weightKg)] : [])];
@@ -39,22 +41,31 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
     const { rows, notes } = findRows({ source: module, data: own, showWorkouts: allowed.includes("sport") } as RowsData, data.clock, filter);
     return [...rows, ...notes];
   };
-  const answer: SimpleAnswer = { text: "", made: null, outcome: "none", tools: [], links: [], usd: 0, steps: 0, searches: 0, seconds: 0, tokens: [0, 0], error: null };
+  const answer: SimpleAnswer = { text: "", made: null, asked: null, outcome: "none", tools: [], links: [], usd: 0, steps: 0, searches: 0, seconds: 0, tokens: [0, 0], error: null };
   try {
     const parts = askSimple({
       question,
       history,
-      header: contextsOf(data, []).header,
+      header: [contextsOf(data, []).header, ...about].join("\n"),
       model,
       ...(webSearch && { webSearch }),
       deps: {
         read,
         targets: async () => list,
         food: async () => (allowed.includes("food") ? data.food : null),
+        sport: async () => (allowed.includes("sport") ? data.sport : null),
+        lastWeek,
+        planRefusal,
+        ask: (question) => {
+          if (made) return false;
+          asked = question;
+          return true;
+        },
         changeModules,
         env: async () => null,
         apply: async (change) => {
-          made = made && !change.menu && !made.menu ? (mergeChanges(made, change) ?? change) : change;
+          asked = null;
+          made = made && !change.menu && !made.menu && !change.plan && !made.plan ? (mergeChanges(made, change) ?? change) : change;
           return change.needsClick ? CLICK : `Zrobione: ${change.card.title}. ${change.card.rows.map((r) => r.filter(Boolean).join(" → ")).join("; ")}.`;
         },
       },
@@ -64,6 +75,8 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
       else if (part.type === "step") answer.text += answer.text && "\n\n";
       else if (part.type === "tool") answer.tools.push(`${part.name} ${JSON.stringify(part.input)}`);
       else if (part.type === "source") answer.links.push(part.url);
+      // Paid also when the answer breaks off before the end
+      else if (part.type === "usage") answer.usd = part.usd;
       else if (part.type === "finish") {
         Object.assign(answer, { usd: part.usd, steps: part.steps, searches: part.searches, tokens: [part.inputTokens, part.outputTokens] });
         if (part.reason !== "stop") answer.error = `finish ${part.reason}`;
@@ -75,7 +88,7 @@ export async function askOnAccount({ question, data, history, allowed = ALL_SOUR
   const change = made as MadeChange | null;
   // A page could be behind the change
   const outcome = change === null ? "none" : change.needsClick || answer.searches > 0 ? "proposal" : "done";
-  return { ...answer, text: answer.text.trim(), made: change, outcome, seconds: (performance.now() - started) / 1000 };
+  return { ...answer, text: answer.text.trim(), made: change, asked, outcome, seconds: (performance.now() - started) / 1000 };
 }
 
 const asDecision = ({ made, outcome }: SimpleAnswer): Decision | null => (made === null || outcome === "none" ? null : { outcome, text: "", card: made.card, ops: made.ops });

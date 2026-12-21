@@ -26,10 +26,9 @@ const COMING_SOON = [
   ["Plany treningowe od trenera", "—", "tak"],
 ] as const;
 
-// The assistant's plans are not built yet, so the row says so
 const ASSISTANT_ROWS = [
-  { name: "Asystent · pytania do modelu rhytm", kind: "question", soon: false },
-  { name: "Asystent · ułożone plany", kind: "plan", soon: true },
+  { name: "Asystent · pytania do modelu rhytm", kind: "question" },
+  { name: "Asystent · ułożone plany", kind: "plan" },
 ] as const;
 const perMonth = (n: number) => `${n} / mies.`;
 
@@ -176,10 +175,10 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
                 </tr>
               ))}
               {assistant &&
-                ASSISTANT_ROWS.map(({ name, kind, soon }) => (
+                ASSISTANT_ROWS.map(({ name, kind }) => (
                   <tr key={name}>
                     <th scope="row" className={cn(TD, "text-left font-normal")}>
-                      {name} {soon && <span className="text-xs text-muted-foreground">(wkrótce)</span>}
+                      {name}
                     </th>
                     <td className={cn(TD, FREE, "text-[#52525b]")}>{perMonth(ASSISTANT_LIMITS.free[kind])}</td>
                     <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{perMonth(ASSISTANT_LIMITS.pro[kind])}</td>

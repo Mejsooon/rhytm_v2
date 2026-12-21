@@ -8,10 +8,12 @@ import { loadTripProfile } from "@/features/travel/load-travel";
 import { createClient } from "@/lib/supabase/server";
 import { loadAccess, type Access } from "../access";
 import { followHabitChange, followHabitChoice, prepareHabitChoice } from "../returns/review-card";
-import { advance, fillOf, isUndoable, loadRecentRows, loadRow, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
+import { advance, fillOf, isUndoable, loadRecentRows, loadRow, planOf, toView, type ChangeRow, type ChangeState, type ChangeView, type Db, type StoredOp } from "./change-store";
 import type { FilledRow } from "./fill";
-import type { MenuPicks } from "./menu";
-import { refusal, runApply, runChoice, runFill, runMenu, runUndo, settle, type Outcome } from "./execute";
+import { NO_PICKS, type MenuPicks } from "./menu";
+import type { OpKind } from "./operations";
+import { fromPlan } from "./plan";
+import { refusal, runApply, runChoice, runFill, runMenu, runPlan, runUndo, settle, type Outcome } from "./execute";
 
 // change: the card as it is now, so that the screen need not reload it; null = there is no such change.
 // conflict: what was changed later; undoChange with force undoes it anyway. made: of chooseChange, the change it made.
@@ -86,12 +88,26 @@ export async function applyFill(id: string, values: FilledRow[]): Promise<Change
   });
 }
 
+// ops: what the card would do, for the permission; null = it is not such a card
+function applyPicked(id: string, picks: MenuPicks, ops: (row: ChangeRow) => readonly OpKind[] | null, run: typeof runMenu): Promise<ChangeResult> {
+  return withRow(id, ["open", "declined", "failed", "undone"], "applied", async ({ supabase, userId, access, row }) => {
+    const kinds = ops(row);
+    const message = kinds ? await refusal(supabase, userId, access, kinds) : "Ta karta wygląda już inaczej.";
+    return message ? refused(message, row) : toResult(await run(supabase, userId, row, picks, access.sources));
+  });
+}
+
 // "Dodaj wybrane (N)" of a meal plan, also again after undoing
 export async function applyMenu(id: string, picks: MenuPicks): Promise<ChangeResult> {
-  return withRow(id, ["open", "declined", "failed", "undone"], "applied", async ({ supabase, userId, access, row }) => {
-    const message = await refusal(supabase, userId, access, [{ kind: "add_meals" }]);
-    return message ? refused(message, row) : toResult(await runMenu(supabase, userId, row, picks, access.sources));
-  });
+  return applyPicked(id, picks, () => [{ kind: "add_meals" }], runMenu);
+}
+
+// "Dodaj wybrane (N)" of a week or of a training
+export async function applyPlan(id: string, picks: MenuPicks): Promise<ChangeResult> {
+  return applyPicked(id, picks, (row) => {
+    const form = planOf(row);
+    return form && fromPlan(form, NO_PICKS).ops;
+  }, runPlan);
 }
 
 // "Przywróć zmianę"

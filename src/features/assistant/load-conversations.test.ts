@@ -42,6 +42,9 @@ it("the card of an answer is read back, and a damaged one is left out", () => {
   const change = { id: "c", card: { type: "choice", modules: ["calendar"], title: "Kiedy?", options: [] } };
   const link = { href: "/ustawienia/asystent", label: "Otwórz Ustawienia" };
   expect(toMessage(row({ change, link })).details).toEqual({ ...details, change, link });
+  const ask = { title: "Co ma pierwszeństwo?", options: ["Fanaberia", "Po równo"] };
+  expect(toMessage(row({ ask })).details).toEqual({ ...details, ask });
+  expect(toMessage(row({ ask: { ...ask, options: ["Jedna"] } })).details).toEqual(details);
   expect(toMessage(row({ change: { id: 1 }, link: { href: "javascript:alert(1)", label: "x" } })).details).toEqual(details);
 });
 
