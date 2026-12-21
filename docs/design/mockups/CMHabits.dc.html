@@ -927,6 +927,64 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* 21.12: bez prawej kolumny, jak w Dziś i Sporcie. Wniosek jest przyciskiem, Ostatnia noc i Sen są jedną sekcją, wszystko na całą szerokość */
+.page .sx-kk{font-size:12px;line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+.page .hi-f,.page .hm-m,.page .hm-d,.page .hm-f,.page .slx,.page .ntl-x span,.page .ntl-now em,.page .sls .d{font-size:12px}
+.sx-mh{position:relative;z-index:41}
+.hp{position:relative;display:inline-flex}
+.hp>.btn[aria-expanded="true"]{background:#f4f4f5}
+.hp>.btn svg,.btn:disabled svg{color:#6b6b73;transition:transform .18s ease}.hp>.btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.sx-mh.rise{animation-fill-mode:backwards} /* po animacji nagłówek nie może ograniczać tła okienka (klik obok zamyka) */
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:400px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:hpin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+@keyframes hpin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-b{display:flex;flex-direction:column;gap:12px;padding:18px 20px 20px}
+.hp-b .wn-r{grid-template-columns:120px minmax(0,1fr) 60px;font-size:13px}.hp-b .wn-r b{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.hp-b p{margin:0;font-size:14px;line-height:20px;color:#3f3f46}
+.hp-w{padding-top:12px;border-top:1px solid rgba(0,0,0,.07)}
+.sx-phr{display:flex;align-items:center;gap:8px}
+/* nawyki na całą szerokość */
+.page .ht th{font-size:14px}.page .ht .hn{font-size:14px}.page .ht .xs{font-size:13px;line-height:18px}
+.page .ht .wk{gap:8px}.page .ht .wk button{width:20px;height:20px}
+.page .ht .rate{gap:12px}.page .ht .rate-b{width:160px;height:8px}
+/* sen: ostatnia noc po lewej, wykres po prawej */
+.sln{display:grid;grid-template-columns:320px minmax(0,1fr)}
+.sln-l{padding:20px 24px 24px;border-right:1px solid var(--bd)}
+.sln-l>.sx-kk{display:flex;justify-content:space-between}
+.sln-v{display:block;margin-top:8px;font-size:32px;line-height:36px;font-weight:600;letter-spacing:-.03em}.sln-v small{margin-left:4px;font-family:var(--mono);font-size:12px;font-weight:400;letter-spacing:0;color:#6b6b73}
+.sln-l .ln-t{padding:18px 0 0}.sln-l .ln-t b{font-family:var(--mono);font-size:16px}.sln-l .ln-t .xs{font-size:13px}
+.sln-l .chips{margin-top:16px}.sln-l .btn{margin-top:18px}
+.sln .sls{margin:20px 24px 0 !important}.sln .sls .xs{font-size:13px}.sln .sls>div{padding:10px 14px}
+.sln .slp{height:170px;margin-top:28px}
+/* historia: liczba i legenda po lewej, mapa po prawej */
+.hmx{display:grid;grid-template-columns:272px minmax(0,1fr)}
+.hmx .hmb{display:block;padding:20px 24px !important}.hmx .hmb b{display:block;font-size:32px;line-height:36px;letter-spacing:-.03em}.hmx .hmb .sm{display:block;margin-top:4px;font-size:14px}
+.hmx .hm{padding:20px 24px 20px 0 !important}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
+@media (max-width:900px){.sln,.hmx{grid-template-columns:minmax(0,1fr)}.sln-l{border-right:0;border-bottom:1px solid var(--bd)}.hmx .hm{padding-left:24px !important}.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -947,15 +1005,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <sc-if value="{{pmOn}}" hint-placeholder-val="{{false}}"><div class="sb-pv" aria-hidden="true" onClick="{{pmX}}"></div><div class="sb-pw"><div class="{{pmC}}" role="menu" aria-label="Przypięte nawyki"><sc-for list="{{pmL}}" as="h" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{h.p}}" onClick="{{h.go}}"><span>{{h.t}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-for></div></div></sc-if>
     <sc-for list="{{pinL}}" as="p" hint-placeholder-count="3"><div class="sb-p"><button type="button" class="sb-pc" role="checkbox" aria-checked="{{p.p}}" aria-disabled="{{p.offA}}" aria-label="{{p.lbl}}" onClick="{{p.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><a href="CMHabitDetail.dc.html" class="sb-pn">{{p.t}}</a><span class="sb-ps num" style="{{p.flS}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>{{p.s}}</span></div></sc-for>
     <sc-if value="{{noPins}}" hint-placeholder-val="{{false}}"><p class="xs mut sb-pe">Przypnij nawyk przez „+” albo z menu ⋯ w tabeli, żeby odhaczać go stąd.</p></sc-if>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -978,8 +1028,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Nawyki i sen · wt. 17.11 · teraz 16:20</span><h1>Nawyki<span> / i sen</span></h1><p class="sx-lead">{{lead}}</p></div>
-        <sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}"><div class="seg" role="group" aria-label="Zakres"><sc-for list="{{rng}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div></sc-if>
+        <div><span class="sx-kk">:: 01 · Nawyki i sen · wt. 17.11 · teraz 16:20</span><h1>Nawyki<span> / i sen</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
+        <div class="acts"><sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}"><span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpW}}" onClick="{{hpWGo}}">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpWOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wniosek">
+          <div class="hp-h"><span class="sx-kk">:: <b>Wniosek</b> · 14 nocy</span></div>
+          <div class="hp-b"><div class="wn-r"><span>Z „Bez telefonu”</span><span class="wn-tr"><i style="width: 93%"></i></span><b class="num">7:52 h</b></div><div class="wn-r"><span>Bez tego nawyku</span><span class="wn-tr"><i class="lo" style="width: 65%"></i></span><b class="num">7:18 h</b></div><p>W noce z odhaczonym „Bez telefonu po 23:00” śpisz średnio o 34 min dłużej. Dziś jeszcze nieodhaczony.</p>
+            <div class="wn-b"><button type="button" class="btn s p" onClick="{{wnGo}}">Przypomnij o 22:30</button><button type="button" class="btn s g" onClick="{{wnWhy}}" aria-expanded="{{wnOpenA}}">Skąd to wiem?</button></div>
+            <sc-if value="{{wnOpen}}" hint-placeholder-val="{{false}}"><p class="hp-w">14 ostatnich nocy: 6 z odhaczonym nawykiem (średnio 7:52 h) i 8 bez niego (7:18 h). Liczymy noce z wpisem snu, a nawyk liczy się, gdy był odhaczony tego wieczoru.</p></sc-if></div>
+        </div></sc-if></span></sc-if><sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" disabled title="Pojawi się po 10 nocach z wpisem snu">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></sc-if></div>
       </div>
 
       <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
@@ -1004,19 +1059,17 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
       </sc-if>
       <sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}">
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt nawyków i snu">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="num">{{r.v}}</b><small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i class="d" style="{{r.dS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt nawyków i snu">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
       <section class="sx-pn hb-day rise" style="animation-delay: 80ms" aria-labelledby="hero-t">
-        <div class="sx-ph"><span class="sx-kk" id="hero-t">:: 02 · <b>Dziś</b> · oś dnia · {{heroT}}</span><span class="sx-kk sx-lg"><span><i class="d"></i>zrobione</span><span><i class="t"></i>do zrobienia</span><span><i class="s"></i>sen</span></span></div>
+        <div class="sx-ph"><span class="sx-kk" id="hero-t">:: 02 · <b>Dziś</b> · oś dnia</span><span class="sx-kk sx-lg"><span><i class="d"></i>zrobione</span><span><i class="t"></i>do zrobienia</span><span><i class="s"></i>sen</span></span></div>
         <div class="ntl">
               <div class="ntl-all"><span class="xs mut">Cały dzień</span><sc-for list="{{tlAll}}" as="m" hint-placeholder-count="1"><button type="button" class="{{m.c}}" role="checkbox" aria-checked="{{m.p}}" aria-label="{{m.lbl}}" onClick="{{m.tog}}"><span class="tck"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>{{m.t}}</button></sc-for></div>
               <div class="ntl-pl">
@@ -1034,10 +1087,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div>
       </section>
 
-      <div class="sx-cols">
-        <div class="sx-col">
+      <div class="sx-col">
           <section class="sx-pn hist rise" style="animation-delay: 120ms" aria-labelledby="hab-t">
-            <div class="sx-ph"><span class="sx-kk" id="hab-t">:: 03 · <b>Nawyki</b> · {{habN}} · dziś <b class="num">{{doneN}} z {{dueN}}</b>{{leftTxt}}</span>
+            <div class="sx-ph"><span class="sx-kk" id="hab-t">:: 03 · <b>Nawyki</b> · {{habN}}</span>
               <div class="tabs" role="tablist" aria-label="Filtr nawyków"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}">{{t.t}}<span class="tcn num">{{t.n}}</span></button></sc-for></div>
             </div>
             <div class="tw">
@@ -1059,36 +1111,15 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <div class="hi-f xs mut"><span class="lgs"><span><i class="lk d"></i>zrobione</span><span><i class="lk n"></i>niezrobione</span><span><i class="lk x"></i>nie w planie</span></span><span>Kliknij dzień w „Ostatnie 7 dni”, żeby go zmienić.</span></div>
           </section>
 
-          <section class="sx-pn rise" style="animation-delay: 160ms" aria-labelledby="hm-t">
-            <div class="sx-ph"><span class="sx-kk" id="hm-t">:: 04 · <b>Historia nawyków</b> · 26 tygodni</span><div class="tabs" role="tablist" aria-label="Nawyk"><sc-for list="{{hmOpts}}" as="o" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
-            <div class="hmb"><b class="num">{{hmV}}</b><span class="sm mut">{{hmD}}</span></div>
-            <div class="hm" onMouseLeave="{{hmOff}}">
-              <div class="hm-m xs mut"><sc-for list="{{months}}" as="m" hint-placeholder-count="6"><span style="{{m.s}}">{{m.t}}</span></sc-for></div>
-              <div class="hm-w"><div class="hm-d xs mut"><span>pn</span><span></span><span>śr</span><span></span><span>pt</span><span></span><span>nd</span></div>
-                <div class="hm-g" role="img" aria-label="{{hmAria}}"><sc-for list="{{cells}}" as="c" hint-placeholder-count="182"><i class="{{c.c}}" onMouseEnter="{{c.on}}"></i></sc-for></div></div>
-              <div class="hm-f xs mut"><span>{{hmTip}}</span><span class="hm-l">mniej <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> więcej</span></div>
-            </div>
-          </section>
-        </div>
-        <aside class="sx-col">
-          <section class="sx-pn now rise" style="animation-delay: 100ms" aria-labelledby="ln-t">
-            <div class="sx-ph"><span class="sx-kk" id="ln-t">:: 05 · <b>Ostatnia noc</b> · {{LN.dur}} h</span><span class="sx-kk num">{{LN.date}}</span></div>
-            <div class="ln-t"><div><span class="xs mut">Zasnąłem</span><b class="num">{{LN.from}}</b></div><div class="ln-bar"><i></i></div><div style="text-align: right"><span class="xs mut">Wstałem</span><b class="num">{{LN.to}}</b></div></div>
-            <div class="chips" style="padding: 12px 18px 0"><sc-for list="{{LN.pills}}" as="p" hint-placeholder-count="3"><span class="{{p.c}}"><i></i>{{p.t}}</span></sc-for></div>
-            <div class="nw-a"><button type="button" class="btn s" onClick="{{editSleep}}">Edytuj wpis</button><button type="button" class="btn s g" onClick="{{goSleep}}">Nowy wpis</button></div>
-          </section>
-
-          <section class="sx-pn wn rise" style="animation-delay: 140ms" aria-labelledby="wn-t">
-            <div class="sx-ph"><span class="sx-kk" id="wn-t">:: 06 · <b>Wniosek</b> · 14 nocy</span></div>
-            <div class="wn-r"><span>Z „Bez telefonu”</span><span class="wn-tr"><i style="width: 93%"></i></span><b class="num">7:52 h</b></div>
-            <div class="wn-r"><span>Bez tego nawyku</span><span class="wn-tr"><i class="lo" style="width: 65%"></i></span><b class="num">7:18 h</b></div>
-            <p class="wn-t">W noce z odhaczonym „Bez telefonu po 23:00” śpisz średnio o 34 min dłużej. Dziś jeszcze nieodhaczony.</p>
-            <div class="wn-b"><button type="button" class="btn s p" onClick="{{wnGo}}">Przypomnij o 22:30</button><span class="wn-wq"><button type="button" class="btn s g" onClick="{{wnWhy}}" aria-expanded="{{wnOpenA}}" aria-haspopup="dialog">Skąd to wiem?</button><sc-if value="{{wnOpen}}" hint-placeholder-val="{{false}}"><span class="wn-x0" aria-hidden="true" onClick="{{wnWhy}}"></span><div class="wn-why" role="dialog" aria-label="Skąd ten wniosek"><b>Z 14 ostatnich nocy</b><span>6 nocy z odhaczonym nawykiem: średnio 7:52 h</span><span>8 nocy bez niego: średnio 7:18 h</span><span>Liczymy noce z wpisem snu; nawyk liczy się, gdy był odhaczony tego wieczoru.</span></div></sc-if></span></div>
-          </section>
-
-          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="sl-t">
-            <div class="sx-ph"><span class="sx-kk" id="sl-t">:: 07 · <b>Sen</b> · {{slN}} n.</span><div class="seg" role="group" aria-label="Widok snu"><sc-for list="{{slV}}" as="v" hint-placeholder-count="2"><button type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}">{{v.t}}</button></sc-for></div></div>
-            <div class="sls"><sc-for list="{{slStats}}" as="x" hint-placeholder-count="3"><div><span class="xs mut">{{x.k}}</span><b class="num">{{x.v}}</b><span class="{{x.dC}}">{{x.d}}</span></div></sc-for></div>
+          <section class="sx-pn rise" style="animation-delay: 160ms" aria-labelledby="sl-t">
+            <div class="sx-ph"><span class="sx-kk" id="sl-t">:: 04 · <b>Sen</b> · {{slN}} nocy</span><div class="sx-phr"><div class="seg" role="group" aria-label="Zakres"><sc-for list="{{rng}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div><div class="seg" role="group" aria-label="Widok snu"><sc-for list="{{slV}}" as="v" hint-placeholder-count="2"><button type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}">{{v.t}}</button></sc-for></div></div></div>
+            <div class="sln">
+              <div class="sln-l"><span class="sx-kk"><b>Ostatnia noc</b><span>{{LN.date}}</span></span><b class="sln-v num">{{LN.dur}}<small>h</small></b>
+                <div class="ln-t"><div><span class="xs mut">Zasnąłem</span><b class="num">{{LN.from}}</b></div><div class="ln-bar"><i></i></div><div style="text-align: right"><span class="xs mut">Wstałem</span><b class="num">{{LN.to}}</b></div></div>
+                <div class="chips"><sc-for list="{{LN.pills}}" as="p" hint-placeholder-count="3"><span class="{{p.c}}"><i></i>{{p.t}}</span></sc-for></div>
+                <button type="button" class="btn s" onClick="{{editSleep}}">Edytuj wpis</button></div>
+              <div>
+                <div class="sls"><sc-for list="{{slStats}}" as="x" hint-placeholder-count="3"><div><span class="xs mut">{{x.k}}</span><b class="num">{{x.v}}</b><span class="{{x.dC}}">{{x.d}}</span></div></sc-for></div>
             <div class="slp" onMouseLeave="{{slOff}}">
               <span class="sl-goal" style="{{goalS}}"><em class="xs">{{goalT}}</em></span>
               <div class="slb" style="{{slCols}}"><sc-for list="{{nights}}" as="n" hint-placeholder-count="14"><div class="slc" onMouseEnter="{{n.on}}"><i class="{{n.c}}" style="{{n.s}}"></i></div></sc-for></div>
@@ -1096,8 +1127,20 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             </div>
             <div class="slx xs mut num"><span>{{slFrom}}</span><span>17.11</span></div>
             <p class="xs mut" style="margin: 0; padding: 0 18px 16px">{{slNote}}</p>
+              </div>
+            </div>
           </section>
-        </aside>
+
+          <section class="sx-pn rise" style="animation-delay: 200ms" aria-labelledby="hm-t">
+            <div class="sx-ph"><span class="sx-kk" id="hm-t">:: 05 · <b>Historia nawyków</b> · 26 tygodni</span><div class="tabs" role="tablist" aria-label="Nawyk"><sc-for list="{{hmOpts}}" as="o" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
+            <div class="hmx"><div class="hmb"><b class="num">{{hmV}}</b><span class="sm mut">{{hmD}}</span></div>
+            <div class="hm" onMouseLeave="{{hmOff}}">
+              <div class="hm-m xs mut"><sc-for list="{{months}}" as="m" hint-placeholder-count="6"><span style="{{m.s}}">{{m.t}}</span></sc-for></div>
+              <div class="hm-w"><div class="hm-d xs mut"><span>pn</span><span></span><span>śr</span><span></span><span>pt</span><span></span><span>nd</span></div>
+                <div class="hm-g" role="img" aria-label="{{hmAria}}"><sc-for list="{{cells}}" as="c" hint-placeholder-count="182"><i class="{{c.c}}" onMouseEnter="{{c.on}}"></i></sc-for></div></div>
+              <div class="hm-f xs mut"><span>{{hmTip}}</span><span class="hm-l">mniej <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> więcej</span></div>
+            </div></div>
+          </section>
       </div>
       </sc-if>
     </div>
@@ -1108,59 +1151,63 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Nowy / edycja nawyku: shadcn Dialog + Input + Toggle Group + Switch + RadioGroup (karty) -->
   <sc-if value="{{hdOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="hd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="hd-t">{{HD.title}}</h2><p class="sm mut">{{HD.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <div class="hn-row">
+    <div class="{{HD.W.c}}" role="dialog" aria-modal="true" aria-labelledby="hd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{HD.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{HD.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{HD.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{HD.W.kick}} · {{HD.W.stepT}}</span></sc-if><h2 id="hd-t" tabindex="-1">{{HD.W.h}}</h2><sc-if value="{{HD.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{HD.desc}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{HD.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{HD.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{HD.W.key}}">
+        <sc-if value="{{HD.W.s1}}" hint-placeholder-val="{{true}}"><div class="hn-row">
           <span class="hpv" style="{{HD.icS}}" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{HD.icD}}"/></svg></span>
           <label class="fld" style="flex: 1"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Woda 2 l, Czytanie 20 min" value="{{HD.name}}" aria-invalid="{{HD.nameInv}}" onInput="{{HD.onName}}" onChange="{{HD.onName}}"><sc-if value="{{HD.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę nawyku.</span></sc-if></label>
-        </div>
-        <sc-if value="{{HD.archOn}}" hint-placeholder-val="{{false}}"><div class="arh" role="status"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>{{HD.archT}}</span><button type="button" class="btn s" onClick="{{HD.archGo}}">Przywróć z historią</button></div></sc-if>
-        <div class="frow2">
+        </div></sc-if>
+        <sc-if value="{{HD.W.s1}}" hint-placeholder-val="{{true}}"><sc-if value="{{HD.archOn}}" hint-placeholder-val="{{false}}"><div class="arh" role="status"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>{{HD.archT}}</span><button type="button" class="btn s" onClick="{{HD.archGo}}">Przywróć z historią</button></div></sc-if></sc-if>
+        <sc-if value="{{HD.W.s1}}" hint-placeholder-val="{{true}}"><div class="frow2">
           <div class="fld"><span class="lbl">Ikona</span><div class="icg" role="radiogroup" aria-label="Ikona"><sc-for list="{{HD.icons}}" as="i" hint-placeholder-count="10"><button type="button" role="radio" aria-checked="{{i.on}}" aria-label="{{i.l}}" onClick="{{i.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"/></svg></button></sc-for></div></div>
           <div class="fld"><span class="lbl">Kolor</span><div class="sws" role="radiogroup" aria-label="Kolor" style="display: flex; gap: 10px; padding-top: 6px"><sc-for list="{{HD.colors}}" as="c" hint-placeholder-count="5"><button type="button" class="swb sm" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div></div>
-        </div>
-        <div class="fld"><span class="lbl">Cel na dzień</span>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Cel na dzień</span>
           <div class="goal-r"><div class="seg" role="radiogroup" aria-label="Cel na dzień"><sc-for list="{{HD.goals}}" as="g" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{g.on}}" aria-pressed="{{g.on}}" onClick="{{g.pick}}">{{g.t}}</button></sc-for></div>
           <sc-if value="{{HD.isQty}}" hint-placeholder-val="{{false}}"><span class="qty"><input class="inp num" aria-label="Ilość" inputMode="decimal" aria-invalid="{{HD.qtyInv}}" value="{{HD.qty}}" onInput="{{HD.onQty}}" onChange="{{HD.onQty}}"><input class="inp" aria-label="Jednostka" value="{{HD.unit}}" onInput="{{HD.onUnit}}" onChange="{{HD.onUnit}}"></span></sc-if></div>
           <span class="xs mut">{{HD.goalHint}}</span>
           <sc-if value="{{HD.qtyErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz liczbę większą od zera i jednostkę.</span></sc-if>
           <sc-if value="{{HD.isMin}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{HD.read}}" onClick="{{HD.togRead}}"><span class="sw2" aria-hidden="true"></span><span><b>Licz jako czytanie</b><span class="xs mut">Minuty dodają się do czasu w Nauce</span></span></button></sc-if>
-        </div>
-        <div class="fld"><span class="lbl">Harmonogram</span>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Harmonogram</span>
           <div class="seg" role="radiogroup" aria-label="Harmonogram" style="align-self: flex-start"><sc-for list="{{HD.modes}}" as="m" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
           <sc-if value="{{HD.isDays}}" hint-placeholder-val="{{false}}"><div class="wdt" role="group" aria-label="Dni tygodnia"><sc-for list="{{HD.days}}" as="d" hint-placeholder-count="7"><button type="button" aria-pressed="{{d.on}}" aria-label="{{d.a}}" onClick="{{d.tog}}">{{d.t}}</button></sc-for></div></sc-if>
           <sc-if value="{{HD.isTimes}}" hint-placeholder-val="{{false}}"><div class="stp"><button type="button" aria-label="Mniej" onClick="{{HD.dec}}">−</button><b class="num" aria-live="polite">{{HD.n}}</b><button type="button" aria-label="Więcej" onClick="{{HD.inc}}">+</button><span class="sm mut">razy w tygodniu, w dowolne dni</span></div></sc-if>
-          <span class="xs mut">{{HD.summary}}</span>
-        </div>
-        <sc-if value="{{HD.plOn}}" hint-placeholder-val="{{true}}">
+          <span class="xs mut">{{HD.summary}}</span><sc-if value="{{HD.daysErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wybierz przynajmniej jeden dzień.</span></sc-if>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><sc-if value="{{HD.plOn}}" hint-placeholder-val="{{true}}">
         <div class="fld"><span class="lbl">W planie dnia</span>
           <div class="opts" role="radiogroup" aria-label="W planie dnia" style="flex-direction: row"><sc-for list="{{HD.places}}" as="p" hint-placeholder-count="2"><button type="button" class="opt" role="radio" aria-checked="{{p.on}}" onClick="{{p.pick}}"><span><b>{{p.t}}</b><span class="sub">{{p.s}}</span></span></button></sc-for></div>
           <sc-if value="{{HD.isBlock}}" hint-placeholder-val="{{false}}"><div class="chips" role="radiogroup" aria-label="Blok"><sc-for list="{{HD.blocks}}" as="b" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{b.on}}" onClick="{{b.pick}}"><i class="dot8" style="{{b.dot}}"></i>{{b.t}} <span class="num" style="opacity: .85">{{b.h}}</span></button></sc-for></div></sc-if>
         </div>
-        </sc-if>
-        <div class="rem-r">
+        </sc-if></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><div class="rem-r">
           <button type="button" class="swrow" role="switch" aria-checked="{{HD.rem}}" onClick="{{HD.togRem}}"><span class="sw2" aria-hidden="true"></span><span><b>Przypomnienie</b><span class="xs mut">{{HD.remHint}}</span></span></button>
           <sc-if value="{{HD.remOn}}" hint-placeholder-val="{{false}}"><input class="inp num rem-t" aria-label="Godzina przypomnienia" value="{{HD.time}}" aria-invalid="{{HD.timeInv}}" onInput="{{HD.onTime}}" onChange="{{HD.onTime}}"></sc-if>
-        </div>
-        <button type="button" class="swrow" role="switch" aria-checked="{{HD.today}}" onClick="{{HD.togToday}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokazuj na ekranie Dziś</b><span class="xs mut">{{HD.todayHint}}</span></span></button>
-        <div class="pvr" aria-label="Podgląd w tabeli nawyków"><span class="xs mut pvr-l">Podgląd w tabeli</span>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{HD.today}}" onClick="{{HD.togToday}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokazuj na ekranie Dziś</b><span class="xs mut">{{HD.todayHint}}</span></span></button></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><div class="pvr" aria-label="Podgląd w tabeli nawyków"><span class="xs mut pvr-l">Podgląd w tabeli</span>
           <span class="tn"><span class="ico" style="{{HD.icS}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{HD.icD}}"/></svg></span><span style="min-width: 0"><b class="sm" style="display: block; font-weight: 500">{{HD.pvName}}</b><span class="xs mut">{{HD.pvSch}}</span></span></span>
           <span class="wk" aria-hidden="true"><sc-for list="{{HD.pvWk}}" as="w" hint-placeholder-count="7"><i class="{{w.c}}"></i></sc-for></span>
           <span class="xs mut">seria od pierwszego odhaczenia</span>
-        </div>
+        </div></sc-if>
       </div>
-      <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">{{HD.foot}}</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{HD.save}}">{{HD.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{HD.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{HD.W.back}}">← Wstecz</button></sc-if><sc-if value="{{HD.W.one}}" hint-placeholder-val="{{false}}"><span class="xs mut" style="margin-right: auto; align-self: center">{{HD.foot}}</span></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{HD.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{HD.W.next}}">Dalej</button></sc-if><sc-if value="{{HD.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{HD.W.next}}">{{HD.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
   <!-- Wpis snu: shadcn Dialog + Input + Radial Chart + Toggle Group + Badge (multi) -->
   <sc-if value="{{sdOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="sd-t">{{SD.title}}</h2><p class="sm mut">{{SD.nightTxt}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <div class="fld"><span class="lbl">Noc</span><div class="seg" role="radiogroup" aria-label="Dzień pobudki" style="align-self: flex-start"><sc-for list="{{SD.nights}}" as="n" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{n.on}}" aria-pressed="{{n.on}}" onClick="{{n.pick}}">{{n.t}}</button></sc-for></div></div>
-        <div class="sdg">
+    <div class="{{SD.W.c}}" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{SD.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{SD.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{SD.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{SD.W.kick}} · {{SD.W.stepT}}</span></sc-if><h2 id="sd-t" tabindex="-1">{{SD.W.h}}</h2><sc-if value="{{SD.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{SD.nightTxt}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{SD.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{SD.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{SD.W.key}}">
+        <sc-if value="{{SD.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Noc</span><div class="seg" role="radiogroup" aria-label="Dzień pobudki" style="align-self: flex-start"><sc-for list="{{SD.nights}}" as="n" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{n.on}}" aria-pressed="{{n.on}}" onClick="{{n.pick}}">{{n.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{SD.W.s1}}" hint-placeholder-val="{{true}}"><div class="sdg">
           <div class="sdg-f">
             <label class="fld"><span class="lbl">Zaśnięcie</span><span class="tstep"><button type="button" aria-label="15 minut wcześniej" onClick="{{SD.fromDn}}">−15</button><input class="inp num" value="{{SD.from}}" aria-invalid="{{SD.fromInv}}" onInput="{{SD.onFrom}}" onChange="{{SD.onFrom}}" placeholder="gg:mm"><button type="button" aria-label="15 minut później" onClick="{{SD.fromUp}}">+15</button></span></label>
             <label class="fld"><span class="lbl">Pobudka</span><span class="tstep"><button type="button" aria-label="15 minut wcześniej" onClick="{{SD.toDn}}">−15</button><input class="inp num" value="{{SD.to}}" aria-invalid="{{SD.toInv}}" onInput="{{SD.onTo}}" onChange="{{SD.onTo}}" placeholder="gg:mm"><button type="button" aria-label="15 minut później" onClick="{{SD.toUp}}">+15</button></span></label>
@@ -1170,16 +1217,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="46" fill="none" stroke="#eef2ef" stroke-width="10"/><circle class="sr-a" cx="56" cy="56" r="46" fill="none" stroke="{{SD.arcC}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="{{SD.arcD}}" transform="rotate(-90 56 56)"/></svg>
             <div class="sr-m"><b class="num">{{SD.dur}}</b><em>z 8:00</em></div>
           </div>
-        </div>
-        <div class="s7-w"><div class="s7" aria-label="Ostatnie 7 nocy, ta noc ciemniejsza"><sc-for list="{{SD.s7}}" as="s" hint-placeholder-count="7"><span class="s7-c"><i class="{{s.c}}" style="{{s.s}}"></i><em>{{s.l}}</em></span></sc-for></div><span class="{{SD.goalPc}}">{{SD.goalTxt}}</span></div>
-        <div class="fld"><span class="lbl">Samopoczucie po pobudce</span><div class="seg moods" role="radiogroup" aria-label="Samopoczucie"><sc-for list="{{SD.moods}}" as="m" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}"><b class="num">{{m.n}}</b>{{m.t}}</button></sc-for></div></div>
-        <div class="frow2" style="grid-template-columns: 1fr 150px">
+        </div></sc-if>
+        <sc-if value="{{SD.W.s1}}" hint-placeholder-val="{{true}}"><div class="s7-w"><div class="s7" aria-label="Ostatnie 7 nocy, ta noc ciemniejsza"><sc-for list="{{SD.s7}}" as="s" hint-placeholder-count="7"><span class="s7-c"><i class="{{s.c}}" style="{{s.s}}"></i><em>{{s.l}}</em></span></sc-for></div><span class="{{SD.goalPc}}">{{SD.goalTxt}}</span></div></sc-if>
+        <sc-if value="{{SD.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Samopoczucie po pobudce</span><div class="seg moods" role="radiogroup" aria-label="Samopoczucie"><sc-for list="{{SD.moods}}" as="m" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}"><b class="num">{{m.n}}</b>{{m.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{SD.W.s2}}" hint-placeholder-val="{{false}}"><div class="frow2" style="grid-template-columns: 1fr 150px">
           <div class="fld"><span class="lbl">Co mogło wpłynąć <span class="mut" style="font-weight: 400">kilka naraz</span></span><div class="chips"><sc-for list="{{SD.tags}}" as="t" hint-placeholder-count="6"><button type="button" class="chipb" aria-pressed="{{t.on}}" onClick="{{t.tog}}">{{t.t}}</button></sc-for></div></div>
           <div class="fld"><span class="lbl">Pobudki w nocy</span><div class="stp"><button type="button" aria-label="Mniej" onClick="{{SD.wDn}}">−</button><b class="num">{{SD.wak}}</b><button type="button" aria-label="Więcej" onClick="{{SD.wUp}}">+</button></div></div>
-        </div>
-        <label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="np. sąsiedzi, późna kawa, sen o egzaminie" value="{{SD.note}}" onInput="{{SD.onNote}}" onChange="{{SD.onNote}}"></label>
+        </div></sc-if>
+        <sc-if value="{{SD.W.s2}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="np. sąsiedzi, późna kawa, sen o egzaminie" value="{{SD.note}}" onInput="{{SD.onNote}}" onChange="{{SD.onNote}}"></label></sc-if>
       </div>
-      <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">Zapis trafi do wykresu snu</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{SD.save}}">{{SD.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{SD.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{SD.W.back}}">← Wstecz</button></sc-if><sc-if value="{{SD.W.one}}" hint-placeholder-val="{{false}}"><span class="xs mut" style="margin-right: auto; align-self: center">Zapis trafi do wykresu snu</span></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{SD.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{SD.W.next}}">Dalej</button></sc-if><sc-if value="{{SD.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{SD.W.next}}">{{SD.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1190,6 +1237,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","habit","reading","sleep"],"default":""},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -1227,11 +1290,11 @@ class Component extends DCLogic {
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
   componentWillUnmount() { this._cuStop(); if (this._pinEsc) document.removeEventListener('keydown', this._pinEsc); }
   componentDidUpdate() { this._cuRun(); }
-  componentDidMount() { this._cuRun(); this._pinEsc = (e) => { if (e.key === 'Escape' && (this.state || {}).pinO) this.setState({ pinO: false }); }; document.addEventListener('keydown', this._pinEsc); }
+  componentDidMount() { this._cuRun(); this._pinEsc = (e) => { if (e.key === 'Escape' && ((this.state || {}).pinO || (this.state || {}).hp)) this.setState({ pinO: false, hp: null }); }; document.addEventListener('keydown', this._pinEsc); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     // nowy układ (Rhytm Data Design): odczyt sześciu liczb z danych starego ekranu
@@ -1266,7 +1329,11 @@ class Component extends DCLogic {
     };
     ro.forEach((x, i) => { x.id = 'hro-' + i; const t = TIP[x.k] || { rows: [], note: x.d }; x.rows = t.rows; x.note = t.note;
       const tr = TRI[x.k]; x.tri = !!tr; x.triC = 'cmp-tri' + (tr && tr[0] === 'dn' ? ' dn' : ''); x.triH = tr ? tr[1] : ''; x.triD = tr ? tr[2] : ''; if (tr) x.d = ''; });
-    return Object.assign(v, { ro, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
+    // cztery liczby z jednym zdaniem; najsłabszy nawyk widać w tabeli, ostatnią noc w sekcji Sen
+    const OV = { 'Dziś': () => ({ k: 'Nawyki na dziś', v: done + ' z ' + due }), 'Ten tydzień': (x) => ({ k: 'Wykonanie w tym tygodniu', v: x.v + '%', d: 'od poniedziałku do dziś' }),
+      'Najdłuższa seria': (x) => ({ v: x.v + ' ' + x.u, d: 'Suplementy, od 27.10' }), 'Sen, średnio': (x) => ({ k: 'Średni sen', v: x.v + ' h', d: 'ostatnie ' + (v.nights || []).length + ' nocy, cel 8 h' }) };
+    const four = Object.keys(OV).map((k) => ro.find((x) => x.k === k)).filter(Boolean).map((x) => Object.assign({}, x, { vC: 'kpi-v cu' }, OV[x.k](x)));
+    return Object.assign(v, { ro: four, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
   }
 
   renderVals0() {
@@ -1453,6 +1520,9 @@ class Component extends DCLogic {
       foot: daysErr ? 'Brakuje dni harmonogramu' : (hd.mode !== 'days' || hd.on.includes(1)) ? 'Dziś (wtorek) już w planie' : 'Pierwszy raz: ' + DNF[[2, 3, 4, 5, 6, 0].find((i) => hd.on.includes(i))],
       saveT: editId ? 'Zapisz zmiany' : 'Dodaj nawyk', save: saveHabit
     };
+    HDv.daysErr = !!hd.tried && daysErr;
+    HDv.W = this._wz('hd', dlg === 'habit' ? { one: !!editId, start: !st.inited && (P.open === 'reading' || toRead) ? 2 : 1, c: 'dlg wide', title: 'Edytuj nawyk', kick: 'nowy nawyk', set: setHd, save: saveHabit, steps: [
+      { t: 'Jaki nawyk?', ok: () => !!nm, sum: nm }, { t: 'Jak często?', ok: () => !daysErr && !qtyBad, sum: schTxt(hd) + (hd.goal === 'qty' ? ', ' + hd.qty + ' ' + hd.unit : '') }, { t: 'Kiedy przypomnieć?' }] } : null);
     // sen
     const NIGHTS = [['wt. 17.11', 'Noc z poniedziałku na wtorek', 29], ['pn. 16.11', 'Noc z niedzieli na poniedziałek', 28], ['niedz. 15.11', 'Noc z soboty na niedzielę', 27]];
     const a = toM(sd.from), b = toM(sd.to), okT = a !== null && b !== null;
@@ -1480,6 +1550,8 @@ class Component extends DCLogic {
       saveT: sd.edit ? 'Zapisz zmiany' : 'Zapisz sen',
       save: () => { if (!okT) return; set({ sleep: Object.assign({}, sd), dlg: null, toast: 'Zapisano sen: ' + Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0') + ' h, ' + NIGHTS[sd.night][0], canUndo: true, last: snap }); }
     };
+    SDv.W = this._wz('sd', dlg === 'sleep' ? { one: !!sd.edit, c: 'dlg', title: 'Edytuj wpis snu', kick: 'wpis snu', set: setSd, save: SDv.save, steps: [
+      { t: 'Od której do której?', ok: () => okT, sum: sd.from + '–' + sd.to + ', ' + SDv.dur + ' h' }, { t: 'Jak się spało?' }] } : null);
     // ostatnia noc (karta)
     const la = toM(LNs.from), lb = toM(LNs.to), lm = (lb - la + 1440) % 1440, ld = lm - 480;
     const late = (la < 720 ? la + 1440 : la) - 1380;
@@ -1517,7 +1589,6 @@ class Component extends DCLogic {
       tlPlan: 'left:' + tlP(1410) + ';right:0', tlPast: 'width:' + tlP(NOW), tlNow: 'left:' + tlP(NOW),
       tlX: [[-120, '22:00'], [120, '02:00'], [360, '06:00'], [600, '10:00'], [840, '14:00'], [1080, '18:00'], [1320, '22:00']].map(([m, t], i) => ({ t, s: 'left:' + tlP(m) + (i === 0 ? ';transform:none' : '') })),
       leftL: due.map((h) => { const d = isDone(h); return { t: h[1], p: d ? 'true' : 'false', lbl: (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1], tog: () => set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }) }; }),
-      leftTxt: leftH.length ? ' · zostało ' + leftH.length : ' · komplet na dziś',
       days,
       stats: [
         // pierścień nad kartami już pokazuje dziś x/y, tu najsłabszy nawyk (30 dni)
@@ -1543,7 +1614,8 @@ class Component extends DCLogic {
       slFrom: nl(0), slNote: slView === 'dur' ? 'Żółte słupki: noce krótsze niż 7,5 h. Ciemny: ostatnia noc.' : 'Słupek pokazuje, od której do której spałeś (21:00 u góry, 9:00 na dole).',
       archN: String(archN),
       wnOpen: !!st.wnOpen, wnOpenA: st.wnOpen ? 'true' : 'false', wnWhy: () => set({ wnOpen: !st.wnOpen }),
-      wnGo: () => set({ toast: 'Przypomnienie o 22:30: „Bez telefonu po 23:00”' }),
+      hpW: st.hp === 'W' ? 'true' : 'false', hpWOn: st.hp === 'W', hpWGo: () => set({ hp: st.hp === 'W' ? null : 'W', wnOpen: false }), hpX: () => set({ hp: null }),
+      wnGo: () => set({ hp: null, toast: 'Przypomnienie o 22:30: „Bez telefonu po 23:00”' }),
       goSleep: openSleep, goAdd: () => openAdd(), editSleep,
       pinL: vis.filter((h) => pins[h[0]]).map((h) => { const d = isDone(h) && h[5]; return { t: h[1], p: d ? 'true' : 'false', offA: h[5] ? 'false' : 'true', lbl: h[5] ? (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1] : h[1] + ' — dziś nie w planie', s: String(h[6] + (h[5] && d && !h[10] ? 1 : 0) - (h[5] && !d && h[10] ? h[6] : 0)), flS: 'color:' + (h[6] >= 7 ? '#c2410c' : '#a1a1aa'),
         tog: () => h[5] && set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }) }; }),

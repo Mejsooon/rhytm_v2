@@ -1273,6 +1273,15 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1292,15 +1301,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -1324,18 +1325,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <!-- Masthead: kicker, tytuł z liczbą elementów z danych, lead -->
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Kosz · 30 dni</span><h1>Kosz<span class="pg-sl"> / {{h1n}}</span></h1><p class="sx-lead">Usunięte rzeczy znikają na dobre po 30 dniach.</p></div>
+        <div><span class="sx-kk">:: 01 · Kosz · 30 dni</span><h1>Kosz<span class="pg-sl"> / {{h1n}}</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
       </div>
 
       <!-- Odczyt: sześć liczb, dymek mówi, skąd liczba -->
-      <section class="sx-pn sx-ro tr-ro rise" style="animation-delay: 60ms" aria-label="Kosz w liczbach">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i class="{{r.bC}}" style="{{r.bS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.kt}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
+      <section class="sx-pn sx-ro tr-ro kpi rise" style="animation-delay: 60ms" aria-label="Kosz w liczbach">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1398,7 +1397,7 @@ class Component extends DCLogic {
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -1451,13 +1450,11 @@ class Component extends DCLogic {
     const backN = 2 + back.length;
     const leftT = (n) => n === 1 ? 'jutro' : 'za ' + n + ' dni';
     const ro = [
-      { k: 'Elementy', v: String(L.length), u: plural(L.length, ['element', 'elementy', 'elementów']), d: ((n) => n ? n + ' ' + plural(n, ['zniknie', 'znikną', 'zniknie']) + ' w ciągu 3 dni' : 'nic nie znika wkrótce')(L.filter((b) => b[6] <= 3).length), sub: 'każdy leży tu do 30 dni', rows: [], note: 'Wszystko, co usunąłeś w ostatnich 30 dniach, ze wszystkich modułów i stron.' },
-      { k: 'Najbliższy', kt: 'Najbliższy do usunięcia', v: near ? String(near[6]) : '—', u: near ? plural(near[6], ['dzień', 'dni', 'dni']) : '', vc: near && near[6] <= 3 ? 'dn' : '', bar: !!near, bS: near ? 'width:' + Math.round(near[6] / 30 * 100) + '%' : '', bC: near && near[6] <= 3 ? 'dn' : '', d: near ? near[1] : 'nic nie czeka', dn: !!near && near[6] <= 3, sub: '', rows: [], note: 'Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz.' },
-      { k: 'Z modułów', v: String(mods.length), u: plural(mods.length, ['moduł', 'moduły', 'modułów']), d: top ? M[top[0]][0] + ' ×' + top[1] : 'brak', sub: top ? 'najwięcej z jednego' : '', rows: [], note: 'Z ilu modułów i stron pochodzą elementy w koszu.' },
-      { k: 'Najstarszy', v: old ? old[5].slice(0, 5) : '—', u: old ? old[5].slice(6) : '', d: old ? old[1] : 'brak', sub: old ? (30 - old[6]) + ' dni w koszu' : '', rows: [], note: 'Element, który leży w koszu najdłużej. Zniknie razem z upływem 30 dni.' },
-      { k: 'W środku', v: String(inside), u: plural(inside, ['wpis', 'wpisy', 'wpisów']), d: big && big[7] ? big[1] : 'brak wpisów', sub: big && big[7] ? 'najwięcej: ' + big[7] : '', rows: [], note: 'Wpisy, podzadania, notatki i płatności zapisane w usuniętych elementach. Znikną razem z nimi.' },
-      { k: 'Przywrócone', kt: 'Przywrócone w tym miesiącu', v: String(backN), u: plural(backN, ['element', 'elementy', 'elementów']), d: back.length ? back[back.length - 1] : 'Czytanie 20 min', sub: 'ostatnio przywrócony', rows: [], note: 'Ile elementów wróciło z kosza do modułów w tym miesiącu.' }
-    ].map((r, i) => Object.assign({ vc: '', bar: false, bS: '', bC: '', dn: false }, r, { id: 'tr-ro' + i, kt: r.kt || r.k, dC: 'sx-rod' + (r.dn ? ' dn' : '') }));
+      { k: 'Elementy w koszu', v: String(L.length), d: 'każdy leży tu do 30 dni', rows: mods.map((k) => ({ k: M[k][0], v: String(L.filter((b) => b[2] === k).length) })), note: '' },
+      { k: 'Najbliższe usunięcie', v: near ? near[6] + ' ' + plural(near[6], ['dzień', 'dni', 'dni']) : '—', bad: !!near && near[6] <= 3, d: near ? near[1] : 'nic nie czeka', rows: [], note: 'Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz.' },
+      { k: 'Wpisy w środku', v: String(inside), d: inside ? 'znikną razem z elementami' : 'brak wpisów', rows: big && big[7] ? [{ k: big[1], v: String(big[7]) }] : [], note: 'Wpisy, podzadania, notatki i płatności zapisane w usuniętych elementach.' },
+      { k: 'Przywrócone w tym miesiącu', v: String(backN), d: 'ostatnio ' + (back.length ? back[back.length - 1] : 'Czytanie 20 min'), rows: [], note: 'Ile elementów wróciło z kosza do modułów.' }
+    ].map((r, i) => Object.assign({}, r, { id: 'tr-ro' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     return {
       animC: anim ? '' : 'noanim',
       h1n: elT(L.length), allN: String(L.length), ro,

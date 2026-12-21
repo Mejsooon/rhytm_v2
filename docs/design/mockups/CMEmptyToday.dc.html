@@ -594,6 +594,54 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .mh h1 .hi,.mh h1 .hi span{font-weight:inherit;color:#18181b}
 .fs-o{display:contents}.fs-o[data-seed="true"]{display:flex;flex-direction:column-reverse;gap:20px}
 .rm-q{display:flex;align-items:center;gap:8px;margin:12px 24px 14px;padding:12px 14px 12px 16px;border-radius:8px;background:#eef4ef}.rm-q>span{flex:1;min-width:0}.rm-q b{display:block;font-weight:500;color:#1d3527}.rm-q small{font-size:13px;color:#52525b}
+/* 21.12: bez prawej kolumny; Wniosek, Odnowienia i Wyjazd są przyciskami obok „Podsumuj dzień”, sekcje na całą szerokość */
+.dz .kk{font-size:12px;line-height:16px}
+.dz .pn-h .kk,.mh>div>.kk{font-size:13px;line-height:18px}
+.dz .wd i,.dz .lg-hr span{font-size:12px}
+.mh{position:relative;z-index:35}
+.hp{position:relative;display:inline-flex}
+.hp .btn[aria-expanded="true"]{background:#f4f4f5}
+.hp .btn svg{color:#6b6b73;transition:transform .18s ease}.hp .btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:380px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:popin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-h a{color:#2f5239;text-decoration:none}.hp-h a:hover{text-decoration:underline}
+.hp-p .wn{padding:18px 20px 20px;gap:12px}
+.hp-p .wn-row{grid-template-columns:92px minmax(0,1fr) 44px;font-size:13px}
+.hp-p .wn p{font-size:14px;line-height:20px;color:#3f3f46}
+.hp-w{padding-top:12px;border-top:1px solid rgba(0,0,0,.07)}
+.hp-r{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-radius:0 0 12px 12px;color:#18181b;text-decoration:none}
+.hp-r:hover{background:#fafafa;color:#18181b}
+.hp-r b{display:block;font-weight:500}.hp-r small{display:block;font-size:13px;line-height:18px;color:#6b6b73}
+.hp-r .mono{font-size:16px;font-weight:600}
+.hp-p .tc-s{padding:16px 20px 10px}.hp-p .tc-sl{padding:0 20px 10px}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp .btn svg{transition:none}}
+/* tydzień i nawyki na całą szerokość */
+.dz .wk{table-layout:fixed}
+.dz .wk th,.dz .et-wk th{font-size:14px}
+.dz .wk th:first-child{width:200px}.dz .wk th:last-child{width:150px}
+.dz .wk td{padding:8px 6px}.dz .wk td:first-child,.dz .wk th:first-child{padding-left:24px;font-size:14px}
+.dz .wk .cl{height:36px;font-size:15px}.dz .wk .sg{font-size:15px;padding-right:24px}
+.dz .wk th:last-child{padding-right:24px !important}
+.dz .hb td{padding-top:10px;padding-bottom:10px}
+.dz .hb th,.dz .hb .nm,.dz .hb .r{font-size:14px}.dz .hb .nm small{font-size:13px}
+.dz .hb th:nth-child(3),.dz .hb td:nth-child(3){width:260px}
+.dz .hb th:nth-child(4),.dz .hb td:nth-child(4){width:120px}
+.dz .hb th:nth-child(5),.dz .hb td:nth-child(5){width:260px}
+.dz .wd,.dz .d7{gap:8px}.dz .wd i,.dz .d7 i{width:20px}.dz .d7 i{height:20px;border-radius:5px}
+.dz .hb-f{font-size:13px}
+@media (max-width:760px){.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}.dz .pn:has(>table){overflow-x:auto}.dz .wk,.dz .hb{min-width:720px}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -611,15 +659,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen</a>
     <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{sbH}}</span></div>
     <a href="CMHabitsEmpty.dc.html" class="sb-i" style="color:#6b6b73"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>{{sbHT}}</a>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <sc-if value="{{md.CMMoney}}" hint-placeholder-val="{{false}}"><a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze</a></sc-if>
-    <sc-if value="{{md.CMPasswords}}" hint-placeholder-val="{{false}}"><a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a></sc-if>
-    <sc-if value="{{md.CMLearnBooks}}" hint-placeholder-val="{{false}}"><a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka</a></sc-if>
-    <sc-if value="{{md.CMProjects}}" hint-placeholder-val="{{false}}"><a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty</a></sc-if>
-    <sc-if value="{{md.CMTravel}}" hint-placeholder-val="{{false}}"><a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże</a></sc-if>
-    <sc-if value="{{md.CMNutrition}}" hint-placeholder-val="{{false}}"><a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie</a></sc-if>
-    </div></div>
+    <dc-import name="CMModules" active="" mods="{{md}}" demo="{{modDemo}}" hint-size="100%,242px"></dc-import>
     <div class="sb-sp"></div>
     <a href="#" class="sb-i" onClick="{{openHelp}}" aria-haspopup="menu" aria-expanded="{{helpE}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Pomoc i opinie</a>
     <a href="CMSettings.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>Ustawienia</a>
@@ -645,15 +685,15 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <div class="dz">
         <div class="mh rise">
-          <div><span class="kk">:: 01 · Dziś · tydz. 47 · nowe konto</span><h1><b class="hi">Cześć, {{me}}!</b><span> / {{clk}}</span></h1><p class="lead">{{lead}}</p></div>
+          <div><span class="kk">:: 01 · Dziś · tydz. 47 · nowe konto</span><h1><b class="hi">Cześć, {{me}}!</b><span> / {{clk}}</span></h1><p class="lead" aria-hidden="true"></p></div>
+          <div class="acts"><button type="button" class="btn" disabled title="Pojawi się po 20 zrobionych blokach, zwykle po ok. 2 tygodniach">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn" disabled title="Pojawią się, gdy dodasz subskrypcje w Pieniądzach">Odnowienia<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
         </div>
 
-        <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
-          <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c">
-            <span class="kk">{{r.k}}</span>
-            <span class="ro-v">{{r.v}}<small>{{r.u}}</small></span>
-            <span class="pg" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span>
-            <span class="ro-s">{{r.d}}</span>
+        <section class="pn ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
+          <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="ro-c">
+            <span class="kpi-k">{{r.k}}</span>
+            <span class="ro-v kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+            <span class="kpi-d">{{r.d}}</span>
           </div></sc-for>
         </section>
 
@@ -679,8 +719,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </section>
 
         </div>
-        <div class="g2">
-          <div class="col">
+        <div class="col">
             <section class="pn rise" style="animation-delay: 160ms" aria-labelledby="wk-t">
               <div class="pn-h"><span class="kk" id="wk-t">:: 04 · <b>Tydzień</b> · godziny w blokach · 16–22.11</span><span class="kk">{{wkT}}</span></div>
               <sc-if value="{{wkH}}" hint-placeholder-val="{{false}}"><table class="et-wk"><thead><tr><th>Kategoria</th><sc-for list="{{wkD}}" as="d" hint-placeholder-count="7"><th>{{d}}</th></sc-for><th style="text-align: right">Σ</th></tr></thead><tbody><sc-for list="{{wkR}}" as="r" hint-placeholder-count="1"><tr><td><i style="{{r.i}}"></i>{{r.c}}</td><sc-for list="{{r.cells}}" as="x" hint-placeholder-count="7"><td><span class="{{x.c}}">{{x.v}}</span></td></sc-for><td class="sg">{{r.sum}}</td></tr></sc-for></tbody></table></sc-if><sc-if value="{{wkE}}" hint-placeholder-val="{{true}}"><div class="et-em"><b>Tu zobaczysz rytm swojego tygodnia</b><p>Gdy dodasz pierwszy blok, w tej tabeli pojawią się godziny według kategorii i dni: ile zaplanowane, ile zrobione.</p></div></sc-if>
@@ -689,22 +728,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <div class="pn-h"><span class="kk" id="hb-t">:: 05 · <b>Nawyki</b> · {{hbT}}</span><a href="CMHabits.dc.html" class="kk">Wszystkie →</a></div>
               <sc-if value="{{hbH}}" hint-placeholder-val="{{false}}"><ul class="et-st"><sc-for list="{{hb}}" as="h" hint-placeholder-count="1"><li class="{{h.c}}"><sc-if value="{{h.due}}" hint-placeholder-val="{{true}}"><button type="button" class="ck" aria-pressed="{{h.p}}" aria-label="{{h.l}}" onClick="{{h.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-if><span style="grid-column: 2"><b>{{h.t}}</b><small>{{h.s}}</small></span></li></sc-for></ul><div class="et-f"><button type="button" class="btn s" onClick="{{addHabit}}">Dodaj kolejny nawyk</button></div></sc-if><sc-if value="{{hbE}}" hint-placeholder-val="{{true}}"><div class="et-em"><b>Brak nawyków</b><p>Codziennie albo w wybrane dni. Odhaczasz je tutaj, a serie liczą się same.</p><div class="row"><button type="button" class="btn" onClick="{{addHabit}}">Dodaj nawyk</button><button type="button" class="btn g" onClick="{{examples}}">Zobacz przykłady</button></div></div></sc-if>
             </section>
-          </div>
-          <div class="col">
-            <section class="pn rise" style="animation-delay: 180ms" aria-labelledby="wn-t">
-              <div class="pn-h"><span class="kk" id="wn-t">:: 06 · <b>Wniosek</b> · zbieramy dane</span><span class="kk">n = {{insN}}</span></div>
-              <div class="pn-b" style="display: flex; flex-direction: column; gap: 10px">
-                <div class="wn-row"><span>bloki</span><span class="pg" role="progressbar" aria-label="Zrobione bloki" aria-valuemin="0" aria-valuemax="20" aria-valuenow="{{insN}}"><i style="{{insS}}"></i></span><b>{{insN}}/20</b></div>
-                <p class="sm mut" style="margin: 0">Po 20 zrobionych blokach (zwykle ok. 2 tygodni) pokażemy, o jakiej porze kończysz je najczęściej i co warto przesunąć.</p>
-                <div><button type="button" class="btn s" onClick="{{how}}">Jak to liczymy?</button></div>
-              </div>
-            </section>
-            <section class="pn rise" style="animation-delay: 220ms" aria-labelledby="sl-t">
-              <div class="pn-h"><span class="kk" id="sl-t">:: 07 · <b>Sen</b></span><span class="kk">cel 8:00</span></div>
-              <sc-if value="{{slH}}" hint-placeholder-val="{{false}}"><div class="et-em"><span class="ro-v">{{slV}}<small>h</small></span><p>{{slS}}. Wykres 14 nocy pojawi się po kilku wpisach.</p></div></sc-if><sc-if value="{{slE}}" hint-placeholder-val="{{true}}"><div class="et-em"><b>Zapisz pierwszą noc</b><p>Godzina zaśnięcia i pobudki. Wykres 14 nocy pojawi się po kilku wpisach.</p><div class="row"><button type="button" class="btn s" onClick="{{sleep}}">Zapisz sen</button></div></div></sc-if>
-            </section>
-            <div class="pn rn rise" style="animation-delay: 240ms; display: block; padding: 16px 24px"><span class="kk">Wskazówka</span><p class="sm" style="margin: 6px 0 0">Wciśnij <span class="kbd">Ctrl ⇧ K</span> i wpisz np. „bieg 10 km jutro 7:00”. Rozpoznamy typ, dzień i godzinę.</p></div>
-          </div>
         </div>
       </div>
 
@@ -726,7 +749,7 @@ class Component extends DCLogic {
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), modDemo: (this.props || {}).mod || '', ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -747,9 +770,7 @@ class Component extends DCLogic {
     const cH = SD ? ((c) => +c[0] + c[1] / 60)(SD.clk.split(':')) : 16.33, nowP = ((cH - 6) / .18).toFixed(1), nextB = tB.find((b) => b.s >= cH);
     const doneN = SS.filter((x) => dn[x[0]]).length, left = SS.length - doneN;
     const tog = (k) => () => { const v = !dn[k]; set({ dn: Object.assign({}, dn, { [k]: v }) }); if (v) say('„' + SS.find((x) => x[0] === k)[1] + '” — zrobione'); };
-    const insN = 0; // liczą się tylko zrobione bloki
-    const ro = [['Bloki dziś', '0', tB.length ? '/' + tB.length : '', 0, tB.length ? nextB ? 'następny o ' + hm(nextB.s) : 'na dziś koniec' : 'brak planu'], ['Czas w blokach', '0,0', 'h', 0, tB.length ? 'w planie ' + hF(sumH(tB)) + ' h' : 'tylko zrobione bloki'], ['Nawyki', tH.length ? String(tHd) : '—', tH.length ? '/' + tH.length : '', tH.length ? Math.round(tHd / tH.length * 100) : 0, tH.length ? (tHd === tH.length ? 'wszystkie na dziś' : 'do odhaczenia dziś') : hab.length ? 'dziś wolne' : 'dodaj pierwszy nawyk'], ['Sen', slp ? hMin(sMin) : '—', slp ? 'h' : '', Math.min(100, Math.round(sMin / 4.8)), slp ? slp.from + '–' + slp.to : 'zapisz pierwszą noc'], SD ? ['Treningi · tydz.', '0', '', 0, 'zapisz pierwszy trening'] : ['Bieg · tydz.', '0', '/25 km', 0, 'zapisz pierwszy bieg'], ['Plan tygodnia', '—', '', 0, 'po pierwszym zrobionym bloku']]
-      .map(([k, v, u, p, d]) => ({ k, v, u, p, pS: 'width:' + p + '%', d }));
+    const ro = [['Zrobione bloki', tB.length ? '0 z ' + tB.length : '0', tB.length ? nextB ? 'następny o ' + hm(nextB.s) : 'na dziś koniec' : 'brak planu'], ['Czas w blokach', '0,0 h', tB.length ? 'w planie ' + hF(sumH(tB)) + ' h' : 'tylko zrobione bloki'], ['Nawyki na dziś', tH.length ? tHd + ' z ' + tH.length : '—', tH.length ? (tHd === tH.length ? 'wszystkie na dziś' : 'do odhaczenia dziś') : hab.length ? 'dziś wolne' : 'dodaj pierwszy nawyk'], ['Sen ostatniej nocy', slp ? hMin(sMin) + ' h' : '—', slp ? slp.from + '–' + slp.to : 'zapisz pierwszą noc']].map(([k, v, d]) => ({ k, v, d, vC: 'kpi-v' }));
     const vals = {
       ro, doneN: String(doneN), allN: String(SS.length), stepS: 'width:' + Math.round(doneN / SS.length * 100) + '%',
       stepNote: left ? 'Jeszcze ' + left + ' ' + (left === 1 ? 'krok' : left < 5 ? 'kroki' : 'kroków') + ' do pełnego ekranu „Dziś”.' : 'Gotowe. Możesz ukryć tę listę.',
@@ -771,11 +792,7 @@ class Component extends DCLogic {
       wkR: blk.map((b) => b.c).filter((c, i, a) => a.indexOf(c) === i).map((c) => { const a = blk.filter((b) => b.c === c); return { c, i: '--c:' + a[0].col, cells: [0, 1, 2, 3, 4, 5, 6].map((d) => { const h = sumH(a.filter((b) => b.d === d)); return { v: h ? hF(h) : '·', c: h ? 'cl' : 'cl z' }; }), sum: hF(sumH(a)) }; }),
       hbE: !hab.length, hbH: !!hab.length, hbT: 'dziś ' + tHd + '/' + tH.length,
       hb: hab.map((x) => ({ t: x.name, s: x.due ? x.sch : x.sch + ' · dziś wolne', c: x.on ? 'dn' : '', due: x.due, p: x.on ? 'true' : 'false', l: (x.on ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + x.name, tog: () => set({ hab: hab.map((y) => y === x ? Object.assign({}, x, { on: !x.on }) : y), undoTo: null }) })),
-      slE: !slp, slH: !!slp, slV: hMin(sMin), slS: slp ? slp.from + '–' + slp.to + ' · ' + (sMin >= 480 ? 'cel osiągnięty' : hMin(480 - sMin) + ' h do celu') : '',
-      examples: () => say('Przykłady: Woda 2 l, Czytanie 20 min, Bez telefonu po 23:00'),
-      sleep: open('sleep'),
-      insN: String(insN), insS: 'width:' + insN * 5 + '%',
-      how: () => say('Liczymy tylko bloki oznaczone jako zrobione albo niezrobione. Pora dnia to godzina startu bloku.')
+      examples: () => say('Przykłady: Woda 2 l, Czytanie 20 min, Bez telefonu po 23:00')
     };
     return Object.assign({
       rootC: 'cm ready', clk: SD ? SD.clk : '16:20', habDone: '3', helpE: ov === 'help' ? 'true' : 'false', notifE: ov === 'notif' ? 'true' : 'false', bellDot: true, bellLbl: 'Powiadomienia',

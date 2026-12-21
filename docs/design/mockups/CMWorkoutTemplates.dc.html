@@ -726,6 +726,25 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -745,15 +764,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -776,12 +787,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
-        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony treningów</span><h1>Szablony<span> / {{tplHead}}</span></h1><p class="sx-lead">{{listSub}}</p></div></div>
-        <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Odczyty szablonów">
-          <div class="sx-roc"><span class="sx-kk">Szablony</span><span class="sx-rov"><b class="num cu">{{roN}}</b><small>{{roWord}}</small></span><span class="sx-rod">{{roNd}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Dni z planem</span><span class="sx-rov"><b class="num cu">{{roDays}}</b><small>/ 7 dni</small></span><span class="sx-pg2"><i class="d" style="{{roDaysW}}"></i></span><span class="sx-ros">{{roFree}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Ćwiczeń razem</span><span class="sx-rov"><b class="num cu">{{roEx}}</b><small>ćw.</small></span><span class="sx-rod">{{roSets}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Śr. czas</span><span class="sx-rov"><b class="num cu">{{roAvg}}</b><small>min</small></span><span class="sx-rod">{{roLong}}</span></div>
+        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony treningów</span><h1>Szablony<span> / {{tplHead}}</span></h1><p class="sx-lead" aria-hidden="true"></p></div></div>
+        <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty szablonów">
+          <div class="sx-roc"><span class="kpi-k">Szablony</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roN}}</b></span><span class="kpi-d">{{roNd}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Dni z treningiem</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roDays}} z 7</b></span><span class="kpi-d">{{roFree}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Ćwiczenia w szablonach</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roEx}}</b></span><span class="kpi-d">{{roSets}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Średni czas treningu</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{roAvg}} min</b></span><span class="kpi-d">{{roLong}}</span></div>
         </section>
         <!-- Plan tygodnia: 7 kolumn jak tydzień na ekranie Sport -->
         <section class="sx-pn rise" style="animation-delay: 60ms" aria-labelledby="wk-t">
@@ -816,12 +827,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </sc-if>
 
       <sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}">
-        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony · edycja</span><h1>{{editTitle}}</h1><p class="sx-lead">{{editMeta}}</p></div><div class="acts"><sc-if value="{{canDelete}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" style="color: #b42318" onClick="{{delT}}">Usuń szablon</button></sc-if></div></div>
-        <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Podsumowanie">
-          <div class="sx-roc"><span class="sx-kk">Ćwiczenia</span><span class="sx-rov"><b class="num cu">{{sumEx}}</b><small>ćw.</small></span><span class="sx-rod">kolejność = kolejność w treningu</span></div>
-          <div class="sx-roc"><span class="sx-kk">Serie</span><span class="sx-rov"><b class="num cu">{{sumSets}}</b><small>serii</small></span><span class="sx-rod">{{edSetsD}}</span></div>
-          <div class="sx-roc"><span class="sx-kk">Szacowany czas</span><span class="sx-rov"><b class="num cu">{{edTime}}</b><small>min</small></span><span class="sx-rod">serie, przerwy i 5 min rozgrzewki</span></div>
-          <div class="sx-roc"><span class="sx-kk">Dni</span><span class="sx-rov"><b class="num cu">{{edDays}}</b><small>/ 7</small></span><span class="sx-rod">{{sumDays}}</span></div>
+        <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Sport · szablony · edycja</span><h1>{{editTitle}}</h1><p class="sx-lead" aria-hidden="true"></p></div><div class="acts"><sc-if value="{{canDelete}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" style="color: #b42318" onClick="{{delT}}">Usuń szablon</button></sc-if></div></div>
+        <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Podsumowanie">
+          <div class="sx-roc"><span class="kpi-k">Ćwiczenia</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{sumEx}}</b></span><span class="kpi-d">w tej kolejności na treningu</span></div>
+          <div class="sx-roc"><span class="kpi-k">Serie</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{sumSets}}</b></span><span class="kpi-d">{{edSetsD}}</span></div>
+          <div class="sx-roc"><span class="kpi-k">Szacowany czas</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{edTime}} min</b></span><span class="kpi-d">z przerwami i rozgrzewką</span></div>
+          <div class="sx-roc"><span class="kpi-k">Dni treningu</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{edDays}} z 7</b></span><span class="kpi-d">{{sumDays}}</span></div>
         </section>
         <div class="sx-cols">
           <div class="sx-col">
@@ -869,24 +880,26 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Nowe / edytuj ćwiczenie: Dialog + RadioGroup; to samo okno w szablonie, treningu i na stronie „Ćwiczenia” -->
   <sc-if value="{{xOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{X.close}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xf-t" onKeyDown="{{X.key}}">
-      <div class="dlg-h"><div><h2 id="xf-t">{{X.title}}</h2><p class="sm mut">{{X.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{X.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
+    <div class="{{X.W.c}}" role="dialog" aria-modal="true" aria-labelledby="xf-t" onKeyDown="{{X.key}}">
+      <sc-if value="{{X.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{X.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{X.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{X.W.kick}} · {{X.W.stepT}}</span></sc-if><h2 id="xf-t" tabindex="-1">{{X.W.h}}</h2><sc-if value="{{X.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{X.desc}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{X.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{X.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{X.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{X.W.key}}">
         <sc-if value="{{X.full}}" hint-placeholder-val="{{true}}">
-        <label class="fld"><span class="lbl">Nazwa</span><input class="inp" id="xf-n" maxlength="60" placeholder="np. Rozciąganie bioder" value="{{X.name}}" aria-invalid="{{X.nInv}}" onInput="{{X.onName}}" onChange="{{X.onName}}"><sc-if value="{{X.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{X.nErr}}</span></sc-if></label>
-        <div class="xf-g"><span class="lbl">Partia mięśni</span><div class="chips" role="radiogroup" aria-label="Partia mięśni"><sc-for list="{{X.mus}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div><sc-if value="{{X.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz partię mięśni.</span></sc-if></div>
-        <div class="xf-g"><span class="lbl">Sprzęt · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Sprzęt"><sc-for list="{{X.eqs}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div>
-        <div class="xf-g"><span class="lbl">Jak mierzysz serię</span>
+        <sc-if value="{{X.W.s1}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">Nazwa</span><input class="inp" id="xf-n" maxlength="60" placeholder="np. Rozciąganie bioder" value="{{X.name}}" aria-invalid="{{X.nInv}}" onInput="{{X.onName}}" onChange="{{X.onName}}"><sc-if value="{{X.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{X.nErr}}</span></sc-if></label></sc-if>
+        <sc-if value="{{X.W.s1}}" hint-placeholder-val="{{true}}"><div class="xf-g"><span class="lbl">Partia mięśni</span><div class="chips" role="radiogroup" aria-label="Partia mięśni"><sc-for list="{{X.mus}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div><sc-if value="{{X.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz partię mięśni.</span></sc-if></div></sc-if>
+        <sc-if value="{{X.W.s1}}" hint-placeholder-val="{{true}}"><div class="xf-g"><span class="lbl">Sprzęt · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Sprzęt"><sc-for list="{{X.eqs}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{X.W.s2}}" hint-placeholder-val="{{false}}"><div class="xf-g"><span class="lbl">Jak mierzysz serię</span>
           <sc-if value="{{X.free}}" hint-placeholder-val="{{true}}"><div class="xk" role="radiogroup" aria-label="Jak mierzysz serię"><sc-for list="{{X.kinds}}" as="k" hint-placeholder-count="5"><button type="button" class="opt" role="radio" aria-checked="{{k.on}}" onClick="{{k.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{k.t}}</b><span class="sub">{{k.s}}</span></span></button></sc-for></div></sc-if>
           <sc-if value="{{X.locked}}" hint-placeholder-val="{{false}}"><div class="sug" style="margin: 0; align-items: center"><span style="flex: 1"><b>{{X.kindT}}</b>. Masz już zapisane serie tego ćwiczenia, więc sposobu mierzenia nie zmienisz.</span><button type="button" class="btn s" style="flex: none" onClick="{{X.asNew}}">Utwórz nowe</button></div></sc-if>
-        </div>
+        </div></sc-if>
         </sc-if>
         <sc-if value="{{X.more}}" hint-placeholder-val="{{false}}"><div class="frow3" style="grid-template-columns: 130px 1fr; align-items: start">
           <label class="fld"><span class="lbl">Przerwa po serii</span><input class="inp num" value="{{X.rest}}" placeholder="m:ss" aria-invalid="{{X.rInv}}" onInput="{{X.onRest}}" onChange="{{X.onRest}}"></label>
           <label class="fld"><span class="lbl">Notatka · opcjonalnie</span><input class="inp" maxlength="500" placeholder="np. ławka na 3. otworze" value="{{X.note}}" onInput="{{X.onNote}}" onChange="{{X.onNote}}"></label>
         </div><sc-if value="{{X.rErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Przerwę wpisz jako m:ss, np. 1:30.</span></sc-if></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{X.close}}">Anuluj</button><button type="button" class="btn p" onClick="{{X.save}}">{{X.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{X.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{X.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{X.close}}">Anuluj</button><sc-if value="{{X.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{X.W.next}}">Dalej</button></sc-if><sc-if value="{{X.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{X.W.next}}">{{X.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -897,6 +910,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"mode":{"editor":"select","options":["list","edit"],"default":"list"},"open":{"editor":"select","options":["","newEx"],"default":""},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -934,13 +963,13 @@ class Component extends DCLogic {
   // okno ćwiczenia: wspólne dla szablonu, treningu, strony „Ćwiczenia” i strony ćwiczenia
   _xOpen(f, o) { this.setState(Object.assign({ xf: Object.assign({ old: null, name: '', mus: '', eq: '', kind: 'wr', rest: '1:30', note: '' }, f), toast: null, menu: null, pop: null }, o || {})); setTimeout(() => { const el = document.getElementById('xf-n'); if (el) el.focus(); }, 60); }
   _xDlg(f, names, save) {
-    if (!f) return { xOn: false, X: {} };
+    if (!f) { this._wz('cw'); return { xOn: false, X: {} }; }
     const K = { wr: ['Ciężar i powtórzenia', 'np. wyciskanie, przysiad'], bw: ['Masa ciała', 'np. pompki, podciąganie'], wbw: ['Masa ciała z obciążeniem', 'np. podciąganie z talerzem'], dur: ['Czas', 'np. deska, rozciąganie'], dist: ['Dystans i czas', 'np. wioślarz, spacer farmera'] };
     const put = (o) => this.setState({ xf: Object.assign({}, f, o) }), close = () => this.setState({ xf: null, dlg: f.back || null });
     const nm = f.name.trim(), bad = !nm ? 'Wpisz nazwę ćwiczenia.' : names.some((n) => n !== f.old && n.toLowerCase() === nm.toLowerCase()) ? 'Takie ćwiczenie już jest.' : '', rBad = !/^\d{1,2}:[0-5]\d$/.test(String(f.rest).trim());
     const pick = (k, v, t) => ({ t: t || v, on: f[k] === v ? 'true' : 'false', pick: () => put({ [k]: k === 'eq' && f.eq === v ? '' : v }) });
     const go = () => bad || !f.mus || rBad ? put({ tried: true }) : save(Object.assign({}, f, { name: nm, rest: String(f.rest).trim(), note: f.note.trim() }));
-    return { xOn: true, X: {
+    const X = {
       title: f.lib ? f.name : f.old ? 'Edytuj ćwiczenie' : 'Nowe ćwiczenie', desc: f.lib ? [f.mus, f.eq.toLowerCase()].filter(Boolean).join(' · ') + '. W gotowym ćwiczeniu zmienisz przerwę i notatkę.' : f.old ? 'Zmiana obejmie wszystkie szablony i treningi, także stare.' : 'Zapiszemy je w „Ćwiczeniach”. Użyjesz go w każdym szablonie i treningu.',
       full: !f.lib, more: !!f.old, free: !f.used, locked: !!f.used, kindT: K[f.kind][0],
       name: f.name, onName: (e) => put({ name: e.target.value }), nErr: f.tried ? bad : '', nInv: f.tried && bad ? 'true' : 'false', mErr: !!f.tried && !f.mus,
@@ -948,8 +977,11 @@ class Component extends DCLogic {
       kinds: Object.keys(K).map((k) => Object.assign(pick('kind', k, K[k][0]), { s: K[k][1] })),
       asNew: () => this._xOpen({ mus: f.mus, eq: f.eq, kind: f.kind }),
       rest: f.rest, onRest: (e) => put({ rest: e.target.value }), rErr: !!f.tried && rBad, rInv: f.tried && rBad ? 'true' : 'false', note: f.note, onNote: (e) => put({ note: e.target.value }),
-      close, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go(); } },
-      saveT: f.old ? 'Zapisz zmiany' : f.saveT || 'Dodaj ćwiczenie', save: go } };
+      close, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && f.old) { e.preventDefault(); go(); } },
+      saveT: f.old ? 'Zapisz zmiany' : f.saveT || 'Dodaj ćwiczenie', save: go };
+    X.W = this._wz('cw', { one: !!f.old, c: 'dlg', title: X.title, kick: 'nowe ćwiczenie', set: put, save: go, steps: [
+      { t: 'Jakie to ćwiczenie?', ok: () => !bad && !!f.mus, sum: nm + ' · ' + f.mus }, { t: 'Jak mierzysz serię?' }] });
+    return { xOn: true, X };
   }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
   componentWillUnmount() { this._cuStop(); }
@@ -1005,7 +1037,6 @@ class Component extends DCLogic {
       _T: T, _est: est,
       animC: anim ? '' : 'noanim',
       isList: mode === 'list', isEdit: mode === 'edit',
-      listSub: T.length + ' szablony · ' + T.reduce((a, t) => a + t.days.length, 0) + ' dni w tygodniu z planem',
       sq: st.sq || '', onSq: (e) => set({ sq: e.target.value }),
       week: WD.map((w, i) => { const its = T.filter((t) => t.days.indexOf(i) >= 0); return { d: w + ' · ' + (16 + i) + '.11', c: 'wkd' + (i === 1 ? ' td' : ''), items: its.map((t) => ({ t: t.name, s: 'background:' + colOf(t)[0] + ';color:' + colOf(t)[1] })), rest: !its.length }; }),
       tabs: [['all', 'Wszystkie', T.length], ['day', 'Z dniem', T.filter((t) => t.days.length).length], ['noday', 'Bez dnia', T.filter((t) => !t.days.length).length]].map(([k, t, n]) => ({ t, n: String(n), on: tab === k ? 'true' : 'false', pick: () => set({ tab: k }) })),
@@ -1054,7 +1085,7 @@ class Component extends DCLogic {
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const v = this.renderVals0();
@@ -1071,12 +1102,12 @@ class Component extends DCLogic {
     const nEx = +v.sumEx, nSets = +v.sumSets;
     return Object.assign(v, {
       tplHead: n + ' ' + word, roN: String(n), roWord: word,
-      roNd: 'z dniem ' + T.filter((t) => t.days.length).length + ' · bez dnia ' + T.filter((t) => !t.days.length).length,
+      roNd: ((x) => x ? x + ' bez przypisanego dnia' : 'każdy ma swój dzień')(T.filter((t) => !t.days.length).length),
       roDays: String(nDays), roDaysW: 'width:' + Math.round(nDays / 7 * 100) + '%', roFree: free.length ? 'wolne: ' + free.join(', ') : 'każdy dzień z planem',
-      roEx: String(T.reduce((a, t) => a + t.ex.length, 0)), roSets: T.reduce((a, t) => a + t.ex.reduce((b, x) => b + x[1], 0), 0) + ' serii we wszystkich',
-      roAvg: n ? String(Math.round(mins.reduce((a, x) => a + x, 0) / n)) : '0', roLong: n ? 'najdłuższy: ' + T[longI].name + ' · ' + mins[longI] + ' min' : '',
+      roEx: String(T.reduce((a, t) => a + t.ex.length, 0)), roSets: ((x) => x + (x % 10 >= 2 && x % 10 <= 4 && (x % 100 < 12 || x % 100 > 14) ? ' serie razem' : ' serii razem'))(T.reduce((a, t) => a + t.ex.reduce((b, x) => b + x[1], 0), 0)),
+      roAvg: n ? String(Math.round(mins.reduce((a, x) => a + x, 0) / n)) : '0', roLong: n ? 'najdłuższy ' + T[longI].name + ', ' + mins[longI] + ' min' : '',
       edTime: (v.sumTime || '').replace(/\D/g, '') || '0', edDays: String(dOn),
-      edSetsD: nEx ? 'śr. ' + (nSets / nEx).toFixed(1).replace('.', ',') + ' na ćwiczenie' : 'dodaj ćwiczenia'
+      edSetsD: nEx ? 'średnio ' + (nSets / nEx).toFixed(1).replace('.', ',') + ' na ćwiczenie' : 'dodaj ćwiczenia'
     });
   }
 }

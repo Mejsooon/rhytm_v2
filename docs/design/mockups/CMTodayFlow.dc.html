@@ -727,6 +727,52 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .ai-fi{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#eef4ef;color:#2f5239}
 .ai-fm{display:flex;flex-direction:column;gap:6px}.ai-fm p{margin:0;font-size:14px;line-height:21px;color:#3f3f46}.ai-fm p b{font-weight:500;color:#18181b}.ai-fm p.q{font-size:15px;color:#1d3527;font-weight:500}
 .ai-fa{display:flex;gap:6px;align-self:center}
+/* 21.12: bez prawej kolumny; Wniosek, Odnowienia i Wyjazd są przyciskami obok „Podsumuj dzień”, sekcje na całą szerokość */
+.dz .kk{font-size:12px;line-height:16px}
+.dz .pn-h .kk,.mh>div>.kk{font-size:13px;line-height:18px}
+.dz .wd i,.dz .lg-hr span{font-size:12px}
+.mh{position:relative;z-index:35}
+.hp{position:relative;display:inline-flex}
+.hp .btn[aria-expanded="true"]{background:#f4f4f5}
+.hp .btn svg{color:#6b6b73;transition:transform .18s ease}.hp .btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:380px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:popin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-h a{color:#2f5239;text-decoration:none}.hp-h a:hover{text-decoration:underline}
+.hp-p .wn{padding:18px 20px 20px;gap:12px}
+.hp-p .wn-row{grid-template-columns:92px minmax(0,1fr) 44px;font-size:13px}
+.hp-p .wn p{font-size:14px;line-height:20px;color:#3f3f46}
+.hp-w{padding-top:12px;border-top:1px solid rgba(0,0,0,.07)}
+.hp-r{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-radius:0 0 12px 12px;color:#18181b;text-decoration:none}
+.hp-r:hover{background:#fafafa;color:#18181b}
+.hp-r b{display:block;font-weight:500}.hp-r small{display:block;font-size:13px;line-height:18px;color:#6b6b73}
+.hp-r .mono{font-size:16px;font-weight:600}
+.hp-p .tc-s{padding:16px 20px 10px}.hp-p .tc-sl{padding:0 20px 10px}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp .btn svg{transition:none}}
+/* tydzień i nawyki na całą szerokość */
+.dz .wk{table-layout:fixed}
+.dz .wk th,.dz .et-wk th{font-size:14px}
+.dz .wk th:first-child{width:200px}.dz .wk th:last-child{width:150px}
+.dz .wk td{padding:8px 6px}.dz .wk td:first-child,.dz .wk th:first-child{padding-left:24px;font-size:14px}
+.dz .wk .cl{height:36px;font-size:15px}.dz .wk .sg{font-size:15px;padding-right:24px}
+.dz .wk th:last-child{padding-right:24px !important}
+.dz .hb td{padding-top:10px;padding-bottom:10px}
+.dz .hb th,.dz .hb .nm,.dz .hb .r{font-size:14px}.dz .hb .nm small{font-size:13px}
+.dz .hb th:nth-child(3),.dz .hb td:nth-child(3){width:260px}
+.dz .hb th:nth-child(4),.dz .hb td:nth-child(4){width:120px}
+.dz .hb th:nth-child(5),.dz .hb td:nth-child(5){width:260px}
+.dz .wd,.dz .d7{gap:8px}.dz .wd i,.dz .d7 i{width:20px}.dz .d7 i{height:20px;border-radius:5px}
+.dz .hb-f{font-size:13px}
+@media (max-width:760px){.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}.dz .pn:has(>table){overflow-x:auto}.dz .wk,.dz .hb{min-width:720px}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -780,7 +826,27 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <!-- 01 · nagłówek -->
         <div class="mh rise">
           <div><span class="kk">:: 01 · Dziś · {{kT}}</span><h1>{{h1T}}<span> / {{clk}}</span></h1></div>
-          <div class="acts"><button type="button" class="{{sumBC}}" onClick="{{toastSum}}">Podsumuj dzień <span class="kk" style="margin-left: 4px">{{pendT}}</span></button></div>
+          <div class="acts">
+            <sc-if value="{{tcSoon}}" hint-placeholder-val="{{false}}"><span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpT}}" onClick="{{hpTGo}}">Lizbona za 3 dni<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpTOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p tc" role="dialog" aria-label="Wyjazd">
+              <div class="hp-h"><span class="kk">:: <b>Wyjazd</b> · za 3 dni</span><a href="CMTrip.dc.html" class="kk">Otwórz →</a></div>
+              <div class="tc-s"><span class="tc-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span><span class="tc-t"><b class="tc-nm">Lizbona</b><small>wylot pt. 12.02 o 06:35 · 4 noce</small></span></div>
+              <div class="tc-sl"><ul class="tc-l"><sc-for list="{{TC.todo}}" as="x" hint-placeholder-count="3"><li class="{{x.c}}"><sc-if value="{{x.ck}}" hint-placeholder-val="{{true}}"><button type="button" class="ck" aria-pressed="{{x.p}}" aria-label="{{x.lbl}}" onClick="{{x.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-if><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><i class="tc-dot" aria-hidden="true"></i></sc-if><span class="tc-t"><b>{{x.t}}</b><sc-if value="{{x.s}}" hint-placeholder-val="{{true}}"><small>{{x.s}}</small></sc-if></span><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html">{{x.go}}</a></sc-if></li></sc-for></ul></div>
+            </div></sc-if></span></sc-if>
+            <span class="hp"><button type="button" class="btn" disabled="{{wnOff}}" title="{{wnTt}}" aria-haspopup="dialog" aria-expanded="{{hpW}}" onClick="{{hpWGo}}">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpWOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wniosek">
+              <div class="hp-h"><span class="kk">:: <b>Wniosek</b> · 4 tyg.</span><span class="kk">n = 38</span></div>
+              <div class="wn">
+                <div class="wn-row"><span>start 10–13</span><span class="pg" role="progressbar" aria-label="Start 10–13: 92 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92"><i style="width: 92%"></i></span><b>92%</b></div>
+                <div class="wn-row"><span>po 18:00</span><span class="pg w" role="progressbar" aria-label="Po 18:00: 61 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="61"><i style="width: 61%"></i></span><b class="ac">61%</b></div>
+                <sc-if value="{{sgT}}" hint-placeholder-val="{{true}}"><p>{{sgT}}</p></sc-if>
+                <div class="wn-b"><sc-if value="{{sgOn}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s p" onClick="{{toastMove}}">{{moveT}}</button></sc-if><button type="button" class="btn s g" aria-expanded="{{whyA}}" onClick="{{why}}">Skąd to wiem?</button></div>
+                <sc-if value="{{whyOn}}" hint-placeholder-val="{{false}}"><p class="hp-w">38 bloków z 4 tygodni. Start 10–13: zrobione 24 z 26, po 18:00: 8 z 13. Liczą się bloki zrobione i niezrobione, a pora to start bloku.</p></sc-if>
+              </div>
+            </div></sc-if></span>
+            <span class="hp"><button type="button" class="btn" disabled="{{odOff}}" title="{{odTt}}" aria-haspopup="dialog" aria-expanded="{{hpO}}" onClick="{{hpOGo}}">Odnowienia<sc-if value="{{noTrip}}" hint-placeholder-val="{{true}}"><span class="kk">1</span></sc-if><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpOOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Odnowienia">
+              <div class="hp-h"><span class="kk">:: <b>Odnowienia</b> · jutro</span><a href="CMMoneySubs.dc.html" class="kk">Wszystkie →</a></div>
+              <a href="CMMoneySubs.dc.html" class="hp-r"><span><b>Netflix</b><small>jutro, śr. 18.11 · co miesiąc</small></span><span class="mono">43,00 zł</span></a>
+            </div></sc-if></span>
+            <button type="button" class="{{sumBC}}" onClick="{{toastSum}}">Podsumuj dzień <span class="kk" style="margin-left: 4px">{{pendT}}</span></button></div>
         </div>
 
         <!-- asystent wraca do ustalenia: najwyżej jedna karta dziennie (18.12) -->
@@ -790,13 +856,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="ai-fa"><a class="btn s p" href="CMChat.dc.html">Odpowiedz</a><button type="button" class="btn s g" onClick="{{fbLater}}">Jutro</button><button type="button" class="btn s g" onClick="{{fbNo}}">Nie wracaj do tego</button></div>
         </section></sc-if>
 
-        <!-- odczyt: sześć liczb dnia, każda z miernikiem z kratek -->
-        <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
-          <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c" tabindex="0" aria-describedby="{{r.id}}">
-            <span class="kk">{{r.k}}</span>
-            <span class="ro-v">{{r.v}}<small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
-            <span class="pg" role="progressbar" aria-label="{{r.aria}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span>
-            <span class="ro-s {{r.dc}}">{{r.d}}</span>
+        <!-- odczyt: cztery liczby dnia, każda z jednym zdaniem -->
+        <section class="pn ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
+          <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="ro-c" tabindex="0" aria-describedby="{{r.id}}">
+            <span class="kpi-k">{{r.k}}</span>
+            <span class="ro-v kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
+            <span class="kpi-d">{{r.d}}</span>
             <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tn">{{r.note}}</span></sc-if></span>
           </div></sc-for>
         </section>
@@ -865,8 +930,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <sc-if value="{{tcAway}}" hint-placeholder-val="{{false}}"><p class="tc-sk"><span>Pominięte na czas wyjazdu: {{skT}}</span><a href="CMTripEdit.dc.html">Zmień</a></p></sc-if>
         </section>
 
-        <div class="cols">
-          <div class="col">
+        <div class="col">
             <!-- 03 · tydzień: godziny w blokach, kategoria × dzień -->
             <section class="pn rise" style="animation-delay: 120ms" aria-labelledby="wk-t">
               <div class="pn-h"><span class="kk" id="wk-t">:: 03 · <b>Tydzień</b> · godziny w blokach · {{wkR}}</span><span class="kk">zrobione <b class="mono">{{wkDone}} h</b> / plan <b class="mono">{{wkPlan}} h</b></span></div>
@@ -890,42 +954,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                     <td class="nm">{{h.t}}<small>{{h.f}}</small></td>
                     <td class="c"><span class="d7" role="img" aria-label="{{h.a}}"><sc-for list="{{h.c7}}" as="c" hint-placeholder-count="7"><i class="{{c}}"></i></sc-for></span></td>
                     <td class="r"><b>{{h.s}}</b> {{h.sU}}</td>
-                    <td class="r"><span class="pc"><span class="{{h.pgC}}" role="progressbar" aria-label="{{h.t}}: {{h.pct}} procent w 30 dni" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{h.pct}}" style="width: 56px"><i style="{{h.pcW}}"></i></span><b class="{{h.pcC}}">{{h.pct}}%</b></span></td>
+                    <td class="r"><span class="pc"><span class="{{h.pgC}}" role="progressbar" aria-label="{{h.t}}: {{h.pct}} procent w 30 dni" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{h.pct}}" style="width: 160px"><i style="{{h.pcW}}"></i></span><b class="{{h.pcC}}">{{h.pct}}%</b></span></td>
                   </tr></sc-for>
                 </tbody>
               </table>
               <p class="hb-f">Seria liczy dni z rzędu, w których nawyk był zrobiony. Kwadrat w obwódce to dziś.</p>
             </section>
-          </div>
 
-          <div class="col">
-            <!-- wyjazd: od 7 dni przed, z tym, co zostało do zrobienia -->
-            <sc-if value="{{tcSoon}}" hint-placeholder-val="{{false}}"><section class="pn rise tc" style="animation-delay: 170ms" aria-labelledby="tc-t2">
-              <div class="pn-h"><span class="kk" id="tc-t2">:: <b>Wyjazd</b> · za 3 dni</span><a href="CMTrip.dc.html" class="kk">Otwórz →</a></div>
-              <div class="tc-s"><span class="tc-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span><span class="tc-t"><b class="tc-nm">Lizbona</b><small>wylot pt. 12.02 o 06:35 · 4 noce</small></span></div>
-              <div class="tc-sl"><ul class="tc-l"><sc-for list="{{TC.todo}}" as="x" hint-placeholder-count="3"><li class="{{x.c}}"><sc-if value="{{x.ck}}" hint-placeholder-val="{{true}}"><button type="button" class="ck" aria-pressed="{{x.p}}" aria-label="{{x.lbl}}" onClick="{{x.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-if><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><i class="tc-dot" aria-hidden="true"></i></sc-if><span class="tc-t"><b>{{x.t}}</b><sc-if value="{{x.s}}" hint-placeholder-val="{{true}}"><small>{{x.s}}</small></sc-if></span><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html">{{x.go}}</a></sc-if></li></sc-for></ul></div>
-            </section></sc-if>
-            <!-- 06 · wniosek -->
-            <section class="pn rise" style="animation-delay: 180ms" aria-labelledby="wn-t">
-              <div class="pn-h"><span class="kk" id="wn-t">:: 05 · <b>Wniosek</b> · 4 tyg.</span><span class="kk">n = 38</span></div>
-              <div class="wn">
-                <div class="wn-row"><span>start 10–13</span><span class="pg" role="progressbar" aria-label="Start 10–13: 92 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92"><i style="width: 92%"></i></span><b>92%</b></div>
-                <div class="wn-row"><span>po 18:00</span><span class="pg w" role="progressbar" aria-label="Po 18:00: 61 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="61"><i style="width: 61%"></i></span><b class="ac">61%</b></div>
-                <div class="wn-b"><sc-if value="{{sgOn}}" hint-placeholder-val="{{true}}"><span class="sg-w"><button type="button" class="btn s p" onClick="{{toastMove}}" aria-describedby="sg-tip">{{moveT}}</button><span class="sg-tip" role="tooltip" id="sg-tip"><b>Sugestia</b>„Nauka do kolokwium” stoi dziś na 18:30 — w porze, w której kończysz 61% bloków. Jutro 10:00–11:30 jest wolne.</span></span></sc-if><span class="wq"><button type="button" class="btn s g" aria-expanded="{{whyA}}" aria-haspopup="dialog" onClick="{{why}}">Skąd to wiem?</button><sc-if value="{{whyOn}}" hint-placeholder-val="{{false}}"><span class="wq-x" aria-hidden="true" onClick="{{why}}"></span><span class="wq-p" role="dialog" aria-label="Skąd ten wniosek"><b>38 bloków · 4 tygodnie</b><span>start 10–13: 24/26 zrobione</span><span>po 18:00: 8/13 zrobione</span><span>liczą się bloki zrobione i niezrobione; pora = start bloku</span></span></sc-if></span></div>
-              </div>
-            </section>
-
-            <!-- 07 · sen -->
-            <section class="pn rise" style="animation-delay: 220ms" aria-labelledby="sl-t">
-              <div class="pn-h"><span class="kk" id="sl-t">:: 06 · <b>Sen</b></span><span class="kk">14 nocy · śr. <b class="mono">7:39</b></span></div>
-              <div class="sl">
-                <div class="sl-c" role="img" aria-label="Długość snu z 14 nocy, linia to cel 8 godzin"><sc-for list="{{sleep}}" as="n" hint-placeholder-count="14"><span class="{{n.c}}" style="{{n.h}}" title="{{n.tip}}"></span></sc-for></div>
-                <span class="kk"><span class="ac">■</span> krócej niż 7:30 · ■ ostatnia noc</span>
-              </div>
-            </section>
-
-            <sc-if value="{{noTrip}}" hint-placeholder-val="{{true}}"><a href="CMMoneySubs.dc.html" class="pn rn rise" style="animation-delay: 240ms; text-decoration: none; color: inherit"><span><span class="kk">Jutro · odnowienie</span><br><b style="font-weight: 500">Netflix</b></span><span class="mono" style="font-size: 15px; font-weight: 600">43,00 zł</span></a></sc-if>
-          </div>
         </div>
       </div>
     </div>
@@ -1010,7 +1045,7 @@ class Component extends DCLogic {
       if (s.toast) { if (s.toastKey !== s.toast) { o.toastKey = s.toast; o.toastAt = Date.now(); } else if (Date.now() - s.toastAt > 6000) { o.toast = ''; o.undo = null; } }
       this.setState(o);
     }, 1000);
-    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null, pinO: false, ov: null }); };
+    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null, pinO: false, ov: null, hp: null }); };
     window.addEventListener('keydown', this.kd);
   }
   componentWillUnmount() { clearInterval(this.iv); window.removeEventListener('keydown', this.kd); }
@@ -1396,24 +1431,18 @@ class Component extends DCLogic {
     const cz = (h) => h.toFixed(1).replace('.', ',');
     const tkN = 1;
     const cells = (n, k) => { const a = []; for (let i = 0; i < 20; i++) a.push(i < n ? k : ''); return a; };
-    const NIGHTS = [7.8, 7.1, 8.1, 8.2, 7.9, 7.2, 8.0, 7.6, 7.4, 7.7, 7.3, 7.9, 8.1, TM === 'fly' ? 5.67 : TM === 'on' ? 7.83 : 7.67];
-    const sleep = NIGHTS.map((h, i) => ({ c: i === 13 ? 't' : h < 7.5 ? 'lo' : '', tip: (i === 13 ? 'ostatnia noc · ' : '') + fmt(h) + ' h', h: 'height:' + (h / 9 * 100).toFixed(1) + '%' }));
     const ro = [
-      { k: 'Bloki dziś', v: roB.v, u: '', p: roB.p, d: roB.d, dc: '', rows: [{ k: 'Zrobione', v: 'Poranna rutyna, rhytm — kod' }, { k: 'Trwa', v: 'Bieg 10 km' }, { k: 'Do potwierdzenia', v: 'Wykład 13:00' }, { k: 'Przed Tobą', v: 'Nauka do kolokwium, Czytanie' }], note: '', aria: '2 z 6 bloków' },
-      { k: 'Czas w blokach', v: cz(czD), u: 'h', p: Math.round(czD / Math.max(1, czP) * 100), d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', dc: '', rows: [{ k: 'Zrobione', v: '3,0 h' }, { k: 'W planie', v: '7,5 h' }, { k: 'Do potwierdzenia', v: '+1,5 h · Wykład 13:00' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], note: 'Liczą się tylko zrobione bloki.', aria: '3 z 7,5 godziny' },
-      { k: 'Nawyki', v: habDone + '/5', u: '', p: habDone * 20, d: (5 - habDone) + ' zostały na dziś', dc: '', rows: [{ k: 'Zrobione', v: 'Woda 2 l, Suplementy, Bez słodyczy' }, { k: 'Czytanie 20 min', v: '21:30' }, { k: 'Bez telefonu po 23:00', v: '22:45' }], note: '', aria: habDone + ' z 5 nawyków' },
-      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn', tri: 'eq', triH: 'Tyle samo co średnio', triD: 'Ostatnia noc 7:40 h, średnia z 14 nocy 7:39 h.', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '', aria: '7 godzin 40 minut snu' },
-      { k: POLE ? 'Pole dance · tydz.' : 'Bieg · tydz.', v: POLE ? '2' : '0', u: POLE ? '/3 tren.' : '/25 km', p: POLE ? 67 : 0, d: POLE ? 'dziś trzeci trening' : '10 km w trakcie', dc: 'ac', rows: POLE ? [{ k: 'Cel tygodnia', v: '3 treningi' }, { k: 'Zrobione', v: '2' }, { k: 'Dziś', v: 'trzeci trening' }] : [{ k: 'Cel tygodnia', v: '25 km' }, { k: 'Przebiegnięte', v: '0 km' }, { k: 'Dziś, w trakcie', v: 'Bieg 10 km' }, { k: 'Sobota', v: 'Długi bieg 14 km' }], note: POLE ? '' : 'Po zaplanowanych biegach do celu brakuje 1 km.', aria: '0 z 25 km, 10 km w trakcie' },
-      { k: 'Plan tygodnia', v: '64', u: '%', p: 64, d: '', dc: '', tri: 'up', triH: '+8 pkt więcej niż średnia', triD: 'Ten tydzień 64%, średnia z 4 tygodni 56%.', rows: [{ k: 'Zrobione', v: '9 z 14 bloków' }, { k: 'Ten tydzień', v: '64%' }, { k: 'Średnia z 4 tygodni', v: '56%' }], note: 'Liczone z bloków, których termin już minął.', aria: '64 procent planu' }
+      { k: 'Zrobione bloki', v: roB.v.replace('/', ' z '), d: roB.d.replace(' · ', ', '), rows: [{ k: 'Zrobione', v: 'Poranna rutyna, rhytm — kod' }, { k: 'Trwa', v: 'Bieg 10 km' }, { k: 'Do potwierdzenia', v: 'Wykład 13:00' }, { k: 'Przed Tobą', v: 'Nauka do kolokwium, Czytanie' }], note: '' },
+      { k: 'Czas w blokach', v: cz(czD) + ' h', d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', rows: [{ k: 'Zrobione', v: '3,0 h' }, { k: 'W planie', v: '7,5 h' }, { k: 'Do potwierdzenia', v: '+1,5 h · Wykład 13:00' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], note: 'Liczą się tylko zrobione bloki.' },
+      { k: 'Nawyki na dziś', v: habDone + ' z 5', d: habDone === 5 ? 'wszystkie odhaczone' : habDone === 4 ? 'został 1' : habDone ? 'zostały ' + (5 - habDone) : 'zostało 5', rows: [{ k: 'Zrobione', v: 'Woda 2 l, Suplementy, Bez słodyczy' }, { k: 'Czytanie 20 min', v: '21:30' }, { k: 'Bez telefonu po 23:00', v: '22:45' }], note: '' },
+      { k: 'Sen ostatniej nocy', v: '7:40 h', d: '20 min poniżej celu', tri: 'eq', triH: 'Tyle samo co średnio', triD: 'Ostatnia noc 7:40 h, średnia z 14 nocy 7:39 h.', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '' }
     ];
     if (AWAY) {
       const f = TM === 'fly', left = HB.map((h, i) => hb[i] ? '' : h[0]).filter(Boolean).join(', ');
-      Object.assign(ro[0], { d: f ? 'dziś tylko wyjazd' : '1 przed Tobą', rows: f ? [] : [{ k: 'Przed Tobą', v: 'Czytanie' }], note: 'Bloki wyjazdu i pominięte stałe bloki się tu nie liczą.', aria: f ? 'brak bloków' : '0 z 1 bloku' });
-      Object.assign(ro[1], { d: f ? 'dziś tylko wyjazd' : 'z 1,0 h w planie', rows: [{ k: 'W planie', v: f ? '0 h' : '1,0 h' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], aria: 'godziny w blokach' });
+      Object.assign(ro[0], { d: f ? 'dziś tylko wyjazd' : '1 przed Tobą', rows: f ? [] : [{ k: 'Przed Tobą', v: 'Czytanie' }], note: 'Bloki wyjazdu i pominięte stałe bloki się tu nie liczą.' });
+      Object.assign(ro[1], { d: f ? 'dziś tylko wyjazd' : 'z 1,0 h w planie', rows: [{ k: 'W planie', v: f ? '0 h' : '1,0 h' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }] });
       Object.assign(ro[2], { rows: [{ k: 'Zostały', v: left || 'komplet' }] });
-      Object.assign(ro[3], f ? { tri: 'dn', triH: '1:59 h mniej niż średnia', triD: 'Ostatnia noc 5:40 h, średnia z 14 nocy 7:39 h.', v: '5:40', p: 71, d: 'krócej przez wylot', rows: [{ k: 'Zaśnięcie', v: '22:10' }, { k: 'Pobudka', v: '03:50' }, { k: 'Cel', v: '8:00 h' }], aria: '5 godzin 40 minut snu' } : { tri: 'up', triH: '11 min więcej niż średnia', triD: 'Ostatnia noc 7:50 h, średnia z 14 nocy 7:39 h.', v: '7:50', p: 98, d: '10 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:50' }, { k: 'Pobudka', v: '07:40' }, { k: 'Cel', v: '8:00 h' }], aria: '7 godzin 50 minut snu' });
-      Object.assign(ro[4], { v: '16', p: 64, d: 'zostało 9 km', dc: '', rows: [{ k: 'Cel tygodnia', v: '25 km' }, { k: 'Przebiegnięte', v: '16 km' }], note: '', aria: '16 z 25 km' });
-      Object.assign(ro[5], { rows: [{ k: 'Ten tydzień', v: '64%' }, { k: 'Średnia z 4 tygodni', v: '56%' }] });
+      Object.assign(ro[3], f ? { tri: 'dn', triH: '1:59 h mniej niż średnia', triD: 'Ostatnia noc 5:40 h, średnia z 14 nocy 7:39 h.', v: '5:40 h', d: 'krócej przez wylot', rows: [{ k: 'Zaśnięcie', v: '22:10' }, { k: 'Pobudka', v: '03:50' }, { k: 'Cel', v: '8:00 h' }] } : { tri: 'up', triH: '11 min więcej niż średnia', triD: 'Ostatnia noc 7:50 h, średnia z 14 nocy 7:39 h.', v: '7:50 h', d: '10 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:50' }, { k: 'Pobudka', v: '07:40' }, { k: 'Cel', v: '8:00 h' }] });
     }
     const tcd = st.tcd || {}, zl = (v) => (v % 1 ? v.toFixed(2) : String(v)).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g, ' ') + ' zł', tcSet = (o, msg) => act({ tcd: Object.assign({}, tcd, o) }, msg);
     // plan dnia z wyjazdu: wszystkie punkty, także te spoza Kalendarza
@@ -1437,7 +1466,7 @@ class Component extends DCLogic {
     };
     // znaczek „=”: różnica zaokrągla się do zera w jednostce wyniku, a dla snu jest mniejsza niż 5 min
     // zmiana względem średniej: znaczek przy wyniku z dymkiem zamiast linijki na karcie
-    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
+    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.vC = 'kpi-v'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
 const akOn = st.ak !== undefined ? !!st.ak : PR.ask === 'on' || PR.ask === 'limit' || PR.ask === 'act';
     return {
       akOn: akOn, fbOn: PR.ask === 'card' && !st.fbX, fbLater: () => set({ fbX: 'later' }), fbNo: () => set({ fbX: 'no' }), akP: akOn ? 'true' : 'false', akLim: PR.ask === 'limit', akAct: PR.ask === 'act', akDo: (o) => set(Object.fromEntries(Object.keys(o).filter((k) => k !== 'cal').map((k) => [k, k === 'sec' ? sec + o.sec : Object.assign({}, { mvd, ends, hb }[k], o[k])]))), akDemo: st.akSeen ? '' : (PR.askAt || ''), akTog: () => set({ ak: !akOn, akSeen: true }), 
@@ -1459,9 +1488,12 @@ const akOn = st.ak !== undefined ? !!st.ak : PR.ask === 'on' || PR.ask === 'limi
       habits, queue, pend, pendN: String(pend.length),
       cb1: cells(18, 'd'), cb2: cells(12, 'w'),
       whyOn: !!st.why, whyA: st.why ? 'true' : 'false', why: () => set({ why: !st.why }),
-      sleep,
       toastOn: !!st.toast, toast: st.toast || '',
-      toastSum: modeVals.openSum, toastDone: () => set({ toast: 'Bieg 10 km · zapisz wynik' }), toastMove: modeVals.moveN
+      toastSum: modeVals.openSum, toastDone: () => set({ toast: 'Bieg 10 km · zapisz wynik' }), toastMove: () => { set({ hp: null }); modeVals.moveN(); },
+      ...Object.fromEntries(['T', 'W', 'O'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k, why: false })]])), hpX: () => set({ hp: null }),
+      // bez danych przycisk zostaje na miejscu, ale jest nieaktywny
+      wnOff: false, wnTt: '', odOff: !!TD, odTt: TD ? 'Brak odnowień w najbliższych dniach' : '',
+      sgT: !AWAY && (MODE === 'day' || MODE === 'ended') ? '„Nauka do kolokwium” stoi dziś na 18:30, a o tej porze kończysz 61% bloków. Jutro 10:00–11:30 jest wolne.' : ''
     };
   }
 }

@@ -852,6 +852,64 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* 21.12: bez prawej kolumny, jak w Dziś. Rzeczy poboczne są rozwijanymi przyciskami obok tytułu, sekcje na całą szerokość */
+.page .sx-kk,.page .hi-f,.page .pnf,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .upd small{font-size:12px}
+.page .sx-kk{line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+.page .sx-tt td{height:48px}
+.sx-mh{position:relative;z-index:41}
+.page .sx-roc .sx-kk{letter-spacing:.04em}
+.page .sbt,.page .sx-tt td.r .mut,.page .tcn,.page .pill,.page .cnt,.page .grp-t{font-size:12px}
+.sx-mh>div:first-child{min-width:0}
+.mh-r{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.sx-mh .seg a,.sx-mh .seg button,.sx-mh .nav2 button{height:34px;line-height:34px;padding-top:0;padding-bottom:0}
+.hp{position:relative;display:inline-flex}
+.hp>.btn .sx-kk{margin-left:2px}
+.hp>.btn[aria-expanded="true"]{background:#f4f4f5}
+.hp>.btn svg{color:#6b6b73;transition:transform .18s ease}.hp>.btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.sx-mh.rise{animation-fill-mode:backwards} /* po animacji nagłówek nie może ograniczać tła okienka (klik obok zamyka) */
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:400px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:hpin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+@keyframes hpin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-s{max-height:min(600px,70vh);overflow-y:auto}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
+@media (max-width:760px){.sx-mh{flex-wrap:wrap}.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
+.hp-p .up{list-style:none;margin:0;padding:8px 20px 12px}.hp-p .up-n .xs{font-size:13px;line-height:18px}
+.hp-p .cal2{padding:10px 12px 14px}.hp-p .swrow .sm{font-size:14px}.hp-p .swrow .xs{font-size:13px;line-height:18px}
+.hp-p .wn2-r{margin:0 20px;font-size:14px}.hp-p .wn2-r b{font-size:13px}.hp-p .wn2-t{margin:8px 20px 0;font-size:14px}.hp-p .wn2-b{padding:16px 20px 20px}
+.hp-p:has(.wn2-r) .hp-h{margin-bottom:12px}
+.hp-h .lnk{font-size:13px}
+.page .sx-tt td.r{font-size:14px}.page .sx-tt .dt{font-size:13px}
+/* pasek jak w Dziś (21.12): klik w odcinek filtruje, drugi klik zdejmuje filtr. Kolor ma 12 px, obszar kliknięcia 28 px */
+.page .sgbs{height:28px;overflow:visible;background:none;border-radius:0}
+.sgb{display:block;flex:0 1 auto;min-width:6px;height:28px;padding:8px 0;border:0;border-radius:2px/10px;background-clip:content-box !important;cursor:pointer;transition:opacity .2s,filter .15s}
+.sgb:first-child,.sgb:nth-child(1 of .sgb){border-radius:6px 2px 2px 6px/14px 10px 10px 14px}.sgb:last-child{border-radius:2px 6px 6px 2px/10px 14px 14px 10px}
+.sgb:hover{filter:brightness(.9)}.sgb.dim{opacity:.25}
+.sgb:focus-visible{outline:2px solid #18181b;outline-offset:-4px}
+.flt i{width:8px;height:8px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){.sgb{transition:none}}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -872,15 +930,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="CMMoney" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -903,24 +953,39 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Pieniądze · stałe płatności</span><h1>Pieniądze<span> / subskrypcje</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Pieniądze · stałe płatności</span><h1>Pieniądze<span> / subskrypcje</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <!-- ToggleGroup jako zwykłe linki między planszami modułu -->
-        <div class="seg" role="group" aria-label="Widok modułu Pieniądze"><a href="CMMoney.dc.html" aria-pressed="false">Miesiąc</a><a href="CMMoneySubs.dc.html" aria-pressed="true">Subskrypcje</a></div>
+        <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpUOff}}" title="{{hpUTt}}" aria-haspopup="dialog" aria-expanded="{{hpU}}" onClick="{{hpUGo}}">Najbliższe<span class="sx-kk">{{hpUN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpUOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Najbliższe">
+          <div class="hp-h"><span class="sx-kk">:: <b>Najbliższe 30 dni</b></span><span class="sx-kk num">{{upSum}}</span></div>
+          <div class="hp-s"><ol class="up"><sc-for list="{{upcoming}}" as="u" hint-placeholder-count="8"><li class="{{u.c}}"><span class="up-d"><em>{{u.m}}</em><b>{{u.d}}</b></span><span class="up-n"><b class="sm">{{u.name}}</b><span class="xs mut">{{u.when}}</span></span><b class="num sm">{{u.price}}</b></li></sc-for></ol></div>
+        </div></sc-if></span>
+        <span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpC}}" onClick="{{hpCGo}}">Kalendarz<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpCOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Kalendarz">
+          <div class="hp-h"><span class="sx-kk">:: <b>Kalendarz</b></span><a href="CMCalendarRenewal.dc.html" class="lnk xs">Podgląd w kalendarzu</a></div>
+          <div class="cal2">
+              <button type="button" class="swrow" role="switch" aria-checked="{{calOn}}" onClick="{{togCal}}"><span class="sw2" aria-hidden="true"></span><span><b class="sm" style="display: block; font-weight: 500">Odnowienia w kalendarzu</b><span class="xs mut">{{calHint}}</span></span></button>
+              <button type="button" class="swrow" role="switch" aria-checked="{{todayOn}}" onClick="{{togToday}}"><span class="sw2" aria-hidden="true"></span><span><b class="sm" style="display: block; font-weight: 500">Kartka na ekranie Dziś</b><span class="xs mut">dzień przed płatnością, np. „Jutro: Netflix”</span></span></button>
+            </div>
+        </div></sc-if></span>
+        <span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpW}}" onClick="{{hpWGo}}">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpWOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wniosek">
+          <div class="hp-h"><span class="sx-kk">:: <b>Wniosek</b> · dwie chmury</span></div>
+          <sc-for list="{{wnRows}}" as="w" hint-placeholder-count="2"><div class="{{w.c}}"><span>{{w.t}}</span><span class="wn2-tr"><i style="{{w.s}}"></i></span><b>{{w.v}}</b></div></sc-for>
+            <p class="wn2-t">{{wnTxt}}</p>
+            <div class="wn2-b"><button type="button" class="btn s p" onClick="{{wnGo}}">{{wnBtn}}</button><button type="button" class="btn s g" onClick="{{wnShow}}">Pokaż w tabeli</button></div>
+        </div></sc-if></span>
+        <div class="seg" role="group" aria-label="Widok modułu Pieniądze"><a href="CMMoney.dc.html" aria-pressed="false">Miesiąc</a><a href="CMMoneySubs.dc.html" aria-pressed="true">Subskrypcje</a></div></div>
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt stałych płatności">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt stałych płatności">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
-      <div class="sx-cols">
-        <div class="sx-col">
+      <div class="sx-col">
           <!-- Na co idą pieniądze: stacked pasek + tabela kategorii (klik filtruje listę) -->
           <section class="sx-pn rise" style="animation-delay: 80ms" aria-labelledby="ct-t">
             <div class="sx-ph"><span class="sx-kk" id="ct-t">:: 02 · <b>Na co idą pieniądze</b> · miesięcznie, roczne / 12</span>
@@ -928,7 +993,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <sc-if value="{{hlOff}}" hint-placeholder-val="{{true}}"><span class="sx-kk">kliknij kategorię, żeby filtrować</span></sc-if>
             </div>
             <div class="sx-pb" style="padding-bottom: 8px">
-              <div class="sx-stk ct-stk" role="img" aria-label="{{stackA}}"><sc-for list="{{catBar}}" as="c" hint-placeholder-count="6"><i style="{{c.s}}"></i></sc-for></div>
+              <div class="sx-stk ct-stk sgbs" role="group" aria-label="Rodzaje: filtr listy"><sc-for list="{{catBar}}" as="c" hint-placeholder-count="6"><button type="button" class="sgb" style="{{c.s}}" aria-pressed="{{c.p}}" aria-label="{{c.t}} · {{c.pc}}" title="{{c.t}} · {{c.pc}}" onClick="{{c.pick}}"></button></sc-for></div>
             </div>
             <table class="sx-tt ct-tb">
               <thead><tr><th>Rodzaj</th><th>Subskrypcje</th><th class="r">Miesięcznie</th><th class="r">Udział</th></tr></thead>
@@ -939,7 +1004,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 <td class="r pc">{{c.pc}}</td>
               </tr></sc-for></tbody>
             </table>
-            <p class="sx-ft">W budżecie: <b>Stałe płatności</b> · zapłacone <b>{{paidT}}</b> · jeszcze {{leftT}}<a href="CMMoney.dc.html" class="lnk">Pulpit miesiąca →</a></p>
+            <p class="sx-ft">W budżecie miesiąca to kategoria <b>Stałe płatności</b><a href="CMMoney.dc.html" class="lnk">Pulpit miesiąca →</a></p>
           </section>
 
           <!-- Subskrypcje: Tabs + Input + Popover z Checkbox (filtr) + Data Table albo karty -->
@@ -981,56 +1046,33 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <sc-if value="{{noHit}}" hint-placeholder-val="{{false}}"><div class="emp"><b>Nic nie pasuje</b><span class="sm mut">Zmień wyszukiwanie albo wyczyść filtr rodzaju.</span><button type="button" class="btn s" onClick="{{clearAll}}">Wyczyść filtry</button></div></sc-if>
             <p class="sx-ft">{{listFt}}</p>
           </section>
-        </div>
-
-        <aside class="sx-col">
-          <!-- Najbliższe 30 dni: Timeline z datą w kwadracie -->
-          <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="up-t">
-            <div class="sx-ph"><span class="sx-kk" id="up-t">:: 04 · <b>Najbliższe 30 dni</b></span><span class="sx-kk num">{{upSum}}</span></div>
-            <ol class="up"><sc-for list="{{upcoming}}" as="u" hint-placeholder-count="8"><li class="{{u.c}}"><span class="up-d"><em>{{u.m}}</em><b>{{u.d}}</b></span><span class="up-n"><b class="sm">{{u.name}}</b><span class="xs mut">{{u.when}}</span></span><b class="num sm">{{u.price}}</b></li></sc-for></ol>
-            <sc-if value="{{noUp}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 0; padding: 12px 24px 16px">Brak odnowień w ciągu 30 dni.</p></sc-if>
-          </section>
-          <!-- Kalendarz: Card + Switch -->
-          <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="kal-t">
-            <div class="sx-ph"><span class="sx-kk" id="kal-t">:: 05 · <b>Kalendarz</b></span><a href="CMCalendarRenewal.dc.html" class="lnk xs">Podgląd w kalendarzu</a></div>
-            <div class="cal2">
-              <button type="button" class="swrow" role="switch" aria-checked="{{calOn}}" onClick="{{togCal}}"><span class="sw2" aria-hidden="true"></span><span><b class="sm" style="display: block; font-weight: 500">Odnowienia w kalendarzu</b><span class="xs mut">{{calHint}}</span></span></button>
-              <button type="button" class="swrow" role="switch" aria-checked="{{todayOn}}" onClick="{{togToday}}"><span class="sw2" aria-hidden="true"></span><span><b class="sm" style="display: block; font-weight: 500">Kartka na ekranie Dziś</b><span class="xs mut">dzień przed płatnością, np. „Jutro: Netflix”</span></span></button>
-            </div>
-          </section>
-          <!-- Wniosek: dwie chmury -->
-          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="wn-t">
-            <div class="sx-ph"><span class="sx-kk" id="wn-t">:: 06 · <b>Wniosek</b> · dwie chmury</span></div>
-            <sc-for list="{{wnRows}}" as="w" hint-placeholder-count="2"><div class="{{w.c}}"><span>{{w.t}}</span><span class="wn2-tr"><i style="{{w.s}}"></i></span><b>{{w.v}}</b></div></sc-for>
-            <p class="wn2-t">{{wnTxt}}</p>
-            <div class="wn2-b"><button type="button" class="btn s p" onClick="{{wnGo}}">{{wnBtn}}</button><button type="button" class="btn s g" onClick="{{wnShow}}">Pokaż w tabeli</button></div>
-          </section>
-        </aside>
       </div>
     </div>
   </main>
   <!-- Dodaj / edytuj: shadcn Dialog + Input + ToggleGroup + Badge (kategoria) + Switch -->
   <sc-if value="{{dOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="sd-t">{{D.title}}</h2><p class="sm mut">Odnowienie pokażemy w kalendarzu dzień wcześniej.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <div class="hn-row"><span class="lgo big" style="{{D.lS}}" aria-hidden="true">{{D.ini}}</span><label class="fld" style="flex: 1"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Netflix" value="{{D.name}}" aria-invalid="{{D.nameInv}}" onInput="{{D.onName}}" onChange="{{D.onName}}"><sc-if value="{{D.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj nazwę subskrypcji.</span></sc-if></label></div>
-        <div class="frow2">
+    <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="sd-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Odnowienie pokażemy w kalendarzu dzień wcześniej.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{D.W.key}}">
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="hn-row"><span class="lgo big" style="{{D.lS}}" aria-hidden="true">{{D.ini}}</span><label class="fld" style="flex: 1"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Netflix" value="{{D.name}}" aria-invalid="{{D.nameInv}}" onInput="{{D.onName}}" onChange="{{D.onName}}"><sc-if value="{{D.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj nazwę subskrypcji.</span></sc-if></label></div></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="frow2">
           <label class="fld"><span class="lbl">Cena</span><span class="inp-u"><input class="inp num" inputMode="decimal" placeholder="0,00" value="{{D.price}}" aria-invalid="{{D.priceInv}}" onInput="{{D.onPrice}}" onChange="{{D.onPrice}}"><i>zł</i></span><sc-if value="{{D.priceErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj cenę większą od zera, np. 29,99.</span></sc-if></label>
           <div class="fld"><span class="lbl">Cykl</span><div class="seg" role="radiogroup" aria-label="Cykl płatności"><sc-for list="{{D.cycles}}" as="c" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{c.on}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div>
-        </div>
-        <div class="fld"><span class="lbl">Następne odnowienie</span>
+        </div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Następne odnowienie</span>
           <div class="dt-r"><input class="inp num" style="width: 150px" placeholder="dd.mm.rrrr" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="3"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div>
           <sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr, np. 17.12.2026.</span></sc-if>
-        </div>
-        <div class="fld"><span class="lbl">Rodzaj</span><div class="chips" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for></div></div>
-        <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
-        <button type="button" class="swrow" role="switch" aria-checked="{{D.cal}}" onClick="{{D.togCal}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokaż odnowienie w kalendarzu</b><span class="xs mut">{{D.calHint}}</span></span></button>
-        <p class="pv-b"><i></i>W budżecie: kategoria Stałe płatności · każde odnowienie to transakcja z konta „{{D.acc}}”</p>
-        <div class="pvr2"><div><span class="xs mut">Miesięcznie</span><b class="num">{{D.mon}}</b></div><div><span class="xs mut">Rocznie</span><b class="num">{{D.year}}</b></div><div><span class="xs mut">Wszystkie miesięcznie</span><b class="num">{{D.total}}</b></div></div>
+        </div></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Rodzaj</span><div class="chips" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{D.cal}}" onClick="{{D.togCal}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokaż odnowienie w kalendarzu</b><span class="xs mut">{{D.calHint}}</span></span></button></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><p class="pv-b"><i></i>W budżecie: kategoria Stałe płatności · każde odnowienie to transakcja z konta „{{D.acc}}”</p></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="pvr2"><div><span class="xs mut">Miesięcznie</span><b class="num">{{D.mon}}</b></div><div><span class="xs mut">Rocznie</span><b class="num">{{D.year}}</b></div><div><span class="xs mut">Wszystkie miesięcznie</span><b class="num">{{D.total}}</b></div></div></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">{{D.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">{{D.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
   <!-- Usuń: Alert Dialog -->
@@ -1047,6 +1089,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["table","cards"],"default":"table"},"open":{"editor":"select","options":["","add"],"default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -1082,13 +1140,13 @@ class Component extends DCLogic {
     });
   }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
-  componentWillUnmount() { this._cuStop(); }
+  componentWillUnmount() { this._cuStop(); window.removeEventListener('keydown', this._hk); }
   componentDidUpdate() { this._cuRun(); }
-  componentDidMount() { this._cuRun(); }
+  componentDidMount() { this._cuRun(); this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -1213,6 +1271,9 @@ class Component extends DCLogic {
         else set({ added: (st.added || []).concat([rec]), noCal: nc, dlg: null, f: null, tab: 'all', toast: 'Dodano „' + rec[1] + '” · ' + zl(fMon) + ' / mies.', canUndo: true, last: snap });
       }
     } : {};
+    if (fx) D.W = this._wz('sub', { one: !!fx.id, c: 'dlg', title: D.title, kick: 'subskrypcja', set: setF, save: D.save, steps: [
+      { t: 'Co i za ile?', ok: () => nOk && prOk, sum: (fx.name || '').trim() + ' · ' + zl(prOk ? pr : 0) }, { t: 'Kiedy następna płatność?', ok: () => dOk, sum: (fx.date || '').trim() }, { t: 'Z czego płacisz?' }] });
+    else this._wz('sub');
     const dOn = (st.inited ? st.dlg : dlgInit) === 'add';
     const nx = up[0];
     const nov = act.filter((x) => days(x[4]) >= 0 && days(x[4]) <= MONTH_END);
@@ -1230,22 +1291,18 @@ class Component extends DCLogic {
     const icOn = ic ? isOn(ic) : false;
     const cloudSum = clouds.filter(isOn).reduce((a, x) => a + mon(x), 0);
     const ro = [
-      ['Miesięcznie', n2(total), 'zł', '+40 zł od października', 'sx-rod', 'GitHub Copilot', { rows: [{ k: 'Aktywne miesięczne', v: zl(monthlyOnly) }, { k: 'Roczne rozłożone na 12', v: zl(yearly.reduce((a, x) => a + x[2], 0) / 12) }], note: 'Wstrzymane się nie liczą.' }],
-      ['Rocznie', grp(String(Math.round(yearC / 100))), 'zł', 'szacunkowo', 'sx-rod', 'roczne ' + zl(yearly.reduce((a, x) => a + x[2], 0)), { rows: [], note: 'Miesięczne razy 12 plus pełne ceny rocznych subskrypcji, przy obecnych cenach.' }],
-      ['Jeszcze w listopadzie', n2(leftMonth), 'zł', nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', 'sx-rod', 'zapłacone ' + zl(paid), { rows: nov.map((x) => ({ k: x[1], v: x[4].slice(0, 5) })).concat([{ k: 'Razem w listopadzie', v: zl(paid + leftMonth) }]), note: (nov.length ? '' : 'Bez odnowień do 30.11. ') + 'Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.' }],
-      ['Następne odnowienie', nx ? nx[1] : '—', '', nx ? whenT(days(nx[4])) + ' · ' + zl(nx[2]) : 'brak w 30 dniach', 'sx-rod nx', nx ? nx[4].slice(0, 5) + ' · ' + (st.calOff || noCal[nx[0]] ? 'bez kalendarza' : 'w kalendarzu ' + (days(nx[4]) <= 1 ? 'dziś' : dm(parse(nx[4]) - 86400000))) : '', { rows: [], note: 'Blok w Kalendarzu i kartka na Dziś pojawiają się dzień przed płatnością.' }],
-      ['Aktywne', String(act.length), 'z ' + L.length, off.length ? off.length + ' ' + plural(off.length, 'wstrzymana', 'wstrzymane', 'wstrzymanych') : 'wszystkie aktywne', 'sx-rod', off.map((x) => x[1]).join(', '), { rows: [], note: 'Wstrzymane zostają na liście, ale nie liczą się do sum, budżetu ani kalendarza.' }],
-      ['Udział w wydatkach', (paid / novAll * 100).toFixed(1).replace('.', ','), '%', n2(paid) + ' z ' + zl(novAll), 'sx-rod', 'wydatków bez podróży', { rows: [], note: 'Stałe płatności zapłacone w listopadzie podzielone przez wszystkie wydatki listopada z pulpitu Pieniądze / listopad.' }]
-    ].map((r, i) => ({ id: 'rot' + i, vc: i === 3 ? 'txt' : 'num cu', k: r[0], v: r[1], u: r[2], d: r[3], dC: r[4], sub: r[5], rows: r[6].rows, note: r[6].note }));
+      { k: 'Koszt miesięczny', v: zl(total), d: act.length + ' ' + plural(act.length, 'aktywna subskrypcja', 'aktywne subskrypcje', 'aktywnych subskrypcji'), rows: [{ k: 'Aktywne miesięczne', v: zl(monthlyOnly) }, { k: 'Roczne rozłożone na 12', v: zl(yearly.reduce((a, x) => a + x[2], 0) / 12) }, { k: 'Od października', v: '+40 zł · GitHub Copilot' }], note: 'Wstrzymane się nie liczą.' },
+      { k: 'Koszt roczny', v: zl0(yearC / 100), d: 'przy obecnych cenach', rows: [{ k: 'W tym płatne raz w roku', v: zl(yearly.reduce((a, x) => a + x[2], 0)) }], note: 'Miesięczne razy 12 plus pełne ceny rocznych subskrypcji.' },
+      { k: 'Do zapłaty w listopadzie', v: zl(leftMonth), d: nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', rows: nov.map((x) => ({ k: x[1], v: x[4].slice(0, 5) })).concat([{ k: 'Już zapłacone', v: zl(paid) }, { k: 'Razem w listopadzie', v: zl(paid + leftMonth) }]), note: 'Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.' },
+      { k: 'Następne odnowienie', v: nx ? nx[1] : '—', d: nx ? whenT(days(nx[4])) + ', ' + zl(nx[2]) : 'brak w 30 dniach', rows: nx ? [{ k: 'Kalendarz', v: st.calOff || noCal[nx[0]] ? 'bez bloku' : 'blok ' + (days(nx[4]) <= 1 ? 'dziś' : dm(parse(nx[4]) - 86400000)) }] : [], note: 'Blok w Kalendarzu i kartka na Dziś pojawiają się dzień przed płatnością.' }
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     return {
       animC: anim ? '' : 'noanim',
-      lead: zl(total) + ' miesięcznie · ' + act.length + ' ' + plural(act.length, 'aktywna', 'aktywne', 'aktywnych') + ' · odnowienia trafiają do Kalendarza dzień wcześniej',
       ro,
       views: [['table', 'Tabela'], ['cards', 'Karty']].map(([k, t]) => ({ t, on: view === k ? 'true' : 'false', pick: () => set({ view: k, menu: null }) })),
       isCards: view === 'cards', isTable: view === 'table' && rows.length > 0,
-      catBar, stackA: catSum.map(([k, v]) => k + ' ' + zl(v)).join(', '),
+      catBar,
       hlOn: !!hl, hlOff: !hl, clearHl: () => set({ hl: null }),
-      paidT: zl(paid), leftT: zl(leftMonth) + ' do 30.11',
       listN: String(L.length),
       tabs: [['all', 'Wszystkie', L.length], ['on', 'Aktywne', act.length], ['soon', 'W 7 dni', L.filter(soon).length], ['off', 'Wstrzymane', L.length - act.length]].map(([k, t, n]) => ({ t, n: String(n), p: tab === k ? 'true' : 'false', pick: () => set({ tab: k, menu: null }) })),
       q: st.q || '', onQ: (e) => set({ q: e.target.value }),
@@ -1256,15 +1313,17 @@ class Component extends DCLogic {
       listFt: (view === 'cards' ? groups.reduce((a, g) => a + +g.n, 0) : rows.length) + ' z ' + L.length + (hl ? ' · rodzaj ' + hl : '') + ' · suma pokazanych ' + zl(tRows.filter(isOn).reduce((a, x) => a + mon(x), 0)) + ' / mies.',
       cols: COLS.map((c) => ({ t: c[1], cls: c[2] === 'r' ? 'r th-r' : '', arrow: sort.k === c[0] ? (sort.dir > 0 ? '↑' : '↓') : '', sort: sort.k === c[0] ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none', pick: () => set({ sort: { k: c[0], dir: sort.k === c[0] ? -sort.dir : 1 } }) })),
       upcoming: up.map((x) => { const d = new Date(parse(x[4])); const dd = days(x[4]); return { m: MS[d.getUTCMonth()], d: String(d.getUTCDate()), name: x[1], when: whenT(dd) + (x[3] === 'rok' ? ' · roczna' : ''), price: zl(x[2]), c: dd <= 7 ? 'hot' : '' }; }),
-      noUp: !up.length, upSum: 'razem ' + zl(up.reduce((a, x) => a + x[2], 0)),
+      hpUOff: !up.length, hpUTt: up.length ? '' : 'Brak odnowień w ciągu 30 dni', hpUN: String(up.length),
+      ...Object.fromEntries(['U', 'C', 'W'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
+      upSum: 'razem ' + zl(up.reduce((a, x) => a + x[2], 0)),
       calOn: st.calOff ? 'false' : 'true', togCal: () => set({ calOff: !st.calOff, toast: st.calOff ? 'Odnowienia wróciły do kalendarza' : 'Odnowienia ukryte w kalendarzu', canUndo: false }),
       calHint: st.calOff ? 'ukryte, lista zostaje tutaj' : 'blok przypomnienia dzień przed płatnością',
       todayOn: st.todayOff ? 'false' : 'true', togToday: () => set({ todayOff: !st.todayOff }),
       wnRows: clouds.map((x) => ({ t: x[1], v: zl(x[2]), c: 'wn2-r' + (isOn(x) ? '' : ' off'), s: 'width:' + (x[2] / cMax * 100).toFixed(1) + '%' })),
       wnTxt: icOn && clouds.filter(isOn).length > 1 ? 'Dwie chmury kosztują razem ' + zl(cloudSum) + ' miesięcznie. Google One 2 TB pewnie wystarczy, iCloud+ możesz wstrzymać przed odnowieniem 15.12.' : 'Zostaje jedna chmura: ' + zl(cloudSum) + ' miesięcznie.',
       wnBtn: icOn ? 'Wstrzymaj iCloud+' : 'Wznów iCloud+',
-      wnGo: () => ic && set({ paused: Object.assign({}, paused, { 3: icOn }), toast: (icOn ? 'Wstrzymano „' : 'Wznowiono „') + ic[1] + '”', canUndo: true, last: snap }),
-      wnShow: () => set({ hl: 'Chmura', tab: 'all', menu: null }),
+      wnGo: () => ic && set({ hp: null, paused: Object.assign({}, paused, { 3: icOn }), toast: (icOn ? 'Wstrzymano „' : 'Wznowiono „') + ic[1] + '”', canUndo: true, last: snap }),
+      wnShow: () => set({ hp: null, hl: 'Chmura', tab: 'all', menu: null }),
       dOn, D, openAdd: () => set({ dlg: 'add', menu: null, f: { name: '', price: '', cy: 'mies.', date: qd(30), cat: 'Rozrywka', cal: true, tried: false } }),
       closeDlg: () => set({ dlg: null, f: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, f: null }); },
       delOn: !!delX, delName: delX ? delX[1] : '', noDel: () => set({ askDel: null }),

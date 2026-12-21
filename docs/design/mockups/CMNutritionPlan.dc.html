@@ -1110,6 +1110,49 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* 21.12: bez prawej kolumny, jak w Dziś. Rzeczy poboczne są rozwijanymi przyciskami obok tytułu, sekcje na całą szerokość */
+.page .sx-kk,.page .hi-f,.page .pnf,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .upd small{font-size:12px}
+.page .sx-kk{line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+.page .sx-tt td{height:48px}
+.sx-mh{position:relative;z-index:41}
+.page .sx-roc .sx-kk{letter-spacing:.04em}
+.page .sbt,.page .sx-tt td.r .mut,.page .tcn,.page .pill,.page .cnt,.page .grp-t{font-size:12px}
+.sx-mh>div:first-child{min-width:0}
+.mh-r{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.sx-mh .seg a,.sx-mh .seg button,.sx-mh .nav2 button{height:34px;line-height:34px;padding-top:0;padding-bottom:0}
+.hp{position:relative;display:inline-flex}
+.hp>.btn .sx-kk{margin-left:2px}
+.hp>.btn[aria-expanded="true"]{background:#f4f4f5}
+.hp>.btn svg{color:#6b6b73;transition:transform .18s ease}.hp>.btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.btn:disabled,.btn:disabled:hover{background:#fafafa;color:#8a8a86;border-color:#ececef;box-shadow:none;opacity:1;cursor:not-allowed}
+.btn:disabled svg{color:#b9b9b4}
+.hp-x{position:fixed;inset:0;z-index:5}
+.hp-p{position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:400px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:hpin .16s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+@keyframes hpin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.hp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.hp-s{max-height:min(600px,70vh);overflow-y:auto}
+@media (prefers-reduced-motion:reduce){.hp-p{animation:none}.hp>.btn svg{transition:none}}
+@media (max-width:760px){.sx-mh{flex-wrap:wrap}.hp-p{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
+.sx-mh.rise{animation-fill-mode:backwards} /* po animacji nagłówek nie może ograniczać tła okienka (klik obok zamyka) */
+.sx-mh .seg{flex:none}
+.page .sx-pn small,.hp-p small{font-size:12px}
+
+.page .np-dr b,.page .np-tg,.page .np-tr b,.page .np-kc,.page .np-lb span,.page .np-cm,.page .np-mh,.page .np-dc button,.page .np-mi small,.page .np-fl .num,.page .np-ft,.page .np-lg,.page .np-tp b,.page .np-hc .q{font-size:12px}
+.page .np-dr b{letter-spacing:.03em}.page .np-tg{letter-spacing:.02em}.page .np-kc{letter-spacing:-.02em}.page .np-ft{letter-spacing:-.03em;padding:0 8px}.page .np-ft.lbl{padding-left:24px}
+.np-wk{grid-template-columns:104px repeat(7,minmax(0,1fr))}.page .np-lb{padding-right:4px}.page .np-cm{letter-spacing:-.03em}.page .np-hd{padding-left:8px;padding-right:8px}.page .np-tr{gap:4px;letter-spacing:-.01em}.page .np-tr b{letter-spacing:-.05em}.page .np-co{padding-right:4px}.page .np-lb b{font-size:14px}
+/* lista zakupów na całą szerokość */
+.np-sl{column-count:3;column-gap:40px}
+.hp-p .np-bd{padding:12px 20px 20px}.hp-p{width:420px}
+/* pasek liczb: cztery kafelki, w każdym te same trzy wiersze (co to jest, ile, jedno zdanie), więc zawsze są równe */
+.kpi.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi.kpi .sx-roc,.kpi.kpi .ro-c{gap:0;padding:20px 24px 22px}
+.kpi .kpi-k{font-size:14px;line-height:20px;font-weight:500;color:#52525b;white-space:nowrap}
+.kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
+.kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
+.kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
+.sx-lead:empty{height:1lh}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1130,15 +1173,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
-    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMNutrition.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
-    </div></div>
+    <dc-import name="CMModules" active="CMNutrition" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -1161,18 +1196,26 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Odżywianie · plan · {{wkR}}</span><h1>Odżywianie<span> / plan</span></h1><p class="sx-lead">{{lead}}</p></div>
-        <nav class="seg" aria-label="Widok modułu Odżywianie"><a href="CMNutrition.dc.html" aria-pressed="false">Dziś</a><a href="CMNutritionPlan.dc.html" aria-pressed="true">Plan</a><a href="CMNutritionRecipes.dc.html" aria-pressed="false">Przepisy</a></nav>
+        <div><span class="sx-kk">:: 01 · Odżywianie · plan · {{wkR}}</span><h1>Odżywianie<span> / plan</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
+        <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpMOff}}" title="{{hpMTt}}" aria-haspopup="dialog" aria-expanded="{{hpM}}" onClick="{{hpMGo}}">Makro tygodnia<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpMOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Makro tygodnia">
+          <div class="hp-h"><span class="sx-kk">:: <b>Makro tygodnia</b></span><span class="sx-kk num">{{mkHd}}</span></div>
+          <div class="hp-s np-bd">
+            <sc-for list="{{mk}}" as="m" hint-placeholder-count="4"><div class="np-mr">
+              <div class="np-mt"><span><i style="{{m.sq}}"></i>{{m.t}}</span><b>{{m.v}} <small>/ {{m.g}}</small></b></div>
+              <span class="sx-pg2" role="img" aria-label="{{m.al}}"><i class="d" style="{{m.bS}}"></i></span>
+              <span class="np-ms2">{{m.s}}</span>
+            </div></sc-for>
+            <sc-for list="{{cmt}}" as="x" hint-placeholder-count="2"><p class="{{x.c}}"><i></i><span>{{x.t}}</span></p></sc-for></div>
+        </div></sc-if></span>
+          <nav class="seg" aria-label="Widok modułu Odżywianie"><a href="CMNutrition.dc.html" aria-pressed="false">Dziś</a><a href="CMNutritionPlan.dc.html" aria-pressed="true">Plan</a><a href="CMNutritionRecipes.dc.html" aria-pressed="false">Przepisy</a></nav></div>
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami (dymki nad panelami: .sx-ro z-index 40) -->
-      <section class="sx-pn sx-ro rise" style="animation-delay: 30ms" aria-label="Podsumowanie tygodnia">
-        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
-          <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="cu">{{r.v}}</b><small>{{r.u}}</small></span>
-          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i class="d" style="{{r.barS}}"></i></span></sc-if>
-          <span class="{{r.dC}}">{{r.d}}</span>
-          <span class="sx-ros">{{r.sub}}</span>
+      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Podsumowanie tygodnia">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="kpi-k">{{r.k}}</span>
+          <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b></span>
+          <span class="kpi-d">{{r.d}}</span>
           <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tnote">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
@@ -1185,7 +1228,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <sc-if value="{{wkEmpty}}" hint-placeholder-val="{{false}}"><div class="np-em"><div><b>{{emT}}</b><span class="sm mut">{{emS}}</span></div><sc-if value="{{emCopy}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{copyPrev}}">Skopiuj poprzedni tydzień</button></sc-if></div></sc-if>
         <div class="np-wk" role="grid" aria-label="Plan posiłków na tydzień">
           <sc-for list="{{gi}}" as="g" hint-placeholder-count="48">
-            <sc-if value="{{g.corner}}" hint-placeholder-val="{{false}}"><div class="np-co" style="{{g.s}}"><span class="sx-kk">kcal plan /<br>zapotrz.</span></div></sc-if>
+            <sc-if value="{{g.corner}}" hint-placeholder-val="{{false}}"><div class="np-co" style="{{g.s}}"><span class="sx-kk">plan /<br>potrzeba</span></div></sc-if>
             <sc-if value="{{g.head}}" hint-placeholder-val="{{false}}"><div class="{{g.cc}}" style="{{g.s}}" role="columnheader">
               <span class="np-dr"><b>{{g.dn}}<span>{{g.dd}}</span></b><sc-if value="{{g.today}}" hint-placeholder-val="{{false}}"><span class="np-tg">dziś</span></sc-if><sc-if value="{{g.pe}}" hint-placeholder-val="{{false}}"><span class="np-tg pe" title="{{g.peL}}">{{g.peT}}</span></sc-if></span>
               <sc-if value="{{g.tr}}" hint-placeholder-val="{{false}}"><span class="np-tr" title="{{g.trT}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg><span>{{g.trN}}</span><b>{{g.trK}}</b></span></sc-if>
@@ -1227,7 +1270,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <p class="sx-ft">przeciągnij kartę na inny dzień albo użyj „…” · miniony dzień poprawisz przez 7 dni · trening dokłada kcal ponad spoczynek · <a href="CMSport.dc.html" style="color: inherit">z Sportu</a></p>
       </section>
 
-      <div class="np-cols">
+      <div class="sx-col">
         <!-- Lista zakupów: składniki zaplanowanych (niezjedzonych) przepisów wt–nd -->
         <section class="sx-pn rise" style="animation-delay: 90ms" aria-labelledby="sl-t" id="lista">
           <div class="sx-ph"><span class="sx-kk" id="sl-t">:: 03 · <b>Lista zakupów</b> · {{perT}}</span><span class="sx-kk num">{{shopHd}}</span></div>
@@ -1253,19 +1296,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           </div></sc-if>
           <div class="np-ff"><span class="sx-kk">{{shopFt}}</span><button type="button" class="btn s" onClick="{{copyList}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Kopiuj listę</button></div>
         </section>
-
-        <!-- Makro tygodnia: średnie z dni z planem vs cel (węgle rosną z treningiem) -->
-        <section class="sx-pn rise" style="animation-delay: 120ms" aria-labelledby="mk-t">
-          <div class="sx-ph"><span class="sx-kk" id="mk-t">:: 04 · <b>Makro tygodnia</b></span><span class="sx-kk num">{{mkHd}}</span></div>
-          <div class="sx-pb">
-            <sc-for list="{{mk}}" as="m" hint-placeholder-count="4"><div class="np-mr">
-              <div class="np-mt"><span><i style="{{m.sq}}"></i>{{m.t}}</span><b>{{m.v}} <small>/ {{m.g}}</small></b></div>
-              <span class="sx-pg2" role="img" aria-label="{{m.al}}"><i class="d" style="{{m.bS}}"></i></span>
-              <span class="np-ms2">{{m.s}}</span>
-            </div></sc-for>
-            <sc-for list="{{cmt}}" as="x" hint-placeholder-count="2"><p class="{{x.c}}"><i></i><span>{{x.t}}</span></p></sc-for>
-          </div>
-        </section>
       </div>
     </div>
   </main>
@@ -1277,10 +1307,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"week":{"editor":"select","options":["","next","copied"],"default":""},"$preview":{"width":1440,"height":2131}}'>
 class Component extends DCLogic {
+  componentDidMount() { this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
+  componentWillUnmount() { window.removeEventListener('keydown', this._hk); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Mod'), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str') };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -1326,7 +1358,7 @@ class Component extends DCLogic {
     const WD = [['pn', 'w poniedziałek'], ['wt', 'we wtorek'], ['śr', 'w środę'], ['czw', 'w czwartek'], ['pt', 'w piątek'], ['sob', 'w sobotę'], ['nd', 'w niedzielę']];
     const daysOf = (k) => WD.map(([d, g], i) => [d, dOf(k, i), g]), DAYS = daysOf(w), rng = (k) => { const a = dOf(k, 0).split('.'), b = dOf(k, 6); return a[0] + (a[1] === b.split('.')[1] ? '' : '.' + a[1]) + '–' + b; };
     const TODAY = w === 0 ? 1 : w < 0 ? 7 : -1, T0 = Math.max(0, TODAY); // indeks dzisiejszego dnia w widocznym tygodniu
-    const TRW = { '-2': [null, { t: 'Rozruch 6 km', n: 'Rozruch', k: 430, done: true }, { t: 'Siłownia · Nogi 65 min', n: 'Nogi', k: 310, done: true }, { t: 'Siłownia · Push 62 min i Pole dance 60 min', n: 'Push +1', k: 590, done: true }, { t: 'Siłownia · Pull 88 min', n: 'Pull', k: 420, done: true }, null, { t: 'Spokojny 10 km', n: 'Bieg 10 km', k: 720, done: true }], '-1': [null, { t: 'Interwały 6,4 km', n: 'Interwały', k: 460, done: true }, null, { t: 'Siłownia · Push 62 min', n: 'Push', k: 370, done: true }, { t: 'Tenis 75 min', n: 'Tenis', k: 570, done: true }, null, { t: 'Długi bieg 12 km', n: 'Bieg 12 km', k: 860, done: true }], 0: [{ t: 'Siłownia · Push 60 min', n: 'Push', k: 360, done: true }, { t: 'Bieg 10 km · 18:00', n: 'Bieg 10 km', k: 720 }, null, { t: 'Tenis 75 min', n: 'Tenis', k: 570 }, { t: 'Siłownia · Pull 60 min', n: 'Pull', k: 290 }, { t: 'Długi bieg 14 km', n: 'Bieg 14 km', k: 1010 }, null] };
+    const TRW = { '-2': [null, { t: 'Rozruch 6 km', n: 'Rozruch', k: 430, done: true }, { t: 'Siłownia · Nogi 65 min', n: 'Nogi', k: 310, done: true }, { t: 'Siłownia · Push 62 min i Pole dance 60 min', n: 'Push +1', k: 590, done: true }, { t: 'Siłownia · Pull 88 min', n: 'Pull', k: 420, done: true }, null, { t: 'Spokojny 10 km', n: 'Bieg 10 km', k: 720, done: true }], '-1': [null, { t: 'Interwały 6,4 km', n: 'Interwały', k: 460, done: true }, null, { t: 'Siłownia · Push 62 min', n: 'Push', k: 370, done: true }, { t: 'Tenis 75 min', n: 'Tenis', k: 570, done: true }, null, { t: 'Długi bieg 12 km', n: 'Bieg 12 km', k: 860, done: true }], 0: [{ t: 'Siłownia · Pull 90 min', n: 'Pull', k: 430, done: true }, { t: 'Bieg 10 km · 16:00', n: 'Bieg 10 km', k: 720 }, { t: 'Siłownia · Nogi 90 min', n: 'Nogi', k: 430 }, { t: 'Tenis 75 min', n: 'Tenis', k: 570 }, { t: 'Siłownia · Push 90 min', n: 'Push', k: 430 }, { t: 'Długi bieg 14 km', n: 'Bieg 14 km', k: 1010 }, null] };
     const TR = TRW[w] || [null, null, null, null, null, null, null];
     const MEALS = [['br', 'Śniadanie', '08:00'], ['lu', 'Obiad', '13:30'], ['sn', 'Przekąska', '17:30'], ['di', 'Kolacja', '19:30']];
     const G = { kcal: 2400, p: 130, f: 70, c: 310 }; // cele z Ustawień: 72 kg, utrzymanie
@@ -1472,13 +1504,11 @@ class Component extends DCLogic {
     const notFull = day.map((D, i) => (D.full ? null : DAYS[i][0] + (D.n ? ' bez ' + MEALS.filter(([m]) => !plan[i][m].length).map(([m]) => GEN[m]).join(', ') : ' pusta'))).filter(Boolean);
     const kPct = Math.round(avgK / avgNeed * 100), pPct = Math.round(avgP / G.p * 100);
     const ro = [
-      { k: 'Dni zaplanowane', v: String(fullN), u: '/ 7', d: wkEmpty ? 'tydzień jest pusty' : notFull.length ? notFull.length + ' ' + pl(notFull.length, 'niepełny', 'niepełne', 'niepełnych') + ': ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', sub: 'dzień = 4 posiłki', rows: notFull.map((s) => ({ k: s.slice(0, s.indexOf(' ')), v: s.slice(s.indexOf(' ') + 1) })), note: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.' },
-      { k: 'Średnio kcal / dzień', v: fmt(avgK), u: '/ ' + fmt(avgNeed), bar: true, barS: 'width:' + Math.min(100, kPct) + '%;background:' + SC[stat(avgK, avgNeed)][0], d: kPct + '% zapotrzebowania', sub: 'z ' + planned.length + ' ' + pl(planned.length, 'dnia', 'dni', 'dni') + (pend.length ? ', ' + pend.length + ' ' + (pend.length === 1 ? 'czeka' : 'czekają') : ' z planem'), rows: [{ k: 'Dni z planem', v: String(planned.length) }, { k: 'Zapotrzebowanie', v: '2 400 kcal + trening' }], note: 'Plan (z zjedzonym) podzielony przez dni z planem. Kcal z treningu liczone dla danego dnia.' },
-      { k: 'Białko średnio', v: fmt(avgP), u: '/ ' + G.p + ' g', bar: true, barS: 'width:' + Math.min(100, pPct) + '%;background:#3f7350', d: pPct + '% celu', sub: 'cel stały', rows: [{ k: 'Cel', v: G.p + ' g na dzień' }, { k: 'Profil', v: 'utrzymanie' }], note: 'Średnie białko z dni z planem.' },
-      { k: 'Treningi w tygodniu', v: String(trN), u: '· +' + fmt(trK) + ' kcal', d: !trN ? 'brak w Sporcie' : trDone + ' ' + pl(trDone, 'zrobiony', 'zrobione', 'zrobionych') + ' · ' + (trN - trDone) + ' w planie', sub: 'z modułu Sport', rows: [{ k: 'Źródło kcal', v: 'Sport' }, { k: 'Dodatkowe kcal', v: 'węgle, +1 g na 4 kcal' }], note: 'Trening liczy się z planu, dopóki nie zapiszesz go w Sporcie.' },
-      { k: 'Lista zakupów', v: String(allN), u: pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: 'z czego ' + inHome.length + ' w domu', sub: boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : 'do kupienia ' + toBuy.length, rows: [{ k: 'Zakres', v: perT }], note: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków.' },
-      { k: 'Przepisy w planie', v: String(recCnt), u: w ? 'w tygodniu' : 'od dziś', d: Object.keys(recBy).length + ' różnych', sub: topRec ? R[topRec].s + ' ×' + recBy[topRec] : '', rows: [{ k: 'Zakres', v: w ? rng(w) : 'od dziś do niedzieli' }], note: 'Karty przepisów w planie, bez zjedzonych. Produkty (np. ryż w gramach) nie są liczone.' }
-    ].map((x, i) => Object.assign({ id: 'ro' + i, dC: 'sx-rod', bar: false }, x));
+      { k: 'Zaplanowane dni', v: fullN + ' z 7', d: wkEmpty ? 'tydzień jest pusty' : notFull.length ? 'niepełne: ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', rows: notFull.map((s) => ({ k: s.slice(0, s.indexOf(' ')), v: s.slice(s.indexOf(' ') + 1) })), note: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.' },
+      { k: 'Średnio kalorii dziennie', v: planned.length ? fmt(avgK) + ' kcal' : '—', d: planned.length ? kPct + '% zapotrzebowania' : 'brak dni z planem', rows: [{ k: 'Dni z planem', v: String(planned.length) }, { k: 'Zapotrzebowanie', v: fmt(avgNeed) + ' kcal' }].concat(pend.length ? [{ k: 'Czeka na potwierdzenie', v: String(pend.length) }] : []), note: 'Plan (ze zjedzonym) podzielony przez dni z planem. Zapotrzebowanie to 2 400 kcal i trening danego dnia.' },
+      { k: 'Średnio białka dziennie', v: planned.length ? fmt(avgP) + ' g' : '—', d: 'cel ' + G.p + ' g', rows: [{ k: 'Profil', v: 'utrzymanie' }], note: 'Średnie białko z dni z planem.' },
+      { k: 'Lista zakupów', v: allN + ' ' + pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: !allN ? 'nic do kupienia' : boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : inHome.length + ' masz już w domu', rows: [{ k: 'Zakres', v: perT }, { k: 'Do kupienia', v: String(toBuy.length) }], note: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków.' }
+    ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     // makro tygodnia
     const mk = [
       { t: 'Kcal', sq: 'background:#18181b', v: fmt(avgK), g: fmt(avgNeed) + ' kcal', pc: avgK / avgNeed, col: SC[stat(avgK, avgNeed)][0], s: kPct + '% · podstawa 2 400 + średnio ' + fmt(avgNeed - G.kcal) + ' z treningów' },
@@ -1495,10 +1525,12 @@ class Component extends DCLogic {
     const goW = (k) => set({ w: k, per: null, menu: null });
     return {
       animC: anim ? '' : 'noanim',
+      // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
+      hpMOff: !planned.length, hpMTt: planned.length ? '' : (w < 0 ? 'W tym tygodniu nie było planu' : 'Zaplanuj posiłki, a policzymy makro tygodnia'),
+      ...Object.fromEntries(['M'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       wkR: rng(w), wkPrev: () => goW(w - 1), wkNext: () => { if (w < 4) goW(w + 1); }, wkMax: w >= 4 ? 'true' : 'false', wkOther: w !== 0, wkNow: () => goW(0),
       canCopy: gaps.length > 0 && !wkEmpty, copyTt: 'Wypełni tylko puste posiłki: ' + gaps.length, copyPrev, wkEmpty, emCopy: gaps.length > 0, emT: w < 0 ? 'W tym tygodniu nie było planu' : 'Tydzień ' + rng(w) + ' jest pusty', emS: w < 0 ? 'Posiłki można poprawiać do 7 dni wstecz.' : gaps.length ? 'Skopiuj posiłki z ' + rng(w - 1) + ' albo dodaj je w siatce.' : 'Poprzedni tydzień też jest pusty. Dodaj posiłki w siatce.',
       perT, pers: [['nd', 'Do niedzieli'], ['nx', nxW === 1 ? 'Następny tydzień' : rng(nxW)], ['7d', '7 dni od dziś']].map(([k, x]) => ({ t: x, p: per === k ? 'true' : 'false', pick: () => set({ per: k, menu: null }) })), perN: noPlan.length ? 'bez planu: ' + (noPlan.length > 3 ? noPlan.length + ' ' + pl(noPlan.length, 'dzień', 'dni', 'dni') : noPlan.join(', ')) : '',
-      lead: fullN + ' z 7 dni zaplanowanych · lista zakupów ' + allN + ' ' + pl(allN, 'pozycja', 'pozycje', 'pozycji'),
       ro, gi, wkC: menu ? 'mo' : '',
       dragEnd: (e) => { this._drag = null; e.currentTarget.classList.remove('drg'); document.querySelectorAll('.np-cl.ov,.np-fl.ov').forEach((x) => x.classList.remove('ov')); },
       groups, hasShop: groups.length > 0, noShop: !groups.length, homeL, hasHome: homeL.length > 0, homeN: String(homeL.length),
