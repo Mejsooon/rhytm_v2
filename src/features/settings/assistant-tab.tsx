@@ -42,9 +42,9 @@ const LATER = [
 ];
 
 const PLANS: { plan: Plan; price: string; includes: string }[] = [
-  { plan: "free", price: "0 zł", includes: `${free.question} pytań i ${free.plan} ułożony plan (wkrótce) w miesiącu, do ${COST_LIMITS.free} USD zużycia` },
-  { plan: "pro", price: `${PRICE.pro.month} / mies.`, includes: `${pro.question} pytań i ${pro.plan} ułożonych planów (wkrótce) w miesiącu, do ${COST_LIMITS.pro} USD zużycia` },
-  { plan: "ultra", price: `${PRICE.ultra.month} / mies.`, includes: `${ultra.question} pytań i ${ultra.plan} ułożonych planów (wkrótce) w miesiącu, do ${COST_LIMITS.ultra} USD zużycia` },
+  { plan: "free", price: "0 zł", includes: `${free.question} pytań i ${free.plan} ułożony plan w miesiącu, do ${COST_LIMITS.free} USD zużycia` },
+  { plan: "pro", price: `${PRICE.pro.month} / mies.`, includes: `${pro.question} pytań i ${pro.plan} ułożonych planów w miesiącu, do ${COST_LIMITS.pro} USD zużycia` },
+  { plan: "ultra", price: `${PRICE.ultra.month} / mies.`, includes: `${ultra.question} pytań i ${ultra.plan} ułożonych planów w miesiącu, do ${COST_LIMITS.ultra} USD zużycia` },
 ];
 
 // Only looks like a choice: there is one provider so far
@@ -133,6 +133,7 @@ function Limit({ plan, usage }: { plan: Plan; usage: AssistantUsage }) {
     >
       <div className={cn(LINE, "pt-4")}>
         <Used used={usage.question} max={limits.question} what="pytań" />
+        <Used used={usage.plan} max={limits.plan} what="ułożonych planów" />
         <Used used={usage.spent} text={usdText(usage.spent)} max={COST_LIMITS[plan]} what="USD zużycia" />
       </div>
       <table className="w-full border-collapse">

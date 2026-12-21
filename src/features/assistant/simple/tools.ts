@@ -5,26 +5,39 @@ import { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { isoDateSchema } from "@/features/calendar/schemas";
+import type { SportData } from "@/features/sport/load-sport";
 import { goalOn, type FoodData } from "@/features/food/model";
 import { guideOf, planAction, type PlannedAction } from "../app-actions";
 import type { Env } from "../app-actions/core";
 import { countFoods, foodList, macroText } from "../agent/nutrition";
 import type { ChangeCard } from "../changes/cards";
-import { fromMenu, NO_PICKS, type MenuForm } from "../changes/menu";
+import { fromMenu, menuFitsInRow, NO_PICKS, type MenuForm } from "../changes/menu";
 import type { ResolvedOp } from "../changes/operations";
+import type { PlanForm, WeekForm } from "../changes/plan";
+import { fitsLimit } from "../changes/row-size";
 import { Refusal } from "../changes/planned-change";
 import type { TargetList } from "../changes/targets";
 import { SOURCES, type ChangeModule, type SourceKey } from "../sources";
 import { changesSchema, joinActions, planChanges } from "./change";
 import { buildMenu, mealsSchema } from "./menu";
+import type { Planned } from "./plans/plan-limit";
+import { planTools, TOO_BIG } from "./plans/plan-tools";
+import type { Question } from "./plans/question";
 
 export type ReadQuery = { module: SourceKey; from?: IsoDate; to?: IsoDate; name?: string };
-export type MadeChange = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean; menu?: MenuForm };
+export type MadeChange = { ops: ResolvedOp[]; card: ChangeCard; needsClick: boolean; menu?: MenuForm; plan?: PlanForm };
 export type SimpleDeps = {
   // Only modules that the person has allowed; null = this one is off
   read: (query: ReadQuery) => Promise<string[] | null>;
   targets: () => Promise<TargetList>;
   food: () => Promise<FoodData | null>;
+  sport: () => Promise<SportData | null>;
+  // The last week drafted in this conversation, which a correction starts from
+  lastWeek?: WeekForm | null;
+  // Why this plan cannot be made in this month; null = it can
+  planRefusal: (next: Planned) => Promise<string | null>;
+  // Puts a question with buttons under the answer. false = there is a change already
+  ask: (question: Question) => boolean;
   changeModules: readonly ChangeModule[];
   // For the actions of the app; null = there is no database behind this account (the old quality test)
   env: () => Promise<Env | null>;
@@ -35,9 +48,6 @@ export type SimpleDeps = {
 const isoDate = isoDateSchema.describe("RRRR-MM-DD");
 // The letters of the things to change, by what was read
 const LETTERS: Partial<Record<SourceKey, string>> = { calendar: "BW", sport: "WG", habits: "R", projects: "ZQ" };
-// The limit of the table of changes, with some room
-const MAX_STORED = 18_000;
-const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 const MAX_CHARS = 12_000;
 const FOOD_OFF = "Odżywianie jest wyłączone w Ustawieniach asystenta.";
 
@@ -89,7 +99,7 @@ export function simpleTools(deps: SimpleDeps) {
         if (problems.length > 0) return `Nic się nie zmieniło.\n${problems.join("\n")}`;
         const joined = joinActions(planned);
         if (!joined) return "Nic się nie zmieniło. Dwie akcje zmieniają tę samą rzecz. Połącz je w jedną.";
-        if (byteLength(joined.ops) > MAX_STORED || byteLength(joined.card) > MAX_STORED) return "Nic się nie zmieniło. To za dużo naraz. Podziel to na mniejsze części.";
+        if (!fitsLimit(joined.ops, joined.card)) return "Nic się nie zmieniło. To za dużo naraz. Podziel to na mniejsze części.";
         return deps.apply(joined);
       },
     }),
@@ -102,16 +112,20 @@ export function simpleTools(deps: SimpleDeps) {
       },
     }),
     plan_meals: tool({
-      description: "Układa jadłospis na 1–7 dni i pokazuje go na karcie do zapisania. Dzień z treningiem potrzebuje więcej o spalone kalorie. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Aplikacja liczy kalorie i odpisuje sumy dni.",
+      description: "Układa jadłospis na 1–7 dni i pokazuje go na karcie do zapisania. Dzień z treningiem potrzebuje więcej o spalone kalorie. Za każdym razem podaj cały plan: nowy zastępuje poprzedni. Na każdy dzień z kolacją podaj w swap inną kolację do zamiany. Aplikacja liczy kalorie i odpisuje sumy dni.",
       inputSchema: mealsSchema,
       execute: async (input) => {
         const food = await deps.food();
         if (!food || !deps.changeModules.includes("food")) return FOOD_OFF;
+        const refusal = await deps.planRefusal({ kind: "meals", dates: input.days.map((d) => d.date as IsoDate) });
+        if (refusal) return refusal;
         const built = buildMenu(input, food);
         if ("problems" in built) return `Planu jeszcze nie ma.\n${built.problems.join("\n")}`;
+        if (!menuFitsInRow(built.form)) return `Planu jeszcze nie ma.\n${TOO_BIG}`;
         const { op, card } = fromMenu(built.form, NO_PICKS);
         return `${await deps.apply({ ops: [op], card, needsClick: true, menu: built.form })}\n${built.text}`;
       },
     }),
+    ...planTools(deps, seen),
   };
 }

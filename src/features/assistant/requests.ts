@@ -93,6 +93,16 @@ export async function addCost(id: string, userId: string, usd: number): Promise<
   } else console.error("Assistant: title cost not read", error?.code);
 }
 
+// A made plan, once its card is stored. The limit was checked before. Never throws: the person has the card already.
+export async function countPlan(userId: string, conversationId: string): Promise<void> {
+  try {
+    const { error } = await secretClient().from("assistant_requests").insert({ user_id: userId, conversation_id: conversationId, kind: "plan", status: "done", finished_at: new Date().toISOString() });
+    if (error) console.error("Assistant: plan not counted", error.code);
+  } catch {
+    console.error("Assistant: plan not counted");
+  }
+}
+
 // Gives a failed question back. spent: null = the model gave nothing. A question that was paid for can be refused and
 // then counts. The count needs no lock: an account has one reservation at a time.
 export async function refundRequest(id: string, userId: string, spent: ModelUsage | null): Promise<{ refunded: boolean }> {

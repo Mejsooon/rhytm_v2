@@ -7,10 +7,11 @@ import { clean } from "../context/facts";
 import { loadAccess, type Access } from "../access";
 import type { SourceKey } from "../sources";
 import { isUntouched, slotIn, undoBlock, type Now, type Snapshot } from "./block-undo";
-import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, menuOf, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
-import type { Decision } from "./cards";
+import { advance, fillOf, insertRow, isOverLimit, isStale, loadRow, menuOf, planOf, MAX_APPLIED_PER_DAY, type ChangeRow, type Db, type RowPatch, type StoredOp } from "./change-store";
+import type { ChangeCard, Decision } from "./cards";
 import { BadValue, readFill, savedCard } from "./fill";
-import { fromMenu, NO_PICKS, readPicks, type MenuForm } from "./menu";
+import { fromMenu, NO_PICKS, readPicks, type MenuForm, type MenuPicks } from "./menu";
+import { fromPlan, readPlanPicks, type PlanForm } from "./plan";
 import { scopeOf } from "../app-actions";
 import { hasLaterChildren, withoutLater, type Part as ScopePart, type Rows } from "../app-actions/core";
 import { moduleOf, type OpKind, type ResolvedOp } from "./operations";
@@ -66,7 +67,10 @@ const toAfter = (p: Present): After => ({ blocks: Object.fromEntries(Object.entr
 // strict: also the tasks of that day, which an action cut in the middle leaves behind
 function isBlockDone(op: BlockOp, saved: Saved, present: Present, strict: boolean): boolean {
   const live = (id: string | undefined) => (id === undefined || present.blocks[id].inTrash ? null : present.blocks[id].snapshot);
-  if (op.kind === "add_block") return live(saved.id) !== null;
+  if (op.kind === "add_block") {
+    const made = live(saved.id);
+    return made !== null && (!op.projectId || made.project_link?.project_id === op.projectId);
+  }
   const found = live(saved.id) ?? live(op.blockId);
   const slot = slotIn(found, op.date);
   const isSeries = found !== null && found.block.recurrence !== null;
@@ -328,11 +332,12 @@ const isKnown = (ops: ResolvedOp[], undo: Undo, after: After, i: number) => i < 
 const judgeEach = (env: Env, ops: ResolvedOp[], undo: Undo, after: After, present: Present): Promise<Verdict[]> =>
   Promise.all(ops.map((op, i) => judge(env, [op], onlyOf(undo, ops, [i]), { ...after, items: after.items.slice(i, i + 1) }, { ...present, items: [present.items[i]] })));
 
-// The rows of a card "Uzupełnij" have nothing to do with each other, so one that cannot go back (its thing is gone, the
-// old date has passed) must not hold the others. Of any other change, or when no row can go back, nothing is left out.
+// The rows of a card "Uzupełnij" and the items of a made plan have nothing to do with each other, so one that cannot go
+// back (its thing is gone, the old date has passed, the workout is done) must not hold the others. Of any other change, or
+// when nothing can go back, nothing is left out.
 type Part = { ops: ResolvedOp[]; undo: Undo; after: After; skipped: string[] };
 async function withoutBlocked(env: Env, row: ChangeRow, { ops, undo, after }: Omit<Part, "skipped">, present: Present): Promise<Part> {
-  const reasons = row.card.fill ? (await judgeEach(env, ops, undo, after, present)).map((v) => v.blocked) : [];
+  const reasons = row.card.fill || row.card.plan ? (await judgeEach(env, ops, undo, after, present)).map((v) => v.blocked) : [];
   const skipped = [...new Set(reasons.filter((x) => x !== null))];
   const rest = [...ops.keys()].filter((i) => !reasons[i]);
   if (skipped.length === 0 || rest.length === 0) return { ops, undo, after, skipped: [] };
@@ -477,31 +482,54 @@ export async function runFill(supabase: Db, userId: string, row: ChangeRow, valu
   return { ...outcome, row: named ?? outcome.row };
 }
 
-// The meal plan ------------------------------------------------------------------------------------------------------
+// The meal plan and the made plans -----------------------------------------------------------------------------------
 
-// Adds the picked days with the picked dinners. value: straight from the browser. The caller has checked the permission.
-export async function runMenu(supabase: Db, userId: string, row: ChangeRow, value: unknown, sources: readonly SourceKey[]): Promise<Outcome> {
-  const form = menuOf(row);
+type Picked<F> = { form: F | null; read: (form: F, value: unknown) => MenuPicks | null; build: (form: F, picks: MenuPicks) => { ops: ResolvedOp[]; card: ChangeCard }; key: "menu" | "plan"; empty: string };
+
+// Saves the picks with the operations that they make and carries them out. value: straight from the browser. The caller
+// has checked the permission.
+async function runPicked<F>(supabase: Db, userId: string, row: ChangeRow, value: unknown, sources: readonly SourceKey[], { form, read, build, key, empty }: Picked<F>): Promise<Outcome> {
   if (!form) return { ok: false, row, message: "Ta karta wygląda już inaczej." };
   if (row.ops.length === 0) return { ok: false, row, message: "Ta karta ma ponad 30 dni." };
-  const picks = readPicks(form, value);
-  if (!picks) return { ok: false, row, message: sentences("Wybierz co najmniej jeden dzień.", UNCHANGED) };
-  const { op, card } = fromMenu(form, picks);
+  const picks = read(form, value);
+  if (!picks) return { ok: false, row, message: sentences(empty, UNCHANGED) };
+  const { ops, card } = build(form, picks);
   try {
-    const next = await advance(supabase, userId, row, { card: { ...card, text: row.card.text, menu: { form, picks } }, ops: [op] });
+    const next = await advance(supabase, userId, row, { card: { ...card, text: row.card.text, [key]: { form, picks } }, ops });
     return next ? runApply(supabase, userId, next, sources) : { ok: false, row, message: BUSY };
   } catch (error) {
-    log("menu not saved", error);
+    log(`${key} not saved`, error);
     return { ok: false, row, message: SAVE_ERROR };
   }
 }
 
+// Adds the picked days with the picked dinners
+export const runMenu = (supabase: Db, userId: string, row: ChangeRow, value: unknown, sources: readonly SourceKey[]) =>
+  runPicked<MenuForm>(supabase, userId, row, value, sources, {
+    form: menuOf(row),
+    read: readPicks,
+    build: (form, picks) => {
+      const { op, card } = fromMenu(form, picks);
+      return { ops: [op], card };
+    },
+    key: "menu",
+    empty: "Wybierz co najmniej jeden dzień.",
+  });
+
+// Adds the picked items of a week or of a training, each at the picked time
+export const runPlan = (supabase: Db, userId: string, row: ChangeRow, value: unknown, sources: readonly SourceKey[]) =>
+  runPicked<PlanForm>(supabase, userId, row, value, sources, { form: planOf(row), read: readPlanPicks, build: fromPlan, key: "plan", empty: "Zostaw co najmniej jedną pozycję." });
+
 // A card that code has made for an answer. Nothing happens without a click.
 type At = { id: string; conversationId: string; messageId: string };
+function storePicked(supabase: Db, userId: string, key: "menu" | "plan", form: MenuForm | PlanForm, { ops, card }: { ops: ResolvedOp[]; card: ChangeCard }, at: At): Promise<ChangeRow> {
+  return insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...card, text: "", [key]: { form, picks: null } }, ops, conversation_id: at.conversationId, message_id: at.messageId });
+}
 export function storeMenu(supabase: Db, userId: string, form: MenuForm, at: At): Promise<ChangeRow> {
   const { card, op } = fromMenu(form, NO_PICKS);
-  return insertRow(supabase, userId, { id: at.id, kind: "proposal", card: { ...card, text: "", menu: { form, picks: null } }, ops: [op], conversation_id: at.conversationId, message_id: at.messageId });
+  return storePicked(supabase, userId, "menu", form, { ops: [op], card }, at);
 }
+export const storePlan = (supabase: Db, userId: string, form: PlanForm, at: At) => storePicked(supabase, userId, "plan", form, fromPlan(form, NO_PICKS), at);
 
 // Choosing ------------------------------------------------------------------------------------------------------------
 

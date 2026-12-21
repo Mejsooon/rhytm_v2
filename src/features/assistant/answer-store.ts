@@ -26,8 +26,8 @@ export type AnswerEvent =
   // The short title that replaces the one made of the question
   | { t: "title"; title: string; usd: number }
   // change: the card under the answer as it is now
-  // usd: what it cost, for the monthly limit
-  | ({ t: "done"; message: Message; change?: ChangeView; usd?: number } & StoredNotes)
+  // usd: what it cost, for the monthly limit; planned: it used up one made plan of the month
+  | ({ t: "done"; message: Message; change?: ChangeView; planned?: true; usd?: number } & StoredNotes)
   // refunded: false = the question counts towards the limit
   | { t: "error"; code: "provider" | "source" | "credit" | "stopped"; refunded: boolean; usd?: number };
 

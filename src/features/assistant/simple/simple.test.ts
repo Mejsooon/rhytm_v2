@@ -8,7 +8,8 @@ import { askOnAccount, judgeSimple } from "../eval/run-simple";
 import { simpleUsd } from "./agent";
 import type { ChangeModule } from "../sources";
 import { planChanges, type Change } from "./change";
-import { buildMenu, type MealsInput } from "./menu";
+import type { MenuForm } from "../changes/menu";
+import { buildMenu, describeMenu, type MealsInput } from "./menu";
 import { splitAnswer } from "../returns/write-return";
 import { MOCK_PAGES, MOCK_RETURN, mockModel } from "./mock-model";
 
@@ -77,6 +78,28 @@ describe("a meal plan of the simple agent", () => {
     expect(text({})).toContain("Spoza bazy są tylko: Baton Fikcjonek.");
     expect(text({ "2026-11-18": [{ title: "Siłownia", kcal: 300 }] })).toContain("w tym 300 kcal na trening z planu");
     expect(text({ "2026-11-12": [{ title: "Siłownia", kcal: 300 }], "2026-11-14": [{ title: "Siłownia", kcal: 200 }] })).toMatch(/nie ma w Sporcie żadnego treningu.*średnio 250 kcal/);
+  });
+
+  it("has another dinner of a day, counted like the first one", () => {
+    const built = buildMenu(input({ days: [{ date: "2026-11-18", swap: { dish: "Baton", portions: 2 }, meals: [{ meal: "br", dish: "Owsianka proteinowa z bananem", portions: 1 }, { meal: "di", dish: "Kurczak teriyaki z ryżem", portions: 1 }] }] }), food);
+    if ("problems" in built) throw new Error(built.problems.join());
+    const { form, text } = built;
+    const [plan, other] = form.days[0].variants;
+    expect(other.meals.map((m) => [m.meal, form.dishes[m.dish].name, m.qty])).toEqual([["br", "Owsianka proteinowa z bananem", 1], ["di", "Baton", 2]]);
+    const only = (dish: string, portions: number) => (buildMenu(input({ days: [{ date: "2026-11-18", meals: [{ meal: "di", dish, portions }] }] }), food) as { form: MenuForm }).form.days[0].variants[0].kcal;
+    expect(only("Baton", 2)).toBe(480);
+    expect(Math.abs(other.kcal - (plan.kcal - only("Kurczak teriyaki z ryżem", 1) + 480))).toBeLessThanOrEqual(1);
+    expect(text).toContain(`Z inną kolacją (Baton × 2) razem ${other.kcal} kcal`);
+    expect(form.products).toHaveLength(1);
+    expect(describeMenu(form, food)).toContain("inna kolacja Baton × 2");
+    // Made only for a dinner
+    expect(form.dishes.find((d) => d.name === "Baton")!.recipe!.meal).toBe("di");
+  });
+
+  it("has no other dinner without a dinner or with the same dish, and an unknown one is a problem", () => {
+    const day = (meal: "di" | "lu", swap: { dish: string; portions: number } | null) => buildMenu(input({ days: [{ date: "2026-11-18", swap, meals: [{ meal, dish: "Kurczak teriyaki z ryżem", portions: 1 }] }] }), food);
+    for (const built of [day("lu", { dish: "Baton", portions: 1 }), day("di", { dish: "kurczak teriyaki z ryżem", portions: 2 }), day("di", null)]) expect(built).toMatchObject({ form: { products: [], dishes: { length: 1 }, days: [{ variants: { length: 1 } }] } });
+    expect(day("di", { dish: "Bigos", portions: 1 })).toEqual({ problems: [expect.stringContaining("Bigos")] });
   });
 
   it("says which food or dish it does not know", () => {

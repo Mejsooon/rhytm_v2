@@ -15,6 +15,7 @@ import type { ChatClock } from "./conversation-groups";
 import { MAX_QUESTION_CHARS } from "./instructions";
 import { ASSISTANT_LIMITS, COST_LIMITS, usdText } from "./limits";
 import type { Access } from "./access";
+import { PlanMenu } from "./plan-menu";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { offeredModules, SOURCES, sourceLabel, type SourceKey } from "./sources";
 import type { AssistantChat } from "./use-assistant-chat";
@@ -28,9 +29,9 @@ const FIRST_QUESTIONS: [text: string, source: SourceKey][] = [
   ["Na co idą moje pieniądze?", "money"],
 ];
 const COUNTER_FROM = 2700;
-const TOOL =
+export const TOOL =
   "inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5 text-[13px] font-medium text-[#52525b] outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 aria-expanded:bg-black/5 aria-expanded:text-foreground";
-const PANEL = "rounded-[10px] border border-border bg-white shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] motion-reduce:animate-none";
+export const PANEL = "rounded-[10px] border border-border bg-white shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] motion-reduce:animate-none";
 
 const Dot = ({ source }: { source: SourceKey }) => <i aria-hidden="true" className="block size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[source].color }} />;
 
@@ -74,7 +75,7 @@ function Usage({ chat, plan }: { chat: AssistantChat; plan: Access["plan"] }) {
 }
 
 // Lists open above the whole field, not above their buttons, which are at its bottom
-const offsetAbove = (button: HTMLElement | null) => {
+export const offsetAbove = (button: HTMLElement | null) => {
   const box = button?.closest("[data-chat-field]");
   return button && box ? button.getBoundingClientRect().top - box.getBoundingClientRect().top + 6 : 6;
 };
@@ -334,6 +335,7 @@ export function ChatComposer({
                       </div>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  <PlanMenu chat={chat} access={access} disabled={limited !== null || loading || starting || running !== null} focusField={focusField} />
                   <span className="flex-1" />
                   {length >= COUNTER_FROM && (
                     <span className={cn("text-[12.5px] tabular-nums", length > MAX_QUESTION_CHARS ? "font-medium text-destructive-foreground" : "text-muted-foreground")}>{`${length} / ${MAX_QUESTION_CHARS} znaków`}</span>

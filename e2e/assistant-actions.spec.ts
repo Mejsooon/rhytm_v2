@@ -1,24 +1,12 @@
 import type { Page } from "@playwright/test";
 
-import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/account";
-import { shiftDate, warsawToday } from "./helpers/habits";
+import { askAssistant, openAssistantAccount } from "./helpers/assistant";
+import { shiftDate } from "./helpers/habits";
 import { weekdayOf } from "./helpers/sport";
 import { expect, test } from "./helpers/test";
 
 // What the agent does in every module, on the real database: the model is replaced, the rest is the real code. After
 // "Cofnij" every row of the account has to be as it was: here the triggers, cascades and unique indexes have their say.
-const TABLES = [
-  "blocks", "block_exceptions", "block_statuses", "tasks", "categories", "habits", "habit_schedules", "habit_blocks", "habit_checks", "habit_progress", "habit_notes", "sleep_logs", "trash_items",
-  "projects", "project_milestones", "project_tasks", "project_log", "project_blocks", "sport_sessions", "runs", "activities", "gym_sets", "workout_templates", "workout_template_items", "template_skips",
-  "money_transactions", "money_categories", "money_limits", "money_subscriptions", "learn_courses", "learn_lesson_log", "learn_course_blocks", "learn_terms", "learn_books",
-  "trips", "trip_points", "trip_items", "trip_bookings", "food_entries", "food_recipes", "food_recipe_items",
-];
-// Set with every write, or by looking at a screen
-const VOLATILE = ["updated_at", "last_used_at", "packing_seen", "route"];
-
-// The app makes these with the first block of a project or a course, and they stay, as after "Cofnij" on the screen
-const MADE_BY_THE_APP = ["Projekty", "Kursy"];
-
 type Action = [name: string, input: object];
 
 test.describe("assistant: actions of the app", () => {
@@ -28,28 +16,7 @@ test.describe("assistant: actions of the app", () => {
   test.describe.configure({ timeout: 180_000 });
 
   async function openAccount(page: Page, info: { project: { name: string } }) {
-    const email = uniqueEmail(info.project.name);
-    const password = randomPassword();
-    const userId = await createConfirmedUser(email, password);
-    const admin = adminClient();
-    const profile = await admin.from("profiles").update({ plan: "pro", assistant_enabled: true, modules: ["projekty", "pieniadze", "nauka", "podroze", "odzywianie"] }).eq("user_id", userId);
-    expect(profile.error).toBeNull();
-    const all = ["calendar", "projects", "sport", "habits", "money", "learn", "travel", "food"];
-    const settings = await admin.from("assistant_settings").insert({ user_id: userId, consented_at: new Date().toISOString(), consent_version: 6, read_modules: all, change_modules: all });
-    expect(settings.error).toBeNull();
-    await logInViaForm(page, email, password);
-    await expect(page).toHaveURL(/\/dzis$/);
-
-    const snapshot = async () =>
-      Object.fromEntries(
-        await Promise.all(
-          TABLES.map(async (table) => {
-            const { data, error } = await admin.from(table).select("*").eq("user_id", userId);
-            if (error) throw new Error(`${table}: ${error.message}`);
-            return [table, data.filter((row) => table !== "categories" || !MADE_BY_THE_APP.includes(row.name)).map((row) => JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key]) => !VOLATILE.includes(key))))).sort()] as const;
-          }),
-        ),
-      );
+    const { admin, userId, snapshot, ...days } = await openAssistantAccount(page, info.project.name);
     // Carries the actions out, undoes them, and with `keep` brings them back for the next step
     const act = async (actions: Action[], { keep = false } = {}) => {
       const what = actions.map(([name]) => name).join(", ");
@@ -58,8 +25,7 @@ test.describe("assistant: actions of the app", () => {
         const conversation = await admin.from("assistant_conversations").insert({ user_id: userId, title: what, sources: [] }).select("id").single();
         expect(conversation.error).toBeNull();
         await page.goto(`/rozmowy/${conversation.data!.id}`);
-        await page.getByRole("textbox", { name: "Wiadomość" }).fill(`[actions] ${JSON.stringify(actions.map(([action, input]) => ({ action, input })))}`);
-        await page.getByRole("button", { name: "Wyślij", exact: true }).click();
+        await askAssistant(page, `[actions] ${JSON.stringify(actions.map(([action, input]) => ({ action, input })))}`);
         const [undo, apply] = [page.getByRole("button", { name: "Cofnij", exact: true }), page.getByRole("button", { name: /^(Zastosuj|Przenieś do Kosza)$/ })];
         await expect(undo.or(apply), what).toBeVisible({ timeout: 20_000 });
         if (await apply.isVisible()) await apply.click();
@@ -78,8 +44,7 @@ test.describe("assistant: actions of the app", () => {
       if (error) throw new Error(`${table} ${value}: ${error.message}`);
       return `#${data.id.slice(0, 8)}`;
     };
-    const today = warsawToday();
-    return { admin, userId, act, ref, today, tomorrow: shiftDate(today, 1), nextWeek: shiftDate(today, 7) };
+    return { act, ref, ...days };
   }
 
   test("sport and habits", async ({ page }, info) => {

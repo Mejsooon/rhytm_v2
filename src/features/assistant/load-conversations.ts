@@ -13,6 +13,7 @@ import { loadMemories, type MemoryView } from "./memory/memory-store";
 import { plainAnswer } from "./plain-answer";
 import type { ReturnDay } from "./returns/return-dates";
 import { loadReturnDays, loadReturns, type ReturnView } from "./returns/return-store";
+import { questionSchema } from "./simple/plans/question";
 import type { SourceKey } from "./sources";
 import { aboutSchema, voiceSchema, type AskAbout } from "./store-question";
 import { isWebUrl } from "./web-source";
@@ -34,6 +35,8 @@ const detailsSchema = z.object({
   steps: z.array(z.object({ text: z.string(), seconds: z.number() })).optional().catch(undefined),
   // The card under the answer as it was made; its present state is in assistant_changes
   change: z.object({ id: z.string(), card: z.looseObject({ type: z.enum(["change", "choice", "fill"]) }) as unknown as z.ZodType<Card> }).optional().catch(undefined),
+  // A question with answers to click
+  ask: questionSchema.optional().catch(undefined),
   // Where a refused change can be allowed, for example Settings
   link: z.object({ href: z.string().startsWith("/"), label: z.string() }).optional().catch(undefined),
   // The card "Czego mi brakuje". expectedOn: when there will be enough at the present pace; null = not at this pace

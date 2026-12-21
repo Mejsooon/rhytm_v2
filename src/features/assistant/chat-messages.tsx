@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ACTIONS, AnswerMessage, Bubble, CopyAction, IconAction } from "./answer-message";
 import { AnswerSteps } from "./answer-steps";
+import type { ChangeView } from "./changes/change-store";
 import { dayTitle, localDate, minutesText } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { repeatsChange } from "./repeats-change";
@@ -17,6 +18,10 @@ import { answerProblem, type AssistantChat, type ChatConversation } from "./use-
 
 // Closer to the bottom than this counts as being there
 const BOTTOM_PX = 40;
+
+// A newer draft replaces the older ones of its kind
+const draftKind = ({ menu, plan }: ChangeView) => (menu ? "menu" : plan?.card.kind === "training" ? plan.card.sport : plan?.card.kind);
+const isOldDraft = (change: ChangeView, changes: ChangeView[]) => draftKind(change) !== undefined && changes.findLast((c) => draftKind(c) === draftKind(change)) !== change;
 
 // canAsk: no answer is running and the limit is not used up. onEdit also moves the focus. waiting: what the answer shows
 // before its first step. canReturn: the assistant may come back to it. className: of the scrolled box, for the
@@ -91,7 +96,7 @@ export function ChatMessages({
                 {isNewDay && <div className="self-center text-xs leading-5 text-muted-foreground">{dayTitle(message.createdAt, clock)}</div>}
                 {message.role === "user" ? (
                   <div className="group/message flex flex-row-reverse items-center gap-2">
-                    <div className="flex min-w-0 flex-col items-end gap-1.5">
+                    <div className="flex max-w-[80%] min-w-0 flex-col items-end gap-1.5">
                       {message.about && (
                         <span title={message.about.detail} className="inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-[5px] bg-[#eef4ef] px-2 text-[12.5px] font-medium text-[#1d3527]">
                           <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: SOURCES[message.about.module].color }} />
@@ -139,10 +144,18 @@ export function ChatMessages({
                     </div>
                   </div>
                 ) : (
-                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldMenu={changes.findLast((c) => c.menu)?.messageId !== message.id} returns={returns.filter((r) => r.messageId === message.id)} memories={memories.filter((m) => m.messageId === message.id)} canReturn={canReturn} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
+                  <AnswerMessage message={message} cards={changes.filter((c) => c.messageId === message.id)} isOldDraft={changes.some((c) => c.messageId === message.id && isOldDraft(c, changes))} returns={returns.filter((r) => r.messageId === message.id)} memories={memories.filter((m) => m.messageId === message.id)} canReturn={canReturn} chat={chat} clock={clock} isLast={i === messages.length - 1} waiting={waiting} onAgain={
                       consented && canAsk
                         ? () => {
                             chat.again();
+                            focusField();
+                          }
+                        : null
+                    }
+                    onAnswer={
+                      consented && canAsk
+                        ? (text) => {
+                            chat.send(text);
                             focusField();
                           }
                         : null

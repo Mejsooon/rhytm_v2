@@ -1483,7 +1483,7 @@ class Component extends DCLogic {
       { id: 'cl', name: 'Chainlock', area: 'Własne', st: 'wip', done: 1, tot: 6, c14: 1, start: '14.11.2026', due: '10.01.2027', repo: 'chainlock', col: '#0e7490', tint: '#cfe4ea', cur: ['Model zagrożeń', 1, 6, '10.01.2027'] },
       { id: 'v2', name: 'rhytm v2', area: 'Własne', st: 'done', done: 2, tot: 2, start: '01.10.2026', due: '13.11.2026', fin: '13.11.2026', repo: 'rhytm' }
     ];
-    const ed = st.ed || (P.ask === 'act' ? { dr: { due: '24.11.2026' } } : {}), gone = st.gone || {}, pl = st.pl || {}, added = st.added || [];
+    const ed = st.ed || (P.ask === 'act' ? { dr: { due: '27.11.2026' } } : {}), gone = st.gone || {}, pl = st.pl || {}, added = st.added || [];
     const snap = { ed, gone, pl, added, ar: st.ar };
     const L = BASE.concat(added).filter((p) => !gone[p.id]).map((p) => Object.assign({ c14: 0, start: '', due: '', fin: '', repo: '', col: '#71717a', tint: '#e4e4e7', tm: 0, tmPlan: 0, wk: [0, 0], cur: null, ms: [] }, p, ed[p.id] || {}, { short: p.short || p.name }));
 

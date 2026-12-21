@@ -10,11 +10,10 @@ import type { Project, ProjectsData } from "@/features/projects/model";
 import { plPlural, type SportClock } from "@/features/sport/model";
 import { buildTodayBlocks } from "@/features/today/status-model";
 import { checksOf } from "../context/habits";
-import { clean, listed, time, type Fact } from "../context/facts";
+import { clean, endTime, listed, time, type Fact } from "../context/facts";
 import type { ChangeModule } from "../sources";
 import { insertRow, type Db, type StoredOp } from "./change-store";
 import { dateText, MAX_FILL_ROWS, savedCard, type FillCard, type FillForm, type FillTemplate, type GapKind } from "./fill";
-import { endTime } from "./targets";
 import { minuteOf, type Link } from "./planned-change";
 
 const DAYS = 7;

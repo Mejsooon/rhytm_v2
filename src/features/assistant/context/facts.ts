@@ -1,5 +1,5 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { addDays } from "@/features/calendar/view-range";
+import { addDays, viewRange } from "@/features/calendar/view-range";
 import { formatDuration, goalLabel } from "@/features/habits/text";
 import { shortDay } from "@/features/sport/week-model";
 import type { SourceKey } from "../sources";
@@ -8,6 +8,11 @@ export type Fact = { id: string; text: string };
 export type SourceContext = { source: SourceKey; count: string; facts: Fact[] };
 
 export const LETTERS: Record<SourceKey, string> = { calendar: "K", projects: "P", sport: "S", sleep: "N", habits: "H", money: "M", learn: "L", travel: "T", food: "F" };
+// Without the dates the model takes the seven days from tomorrow for the next week
+export function aheadLine(today: IsoDate, weekStart: "mon" | "sun"): string {
+  const { from, to } = viewRange("tydzien", addDays(today, 7), weekStart);
+  return `Jutro jest ${addDays(today, 1)}. Następny (przyszły) tydzień to dni od ${from} do ${to}.`;
+}
 const LIMIT = { facts: 24, chars: 4500 };
 const skippedText = (n: number) => `Dalszych faktów nie ma tu dla długości: ${n}. Liczby podane wyżej są pełne.`;
 
@@ -37,6 +42,8 @@ export const listed = (items: string[], max: number, separator = ", ") =>
 
 // 425 → "7:05"
 export const time = formatDuration;
+// 1440 → "24:00", 1500 → "1:00" of the next day
+export const endTime = (min: number) => time(min > 1440 ? min % 1440 : min);
 // 425 → "7:05 h", 480 → "8 h"
 export const hours = (min: number) => goalLabel(Math.round(min));
 export const percent = (part: number, all: number) => Math.round((part / all) * 100);

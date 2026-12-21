@@ -8,6 +8,7 @@ import type { Macro, Meal } from "@/features/food/model";
 import { plPlural } from "@/features/sport/model";
 import type { ChangeCard } from "./cards";
 import type { ResolvedOp } from "./operations";
+import { fitsLimit } from "./row-size";
 
 export type MenuRecipe = { meal: Meal; timeMin: number; items: [productId: string, grams: number][] };
 // recipe: only of a dish that is not among the recipes yet
@@ -77,4 +78,12 @@ export function fromMenu(form: MenuForm, { off, swaps }: MenuPicks, newId: () =>
     },
     card: { type: "change", modules: ["food"], title: "Jadłospis dodany", openTitle: name, rows: [[name, "", plPlural(days.length, "dzień", "dni", "dni")]], link: weeks },
   };
+}
+
+// Also after a click that picks dinners of both kinds, when every new recipe and product is saved
+export function menuFitsInRow(form: MenuForm): boolean {
+  const { op, card } = fromMenu(form, NO_PICKS);
+  const recipes = form.dishes.flatMap(({ id, name, recipe }) => (recipe ? [{ id, name, ...recipe }] : []));
+  const picks: MenuPicks = { off: [], swaps: Object.fromEntries(form.days.map((_, i) => [i, 1])) };
+  return fitsLimit([{ ...op, recipes, products: form.products ?? [] }], { ...card, text: "", menu: { form, picks } });
 }
