@@ -1071,6 +1071,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1300,26 +1310,28 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Dodaj kurs: shadcn Dialog + Input z walidacją + Badge platform (RadioGroup) + ToggleGroup statusu + Switch bloków + podgląd -->
   <sc-if value="{{dOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="cd-t">Dodaj kurs</h2><p class="sm mut">Postęp liczymy w lekcjach, czas nauki z lekcji i bloków w Kalendarzu.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <label class="fld"><span class="lbl">Nazwa kursu</span><input class="inp" placeholder="np. Python od podstaw" value="{{D.t}}" aria-invalid="{{D.tInv}}" onInput="{{D.onT}}" onChange="{{D.onT}}"><sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę kursu.</span></sc-if></label>
-        <div class="fld"><span class="lbl">Platforma</span><div class="chips" role="radiogroup" aria-label="Platforma"><sc-for list="{{D.plats}}" as="g" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for></div></div>
-        <div class="frow2">
+    <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="cd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="cd-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Postęp liczymy w lekcjach, czas nauki z lekcji i bloków w Kalendarzu.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{D.W.key}}">
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">Nazwa kursu</span><input class="inp" placeholder="np. Python od podstaw" value="{{D.t}}" aria-invalid="{{D.tInv}}" onInput="{{D.onT}}" onChange="{{D.onT}}"><sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę kursu.</span></sc-if></label></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Platforma</span><div class="chips" role="radiogroup" aria-label="Platforma"><sc-for list="{{D.plats}}" as="g" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="frow2">
           <label class="fld"><span class="lbl">Liczba lekcji</span><input class="inp num" inputMode="numeric" placeholder="np. 20" disabled="{{D.lsOn}}" value="{{D.tot}}" aria-invalid="{{D.totInv}}" onInput="{{D.onTot}}" onChange="{{D.onTot}}"><sc-if value="{{D.totErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj liczbę od 1 do 500.</span></sc-if></label>
           <label class="fld"><span class="lbl">Ukończ do <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp num" placeholder="dd.mm.rrrr" value="{{D.due}}" aria-invalid="{{D.dueInv}}" onInput="{{D.onDue}}" onChange="{{D.onDue}}"><sc-if value="{{D.dueErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr, nie wcześniej niż dziś.</span></sc-if></label>
-        </div>
-        <sc-if value="{{D.lsOff}}" hint-placeholder-val="{{true}}"><button type="button" class="lnk" style="align-self: flex-start; font-size: 13px" onClick="{{D.lsOpen}}">Wklej listę lekcji</button></sc-if>
-        <sc-if value="{{D.lsOn}}" hint-placeholder-val="{{false}}"><div class="pl">
+        </div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.lsOff}}" hint-placeholder-val="{{true}}"><button type="button" class="lnk" style="align-self: flex-start; font-size: 13px" onClick="{{D.lsOpen}}">Wklej listę lekcji</button></sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.lsOn}}" hint-placeholder-val="{{false}}"><div class="pl">
           <div class="pl-h"><span class="lbl">Lista lekcji</span><button type="button" class="lnk" onClick="{{D.lsClose}}">Podam samą liczbę</button></div>
           <textarea class="inp ta" aria-label="Lista lekcji" placeholder="1. Wprowadzenie&#10;2. Szyfry klasyczne&#10;3. Szyfry blokowe" value="{{D.L.raw}}" aria-invalid="{{D.L.inv}}" onInput="{{D.L.onRaw}}" onChange="{{D.L.onRaw}}"></textarea>
           <p class="xs mut" style="margin: 0">Jedna linia to jedna lekcja. Numery na początku i czasy na końcu usuniemy.</p>
           <sc-if value="{{D.L.has}}" hint-placeholder-val="{{false}}"><div class="pl-r" aria-live="polite"><b>{{D.L.cnt}}</b><sc-for list="{{D.L.first}}" as="p" hint-placeholder-count="3"><span>{{p}}</span></sc-for></div></sc-if>
           <sc-if value="{{D.L.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.L.err}}</span></sc-if>
-        </div></sc-if>
-        <div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div>
-        <button type="button" class="swrow" role="switch" aria-checked="{{D.blk}}" onClick="{{D.togBlk}}"><span class="sw2" aria-hidden="true"></span><span><b>Zaplanuj bloki nauki w Kalendarzu</b><span class="xs mut">Blok cykliczny z nazwą kursu, kategoria Kursy</span></span></button>
-        <sc-if value="{{D.bOn}}" hint-placeholder-val="{{false}}"><div class="bt">
+        </div></sc-if></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{D.blk}}" onClick="{{D.togBlk}}"><span class="sw2" aria-hidden="true"></span><span><b>Zaplanuj bloki nauki w Kalendarzu</b><span class="xs mut">Blok cykliczny z nazwą kursu, kategoria Kursy</span></span></button></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.bOn}}" hint-placeholder-val="{{false}}"><div class="bt">
           <div class="fld"><span class="lbl">Dni</span><div class="dy" role="group" aria-label="Dni tygodnia"><sc-for list="{{D.B.days}}" as="d" hint-placeholder-count="7"><button type="button" class="chipb" aria-pressed="{{d.on}}" aria-label="{{d.l}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div><sc-if value="{{D.B.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz przynajmniej jeden dzień.</span></sc-if></div>
           <div class="bt-r"><label class="fld"><span class="lbl">Godzina</span><input class="inp num tm" placeholder="gg:mm" maxlength="5" value="{{D.B.h}}" aria-invalid="{{D.B.hInv}}" onInput="{{D.B.onH}}" onChange="{{D.B.onH}}"></label>
           <div class="fld"><span class="lbl">Długość</span><div class="chips" role="radiogroup" aria-label="Długość bloku"><sc-for list="{{D.B.lens}}" as="n" hint-placeholder-count="4"><button type="button" class="chipb" role="radio" aria-checked="{{n.on}}" onClick="{{n.pick}}">{{n.t}}</button></sc-for></div></div></div>
@@ -1327,10 +1339,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <sc-if value="{{D.B.sum}}" hint-placeholder-val="{{true}}"><p class="bt-s" aria-live="polite">{{D.B.sum}}</p></sc-if>
           <sc-if value="{{D.B.warn}}" hint-placeholder-val="{{false}}"><p class="pl-w" role="status">{{D.B.warn}}</p></sc-if>
           <sc-if value="{{D.B.free}}" hint-placeholder-val="{{true}}"><p class="xs mut" style="margin: 0">Ten termin jest wolny w najbliższych 2 tygodniach.</p></sc-if>
-        </div></sc-if>
-        <div class="fld"><span class="lbl">Podgląd wiersza</span><div class="pvc"><span class="lgo" style="{{D.pvS}}">{{D.pvIni}}</span><span><b>{{D.pvT}}</b><span class="xs mut">{{D.pvSrc}}</span></span><span class="{{D.pvPc}}"><i></i>{{D.pvStat}}</span></div></div>
+        </div></sc-if></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Podgląd wiersza</span><div class="pvc"><span class="lgo" style="{{D.pvS}}">{{D.pvIni}}</span><span><b>{{D.pvT}}</b><span class="xs mut">{{D.pvSrc}}</span></span><span class="{{D.pvPc}}"><i></i>{{D.pvStat}}</span></div></div></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">Dodaj kurs</button></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dodaj kurs</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1341,6 +1353,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"noread":{"editor":"boolean","default":false},"open":{"editor":"select","options":["","add","list","blocks","term","sheet"],"default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -1500,6 +1528,7 @@ class Component extends DCLogic {
     if (fx && P.open === 'blocks' && !st.inited) Object.assign(fx, { t: 'Kryptografia w praktyce', st: 'active', blk: true, b: suggest() });
     if (fx && P.open === 'list' && !st.inited) Object.assign(fx, { t: 'Kryptografia w praktyce', raw: '1. Wprowadzenie i historia szyfrów 08:24\n2. Szyfry klasyczne 12:10\n3. Szyfry blokowe — AES 15:42\n4. Tryby pracy szyfrów 11:05\n5. Funkcje skrótu 09:37\n6. Podpis cyfrowy 13:18\n7. Wymiana kluczy — Diffie-Hellman 14:51\n8. Certyfikaty i TLS 16:20' });
     let Dd = {};
+    if (!fx) this._wz('crs');
     if (fx) {
       const setF = (o) => set({ f: Object.assign({}, fx, o) });
       const lsOn = fx.raw !== undefined, fl = lsOn ? clean(fx.raw) : [];
@@ -1520,6 +1549,8 @@ class Component extends DCLogic {
           const id = 'u' + (st.added || []).length;
           set({ ls: lsOn ? Object.assign({}, LS, { [id]: fl }) : LS, added: (st.added || []).concat([{ id, t, plat: fx.plat || 'Udemy', src: (fx.plat || 'Udemy') + ' · ' + totN + ' ' + plural(totN, ['lekcja', 'lekcje', 'lekcji']), ini, col: pl[1], done: 0, tot: totN, st: fx.st, due: (fx.due || '').trim(), mins: 30, bl: fx.blk ? fx.b : null }]), dlg: null, f: null, tab: fx.st, feat: fx.st === 'active' ? id : st.feat, toast: 'Dodano kurs „' + t + '”' + (fx.blk ? ' · bloki: ' + blT(fx.b) + (fx.st === 'plan' ? ', od startu kursu' : '') : ''), canUndo: true, last: snap });
         } };
+      Dd.W = this._wz('crs', { start: st.inited ? 1 : P.open === 'blocks' ? 3 : P.open === 'list' ? 2 : 1, c: 'dlg', kick: 'nowy kurs', set: setF, save: Dd.save, steps: [
+        { t: 'Jaki to kurs?', ok: () => !!t, sum: t }, { t: 'Ile ma lekcji?', ok: () => totOk && dueOk, sum: totN + ' ' + plural(totN, ['lekcja', 'lekcje', 'lekcji']) + ((fx.due || '').trim() ? ', do ' + fx.due.trim() : '') }, { t: 'Kiedy się uczysz?' }] });
     }
     // własne terminy kursów: { id, n: nazwa, d: 'dd.mm.rrrr', h: 'gg:mm' albo '', ok: odhaczony }
     const TM0 = { net: [{ id: 'm6', n: 'Test modułu 6', d: '05.11.2026', h: '', ok: true }, { id: 'm7', n: 'Test modułu 7', d: '19.11.2026', h: '17:00', ok: false }, { id: 'm8', n: 'Test modułu 8', d: '09.12.2026', h: '', ok: false }] };

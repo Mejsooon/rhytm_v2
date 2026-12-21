@@ -973,6 +973,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1139,59 +1149,63 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Nowy / edycja nawyku: shadcn Dialog + Input + Toggle Group + Switch + RadioGroup (karty) -->
   <sc-if value="{{hdOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="hd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="hd-t">{{HD.title}}</h2><p class="sm mut">{{HD.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <div class="hn-row">
+    <div class="{{HD.W.c}}" role="dialog" aria-modal="true" aria-labelledby="hd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{HD.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{HD.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{HD.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{HD.W.kick}} · {{HD.W.stepT}}</span></sc-if><h2 id="hd-t" tabindex="-1">{{HD.W.h}}</h2><sc-if value="{{HD.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{HD.desc}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{HD.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{HD.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{HD.W.key}}">
+        <sc-if value="{{HD.W.s1}}" hint-placeholder-val="{{true}}"><div class="hn-row">
           <span class="hpv" style="{{HD.icS}}" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{HD.icD}}"/></svg></span>
           <label class="fld" style="flex: 1"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Woda 2 l, Czytanie 20 min" value="{{HD.name}}" aria-invalid="{{HD.nameInv}}" onInput="{{HD.onName}}" onChange="{{HD.onName}}"><sc-if value="{{HD.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę nawyku.</span></sc-if></label>
-        </div>
-        <sc-if value="{{HD.archOn}}" hint-placeholder-val="{{false}}"><div class="arh" role="status"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>{{HD.archT}}</span><button type="button" class="btn s" onClick="{{HD.archGo}}">Przywróć z historią</button></div></sc-if>
-        <div class="frow2">
+        </div></sc-if>
+        <sc-if value="{{HD.W.s1}}" hint-placeholder-val="{{true}}"><sc-if value="{{HD.archOn}}" hint-placeholder-val="{{false}}"><div class="arh" role="status"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>{{HD.archT}}</span><button type="button" class="btn s" onClick="{{HD.archGo}}">Przywróć z historią</button></div></sc-if></sc-if>
+        <sc-if value="{{HD.W.s1}}" hint-placeholder-val="{{true}}"><div class="frow2">
           <div class="fld"><span class="lbl">Ikona</span><div class="icg" role="radiogroup" aria-label="Ikona"><sc-for list="{{HD.icons}}" as="i" hint-placeholder-count="10"><button type="button" role="radio" aria-checked="{{i.on}}" aria-label="{{i.l}}" onClick="{{i.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"/></svg></button></sc-for></div></div>
           <div class="fld"><span class="lbl">Kolor</span><div class="sws" role="radiogroup" aria-label="Kolor" style="display: flex; gap: 10px; padding-top: 6px"><sc-for list="{{HD.colors}}" as="c" hint-placeholder-count="5"><button type="button" class="swb sm" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div></div>
-        </div>
-        <div class="fld"><span class="lbl">Cel na dzień</span>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Cel na dzień</span>
           <div class="goal-r"><div class="seg" role="radiogroup" aria-label="Cel na dzień"><sc-for list="{{HD.goals}}" as="g" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{g.on}}" aria-pressed="{{g.on}}" onClick="{{g.pick}}">{{g.t}}</button></sc-for></div>
           <sc-if value="{{HD.isQty}}" hint-placeholder-val="{{false}}"><span class="qty"><input class="inp num" aria-label="Ilość" inputMode="decimal" aria-invalid="{{HD.qtyInv}}" value="{{HD.qty}}" onInput="{{HD.onQty}}" onChange="{{HD.onQty}}"><input class="inp" aria-label="Jednostka" value="{{HD.unit}}" onInput="{{HD.onUnit}}" onChange="{{HD.onUnit}}"></span></sc-if></div>
           <span class="xs mut">{{HD.goalHint}}</span>
           <sc-if value="{{HD.qtyErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz liczbę większą od zera i jednostkę.</span></sc-if>
           <sc-if value="{{HD.isMin}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{HD.read}}" onClick="{{HD.togRead}}"><span class="sw2" aria-hidden="true"></span><span><b>Licz jako czytanie</b><span class="xs mut">Minuty dodają się do czasu w Nauce</span></span></button></sc-if>
-        </div>
-        <div class="fld"><span class="lbl">Harmonogram</span>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Harmonogram</span>
           <div class="seg" role="radiogroup" aria-label="Harmonogram" style="align-self: flex-start"><sc-for list="{{HD.modes}}" as="m" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
           <sc-if value="{{HD.isDays}}" hint-placeholder-val="{{false}}"><div class="wdt" role="group" aria-label="Dni tygodnia"><sc-for list="{{HD.days}}" as="d" hint-placeholder-count="7"><button type="button" aria-pressed="{{d.on}}" aria-label="{{d.a}}" onClick="{{d.tog}}">{{d.t}}</button></sc-for></div></sc-if>
           <sc-if value="{{HD.isTimes}}" hint-placeholder-val="{{false}}"><div class="stp"><button type="button" aria-label="Mniej" onClick="{{HD.dec}}">−</button><b class="num" aria-live="polite">{{HD.n}}</b><button type="button" aria-label="Więcej" onClick="{{HD.inc}}">+</button><span class="sm mut">razy w tygodniu, w dowolne dni</span></div></sc-if>
-          <span class="xs mut">{{HD.summary}}</span>
-        </div>
-        <sc-if value="{{HD.plOn}}" hint-placeholder-val="{{true}}">
+          <span class="xs mut">{{HD.summary}}</span><sc-if value="{{HD.daysErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wybierz przynajmniej jeden dzień.</span></sc-if>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><sc-if value="{{HD.plOn}}" hint-placeholder-val="{{true}}">
         <div class="fld"><span class="lbl">W planie dnia</span>
           <div class="opts" role="radiogroup" aria-label="W planie dnia" style="flex-direction: row"><sc-for list="{{HD.places}}" as="p" hint-placeholder-count="2"><button type="button" class="opt" role="radio" aria-checked="{{p.on}}" onClick="{{p.pick}}"><span><b>{{p.t}}</b><span class="sub">{{p.s}}</span></span></button></sc-for></div>
           <sc-if value="{{HD.isBlock}}" hint-placeholder-val="{{false}}"><div class="chips" role="radiogroup" aria-label="Blok"><sc-for list="{{HD.blocks}}" as="b" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{b.on}}" onClick="{{b.pick}}"><i class="dot8" style="{{b.dot}}"></i>{{b.t}} <span class="num" style="opacity: .85">{{b.h}}</span></button></sc-for></div></sc-if>
         </div>
-        </sc-if>
-        <div class="rem-r">
+        </sc-if></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><div class="rem-r">
           <button type="button" class="swrow" role="switch" aria-checked="{{HD.rem}}" onClick="{{HD.togRem}}"><span class="sw2" aria-hidden="true"></span><span><b>Przypomnienie</b><span class="xs mut">{{HD.remHint}}</span></span></button>
           <sc-if value="{{HD.remOn}}" hint-placeholder-val="{{false}}"><input class="inp num rem-t" aria-label="Godzina przypomnienia" value="{{HD.time}}" aria-invalid="{{HD.timeInv}}" onInput="{{HD.onTime}}" onChange="{{HD.onTime}}"></sc-if>
-        </div>
-        <button type="button" class="swrow" role="switch" aria-checked="{{HD.today}}" onClick="{{HD.togToday}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokazuj na ekranie Dziś</b><span class="xs mut">{{HD.todayHint}}</span></span></button>
-        <div class="pvr" aria-label="Podgląd w tabeli nawyków"><span class="xs mut pvr-l">Podgląd w tabeli</span>
+        </div></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{HD.today}}" onClick="{{HD.togToday}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokazuj na ekranie Dziś</b><span class="xs mut">{{HD.todayHint}}</span></span></button></sc-if>
+        <sc-if value="{{HD.W.s3}}" hint-placeholder-val="{{false}}"><div class="pvr" aria-label="Podgląd w tabeli nawyków"><span class="xs mut pvr-l">Podgląd w tabeli</span>
           <span class="tn"><span class="ico" style="{{HD.icS}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{HD.icD}}"/></svg></span><span style="min-width: 0"><b class="sm" style="display: block; font-weight: 500">{{HD.pvName}}</b><span class="xs mut">{{HD.pvSch}}</span></span></span>
           <span class="wk" aria-hidden="true"><sc-for list="{{HD.pvWk}}" as="w" hint-placeholder-count="7"><i class="{{w.c}}"></i></sc-for></span>
           <span class="xs mut">seria od pierwszego odhaczenia</span>
-        </div>
+        </div></sc-if>
       </div>
-      <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">{{HD.foot}}</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{HD.save}}">{{HD.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{HD.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{HD.W.back}}">← Wstecz</button></sc-if><sc-if value="{{HD.W.one}}" hint-placeholder-val="{{false}}"><span class="xs mut" style="margin-right: auto; align-self: center">{{HD.foot}}</span></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{HD.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{HD.W.next}}">Dalej</button></sc-if><sc-if value="{{HD.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{HD.W.next}}">{{HD.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
   <!-- Wpis snu: shadcn Dialog + Input + Radial Chart + Toggle Group + Badge (multi) -->
   <sc-if value="{{sdOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="sd-t">{{SD.title}}</h2><p class="sm mut">{{SD.nightTxt}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <div class="fld"><span class="lbl">Noc</span><div class="seg" role="radiogroup" aria-label="Dzień pobudki" style="align-self: flex-start"><sc-for list="{{SD.nights}}" as="n" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{n.on}}" aria-pressed="{{n.on}}" onClick="{{n.pick}}">{{n.t}}</button></sc-for></div></div>
-        <div class="sdg">
+    <div class="{{SD.W.c}}" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{SD.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{SD.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{SD.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{SD.W.kick}} · {{SD.W.stepT}}</span></sc-if><h2 id="sd-t" tabindex="-1">{{SD.W.h}}</h2><sc-if value="{{SD.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{SD.nightTxt}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{SD.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{SD.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{SD.W.key}}">
+        <sc-if value="{{SD.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Noc</span><div class="seg" role="radiogroup" aria-label="Dzień pobudki" style="align-self: flex-start"><sc-for list="{{SD.nights}}" as="n" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{n.on}}" aria-pressed="{{n.on}}" onClick="{{n.pick}}">{{n.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{SD.W.s1}}" hint-placeholder-val="{{true}}"><div class="sdg">
           <div class="sdg-f">
             <label class="fld"><span class="lbl">Zaśnięcie</span><span class="tstep"><button type="button" aria-label="15 minut wcześniej" onClick="{{SD.fromDn}}">−15</button><input class="inp num" value="{{SD.from}}" aria-invalid="{{SD.fromInv}}" onInput="{{SD.onFrom}}" onChange="{{SD.onFrom}}" placeholder="gg:mm"><button type="button" aria-label="15 minut później" onClick="{{SD.fromUp}}">+15</button></span></label>
             <label class="fld"><span class="lbl">Pobudka</span><span class="tstep"><button type="button" aria-label="15 minut wcześniej" onClick="{{SD.toDn}}">−15</button><input class="inp num" value="{{SD.to}}" aria-invalid="{{SD.toInv}}" onInput="{{SD.onTo}}" onChange="{{SD.onTo}}" placeholder="gg:mm"><button type="button" aria-label="15 minut później" onClick="{{SD.toUp}}">+15</button></span></label>
@@ -1201,16 +1215,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="46" fill="none" stroke="#eef2ef" stroke-width="10"/><circle class="sr-a" cx="56" cy="56" r="46" fill="none" stroke="{{SD.arcC}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="{{SD.arcD}}" transform="rotate(-90 56 56)"/></svg>
             <div class="sr-m"><b class="num">{{SD.dur}}</b><em>z 8:00</em></div>
           </div>
-        </div>
-        <div class="s7-w"><div class="s7" aria-label="Ostatnie 7 nocy, ta noc ciemniejsza"><sc-for list="{{SD.s7}}" as="s" hint-placeholder-count="7"><span class="s7-c"><i class="{{s.c}}" style="{{s.s}}"></i><em>{{s.l}}</em></span></sc-for></div><span class="{{SD.goalPc}}">{{SD.goalTxt}}</span></div>
-        <div class="fld"><span class="lbl">Samopoczucie po pobudce</span><div class="seg moods" role="radiogroup" aria-label="Samopoczucie"><sc-for list="{{SD.moods}}" as="m" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}"><b class="num">{{m.n}}</b>{{m.t}}</button></sc-for></div></div>
-        <div class="frow2" style="grid-template-columns: 1fr 150px">
+        </div></sc-if>
+        <sc-if value="{{SD.W.s1}}" hint-placeholder-val="{{true}}"><div class="s7-w"><div class="s7" aria-label="Ostatnie 7 nocy, ta noc ciemniejsza"><sc-for list="{{SD.s7}}" as="s" hint-placeholder-count="7"><span class="s7-c"><i class="{{s.c}}" style="{{s.s}}"></i><em>{{s.l}}</em></span></sc-for></div><span class="{{SD.goalPc}}">{{SD.goalTxt}}</span></div></sc-if>
+        <sc-if value="{{SD.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Samopoczucie po pobudce</span><div class="seg moods" role="radiogroup" aria-label="Samopoczucie"><sc-for list="{{SD.moods}}" as="m" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}"><b class="num">{{m.n}}</b>{{m.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{SD.W.s2}}" hint-placeholder-val="{{false}}"><div class="frow2" style="grid-template-columns: 1fr 150px">
           <div class="fld"><span class="lbl">Co mogło wpłynąć <span class="mut" style="font-weight: 400">kilka naraz</span></span><div class="chips"><sc-for list="{{SD.tags}}" as="t" hint-placeholder-count="6"><button type="button" class="chipb" aria-pressed="{{t.on}}" onClick="{{t.tog}}">{{t.t}}</button></sc-for></div></div>
           <div class="fld"><span class="lbl">Pobudki w nocy</span><div class="stp"><button type="button" aria-label="Mniej" onClick="{{SD.wDn}}">−</button><b class="num">{{SD.wak}}</b><button type="button" aria-label="Więcej" onClick="{{SD.wUp}}">+</button></div></div>
-        </div>
-        <label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="np. sąsiedzi, późna kawa, sen o egzaminie" value="{{SD.note}}" onInput="{{SD.onNote}}" onChange="{{SD.onNote}}"></label>
+        </div></sc-if>
+        <sc-if value="{{SD.W.s2}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="np. sąsiedzi, późna kawa, sen o egzaminie" value="{{SD.note}}" onInput="{{SD.onNote}}" onChange="{{SD.onNote}}"></label></sc-if>
       </div>
-      <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">Zapis trafi do wykresu snu</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{SD.save}}">{{SD.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{SD.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{SD.W.back}}">← Wstecz</button></sc-if><sc-if value="{{SD.W.one}}" hint-placeholder-val="{{false}}"><span class="xs mut" style="margin-right: auto; align-self: center">Zapis trafi do wykresu snu</span></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{SD.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{SD.W.next}}">Dalej</button></sc-if><sc-if value="{{SD.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{SD.W.next}}">{{SD.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1221,6 +1235,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","habit","reading","sleep"],"default":""},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -1488,6 +1518,9 @@ class Component extends DCLogic {
       foot: daysErr ? 'Brakuje dni harmonogramu' : (hd.mode !== 'days' || hd.on.includes(1)) ? 'Dziś (wtorek) już w planie' : 'Pierwszy raz: ' + DNF[[2, 3, 4, 5, 6, 0].find((i) => hd.on.includes(i))],
       saveT: editId ? 'Zapisz zmiany' : 'Dodaj nawyk', save: saveHabit
     };
+    HDv.daysErr = !!hd.tried && daysErr;
+    HDv.W = this._wz('hd', dlg === 'habit' ? { one: !!editId, start: !st.inited && (P.open === 'reading' || toRead) ? 2 : 1, c: 'dlg wide', title: 'Edytuj nawyk', kick: 'nowy nawyk', set: setHd, save: saveHabit, steps: [
+      { t: 'Jaki nawyk?', ok: () => !!nm, sum: nm }, { t: 'Jak często?', ok: () => !daysErr && !qtyBad, sum: schTxt(hd) + (hd.goal === 'qty' ? ', ' + hd.qty + ' ' + hd.unit : '') }, { t: 'Kiedy przypomnieć?' }] } : null);
     // sen
     const NIGHTS = [['wt. 17.11', 'Noc z poniedziałku na wtorek', 29], ['pn. 16.11', 'Noc z niedzieli na poniedziałek', 28], ['niedz. 15.11', 'Noc z soboty na niedzielę', 27]];
     const a = toM(sd.from), b = toM(sd.to), okT = a !== null && b !== null;
@@ -1515,6 +1548,8 @@ class Component extends DCLogic {
       saveT: sd.edit ? 'Zapisz zmiany' : 'Zapisz sen',
       save: () => { if (!okT) return; set({ sleep: Object.assign({}, sd), dlg: null, toast: 'Zapisano sen: ' + Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0') + ' h, ' + NIGHTS[sd.night][0], canUndo: true, last: snap }); }
     };
+    SDv.W = this._wz('sd', dlg === 'sleep' ? { one: !!sd.edit, c: 'dlg', title: 'Edytuj wpis snu', kick: 'wpis snu', set: setSd, save: SDv.save, steps: [
+      { t: 'Od której do której?', ok: () => okT, sum: sd.from + '–' + sd.to + ', ' + SDv.dur + ' h' }, { t: 'Jak się spało?' }] } : null);
     // ostatnia noc (karta)
     const la = toM(LNs.from), lb = toM(LNs.to), lm = (lb - la + 1440) % 1440, ld = lm - 480;
     const late = (la < 720 ? la + 1440 : la) - 1380;

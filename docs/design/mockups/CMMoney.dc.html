@@ -1013,6 +1013,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1146,34 +1156,36 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Dodaj / edytuj: shadcn Dialog + ToggleGroup (Wydatek | Przychód | Stała płatność) + podgląd budżetu -->
   <sc-if value="{{dOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="td-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="td-t">{{D.title}}</h2><p class="sm mut">{{D.sub}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <sc-if value="{{D.hasKinds}}" hint-placeholder-val="{{true}}"><div class="seg kd" style="{{D.kdS}}" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.kinds}}" as="k" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{k.on}}" aria-pressed="{{k.on}}" onClick="{{k.pick}}">{{k.t}}</button></sc-for></div></sc-if>
-        <label class="fld"><span class="lbl">{{D.amtL}}</span><span class="amt"><em style="{{D.signS}}">{{D.sign}}</em><input class="inp num" inputMode="decimal" placeholder="0,00" value="{{D.amt}}" aria-invalid="{{D.amtInv}}" onInput="{{D.onAmt}}" onChange="{{D.onAmt}}"><i>zł</i></span><sc-if value="{{D.amtErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz kwotę większą od zera, np. 24,50.</span></sc-if></label>
-        <sc-if value="{{D.notXf}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">{{D.descL}}</span><input class="inp" placeholder="{{D.ph}}" value="{{D.desc}}" aria-invalid="{{D.descInv}}" onInput="{{D.onDesc}}" onChange="{{D.onDesc}}"><sc-if value="{{D.descErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.descErrT}}</span></sc-if></label></sc-if>
-        <sc-if value="{{D.isTx}}" hint-placeholder-val="{{true}}">
+    <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="td-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="td-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{D.sub}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{D.W.key}}">
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><sc-if value="{{D.hasKinds}}" hint-placeholder-val="{{true}}"><div class="seg kd" style="{{D.kdS}}" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.kinds}}" as="k" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{k.on}}" aria-pressed="{{k.on}}" onClick="{{k.pick}}">{{k.t}}</button></sc-for></div></sc-if></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">{{D.amtL}}</span><span class="amt"><em style="{{D.signS}}">{{D.sign}}</em><input class="inp num" inputMode="decimal" placeholder="0,00" value="{{D.amt}}" aria-invalid="{{D.amtInv}}" onInput="{{D.onAmt}}" onChange="{{D.onAmt}}"><i>zł</i></span><sc-if value="{{D.amtErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz kwotę większą od zera, np. 24,50.</span></sc-if></label></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><sc-if value="{{D.notXf}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">{{D.descL}}</span><input class="inp" placeholder="{{D.ph}}" value="{{D.desc}}" aria-invalid="{{D.descInv}}" onInput="{{D.onDesc}}" onChange="{{D.onDesc}}"><sc-if value="{{D.descErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.descErrT}}</span></sc-if></label></sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.isTx}}" hint-placeholder-val="{{true}}">
           <div class="fld"><span class="lbl">Kategoria</span><div class="chips" role="radiogroup" aria-label="Kategoria"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for><sc-if value="{{D.isOut}}" hint-placeholder-val="{{true}}"><button type="button" class="chipb new" onClick="{{D.newCat}}">+ Nowa</button></sc-if></div></div>
           <sc-if value="{{D.isTrip}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Wyjazd</span><div class="chips" role="radiogroup" aria-label="Wyjazd"><sc-for list="{{D.trips}}" as="c" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div></sc-if>
           <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
-        </sc-if>
-        <sc-if value="{{D.isXf}}" hint-placeholder-val="{{false}}">
+        </sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.isXf}}" hint-placeholder-val="{{false}}">
           <div class="fld"><span class="lbl">Z konta</span><div class="chips" role="radiogroup" aria-label="Z konta"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
           <div class="fld"><span class="lbl">Na konto</span><div class="chips" role="radiogroup" aria-label="Na konto"><sc-for list="{{D.tos}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
-        </sc-if>
-        <sc-if value="{{D.hasDate}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Data</span><div class="dt-r"><input class="inp num" style="width: 92px" placeholder="dd.mm" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data od 01.09 do 30.11, np. 12.11.</span></sc-if></div><sc-if value="{{D.oldT}}" hint-placeholder-val="{{false}}"><span class="xs mut">{{D.oldT}}</span></sc-if></sc-if>
-        <sc-if value="{{D.isSub}}" hint-placeholder-val="{{false}}">
+        </sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.hasDate}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Data</span><div class="dt-r"><input class="inp num" style="width: 92px" placeholder="dd.mm" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data od 01.09 do 30.11, np. 12.11.</span></sc-if></div><sc-if value="{{D.oldT}}" hint-placeholder-val="{{false}}"><span class="xs mut">{{D.oldT}}</span></sc-if></sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.isSub}}" hint-placeholder-val="{{false}}">
           <div class="frow2">
             <div class="fld"><span class="lbl">Następne odnowienie</span><div class="dt-r"><input class="inp num" style="width: 120px" placeholder="dd.mm.rrrr" value="{{D.next}}" aria-invalid="{{D.nextInv}}" onInput="{{D.onNext}}" onChange="{{D.onNext}}"><div class="chips"><sc-for list="{{D.nquick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.nextErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data od jutra, np. 01.12.2026.</span></sc-if></div>
             <div class="fld"><span class="lbl">Cykl</span><div class="seg" role="radiogroup" aria-label="Cykl"><sc-for list="{{D.cycles}}" as="y" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{y.on}}" aria-pressed="{{y.on}}" onClick="{{y.pick}}">{{y.t}}</button></sc-for></div></div>
           </div>
           <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
           <div class="fxn"><i></i><span>W budżecie: kategoria <b>Stałe płatności</b>. Każde odnowienie doda się samo jako wydatek z konta {{D.accN}}.</span></div>
-        </sc-if>
-        <sc-if value="{{D.isXf}}" hint-placeholder-val="{{false}}"><div class="pvb"><div class="xfp"><sc-for list="{{D.xfp}}" as="r" hint-placeholder-count="2"><div><span class="sm">{{r.t}}</span><span class="num sm"><span class="mut">{{r.a}}</span> → <b>{{r.b}}</b></span></div></sc-for></div><span class="xs mut">{{D.xfT}}</span></div></sc-if>
-        <sc-if value="{{D.hasPv}}" hint-placeholder-val="{{true}}"><div class="pvb"><div class="pvb-h"><span class="sm">{{D.pvH}} <b>{{D.pvCat}}</b></span><span class="num sm"><b class="{{D.pvC}}">{{D.pvAfter}}</b> <span class="mut">{{D.pvLim}}</span></span></div><div class="clb"><i style="{{D.pvBefore}}"></i><i class="add" style="{{D.pvAdd}}"></i></div><span class="xs mut">{{D.pvTxt}}</span></div></sc-if>
+        </sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.isXf}}" hint-placeholder-val="{{false}}"><div class="pvb"><div class="xfp"><sc-for list="{{D.xfp}}" as="r" hint-placeholder-count="2"><div><span class="sm">{{r.t}}</span><span class="num sm"><span class="mut">{{r.a}}</span> → <b>{{r.b}}</b></span></div></sc-for></div><span class="xs mut">{{D.xfT}}</span></div></sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.hasPv}}" hint-placeholder-val="{{true}}"><div class="pvb"><div class="pvb-h"><span class="sm">{{D.pvH}} <b>{{D.pvCat}}</b></span><span class="num sm"><b class="{{D.pvC}}">{{D.pvAfter}}</b> <span class="mut">{{D.pvLim}}</span></span></div><div class="clb"><i style="{{D.pvBefore}}"></i><i class="add" style="{{D.pvAdd}}"></i></div><span class="xs mut">{{D.pvTxt}}</span></div></sc-if></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">{{D.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">{{D.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1220,6 +1232,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","add","acc","xfer","cat","prev"],"default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -1396,6 +1424,7 @@ class Component extends DCLogic {
     const fx = st.f || (!st.inited && P.open === 'add' ? { kind: 'out', amt: '64,90', desc: 'Rossmann', cat: 'food', date: '17.11', acc: 'Karta', cyc: 'mies.', next: '01.12.2026', tried: false } : !st.inited && P.open === 'xfer' ? { kind: 'xfer', amt: '300', desc: '', cat: 'food', date: '17.11', acc: 'Konto osobiste', to: 'Oszczędności', cyc: 'mies.', next: '01.12.2026', tried: false } : null);
     const setF = (o) => set({ f: Object.assign({}, fx, o) });
     let D = {};
+    if (!fx) this._wz('tx');
     if (fx) {
       const out = fx.kind === 'out', sub = fx.kind === 'sub', xf = fx.kind === 'xfer';
       const pickL = live.concat(accs.filter((x) => x.arch && (x.id === fx.acc || x.id === fx.to)));
@@ -1454,6 +1483,9 @@ class Component extends DCLogic {
           if (fx.id) set({ ed: Object.assign({}, ed, { [fx.id]: rec }), dlg: null, f: null, toast: 'Zapisano „' + rec[2] + '”' + inT, canUndo: true, last: snap });
           else set({ added: [rec].concat(st.added || []), dlg: null, f: null, lastNew: rec[0], toast: (out ? 'Wydatek ' : 'Przychód ') + zl(Math.abs(rec[5])) + ' · ' + rec[2] + inT, canUndo: true, last: snap });
         } };
+      D.W = this._wz('tx', { one: !!fx.id, c: 'dlg', title: D.title, kick: xf ? 'przelew' : sub ? 'stała płatność' : 'transakcja', set: setF, save: D.save, steps: [
+        { t: xf ? 'Ile przelewasz?' : sub ? 'Co i za ile?' : out ? 'Ile i na co?' : 'Ile i skąd?', ok: () => aOk && (xf || nOk), sum: zl(aOk ? a : 0) + (xf ? '' : ' · ' + (fx.desc || '').trim()) },
+        { t: xf ? 'Między którymi kontami?' : sub ? 'Kiedy następna płatność?' : 'Gdzie to zapisać?' }] });
     }
     // okno kategorii
     const PAL = [['#9dbfa6', 'zielony'], ['#9fb1cb', 'niebieski'], ['#7fb4c2', 'morski'], ['#b2aad3', 'liliowy'], ['#cbb0dd', 'fioletowy'], ['#dfa9c0', 'różowy'], ['#e5a57f', 'ceglany'], ['#edc39a', 'pomarańczowy'], ['#dcc68a', 'złoty'], ['#bccb95', 'oliwkowy'], ['#a3adba', 'grafitowy'], ['#c4c4c8', 'szary']];

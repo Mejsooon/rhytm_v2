@@ -1281,6 +1281,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1458,32 +1468,34 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Nowa rezerwacja -->
   <sc-if value="{{dOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg tp-dlg" role="dialog" aria-modal="true" aria-labelledby="nb-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><span class="sx-kk">:: podróże · Lizbona · rezerwacja</span><h2 id="nb-t">{{D.h}}</h2><p class="sm mut">{{D.lead}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b" style="gap: 14px">
-        <div class="fld"><span class="lbl">Rodzaj</span><div class="seg" role="radiogroup" aria-label="Rodzaj rezerwacji"><sc-for list="{{D.types}}" as="t" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{t.p}}" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></div>
-        <div class="fld"><label class="lbl" for="nb-n">Nazwa</label><input id="nb-n" class="inp" placeholder="{{D.ph}}" aria-label="Nazwa rezerwacji" aria-invalid="{{D.tInv}}" value="{{D.t}}" onInput="{{D.onT}}">
-          <sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wpisz nazwę rezerwacji.</span></sc-if></div>
-        <div class="fld"><label class="lbl" for="nb-d">Szczegóły</label><input id="nb-d" class="inp" placeholder="np. adres, numer lotu, bagaż" aria-label="Szczegóły rezerwacji" value="{{D.d}}" onInput="{{D.onD}}"></div>
-        <div class="tp-f4">
+    <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="nb-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><span class="sx-kk">:: podróże · Lizbona · rezerwacja</span></sc-if><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="nb-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{D.lead}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{D.W.key}}" style="gap: 14px">
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Rodzaj</span><div class="seg" role="radiogroup" aria-label="Rodzaj rezerwacji"><sc-for list="{{D.types}}" as="t" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{t.p}}" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><label class="lbl" for="nb-n">Nazwa</label><input id="nb-n" class="inp" placeholder="{{D.ph}}" aria-label="Nazwa rezerwacji" aria-invalid="{{D.tInv}}" value="{{D.t}}" onInput="{{D.onT}}">
+          <sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wpisz nazwę rezerwacji.</span></sc-if></div></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><label class="lbl" for="nb-d">Szczegóły</label><input id="nb-d" class="inp" placeholder="np. adres, numer lotu, bagaż" aria-label="Szczegóły rezerwacji" value="{{D.d}}" onInput="{{D.onD}}"></div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="tp-f4">
           <div class="fld"><label class="lbl" for="nb-dt">Data</label><input id="nb-dt" class="inp" placeholder="dd.mm" aria-label="Data rezerwacji" aria-invalid="{{D.dtInv}}" value="{{D.date}}" onInput="{{D.onDate}}" onChange="{{D.chPd}}"></div>
           <div class="fld"><label class="lbl" for="nb-tm">{{D.h1}}</label><input id="nb-tm" class="inp" placeholder="09:30" aria-label="Godzina rezerwacji" aria-invalid="{{D.tmInv}}" value="{{D.tm}}" onInput="{{D.onTm}}" onChange="{{D.chPd}}"></div>
           <div class="fld"><label class="lbl" for="nb-te">{{D.h2}}</label><input id="nb-te" class="inp" placeholder="11:00" aria-label="Do godziny" aria-invalid="{{D.teInv}}" value="{{D.te}}" onInput="{{D.onTe}}" onChange="{{D.chPd}}"></div>
           <div class="fld"><label class="lbl" for="nb-c">Kod</label><input id="nb-c" class="inp tp-mono" placeholder="np. QX7R2M" aria-label="Kod rezerwacji" value="{{D.code}}" onInput="{{D.onCode}}"></div>
-        </div>
-        <sc-if value="{{D.isPl}}" hint-placeholder-val="{{false}}"><div class="tp-f4">
+        </div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.isPl}}" hint-placeholder-val="{{false}}"><div class="tp-f4">
           <div class="fld"><label class="lbl" for="nb-dt2">Powrót</label><input id="nb-dt2" class="inp" placeholder="dd.mm" aria-label="Data powrotu" aria-invalid="{{D.d2Inv}}" value="{{D.date2}}" onInput="{{D.onDate2}}" onChange="{{D.chPd}}"></div>
           <div class="fld"><label class="lbl" for="nb-tm2">Wylot</label><input id="nb-tm2" class="inp" placeholder="19:40" aria-label="Powrót: wylot" aria-invalid="{{D.tm2Inv}}" value="{{D.tm2}}" onInput="{{D.onTm2}}" onChange="{{D.chPd}}"></div>
           <div class="fld"><label class="lbl" for="nb-te2">Lądowanie</label><input id="nb-te2" class="inp" placeholder="00:35" aria-label="Powrót: lądowanie" aria-invalid="{{D.te2Inv}}" value="{{D.te2}}" onInput="{{D.onTe2}}" onChange="{{D.chPd}}"></div>
           <span class="xs mut tp-f4n">Godziny jak na bilecie, lokalne dla lotniska.</span>
-        </div></sc-if>
-        <sc-if value="{{D.whenErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{D.whenE}}</span></sc-if>
-        <div class="frow2">
+        </div></sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.whenErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{D.whenE}}</span></sc-if></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="frow2">
           <div class="fld"><label class="lbl" for="nb-p">Cena</label><span class="inp-u"><input id="nb-p" class="inp" inputmode="decimal" placeholder="0" aria-label="Cena rezerwacji" aria-invalid="{{D.pInv}}" value="{{D.price}}" onInput="{{D.onPrice}}" onChange="{{D.chPrice}}"><i>zł</i></span></div>
           <div class="fld"><span class="lbl">Cena dotyczy</span><div class="seg" role="radiogroup" aria-label="Cena dotyczy"><sc-for list="{{D.pers}}" as="t" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{t.p}}" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></div>
-        </div>
-        <sc-if value="{{D.pErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Kwota w złotych, np. 80 albo 79,90.</span></sc-if>
-        <sc-if value="{{D.hasP}}" hint-placeholder-val="{{true}}"><div class="tp-pay">
+        </div></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.pErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Kwota w złotych, np. 80 albo 79,90.</span></sc-if></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.hasP}}" hint-placeholder-val="{{true}}"><div class="tp-pay">
           <div class="fld"><span class="lbl">Płatność</span><div class="seg" role="radiogroup" aria-label="Płatność"><sc-for list="{{D.payM}}" as="t" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{t.p}}" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></div>
           <div class="tp-pg3">
             <sc-if value="{{D.isDep}}" hint-placeholder-val="{{false}}"><div class="fld"><label class="lbl" for="nb-dep">Zaliczka</label><span class="inp-u"><input id="nb-dep" class="inp" inputmode="decimal" placeholder="0" aria-label="Kwota zaliczki" aria-invalid="{{D.depInv}}" value="{{D.dep}}" onInput="{{D.onDep}}" onChange="{{D.chPd}}"><i>zł</i></span></div></sc-if>
@@ -1493,11 +1505,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <sc-if value="{{D.isPd}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Z konta</span><div class="chips" role="radiogroup" aria-label="Z konta"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.p}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div></sc-if>
           <sc-if value="{{D.payErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{D.payErr}}</span></sc-if>
           <span class="xs mut">{{D.payT}}</span>
-        </div></sc-if>
-        <div class="tp-pv" aria-live="polite"><span class="sx-kk">Do budżetu</span><b>{{D.sum}}</b><span class="{{D.afterC}}">{{D.after}}</span></div>
-        <button type="button" class="swrow" role="switch" aria-checked="{{D.cal}}" onClick="{{D.togCal}}"><span class="sw2"></span><span><b>W Kalendarzu</b><span class="xs mut">{{D.calT}}</span></span></button>
+        </div></sc-if></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="tp-pv" aria-live="polite"><span class="sx-kk">Do budżetu</span><b>{{D.sum}}</b><span class="{{D.afterC}}">{{D.after}}</span></div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{D.cal}}" onClick="{{D.togCal}}"><span class="sw2"></span><span><b>W Kalendarzu</b><span class="xs mut">{{D.calT}}</span></span></button></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">{{D.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">{{D.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
   <!-- Punkt planu -->
@@ -1597,6 +1609,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"tab":{"editor":"select","options":["","book","pack"],"default":""},"open":{"editor":"select","options":["","booking","deposit","edit","point","place","new"],"default":""},"$preview":{"width":1440,"height":2120}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   componentDidMount() { this._hk = (e) => { if (e.key === 'Escape') this.setState({ hp: null, bm: null }); }; window.addEventListener('keydown', this._hk); }
   componentWillUnmount() { window.removeEventListener('keydown', this._hk); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
@@ -1941,6 +1969,9 @@ class Component extends DCLogic {
           const rec = { pays, due: add && f.pay !== 'paid' ? f.due.trim() : '', calT: old && old.calT, calT2: old && old.calT2, te: te || '', date2: any ? d2 : '', tm2: any ? tm2 : '', te2: any ? te2 || '' : '', k: f.k, t, d: (f.d || '').trim(), code: (f.code || '').trim(), price: pv || 0, per: f.per, cal: !!f.cal && !!date && !!tmV, date, tm: tmV || '' };
           set({ bk: old ? BK.map((b, k) => k === f.i ? rec : b) : BK.concat([rec]), f: null, last: snap, canUndo: true, toast: (old ? 'Zapisano „' : 'Dodano rezerwację „') + t + '”' + (add ? ' · ' + (f.pay === 'paid' ? zl(add) + (TR.money ? ' w Pieniądzach' : ' opłacone') : f.pay === 'dep' ? 'zaliczka ' + zl(depV) : zl(add) + ' do opłacenia') : '') + (rec.cal ? ' · w Kalendarzu' : '') });
         } };
+      const now = () => calc(this.state.f || fx), fN = this.state.f || fx;
+      D.W = this._wz('rez', { one: ed, start: !st.inited && P.open === 'deposit' ? 3 : 1, c: 'dlg tp-dlg', title: D.h, kick: 'nowa rezerwacja', set: upF, save: D.save, steps: [
+        { t: 'Co rezerwujesz?', ok: () => !!now().t, sum: (fN.t || '').trim() }, { t: 'Kiedy?', ok: () => { const c = now(); return c.dOk && c.tOk && c.teOk && c.d2Ok && c.tm2Ok && c.te2Ok; }, sum: (fN.date || 'bez daty') + (fN.tm ? ', ' + fN.tm : '') }, { t: 'Ile to kosztuje?' }] });
     }
 
     // ---- płatności: jednym kliknięciem, zwrot i usuwanie z pytaniem o zapłatę ----

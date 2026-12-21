@@ -1232,6 +1232,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1391,27 +1401,28 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Dodaj projekt: shadcn Dialog + walidacja + kamienie milowe + plan czasu (Switch, stepper) + podgląd na osi -->
   <sc-if value="{{dOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg wide pf-dlg" role="dialog" aria-modal="true" aria-labelledby="pd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="pd-t">Dodaj projekt</h2><p class="sm mut">Kondycję policzymy z tempa zamykania zadań i dni do terminu, czas z bloków w Kalendarzu.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
-        <label class="fld"><span class="lbl">Nazwa</span><input class="inp" aria-label="Nazwa projektu" placeholder="np. Projekt z sieci komputerowych" value="{{D.name}}" aria-invalid="{{D.nameInv}}" onInput="{{D.onName}}" onChange="{{D.onName}}"><sc-if value="{{D.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj nazwę projektu.</span></sc-if></label>
-        <div class="frow2">
+    <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="pd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="pd-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Kondycję policzymy z tempa zamykania zadań i dni do terminu, czas z bloków w Kalendarzu.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{D.W.key}}">
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">Nazwa</span><input class="inp" aria-label="Nazwa projektu" placeholder="np. Projekt z sieci komputerowych" value="{{D.name}}" aria-invalid="{{D.nameInv}}" onInput="{{D.onName}}" onChange="{{D.onName}}"><sc-if value="{{D.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj nazwę projektu.</span></sc-if></label></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="frow2">
           <div class="fld"><span class="lbl">Obszar</span><div class="chips" role="radiogroup" aria-label="Obszar projektu"><sc-for list="{{D.areas}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for><button type="button" class="chipb nw" onClick="{{D.newAr}}">+ Nowy</button></div><sc-if value="{{afAdd}}" hint-placeholder-val="{{false}}"><div class="gf"><label class="fld"><span class="lbl">{{A.title}}</span><input class="inp" id="ar-n" maxlength="30" placeholder="np. Wolontariat" value="{{A.n}}" aria-invalid="{{A.inv}}" onInput="{{A.onN}}" onChange="{{A.onN}}" onKeyDown="{{A.key}}"><sc-if value="{{A.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{A.err}}</span></sc-if></label><div class="gf-f"><button type="button" class="btn s" onClick="{{A.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{A.save}}">{{A.saveT}}</button></div></div></sc-if></div>
           <div class="fld"><span class="lbl">Stan</span><div class="seg" role="radiogroup" aria-label="Stan projektu" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div>
-        </div>
-        <div class="frow2">
+        </div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="frow2">
           <label class="fld"><span class="lbl">Start</span><input class="inp num" aria-label="Start projektu" placeholder="dd.mm.rrrr" value="{{D.start}}" aria-invalid="{{D.startInv}}" onInput="{{D.onStart}}" onChange="{{D.onStart}}"></label>
           <label class="fld"><span class="lbl">Termin <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp num" aria-label="Termin projektu" placeholder="dd.mm.rrrr" value="{{D.due}}" aria-invalid="{{D.dueInv}}" onInput="{{D.onDue}}" onChange="{{D.onDue}}"></label>
-        </div>
-        <sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr" style="margin-top: -8px">{{D.dateErrT}}</span></sc-if>
-        <label class="fld"><span class="lbl">Repozytorium <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" aria-label="Repozytorium" style="font-family: var(--mono)" placeholder="nazwa, właściciel/nazwa albo adres" value="{{D.repo}}" aria-invalid="{{D.repoInv}}" onInput="{{D.onRepo}}" onChange="{{D.onRepo}}"><sc-if value="{{D.repoErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.</span></sc-if></label>
-        <label class="fld"><span class="lbl">Opis</span><textarea class="inp" aria-label="Opis projektu" rows="2" placeholder="Jednym zdaniem: co ma powstać?" onInput="{{D.onDesc}}" onChange="{{D.onDesc}}">{{D.desc}}</textarea></label>
-        <div class="fld"><span class="lbl">Kamienie milowe · {{D.msN}}</span>
+        </div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr" style="margin-top: -8px">{{D.dateErrT}}</span></sc-if></sc-if>
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">Opis</span><textarea class="inp" aria-label="Opis projektu" rows="2" placeholder="Jednym zdaniem: co ma powstać?" onInput="{{D.onDesc}}" onChange="{{D.onDesc}}">{{D.desc}}</textarea></label></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Kamienie milowe · {{D.msN}}</span>
           <ol class="pf-msl"><sc-for list="{{D.ms}}" as="m" hint-placeholder-count="2"><li><span class="pf-msi num">{{m.i}}</span><input class="inp" aria-label="{{m.nl}}" placeholder="Nazwa kamienia" value="{{m.n}}" aria-invalid="{{m.nInv}}" onInput="{{m.onN}}" onChange="{{m.onN}}"><input class="inp num" aria-label="{{m.dl}}" placeholder="dd.mm.rrrr" value="{{m.d}}" aria-invalid="{{m.dInv}}" onInput="{{m.onD}}" onChange="{{m.onD}}"><button type="button" class="btn g ic s" aria-label="{{m.xl}}" onClick="{{m.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li></sc-for></ol>
           <sc-if value="{{D.msErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.msErrT}}</span></sc-if>
           <button type="button" class="btn s pf-msa" onClick="{{D.addMs}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj kamień</button>
-        </div>
-        <div class="fld"><span class="lbl">Plan czasu</span>
+        </div></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Plan czasu</span>
           <div class="pf-pc"><button type="button" class="swrow" role="switch" aria-checked="{{D.blk}}" onClick="{{D.togBlk}}"><span class="sw2" aria-hidden="true"></span><span><b>Zaplanuj bloki w Kalendarzu</b><span class="xs mut">{{D.blkT}}</span></span></button>
             <span class="stp" role="group" aria-label="Godzin w tygodniu"><button type="button" aria-label="Mniej godzin w tygodniu" onClick="{{D.hDn}}">−</button><span>{{D.h}} h</span><button type="button" aria-label="Więcej godzin w tygodniu" onClick="{{D.hUp}}">+</button></span></div>
           <sc-if value="{{D.bOn}}" hint-placeholder-val="{{false}}"><div class="bt">
@@ -1423,16 +1434,17 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <sc-if value="{{D.B.when}}" hint-placeholder-val="{{true}}"><p class="xs mut" style="margin: -8px 0 0">{{D.B.when}}</p></sc-if>
             <sc-if value="{{D.B.warn}}" hint-placeholder-val="{{false}}"><p class="bt-w" role="status">{{D.B.warn}}</p></sc-if>
           </div></sc-if>
-        </div>
-        <div class="fld"><span class="lbl">Podgląd na osi czasu</span>
+        </div></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Repozytorium <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" aria-label="Repozytorium" style="font-family: var(--mono)" placeholder="nazwa, właściciel/nazwa albo adres" value="{{D.repo}}" aria-invalid="{{D.repoInv}}" onInput="{{D.onRepo}}" onChange="{{D.onRepo}}"><sc-if value="{{D.repoErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.</span></sc-if></label></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Podgląd na osi czasu</span>
           <div class="pf-pv">
             <div class="pf-pvx" aria-hidden="true"><sc-for list="{{months}}" as="m" hint-placeholder-count="4"><span style="{{m.s}}">{{m.t}}</span></sc-for></div>
             <div class="pf-pvt"><span class="pf-gd" style="{{todayS}}"></span><sc-if value="{{D.pvOn}}" hint-placeholder-val="{{true}}"><span class="pf-gbar {{D.pvC}}" style="{{D.pvS}}"></span><sc-for list="{{D.pvMs}}" as="m" hint-placeholder-count="2"><span class="pf-gms" style="{{m.s}}"></span></sc-for></sc-if></div>
             <span class="pf-pvf">{{D.pvT}}</span>
           </div>
-        </div>
+        </div></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">Dodaj projekt</button></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dodaj projekt</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1474,6 +1486,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["table","board"],"default":"table"},"open":{"editor":"select","options":["","add","blocks","finish","hold","areas"],"default":""},"ask":{"editor":"enum","options":["","on","limit","act"],"default":""},"askAt":{"editor":"string","default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   componentDidMount() { this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
   componentWillUnmount() { window.removeEventListener('keydown', this._hk); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
@@ -1709,6 +1737,7 @@ class Component extends DCLogic {
     const fx = st.f || (dlg0 === 'add' && !st.inited ? { name: 'Projekt z sieci komputerowych', area: 'Studia', st: 'plan', start: '24.11.2026', due: '12.01.2027', repo: 'sieci-lab', desc: 'Konfiguracja VLAN i 802.1X w Packet Tracerze, z raportem.', ms: [['Topologia i VLAN', '08.12.2026'], ['802.1X i raport', '12.01.2027']], blk: false, h: 3, tried: false } : null);
     if (fx && !st.inited && P.open === 'blocks') Object.assign(fx, { st: 'wip', start: '17.11.2026', blk: true, b: suggest(3) });
     let D = {};
+    if (!fx) this._wz('prj');
     if (fx) {
       // scalanie z bieżącym stanem: kilka zmian pól przed odświeżeniem nie nadpisuje się nawzajem
       const setF = (o) => this.setState((s0) => { const cur = (s0 && s0.f) || fx; return { inited: true, dlg: dlg0, f: Object.assign({}, cur, typeof o === 'function' ? o(cur) : o) }; });
@@ -1759,6 +1788,8 @@ class Component extends DCLogic {
             toast: 'Dodano „' + name + '”' + (rec.ms.length ? ' · ' + rec.ms.length + ' ' + plural(rec.ms.length, ['kamień', 'kamienie', 'kamieni']) : '') + (fx.blk ? ' · bloki: ' + blT(fb) + (fx.st === 'plan' ? ', od startu' : '') : ''), canUndo: true, last: snap });
         }
       };
+      D.W = this._wz('prj', { start: !st.inited && P.open === 'blocks' ? 3 : 1, c: 'dlg wide pf-dlg', kick: 'nowy projekt', set: setF, save: D.save, steps: [
+        { t: 'Co to za projekt?', ok: () => !!name, sum: name }, { t: 'Od kiedy do kiedy?', ok: () => sOk && dOk && orderOk && pastOk && msOk, sum: (sT ? sT.slice(0, 5) : 'bez startu') + (dT ? '–' + dT.slice(0, 5) : ', bez terminu') }, { t: 'Ile czasu w tygodniu?' }] });
     }
 
 const akOn = st.ak !== undefined ? !!st.ak : !!P.ask;

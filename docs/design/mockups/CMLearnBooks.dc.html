@@ -1085,6 +1085,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1237,36 +1247,38 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Dodaj / edytuj: shadcn Dialog + Input + ToggleGroup + Badge + gwiazdki (Rating, Kibo UI) -->
   <sc-if value="{{dOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="bd-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="bd-t">{{D.title}}</h2><p class="sm mut">{{D.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b">
+    <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="bd-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="bd-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{D.desc}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{D.W.key}}">
         <sc-if value="{{D.isFinish}}" hint-placeholder-val="{{false}}">
           <div class="fin"><span class="cov lg" style="{{D.cS}}" aria-hidden="true"><b>{{D.t}}</b><em>{{D.a}}</em></span><div><b>{{D.name}}</b><span class="sm mut" style="display: block">{{D.author}}</span><span class="pill ok" style="margin-top: 8px"><i></i>{{D.pagesT}}</span></div></div>
         </sc-if>
         <sc-if value="{{D.isForm}}" hint-placeholder-val="{{true}}">
-          <div class="hn-row"><span class="cov md" style="{{D.cS}}" aria-hidden="true"><b>{{D.t}}</b><em>{{D.a}}</em></span><div class="fcol">
+          <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="hn-row"><span class="cov md" style="{{D.cS}}" aria-hidden="true"><b>{{D.t}}</b><em>{{D.a}}</em></span><div class="fcol">
             <label class="fld"><span class="lbl">Tytuł</span><input class="inp" placeholder="np. Atomic Habits" value="{{D.name}}" aria-invalid="{{D.nameInv}}" onInput="{{D.onName}}" onChange="{{D.onName}}"><sc-if value="{{D.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj tytuł książki.</span></sc-if></label>
             <label class="fld"><span class="lbl">Autor</span><input class="inp" placeholder="np. James Clear" value="{{D.author}}" onInput="{{D.onAuthor}}" onChange="{{D.onAuthor}}"></label>
-          </div></div>
-          <div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div>
-          <div class="frow2">
+          </div></div></sc-if>
+          <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div></sc-if>
+          <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="frow2">
             <label class="fld"><span class="lbl">Liczba stron</span><input class="inp num" inputMode="numeric" placeholder="np. 320" value="{{D.pages}}" aria-invalid="{{D.pagesInv}}" onInput="{{D.onPages}}" onChange="{{D.onPages}}"><sc-if value="{{D.pagesErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.pagesErrT}}</span></sc-if></label>
             <sc-if value="{{D.isNowS}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Jestem na stronie</span><input class="inp num" inputMode="numeric" placeholder="0" value="{{D.page}}" aria-invalid="{{D.pageInv}}" onInput="{{D.onPage}}" onChange="{{D.onPage}}"></label></sc-if>
-          </div>
-          <div class="fld"><span class="lbl">Gatunek</span><div class="chips" role="radiogroup" aria-label="Gatunek"><sc-for list="{{D.genres}}" as="g" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for><button type="button" class="chipb nw" onClick="{{D.newGen}}">+ Nowy</button></div></div>
-          <sc-if value="{{gfOn}}" hint-placeholder-val="{{false}}"><div class="gf">
+          </div></sc-if>
+          <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Gatunek</span><div class="chips" role="radiogroup" aria-label="Gatunek"><sc-for list="{{D.genres}}" as="g" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for><button type="button" class="chipb nw" onClick="{{D.newGen}}">+ Nowy</button></div></div></sc-if>
+          <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><sc-if value="{{gfOn}}" hint-placeholder-val="{{false}}"><div class="gf">
             <label class="fld"><span class="lbl">{{G.title}}</span><input class="inp" id="gf-n" maxlength="40" placeholder="np. Reportaż" value="{{G.n}}" aria-invalid="{{G.inv}}" onInput="{{G.onN}}" onChange="{{G.onN}}"><sc-if value="{{G.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{G.err}}</span></sc-if></label>
             <div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{G.cols}}" as="c" hint-placeholder-count="12"><button type="button" class="{{c.c}}" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div>
             <div class="gf-f"><button type="button" class="btn s" onClick="{{G.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{G.save}}">{{G.saveT}}</button></div>
-          </div></sc-if>
+          </div></sc-if></sc-if>
         </sc-if>
-        <sc-if value="{{D.isReadS}}" hint-placeholder-val="{{false}}">
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.isReadS}}" hint-placeholder-val="{{false}}">
           <div class="fld"><span class="lbl">Ocena</span><span class="stars big" role="radiogroup" aria-label="Ocena"><sc-for list="{{D.stars}}" as="s" hint-placeholder-count="5"><button type="button" role="radio" class="{{s.c}}" aria-checked="{{s.on}}" aria-label="{{s.l}}" onClick="{{s.pick}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></button></sc-for><span class="sm mut" style="margin-left: 8px">{{D.rateT}}</span></span></div>
           <label class="fld"><span class="lbl">Data skończenia</span><input class="inp num" style="width: 160px" placeholder="dd.mm.rrrr" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr.</span></sc-if></label>
           <label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><textarea class="inp ta" rows="3" placeholder="Co z niej zostanie na dłużej?" value="{{D.note}}" onInput="{{D.onNote}}" onChange="{{D.onNote}}"></textarea></label>
-        </sc-if>
+        </sc-if></sc-if>
       </div>
-      <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">{{D.foot}}</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">{{D.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><span class="xs mut" style="margin-right: auto; align-self: center">{{D.foot}}</span></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">{{D.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1308,6 +1320,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["shelf","table"],"default":"shelf"},"open":{"editor":"select","options":["","add","finish","fill","genres"],"default":""},"$preview":{"width":1440,"height":2320}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -1448,6 +1476,7 @@ class Component extends DCLogic {
     const dlg = dlg0;
     const setF = (o) => set({ f: Object.assign({}, fx, o) });
     let D = {};
+    if (!fx) this._wz('bk');
     if (fx) {
       const isFin = dlg === 'finish';
       const src = fx.id ? L.find((b) => b[0] === fx.id) : null;
@@ -1481,6 +1510,8 @@ class Component extends DCLogic {
           else set({ added: (st.added || []).concat([rec]), dlg: null, f: null, tab: 'all', so: 'recent', toast: 'Dodano „' + rec[1] + '” · ' + ST[sts][0], canUndo: true, last: snap });
         }
       };
+      D.W = this._wz('bk', { one: isFin || !!fx.id, c: 'dlg', title: D.title, kick: 'nowa książka', set: setF, save: D.save, steps: [
+        { t: 'Jaka to książka?', ok: () => nOk, sum: (name || '').trim() }, { t: 'Na jakim jest etapie?' }] });
     }
     const reading = L.filter((b) => b[3] === 'now');
     const rated = L.filter((b) => b[6] > 0);

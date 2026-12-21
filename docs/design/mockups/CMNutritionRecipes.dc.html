@@ -1191,6 +1191,16 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi.kpi .kpi-l{display:flex;align-items:center;margin-top:6px;min-width:0;height:38px}
 .kpi.kpi .kpi-l .kpi-v{min-width:0;font-family:'Inter',system-ui,sans-serif;font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.kpi.kpi .kpi-l .kpi-v.dn{color:#b42318}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* okna dodawania w krótkich krokach, ten sam układ co „Zapisz bieg” w Sporcie */
+.dlg.wz{width:min(540px,calc(100vw - 32px));overflow:hidden}.dlg.wz.big{width:min(680px,calc(100vw - 32px))}
+.wz-p{display:flex;gap:4px;padding:22px 60px 0 20px}.wz-p i{flex:1;height:4px;border-radius:999px;background:rgba(0,0,0,.08);transition:background .2s}.wz-p i.on{background:#3f7350}
+.wz .dlg-h{padding-top:16px}.wz .dlg-h h2{margin-top:4px;font-size:22px;line-height:28px;outline:none}.wz .xbtn{position:absolute;top:12px;right:12px}
+.wz .dlg-h .sx-kk{font-size:12px;line-height:16px}
+.wz-cr{display:flex;flex-wrap:wrap;gap:6px;padding:8px 20px 0}.wz-cr button{max-width:100%;height:28px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:6px;background:rgba(63,115,80,.1);font:inherit;font-size:13px;font-weight:500;color:#2f5239;cursor:pointer}.wz-cr button:hover{background:rgba(63,115,80,.18)}.wz-cr button:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+.wz .dlg-b{min-height:236px;gap:18px !important;padding:16px 20px 20px}
+.wz.mv .dlg-b>*{animation:wzin .22s cubic-bezier(.16,1,.3,1) both}@keyframes wzin{from{opacity:0;transform:translateX(12px)}}
+.wz .tv-pvh,.wz .tv-pvr{display:none}
+@media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1354,17 +1364,19 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Nowy przepis: składniki z bazy, makro liczone na żywo -->
   <sc-if value="{{addOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
-    <div class="dlg nr-w" role="dialog" aria-modal="true" aria-labelledby="ad-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><span class="sx-kk">:: przepisy · nowy</span><h2 id="ad-t">Nowy przepis</h2><p class="sm mut">Wybierz składniki z bazy i wpisz ilość. Kcal i makro policzymy sami.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b" style="gap: 14px">
-        <div class="nr-g3">
+    <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="ad-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><span class="sx-kk">:: przepisy · nowy</span></sc-if><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="ad-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Wybierz składniki z bazy i wpisz ilość. Kcal i makro policzymy sami.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{D.W.key}}" style="gap: 14px">
+        <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="nr-g3">
           <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Omlet z twarożkiem" aria-label="Nazwa przepisu" value="{{D.t}}" aria-invalid="{{D.tInv}}" onInput="{{D.onT}}" onChange="{{D.onT}}"><sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.tErrT}}</span></sc-if></label>
           
           <label class="fld"><span class="lbl">Czas</span><span class="inp-u"><input class="inp" inputmode="numeric" aria-label="Czas w minutach" value="{{D.time}}" aria-invalid="{{D.timeInv}}" onInput="{{D.onTime}}" onChange="{{D.onTime}}"><i>min</i></span><sc-if value="{{D.timeErr}}" hint-placeholder-val="{{false}}"><span class="ferr">1–600 min.</span></sc-if></label>
           <div class="fld"><span class="lbl">Porcje</span><span class="nr-stp" role="group" aria-label="Porcje z przepisu"><button type="button" aria-label="Mniej porcji w przepisie" aria-disabled="{{D.srvMinA}}" onClick="{{D.srvDn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>{{D.srvT}}</output><button type="button" aria-label="Więcej porcji w przepisie" aria-disabled="{{D.srvMaxA}}" onClick="{{D.srvUp}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
-        </div>
-                <div class="fld"><span class="lbl">Posiłek</span><div class="seg" role="radiogroup" aria-label="Posiłek"><sc-for list="{{D.meals}}" as="m" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div></div>
-        <div class="fld"><span class="lbl">Składniki · {{D.ingN}} · z bazy produktów</span>
+        </div></sc-if>
+                <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Posiłek</span><div class="seg" role="radiogroup" aria-label="Posiłek"><sc-for list="{{D.meals}}" as="m" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Składniki · {{D.ingN}} · z bazy produktów</span>
           <div class="nr-ib">
             <label class="srch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Szukaj produktu w bazie, np. jajko" aria-label="Szukaj produktu w bazie" value="{{D.q}}" onInput="{{D.onQ}}" onChange="{{D.onQ}}" onKeyDown="{{D.qKey}}"></label>
             <sc-if value="{{D.sugOn}}" hint-placeholder-val="{{false}}"><div class="nr-sug" role="listbox" aria-label="Produkty z bazy"><sc-for list="{{D.sug}}" as="s" hint-placeholder-count="4"><button type="button" role="option" aria-selected="false" onClick="{{s.add}}"><i class="nr-dom" style="{{s.domS}}"></i><span>{{s.t}}</span><small>{{s.k}} kcal · B {{s.b}} / 100 {{s.u}}</small></button></sc-for>
@@ -1382,48 +1394,50 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <sc-if value="{{D.noIng}}" hint-placeholder-val="{{false}}"><li style="height: 52px; grid-template-columns: minmax(0,1fr)"><span class="sm mut">Brak składników. Wyszukaj produkt powyżej — dodamy go z 1 miarą albo 100 g.</span></li></sc-if>
           </ul>
           <sc-if value="{{D.ingErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{D.ingErrT}}</span></sc-if>
-        </div>
-        <div class="nr-live" aria-live="polite" data-live="1">
+        </div></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="nr-live" aria-live="polite" data-live="1">
           <span><em>kcal · porcja</em><b>{{D.kcal}}</b></span>
           <span><em><i class="mB"></i>białko</em><b>{{D.b}}<small>g</small></b></span>
           <span><em><i class="mT"></i>tłuszcz</em><b>{{D.f}}<small>g</small></b></span>
           <span><em><i class="mW"></i>węgle</em><b>{{D.c}}<small>g</small></b></span>
           <span><em style="letter-spacing: .01em">proporcje · {{D.tot}}</em><span class="nr-mx" aria-hidden="true"><i class="mB" style="{{D.bS}}"></i><i class="mT" style="{{D.fS}}"></i><i class="mW" style="{{D.cS}}"></i></span></span>
-        </div>
-        <label class="fld"><span class="lbl">Kroki · każdy w nowej linii</span><textarea class="inp ta" rows="3" aria-label="Kroki przygotowania" placeholder="Rozbij jajka…" value="{{D.st}}" onInput="{{D.onSt}}" onChange="{{D.onSt}}"></textarea></label>
-        <div class="fld"><span class="lbl">Podgląd wiersza w tabeli</span>
+        </div></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Kroki · każdy w nowej linii</span><textarea class="inp ta" rows="3" aria-label="Kroki przygotowania" placeholder="Rozbij jajka…" value="{{D.st}}" onInput="{{D.onSt}}" onChange="{{D.onSt}}"></textarea></label></sc-if>
+        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Podgląd wiersza w tabeli</span>
           <div class="nr-prev"><table class="sx-tt nr-t"><colgroup><col></col><col style="width: 70px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 70px"></col><col style="width: 62px"></col></colgroup><tbody><tr>
             <td><span class="nr-nm"><span class="nr-tile" style="{{D.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{D.ic}}"></use></svg></span><span><b>{{D.prevT}}</b><small>{{D.meal}} · {{D.ingN}}</small></span></span></td>
             <td class="r"><b>{{D.kcal}}</b></td><td class="r">{{D.b}}</td><td class="r">{{D.f}}</td><td class="r">{{D.c}}</td>
             <td><span class="nr-mx" aria-hidden="true"><i class="mB" style="{{D.bS}}"></i><i class="mT" style="{{D.fS}}"></i><i class="mW" style="{{D.cS}}"></i></span></td>
             <td class="r">{{D.timeT}}</td>
           </tr></tbody></table></div>
-        </div>
+        </div></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">Zapisz przepis</button></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Zapisz przepis</button></sc-if></div>
     </div>
   </sc-if>
 
   <!-- Nowy produkt: kcal i makro na 100 g, ostrzeżenie przy niespójnych kcal -->
   <sc-if value="{{prodOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeProd}}"></div>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="np-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><span class="sx-kk">:: baza · {{E.kk}}</span><h2 id="np-t">{{E.h}}</h2><p class="sm mut">{{E.lead}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeProd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-b" style="gap: 14px">
-        <div class="nr-g2">
+    <div class="{{E.W.c}}" role="dialog" aria-modal="true" aria-labelledby="np-t" onKeyDown="{{dlgKey}}">
+      <sc-if value="{{E.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{E.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
+      <div class="dlg-h"><div><sc-if value="{{E.W.one}}" hint-placeholder-val="{{false}}"><span class="sx-kk">:: baza · {{E.kk}}</span></sc-if><sc-if value="{{E.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{E.W.kick}} · {{E.W.stepT}}</span></sc-if><h2 id="np-t" tabindex="-1">{{E.W.h}}</h2><sc-if value="{{E.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{E.lead}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeProd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{E.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{E.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
+      <div class="dlg-b" onKeyDown="{{E.W.key}}" style="gap: 14px">
+        <sc-if value="{{E.W.s1}}" hint-placeholder-val="{{true}}"><div class="nr-g2">
           <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Twaróg półtłusty" aria-label="Nazwa produktu" value="{{E.t}}" aria-invalid="{{E.tInv}}" onInput="{{E.onT}}" onChange="{{E.onT}}"><sc-if value="{{E.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{E.tErrT}}</span></sc-if></label>
           <div class="fld"><span class="lbl">Wartości na 100</span><div class="seg" role="radiogroup" aria-label="Jednostka"><sc-for list="{{E.units}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.t}}</button></sc-for></div></div>
-        </div>
-        <div class="nr-g4"><sc-for list="{{E.fs}}" as="x" hint-placeholder-count="4"><label class="fld"><span class="lbl">{{x.l}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="{{x.al}}" value="{{x.v}}" aria-invalid="{{x.inv}}" onInput="{{x.on}}" onChange="{{x.on}}"><i>{{x.u}}</i></span></label></sc-for></div>
-        <sc-if value="{{E.numErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.numErrT}}</span></sc-if>
-        <sc-if value="{{E.warn}}" hint-placeholder-val="{{false}}"><div class="nr-warn" role="alert" data-warn="1"><b>Kcal nie pasują do makro</b><span>Z makro wychodzi {{E.est}} kcal (4·B + 9·T + 4·W), a wpisano {{E.k}} — różnica {{E.diff}}. Sprawdź etykietę.</span></div></sc-if>
-        <sc-if value="{{E.okOn}}" hint-placeholder-val="{{true}}"><span class="{{E.okC}}"><i></i>{{E.okT}}</span></sc-if>
-        <div class="fld"><span class="lbl">Miara · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Miara produktu"><sc-for list="{{E.ms}}" as="m" hint-placeholder-count="11"><button type="button" class="chipb" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
+        </div></sc-if>
+        <sc-if value="{{E.W.s2}}" hint-placeholder-val="{{false}}"><div class="nr-g4"><sc-for list="{{E.fs}}" as="x" hint-placeholder-count="4"><label class="fld"><span class="lbl">{{x.l}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="{{x.al}}" value="{{x.v}}" aria-invalid="{{x.inv}}" onInput="{{x.on}}" onChange="{{x.on}}"><i>{{x.u}}</i></span></label></sc-for></div></sc-if>
+        <sc-if value="{{E.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{E.numErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.numErrT}}</span></sc-if></sc-if>
+        <sc-if value="{{E.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{E.warn}}" hint-placeholder-val="{{false}}"><div class="nr-warn" role="alert" data-warn="1"><b>Kcal nie pasują do makro</b><span>Z makro wychodzi {{E.est}} kcal (4·B + 9·T + 4·W), a wpisano {{E.k}} — różnica {{E.diff}}. Sprawdź etykietę.</span></div></sc-if></sc-if>
+        <sc-if value="{{E.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{E.okOn}}" hint-placeholder-val="{{true}}"><span class="{{E.okC}}"><i></i>{{E.okT}}</span></sc-if></sc-if>
+        <sc-if value="{{E.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Miara · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Miara produktu"><sc-for list="{{E.ms}}" as="m" hint-placeholder-count="11"><button type="button" class="chipb" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
           <sc-if value="{{E.mOn}}" hint-placeholder-val="{{false}}"><div class="nr-mw"><span>{{E.m1}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Waga miary" value="{{E.mw}}" aria-invalid="{{E.mInv}}" onInput="{{E.onMw}}" onChange="{{E.onMw}}"><i>{{E.u}}</i></span></div></sc-if>
-          <sc-if value="{{E.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.mErr}}</span></sc-if></div>
-        <span class="nr-hint">{{E.hint}}</span>
+          <sc-if value="{{E.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.mErr}}</span></sc-if></div></sc-if>
+        <sc-if value="{{E.W.s1}}" hint-placeholder-val="{{true}}"><span class="nr-hint">{{E.hint}}</span></sc-if>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeProd}}">Anuluj</button><button type="button" class="btn p" onClick="{{E.save}}">{{E.saveT}}</button></div>
+      <div class="dlg-f"><sc-if value="{{E.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{E.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeProd}}">Anuluj</button><sc-if value="{{E.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{E.W.next}}">Dalej</button></sc-if><sc-if value="{{E.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{E.W.next}}">{{E.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1450,6 +1464,22 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","sheet","add","product"],"default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
+  // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
+  // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
+  _wz(k, p) {
+    const A = this._wzS || (this._wzS = {});
+    if (!p) { delete A[k]; return {}; }
+    const N = p.steps.length, one = !!p.one, n = one ? 0 : Math.min(N, A[k] || p.start || 1), cur = p.steps[n - 1] || {};
+    const foc = (q) => setTimeout(() => { const d = document.querySelector('.dlg.wz'), h = d && (d.querySelector(q) || d.querySelector('h2')); if (h) h.focus(); }, 30);
+    const go = (i) => { A[k] = i; this._wzT = Date.now(); p.set({ tried: false }); foc('h2'); };
+    const next = () => { if (one || n === N) return p.save(); if (cur.ok && !cur.ok()) { p.set({ tried: true }); return foc('[aria-invalid="true"]'); } go(n + 1); };
+    return { on: !one, one, c: one ? p.c : p.c.replace(/ (wide|nr-w)\b/, '') + ' wz' + (p.big ? ' big' : '') + (this._wzT && Date.now() - this._wzT < 400 ? ' mv' : ''),
+      kick: p.kick, stepT: 'krok ' + n + ' z ' + N, h: one ? p.title : cur.t, bars: p.steps.map((_, i) => ({ c: i < n ? 'on' : '' })),
+      s1: one || n === 1, s2: one || n === 2, s3: one || n === 3,
+      crumbs: p.steps.slice(0, Math.max(0, n - 1)).map((s, i) => ({ t: s.sum, a: 'Zmień: ' + s.sum, go: () => go(i + 1) })), hasCr: n > 1,
+      hasBack: n > 1, back: () => go(n - 1), more: !one && n < N, last: one || n === N, next,
+      key: (e) => { if (!one && e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.defaultPrevented && !e.target.closest('.gf,.srch')) { e.preventDefault(); next(); } } };
+  }
   _cuRun() {
     if (typeof document === 'undefined') return;
     const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
@@ -1699,6 +1729,11 @@ class Component extends DCLogic {
       warn, est: fmt(est), k: fmt(pk), diff: allNum && est ? Math.round(Math.abs(pk - est) / est * 100) + '%' : '',
       okOn: !warn, okC: allNum && !rangeBad ? 'nr-ok' : 'nr-ok mut2', okT: allNum && !rangeBad ? 'Zgadza się z makro: 4·B + 9·T + 4·W = ' + fmt(est) + ' kcal' : 'Sprawdzimy, czy kcal pasują do makro (±15%).',
       hint: 'Miara podpowiada się przy dodawaniu do przepisu i do dziś. Gramy działają zawsze.', saveT: warn ? 'Zapisz mimo różnicy' : 'Zapisz produkt', save: saveP };
+    E.W = this._wz('pr', D0.dlg === 'product' ? { one: !!pf.id, c: 'dlg', title: E.h, kick: 'nowy produkt', set: upP, save: E.save, steps: [
+      { t: 'Co to za produkt?', ok: () => !!(pf.t || '').trim() && !dupP && !mwBad && !mLost, sum: (pf.t || '').trim() }, { t: 'Co jest na etykiecie?' }] } : null);
+    // przepis pamięta krok, gdy w trakcie dodajesz do bazy nowy produkt
+    D.W = this._wz('rc', D0.dlg === 'add' || pf.ret === 'add' ? { big: true, c: 'dlg nr-w', kick: 'nowy przepis', set: up, save: saveR, steps: [
+      { t: 'Co gotujesz?', ok: () => !!(f.t || '').trim() && !dupR && tim >= 1 && tim <= 600 && tim % 1 === 0, sum: (f.t || '').trim() }, { t: 'Z czego?', ok: () => fIngs.length > 0 && !badG, sum: 'składniki: ' + fIngs.length }, { t: 'Jak to zrobić?' }] } : null);
     // ---------- okno: do dziś ----------
     const td = st.td || null;
     const tR = td && td.kind === 'r' ? RM.find((r) => r.id === td.id) : null, tP = td && td.kind === 'p' ? pById(td.id) : null;
