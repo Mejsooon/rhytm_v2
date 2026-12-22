@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-22 (nowe układy wszystkich sekcji scalone, kontrola spójności czeka na scalenie).
+Ostatnia aktualizacja: 2026-12-22 (nowe układy wszystkich sekcji i kontrola spójności scalone).
 
 ## Następny krok (start w nowym czacie)
 
@@ -25,7 +25,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 9. **Hasła**: scalone 21.12 (PR 178), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Haseł”).
 10. **Drobne ekrany** (Ustawienia, Kosz, Strony, moduły i panele): scalone 22.12 (PR 183), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7 (`dziennik/2026-12-22.md`).
 11. **Logowanie, onboarding, logo i ikona**: scalone 22.12 (PR 184), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–6 (`dziennik/2026-12-22.md`).
-12. **Kontrola spójności całej aplikacji**: gotowa na gałęzi `feat/kontrola-spojnosci`, bez migracji, czeka na „scal do main” i odpowiedzi na „Do decyzji” 1–4 (`dziennik/2026-12-22.md`, wpis „Aplikacja: kontrola spójności wszystkich sekcji”).
+12. **Kontrola spójności całej aplikacji**: scalona 22.12 (PR 186), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–4 (`dziennik/2026-12-22.md`, wpis „Aplikacja: kontrola spójności wszystkich sekcji”).
 
 Jak używać części wspólnych: `dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Dziś i części wspólne”.
 
