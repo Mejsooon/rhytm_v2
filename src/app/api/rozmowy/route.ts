@@ -11,6 +11,7 @@ import type { AnswerEvent } from "@/features/assistant/answer-store";
 import { isAssistantOn } from "@/features/assistant/simple/is-on";
 import { SOURCES, type SourceKey } from "@/features/assistant/sources";
 import { aboutSchema, voiceSchema, storeQuestion, type Ask, type StoredConversation, type StoredQuestion } from "@/features/assistant/store-question";
+import { isVoiceOn } from "@/features/assistant/voice/transcribe";
 import { writeSimpleAnswer } from "@/features/assistant/write-simple-answer";
 import { idSchema } from "@/features/calendar/schemas";
 import { loadTripProfile } from "@/features/travel/load-travel";
@@ -50,7 +51,7 @@ export async function GET(): Promise<Response> {
     const [access, conversations, usage, { timezone, today, weekStart, clock }] = await Promise.all([loadAccess(supabase, user.id), loadConversations(supabase, user.id), loadUsage(supabase), loadTripProfile(supabase, user.id)]);
     if (!access.enabled) return refuse(404, "missing");
     // For the "Zapytaj" bubble, which has no page of its own to tell it
-    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access), returnsOn: access.returnsOn }, clock: { timezone, today, weekStart, clock } }, { headers: NO_STORE });
+    return Response.json({ conversations, usage, access: { plan: access.plan, consented: hasConsent(access), returnsOn: access.returnsOn }, clock: { timezone, today, weekStart, clock }, voiceOn: isVoiceOn() }, { headers: NO_STORE });
   } catch {
     console.error("Assistant conversations not read");
     return refuse(500, "server");

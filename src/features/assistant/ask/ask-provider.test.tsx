@@ -7,6 +7,9 @@ vi.mock("../actions", () => ({ openConversation: vi.fn(async () => ({ ok: true }
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/projekty", useRouter: () => ({ refresh }) }));
 
+const { startRecording } = vi.hoisted(() => ({ startRecording: vi.fn() }));
+vi.mock("../voice/record", () => ({ startRecording }));
+
 import { bubbleAt, type AskData } from "./ask-bubble";
 import { findAgain } from "./ask-layer";
 import { AskProvider } from "./ask-provider";
@@ -17,6 +20,7 @@ const DATA: AskData = {
   usage: { question: 3, plan: 0, spent: 0, resetsOn: "2027-01-01" },
   access: { plan: "free", consented: true, returnsOn: true },
   clock: { timezone: "Europe/Warsaw", today: "2026-12-20", weekStart: "mon", clock: "24" },
+  voiceOn: false,
 };
 const followed = vi.fn();
 let data: AskData;
@@ -39,6 +43,7 @@ beforeEach(() => {
   held = null;
   holding = false;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("glosowka")) return Response.json({ text: "Przesuń na osiemnastą.", usd: 0.01 });
     if (init?.method === "POST") {
       post(JSON.parse(init.body as string));
       const body = holding ? new ReadableStream<Uint8Array>({ start: (c) => void (held = c) }) : lines(events);
@@ -244,6 +249,71 @@ describe("the ask mode", () => {
     await clickProject();
     await act(settle);
     expect(screen.getByRole("dialog", { name: "Pytanie o: Projekt z baz danych — drony" })).toHaveTextContent("Do terminu zostały 3 dni.");
+  });
+});
+
+describe("a recording in the bubble", () => {
+  const recording = { finish: vi.fn(), cancel: vi.fn(), level: () => 0 };
+  const field = () => screen.getByRole("textbox", { name: "Pytanie albo prośba" });
+  const microphone = () => screen.getByRole("button", { name: "Nagraj głosówkę" });
+  const click = (el: HTMLElement) =>
+    act(async () => {
+      fireEvent.click(el);
+      await settle();
+    });
+  async function record() {
+    screenWithAsk();
+    await ctrlJ();
+    await clickProject();
+    fireEvent.change(field(), { target: { value: "Moje" } });
+    await click(microphone());
+    expect(screen.getByRole("group", { name: "Nagrywanie" })).toBeInTheDocument();
+  }
+
+  beforeEach(() => {
+    data = { ...DATA, voiceOn: true };
+    startRecording.mockResolvedValue(recording);
+    recording.finish.mockResolvedValue(new Uint8Array([1]));
+  });
+
+  it("has no microphone until the voice is on", async () => {
+    data = DATA;
+    screenWithAsk();
+    await ctrlJ();
+    await clickProject();
+    expect(field()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nagraj głosówkę" })).toBeNull();
+  });
+
+  it("joins what was typed, and is sent about the place with its note", async () => {
+    await record();
+    expect(screen.getByRole("button", { name: "Co tu widać?" })).toBeDisabled();
+    await click(screen.getByRole("button", { name: "Gotowe" }));
+    expect(field()).toHaveValue("Moje Przesuń na osiemnastą.");
+    expect(field()).toHaveFocus();
+    expect(post).not.toHaveBeenCalled();
+    await click(screen.getByRole("button", { name: "Wyślij" }));
+    expect(post).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: "new", text: "Moje Przesuń na osiemnastą.", voice: 1, about: expect.objectContaining({ module: "projects" }) }));
+  });
+
+  it("Esc drops the recording and leaves the bubble with the typed text", async () => {
+    await record();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(recording.cancel).toHaveBeenCalled();
+    expect(field()).toHaveValue("Moje");
+    expect(microphone()).toHaveFocus();
+    await escape();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("another place, or closing the bubble, turns the microphone off", async () => {
+    await record();
+    await clickProject("Strona Fanaberia");
+    expect(recording.cancel).toHaveBeenCalledOnce();
+    expect(field()).toBeInTheDocument();
+    await click(microphone());
+    await click(screen.getByRole("button", { name: "Zamknij" }));
+    expect(recording.cancel).toHaveBeenCalledTimes(2);
   });
 });
 
