@@ -20,6 +20,7 @@ export function ActionPopover({
   onOpenChange,
   width,
   align = "start",
+  alignOffset,
   side = "bottom",
   ariaLabel,
   onCloseAutoFocus,
@@ -32,6 +33,7 @@ export function ActionPopover({
   onOpenChange: (open: boolean) => void;
   width?: number;
   align?: "start" | "end";
+  alignOffset?: number;
   side?: "top" | "bottom";
   ariaLabel?: string;
   // preventDefault keeps focus off the trigger, for example when another popover opens right away
@@ -47,6 +49,7 @@ export function ActionPopover({
       <Popover.Portal>
         <Popover.Content
           align={align}
+          alignOffset={alignOffset}
           side={side}
           aria-label={ariaLabel}
           onCloseAutoFocus={onCloseAutoFocus}

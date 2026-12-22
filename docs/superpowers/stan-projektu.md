@@ -27,6 +27,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 11. **Logowanie, onboarding, logo i ikona**: scalone 22.12 (PR 184), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–6 (`dziennik/2026-12-22.md`).
 12. **Kontrola spójności całej aplikacji**: scalona 22.12 (PR 186), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–4 (`dziennik/2026-12-22.md`, wpis „Aplikacja: kontrola spójności wszystkich sekcji”).
 
+14. **Powiadomienia wysuwane spod dzwonka** (`feat/powiadomienia-wysuwane`, PR otwarty 22.12): bez migracji; zastępuje okno na środku z punktu 13 (`dziennik/2026-12-22.md`).
 13. **Makiety z 22.12 i powiadomienia na środku**: scalone 22.12 (PR 188, razem z makietami z PR 187), bez migracji, do obejrzenia przez Mejsona na żywo. „Do decyzji” 1–6 (nr 3 rozstrzygnięty) w `dziennik/2026-12-22.md`, wpis „Aplikacja: makiety z 22.12 i powiadomienia na środku”.
 
 Jak używać części wspólnych: `dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Dziś i części wspólne”.
