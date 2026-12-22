@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { loadBlockHabits, loadHabitDetail, loadHabitsPage } from "./load-habits";
+import { loadBlockHabits, loadHabitDetail, loadHabitsPage, mapHabits } from "./load-habits";
+import { currentStreak } from "./model";
 
 const HABIT = "a1000000-0000-4000-8000-000000000001";
 
@@ -375,4 +376,13 @@ describe("loadBlockHabits", () => {
     tables.habit_blocks = fakeTable({ error: { message: "boom" } });
     await expect(loadBlockHabits(clientOf(tables), "u1", RANGE)).rejects.toThrow("boom");
   });
+});
+
+it("a paused version from the year 1 does not hang the streak", () => {
+  const version = (valid_from: string, schedule_type: string) => ({ habit_id: "h1", valid_from, schedule_type, weekdays: null, times_per_week: null });
+  const [habit] = mapHabits(
+    [{ id: "h1", name: "Woda" }] as never,
+    [version("0001-01-01", "paused"), version("2026-11-17", "daily"), version("2026-11-18", "paused")] as never,
+  );
+  expect(currentStreak(habit, new Map([["h1", new Set(["2026-11-17"])]]), "2026-11-17", "mon")).toEqual({ value: 1, unit: "days" });
 });

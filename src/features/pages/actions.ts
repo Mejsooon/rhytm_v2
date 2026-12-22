@@ -62,6 +62,7 @@ const BLOCK_NOT_FOUND = "Nie znaleziono bloku.";
 const ROW_NOT_FOUND = "Nie znaleziono wiersza.";
 const SECRET_TYPE = "Nie można zmienić typu pola Sekret.";
 const UNTITLED = "Bez tytułu";
+const MAX_COPY_CHARS = 20_000_000;
 
 // code: stale_generation = a Secret saved with another vault generation (the client locks the vault by the code, not by
 // the text); conflict = the row changed or disappeared in another tab (the `expected` version does not match); stale =
@@ -1040,6 +1041,10 @@ export async function copyRows(
     for (const row of data ?? []) sources.set(row.id, row);
   }
   if (parsed.data.some((copy) => !sources.has(copy.from))) return MISSING_ROW;
+  // One large row can be copied many times, and all copies are in memory at once
+  const sizes = new Map([...sources].map(([from, source]) => [from, JSON.stringify(source).length]));
+  if (parsed.data.reduce((sum, copy) => sum + sizes.get(copy.from)!, 0) > MAX_COPY_CHARS)
+    return { ok: false, message: "Za dużo treści naraz. Skopiuj mniej wierszy." };
   // A database in the trash or deleted for good has no copy: its block stays in the body as in the original
   const inBody = [...sources.values()].flatMap((source) => [...docRefs(rowDoc(source.body))]);
   const { data: live, error: databasesError } = inBody.length ? await supabase.from("page_blocks").select("id").in("id", inBody).is("deleted_at", null) : { data: [], error: null };

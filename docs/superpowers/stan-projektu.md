@@ -4,6 +4,8 @@ Ostatnia aktualizacja: 2026-12-22 (makiety z 22.12 i powiadomienia na środku sc
 
 ## Następny krok (start w nowym czacie)
 
+**W toku (22.12): wspólny zakres dat i limity** (`feat/limity-danych`), bez migracji, czeka na „scal do main” (`dziennik/2026-12-22.md`).
+
 **Nocne czyszczenie Kosza konto po koncie, scalone 22.12 (PR 192)**, migracja `20270113100000_purge_trash_per_account.sql` na produkcji (`dziennik/2026-12-22.md`).
 
 **Odporność powiadomień, scalona 22.12 (PR 191)**: migracja `20270112100000_notification_limits.sql` jest na produkcji (ostatnia na liście). „Do decyzji” 1–4 w `dziennik/2026-12-22.md`.

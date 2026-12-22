@@ -75,3 +75,8 @@ describe("isoDateSchema", () => {
     expect(isoDateSchema.safeParse("2028-02-29").success).toBe(true);
   });
 });
+
+it("a date has to be in the years of the app", () => {
+  for (const day of ["2000-01-01", "2099-12-31"]) expect(isoDateSchema.safeParse(day).success).toBe(true);
+  for (const day of ["1999-12-31", "2100-01-01", "9999-12-31"]) expect(isoDateSchema.safeParse(day).success).toBe(false);
+});

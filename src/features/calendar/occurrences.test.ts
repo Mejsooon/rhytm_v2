@@ -385,3 +385,10 @@ describe("expandOccurrences — moves and edge cases", () => {
     expect(datesOf(results)).toEqual(["2026-11-03"]);
   });
 });
+
+it("days outside the years of the app do not start an endless walk", () => {
+  const daily = block({ start_local: "1000-01-01T08:00:00", recurrence: { freq: "daily" } });
+  expect(expandOccurrences([daily], [], "9999-12-31", "9999-12-31")).toEqual([]);
+  expect(expandOccurrences([daily], [], "2099-12-30", "9999-12-31").map((o) => o.date)).toEqual(["2099-12-30", "2099-12-31"]);
+  expect(expandOccurrences([daily], [], "0001-01-01", "2000-01-01").map((o) => o.date)).toEqual(["2000-01-01"]);
+});

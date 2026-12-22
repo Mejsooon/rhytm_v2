@@ -393,3 +393,10 @@ describe("selecting", () => {
     expect([...toggleRow(row("a2"), selection, rows)]).toEqual(["a3", "a4"]);
   });
 });
+
+it("a long text in a number column is rejected without a slow match", () => {
+  const start = performance.now();
+  expect(parseCell(field("price"), `1${" ".repeat(200_000)}x`).ok).toBe(false);
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect(parseCell(field("price"), "1 200,50 zł")).toEqual({ ok: true, value: 1200.5 });
+});

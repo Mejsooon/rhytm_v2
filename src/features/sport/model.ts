@@ -3,7 +3,7 @@ import {
   buildMonthGrid,
   type IsoDate,
 } from "@/components/controls/calendar-math";
-import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { addDays, clampDay, FIRST_DAY, weekdayOf } from "@/features/calendar/view-range";
 import type { Database } from "@/types/database";
 import type { RunInput } from "./actions";
 import { ACTIVITY_COLORS, activityKinds, type ActivityKindRow } from "./activities";
@@ -416,7 +416,8 @@ export function templateOccurrences(
 
   const durations = new Map(templates.map((t) => [t.id, estimateMinutes(items.filter((i) => i.template_id === t.id))]));
 
-  for (let date = from; date <= to; date = addDays(date, 1)) {
+  const lastDay = clampDay(to);
+  for (let date = from < FIRST_DAY ? FIRST_DAY : from; date <= lastDay; date = addDays(date, 1)) {
     const weekday = weekdayOf(date);
     for (const t of templates) {
       if (date < t.plan_since || !t.weekdays.includes(weekday)) continue;

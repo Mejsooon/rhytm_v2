@@ -723,11 +723,11 @@ export function skipPreview(s: Schedule, q: SkipQuery): SkipPreview {
 export function tripSkips(s: Pick<Schedule, "blocks" | "exceptions" | "colors" | "templates" | "skips">, tripId: string): SkipItem[] {
   // A cancellation hides the occurrence, so we expand the plan without the cancellations of this trip
   const ownExceptions = s.exceptions.filter((x) => x.trip_id === tripId);
-  const dates = ownExceptions.map((x) => x.occurrence_date).sort();
-  const keys = new Set(ownExceptions.map((x) => `${x.block_id}:${x.occurrence_date}`));
-  const blocks = dates.length
-    ? expandOccurrences(s.blocks.filter((b) => ownExceptions.some((x) => x.block_id === b.id)), [], dates[0], dates[dates.length - 1]).filter((o) => keys.has(o.key))
-    : [];
+  const blockById = new Map(s.blocks.map((b) => [b.id, b]));
+  const blocks = ownExceptions.flatMap((x) => {
+    const block = blockById.get(x.block_id);
+    return block ? expandOccurrences([block], [], x.occurrence_date, x.occurrence_date) : [];
+  });
   return [
     ...blocks.map((o): SkipItem => ({ key: `b:${o.key}`, date: o.date, startMin: o.startMin, endMin: Math.min(1440, o.startMin + o.durationMin), title: o.title, color: (o.categoryId && s.colors[o.categoryId]) || null })),
     ...s.templates.flatMap((t) => s.skips.filter((x) => x.tripId === tripId && x.templateId === t.id).map((x) => workoutItem(t, x.date))),
