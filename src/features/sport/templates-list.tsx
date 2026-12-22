@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
+import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
@@ -33,8 +34,8 @@ const FULL_DAYS = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek
 const CARD = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
-const TD = "border-t border-black/[.07] px-3 py-2.5 align-middle first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 max-[1439px]:px-2 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TD = "border-t border-black/[.07] px-3 max-[1439px]:px-2 py-2.5 align-middle first:pl-6 last:pr-6";
 const NUMBERS = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 
 type Deletion = { id: string; name: string };
@@ -202,6 +203,7 @@ export function TemplatesList({
           <b className="font-medium text-foreground">Szablony treningów</b>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <AskSwitch />
           <NotificationBell />
           <Button asChild variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]">
             <Link href="/sport/cwiczenia">Ćwiczenia</Link>

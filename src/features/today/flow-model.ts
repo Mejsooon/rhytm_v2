@@ -8,6 +8,7 @@ import type { Checks, Habit } from "@/features/habits/model";
 import { dueToday } from "@/features/habits/overview-model";
 import { sleepMinutes, type SleepLog } from "@/features/habits/sleep";
 import type { TodayTripData } from "@/features/travel/load-travel";
+import { rowsForm } from "@/features/pages/rows-label";
 import { clockInstant, flightLegs, legInstants, planInstant } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { TodayBlock } from "./status-model";
@@ -305,6 +306,32 @@ export function flowRows(input: {
     else if (afterRunning) r.future = true;
   }
   return rows;
+}
+
+// Rows folded into "Do tej pory": what is already over and needs no decision
+export function pastRows(rows: FlowRow[], nowMin: number): FlowRow[] {
+  return rows.filter(
+    (r) =>
+      !r.yesterday &&
+      r.startMin <= nowMin &&
+      (r.state === "done" || r.state === "partial" || r.state === "habitDone" || r.state === "sleep" || r.state === "tripPast"),
+  );
+}
+
+export function pastSummary(past: FlowRow[]): string {
+  const counted = (kind: FlowRow["kind"], one: string, few: string, many: string) => {
+    const n = past.filter((r) => r.kind === kind).length;
+    return n > 0 && `${n} ${{ one, few, many }[rowsForm(n)]}`;
+  };
+  const night = past.find((r) => r.kind === "sleep");
+  return [
+    counted("block", "blok", "bloki", "bloków"),
+    counted("trip", "punkt wyjazdu", "punkty wyjazdu", "punktów wyjazdu"),
+    counted("habit", "nawyk", "nawyki", "nawyków"),
+    night && `sen ${night.dur.replace(" h", "")}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 // Positions in % of the width (06:00 = 0, 24:00 = 100), clipped outside the range.

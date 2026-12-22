@@ -11,6 +11,7 @@ import { KpiRow, type Kpi } from "@/components/kpi-row";
 import { PageHeading } from "@/components/page-heading";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
+import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
@@ -241,6 +242,7 @@ export function TemplateEditor({
           <b className="min-w-0 truncate font-medium text-foreground">{trimmedName || "Nowy szablon"}</b>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <AskSwitch />
           <NotificationBell />
           <Button asChild variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]">
             <Link href={backHref}>Anuluj</Link>

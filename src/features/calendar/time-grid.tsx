@@ -53,6 +53,12 @@ function utcOffset(timeZone: string, day: IsoDate): string {
   );
 }
 
+// Two lines of the title fit from this height, together with the hours
+const TWO_LINES = 58;
+const titleRow = (height: number) =>
+  `flex min-w-0 gap-[5px] text-xs leading-4 font-semibold ${height >= TWO_LINES ? "items-start [&>:not(:last-child)]:mt-1" : "items-center whitespace-nowrap"}`;
+const titleText = (height: number) => `min-w-0 ${height >= TWO_LINES ? "line-clamp-2 hyphens-auto [overflow-wrap:anywhere]" : "truncate"}`;
+
 // The category color as `tint` in the mockup: background = 8% of the color on white, border = 26%, text = 55% of the
 // color on black
 export function tint(hex: string): { background: string; border: string; text: string } {
@@ -605,7 +611,7 @@ export function TimeGrid({
                                 : undefined,
                           }}
                         >
-                          <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
+                          <span className={titleRow(height)}>
                             {isRunning && (
                               <span
                                 aria-hidden="true"
@@ -636,7 +642,7 @@ export function TimeGrid({
                                 className="size-[7px] flex-none rounded-full bg-[#e2b93b]"
                               />
                             )}
-                            <span className="min-w-0 truncate">{o.title}</span>
+                            <span className={titleText(height)}>{o.title}</span>
                           </span>
                           {height >= 40 && (
                             <span className="block truncate font-mono text-xs leading-[14px] tabular-nums">
@@ -708,13 +714,13 @@ export function TimeGrid({
                               : {}),
                           }}
                         >
-                          <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
+                          <span className={titleRow(height)}>
                             {isMissed ? (
                               <X size={11} strokeWidth={3} color="#b42318" aria-hidden="true" className="flex-none" />
                             ) : (
                               <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
                             )}
-                            <span className="min-w-0 truncate">{i.title}</span>
+                            <span className={titleText(height)}>{i.title}</span>
                           </span>
                           {height >= 40 && (
                             <span className="block truncate font-mono text-xs leading-[14px] tabular-nums">

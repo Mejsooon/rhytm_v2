@@ -29,8 +29,9 @@ import type { TaskRow } from "@/features/tasks/model";
 import { refOf } from "@/features/assistant/ref";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { TRIP_CATEGORY, type FlowRow, type flowBar } from "./flow-model";
-import { moveProposals, type Busy, type Proposal } from "./slots-model";
+import { pastRows, pastSummary, TRIP_CATEGORY, type FlowRow, type flowBar } from "./flow-model";
+import type { StartInsight } from "./insight-model";
+import { moveProposals, type BestSpan, type Busy, type Proposal } from "./slots-model";
 import { ProjectTaskLink } from "./project-task-link";
 import { MISS_REASONS, suggestion, type TodayBlock } from "./status-model";
 import { PASTEL } from "./today-stats";
@@ -42,6 +43,9 @@ export const finishTiming = (s: number) =>
 const BTN_S = "h-8 rounded-md px-3 text-sm shadow-xs";
 export const CK =
   "relative grid size-4 flex-none cursor-pointer place-content-center rounded-[4px] border border-[#8a8a86] after:absolute after:-inset-1.5 bg-white p-0 text-transparent shadow-xs outline-none focus-visible:border-[#3f7350] focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)] aria-pressed:border-[#3f7350] aria-pressed:bg-[#3f7350] aria-pressed:text-white";
+
+// A click on the text checks the item too
+export const CHECK_LABEL = "flex min-h-8 cursor-pointer items-center gap-2 rounded-md pr-2 hover:bg-black/[.04]";
 
 const STATE_ICON: Record<FlowRow["state"], string> = {
   done: "border-[#3f7350] bg-[#3f7350] text-white",
@@ -119,6 +123,7 @@ export function DayFlow({
   progress,
   categories,
   busy,
+  insight = null,
   notes,
   onToggleHabit,
   onToggleTask,
@@ -148,6 +153,8 @@ export function DayFlow({
   progress: HabitQty[];
   categories: CategoryRow[];
   busy: Busy[];
+  // Only once there is enough data for a conclusion
+  insight?: StartInsight | null;
   // Notes left by actions of this session ("2 zadania → jutro"), by occurrence key
   notes: Record<string, string>;
   // date = the day of the occurrence (yesterday's block checks yesterday); qty = the typed amount of a quantity habit
@@ -180,6 +187,14 @@ export function DayFlow({
     setFilter(f);
     setHasFiltered(true);
   };
+  // Rows that are over are folded into one row from two up
+  const [showsPast, setShowsPast] = useState(false);
+  const past = pastRows(rows, nowMin);
+  const folds = past.length > 1;
+  const firstToday = rows.findIndex((r) => !r.yesterday);
+  const pastOpen = showsPast && filter === null;
+  const best = insight?.best ?? null;
+  const evening = best && insight?.evening && insight.evening.rate < best.rate ? insight.evening : null;
   const runningRow = rows.find((r) => r.state === "running");
 
   // Starts from the server's minute, so the HTML is the same during hydration; a new minute from the parent replaces
@@ -212,12 +227,50 @@ export function DayFlow({
   const list = useRef<HTMLOListElement>(null);
   // Was the amount popover of this habit open when the mouse went down on its name
   const qtyWasOpen = useRef(false);
+  const keepFocus = () =>
+    window.setTimeout(() => {
+      const focused = document.activeElement;
+      if (focused === document.body || focused?.closest("[inert]")) list.current?.focus({ preventScroll: true });
+    });
   const checkHabit = (habitId: string, date: IsoDate, qty?: number) => {
     onToggleHabit(habitId, date, qty);
-    window.setTimeout(() => {
-      if (document.activeElement === document.body) list.current?.focus({ preventScroll: true });
-    });
+    keepFocus();
   };
+  const confirm = (b: TodayBlock) => {
+    onConfirm(b);
+    keepFocus();
+  };
+
+  const pastRow = folds && (
+          <li key="past" className="border-t border-black/[.07] text-sm first:border-t-0">
+            <button
+              type="button"
+              aria-expanded={pastOpen}
+              onClick={() => {
+                setShowsPast(!pastOpen);
+                applyFilter(null);
+              }}
+              className="grid h-12 w-full cursor-pointer grid-cols-[104px_24px_minmax(0,1fr)_auto] items-center gap-x-3 border-0 bg-transparent px-6 text-left outline-none hover:bg-black/[.02] focus-visible:shadow-[inset_0_0_0_2px_#18181b]"
+            >
+              <span className="font-mono text-[12.5px] whitespace-nowrap text-[#52525b] tabular-nums">do {time(nowMin)}</span>
+              <span className="grid place-items-center">
+                <span aria-hidden="true" className={cn("grid size-4 place-content-center rounded-full border", STATE_ICON.done)}>
+                  <Check className="size-2.5" />
+                </span>
+              </span>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <b className="font-medium">Do tej pory</b>
+                <span className="truncate text-[13px] text-[#52525b]">{pastSummary(past)}</span>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className={cn("flex-none text-muted-foreground transition-transform duration-250", pastOpen && "rotate-180")}
+                />
+              </span>
+              <span className="font-mono text-xs text-muted-foreground">{pastOpen ? "zwiń" : "pokaż"}</span>
+            </button>
+          </li>
+        );
 
   return (
     <SectionCard
@@ -314,7 +367,7 @@ export function DayFlow({
         </div>
       ) : (
       <ol ref={list} tabIndex={-1} aria-label="Plan dnia w kolejności godzin" className="m-0 list-none px-0 pt-1 pb-2 outline-none">
-        {rows.map((r, index) => {
+        {rows.flatMap((r, index) => {
           const b = r.block;
           const blockTasks = b ? tasksOf(b) : [];
           const blockHabits = (b && habitItems.get(b.key)) ?? [];
@@ -341,8 +394,10 @@ export function DayFlow({
               : r.next;
           const needsConfirm = r.state === "pending";
           const canMove = b && (r.state === "planned" || r.state === "missed" || needsConfirm || asks);
-          const isHidden = filter !== null && (!hasCategory(r) || categoryKey(r.categoryId) !== filter);
-          return (
+          const isHidden =
+            filter !== null ? !hasCategory(r) || categoryKey(r.categoryId) !== filter : folds && !pastOpen && past.includes(r);
+          const showsEveningRate = evening !== null && b !== null && b.blockId === insight?.candidate?.blockId && b.origDate === insight.candidate.origDate;
+          const row = (
             <li
               key={r.key}
               inert={isHidden}
@@ -352,12 +407,12 @@ export function DayFlow({
                 "group/r relative grid h-auto grid-cols-[104px_24px_minmax(0,1fr)_120px_48px_232px] grid-rows-[48px_auto] items-center gap-x-3 border-t border-black/[.07] px-6 text-sm transition-[background-color,height,opacity,transform,border-width] duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] [interpolate-size:allow-keywords] first:border-t-0 hover:bg-black/[.02]",
                 isHidden
                   ? "pointer-events-none h-0 -translate-y-1.5 overflow-hidden border-t-0 opacity-0"
-                  : "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both]",
+                  : "animate-[rh-rise_.16s_cubic-bezier(.16,1,.3,1)_both]",
                 isHabit && "grid-rows-[40px_auto]",
                 live && "bg-[rgba(208,104,42,.05)] shadow-[inset_3px_0_0_#d0682a] hover:bg-[rgba(208,104,42,.05)]",
                 r.state === "ask" && "bg-[rgba(208,138,42,.04)] shadow-[inset_3px_0_0_#d08a2a]",
               )}
-              style={{ animationDelay: hasFiltered ? "0ms" : `${120 + index * 35}ms` }}
+              style={{ animationDelay: hasFiltered ? "0ms" : `${index * 3}ms` }}
             >
               <span
                 className={cn(
@@ -437,6 +492,14 @@ export function DayFlow({
                   />
                   {r.sub}
                 </span>
+                {showsEveningRate && best && (
+                  <span
+                    title={`Bloki po 18:00 kończysz w ${evening.rate}%, start ${best.from}–${best.to} w ${best.rate}%`}
+                    className="inline-flex h-[22px] flex-none items-center rounded-[4px] bg-[rgba(208,138,42,.12)] px-2 text-xs font-medium whitespace-nowrap text-[#8a4b08]"
+                  >
+                    <span className="whitespace-pre max-[1380px]:hidden">o tej porze </span>kończysz {evening.rate}%
+                  </span>
+                )}
                 {expandable && (
                   <ChevronDown
                     size={14}
@@ -503,13 +566,14 @@ export function DayFlow({
                     today={today}
                     nowMin={nowMin}
                     clock={clock}
+                    best={best}
                     always={r.state === "missed"}
                     onMove={(p) => onMove(b, p)}
                   />
                 )}
                 {needsConfirm && b && (
                   <span className="flex gap-1">
-                    <button type="button" className={CONFIRM_BUTTON} aria-label={`Zrobione: ${r.title}`} onClick={() => onConfirm(b)}>
+                    <button type="button" className={CONFIRM_BUTTON} aria-label={`Zrobione: ${r.title}`} onClick={() => confirm(b)}>
                       <Check size={14} aria-hidden="true" className="text-[#2f5239]" />
                     </button>
                     <button type="button" className={CONFIRM_BUTTON} aria-label={`Niezrobione: ${r.title}`} onClick={() => onReject(b)}>
@@ -557,22 +621,24 @@ export function DayFlow({
                   )}
                 >
                   <div className="min-h-0 overflow-hidden">
-                    <ul className={cn("m-0 flex list-none flex-col gap-2 p-0 pt-0.5 pb-3", !hasItems && "hidden")}>
+                    <ul className={cn("m-0 flex list-none flex-col p-0 pt-0.5 pb-3", !hasItems && "hidden")}>
                       {blockTasks.map((t) => (
                         <li
                           key={t.id}
                           className={cn("flex items-center gap-2 text-[13px] transition-colors", t.done && "text-muted-foreground line-through")}
                         >
-                          <button
-                            type="button"
-                            className={CK}
-                            aria-pressed={t.done}
-                            aria-label={`${t.done ? "Odznacz" : "Odhacz"}: ${t.title}`}
-                            onClick={() => onToggleTask(t.id, !t.done)}
-                          >
-                            <Check size={14} aria-hidden="true" />
-                          </button>
-                          {t.title}
+                          <label className={CHECK_LABEL}>
+                            <button
+                              type="button"
+                              className={CK}
+                              aria-pressed={t.done}
+                              aria-label={`${t.done ? "Odznacz" : "Odhacz"}: ${t.title}`}
+                              onClick={() => onToggleTask(t.id, !t.done)}
+                            >
+                              <Check size={14} aria-hidden="true" />
+                            </button>
+                            {t.title}
+                          </label>
                           <ProjectTaskLink source={projectTasks?.get(t.project_task_id ?? "")} />
                         </li>
                       ))}
@@ -591,7 +657,7 @@ export function DayFlow({
                           <b className="font-semibold">Sugestia: {suggestion(b).verdict}.</b>{" "}
                           {suggestion(b).detail.charAt(0).toUpperCase() + suggestion(b).detail.slice(1)}.
                         </span>
-                        <Button size="sm" className={cn(BTN_S, "shadow-none")} onClick={() => onConfirm(b)}>
+                        <Button size="sm" className={cn(BTN_S, "shadow-none")} onClick={() => confirm(b)}>
                           Zrobione
                         </Button>
                         <Button size="sm" variant="outline" className={BTN_S} onClick={() => onReject(b)}>
@@ -629,6 +695,8 @@ export function DayFlow({
               )}
             </li>
           );
+          // After the undecided ones from yesterday
+          return index === firstToday ? [pastRow, row] : [row];
         })}
       </ol>
       )}
@@ -686,7 +754,7 @@ function BlockHabit({ item, qty, onToggle }: { item: HabitBlockItem; qty: number
   const { habit, done } = item;
   const goal = habit.goalQty && habit.goalUnit ? { qty: habit.goalQty, unit: habit.goalUnit } : null;
   return (
-    <li className={cn("flex items-center gap-2 text-[13px] transition-colors", done && "text-muted-foreground")}>
+    <li className={cn("flex min-h-8 items-center gap-2 text-[13px] transition-colors", done && "text-muted-foreground")}>
       <HabitField name={habit.name} goal={goal} qty={qty} done={done} onToggle={onToggle} />
       <Link
         href={`/nawyki/${habit.id}`}
@@ -715,6 +783,7 @@ function MovePopover({
   today,
   nowMin,
   clock,
+  best,
   always,
   onMove,
 }: {
@@ -723,6 +792,7 @@ function MovePopover({
   today: IsoDate;
   nowMin: number;
   clock: "24" | "12";
+  best: BestSpan | null;
   always: boolean;
   onMove: (p: Proposal) => void;
 }) {
@@ -735,6 +805,7 @@ function MovePopover({
         today,
         nowMin,
         clock,
+        best,
       })
         .filter((p) => !(p.date === block.day && p.startMin === block.startMin))
         .slice(0, 3)

@@ -12,6 +12,7 @@ import { PageHeading } from "@/components/page-heading";
 import { SectionCard } from "@/components/section-card";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
+import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { isUnlimited, LIMIT_INFO, planLabel, showLimit, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
@@ -38,8 +39,8 @@ const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const CRUMB = "rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus";
 const BTN_S = "h-8 px-3 text-[13.5px] has-[>svg]:px-3";
 const OUTLINE = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
-const TD = "h-11 border-t border-black/[.07] px-3 py-1 align-middle group-first/w:border-t-0 first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 max-[1439px]:px-2 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TD = "h-11 border-t border-black/[.07] px-3 max-[1439px]:px-2 py-1 align-middle group-first/w:border-t-0 first:pl-6 last:pr-6";
 const NUMBERS = "text-right font-mono text-[12.5px] whitespace-nowrap";
 const SHADES = ["bg-black/[.06]", "bg-[#dce7df]", "bg-[#a9c9b2]", "bg-[#5f9070]", "bg-[#2f5239]"];
 const shadeOf = (dayCount: number) => SHADES[dayCount === 0 ? 0 : dayCount <= 2 ? 1 : dayCount <= 4 ? 2 : dayCount <= 6 ? 3 : 4];
@@ -137,6 +138,7 @@ export function HabitsArchive({
           <b className="font-medium text-foreground">Archiwum</b>
         </nav>
         <div className="flex flex-none items-center gap-2">
+          <AskSwitch />
           <NotificationBell />
           <Button asChild variant="outline" className={cn("gap-1.5 has-[>svg]:px-4", OUTLINE)}>
             <Link href="/nawyki">

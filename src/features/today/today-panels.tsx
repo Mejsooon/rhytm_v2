@@ -14,7 +14,7 @@ import { formatMoney } from "@/features/pages/fields";
 import { formatClockTime } from "@/lib/time/timezones";
 import { MIN_DONE_BLOCKS, startInsight, type StartInsight } from "./insight-model";
 import type { TodayData } from "./load-today";
-import type { Busy } from "./slots-model";
+import { bestSlot, DAYS_ACCUSATIVE, type Busy } from "./slots-model";
 import type { TodayBlock } from "./status-model";
 import { TripSoonPanel } from "./trip-card";
 
@@ -26,14 +26,12 @@ export function TodayPanels({
   data,
   blocks,
   nowMin,
-  evening,
   busy,
   onMove,
 }: {
   data: TodayData;
   blocks: TodayBlock[];
   nowMin: number;
-  evening: boolean;
   busy: Busy[];
   onMove: (block: TodayBlock, own: { date: IsoDate; startMin: number }) => void;
 }) {
@@ -41,34 +39,29 @@ export function TodayPanels({
   return (
     <>
       {trip?.trip.mode === "soon" && <TripSoonPanel trip={trip} nowMin={nowMin} />}
-      <InsightPanel data={data} blocks={blocks} nowMin={nowMin} evening={evening} busy={busy} onMove={onMove} />
+      <InsightPanel data={data} blocks={blocks} nowMin={nowMin} busy={busy} onMove={onMove} />
       {renewals && <RenewalsPanel renewals={renewals} currency={data.profile.currency} />}
     </>
   );
 }
 
-function InsightPanel({ data, blocks, nowMin, evening: isEvening, busy, onMove }: Parameters<typeof TodayPanels>[0]) {
+function InsightPanel({ data, blocks, nowMin, busy, onMove }: Parameters<typeof TodayPanels>[0]) {
   const { today, trip } = data;
   const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, data.profile.clock);
   const insight = startInsight(blocks, today);
   const { best, evening } = insight;
 
-  // Today's block after 18:00 goes to the start of the best span: today if there is still time, otherwise tomorrow.
-  // Nothing is suggested during a trip
+  // Today's block after 18:00 goes to the first free start in the best span. Nothing is suggested during a trip
   const candidate = best && trip?.trip.mode !== "on" ? insight.candidate : null;
   const block = candidate && blocks.find((b) => b.blockId === candidate.blockId && b.origDate === candidate.origDate);
-  const startMin = (best?.from ?? 0) * 60;
-  const date = !isEvening && startMin >= nowMin + 15 ? today : addDays(today, 1);
-  const targetText = date === today ? time(startMin) : `jutro ${time(startMin)}`;
-  const isFree =
-    !!candidate &&
-    !busy.some(
-      (other) =>
-        other.day === date &&
-        other.startMin < startMin + candidate.durationMin &&
-        other.endMin > startMin &&
-        !(other.day === today && other.startMin === candidate.startMin),
-    );
+  // The slot the block leaves is free for it
+  const others = busy.filter((o) => !(o.day === today && o.startMin === candidate?.startMin));
+  const target = best && candidate && bestSlot({ best, durationMin: candidate.durationMin, busy: others, today, nowMin });
+  const targetDay =
+    target && (target.date === today ? "dziś" : target.date === addDays(today, 1) ? "jutro" : DAYS_ACCUSATIVE[weekdayOf(target.date) - 1]);
+
+  const targetDayText =
+    target && (target.date === today ? "Dziś" : target.date === addDays(today, 1) ? "Jutro" : `${weekdayOf(target.date) === 2 ? "We" : "W"} ${targetDay}`);
 
   return (
     <HeadingPanel
@@ -104,13 +97,13 @@ function InsightPanel({ data, blocks, nowMin, evening: isEvening, busy, onMove }
         {candidate && (
           <p className="m-0 leading-5 text-[#3f3f46]">
             {`„${candidate.title}” stoi dziś na ${time(candidate.startMin)}${evening ? `, a o tej porze kończysz ${evening.rate}% bloków` : ""}.`}
-            {isFree && ` ${targetText.charAt(0).toUpperCase()}${targetText.slice(1)}–${time(startMin + candidate.durationMin)} jest wolne.`}
+            {target && ` ${targetDayText} ${time(target.startMin)}–${time(target.startMin + candidate.durationMin)} jest wolne.`}
           </p>
         )}
         <InsightActions insight={insight}>
-          {block && (
-            <HeadingPanelButton size="sm" className="h-8 px-3 shadow-none" onClick={() => onMove(block, { date, startMin })}>
-              {`Przenieś na ${targetText}`}
+          {block && target && (
+            <HeadingPanelButton size="sm" className="h-8 px-3 shadow-none" onClick={() => onMove(block, target)}>
+              {`Przenieś na ${targetDay}, ${time(target.startMin)}`}
             </HeadingPanelButton>
           )}
         </InsightActions>

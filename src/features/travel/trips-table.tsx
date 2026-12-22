@@ -87,7 +87,7 @@ export function TripsTable({
             key={m.label}
             className={cn("flex min-h-[92px] min-w-0 flex-col gap-1.5 rounded-[8px] border border-black/[.07] px-1.5 pt-2 pb-1.5", m.state === "past" && "bg-[#fafaf8]", m.state === "now" && "border-[#cfe3d5] bg-[#eef5f0]")}
           >
-            <span className={cn("px-0.5 font-mono text-xs leading-4 whitespace-nowrap uppercase", m.state === "past" ? "text-[#8a8a86]" : m.state === "now" ? "font-medium text-[#2f5239]" : "text-[#52525b]")}>{m.label}</span>
+            <span className={cn("px-0.5 font-mono text-xs leading-4 whitespace-nowrap uppercase", m.state === "past" ? "text-muted-foreground" : m.state === "now" ? "font-medium text-[#2f5239]" : "text-[#52525b]")}>{m.label}</span>
             {m.state === "now" && <span className="px-0.5 text-xs leading-4 whitespace-nowrap text-[#2f5239]">{`dziś ${dayText(today).split(" ")[1]}`}</span>}
             {m.trips.map((t) => {
               const label = `Wybierz wyjazd: ${t.trip.title}, ${termText(t)}`;

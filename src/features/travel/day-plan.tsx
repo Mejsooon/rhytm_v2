@@ -249,7 +249,7 @@ export function DayPlan({
                         </>
                       )}
                     </span>
-                    <span className={cn("text-right font-mono text-[13px] whitespace-nowrap", !p?.cost && "text-[#8a8a86]")}>{flight ? "w rezerwacji" : p!.cost ? tripMoney(p!.cost, currency) : "Brak kwoty"}</span>
+                    <span className={cn("text-right font-mono text-[13px] whitespace-nowrap", !p?.cost && "text-muted-foreground")}>{flight ? "w rezerwacji" : p!.cost ? tripMoney(p!.cost, currency) : "Brak kwoty"}</span>
                     {/* Adding asks for hours, so it happens in the dialog; here the button only shows the state and removes */}
                     <button
                       type="button"

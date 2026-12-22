@@ -7,6 +7,7 @@ import { Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 
 import { Kbd } from "@/components/controls";
+import { DIALOG_ENTER } from "@/components/ui/dialog";
 import { useReturnFocus } from "@/components/use-return-focus";
 import { hrefAllowed, MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { quickHref, type QuickAction } from "@/features/today/quick-request";
@@ -135,7 +136,7 @@ export function CommandMenu({ modules = MODULE_KEYS }: { modules?: AccountModule
         <Dialog.Content
           {...returnFocus}
           aria-describedby={undefined}
-          className="fixed top-[110px] left-1/2 z-50 flex max-h-[calc(100vh-140px)] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[10px] border border-black/[.07] bg-white bg-clip-padding text-sm text-foreground shadow-lg outline-none"
+          className={cn(DIALOG_ENTER, "fixed top-[110px] left-1/2 z-50 flex max-h-[calc(100vh-140px)] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[10px] border border-black/[.07] bg-white bg-clip-padding text-sm text-foreground shadow-lg outline-none")}
         >
           <Dialog.Title className="sr-only">Szukaj</Dialog.Title>
           {/* The content mounts on opening, so every opening starts with an empty field and a fresh context */}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Habit } from "@/features/habits/model";
-import { dayChoices, freeStarts, moveProposals, slotShort, todaySuggestions } from "./slots-model";
+import { bestSlot, dayChoices, freeStarts, moveProposals, slotShort, todaySuggestions } from "./slots-model";
 import type { OccStatus, TodayBlock } from "./status-model";
 
 const today = "2026-11-17"; // Tuesday
@@ -46,6 +46,22 @@ describe("moveProposals", () => {
     const p = moveProposals({ durationMin: 60, sameStartMin: 1020, busy: [], today, nowMin: 600, clock: "12" });
     expect(p[0].label).toBe("Dziś · 5:00 PM–6:00 PM");
     expect(new Set(p.map((x) => `${x.date}${x.startMin}`)).size).toBe(p.length);
+  });
+});
+
+describe("bestSlot", () => {
+  const best = { from: 10, to: 13, rate: 92 };
+
+  it("skips the taken best hours and today's past ones, and comes first in the proposals", () => {
+    const busy = [{ day: "2026-11-18", startMin: 600, endMin: 780 }, { day: "2026-11-19", startMin: 600, endMin: 710 }];
+    const input = { best, durationMin: 90, busy, today, nowMin: now };
+    expect(bestSlot(input)).toEqual({ date: "2026-11-19", startMin: 720 });
+    expect(moveProposals({ ...input, sameStartMin: 1110, clock: "24" })[0]).toMatchObject({ date: "2026-11-19", startMin: 720 });
+  });
+
+  it("null when the best hours are taken all week", () => {
+    const busy = Array.from({ length: 7 }, (_, i) => ({ day: `2026-11-${17 + i}`, startMin: 540, endMin: 900 }));
+    expect(bestSlot({ best, durationMin: 60, busy, today, nowMin: now })).toBeNull();
   });
 });
 

@@ -323,6 +323,16 @@ describe("AppSidebar", () => {
       expect(screen.getByText("Przypięte nawyki")).toHaveTextContent("1/2");
     });
 
+    it("checking a pinned habit moves the count at \"Nawyki i sen\" along with it", async () => {
+      const user = userEvent.setup();
+      render(<AppSidebar user={account} pinned={[water, run, walk]} habits={habitsFrom(water, run, walk)} counts={{ nawyki: "1/2" }} today="2026-12-03" />);
+      const link = screen.getByRole("link", { name: /^Nawyki i sen/ });
+      expect(link.closest("li")).toHaveTextContent("1/2");
+      expect(screen.getByText("nie dziś")).toBeInTheDocument();
+      await user.click(screen.getByRole("checkbox", { name: "Odhacz: Woda 2 l" }));
+      expect(link.closest("li")).toHaveTextContent("2/2");
+    });
+
     it("without habits: a link to /nawyki instead of the pin button", () => {
       render(<AppSidebar user={account} today="2026-12-03" />);
       expect(screen.getByRole("link", { name: "Dodaj pierwszy nawyk" })).toHaveAttribute("href", "/nawyki");

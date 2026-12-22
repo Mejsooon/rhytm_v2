@@ -89,7 +89,7 @@ const CTX = [
   // Dziś: wiersze osi dnia, nawyk i cały przebieg dnia; liczby bloków są te same co w CMTodayFlow (BL)
   [/^Nauka do kolokwium/, { d: 'blok 18:30–20:00 · 0 z 4 zadań', src: '4 zadania, bloki z 30 dni', sugs: ['Czy to się zmieści?', 'Od czego zacząć?', 'Przesuń na później'], rx: /\b20\b|później/,
     act: { ps: ['Gotowe. Skończysz o 21:30, akurat przed „Czytaniem”.'], z: { k: 'done', set: [{ mvd: { 4: 20 }, cal: { mv: { b5: { s: 20, e: 21.5 } } } }, { mvd: { 4: null }, cal: { mv: { b5: null } } }], t: 'Blok przesunięty', rows: [['Nauka do kolokwium', 'dziś 18:30', 'dziś 20:00']] } },
-    a: ['Na 1,5 h masz 4 zadania: rozdział 3, listę 2, fiszki i próbny test. Po 18:00 kończysz 61% bloków.', 'Które z nich musi być gotowe dziś?'] }],
+    a: ['Na 1,5 h masz 4 zadania: rozdział 3, listę 2, fiszki i próbny test. Po 18:00 kończysz 62% bloków.', 'Które z nich musi być gotowe dziś?'] }],
   [/^Bieg 10 km/, { d: 'trwa · 16:00–17:00', src: 'blok i 3 zadania', sugs: ['Czy to się zmieści?', 'Od czego zacząć?', 'Przesuń na później'], rx: /15 min|później/,
     act: { ps: ['Gotowe. Do „Nauki do kolokwium” zostanie 1 h 15 min.'], z: { k: 'done', set: [{ ends: { 3: 17.25 }, sec: 900, cal: { mv: { b4: { e: 17.25 } } } }, { ends: { 3: null }, sec: -900, cal: { mv: { b4: null } } }], t: 'Blok wydłużony', rows: [['Bieg 10 km', 'do 17:00', 'do 17:15']] } },
     late: ['Bieg już trwa, więc nic nie zmieniłem. Przedłużyć go o 15 minut?'],
@@ -102,7 +102,7 @@ const CTX = [
     a: ['Seria ma 6 dni, a dziś nawyk jeszcze czeka. Zwykle robisz go po 21:30.', 'Coś dziś może go zatrzymać?'] }],
   [/^Przebieg dnia|^Odczyt dnia/, { d: '6 bloków, 5 nawyków', src: '6 bloków, 5 nawyków', sugs: ['Co tu widać?', 'Co się zmieniło od zeszłego tygodnia?', 'Na co zwrócić uwagę?'],
     a: ['Po biegu zostają 2 bloki, razem 2 h. Do 23:30 się zmieszczą.', 'Na co masz dziś jeszcze siłę: na naukę czy raczej na spokojny wieczór?'],
-    next: { ps: ['Po 18:00 kończysz 61% bloków, a jutro o 13:30, zaraz po wykładzie, masz wolne. Przenieść tam naukę?'] },
+    next: { ps: ['Po 18:00 kończysz 62% bloków, a jutro o 13:30, zaraz po wykładzie, masz wolne. Przenieść tam naukę?'] },
     yes: { ps: ['Gotowe. Dziś po biegu zostaje już tylko „Czytanie”.'], z: { k: 'done', set: [{ mvd: { 4: 'jutro' } }, { mvd: { 4: null } }], t: 'Blok przesunięty', rows: [['Nauka do kolokwium', 'dziś 18:30', 'jutro 13:30']] } } }],
   [/drony/i, { d: 'termin 20.11 · 3 z 5 zadań', src: '5 zadań, 6 bloków z 14 dni', sugs: ['Zdążę w terminie?', 'Co mnie blokuje?', 'Przesuń termin o tydzień'], rx: /24|wtor|tydzień/i,
     act: { ps: ['Gotowe. Przy obecnym tempie to nadal trochę za mało: prognoza to 1.12.'], z: { k: 'done', set: [{ dr: { due: '27.11.2026' } }, { dr: { due: '20.11.2026' } }], t: 'Termin zmieniony', rows: [['Projekt z baz danych — drony', 'pt. 20.11', 'pt. 27.11']] } },
@@ -178,7 +178,7 @@ class Component extends DCLogic {
         last: !m.u && i === msgs.length - 1 && !st.typing, copy: () => { try { navigator.clipboard.writeText((m.ps || []).join('\n\n')).catch(() => {}); } catch (er) { /* brak schowka w podglądzie */ } }, upA: m.fb === 'up' ? 'true' : 'false', dnA: m.fb === 'dn' ? 'true' : 'false', ...Object.fromEntries(['up', 'dn'].map((f) => [f, () => this.setState({ msgs: msgs.map((y) => y === m ? Object.assign({}, m, { fb: m.fb === f ? '' : f }) : y) })])), fu: m.fu || '' })),
       typing: !!st.typing, lim, dayOn: msgs.length > 0,
       q: st.q || '', onQ: (e) => this.setState({ q: e.target.value }), qKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(e.target.value); } }, send: () => ask(st.q), noSend: lim || !(st.q || '').trim(), ph: lim ? 'Kolejne pytania od wtorku 1.12' : 'Zapytaj albo poproś o zmianę',
-      qN: (lim ? 30 : 14 + turns) + ' / 30', qC: 'ak-q' + (lim ? ' full' : ''), qS: '--p:' + Math.round((lim ? 30 : 14 + turns) / 30 * 100) + '%', quota: 'Model rhytm · ' + (lim ? 30 : 14 + turns) + ' z 30 w tym miesiącu'
+      qN: (lim ? 300 : 40 + turns) + ' / 300', qC: 'ak-q' + (lim ? ' full' : ''), qS: '--p:' + Math.round((lim ? 300 : 40 + turns) / 300 * 100) + '%', quota: 'Model rhytm · ' + (lim ? 300 : 40 + turns) + ' z 300 w tym miesiącu'
     };
   }
 }

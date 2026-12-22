@@ -873,6 +873,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
 .crumb a.cr{color:#6b6b73;text-decoration:none}.crumb a.cr:hover{color:#18181b}
+.st-cmp td:first-child{white-space:normal;line-height:18px;padding-top:8px;padding-bottom:8px}
+@media (max-width:1439px){.st-cmp th,.st-cmp td{padding-left:8px;padding-right:8px}.st-cmp th.c-f,.st-cmp td.c-f,.st-cmp th.c-p,.st-cmp td.c-p,.st-cmp th.c-u,.st-cmp td.c-u{width:auto}}
+.crumb .cr{color:#6b6b73;text-decoration:none}.crumb .cr:hover{color:#18181b}
+/* ta sama skala co w modułach: nagłówki sekcji 13 px, reszta co najmniej 12 px (22.12) */
+.page .sx-kk,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .lbl{font-size:12px;line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+.st-cmp th,.ai-pl th,.stb-b,.saved,.st-ps>.xs{font-size:12px !important}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -887,14 +894,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMTodayFlow.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dziś</a>
     <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
     <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
-    <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">3/5</span></a>
+    <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">{{habN}}/5</span></a>
     <a href="CMChat.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Rozmowy</a>
     <!-- Przypięte nawyki: SidebarGroup + SidebarMenuSub (shadcn) -->
-    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span><a href="CMHabits.dc.html" aria-label="Przypnij nawyk" title="Przypnij nawyk" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
-    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
-    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
-    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color:#6b6b73"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
-    <dc-import name="CMModules" active="" hint-size="100%,242px"></dc-import>
+    <dc-import name="CMPins" on-count="{{onHab}}" hint-size="100%,120px"></dc-import>
+    <dc-import name="CMModules" active="" plan="{{mdPlan}}" mods="{{mdOwn}}" counts="{{mdCt}}" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -1165,7 +1169,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"sec":{"editor":"select","options":["general","account","plan","notif","cal","vault","ai"],"default":"general"},"ultra":{"editor":"boolean","default":false},"pro":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1980}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"sec":{"editor":"select","options":["general","account","plan","notif","cal","vault","ai"],"default":"general"},"ultra":{"editor":"boolean","default":false},"pro":{"editor":"boolean","default":false},"free":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1980}}'>
 const AI0 = { web: true, dt: { cal: true, prj: true, sport: true, hab: true, money: true, learn: true, trav: false, food: true }, tk: { back: true, rev: true, mem: true }, ch: { cal: true, sport: true, hab: true, prj: true, food: true }, un: {}, fg: {}, mt: {} };
 class Component extends DCLogic {
   _cuRun() {
@@ -1210,7 +1214,7 @@ class Component extends DCLogic {
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
-    return { ...this.renderValsSb(), ...sec('Str') };
+    return { ...this.renderValsSb(), ...sec('Str'), habN: (this.state || {}).habN ?? 3, onHab: (n) => this.setState({ habN: n }) };
   }
   renderValsSb() {
     const st = this.state || {};
@@ -1218,9 +1222,9 @@ class Component extends DCLogic {
     const anim = P.anim !== false && P.anim !== 'false';
     const SECS = ['general', 'account', 'plan', 'notif', 'cal', 'vault', 'ai'];
     const sec = st.sec || (SECS.includes(P.sec) ? P.sec : 'general');
-    const ult0 = P.ultra === true || P.ultra === 'true', pro0 = ult0 || P.pro === true || P.pro === 'true';
-    const V0 = { name: 'Mejson', tz: 'Europe/Warsaw', kg: '72', cm: '181', sleep: 450, bed: '23:00', wk: 4, learn: 5, kcal: 2400, goal: 'keep', mOwn: false, mP: 130, mF: 70, week: 'pn', theme: 'light', lang: 'pl', clock: '24', date: 'dmy', cur: 'PLN',
-      av: false, mail: 'mejson@example.com', mailNew: null, pwAt: 'marzec 2026', mAt: 'październik 2026', pro: pro0, proNew: pro0, ult: ult0, down: false, inv: null, cycle: 'm', canceled: false, push: true, email: true, quiet: true, qf: '22:00', qt: '07:00',
+    const ult0 = P.ultra === true || P.ultra === 'true', proB = ult0 || P.pro === true || P.pro === 'true', pro0 = !(P.free === true || P.free === 'true'); // konto na makietach ma Pro; plansza „Plan i płatności” pokazuje Free
+    const V0 = { name: 'Mejson', tz: 'Europe/Warsaw', kg: '72', cm: '181', sleep: 480, bed: '23:00', wk: 4, learn: 5, kcal: 2400, goal: 'keep', mOwn: false, mP: 130, mF: 70, week: 'pn', theme: 'light', lang: 'pl', clock: '24', date: 'dmy', cur: 'PLN',
+      av: false, mail: 'mejson@example.com', mailNew: null, pwAt: 'marzec 2026', mAt: 'październik 2026', pro: pro0, proNew: proB, ult: ult0, down: false, inv: null, cycle: 'm', canceled: false, push: true, email: true, quiet: true, qf: '22:00', qt: '07:00',
       view: 'week', gf: '06:00', gt: '23:00', blk: 60, renew: true, pgs: true, wkno: false, ask: true, sum: true, sumAt: '21:00', auto: true, alock: 5, aform: 'm', clip: true, peek: false, vLocked: false, exp: 'idle' };
     const v = Object.assign({}, V0, st.v || {}), ult = v.pro && v.ult, plN = ult ? 'Ultra' : 'Pro';
     const f = st.f || {};
@@ -1269,7 +1273,7 @@ class Component extends DCLogic {
       warn: !(v.mOwn || okKg) || mC >= 50 ? '' : mC < 0 ? 'Białko i tłuszcz mają razem więcej kcal niż cel dnia. Zmniejsz je albo podnieś kcal.' : 'Na węgle zostaje tylko ' + mC + ' g. Zmniejsz białko albo tłuszcz, jeśli to nie jest celowe.' };
     const swi = (k, t) => ({ t, on: v[k] ? 'true' : 'false', tog: () => save({ [k]: !v[k] }) });
     // sport
-    const SP = [['run', 'Bieganie', 'BG', '#e9f3ec', '#2f5239', 'cel 20 km w tygodniu'], ['gym', 'Siłownia', 'SI', '#eef2fd', '#2643a8', 'cel 3 treningi w tygodniu'], ['bike', 'Rower', 'RW', '#fff1e8', '#9a3412', 'cel 50 km w tygodniu'], ['swim', 'Pływanie', 'PL', '#e6f4f7', '#0e7490', 'cel 2 km w tygodniu'], ['yoga', 'Joga', 'JO', '#f4effb', '#5b3b8c', 'cel 2 sesje w tygodniu'], ['climb', 'Wspinaczka', 'WS', '#f4f4f5', '#3f3f46', 'cel 1 sesja w tygodniu']];
+    const SP = [['run', 'Bieganie', 'BG', '#e9f3ec', '#2f5239', 'cel 25 km w tygodniu'], ['gym', 'Siłownia', 'SI', '#eef2fd', '#2643a8', 'cel 3 treningi w tygodniu'], ['bike', 'Rower', 'RW', '#fff1e8', '#9a3412', 'cel 50 km w tygodniu'], ['swim', 'Pływanie', 'PL', '#e6f4f7', '#0e7490', 'cel 2 km w tygodniu'], ['yoga', 'Joga', 'JO', '#f4effb', '#5b3b8c', 'cel 2 sesje w tygodniu'], ['climb', 'Wspinaczka', 'WS', '#f4f4f5', '#3f3f46', 'cel 1 sesja w tygodniu']];
     const spOn = st.spOn || { run: true, gym: true, bike: false, swim: false };
     const spList = SP.filter((x) => spOn[x[0]] !== undefined);
     // siła hasła (okno zmiany hasła konta i hasła głównego)
@@ -1315,11 +1319,13 @@ class Component extends DCLogic {
       ['Podróże', [['fly', 'Wylot', '3 h przed wylotem'], ['chk', 'Check-in', 'Gdy otworzy się odprawa online']]]];
     const kOn = st.kOn || { today: true, sum: false, blk: true, ask: true, train: true, wsum: false, hab: true, sub: true, over: true, risk: true, meal: true, fly: true, chk: true };
     const kAll = KG.reduce((n, g) => n + g[1].length, 0), kN = KG.reduce((n, g) => n + g[1].filter((x) => kOn[x[0]]).length, 0);
-    const HAB = [['Woda 2 l', 'WD', '#e6f4f7', '#0e7490', '10:00', 'codziennie'], ['Czytanie 20 min', 'CZ', '#f4effb', '#5b3b8c', '21:30', 'codziennie'], ['Rozciąganie', 'RO', '#e9f3ec', '#2f5239', '07:30', 'pn, śr, pt'], ['Bez telefonu przed snem', 'BT', '#fff1e8', '#9a3412', '22:30', 'codziennie']];
-    const hOn = st.hOn || { 0: true, 1: true, 2: false, 3: true };
+    const HAB = [['Woda 2 l', 'WD', '#e6f4f7', '#0e7490', '20:00', 'codziennie'], ['Czytanie 20 min', 'CZ', '#f4effb', '#5b3b8c', '21:30', 'codziennie'], ['Rozciąganie', 'RO', '#e9f3ec', '#2f5239', '07:25', 'pn, śr, pt'], ['Bez telefonu po 23:00', 'BT', '#fff1e8', '#9a3412', '22:45', 'codziennie'], ['Suplementy', 'SU', '#f7fee7', '#3f6212', '08:00', 'codziennie']];
+    const hOn = st.hOn || { 0: true, 1: true, 2: true, 3: true, 4: true };
     const DEVS = [['Ten komputer · Chrome', 'Push włączony · ostatnio teraz', 'PC', 'test'], ['iPhone 13 · aplikacja', 'Push włączony · ostatnio 2 h temu', 'TEL', 'remove'], ['Windows 11 · Edge', 'Zablokowane w przeglądarce', 'PC', 'how']];
     // plan: limity Free w modułach [moduł, co liczymy, ile jest, limit Free]
     const LIM = [['Pieniądze', 'pozycje i subskrypcje', 12, 15], ['Nauka', 'książki i kursy', 5, 10], ['Projekty', 'aktywne projekty', 8, 8], ['Hasła', 'wpisy w sejfie', 10, 25], ['Odżywianie', 'przepisy i plany posiłków', 8, 20], ['Podróże', 'zaplanowane podróże', 2, 3], ['Strony', 'bazy danych', 2, 3]];
+    // plan Free: 3 z 5 modułów; liczniki tylko dla włączonych (Podróże i Odżywianie są tu wyłączone)
+    const LIMF = [['Moduły', 'do wyboru na koncie', 3, 3]].concat(LIM.filter((l) => l[0] !== 'Odżywianie' && l[0] !== 'Podróże'));
     const yr = v.cycle === 'y', amt = (u) => u ? (yr ? 490 : 49) : (yr ? 190 : 19), per1 = yr ? ' / rok' : ' / mies.', END = yr ? '17.11.2027' : '17.12.2026';
     // płatność: zakup planu albo dopłata do Ultra za resztę opłaconego okresu (tu: cały, bo okres zaczął się dziś)
     const toU = st.payU === true, upg = toU && v.pro, due = (upg ? amt(true) - amt(false) : amt(toU)) + ' zł',
@@ -1371,7 +1377,7 @@ class Component extends DCLogic {
       hist: ai.gone ? 'Brak zapisanych rozmów.' : '4 rozmowy, najstarsza z 12.11.2026. Po usunięciu znikną od razu razem z ustaleniami i nie trafią do Kosza. Tego nie da się cofnąć. Zapamiętane rzeczy zostają w Ustawieniach.', delAsk: !!ai.delAsk, delBtn: !ai.delAsk && !ai.gone, del: () => upA({ delAsk: true }), delNo: () => upA({ delAsk: false }), delYes: () => upA({ delAsk: false, gone: true })
     };
     return {
-      animC: anim ? '' : 'noanim', sbPlan: ult ? 'Plan Ultra' : v.pro ? 'Plan Pro' : 'Plan Free',
+      animC: anim ? '' : 'noanim', mdPlan: v.pro ? 'Pro' : 'Free', mdOwn: v.pro ? null : { CMMoney: true, CMPasswords: true, CMLearnBooks: true, CMProjects: true }, mdCt: true, sbPlan: ult ? 'Plan Ultra' : v.pro ? 'Plan Pro' : 'Plan Free',
       secT: SECT[sec][0], secH: SECT[sec][1], secD: SECT[sec][2],
       savedT: savedOn ? 'Zapisano · przed chwilą' : 'Autozapis włączony', savedC: 'saved' + (savedOn ? ' on' : ''),
       tb: Object.fromEntries(SECS.map((k) => [k, { p: sec === k ? 'true' : 'false', pick: () => set({ sec: k, dd: null }), b: ult ? 'Ultra' : v.pro ? 'Pro' : 'Free', bC: 'stb-b' + (v.pro ? ' pro' : '') }])),
@@ -1402,9 +1408,9 @@ class Component extends DCLogic {
       expSub: v.exp === 'ready' ? 'Gotowe: rhytm-eksport-2026-11-17.json · 2,4 MB' : 'Przygotowanie trwa chwilę; link dostaniesz też e-mailem', expBtn: v.exp === 'ready' ? 'Pobierz plik' : 'Przygotuj eksport', expBtnC: 'btn s' + (v.exp === 'ready' ? ' done' : ''),
       expGo: () => v.exp === 'ready' ? set({ toast: 'Pobieranie rhytm-eksport-2026-11-17.json' }) : save({ exp: 'ready' }, 'Eksport gotowy do pobrania'),
       delOpen: () => set({ ad: 'del', adV: '' }),
-      lims: LIM.map(([t, d, a, b]) => ({ t, v: a + ' / ' + b, s: 'width:' + Math.round(a / b * 100) + '%;background:' + (a >= b ? '#d97706' : '#3f7350'), dc: 'srw-d' + (a >= b ? ' warn' : ''), sub: a >= b ? d + ' · limit wykorzystany' : d + ' · zostało ' + (b - a) })),
-      limK: 'Free · ' + LIM.filter((l) => l[2] >= l[3]).length + ' z ' + LIM.length + ' na limicie',
-      cmp: [['Cena', '0 zł', amt(false) + ' zł' + per1, amt(true) + ' zł' + per1]].concat(LIM.map((l) => [l[0] + ' · ' + l[1], 'do ' + l[3], 'bez limitu', 'bez limitu']), [['Asystent · pytania do modelu rhytm', '30 / mies.', '300 / mies.', '1000 / mies.'], ['Asystent · ułożone plany', '1 / mies.', '8 / mies.', '30 / mies.'], ['Asystent · zużycie modelu', 'do 3 USD / mies.', 'do 10 USD / mies.', 'do 10 USD / mies.'], ['Historia statystyk', '6 mies.', 'pełna', 'pełna'], ['Import z Garmin i Amazfit', '—', 'tak', 'tak'], ['Plany treningowe od trenera', '—', 'tak', 'tak']]).map(([t, fr, p, u]) => ({ t, f: fr, p, u, fc: 'c-f' + (fr === '—' ? ' c-n' : ''), pc: 'c-p' + (p === '—' ? ' c-n' : '') })),
+      lims: LIMF.map(([t, d, a, b]) => ({ t, v: a + ' / ' + b, s: 'width:' + Math.round(a / b * 100) + '%;background:' + (a >= b ? '#d97706' : '#3f7350'), dc: 'srw-d' + (a >= b ? ' warn' : ''), sub: a >= b ? d + ' · limit wykorzystany' : d + ' · zostało ' + (b - a) })),
+      limK: 'Free · ' + LIMF.filter((l) => l[2] >= l[3]).length + ' z ' + LIMF.length + ' na limicie',
+      cmp: [['Cena', '0 zł', amt(false) + ' zł' + per1, amt(true) + ' zł' + per1], ['Moduły · Pieniądze, Nauka, Projekty, Podróże, Odżywianie', '3 do wyboru', 'wszystkie', 'wszystkie']].concat(LIM.map((l) => [l[0] + ' · ' + l[1], 'do ' + l[3], 'bez limitu', 'bez limitu']), [['Asystent · pytania do modelu rhytm', '30 / mies.', '300 / mies.', '1000 / mies.'], ['Asystent · ułożone plany', '1 / mies.', '8 / mies.', '30 / mies.'], ['Asystent · zużycie modelu', 'do 3 USD / mies.', 'do 10 USD / mies.', 'do 10 USD / mies.'], ['Historia statystyk', '6 mies.', 'pełna', 'pełna'], ['Import z Garmin i Amazfit', '—', 'tak', 'tak'], ['Plany treningowe od trenera', '—', 'tak', 'tak']]).map(([t, fr, p, u]) => ({ t, f: fr, p, u, fc: 'c-f' + (fr === '—' ? ' c-n' : ''), pc: 'c-p' + (p === '—' ? ' c-n' : '') })),
       buyT: 'Przejdź na Pro · ' + amt(false) + ' zł' + per1, buyU: 'Przejdź na Ultra · ' + amt(true) + ' zł' + per1,
       goPro: () => set({ pay: true, payU: false, dd: null, tried: Object.assign({}, tried, { pay: false }) }), goUlt: () => set({ pay: true, payU: true, dd: null, tried: Object.assign({}, tried, { pay: false }) }),
       plN, plOk: 'Limity w modułach zniknęły.',

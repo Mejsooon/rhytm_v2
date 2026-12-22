@@ -4,9 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { History } from "lucide-react";
 import { toast } from "sonner";
 
+import { MascotHead } from "@/components/brand/mascot-head";
 import { Button } from "@/components/ui/button";
 import { answerReturn, endReturn, postponeReturn } from "@/features/assistant/actions";
 import type { DailyCard } from "@/features/assistant/returns/shown-card";
@@ -113,9 +113,7 @@ export function ReturnCard({ data }: { data: ReturnCardData }) {
           data-testid="return-card"
           className="grid animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 rounded-[12px] border border-brand/30 bg-[#f6f9f6] px-5 py-[18px] shadow-xs [animation-delay:20ms]"
         >
-          <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-[#eef4ef] text-[#2f5239]">
-            <History size={16} />
-          </span>
+          <MascotHead className="mt-0.5 h-6 w-7" />
           <div className="flex min-w-0 flex-col gap-1.5 break-words">
             <span className="kk-12">:: {labelOf(card)}</span>
             <p className="m-0 text-sm leading-[21px] text-[#3f3f46]">

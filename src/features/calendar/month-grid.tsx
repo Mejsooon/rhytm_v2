@@ -5,8 +5,10 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { refOf } from "@/features/assistant/ref";
 import { formatMoney } from "@/features/pages/fields";
 import {
+  plPlural,
   SPORT_COLOR,
   SPORT_STATUS_LABEL,
   sportItemHref,
@@ -188,6 +190,10 @@ export function MonthGrid({
               <div
                 data-testid={`cell-${day}`}
                 data-day={day}
+                data-ask="row"
+                data-ask-module="calendar"
+                data-ask-label={`${WEEKDAYS[weekdayOf(day)]}, ${longDate}`}
+                data-ask-detail={plPlural(entries.length, "wpis", "wpisy", "wpisów")}
                 onClick={(e) => {
                   if (
                     e.target instanceof Element &&
@@ -379,6 +385,11 @@ export function MonthGrid({
                       key={o.key}
                       type="button"
                       data-occurrence-key={o.key}
+                      data-ask="block"
+                      data-ask-module="calendar"
+                      data-ask-label={o.title}
+                      data-ask-detail={`${longDate} ${timeRange(o.startMin, o.durationMin)}`}
+                      data-ask-ref={refOf(o.blockId)}
                       data-status={status}
                       aria-expanded={isSelected}
                       title={`${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)} ${o.title}`}

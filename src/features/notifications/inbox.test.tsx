@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -58,6 +58,20 @@ describe("NotificationBell", () => {
     expect(screen.getByText("Dziś")).toBeInTheDocument();
     expect(screen.getByText("Wcześniej")).toBeInTheDocument();
     expect(screen.getByText("05.01")).toBeInTheDocument();
+  });
+
+  it("Escape and the close button close the window and the focus returns to the bell", async () => {
+    const user = await openBell();
+    const bell = () => screen.getByRole("button", { name: "Powiadomienia, 1 nieprzeczytane" });
+    expect(screen.getByRole("dialog", { name: "Powiadomienia" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(bell()).toHaveFocus();
+
+    await user.click(bell());
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zamknij" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(bell()).toHaveFocus();
   });
 
   it("the unread tab shows only unread items", async () => {

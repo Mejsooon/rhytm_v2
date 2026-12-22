@@ -13,6 +13,7 @@ import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { weekdayOf } from "@/features/calendar/view-range";
+import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -196,6 +197,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
           <b className="font-medium text-foreground">{exercise.name}</b>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <AskSwitch />
           <NotificationBell />
           {(kind === "wr" || kind === "wbw") && (
             <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-black/10 bg-white px-3 text-sm font-medium shadow-xs hover:bg-[#f6f6f6]">
@@ -348,7 +350,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
               {last ? (
                 <>
                   <div className="flex flex-wrap items-baseline gap-3 px-6 pt-5">
-                    <h2 className="kk-12 m-0 mr-1 font-normal">
+                    <h2 className="kk-13 m-0 mr-1 font-normal">
                       {m.unit}
                     </h2>
                     <span className="flex items-baseline gap-1 whitespace-nowrap">

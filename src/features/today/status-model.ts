@@ -11,7 +11,7 @@ export const MISS_REASONS: Record<MissReason, string> = {
   no_time: "Brak czasu",
   tired: "Zmęczenie",
   unexpected: "Coś wypadło",
-  forgot: "Zapomniałem",
+  forgot: "Wyleciało z głowy",
 };
 
 // A block_statuses row; date = the ORIGINAL date of the occurrence (a part of the key `${blockId}:${date}`)
@@ -120,9 +120,16 @@ export type Suggestion = {
   pick: "done" | "missed" | "move";
 };
 
-export function suggestion(b: { tasksDone: number; tasksTotal: number }): Suggestion {
+// A block whose only item is one habit ("Czytanie") is that habit: they get done together
+export const isHabitBlock = (b: { tasksTotal: number; habitsTotal: number }) => b.tasksTotal === 0 && b.habitsTotal === 1;
+
+export function suggestion(b: { tasksDone: number; tasksTotal: number; habitsDone: number; habitsTotal: number }): Suggestion {
   const d = b.tasksDone;
   const t = b.tasksTotal;
+  if (isHabitBlock(b))
+    return b.habitsDone
+      ? { verdict: "zrobiony", detail: "nawyk odhaczony", pick: "done" }
+      : { verdict: "niezrobiony", detail: "nawyk nieodhaczony", pick: "missed" };
   if (t === 0) return { verdict: "zrobiony", detail: "blok bez zadań", pick: "done" };
   const ofTasks = `z ${t} ${t === 1 ? "zadania" : "zadań"}`;
   if (3 * d >= 2 * t) return { verdict: "zrobiony", detail: `${d} ${ofTasks} odhaczone`, pick: "done" };

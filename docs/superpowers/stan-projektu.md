@@ -1,12 +1,12 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-22 (nowe układy wszystkich sekcji i kontrola spójności scalone).
+Ostatnia aktualizacja: 2026-12-22 (makiety z 22.12 i powiadomienia na środku scalone).
 
 ## Następny krok (start w nowym czacie)
 
 **Asystent nie jest skończony (Mejson, 20.12): następne są etapy 3–6, nie dokumenty prawne ani MCP.** Zrobione: etap 1 (Rozmowy) i etap 2 (zmiany z „Cofnij”), rozszerzone 20.12 na osiem modułów przez jednego agenta, karta jadłospisu, miesięczny limit kosztu, usunięcie starego kodu (PR 160–167, wszystko scalone, migracje do `20270109100000` na produkcji). Kolejność według `specs/2026-12-19-asystent-wdrozenie-design.md`:
 1. **Zgodność z makietami:** pięć różnic wybranych przez Mejsona poprawionych razem z etapem 3 (lista w `dziennik/2026-12-20.md`).
-2. **Etap 3 „Zapytaj”, scalony 21.12 (PR 168), bez migracji** (`dziennik/2026-12-21.md`): przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz, Strony, miesiąc i agenda.
+2. **Etap 3 „Zapytaj”, scalony 21.12 (PR 168), bez migracji** (`dziennik/2026-12-21.md`): przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz i Strony (miesiąc i agenda mają go od 22.12).
 3. **Etap 4 „Powroty i pamięć”, scalony 21.12 (PR 170)** (`dziennik/2026-12-21.md`): migracja `20270110100000_assistant_returns_memory.sql` jest na produkcji, zgoda ma wersję 6. Czeka na sprawdzenie przez Mejsona na żywo. **Etap 5 „Głosówki”, scalony 21.12 (PR 172), czeka na sprawdzenie przez Mejsona na żywo:** dostawcą jest Microsoft przez Vercel AI Gateway, zgoda ma wersję 7. Próba na nagraniach Mejsona po wdrożeniu. W Vercel musi być `AI_GATEWAY_API_KEY`. Migracja `20270111100000_assistant_voice.sql` jest na produkcji.
 4. **Etap 6 „Ułożone plany”, scalony 21.12 (PR 169), bez migracji, czeka na sprawdzenie przez Mejsona na żywo:** ułożony tydzień, trening na 4 tygodnie, druga kolacja w jadłospisie i limit planów (`dziennik/2026-12-21.md`).
 Dokumenty prawne i MCP dopiero po asystencie.
@@ -26,6 +26,8 @@ Dokumenty prawne i MCP dopiero po asystencie.
 10. **Drobne ekrany** (Ustawienia, Kosz, Strony, moduły i panele): scalone 22.12 (PR 183), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7 (`dziennik/2026-12-22.md`).
 11. **Logowanie, onboarding, logo i ikona**: scalone 22.12 (PR 184), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–6 (`dziennik/2026-12-22.md`).
 12. **Kontrola spójności całej aplikacji**: scalona 22.12 (PR 186), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–4 (`dziennik/2026-12-22.md`, wpis „Aplikacja: kontrola spójności wszystkich sekcji”).
+
+13. **Makiety z 22.12 i powiadomienia na środku**: scalone 22.12 (PR 188, razem z makietami z PR 187), bez migracji, do obejrzenia przez Mejsona na żywo. „Do decyzji” 1–6 (nr 3 rozstrzygnięty) w `dziennik/2026-12-22.md`, wpis „Aplikacja: makiety z 22.12 i powiadomienia na środku”.
 
 Jak używać części wspólnych: `dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Dziś i części wspólne”.
 

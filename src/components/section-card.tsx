@@ -13,6 +13,7 @@ export function SectionCard({
   name,
   meta,
   side,
+  top,
   className,
   children,
   ...props
@@ -23,10 +24,13 @@ export function SectionCard({
   meta?: ReactNode;
   // On the right side of the heading: a link (SECTION_LINK), a sum or a button
   side?: ReactNode;
+  // Above the heading: a picture
+  top?: ReactNode;
 }) {
   const headingId = useId();
   return (
     <section {...props} aria-labelledby={headingId} className={cn("min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs", className)}>
+      {top}
       <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
         <h2 className="kk-13 m-0 truncate font-normal" id={headingId}>
           :: {num && `${num} · `}

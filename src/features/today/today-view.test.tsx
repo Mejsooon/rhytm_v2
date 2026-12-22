@@ -314,6 +314,28 @@ describe("TodayView — blocks under the buttons", () => {
 });
 
 describe("TodayView — day flow", () => {
+  it("what is over folds into \"Do tej pory\"; the undecided block stays, a category shows its folded blocks", async () => {
+    const d = todayData();
+    d.categories = [{ id: "c1", name: "Nauka", color: "#3f7350" } as TodayData["categories"][number]];
+    d.occurrences = [
+      { ...occurrence("a", "2026-11-17", 360, 60, "Bieg"), categoryId: "c1" },
+      occurrence("b", "2026-11-17", 430, 60, "Śniadanie"),
+      occurrence("c", "2026-11-17", 500, 60, "Wykład"),
+    ];
+    d.statuses = ["a", "b"].map((blockId) => ({ blockId, date: "2026-11-17", status: "done", reason: null, moves: 0, movedAt: null, decidedAt: null }));
+    render(<TodayView data={d} name="Mejson" />);
+    const isShown = (title: string) => !screen.getByText(title, { selector: "b" }).closest("li")!.hasAttribute("inert");
+    const fold = screen.getByRole("button", { name: /^do 10:20 ?Do tej pory/ });
+    expect(fold).toHaveTextContent("2 bloki");
+    expect(["Bieg", "Śniadanie", "Wykład"].map(isShown)).toEqual([false, false, true]);
+    await userEvent.click(screen.getByRole("button", { name: "Pokaż tylko: Nauka (Bieg)" }));
+    expect(["Bieg", "Śniadanie", "Wykład"].map(isShown)).toEqual([true, false, false]);
+    await userEvent.click(fold);
+    expect(["Bieg", "Śniadanie", "Wykład"].map(isShown)).toEqual([true, true, true]);
+    await userEvent.click(fold);
+    expect(isShown("Bieg")).toBe(false);
+  });
+
   it("blocks without a category can be filtered too", async () => {
     render(<TodayView data={fullDay()} name="Mejson" />);
     const row = (name: RegExp) => screen.getByText(name, { selector: "b" }).closest("li")!;
@@ -913,6 +935,7 @@ describe("TodayView — habits in blocks", () => {
     finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
     undoFinishBlock.mockResolvedValue({ ok: true });
     const d = withHabit({ goalQty: 2, goalUnit: "l" });
+    d.tasks = [task("t-a", "ru", "2026-11-17", "Śniadanie", true, 1)];
     d.progress = [{ habitId: "h1", date: "2026-11-17", qty: 1.5 }];
     render(<TodayView data={d} name="Mejson" />);
     await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
@@ -926,6 +949,69 @@ describe("TodayView — habits in blocks", () => {
     await act(async () => undoLast());
     expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-17", 1.5);
     expect(undoFinishBlock).toHaveBeenCalled();
+  });
+
+  it("a block of one habit checks it when confirmed or finished; \"Cofnij\" takes back both", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    setHabitCheck.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    render(<TodayView data={withHabit()} name="Mejson" />);
+    await userEvent.click(within(rows()[0]).getByRole("button", { name: "Zrobione: Rutyna" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Rutyna (wczoraj) · zrobione, nawyk też", expect.anything()));
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", true);
+    await act(async () => undoLast());
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", false);
+    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "ru", date: "2026-11-16", status: null, reason: null });
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledWith({ blockId: "ru", date: "2026-11-17", status: "done", rest: null }));
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-17", true);
+  });
+
+  it("4 of 10 pages: finishing or confirming the block leaves the habit alone, and so does \"Cofnij\"", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    setBlockStatus.mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    undoFinishBlock.mockResolvedValue({ ok: true });
+    const d = withHabit({ goalQty: 10, goalUnit: "stron" });
+    d.progress = ["2026-11-16", "2026-11-17"].map((date) => ({ habitId: "h1", date, qty: 4 }));
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(within(rows()[0]).getByRole("button", { name: "Zrobione: Rutyna" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Rutyna (wczoraj) · zrobione", expect.anything()));
+    await act(async () => undoLast());
+    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "ru", date: "2026-11-16", status: null, reason: null });
+
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledWith({ blockId: "ru", date: "2026-11-17", status: "done", rest: null }));
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/^Rutyna · zrobione, (?!nawyk)/), expect.anything()));
+    await act(async () => undoLast());
+    expect(undoFinishBlock).toHaveBeenCalledOnce();
+    expect(setHabitCheck).not.toHaveBeenCalled();
+    expect(setHabitProgress).not.toHaveBeenCalled();
+  });
+
+  it("10 of 10 pages: the block counts the habit as done", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo: { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] } });
+    const d = withHabit({ goalQty: 10, goalUnit: "stron" });
+    d.progress = [{ habitId: "h1", date: "2026-11-17", qty: 10 }];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledOnce());
+    expect(setHabitCheck).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-17", true);
+  });
+
+  it("a second \"Zakończ\" before the habit is saved does not finish the block twice", async () => {
+    let finishSave!: (result: { ok: boolean }) => void;
+    setHabitCheck.mockImplementation(() => new Promise((r) => (finishSave = r)));
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo: { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] } });
+    render(<TodayView data={withHabit()} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Zakończ" })[0]);
+    expect(finishBlock).not.toHaveBeenCalled();
+    await act(async () => finishSave({ ok: true }));
+    expect(finishBlock).toHaveBeenCalledOnce();
   });
 
   it("the last habit completes the routine, unchecking removes the status", async () => {
@@ -1080,7 +1166,9 @@ describe("TodayView — habits in blocks", () => {
   async function finishWithError() {
     setHabitCheck.mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true });
     finishBlock.mockResolvedValue({ ok: true, moved: 0, undo: UNDO });
-    render(<TodayView data={withHabit()} name="Mejson" />);
+    const d = withHabit();
+    d.tasks = [task("t-a", "ru", "2026-11-17", "Śniadanie", true, 1)];
+    render(<TodayView data={d} name="Mejson" />);
     await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
     const dialog = await screen.findByRole("dialog", { name: "Zakończyć „Rutyna”?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Odhacz: Czytanie" }));
@@ -1195,7 +1283,7 @@ describe("TodayView — trip", () => {
     };
   }
 
-  it("during a trip: destination time, trip blocks outside the day's numbers, skipped ones with \"Zmień\", no free day", () => {
+  it("during a trip: destination time, trip blocks outside the day's numbers, skipped ones with \"Zmień\", no free day", async () => {
     render(<TodayView data={onTrip("2027-02-14T11:20:00Z")} name="Mejson" />);
     expect(screen.getByText("11:20 · Lizbona, −1 h")).toBeInTheDocument();
     const flow = screen.getByRole("region", { name: /Przebieg dnia/ });
@@ -1205,7 +1293,8 @@ describe("TodayView — trip", () => {
     expect(within(flow).getByText("Pominięte na czas wyjazdu: Framer — strona klienta")).toBeInTheDocument();
     expect(within(flow).getByRole("link", { name: "Zmień" })).toHaveAttribute("href", "/podroze/lis?okno=edycja");
     expect(screen.queryByText("Wolny dzień")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Podsumuj dzień/ })).toHaveTextContent("0");
+    await userEvent.click(screen.getByRole("button", { name: "Podsumuj dzień" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("the trip segment filters \"Podróże\"", async () => {

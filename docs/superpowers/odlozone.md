@@ -247,3 +247,8 @@ Reszta:
 
 - W `next dev` StrictMode uruchamia sprzątanie `CodeScreen` (`features/auth/register-form.tsx`) zaraz po pokazaniu, więc zamiast ekranu kodu wraca pusty formularz. Na produkcji tego nie ma.
 - `sharp` w `devDependencies` nie jest już używany przez żaden skrypt repo (rysował starą ikonę); do usunięcia razem z plikiem blokady.
+
+## Makiety z 22.12 w aplikacji, 2026-12-22
+
+- Blok nawyku: gdy status się zapisze, a nawyk nie, „Ponów” odhacza nawyk, ale „Cofnij” cofa wtedy tylko blok (`checkOwnHabit` w `today-view.tsx`).
+- Licznik „Nawyki i sen” przez chwilę pokazuje „3/3” zamiast „3/4” po odhaczeniu nawyku tygodniowego ponad cel; poprawia się po odświeżeniu danych.

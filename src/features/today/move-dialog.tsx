@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { dayChoices, freeStarts, moveProposals, slotShort, type Busy } from "./slots-model";
+import { dayChoices, freeStarts, moveProposals, slotShort, type BestSpan, type Busy } from "./slots-model";
 import { MISS_REASONS, type MissReason, type TodayBlock } from "./status-model";
 
 const DAYS = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
@@ -24,12 +24,15 @@ const RGI_B = "block text-sm font-medium whitespace-nowrap";
 const RGI_S = "mt-0.5 block text-[12.5px] whitespace-nowrap text-muted-foreground";
 export const CHIP =
   "h-[30px] rounded-md border border-black/10 bg-white px-2.5 text-[13px] text-[#3f3f46] shadow-xs hover:bg-black/[.03] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
+// The buttons stay in view while the content of the dialog scrolls (its padding is 24 px)
+export const STICKY_FOOTER = "sticky -bottom-6 -mx-6 mt-2 -mb-6 flex gap-2 border-t border-black/[.07] bg-white px-6 py-3.5";
 export const DOT =
   "relative pl-5 before:absolute before:top-1/2 before:left-[9px] before:-mt-[3px] before:size-1.5 before:rounded-[2px] before:bg-[#3f7350] data-[state=on]:before:bg-[#86cfa0]";
 
 export function MoveDialog({
   block,
   busy,
+  best,
   today,
   nowMin,
   clock,
@@ -41,6 +44,7 @@ export function MoveDialog({
 }: {
   block: TodayBlock;
   busy: Busy[];
+  best?: BestSpan | null;
   today: IsoDate;
   nowMin: number;
   clock: "24" | "12";
@@ -52,7 +56,7 @@ export function MoveDialog({
   onClose: () => void;
 }) {
   const [proposals] = useState(() =>
-    moveProposals({ durationMin: block.durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock }),
+    moveProposals({ durationMin: block.durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock, best }),
   );
   // "Co przenieść?" only when some tasks are done and some are not
   const partlyDone = block.tasksDone > 0 && block.tasksDone < block.tasksTotal;
@@ -256,7 +260,7 @@ export function MoveDialog({
           </div>
         )}
 
-        <div className="mt-2 flex justify-end gap-2">
+        <div className={cn(STICKY_FOOTER, "justify-end")}>
           <Button type="button" variant="outline" onClick={onClose}>
             Anuluj
           </Button>
