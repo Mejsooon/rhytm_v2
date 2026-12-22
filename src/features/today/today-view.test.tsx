@@ -968,6 +968,40 @@ describe("TodayView — habits in blocks", () => {
     expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-17", true);
   });
 
+  it("4 of 10 pages: finishing or confirming the block leaves the habit alone, and so does \"Cofnij\"", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    setBlockStatus.mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    undoFinishBlock.mockResolvedValue({ ok: true });
+    const d = withHabit({ goalQty: 10, goalUnit: "stron" });
+    d.progress = ["2026-11-16", "2026-11-17"].map((date) => ({ habitId: "h1", date, qty: 4 }));
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(within(rows()[0]).getByRole("button", { name: "Zrobione: Rutyna" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Rutyna (wczoraj) · zrobione", expect.anything()));
+    await act(async () => undoLast());
+    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "ru", date: "2026-11-16", status: null, reason: null });
+
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledWith({ blockId: "ru", date: "2026-11-17", status: "done", rest: null }));
+    await waitFor(() => expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/^Rutyna · zrobione, (?!nawyk)/), expect.anything()));
+    await act(async () => undoLast());
+    expect(undoFinishBlock).toHaveBeenCalledOnce();
+    expect(setHabitCheck).not.toHaveBeenCalled();
+    expect(setHabitProgress).not.toHaveBeenCalled();
+  });
+
+  it("10 of 10 pages: the block counts the habit as done", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo: { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] } });
+    const d = withHabit({ goalQty: 10, goalUnit: "stron" });
+    d.progress = [{ habitId: "h1", date: "2026-11-17", qty: 10 }];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledOnce());
+    expect(setHabitCheck).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-17", true);
+  });
+
   it("a second \"Zakończ\" before the habit is saved does not finish the block twice", async () => {
     let finishSave!: (result: { ok: boolean }) => void;
     setHabitCheck.mockImplementation(() => new Promise((r) => (finishSave = r)));

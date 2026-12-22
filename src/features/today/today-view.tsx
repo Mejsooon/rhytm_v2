@@ -328,10 +328,16 @@ export function TodayView({
     );
   }
 
+  // "4 z 10 stron": a done block does not make up the rest, so the habit and its streak stay as they are
+  function isBelowGoal({ habit, date }: HabitBlockItem) {
+    const qty = data.progress?.find((p) => p.habitId === habit.id && p.date === date)?.qty ?? 0;
+    return habit.goalQty != null && qty < habit.goalQty;
+  }
+
   // A done block of one habit ("Czytanie") checks that habit too. Returns the undo, null when nothing was checked
   async function checkOwnHabit(b: TodayBlock): Promise<(() => Promise<boolean>) | null> {
     const item = isHabitBlock(b) ? blockHabits.get(b.key)?.[0] : undefined;
-    if (!item || item.done || !item.canToggle) return null;
+    if (!item || item.done || !item.canToggle || isBelowGoal(item)) return null;
     const { habit, date } = item;
     // A check clears the partial amount, so the undo has to give it back
     const qty = data.progress?.find((p) => p.habitId === habit.id && p.date === date)?.qty ?? null;
@@ -456,13 +462,14 @@ export function TodayView({
     const tasks = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
     const openTasks = tasks.filter((t) => !t.done);
     const openHabits = (blockHabits.get(b.key) ?? []).filter((n) => !n.done);
-    if (isHabitBlock(b) && openHabits.length > 0) {
+    const isOwnHabitOpen = isHabitBlock(b) && openHabits.length > 0;
+    if (isOwnHabitOpen && !isBelowGoal(openHabits[0])) {
       finishingHabitBlocks.current.add(b.key);
       void finishWith(
         { block: b, tasks: [], habits: openHabits },
         { checked: [], checkedHabits: [openHabits[0].habit.id], rest: "drop", status: "done" },
       ).finally(() => finishingHabitBlocks.current.delete(b.key));
-    } else if (openTasks.length + openHabits.length === 0) {
+    } else if (isOwnHabitOpen || openTasks.length + openHabits.length === 0) {
       void saveFinish(b, "done", null, `${b.title} · zrobione, ${finishTiming(leftSec)}`, null);
     } else {
       setFinishing({ block: b, tasks: openTasks, habits: openHabits, total: tasks.length, leftSec });
