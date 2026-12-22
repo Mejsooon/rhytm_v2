@@ -30,3 +30,5 @@
 Wieczorem 21.12 w 33 makietach stare logo zastąpiło nowe (pikselowe słońce za wzgórzem i napis „rhytm”).
 
 22.12 poprawki UX w sekcji Dziś (`CMTodayFlow`, `CMEmptyToday`; drobne teksty w `CMAsk` i `CMCalendar`). Lista zmian: `docs/superpowers/dziennik/2026-12-22.md`.
+
+Tego samego dnia „Zapytaj” i nowy pasek boczny trafiły do pozostałych modułów (29 plansz). Wspólne komponenty: `CMPins` (przypięte nawyki w pasku) i `CMAskSwitch` (przełącznik w górnym pasku).
