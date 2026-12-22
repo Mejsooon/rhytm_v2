@@ -1,15 +1,12 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
-import { weekdayOf } from "@/features/calendar/view-range";
+import type { Kpi } from "@/components/kpi-row";
 import { formatAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { bookingName, dayPoints, dayText, nearestTrip, otherExpenses, rangeText, tripDays, tripMoney, unpaid, whenText, type TravelData, type TripSummary } from "./model";
-import { TEMPLATES } from "./packing";
+import { bookingName, dayPoints, dayText, nearestTrip, otherExpenses, rangeText, tripDays, tripMoney, unpaid, type TravelData, type TripSummary } from "./model";
 
 export const MONTHS_SHORT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 export const monthOf = (d: IsoDate) => MONTHS_SHORT[Number(d.slice(5, 7)) - 1];
 const dm = (d: IsoDate) => dayText(d).split(" ")[1];
-const dateRange = (t: { start: IsoDate; end: IsoDate }) => (t.start === t.end ? dm(t.start) : `${dm(t.start)}–${dm(t.end)}`);
 const yearOf = (d: IsoDate) => Number(d.slice(0, 4));
 // Only the inflected noun, because the number stands next to it in larger type
 const wordOnly = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).slice(String(n).length + 1);
@@ -26,76 +23,66 @@ export function splitTrips({ trips, today }: Pick<TravelData, "trips" | "today">
 }
 export type SplitTrips = ReturnType<typeof splitTrips>;
 
-export function travelLead(s: SplitTrips, today: IsoDate): string {
-  if (!s.all.length) return "Nie masz jeszcze żadnego wyjazdu.";
-  const pastText = plPlural(s.past.length, "miniony", "minione", "minionych");
-  if (!s.nearest) return `Brak nadchodzących wyjazdów · ${pastText}`;
-  return `${plPlural(s.up.length, "nadchodzący", "nadchodzące", "nadchodzących")} · najbliższy ${s.nearest.trip.title} ${whenText(s.nearest.trip, today)} · ${nightsText(sumOf(s.inYear(s.year), (t) => t.nights))} w ${s.year}`;
-}
-
 // Days until the trip, and during it the number of the day
 export const countdown = (t: TripSummary) =>
-  t.state === "now" ? { v: String(1 - t.daysTo), u: `dzień z ${t.nights + 1}`, sub: "trwa" } : { v: String(t.daysTo), u: wordOnly(t.daysTo, "dzień", "dni", "dni"), sub: "do wyjazdu" };
+  t.state === "now" ? { v: String(1 - t.daysTo), u: `dzień z ${t.nights + 1}` } : { v: String(t.daysTo), u: `${wordOnly(t.daysTo, "dzień", "dni", "dni")} do wyjazdu` };
 
-// bar: a full bar (done) and a hatched one behind it (plan)
-export type TravelReadout = { k: string; v: string; u: string; bar?: { done: number; plan: number; of: number }; d: string; sub: string; rows: { k: string; v: string }[]; note?: string };
-export function travelReadout(s: SplitTrips, { today, currency }: Pick<TravelData, "today" | "currency">): TravelReadout[] {
+// The four tiles above the map
+export function travelKpis(s: SplitTrips, currency: string): Kpi[] {
   const money = (cents: number) => tripMoney(cents, currency);
-  const { nearest: nx, year, up } = s;
+  const { year, up } = s;
   const thisYear = s.inYear(year);
-  const nightsBefore = sumOf(s.inYear(year - 1), (t) => t.nights);
-  const nightCount = sumOf(thisYear, (t) => t.nights);
-  const [budget, bookingsCost, total] = [sumOf(thisYear, (t) => t.trip.budget), sumOf(thisYear, (t) => t.money.bookings), sumOf(thisYear, (t) => t.money.total)];
-  const bookingCount = sumOf(up, (t) => t.bookings.length);
-  const dueSum = sumOf(up, (t) => t.money.due);
-  const pastCount = s.past.filter((t) => yearOf(t.trip.start) === yearOf(today)).length;
-  const leftToPack = nx ? nx.items.length - nx.packed : 0;
+  const names = up.map((t) => t.trip.title);
+  const upText = names.length > 1 ? `${names.slice(0, -1).join(", ")} i ${names.at(-1)}` : (names[0] ?? "Nic jeszcze nie zaplanowane");
+  const dueText = up.filter((t) => t.money.due).map((t) => `${t.trip.title} ${money(t.money.due)}`).join(", ");
+  const nightsText = thisYear.map((t) => `${t.trip.title} ${t.nights}`).join(", ");
+  // A tile cuts a long list, so its tooltip repeats the whole
+  const whole = (list: string) => (list.length > 24 ? `${list}. ` : "");
+  const due = sumOf(up, (t) => t.money.due);
+  const [budget, bookings, total] = [sumOf(thisYear, (t) => t.trip.budget), sumOf(thisYear, (t) => t.money.bookings), sumOf(thisYear, (t) => t.money.total)];
+  const left = budget - total;
+  const noTrips = `Brak wyjazdów w ${year}`;
   return [
     {
-      k: "Nadchodzące", v: String(up.length), u: wordOnly(up.length, "wyjazd", "wyjazdy", "wyjazdów"), d: up.map((t) => t.trip.title).join(", ") || "brak",
-      sub: `${plPlural(pastCount, "miniony", "minione", "minionych")} w ${yearOf(today)}`, rows: [], note: "Wyjazdy, które jeszcze się nie skończyły. Minione zostają w zakładce „Minione”.",
+      name: "Nadchodzące wyjazdy", value: String(up.length), text: upText,
+      tip: { rows: [], note: whole(names.length ? upText : "") + "Wyjazdy, które jeszcze się nie skończyły. Minione są w zakładce „Minione”." },
     },
     {
-      k: "Najbliższy", ...(nx ? countdown(nx) : { v: "—", u: "", sub: "" }), d: nx ? `${nx.trip.title} · ${dateRange(nx.trip)}` : "nic w planie",
-      rows: [{ k: "Dziś", v: `${dayText(today).replace(" ", ". ")}.${yearOf(today)}` }], note: "Liczone od dziś do dnia wyjazdu.",
+      name: "Do zapłaty za rezerwacje", value: money(due),
+      text: due ? dueText : up.some((t) => t.bookings.length) ? "Wszystko opłacone" : "Brak rezerwacji",
+      tip: { rows: [], note: whole(dueText) + "Loty, noclegi i bilety nadchodzących wyjazdów, za które jeszcze nie zapłacono." },
     },
     {
-      k: `Noce w ${year}`, v: String(nightCount), u: wordOnly(nightCount, "noc", "noce", "nocy"), d: thisYear.map((t) => `${t.trip.title} ${t.nights}`).join(" · ") || "—", sub: `w ${year - 1}: ${nightsText(nightsBefore)}`,
-      rows: [], note: `Suma nocy wyjazdów zaczynających się w ${year}.`,
+      name: `${left < 0 ? "Ponad budżet" : "Zostało z budżetu"} na ${year}`, value: thisYear.length ? money(Math.abs(left)) : "—", bad: left < 0,
+      text: thisYear.length ? `z ${money(budget)} na ${plPlural(thisYear.length, "wyjazd", "wyjazdy", "wyjazdów")}` : noTrips,
+      tip: { rows: thisYear.length ? [["Rezerwacje", money(bookings)], ["Plan dni i inne", money(total - bookings)]] : [], note: `Budżet wszystkich wyjazdów w ${year} minus rezerwacje, plan dni i inne wydatki.` },
     },
     {
-      k: `Budżet ${year}`, v: amountText(budget), u: currency, bar: { done: bookingsCost, plan: total - bookingsCost, of: budget }, d: `rezerwacje ${money(bookingsCost)}`, sub: `z planem dni ${money(total)}`,
-      rows: [{ k: "Pełny pasek", v: "rezerwacje" }, { k: "Jaśniejszy", v: "z planem dni i innymi wydatkami" }, ...thisYear.filter((t) => t.money.plan + t.money.other).map((t) => ({ k: t.trip.title, v: `${amountText(t.money.plan)} + ${money(t.money.other)}` }))],
-    },
-    {
-      k: "Rezerwacje", v: String(bookingCount), u: wordOnly(bookingCount, "rezerwacja", "rezerwacje", "rezerwacji"), d: dueSum ? `${money(dueSum)} do opłacenia` : bookingCount ? "wszystko opłacone" : "nic w planie",
-      sub: up.filter((t) => t.bookings.length).map((t) => `${t.trip.title} ${t.bookings.length}`).join(" · "),
-      rows: up.filter((t) => t.money.due).map((t) => ({ k: `${t.trip.title}, do opłacenia`, v: money(t.money.due) })), note: "Loty, noclegi i bilety nadchodzących wyjazdów.",
-    },
-    {
-      k: "Spakowane", v: nx?.items.length ? `${nx.packed}/${nx.items.length}` : "—", u: nx?.trip.title ?? "", ...(nx?.items.length && { bar: { done: nx.packed, plan: 0, of: nx.items.length } }),
-      d: nx?.items.length ? (leftToPack ? `${plPlural(leftToPack, "rzecz", "rzeczy", "rzeczy")} ${leftToPack === 1 ? "została" : leftToPack % 10 >= 2 && leftToPack % 10 <= 4 && (leftToPack % 100 < 10 || leftToPack % 100 >= 20) ? "zostały" : "zostało"}` : "wszystko spakowane") : "bez listy",
-      sub: nx?.trip.template && nx.items.length ? `szablon ${TEMPLATES[nx.trip.template].label}` : "", rows: [], note: "Lista do spakowania najbliższego wyjazdu, z szablonu. Odhaczasz na stronie wyjazdu.",
+      name: `Noce poza domem w ${year}`, value: String(sumOf(thisYear, (t) => t.nights)), text: nightsText || noTrips,
+      tip: { rows: [[`W ${year - 1}`, String(sumOf(s.inYear(year - 1), (t) => t.nights))]], note: whole(nightsText) + "Suma nocy ze wszystkich wyjazdów w roku." },
     },
   ];
 }
 
-
-// to: the first day after the window, last: the start of the last month
-export type YearAxis = { from: IsoDate; last: IsoDate; to: IsoDate; months: { label: string; january: boolean; left: number }[]; pct: (d: IsoDate) => number };
-export function yearAxis(today: IsoDate): YearAxis {
+// 12 months from the one before the current. A trip stands in the month it starts in, and one that started before the
+// first month and still reaches it stands in the first.
+export type YearMonth = { label: string; state: "past" | "now" | "next"; trips: TripSummary[] };
+export function yearMonths(trips: TripSummary[], today: IsoDate): YearMonth[] {
   const monthStart = (i: number) => new Date(Date.UTC(yearOf(today), Number(today.slice(5, 7)) - 2 + i, 1)).toISOString().slice(0, 10);
-  const [startMs, endMs] = [Date.parse(monthStart(0)), Date.parse(monthStart(12))];
-  const pct = (d: IsoDate) => Math.max(0, Math.min(100, ((Date.parse(d) - startMs) / (endMs - startMs)) * 100));
-  const months = Array.from({ length: 12 }, (_, i) => {
-    const d = monthStart(i);
-    const january = d.slice(5, 7) === "01";
-    return { label: `${monthOf(d)}${january ? ` ${d.slice(2, 4)}` : ""}`, january, left: pct(d) };
+  return Array.from({ length: 12 }, (_, i) => {
+    const [from, next] = [monthStart(i), monthStart(i + 1)];
+    return {
+      label: `${monthOf(from)}${i === 0 || from.slice(5, 7) === "01" ? ` ${from.slice(0, 4)}` : ""}`,
+      state: i === 0 ? "past" : i === 1 ? "now" : "next",
+      trips: trips.filter((t) => t.trip.start < next && (i === 0 ? t.trip.end : t.trip.start) >= from),
+    };
   });
-  return { from: monthStart(0), last: monthStart(11), to: monthStart(12), months, pct };
 }
-export const onAxis = (trips: TripSummary[], axis: YearAxis) => trips.filter((t) => t.trip.end >= axis.from && t.trip.start < axis.to);
-
+// On the tile of a month: "12–16", over two months "28.02–03.03"
+export const tileDays = ({ trip: { start, end } }: TripSummary) => {
+  const day = (d: IsoDate) => String(Number(d.slice(8)));
+  return start === end ? day(start) : start.slice(0, 7) === end.slice(0, 7) ? `${day(start)}–${day(end)}` : `${dm(start)}–${dm(end)}`;
+};
 
 export type TodoRow = { key: string; title: string; sub: string; done: boolean; go?: string; value?: string; anchor: "tp-plan" | "tp-pack" | "tp-book" | "tp-budget" };
 // "1–3 i 5"
@@ -140,7 +127,6 @@ export function nearestTodo(t: TripSummary, { timezone, currency }: Pick<TravelD
   ];
 }
 
-
 // Only trips counted in money
 export function moneyPanel(s: SplitTrips) {
   const { year } = s;
@@ -161,10 +147,4 @@ export function moneyPanel(s: SplitTrips) {
   };
 }
 
-// "pt–wt · lut" or "pt–nd · kwi–maj", a single day "pt · lut"
-export const weekdaysText = (start: IsoDate, end: IsoDate) =>
-  `${WEEKDAYS_SHORT[weekdayOf(start)]}${start === end ? "" : `–${WEEKDAYS_SHORT[weekdayOf(end)]}`} · ${monthOf(start)}${start.slice(0, 7) === end.slice(0, 7) ? "" : `–${monthOf(end)}`}`;
-export const laneText = (t: TripSummary) => `${t.trip.title} · ${dateRange(t.trip)} · ${nightsText(t.nights)}`;
 export const termText = (t: TripSummary) => rangeText(t.trip.start, t.trip.end, true);
-// For narrow places: a range over two months does not fit with the year, the full one is then in `title`
-export const shortTerm = (t: TripSummary) => rangeText(t.trip.start, t.trip.end, t.trip.start.slice(0, 7) === t.trip.end.slice(0, 7));

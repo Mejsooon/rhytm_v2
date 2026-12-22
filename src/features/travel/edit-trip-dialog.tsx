@@ -7,16 +7,15 @@ import { formatDatePl } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { LABEL } from "@/features/learn/genres-dialog";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL_12, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { KeepPicker } from "./keep-picker";
 import { bookingsOutside, dayText, lostPoints, MAX_NIGHTS, nights, parseDay, rangeLong, rangeText, skipPreview, TRIP_COLORS, tripBudget, tripDays, tripMoney, type TripPage } from "./model";
 import { TEMPLATES, type Template } from "./packing";
 import { BAD_BUDGET, type EditTripInput } from "./schemas";
-import { Field, PREVIEW, Segment } from "./trip-ui";
+import { DIALOG_LABEL, Field, PREVIEW, Segment } from "./trip-ui";
 import { applyTrip, type useTripSave } from "./use-trip-save";
 
 export type EditTripDialogProps = { page: TripPage; save: ReturnType<typeof useTripSave>; onClose: () => void };
@@ -117,6 +116,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
   return (
     <SportDialog
       wide
+      className={DIALOG_LABEL}
       kk=":: podróże · edycja wyjazdu"
       title="Edytuj wyjazd"
       description="Zmiana dat przelicza dni planu, odliczanie i bloki w Kalendarzu."
@@ -160,7 +160,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
             {...fieldProps("to")}
           />
           <div className={FLD} role="group" aria-label="Osoby">
-            <span className={LABEL}>Osoby</span>
+            <span className={LBL_12}>Osoby</span>
             <div className="grid grid-cols-[36px_minmax(0,1fr)_36px] items-center gap-1.5">
               <Button type="button" variant="outline" aria-label="Mniej osób" aria-disabled={f.people <= 1} className={STEP} onClick={() => update({ people: Math.max(1, f.people - 1) })}>
                 <Minus aria-hidden="true" className="size-3.5" />
@@ -225,11 +225,11 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
         )}
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
           <div className={FLD}>
-            <span className={LABEL}>Szablon pakowania</span>
+            <span className={LBL_12}>Szablon pakowania</span>
             <Segment label="Szablon pakowania" value={f.template ?? "none"} options={TEMPLATE_OPTIONS} onChange={(v) => update({ template: v === "none" ? null : v })} />
           </div>
           <div className={FLD}>
-            <span className={LABEL}>Kolor wyjazdu</span>
+            <span className={LBL_12}>Kolor wyjazdu</span>
             <ToggleGroup type="single" aria-label="Kolor wyjazdu" value={f.color} onValueChange={(v) => v && update({ color: v as typeof f.color })} spacing={2} className="h-9">
               {TRIP_COLORS.map((c) => (
                 <ToggleGroupItem
@@ -253,7 +253,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
         </div>
         <KeepPicker preview={preview} value={f.keep} onChange={(keep) => update({ keep })} />
         <div className={PREVIEW} aria-live="polite">
-          <span className="kk">Po zapisie</span>
+          <span className="kk-12">Po zapisie</span>
           <b className="font-mono text-[13px] font-medium">{term ? `${rangeLong(term.start, term.end)} · ${nightsText(nights(term))} · ${plPlural(nights(term) + 1, "dzień", "dni", "dni")}` : "termin do poprawy"}</b>
           <span className={cn("ml-auto min-w-0 truncate text-[12.5px]", !badBudget && overBudget > 0 ? "text-[#b42318]" : "text-[#52525b]")}>
             {badBudget ? "budżet do poprawy" : `budżet ${tripMoney(after.total, "").trim()} / ${money(budget)} · ${overBudget > 0 ? `ponad o ${money(overBudget)}` : `zostaje ${money(-overBudget)}`}`}

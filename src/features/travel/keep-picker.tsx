@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { plPlural } from "@/features/sport/model";
+import { PASTEL } from "@/features/today/today-stats";
 import { cn } from "@/lib/utils";
 import type { SkipPreview } from "./model";
 
@@ -62,10 +63,10 @@ export function KeepPicker({
                   className="data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                 />
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: n.color ?? "#a1a1aa" }} />
+                  <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: (n.color && PASTEL[n.color.toLowerCase()]) ?? "#c4c4cc" }} />
                   <b title={n.name} className={cn("truncate leading-5", n.kept ? "font-medium" : "font-normal")}>{n.name}</b>
-                  <small className="ml-auto font-mono text-[11px] whitespace-nowrap text-muted-foreground">{n.when}</small>
-                  {n.todo > 0 && !n.kept && <small className="font-mono text-[11px] whitespace-nowrap text-[#b45309]">{tasksText(n.todo)}</small>}
+                  <small className="ml-auto font-mono text-xs whitespace-nowrap text-muted-foreground">{n.when}</small>
+                  {n.todo > 0 && !n.kept && <small className="font-mono text-xs whitespace-nowrap text-[#b45309]">{tasksText(n.todo)}</small>}
                 </span>
               </label>
             ))}

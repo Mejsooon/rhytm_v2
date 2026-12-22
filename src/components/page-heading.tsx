@@ -51,6 +51,8 @@ export function PageHeading({
 }
 
 const PanelClose = createContext(() => {});
+// For a menu item inside the block that opens a dialog, like HeadingPanelButton
+export const useHeadingPanelClose = () => useContext(PanelClose);
 
 // A button under which a block opens. Without data the button stays in its place but is disabled, and `emptyReason`
 // says why on hover.
@@ -62,10 +64,13 @@ export function HeadingPanel({
   side,
   ask,
   className,
+  open,
+  onOpenChange,
   children,
 }: {
   label: string;
-  count?: number;
+  // A number, or a text such as "3/9"
+  count?: number | string;
   emptyReason?: string;
   // The header of the open block: the name in <b>, the rest after "·"
   title: ReactNode;
@@ -75,20 +80,25 @@ export function HeadingPanel({
   ask?: { detail: string; module?: SourceKey };
   // The width of the block when 380 px is not enough
   className?: string;
+  // Only for a block that something else on the screen opens too; then the screen also closes it when it gets empty
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const isOpen = open ?? ownOpen;
+  const setIsOpen = onOpenChange ?? setOwnOpen;
   const trigger = useRef<HTMLButtonElement>(null);
   // Its last row went away while it was open: "Cofnij" must not open it again
-  if (isOpen && emptyReason) setIsOpen(false);
+  if (ownOpen && emptyReason) setOwnOpen(false);
   // A screen left behind stays in <Activity> with its state
-  useLayoutEffect(() => () => setIsOpen(false), []);
+  useLayoutEffect(() => () => setOwnOpen(false), []);
   function close() {
     setIsOpen(false);
     trigger.current?.focus();
   }
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen && !emptyReason} onOpenChange={setIsOpen}>
       <PopoverPrimitive.Trigger asChild>
         <Button
           ref={trigger}

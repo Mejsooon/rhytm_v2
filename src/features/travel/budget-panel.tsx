@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -12,12 +11,15 @@ import { cn } from "@/lib/utils";
 import { dm, otherExpenses, paymentText, tripBudget, tripMoney } from "./model";
 import { BAD_EXPENSE } from "./schemas";
 import type { TripSideProps } from "./trip-side";
-import { LINK, PANEL_FIELD, SidePanel } from "./trip-ui";
+import { PANEL_FIELD, PANEL_FOOT } from "./trip-ui";
 import { useRowFocus } from "./use-row-focus";
 
-const EMPTY_FIELDS = { id: "", name: "", amount: "" };
+export const EMPTY_EXPENSE = { id: "", name: "", amount: "" };
 
-export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">) {
+// The typed expense lives above the block, which unmounts when it closes, also before the server answers
+type Props = Pick<TripSideProps, "page" | "save"> & { fields: typeof EMPTY_EXPENSE; setFields: Dispatch<SetStateAction<typeof EMPTY_EXPENSE>> };
+
+export function BudgetPanel({ page, save, fields, setFields }: Props) {
   const { trip, payments } = page.data;
   const money = (cents: number) => tripMoney(cents, page.currency);
   const b = tripBudget(page.data);
@@ -31,7 +33,6 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
   const expenses = otherExpenses(payments).sort((x, y) => y.date.localeCompare(x.date) || y.createdAt.localeCompare(x.createdAt));
 
   const focusAfterDelete = useRowFocus();
-  const [fields, setFields] = useState(EMPTY_FIELDS);
   const [tried, setTried] = useState(false);
   const name = fields.name.trim();
   const amount = parseAmount(fields.amount) ?? 0;
@@ -45,7 +46,7 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
     // A failed entry returns to the fields with its id: a retry after a lost response does not add it twice
     const entry = { ...fields, id: fields.id || crypto.randomUUID() };
     setTried(false);
-    setFields(EMPTY_FIELDS);
+    setFields(EMPTY_EXPENSE);
     document.getElementById("bd-n")?.focus();
     const ok = await save.addExpense({ id: entry.id, description: name, amount }, `Dodano wydatek ${money(amount)}${trip.inMoney ? " · jest w Pieniądzach" : ""}`);
     // Unless the fields already hold the next one
@@ -53,26 +54,12 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
   }
 
   return (
-    <SidePanel
-      id="tp-budget"
-      number="05"
-      title="Budżet"
-      delay={150}
-      right={<span className="kk whitespace-nowrap">{`${tripMoney(b.total, "").trim()} / ${money(trip.budget)}`}</span>}
-      footer={
-        <>
-          <span>{trip.inMoney ? `w Pieniądzach ${money(b.paid)}` : "poza Pieniędzmi"}</span>
-          <Link href="/pieniadze" className={LINK}>
-            Pieniądze →
-          </Link>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-2 px-6 py-4">
+    <>
+      <div id="tp-budget" className="flex max-h-[min(600px,70vh)] flex-col gap-2 overflow-y-auto px-5 pt-4 pb-5">
         <span
           role="img"
           aria-label={`Rezerwacje ${money(b.bookings)}, plan ${money(b.plan)}, inne ${money(b.other)} z budżetu ${money(trip.budget)}`}
-          className="mb-1.5 flex h-2 overflow-hidden rounded-full bg-black/[.06]"
+          className="mb-1.5 flex h-2 flex-none overflow-hidden rounded-full bg-black/[.06]"
         >
           {parts.map((p) => (
             <i
@@ -86,23 +73,23 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
           <div key={p.t} className="grid h-6 grid-cols-[8px_minmax(0,1fr)_auto] items-center gap-2.5 text-[13.5px]">
             <i aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: p.c }} />
             <span className="truncate text-[#3f3f46]">{p.t}</span>
-            <span className="font-mono text-[12.5px]">{money(p.v)}</span>
+            <span className="font-mono text-[13px]">{money(p.v)}</span>
           </div>
         ))}
         <div className="mt-0.5 flex h-8 items-center justify-between border-t border-black/[.07] text-[13.5px]">
           <span>{b.left >= 0 ? "Zostaje" : "Ponad budżet"}</span>
-          <b className={cn("font-mono text-[12.5px] font-medium", b.left < 0 ? "text-[#b42318]" : "text-[#2f5239]")}>{money(Math.abs(b.left))}</b>
+          <b className={cn("font-mono text-[13px] font-medium", b.left < 0 ? "text-[#b42318]" : "text-[#2f5239]")}>{money(Math.abs(b.left))}</b>
         </div>
-        <span className="kk mt-1.5">Inne wydatki</span>
+        <span className="kk-12 mt-1.5">Inne wydatki</span>
         {expenses.map((e) => {
           const description = paymentText(e);
           const source = [dm(e.date), page.accounts.find((a) => a.id === e.accountId)?.name].filter(Boolean).join(" · ");
           return (
             <div key={e.id} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_24px] items-center gap-2.5 border-t border-black/[.07] text-[13.5px]">
               <span className="truncate" title={`${description} · ${source}`}>
-                {description} <small className="text-[11.5px] text-muted-foreground">{source}</small>
+                {description} <small className="text-xs text-muted-foreground">{source}</small>
               </span>
-              <span className="font-mono text-[12.5px]">{money(e.amount)}</span>
+              <span className="font-mono text-[13px]">{money(e.amount)}</span>
               <button
                 type="button"
                 data-remove="expense"
@@ -166,6 +153,7 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
           </span>
         )}
       </div>
-    </SidePanel>
+      <div className={PANEL_FOOT}>{trip.inMoney ? `w Pieniądzach ${money(b.paid)}` : "poza Pieniędzmi"}</div>
+    </>
   );
 }

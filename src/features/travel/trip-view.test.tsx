@@ -224,20 +224,53 @@ it("a point without a place saves, and a removed place goes together with its ad
   expect(savedPoint()).toMatchObject({ id: "lis-p8", place: "", address: "", at: null, atStay: false });
 });
 
-it("a marker and a plan row select each other, and a point of another day switches the map", async () => {
+it("a marker selects its plan row, and a day chosen on the map narrows the plan until all days are shown again", async () => {
   const { user } = renderTrip();
   await user.click(buttonNamed(/^Pałac Pena, Dzień 3/));
   expect(buttonNamed("Pałac Pena")).toHaveAttribute("aria-pressed", "true");
-  await user.click(screen.getByRole("radio", { name: "Dzień 1" }));
-  expect(screen.queryByRole("button", { name: /^Pałac Pena, Dzień 3/ })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("radio", { name: "Dzień 2" }));
+  expect(screen.queryByRole("group", { name: /^Dzień 3,/ })).not.toBeInTheDocument();
   await user.click(buttonNamed("Pastéis de Belém"));
-  expect(screen.getByRole("radio", { name: "Dzień 2" })).toBeChecked();
   expect(buttonNamed(/^Pastéis de Belém, Dzień 2/)).toHaveAttribute("aria-pressed", "true");
+  // The day with an open form stays although another day is chosen
+  await user.click(buttonNamed("Dodaj punkt: Dzień 2"));
+  await user.click(screen.getByRole("radio", { name: "Dzień 3" }));
+  expect(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" })).toBeInTheDocument();
+  await user.click(buttonNamed("Pokaż wszystkie dni"));
+  expect(screen.getByRole("radio", { name: "Wszystkie" })).toBeChecked();
+  expect(screen.getByRole("group", { name: /^Dzień 1,/ })).toBeInTheDocument();
+});
+
+it("the calendar button of a point removes its block with undo, and a point outside the calendar only says where to add it", async () => {
+  const { user } = renderTrip();
+  await user.click(screen.getByRole("switch", { name: /^Nie ma w Kalendarzu: Pastéis de Belém/ }));
+  expect(actions.setPointCalendar).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("switch", { name: "W Kalendarzu: Pałac Pena" }));
+  expect(actions.setPointCalendar).toHaveBeenCalledWith("lis", "lis-p8", false);
+  await waitFor(() => expect(toast.mock.calls[0][1].action.label).toBe("Cofnij"));
+});
+
+it("a trip outside the calendar shows no point as being in it", () => {
+  const d = lisbon();
+  d.trip.inCalendar = false;
+  renderTrip(d);
+  for (const button of screen.getAllByRole("switch")) expect(button).not.toBeChecked();
+});
+
+it("a link from the list of trips opens its block, and without bookings the dialog that adds one", async () => {
+  window.history.replaceState(null, "", "/podroze/lis#tp-pack");
+  const { unmount } = renderTrip();
+  expect(await screen.findByRole("textbox", { name: "Nowa rzecz do spakowania" })).toBeInTheDocument();
+  expect(window.location.hash).toBe("");
+  unmount();
+  window.history.replaceState(null, "", "/podroze/cph#tp-book");
+  renderTrip(copenhagen());
+  expect(await screen.findByRole("dialog", { name: "Co rezerwujesz?" })).toBeInTheDocument();
 });
 
 it("a flight is read-only: the pencil opens the booking, and the calendar button says where to turn it off", async () => {
   const { user } = renderTrip();
-  await user.click(screen.getAllByRole("switch", { name: "W Kalendarzu z rezerwacji lotu" })[0]);
+  await user.click(screen.getByRole("switch", { name: "W Kalendarzu: Lot WAW → LIS" }));
   expect(toast).toHaveBeenCalledWith("Ten lot jest w Kalendarzu z rezerwacji. Wyłączysz go tam.");
   expect(actions.setBookingCalendar).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Usuń: Lot WAW → LIS" })).not.toBeInTheDocument();
@@ -252,6 +285,7 @@ it("the first steps card is gone after three steps, also after a reload", async 
   expect(screen.getByText("Mapa czeka na pierwsze miejsce")).toBeInTheDocument();
   await user.click(buttonNamed("Zobacz listę"));
   expect(actions.markPackingSeen).toHaveBeenCalledWith("cph");
+  expect(screen.getByRole("textbox", { name: "Nowa rzecz do spakowania" })).toBeInTheDocument();
   unmount();
   const completed = { ...d, trip: { ...d.trip, packingSeen: true }, points: [lisbon().points[0]], bookings: [lisbon().bookings[1]] };
   renderTrip(completed);

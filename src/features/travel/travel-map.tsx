@@ -3,15 +3,15 @@
 import type { CSSProperties } from "react";
 import { Plus } from "lucide-react";
 
+import { SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
-import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { BaseMap, MapMarker, useMapSize, useMapView, type MapBounds, type MapLine } from "./base-map";
 import { amountText, type SplitTrips } from "./list-model";
 import { boundsOf, flightArc, project } from "./map-math";
 import { HOME, whenText, type City, type LatLon, type TripSummary } from "./model";
-import { TILE } from "./trips-table";
+import { ENTRANCE } from "./trip-ui";
 
 // The frame from the mockup: from Portugal to Greece and Scotland
 const EUROPE: MapBounds = [[-13, 34], [24.4, 58]];
@@ -46,17 +46,14 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
   const travelled = split.inYear(year).reduce((a, t) => a + 2 * (t.km ?? 0), 0);
 
   return (
-    <section aria-labelledby="mp-t" className={cn(PANEL, "min-w-0 [animation-delay:90ms]")}>
-      <div className={HEADER}>
-        <span id="mp-t" className="kk whitespace-nowrap">
-          {":: 02 · "}
-          <b>Mapa wyjazdów</b>
-          {starts.every((s) => s.code === HOME.code) && " · z Warszawy"}
-        </span>
-        {all.length > 0 && <span className="kk whitespace-nowrap">{plPlural(onMap.length, "znacznik", "znaczniki", "znaczników")}</span>}
-      </div>
+    <SectionCard
+      num="02"
+      name="Mapa wyjazdów"
+      meta={starts.every((s) => s.code === HOME.code) ? "z Warszawy" : undefined}
+      side={all.length > 0 && <span className="kk-13 flex-none whitespace-nowrap">{plPlural(onMap.length, "znacznik", "znaczniki", "znaczników")}</span>}
+      className={cn(ENTRANCE, "flex flex-col overflow-hidden [animation-delay:90ms]")}
+    >
       <div className="flex min-w-0">
-        {/* On a wide screen the map grows and the list next to it stays narrow */}
         <BaseMap
           style="outline"
           look="overview"
@@ -66,69 +63,12 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
           pageScroll
           lines={lines}
           label="Mapa wyjazdów: klik w znacznik wybiera wyjazd w tabeli"
-          className={cn("h-[480px] w-[520px] flex-none rounded-bl-[11px] border-r border-black/[.07]", all.length ? "min-[1600px]:w-auto min-[1600px]:flex-1" : "min-[1600px]:w-1/2")}
+          className={cn("h-[480px]", all.length ? "w-full" : "w-[520px] flex-none border-r border-black/[.07] min-[1600px]:w-1/2")}
         >
           <Markers items={onMap} starts={starts} today={today} selected={selected} onPick={onPick} />
         </BaseMap>
 
-        {all.length > 0 ? (
-          <div className="flex h-[480px] min-w-0 flex-1 flex-col min-[1600px]:w-[360px] min-[1600px]:flex-none">
-            <div className="min-h-0 overflow-y-auto">
-              {all.map((t) => (
-                <button
-                  key={t.trip.id}
-                  type="button"
-                  aria-pressed={selected === t.trip.id}
-                  aria-label={`Wybierz wyjazd: ${t.trip.title}`}
-                  onClick={() => onPick(t)}
-                  style={{ "--tc": t.trip.color } as CSSProperties}
-                  className="grid h-[60px] w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2.5 border-0 border-b border-black/[.07] bg-white pr-4 pl-5 text-left text-[#18181b] outline-none hover:bg-[#fafaf8] focus-visible:shadow-focus-inset aria-pressed:bg-[#f4f4f3] aria-pressed:shadow-[inset_3px_0_0_var(--tc)]"
-                >
-                  <span className={cn(TILE, t.state === "past" && "opacity-85")}>{t.code}</span>
-                  <span className="flex min-w-0 flex-col">
-                    <b className="truncate leading-5 font-medium">{t.trip.title}</b>
-                    <small className="truncate font-mono text-[11px] leading-5 text-muted-foreground">{t.km === null ? "bez miejsca" : `${t.mode === "lot" ? "lot" : "pociąg"} · ${km(t.km)}`}</small>
-                  </span>
-                  <span className="font-mono text-[11.5px] whitespace-nowrap text-[#52525b]">{t.state === "soon" ? `za ${whenShort(t)}` : t.state === "now" ? "trwa" : "minione"}</span>
-                </button>
-              ))}
-            </div>
-            <div className="mt-auto flex flex-none flex-col gap-2 px-5 pt-3.5 pb-4">
-              <dl className="m-0 flex flex-col gap-2 text-[13px]">
-                {[
-                  ["Najdalej", farthest ? `${farthest.trip.title} · ${km(farthest.km ?? 0)}` : "—"],
-                  ["Kraje", countries.length ? `${countries.length} · ${countries.join(", ")}` : "—"],
-                  [`W drodze ${year}`, `≈ ${km(travelled)}`],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex items-center justify-between gap-2 leading-5 whitespace-nowrap">
-                    <dt className="kk">{k}</dt>
-                    <dd title={v} className="m-0 truncate font-medium tabular-nums">
-                      {v}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <div aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-dashed border-black/[.07] pt-2.5 font-mono text-[11px] leading-5 text-muted-foreground *:inline-flex *:items-center *:gap-1.5 [&_i]:border-[#52525b]">
-                <span>
-                  <i className="size-[9px] rounded-[2px] bg-[#52525b]" />
-                  wyjazd
-                </span>
-                <span>
-                  <i className="size-[9px] rounded-[2px] bg-[#52525b] opacity-40" />
-                  miniony
-                </span>
-                <span>
-                  <i className="w-[18px] border-t-[1.75px] border-dashed" />
-                  lot
-                </span>
-                <span>
-                  <i className="w-[18px] border-t-[1.75px]" />
-                  pociąg / auto
-                </span>
-              </div>
-            </div>
-          </div>
-        ) : (
+        {!all.length && (
           <div className="flex min-w-0 flex-1 flex-col items-start justify-center px-14">
             <h3 className="m-0 font-[family-name:var(--font-dm-sans)] text-[28px] leading-[34px] font-medium tracking-[-.03em]">Dokąd jedziesz?</h3>
             <p className="m-0 mt-2 mb-5 max-w-[380px] text-[14.5px] leading-[22px] text-[#52525b]">Loty, noclegi, plan dni, budżet i lista do spakowania będą w jednym miejscu.</p>
@@ -139,7 +79,43 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
           </div>
         )}
       </div>
-    </section>
+      {all.length > 0 && (
+        <div className="border-t border-black/[.07]">
+          <dl className="m-0 flex justify-between gap-3 px-6 py-3.5 text-[13px]">
+            {[
+              ["Najdalej", farthest ? `${farthest.trip.title} · ${km(farthest.km ?? 0)}` : "—"],
+              ["Kraje", countries.length ? `${countries.length} · ${countries.join(", ")}` : "—"],
+              [`W drodze ${year}`, `≈ ${km(travelled)}`],
+            ].map(([k, v]) => (
+              <div key={k} className="flex min-w-0 flex-col gap-0.5 leading-5 whitespace-nowrap last:flex-none">
+                <dt className="kk-12 leading-5 tracking-[.04em]">{k}</dt>
+                <dd title={v} className="m-0 truncate font-medium tabular-nums">
+                  {v}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-black/[.07] px-6 pt-2.5 pb-3.5 font-mono text-xs leading-5 text-muted-foreground *:inline-flex *:items-center *:gap-1.5 [&_i]:border-[#52525b]">
+            <span>
+              <i className="size-[9px] rounded-[2px] bg-[#52525b]" />
+              wyjazd
+            </span>
+            <span>
+              <i className="size-[9px] rounded-[2px] bg-[#52525b] opacity-40" />
+              miniony
+            </span>
+            <span>
+              <i className="w-[18px] border-t-[1.75px] border-dashed" />
+              lot
+            </span>
+            <span>
+              <i className="w-[18px] border-t-[1.75px]" />
+              pociąg / auto
+            </span>
+          </div>
+        </div>
+      )}
+    </SectionCard>
   );
 }
 
@@ -169,7 +145,7 @@ function Markers({
       <span className="pointer-events-none relative z-2 size-2.5 rounded-[2px] bg-[#18181b] shadow-[0_0_0_2px_#fff]">
         <b
           className={cn(
-            "absolute top-1/2 -translate-y-1/2 font-mono text-[11px] leading-3 font-medium tracking-[.06em] text-[#18181b]",
+            "absolute top-1/2 -translate-y-1/2 font-mono text-xs leading-3 font-medium tracking-[.06em] text-[#18181b]",
             project(view, size, s).x > size.w - START_LABEL_WIDTH ? "right-full mr-[5px]" : "left-full ml-[5px]",
           )}
         >
@@ -205,7 +181,7 @@ function Markers({
             )}
           >
             <span className="truncate">{t.trip.title}</span>
-            <small className="ml-[5px] flex-none font-mono text-[11px] font-normal text-muted-foreground group-aria-pressed/marker:text-[#a1a1aa]">{whenShort(t)}</small>
+            <small className="ml-[5px] flex-none font-mono text-xs font-normal text-muted-foreground group-aria-pressed/marker:text-[#a1a1aa]">{whenShort(t)}</small>
           </span>
         </button>
       </MapMarker>
