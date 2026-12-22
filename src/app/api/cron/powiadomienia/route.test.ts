@@ -154,32 +154,38 @@ describe("POST /api/cron/powiadomienia", () => {
     expect(res.status).toBe(400);
     const res2 = await POST(makeRequest("{nie json"));
     expect(res2.status).toBe(400);
-    const res3 = await POST(
-      makeRequest({ notifications: [{ ...waterHabit, title: 5 }] }),
-    );
-    expect(res3.status).toBe(400);
     const res4 = await POST(makeRequest({ reminders: [waterHabit] }));
     expect(res4.status).toBe(400);
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when limits are exceeded (endpoint without https, too long fields, too many rows)", async () => {
+  it("an invalid row is skipped and the rest of the batch goes out", async () => {
     for (const invalid of [
+      null,
+      { ...waterHabit, title: 5 },
       { ...waterHabit, endpoint: "http://fcm.googleapis.com/x" },
       { ...waterHabit, endpoint: "https://x/" + "a".repeat(1000) },
       { ...waterHabit, p256dh: "" },
-      { ...waterHabit, title: "t".repeat(301) },
-      { ...waterHabit, body: "b".repeat(1001) },
+      { ...waterHabit, url: "/" + "u".repeat(500) },
       { ...waterHabit, kind: "" },
     ]) {
-      const res = await POST(makeRequest({ notifications: [invalid] }));
-      expect(res.status).toBe(400);
+      sendNotification.mockClear();
+      const res = await POST(makeRequest({ notifications: [invalid, runBlock] }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ sent: 1, failed: 0 });
+      expect(sendNotification.mock.calls[0][0].endpoint).toBe(runBlock.endpoint);
     }
-    const res = await POST(
-      makeRequest({ notifications: Array.from({ length: 1001 }, () => waterHabit) }),
-    );
-    expect(res.status).toBe(400);
-    expect(sendNotification).not.toHaveBeenCalled();
+  });
+
+  it("too long texts are cut, not rejected", async () => {
+    await POST(makeRequest({ notifications: [{ ...waterHabit, title: "t".repeat(400), body: "b".repeat(2000) }] }));
+    const payload = JSON.parse(sendNotification.mock.calls[0][1]);
+    expect([payload.title.length, payload.body.length]).toEqual([300, 1000]);
+  });
+
+  it("more than 1000 rows all go out", async () => {
+    const res = await POST(makeRequest({ notifications: Array.from({ length: 1001 }, () => waterHabit) }));
+    expect(await res.json()).toMatchObject({ sent: 1001 });
   });
 
   it("missing Supabase variables → 500 before sending", async () => {

@@ -3441,7 +3441,7 @@ export type Database = {
         Returns: string[];
       };
       claim_due_notifications: {
-        Args: { p_now: string; p_push?: boolean };
+        Args: { p_now: string; p_push?: boolean; p_user?: string };
         Returns: {
           auth: string;
           body: string;
