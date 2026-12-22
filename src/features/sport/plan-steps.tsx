@@ -19,7 +19,7 @@ import { DISTANCE_ERROR, estimateMinutes, formatPace, hhmm, isRunKm, parseDurati
 import { ClashNote, useDayBusy } from "./plan-busy";
 import { findClash, freeTimes, minutesTo } from "./plan-times";
 import { undoSession } from "./session-actions";
-import { BTN, FERR, FLD, LBL_12 as LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
+import { BTN, FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import { SportIcon } from "./sport-icon";
 import type { PlanPrefill } from "./sport-week";
 import { DayPicker, TILE, TILE_ROW, INPUT_UNIT, MUTED_BUTTON } from "./steps";

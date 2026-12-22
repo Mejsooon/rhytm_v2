@@ -125,11 +125,11 @@ export function SubsList({
   return (
     <section aria-labelledby="ls-t" className="@container/list min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="ls-t" className="kk-13 whitespace-nowrap">
+        <h2 id="ls-t" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 03 · "}
           <b>Subskrypcje</b>
           {` · ${subs.length}`}
-        </span>
+        </h2>
         <ToggleGroup type="single" aria-label="Widok listy" value={view} onValueChange={(v) => v && onView(v as SubsViewMode)} className={SEG}>
           <ToggleGroupItem value="table" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
             Tabela

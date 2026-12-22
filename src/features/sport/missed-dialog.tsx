@@ -105,7 +105,7 @@ export function MissedDialog({
 
           {option === "leave" ? (
             <>
-              <span className="kk mt-2">Powód (opcjonalnie)</span>
+              <span className="kk-12 mt-2">Powód (opcjonalnie)</span>
               <ToggleGroup
                 type="single"
                 aria-label="Powód"
@@ -124,7 +124,7 @@ export function MissedDialog({
             </>
           ) : (
             <>
-              <span className="kk mt-2">Dzień · kropka = bez innego treningu</span>
+              <span className="kk-12 mt-2">Dzień · kropka = bez innego treningu</span>
               <ToggleGroup
                 type="single"
                 aria-label="Dzień"

@@ -5,7 +5,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { shortDate } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
 import type { Kpi } from "@/components/kpi-row";
-import { locative, type Readout } from "@/features/sport/stats-model";
+import { locative, type Change } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { renewalsBetween, subscriptionFields, subsTotals, upcomingRenewals, type Subscription, type SubscriptionsData } from "./subscriptions";
 
@@ -264,7 +264,7 @@ export function upcomingPayments(d: MoneyData): { id: string; date: IsoDate; day
 }
 
 // Expenses without trips; "=" when the difference rounds to 0%, no badge without data
-function trend(d: MoneyData, kind: "income" | "expense", current: number, moreIsGood: boolean): Readout["tri"] {
+function trend(d: MoneyData, kind: "income" | "expense", current: number, moreIsGood: boolean): Change | undefined {
   const prevMonth = previousMonth(d.month);
   const travelId = d.categories.find((c) => c.system === "trip")?.id;
   const before = d.totals

@@ -99,12 +99,12 @@ export function TransactionsTable({
         className="gap-0"
       >
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
-          <span id="tx-t" className="kk-13 min-w-0 truncate">
+          <h2 id="tx-t" className="kk-13 m-0 font-normal min-w-0 truncate">
             {":: 04 · "}
             <b>{category?.name ?? "Transakcje"}</b>
             {" · "}
             <b>{matching.length}</b>
-          </span>
+          </h2>
           <div className="flex items-center gap-2">
             <TabsList aria-label="Rodzaj" className="h-auto! gap-0.5 rounded-[9px] bg-[#f0f0f2]">
               {TABS.map(([k, t]) => (

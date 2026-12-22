@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import { Plus } from "lucide-react";
 
-import { SectionCard } from "@/components/section-card";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
@@ -51,7 +51,7 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
       name="Mapa wyjazdów"
       meta={starts.every((s) => s.code === HOME.code) ? "z Warszawy" : undefined}
       side={all.length > 0 && <span className="kk-13 flex-none whitespace-nowrap">{plPlural(onMap.length, "znacznik", "znaczniki", "znaczników")}</span>}
-      className={cn(ENTRANCE, "flex flex-col overflow-hidden [animation-delay:90ms]")}
+      className={cn(ENTRANCE, SECTION_LOW_HEADING, "flex flex-col overflow-hidden [animation-delay:90ms]")}
     >
       <div className="flex min-w-0">
         <BaseMap

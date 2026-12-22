@@ -4,6 +4,7 @@ import * as React from "react";
 import { Trash2Icon } from "lucide-react";
 import { Dialog } from "radix-ui";
 
+import { useReturnFocus } from "@/components/use-return-focus";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
@@ -36,6 +37,7 @@ export function ConfirmDialog({
   destructive?: boolean;
   extra?: { label: string; onClick: () => void | Promise<void> };
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog.Root
       open={open}
@@ -45,6 +47,7 @@ export function ConfirmDialog({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/[.32] backdrop-blur-[4px]" />
         <Dialog.Content
           role="alertdialog"
+          {...returnFocus}
           {...(description ? {} : { "aria-describedby": undefined })}
           className="fixed z-50 flex flex-col bg-white bg-clip-padding text-sm text-foreground outline-none top-1/2 left-1/2 w-[min(400px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border shadow-pop"
         >

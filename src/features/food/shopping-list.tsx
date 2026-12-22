@@ -44,11 +44,11 @@ export function ShoppingList({ data, rows, period, periodText, onPeriod, onShop 
   return (
     <section id="shopping-list" tabIndex={-1} aria-labelledby="sl-t" className={cn(PANEL, "scroll-mt-4 outline-none [animation-delay:90ms]", ENTRANCE)}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="sl-t" className="kk-13">
+        <h2 id="sl-t" className="kk-13 m-0 font-normal">
           {":: 03 · "}
           <b>Lista zakupów</b>
           {` · ${periodText}`}
-        </span>
+        </h2>
         <span className="kk-12 whitespace-nowrap">{`${toBuy.length} do kupienia`}</span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
@@ -115,7 +115,7 @@ export function ShoppingList({ data, rows, period, periodText, onPeriod, onShop 
 
       <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3">
         <span className="kk-12">{`${items(rows.length)} · kupione ${toBuy.filter((r) => r.done).length} · w domu ${atHomeCount.length}`}</span>
-        <Button variant="outline" size="sm" disabled={!toBuy.length} className="border-black/10 bg-white text-[13.5px]" onClick={copyList}>
+        <Button variant="outline" size="sm" disabled={!toBuy.length} title={toBuy.length ? undefined : "Lista zakupów jest pusta"} className="border-black/10 bg-white text-[13.5px]" onClick={copyList}>
           <Copy aria-hidden="true" className="size-3.5" />
           Kopiuj listę
         </Button>

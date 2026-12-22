@@ -211,7 +211,6 @@ export function QuickAddDialog({
           <div className="flex items-center gap-2.5 border-b border-black/[.07] px-4 py-3.5">
             <Plus size={18} aria-hidden="true" className="flex-none text-[#52525b]" />
             <input
-              autoFocus
               value={text}
               onChange={(e) => {
                 setText(e.target.value);

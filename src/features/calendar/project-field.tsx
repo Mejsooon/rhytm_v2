@@ -30,7 +30,7 @@ export function ProjectField({
   const projectName = value?.title ?? "Bez projektu";
   return (
     <div className="mb-1.5 flex min-w-0 flex-col gap-1.5">
-      <span className="block font-mono text-[11px] font-normal tracking-[.07em] text-muted-foreground uppercase">
+      <span className="block font-mono text-xs font-normal tracking-[.07em] text-muted-foreground uppercase">
         Projekt <span className="font-normal text-[#52525b]">opcjonalnie</span>
       </span>
       <Select value={value?.id ?? NO_PROJECT} onValueChange={(id) => onChange(options.find((p) => p.id === id) ?? null)}>
@@ -52,7 +52,7 @@ export function ProjectField({
           className={LIST}
         >
           <SelectGroup className="flex flex-col gap-0.5">
-            <SelectLabel className="pt-1.5 pb-1 text-[11px] leading-5 font-medium text-muted-foreground">W toku i planowane</SelectLabel>
+            <SelectLabel className="pt-1.5 pb-1 text-xs leading-5 font-medium text-muted-foreground">W toku i planowane</SelectLabel>
             <SelectItem value={NO_PROJECT} className={OPTION}>
               Bez projektu
             </SelectItem>

@@ -4,15 +4,15 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import type { TodayBlock } from "./status-model";
 
-// Category color → pastel; others → #c4c4cc
+// Category color → pastel of the mockup (CMTodayFlow), close to Money; others → #c4c4cc
 export const PASTEL: Record<string, string> = {
-  "#1d4ed8": "#8fb0f0",
-  "#15803d": "#86cfa0",
-  "#c2410c": "#f3a06f",
-  "#a16207": "#f0cf72",
-  "#7c3aed": "#b9a3f0",
-  "#b91c1c": "#f09a9a",
-  "#0e7490": "#7cc8d4",
+  "#1d4ed8": "#9fb1cb",
+  "#15803d": "#9dbfa6",
+  "#c2410c": "#e5a57f",
+  "#a16207": "#dcc68a",
+  "#7c3aed": "#b2aad3",
+  "#b91c1c": "#dfa5a0",
+  "#0e7490": "#7fb4c2",
 };
 const OTHER_COLOR = "#d4d4d8";
 

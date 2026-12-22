@@ -13,7 +13,7 @@ import { createCategory } from "@/features/categories/actions";
 import type { NewCategory } from "@/features/categories/category-dialog";
 import { CATEGORY_COLORS } from "@/features/categories/colors";
 
-const LABEL = "block font-mono text-[11px] font-normal tracking-[.07em] text-muted-foreground uppercase";
+const LABEL = "block font-mono text-xs font-normal tracking-[.07em] text-muted-foreground uppercase";
 const BTN = "h-9 rounded-[6px] border-black/10 bg-white px-4 shadow-xs hover:bg-[#f4f4f5] hover:text-foreground";
 const BTN_P = "h-9 rounded-[6px] px-4 hover:bg-[#27272a]";
 
@@ -69,7 +69,6 @@ export function NewCategoryDialog({
             <Input
               value={name}
               maxLength={30}
-              autoFocus
               placeholder="np. Angielski"
               aria-invalid={duplicate}
               aria-describedby={duplicate ? "category-name-error" : undefined}
@@ -118,7 +117,7 @@ export function NewCategoryDialog({
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: color }} />
                   {trimmed || "Nowa kategoria"}
                 </b>
-                <small className="text-[11px] tabular-nums">18:00–19:00</small>
+                <small className="text-xs tabular-nums">18:00–19:00</small>
               </span>
               <span className="inline-flex h-[30px] flex-none items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[13px] font-medium text-[#3f3f46] shadow-xs">
                 <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: color }} />

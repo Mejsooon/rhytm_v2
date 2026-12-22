@@ -27,7 +27,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
   return (
     <section aria-labelledby="bh-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
-        <span id="bh-t" className="kk-13 whitespace-nowrap">
+        <h2 id="bh-t" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 02 · "}
           <b>{`Wyzwanie ${year}`}</b>
           {" · "}
@@ -35,7 +35,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
           {" z "}
           <b>{goal}</b>
           {goal === 1 ? " książki" : " książek"}
-        </span>
+        </h2>
         <span role="group" aria-label="Cel na rok" className="inline-flex items-center gap-2.5">
           <span className="kk-13 whitespace-nowrap">Cel na rok</span>
           <span className="inline-flex items-center gap-1.5">

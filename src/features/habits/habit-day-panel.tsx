@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WEEKDAYS } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
-import { FERR, FLD, LBL_12 as LBL } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
 import { HabitDayToggle, type dayState } from "./habit-day-toggle";

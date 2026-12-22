@@ -1,12 +1,10 @@
 "use client";
 
-import { ChangeBadge } from "@/components/change-badge";
 import { NumberTicker } from "@/components/ui/number-ticker";
-import type { Readout } from "./stats-model";
 
 // "19 260", "42,4" → a counter with the same format (thousands spaces, decimal places); "—" stays text. A date such as
 // "15.12" is text too: fractions have a comma. `isTime`: "3:20" counts as well, in minutes; "09:00" keeps its zero
-export function ReadoutValue({ v, u, tri, isTime = false }: { v: string; u: string; tri?: Readout["tri"]; isTime?: boolean }) {
+export function ReadoutValue({ v, u, isTime = false }: { v: string; u: string; isTime?: boolean }) {
   const [hours, minutes] = v.split(":");
   const n = isTime ? Number(hours) * 60 + Number(minutes) : v.includes(".") ? NaN : Number(v.replace(/\s/g, "").replace(",", "."));
   const decimals = v.split(",")[1]?.length ?? 0;
@@ -19,7 +17,6 @@ export function ReadoutValue({ v, u, tri, isTime = false }: { v: string; u: stri
         {Number.isNaN(n) ? v : <NumberTicker value={n} decimalPlaces={decimals} format={format} />}
       </b>
       {u && <small className="min-w-0 truncate font-mono text-xs text-muted-foreground">{u}</small>}
-      {tri && <ChangeBadge tri={tri} className="ml-2" />}
     </span>
   );
 }

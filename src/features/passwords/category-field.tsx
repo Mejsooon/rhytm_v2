@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DIALOG_CHIP } from "@/features/learn/genres-dialog";
-import { FERR, FLD, INPUT, LBL_12, useSave } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT, LBL, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { saveCategory } from "./category-actions";
 import type { Category } from "./model";
 
 // Field labels of the password dialogs, 12 px
-export const LABEL = cn(LBL_12, "leading-5");
+export const LABEL = cn(LBL, "leading-5");
 
 export const NEW_CATEGORY_ID = "ph-new-category";
 

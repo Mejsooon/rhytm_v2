@@ -73,7 +73,7 @@ const WEEKDAYS = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "S
 const WEEKDAYS_SHORT = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 const MONTHS_SHORT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
-const LABEL = "block font-mono text-[11px] font-normal tracking-[.07em] text-muted-foreground uppercase";
+const LABEL = "block font-mono text-xs font-normal tracking-[.07em] text-muted-foreground uppercase";
 const CHIP =
   "h-[30px] gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[13px] font-medium text-[#3f3f46] shadow-xs hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
 const WEEKDAY_BUTTON =
@@ -524,7 +524,6 @@ export function BlockDialog({
               <Input
                 value={title}
                 maxLength={120}
-                autoFocus
                 placeholder="np. Nauka C#"
                 aria-invalid={titleError}
                 aria-describedby={titleError ? "title-error" : undefined}

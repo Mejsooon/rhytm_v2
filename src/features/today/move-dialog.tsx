@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { useReturnFocus } from "@/components/use-return-focus";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -52,7 +51,6 @@ export function MoveDialog({
   onMove: (to: { date: IsoDate; startMin: number }, scope: "all" | "rest") => Promise<void>;
   onClose: () => void;
 }) {
-  const returnFocus = useReturnFocus();
   const [proposals] = useState(() =>
     moveProposals({ durationMin: block.durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock }),
   );
@@ -120,7 +118,7 @@ export function MoveDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent {...returnFocus} className="flex max-h-[calc(100vh-48px)] w-[560px] flex-col gap-2.5 overflow-auto p-6 sm:max-w-[560px]">
+      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[560px] flex-col gap-2.5 overflow-auto p-6 sm:max-w-[560px]">
         <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">{`${block.title} — niezrobione?`}</DialogTitle>
         <DialogPrimitive.Description className="m-0 mb-1.5 font-mono text-sm text-[#6b6b73] tabular-nums">
           {description}

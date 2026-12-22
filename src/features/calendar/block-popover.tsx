@@ -386,7 +386,7 @@ export function BlockPopover({
                     >
                       {t.title}
                       {t.project_task_id !== null && (
-                        <small className="block text-[11.5px] leading-[15px] text-[#2f5239]">{`z projektu${milestone ? ` · ${milestone}` : ""}`}</small>
+                        <small className="block text-xs leading-[15px] text-[#2f5239]">{`z projektu${milestone ? ` · ${milestone}` : ""}`}</small>
                       )}
                     </span>
                   </label>

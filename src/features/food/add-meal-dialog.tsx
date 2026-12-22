@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { StepDialog } from "@/components/step-dialog";
-import { FERR, FLD, LBL_12 as LBL } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";

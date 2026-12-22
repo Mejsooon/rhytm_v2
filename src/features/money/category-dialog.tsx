@@ -7,13 +7,13 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL_12, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { deleteCategory, restoreCategory, saveCategory, undoCategory } from "./actions";
 import { CATEGORY_COLORS, categoryColor, limitOn, parseAmount, type Category, type MoneyData } from "./model";
 
-const LABEL = cn(LBL_12, "leading-5");
+const LABEL = cn(LBL, "leading-5");
 const HINT = "text-xs leading-4 text-[#52525b]";
 
 export function CategoryDialog({

@@ -7,12 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatAmount } from "@/features/money/model";
-import { FERR, FLD, LBL_12, INPUT, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { checkPoint, SUFFIX, type PointCheck, type PointDraft } from "./day-plan";
 import { blockEnd, dayPoints, dayText, placeKey, timeText, tripDays, type TripPage } from "./model";
 import { PlacePicker, placeText, type PickedPlace } from "./place-picker";
-import { DIALOG_LABEL } from "./trip-ui";
 import type { useTripSave } from "./use-trip-save";
 
 const NO_PLACE: PickedPlace = { place: "", address: "", at: null, kind: "see", atStay: false };
@@ -120,7 +119,7 @@ export function PointDialog({
         kk=":: punkt planu · miejsce"
         title="Wybierz miejsce"
         description=""
-        className={cn("w-[min(780px,calc(100vw-32px))]", DIALOG_LABEL)}
+        className={"w-[min(780px,calc(100vw-32px))]"}
         pending={false}
         cancelLabel="Wróć"
         onClose={back}
@@ -152,7 +151,6 @@ export function PointDialog({
     <SportDialog
       key="dialog"
       kk={`:: podróże · ${trip.title} · plan`}
-      className={DIALOG_LABEL}
       title="Edytuj punkt planu"
       description=""
       pending={pending}
@@ -184,13 +182,13 @@ export function PointDialog({
         }}
       >
         <div className={FLD}>
-          <label className={LBL_12} htmlFor="pe-title">
+          <label className={LBL} htmlFor="pe-title">
             Co robisz
           </label>
           <Input {...fieldProps("title")} placeholder="np. Oceanarium" maxLength={120} className={cn(INPUT, "font-sans")} />
         </div>
         <div className={FLD}>
-          <span className={LBL_12}>Dzień</span>
+          <span className={LBL}>Dzień</span>
           <div ref={dayList} className="max-h-[178px] overflow-y-auto">
             <ToggleGroup type="single" spacing={1} aria-label="Dzień" value={String(day)} onValueChange={(v) => v && setDay(Number(v))} className="w-full flex-wrap gap-1.5">
               {days.map((d) => (
@@ -208,19 +206,19 @@ export function PointDialog({
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div className={FLD}>
-            <label className={LBL_12} htmlFor="pe-start">
+            <label className={LBL} htmlFor="pe-start">
               Od
             </label>
             <Input {...fieldProps("start")} placeholder="09:30" className={INPUT} />
           </div>
           <div className={FLD}>
-            <label className={LBL_12} htmlFor="pe-end">
+            <label className={LBL} htmlFor="pe-end">
               Do
             </label>
             <Input {...fieldProps("end")} placeholder="nieobowiązkowe" className={cn(INPUT, "placeholder:font-sans")} />
           </div>
           <div className={FLD}>
-            <label className={LBL_12} htmlFor="pe-cost">
+            <label className={LBL} htmlFor="pe-cost">
               Koszt
             </label>
             <span className="relative">
@@ -235,7 +233,7 @@ export function PointDialog({
           </p>
         )}
         <div className={FLD}>
-          <span className={LBL_12}>Miejsce</span>
+          <span className={LBL}>Miejsce</span>
           <div className="flex items-center gap-2.5 rounded-[8px] border border-black/10 py-2 pr-2.5 pl-3">
             <MapPin aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
             <span className="flex min-w-0 flex-1 flex-col">

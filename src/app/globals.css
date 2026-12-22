@@ -322,11 +322,12 @@
   }
 }
 
-/* Today section label (":: 02 · NAZWA · meta", Rhytm Data Design: .kk); <b> inside is darker */
-@utility kk {
+/* Today section label (":: 02 · NAZWA · meta", Rhytm Data Design: .kk); <b> inside is darker.
+   No text under 12 px, section headings (kk-13) 13 px */
+@utility kk-12 {
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 16px;
   letter-spacing: .07em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
@@ -336,16 +337,8 @@
     font-weight: 500;
   }
 }
-
-/* The simplified screens (mockups of 21.12): no text under 12 px, section headings 13 px. Plain kk stays on the screens
-   not moved to that layout yet */
-@utility kk-12 {
-  @apply kk;
-  font-size: 12px;
-  line-height: 16px;
-}
 @utility kk-13 {
-  @apply kk;
+  @apply kk-12;
   font-size: 13px;
   line-height: 18px;
 }

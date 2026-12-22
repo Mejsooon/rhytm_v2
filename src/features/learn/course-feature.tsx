@@ -39,10 +39,10 @@ export function CourseFeature({
   return (
     <section aria-labelledby="kn-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="kn-t" className="kk-13 flex-none whitespace-nowrap">
+        <h2 id="kn-t" className="kk-13 m-0 font-normal flex-none whitespace-nowrap">
           {":: 02 · "}
           <b>Kontynuuj naukę</b>
-        </span>
+        </h2>
         {c && (
           // With many courses the buttons wrap into more rows; the lines between them are the background in the gaps
           <ToggleGroup

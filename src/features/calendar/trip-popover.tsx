@@ -118,7 +118,7 @@ export function TripPopover({
           <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
             {rows.map((row) => (
               <div key={row.k}>
-                <dt className="text-[11px] text-muted-foreground">{row.k}</dt>
+                <dt className="text-xs text-muted-foreground">{row.k}</dt>
                 <dd className="m-0 mt-0.5 text-[13px] font-medium break-words tabular-nums">{row.v}</dd>
               </div>
             ))}

@@ -99,13 +99,13 @@ export function TermPopover({
         </span>
         <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
           <div>
-            <dt className="text-[11px] text-muted-foreground">Kurs</dt>
+            <dt className="text-xs text-muted-foreground">Kurs</dt>
             <dd className="m-0 mt-0.5 text-[13px] font-medium break-words">
               {item.courseTitle}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] text-muted-foreground">Godzina</dt>
+            <dt className="text-xs text-muted-foreground">Godzina</dt>
             <dd className="m-0 mt-0.5 text-[13px] font-medium tabular-nums">
               {time}
             </dd>

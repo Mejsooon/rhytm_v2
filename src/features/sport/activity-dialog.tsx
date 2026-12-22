@@ -12,7 +12,7 @@ import { saveActivity, type ActivityInput } from "./activity-actions";
 import type { SportProfile } from "./load-sport";
 import { FUTURE_ERROR, hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model";
 import { undoSession } from "./session-actions";
-import { DateField, FERR, FLD, LBL_12 as LBL, INPUT, RpeScale, SportDialog, useSave, useUndoToast } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL, INPUT, RpeScale, SportDialog, useSave, useUndoToast } from "./sport-dialog";
 import { shortDay, formatNumber } from "./week-model";
 
 const GYM_WIDE =

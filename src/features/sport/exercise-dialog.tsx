@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { saveExercise, type ExerciseInput, type ExerciseTargets } from "./exercise-actions";
 import { fromLibrary, MUSCLE_GROUPS, EQUIPMENT, type CatalogItem } from "./library";
 import { DEFAULT_REST_S, EXERCISE_KINDS, formatRest, parseRest, type ExerciseKind } from "./model";
-import { FERR, FLD, LBL_12 as LBL, INPUT, SportDialog, useSave } from "./sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, useSave } from "./sport-dialog";
 
 export const exerciseInput = (c: CatalogItem): ExerciseInput => ({
   ...(c.id && { id: c.id }),

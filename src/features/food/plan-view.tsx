@@ -93,11 +93,11 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
 
       <section aria-labelledby="wk-t" aria-busy={loading} className={cn(PANEL, "[animation-delay:60ms]", ENTRANCE)}>
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-          <span className="flex min-w-0 items-center gap-3">
-            <span id="wk-t" className="kk-13 whitespace-nowrap">
+          <div className="flex min-w-0 items-center gap-3">
+            <h2 id="wk-t" className="kk-13 m-0 font-normal whitespace-nowrap">
               {":: 02 · "}
               <b>Tydzień</b>
-            </span>
+            </h2>
             <span className="inline-flex h-8 items-center overflow-hidden rounded-[6px] border border-black/10 bg-white">
               <button type="button" aria-label="Poprzedni tydzień" className={ARROW} onClick={() => goToWeek(shownWeek - 1)}>
                 <ChevronLeft aria-hidden="true" className="size-[15px]" />
@@ -119,7 +119,7 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
                 Uzupełnij z poprzedniego
               </Button>
             )}
-          </span>
+          </div>
           <span className="inline-flex gap-3.5 font-mono text-xs tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase">
             {LEGEND.map(([t, background]) => (
               <span key={t} className="inline-flex items-center gap-1.5">

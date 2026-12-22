@@ -169,11 +169,11 @@ export function RecipesTable({
   return (
     <section aria-labelledby="rc-t" className={cn(PANEL, ENTRANCE, "[animation-delay:80ms]")}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="rc-t" className="kk-13 whitespace-nowrap">
+        <h2 id="rc-t" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 02 · "}
           <b>Przepisy</b>
           {` · ${recipes.length}`}
-        </span>
+        </h2>
         {recipes.length > 0 && (
           <SearchField placeholder="Przepis lub składnik" label="Szukaj przepisu lub składnika" value={state.search} onChange={(search) => setState({ ...state, search })} />
         )}

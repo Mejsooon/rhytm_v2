@@ -71,11 +71,11 @@ export function CoursesTable({
   return (
     <section aria-labelledby="mk-t" className="@container/courses min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="mk-t" className="kk-13 whitespace-nowrap">
+        <h2 id="mk-t" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 03 · "}
           <b>Moje kursy</b>
           {` · ${all}`}
-        </span>
+        </h2>
         <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
           <Search aria-hidden="true" className="size-3.5 flex-none" />
           <input

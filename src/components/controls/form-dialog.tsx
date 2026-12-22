@@ -4,6 +4,7 @@ import * as React from "react";
 import { XIcon } from "lucide-react";
 import { Dialog } from "radix-ui";
 
+import { useReturnFocus } from "@/components/use-return-focus";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
@@ -47,11 +48,21 @@ export function FormDialog({
   contentClassName?: string;
 }) {
   const actions = phoneHeader === "actions";
+  const returnFocus = useReturnFocus();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/[.32] backdrop-blur-[4px]" />
         <Dialog.Content
+          {...returnFocus}
+          onOpenAutoFocus={(e) => {
+            returnFocus.onOpenAutoFocus(e);
+            // × stands before the form, so without this it would get the focus
+            const field = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("input:not([type=file]), textarea");
+            if (!field) return;
+            e.preventDefault();
+            field.focus();
+          }}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(`fixed z-50 flex flex-col bg-white text-sm text-foreground outline-none top-1/2 left-1/2 max-h-[calc(100%-64px)] ${wide ? "w-[min(560px,calc(100%-32px))]" : "w-[min(460px,calc(100%-32px))]"} -translate-x-1/2 -translate-y-1/2 rounded-[14px] bg-clip-padding border border-border shadow-pop`, contentClassName)}
         >

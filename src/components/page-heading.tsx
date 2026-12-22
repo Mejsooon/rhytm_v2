@@ -125,6 +125,11 @@ export function HeadingPanel({
         align="end"
         sideOffset={8}
         aria-label={label}
+        onOpenAutoFocus={(e) => {
+          // On the block, not its first row: a tooltip opened by that focus would take the first Escape
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
         onCloseAutoFocus={(e) => {
           // The last row went away: a disabled button takes no focus, so it stays beside it
           if (!trigger.current?.disabled) return;

@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LABEL, FERR, FLD, INPUT, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import type { VaultResult } from "./vault-provider";
 
@@ -19,7 +19,6 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
   return (
     <SportDialog
       narrow
-      kkClass="kk-12"
       kk=":: sejf · potwierdzenie"
       title="Potwierdź hasłem głównym"
       description="To hasło główne sejfu, nie hasło do konta."
@@ -50,7 +49,7 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
         }}
       >
         <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
-        <label htmlFor={`${id}-password`} className={cn(LABEL, "text-xs")}>
+        <label htmlFor={`${id}-password`} className={LBL}>
           Hasło główne
         </label>
         <Input

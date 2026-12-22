@@ -13,7 +13,7 @@ import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { DateField, FERR, FLD, INPUT, LBL_12, SEG, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, LBL, SEG, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { createTrip, lookupCity, undoCreateTrip } from "./actions";
@@ -195,7 +195,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
           <>
             <div className="grid grid-cols-2 items-start gap-3">
               <div className={FLD}>
-                <label htmlFor="nw-destination" className={LBL_12}>
+                <label htmlFor="nw-destination" className={LBL}>
                   Dokąd
                 </label>
                 <Input
@@ -216,7 +216,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
                 )}
               </div>
               <div className={FLD}>
-                <label htmlFor="nw-country" className={LBL_12}>
+                <label htmlFor="nw-country" className={LBL}>
                   Kraj
                 </label>
                 <Input id="nw-country" {...inputProps} maxLength={60} placeholder={city?.country || "np. Dania"} value={country} onChange={(e) => setCountry(e.target.value)} onBlur={() => void lookUp()} />
@@ -226,11 +226,11 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
             <div className={FLD}>
               <div className="grid grid-cols-2 items-start gap-3">
                 <div className={FLD}>
-                  <span className={LBL_12}>Wyjazd</span>
+                  <span className={LBL}>Wyjazd</span>
                   <DateField {...dateFieldProps} label="Data wyjazdu" value={start} onChange={setStart} invalid={tried && start === null} describedBy={tried && dateError ? "nw-dates-error" : undefined} />
                 </div>
                 <div className={FLD}>
-                  <span className={LBL_12}>Powrót</span>
+                  <span className={LBL}>Powrót</span>
                   <DateField
                     {...dateFieldProps}
                     label="Data powrotu"
@@ -255,7 +255,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
           <>
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
               <div className={FLD}>
-                <span className={LBL_12}>Osoby</span>
+                <span className={LBL}>Osoby</span>
                 <span role="group" aria-label="Liczba osób" className="inline-flex items-center gap-1.5">
                   <Button variant="outline" aria-label="Mniej osób" disabled={people <= 1} className={SQUARE_BUTTON} onClick={() => setPeople(people - 1)}>
                     <Minus aria-hidden="true" className="size-3.5" />
@@ -269,7 +269,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
                 </span>
               </div>
               <div className={FLD}>
-                <label htmlFor="nw-budget" className={LBL_12}>
+                <label htmlFor="nw-budget" className={LBL}>
                   Budżet
                 </label>
                 <span className="relative block">
@@ -301,7 +301,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
             </div>
 
             <div className={FLD}>
-              <span className={LBL_12}>Lista do spakowania</span>
+              <span className={LBL}>Lista do spakowania</span>
               <ToggleGroup type="single" variant="outline" aria-label="Szablon pakowania" value={templateValue} onValueChange={(v) => v && setTemplateValue(v)}>
                 {TEMPLATE_OPTIONS.map((s) => (
                   <ToggleGroupItem key={s.value} value={s.value} className={SEG}>

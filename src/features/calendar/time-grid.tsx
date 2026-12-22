@@ -238,7 +238,7 @@ export function TimeGrid({
       <div className={variant === "week" ? "min-w-[760px]" : ""}>
         <div className="sticky top-0 z-20 bg-card">
           <div className="grid" style={{ gridTemplateColumns: gridColumns }}>
-            <div className="flex items-end justify-end border-b border-black/[.07] px-2 pb-1.5 font-mono text-[11px] text-muted-foreground">
+            <div className="flex items-end justify-end border-b border-black/[.07] px-2 pb-1.5 font-mono text-xs text-muted-foreground">
               {timeZone && utcOffset(timeZone, days[0])}
             </div>
             {days.map((day) => {
@@ -247,7 +247,7 @@ export function TimeGrid({
                 <div
                   key={day}
                   data-testid={`day-header-${day}`}
-                  className={`flex h-[52px] items-center justify-center gap-1.5 border-b border-l border-black/[.07] font-mono text-[11px] tracking-[.06em] uppercase ${isToday ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                  className={`flex h-[52px] items-center justify-center gap-1.5 border-b border-l border-black/[.07] font-mono text-xs tracking-[.06em] uppercase ${isToday ? "font-medium text-foreground" : "text-muted-foreground"}`}
                 >
                   <span>{WEEKDAYS_SHORT[weekdayOf(day)]}</span>
                   <span
@@ -263,7 +263,7 @@ export function TimeGrid({
           <TripBars bars={tripBars} columns={gridColumns} openKey={openRenewalKey} onClick={onTripClick} />
           {/* Above 5 entries the cell scrolls (half of the sixth is visible), so that the sticky row does not cover the grid */}
           <div className="grid" style={{ gridTemplateColumns: gridColumns }}>
-            <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[11px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
+            <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-xs leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
               dzień
             </div>
             {days.map((day) => (
@@ -364,7 +364,7 @@ export function TimeGrid({
             {hours.map((h) => (
               <div
                 key={h}
-                className="box-border -translate-y-[7px] px-2 text-right font-mono text-[11px] text-muted-foreground tabular-nums"
+                className="box-border -translate-y-[7px] px-2 text-right font-mono text-xs text-muted-foreground tabular-nums"
                 style={{ height: hourHeight }}
               >
                 {/* Midnight has no label (it touches the header). In the 12h mode formatClockTime would give "5:00 PM" instead of "5 PM". */}
@@ -378,7 +378,7 @@ export function TimeGrid({
             {todayLine !== null && (
               <span
                 data-testid="now-label"
-                className="pointer-events-none absolute right-1.5 z-[4] -translate-y-1/2 bg-card px-0.5 font-mono text-[11px] font-medium tabular-nums"
+                className="pointer-events-none absolute right-1.5 z-[4] -translate-y-1/2 bg-card px-0.5 font-mono text-xs font-medium tabular-nums"
                 style={{ top: (todayLine / 60) * hourHeight, color: "#b54708" }}
               >
                 {formatClockTime(Math.floor(todayLine / 60), todayLine % 60, clock)}
@@ -639,7 +639,7 @@ export function TimeGrid({
                             <span className="min-w-0 truncate">{o.title}</span>
                           </span>
                           {height >= 40 && (
-                            <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
+                            <span className="block truncate font-mono text-xs leading-[14px] tabular-nums">
                               {timeRange}
                             </span>
                           )}
@@ -717,7 +717,7 @@ export function TimeGrid({
                             <span className="min-w-0 truncate">{i.title}</span>
                           </span>
                           {height >= 40 && (
-                            <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
+                            <span className="block truncate font-mono text-xs leading-[14px] tabular-nums">
                               {timeRange}
                             </span>
                           )}
@@ -779,7 +779,7 @@ export function TimeGrid({
                             <span className={`min-w-0 truncate${isSkipped ? " line-through" : ""}`}>{tripEntry.title}</span>
                           </span>
                           {height >= 40 && (
-                            <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
+                            <span className="block truncate font-mono text-xs leading-[14px] tabular-nums">
                               {timeRange}
                             </span>
                           )}

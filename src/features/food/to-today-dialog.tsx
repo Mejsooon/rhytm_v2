@@ -8,7 +8,7 @@ import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { LABEL, FERR, FLD, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, SportDialog } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
@@ -169,18 +169,18 @@ export function ToTodayDialog({
     >
       <div className="flex flex-col gap-3.5">
         <div className={FLD}>
-          <span className={LABEL}>Posiłek</span>
+          <span className={LBL}>Posiłek</span>
           <MealSeg label="Posiłek dla dziś" value={meal} onChange={setMeal} item="px-[11px]" />
         </div>
         {recipe && (
           <div className={FLD}>
-            <span className={LABEL}>Porcje · 0,5–10</span>
+            <span className={LBL}>Porcje · 0,5–10</span>
             <PortionStepper label="Porcje dziś" less="Pół porcji mniej" more="Pół porcji więcej" min={0.5} max={10} step={0.5} value={servings} onChange={setServings} />
           </div>
         )}
         {product && (
           <div className={FLD}>
-            <span className={LABEL}>Ilość</span>
+            <span className={LBL}>Ilość</span>
             <span className="flex items-center gap-1.5">
               <AmountField product={product} value={amount} onChange={setAmount} label="Ilość produktu" className="flex-1" />
               {product.measure && (

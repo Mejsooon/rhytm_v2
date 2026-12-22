@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 
-import { SectionCard } from "@/components/section-card";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { LINK } from "@/features/learn/courses-side";
 import { BUTTON } from "@/features/projects/portfolio-side";
@@ -17,7 +17,7 @@ export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; d
     num: "03",
     name: "Najbliższy wyjazd",
     side: <span className="kk-13 flex-none whitespace-nowrap">{t ? termText(t) : "—"}</span>,
-    className: cn(ENTRANCE, "flex flex-col [animation-delay:120ms]"),
+    className: cn(ENTRANCE, SECTION_LOW_HEADING, "flex flex-col [animation-delay:120ms]"),
   };
   if (!t)
     return (

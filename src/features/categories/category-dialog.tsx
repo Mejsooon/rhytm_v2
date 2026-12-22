@@ -80,7 +80,6 @@ export function CategoryDialog({
         label="Nazwa"
         value={name}
         maxLength={30}
-        autoFocus
         onChange={(e) => setName(e.target.value)}
       />
 

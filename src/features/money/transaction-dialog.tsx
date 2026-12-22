@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { nextRenewal } from "@/features/pages/fields";
-import { DateField, FERR, FLD, LBL_12, INPUT, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, LBL, INPUT, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthNameOf } from "@/features/sport/stats-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { monthBounds } from "@/features/today/model";
@@ -23,7 +23,7 @@ import { subsTotals } from "./subscriptions";
 type EntryType = "expense" | "income" | "sub" | "transfer";
 
 // In this dialog the mockup has taller labels and larger chips than in Sport
-const LABEL = cn(LBL_12, "leading-5");
+const LABEL = cn(LBL, "leading-5");
 const DIALOG_CHIP = cn(CHIP, "text-sm font-normal");
 const PREVIEW = "flex flex-none flex-col gap-2 rounded-[8px] border border-black/[.07] bg-[#fafafa] px-3.5 py-3";
 const HINT = "text-xs leading-4 text-[#52525b]";

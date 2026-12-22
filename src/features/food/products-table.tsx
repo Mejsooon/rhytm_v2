@@ -57,11 +57,11 @@ export function ProductsTable({
   return (
     <section aria-labelledby="pr-t" className={cn(PANEL, ENTRANCE, "[animation-delay:120ms]")}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="pr-t" className="kk-13 whitespace-nowrap">
+        <h2 id="pr-t" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 03 · "}
           <b>Produkty</b>
           {` · ${library.length} · na 100 g`}
-        </span>
+        </h2>
         <SearchField placeholder="Szukaj produktu" label="Szukaj produktu" value={state.search} onChange={(search) => setState({ ...state, search, pages: 0 })} />
       </div>
       {matches.length > 0 ? (

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { LBL_12 as LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { LBL as LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { shortDay } from "@/features/sport/week-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";

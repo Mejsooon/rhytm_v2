@@ -24,6 +24,7 @@ export function ImportDialog({ store, open, onOpenChange }: { store: DatabaseSto
 function ImportForm({ store, onClose }: { store: DatabaseStore; onClose: () => void }) {
   const { fields, rows } = store;
   const [file, setFile] = useState<CsvFile | null>(null);
+  const [changingFile, setChangingFile] = useState(false);
   const [mapping, setMapping] = useState<CsvMapping>([]);
   const [skip, setSkip] = useState(true);
 
@@ -41,7 +42,6 @@ function ImportForm({ store, onClose }: { store: DatabaseStore; onClose: () => v
   return (
     <SportDialog
       wide
-      kkClass="kk-12"
       kk={`:: ${store.title || "Baza danych"}`}
       title="Importuj z CSV"
       description="Wiersze z pliku dojdą na koniec bazy. Te, które już w niej są, się nie zmienią."
@@ -62,7 +62,8 @@ function ImportForm({ store, onClose }: { store: DatabaseStore; onClose: () => v
     >
       {!file || !preview ? (
         <CsvDrop
-          autoFocus
+          // Only after "Zmień plik": on opening the dialog focuses it and remembers where to return
+          autoFocus={changingFile}
           icon={Upload}
           title="Przeciągnij plik CSV albo kliknij, żeby wybrać"
           hint="Pierwszy wiersz to nazwy kolumn · do 1 MB"
@@ -79,7 +80,10 @@ function ImportForm({ store, onClose }: { store: DatabaseStore; onClose: () => v
               <b className="font-medium">{file.name}</b>
               {` · ${rowsLabel(file.csv.rows.length)}, ${plPlural(file.csv.header.length - (parentIndex < 0 ? 0 : 1), "kolumna", "kolumny", "kolumn")}`}
             </span>
-            <button type="button" className={cn(LINK, "ml-auto flex-none")} onClick={() => setFile(null)}>
+            <button type="button" className={cn(LINK, "ml-auto flex-none")} onClick={() => {
+              setChangingFile(true);
+              setFile(null);
+            }}>
               Zmień plik
             </button>
           </div>
