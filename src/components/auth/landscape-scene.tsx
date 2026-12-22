@@ -3,12 +3,17 @@
 import { useEffect, useRef } from "react";
 
 import type { LandscapeTarget, Pose } from "./scenes";
+import dawn from "./sky/dawn.png";
+import day from "./sky/day.png";
+import night from "./sky/night.png";
 
 type Point = [number, number];
 
 // Screen pixels per square of the landscape
 const SQUARE = 4;
 const FALLBACK_SKY = "#5C9FE0";
+// The shader painted once per time of day (490 × 225, in the order of TIMES), for computers without a graphics card
+const STILLS = [night, dawn, day];
 // Night, dawn and day: the colors of the sky's top, horizon, light grass and dark grass, how visible the stars are and
 // how high the sun stands
 const TIMES = [
@@ -50,11 +55,18 @@ const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-// Null without WebGL: the scene then has a plain sky
+// Null without WebGL on a graphics card: the scene then has still pictures. The processor would paint the shader so
+// slowly that typing and signing in stutter.
 function createSky() {
   const canvas = document.createElement("canvas");
   // The figure moves more often than the sky, so the last sky has to stay readable
-  const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true });
+  const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: true });
+  // Some browsers hand out a context painted by the processor despite the flag
+  const info = gl?.getExtension("WEBGL_debug_renderer_info");
+  if (gl && info && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return null;
+  }
   const program = gl?.createProgram();
   if (!gl || !program) return null;
   for (const [type, source] of [
@@ -105,6 +117,18 @@ function createSky() {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };
+}
+
+// Covers the canvas with a still sky and keeps its sun over the same spot as in the shader (0.7 of the width)
+function drawStill(ctx: CanvasRenderingContext2D, still: HTMLImageElement | undefined, w: number, h: number) {
+  ctx.fillStyle = FALLBACK_SKY;
+  ctx.fillRect(0, 0, w, h);
+  if (!still?.naturalWidth) return;
+  const scale = Math.max(w / still.naturalWidth, h / still.naturalHeight);
+  const width = Math.round(still.naturalWidth * scale);
+  const height = Math.round(still.naturalHeight * scale);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(still, Math.round((w - width) * 0.7), h - height, width, height);
 }
 
 // The figure from the same squares as the landscape: x is the left edge of the head, y its top. `hand`: 0 none, 1 and 2
@@ -172,6 +196,7 @@ export function LandscapeScene({ target }: { target: LandscapeTarget }) {
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
     let sky: ReturnType<typeof createSky> | undefined;
+    const stills: HTMLImageElement[] = [];
     let attempts = 0;
     let triedAt = 0;
     let request = 0;
@@ -262,7 +287,10 @@ export function LandscapeScene({ target }: { target: LandscapeTarget }) {
       if (sky === undefined || ((!sky || sky.isLost()) && attempts < 3 && now - triedAt > 2)) {
         attempts++;
         triedAt = now;
+        const first = sky === undefined;
         sky = createSky();
+        // No graphics card from the start: further tries would only cost time
+        if (first && !sky) attempts = 3;
         drawnSky = "";
       }
       if (sky && !sky.isLost()) {
@@ -270,8 +298,15 @@ export function LandscapeScene({ target }: { target: LandscapeTarget }) {
         drawnSky = skyKey;
         ctx!.drawImage(sky.canvas, 0, 0);
       } else {
-        ctx!.fillStyle = FALLBACK_SKY;
-        ctx!.fillRect(0, 0, w, h);
+        const time = Math.round(progress * 2);
+        if (!stills[time]) {
+          stills[time] = new Image();
+          stills[time].onload = () => {
+            drawn = "";
+          };
+          stills[time].src = STILLS[time].src;
+        }
+        drawStill(ctx!, stills[time], w, h);
       }
       drawFigure(ctx!, x + shake, y, eyesNow, closed, hand);
     }
