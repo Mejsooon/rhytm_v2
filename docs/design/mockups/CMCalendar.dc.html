@@ -1070,7 +1070,7 @@ class Component extends DCLogic {
     const WD = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
     const WDL = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
     // okno „niezrobione — zostaw albo przenieś” (jak na Dziś), otwierane z „Niezrobione” w okienku bloku
-    const REASONS = ['Brak czasu', 'Zmęczenie', 'Coś wypadło', 'Zapomniałem'];
+    const REASONS = ['Brak czasu', 'Zmęczenie', 'Coś wypadło', 'Wyleciało z głowy'];
     const nbS = st.nb || null;
     let NB = null;
     const nbB = nbS && own.find((x) => x.id === nbS.id);
@@ -1374,10 +1374,10 @@ class Component extends DCLogic {
         togDay: togPk('day'), togFrom: togPk('from'), togTo: togPk('to'),
         toC: 'sel-t pk' + (bd.timeErr && timeBad ? ' bad' : ''), timeErr: !!(bd.timeErr && timeBad), timeInv: bd.timeErr && timeBad ? 'true' : 'false',
         dur: timeBad ? '' : durF(bd.e - bd.s),
-        // wniosek z 4 tygodni (ten sam co na Dziś): 10–13 → 92%, po 18:00 → 61%
+        // wniosek z 4 tygodni (ten sam co na Dziś): 10–13 → 92%, po 18:00 → 62%
         prOn: !P.only && bd.c === 'Projekty', hintOn: !P.only && !timeBad && (bd.s >= 18 || (bd.s >= 10 && bd.s < 13)), hintFix: bd.s >= 18,
         hintC: bd.s >= 18 ? 'bhint warn' : 'bhint good',
-        hintT: bd.s >= 18 ? 'Bloki po 18:00 kończysz w 61%, a te między 10 a 13 — w 92% (ostatnie 4 tygodnie).' : 'Dobra pora: bloki między 10 a 13 kończysz w 92% (ostatnie 4 tygodnie).',
+        hintT: bd.s >= 18 ? 'Bloki po 18:00 kończysz w 62%, a te między 10 a 13 — w 92% (ostatnie 4 tygodnie).' : 'Dobra pora: bloki między 10 a 13 kończysz w 92% (ostatnie 4 tygodnie).',
         hintBtn: 'Ustaw ' + fmt(10) + '–' + fmt(10 + (bd.e - bd.s)),
         hintGo: () => set({ bd: Object.assign({}, bd, { s: 10, e: 10 + (bd.e - bd.s), timeErr: false }), pk: null }),
         repL: REPS.find((r) => r[0] === bd.rep)[1], repE: pk && pk.k === 'rep' ? 'true' : 'false', togRep: togPk('rep'),

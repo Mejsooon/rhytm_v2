@@ -6,7 +6,7 @@
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
 - Małe pliki (ok. 750 B) to warianty większej makiety: `<dc-import name="…">` z innym propsem (`open`, `mode`, `empty`…).
 - `support.js` to lokalny podgląd makiet; `index.html` — lista ekranów po sekcjach kanwy.
-- Odświeżenie: pobierz pliki `project/*` z artefaktu i podmień w całości (od 21.12 logo w 33 makietach to plik `_blob/488d70ef…`, więc weź też jego; `mockups:shots` podaje go jako SVG).
+- Odświeżenie: pobierz pliki `project/*` z artefaktu i podmień w całości (od 21.12 logo w 33 makietach to plik `_blob/488d70ef…`, więc weź też jego; `mockups:shots` podaje go jako SVG; od 22.12 są tam też trzy krajobrazy PNG 640 × 36 px na Dziś: dzień `45819de0…`, noc `e493f17d…`, świt `aa6c4ba3…`).
 - Zrzut: `pnpm -s mockups:shots <Nazwa…>` (1440 × 900) albo `node .superpowers/shots.mjs docs/design/mockups <katalog> <Nazwa…>`.
 
 ## Ekrany według sekcji kanwy
@@ -28,3 +28,5 @@
 - **Moduły w menu** (3, nowe 21.12): `CMModulesMenu`, `CMModulesAdd`, `CMModulesRemove`
 
 Wieczorem 21.12 w 33 makietach stare logo zastąpiło nowe (pikselowe słońce za wzgórzem i napis „rhytm”).
+
+22.12 poprawki UX w sekcji Dziś (`CMTodayFlow`, `CMEmptyToday`; drobne teksty w `CMAsk` i `CMCalendar`). Lista zmian: `docs/superpowers/dziennik/2026-12-22.md`.

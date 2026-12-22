@@ -642,6 +642,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .lead:empty{height:1lh}
+/* nowe konto (22.12): świt nad „Pierwszymi krokami” */
+.sky{height:108px;background:0 0/auto 108px no-repeat;background-position:right bottom;image-rendering:pixelated}
+.sky.swit{border-radius:11px 11px 0 0;background-image:url(/_blob/aa6c4ba319fc380e8dba2fa1c5e9ce09)}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -699,7 +702,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 
         <div class="fs-o" data-seed="{{sdA}}">
         <!-- 02 · pierwsze kroki -->
-        <sc-if value="{{stepsOn}}" hint-placeholder-val="{{true}}"><section class="pn rise" style="animation-delay: 80ms" aria-labelledby="fs-t">
+        <sc-if value="{{stepsOn}}" hint-placeholder-val="{{true}}"><section class="pn rise" style="animation-delay: 80ms" aria-labelledby="fs-t"><sc-if value="{{skyOn}}" hint-placeholder-val="{{true}}"><div class="sky swit" aria-hidden="true"></div></sc-if>
           <div class="pn-h"><span class="kk" id="fs-t">:: {{nS}} · <b>Pierwsze kroki</b> · <b class="mono">{{doneN}} z {{allN}}</b></span><button type="button" class="btn s g" onClick="{{hide}}">Ukryj</button></div>
           <div class="pn-b" style="display: flex; flex-direction: column; gap: 8px"><span class="pg" role="progressbar" aria-label="Pierwsze kroki" aria-valuemin="0" aria-valuemax="{{allN}}" aria-valuenow="{{doneN}}"><i style="{{stepS}}"></i></span><span class="sm mut">{{stepNote}}</span></div>
           <ol class="et-st"><sc-for list="{{steps}}" as="s" hint-placeholder-count="5"><li class="{{s.c}}">
@@ -795,7 +798,7 @@ class Component extends DCLogic {
       examples: () => say('Przykłady: Woda 2 l, Czytanie 20 min, Bez telefonu po 23:00')
     };
     return Object.assign({
-      rootC: 'cm ready', clk: SD ? SD.clk : '16:20', habDone: '3', helpE: ov === 'help' ? 'true' : 'false', notifE: ov === 'notif' ? 'true' : 'false', bellDot: true, bellLbl: 'Powiadomienia',
+      rootC: 'cm ready', clk: SD ? SD.clk : '16:20', habDone: '3', helpE: ov === 'help' ? 'true' : 'false', notifE: ov === 'notif' ? 'true' : 'false', bellDot: false, skyOn: !SD, bellLbl: 'Powiadomienia',
       ovNotif: ov === 'notif', ovHelp: ov === 'help', ovQuick: ov === 'quick', ovCmd: ov === 'cmd', notifNone: false,
       openNotif: () => set({ ov: ov === 'notif' ? null : 'notif' }), openHelp: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: ov === 'help' ? null : 'help' }); },
       openQuick: () => set({ ov: 'quick' }), openCmd: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: 'cmd' }); }, closeOv: () => set({ ov: null }), ovDone: (m) => { set({ ov: null }); say(m); },
