@@ -7,12 +7,11 @@ import { cn } from "@/lib/utils";
 import { minutesText } from "../chat-texts";
 import type { Voice } from "./use-voice";
 
-const BARS = 48;
 const STEP_MS = 60;
 const BUTTON = "h-[30px] px-2.5 text-[13px]";
 
-// The loudness of the last three seconds. Styles directly, because it changes all the time.
-function Wave({ level }: { level: () => number }) {
+// The loudness of the last seconds, one bar for each STEP_MS. Styles directly, because it changes all the time.
+function Wave({ level, bars: count }: { level: () => number; bars: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -31,7 +30,7 @@ function Wave({ level }: { level: () => number }) {
   }, [level]);
   return (
     <span ref={ref} aria-hidden="true" className="flex h-[30px] min-w-0 flex-1 items-center justify-between">
-      {Array.from({ length: BARS }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <i key={i} className="h-1.5 w-[3px] rounded-[2px] bg-[#86b497]" />
       ))}
     </span>
@@ -39,7 +38,8 @@ function Wave({ level }: { level: () => number }) {
 }
 
 // In place of the field, from the question about the microphone to the text
-export function VoiceBar({ voice }: { voice: Voice }) {
+// bars: as many as fit beside the buttons
+export function VoiceBar({ voice, bars = 48 }: { voice: Voice; bars?: number }) {
   const { state } = voice;
   const recording = state === "recording";
   const barRef = useRef<HTMLDivElement>(null);
@@ -57,6 +57,7 @@ export function VoiceBar({ voice }: { voice: Voice }) {
       ref={barRef}
       role="group"
       aria-label="Nagrywanie"
+      data-own-escape=""
       // A click beside the buttons keeps the focus here, so Escape still works
       tabIndex={-1}
       className="outline-none"
@@ -75,7 +76,7 @@ export function VoiceBar({ voice }: { voice: Voice }) {
           <>
             <i aria-hidden="true" className="size-[9px] flex-none animate-[assistant-recording_1.4s_ease-in-out_infinite] rounded-full bg-[#c2410c] motion-reduce:animate-none" />
             <time className="w-9 flex-none font-mono text-[13px] text-foreground">{minutesText(voice.seconds)}</time>
-            <Wave level={voice.level} />
+            <Wave level={voice.level} bars={bars} />
           </>
         )}
         <Button ref={cancelRef} type="button" variant="ghost" className={BUTTON} onClick={voice.cancel}>

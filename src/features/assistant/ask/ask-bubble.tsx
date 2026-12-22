@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ExternalLink, X } from "lucide-react";
+import { ArrowUp, ExternalLink, Mic, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { Plan } from "@/features/plan/limits";
+import { cn } from "@/lib/utils";
 import { ChatMessages } from "../chat-messages";
 import { fromDay } from "../chat-texts";
 import type { ChatClock } from "../conversation-groups";
@@ -16,12 +17,14 @@ import { ASSISTANT_LIMITS, COST_LIMITS, limitReached } from "../limits";
 import type { AssistantUsage, ConversationSummary } from "../load-conversations";
 import type { AskAbout } from "../store-question";
 import { useAssistantChat } from "../use-assistant-chat";
+import { useDictation } from "../voice/use-dictation";
+import { VoiceBar, VoiceError } from "../voice/voice-bar";
 import type { PlaceKind } from "./pick-place";
 import { suggestionsFor } from "./suggestions";
 
 export type Box = { x: number; y: number; w: number; h: number };
 // What GET /api/rozmowy gives
-export type AskData = { conversations: ConversationSummary[]; usage: AssistantUsage; access: { plan: Plan; consented: boolean; returnsOn: boolean }; clock: ChatClock };
+export type AskData = { conversations: ConversationSummary[]; usage: AssistantUsage; access: { plan: Plan; consented: boolean; returnsOn: boolean }; clock: ChatClock; voiceOn: boolean };
 // pin: the outline, null when the place is off the screen. anchor: where the bubble stands
 export type Opened = { el: Element; kind: PlaceKind; about: AskAbout; key: string; pin: Box | null; anchor: Box };
 
@@ -98,6 +101,8 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
   const [askedFrom, setAskedFrom] = useState<string | null>(null);
   const key = opened?.key ?? null;
   const shownKey = useRef(key);
+  // By the place, not by the conversation: the first question of another place moves that one while this one records
+  const { voice, voiceOpen, microphoneRef } = useDictation({ chat, resetKey: key, fieldRef });
 
   useLayoutEffect(() => {
     shownKey.current = key;
@@ -136,6 +141,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
   const loading = openId !== null && !shown;
   const length = draft.text.trim().length;
   const canSend = consented && length > 0 && length <= MAX_QUESTION_CHARS && !running && !limited && !loading;
+  const voiceBlocked = !!running || limited !== null || loading;
   const max = ASSISTANT_LIMITS[plan].question;
   const focusField = () => fieldRef.current?.focus();
 
@@ -147,6 +153,8 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
       askedFromRef.current = key;
       setAskedFrom(key);
     }
+    // A recording that failed is dropped together with its error
+    voice.cancel();
     chat.send(suggestion, about);
     focusField();
   }
@@ -168,7 +176,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
         chat={chat}
         clock={data.clock}
         consented
-        canAsk={!running && !limited}
+        canAsk={!running && !limited && !voiceOpen}
         canReturn={returnsOn}
         onEdit={(id) => {
           chat.edit(id);
@@ -203,7 +211,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
             <button
               key={text}
               type="button"
-              disabled={!!running}
+              disabled={!!running || voiceOpen}
               onClick={() => send(text)}
               className="h-[30px] cursor-pointer rounded-full border border-input bg-white px-3 text-left text-[13px] text-[#3f3f46] shadow-[0_1px_2px_rgba(0,0,0,.04)] outline-none hover:bg-[#f6f6f4] focus-visible:shadow-focus disabled:cursor-default disabled:opacity-60"
             >
@@ -231,44 +239,68 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
           </div>
         )}
       </div>
+      {consented && voice.error && (
+        <div className="mx-2.5 mb-2">
+          <VoiceError voice={voice} disabled={voiceBlocked} />
+        </div>
+      )}
       {consented && (
         <div className="mx-2.5 flex flex-col rounded-xl border border-input shadow-[0_1px_2px_rgba(0,0,0,.05)] focus-within:border-[#a1a1aa] focus-within:shadow-[0_0_0_3px_rgba(24,24,27,.06)]">
-          <Textarea
-            ref={fieldRef}
-            rows={2}
-            aria-label="Pytanie albo prośba"
-            aria-invalid={length > MAX_QUESTION_CHARS || undefined}
-            placeholder={limited ? `Kolejne pytania ${fromDay(usage.resetsOn)}` : "Zapytaj albo poproś o zmianę"}
-            disabled={limited !== null}
-            value={draft.text}
-            onChange={(e) => chat.setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-              e.preventDefault();
-              if (canSend) send();
-            }}
-            className="max-h-[120px] min-h-12 resize-none rounded-xl border-0 px-3 pt-2.5 pb-0.5 text-sm leading-5 shadow-none focus-visible:ring-0 disabled:opacity-100 aria-invalid:ring-0 md:text-sm"
-          />
-          <div className="flex items-center gap-1.5 pt-1 pr-1.5 pb-1.5 pl-2.5">
-            <span className="flex-1" />
-            <span title={`Model rhytm · ${usage.question} z ${max} w tym miesiącu`} className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-              <i
-                aria-hidden="true"
-                className="size-[13px] rounded-full"
-                style={{ background: limited ? "#b42318" : `conic-gradient(#3f7350 ${Math.min(100, Math.round((usage.question / max) * 100))}%, rgba(63,115,80,.18) 0)` }}
+          {voiceOpen ? (
+            <VoiceBar voice={voice} bars={20} />
+          ) : (
+            <>
+              <Textarea
+                ref={fieldRef}
+                rows={2}
+                aria-label="Pytanie albo prośba"
+                aria-invalid={length > MAX_QUESTION_CHARS || undefined}
+                placeholder={limited ? `Kolejne pytania ${fromDay(usage.resetsOn)}` : "Zapytaj albo poproś o zmianę"}
+                disabled={limited !== null}
+                value={draft.text}
+                onChange={(e) => chat.setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  if (canSend) send();
+                }}
+                className="max-h-[120px] min-h-12 resize-none rounded-xl border-0 px-3 pt-2.5 pb-0.5 text-sm leading-5 shadow-none focus-visible:ring-0 disabled:opacity-100 aria-invalid:ring-0 md:text-sm"
               />
-              {`${usage.question} / ${max}`}
-            </span>
-            <button
-              type="button"
-              aria-label="Wyślij"
-              disabled={!canSend}
-              onClick={() => send()}
-              className="grid size-[30px] flex-none cursor-pointer place-items-center rounded-full border-0 bg-primary p-0 text-white outline-none focus-visible:shadow-focus disabled:cursor-default disabled:bg-[#d4d4d8]"
-            >
-              <ArrowUp size={16} aria-hidden="true" />
-            </button>
-          </div>
+              <div className="flex items-center gap-1.5 pt-1 pr-1.5 pb-1.5 pl-2.5">
+                <span className="flex-1" />
+                <span title={`Model rhytm · ${usage.question} z ${max} w tym miesiącu`} className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                  <i
+                    aria-hidden="true"
+                    className="size-[13px] rounded-full"
+                    style={{ background: limited ? "#b42318" : `conic-gradient(#3f7350 ${Math.min(100, Math.round((usage.question / max) * 100))}%, rgba(63,115,80,.18) 0)` }}
+                  />
+                  {`${usage.question} / ${max}`}
+                </span>
+                {data.voiceOn && (
+                  <button
+                    ref={microphoneRef}
+                    type="button"
+                    aria-label="Nagraj głosówkę"
+                    title={voice.usedUp ?? "Nagraj głosówkę"}
+                    disabled={voiceBlocked || voice.usedUp !== null}
+                    onClick={voice.start}
+                    className={cn(ICON, "size-[30px] disabled:cursor-not-allowed disabled:opacity-50")}
+                  >
+                    <Mic size={16} aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Wyślij"
+                  disabled={!canSend}
+                  onClick={() => send()}
+                  className="grid size-[30px] flex-none cursor-pointer place-items-center rounded-full border-0 bg-primary p-0 text-white outline-none focus-visible:shadow-focus disabled:cursor-default disabled:bg-[#d4d4d8]"
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </AskBubble>

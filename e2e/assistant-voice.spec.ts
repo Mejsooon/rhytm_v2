@@ -105,7 +105,7 @@ test.describe("assistant: voice messages", () => {
     expect(await requests("voice")).toHaveLength(1);
   });
 
-  test("the bubble of the ask mode has no microphone", async ({ page }, info) => {
+  test("in the bubble of the ask mode a recording becomes the text of the question", async ({ page }, info) => {
     const { userId, today } = await openAccount(page, info.project.name);
     await seedBlock(userId, { title: "Fryzjer", date: today, startMin: 900 });
     await page.goto("/dzis");
@@ -118,6 +118,15 @@ test.describe("assistant: voice messages", () => {
     await page.locator('#tresc [data-ask="block"][data-ask-label="Fryzjer"]').click();
     const bubble = page.getByRole("dialog", { name: "Pytanie o: Fryzjer" });
     await expect(bubble.getByRole("button", { name: "Wyślij", exact: true })).toBeVisible();
-    await expect(microphone(page)).toHaveCount(0);
+    await record(page);
+    // Only the recording, not the bubble
+    await page.keyboard.press("Escape");
+    await expect(bar(page)).toBeHidden();
+    await expect(bubble).toBeVisible();
+    await record(page);
+    await done(page).click();
+    await expect(bubble.getByRole("textbox", { name: "Pytanie albo prośba" })).toHaveValue(TRANSCRIPT, { timeout: 15_000 });
+    await bubble.getByRole("button", { name: "Wyślij", exact: true }).click();
+    await expect(bubble.getByText(TRANSCRIPT)).toContainText(/^Głosówka · 0:\d\d/);
   });
 });

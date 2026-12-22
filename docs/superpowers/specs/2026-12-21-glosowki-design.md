@@ -10,7 +10,7 @@ Po treningu łatwiej powiedzieć, co się zrobiło, niż wpisywać serie. **Pora
 
 ## Co widzi osoba
 
-1. W polu Rozmów, przed „Wyślij”, jest **mikrofon** (`Nagraj głosówkę`). Nie ma go w dymku „Zapytaj”. Jest nieaktywny, gdy limit się skończył albo trwa odpowiedź.
+1. W polu Rozmów, przed „Wyślij”, jest **mikrofon** (`Nagraj głosówkę`). Od 22.12 jest też w dymku „Zapytaj” (decyzja Mejsona). Jest nieaktywny, gdy limit się skończył albo trwa odpowiedź.
 2. **Nagrywanie** zastępuje pole: kropka, czas, fala z prawdziwej głośności, „Anuluj” i „Gotowe”, pod spodem „Do 2 minut. Nagranie zamieniamy na tekst i od razu usuwamy.” `Esc` anuluje. Po 2:00 nagrywanie kończy się samo i przechodzi do przepisywania.
 3. **Przepisywanie:** „Zamieniam na tekst…” i „Anuluj”.
 4. **Tekst trafia do pola**, za tym, co już tam było. Można go poprawić i wysłać. Makieta wysyła od razu; poprawianie wynika ze specu z 18.12 i chroni przed źle usłyszaną liczbą.

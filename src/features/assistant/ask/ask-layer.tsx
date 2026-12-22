@@ -21,7 +21,7 @@ const focusSwitch = () =>
     .find((el) => !el.closest('[style*="display: none"]'))
     ?.focus();
 // Their own Esc closes them
-const OTHER_LAYER = "[role=menu], [role=listbox], [role=alertdialog], [role=dialog]:not([data-ask-ui])";
+const OTHER_LAYER = "[role=menu], [role=listbox], [role=alertdialog], [role=dialog]:not([data-ask-ui]), [data-own-escape]";
 const isShown = (el: Element) => el.isConnected && el.getBoundingClientRect().height > 8;
 const keyOf = (el: Element) => {
   const { module, label, ref } = describePlace(el);

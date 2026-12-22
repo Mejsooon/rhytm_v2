@@ -19,7 +19,7 @@ import { PlanMenu } from "./plan-menu";
 import { ASSISTANT_SETTINGS_HREF } from "./settings-href";
 import { offeredModules, SOURCES, sourceLabel, type SourceKey } from "./sources";
 import type { AssistantChat } from "./use-assistant-chat";
-import { useVoice } from "./voice/use-voice";
+import { useDictation } from "./voice/use-dictation";
 import { VoiceBar, VoiceError } from "./voice/voice-bar";
 
 const FIRST_QUESTIONS: [text: string, source: SourceKey][] = [
@@ -109,29 +109,10 @@ export function ChatComposer({
   useLayoutEffect(() => () => setListOpen(false), []);
   const focusField = () => fieldRef.current?.focus();
 
-  const microphoneRef = useRef<HTMLButtonElement>(null);
-  // Where the focus goes when the recording bar gives its place back
-  const focusAfter = useRef<"field" | "microphone" | null>(null);
   // The field that comes back after a recording must not take the focus by itself
   const [voiceUsed, setVoiceUsed] = useState(false);
-  const voice = useVoice({
-    onText(text, seconds, usd) {
-      if (text) focusAfter.current = "field";
-      chat.addVoice(text, seconds, usd);
-    },
-    resetKey: openId,
-  });
-  const voiceOpen = voice.state !== "idle" && voice.state !== "failed";
+  const { voice, voiceOpen, microphoneRef } = useDictation({ chat, resetKey: openId, fieldRef });
   useLayoutEffect(() => onVoiceOpen(voiceOpen), [voiceOpen, onVoiceOpen]);
-  useLayoutEffect(() => {
-    if (voiceOpen) {
-      focusAfter.current = "microphone";
-      return;
-    }
-    // Someone who went to another field in the meantime stays there
-    if (focusAfter.current && document.activeElement === document.body) (focusAfter.current === "field" || microphoneRef.current?.disabled ? fieldRef : microphoneRef).current?.focus();
-    focusAfter.current = null;
-  }, [voiceOpen, fieldRef]);
 
   const answering = running !== null && running.conversationId === openId;
   const loading = openId !== null && !conversation;
