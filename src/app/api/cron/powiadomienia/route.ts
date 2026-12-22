@@ -8,24 +8,18 @@ import { z } from "zod";
 
 // Rows from claim_due_notifications (one per reminder and device pair); limits as in the database
 // (push_subscriptions_lengths) with room for the text
-const bodySchema = z.object({
-  notifications: z
-    .array(
-      z.object({
-        endpoint: z.string().min(1).max(1000).startsWith("https://"),
-        p256dh: z.string().min(1).max(1000),
-        auth: z.string().min(1).max(1000),
-        // The kind is only for the log: an unknown one (for example from a newer database) skips its row, not the whole
-        // batch
-        kind: z.string().min(1).max(50),
-        title: z.string().max(300),
-        body: z.string().max(1000),
-        tag: z.string().max(300),
-        url: z.string().max(500),
-      }),
-    )
-    .max(1000),
+const rowSchema = z.object({
+  endpoint: z.string().min(1).max(1000).startsWith("https://"),
+  p256dh: z.string().min(1).max(1000),
+  auth: z.string().min(1).max(1000),
+  kind: z.string().min(1).max(50),
+  title: z.string().transform((text) => text.slice(0, 300)),
+  body: z.string().transform((text) => text.slice(0, 1000)),
+  tag: z.string().max(300),
+  url: z.string().max(500),
 });
+// Rows are checked one by one: a request holds reminders of many accounts, so a bad row must not stop the others
+const bodySchema = z.object({ notifications: z.array(z.unknown()) });
 
 const KNOWN_KINDS: string[] = [
   ...["habit", "block", "renewal", "sport", "renewed", "record", "streak"],
@@ -64,8 +58,12 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
-  const notifications = parsed.data.notifications.filter((n) => KNOWN_KINDS.includes(n.kind));
-  const skipped = parsed.data.notifications.length - notifications.length;
+  const validRows = parsed.data.notifications.flatMap((row) => rowSchema.safeParse(row).data ?? []);
+  const invalid = parsed.data.notifications.length - validRows.length;
+  if (invalid > 0) console.error(`Pominięto nieprawidłowe powiadomienia: ${invalid}`);
+  // An unknown kind comes from a newer database than this code
+  const notifications = validRows.filter((n) => KNOWN_KINDS.includes(n.kind));
+  const skipped = validRows.length - notifications.length;
   if (skipped > 0) console.error(`Pominięto powiadomienia o nieznanym rodzaju: ${skipped}`);
 
   // A missing configuration is revealed only after a valid token. The Supabase variables are checked before sending,

@@ -4,6 +4,8 @@ Ostatnia aktualizacja: 2026-12-22 (makiety z 22.12 i powiadomienia na środku sc
 
 ## Następny krok (start w nowym czacie)
 
+**W toku (22.12): odporność powiadomień** (`feat/powiadomienia-odpornosc`). Mejson uruchamia migrację `20270112100000_notification_limits.sql`, potem „scal do main” (`dziennik/2026-12-22.md`).
+
 **Asystent nie jest skończony (Mejson, 20.12): następne są etapy 3–6, nie dokumenty prawne ani MCP.** Zrobione: etap 1 (Rozmowy) i etap 2 (zmiany z „Cofnij”), rozszerzone 20.12 na osiem modułów przez jednego agenta, karta jadłospisu, miesięczny limit kosztu, usunięcie starego kodu (PR 160–167, wszystko scalone, migracje do `20270109100000` na produkcji). Kolejność według `specs/2026-12-19-asystent-wdrozenie-design.md`:
 1. **Zgodność z makietami:** pięć różnic wybranych przez Mejsona poprawionych razem z etapem 3 (lista w `dziennik/2026-12-20.md`).
 2. **Etap 3 „Zapytaj”, scalony 21.12 (PR 168), bez migracji** (`dziennik/2026-12-21.md`): przełącznik i Ctrl J, obrys, dymek z tą samą rozmową i kartami. Najpierw Dziś, Kalendarz (tydzień i dzień) i Projekty, potem tym samym wzorem Sport, Nawyki, Pieniądze, Nauka, Odżywianie i Podróże. Bez przełącznika: Hasła, Ustawienia, Kosz i Strony (miesiąc i agenda mają go od 22.12).
