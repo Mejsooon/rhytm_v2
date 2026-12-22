@@ -12,8 +12,6 @@ function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
-const DialogTrigger = DialogPrimitive.Trigger;
-
 function DialogPortal(
   props: React.ComponentProps<typeof DialogPrimitive.Portal>,
 ) {
@@ -33,33 +31,28 @@ function DialogOverlay({
   );
 }
 
-// Shared with the search panel, which has a content element of its own
+// Shared with the search and notification panels, which have content elements of their own
 export const DIALOG_ENTER =
-  "animate-in fade-in-0 zoom-in-[.98] slide-in-from-top-1.5 duration-[280ms] ease-[cubic-bezier(.16,1,.3,1)]";
-const EXIT = "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150";
+  "animate-in fade-in-0 zoom-in-[.98] slide-in-from-top-[6px] duration-[280ms] ease-[cubic-bezier(.16,1,.3,1)]";
 
 function DialogContent({
   className,
   children,
   showCloseButton = true,
-  animateExit = false,
   onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
-  // Not for a dialog that opens another one: useReturnFocus takes a dialog still fading out for an open one
-  animateExit?: boolean;
 }) {
   const returnFocus = useReturnFocus();
   return (
     <DialogPortal>
-      <DialogOverlay className={cn(animateExit && cn("animate-in fade-in-0 duration-200", EXIT))} />
+      <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[14px] border border-border bg-background bg-clip-padding p-6 shadow-pop sm:max-w-lg",
           DIALOG_ENTER,
-          animateExit && cn(EXIT, "data-[state=closed]:zoom-out-[.98] data-[state=closed]:slide-out-to-top-1.5"),
           className,
         )}
         onInteractOutside={(e) => {
@@ -102,4 +95,4 @@ function DialogTitle({
   );
 }
 
-export { Dialog, DialogContent, DialogTitle, DialogTrigger };
+export { Dialog, DialogContent, DialogTitle };
