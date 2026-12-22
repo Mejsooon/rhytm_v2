@@ -70,10 +70,6 @@ export function Readouts({
     .map((l) => sleepMinutes(l.sleptAt, l.wokeAt))
     .filter((m): m is number => m !== null);
   const average = nights.length ? Math.round(nights.reduce((s, m) => s + m, 0) / nights.length) : null;
-  // The first night has nothing to compare with; under 5 minutes it is the same sleep
-  const sleepDiff = sleepMin === null || average === null || nights.length < 2 ? null : sleepMin - average;
-  const sleepDiffAbs = Math.abs(sleepDiff ?? 0);
-
   const items: Kpi[] = [
     {
       name: "Zrobione bloki",
@@ -141,14 +137,6 @@ export function Readouts({
             : sleepMin === goal
               ? "cel osiągnięty"
               : `${sleepMin - goal} min powyżej celu`,
-      tri:
-        sleepDiff === null
-          ? undefined
-          : {
-              dir: sleepDiffAbs < 5 ? "eq" : sleepDiff > 0 ? "up" : "dn",
-              h: sleepDiffAbs < 5 ? "Tyle samo co średnio" : `${sleepDiffAbs < 60 ? `${sleepDiffAbs} min` : `${hm(sleepDiffAbs)} h`} ${sleepDiff > 0 ? "więcej" : "mniej"} niż średnia`,
-              d: `Ostatnia noc ${hm(sleepMin!)} h, średnia z ${nights.length} nocy ${hm(average!)} h.`,
-            },
       tip: {
         rows: [
           ...(night

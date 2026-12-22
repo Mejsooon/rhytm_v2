@@ -234,6 +234,14 @@ describe("pendingBlocks", () => {
 });
 
 describe("suggestion", () => {
+  const NO_HABITS = { habitsDone: 0, habitsTotal: 0 };
+
+  it("a block of one habit follows that habit", () => {
+    const block = { tasksDone: 0, tasksTotal: 0, habitsTotal: 1 };
+    expect(suggestion({ ...block, habitsDone: 1 }).pick).toBe("done");
+    expect(suggestion({ ...block, habitsDone: 0 }).pick).toBe("missed");
+  });
+
   it.each([
     [0, 0, { verdict: "zrobiony", detail: "blok bez zadań", pick: "done" }],
     [2, 3, { verdict: "zrobiony", detail: "2 z 3 zadań odhaczone", pick: "done" }],
@@ -245,13 +253,13 @@ describe("suggestion", () => {
     [0, 1, { verdict: "niezrobiony", detail: "0 z 1 zadania", pick: "missed" }],
     [0, 5, { verdict: "niezrobiony", detail: "0 z 5 zadań", pick: "missed" }],
   ] as const)("(%i, %i)", (d, t, expected) => {
-    expect(suggestion({ tasksDone: d, tasksTotal: t })).toEqual(expected);
+    expect(suggestion({ tasksDone: d, tasksTotal: t, ...NO_HABITS })).toEqual(expected);
   });
 
   it("thresholds: 3d ≥ 2t is done (4 of 6), just below it move the rest (3 of 5)", () => {
-    expect(suggestion({ tasksDone: 4, tasksTotal: 6 }).verdict).toBe("zrobiony");
-    expect(suggestion({ tasksDone: 3, tasksTotal: 5 }).verdict).toBe("przenieś resztę");
-    expect(suggestion({ tasksDone: 2, tasksTotal: 5 }).verdict).toBe("częściowo");
+    expect(suggestion({ tasksDone: 4, tasksTotal: 6, ...NO_HABITS }).verdict).toBe("zrobiony");
+    expect(suggestion({ tasksDone: 3, tasksTotal: 5, ...NO_HABITS }).verdict).toBe("przenieś resztę");
+    expect(suggestion({ tasksDone: 2, tasksTotal: 5, ...NO_HABITS }).verdict).toBe("częściowo");
   });
 });
 
@@ -261,7 +269,7 @@ describe("MISS_REASONS", () => {
       ["no_time", "Brak czasu"],
       ["tired", "Zmęczenie"],
       ["unexpected", "Coś wypadło"],
-      ["forgot", "Zapomniałem"],
+      ["forgot", "Wyleciało z głowy"],
     ]);
   });
 });

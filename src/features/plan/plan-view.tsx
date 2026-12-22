@@ -9,6 +9,7 @@ import { Pill, Row, Section, Seg } from "@/features/settings/section";
 import { SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { ASSISTANT_LIMITS, COST_LIMITS } from "@/features/assistant/limits";
+import { ACCOUNT_MODULES } from "@/features/modules/model";
 import { isUnlimited, LIMIT_INFO, LIMIT_KINDS, planLabel, PRICE, type LimitKind, type Plan } from "./limits";
 
 type Period = "month" | "year";
@@ -26,16 +27,18 @@ const COMING_SOON = [
   ["Plany treningowe od trenera", "—", "tak"],
 ] as const;
 
+const OPTIONAL_MODULES = ACCOUNT_MODULES.map((m) => m.label).join(", ");
+
 const ASSISTANT_ROWS = [
   { name: "Asystent · pytania do modelu rhytm", kind: "question" },
   { name: "Asystent · ułożone plany", kind: "plan" },
 ] as const;
 const perMonth = (n: number) => `${n} / mies.`;
 
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-4 font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
-const TD = "h-11 border-t border-black/[.07] px-4 first:pl-6 last:pr-6";
-const FREE = "w-[170px] whitespace-nowrap text-right font-mono text-[12.5px] tabular-nums";
-const PRO = "w-[170px] text-right font-mono text-[12.5px] tabular-nums";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-4 max-[1439px]:px-2 font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
+const TD = "h-11 border-t border-black/[.07] px-4 py-1.5 max-[1439px]:px-2 first:pl-6 last:pr-6";
+const FREE = "w-[170px] max-[1439px]:w-auto whitespace-nowrap text-right font-mono text-[12.5px] tabular-nums";
+const PRO = "w-[170px] max-[1439px]:w-auto text-right font-mono text-[12.5px] tabular-nums";
 
 function EmptyNote({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
   return (
@@ -167,11 +170,11 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
               {LIMIT_KINDS.map((k) => (
                 <tr key={k}>
                   <th scope="row" className={cn(TD, "text-left font-normal")}>
-                    {LIMIT_INFO[k].module} · {LIMIT_INFO[k].unit}
+                    {LIMIT_INFO[k].module} · {k === "modules" ? OPTIONAL_MODULES : LIMIT_INFO[k].unit}
                   </th>
-                  <td className={cn(TD, FREE, "text-[#52525b]")}>do {LIMIT_INFO[k].limit}</td>
-                  <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>bez limitu</td>
-                  {assistant && <td className={cn(TD, PRO)}>bez limitu</td>}
+                  <td className={cn(TD, FREE, "text-[#52525b]")}>{k === "modules" ? `${LIMIT_INFO[k].limit} do wyboru` : `do ${LIMIT_INFO[k].limit}`}</td>
+                  <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{k === "modules" ? "wszystkie" : "bez limitu"}</td>
+                  {assistant && <td className={cn(TD, PRO)}>{k === "modules" ? "wszystkie" : "bez limitu"}</td>}
                 </tr>
               ))}
               {assistant &&

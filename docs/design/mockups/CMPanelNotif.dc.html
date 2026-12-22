@@ -43,15 +43,21 @@ body{margin:0;background:#fafafa}
 @media (prefers-reduced-motion:reduce){.o-panel{animation:none}}
 
 .o-nt:focus{outline:0}
-.o-nt{top:52px;right:236px;width:410px;display:flex;flex-direction:column;max-height:calc(100% - 80px)}
+/* na środku jak Szukaj i Pomoc (prośba Mejsona z 22.12), z wejściem i wyjściem */
+.o-nt{left:0;right:0;top:150px;margin:0 auto;width:min(520px,calc(100% - 32px));height:min(560px,calc(100% - 170px));display:flex;flex-direction:column}
+.o-pn .o-shade{animation:ntsh .2s ease-out both}
+.o-out .o-panel{animation:ntout .15s ease-in both}.o-out .o-shade{animation:ntsh .15s ease-in reverse both}
+@keyframes ntsh{from{opacity:0}to{opacity:1}}
+@keyframes ntout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-6px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){.o-pn .o-shade,.o-out .o-panel{animation:none}}
 .o-nt-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 8px}
-.o-nt-h h2{margin:0;font-size:15px;font-weight:500}
+.o-nt-h h2{flex:1;margin:0;font-size:18px;line-height:24px;font-weight:500}
 .o-lnk{border:0;background:transparent;padding:0;font-size:12px;font-weight:500;color:#2f5239;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .o-tabs{display:flex;gap:2px;margin:0 16px;padding:3px;border-radius:9px;background:#f0f0f2}
 .o-tabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;border:0;border-radius:7px;background:transparent;color:#52525b;font-weight:500;cursor:pointer}
 .o-tabs button[aria-selected="true"]{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .o-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:6px;background:#18181b;color:#fff;font-size:11px;font-weight:600}
-.o-nt-b{overflow:auto;padding:6px 8px 8px;max-height:520px}
+.o-nt-b{flex:1;min-height:0;overflow:auto;padding:6px 8px 8px}
 .o-grp{padding:10px 8px 4px;font-size:12px;font-weight:500;color:#6b6b73}
 .o-nt-i{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:10px 10px 10px 8px;border:0;border-radius:10px;background:transparent;text-align:left;cursor:pointer;color:#18181b}
 .o-nt-i:hover{background:#f4f4f5}
@@ -128,15 +134,16 @@ textarea{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0
 dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </style>
 </helmet>
-<div class="o-ov o-pn">
+<div class="{{rootC}}">
   
   <sc-if value="{{open}}" hint-placeholder-val="{{true}}">
-    <div class="o-clear" aria-hidden="true" onClick="{{close}}"></div>
-    <!-- shadcn Popover + Tabs + ScrollArea (wzór: shadcn/studio „Notification popover”) -->
+    <div class="o-shade" aria-hidden="true" onClick="{{close}}"></div>
+    <!-- shadcn Dialog + Tabs + ScrollArea -->
     <section class="o-panel o-nt" id="nt-p" tabindex="-1" role="dialog" aria-labelledby="nt-t" onKeyDown="{{esc}}">
       <div class="o-nt-h">
         <h2 id="nt-t">Powiadomienia</h2>
         <sc-if value="{{hasUnread}}" hint-placeholder-val="{{true}}"><button type="button" class="o-lnk" onClick="{{readAll}}">Oznacz wszystkie jako przeczytane</button></sc-if>
+        <button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div class="o-tabs" role="tablist" aria-label="Filtr powiadomień">
         <button type="button" role="tab" aria-selected="{{tabAll}}" onClick="{{pickAll}}">Wszystkie</button>
@@ -206,10 +213,12 @@ class Component extends DCLogic {
     })).filter((g) => g.items.length);
     const unreadN = ALL.filter(isUnread).length;
     const open = st.open !== false;
+    // najpierw animacja wyjścia, potem zamknięcie u rodzica
+    const close = () => { if (st.out || typeof this.props.onClose !== 'function') return; this.setState({ out: true }); setTimeout(() => this.props.onClose(), 150); };
     return {
-      none, open, closed: !open,
-      close: () => (typeof this.props.onClose === 'function' && this.props.onClose()), reopen: () => {},
-      esc: (e) => { if (e.key === 'Escape') (typeof this.props.onClose === 'function' && this.props.onClose()); },
+      none, open, closed: !open, rootC: 'o-ov o-pn' + (st.out ? ' o-out' : ''),
+      close, reopen: () => {},
+      esc: (e) => { if (e.key === 'Escape') close(); },
       groups, empty: groups.length === 0,
       emptyT: ALL.length ? 'Wszystko przeczytane' : 'Nie masz jeszcze powiadomień',
       emptyD: ALL.length ? 'Nowe przypomnienia o blokach, nawykach i odnowieniach pojawią się tutaj.' : 'Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy.',

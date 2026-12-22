@@ -162,7 +162,8 @@ export async function loadToday(
   const previousMonth = monthBounds(addDays(month.from, -1));
   const previousWeek = addDays(weekStartDate, -7);
   const windowStart = previousWeek < previousMonth.from ? previousWeek : previousMonth.from;
-  const windowEnd = weekEnd > month.to ? weekEnd : month.to;
+  // At least 7 days ahead: the free slots suggested for a block have to know those days
+  const windowEnd = [weekEnd, month.to, addDays(today, 6)].sort()[2];
 
   const [
     calendar,

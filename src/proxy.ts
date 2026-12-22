@@ -65,6 +65,6 @@ export const config = {
   matcher: [
     // Skips static files, image optimization, favicon, icons, the manifest, the service worker and cron routes
     // (/api/cron/* called without a session by pg_net; the route itself checks the secret)
-    "/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|sw.js|api/cron/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons/|landscape/|manifest.webmanifest|sw.js|api/cron/).*)",
   ],
 };

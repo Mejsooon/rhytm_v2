@@ -105,16 +105,16 @@ describe("DaySummaryDialog", () => {
     ];
     const p = renderDialog({ blocks: [TOMORROW], meals });
     expect(screen.getByText(/posiłki do potwierdzenia: 2$/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zapisz (0)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Zapisz (0 z 2)" })).toBeDisabled();
     const choose = (meal: string, option: string) => fireEvent.click(within(screen.getByRole("radiogroup", { name: `Posiłek: ${meal}` })).getByRole("radio", { name: option }));
     choose("Skyr", "Pominięte");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Zapisz (1)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz (1 z 2)" }));
     });
     expect(p.onSave).toHaveBeenLastCalledWith([], [{ id: "m1", status: "skipped" }]);
     choose("Sałatka", "Zjedzone");
     choose("Sałatka", "Zjedzone");
-    expect(screen.getByRole("button", { name: "Zapisz (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zapisz (1 z 2)" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Resztę oznacz jako zrobione" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Zapisz (2)" }));

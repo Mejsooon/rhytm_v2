@@ -62,6 +62,31 @@ export function freeStarts(input: {
     .map(([a]) => a);
 }
 
+// Start times the user finishes most blocks at ("Wniosek")
+export type BestSpan = { from: number; to: number; rate: number };
+
+const fits = (busy: Busy[], day: IsoDate, start: number, durationMin: number) =>
+  !busy.some((b) => b.day === day && b.startMin < start + durationMin && b.endMin > start);
+
+// The first free start in the best span within 7 days
+export function bestSlot(input: {
+  best: BestSpan;
+  durationMin: number;
+  busy: Busy[];
+  today: IsoDate;
+  nowMin: number;
+}): { date: IsoDate; startMin: number } | null {
+  const { best, durationMin, busy, today, nowMin } = input;
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(today, i);
+    for (let startMin = best.from * 60; startMin < best.to * 60; startMin += 30) {
+      if (i === 0 && startMin < nowMin + 15) continue;
+      if (startMin + durationMin <= 1380 && fits(busy, date, startMin, durationMin)) return { date, startMin };
+    }
+  }
+  return null;
+}
+
 export function moveProposals(input: {
   durationMin: number;
   sameStartMin: number;
@@ -69,6 +94,7 @@ export function moveProposals(input: {
   today: IsoDate;
   nowMin: number;
   clock: "24" | "12";
+  best?: BestSpan | null;
 }): Proposal[] {
   const { durationMin, busy, today, clock } = input;
   const earliestToday = input.nowMin + 15;
@@ -76,7 +102,7 @@ export function moveProposals(input: {
     start >= 420 &&
     start + durationMin <= 1380 &&
     (day !== today || start >= earliestToday) &&
-    !busy.some((b) => b.day === day && b.startMin < start + durationMin && b.endMin > start);
+    fits(busy, day, start, durationMin);
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const result: Proposal[] = [];
@@ -92,6 +118,10 @@ export function moveProposals(input: {
       why,
     });
   };
+
+  const { best } = input;
+  const preferred = best && bestSlot({ ...input, best });
+  if (best && preferred) add(preferred.date, preferred.startMin, `start ${best.from}–${best.to}: kończysz ${best.rate}% bloków`);
 
   // 1. the same time
   const sameTimeDay = days.find((d) => isFree(d, input.sameStartMin));
@@ -124,10 +154,10 @@ export function moveProposals(input: {
   }
   if (longest) add(longest.date, longest.start, "najdłuższy wolny czas w tym tygodniu");
 
-  return result;
+  return result.slice(0, 3);
 }
 
-const DAYS_ACCUSATIVE = ["poniedziałek", "wtorek", "środę", "czwartek", "piątek", "sobotę", "niedzielę"];
+export const DAYS_ACCUSATIVE = ["poniedziałek", "wtorek", "środę", "czwartek", "piątek", "sobotę", "niedzielę"];
 
 export type DaySuggestion = {
   key: string;

@@ -365,7 +365,7 @@ function Expenses({
       <Progress
         value={Math.min(100, Math.max(0, (total / budget) * 100))}
         aria-label="Budżet wyjazdu"
-        className={cn("bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]", overBudget && "*:data-[slot=progress-indicator]:bg-[#d1453b]")}
+        className={cn("bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]", overBudget ? "*:data-[slot=progress-indicator]:bg-[#d1453b]" : total >= budget * 0.9 && "*:data-[slot=progress-indicator]:bg-[#d08a2a]")}
       />
       <form
         noValidate

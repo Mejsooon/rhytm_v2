@@ -9,6 +9,8 @@ import { AskProvider } from "@/features/assistant/ask/ask-provider";
 import { describePlace } from "@/features/assistant/ask/pick-place";
 import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import type { TodayBlock } from "@/features/today/status-model";
+import { AgendaView } from "./agenda-view";
+import { MonthGrid } from "./month-grid";
 import type { Occurrence } from "./occurrences";
 import { TimeGrid } from "./time-grid";
 
@@ -90,6 +92,48 @@ describe("the grid in the ask mode", () => {
     const place = describePlace(block().closest("[data-ask]")!);
     expect(place).toMatchObject({ kind: "block", module: "calendar", label: "Praca głęboka", ref: "#0a1b2c3d" });
     expect(place.detail).toBe("czw. 19.11 18:30–20:00 · 0 z 4 zadań");
+  });
+
+  it("in the month and the agenda a click asks about the entry instead of opening it", async () => {
+    const onEntryClick = vi.fn();
+    const shared = {
+      occurrences: [BLOCK],
+      categories: [],
+      statuses: new Map(),
+      today: "2026-11-19",
+      nowMinutes: 600,
+      clock: "24" as const,
+    };
+    render(
+      <AskProvider>
+        <main>
+          <AskSwitch />
+          <MonthGrid {...shared} days={["2026-11-19"]} month0={10} onDayClick={onSlotClick} onEntryClick={onEntryClick} />
+          <AgendaView
+            {...shared}
+            days={["2026-11-19"]}
+            sport={[]}
+            renewals={[]}
+            tasks={[]}
+            selectedKey={null}
+            openRenewalKey={null}
+            onBlockClick={onBlockClick}
+            onRenewalClick={vi.fn()}
+          />
+        </main>
+      </AskProvider>,
+    );
+    await askOn();
+    const entries = document.querySelectorAll('[data-ask="block"]');
+    expect(entries).toHaveLength(2);
+    for (const entry of entries) {
+      expect(describePlace(entry)).toMatchObject({ module: "calendar", label: "Praca głęboka", ref: "#0a1b2c3d" });
+      await act(async () => void fireEvent.click(entry));
+      expect(screen.getByRole("dialog", { name: "Pytanie o: Praca głęboka" })).toBeInTheDocument();
+    }
+    expect(onEntryClick).not.toHaveBeenCalled();
+    expect(onBlockClick).not.toHaveBeenCalled();
+    expect(onSlotClick).not.toHaveBeenCalled();
   });
 
   it("only hours that are still ahead are free", async () => {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { LandscapeStrip } from "@/components/brand/landscape-strip";
 import { SectionCard } from "@/components/section-card";
 import { Button as UiButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,9 +31,11 @@ export function FirstSteps({
   done,
   onOpen,
   num = "02",
+  landscape = false,
 }: {
   done: FirstStepsState;
   num?: string;
+  landscape?: boolean;
   onOpen: (step: "blok" | "nawyk" | "sen") => void;
 }) {
   const router = useRouter();
@@ -87,6 +90,7 @@ export function FirstSteps({
     <SectionCard
       num={num}
       name="Pierwsze kroki"
+      top={landscape && <LandscapeStrip time="dawn" className="rounded-t-[11px]" />}
       meta={<b>{`${doneCount} z ${steps.length}`}</b>}
       side={
         <UiButton variant="ghost" size="sm" className={BTN_S} onClick={() => setHidden(true)}>

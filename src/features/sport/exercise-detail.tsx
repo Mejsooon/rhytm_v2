@@ -350,7 +350,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
               {last ? (
                 <>
                   <div className="flex flex-wrap items-baseline gap-3 px-6 pt-5">
-                    <h2 className="kk-12 m-0 mr-1 font-normal">
+                    <h2 className="kk-13 m-0 mr-1 font-normal">
                       {m.unit}
                     </h2>
                     <span className="flex items-baseline gap-1 whitespace-nowrap">

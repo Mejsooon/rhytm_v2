@@ -18,7 +18,7 @@ import type { CalendarData } from "@/features/calendar/load-calendar";
 import type { TaskRow } from "@/features/tasks/model";
 import { cn } from "@/lib/utils";
 import { ProjectTaskLink } from "./project-task-link";
-import { CK, finishTiming } from "./day-flow";
+import { CHECK_LABEL, CK, finishTiming } from "./day-flow";
 import type { FinishTarget } from "./flow-model";
 import type { TodayBlock } from "./status-model";
 
@@ -117,21 +117,23 @@ export function FinishDialog({
           .map(({ heading, items, selected, setSelected }) => (
             <Fragment key={heading}>
               <span className="kk-12">{heading}</span>
-              <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
+              <ul className="m-0 mb-1.5 flex list-none flex-col p-0">
                 {items.map(({ id, title, goal, qty, projectTask }) => {
                   const on = selected.includes(id);
                   return (
                     <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-muted-foreground")}>
-                      <button
-                        type="button"
-                        className={CK}
-                        aria-pressed={on}
-                        aria-label={`${on ? "Odznacz" : "Odhacz"}: ${title}`}
-                        onClick={() => setSelected(on ? selected.filter((x) => x !== id) : [...selected, id])}
-                      >
-                        <Check size={14} aria-hidden="true" />
-                      </button>
-                      <span className={cn(on && "line-through")}>{title}</span>
+                      <label className={CHECK_LABEL}>
+                        <button
+                          type="button"
+                          className={CK}
+                          aria-pressed={on}
+                          aria-label={`${on ? "Odznacz" : "Odhacz"}: ${title}`}
+                          onClick={() => setSelected(on ? selected.filter((x) => x !== id) : [...selected, id])}
+                        >
+                          <Check size={14} aria-hidden="true" />
+                        </button>
+                        <span className={cn(on && "line-through")}>{title}</span>
+                      </label>
                       <ProjectTaskLink source={projectTask} />
                       {goal && (
                         <span className="text-xs text-muted-foreground tabular-nums">

@@ -15,8 +15,8 @@ import type { MealToConfirm } from "@/features/food/load-food";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { pendingLabel } from "./model";
-import { CHIP } from "./move-dialog";
-import { moveProposals, type Busy, type Proposal } from "./slots-model";
+import { CHIP, STICKY_FOOTER } from "./move-dialog";
+import { moveProposals, type BestSpan, type Busy, type Proposal } from "./slots-model";
 import type { saveDaySummary } from "./status-actions";
 import { MISS_REASONS, pendingBlocks, suggestion, type MissReason, type TodayBlock } from "./status-model";
 import { PASTEL } from "./today-stats";
@@ -33,6 +33,7 @@ export function DaySummaryDialog({
   blocks,
   meals = [],
   busy,
+  best,
   today,
   nowMin,
   clock,
@@ -44,6 +45,7 @@ export function DaySummaryDialog({
   blocks: TodayBlock[];
   meals?: MealToConfirm[];
   busy: Busy[];
+  best?: BestSpan | null;
   today: IsoDate;
   nowMin: number;
   clock: "24" | "12";
@@ -59,7 +61,7 @@ export function DaySummaryDialog({
       new Map<string, Proposal[]>(
         list.map((b) => [
           b.key,
-          moveProposals({ durationMin: b.durationMin, sameStartMin: b.startMin, busy, today, nowMin, clock }),
+          moveProposals({ durationMin: b.durationMin, sameStartMin: b.startMin, busy, today, nowMin, clock, best }),
         ]),
       ),
   );
@@ -269,7 +271,7 @@ export function DaySummaryDialog({
             </ul>
           </div>
         )}
-        <div className="mt-2 flex items-center gap-2">
+        <div className={cn(STICKY_FOOTER, "items-center")}>
           {n + meals.length > 0 && (
             <Button type="button" variant="ghost" onClick={markAllDone}>
               Resztę oznacz jako zrobione
@@ -280,7 +282,7 @@ export function DaySummaryDialog({
             Później
           </Button>
           <Button type="button" onClick={save} disabled={submitting || saveCount === 0}>
-            {`Zapisz (${saveCount})`}
+            {`Zapisz (${saveCount < n + meals.length ? `${saveCount} z ` : ""}${n + meals.length})`}
           </Button>
         </div>
       </DialogContent>

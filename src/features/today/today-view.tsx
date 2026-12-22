@@ -36,6 +36,7 @@ import { MoveDialog } from "./move-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { Readouts } from "./readouts";
 import { ReminderPrompt } from "./reminder-prompt";
+import { startInsight } from "./insight-model";
 import type { Busy, Proposal } from "./slots-model";
 import { slotShort } from "./slots-model";
 import {
@@ -48,7 +49,7 @@ import {
   undoFinishBlock,
   type PrevStatus,
 } from "./status-actions";
-import { buildTodayBlocks, MISS_REASONS, type MissReason, type TodayBlock } from "./status-model";
+import { buildTodayBlocks, isHabitBlock, MISS_REASONS, type MissReason, type TodayBlock } from "./status-model";
 import { AddButton, AddDialogs, type AddWindow } from "./today-add";
 import { TripDayCard } from "./trip-card";
 import { useTodayStore } from "./use-today-store";
@@ -143,6 +144,8 @@ export function TodayView({
   // The number of the block's "Zakończ" and the current blocks: "Ponów" of an old finish does not resume the former
   // choice
   const finishAttempts = useRef(new Map<string, number>());
+  // One-habit blocks being finished: the row stays "running" until the habit is saved, so "Zakończ" can be clicked again
+  const finishingHabitBlocks = useRef(new Set<string>());
   const currentBlocks = useRef<TodayBlock[]>([]);
 
   // The day and time are taken at the moment of the click, because the page may have been open for long.
@@ -267,6 +270,9 @@ export function TodayView({
     trip,
   }).map((r) => (postponed.includes(r.key) && r.state === "pending" ? { ...r, next: "potwierdź później" } : r));
 
+  const insight = startInsight(blocks, today);
+  const best = insight.ready ? insight.best : null;
+
   // Taken slots for the proposals
   const busy: Busy[] = [
     ...data.occurrences
@@ -322,13 +328,30 @@ export function TodayView({
     );
   }
 
+  // A done block of one habit ("Czytanie") checks that habit too. Returns the undo, null when nothing was checked
+  async function checkOwnHabit(b: TodayBlock): Promise<(() => Promise<boolean>) | null> {
+    const item = isHabitBlock(b) ? blockHabits.get(b.key)?.[0] : undefined;
+    if (!item || item.done || !item.canToggle) return null;
+    const { habit, date } = item;
+    // A check clears the partial amount, so the undo has to give it back
+    const qty = data.progress?.find((p) => p.habitId === habit.id && p.date === date)?.qty ?? null;
+    if (!(await saveHabit(habit.id, date, { done: true, qty: null }))) return null;
+    return () => saveHabit(habit.id, date, { done: false, qty });
+  }
+
   async function applyStatus(b: TodayBlock, status: "done" | "missed") {
     const prev = previousStatus(b);
     const text =
       status === "missed" ? `${b.title} · pominięty` : `${b.title}${b.day < today ? " (wczoraj)" : ""} · zrobione`;
-    const onSuccess = () => announce(text, () => void saveStatus(b, prev?.status ?? null, prev?.reason ?? null));
-    if (!(await saveStatus(b, status, null, onSuccess))) return;
-    onSuccess();
+    const onSuccess = async () => {
+      const undoHabit = status === "done" ? await checkOwnHabit(b) : null;
+      announce(undoHabit ? `${text}, nawyk też` : text, () => {
+        void undoHabit?.();
+        void saveStatus(b, prev?.status ?? null, prev?.reason ?? null);
+      });
+    };
+    if (!(await saveStatus(b, status, null, () => void onSuccess()))) return;
+    await onSuccess();
   }
 
   // Saves a check of a task or habit; after it (also after "Ponów") the effect below checks the routines in `keys`
@@ -428,11 +451,18 @@ export function TodayView({
   }
 
   function finish(b: TodayBlock, leftSec: number) {
+    if (finishingHabitBlocks.current.has(b.key)) return;
     finishAttempts.current.set(b.key, (finishAttempts.current.get(b.key) ?? 0) + 1);
     const tasks = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
     const openTasks = tasks.filter((t) => !t.done);
     const openHabits = (blockHabits.get(b.key) ?? []).filter((n) => !n.done);
-    if (openTasks.length + openHabits.length === 0) {
+    if (isHabitBlock(b) && openHabits.length > 0) {
+      finishingHabitBlocks.current.add(b.key);
+      void finishWith(
+        { block: b, tasks: [], habits: openHabits },
+        { checked: [], checkedHabits: [openHabits[0].habit.id], rest: "drop", status: "done" },
+      ).finally(() => finishingHabitBlocks.current.delete(b.key));
+    } else if (openTasks.length + openHabits.length === 0) {
       void saveFinish(b, "done", null, `${b.title} · zrobione, ${finishTiming(leftSec)}`, null);
     } else {
       setFinishing({ block: b, tasks: openTasks, habits: openHabits, total: tasks.length, leftSec });
@@ -498,9 +528,10 @@ export function TodayView({
   }
 
   // First the tasks and habits checked in the dialog, then the status and the rest of the tasks
-  async function finishFromDialog(c: FinishChoice) {
-    if (!finishing) return;
-    const { block: b, tasks: openTasks, habits } = finishing;
+  async function finishWith(
+    { block: b, tasks: openTasks, habits }: { block: TodayBlock; tasks: TodayData["tasks"]; habits: HabitBlockItem[] },
+    c: FinishChoice,
+  ) {
     const canResume = resumable(b);
     setFinishing(null);
     const checkedHabits = habits
@@ -539,7 +570,7 @@ export function TodayView({
       const tasksText = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
       const note =
         n === 0 ? null : c.rest === "drop" ? `${tasksText} usunięte` : target ? `${tasksText} → ${target.day === addDays(today, 1) ? "jutro" : WEEKDAYS[weekdayOf(target.day)].toLowerCase()}` : null;
-      const outcome = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
+      const outcome = isHabitBlock(b) && checkedHabits.length > 0 ? "zrobione, nawyk też" : { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
       await saveFinish(b, c.status, rest, `${b.title} · ${outcome}${note ? ` · ${note}` : ""}`, note, () => {
         for (const id of c.checked) void saveTask(id, false);
         for (const n of checkedHabits) void saveHabit(n.id, n.date, { done: false, qty: n.qty });
@@ -669,6 +700,11 @@ export function TodayView({
             })
           : Promise.resolve({ ok: true as const });
     });
+    for (const i of items.filter((x) => x.status === "done")) {
+      const b = blocks.find((x) => x.blockId === i.blockId && x.origDate === i.date);
+      const undoHabit = b && (await checkOwnHabit(b));
+      if (undoHabit) undos.push(async () => ({ ok: await undoHabit() }));
+    }
     if (mealsSave?.ok) undos.push(() => undoEntries(mealsSave.undo));
     if (blocksError) toast.error(`Posiłki zapisane. Bloki: ${blocksError}`);
     if (mealsError) toast.error(`Bloki zapisane. Posiłki: ${mealsError}`);
@@ -729,19 +765,21 @@ export function TodayView({
               data={data}
               blocks={blocks}
               nowMin={now}
-              evening={flow.mode === "evening"}
               busy={busy}
               onMove={(block, own) => setMoving({ block, own })}
             />
             {!newAccount && (
               <Button
                 variant={flow.mode === "evening" && toDecide > 0 ? "default" : "outline"}
-                className={flow.mode === "evening" && toDecide > 0 ? BTN_P : HEADING_BUTTON}
+                className={cn(flow.mode === "evening" && toDecide > 0 ? BTN_P : HEADING_BUTTON, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
                 aria-haspopup="dialog"
-                onClick={() => setSummary("all")}
+                // Not `disabled`: the focus comes back here after the summary is saved
+                aria-disabled={toDecide === 0}
+                title={toDecide === 0 ? "Nic nie czeka na potwierdzenie" : undefined}
+                onClick={() => toDecide > 0 && setSummary("all")}
               >
                 Podsumuj dzień
-                <span className="kk-12 ml-1">{toDecide}</span>
+                {toDecide > 0 && <span className="kk-12 ml-1">{toDecide}</span>}
               </Button>
             )}
           </PageHeading>
@@ -755,7 +793,7 @@ export function TodayView({
           {/* A hidden list stays in the tree to show the bar with "Pokaż" */}
           <FirstStepsSlot show={showSteps}>
             <div className={cn("animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]", planReady && "order-1")}>
-              <FirstSteps done={data.firstSteps.done} onOpen={openStep} num={planReady ? "03" : "02"} />
+              <FirstSteps landscape={newAccount} done={data.firstSteps.done} onOpen={openStep} num={planReady ? "03" : "02"} />
             </div>
           </FirstStepsSlot>
 
@@ -776,6 +814,7 @@ export function TodayView({
               progress={data.progress ?? []}
               categories={data.categories}
               busy={busy}
+              insight={insight.ready ? insight : null}
               notes={notes}
               num={planReady ? "02" : sectionNo(2)}
               empty={flow.mode === "new"}
@@ -867,7 +906,7 @@ export function TodayView({
             today,
             nowMin: now,
           })}
-          onSubmit={(c) => void finishFromDialog(c)}
+          onSubmit={(c) => void finishWith(finishing, c)}
           onClose={() => setFinishing(null)}
         />
       )}
@@ -875,6 +914,7 @@ export function TodayView({
         <MoveDialog
           block={moving.block}
           busy={busy}
+          best={best}
           today={today}
           nowMin={now}
           clock={profile.clock}
@@ -890,6 +930,7 @@ export function TodayView({
           blocks={summary === "meals" ? [] : blocks}
           meals={summary === "blocks" ? [] : meals}
           busy={busy}
+          best={best}
           today={today}
           nowMin={now}
           clock={profile.clock}

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { LandscapeStrip } from "@/components/brand/landscape-strip";
 import { Button } from "@/components/ui/button";
 import { changeOccurrence, createBlock } from "@/features/calendar/actions";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
@@ -24,7 +25,8 @@ import { PASTEL } from "./today-stats";
 import type { templateBlocks } from "./flow-model";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
-const BANNER = "mx-6 mb-2 rounded-lg border px-4 py-3.5";
+const BANNER = "mx-6 mb-2 overflow-hidden rounded-lg border px-4 py-3.5";
+const STRIP = "-mx-4 -mt-3.5 mb-3.5";
 const BTN = "h-9 rounded-md px-4";
 
 export function EveningBanner({
@@ -50,6 +52,7 @@ export function EveningBanner({
         settled ? "border-[rgba(63,115,80,.3)] bg-[rgba(63,115,80,.06)]" : "border-[rgba(208,104,42,.3)] bg-[rgba(208,104,42,.05)]",
       )}
     >
+      {settled && <LandscapeStrip time="night" className={STRIP} />}
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <span className={cn("kk-12", settled ? "text-[#2f5239]" : "text-[#b45309]")}>Koniec dnia · {clock}</span>
@@ -191,6 +194,7 @@ export function FreeDayBanner({
 
   return (
     <div className={cn(BANNER, "border-black/[.07] bg-black/[.02]")}>
+      <LandscapeStrip time="day" className={STRIP} />
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="kk-12">Dziś bez bloków · {time(nowMin)}</span>
