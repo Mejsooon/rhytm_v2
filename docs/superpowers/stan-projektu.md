@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-21 (asystent: etapy 4–6 scalone; makiety po uproszczeniu scalone; nowy układ Dziś scalony, nowy układ Sportu scalony, nowy układ Nawyków i snu scalony).
+Ostatnia aktualizacja: 2026-12-22 (nowe układy wszystkich sekcji, logowanie i nowe logo scalone).
 
 ## Następny krok (start w nowym czacie)
 
@@ -18,12 +18,14 @@ Dokumenty prawne i MCP dopiero po asystencie.
 2. **Sport**: scalony 21.12 (PR 176), bez migracji, czeka na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Sportu”).
 3. **Nawyki i sen**: scalone 21.12 (PR 177), bez migracji, czekają na obejrzenie przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nawyków i snu”).
 4. **Projekty**: scalone 21.12 (PR 182), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Projektów”).
-5. **Podróże**: gotowe na gałęzi `feat/podroze-nowy-uklad`, bez migracji, czekają na „scal do main” i odpowiedzi na „Do decyzji” 1–10 (`dziennik/2026-12-22.md`, wpis „Aplikacja: nowy układ Podróży”).
+5. **Podróże**: scalone 22.12 (PR 185), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–10 (`dziennik/2026-12-22.md`, wpis „Aplikacja: nowy układ Podróży”).
 6. **Pieniądze**: scalone 21.12 (PR 179), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Pieniędzy”).
 7. **Nauka**: scalone 21.12 (PR 180), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nauki”).
 8. **Odżywianie**: scalone 21.12 (PR 181), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Odżywiania”).
 9. **Hasła**: scalone 21.12 (PR 178), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Haseł”).
-10. **Drobne ekrany** (Ustawienia, Kosz, Strony, moduły i panele): gotowe na gałęzi `feat/drobne-nowy-uklad`, bez migracji, czekają na „scal do main” i odpowiedzi na „Do decyzji” 1–7 (`dziennik/2026-12-22.md`). Logowanie i onboarding robi osobny czat; potem kontrola spójności.
+10. **Drobne ekrany** (Ustawienia, Kosz, Strony, moduły i panele): scalone 22.12 (PR 183), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–7 (`dziennik/2026-12-22.md`).
+11. **Logowanie, onboarding, logo i ikona**: scalone 22.12 (PR 184), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–6 (`dziennik/2026-12-22.md`).
+12. **Kontrola spójności całej aplikacji**: następny krok, jeszcze nie zaczęta.
 
 Jak używać części wspólnych: `dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Dziś i części wspólne”.
 

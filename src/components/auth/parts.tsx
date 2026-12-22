@@ -17,7 +17,7 @@ export const LINK =
 export function Head({ name, meta, title, children }: { name: string; meta?: string; title: string; children: React.ReactNode }) {
   return (
     <div className="mb-1 flex flex-col gap-2">
-      <span className="kk">
+      <span className="kk-13">
         :: <b>{name}</b>
         {meta && ` · ${meta}`}
       </span>
@@ -40,7 +40,7 @@ export function Field({ label, error, ...props }: { label: string; error?: strin
   const id = React.useId();
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="kk">
+      <label htmlFor={id} className="kk-12">
         {label}
       </label>
       <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className={INPUT} {...props} />
@@ -75,7 +75,7 @@ export function Submit({ children, hint = true, ...props }: { hint?: boolean } &
     <Button type="submit" className={BTN_L} {...props}>
       {children}
       {hint && (
-        <span aria-hidden="true" className="inline-grid h-5 min-w-5 place-items-center rounded-[4px] border border-white/25 px-1 font-mono text-[11px] text-white/75">
+        <span aria-hidden="true" className="inline-grid h-5 min-w-5 place-items-center rounded-[4px] border border-white/25 px-1 font-mono text-xs text-white/75">
           ↵
         </span>
       )}
@@ -133,7 +133,7 @@ export function ResetProgress({ step }: { step: 1 | 2 | 3 }) {
       {["e-mail", "link", "nowe hasło"].map((t, i) => {
         const n = i + 1;
         return (
-          <li key={t} aria-current={n === step ? "step" : undefined} className={cn("kk flex flex-col gap-1.5", n === step && "text-foreground", n < step && "text-[#2f5239]")}>
+          <li key={t} aria-current={n === step ? "step" : undefined} className={cn("kk-12 flex flex-col gap-1.5", n === step && "text-foreground", n < step && "text-[#2f5239]")}>
             <span className={cn("h-1 rounded-[1px]", n === step ? "bg-foreground" : n < step ? "bg-[#3f7350]" : "bg-[#ececea]")} />
             0{n} · {t}
           </li>
@@ -144,7 +144,7 @@ export function ResetProgress({ step }: { step: 1 | 2 | 3 }) {
 }
 
 export const Separator = ({ children }: { children: React.ReactNode }) => (
-  <div className="kk flex items-center gap-3 before:h-px before:flex-1 before:bg-black/[.07] after:h-px after:flex-1 after:bg-black/[.07]">{children}</div>
+  <div className="kk-12 flex items-center gap-3 before:h-px before:flex-1 before:bg-black/[.07] after:h-px after:flex-1 after:bg-black/[.07]">{children}</div>
 );
 
 // Counts from the clock, so a sleeping tab does not delay the end

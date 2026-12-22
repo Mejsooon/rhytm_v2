@@ -35,7 +35,7 @@ export function PasswordInput({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="kk">
+        <label htmlFor={id} className="kk-12">
           {label}
         </label>
         {rightLink}
@@ -70,7 +70,7 @@ export function PasswordInput({
       </div>
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       {caps && (
-        <span role="status" className="kk flex items-center gap-1.5 text-[#b54708]">
+        <span role="status" className="kk-12 flex items-center gap-1.5 text-[#b54708]">
           <TriangleAlert aria-hidden="true" className="size-3.5" />
           Caps Lock jest włączony
         </span>

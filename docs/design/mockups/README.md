@@ -1,12 +1,12 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 201 plików z ekranami na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 204 pliki z ekranami na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
 - Małe pliki (ok. 750 B) to warianty większej makiety: `<dc-import name="…">` z innym propsem (`open`, `mode`, `empty`…).
 - `support.js` to lokalny podgląd makiet; `index.html` — lista ekranów po sekcjach kanwy.
-- Odświeżenie: pobierz pliki `project/*` z artefaktu i podmień w całości (makiety nie odwołują się już do `/_blob/` ani do `coss/`).
+- Odświeżenie: pobierz pliki `project/*` z artefaktu i podmień w całości (od 21.12 logo w 33 makietach to plik `_blob/488d70ef…`, więc weź też jego; `mockups:shots` podaje go jako SVG).
 - Zrzut: `pnpm -s mockups:shots <Nazwa…>` (1440 × 900) albo `node .superpowers/shots.mjs docs/design/mockups <katalog> <Nazwa…>`.
 
 ## Ekrany według sekcji kanwy
@@ -24,4 +24,7 @@
 - **Strony** (30, w tym 5 komponentów; `CMDatabase`, `CMEditor`, `CMRowEditor`, `CMPage` i `CMModules` w wersji z 18.12): `CMPageNew`, `CMPageSlash`, `CMPageFormat`, `CMPageBlock`, `CMPage`, `CMPageEmpty`, `CMPageRows`, `CMPageBoard`, `CMPageCards`, `CMPageList`, `CMPageCal`, `CMPageFilms`, `CMPageWide`, `CMPageViews`, `CMPageViewSet`, `CMPageGroup`, `CMPageFilter`, `CMPageColumn`, `CMPageColumnEdit`, `CMPageNumber`, `CMPageIcon`, `CMPageBulk`, `CMPageImport`, `CMPageRow`, `CMPageRowFull`, `CMEditor`, `CMRowEditor`, `CMDatabase`, `CMIconPicker`, `CMModules`
 - **Ustawienia i Kosz** (9): `CMSettings`, `CMSettingsAccount`, `CMSettingsPlan`, `CMSettingsPlanPro`, `CMSettingsNotifications`, `CMSettingsCalendar`, `CMSettingsVault`, `CMTrash`, `CMTrashEmpty`
 - **Asystent** (23 i komponent `CMAsk`, stan z 21.12: dopasowane do aplikacji po wszystkich etapach asystenta; razem z nim `CMTodayFlow`, `CMCalendar`, `CMProjects`, `CMPanelCmd`, `CMSettings` i `CMSettingsPlanUltra`): `CMChat`, `CMChatDo`, `CMChatVoice`, `CMChatApply`, `CMChatReview`, `CMChatPlanWeek`, `CMChatPlanTraining`, `CMChatPlanMenu`, `CMChatNew`, `CMChatStart`, `CMChatRenew`, `CMChatEmpty`, `CMChatLimit`, `CMChatError`, `CMChatWeb`, `CMProjectsAsk`, `CMProjectsAskChange`, `CMProjectsAskLimit`, `CMTodayAsk`, `CMTodayAskChange`, `CMCalendarAsk`, `CMSettingsAssistant`, `CMSettingsAssistantUltra`
-- **Logowanie i Onboarding** (14): `CMOnboarding`, `CMOnboardingToday`, `CMOnboardingHabit`, `CMOnboardingLate`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`
+- **Logowanie i Onboarding** (14, stan z 21.12 wieczorem: obok formularza pikselowy krajobraz, `art="krajobraz"`, zamiast tygodnia 3D): `CMOnboarding`, `CMOnboardingToday`, `CMOnboardingHabit`, `CMOnboardingLate`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`
+- **Moduły w menu** (3, nowe 21.12): `CMModulesMenu`, `CMModulesAdd`, `CMModulesRemove`
+
+Wieczorem 21.12 w 33 makietach stare logo zastąpiło nowe (pikselowe słońce za wzgórzem i napis „rhytm”).

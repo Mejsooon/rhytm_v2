@@ -1,7 +1,7 @@
 "use client";
 
-// The frame lives in layout.tsx, so the canvas survives moving between screens and the blocks animate from one scene to
-// the next.
+// The frame lives in layout.tsx, so the canvas survives moving between screens and the sun moves from one scene to the
+// next.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
@@ -9,8 +9,8 @@ import * as React from "react";
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
 import { Button } from "@/components/ui/button";
 import { SignOutForm } from "@/features/auth/sign-out-form";
+import { LandscapeScene } from "./landscape-scene";
 import { defaultScene, type AuthScene } from "./scenes";
-import { WeekScene } from "./week-scene";
 
 const SetScene = React.createContext<(scene: AuthScene | null) => void>(() => {});
 
@@ -55,7 +55,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
       >
         <div className="flex min-h-0 min-w-0 flex-col border-r border-black/[.07] px-10 pt-6 pb-5">
           <header className="flex h-9 flex-none items-center justify-between">
-            <RhytmLogo size={26} withWordmark />
+            <RhytmLogo size={30} withWordmark />
             {pathname === "/konto-usuniete" ? (
               <SignOutForm>
                 <Button type="submit" variant="ghost" className={ACTION}>
@@ -72,7 +72,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
           <main id="tresc" className="flex min-h-0 flex-1 overflow-auto py-4">
             <div className="m-auto w-full max-w-[400px]">{children}</div>
           </main>
-          <footer className="kk flex flex-none gap-2">
+          <footer className="kk-12 flex flex-none gap-2">
             <span>© {YEAR} rhytm</span>
             <span aria-hidden="true">·</span>
             <Link href="/prywatnosc" className="text-inherit no-underline hover:text-foreground hover:underline">
@@ -91,15 +91,21 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
           </footer>
         </div>
 
-        <aside aria-label="Panel obok formularza" className="relative min-w-0 overflow-hidden bg-[#0b0b0c] px-14 pt-16 pb-10 max-[1100px]:hidden">
-          <WeekScene target={scene.week} className="absolute inset-0 block size-full" />
-          <div key={scene.title} className="relative flex max-w-[560px] animate-[rh-rise_.45s_cubic-bezier(.16,1,.3,1)_both] flex-col gap-3.5 motion-reduce:animate-none">
-            <h2 className="m-0 font-[family-name:var(--font-dm-sans)] text-[50px] leading-[52px] font-medium tracking-[-.045em] text-[#fafaf8]">
-              {scene.title}
-              {scene.accent && <em className="text-[#f3a06f] not-italic">{scene.accent}</em>}
-            </h2>
-            <p className="m-0 max-w-[520px] text-base leading-6 text-[#fafaf8]/70">{scene.text}</p>
-            {scene.note && <p className="m-0 mt-1.5 text-[13px] leading-5 text-[#fafaf8]/60">{scene.note}</p>}
+        <aside aria-label="Panel obok formularza" className="relative flex min-w-0 flex-col items-start justify-end overflow-hidden bg-[#5c9fe0] max-[1100px]:hidden">
+          <LandscapeScene target={scene.landscape} />
+          {/* Thin lines between the squares of the landscape */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_left,rgba(12,24,34,.13)_1px,transparent_1px),linear-gradient(to_top,rgba(12,24,34,.13)_1px,transparent_1px)] bg-size-[4px_4px] bg-bottom-left"
+          />
+          <div data-plate="" className="relative w-[560px] max-w-full bg-white px-10 pt-9 pb-10 has-[[data-note]]:pb-8">
+            <h2 className="m-0 font-[family-name:var(--font-dm-sans)] text-[52px] leading-[53px] font-medium tracking-[-.045em] text-balance text-[#101411]">{scene.title}</h2>
+            <p className="m-0 mt-3.5 max-w-[440px] text-[17px] leading-[25px] text-[#4b544d]">{scene.text}</p>
+            {scene.note && (
+              <p data-note="" className="m-0 mt-[18px] max-w-[440px] text-[13px] leading-5 text-[#5b645d]">
+                {scene.note}
+              </p>
+            )}
           </div>
         </aside>
       </div>

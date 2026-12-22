@@ -275,7 +275,7 @@ export function OnboardingWizard({
                   className="flex w-full cursor-pointer flex-col gap-2 rounded-[2px] border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3f7350] disabled:cursor-default"
                 >
                   <span className={cn("block h-1 w-full rounded-[1px] transition-colors duration-[400ms]", barColor)} />
-                  <span className={cn("kk truncate", n === step ? "text-[#18181b]" : n < step && "text-[#2f5239]")}>{name}</span>
+                  <span className={cn("kk-12 truncate", n === step ? "text-[#18181b]" : n < step && "text-[#2f5239]")}>{name}</span>
                 </button>
               </li>
             );
@@ -322,7 +322,7 @@ export function OnboardingWizard({
             className="h-9 rounded-[6px] aria-disabled:cursor-default aria-disabled:opacity-45"
           >
             {step === 3 ? "Zacznij dzień" : "Dalej"}
-            <span aria-hidden="true" className="grid h-5 min-w-5 place-items-center rounded-[4px] bg-white/[.14] px-1 font-mono text-[11px] text-white/80">
+            <span aria-hidden="true" className="grid h-5 min-w-5 place-items-center rounded-[4px] bg-white/[.14] px-1 font-mono text-xs text-white/80">
               ⏎
             </span>
           </Button>

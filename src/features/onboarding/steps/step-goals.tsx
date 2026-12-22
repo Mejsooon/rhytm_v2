@@ -52,7 +52,7 @@ export function StepGoals({
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-3">
-          <label htmlFor={`${id}-name`} className="kk flex-none">
+          <label htmlFor={`${id}-name`} className="kk-12 flex-none">
             Mów mi
           </label>
           <input
@@ -120,7 +120,7 @@ export function StepGoals({
               </button>
               {showSports && (
                 <div className="flex animate-[rh-rise_.3s_cubic-bezier(.16,1,.3,1)_both] flex-col gap-2 border-t border-dashed border-black/[.07] px-5 pt-3 pb-3.5 motion-reduce:animate-none">
-                  <span className="kk">Co trenujesz?</span>
+                  <span className="kk-12">Co trenujesz?</span>
                   <div role="group" aria-label="Sporty" className="flex flex-wrap gap-1.5">
                     {SPORTS.map((s) => {
                       const picked = draft.sports.includes(s);

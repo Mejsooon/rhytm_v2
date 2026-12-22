@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Logowanie: tydzień 3D z ludzikiem</title>
+<title>Logowanie: krajobraz i słońce</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -354,6 +354,23 @@ html,body{margin:0;height:100%;background:#fff}
 .pa-td .pa-note-k{display:none}
 .pa-td .pa-note .mut{font-size:13px;line-height:20px;color:rgba(250,250,248,.6)}
 
+/* dymek nad formularzem, żeby nie zasłaniał płyty z tekstem */
+.toast{left:300px}
+.toast .toast-a{color:#c9dccd}
+@media (max-width:1100px){.toast{left:50%}}
+
+/* wariant art=krajobraz: pikselowy krajobraz jak na stronie, tekst na białej płycie w rogu */
+.pa.pa-kr{padding:0;gap:0;justify-content:flex-end;align-items:flex-start;background:#5C9FE0;background-image:none}
+.pa-kr .td-cv{inset:auto auto 0 0;width:auto;height:auto;image-rendering:pixelated}
+.pa-kr::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to left,rgba(12,24,34,.13) 1px,transparent 1px),linear-gradient(to top,rgba(12,24,34,.13) 1px,transparent 1px);background-size:4px 4px;background-position:0 100%}
+.pa-kr .pa-copy{position:relative;z-index:1;width:560px;max-width:100%;gap:14px;padding:36px 40px 40px;background:#fff;animation:none}
+.pa-kr .pa-copy .kk{display:none}
+.pa-kr .pa-copy h2{font-size:52px;line-height:53px;letter-spacing:-.045em;color:#101411;text-wrap:balance}
+.pa-kr .pa-copy p{font-size:17px;line-height:25px;color:#4B544D;max-width:440px}
+.pa-kr .pa-note{position:relative;z-index:1;width:560px;max-width:100%;margin-top:-22px;padding:0 40px 32px;border:0;border-radius:0;background:#fff;gap:0;animation:none}
+.pa-kr .pa-note-k{display:none}
+.pa-kr .pa-note .mut{font-size:13px;line-height:20px;color:#5B645D;max-width:440px}
+
 /* wariant art=mascot: ludzik z intro logo na ciemnym panelu (#0C110E jak w wideo); te same sceny co runner */
 .ms-me,.ms-fl,.ms-tile,.ms-hg{display:none}
 .pa.pa-ms{background:#0C110E;background-image:none}
@@ -460,7 +477,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 </helmet>
 <div class="au {{animC}}">
   <main class="af" id="tresc">
-    <div class="af-top"><a href="#" class="af-logo" aria-label="rhytm"><svg viewBox="0 0 93.4 28" style="height: 26px; width: auto; display: block; flex: none" role="img" aria-label="rhytm"><g transform="translate(0 3) scale(0.458333)"><path d="M13 6.5C13 12.92 12.92 13 6.5 13C0.08 13 0 12.92 0 6.5C0 0.08 0.08 0 6.5 0C12.92 0 13 0.08 13 6.5Z" fill="#B7D0BF"/><path d="M30.5 6.5C30.5 12.92 30.42 13 24 13C17.58 13 17.5 12.92 17.5 6.5C17.5 0.08 17.58 0 24 0C30.42 0 30.5 0.08 30.5 6.5Z" fill="#B7D0BF"/><path d="M48 6.5C48 12.92 47.92 13 41.5 13C35.08 13 35 12.92 35 6.5C35 0.08 35.08 0 41.5 0C47.92 0 48 0.08 48 6.5Z" fill="#F3A06F"/><path d="M13 24C13 30.42 12.92 30.5 6.5 30.5C0.08 30.5 0 30.42 0 24C0 17.58 0.08 17.5 6.5 17.5C12.92 17.5 13 17.58 13 24Z" fill="#B7D0BF"/><path d="M48 24C48 30.42 47.92 30.5 41.5 30.5C35.08 30.5 35 30.42 35 24C35 17.58 35.08 17.5 41.5 17.5C47.92 17.5 48 17.58 48 24Z" fill="#3F7350"/><path d="M13 41.5C13 47.92 12.92 48 6.5 48C0.08 48 0 47.92 0 41.5C0 35.08 0.08 35 6.5 35C12.92 35 13 35.08 13 41.5Z" fill="#B7D0BF"/><path d="M30.5 41.5C30.5 47.92 30.42 48 24 48C17.58 48 17.5 47.92 17.5 41.5C17.5 35.08 17.58 35 24 35C30.42 35 30.5 35.08 30.5 41.5Z" fill="#3F7350"/><path d="M48 41.5C48 47.92 47.92 48 41.5 48C35.08 48 35 47.92 35 41.5C35 35.08 35.08 35 41.5 35C47.92 35 48 35.08 48 41.5Z" fill="#86CFA0"/><path d="M31.956 23.164C32.782 31.022 32.694 31.13 24.836 31.956C16.978 32.782 16.87 32.694 16.044 24.836C15.218 16.978 15.306 16.87 23.164 16.044C31.022 15.218 31.13 15.306 31.956 23.164Z" fill="#1D3527"/><path d="M23.987 23.878C24.151 25.432 23.516 26.773 22.569 26.873C21.623 26.972 20.723 25.793 20.56 24.238C20.396 22.683 21.031 21.342 21.978 21.242C22.924 21.143 23.824 22.323 23.987 23.878Z" fill="#FAFAF8"/><path d="M29.25 23.324C29.414 24.879 28.779 26.22 27.833 26.32C26.886 26.419 25.987 25.239 25.823 23.685C25.66 22.13 26.294 20.789 27.241 20.689C28.187 20.59 29.087 21.77 29.25 23.324Z" fill="#FAFAF8"/></g><path d="M31.541 19.796V8.203999999999999H34.002L34.255 10.366Q34.669 9.607 35.29 9.0665Q35.911 8.526 36.7505 8.227Q37.59 7.927999999999999 38.602000000000004 7.927999999999999V10.849H37.636Q36.946 10.849 36.325 11.0215Q35.704 11.193999999999999 35.2555 11.5735Q34.807 11.953 34.554 12.6085Q34.301 13.264 34.301 14.253V19.796Z" fill="#1D3527"/><path d="M39.751999999999995 19.796V3.2360000000000007H42.512V9.998Q43.086999999999996 9.055 44.07599999999999 8.491499999999998Q45.065 7.927999999999999 46.307 7.927999999999999Q47.733 7.927999999999999 48.721999999999994 8.514499999999998Q49.711 9.100999999999999 50.2285 10.2395Q50.745999999999995 11.378 50.745999999999995 13.079999999999998V19.796H48.009V13.332999999999998Q48.009 11.838 47.3765 11.056Q46.744 10.274 45.455999999999996 10.274Q44.628 10.274 43.961 10.676499999999999Q43.294 11.078999999999999 42.903 11.8265Q42.512 12.574 42.512 13.655V19.796Z" fill="#1D3527"/><path d="M54.15 24.855999999999998 56.979 18.508H56.288999999999994L51.666 8.203999999999999H54.678999999999995L58.129 16.07L61.394999999999996 8.203999999999999H64.316L57.071 24.855999999999998Z" fill="#1D3527"/><path d="M70.434 19.796Q69.261 19.796 68.3985 19.427999999999997Q67.536 19.06 67.053 18.209Q66.57 17.358 66.57 15.908999999999999V10.527H64.592V8.203999999999999H66.57L66.892 5.145H69.33V8.203999999999999H72.481V10.527H69.33V15.908999999999999Q69.33 16.783 69.70949999999999 17.116500000000002Q70.089 17.45 70.98599999999999 17.45H72.41199999999999V19.796Z" fill="#1D3527"/><path d="M74.16 19.796V8.203999999999999H76.598L76.828 9.791Q77.38 8.917 78.2885 8.4225Q79.197 7.927999999999999 80.37 7.927999999999999Q81.244 7.927999999999999 81.94550000000001 8.158Q82.647 8.388 83.1875 8.847999999999999Q83.728 9.308 84.07300000000001 9.998Q84.717 9.032 85.75200000000001 8.48Q86.787 7.927999999999999 88.006 7.927999999999999Q89.455 7.927999999999999 90.467 8.514499999999998Q91.479 9.100999999999999 92.00800000000001 10.2395Q92.537 11.378 92.537 13.033999999999999V19.796H89.8V13.309999999999999Q89.8 11.838 89.202 11.056Q88.604 10.274 87.431 10.274Q86.626 10.274 86.01650000000001 10.665Q85.407 11.056 85.062 11.8035Q84.717 12.550999999999998 84.717 13.632V19.796H81.98V13.309999999999999Q81.98 11.838 81.382 11.056Q80.78399999999999 10.274 79.588 10.274Q78.829 10.274 78.2195 10.665Q77.61 11.056 77.265 11.8035Q76.92 12.550999999999998 76.92 13.632V19.796Z" fill="#1D3527"/></svg></a><button type="button" class="btn s g" onClick="{{topAct}}">{{topT}}</button></div>
+    <div class="af-top"><a href="#" class="af-logo" aria-label="rhytm"><img src="/_blob/488d70efcfa2147c05d803b8dc86a7ff" alt="rhytm" style="height: 30px; width: auto; display: block; flex: none"></a><button type="button" class="btn s g" onClick="{{topAct}}">{{topT}}</button></div>
     <div class="af-box">
       <!-- logowanie -->
       <sc-if value="{{sLogin}}" hint-placeholder-val="{{true}}"><div class="af-in"><div class="af-h"><span class="kk">:: <b>logowanie</b></span><h1>Zaloguj się do rhytm</h1><p>Wróć do swojego planu tygodnia.</p></div>
@@ -555,10 +572,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="toast" role="status"><span class="toast-t">{{toast}}</span><sc-if value="{{toastLink}}" hint-placeholder-val="{{false}}"><a href="{{toastHref}}" class="toast-a">{{toastLinkT}}</a></sc-if></div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"screen":{"editor":"select","options":["login","register","otp","forgot","confirm","delete"],"default":"login"},"state":{"editor":"select","options":["","error","locked","expired"],"default":""},"art":{"editor":"select","options":["photo","board","runner","mascot","tydzien"],"default":"tydzien"},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"screen":{"editor":"select","options":["login","register","otp","forgot","confirm","delete"],"default":"login"},"state":{"editor":"select","options":["","error","locked","expired"],"default":""},"art":{"editor":"select","options":["krajobraz","tydzien","photo","board","runner","mascot"],"default":"krajobraz"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   // ── wariant art=tydzien: tydzień w 3D na całym panelu, ludzik reaguje na formularz (cel sceny liczy renderVals w this._cel) ──
-  componentDidMount() { if (!this._zywy) { this._zywy = true; this._petla(); } }
+  componentDidMount() { if (!this._zywy) { this._zywy = true; (this.props || {}).art === 'tydzien' ? this._petla() : this._widok(); } }
   componentWillUnmount() { this._zywy = false; cancelAnimationFrame(this._raf); if (this._tick) clearInterval(this._tick); if (this._ruch) removeEventListener('pointermove', this._ruch); }
   _petla() {
     const RZ = [['Trening', '#F3A06F'], ['Sen', '#8FA3F0'], ['Skupienie', '#EDCB6B'], ['Nawyki', '#86CFA0']], DNI = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'];
@@ -624,6 +641,77 @@ class Component extends DCLogic {
       }
       if (naKoncu || gd > 6 || gd < 0) rysuj();
       if (!c.bezOpisu) { ctx.font = "500 19px 'DM Sans', Inter, sans-serif"; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; RZ.forEach((x, r) => { const [X, Y] = rzut(-.18, r + .55, 0); ctx.fillStyle = 'rgba(250,250,248,' + (s.cel[r].some((v) => v > 0) ? .8 : .58) + ')'; ctx.fillText(x[0], X, Y); }); ctx.textAlign = 'center'; DNI.forEach((x, d) => { const [X, Y] = rzut(d + .5, 4.42, 0); ctx.fillStyle = d === 2 ? BIEL : 'rgba(250,250,248,.6)'; ctx.fillText(x, X, Y); }); }
+    };
+    klatka();
+  }
+
+  // ── wariant art=krajobraz: pikselowy krajobraz jak na stronie; słońce wschodzi z postępem formularza, ludzik wygląda zza płyty (cel liczy renderVals w this._kr) ──
+  _widok() {
+    const PORY = [[['#101B45', '#5A5F9E', '#3F6A52', '#10251F'], .85, .3], [['#5577C4', '#FFB48C', '#8FA866', '#274D3B'], .12, .5], [['#5C9FE0', '#FBE3C4', '#8CC76B', '#225A3A'], 0, .8]];
+    const KR = 4, mix = (a, b, t) => a + (b - a) * t, ogr = (v, a, b) => Math.max(a, Math.min(b, v)), hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
+    const cichy = matchMedia('(prefers-reduced-motion: reduce)').matches, s = { p: null, y: 0, x: 0, oko: [0, 0], fala: -9, nr: 0, mysz: null, klucz: '', chm: 0, tc: 0 };
+    let cv = null, niebo = null, tp = performance.now() / 1000;
+    const zrob = () => {
+      const c = document.createElement('canvas'), g = c.getContext('webgl', { preserveDrawingBuffer: true }); if (!g) return null;
+      const F = `precision highp float;uniform vec2 R;uniform float N,S,W;uniform vec3 A,B,C,D,SL;
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
+float by(vec2 a){return b2(a*.25)*.0625+b2(a*.5)*.25+b2(a);}
+vec3 scena(vec2 u){vec2 q=vec2(u.x*R.x/R.y,u.y);float hz=.40;
+vec3 k=mix(B,A,pow(smoothstep(hz-.04,.98,u.y),.75));vec3 sw=mix(B,vec3(1.,.97,.86),.62);vec2 sl=vec2(SL.x*R.x/R.y,SL.y);float d=length(q-sl);
+k=mix(k,sw,exp(-d*d*7.)*.55);k=mix(k,sw,step(d,SL.z));
+k+=N*step(.9965,h(floor(u*R)+3.))*smoothstep(.5,.62,u.y)*.8;
+for(int i=0;i<3;i++){float f=float(i);float qx=q.x+W*(1.+f*.35);vec2 w=vec2(qx*(1.5+f*.5)+S*7.+f*4.3,u.y*(3.2+f*.8)+f*2.);float baza=.50+f*.13+(fb(vec2(qx*1.7+f*9.,S+f))-.5)*.20,gora=.13+f*.03;
+float ks=fb(w)+.35*fb(w*2.7+3.)-.17;float wys=smoothstep(baza,baza+.05,u.y)*(1.-smoothstep(baza+.03,baza+gora+.12,u.y));
+float ch=smoothstep(.50,.56,ks*.62+wys*.40-.10*(1.-wys))*wys;float sc=fb(w+vec2(-.16,.22));
+vec3 ja=mix(sw,vec3(1.),.35*(1.-N)),ci=mix(A,B,.42);k=mix(k,mix(ci,ja,smoothstep(-.10,.14,ks-sc+.03+(u.y-baza)*.5)),ch*(1.-N*.62));}
+for(int i=0;i<5;i++){float f=float(i),p=f/4.;float r=hz+.045-f*.098+(fb(vec2(q.x*(1.1+f*.45)+f*5.1+S*3.,f+S))-.5)*(.30-f*.03);
+float dz=(.05+1.5*fb(vec2(q.x*(30.+f*6.),f*3.+S)))*(.024+.020*p)*smoothstep(.2,.6,p)*smoothstep(.50,.60,n(vec2(q.x*3.1+f*7.,S+f*2.)));r+=max(0.,dz);
+if(u.y<r){float w=r-u.y;vec3 zi=mix(D,C,smoothstep(.30,.68,fb(vec2(q.x*3.+f*9.,w*(9.-f)+f))));
+float pr=sin((q.x*(1.4-p*.5)+w*(2.6+f)+f)*(26.-f*3.));zi=mix(zi,mix(C,sw,.45),smoothstep(.35,.9,pr)*.45*smoothstep(.45,.6,n(vec2(q.x*1.6+f*3.,w*3.+S))));
+zi=mix(zi,D*.55,step(w,dz)*step(.004,dz)*smoothstep(.3,.6,p));zi=mix(mix(B,A,.30),zi,smoothstep(-.1,.62,p+.12));
+zi*=1.-.30*p*smoothstep(.0,.35,w);k=mix(zi,sw,exp(-w*46.)*.28*(1.-p));}}
+return clamp(k,0.,1.);}
+void main(){vec2 px=floor(gl_FragCoord.xy);vec3 k=scena((px+.5)/R);gl_FragColor=vec4(floor(k*7.+by(px))/7.,1.);}`;
+      const P = g.createProgram(); for (const [t, k] of [[g.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'], [g.FRAGMENT_SHADER, F]]) { const o = g.createShader(t); g.shaderSource(o, k); g.compileShader(o); g.attachShader(P, o); }
+      g.linkProgram(P); g.useProgram(P); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const a = g.getAttribLocation(P, 'p'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
+      const U = {}; ['R', 'N', 'S', 'W', 'A', 'B', 'C', 'D', 'SL'].forEach((n) => { U[n] = g.getUniformLocation(P, n); });
+      return { c, maluj(w, h, p, czas) { if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const i = p < .5 ? 0 : 1, t = (p - i * .5) * 2, [x, y] = [PORY[i], PORY[i + 1]]; g.viewport(0, 0, w, h); g.uniform2f(U.R, w, h); g.uniform1f(U.N, mix(x[1], y[1], t)); g.uniform1f(U.S, 12); g.uniform1f(U.W, czas); g.uniform3fv(U.SL, [.70, mix(x[2], y[2], t), .06]); 'ABCD'.split('').forEach((n, j) => { const q = hex(x[0][j]), r = hex(y[0][j]); g.uniform3fv(U[n], q.map((v, m) => mix(v, r[m], t))); }); g.drawArrays(g.TRIANGLES, 0, 3); } };
+    };
+    this._ruch = (e) => { if (cv) { const r = cv.getBoundingClientRect(); s.mysz = [(e.clientX - r.left) / (r.width / cv.width), (e.clientY - r.top) / (r.height / cv.height)]; } }; addEventListener('pointermove', this._ruch);
+    // ludzik z tych samych pikseli co krajobraz: x to lewa krawędź głowy, y jej góra
+    const ludzik = (g, x, y, oko, zamk, reka) => {
+      const O = '#17241C', r = (k, a, b, w, h) => { g.fillStyle = k; g.fillRect(x + a, y + b, w, h); }, W = 26, H = 24;
+      const okr = (k, a, b, w, h, c) => { c.forEach((n, i) => { r(k, a + n, b + i, w - 2 * n, 1); r(k, a + n, b + h - 1 - i, w - 2 * n, 1); }); r(k, a, b + c.length, w, h - 2 * c.length); };
+      if (reka) { const m = reka === 2 ? 2 : 0; r(O, 22, 27, 12, 7); r(O, 29 + m, 13, 7, 18); r('#86CFA0', 22, 28, 12, 5); r('#86CFA0', 30 + m, 14, 5, 17); r('#A6DEBA', 30 + m, 14, 2, 15); }
+      okr(O, 3, 22, 20, 60, [2, 1]); r('#86CFA0', 4, 24, 18, 58); r('#6BBE8A', 17, 24, 5, 58); r('#A6DEBA', 4, 25, 3, 57);
+      okr(O, -1, -1, W + 2, H + 2, [4, 2, 1, 1]); okr('#FCFBF8', 0, 0, W, H, [4, 2, 1, 1]);
+      g.fillStyle = '#E3DDD0'; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = Math.max(i - (W - 6), j - (H - 6)); const rog = Math.min(i, W - 1 - i) + Math.min(j, H - 1 - j) < 4; if (!rog && (q > 3 || (q > 0 && (i + j) % 2 === 0))) g.fillRect(x + i, y + j, 1, 1); }
+      [8, 16].forEach((e) => (zamk ? r(O, e + oko[0] - 1, 12 + oko[1], 5, 1) : r(O, e + oko[0], 8 + oko[1], 3, 6)));
+    };
+    const klatka = () => {
+      if (!this._zywy) return; this._raf = requestAnimationFrame(klatka);
+      const c = this._kr; if (!cv || !cv.isConnected) { cv = document.querySelector('canvas[data-td="' + this._td + '"]'); s.klucz = ''; } if (!c || !cv) return;
+      const bok = cv.parentElement, W = bok.clientWidth, HH = bok.clientHeight, ek = bok.getBoundingClientRect(); if (!W || !HH || ek.bottom < 0 || ek.top > innerHeight || ek.right < 0 || ek.left > innerWidth) return;
+      const t = performance.now() / 1000, dt = Math.min(.05, t - tp), stoi = cichy || c.stop, w = Math.ceil(W / KR), h = Math.ceil(HH / KR); tp = t;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = w * KR + 'px'; cv.style.height = h * KR + 'px'; s.klucz = ''; }
+      if (c.radosc !== s.nr) { if (c.radosc) s.fala = t; s.nr = c.radosc; }
+      const ds = t - s.fala, dp = ds < 2.6 ? 1 : c.p; s.p = s.p == null || stoi ? dp : mix(s.p, dp, 1 - Math.exp(-dt * 2.2)); if (Math.abs(s.p - dp) < .002) s.p = dp;
+      if (!stoi && t - s.tc > .16) { s.tc = t; s.chm += .0021; }
+      const a = document.activeElement, moj = a && bok.parentElement.contains(a) && a.matches('input') ? a : null, haslo = moj && moj.closest('.pw');
+      let cel = c.poza; if (haslo && !c.zly) cel = moj.type === 'text' ? 'zerka' : 'zakrywa'; else if (moj && !c.zly && cel !== 'spi') cel = 'patrzy'; if (ds < 2.6) cel = 'macha';
+      // ile kratek ludzika wystaje znad płyty
+      const WYS = { patrzy: 29, zakrywa: 7, zerka: 15, spi: 26, smutny: 26, macha: 36 }, k = stoi ? 1 : 1 - Math.exp(-dt * 11); s.y = mix(s.y, WYS[cel], k);
+      const plyta = bok.querySelector('.pa-copy'), gora = Math.floor((plyta ? plyta.offsetTop : HH) / KR), x0 = Math.min(w - 44, Math.floor((plyta ? plyta.offsetWidth : W) / KR) - 48);
+      const skok = !stoi && ds < 1.9 ? Math.abs(Math.sin(ds * Math.PI / .62)) * 14 * Math.exp(-ds * .7) : 0, trz = !stoi && c.zly && cel === 'smutny' && t % 4 < .5 ? Math.round(Math.sin(t * 26) * 1.6) : 0;
+      const y = Math.round(gora - s.y - skok), kto = moj ? [-200, 40] : s.mysz ? [s.mysz[0] - x0 - 13, s.mysz[1] - y - 12] : [-60, 14], dl = Math.hypot(...kto) || 1; const ko = cel === 'smutny' ? [-1, 3] : [ogr(kto[0] / dl, -1, 1) * 3, ogr(kto[1] / dl, -1, 1) * 2]; s.oko = s.oko.map((v, i) => mix(v, ko[i], k));
+      const zamk = cel === 'spi' || cel === 'zakrywa' || (!stoi && t % 4.3 < .13), reka = cel === 'macha' ? (stoi ? 1 : 1 + Math.floor(t * 4) % 2) : 0, oko = s.oko.map(Math.round);
+      const nk = [s.p.toFixed(3), Math.floor(s.chm * 1e4), w, h].join(), klucz = [nk, x0, y, trz, oko, zamk, reka].join(); if (klucz === s.klucz) return;
+      if (!niebo) niebo = zrob(); if (niebo && nk !== s.nk) { niebo.maluj(w, h, s.p, s.chm); s.nk = nk; } s.klucz = klucz;
+      const g = cv.getContext('2d'); if (niebo) g.drawImage(niebo.c, 0, 0); else { g.fillStyle = '#5C9FE0'; g.fillRect(0, 0, w, h); }
+      ludzik(g, x0 + trz, y, oko, zamk, reka);
     };
     klatka();
   }
@@ -747,7 +835,8 @@ class Component extends DCLogic {
     // wariant art=runner: biegacz w pixel arcie na każdym ekranie (logowanie, rejestracja, kod, reset, potwierdzenie, usuwanie)
     const mascot = P.art === 'mascot';
     const runner = P.art === 'runner' || mascot;
-    const art = P.art === 'board' || P.art === 'tydzien' || runner ? 'board' : 'photo';
+    const krajobraz = !P.art || P.art === 'krajobraz';
+    const art = krajobraz || P.art === 'board' || P.art === 'tydzien' || runner ? 'board' : 'photo';
     const BDT = {
       login: { t: 'Twój rytm w liczbach.', s: 'Bloki, treningi, nawyki i sen liczone razem. Po zalogowaniu te liczby czekają na ekranie Dziś.', k: 'listopad 2026', r: '', rows: ({
         d: [['BLOKI', '2/6'], ['BIEG', '10 KM'], ['NAWYKI', '3/5'], ['SEN', '7:40 H'], ['PLAN', '64%']],
@@ -764,7 +853,7 @@ class Component extends DCLogic {
       delete: { k: 'usunięcie konta', r: 'zaplanowane', rows: [['USUNIĘCIE', '!30 DNI'], ['DO DNIA', '17.12'], ['EKSPORT', 'ZIP']] },
       deleteOk: { k: 'konto', r: 'przywrócone', rows: [['BLOKI', '1284'], ['TRENINGI', '186'], ['NAWYKI', '2940'], ['STATUS', 'OK']] }
     };
-    const bdt = art === 'board' && !runner && P.art !== 'tydzien' ? BDT[pvKey] : null;
+    const bdt = art === 'board' && !runner && !krajobraz && P.art !== 'tydzien' ? BDT[pvKey] : null;
     let bd = null;
     if (bdt) {
       if (bdt.t) { pv.t = bdt.t; pv.s = bdt.s; }
@@ -827,14 +916,28 @@ class Component extends DCLogic {
       if (TX) { pv.t = TX[0]; pv.te = TX[1]; pv.s = TX[2]; }
       pv.photo = false; pv.week = false; pv.rows = null; pv.mail = null; pv.del = false;
     }
+    // krajobraz: ile dnia już wstało (0 noc, 0.5 świt, 1 dzień) i co robi ludzik
+    if (krajobraz) {
+      const ile = (l) => l.filter(Boolean).length / l.length, zal = /^(Zalogowano|Hasło zmienione)/.test(st.toast || '') && screen === 'login';
+      const m = { login: locked ? { p: (1 - lockLeft / 300) * .6, poza: 'spi' } : loginErr ? { p: .42, poza: 'smutny', zly: true } : { p: .66 + .16 * mailOk + .1 * !!pw, radosc: zal ? 1 : 0 },
+        register: { p: .06 + .84 * ile([mailOk, reqs[0][0], reqs[1][0], !!st.terms]), poza: 'macha' }, otp: { p: st.otpErr === 'bad' ? .3 : .34 + otp.length * .1, poza: st.otpErr ? 'smutny' : 'patrzy', zly: !!st.otpErr },
+        otpExp: { p: .14, poza: 'spi' }, forgot1: { p: .3 + .2 * mailOk }, forgot2: { p: .5, poza: 'macha' }, forgot3: { p: .5 + .45 * ile([reqs[0][0], reqs[1][0], reqs[2][0], !!pw2 && pw2 === pw]) },
+        confirmOk: { p: 1, poza: 'macha' }, confirmExp: st.cfResent ? { p: .5, poza: 'macha' } : { p: .14, poza: 'spi' }, delete: { p: .3, poza: 'smutny' }, deleteOk: { p: 1, radosc: 2 } }[pvKey];
+      this._kr = Object.assign({ poza: 'patrzy', radosc: 0, stop: !anim }, m);
+      if (this.__rerender && !this._zywy) this.componentDidMount();  // lokalny support.js nie wywołuje componentDidMount, kanwa tak
+      const TK = { login: locked ? ['Chwila przerwy', 'Słońce wstaje razem z odliczaniem. Potem spróbujesz jeszcze raz.'] : ['Twój dzień już czeka', 'Plan, trening, sen i pieniądze są tam, gdzie były.'], register: ['Zacznij nowy dzień', 'Z każdym wypełnionym polem słońce jest wyżej.'], otp: ['Sześć cyfr do wschodu', 'Przepisz kod z e-maila albo wklej cały naraz.'], confirmOk: ['Dzień dobry', 'Konto działa. Zostały 2 minuty konfiguracji: moduły i pierwsze bloki na dziś.'], confirmExp: st.cfResent ? ['Nowy link już leci', 'Otwórz wiadomość i kliknij przycisk. Link działa 24 godziny.'] : null }[pvKey];
+      if (TK) { pv.t = TK[0]; pv.s = TK[1]; }
+      pv.t = pv.t.replace(/\.$/, ''); if (pvKey === 'confirmOk') pv.n = '';
+      pv.photo = false; pv.week = false; pv.rows = null; pv.mail = null; pv.del = false;
+    }
     if (!pv.te) pv.te = '';
-    pv.paC = tydzien ? 'pa pa-td' : mascot ? 'pa pa-rn pa-ms' : runner ? 'pa pa-rn' : pv.photo ? 'pa ph ph-' + pv.photo : bd ? 'pa pa-bd' : 'pa';
+    pv.paC = krajobraz ? 'pa pa-kr' : tydzien ? 'pa pa-td' : mascot ? 'pa pa-rn pa-ms' : runner ? 'pa pa-rn' : pv.photo ? 'pa ph ph-' + pv.photo : bd ? 'pa pa-bd' : 'pa';
     if (!pv.week) pv.week = false; if (!pv.del) pv.del = false; if (!pv.rows) pv.rows = null; if (!pv.mail) pv.mail = null; if (!pv.n) pv.n = '';
     if (pv.mail) { if (!pv.mail.code) pv.mail.code = null; if (!pv.mail.btn) pv.mail.btn = ''; }
 
     return {
       animC: anim ? '' : 'noanim',
-      pv, tydzien, tdId: this._td || (this._td = 'td' + Math.random().toString(36).slice(2, 9)), rn, ro, days, wk, bd, bdC, bdTabs, paHid: bdTabs ? 'false' : 'true', bdK: bdt ? ':: ' + bdt.k : '', bdR: bdt ? bdt.r : '',
+      pv, tydzien: tydzien || krajobraz, tdId: this._td || (this._td = 'td' + Math.random().toString(36).slice(2, 9)), rn, ro, days, wk, bd, bdC, bdTabs, paHid: bdTabs ? 'false' : 'true', bdK: bdt ? ':: ' + bdt.k : '', bdR: bdt ? bdt.r : '',
       sLogin: screen === 'login', sRegister: screen === 'register', sForgot: screen === 'forgot', sConfirm: screen === 'confirm', sDelete: screen === 'delete',
       topT: screen === 'delete' ? 'Wyloguj się' : screen === 'login' ? 'Załóż konto' : 'Zaloguj się', topAct: () => goto(screen === 'login' ? 'register' : 'login'),
       f: { mail: f.mail || '', pw, pw2 }, on,
