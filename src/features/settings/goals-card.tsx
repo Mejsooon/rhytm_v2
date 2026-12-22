@@ -132,7 +132,7 @@ export function GoalsCard({ saved, food, weightKg }: { saved: GoalsValues; food:
             ] as { name: string; field?: "protein" | "fat"; max?: number; figure: string; g?: number; note: string }[]
           ).map(({ name, field, max = 0, figure, g = 0, note }) => (
             <div key={name} className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-4 py-3.5 first:border-l-0 first:pl-6">
-              <span className="kk">{name}</span>
+              <span className="kk-12">{name}</span>
               {field && foodValue.ownMacro ? (
                 <Step
                   label={name}

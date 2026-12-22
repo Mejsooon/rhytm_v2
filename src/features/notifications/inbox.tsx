@@ -196,7 +196,7 @@ function ShellBell() {
             >
               {label}
               {value === "unread" && unreadCount > 0 && (
-                <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-foreground px-1.5 font-mono text-[11px] font-medium text-white tabular-nums">
+                <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-foreground px-1.5 font-mono text-xs font-medium text-white tabular-nums">
                   {unreadCount}
                 </span>
               )}
@@ -207,7 +207,7 @@ function ShellBell() {
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-1.5 pb-2">
         {groups.map(([group, list]) => (
           <React.Fragment key={group}>
-            <div className="px-2 pt-2.5 pb-1 font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">{group}</div>
+            <div className="px-2 pt-2.5 pb-1 font-mono text-xs tracking-[.07em] text-muted-foreground uppercase">{group}</div>
             {list.map((item) => {
               const { Icon, className } = iconOfKind(item.kind);
               return (
@@ -228,7 +228,7 @@ function ShellBell() {
                     <span className="mt-px block text-xs leading-4 text-muted-foreground">{item.body}</span>
                   </span>
                   <span className="flex flex-none items-center gap-2">
-                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{formatWhen(item.createdAt)}</span>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatWhen(item.createdAt)}</span>
                     {/* The dot keeps its space after reading, so the times stay aligned */}
                     {item.read ? (
                       <span aria-hidden="true" className="size-2" />

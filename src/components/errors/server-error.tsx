@@ -54,21 +54,19 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
         </nav>
         <NotificationBell />
       </header>
-      <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col gap-4 px-6 py-8 min-[1101px]:px-14 min-[1101px]:py-12">
+      <div className="box-border flex w-full flex-1 flex-col gap-4 px-7 pt-6 pb-10">
         <div>
-          <span className="font-mono text-[11px] leading-[14px] tracking-[.07em] text-muted-foreground uppercase">
-            :: błąd 500
-          </span>
-          <h1 className="m-0 mt-1.5 text-[44px] leading-[46px] font-medium tracking-[-0.04em]">
+          <span className="kk-13">:: błąd 500</span>
+          <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
             Coś poszło nie tak <span className="text-[#8a8a86]">po naszej stronie</span>
           </h1>
-          <p className="m-0 mt-1.5 max-w-[560px] text-[15px] text-[#52525b]">
+          <p className="m-0 mt-1.5 text-[15px] text-[#52525b]">
             Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.
           </p>
         </div>
-        <section aria-labelledby="error-next-steps" className="max-w-[560px] rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-          <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4 font-mono text-[11px] leading-[14px] tracking-[.07em] text-muted-foreground uppercase">
-            <span id="error-next-steps">
+        <section aria-labelledby="error-next-steps" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+          <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4 kk-12">
+            <span id="error-next-steps" className="kk-13">
               :: 01 · <b className="font-medium text-foreground">Co teraz</b>
             </span>
             <span>
@@ -78,7 +76,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
           <div className="flex flex-col gap-3.5 px-6 py-4">
             {code && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">kod błędu</span>
+                <span className="font-mono text-xs tracking-[.07em] text-muted-foreground uppercase">kod błędu</span>
                 <span className="inline-flex items-center gap-2.5 rounded-[6px] border border-black/[.07] bg-black/[.02] py-1.5 pr-1.5 pl-3">
                   <b className="font-mono text-[13px] font-semibold tabular-nums">{code}</b>
                   <Button size="xs" variant="secondary" aria-label="Kopiuj kod błędu" onClick={copy}>

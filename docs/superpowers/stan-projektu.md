@@ -23,7 +23,7 @@ Dokumenty prawne i MCP dopiero po asystencie.
 7. **Nauka**: scalone 21.12 (PR 180), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–9 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Nauki”).
 8. **Odżywianie**: scalone 21.12 (PR 181), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Odżywiania”).
 9. **Hasła**: scalone 21.12 (PR 178), bez migracji, do obejrzenia przez Mejsona na żywo i odpowiedzi na „Do decyzji” 1–8 (`dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Haseł”).
-10. Drobne ekrany (Ustawienia, Strony, logowanie, onboarding) i kontrola spójności.
+10. **Drobne ekrany** (Ustawienia, Kosz, Strony, moduły i panele): gotowe na gałęzi `feat/drobne-nowy-uklad`, bez migracji, czekają na „scal do main” i odpowiedzi na „Do decyzji” 1–7 (`dziennik/2026-12-22.md`). Logowanie i onboarding robi osobny czat; potem kontrola spójności.
 
 Jak używać części wspólnych: `dziennik/2026-12-21.md`, wpis „Aplikacja: nowy układ Dziś i części wspólne”.
 

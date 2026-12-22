@@ -77,6 +77,7 @@ export function useSave(flush?: () => Promise<boolean>) {
 
 export function SportDialog({
   kk,
+  kkClass = "kk",
   title,
   description,
   mono = false,
@@ -95,6 +96,8 @@ export function SportDialog({
   children,
 }: {
   kk?: string;
+  // "kk-12" in the simplified layout
+  kkClass?: "kk" | "kk-12";
   title: string;
   description?: string;
   // Description with a date and time in mono digits
@@ -137,7 +140,7 @@ export function SportDialog({
         )}
       >
         <div className="flex-none px-5 pt-5 pb-1">
-          {kk && <span className="kk mt-1 block">{kk}</span>}
+          {kk && <span className={cn(kkClass, "mt-1 block")}>{kk}</span>}
           <DialogTitle className="m-0 mb-0.5 pr-9 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.01em]">{title}</DialogTitle>
           {description && (
             <DialogPrimitive.Description className={cn("m-0 text-[13px] leading-5 text-[#52525b]", mono && "font-mono tabular-nums")}>

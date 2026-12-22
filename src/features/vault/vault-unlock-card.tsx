@@ -18,10 +18,9 @@ import { VaultResetDialog } from "./vault-reset-dialog";
 // Shared with the card that creates the vault
 export const CARD =
   "flex w-full animate-in flex-col gap-3 rounded-[12px] border border-black/[.07] bg-white px-7 pt-7 pb-5 text-sm text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.05),0_24px_60px_rgba(16,24,40,.14)] duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] fade-in-0 zoom-in-98 slide-in-from-bottom-2.5";
-export const CARD_ICON = "grid size-10 flex-none place-items-center rounded-lg bg-[#1d3527] text-[#f6e7a6]";
 export const CARD_TITLE = "m-0 mt-0.5 font-[family-name:var(--font-dm-sans)] text-xl leading-[26px] font-medium tracking-[-.02em]";
 export const CARD_TEXT = "m-0 text-[13px] leading-[18px] text-[#52525b]";
-export const CARD_FOOTER = "flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono text-[11px] leading-5 tracking-[.04em] whitespace-nowrap text-muted-foreground tabular-nums";
+export const CARD_FOOTER = "flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono text-xs leading-5 tracking-[.04em] whitespace-nowrap text-muted-foreground tabular-nums";
 export const DOT = <i aria-hidden="true" className="size-[3px] rounded-[1px] bg-[#c4c4cc]" />;
 export const CARD_LINK =
   "cursor-pointer self-center rounded-sm border-0 bg-transparent p-0 text-sm leading-5 font-medium text-[#3f7350] outline-none hover:underline focus-visible:shadow-focus";
@@ -123,7 +122,7 @@ export function VaultUnlockCard({ count }: { count?: number }) {
         <Button type="submit" disabled={pending || locked} className="w-full rounded-[6px]">
           Odblokuj sejf
         </Button>
-        <div className={cn(CARD_FOOTER, "text-xs")}>
+        <div className={CARD_FOOTER}>
           {count !== undefined && (
             <>
               <span>

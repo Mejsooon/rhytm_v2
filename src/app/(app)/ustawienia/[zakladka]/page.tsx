@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { todayIso } from "@/components/controls/calendar-math";
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { hasConsent, isOutdated } from "@/features/assistant/access";
@@ -456,15 +457,16 @@ export default async function SettingsTabPage({
     <AutosaveProvider>
       <ModuleHeader title={tab.label} webParent="Ustawienia" webBefore={<AutosaveBadge />} />
       <div className="box-border flex w-full flex-col gap-6 px-7 pt-6 pb-10">
-        <div>
-          <span className="kk">
-            :: 01 · Ustawienia · <b>{tab.label}</b>
-          </span>
-          <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Ustawienia<span className="text-[#8a8a86]"> / {tab.short}</span>
-          </h2>
-          <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{tab.description}</p>
-        </div>
+        <PageHeading
+          label={
+            <>
+              01 · Ustawienia · <b>{tab.label}</b>
+            </>
+          }
+          title="Ustawienia"
+          after={tab.short}
+          spaceBelow
+        />
         <Suspense fallback={<SettingsTabs active={tab.slug} />}>
           <TabsWithPlan active={tab.slug} />
         </Suspense>

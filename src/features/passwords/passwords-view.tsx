@@ -312,7 +312,7 @@ export function PasswordsView({ data: serverData }: { data: PasswordsData }) {
           )}
           {status === "none" && (
             <div className="z-[2] mt-9 w-[480px] justify-self-center">
-              <VaultSetup simplified />
+              <VaultSetup />
             </div>
           )}
         </div>

@@ -58,7 +58,7 @@ export function VaultCard({ passwordCount }: { passwordCount?: number }) {
                 {passwordCount !== undefined && `${plPlural(passwordCount, "hasło", "hasła", "haseł")} · `}
                 szyfrowanie odporne na komputery kwantowe · tylko Ty znasz klucz
               </span>
-              <span className="kk tracking-[.05em]">AES-256-GCM · PBKDF2</span>
+              <span className="kk-12 tracking-[.05em]">AES-256-GCM · PBKDF2</span>
             </>
           )}
         </div>

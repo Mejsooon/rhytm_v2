@@ -1,6 +1,6 @@
 "use client";
 
-// Trash: six readouts, module tabs, search and a table from the soonest to disappear. "Przywróć" at once with "Cofnij",
+// Trash: four tiles, module tabs, search and a table from the soonest to disappear. "Przywróć" at once with "Cofnij",
 // "Usuń na zawsze" after a question, emptying after typing "OPRÓŻNIJ".
 import * as React from "react";
 import {
@@ -30,6 +30,8 @@ import { toast } from "sonner";
 
 import { matchesWord } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
+import { KpiRow } from "@/components/kpi-row";
+import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -39,7 +41,6 @@ import { deleteHabit } from "@/features/habits/actions";
 import { deleteBook, deleteBookForever, restoreBook } from "@/features/learn/book-actions";
 import { changeCourse, deleteCourseForever, restoreCourse } from "@/features/learn/course-actions";
 import { deleteTransactions, restoreTransactions } from "@/features/money/actions";
-import { MoneyReadouts } from "@/features/money/readouts";
 import { deletePage, deletePageForever, deleteRow, deleteRowForever, restorePage, restoreRow } from "@/features/pages/actions";
 import { deleteDatabaseForever, restoreDatabase } from "@/features/pages/doc-actions";
 import { SAVE_ERROR } from "@/features/pages/messages";
@@ -47,7 +48,7 @@ import { showLimit } from "@/features/plan/limits";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
 import { deleteTask, deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL, INPUT, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL_12, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBooking, restorePoint, restoreTrip } from "@/features/travel/actions";
 import { cn } from "@/lib/utils";
 import { BTN_S } from "./section";
@@ -104,8 +105,7 @@ const ACTIONS: Record<TrashKind, { ItemIcon: LucideIcon; restore: Action; revert
 };
 
 const itemCount = (n: number) => plPlural(n, "element", "elementy", "elementów");
-// Only the word in the right form, because the number stands next to it in a larger font
-const wordForm = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).replace(/^\S+\s/, "");
+const daysValue = (n: number) => (n === 0 ? "dziś w nocy" : plPlural(n, "dzień", "dni", "dni"));
 
 function ItemIcon({ item, className }: { item: TrashItem; className?: string }) {
   const { color, background } = TRASH_MODULES[item.module];
@@ -221,85 +221,51 @@ export function TrashView({
     );
 
   const first = items.at(0);
-  const most = [...tabs].sort((a, b) => b.count - a.count).at(0);
   const largest = items.reduce<TrashItem | null>((a, i) => (i.inside > (a?.inside ?? 0) ? i : a), null);
-  const soon = items.filter((i) => daysOf(i) <= 3).length;
 
   return (
     <>
       {header}
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div>
-          <span className="kk">:: 01 · Kosz · 30 dni</span>
-          <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Kosz<span className="text-[#8a8a86]"> / {itemCount(items.length)}</span>
-          </h2>
-          <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">Usunięte rzeczy znikają na dobre po 30 dniach.</p>
-        </div>
+        <PageHeading label="01 · Kosz · 30 dni" title="Kosz" after={itemCount(items.length)} spaceBelow />
 
-        <MoneyReadouts
+        <KpiRow
           label="Kosz w liczbach"
           items={[
             {
-              k: "Elementy",
-              v: String(items.length),
-              u: wordForm(items.length, "element", "elementy", "elementów"),
-              note: soon ? `${soon} ${wordForm(soon, "zniknie", "znikną", "zniknie")} w ciągu 3 dni` : "nic nie znika wkrótce",
-              sub: "każdy leży tu do 30 dni",
-              tip: { rows: [], note: "Wszystko, co usunięto w ostatnich 30 dniach, ze wszystkich modułów i stron." },
+              name: "Elementy w koszu",
+              value: String(items.length),
+              text: "każdy leży tu do 30 dni",
+              tip: { rows: tabs.map((tab) => [TRASH_MODULES[tab.module].name, String(tab.count)]), note: "Wszystko, co usunięto w ostatnich 30 dniach, ze wszystkich modułów i stron." },
             },
             {
-              k: "Najbliższy",
-              v: first ? String(daysOf(first)) : "—",
-              u: first ? wordForm(daysOf(first), "dzień", "dni", "dni") : "",
-              bar: first ? (daysOf(first) / DAYS_IN_TRASH) * 100 : undefined,
-              barTone: true,
-              note: first?.title ?? "nic nie czeka",
-              noteTone: first && daysOf(first) <= 3 ? "down" : undefined,
-              alarm: first && daysOf(first) <= 3,
+              name: "Najbliższe usunięcie",
+              value: first ? daysValue(daysOf(first)) : "—",
+              text: first?.title ?? "nic nie czeka",
+              bad: first && daysOf(first) <= 3,
               tip: { rows: [], note: "Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz." },
             },
             {
-              k: "Z modułów",
-              v: String(tabs.length),
-              u: wordForm(tabs.length, "moduł", "moduły", "modułów"),
-              note: most ? `${TRASH_MODULES[most.module].name} ×${most.count}` : "brak",
-              sub: most && "najwięcej z jednego",
+              name: "Wpisy w środku",
+              value: String(insideCount),
+              text: insideCount ? "znikną razem z elementami" : "brak wpisów",
               tip: {
-                rows: tabs.map((tab) => ({ k: TRASH_MODULES[tab.module].name, v: String(tab.count) })),
-                note: "Z ilu modułów pochodzą elementy w koszu.",
+                rows: largest ? [[largest.title.length > 28 ? `${largest.title.slice(0, 27).trimEnd()}…` : largest.title, String(largest.inside)]] : [],
+                note: "Wiersze, zadania, odhaczenia i notatki zapisane w usuniętych elementach.",
               },
             },
             {
-              k: "Najstarszy",
-              v: first ? formatDate(first.deletedAt).slice(0, 5) : "—",
-              u: first ? formatDate(first.deletedAt).slice(6) : "",
-              note: first?.title ?? "brak",
-              sub: first && `${plPlural(DAYS_IN_TRASH - daysOf(first), "dzień", "dni", "dni")} w koszu`,
-              tip: { rows: [], note: "Element, który leży w koszu najdłużej." },
-            },
-            {
-              k: "W środku",
-              v: String(insideCount),
-              u: wordForm(insideCount, "wpis", "wpisy", "wpisów"),
-              note: largest?.title ?? "brak wpisów",
-              sub: largest ? `najwięcej: ${largest.inside}` : undefined,
-              tip: { rows: [], note: "Wiersze, zadania, odhaczenia i notatki zapisane w usuniętych elementach. Znikną razem z nimi." },
-            },
-            {
-              k: "Przywrócone",
-              v: String(restored.count),
-              u: wordForm(restored.count, "element", "elementy", "elementów"),
-              note: restored.last ?? "jeszcze nic",
-              sub: restored.last ? "ostatnio przywrócony" : "w tym miesiącu",
-              tip: { rows: [], note: "Ile elementów wróciło z kosza w tym miesiącu." },
+              name: "Przywrócone w tym miesiącu",
+              value: String(restored.count),
+              text: restored.last ? `ostatnio ${restored.last}` : "jeszcze nic",
+              tip: { rows: [], note: "Ile elementów wróciło z kosza do modułów." },
             },
           ]}
         />
 
         <section aria-labelledby="trash-list" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
           <div className="flex min-h-14 items-center justify-between gap-3 px-6 py-2.5">
-            <span id="trash-list" className="kk">
+            <span id="trash-list" className="kk-13">
               :: 02 · <b>Elementy</b> · {items.length}
             </span>
             {items.length > 0 && (
@@ -318,7 +284,7 @@ export function TrashView({
           </div>
           {items.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 border-t border-black/[.07] px-6 py-14 text-center">
-              <span className="kk">:: kosz · pusty</span>
+              <span className="kk-12">:: kosz · pusty</span>
               <b className="font-[family-name:var(--font-dm-sans)] text-lg font-medium">Nic tu nie leży</b>
               <span className="max-w-[430px] text-[13.5px] leading-5 text-[#52525b]">
                 Usunięte nawyki, transakcje, zadania i wiersze stron trafią tutaj na 30 dni. Do tego czasu przywrócisz je jednym kliknięciem.
@@ -330,14 +296,14 @@ export function TrashView({
                 <Tabs value={activeModule} onValueChange={(v) => setFilter((f) => ({ ...f, module: v as TrashFilter["module"] }))}>
                   <TabsList aria-label="Moduł" className="h-auto! flex-wrap justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
                     {[{ module: "all" as const, count: items.length }, ...tabs].map((tab) => (
-                      <TabsTrigger key={tab.module} value={tab.module} className="h-7 flex-none rounded-[7px] px-2.5 text-[#52525b]">
+                      <TabsTrigger key={tab.module} value={tab.module} className="h-7 flex-none rounded-[7px] px-2 text-[#52525b]">
                         {tab.module === "all" ? "Wszystkie" : TRASH_MODULES[tab.module].name}
-                        <span className="text-[11px] text-muted-foreground tabular-nums">{tab.count}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">{tab.count}</span>
                       </TabsTrigger>
                     ))}
                   </TabsList>
                 </Tabs>
-                <span className="kk flex-none">
+                <span className="kk-12 flex-none">
                   sortuj: <b>najszybciej znikające</b>
                 </span>
               </div>
@@ -356,7 +322,7 @@ export function TrashView({
                 <>
                   <table className="w-full table-fixed border-collapse border-t border-black/[.07] text-sm">
                     <thead>
-                      <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:border-black/[.07] [&>th]:bg-[#fafafa] [&>th]:px-3 [&>th]:text-left [&>th]:font-mono [&>th]:text-[11px] [&>th]:font-medium [&>th]:tracking-[.07em] [&>th]:text-muted-foreground [&>th]:uppercase">
+                      <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:border-black/[.07] [&>th]:bg-[#fafafa] [&>th]:px-3 [&>th]:text-left [&>th]:font-mono [&>th]:text-xs [&>th]:font-medium [&>th]:tracking-[.07em] [&>th]:text-muted-foreground [&>th]:uppercase">
                         <th scope="col" className="pl-6!">
                           Nazwa
                         </th>
@@ -433,7 +399,7 @@ export function TrashView({
                     </tbody>
                   </table>
                   <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 text-muted-foreground">
-                    <span className="font-mono text-[11.5px]">
+                    <span className="font-mono text-xs">
                       {visible.length === items.length
                         ? `${itemCount(items.length)} · ${plPlural(insideCount, "wpis", "wpisy", "wpisów")} w środku`
                         : `widoczne ${visible.length} z ${items.length}`}
@@ -450,6 +416,7 @@ export function TrashView({
       {deleting && (
         <SportDialog
           alert
+          kkClass="kk-12"
           kk=":: kosz · usuń na zawsze"
           title="Usunąć na zawsze?"
           description={`„${deleting.title}” zniknie ze wszystkich urządzeń${ACTIONS[deleting.kind].effect ? `, ${ACTIONS[deleting.kind].effect}` : ""}. Tego nie da się cofnąć.`}
@@ -498,9 +465,10 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
     <SportDialog
       narrow
       closable={false}
+      kkClass="kk-12"
       kk=":: kosz · opróżnij"
       title="Opróżnić kosz?"
-      description={`${itemCount(items.length)} zniknie na zawsze${inside ? `, razem z ${inside} ${inside === 1 ? "wpisem" : "wpisami"} w środku` : ""}. Tego nie da się cofnąć.`}
+      description={`${plPlural(items.length, "element zniknie", "elementy znikną", "elementów zniknie")} na zawsze${inside ? `, razem z ${inside} ${inside === 1 ? "wpisem" : "wpisami"} w środku` : ""}. Tego nie da się cofnąć.`}
       pending={pending}
       onClose={onClose}
       actions={
@@ -509,18 +477,18 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
         </Button>
       }
     >
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+      <ul className="m-0 flex list-none flex-col divide-y divide-black/[.07] rounded-[8px] border border-black/[.07] p-0">
         {items.slice(0, 3).map((i) => (
-          <li key={i.id} className="flex min-w-0 items-center gap-2.5 text-[13px]">
+          <li key={i.id} className="flex min-w-0 items-center gap-2.5 px-3 py-2 text-[13px]">
             <ItemIcon item={i} className="size-6" />
             <span className="min-w-0 flex-1 truncate font-medium">{i.title}</span>
-            <span className="text-xs text-muted-foreground">{TRASH_MODULES[i.module].name}</span>
+            <span className="kk-12">{TRASH_MODULES[i.module].name}</span>
           </li>
         ))}
       </ul>
       {items.length > 3 && <span className="text-xs text-muted-foreground">i jeszcze {itemCount(items.length - 3)}</span>}
       <form className={cn(FLD, "mt-1")} onSubmit={(e) => void empty(e)}>
-        <label htmlFor={id} className={LBL}>
+        <label htmlFor={id} className={LBL_12}>
           Wpisz OPRÓŻNIJ, żeby potwierdzić
         </label>
         <Input

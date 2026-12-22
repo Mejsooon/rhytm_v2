@@ -38,7 +38,7 @@ import { useBlockAnchor, useEditorHost } from "./use-editor-host";
 
 const DocEditor = dynamic(() => import("../editor/doc-editor").then((m) => m.DocEditor), { ssr: false, loading: () => <div className="min-h-14" aria-busy="true" /> });
 
-const LBL = "block font-mono text-[11px] leading-5 tracking-[.07em] text-[#6b6b73] uppercase";
+const LBL = "block font-mono text-xs leading-5 tracking-[.07em] text-[#6b6b73] uppercase";
 const CHIP =
   "inline-flex h-[30px] max-w-full cursor-pointer items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-sm font-normal text-[#3f3f46] shadow-[0_1px_2px_rgba(0,0,0,.05)] outline-none hover:bg-[#f6f6f6] hover:text-[#3f3f46] focus-visible:ring-2 focus-visible:ring-[#3f7350]";
 const HIDE_MS = 180;
@@ -436,7 +436,7 @@ function Panel({
         <IconButton label={full ? "Zmniejsz panel" : "Na cały ekran"} onClick={onFull}>
           <Maximize2 aria-hidden="true" />
         </IconButton>
-        <span className="kk ml-2 truncate text-[#6b6b73]">{`:: ${store.title || "Baza danych"}${at >= 0 ? ` · ${at + 1} z ${order.length}` : ""}`}</span>
+        <span className="kk-12 ml-2 truncate text-[#6b6b73]">{`:: ${store.title || "Baza danych"}${at >= 0 ? ` · ${at + 1} z ${order.length}` : ""}`}</span>
         <span className="ml-auto flex gap-1">
           <IconButton label="Poprzedni wiersz" off={!previous} onClick={() => previous && onOpen(previous)}>
             <ChevronUp aria-hidden="true" />

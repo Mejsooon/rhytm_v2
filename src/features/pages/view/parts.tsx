@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { favicon, meter, optionTone, type CellValue, type FieldOption, type PageField, type PageRow, type RowProp } from "../page-model";
 import { PageIcon } from "../page-icon";
 
-export const KK = "kk text-[#6b6b73]";
+export const KK = "kk-12 text-[#6b6b73]";
 export const TOOL =
   "grid size-[30px] flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-[#6b6b73] outline-none hover:bg-black/[.05] hover:text-[#18181b] focus-visible:shadow-focus aria-expanded:bg-black/[.05] aria-expanded:text-[#18181b]";
 // MENU is the same item in a DropdownMenu
@@ -36,7 +36,7 @@ export function Favicon({ url, large = false }: { url: string; large?: boolean }
       aria-hidden="true"
       className={cn(
         "grid flex-none place-items-center border border-[#ececef] bg-[#f4f4f5] font-mono font-semibold text-[#18181b]",
-        large ? "size-10 rounded-[8px] text-[14px]" : "size-5 rounded-[4px] text-[11px]",
+        large ? "size-10 rounded-[8px] text-[14px]" : "size-5 rounded-[4px] text-xs",
       )}
     >
       {favicon(url).letter}

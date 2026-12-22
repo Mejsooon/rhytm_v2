@@ -104,7 +104,7 @@ function Conditions({ store, onClose }: { store: DatabaseStore; onClose: () => v
 
   return (
     <>
-        <span className="kk text-[#6b6b73]">Pokaż wiersze, które spełniają wszystkie warunki</span>
+        <span className="kk-12 text-[#6b6b73]">Pokaż wiersze, które spełniają wszystkie warunki</span>
         {draft.map((c, i) => {
           const field = fields.find((f) => f.id === c.field_id);
           // The column was deleted meanwhile

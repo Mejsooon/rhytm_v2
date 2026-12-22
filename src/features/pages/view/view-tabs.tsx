@@ -176,7 +176,7 @@ export function ViewTabs({ store, onOpen, onAdd, onSettings }: { store: Database
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" sideOffset={6} className={cn(MENU_PANEL, "w-[332px] p-4")}>
-            <DropdownMenuLabel className={cn(KK, "p-0 pb-3 text-[11px] leading-5 font-normal")}>Nowy widok</DropdownMenuLabel>
+            <DropdownMenuLabel className={cn(KK, "p-0 pb-3 text-xs leading-5 font-normal")}>Nowy widok</DropdownMenuLabel>
             <div className="grid grid-cols-3 gap-1.5">
               {LAYOUTS.map((l) => (
                 <DropdownMenuItem key={l} onSelect={() => onAdd(l)} className={cn(TILE, "focus:bg-black/[.03] focus:text-[#18181b] focus-visible:shadow-none data-[highlighted]:border-black/30")}>

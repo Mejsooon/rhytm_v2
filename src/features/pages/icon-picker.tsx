@@ -25,7 +25,7 @@ const TAB =
 const BUTTON =
   "grid cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 outline-none hover:bg-black/5 focus-visible:shadow-[inset_0_0_0_2px_#3f7350] aria-pressed:bg-black/[.08] aria-pressed:shadow-[inset_0_0_0_1px_#18181b]";
 const SCROLLABLE = "min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5";
-const HEADER = "flex h-[38px] items-end px-1.5 pb-1.5 font-mono text-[11px] leading-5 tracking-[.06em] text-[#6b6b73] uppercase";
+const HEADER = "flex h-[38px] items-end px-1.5 pb-1.5 font-mono text-xs leading-5 tracking-[.06em] text-[#6b6b73] uppercase";
 const EMPTY = "m-0 px-4 py-3 text-[13px] text-[#52525b]";
 
 // A 372 × 352 px popover with its own frame and shadow; its place comes from the Popover of the caller (PopoverContent

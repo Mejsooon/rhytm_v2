@@ -74,7 +74,7 @@ export function RestoreAccount({ email, requestedAt, timeZone }: { email: string
         {["Strony, kalendarz, sport, nawyki", "Sejf z hasłami"].map((t) => (
           <div key={t} role="listitem" className="flex min-h-10 items-center justify-between gap-3 border-t border-black/[.07] px-3 py-2 first:border-t-0">
             <span>{t}</span>
-            <span className="kk inline-flex h-[22px] items-center rounded-[4px] border border-black/10 px-2 whitespace-nowrap text-[#52525b]">
+            <span className="kk-12 inline-flex h-[22px] items-center rounded-[4px] border border-black/10 px-2 whitespace-nowrap text-[#52525b]">
               {dayText ? `do ${dayText}` : "zachowane"}
             </span>
           </div>

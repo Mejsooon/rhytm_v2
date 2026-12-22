@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Input } from "@/components/ui/input";
 import { profileSchema } from "@/features/profile/schemas";
-import { FERR, FLD, LBL, INPUT } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL_12, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { saveProfile } from "./actions";
 import { useAutosave } from "./autosave";
@@ -48,7 +48,7 @@ export function ProfileCard({
     const error = draft[key] === undefined ? undefined : profileSchema.shape[column].safeParse(text).error?.issues[0]?.message;
     return (
       <label className={FLD}>
-        <span className={LBL}>{label}</span>
+        <span className={LBL_12}>{label}</span>
         <span className="relative block">
           <Input
             value={text}
@@ -65,7 +65,7 @@ export function ProfileCard({
             className={cn(INPUT, "w-full", key === "name" ? "font-sans" : "pr-9 text-[13px]")}
           />
           {unit && (
-            <em aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic">
+            <em aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-xs text-muted-foreground not-italic">
               {unit}
             </em>
           )}
@@ -91,7 +91,7 @@ export function ProfileCard({
       <div className="grid grid-cols-2 gap-4 border-t border-black/[.07] px-6 pt-4 pb-5">
         {field(FIELDS[0])}
         <div className={FLD}>
-          <span className={LBL}>Strefa czasowa</span>
+          <span className={LBL_12}>Strefa czasowa</span>
           <Pick
             label="Strefa czasowa"
             width="100%"

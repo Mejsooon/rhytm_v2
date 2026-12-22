@@ -1,4 +1,4 @@
-// Trash: one list from the loadTrash groups, modules, the time an item disappears and six readouts. Pure functions.
+// Trash: one list from the loadTrash groups, modules, the time an item disappears and the filters. Pure functions.
 import type { TrashData } from "@/features/pages/actions";
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";

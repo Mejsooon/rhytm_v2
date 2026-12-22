@@ -16,7 +16,7 @@ import { OPEN_SEARCH_EVENT } from "./open-search";
 
 const MIN_CHARS = 2;
 const DELAY_MS = 250;
-const KBD = "h-4 rounded-[4px] px-[5px] font-mono text-[11px] font-normal";
+const KBD = "h-4 rounded-[4px] px-[5px] font-mono text-xs font-normal";
 
 type Scope = "act" | ContextGroup["scope"];
 type MenuItem = {
@@ -304,7 +304,7 @@ function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[
           return (
             <React.Fragment key={`${i}|${item.scope}|${item.title}`}>
               {items[i - 1]?.scope !== item.scope && (
-                <div role="presentation" className="flex items-center gap-1.5 px-2 pt-2.5 pb-1 font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">
+                <div role="presentation" className="flex items-center gap-1.5 px-2 pt-2.5 pb-1 font-mono text-xs tracking-[.07em] text-muted-foreground uppercase">
                   {group}
                   <span className="text-muted-foreground tabular-nums">{groupCounts.get(item.scope)}</span>
                 </div>
@@ -330,7 +330,7 @@ function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[
           );
         })}
       </div>
-      <div className="flex flex-none items-center gap-3.5 border-t border-black/[.07] bg-black/[.02] px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground">
+      <div className="flex flex-none items-center gap-3.5 border-t border-black/[.07] bg-black/[.02] px-3.5 py-2.5 font-mono text-xs text-muted-foreground">
         <span>
           <Kbd className={cn(KBD, "mr-[3px]")}>↑</Kbd>
           <Kbd className={cn(KBD, "mr-[3px]")}>↓</Kbd> wybierz

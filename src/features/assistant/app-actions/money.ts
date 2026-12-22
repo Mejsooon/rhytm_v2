@@ -6,7 +6,7 @@ import { isoDateSchema } from "@/features/calendar/schemas";
 import { addDays } from "@/features/calendar/view-range";
 import { plain } from "@/features/food/library";
 import { addTransaction, deleteCategory, deleteTransactions, removeAccount, saveAccount, saveCategory, unarchiveAccount, updateTransaction, type TxInput } from "@/features/money/actions";
-import { CURRENCY_SYMBOLS, formatMoney, limitOn, toCents, type Account } from "@/features/money/model";
+import { CATEGORY_COLORS, CURRENCY_SYMBOLS, formatMoney, limitOn, toCents, type Account } from "@/features/money/model";
 import { addSubscription, deleteSubscription, setSubscriptionActive, undoAddSubscription, updateSubscription, type SubInput } from "@/features/money/subscription-actions";
 import { loadSubscriptions, subscriptionFields, type Subscription } from "@/features/money/subscriptions";
 import { plPlural } from "@/features/sport/model";
@@ -22,12 +22,7 @@ const link = { href: "/pieniadze", label: "Pokaż w Pieniądzach" };
 const subsLink = { href: "/pieniadze/subskrypcje", label: "Pokaż subskrypcje" };
 const ACCOUNT_KIND: Record<string, string> = { own: "konto osobiste", card: "karta", cash: "gotówka", savings: "oszczędności" };
 const TX_KIND: Record<string, string> = { expense: "wydatek", income: "przychód", transfer: "przelew między kontami", correction: "korekta salda" };
-// The colors of schemas.ts, named as on the screen
-const COLORS = [
-  ["zielony", "#3f7350"], ["granatowy", "#2643a8"], ["morski", "#0e7490"], ["niebieski", "#6366f1"], ["fioletowy", "#7c3aed"], ["malinowy", "#be185d"],
-  ["ceglany", "#c2410c"], ["pomarańczowy", "#b45309"], ["złoty", "#a16207"], ["oliwkowy", "#4d7c0f"], ["grafitowy", "#475569"], ["szary", "#71717a"],
-] as const;
-const COLOR_NAMES = COLORS.map(([name]) => name);
+const COLOR_NAMES = CATEGORY_COLORS.map(({ name }) => name);
 // Their ids go into the stored change, which has a size limit
 const MAX_MOVED = 300;
 
@@ -177,7 +172,7 @@ const saveCategoryAction = action({
     if (found?.system_key === "trip" && input.limit) throw new Refusal("Podróże mają budżet wyjazdu zamiast limitu miesiąca.");
     const limitBefore = found ? data.limitOf(found.id) : null;
     const limit = input.limit == null ? limitBefore : input.limit === 0 ? null : Math.round(input.limit * 100);
-    const color = COLORS.find(([x]) => x === input.color)?.[1] ?? found?.color ?? COLORS.find(([, hex]) => !data.categories.some((c) => c.color === hex))?.[1] ?? "#475569";
+    const color = CATEGORY_COLORS.find(({ name }) => name === input.color)?.key ?? found?.color ?? CATEGORY_COLORS.find(({ key }) => !data.categories.some((c) => c.color === key))?.key ?? "#475569";
     return {
       input: { id: found?.id ?? null, name, color, limit },
       name: label(name),

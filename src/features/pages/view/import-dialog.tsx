@@ -41,6 +41,7 @@ function ImportForm({ store, onClose }: { store: DatabaseStore; onClose: () => v
   return (
     <SportDialog
       wide
+      kkClass="kk-12"
       kk={`:: ${store.title || "Baza danych"}`}
       title="Importuj z CSV"
       description="Wiersze z pliku dojdą na koniec bazy. Te, które już w niej są, się nie zmienią."
@@ -82,7 +83,7 @@ function ImportForm({ store, onClose }: { store: DatabaseStore; onClose: () => v
               Zmień plik
             </button>
           </div>
-          <span className="kk mt-2 flex-none leading-5 text-[#6b6b73]">Kolumna w pliku → kolumna w bazie</span>
+          <span className="kk-12 mt-2 flex-none leading-5 text-[#6b6b73]">Kolumna w pliku → kolumna w bazie</span>
           <ul aria-label="Dopasowanie kolumn" className="m-0 flex-none list-none p-0">
             {mapping.map(({ column, target }, i) => {
               if (column === parentIndex) return null;

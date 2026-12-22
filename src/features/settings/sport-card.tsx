@@ -123,7 +123,7 @@ export function SportCard({
       })}
       <RowError>{lastSportError ? "Zostaw co najmniej jeden sport." : sport.error || runGoal.error}</RowError>
       <div className="flex min-h-[52px] flex-wrap items-center gap-2 rounded-b-[12px] border-t border-black/[.07] bg-[#fafafa] px-6 py-2.5">
-        <span className="kk mr-1">Dodaj sport</span>
+        <span className="kk-12 mr-1">Dodaj sport</span>
         {toAdd.map((k) => (
           <Button key={k.name} type="button" variant="outline" className="h-[30px] gap-1.5 border-black/10 bg-white px-2.5 text-[13px] has-[>svg]:px-2.5" onClick={() => update(k.name.toLowerCase(), { on: true })}>
             <Plus aria-hidden="true" className="size-3.5" />

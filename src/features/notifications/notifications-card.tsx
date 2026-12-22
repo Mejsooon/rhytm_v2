@@ -69,10 +69,10 @@ export function NotificationsTab({
         {groups.map((g) => (
           <div key={g.module} role="group" aria-label={g.module}>
             <div className="flex h-9 items-center justify-between border-t border-black/[.07] bg-[#fafafa] px-6">
-              <span className="kk">
+              <span className="kk-12">
                 <b>{g.module}</b>
               </span>
-              <span className="kk">
+              <span className="kk-12">
                 {countEnabled(g.kinds.map((k) => k.key))}/{g.kinds.length}
               </span>
             </div>
