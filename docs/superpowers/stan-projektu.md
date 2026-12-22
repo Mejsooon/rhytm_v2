@@ -4,6 +4,8 @@ Ostatnia aktualizacja: 2026-12-22 (makiety z 22.12 i powiadomienia na środku sc
 
 ## Następny krok (start w nowym czacie)
 
+**Nocne czyszczenie Kosza konto po koncie, scalone 22.12 (PR 192)**, migracja `20270113100000_purge_trash_per_account.sql` na produkcji (`dziennik/2026-12-22.md`).
+
 **Odporność powiadomień, scalona 22.12 (PR 191)**: migracja `20270112100000_notification_limits.sql` jest na produkcji (ostatnia na liście). „Do decyzji” 1–4 w `dziennik/2026-12-22.md`.
 
 **Asystent nie jest skończony (Mejson, 20.12): następne są etapy 3–6, nie dokumenty prawne ani MCP.** Zrobione: etap 1 (Rozmowy) i etap 2 (zmiany z „Cofnij”), rozszerzone 20.12 na osiem modułów przez jednego agenta, karta jadłospisu, miesięczny limit kosztu, usunięcie starego kodu (PR 160–167, wszystko scalone, migracje do `20270109100000` na produkcji). Kolejność według `specs/2026-12-19-asystent-wdrozenie-design.md`:
