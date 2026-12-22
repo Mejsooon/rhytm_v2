@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { SAVE_ERROR, DateField, FERR, FLD, INPUT, LBL_12 as LABEL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, DateField, FERR, FLD, INPUT, LBL as LABEL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";

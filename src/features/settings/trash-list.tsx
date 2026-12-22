@@ -48,7 +48,7 @@ import { showLimit } from "@/features/plan/limits";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
 import { deleteTask, deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL_12, INPUT, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBooking, restorePoint, restoreTrip } from "@/features/travel/actions";
 import { cn } from "@/lib/utils";
 import { BTN_S } from "./section";
@@ -201,6 +201,7 @@ export function TrashView({
         <Button
           variant="outline"
           disabled={items.length === 0}
+          title={items.length === 0 ? "Kosz jest pusty" : undefined}
           className="border-black/10 bg-white text-[#b42318] hover:bg-[#fef2f2] hover:text-[#b42318]"
           onClick={() => setEmptying(true)}
         >
@@ -265,9 +266,9 @@ export function TrashView({
 
         <section aria-labelledby="trash-list" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
           <div className="flex min-h-14 items-center justify-between gap-3 px-6 py-2.5">
-            <span id="trash-list" className="kk-13">
+            <h2 id="trash-list" className="kk-13 m-0 font-normal">
               :: 02 · <b>Elementy</b> · {items.length}
-            </span>
+            </h2>
             {items.length > 0 && (
               <span className="relative">
                 <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -416,7 +417,6 @@ export function TrashView({
       {deleting && (
         <SportDialog
           alert
-          kkClass="kk-12"
           kk=":: kosz · usuń na zawsze"
           title="Usunąć na zawsze?"
           description={`„${deleting.title}” zniknie ze wszystkich urządzeń${ACTIONS[deleting.kind].effect ? `, ${ACTIONS[deleting.kind].effect}` : ""}. Tego nie da się cofnąć.`}
@@ -465,7 +465,6 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
     <SportDialog
       narrow
       closable={false}
-      kkClass="kk-12"
       kk=":: kosz · opróżnij"
       title="Opróżnić kosz?"
       description={`${plPlural(items.length, "element zniknie", "elementy znikną", "elementów zniknie")} na zawsze${inside ? `, razem z ${inside} ${inside === 1 ? "wpisem" : "wpisami"} w środku` : ""}. Tego nie da się cofnąć.`}
@@ -488,7 +487,7 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
       </ul>
       {items.length > 3 && <span className="text-xs text-muted-foreground">i jeszcze {itemCount(items.length - 3)}</span>}
       <form className={cn(FLD, "mt-1")} onSubmit={(e) => void empty(e)}>
-        <label htmlFor={id} className={LBL_12}>
+        <label htmlFor={id} className={LBL}>
           Wpisz OPRÓŻNIJ, żeby potwierdzić
         </label>
         <Input

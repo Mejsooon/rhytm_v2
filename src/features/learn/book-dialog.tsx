@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
 import { StepDialog } from "@/components/step-dialog";
-import { DateField, FERR, FLD, INPUT, LBL_12 as LABEL_12, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, LBL as LABEL, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { addBook, deleteBook, finishBook, undoBook, updateBook, type BookInput } from "./book-actions";
 import { BookCover } from "./book-cover";
@@ -165,7 +165,7 @@ export function BookDialog({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className={FLD}>
-            <label htmlFor="ks-title" className={LABEL_12}>
+            <label htmlFor="ks-title" className={LABEL}>
               Tytuł
             </label>
             <Input
@@ -187,7 +187,7 @@ export function BookDialog({
             )}
           </div>
           <div className={FLD}>
-            <label htmlFor="ks-author" className={LABEL_12}>
+            <label htmlFor="ks-author" className={LABEL}>
               Autor
             </label>
             <Input
@@ -205,7 +205,7 @@ export function BookDialog({
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={LABEL_12}>Gatunek</span>
+        <span className={LABEL}>Gatunek</span>
         <div className="flex flex-wrap gap-1.5">
           <ToggleGroup
             type="single"
@@ -251,7 +251,7 @@ export function BookDialog({
   const stageFields = (
     <>
       <div className={cn(FLD, "flex-none")}>
-        <span className={LABEL_12}>Status</span>
+        <span className={LABEL}>Status</span>
         <ToggleGroup type="single" variant="outline" aria-label="Status" value={status} onValueChange={(v) => v && setStatus(v as BookStatus)}>
           {Object.entries(BOOK_STATUS).map(([k, { label }]) => (
             <ToggleGroupItem key={k} value={k} className={SEG}>
@@ -263,7 +263,7 @@ export function BookDialog({
 
       <div className="grid flex-none grid-cols-2 items-start gap-4">
         <div className={FLD}>
-          <label htmlFor="ks-pages" className={LABEL_12}>
+          <label htmlFor="ks-pages" className={LABEL}>
             Liczba stron
             {withoutPages && <span className="text-[#18181b]"> opcjonalnie</span>}
           </label>
@@ -288,7 +288,7 @@ export function BookDialog({
         {/* Nothing to count without a number of pages: an imported book keeps its percentage */}
         {status === "now" && !(withoutPages && n === null) && (
           <div className={FLD}>
-            <label htmlFor="ks-page" className={LABEL_12}>
+            <label htmlFor="ks-page" className={LABEL}>
               Jestem na stronie
             </label>
             <Input
@@ -317,14 +317,14 @@ export function BookDialog({
   const readFields = isRead && (
     <>
       <div className={cn(FLD, "flex-none")}>
-        <span className={LABEL_12}>Ocena</span>
+        <span className={LABEL}>Ocena</span>
         <span className="flex items-center gap-2">
           <Stars size="lg" value={rating} onChange={setRating} label="Ocena" />
           <span className="text-[13px] leading-[18px] text-[#52525b]">{rating ? `${rating} z 5 · ${RATING_LABELS[rating]}` : "kliknij gwiazdkę"}</span>
         </span>
       </div>
       <div id="ks-date" className={cn(FLD, "flex-none items-start")}>
-        <span className={LABEL_12}>Data skończenia</span>
+        <span className={LABEL}>Data skończenia</span>
         <DateField
           value={date}
           onChange={setDate}
@@ -346,7 +346,7 @@ export function BookDialog({
         )}
       </div>
       <div className={cn(FLD, "flex-none")}>
-        <label htmlFor="ks-note" className={LABEL_12}>
+        <label htmlFor="ks-note" className={LABEL}>
           Notatka
           <span className="text-[#18181b]"> opcjonalnie</span>
         </label>

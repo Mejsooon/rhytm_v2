@@ -6,7 +6,7 @@ import { Check, Pencil, Plus } from "lucide-react";
 
 import { KpiRow, type Kpi } from "@/components/kpi-row";
 import { HEADING_BUTTON, PageHeading } from "@/components/page-heading";
-import { SectionCard } from "@/components/section-card";
+import { SECTION_LOW_HEADING, SectionCard } from "@/components/section-card";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
@@ -240,7 +240,7 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
         </div>
 
         {showSteps && tripState(trip, page.today) !== "past" && (
-          <SectionCard name="Od czego zacząć" side={<span className="kk-13">{`${doneCount} z ${steps.length}`}</span>} className={cn("mb-1 [animation-delay:80ms]", ENTRANCE)}>
+          <SectionCard name="Od czego zacząć" side={<span className="kk-13">{`${doneCount} z ${steps.length}`}</span>} className={cn("mb-1 [animation-delay:80ms]", SECTION_LOW_HEADING, ENTRANCE)}>
             <ol className="m-0 grid list-none grid-cols-3 p-0">
               {steps.map((step, i) => (
                 <li key={step.t} className="flex gap-3 border-l border-black/[.07] px-6 py-5 first:border-l-0">

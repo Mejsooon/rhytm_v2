@@ -180,7 +180,7 @@ export function MonthGrid({
               {weekNumbers && i % 7 === 0 && (
                 <span
                   data-testid={`week-number-${day}`}
-                  className="border-b border-[#f0f0f2] pt-2.5 text-center text-[11px] text-muted-foreground tabular-nums"
+                  className="border-b border-[#f0f0f2] pt-2.5 text-center text-xs text-muted-foreground tabular-nums"
                 >
                   {isoWeekNumber(days[i + 3])}
                 </span>
@@ -228,7 +228,7 @@ export function MonthGrid({
                     data-testid={`day-summary-${day}`}
                     title={`Zrobione ${summary.done} z ${summary.total} bloków`}
                     aria-label={`Zrobione ${summary.done} z ${summary.total} bloków`}
-                    className={`absolute top-[9px] right-2 font-mono text-[11px] font-medium tabular-nums ${summary.done === summary.total ? "text-[#2f5239]" : "text-muted-foreground"}`}
+                    className={`absolute top-[9px] right-2 font-mono text-xs font-medium tabular-nums ${summary.done === summary.total ? "text-[#2f5239]" : "text-muted-foreground"}`}
                   >
                     {`${summary.done}/${summary.total}`}
                   </span>
@@ -329,7 +329,7 @@ export function MonthGrid({
                         style={{ background: isSkipped ? "#fff" : color.background, border: `1px ${isSkipped ? "dashed" : "solid"} ${color.border}`, color: color.text }}
                       >
                         <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: baseColor }} />
-                        <span className="flex-none font-mono text-[11px] font-normal tabular-nums">{start}</span>
+                        <span className="flex-none font-mono text-xs font-normal tabular-nums">{start}</span>
                         <span className={`min-w-0 flex-1 truncate${isSkipped ? " line-through" : ""}`}>{tripEntry.title}</span>
                       </Link>
                     );
@@ -355,11 +355,11 @@ export function MonthGrid({
                         className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${workoutStatus === "done" || isMissed ? "opacity-[.82]" : ""}`}
                       >
                         {isMissed ? (
-                          <span aria-hidden="true" className="flex-none text-[11px] leading-none font-semibold text-[#b42318]">×</span>
+                          <span aria-hidden="true" className="flex-none text-xs leading-none font-semibold text-[#b42318]">×</span>
                         ) : (
                           <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
                         )}
-                        <span className="flex-none text-[11px] font-normal tabular-nums">
+                        <span className="flex-none text-xs font-normal tabular-nums">
                           {formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)}
                         </span>
                         <span className="min-w-0 flex-1 truncate">{i.title}</span>
@@ -395,7 +395,7 @@ export function MonthGrid({
                       className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-left text-xs font-medium outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${status === "done" || status === "partial" ? "opacity-[.82]" : ""}`}
                     >
                       {mark ? (
-                        <span aria-hidden="true" className={`w-2.5 flex-none text-center text-[11px] leading-none font-bold ${status === "partial" ? "text-[#8a6a1f]" : mark === "✓" ? "text-[#2f5239]" : "text-[#b42318]"}`}>
+                        <span aria-hidden="true" className={`w-2.5 flex-none text-center text-xs leading-none font-bold ${status === "partial" ? "text-[#8a6a1f]" : mark === "✓" ? "text-[#2f5239]" : "text-[#b42318]"}`}>
                           {mark}
                         </span>
                       ) : (
@@ -405,7 +405,7 @@ export function MonthGrid({
                           style={{ background: status === "pending" ? "#e2b93b" : baseColor, boxShadow: status === "pending" ? "0 0 0 2px #fdf4d7" : undefined }}
                         />
                       )}
-                      <span className="flex-none font-mono text-[11px] font-normal tabular-nums">
+                      <span className="flex-none font-mono text-xs font-normal tabular-nums">
                         {formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}
                       </span>
                       <span className={`min-w-0 flex-1 truncate ${status === "missed" ? "line-through decoration-[#b42318]/55" : ""}`}>{o.title}</span>

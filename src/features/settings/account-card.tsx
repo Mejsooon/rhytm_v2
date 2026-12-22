@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FERR, FLD, LBL_12, INPUT } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { requestEmailChange } from "./account-actions";
 import { BTN_S, Pill, Row, Section } from "./section";
@@ -106,7 +106,7 @@ export function AccountCard({
           }}
         >
           <div className={FLD}>
-            <label htmlFor={id} className={LBL_12}>
+            <label htmlFor={id} className={LBL}>
               Nowy e-mail
             </label>
             <Input

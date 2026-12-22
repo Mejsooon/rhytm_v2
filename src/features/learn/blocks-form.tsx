@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WEEKDAYS, WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { FERR, FLD, INPUT, LBL_12 as LABEL } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT, LBL as LABEL } from "@/features/sport/sport-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { firstPlanDay, planHits, planLabel, type BusySlot } from "./course-model";

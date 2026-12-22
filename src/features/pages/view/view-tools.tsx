@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowDownUp, ArrowUpFromLine, ChevronRight } from "lucide-react";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -84,6 +84,7 @@ export function ViewSettings({
 }) {
   const { fields, rows, settings } = store;
   const ctx = usePageContext();
+  const menuButton = useRef<HTMLButtonElement>(null);
   const view = settings.views.find((v) => v.id === settings.active_view_id)!;
   const layout = activeLayout(settings, fields);
   const groupable = layout === "calendar" ? fields.filter((f) => f.type === "date") : layout === "board" ? fields.filter((f) => f.type === "select" || f.type === "status") : [];
@@ -98,7 +99,7 @@ export function ViewSettings({
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Ustawienia widoku" title="Ustawienia widoku" className={TOOL}>
+        <button ref={menuButton} type="button" aria-label="Ustawienia widoku" title="Ustawienia widoku" className={TOOL}>
           <Sliders />
         </button>
       </PopoverTrigger>
@@ -189,6 +190,8 @@ export function ViewSettings({
                 type="button"
                 className={MENU_ITEM}
                 onClick={() => {
+                  // The item disappears with the menu, so the dialog returns focus to this button
+                  menuButton.current?.focus();
                   onOpenChange(false);
                   onImport();
                 }}

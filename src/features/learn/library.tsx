@@ -265,12 +265,12 @@ export function Library({
   return (
     <section aria-labelledby="lib-t" className="@container/library min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
-        <span id="lib-t" className="kk-13 whitespace-nowrap">
+        <h2 id="lib-t" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 04 · "}
           <b>Biblioteka</b>
           {" · "}
           <b>{shown.length}</b>
-        </span>
+        </h2>
         <div className="flex items-center gap-2">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>

@@ -70,7 +70,7 @@ export function ConversationList({
       <div className="min-h-0 flex-1 overflow-auto px-2 pb-3">
         {groups.map(({ title, items }) => (
           <section key={title} aria-label={title}>
-            <h2 className="kk m-0 flex justify-between leading-5 px-2.5 pt-3.5 pb-1.5 font-normal">
+            <h2 className="kk-12 m-0 flex justify-between leading-5 px-2.5 pt-3.5 pb-1.5 font-normal">
               <span>{title}</span>
               <span>{items.length}</span>
             </h2>
@@ -101,13 +101,13 @@ export function ConversationList({
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-baseline gap-2">
                       <span className={cn("min-w-0 flex-1 truncate text-[13.5px] leading-[19px]", isNew ? "font-semibold" : "font-medium")}>{entry.title}</span>
-                      <time dateTime={entry.lastMessageAt} className="flex-none font-mono text-[11px] text-muted-foreground">
+                      <time dateTime={entry.lastMessageAt} className="flex-none font-mono text-xs text-muted-foreground">
                         {when}
                       </time>
                     </span>
                     <span className={cn("line-clamp-2 text-[12.5px] leading-[17px]", isNew ? "text-[#3f3f46]" : "text-muted-foreground")}>{entry.preview}</span>
                     {(isNew || returns) && (
-                      <span className="mt-1 flex flex-wrap gap-1.5 text-[11.5px] leading-none font-medium">
+                      <span className="mt-1 flex flex-wrap gap-1.5 text-xs leading-none font-medium">
                         {isNew && (
                           <span className="inline-flex h-5 items-center gap-1.5 rounded-[5px] bg-primary px-[7px] text-white">
                             <i aria-hidden="true" className="size-1.5 rounded-full bg-[#7fbf94]" />

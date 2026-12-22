@@ -58,7 +58,7 @@ export function MonthView({ data }: { data: MoneyData }) {
       label: prevMonth ? `Poprzedni miesiąc: ${monthNameOf(prevMonth)}` : "To pierwszy miesiąc z transakcjami",
       content: <ChevronLeft aria-hidden="true" className="size-[15px]" />,
     },
-    { m: s.past ? currentMonth : null, label: undefined, content: "Bieżący" },
+    { m: s.past ? currentMonth : null, label: undefined, title: "To bieżący miesiąc", content: "Bieżący" },
     {
       m: nextMonth,
       label: nextMonth ? `Następny miesiąc: ${monthNameOf(nextMonth)}` : "To bieżący miesiąc",
@@ -96,7 +96,7 @@ export function MonthView({ data }: { data: MoneyData }) {
           <PaymentsPanel data={data} stats={s} />
           <AccountsPanel data={data} stats={s} onOpenAccount={(account) => setAccountDialog({ account })} onAddAccount={() => setAccountDialog({})} />
           <div role="group" aria-label="Miesiąc" className={cn(SEG, "inline-flex")}>
-            {arrows.map(({ m, label, content }, i) =>
+            {arrows.map(({ m, label, title = label, content }, i) =>
               m ? (
                 <Button key={i} asChild variant="ghost" className={ARROW}>
                   <Link href={m === currentMonth ? "/pieniadze" : `/pieniadze?miesiac=${m}`} scroll={false} aria-label={label} title={label}>
@@ -104,7 +104,7 @@ export function MonthView({ data }: { data: MoneyData }) {
                   </Link>
                 </Button>
               ) : (
-                <Button key={i} variant="ghost" disabled aria-label={label} title={label} className={ARROW}>
+                <Button key={i} variant="ghost" disabled aria-label={label} title={title} className={ARROW}>
                   {content}
                 </Button>
               ),

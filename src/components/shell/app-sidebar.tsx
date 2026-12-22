@@ -595,7 +595,7 @@ export function AppSidebar({
                       {h.name}
                     </Link>
                     <span
-                      className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium text-[#52525b] tabular-nums">
+                      className="flex flex-none items-center gap-0.5 font-mono text-xs font-medium text-[#52525b] tabular-nums">
                       <Flame size={11} aria-hidden="true" />
                       <span aria-label={`Seria: ${h.streak ?? "brak danych"}`}>{h.streak ?? "–"}</span>
                     </span>

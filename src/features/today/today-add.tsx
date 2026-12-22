@@ -2,7 +2,7 @@
 
 // Adding on Today: the split button with its menu and the dialogs. today-view holds the dialogs' state; "Szybko dodaj…"
 // opens the shell's dialog.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Plus } from "lucide-react";
 
@@ -37,6 +37,7 @@ export function AddButton({
   onGym: () => void;
 }) {
   const [menu, setMenu] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const items: [string, () => void][] = [
     ["Szybko dodaj…", () => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: {} }))],
     ["Zapisz bieg", () => onWindow("bieg")],
@@ -57,8 +58,9 @@ export function AddButton({
         align="end"
         width={240}
         className="p-1"
+        ariaLabel="Więcej sposobów dodawania"
         trigger={
-          <Button aria-label="Więcej sposobów dodawania" className={`${BTN_P} w-8 rounded-l-none border-l border-l-white/20 px-0 has-[>svg]:px-0`}>
+          <Button ref={menuButton} aria-label="Więcej sposobów dodawania" className={`${BTN_P} w-8 rounded-l-none border-l border-l-white/20 px-0 has-[>svg]:px-0`}>
             <ChevronDown size={16} aria-hidden="true" />
           </Button>
         }
@@ -69,6 +71,8 @@ export function AddButton({
             type="button"
             className={MENU_ITEM}
             onClick={() => {
+              // The item disappears with the menu, so the dialog returns focus to this button
+              menuButton.current?.focus();
               setMenu(false);
               action();
             }}

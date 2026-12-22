@@ -93,13 +93,13 @@ export function PageDatePopover({
         </span>
         <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
           <div>
-            <dt className="text-[11px] text-[#6b6b73]">Strona</dt>
+            <dt className="text-xs text-[#6b6b73]">Strona</dt>
             <dd className="m-0 mt-0.5 text-[13px] font-medium break-words">
               {item.pageTitle}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] text-[#6b6b73]">Kolumna</dt>
+            <dt className="text-xs text-[#6b6b73]">Kolumna</dt>
             <dd className="m-0 mt-0.5 text-[13px] font-medium break-words">
               {item.fieldName}
             </dd>

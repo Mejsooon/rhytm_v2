@@ -13,7 +13,6 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useReturnFocus } from "@/components/use-return-focus";
 import { showLimit } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
@@ -22,16 +21,13 @@ import { shortDay } from "./week-model";
 
 export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 // .lbl, .inp, .ferr, .fld, .seg, .btn from the mockup
-export const LBL = "block font-mono text-[11px] leading-4 font-normal tracking-[.07em] text-muted-foreground uppercase";
-// The same with 12 px: dialogs of the sections in the simplified layout (now Sport)
-export const LBL_12 = cn(LBL, "text-xs");
+export const LBL = "block font-mono text-xs leading-4 font-normal tracking-[.07em] text-muted-foreground uppercase";
 export const INPUT =
   "h-9 rounded-[6px] border-black/10 px-2.5 font-mono text-sm tabular-nums aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
 export const FERR = "m-0 text-xs leading-4 text-[#b42318]";
 export const FLD = "flex min-w-0 flex-col gap-1.5";
 export const SEG = "h-8 px-3 text-sm font-medium text-[#52525b] data-[state=on]:bg-black/[.06] data-[state=on]:text-[#18181b]";
-// Dialogs of habits (CMHabits) have a tighter .lbl and .seg button than Sport
-export const LABEL = cn(LBL, "leading-[14px]");
+// Dialogs of habits (CMHabits) have a tighter .seg button than Sport
 export const SEGMENT = cn(SEG, "h-[34px] text-[13.3px]");
 export const STEP = "size-8 rounded-[8px] border-[#e4e4e7] p-0 text-base font-normal shadow-none hover:bg-[#f4f4f5]";
 export const BTN = "h-9 border-black/10 bg-white px-4 hover:bg-[#f4f4f5] hover:text-foreground";
@@ -77,7 +73,6 @@ export function useSave(flush?: () => Promise<boolean>) {
 
 export function SportDialog({
   kk,
-  kkClass = "kk",
   title,
   description,
   mono = false,
@@ -96,8 +91,6 @@ export function SportDialog({
   children,
 }: {
   kk?: string;
-  // "kk-12" in the simplified layout
-  kkClass?: "kk" | "kk-12";
   title: string;
   description?: string;
   // Description with a date and time in mono digits
@@ -124,7 +117,6 @@ export function SportDialog({
   className?: string;
   children?: ReactNode;
 }) {
-  const focus = useReturnFocus();
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
@@ -132,7 +124,6 @@ export function SportDialog({
         showCloseButton={closable}
         onEscapeKeyDown={onEscapeKeyDown}
         {...(!description && { "aria-describedby": undefined })}
-        {...focus}
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
           alert || narrow ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
@@ -140,7 +131,7 @@ export function SportDialog({
         )}
       >
         <div className="flex-none px-5 pt-5 pb-1">
-          {kk && <span className={cn(kkClass, "mt-1 block")}>{kk}</span>}
+          {kk && <span className={"kk-12 mt-1 block"}>{kk}</span>}
           <DialogTitle className="m-0 mb-0.5 pr-9 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.01em]">{title}</DialogTitle>
           {description && (
             <DialogPrimitive.Description className={cn("m-0 text-[13px] leading-5 text-[#52525b]", mono && "font-mono tabular-nums")}>

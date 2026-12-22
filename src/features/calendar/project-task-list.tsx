@@ -38,7 +38,7 @@ export function ProjectTaskList({ options, selected, onToggle }: { options: Bloc
   const milestones = [...new Set(options.map((o) => o.milestone))];
   return milestones.map((milestone) => (
     <div key={milestone} role="group" aria-label={milestone}>
-      <span aria-hidden="true" className="block px-2 pt-2 pb-1 font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">
+      <span aria-hidden="true" className="block px-2 pt-2 pb-1 font-mono text-xs tracking-[.06em] text-muted-foreground uppercase">
         {milestone}
       </span>
       {options
@@ -86,7 +86,7 @@ export function ProjectTaskField({
   const text = options.filter((o) => selected.includes(o.id)).map((o) => o.title).join(", ") || "Bez zadań, wybierz z listy";
   return (
     <div className="mb-1.5 flex min-w-0 flex-col gap-1.5">
-      <span className="block font-mono text-[11px] font-normal tracking-[.07em] text-muted-foreground uppercase">
+      <span className="block font-mono text-xs font-normal tracking-[.07em] text-muted-foreground uppercase">
         Zadania z projektu <span className="font-normal text-[#52525b]">opcjonalnie</span>
       </span>
       {/* modal: without it the block dialog blocks wheel scrolling of the list */}

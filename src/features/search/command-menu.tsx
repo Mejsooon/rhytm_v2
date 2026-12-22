@@ -7,6 +7,7 @@ import { Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 
 import { Kbd } from "@/components/controls";
+import { useReturnFocus } from "@/components/use-return-focus";
 import { hrefAllowed, MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { quickHref, type QuickAction } from "@/features/today/quick-request";
 import { cn } from "@/lib/utils";
@@ -118,6 +119,8 @@ export function CommandMenu({ modules = MODULE_KEYS }: { modules?: AccountModule
     };
   }, []);
 
+  const returnFocus = useReturnFocus();
+
   // A screen change (such as "back") closes the dialog
   const [shownPathname, setShownPathname] = React.useState(pathname);
   if (shownPathname !== pathname) {
@@ -130,6 +133,7 @@ export function CommandMenu({ modules = MODULE_KEYS }: { modules?: AccountModule
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
+          {...returnFocus}
           aria-describedby={undefined}
           className="fixed top-[110px] left-1/2 z-50 flex max-h-[calc(100vh-140px)] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[10px] border border-black/[.07] bg-white bg-clip-padding text-sm text-foreground shadow-lg outline-none"
         >
@@ -232,7 +236,6 @@ function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[
       <div className="flex flex-none items-center gap-2.5 border-b border-black/[.07] px-4 py-3.5">
         <Search size={18} aria-hidden="true" className="flex-none text-[#52525b]" />
         <input
-          autoFocus
           type="text"
           role="combobox"
           aria-expanded="true"

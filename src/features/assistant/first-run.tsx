@@ -19,7 +19,7 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
   return (
     <section className="rounded-[10px] border border-input bg-white shadow-[0_1px_2px_rgba(0,0,0,.05)]">
       <div className="flex min-h-10 items-center justify-between gap-2.5 px-3.5 py-1.5">
-        <h3 className="kk m-0 font-normal">{title}</h3>
+        <h3 className="kk-12 m-0 font-normal">{title}</h3>
         {action}
       </div>
       {children}

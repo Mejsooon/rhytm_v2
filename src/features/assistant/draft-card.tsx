@@ -160,7 +160,7 @@ export const DraftWarning = ({ isBad = false, children }: { isBad?: boolean; chi
 
 export const DraftBars = ({ title, isOff, children }: { title: string; isOff: boolean; children: ReactNode }) => (
   <>
-    <div className="kk border-t border-border px-3.5 pt-2.5">{title}</div>
+    <div className="kk-12 border-t border-border px-3.5 pt-2.5">{title}</div>
     <div className={cn("grid auto-cols-fr grid-flow-col gap-1.5 px-3.5 pt-2 pb-3", isOff && "opacity-60")}>{children}</div>
   </>
 );

@@ -10,7 +10,7 @@ import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { foldText } from "@/features/pages/table-model";
 import { catalogMeta, MUSCLE_GROUPS, type CatalogItem } from "./library";
-import { FERR, FLD, LBL_12 as LBL, INPUT, SportDialog, SwitchRow } from "./sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, SwitchRow } from "./sport-dialog";
 import { RequiredRpe, MUTED_BUTTON } from "./steps";
 
 const COLORS: Record<string, string> = {

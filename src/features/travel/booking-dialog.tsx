@@ -8,11 +8,11 @@ import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL_12, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { blockEnd, bookingMoney, dm, nextPayments, parseDay, parseTime, timeText, tripBudget, tripMoney, type BookingKind, type PayForm, type TripBooking, type TripPage } from "./model";
 import { bookingProblem, type BookingInput } from "./schemas";
-import { AccountChips, DIALOG_LABEL, Field, PREVIEW, Segment } from "./trip-ui";
+import { AccountChips, Field, PREVIEW, Segment } from "./trip-ui";
 import { applyBooking, type useTripSave } from "./use-trip-save";
 
 export type BookingDialogProps = { page: TripPage; save: ReturnType<typeof useTripSave>; bookingId: string | null; preset?: "flight"; onClose: () => void };
@@ -183,7 +183,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
   const what = (
     <>
       <div className={FLD}>
-        <span className={LBL_12}>Rodzaj</span>
+        <span className={LBL}>Rodzaj</span>
         <Segment label="Rodzaj rezerwacji" value={f.kind} options={KINDS} onChange={(kind) => update({ kind })} />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -236,7 +236,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
           {...fieldProps("price")}
         />
         <div className={FLD}>
-          <span className={LBL_12}>Cena dotyczy</span>
+          <span className={LBL}>Cena dotyczy</span>
           <Segment label="Cena dotyczy" value={f.per} options={[["group", "za grupę"], ["person", "za osobę"]]} onChange={(per) => update({ per })} />
         </div>
       </div>
@@ -248,7 +248,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
       {gross > 0 && (
         <div className="flex flex-col gap-3 rounded-[8px] border border-black/[.07] bg-[#fafafa] p-3.5">
           <div className={FLD}>
-            <span className={LBL_12}>Płatność</span>
+            <span className={LBL}>Płatność</span>
             <Segment label="Płatność" value={f.mode} options={[["paid", "Opłacona"], ["deposit", "Zaliczka"], ["due", "Do opłacenia"]]} onChange={(mode) => update({ mode })} />
           </div>
           <div className="flex gap-3 *:flex-1">
@@ -338,7 +338,6 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
   return (
     <SportDialog
       kk={`:: podróże · ${trip.title} · rezerwacja`}
-      className={DIALOG_LABEL}
       title="Edytuj rezerwację"
       description={trip.inMoney ? "Do Pieniędzy trafi tylko to, co zapłacone, w dniu zapłaty." : "Ten wyjazd jest poza Pieniędzmi, płatności widać tylko tutaj."}
       pending={pending}

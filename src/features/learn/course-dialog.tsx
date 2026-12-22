@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { plPlural } from "@/features/sport/model";
 import { StepDialog } from "@/components/step-dialog";
-import { DateField, FERR, FLD, INPUT, LBL_12 as LABEL_12, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, LBL as LABEL, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { BlocksForm, blocksPlan, blocksValue, DAYS_ID, TIME_ID, type BlocksValue } from "./blocks-form";
 import { addCourse, loadStudyBusy, undoCourse, type CourseResult } from "./course-actions";
@@ -142,7 +142,7 @@ export function CourseDialog({
   const nameFields = (
     <>
       <div className={cn(FLD, "flex-none")}>
-        <label htmlFor="ku-name" className={LABEL_12}>
+        <label htmlFor="ku-name" className={LABEL}>
           Nazwa kursu
         </label>
         <Input
@@ -164,7 +164,7 @@ export function CourseDialog({
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={LABEL_12}>Platforma</span>
+        <span className={LABEL}>Platforma</span>
         <ToggleGroup type="single" aria-label="Platforma" value={platform} onValueChange={(v) => v && setPlatform(v as Platform)} spacing={1.5} className="w-full flex-wrap">
           {PLATFORMS.map((p) => (
             <ToggleGroupItem key={p} value={p} className={cn(DIALOG_CHIP, "group/p gap-1.5")}>
@@ -183,7 +183,7 @@ export function CourseDialog({
       <div className="grid flex-none grid-cols-2 items-start gap-4">
         {!course && (
           <div className={FLD}>
-            <label htmlFor="ku-count" className={LABEL_12}>
+            <label htmlFor="ku-count" className={LABEL}>
               Liczba lekcji
             </label>
             <Input
@@ -206,7 +206,7 @@ export function CourseDialog({
           </div>
         )}
         <div className={cn(FLD, !course && "order-last")}>
-          <label htmlFor="ku-length" className={LABEL_12}>
+          <label htmlFor="ku-length" className={LABEL}>
             Długość lekcji
           </label>
           <span className="relative block">
@@ -233,7 +233,7 @@ export function CourseDialog({
         </div>
         <div className={FLD}>
           <span className="flex items-baseline justify-between gap-2">
-            <span className={cn(LABEL_12, "whitespace-nowrap")}>
+            <span className={cn(LABEL, "whitespace-nowrap")}>
               Ukończ do
               {due === null && <span className="text-[#18181b]"> opcjonalnie</span>}
             </span>
@@ -252,7 +252,7 @@ export function CourseDialog({
         (fromList ? (
           <>
             <div className="flex flex-none items-baseline justify-between gap-3">
-              <span className={LABEL_12}>Lista lekcji</span>
+              <span className={LABEL}>Lista lekcji</span>
               <button
                 type="button"
                 className={LINK}
@@ -276,7 +276,7 @@ export function CourseDialog({
 
   const preview = (
     <div className={cn(FLD, "flex-none")}>
-      <span className={LABEL_12}>Podgląd wiersza</span>
+      <span className={LABEL}>Podgląd wiersza</span>
       <div role="group" aria-label="Podgląd wiersza" className="flex items-center gap-3 rounded-[8px] border border-black/[.07] bg-[#fafaf8] p-3">
         <span
           aria-hidden="true"
@@ -327,7 +327,7 @@ export function CourseDialog({
           {step === 3 && (
             <>
               <div className={cn(FLD, "flex-none")}>
-                <span className={LABEL_12}>Status</span>
+                <span className={LABEL}>Status</span>
                 <ToggleGroup type="single" variant="outline" aria-label="Status" value={status} onValueChange={(v) => v && setStatus(v as "plan" | "active")}>
                   <ToggleGroupItem value="plan" className={SEG}>
                     Planowany

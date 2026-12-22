@@ -48,6 +48,7 @@ export function PageMenu({
   const [open, setOpen] = React.useState(false);
   const [view, setView] = React.useState<"menu" | "icons">("menu");
   const [deleting, setDeleting] = React.useState(false);
+  const menuButton = React.useRef<HTMLButtonElement>(null);
 
   const title = page.title.trim() === "" ? "Nowa strona" : page.title;
   // Moving up and down stays within the section (favorites or the rest)
@@ -158,6 +159,8 @@ export function PageMenu({
           role="menuitem"
           className={cn(MENU_ITEM, MENU_ITEM_DANGER)}
           onClick={() => {
+            // The item disappears with the menu, so the dialog returns focus to this button
+            menuButton.current?.focus();
             changeOpen(false);
             setDeleting(true);
           }}
@@ -170,6 +173,7 @@ export function PageMenu({
 
   const button = (
     <button
+      ref={menuButton}
       type="button"
       aria-label={`Menu strony ${title}`}
       aria-haspopup="menu"

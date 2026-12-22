@@ -18,7 +18,7 @@ export const WebLink = ({ url, children, ...props }: { url: string } & Omit<Comp
 );
 
 const BADGE =
-  "mr-0.5 ml-1.5 inline-flex h-5 items-center rounded-[5px] border-0 bg-[#f0f0ee] px-1.5 align-[1px] text-[11.5px] leading-5 font-medium text-[#3f3f46] no-underline outline-none hover:bg-[#e7e7e4] focus-visible:bg-[#e7e7e4] focus-visible:shadow-focus";
+  "mr-0.5 ml-1.5 inline-flex h-5 items-center rounded-[5px] border-0 bg-[#f0f0ee] px-1.5 align-[1px] text-xs leading-5 font-medium text-[#3f3f46] no-underline outline-none hover:bg-[#e7e7e4] focus-visible:bg-[#e7e7e4] focus-visible:shadow-focus";
 
 function Citation({ source, facts, url }: { source: string; facts: string[]; url?: string }) {
   return (

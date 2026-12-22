@@ -197,7 +197,7 @@ export function AskSession({ data, opened, onClose, onChange }: { data: AskData;
   } else if (!limited) {
     body = (
       <div className="flex flex-col gap-1.5 p-3.5">
-        <span className="font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">Na przykład</span>
+        <span className="font-mono text-xs tracking-[.07em] text-muted-foreground uppercase">Na przykład</span>
         <div role="group" aria-label="Podpowiedzi" className="flex flex-wrap gap-1.5">
           {suggestionsFor(kind).map((text) => (
             <button

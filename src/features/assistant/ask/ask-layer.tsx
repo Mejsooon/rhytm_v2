@@ -244,7 +244,7 @@ export function AskLayer({ onEnd }: { onEnd: () => void }) {
         >
           <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#7fbf94]" />
           Kliknij to, o co chcesz zapytać
-          <span className="font-mono text-[11px] text-[#a1a1aa]">Esc kończy</span>
+          <span className="font-mono text-xs text-[#a1a1aa]">Esc kończy</span>
           <button
             type="button"
             onClick={() => {

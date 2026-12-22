@@ -279,7 +279,6 @@ export function CategoriesCard({
       {dialog?.kind === "delete" && (
         <SportDialog
           alert
-          kkClass="kk-12"
           kk=":: Kalendarz · kategorie"
           title={`Usunąć kategorię „${dialog.category.name}”?`}
           description="Bloki zostaną bez kategorii."

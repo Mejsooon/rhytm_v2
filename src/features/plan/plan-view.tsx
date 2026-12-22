@@ -238,7 +238,6 @@ export function PlanView({ plan, usage, assistant = false }: { plan: Plan; usage
 
       {buying && (
         <SportDialog
-          kkClass="kk-12"
           kk={`:: Plan · Rhytm ${planLabel[buying]}`}
           title={`Przejdź na Rhytm ${planLabel[buying]}`}
           description={

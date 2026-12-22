@@ -90,7 +90,7 @@ export function TimePicker({
       }
     >
       <div className="flex flex-col gap-2">
-        <div className="font-mono text-[11px] uppercase tracking-[.06em] text-muted-foreground">
+        <div className="font-mono text-xs uppercase tracking-[.06em] text-muted-foreground">
           Godzina
         </div>
         {is12h ? (
@@ -157,7 +157,7 @@ export function TimePicker({
             {formatClockTime(24, 0, clock)}
           </button>
         )}
-        <div className="mt-0.5 font-mono text-[11px] uppercase tracking-[.06em] text-muted-foreground">
+        <div className="mt-0.5 font-mono text-xs uppercase tracking-[.06em] text-muted-foreground">
           Minuty
         </div>
         <div className="grid grid-cols-6 gap-[3px]">

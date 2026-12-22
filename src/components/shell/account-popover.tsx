@@ -51,6 +51,7 @@ export function AccountPopover({
       onOpenChange={setOpen}
       side="top"
       width={224}
+      ariaLabel={`Konto ${user.displayName}`}
       className="p-1"
       trigger={
         compact ? (

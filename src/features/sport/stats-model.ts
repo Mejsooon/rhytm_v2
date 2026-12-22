@@ -6,12 +6,12 @@ import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type Spor
 import { periodRange, shiftPeriod, sportRecords, weekStartOf, itemsInRange, type SportDetails } from "./overview-model";
 import { formatNumber, isOwn, type WeekGoal } from "./week-model";
 
-// bar: widths in percent (done, planned). Monthly badge against the previous month: only growth or "=", because the
+// Monthly badge against the previous month: only growth or "=", because the
 // current month is still growing; `difference` is already rounded as on the screen
-export const growth = (before: number, difference: number, where: string, h: string, d: string): Pick<Readout, "tri"> =>
+export const growth = (before: number, difference: number, where: string, h: string, d: string): { tri?: Change } =>
   before <= 0 || difference < 0 ? {} : { tri: { dir: difference === 0 ? "eq" : "up", h: difference === 0 ? `Tyle samo co ${withPreposition(where)}` : h, d } };
 
-export type Readout = { k: string; v: string; u: string; sub: string; bar?: { done: number; planned: number }; note?: string; tri?: { dir: "up" | "dn" | "eq"; h: string; d: string } };
+export type Change = { dir: "up" | "dn" | "eq"; h: string; d: string };
 export type TimeSegment = { name: string; color: string; minutes: number };
 
 // Muted shades of the sport colors for charts (the full colors stay on icons); a color outside the map is unchanged

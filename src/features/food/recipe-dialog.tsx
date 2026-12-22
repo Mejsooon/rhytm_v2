@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StepDialog } from "@/components/step-dialog";
-import { FERR, FLD, INPUT, LBL_12 as LABEL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT, LBL as LABEL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { AmountField, amountGrams, dec, dominant, fmt, measureHint, parseNumber, startAmount, type Amount } from "./food-ui";
 import { plain } from "./library";

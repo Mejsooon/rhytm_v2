@@ -41,7 +41,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
   return (
     <section aria-labelledby="daily-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="daily-t" title="Limit nie obejmuje podróży, bo mają własny budżet" className="kk-13 whitespace-nowrap">
+        <h2 id="daily-t" title="Limit nie obejmuje podróży, bo mają własny budżet" className="kk-13 m-0 font-normal whitespace-nowrap">
           {":: 02 · "}
           <b>Wydatki dziennie</b>
           {limit !== null && (
@@ -51,7 +51,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
               {" bez stałych"}
             </>
           )}
-        </span>
+        </h2>
         <span className="kk-12 inline-flex gap-3 whitespace-nowrap [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5">
           <span>
             <i className="size-2 rounded-[2px] bg-[#3f7350]" />

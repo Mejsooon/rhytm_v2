@@ -17,7 +17,7 @@ const TD = "h-12 border-t border-black/[.07] px-3 first:pl-6 last:pr-6";
 const NUMBER = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 const ADD_BUTTON = "h-7 gap-1 border-black/10 bg-white px-2.5 text-[12.5px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
 export const LINK = "rounded-sm border-0 bg-transparent p-0 text-[13px] font-medium text-[#3f7350] no-underline underline-offset-2 outline-none hover:text-[#1f3a28] hover:underline focus-visible:shadow-focus";
-export const FOOTER = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground";
+export const FOOTER = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-xs leading-5 text-muted-foreground";
 
 export function Plate({
   data,

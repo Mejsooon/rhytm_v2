@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clearAccessLog } from "@/features/passwords/access-log";
 import { plPlural } from "@/features/sport/model";
-import { LABEL, FERR, FLD, INPUT, SportDialog, useSave } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { countSecrets } from "./actions";
 import { useVault } from "./vault-provider";
@@ -61,7 +61,6 @@ function ResetDialog({ onClose }: { onClose: () => void }) {
     <SportDialog
       alert
       closable
-      kkClass="kk-12"
       kk=":: sejf · reset"
       title="Zresetować sejf?"
       description="Tej operacji nie da się cofnąć."
@@ -90,7 +89,7 @@ function ResetDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <label className={FLD}>
-          <span className={cn(LABEL, "text-xs")}>
+          <span className={LBL}>
             Wpisz <b className="font-semibold">RESETUJ</b>, żeby potwierdzić
           </span>
           <Input value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} className={INPUT} />

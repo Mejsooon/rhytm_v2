@@ -8,7 +8,6 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { useReturnFocus } from "./use-return-focus";
 
 export function StepDialog({
   kick,
@@ -51,7 +50,6 @@ export function StepDialog({
   onEscapeKeyDown?: (e: KeyboardEvent) => void;
   children: ReactNode;
 }) {
-  const focus = useReturnFocus();
   const stepKey = `${step}${view}`;
   const [firstKey] = useState(stepKey);
   const content = useRef<HTMLDivElement>(null);
@@ -65,7 +63,6 @@ export function StepDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
-        {...focus}
         {...(!sub && { "aria-describedby": undefined })}
         onEscapeKeyDown={onEscapeKeyDown}
         className={cn("flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none", className)}

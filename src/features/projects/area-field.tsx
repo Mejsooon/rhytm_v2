@@ -6,14 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DIALOG_CHIP } from "@/features/learn/genres-dialog";
-import { FERR, FLD, INPUT, LBL_12, useSave } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT, LBL, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { saveArea } from "./area-actions";
 import type { Area } from "./model";
 import { areaInputSchema, AREA_TAKEN } from "./schemas";
 
 // The field label of the project dialogs (12 px in the simplified layout)
-export const LABEL = cn(LBL_12, "leading-5");
+export const LABEL = cn(LBL, "leading-5");
 
 export const NEW_AREA_ID = "pj-new-area";
 

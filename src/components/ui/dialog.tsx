@@ -4,6 +4,7 @@ import * as React from "react";
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
+import { useReturnFocus } from "@/components/use-return-focus";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/controls/button";
 
@@ -39,6 +40,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -53,6 +55,7 @@ function DialogContent({
           if ((e.target as Element | null)?.closest("[data-sonner-toaster]")) e.preventDefault();
           onInteractOutside?.(e);
         }}
+        {...returnFocus}
         {...props}
       >
         {children}

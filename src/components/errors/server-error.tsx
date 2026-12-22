@@ -66,9 +66,9 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
         </div>
         <section aria-labelledby="error-next-steps" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
           <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4 kk-12">
-            <span id="error-next-steps" className="kk-13">
+            <h2 id="error-next-steps" className="kk-13 m-0 font-normal">
               :: 01 · <b className="font-medium text-foreground">Co teraz</b>
-            </span>
+            </h2>
             <span>
               próby: <b className="font-medium text-foreground tabular-nums">{attempts}</b>
             </span>

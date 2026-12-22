@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { score, SCORE_COLORS, SCORE_LABELS } from "@/features/passwords/model";
-import { LABEL, FERR, FLD, INPUT } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "./strength";
 import { useVault } from "./vault-provider";
@@ -77,7 +77,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
         <span className="text-xs leading-4">Zapomnianego hasła głównego nie da się odzyskać — można tylko zresetować sejf i stracić zapisane hasła.</span>
       </div>
       <div className={FLD}>
-        <label htmlFor={`${id}-password`} className={cn(LABEL, "leading-5 text-xs")}>
+        <label htmlFor={`${id}-password`} className={LBL}>
           Hasło główne
         </label>
         <Input
@@ -108,7 +108,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
         </div>
       </div>
       <div className={FLD}>
-        <label htmlFor={`${id}-repeat`} className={cn(LABEL, "leading-5 text-xs")}>
+        <label htmlFor={`${id}-repeat`} className={LBL}>
           Powtórz hasło
         </label>
         <Input

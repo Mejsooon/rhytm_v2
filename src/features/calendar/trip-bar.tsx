@@ -20,7 +20,7 @@ export function TripBars({
   if (bars.length === 0) return null;
   return (
     <div className="grid items-center gap-y-0.5 pt-[5px] pb-0.5" style={{ gridTemplateColumns: columns }}>
-      <span className="row-start-1 px-2 text-right font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">wyjazd</span>
+      <span className="row-start-1 px-2 text-right font-mono text-xs tracking-[.06em] text-muted-foreground uppercase">wyjazd</span>
       {bars.map((bar) => (
         <button
           key={bar.event.key}

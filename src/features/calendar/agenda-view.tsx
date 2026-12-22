@@ -142,7 +142,7 @@ export function AgendaView({
             className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-b border-[#f4f4f5] px-5 py-3 last:border-b-0"
           >
             <div>
-              <h3 className={`m-0 font-mono text-[11px] font-medium tracking-[.07em] uppercase ${isToday ? "text-[#2f5239]" : "text-muted-foreground"}`}>
+              <h3 className={`m-0 font-mono text-xs font-medium tracking-[.07em] uppercase ${isToday ? "text-[#2f5239]" : "text-muted-foreground"}`}>
                 {`${WEEKDAYS[weekdayOf(day)]}${isToday ? " · dziś" : ""}`}
               </h3>
               <span className="text-xs text-[#52525b] tabular-nums">

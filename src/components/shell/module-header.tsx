@@ -61,11 +61,3 @@ export function ModuleHeader({
     </header>
   );
 }
-
-export function EmptyModule({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-1 items-center justify-center px-6 py-12 text-center text-sm text-muted-foreground">
-      {children}
-    </div>
-  );
-}

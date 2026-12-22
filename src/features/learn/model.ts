@@ -83,22 +83,6 @@ export type LearnData = {
   // Names of active habits with "Licz jako czytanie"
   readingHabits: string[];
 };
-// d is the line under the result, sub the small caption below it; bar in percent; rows and note go to the tooltip
-export type Readout = {
-  k: string;
-  v: string;
-  u: string;
-  // v is a name, not a number
-  name?: true;
-  bar: number | null;
-  d: string;
-  // The end of `d` that stays visible when a long name does not fit
-  dEnd?: string;
-  tone: "up" | "dn" | null;
-  sub: string;
-  rows: { k: string; v: string }[];
-  note: string;
-};
 
 // 200 → "3:20" and "3 h 20 min"
 export const hm = formatDuration;

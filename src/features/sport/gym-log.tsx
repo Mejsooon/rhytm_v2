@@ -40,7 +40,7 @@ import {
   type GymSetRow,
   type HistorySession,
 } from "./model";
-import { SAVE_ERROR, BTN, FERR, LBL_12 as LBL, INPUT, SEG, SportDialog, useSave } from "./sport-dialog";
+import { SAVE_ERROR, BTN, FERR, LBL, INPUT, SEG, SportDialog, useSave } from "./sport-dialog";
 import { useGymStore } from "./use-gym-store";
 import { useSportClock } from "./use-sport-clock";
 import { shortDay } from "./week-model";

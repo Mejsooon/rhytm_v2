@@ -9,13 +9,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL_12, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { KeepPicker } from "./keep-picker";
 import { bookingsOutside, dayText, lostPoints, MAX_NIGHTS, nights, parseDay, rangeLong, rangeText, skipPreview, TRIP_COLORS, tripBudget, tripDays, tripMoney, type TripPage } from "./model";
 import { TEMPLATES, type Template } from "./packing";
 import { BAD_BUDGET, type EditTripInput } from "./schemas";
-import { DIALOG_LABEL, Field, PREVIEW, Segment } from "./trip-ui";
+import { Field, PREVIEW, Segment } from "./trip-ui";
 import { applyTrip, type useTripSave } from "./use-trip-save";
 
 export type EditTripDialogProps = { page: TripPage; save: ReturnType<typeof useTripSave>; onClose: () => void };
@@ -116,7 +116,6 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
   return (
     <SportDialog
       wide
-      className={DIALOG_LABEL}
       kk=":: podróże · edycja wyjazdu"
       title="Edytuj wyjazd"
       description="Zmiana dat przelicza dni planu, odliczanie i bloki w Kalendarzu."
@@ -160,7 +159,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
             {...fieldProps("to")}
           />
           <div className={FLD} role="group" aria-label="Osoby">
-            <span className={LBL_12}>Osoby</span>
+            <span className={LBL}>Osoby</span>
             <div className="grid grid-cols-[36px_minmax(0,1fr)_36px] items-center gap-1.5">
               <Button type="button" variant="outline" aria-label="Mniej osób" aria-disabled={f.people <= 1} className={STEP} onClick={() => update({ people: Math.max(1, f.people - 1) })}>
                 <Minus aria-hidden="true" className="size-3.5" />
@@ -225,11 +224,11 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
         )}
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
           <div className={FLD}>
-            <span className={LBL_12}>Szablon pakowania</span>
+            <span className={LBL}>Szablon pakowania</span>
             <Segment label="Szablon pakowania" value={f.template ?? "none"} options={TEMPLATE_OPTIONS} onChange={(v) => update({ template: v === "none" ? null : v })} />
           </div>
           <div className={FLD}>
-            <span className={LBL_12}>Kolor wyjazdu</span>
+            <span className={LBL}>Kolor wyjazdu</span>
             <ToggleGroup type="single" aria-label="Kolor wyjazdu" value={f.color} onValueChange={(v) => v && update({ color: v as typeof f.color })} spacing={2} className="h-9">
               {TRIP_COLORS.map((c) => (
                 <ToggleGroupItem

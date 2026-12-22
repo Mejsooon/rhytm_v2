@@ -6,7 +6,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FERR, FLD, LBL_12, INPUT, SportDialog, useSave } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 
 const COLORS = ["#e4e4e7", "#dc2626", "#d97706", "#65a30d", "#3f7350"];
@@ -82,7 +82,7 @@ export function PasswordDialog({
 
   const field = (nr: 0 | 1 | 2, label: string, value: string, set: (v: string) => void, notice: string, extra?: React.ReactNode) => (
     <div className={FLD}>
-      <label htmlFor={`${id}-${nr}`} className={LBL_12}>
+      <label htmlFor={`${id}-${nr}`} className={LBL}>
         {label}
       </label>
       <Input
@@ -109,7 +109,6 @@ export function PasswordDialog({
 
   return (
     <SportDialog
-      kkClass="kk-12"
       kk={texts.kk}
       title={texts.title}
       description={texts.description}

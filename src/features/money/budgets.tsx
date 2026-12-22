@@ -11,7 +11,7 @@ import { NumberTicker } from "@/components/ui/number-ticker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL_12, INPUT, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { saveLimit, undoLimit } from "./actions";
@@ -288,7 +288,7 @@ function LimitForm({ row: { category: c, limit, auto }, currency, onClose }: { r
       }}
     >
       <label className={FLD}>
-        <span className={cn(LBL_12, "leading-5")}>Limit miesięczny</span>
+        <span className={cn(LBL, "leading-5")}>Limit miesięczny</span>
         <span className="relative block">
           <Input
             inputMode="decimal"
