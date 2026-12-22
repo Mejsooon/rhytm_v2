@@ -1282,6 +1282,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
+.crumb .cr{color:#6b6b73;text-decoration:none}.crumb .cr:hover{color:#18181b}
+/* ta sama skala co w modułach: nagłówki sekcji 13 px, reszta co najmniej 12 px (22.12) */
+.page .sx-kk,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .lbl{font-size:12px;line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1311,14 +1315,14 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMTrash.dc.html" class="sb-i sb-tr" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
     <div class="sb-u">
       <span class="av" aria-hidden="true">M</span>
-      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Free</span></span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Pro</span></span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
     </div>
   </nav>
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><b style="font-weight: 500">Kosz</b></div>
-      <div class="acts"><button type="button" class="btn tr-emp" aria-disabled="{{isEmpty}}" onClick="{{askEmpty}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Opróżnij kosz</button></div>
+      <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia" style="width: 34px; padding: 0; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><button type="button" class="btn tr-emp" aria-disabled="{{isEmpty}}" onClick="{{askEmpty}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Opróżnij kosz</button></div>
     </header>
     <div class="page">
       <!-- Masthead: kicker, tytuł z liczbą elementów z danych, lead -->
@@ -1407,15 +1411,15 @@ class Component extends DCLogic {
     const M = { habit: ['Nawyki', '#2f5239', '#e9f3ec'], cal: ['Kalendarz', '#3f3f46', '#f4f4f5'], money: ['Pieniądze', '#7a5a06', '#fdf6dc'], proj: ['Projekty', '#0e7490', '#e6f4f7'], learn: ['Nauka', '#1d4ed8', '#eef2fd'], food: ['Odżywianie', '#9a3412', '#fff1e8'], travel: ['Podróże', '#be185d', '#fdf2f8'], page: ['Strony', '#5b3b8c', '#f4effb'] };
     // [id, nazwa, moduł, typ ikony, podpis, usunięto, dni do usunięcia, wpisy w środku]; „dziś” = 17.11.2026
     const BASE = [
-      [1, 'Migracja Sport', 'proj', 'task', 'Zadanie · Projekt · rhytm v3', '20.10.2026', 2, 4],
+      [1, 'Paleta ciemna', 'proj', 'task', 'Zadanie · Projekt · rhytm v3', '20.10.2026', 2, 4],
       [2, 'Medytacja 10 min', 'habit', 'habit', 'Nawyk · seria 6 dni, 41 wpisów', '21.10.2026', 3, 41],
       [3, 'Oceanarium', 'travel', 'trip', 'Punkt planu · Podróż · Lizbona, dzień 2', '28.10.2026', 10, 1],
-      [4, 'Makaron z tuńczykiem', 'food', 'recipe', 'Przepis · 20 min · 2 porcje', '01.11.2026', 14, 0],
-      [5, 'Mindset', 'learn', 'book', 'Książka · Carol Dweck · porzucona', '05.11.2026', 18, 7],
-      [6, 'Task Master', 'page', 'row', 'Wiersz · Strona · Pluginy Claude Code', '10.11.2026', 23, 0],
-      [7, 'Kino, Diuna', 'money', 'tx', 'Transakcja · −38,00 zł · Rozrywka', '12.11.2026', 25, 0],
+      [4, 'Naleśniki z serem', 'food', 'recipe', 'Przepis · 20 min · 2 porcje', '01.11.2026', 14, 0],
+      [5, 'Rework', 'learn', 'book', 'Książka · Jason Fried · porzucona', '05.11.2026', 18, 7],
+      [6, 'Browser Use', 'page', 'row', 'Wiersz · Strona · Pluginy Claude Code', '10.11.2026', 23, 0],
+      [7, 'Kawa na mieście', 'money', 'tx', 'Transakcja · −17,00 zł · Rozrywka', '12.11.2026', 25, 0],
       [8, 'Basen · 14.11, 18:00–19:00', 'cal', 'cal', 'Blok w Kalendarzu · Sport', '14.11.2026', 27, 0],
-      [9, 'Disney+', 'money', 'subs', 'Subskrypcja · 37,99 zł / mies. · 3 płatności', '15.11.2026', 28, 3]
+      [9, 'HBO Max', 'money', 'subs', 'Subskrypcja · 29,99 zł / mies. · 3 płatności', '15.11.2026', 28, 3]
     ];
     const plural = (n, f) => n === 1 ? f[0] : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? f[1] : f[2];
     const elT = (n) => n + ' ' + plural(n, ['element', 'elementy', 'elementów']);

@@ -40,7 +40,7 @@
 </helmet>
 <div class="{{rootC}}" onKeyDown="{{key}}">
   <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{open}}" aria-controls="sb-mod" title="{{openT}}" onClick="{{tog}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="md-pl" id="md-plus" aria-label="Dodaj moduł" title="Dodaj moduł" aria-haspopup="menu" aria-expanded="{{addE}}" onClick="{{addGo}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-  <sc-if value="{{addOn}}" hint-placeholder-val="{{false}}"><div class="md-m ad" role="menu" aria-label="Dodaj moduł"><span class="md-k">Plan Free · {{n}} z 3 modułów</span>
+  <sc-if value="{{addOn}}" hint-placeholder-val="{{false}}"><div class="md-m ad" role="menu" aria-label="Dodaj moduł"><span class="md-k">{{planK}}</span>
     <sc-for list="{{free}}" as="m" hint-placeholder-count="3"><button type="button" role="menuitem" onClick="{{m.add}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.d}}"/></svg><span><b>{{m.t}}</b><small>{{m.a}}</small></span><sc-if value="{{full}}" hint-placeholder-val="{{false}}"><em>Pro</em></sc-if></button></sc-for>
     <sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p>Masz już wszystkie moduły.</p></sc-if></div></sc-if>
   <div class="sb-l" id="sb-mod" data-open="{{open}}"><div>
@@ -51,7 +51,7 @@
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="md-t" role="status">{{toast}}</div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"text","default":""},"mods":{"default":null},"trips":{"default":null},"demo":{"editor":"text","default":""},"$preview":{"width":240,"height":240}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"text","default":""},"mods":{"default":null},"trips":{"default":null},"plan":{"editor":"enum","options":["Pro","Free"],"default":"Pro"},"counts":{"editor":"boolean","default":false},"demo":{"editor":"text","default":""},"$preview":{"width":240,"height":240}}'>
 // [klucz, nazwa, opis w menu „+”, licznik, ikona]; Hasła ma każde konto, więc nie da się ich usunąć
 const MODS = [
   ['CMMoney', 'Pieniądze', 'Wydatki, limity i subskrypcje', 12, 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'],
@@ -61,7 +61,8 @@ const MODS = [
   ['CMTravel', 'Podróże', 'Plan, rezerwacje i budżet wyjazdu', 2, 'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'],
   ['CMNutrition', 'Odżywianie', 'Kalorie, przepisy i zakupy', 8, 'M12 6.528V3a1 1 0 0 1 1-1h0M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21'],
 ];
-const FIXED = 'CMPasswords', LIMIT = 3;
+// plan Free: 3 z 5 modułów do wyboru; Pro i Ultra mają wszystkie
+const FIXED = 'CMPasswords';
 
 class Component extends DCLogic {
   componentDidMount() {
@@ -76,6 +77,7 @@ class Component extends DCLogic {
   renderVals() {
     const P = this.props || {}, st = this.state || {}, ch = st.ch || {}, menu = this.demo('menu'), ask = this.demo('ask'), lim = !!st.lim;
     const has = (k) => ch[k] !== undefined ? ch[k] : !P.mods || !!P.mods[k];
+    const LIMIT = P.plan === 'Free' ? 3 : Infinity;
     const n = MODS.filter((m) => m[0] !== FIXED && has(m[0])).length, full = n >= LIMIT;
     const first = () => setTimeout(() => { const b = document.querySelector('.md-m button'); if (b) b.focus({ preventScroll: true }); }, 30);
     const show = (k) => { this.setState({ menu: menu === k ? '' : k }); if (menu !== k) first(); };
@@ -84,10 +86,10 @@ class Component extends DCLogic {
     const askM = MODS.find((m) => m[0] === ask);
     return {
       rootC: 'md' + (menu && menu !== '+' ? ' mo' : ''), open: st.shut ? 'false' : 'true', openT: st.shut ? 'Rozwiń' : 'Zwiń', tog: () => this.setState({ shut: !st.shut, menu: '' }),
-      addE: menu === '+' ? 'true' : 'false', addOn: menu === '+', addGo: () => show('+'), n, full,
+      addE: menu === '+' ? 'true' : 'false', addOn: menu === '+', addGo: () => show('+'), n, full, planK: P.plan === 'Free' ? 'Plan Free · ' + n + ' z 3 modułów' : 'Dodaj moduł',
       free: MODS.filter((m) => m[0] !== FIXED && !has(m[0])).map((m) => ({ t: m[1], a: m[2], d: m[4], add: () => { if (full) { this.setState({ menu: '', lim: true }); this.focus('md-no'); return; } say(m[1] + ': dodane do konta', { shut: false, ch: { ...ch, [m[0]]: true } }); this.focus('md-d-' + m[0]); } })),
       none: !MODS.some((m) => m[0] !== FIXED && !has(m[0])),
-      mine: MODS.filter((m) => has(m[0])).map((m) => { const c = m[0] === 'CMTravel' && P.trips != null ? P.trips : m[3]; return { t: m[1], h: m[0] + '.dc.html', d: m[4], cur: P.active === m[0] ? 'page' : undefined, c, hasC: !P.mods && c != null, rm: m[0] !== FIXED, id: 'md-d-' + m[0], o: menu === m[0], e: menu === m[0] ? 'true' : 'false', go: () => show(m[0]), ask: () => { this.setState({ menu: '', ask: m[0] }); this.focus('md-no'); } }; }),
+      mine: MODS.filter((m) => has(m[0])).map((m) => { const c = m[0] === 'CMTravel' && P.trips != null ? P.trips : m[3]; return { t: m[1], h: m[0] + '.dc.html', d: m[4], cur: P.active === m[0] ? 'page' : undefined, c, hasC: (!P.mods || !!P.counts) && c != null, rm: m[0] !== FIXED, id: 'md-d-' + m[0], o: menu === m[0], e: menu === m[0] ? 'true' : 'false', go: () => show(m[0]), ask: () => { this.setState({ menu: '', ask: m[0] }); this.focus('md-no'); } }; }),
       askOn: !!askM, askT: askM ? askM[1] : '', over: n > LIMIT, limOn: lim, no: back, yes: () => { say(askM[1] + ': usunięte z konta. Dane czekają.', { ch: { ...ch, [ask]: false } }); this.focus('md-plus'); },
       toastOn: !!st.toast, toast: st.toast || '',
       key: (e) => {

@@ -178,7 +178,7 @@ class Component extends DCLogic {
         last: !m.u && i === msgs.length - 1 && !st.typing, copy: () => { try { navigator.clipboard.writeText((m.ps || []).join('\n\n')).catch(() => {}); } catch (er) { /* brak schowka w podglądzie */ } }, upA: m.fb === 'up' ? 'true' : 'false', dnA: m.fb === 'dn' ? 'true' : 'false', ...Object.fromEntries(['up', 'dn'].map((f) => [f, () => this.setState({ msgs: msgs.map((y) => y === m ? Object.assign({}, m, { fb: m.fb === f ? '' : f }) : y) })])), fu: m.fu || '' })),
       typing: !!st.typing, lim, dayOn: msgs.length > 0,
       q: st.q || '', onQ: (e) => this.setState({ q: e.target.value }), qKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(e.target.value); } }, send: () => ask(st.q), noSend: lim || !(st.q || '').trim(), ph: lim ? 'Kolejne pytania od wtorku 1.12' : 'Zapytaj albo poproś o zmianę',
-      qN: (lim ? 30 : 14 + turns) + ' / 30', qC: 'ak-q' + (lim ? ' full' : ''), qS: '--p:' + Math.round((lim ? 30 : 14 + turns) / 30 * 100) + '%', quota: 'Model rhytm · ' + (lim ? 30 : 14 + turns) + ' z 30 w tym miesiącu'
+      qN: (lim ? 300 : 40 + turns) + ' / 300', qC: 'ak-q' + (lim ? ' full' : ''), qS: '--p:' + Math.round((lim ? 300 : 40 + turns) / 300 * 100) + '%', quota: 'Model rhytm · ' + (lim ? 300 : 40 + turns) + ' z 300 w tym miesiącu'
     };
   }
 }

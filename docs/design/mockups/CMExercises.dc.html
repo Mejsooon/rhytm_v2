@@ -749,6 +749,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 @media (prefers-reduced-motion:reduce){.wz.mv .dlg-b>*{animation:none}}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
+/* ta sama skala co w modułach: nagłówki sekcji 13 px, reszta co najmniej 12 px (22.12) */
+.page .sx-kk,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .lbl{font-size:12px;line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -778,7 +781,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
     <div class="sb-u">
       <span class="av" aria-hidden="true">M</span>
-      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Free</span></span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Pro</span></span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
     </div>
   </nav>
@@ -938,7 +941,7 @@ class Component extends DCLogic {
     const st = this.state || {}, P = this.props || {}, set = (o) => this.setState(o);
     const MC = { Klatka: ['#fff1e8', '#9a3412'], Barki: ['#eef2fd', '#1d3b8f'], Triceps: ['#f3effe', '#5b21b6'], Plecy: ['#ecf5ee', '#2f5239'], Nogi: ['#fdf6dc', '#713f12'], Biceps: ['#fdecf3', '#9d174d'], Brzuch: ['#f1f5f9', '#334155'], Inne: ['#f4f4f5', '#52525b'] };
     // nazwa → [ostatnio, rekord, szablony]
-    const H = { 'Wyciskanie na ławce': ['12.11', '72,5 kg × 5', ['Push', 'Full body']], 'Wyciskanie hantli skos': ['12.11', '26 kg × 10', ['Push']], 'Pompki na poręczach': ['12.11', '10 powt.', ['Push']], 'Wznosy bokiem': ['12.11', '10 kg × 15', ['Push']], 'Prostowanie ramion na wyciągu': ['12.11', '25 kg × 12', ['Push']], 'Wyciskanie żołnierskie': ['22.10', '40 kg × 6', []], 'Wiosłowanie sztangą': ['06.11', '60 kg × 8', ['Pull', 'Full body']], 'Podciąganie': ['06.11', '8 powt.', ['Pull']], 'Ściąganie drążka': ['06.11', '55 kg × 10', ['Pull']], 'Uginanie ramion z hantlami': ['06.11', '12 kg × 10', ['Pull']], 'Przysiad ze sztangą': ['04.11', '85 kg × 5', ['Nogi', 'Full body']], 'Martwy ciąg rumuński': ['04.11', '70 kg × 8', ['Nogi']], 'Wykroki': ['04.11', '16 kg × 10', ['Nogi']], 'Łydki na suwnicy': ['04.11', '80 kg × 15', ['Nogi']], 'Deska': ['04.11', '1:10', ['Nogi']] };
+    const H = { 'Wyciskanie na ławce': ['12.11', '72,5 kg × 5', ['Push', 'Full body']], 'Wyciskanie hantli skos': ['12.11', '26 kg × 10', ['Push']], 'Pompki na poręczach': ['12.11', '10 powt.', ['Push']], 'Wznosy bokiem': ['12.11', '10 kg × 15', ['Push']], 'Prostowanie ramion na wyciągu': ['12.11', '25 kg × 12', ['Push']], 'Wyciskanie żołnierskie': ['22.10', '40 kg × 6', []], 'Wiosłowanie sztangą': ['16.11', '60 kg × 8', ['Pull', 'Full body']], 'Podciąganie': ['16.11', '8 powt.', ['Pull']], 'Ściąganie drążka': ['16.11', '55 kg × 10', ['Pull']], 'Uginanie ramion z hantlami': ['16.11', '12 kg × 10', ['Pull']], 'Przysiad ze sztangą': ['04.11', '85 kg × 5', ['Nogi', 'Full body']], 'Martwy ciąg rumuński': ['04.11', '70 kg × 8', ['Nogi']], 'Wykroki': ['04.11', '16 kg × 10', ['Nogi']], 'Łydki na suwnicy': ['04.11', '80 kg × 15', ['Nogi']], 'Deska': ['04.11', '1:10', ['Nogi']] };
     const row = (l, own) => { const h = H[l[0]] || ['', '', []]; return { id: l[0], name: l[0], mus: l[1], eq: l[2], kind: l[3], own, last: h[0], rec: h[1], tpl: h[2], note: '', rest: '1:30', hid: false }; };
     const L0 = [['Wyciskanie na ławce', 'Klatka', 'Sztanga', 'wr'], ['Wyciskanie hantli skos', 'Klatka', 'Hantle', 'wr'], ['Pompki na poręczach', 'Klatka', 'Masa ciała', 'bw'], ['Wznosy bokiem', 'Barki', 'Hantle', 'wr'], ['Wyciskanie żołnierskie', 'Barki', 'Sztanga', 'wr'], ['Prostowanie ramion na wyciągu', 'Triceps', 'Wyciąg', 'wr'], ['Wiosłowanie sztangą', 'Plecy', 'Sztanga', 'wr'], ['Podciąganie', 'Plecy', 'Masa ciała', 'bw'], ['Ściąganie drążka', 'Plecy', 'Wyciąg', 'wr'], ['Uginanie ramion z hantlami', 'Biceps', 'Hantle', 'wr'], ['Przysiad ze sztangą', 'Nogi', 'Sztanga', 'wr'], ['Martwy ciąg rumuński', 'Nogi', 'Sztanga', 'wr'], ['Wykroki', 'Nogi', 'Hantle', 'wr'], ['Łydki na suwnicy', 'Nogi', 'Maszyna', 'wr'], ['Deska', 'Brzuch', 'Masa ciała', 'dur']].map((l) => row(l, false)).concat([
       Object.assign(row(['Hip thrust', 'Nogi', 'Sztanga', 'wr'], true), { last: '04.11', rec: '90 kg × 8', rest: '2:00' }),

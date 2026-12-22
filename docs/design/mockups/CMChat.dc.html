@@ -1317,6 +1317,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .go i{width:11px;height:11px;border-radius:2px;background:#fff}
 @media (prefers-reduced-motion:reduce){.srx,.srcs>button .cv{transition:none}.shm{animation:none;color:#6b6b73;background:none}.rcd .dot,.rcd .wv i{animation:none}}
 .crumb a.cr{color:#6b6b73;text-decoration:none}.crumb a.cr:hover{color:#18181b}
+.crumb .cr{color:#6b6b73;text-decoration:none}.crumb .cr:hover{color:#18181b}
 </style>
 </helmet>
 <div class="cm">
@@ -1333,7 +1334,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMChat.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Rozmowy</a>
     <!-- Przypięte nawyki: SidebarGroup + SidebarMenuSub (shadcn) -->
     <dc-import name="CMPins" on-count="{{onHab}}" hint-size="100%,120px"></dc-import>
-    <dc-import name="CMModules" active="" hint-size="100%,242px"></dc-import>
+    <dc-import name="CMModules" active="" plan="{{mdPlan}}" mods="{{mdOwn}}" counts="{{mdCt}}" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
     <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
@@ -1454,7 +1455,7 @@ const TH = [
     { ps: ['Wracam, jak obiecałem: 3 noce z biegiem rano, za każdym razem zasypiałeś przed 23:00 i spałeś średnio 7:35.', 'Czyli raczej pora snu niż sam bieg. Spróbujesz przez tydzień kłaść się przed 23 także w dni bez biegania?'], srcs: [['Sen · 14 nocy', '3 noce'], ['Sport · listopad', '3 biegi']] }] },
   { id: 'jedzenie', g: 'W tym tygodniu', tm: 'pon.', t: 'Wydatki na jedzenie', fu: 'wt. 1.12', cx: ['Pieniądze · listopad'], m: [
     { day: 'Poniedziałek 16.11, 19:40' }, { u: 'Gdzie mi uciekają pieniądze na jedzenie?' },
-    { ps: ['W listopadzie 1 240 zł na jedzenie, z czego 610 zł to dostawy, prawie wszystkie zamówione po 21:00.', 'Te wieczorne zamówienia to raczej zmęczenie, czy brak czegoś w lodówce?'], srcs: [['Pieniądze · listopad', '62 wydatki']] }] },
+    { ps: ['Od 1 do 16 listopada poszło 286 zł na jedzenie przy limicie 1 000 zł, więc tu nic nie ucieka. Ponad limit jest Rozrywka: 166 zł ze 150 zł.', 'Kino, pizza i escape room to odpoczynek, z którego nie chcesz rezygnować, czy coś z tego wyszło przypadkiem?'], srcs: [['Pieniądze · listopad', '6 wydatków']] }] },
   { id: 'sesja', g: 'Wcześniej', tm: '12.11', t: 'Plan nauki na sesję', cx: ['Nauka', 'Kalendarz · 14 dni'], m: [
     { day: 'Czwartek 12.11, 18:15' }, { u: 'Jak rozłożyć naukę do sesji?' },
     { ps: ['Do pierwszego egzaminu niecałe 11 tygodni, a w Kalendarzu nauka zajmuje dziś 3 h tygodniowo.', 'Ile godzin tygodniowo uważasz za realne, nie idealne?'], srcs: [['Nauka', '3 kursy'], ['Kalendarz · 14 dni', '4 bloki nauki']] }] }
@@ -1551,7 +1552,7 @@ class Component extends DCLogic {
   vals() {
     const st = this.state || {}, P = this.props || {}, yes = (v) => v === true || v === 'true', set = (o) => this.setState(o);
     const one = yes(P.first), fresh = yes(P.empty), noC = yes(P.old) && !st.went, gr = st.gr || {}, grN = ASKD.filter((x) => gr[x[0]]).length;
-    const pro = yes(P.pro), PLM = yes(P.ultra) ? 30 : pro ? 8 : 1, plN = st.plN !== undefined ? st.plN : yes(P.ultra) ? 6 : pro ? 3 : 0;
+    const pro = yes(P.pro) || !(yes(P.limit) || yes(P.first) || yes(P.empty)), PLM = yes(P.ultra) ? 30 : pro ? 8 : 1, plN = st.plN !== undefined ? st.plN : yes(P.ultra) ? 6 : pro ? 3 : 0;
     const ths = st.ths || (P.thread === 'web' ? [WEB].concat(TH) : PLT.some((x) => x.id === P.thread) ? PLT.concat(TH) : one ? [] : fresh ? [FRESH] : yes(P.fail) ? TH.map((x) => x.id === 'drony' ? Object.assign({}, x, { m: x.m.concat(FAIL) }) : x) : ACTS.some((x) => x.id === P.thread) ? ACTS.slice(0, 2).concat(TH[0], ACTS.slice(2), TH.slice(1)) : TH);
     const cur = st.cur !== undefined ? st.cur : P.thread === 'new' || one || yes(P.old) ? null : fresh ? 'pora' : (P.thread || 'drony'), th = ths.find((x) => x.id === cur) || null, ms = th ? th.m : [], so = st.so || {}, fb = st.fb || {}, fg = st.fg || {};
     // bez aktualnej zgody: formularz zamiast nowej rozmowy, a pod starą rozmową pasek „Wybierz”
@@ -1646,7 +1647,7 @@ class Component extends DCLogic {
       typing: mine, live: stepsOf(((th || {}).cx || []).slice(0, 1)).slice(0, st.liv ? 2 : 1).map(([t], i, l) => ({ t, now: i === l.length - 1, ok: i < l.length - 1 })),
       sgOn: !busy && !lim && !st.rec && st.edit == null && !th, sugs: NEW_SG.filter((x) => !(one || yes(P.old)) || gr[x[1]]).map(([t, c]) => ({ t, go: () => send(t, [c]) })),
       atOn: !!st.at, atA: st.at ? 'true' : 'false',
-      planT: ult ? 'Plan Ultra' : pro ? 'Plan Pro' : 'Plan Free', ctH: 'Model rhytm · plan ' + (ult ? 'Ultra' : pro ? 'Pro' : 'Free'), ctQ: used + ' z ' + LIMIT + ' pytań', ctU: usd.toFixed(2).replace('.', ',') + ' z ' + USD + ' USD zużycia', limUp: !ult,
+      mdPlan: pro || ult ? 'Pro' : 'Free', mdOwn: pro || ult ? null : { CMMoney: true, CMPasswords: true, CMLearnBooks: true, CMProjects: true }, mdCt: true, planT: ult ? 'Plan Ultra' : pro ? 'Plan Pro' : 'Plan Free', ctH: 'Model rhytm · plan ' + (ult ? 'Ultra' : pro ? 'Pro' : 'Free'), ctQ: used + ' z ' + LIMIT + ' pytań', ctU: usd.toFixed(2).replace('.', ',') + ' z ' + USD + ' USD zużycia', limUp: !ult,
       atTog: () => { set({ at: !st.at, fuM: false }); if (!st.at) this.focus('.pop.da button'); }, atKey: menuKey('.pop.da', '#rz-q', { at: false }), srcs: SRC.map(([t, s, c]) => { const no = t === 'Podróże'; return { t, s: no ? 'Włącz w Ustawieniach' : s, c: no ? 'off' : '', d: 'background:' + c, on: cxL.includes(t) ? 'true' : 'false', go: () => { if (no) location.href = 'CMSettingsAssistant.dc.html'; else pickCx(t); } }; }),
       edOn: st.edit != null, edT: ms.slice((st.edit || 0) + 1).some((m) => m.u) ? 'Edytujesz wiadomość. Wszystko pod nią, także późniejsze wiadomości, zniknie.' : 'Edytujesz wiadomość. Odpowiedź powstanie od nowa.', edNo: () => { set({ edit: null, q: '' }); this.focus('#rz-q'); },
       rec: !!st.rec, nrec: !st.rec, recOn: st.rec === 'on', recTr: st.rec === 'tr', recTrA: st.rec === 'tr' ? 'true' : 'false', recT: mmss(st.recS || 0), recGo, recOff, recOk, recKey: (e) => { if (e.key === 'Escape') { e.preventDefault(); recOff(); } }, micD: lim || busy, bars: Array.from({ length: 48 }, (_, i) => ({ s: 'height:' + (6 + Math.round(Math.abs(Math.sin(i * 1.7) * Math.cos(i * .6)) * 20)) + 'px;animation-delay:' + (i % 7) * -120 + 'ms' })),

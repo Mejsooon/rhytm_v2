@@ -701,6 +701,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .kpi .kpi-d{margin-top:4px;font-size:14px;line-height:20px;color:#6b6b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
+/* ta sama skala co w modułach: nagłówki sekcji 13 px, reszta co najmniej 12 px (22.12) */
+.page .sx-kk,.page .sx-tt th,.page .sx-tt th.r,.page .sx-ft,.page .lbl{font-size:12px;line-height:16px}
+.page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
+@media (max-width:1439px){.sx-tt th,.sx-tt td{padding-left:8px;padding-right:8px}}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -730,21 +734,21 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
     <div class="sb-u">
       <span class="av" aria-hidden="true">M</span>
-      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Free</span></span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Pro</span></span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
     </div>
   </nav>
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><a href="CMHabits.dc.html" class="cr">Nawyki i sen</a><span aria-hidden="true">/</span><b>Archiwum</b></div>
-      <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMHabits.dc.html" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Wróć do nawyków</a></div>
+      <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMHabits.dc.html" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Wróć do nawyków</a></div>
     </header>
     <div class="page">
       <div class="sx-mh rise"><div><span class="sx-kk">:: 01 · Nawyki · archiwum</span><h1>Nawyki<span> / archiwum</span></h1><p class="sx-lead" aria-hidden="true"></p></div></div>
       <!-- pasek odczytu -->
       <section class="sx-pn sx-ro kpi rise" style="animation-delay: 30ms" aria-label="Odczyty archiwum">
         <div class="sx-roc"><span class="kpi-k">Nawyki w archiwum</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{leftN}}</b></span><span class="kpi-d">nie liczą się do limitu planu</span></div>
-        <div class="sx-roc"><span class="kpi-k">Aktywne nawyki</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{activeN}} z 8</b></span><span class="kpi-d">{{limT}}</span></div>
+        <div class="sx-roc"><span class="kpi-k">Aktywne nawyki</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{activeN}}</b></span><span class="kpi-d">{{limT}}</span></div>
         <div class="sx-roc"><span class="kpi-k">Najdłuższa seria</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{bestN}} dni</b></span><span class="kpi-d">{{bestT}}</span></div>
         <div class="sx-roc"><span class="kpi-k">Odhaczenia w historii</span><span class="sx-rov kpi-l"><b class="kpi-v cu">{{doneN}}</b></span><span class="kpi-d">zostają po przywróceniu</span></div>
       </section>
@@ -859,8 +863,8 @@ class Component extends DCLogic {
     return {
       animC: anim ? '' : 'noanim',
       q, onQ: (e) => set({ q: e.target.value }),
-      activeN: String(activeN), limS: 'width:' + (activeN / 8 * 100) + '%',
-      limT: activeN >= 8 ? 'limit pełny, więcej w planie Pro' : 'przywrócenie zajmie 1 miejsce', limC: activeN >= 8 ? 'full' : '',
+      activeN: String(activeN),
+      limT: 'bez limitu w planie Pro',
       leftN: String(left.length), leftW: nw(left.length),
       bestN: best ? String(best[5]) : '0', bestT: best ? best[1] : 'brak nawyków w archiwum',
       doneN: String(left.reduce((a, h) => a + h[6], 0)),
@@ -873,7 +877,7 @@ class Component extends DCLogic {
         n: h[1], ini: h[2], icS: 'background:' + h[3][0] + ';color:' + h[3][1],
         date: h[4], streak: h[5] + ' dni', done: String(h[6]), wk,
         hA: h[1] + ': ' + days.reduce((a, b) => a + b, 0) + ' dni z odhaczeniem w ostatnich 12 tygodniach przed archiwizacją',
-        restore: () => activeN >= 8 ? set({ toast: 'Limit 8 aktywnych nawyków. Zarchiwizuj inny albo przejdź na Pro.', canUndo: false }) : set({ gone: Object.assign({}, gone, { [h[0]]: 'r' }), toast: 'Przywrócono „' + h[1] + '” na listę nawyków. Seria liczy się dalej.', canUndo: true, last: snap }),
+        restore: () => set({ gone: Object.assign({}, gone, { [h[0]]: 'r' }), toast: 'Przywrócono „' + h[1] + '” na listę nawyków. Seria liczy się dalej.', canUndo: true, last: snap }),
         ask: () => set({ del: h[0], cfm: false })
       }; }),
       noHit: !!q.trim() && !hits.length && left.length > 0, empty: !left.length,
