@@ -259,7 +259,14 @@ export function AppSidebar({
       RAIL_ITEM,
       active ? "bg-black/5 text-foreground" : "text-[rgba(24,24,27,.68)] hover:bg-black/[.04] hover:text-foreground",
     );
-  const countOf = (key: string) => (counts as Record<string, number | string | undefined>)[key];
+  const countOf = (key: string) => {
+    const count = (counts as Record<string, number | string | undefined>)[key];
+    if (key !== "nawyki" || typeof count !== "string") return count;
+    // The server counts "done/due", so a check that has not come back from it yet is added here
+    const [done, due] = count.split("/").map(Number);
+    const unsaved = habitRows.reduce((n, h) => n + Number(isDone(h)) - Number(h.doneToday), 0);
+    return `${Math.min(due, Math.max(0, done + unsaved))}/${due}`;
+  };
   const moneyIndex = NAV_MODULES.findIndex((m) => m.key === "pieniadze");
   const topModules = [...NAV_MODULES.slice(0, moneyIndex), ...(assistant ? [CHAT_ITEM] : [])];
   const onAccount = (key: string) => !(MODULE_KEYS as string[]).includes(key) || (modules as string[]).includes(key);
@@ -585,6 +592,7 @@ export function AppSidebar({
                       aria-label={`Odhacz: ${h.name}`}
                       checked={isDone(h)}
                       disabled={!h.scheduledToday}
+                      title={!h.scheduledToday ? "Dziś nie wypada" : isDone(h) ? "Zrobione dziś" : "Do zrobienia dziś"}
                       onCheckedChange={(v) => void check(h, v === true)}
                       className={cn(
                         "size-4 flex-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white",
@@ -594,11 +602,14 @@ export function AppSidebar({
                     <Link href={`/nawyki/${h.id}`} className="min-w-0 flex-1 truncate text-inherit no-underline hover:text-foreground hover:underline">
                       {h.name}
                     </Link>
-                    <span
-                      className="flex flex-none items-center gap-0.5 font-mono text-xs font-medium text-[#52525b] tabular-nums">
-                      <Flame size={11} aria-hidden="true" />
-                      <span aria-label={`Seria: ${h.streak ?? "brak danych"}`}>{h.streak ?? "–"}</span>
-                    </span>
+                    {h.scheduledToday ? (
+                      <span className="flex flex-none items-center gap-0.5 font-mono text-xs font-medium text-[#52525b] tabular-nums">
+                        <Flame size={11} aria-hidden="true" />
+                        <span aria-label={`Seria: ${h.streak ?? "brak danych"}`}>{h.streak ?? "–"}</span>
+                      </span>
+                    ) : (
+                      <span className="flex-none font-mono text-xs text-muted-foreground">nie dziś</span>
+                    )}
                   </div>
                 </SidebarMenuItem>
               ))}

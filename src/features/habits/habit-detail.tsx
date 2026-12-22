@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
+import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
@@ -241,6 +242,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
           <b className="min-w-0 truncate font-medium text-foreground">{habit.name}</b>
         </nav>
         <div className="flex flex-none items-center gap-2">
+          <AskSwitch />
           <NotificationBell />
           <Button
             variant="outline"

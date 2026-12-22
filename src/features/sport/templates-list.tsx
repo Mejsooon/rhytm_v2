@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
+import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
@@ -202,6 +203,7 @@ export function TemplatesList({
           <b className="font-medium text-foreground">Szablony treningów</b>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <AskSwitch />
           <NotificationBell />
           <Button asChild variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]">
             <Link href="/sport/cwiczenia">Ćwiczenia</Link>

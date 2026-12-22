@@ -12,6 +12,7 @@ import { PageHeading } from "@/components/page-heading";
 import { SectionCard } from "@/components/section-card";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
+import { AskSwitch } from "@/features/assistant/ask/ask-switch";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { isUnlimited, LIMIT_INFO, planLabel, showLimit, type Plan } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
@@ -137,6 +138,7 @@ export function HabitsArchive({
           <b className="font-medium text-foreground">Archiwum</b>
         </nav>
         <div className="flex flex-none items-center gap-2">
+          <AskSwitch />
           <NotificationBell />
           <Button asChild variant="outline" className={cn("gap-1.5 has-[>svg]:px-4", OUTLINE)}>
             <Link href="/nawyki">

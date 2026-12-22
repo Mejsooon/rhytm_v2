@@ -4,8 +4,10 @@ import Link from "next/link";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Badge } from "@/components/ui/badge";
+import { refOf } from "@/features/assistant/ref";
 import { formatMoney } from "@/features/pages/fields";
 import {
+  plPlural,
   SPORT_COLOR,
   SPORT_STATUS_LABEL,
   sportItemHref,
@@ -138,6 +140,10 @@ export function AgendaView({
           <section
             key={day}
             data-testid={`agenda-${day}`}
+            data-ask="row"
+            data-ask-module="calendar"
+            data-ask-label={`${WEEKDAYS[weekdayOf(day)]}, ${longDate}`}
+            data-ask-detail={plPlural(entries.length, "wpis", "wpisy", "wpisów")}
             aria-current={isToday ? "date" : undefined}
             className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-b border-[#f4f4f5] px-5 py-3 last:border-b-0"
           >
@@ -281,6 +287,11 @@ export function AgendaView({
                     key={o.key}
                     type="button"
                     data-occurrence-key={o.key}
+                    data-ask="block"
+                    data-ask-module="calendar"
+                    data-ask-label={o.title}
+                    data-ask-detail={`${longDate} ${timeRange}`}
+                    data-ask-ref={refOf(o.blockId)}
                     aria-expanded={selectedKey === o.key}
                     aria-label={`${o.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${timeRange}, ${state.name}${o.recurring ? ", cykliczny" : ""}${totalCount > 0 ? `, ${block?.habitsTotal ? "zadania i nawyki" : "zadania"} ${doneCount}/${totalCount}` : ""}`}
                     onClick={(e) => onBlockClick(o.key, e.currentTarget)}
