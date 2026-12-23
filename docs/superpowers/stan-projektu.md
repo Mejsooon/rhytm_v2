@@ -9,25 +9,25 @@ Ostatnia aktualizacja: 2026-12-23 (aplikacja na Windows, pakiet 5). Skrócony 23
 - **Baza:** wszystkie migracje do `20270119100000_health_export` są na produkcji (sprawdzone 23.12). Nie cofać aplikacji do starszych wersji: nie znają nowszych danych.
 - **Makiety:** kanwa „Rhytm Web Design”, jej kopia (240 plików) i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
 - **Bezpieczeństwo:** poprawki po przeglądzie, CSP bez nonce, zgoda na dane o zdrowiu i wiek 16+ są w `main` (PR 193–200).
-- **Aplikacja na Windows:** pakiety 1–4 z sześciu są w `main` (PR 206–209): okno, instalator bez podpisu, logowanie Google przez przeglądarkę, ikona przy zegarze, skróty, start z systemem, powiadomienia systemowe i widok 80%. Wszystkie cztery Mejson sprawdził 23.12. Projekt: `specs/2026-12-23-aplikacja-desktopowa-design.md`.
+- **Aplikacja na Windows:** pakiety 1–5 z sześciu są w `main` (PR 206–210): okno, instalator bez podpisu, logowanie Google przez przeglądarkę, ikona przy zegarze, skróty, start z systemem, powiadomienia systemowe, widok 80%, wydania z tagu i aktualizacje w tle. Pakiety 1–4 Mejson sprawdził 23.12. Żadnego wydania jeszcze nie ma, więc prawdziwa aktualizacja jest niesprawdzona. Projekt: `specs/2026-12-23-aplikacja-desktopowa-design.md`.
 - **Asystent** działa tylko na kontach z `profiles.assistant_enabled`.
 
 ## W toku
 
-- `feat/desktop-aktualizacje`: pakiet 5 aplikacji na Windows (wydania z tagu na GitHubie i aktualizacje), wersja 0.5.0. Bez migracji.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
 ## Dalej
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
-1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Po pakiecie 5 pakiet 6: macOS.
+1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Dalej wydania 0.5.0 i 0.5.1 jako próba aktualizacji, potem pakiet 6: macOS.
 2. **Telefon**, osobny projekt wyglądu i wdrożenia.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 
 ## Czeka na Mejsona
 
+- Zgoda na publiczne wydanie aplikacji 0.5.0 (tag `v0.5.0`) i logowanie dwuetapowe na GitHubie przed nim. Potem ręczna instalacja 0.5.0 i próba przejścia na 0.5.1.
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
 - „Require current password when updating” w Supabase (`docs/setup.md`, krok 2.6): niepotwierdzone, czy włączone.
 - Polityka prywatności i regulamin w aplikacji to zaślepki. Ich treść i treść zgody na dane o zdrowiu sprawdza prawnik.
