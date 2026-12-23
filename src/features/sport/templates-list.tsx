@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { deleteTemplate, saveTemplate } from "./actions";
 import { openGymLog } from "./gym-actions";
 import { ExerciseIcon } from "./gym-dialogs";
+import { takeSportAsk } from "./link-request";
 import type { TemplatesData, TemplateWithItems } from "./load-sport";
 import { estimateMinutes, formatLastUsed, plPlural } from "./model";
 import { SAVE_ERROR } from "./sport-dialog";
@@ -81,7 +82,7 @@ export function TemplatesList({
     const t = window.setTimeout(() => {
       handledDelete.current = deleteId;
       const template = data.templates.find((x) => x.id === deleteId);
-      if (template) remove(template);
+      if (takeSportAsk(`usun:${deleteId}`) && template) remove(template);
       router.replace("/sport/szablony", { scroll: false });
     });
     return () => window.clearTimeout(t);

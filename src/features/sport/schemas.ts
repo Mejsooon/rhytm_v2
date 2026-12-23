@@ -215,7 +215,8 @@ export const templateInputSchema = z.object({
           .max(1800, "Przerwa od 0 do 30 minut."),
       }),
     )
-    .min(1, "Dodaj przynajmniej jedno ćwiczenie."),
+    .min(1, "Dodaj przynajmniej jedno ćwiczenie.")
+    .max(50, "Szablon może mieć maksymalnie 50 ćwiczeń."),
 });
 
 export const templateNameSchema = templateInputSchema.shape.name;

@@ -55,6 +55,16 @@ function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFo
   const wrongCredentials = result?.fieldErrors?.password !== undefined;
   useAuthScene(loginScene({ emailOk: EMAIL.test(email.trim()), hasPassword: password !== "", error: wrongCredentials, left: lockLeft, total: LOCK_S, jump: succeeded }));
 
+  // The session may have ended without the sign-out button; then this browser must not get the notifications any more
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker
+      .getRegistration("/")
+      .then((registration) => registration?.pushManager?.getSubscription())
+      .then((subscription) => subscription?.unsubscribe())
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (!succeeded || !state.next) return;
     const destination = state.next;

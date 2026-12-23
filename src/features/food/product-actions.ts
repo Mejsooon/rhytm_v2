@@ -40,6 +40,7 @@ export async function saveProduct(selected: string | null, input: ProductInput, 
       .insert({ ...(newId && { id: newId }), ...row, library_key: previousEntries?.key ?? null, aisle: previousEntries?.aisle ?? guessAisle(p.name) })
       .select("id")
       .single();
+    if (error?.message.includes("row_limit")) return { ok: false, message: "Możesz mieć najwyżej 2000 własnych produktów." };
     if (error) return { ok: false, message: error.code === "23505" ? NAME_TAKEN : SAVE_ERROR };
     refresh();
     return { ok: true, id: data.id, recipes: 0, undo: { id: data.id, before: null } };

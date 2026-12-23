@@ -37,6 +37,7 @@ export async function sendFeedback(input: FeedbackInput): Promise<ActionResult> 
 
   // No .select(): users have no right to read feedback. The database sets user_id from the session.
   const { error } = await supabase.from("feedback").insert(parsed.data);
+  if (error?.message.includes("row_limit")) return { ok: false, message: "Dziś przyszło już od Ciebie 20 wiadomości. Napisz jutro." };
   return error ? { ok: false, message: "Nie udało się wysłać. Spróbuj ponownie." } : { ok: true };
 }
 

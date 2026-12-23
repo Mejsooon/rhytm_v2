@@ -95,6 +95,16 @@ describe("toCsv and csvToValues: formulas", () => {
   });
 });
 
+it("no cell starts with a formula, also when Excel splits the file at ; tabs and line breaks", () => {
+  const fields = [field("t", "Tytuł", "text")];
+  const values = ["a;=1+1", "a\n=1+1", "a\t@x", ";;-1", "'=x;'=y", "zwykły; tekst"];
+  const csv = toCsv(fields, values.map((t, i) => row(`r${i}`, { t })));
+  for (const cell of csv.slice(1).split(/[,;\t\r\n"]+/)) expect(cell).not.toMatch(/^[=+\-@]/);
+  const p = parseCsv(csv);
+  const back = csvToValues(p.rows, suggestMapping(p.header, fields), fields);
+  expect(back.rows.map((r) => r.t)).toEqual(values);
+});
+
 describe("parseCsv", () => {
   it("a quote opens a field only at its start", () => {
     expect(parseCsv('a;b\nRura 5" sklep;-10\n"x;""y""";2\n')).toEqual({ header: ["a", "b"], rows: [['Rura 5" sklep', "-10"], ['x;"y"', "2"]] });

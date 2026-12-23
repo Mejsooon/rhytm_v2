@@ -1,5 +1,5 @@
 begin;
-select plan(54);
+select plan(55);
 
 -- Ustawienia i Kosz: limity Free w modułach, Kosz dla nawyków i bloków, nowe powiadomienia.
 -- A: Free, Europe/Warsaw. B: cudze konto. C: Pro (bez limitów).
@@ -41,9 +41,15 @@ select throws_ok(
 select throws_ok(
   $$update public.learn_books set status = 'now', finished_on = null where title = 'Przeczytana 1'$$,
   'P0001', 'limit_free:learn', 'powrót przeczytanej do czytanych ponad limit odrzucony');
+insert into public.pages (id, title, template_key) values ('94000000-0000-0000-0000-0000000000f1', 'Dawne książki', 'books');
+insert into public.page_blocks (id, page_id, type) values ('94000000-0000-0000-0000-0000000000f2', '94000000-0000-0000-0000-0000000000f1', 'table');
+insert into public.page_rows (id, block_id) values ('94000000-0000-0000-0000-0000000000f3', '94000000-0000-0000-0000-0000000000f2');
 select lives_ok(
-  $$insert into public.learn_books (title, status, source_row_id) values ('Ze starej tabeli', 'want', gen_random_uuid())$$,
+  $$insert into public.learn_books (title, status, source_row_id) values ('Ze starej tabeli', 'want', '94000000-0000-0000-0000-0000000000f3')$$,
   'przeniesienie ze starej tabeli nie trafia na limit');
+select throws_ok(
+  $$insert into public.learn_books (title, status, source_row_id) values ('Zmyślona', 'want', gen_random_uuid())$$,
+  'P0001', 'limit_free:learn', 'książka z numerem wiersza, którego nie ma, trafia na limit');
 select lives_ok($$update public.learn_books set status = 'now' where title = 'Chcę 1'$$, 'zmiana wśród liczonych działa przy pełnym limicie');
 select lives_ok($$update public.learn_books set status = 'read', finished_on = current_date where title = 'Chcę 2'$$, 'ukończenie działa przy pełnym limicie');
 

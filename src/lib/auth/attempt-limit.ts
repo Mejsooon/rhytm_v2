@@ -11,6 +11,8 @@ type Limit = { max: number; window: string };
 // Below the Supabase limit of 30 per 5 minutes, which all visitors share because the requests come from our server
 const VERIFICATIONS: Limit = { max: 10, window: "5 minutes" };
 const EMAIL_CHANGES: Limit = { max: 5, window: "1 day" };
+const EXPORTS: Limit = { max: 10, window: "1 hour" };
+const LINK_TITLES: Limit = { max: 60, window: "1 hour" };
 
 // Fail-open: without the secret key, on an old database or after an error the Supabase limits are still there
 async function takeAttempt(key: string, limit: Limit): Promise<boolean> {
@@ -38,3 +40,5 @@ export async function takeVerification(): Promise<boolean> {
 }
 
 export const takeEmailChange = (userId: string): Promise<boolean> => takeAttempt(`email:${userId}`, EMAIL_CHANGES);
+export const takeExport = (userId: string): Promise<boolean> => takeAttempt(`export:${userId}`, EXPORTS);
+export const takeLinkTitles = (userId: string): Promise<boolean> => takeAttempt(`links:${userId}`, LINK_TITLES);

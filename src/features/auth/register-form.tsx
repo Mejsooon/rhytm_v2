@@ -23,7 +23,7 @@ export function RegisterForm() {
 }
 
 // Leaving the code screen clears the registration (Next keeps the hidden route with its state). The form itself stays
-// filled in, so that reading the terms does not erase anything.
+// filled in, so that reading the terms does not erase it; only the password goes.
 function CodeScreen({ email, password, onBack, onLeave }: { email: string; password: string; onBack: () => void; onLeave: () => void }) {
   const goingBack = useRef(false);
   const leave = useRef(onLeave);
@@ -50,6 +50,7 @@ function AccountFields({ onLeaveCode }: { onLeaveCode: () => void }) {
   const [state, formAction, pending] = useActionState(signUp, INITIAL);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  useLayoutEffect(() => () => setPassword(""), []);
   const [terms, setTerms] = useState(false);
   // After the first attempt to send, errors show live
   const [tried, setTried] = useState(false);

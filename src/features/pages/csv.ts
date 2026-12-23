@@ -16,11 +16,15 @@ export type CsvMapping = {
     | { kind: "skip" };
 }[];
 
+// Undoes escapeFormula of the export
+const unescapeFormula = (t: string) => t.replace(/(?<=^|[;\t\r\n])'(?='*[=+\-@\t\r])/g, "");
+
 // RFC 4180 with a UTF-8 BOM, which makes Excel read the file as UTF-8
 export function toCsv(fields: PageField[], rows: TableRow[]): string {
   const columns = fields.filter((f) => f.type !== "secret");
-  // Excel reads cells starting with = + - @ (tab, CR) as a formula: the ' prefix stops that, and the import strips it
-  const escapeFormula = (t: string) => (/^'*[=+\-@\t\r]/.test(t) ? `'${t}` : t);
+  // Excel reads cells starting with = + - @ (tab, CR) as a formula: the ' prefix stops that, and the import strips it.
+  // Polish Excel splits the file at ; and line breaks as well, so a cell can start after each of them
+  const escapeFormula = (t: string) => t.replace(/(?<=^|[;\t\r\n])(?='*[=+\-@\t\r])/g, "'");
   const quote = (t: string) => (/[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
   const lines: string[] = [columns.map((f) => quote(escapeFormula(f.name))).join(",")];
   for (const row of rows) {
@@ -105,7 +109,7 @@ export function suggestMapping(header: string[], fields: PageField[]): CsvMappin
   const used = new Set<string>();
   return header.map((name, column) => {
     let clean = name.trim();
-    if (/^'+[=+\-@\t\r]/.test(clean)) clean = clean.slice(1);
+    clean = unescapeFormula(clean);
     const match = fields.find(
       (f) =>
         f.type !== "secret" &&
@@ -158,7 +162,7 @@ export function csvToValues(
     for (const target of targets) {
       let raw = (row[target.column] ?? "").trim();
       // Strips the ' prefix added by the export (only before a formula character)
-      if (/^'+[=+\-@\t\r]/.test(raw)) raw = raw.slice(1);
+      raw = unescapeFormula(raw);
       const f = target.field;
       let v: unknown = null;
       if (raw === "") v = null;

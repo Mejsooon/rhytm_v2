@@ -55,15 +55,14 @@ describe("uploadAvatar", () => {
     ["image/png", "png"],
     ["image/jpeg", "jpg"],
     ["image/webp", "webp"],
-  ])("%s -> %s, upsert", async (type, ext) => {
+  ])("%s -> %s, a new random name each time", async (type, ext) => {
     upload.mockResolvedValue({ error: null });
     const f = fakeFile(10, type);
     const result = await uploadAvatar(f, "u1");
-    expect(result).toEqual({ path: `u1/avatar.${ext}` });
-    expect(upload).toHaveBeenCalledWith(`u1/avatar.${ext}`, f, {
-      upsert: true,
-      contentType: type,
-    });
+    const path = "path" in result ? result.path : "";
+    expect(path).toMatch(new RegExp(`^u1/[0-9a-f-]{36}\\.${ext}$`));
+    expect(upload).toHaveBeenCalledWith(path, f, { contentType: type });
+    expect(await uploadAvatar(f, "u1")).not.toEqual(result);
   });
 
   it("a storage error gives a message", async () => {

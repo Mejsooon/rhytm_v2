@@ -180,6 +180,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     if (res.settings) {
       setSettings(res.settings);
       lockMsRef.current = res.settings.lockMin * 60_000;
+      // A shorter time chosen in another tab counts at once
+      if (keyRef.current) deadlineRef.current = Math.min(deadlineRef.current, Date.now() + lockMsRef.current);
     }
 
     // Another account (signed in from a second tab) may have the same generation number, so it is checked separately;
@@ -251,6 +253,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     channelRef.current = channel;
     if (channel)
       channel.onmessage = (e: MessageEvent) => {
+        if (e.data === "settings") return void refresh();
         if (e.data !== "reset") return lockAndReload();
         // With an unsaved password on the screen, wait until the user copies it: the old key opens nothing anyway, the
         // server rejects the save, and only then the dialog closes the vault (onStaleGeneration)
@@ -288,6 +291,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     const onActivity = (e: Event) => {
       // Only real user activity: events sent by a script do not extend the unlock
       if (!e.isTrusted) return;
+      // After sleep the click may come before the timer
+      if (Date.now() >= deadlineRef.current) return check();
       deadlineRef.current = Date.now() + lockMsRef.current;
     };
     // On return to the tab the time is checked at once (timers may be paused in the background)
@@ -545,7 +550,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       };
       apply(after);
       const res = await saveVaultSettings(patch).catch(() => null);
-      if (res?.ok) return { ok: true };
+      if (res?.ok) {
+        channelRef.current?.postMessage("settings");
+        return { ok: true };
+      }
       apply(before);
       // With several changes at once the server is the truth
       void refresh();

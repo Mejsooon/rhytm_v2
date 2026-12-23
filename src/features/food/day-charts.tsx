@@ -199,6 +199,8 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
     return { date, name: `${DAYS[weekdayOf(date)].replace(".", "")} ${Number(date.slice(8))}`, eaten: t.eaten.kcal, plan: t.plan.kcal, total: t.total.kcal, pending: t.pendingKcal, confirmed: t.pending.length === 0, goal, training, workout };
   });
   const max = Math.ceil(Math.max(...days.map((x) => Math.max(x.goal, x.total + x.pending))) / 1200) * 1200;
+  // At most ten lines, also with values far above a normal day
+  const step = Math.ceil(max / 12000) * 1200;
   const px = (v: number) => `${((v / max) * H).toFixed(1)}px`;
   // A day to confirm does not lower the total
   const confirmedDays = days.filter((x) => x.confirmed);
@@ -219,7 +221,7 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
         className="relative grid grid-cols-7 gap-1 pt-4 pr-4 pl-10"
       >
         <div className="pointer-events-none absolute top-4 right-4 left-10 h-[168px]">
-          {Array.from({ length: max / 1200 }, (_, i) => (i + 1) * 1200).map((v) => (
+          {Array.from({ length: Math.ceil(max / step) }, (_, i) => Math.min(max, (i + 1) * step)).map((v) => (
             <span key={v} className="absolute inset-x-0 border-t border-dashed border-black/[.08]" style={{ bottom: px(v) }}>
               <em className="absolute -left-[34px] w-7 -translate-y-1/2 text-right font-mono text-xs leading-4 text-muted-foreground not-italic">{`${(v / 1000).toFixed(1).replace(".", ",")}k`}</em>
             </span>

@@ -182,6 +182,8 @@ const nameId = (name: string) => name.trim().toLowerCase();
 const formats = new Map<string, Intl.DateTimeFormat>();
 // Minutes by which the timezone is ahead of UTC at the moment (minutes since 1970)
 function offset(tz: string, utc: number): number {
+  // The names come from the users
+  if (formats.size > 500) formats.clear();
   const format = formats.get(tz) ?? new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
   formats.set(tz, format);
   const parts = Object.fromEntries(

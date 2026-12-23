@@ -252,3 +252,10 @@ Reszta:
 
 - Blok nawyku: gdy status się zapisze, a nawyk nie, „Ponów” odhacza nawyk, ale „Cofnij” cofa wtedy tylko blok (`checkOwnHabit` w `today-view.tsx`).
 - Licznik „Nawyki i sen” przez chwilę pokazuje „3/3” zamiast „3/4” po odhaczeniu nawyku tygodniowego ponad cel; poprawia się po odświeżeniu danych.
+
+## Drobne zabezpieczenia, 2026-12-23
+
+- Przed włączeniem płatności przejrzeć liczenie limitów planu Free: strony ze starych szablonów, kolejność blokady stron i subskrypcje po zamianie strony na moduł.
+- Lista oczekujących nie ma Turnstile ani własnego limitu.
+- Ważność kodu z maila ustawia się w panelu Supabase, nie w repo.
+- Nazwy stron z linków mają limit na konto, bez limitu na jedną witrynę.

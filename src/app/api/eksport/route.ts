@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { takeExport } from "@/lib/auth/attempt-limit";
 import { safeTimezone } from "@/lib/time/timezones";
 import { createClient } from "@/lib/supabase/server";
 
@@ -101,6 +102,13 @@ export async function GET() {
     return Response.json(
       { error: "Brak sesji" },
       { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
+
+  // The whole account goes through memory here
+  if (!(await takeExport(user.id)))
+    return Response.json(
+      { error: "Za dużo eksportów" },
+      { status: 429, headers: { "Cache-Control": "no-store" } },
     );
 
   // Table names come from the list (some may not exist yet in the types and the database), so the client is untyped

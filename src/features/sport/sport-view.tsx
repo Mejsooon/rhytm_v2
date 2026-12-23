@@ -23,6 +23,7 @@ import { ActivityDialog } from "./activity-dialog";
 import { ActivitySteps } from "./activity-steps";
 import { cancelGymLog, openGymLog } from "./gym-actions";
 import type { SportData } from "./load-sport";
+import { takeSportAsk } from "./link-request";
 import { MissedDialog } from "./missed-dialog";
 import { hhmm, parseHour, plPlural, SKIP_REASONS, sportItemHref, sportStatus, type RunKind, type SkipReason, type SportItem } from "./model";
 import { runContext } from "./overview-model";
@@ -206,7 +207,7 @@ export function SportView({
     const t = window.setTimeout(() => {
       handledDelete.current = deleteKey;
       const item = data.items.find((i) => i.key === deleteKey);
-      if (item) remove([item]);
+      if (takeSportAsk(`usun:${deleteKey}`) && item) remove([item]);
       router.replace(`/sport?miesiac=${month}`, { scroll: false });
     });
     return () => window.clearTimeout(t);
@@ -324,10 +325,20 @@ export function SportView({
     const key = `${newKind}|${newDate}|${newStart}`;
     if (handledNew.current === key) return;
     handledNew.current = key;
+    // Taken also for a plan, so that the marker does not wait for a later address from outside
+    const asked = takeSportAsk("silownia");
     void (async () => {
       if (newPlan) {
         openPlan({ kind: newKind, date: newDate, start: newStart });
         router.replace(`/sport?miesiac=${month}`, { scroll: false });
+        return;
+      }
+      // Opened from outside: the entry is made only after a click
+      if (!asked) {
+        router.replace(`/sport?miesiac=${month}`, { scroll: false });
+        toast("Zapisać nowy trening siłowy?", {
+          action: { label: "Otwórz wpis", onClick: () => void goToLog(() => openGymLog({ date: newDate, start: newStart })) },
+        });
         return;
       }
       // A failed deletion has already shown its message
@@ -339,6 +350,8 @@ export function SportView({
       if (result !== undefined) toast.error(result && !result.ok ? result.message : SAVE_ERROR);
       router.replace(`/sport?miesiac=${month}`);
     })();
+    // goToLog only calls the stable `flush` and `router`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newDate, newStart, newPlan, newKind, month, router, flush]);
 
   // Dialog of another sport (item: null = new workout, `date` = its day instead of today) and of a run result

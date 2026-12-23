@@ -35,6 +35,7 @@ vi.mock("./activity-actions", () => ({ saveActivity: vi.fn() }));
 vi.mock("@/features/calendar/actions", () => ({ loadMoveBusy: vi.fn().mockResolvedValue({ ok: false }) }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
+import { askSport } from "./link-request";
 import type { SportData } from "./load-sport";
 import type { SportItem } from "./model";
 import { run, sportData, SESSION_PUSH, TEMPLATE_PUSH } from "./sport-test-data";
@@ -304,6 +305,7 @@ describe("unfinished log", () => {
 describe("address parameters", () => {
   it("`?usun=` hides the workout, clears the address and deletes only after the time for \"Cofnij\"", async () => {
     vi.useFakeTimers();
+    askSport(`usun:t:${TEMPLATE_PUSH}:2026-11-19`);
     renderView(weekData(), { deleteKey: `t:${TEMPLATE_PUSH}:2026-11-19` });
     const push = () => within(card()).queryByRole("button", { name: /^Push, czw\. 19\.11/ });
     expect(push()).toBeNull();
@@ -317,6 +319,7 @@ describe("address parameters", () => {
   it("`?usun=` and \"Cofnij\" keep the workout", async () => {
     vi.useFakeTimers();
     const data = weekData();
+    askSport(`usun:s:${RUN_TODAY}`);
     const { rerender } = renderView(data, { deleteKey: `s:${RUN_TODAY}` });
     await act(() => vi.advanceTimersByTimeAsync(10));
     rerender(<SportView data={data} selectedKey={null} newGym={null} />);
@@ -329,11 +332,26 @@ describe("address parameters", () => {
   it("`?nowy=silownia` opens the log once and goes to it", async () => {
     const data = weekData();
     const newGym = { date: "2026-11-17", start: "15:30" };
+    askSport("silownia");
     const { rerender } = renderView(data, { newGym });
     rerender(<SportView data={data} selectedKey={null} newGym={{ ...newGym }} />);
     await waitFor(() => expect(m.replace).toHaveBeenCalledWith("/sport/trening/wpis"));
     expect(m.openGymLog).toHaveBeenCalledTimes(1);
     expect(m.openGymLog).toHaveBeenCalledWith(newGym);
+  });
+
+  it("the same addresses opened from outside delete nothing and save nothing", async () => {
+    sessionStorage.clear();
+    vi.useFakeTimers();
+    const data = weekData();
+    const { rerender } = renderView(data, { deleteKey: `s:${RUN_TODAY}` });
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
+    rerender(<SportView data={data} selectedKey={null} newGym={{ date: "2026-11-17", start: "15:30" }} />);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(tile(/^Spokojny, wt\. 17\.11/)).toBeInTheDocument();
+    expect(m.deleteItems).not.toHaveBeenCalled();
+    expect(m.openGymLog).not.toHaveBeenCalled();
   });
 
   it.each([

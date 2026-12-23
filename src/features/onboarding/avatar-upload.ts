@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
-// File type -> extension in the path `<uid>/avatar.<ext>` (matches the validation in actions.ts)
+// File type -> extension in the path `<uid>/<random>.<ext>` (matches the validation in actions.ts)
 const EXTENSIONS: Record<string, "png" | "jpg" | "webp"> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -17,7 +17,8 @@ export function validateAvatarFile(file: File): string | null {
   return null;
 }
 
-// Uploads the photo to the private `avatars` bucket (the user's own folder), replacing the previous one
+// Uploads the photo to the private `avatars` bucket (the user's own folder). A new name each time: a signed address of the
+// previous photo must not open the new one
 export async function uploadAvatar(
   file: File,
   userId: string,
@@ -25,11 +26,11 @@ export async function uploadAvatar(
   const failure = { error: "Nie udało się wgrać zdjęcia." };
   const ext = EXTENSIONS[file.type];
   if (!ext) return failure;
-  const path = `${userId}/avatar.${ext}`;
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
   try {
     const { error } = await createClient()
       .storage.from("avatars")
-      .upload(path, file, { upsert: true, contentType: file.type });
+      .upload(path, file, { contentType: file.type });
     if (error) return failure;
     return { path };
   } catch {

@@ -59,6 +59,7 @@ export async function createCategory(input: {
     })
     .select("id")
     .single();
+  if (error?.message.includes("row_limit")) return { ok: false, message: "Możesz mieć najwyżej 100 kategorii." };
   if (error || !data) return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
