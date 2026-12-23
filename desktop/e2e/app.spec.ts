@@ -168,7 +168,7 @@ for (const id of ["sign-in", "sign-in-form"]) test(`signs in with Google in the 
   await expect(page).toHaveTitle("Home");
   await page.evaluate(() => Object.assign(window, { stale: true }));
   await clickBlocked(app, [id]);
-  expect(await opened(app)).toEqual([LINKS["sign-in"]]);
+  await expect.poll(() => opened(app)).toEqual([LINKS["sign-in"]]);
   // Next.js waits for the page to unload after such a redirect, so without a reload the password form would stay dead
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("window.stale === undefined && document.title === 'Home'") as Promise<boolean>)).toBe(true);
 
@@ -182,7 +182,7 @@ for (const id of ["sign-in", "sign-in-form"]) test(`signs in with Google in the 
 test("finishes the sign-in after the app was closed", async ({ app, page, userData, site }) => {
   await expect(page).toHaveTitle("Home");
   await clickBlocked(app, ["sign-in"]);
-  expect(await opened(app)).toHaveLength(1);
+  await expect.poll(() => opened(app)).toHaveLength(1);
   const program = app.process();
   const ended = once(program, "exit");
   await app.evaluate(({ app }) => app.quit()).catch(() => {});
