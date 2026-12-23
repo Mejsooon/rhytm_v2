@@ -15,7 +15,9 @@ const {
   isPasswordPwned,
   maybeSingle,
   pushDelete,
+  takeVerification,
 } = vi.hoisted(() => ({
+  takeVerification: vi.fn(async () => true),
   pushDelete: vi.fn(),
   signInWithPassword: vi.fn(),
   signUpMock: vi.fn(),
@@ -54,6 +56,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/auth/hibp", () => ({ isPasswordPwned }));
+vi.mock("@/lib/auth/attempt-limit", () => ({ takeVerification }));
 vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({
@@ -70,9 +73,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { addAttempt } from "@/lib/auth/login-attempts";
-import { createResetMarker } from "@/lib/auth/recovery";
+import { createResetMarker, resetMarkerMatches } from "@/lib/auth/recovery";
 
 import {
+  confirmLink,
   requestPasswordReset,
   resendConfirmation,
   resendLink,
@@ -333,22 +337,111 @@ describe("signUp", () => {
 });
 
 describe("verifySignupCode", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("a good code calls verifyOtp of type signup and leads to \"E-mail potwierdzony\"", async () => {
+  const PASSWORD = "rytm2026dobre";
+  beforeEach(() => {
+    vi.clearAllMocks();
     verifyOtp.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
-    await expect(verifySignupCode("Ala@Przyklad.pl", "482 913")).rejects.toThrow("REDIRECT:/potwierdzono");
+    updateUser.mockResolvedValue({ error: null });
+  });
+
+  it("a good code confirms the account and gives it the password of this person", async () => {
+    await expect(verifySignupCode("Ala@Przyklad.pl", "482 913", PASSWORD)).rejects.toThrow("REDIRECT:/potwierdzono");
     expect(verifyOtp).toHaveBeenCalledWith({ email: "ala@przyklad.pl", token: "482913", type: "signup" });
+    expect(updateUser).toHaveBeenCalledWith({ password: PASSWORD });
+  });
+
+  it("the account already has this password", async () => {
+    updateUser.mockResolvedValue({ error: { code: "same_password" } });
+    await expect(verifySignupCode("ala@przyklad.pl", "482913", PASSWORD)).rejects.toThrow("REDIRECT:/potwierdzono");
+    expect(signOutMock).not.toHaveBeenCalled();
+  });
+
+  it("the password could not be saved: no session stays and the person hears about the reset", async () => {
+    updateUser.mockResolvedValue({ error: { code: "unexpected_failure" } });
+    const result = await verifySignupCode("ala@przyklad.pl", "482913", PASSWORD);
+    expect(result.message).toContain("reset hasła");
+    expect(signOutMock).toHaveBeenCalledWith({ scope: "global" });
   });
 
   it("a wrong or expired code gives one message; an incomplete one does not ask Supabase", async () => {
     verifyOtp.mockResolvedValue({ data: { user: null }, error: { code: "otp_expired" } });
-    expect(await verifySignupCode("ala@przyklad.pl", "000000")).toEqual({
+    expect(await verifySignupCode("ala@przyklad.pl", "000000", PASSWORD)).toEqual({
       status: "error",
       message: "Ten kod się nie zgadza. Sprawdź najnowszą wiadomość.",
     });
+    expect(updateUser).not.toHaveBeenCalled();
     verifyOtp.mockClear();
-    expect((await verifySignupCode("ala@przyklad.pl", "123")).status).toBe("error");
+    expect((await verifySignupCode("ala@przyklad.pl", "123", PASSWORD)).status).toBe("error");
+    expect((await verifySignupCode("ala@przyklad.pl", "482913", "krotkie")).status).toBe("error");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("over the limit of attempts Supabase is not asked", async () => {
+    takeVerification.mockResolvedValueOnce(false);
+    expect((await verifySignupCode("ala@przyklad.pl", "482913", PASSWORD)).message).toBe("Za dużo prób, spróbuj za chwilę.");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmLink", () => {
+  const confirm = (data: Record<string, string>) => confirmLink({ status: "idle" }, form(data));
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("RECOVERY_COOKIE_SECRET", "sekret-testowy");
+    verifyOtp.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    updateUser.mockResolvedValue({ error: null });
+    isPasswordPwned.mockResolvedValue(false);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("signup: uses the token and saves the password", async () => {
+    await expect(confirm({ token_hash: "abc", type: "signup", password: "rytm2026dobre" })).rejects.toThrow("REDIRECT:/potwierdzono");
+    expect(verifyOtp).toHaveBeenCalledWith({ type: "signup", token_hash: "abc" });
+    expect(updateUser).toHaveBeenCalledWith({ password: "rytm2026dobre" });
+  });
+
+  it("signup with a missing, weak or leaked password does not use up the link", async () => {
+    expect((await confirm({ token_hash: "abc", type: "signup" })).fieldErrors?.password).toBeTruthy();
+    expect((await confirm({ token_hash: "abc", type: "email", password: "krotkie" })).fieldErrors?.password).toBeTruthy();
+    isPasswordPwned.mockResolvedValue(true);
+    expect((await confirm({ token_hash: "abc", type: "signup", password: "rytm2026dobre" })).message).toContain("wyciekach");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("recovery: signed httpOnly cookie for the user from verifyOtp", async () => {
+    await expect(confirm({ token_hash: "abc", type: "recovery" })).rejects.toThrow("REDIRECT:/nowe-haslo");
+    const [name, value, options] = cookieSet.mock.calls[0];
+    expect(name).toBe("rhytm_recovery");
+    expect(resetMarkerMatches(value, "u1")).toBe(true);
+    expect(resetMarkerMatches(value, "u2")).toBe(false);
+    expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", maxAge: 900 });
+  });
+
+  it("recovery without a user in the result: no cookie", async () => {
+    verifyOtp.mockResolvedValue({ data: { user: null }, error: null });
+    await expect(confirm({ token_hash: "abc", type: "recovery" })).rejects.toThrow("REDIRECT:/link-wygasl?type=recovery");
+    expect(cookieSet).not.toHaveBeenCalled();
+  });
+
+  it("email_change: the first of two confirmations has no user", async () => {
+    verifyOtp.mockResolvedValue({ data: { user: null }, error: null });
+    await expect(confirm({ token_hash: "abc", type: "email_change" })).rejects.toThrow("REDIRECT:/ustawienia/konto?email=potwierdzono");
+    expect(cookieSet).not.toHaveBeenCalled();
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("a used link, an unknown type and a missing token lead to \"Link wygasł\"", async () => {
+    verifyOtp.mockResolvedValue({ data: { user: null }, error: { code: "otp_expired" } });
+    await expect(confirm({ token_hash: "abc", type: "recovery" })).rejects.toThrow("REDIRECT:/link-wygasl?type=recovery");
+    verifyOtp.mockClear();
+    await expect(confirm({ token_hash: "abc", type: "https://zlosliwy.pl" })).rejects.toThrow("REDIRECT:/link-wygasl?type=signup");
+    await expect(confirm({ type: "recovery" })).rejects.toThrow("REDIRECT:/link-wygasl?type=recovery");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("over the limit the link stays unused", async () => {
+    takeVerification.mockResolvedValueOnce(false);
+    expect((await confirm({ token_hash: "abc", type: "recovery" })).message).toBe("Za dużo prób, spróbuj za chwilę.");
     expect(verifyOtp).not.toHaveBeenCalled();
   });
 });

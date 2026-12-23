@@ -139,8 +139,12 @@ test.describe("account", () => {
       page.getByRole("heading", { name: "Sprawdź skrzynkę" }),
     ).toBeVisible();
 
-    // The reset link sets the signed rhytm_recovery cookie and leads to /nowe-haslo
-    await page.goto(await latestLinkFor(email));
+    // Opening the link alone uses nothing up; the button sets the signed rhytm_recovery cookie
+    const link = await latestLinkFor(email);
+    await page.goto(link);
+    await expect(page.getByRole("heading", { name: "Reset hasła" })).toBeVisible();
+    await page.goto(link);
+    await page.getByRole("button", { name: "Dalej" }).click();
     await expect(page).toHaveURL(/\/nowe-haslo$/);
 
     const newPassword = randomPassword();
@@ -168,6 +172,8 @@ test.describe("account", () => {
 
   test("the same link a second time → \"Link wygasł\" → \"Wyślij nowy link\"", async ({
     page,
+    browser,
+    baseURL,
   }, info) => {
     const email = uniqueEmail(info.project.name);
     const password = randomPassword();
@@ -183,14 +189,28 @@ test.describe("account", () => {
       page.getByRole("heading", { name: "Sprawdź skrzynkę" }),
     ).toBeVisible();
 
+    // The password given with the confirmation is the one that signs in, not the one from the first form
     const link = await latestLinkFor(email);
+    const ownPassword = randomPassword();
     await page.goto(link);
+    await page.locator('input[name="password"]').fill(ownPassword);
+    await page.getByRole("button", { name: "Potwierdź e-mail" }).click();
     await expect(
       page.getByRole("heading", { name: "E-mail potwierdzony" }),
     ).toBeVisible();
+    const context = await browser.newContext({ baseURL, viewport: page.viewportSize() });
+    settleNavigations(context);
+    const secondPage = await context.newPage();
+    await logInViaForm(secondPage, email, password);
+    await expect(secondPage.getByText("Nieprawidłowy e-mail albo hasło")).toBeVisible();
+    await logInViaForm(secondPage, email, ownPassword);
+    await expect(secondPage).toHaveURL(/\/onboarding\/1$/);
+    await context.close();
 
     // The link works once
     await page.goto(link);
+    await page.locator('input[name="password"]').fill(ownPassword);
+    await page.getByRole("button", { name: "Potwierdź e-mail" }).click();
     await expect(
       page.getByRole("heading", { name: "Link wygasł" }),
     ).toBeVisible();

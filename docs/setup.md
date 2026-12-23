@@ -53,7 +53,7 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
      - `http://localhost:3000/**`
    - Kliknij **Save changes**.
    - Wpis `http://localhost:3000/**` przydaje się tylko wtedy, gdy lokalna aplikacja łączy się z produkcyjnym Supabase. Jeśli pracujesz wyłącznie na lokalnym Supabase (krok 1), możesz go usunąć: linki z produkcyjnych maili nie będą wtedy mogły prowadzić na localhost.
-6. Potwierdzanie e-maili: **Authentication** → **Sign In / Providers** (albo **Providers**) → **Email** → upewnij się, że **Enable Email provider** i **Confirm email** są włączone → **Save**.
+6. Potwierdzanie e-maili: **Authentication** → **Sign In / Providers** (albo **Providers**) → **Email** → upewnij się, że **Enable Email provider**, **Confirm email**, **Secure email change** i **Require current password when updating** są włączone → **Save**.
 7. Szablony maili: **Authentication** → **Emails** → zakładka **Templates**:
    - **Confirm sign up**: w polu _Subject_ wpisz `Potwierdź swój e-mail w rhytm`, a w polu _Message body_ skasuj całą treść i wklej zawartość pliku `supabase/templates/confirmation.html` z projektu. Kliknij **Save**.
    - **Reset Password**: _Subject_ `Ustaw nowe hasło w rhytm`, treść z pliku `supabase/templates/recovery.html`. **Save**.

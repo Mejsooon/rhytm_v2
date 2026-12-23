@@ -3,6 +3,7 @@
 const ACCOUNT_SCREENS = ["/logowanie", "/rejestracja", "/reset-hasla"];
 const PUBLIC_PATHS = [
   "/nowe-haslo",
+  "/potwierdz",
   "/potwierdzono",
   "/link-wygasl",
   "/regulamin",

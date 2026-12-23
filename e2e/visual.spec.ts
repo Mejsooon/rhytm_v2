@@ -150,6 +150,8 @@ test.describe("screens with a session", () => {
     const { userId, categories } = await createCalendarAccount(page, projectName);
     const today = warsawToday();
     // Blocks of the day (one with tasks), habits, a run and a gym workout, sleep from a few nights
+    // Something to decide at any hour: in the morning no block of today is over yet
+    await seedBlock(userId, { title: "Fizyka", date: shiftDate(today, -1), startMin: 480 });
     const mathsId = await seedBlock(userId, {
       title: "Matematyka",
       date: today,

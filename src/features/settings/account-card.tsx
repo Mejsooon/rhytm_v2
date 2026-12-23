@@ -16,11 +16,13 @@ export function AccountCard({
   email,
   newEmail,
   hasPassword,
+  hasGoogle,
   emailConfirmed,
 }: {
   email: string;
   newEmail: string | null;
   hasPassword: boolean;
+  hasGoogle: boolean;
   emailConfirmed: boolean;
 }) {
   const [editing, setEditing] = React.useState(false);
@@ -130,6 +132,9 @@ export function AccountCard({
               </p>
             )}
           </div>
+          {hasGoogle && (
+            <p className="m-0 text-[13px] text-[#52525b]">Po zmianie logowanie przez Google z obecnym adresem przestanie działać. Zalogujesz się nowym adresem i hasłem.</p>
+          )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" className={BTN_S} onClick={close}>
               Anuluj

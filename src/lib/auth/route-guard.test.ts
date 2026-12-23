@@ -73,6 +73,7 @@ describe("resolveRoute", () => {
   it("public routes are open to everyone", () => {
     expect(resolveRoute({ pathname: "/nowe-haslo", ...solid })).toBeNull();
     expect(resolveRoute({ pathname: "/potwierdzono", ...solid })).toBeNull();
+    expect(resolveRoute({ pathname: "/potwierdz", ...solid })).toBeNull();
     expect(
       resolveRoute({ pathname: "/link-wygasl", ...loggedOut }),
     ).toBeNull();

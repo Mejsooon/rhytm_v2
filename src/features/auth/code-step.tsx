@@ -16,7 +16,7 @@ const VALID_S = 3600;
 
 // The code from the e-mail: six squares under one invisible field, so pasting the whole code and the phone's suggestion
 // work. The screen is the same when the address already has an account (then no code arrives).
-export function CodeStep({ email, onBack }: { email: string; onBack: () => void }) {
+export function CodeStep({ email, password, onBack }: { email: string; password: string; onBack: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<{ kind: "short" | "bad"; text: string } | null>(null);
@@ -36,7 +36,7 @@ export function CodeStep({ email, onBack }: { email: string; onBack: () => void 
     setPending(true);
     try {
       // Success ends with a redirect to "E-mail potwierdzony"
-      const result = await verifySignupCode(email, code);
+      const result = await verifySignupCode(email, code, password);
       if (result?.status === "error") setError({ kind: "bad", text: result.message ?? "" });
     } catch (e) {
       unstable_rethrow(e);

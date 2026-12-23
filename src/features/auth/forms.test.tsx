@@ -107,20 +107,20 @@ describe("registration", () => {
 describe("code from the e-mail", () => {
   it("pasted with a space it gets checked, a wrong one shows an error", async () => {
     verifySignupCode.mockResolvedValue({ status: "error", message: "Ten kod się nie zgadza." });
-    render(<CodeStep email="a@b.pl" onBack={() => {}} />);
+    render(<CodeStep email="a@b.pl" password="rytm2026dobre" onBack={() => {}} />);
     click("Potwierdź e-mail");
     expect(screen.getByText("Wpisz wszystkie 6 cyfr.")).toBeInTheDocument();
     expect(verifySignupCode).not.toHaveBeenCalled();
     fill("Kod z e-maila", "482 913");
     await act(async () => click("Potwierdź e-mail"));
-    expect(verifySignupCode).toHaveBeenCalledWith("a@b.pl", "482913");
+    expect(verifySignupCode).toHaveBeenCalledWith("a@b.pl", "482913", "rytm2026dobre");
     expect(await screen.findByText("Ten kod się nie zgadza.")).toBeInTheDocument();
   });
 
   it("after an hour the code expires, and a new one allows typing again", async () => {
     vi.useFakeTimers();
     resendConfirmation.mockResolvedValue({ status: "success" });
-    render(<CodeStep email="a@b.pl" onBack={() => {}} />);
+    render(<CodeStep email="a@b.pl" password="rytm2026dobre" onBack={() => {}} />);
     // A sleeping tab: the clock jumps and the countdown catches up at once
     vi.setSystemTime(Date.now() + 3_600_000);
     await act(async () => vi.advanceTimersByTime(1000));

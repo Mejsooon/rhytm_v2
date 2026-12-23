@@ -97,6 +97,13 @@ export const newPasswordScene = (met: boolean[]): AuthScene => ({
   landscape: { progress: 0.5 + 0.45 * share(met), pose: "watch" },
 });
 
+export const linkScene = (): AuthScene => ({
+  title: "Jeszcze jedno kliknięcie",
+  text: "Potwierdź, że to Ty otwierasz ten link.",
+  note: "Link działa godzinę i tylko raz.",
+  landscape: { progress: 0.6, pose: "watch" },
+});
+
 export const confirmedScene = (): AuthScene => ({
   title: "Dzień dobry",
   text: "Konto działa. Zostały 2 minuty konfiguracji: moduły i pierwsze bloki na dziś.",
@@ -139,6 +146,8 @@ export function defaultScene(path: string): AuthScene {
       return resetScene(false);
     case "/nowe-haslo":
       return newPasswordScene([]);
+    case "/potwierdz":
+      return linkScene();
     case "/potwierdzono":
       return confirmedScene();
     case "/link-wygasl":

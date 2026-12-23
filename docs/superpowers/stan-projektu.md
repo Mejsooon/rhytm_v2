@@ -4,6 +4,8 @@ Ostatnia aktualizacja: 2026-12-22 (makiety z 22.12 i powiadomienia na środku sc
 
 ## Następny krok (start w nowym czacie)
 
+**W toku (23.12): logowanie i konto** (`feat/konto-logowanie`), migracja `20270114100000_account_limits.sql`, czeka na „scal do main” (`dziennik/2026-12-23.md`).
+
 **Wspólny zakres dat i limity, scalone 23.12 (PR 193)**, bez migracji (`dziennik/2026-12-22.md`).
 
 **Nocne czyszczenie Kosza konto po koncie, scalone 22.12 (PR 192)**, migracja `20270113100000_purge_trash_per_account.sql` na produkcji (`dziennik/2026-12-22.md`).

@@ -491,6 +491,12 @@ export type Database = {
         };
         Relationships: [];
       };
+      auth_attempts: {
+        Row: { attempted_at: string; id: number; key: string };
+        Insert: { attempted_at?: string; id?: never; key: string };
+        Update: { attempted_at?: string; id?: never; key?: string };
+        Relationships: [];
+      };
       block_exceptions: {
         Row: {
           block_id: string;
@@ -3944,6 +3950,10 @@ export type Database = {
       upgrade_assistant_request: {
         Args: { p_id: string; p_user: string };
         Returns: Json;
+      };
+      take_auth_attempt: {
+        Args: { p_key: string; p_max: number; p_window: string };
+        Returns: boolean;
       };
       verify_my_password: {
         Args: { p_password: string };
