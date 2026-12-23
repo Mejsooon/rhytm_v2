@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-23 (porządki po webie). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
+Ostatnia aktualizacja: 2026-12-23 (projekt aplikacji desktopowej). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
 
 ## Gdzie jesteśmy
 
@@ -13,19 +13,21 @@ Ostatnia aktualizacja: 2026-12-23 (porządki po webie). Skrócony 23.12: pełna 
 
 ## W toku
 
+- `docs/electron-projekt`: projekt aplikacji na Windows i macOS, `specs/2026-12-23-aplikacja-desktopowa-design.md`. Czeka na zatwierdzenie Mejsona, kodu aplikacji jeszcze nie ma.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
 ## Dalej
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
-1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Najpierw krótki projekt w `specs/`. Skróty Ctrl ⇧ B i Ctrl ⇧ R czekają na nią.
+1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Po zatwierdzeniu projektu: plan i pakiet 1 (działające okno na Windows). Skróty Ctrl ⇧ B i Ctrl ⇧ R są w pakiecie 3.
 2. **Telefon**, osobny projekt wyglądu i wdrożenia.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 
 ## Czeka na Mejsona
 
+- Zatwierdzenie projektu aplikacji desktopowej i pięć punktów „Do decyzji” na jego końcu.
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
 - „Require current password when updating” w Supabase (`docs/setup.md`, krok 2.6): niepotwierdzone, czy włączone.
 - Polityka prywatności i regulamin w aplikacji to zaślepki. Ich treść i treść zgody na dane o zdrowiu sprawdza prawnik.
