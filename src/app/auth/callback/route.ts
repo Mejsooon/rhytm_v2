@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("onboarded_at, deletion_requested_at")
+    .select("onboarded_at, deletion_requested_at, age_confirmed_at")
     .eq("user_id", data.user.id)
     .maybeSingle();
   // An old database without the deletion_requested_at column (42703): onboarding only

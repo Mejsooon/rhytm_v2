@@ -18,6 +18,7 @@ import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-rang
 import { changeEntries, undoEntries } from "@/features/food/entry-actions";
 import { habitItemsByOccurrence, type HabitBlockItem } from "@/features/habits/block-items";
 import { isMinutes } from "@/features/habits/model";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { openGymLog } from "@/features/sport/gym-actions";
 import { sportStatus } from "@/features/sport/model";
 import { toggleTask } from "@/features/tasks/actions";
@@ -79,6 +80,7 @@ export function TodayView({
   const router = useRouter();
   const { data, pendingItems, applyOptimistic, saveHabit } = useTodayStore(serverData);
   const { profile, today, trip } = data;
+  const health = useHealthConsent();
   const { timezone } = profile;
   const onTrip = trip?.trip.mode === "on";
 
@@ -186,6 +188,8 @@ export function TodayView({
       // Quick add is the shell's dialog (QuickAddHost). After the current step, because on a full page load the shell's
       // effect (the listener) runs after the screen's effects
       window.setTimeout(() => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: request ?? "" } })));
+    } else if (!health && openOnLoad !== "nawyk") {
+      toast.error("Najpierw włącz dane o zdrowiu w Ustawieniach, w zakładce Konto.");
     } else if (openOnLoad === "aktywnosc" || openOnLoad === "bieg" || openOnLoad === "sen") {
       setDialog(openOnLoad);
     } else if (openOnLoad === "nawyk") {
@@ -268,7 +272,9 @@ export function TodayView({
     mode: flow.mode,
     endedKey: flow.endedKey && !postponed.includes(flow.endedKey) ? flow.endedKey : null,
     trip,
-  }).map((r) => (postponed.includes(r.key) && r.state === "pending" ? { ...r, next: "potwierdź później" } : r));
+  })
+    .filter((r) => health || r.kind !== "sleep")
+    .map((r) => (postponed.includes(r.key) && r.state === "pending" ? { ...r, next: "potwierdź później" } : r));
 
   const insight = startInsight(blocks, today);
   const best = insight.ready ? insight.best : null;

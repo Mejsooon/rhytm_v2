@@ -114,6 +114,7 @@ describe("GET /api/eksport", () => {
     });
     expect(Object.keys(json.tabele)).toEqual([
       "profiles",
+      "health_consents",
       "notification_settings",
       "categories",
       "blocks",

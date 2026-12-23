@@ -7,6 +7,7 @@ import { ACCOUNT_MODULES } from "@/features/modules/model";
 import { useAccountModules } from "@/features/modules/modules-context";
 import { useAutosave } from "@/features/settings/autosave";
 import { BTN_S, Foot, hourOptions, Pick, Row, RowError, Section, Toggle } from "@/features/settings/section";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { plPlural } from "@/features/sport/model";
 import { describeUserAgent } from "@/lib/user-agent";
 import { saveNotificationSettings, sendTestPush } from "./actions";
@@ -20,6 +21,8 @@ export type NotificationSettings = Record<KindKey, boolean> & {
   quietFrom: string; // HH:MM
   quietTo: string; // HH:MM
 };
+
+const HEALTH_KINDS: readonly KindKey[] = ["sport", "week", "records", "bedtime", "meal"];
 
 export function NotificationsTab({
   settings,
@@ -49,10 +52,14 @@ export function NotificationsTab({
   const countEnabled = (keys: readonly KindKey[]) => keys.filter((k) => value[k]).length;
   // Removed modules send no notifications, so their kinds are hidden; the settings come back with the module
   const modules = useAccountModules();
+  // The same for health data without the consent
+  const health = useHealthConsent();
   const groups = KIND_GROUPS.filter((g) => {
     const accountModule = ACCOUNT_MODULES.find((m) => m.label === g.module);
     return !accountModule || modules.includes(accountModule.key);
-  });
+  })
+    .map((g) => ({ ...g, kinds: g.kinds.filter((k) => health || !HEALTH_KINDS.includes(k.key)) }))
+    .filter((g) => g.kinds.length > 0);
   const kinds: KindKey[] = groups.flatMap((g) => g.kinds.map((k) => k.key));
 
   return (

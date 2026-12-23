@@ -110,6 +110,13 @@ export const confirmedScene = (): AuthScene => ({
   landscape: { progress: 1, pose: "wave" },
 });
 
+// Two boxes: the age and the voluntary consent
+export const startScene = (age = false, health = false): AuthScene => ({
+  title: "Twoje dane, Twoja decyzja",
+  text: "Zgodę na dane o zdrowiu zmienisz w Ustawieniach, kiedy chcesz.",
+  landscape: { progress: 0.5 + (age ? 0.3 : 0) + (health ? 0.1 : 0), pose: "watch" },
+});
+
 export const expiredScene = (resent: boolean): AuthScene =>
   resent
     ? {
@@ -150,6 +157,8 @@ export function defaultScene(path: string): AuthScene {
       return linkScene();
     case "/potwierdzono":
       return confirmedScene();
+    case "/zanim-zaczniesz":
+      return startScene();
     case "/link-wygasl":
       return expiredScene(false);
     case "/konto-usuniete":

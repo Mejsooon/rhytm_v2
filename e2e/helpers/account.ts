@@ -37,8 +37,9 @@ export async function createConfirmedUser(
   email: string,
   password: string,
   onboarded = true,
+  started = true,
 ): Promise<string> {
-  return createUser(email, password, onboarded, false);
+  return createUser(email, password, onboarded, false, started);
 }
 
 // Account before the end of onboarding, but with steps 1–2 saved (onboarding_step = 3), for screenshots
@@ -67,6 +68,7 @@ async function createUser(
   password: string,
   onboarded: boolean,
   allSteps: boolean,
+  started = true,
 ): Promise<string> {
   const admin = adminClient();
   const { data, error } = await admin.auth.admin.createUser({
@@ -82,7 +84,12 @@ async function createUser(
   // switches to Free)
   const { error: planError } = await admin
     .from("profiles")
-    .update({ plan: "pro", modules: ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] })
+    .update({
+      plan: "pro",
+      modules: ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"],
+      // Past the screen with the age and the consent to health data (e2e/health-consent.spec.ts covers it)
+      ...(started && { age_confirmed_at: new Date().toISOString(), health_consent: true, health_consent_version: 1 }),
+    })
     .eq("user_id", data.user.id);
   if (planError) throw new Error(`Could not set the plan: ${planError.message}`);
 

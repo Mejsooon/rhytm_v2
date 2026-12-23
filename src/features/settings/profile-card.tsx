@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { Input } from "@/components/ui/input";
 import { profileSchema } from "@/features/profile/schemas";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { FERR, FLD, LBL, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { saveProfile } from "./actions";
@@ -42,6 +43,7 @@ export function ProfileCard({
   // The field text while typing: the saved value ("Jan " → "Jan", "72," → "72") does not replace it under the fingers
   const [draft, setDraft] = React.useState<Partial<Record<"name" | "kg" | "cm", string>>>({});
   const id = React.useId();
+  const health = useHealthConsent();
 
   const field = ({ key, column, label, unit }: (typeof FIELDS)[number] & { unit?: string }) => {
     const text = draft[key] ?? value[key];
@@ -84,7 +86,7 @@ export function ProfileCard({
       testId="profile-card"
       nr="02"
       title="Profil"
-      description="Imię i zdjęcie widać w pasku bocznym. Z wagi liczymy kcal treningów i cele makro."
+      description={`Imię i zdjęcie widać w pasku bocznym.${health ? " Z wagi liczymy kcal treningów i cele makro." : ""}`}
     >
       {/* The photo has its own save; the initial comes from the saved name */}
       <AvatarRow userId={userId} avatarUrl={avatarUrl} displayName={saved.name} />
@@ -101,8 +103,8 @@ export function ProfileCard({
             options={timezones.map((t) => ({ value: t.value, label: t.city, hint: t.offset }))}
           />
         </div>
-        {field(FIELDS[1])}
-        {field(FIELDS[2])}
+        {health && field(FIELDS[1])}
+        {health && field(FIELDS[2])}
       </div>
       <RowError>{error}</RowError>
     </Section>

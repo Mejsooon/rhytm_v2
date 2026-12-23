@@ -56,7 +56,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
         <div className="flex min-h-0 min-w-0 flex-col border-r border-black/[.07] px-10 pt-6 pb-5">
           <header className="flex h-9 flex-none items-center justify-between">
             <RhytmLogo size={30} withWordmark />
-            {pathname === "/konto-usuniete" ? (
+            {pathname === "/konto-usuniete" || pathname === "/zanim-zaczniesz" ? (
               <SignOutForm>
                 <Button type="submit" variant="ghost" className={ACTION}>
                   Wyloguj się

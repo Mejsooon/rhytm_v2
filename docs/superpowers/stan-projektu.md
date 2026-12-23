@@ -1,8 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-23 (drobne zabezpieczenia i CSP scalone).
+Ostatnia aktualizacja: 2026-12-23 (zgoda na dane o zdrowiu i wiek 16+ w pull requeście).
 
 ## Następny krok (start w nowym czacie)
+
+**Zgoda na dane o zdrowiu i wiek 16+ (`feat/zgoda-zdrowie`), czeka na migrację `20270118100000_health_consent.sql` i „scal do main”** (`dziennik/2026-12-23.md`). Migracja idzie przed kodem.
 
 **Drobne zabezpieczenia i CSP, scalone 23.12 (PR 198)**, migracja `20270117100000_account_row_limits.sql` na produkcji (`dziennik/2026-12-23.md`).
 

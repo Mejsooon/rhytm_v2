@@ -20,6 +20,7 @@ import { LimitDialog } from "@/features/plan/limit-dialog";
 import { loadPlan } from "@/features/plan/load-plan";
 import { loadModules } from "@/features/modules/load-modules";
 import { ModuleGate } from "@/features/modules/module-menu";
+import { HealthGate, HealthProvider } from "@/features/health/health-gate";
 
 // The data depends on cookies, so with cacheComponents this component must be inside Suspense.
 async function Shell({
@@ -44,7 +45,7 @@ async function Shell({
 
   const { data: withDeletionDate, error: profileError } = await supabase
     .from("profiles")
-    .select("display_name, avatar_path, deletion_requested_at")
+    .select("display_name, avatar_path, deletion_requested_at, age_confirmed_at, health_consent")
     .eq("user_id", user.id)
     .maybeSingle();
   let profile: { display_name: string | null; avatar_path: string | null } | null =
@@ -61,6 +62,9 @@ async function Shell({
   // An account marked for deletion must not enter the app. The proxy guards regular requests, but a redirect from a
   // Server Action (after signing in or setting a new password) renders the page without it
   if (withDeletionDate?.deletion_requested_at) redirect("/konto-usuniete");
+  // The same for the screen with the age and the consent
+  if (withDeletionDate?.age_confirmed_at === null) redirect("/zanim-zaczniesz");
+  const healthConsent = withDeletionDate?.health_consent !== false;
 
   const email = user.email ?? "";
   const displayName =
@@ -96,28 +100,32 @@ async function Shell({
       />
       <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
         <OfflineBar />
-        <ModuleGate modules={modules}>{children}</ModuleGate>
+        <ModuleGate modules={modules}>
+          <HealthGate>{children}</HealthGate>
+        </ModuleGate>
       </main>
     </>
   );
 
   return (
-    <VaultProvider>
-      <SidebarStateProvider initialCollapsed={collapsed}>
-        {/* WCAG 2.4.1: skips the sidebar, visible only with keyboard focus */}
-        <a
-          href="#tresc"
-          className="sr-only rounded-md bg-primary text-sm font-medium text-primary-foreground no-underline focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-3 focus:py-2"
-        >
-          Przejdź do treści
-        </a>
-        {sidebar.assistant ? <AskProvider>{screens}</AskProvider> : screens}
-        <CommandMenu modules={modules} />
-        <QuickAddHost />
-        <NewPageHost />
-        <LimitDialog />
-      </SidebarStateProvider>
-    </VaultProvider>
+    <HealthProvider value={healthConsent}>
+      <VaultProvider>
+        <SidebarStateProvider initialCollapsed={collapsed}>
+          {/* WCAG 2.4.1: skips the sidebar, visible only with keyboard focus */}
+          <a
+            href="#tresc"
+            className="sr-only rounded-md bg-primary text-sm font-medium text-primary-foreground no-underline focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-3 focus:py-2"
+          >
+            Przejdź do treści
+          </a>
+          {sidebar.assistant ? <AskProvider>{screens}</AskProvider> : screens}
+          <CommandMenu modules={modules} />
+          <QuickAddHost />
+          <NewPageHost />
+          <LimitDialog />
+        </SidebarStateProvider>
+      </VaultProvider>
+    </HealthProvider>
   );
 }
 

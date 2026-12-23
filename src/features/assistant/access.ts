@@ -43,19 +43,20 @@ export const isOutdated = (access: Pick<Access, "consentedAt" | "consentVersion"
 // Throws on a read error: loadModules returns every module then, and here that would open data without a consent
 export async function loadAccess(supabase: SupabaseClient<Database>, userId: string): Promise<Access> {
   const [profile, settings] = await Promise.all([
-    supabase.from("profiles").select("assistant_enabled, plan, modules, address_form").eq("user_id", userId).maybeSingle(),
+    supabase.from("profiles").select("assistant_enabled, plan, modules, address_form, health_consent").eq("user_id", userId).maybeSingle(),
     supabase.from("assistant_settings").select("consented_at, consent_version, read_modules, change_modules, web_search, returns_on, habit_review_on, memory_on, last_card_on").eq("user_id", userId).maybeSingle(),
   ]);
   const error = profile.error ?? settings.error;
   if (error) throw new Error(`Assistant access: ${error.code}`);
   if (!profile.data || !isPlan(profile.data.plan)) throw new Error("Assistant access: no profile or an unknown plan");
 
-  const { assistant_enabled, plan, modules, address_form: form } = profile.data;
+  const { assistant_enabled, plan, modules, address_form: form, health_consent } = profile.data;
   const consent = { consentedAt: settings.data?.consented_at ?? null, consentVersion: settings.data?.consent_version ?? null };
   const readModules = settings.data?.read_modules ?? [];
-  const accountModules = MODULE_KEYS.filter((key) => modules.includes(key));
+  const accountModules = MODULE_KEYS.filter((key) => modules.includes(key) && !(key === "odzywianie" && health_consent === false));
   const isCurrent = hasConsent(consent);
-  const readable = isCurrent ? offeredModules(accountModules).filter((key) => readModules.includes(key)) : [];
+  // Without the consent to health data Sport and food are out, and habits lose sleep
+  const readable = isCurrent ? offeredModules(accountModules).filter((key) => readModules.includes(key) && !(key === "sport" && health_consent === false)) : [];
   return {
     enabled: assistant_enabled === true,
     hasSettings: settings.data !== null,
@@ -63,7 +64,7 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
     ...consent,
     readModules,
     accountModules,
-    sources: allowedSources(readable, accountModules),
+    sources: allowedSources(readable, accountModules).filter((key) => key !== "sleep" || health_consent !== false),
     changeModules: changeableModules(readable).filter((key) => settings.data?.change_modules.includes(key)),
     webSearch: isCurrent && settings.data?.web_search === true,
     addressForm: form === "m" || form === "f" ? form : "neutral",

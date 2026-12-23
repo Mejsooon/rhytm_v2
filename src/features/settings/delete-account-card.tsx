@@ -48,7 +48,7 @@ export function DeleteAccountCard() {
   }
 
   return (
-    <Section testId="delete-account-card" nr="06" title="Usuń konto" description="Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.">
+    <Section testId="delete-account-card" nr="07" title="Usuń konto" description="Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.">
       <ol aria-label="Co się stanie po usunięciu konta" className="m-0 grid list-none grid-cols-3 gap-4 border-t border-black/[.07] px-6 py-5">
         {STAGES.map((e, i) => (
           <li

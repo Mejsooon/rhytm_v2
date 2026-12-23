@@ -1,6 +1,6 @@
 "use client";
 
-// The row of four equal number tiles at the top of a screen (.kpi in the mockups). Each tile has the same three lines:
+// The row of equal number tiles (four, or three when one is hidden) at the top of a screen (.kpi in the mockups). Each tile has the same three lines:
 // the full name, the number with its unit, one sentence.
 import { useState } from "react";
 
@@ -32,7 +32,7 @@ export function KpiRow({ label, items }: { label: string; items: Kpi[] }) {
   const [overBadge, setOverBadge] = useState(false);
   return (
     <TooltipProvider>
-      <section aria-label={label} className="grid grid-cols-4 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+      <section aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-[12px] border border-black/[.07] bg-white shadow-xs">
         {items.map((kpi) => {
           const Tag = kpi.onClick ? "button" : "div";
           const tile = (

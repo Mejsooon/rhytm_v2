@@ -10,6 +10,7 @@ import { ActionPopover, Kbd, MENU_ITEM } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { BlockDialog, type BlockDialogInitial } from "@/features/calendar/block-dialog";
 import { addDays } from "@/features/calendar/view-range";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { HabitDialog } from "@/features/habits/habit-dialog";
 import { activeSeries } from "@/features/habits/block-items";
 import { archivedSince } from "@/features/habits/model";
@@ -36,14 +37,19 @@ export function AddButton({
   onHabit: () => void;
   onGym: () => void;
 }) {
+  const health = useHealthConsent();
   const [menu, setMenu] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const items: [string, () => void][] = [
     ["Szybko dodaj…", () => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: {} }))],
-    ["Zapisz bieg", () => onWindow("bieg")],
-    ["Rozpocznij trening", onGym],
-    ["Dodaj aktywność", () => onWindow("aktywnosc")],
-    ["Zapisz sen", () => onWindow("sen")],
+    ...(health
+      ? ([
+          ["Zapisz bieg", () => onWindow("bieg")],
+          ["Rozpocznij trening", onGym],
+          ["Dodaj aktywność", () => onWindow("aktywnosc")],
+          ["Zapisz sen", () => onWindow("sen")],
+        ] as [string, () => void][])
+      : []),
     ["Nowy nawyk", onHabit],
   ];
   return (

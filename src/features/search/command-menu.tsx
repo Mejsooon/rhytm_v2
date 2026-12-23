@@ -9,6 +9,8 @@ import { Dialog } from "radix-ui";
 import { Kbd } from "@/components/controls";
 import { DIALOG_ENTER } from "@/components/ui/dialog";
 import { useReturnFocus } from "@/components/use-return-focus";
+import { isHealthHref } from "@/features/health/consent";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { hrefAllowed, MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { quickHref, type QuickAction } from "@/features/today/quick-request";
 import { cn } from "@/lib/utils";
@@ -157,7 +159,9 @@ function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[
   const [context, setContext] = React.useState<ContextGroup[]>([]);
   const [selected, setSelected] = React.useState(0);
   const [scope, setScope] = React.useState(initialScope);
-  const [fixedActions] = React.useState(() => quickActions().filter((a) => !a.href || hrefAllowed(a.href, modules)));
+  const health = useHealthConsent();
+  const allowed = (item: { href?: string; action?: string }) => health || (item.action !== "trening" && !(item.href && isHealthHref(item.href)));
+  const [fixedActions] = React.useState(() => quickActions().filter((a) => (!a.href || hrefAllowed(a.href, modules)) && allowed(a)));
   const latestQuery = React.useRef("");
 
   const trimmed = query.trim();
@@ -193,7 +197,7 @@ function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[
       : context.flatMap((g) => g.items.map((it) => ({ ...it, scope: g.scope }))).filter(matches);
   const all: MenuItem[] = [
     ...fixedActions.filter(matches),
-    ...(["cal", "sport", "hab", "learn", "proj", "travel", "food", "mod", "page"] as const).flatMap((key) => data.filter((item) => item.scope === key)),
+    ...(["cal", "sport", "hab", "learn", "proj", "travel", "food", "mod", "page"] as const).flatMap((key) => data.filter((item) => item.scope === key && allowed(item))),
   ];
   const inScope = (key: string) =>
     all.filter((item) => key === "all" || item.scope === key || item.scope === "act");
@@ -256,7 +260,7 @@ function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[
         <Kbd className={KBD}>esc</Kbd>
       </div>
       <div role="group" aria-label="Zakres" className="flex flex-none flex-wrap gap-1.5 px-3 pt-2.5 pb-1">
-        {SCOPES.filter(([key]) => !SCOPE_MODULES[key] || modules.includes(SCOPE_MODULES[key])).map(([key, name]) => {
+        {SCOPES.filter(([key]) => (health || (key !== "sport" && key !== "food")) && (!SCOPE_MODULES[key] || modules.includes(SCOPE_MODULES[key]))).map(([key, name]) => {
           const count = key === "all" ? all.length : all.filter((item) => item.scope === key).length;
           const pressed = key === scope;
           return (

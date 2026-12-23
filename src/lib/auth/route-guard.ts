@@ -16,6 +16,8 @@ const ALWAYS_ALLOWED_PREFIXES = ["/icons/", "/_next/"];
 // An account marked for deletion can only reach the restore screen and the data export
 const ACCOUNT_DELETED = "/konto-usuniete";
 const ALLOWED_WHILE_DELETING = [ACCOUNT_DELETED, "/api/eksport"];
+// Every account confirms the age and answers about health data here once, before the app and onboarding
+const START = "/zanim-zaczniesz";
 
 export function resolveRoute(input: {
   pathname: string;
@@ -24,11 +26,16 @@ export function resolveRoute(input: {
   isOnboarded: boolean | null;
   // Date of the deletion request (none = an active account, or an old database without the column)
   deletionRequestedAt?: string | null;
+  // The account has not passed the screen with the age and the consent yet
+  needsStart?: boolean;
 }): { redirect: string } | null {
   const { pathname, isLoggedIn, isOnboarded } = input;
   const deletionPending = isLoggedIn && input.deletionRequestedAt != null;
-  const homeForUser =
-    isOnboarded === false ? "/onboarding" : "/dzis";
+  const homeForUser = input.needsStart
+    ? START
+    : isOnboarded === false
+      ? "/onboarding"
+      : "/dzis";
 
   if (
     pathname === "/manifest.webmanifest" ||
@@ -67,6 +74,14 @@ export function resolveRoute(input: {
 
   if (!isLoggedIn) {
     return { redirect: "/logowanie" };
+  }
+
+  if (input.needsStart) {
+    return pathname === START || pathname === "/api/eksport" ? null : { redirect: START };
+  }
+
+  if (pathname === START && isOnboarded !== null) {
+    return { redirect: homeForUser };
   }
 
   // Onboarding state unknown: let through instead of bouncing the user between /dzis and /onboarding

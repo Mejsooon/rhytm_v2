@@ -117,7 +117,7 @@ export async function loadToday(
   const profileRes = supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, first_steps, first_steps_hidden, block_status_since, sleep_bedtime, today_show_renewals, modules",
+      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, first_steps, first_steps_hidden, block_status_since, sleep_bedtime, today_show_renewals, modules, health_consent",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -295,17 +295,23 @@ export async function loadToday(
   );
   const yesterday = addDays(today, -1);
 
+  const steps = firstStepsDone(p?.first_steps, {
+    blok: hasBlocks,
+    nawyk: hasHabits,
+    sen: hasNights,
+    trening: hasWorkouts,
+    push,
+  });
+  if (p?.health_consent === false) {
+    delete steps.sen;
+    delete steps.trening;
+  }
+
   return {
     trip,
     firstSteps: {
       hidden: p?.first_steps_hidden ?? false,
-      done: firstStepsDone(p?.first_steps, {
-        blok: hasBlocks,
-        nawyk: hasHabits,
-        sen: hasNights,
-        trening: hasWorkouts,
-        push,
-      }),
+      done: steps,
     },
     hasStats:
       hasWorkouts ||

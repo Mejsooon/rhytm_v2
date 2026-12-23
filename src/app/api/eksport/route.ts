@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 // Tables in a fixed order: [name, key columns for sorting (stable pages), selected columns]
 const TABLES: [string, string[], string][] = [
   ["profiles", ["user_id"], "*"],
+  ["health_consents", ["id"], "*"],
   ["notification_settings", ["user_id"], "*"],
   ["categories", ["id"], "*"],
   ["blocks", ["id"], "*"],

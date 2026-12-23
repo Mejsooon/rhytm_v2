@@ -100,8 +100,18 @@ describe("proxy", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe(
       "/konto-usuniete",
     );
-    expect(select).toHaveBeenCalledWith("onboarded_at, deletion_requested_at");
+    expect(select).toHaveBeenCalledWith("onboarded_at, deletion_requested_at, age_confirmed_at");
     expect(select).toHaveBeenCalledTimes(1);
+  });
+
+  it("an account that has not confirmed the age → /zanim-zaczniesz", async () => {
+    signedIn();
+    maybeSingle.mockResolvedValue({
+      data: { onboarded_at: "2026-11-16T10:00:00Z", deletion_requested_at: null, age_confirmed_at: null },
+      error: null,
+    });
+    const res = await proxy(new NextRequest("http://localhost:3000/dzis"));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/zanim-zaczniesz");
   });
 
   it("old database without the column (42703) → a second query without it, no redirect to /konto-usuniete", async () => {
@@ -120,7 +130,7 @@ describe("proxy", () => {
     );
     expect(select).toHaveBeenNthCalledWith(
       1,
-      "onboarded_at, deletion_requested_at",
+      "onboarded_at, deletion_requested_at, age_confirmed_at",
     );
     expect(select).toHaveBeenNthCalledWith(2, "onboarded_at");
   });

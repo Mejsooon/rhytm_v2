@@ -206,4 +206,19 @@ describe("resolveRoute", () => {
       ).toEqual({ redirect: "/logowanie" });
     });
   });
+
+  it("the screen with the age and the consent comes before the app and onboarding", () => {
+    for (const account of [solid, notOnboarded]) {
+      for (const pathname of ["/", "/dzis", "/onboarding", "/logowanie", "/ustawienia/konto"])
+        expect(resolveRoute({ pathname, ...account, needsStart: true })).toEqual({ redirect: "/zanim-zaczniesz" });
+      for (const pathname of ["/zanim-zaczniesz", "/api/eksport", "/prywatnosc"]) expect(resolveRoute({ pathname, ...account, needsStart: true })).toBeNull();
+    }
+  });
+
+  it("after it, or signed out, the screen is closed; an account being deleted goes to its own screen", () => {
+    expect(resolveRoute({ pathname: "/zanim-zaczniesz", ...solid })).toEqual({ redirect: "/dzis" });
+    expect(resolveRoute({ pathname: "/zanim-zaczniesz", ...notOnboarded })).toEqual({ redirect: "/onboarding" });
+    expect(resolveRoute({ pathname: "/zanim-zaczniesz", ...loggedOut })).toEqual({ redirect: "/logowanie" });
+    expect(resolveRoute({ pathname: "/dzis", ...solid, needsStart: true, deletionRequestedAt: "2026-11-24T10:00:00Z" })).toEqual({ redirect: "/konto-usuniete" });
+  });
 });

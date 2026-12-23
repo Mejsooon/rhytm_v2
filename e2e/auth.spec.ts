@@ -50,6 +50,9 @@ test.describe("account", () => {
 
     // The whole wizard is covered in e2e/onboarding.spec.ts
     await page.getByRole("link", { name: "Dalej" }).click();
+    await expect(page).toHaveURL(/\/zanim-zaczniesz$/);
+    await page.getByRole("checkbox", { name: "Mam ukończone 16 lat" }).click();
+    await page.getByRole("button", { name: "Dalej" }).click();
     await expect(page).toHaveURL(/\/onboarding\/1$/);
   });
 
@@ -204,7 +207,7 @@ test.describe("account", () => {
     await logInViaForm(secondPage, email, password);
     await expect(secondPage.getByText("Nieprawidłowy e-mail albo hasło")).toBeVisible();
     await logInViaForm(secondPage, email, ownPassword);
-    await expect(secondPage).toHaveURL(/\/onboarding\/1$/);
+    await expect(secondPage).toHaveURL(/\/zanim-zaczniesz$/);
     await context.close();
 
     // The link works once
