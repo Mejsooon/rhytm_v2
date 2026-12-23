@@ -1,3 +1,4 @@
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { app, BrowserWindow, dialog, Menu, session, shell, type WebContents } from "electron";
@@ -17,8 +18,6 @@ const OWN_PROFILE = app.commandLine.hasSwitch("user-data-dir");
 let mainWindow: BrowserWindow | null = null;
 // The address that did not load, while the offline screen is shown
 let failedUrl: string | null = null;
-// Kept in memory only: after a restart the person starts signing in again
-let signInStartedAt = 0;
 
 function openOutside(url: string) {
   const target = externalUrl(url);
@@ -41,17 +40,28 @@ function reload(contents: WebContents) {
 // Next.js waits for the page to unload after a redirect to another site, so without a reload the cancelled one would
 // leave the password form dead
 function startGoogleSignIn(contents: WebContents, url: string) {
-  signInStartedAt = Date.now();
+  writeFileSync(signInFile(), String(Date.now()));
   void shell.openExternal(url);
   reload(contents);
 }
 
-// A link nobody asked for only shows the window: another site could send one to move the person off their page
-function finishGoogleSignIn(contents: WebContents, commandLine: string[]) {
+// When the sign-in began. In a file, because the app may be closed before the browser comes back
+const signInFile = () => path.join(app.getPath("userData"), "sign-in-started");
+
+// The page that finishes the sign-in, or null. A link nobody asked for only shows the window: another site could send
+// one to move the person off their page
+function takeSignInReturn(commandLine: string[]): string | null {
   const returnPath = commandLine.map(signInReturnPath).find((found) => found !== null);
-  if (!returnPath || Date.now() - signInStartedAt > SIGN_IN_LIMIT_MS) return;
-  signInStartedAt = 0;
-  load(contents, APP_ORIGIN + returnPath);
+  if (!returnPath) return null;
+  let startedAt: number;
+  try {
+    startedAt = Number(readFileSync(signInFile(), "utf8"));
+  } catch {
+    return null;
+  }
+  rmSync(signInFile(), { force: true });
+  // Too late: the login page says that it did not work
+  return APP_ORIGIN + (Date.now() - startedAt < SIGN_IN_LIMIT_MS ? returnPath : "/logowanie?blad=oauth");
 }
 
 function guardNavigation(contents: WebContents) {
@@ -160,7 +170,7 @@ function createWindow() {
   askBeforeLosingChanges(window);
   window.setMenu(createMenu(window));
   window.setMenuBarVisibility(false);
-  load(window.webContents, APP_ORIGIN);
+  load(window.webContents, takeSignInReturn(process.argv) ?? APP_ORIGIN);
 }
 
 // A development run must not share the profile and the lock with the installed program
@@ -175,7 +185,8 @@ if (app.requestSingleInstanceLock()) {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
-    finishGoogleSignIn(mainWindow.webContents, commandLine);
+    const signInReturn = takeSignInReturn(commandLine);
+    if (signInReturn) load(mainWindow.webContents, signInReturn);
   });
   app.on("window-all-closed", () => app.quit());
   void app.whenReady().then(() => {

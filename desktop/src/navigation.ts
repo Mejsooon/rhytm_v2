@@ -25,7 +25,7 @@ export function externalUrl(url: string): string | null {
 // the window's cookies
 export function isSignInUrl(url: string): boolean {
   const parsed = parse(url);
-  return parsed !== null && parsed.hostname.endsWith(".supabase.co") && parsed.pathname === "/auth/v1/authorize";
+  return parsed !== null && parsed.protocol === "https:" && parsed.hostname.endsWith(".supabase.co") && parsed.pathname === "/auth/v1/authorize";
 }
 
 // The address of the sign-in code brought back from the browser, or null. Any page or program can call rhytm://, so

@@ -40,6 +40,8 @@ describe("isSignInUrl", () => {
     expect(isSignInUrl("https://abc.supabase.co/auth/v1/authorize?provider=google")).toBe(true);
     expect(isSignInUrl("https://abc.supabase.co/storage/v1/object/a.png")).toBe(false);
     expect(isSignInUrl("https://supabase.co.evil.com/auth/v1/authorize")).toBe(false);
+    expect(isSignInUrl("search-ms://abc.supabase.co/auth/v1/authorize")).toBe(false);
+    expect(isSignInUrl("file://abc.supabase.co/auth/v1/authorize")).toBe(false);
   });
 });
 

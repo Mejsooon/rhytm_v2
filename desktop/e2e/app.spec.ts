@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -21,6 +21,7 @@ ${Object.entries(LINKS).map(([id, href]) => `<a id="${id}" href="${href}">${id}<
 <a id="own-new" target="_blank" href="/second">own</a>
 <a id="download" download="data.csv" href="/file">download</a>
 <button id="export">export</button>
+<form method="post" action="/sign-in"><button id="sign-in-form">sign in</button></form>
 <script>window.unsaved = false; addEventListener("beforeunload", (e) => window.unsaved && e.preventDefault());
 document.getElementById("export").onclick = () => {
   const url = URL.createObjectURL(new Blob(["a,b"]));
@@ -41,6 +42,8 @@ class Site {
         this.callbacks.push(request.url);
         return response.writeHead(200, { "content-type": "text/html" }).end("<title>Signed in</title>");
       }
+      if (request.url === "/logowanie?blad=oauth") return response.writeHead(200, { "content-type": "text/html" }).end("<title>Not signed in</title>");
+      if (request.url === "/sign-in") return response.writeHead(303, { location: LINKS["sign-in"] }).end();
       if (request.url === "/redirect") return response.writeHead(302, { location: LINKS.external }).end();
       if (request.url === "/file") return response.writeHead(200, { "content-disposition": "attachment; filename=data.csv" }).end("a,b");
       response.writeHead(200, { "content-type": "text/html" }).end(request.url === "/second" ? "<title>Second</title>" : HOME);
@@ -55,6 +58,13 @@ class Site {
     this.server = null;
   }
 }
+
+const launch = (userData: string, site: Site, ...args: string[]) =>
+  _electron.launch({
+    args: [path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`, ...args],
+    env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${site.port}` } as Record<string, string>,
+    timeout: 10_000,
+  });
 
 type Fixtures = { site: Site; app: ElectronApplication; page: Page; userData: string; online: boolean };
 
@@ -73,10 +83,7 @@ const test = base.extend<Fixtures>({
     rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   },
   app: async ({ site, userData }, provide) => {
-    const app = await _electron.launch({
-      args: [path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`, "--use-fake-device-for-media-stream"],
-      env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${site.port}` } as Record<string, string>,
-    });
+    const app = await launch(userData, site, "--use-fake-device-for-media-stream");
     // Nothing may really open on this computer; the addresses are collected instead
     await app.evaluate(({ shell }) => {
       const opened: string[] = [];
@@ -128,16 +135,16 @@ test("does not open scripts, files, other programs or the Google sign-in", async
 
 // Windows starts the program again with the link
 async function startAgain(userData: string, site: Site, ...links: string[]) {
-  await _electron
-    .launch({ args: [path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`, ...links], env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${site.port}` } as Record<string, string>, timeout: 5000 })
+  await launch(userData, site, ...links)
     .then((second) => second.waitForEvent("close"))
     .catch(() => {});
 }
 
-test("signs in with Google in the browser and comes back once", async ({ app, page, userData, site }) => {
+// The form is what the button sends before the page has loaded its scripts
+for (const id of ["sign-in", "sign-in-form"]) test(`signs in with Google in the browser from #${id} and comes back once`, async ({ app, page, userData, site }) => {
   await expect(page).toHaveTitle("Home");
   await page.evaluate(() => Object.assign(window, { stale: true }));
-  await clickBlocked(app, ["sign-in"]);
+  await clickBlocked(app, [id]);
   expect(await opened(app)).toEqual([LINKS["sign-in"]]);
   // Next.js waits for the page to unload after such a redirect, so without a reload the password form would stay dead
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("window.stale === undefined && document.title === 'Home'") as Promise<boolean>)).toBe(true);
@@ -147,6 +154,31 @@ test("signs in with Google in the browser and comes back once", async ({ app, pa
   await expect.poll(() => title(app)).toBe("Signed in");
   await startAgain(userData, site, "rhytm://auth/callback?code=abc-2");
   expect(site.callbacks).toHaveLength(1);
+});
+
+test("finishes the sign-in after the app was closed", async ({ app, page, userData, site }) => {
+  await expect(page).toHaveTitle("Home");
+  await clickBlocked(app, ["sign-in"]);
+  expect(await opened(app)).toHaveLength(1);
+  const program = app.process();
+  const ended = once(program, "exit");
+  await app.evaluate(({ app }) => app.quit()).catch(() => {});
+  await ended;
+
+  const again = await launch(userData, site, "rhytm://auth/callback?code=abc");
+  await expect(await again.firstWindow()).toHaveTitle("Signed in");
+  expect(site.callbacks).toEqual(["/auth/callback?code=abc"]);
+  const endedAgain = once(again.process(), "exit");
+  await again.evaluate(({ app }) => app.exit()).catch(() => {});
+  await endedAgain;
+});
+
+test("says that a late sign-in did not work", async ({ app, page, userData, site }) => {
+  await expect(page).toHaveTitle("Home");
+  writeFileSync(path.join(userData, "sign-in-started"), String(Date.now() - 11 * 60 * 1000));
+  await startAgain(userData, site, "rhytm://auth/callback?code=abc");
+  await expect.poll(() => title(app)).toBe("Not signed in");
+  expect(site.callbacks).toEqual([]);
 });
 
 test("ignores a sign-in link nobody asked for", async ({ app, page, userData, site }) => {
