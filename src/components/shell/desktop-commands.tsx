@@ -17,8 +17,10 @@ export function DesktopCommands() {
     const bridge = desktopBridge();
     if (!bridge) return;
     function run(command: DesktopCommand) {
-      // An open form would lose what was typed
-      if (document.querySelector("[role=dialog], [role=alertdialog]")) return;
+      // An open form would lose what was typed. The locked vault is a form with this role on the screen itself, and a
+      // screen that was left stays in the document hidden. The same check is in desktop/src/main.ts
+      const dialogs = [...document.querySelectorAll("[role=dialog]:not(form), [role=alertdialog]")];
+      if (dialogs.some((dialog) => dialog.checkVisibility())) return;
       if (command === "add-block") router.push(quickHref("blok"));
       if (command === "log-run") router.push("/sport?nowy=bieg");
     }

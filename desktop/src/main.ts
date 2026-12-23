@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, powerMonitor, session, shell, Tray, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, Notification, powerMonitor, session, shell, Tray, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 
 import { APP_ORIGIN } from "./config.js";
 import { externalUrl, isAppUrl, isSignInUrl, signInReturnPath } from "./navigation.js";
@@ -21,6 +21,10 @@ const LOGIN_ITEM = { args: [HIDDEN] };
 const STALE_MS = 12 * 60 * 60 * 1000;
 // A command from the icon waits this long for the page to load
 const COMMAND_LIMIT_MS = 30 * 1000;
+// A page that crashes again so soon is loaded only when the person opens the window
+const CRASH_LOOP_MS = 60 * 1000;
+// The same check as in src/components/shell/desktop-commands.tsx
+const OPEN_DIALOG = "[...document.querySelectorAll('[role=dialog]:not(form), [role=alertdialog]')].some((dialog) => dialog.checkVisibility())";
 // Tests bring their own profile; they must not take over rhytm:// from the installed program
 const OWN_PROFILE = app.commandLine.hasSwitch("user-data-dir");
 
@@ -33,6 +37,7 @@ let quitting = false;
 let hiddenAt: number | null = null;
 // The page is being refreshed after a long time: with unsaved changes it stays as it is, without a question
 let refreshing = false;
+let crashedAt = 0;
 let readyForCommands = false;
 let waitingCommand: { command: Command; at: number } | null = null;
 const secret = createSecretClipboard(clipboard);
@@ -90,17 +95,39 @@ function showWindow() {
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
+  if (window.webContents.isCrashed()) reload(window.webContents);
   const stale = hiddenAt !== null && Date.now() - hiddenAt > STALE_MS;
+  // Without the network the old page is better than the offline screen, so the next opening tries again
+  if (stale && !net.isOnline()) return;
   hiddenAt = null;
   if (stale) void refresh(window.webContents);
 }
 
 // A form left open in a dialog counts as unsaved too
 async function refresh(contents: WebContents) {
-  const busy = await contents.executeJavaScript("document.querySelector('[role=dialog], [role=alertdialog]') !== null").catch(() => false);
-  if (busy || contents.isDestroyed()) return;
   refreshing = true;
-  reload(contents);
+  const busy = await contents.executeJavaScript(OPEN_DIALOG).catch(() => false);
+  if (contents.isDestroyed()) return;
+  if (busy) keepPage();
+  else reload(contents);
+}
+
+function keepPage() {
+  refreshing = false;
+  deliverCommand();
+}
+
+function recoverFromCrash(window: BrowserWindow) {
+  window.webContents.on("render-process-gone", (_event, { reason }) => {
+    if (reason === "clean-exit") return;
+    // The page can no longer clear the clipboard itself
+    void secret.clear();
+    readyForCommands = false;
+    refreshing = false;
+    const again = Date.now() - crashedAt < CRASH_LOOP_MS;
+    crashedAt = Date.now();
+    if (!again) setImmediate(() => !window.isDestroyed() && reload(window.webContents));
+  });
 }
 
 function sendCommand(command: Command) {
@@ -110,7 +137,8 @@ function sendCommand(command: Command) {
 }
 
 function deliverCommand() {
-  if (!readyForCommands || !waitingCommand) return;
+  // The new page asks for the command itself
+  if (refreshing || !readyForCommands || !waitingCommand) return;
   if (Date.now() - waitingCommand.at < COMMAND_LIMIT_MS) mainWindow?.webContents.send("command", waitingCommand.command);
   waitingCommand = null;
 }
@@ -119,7 +147,7 @@ const lockVault = () => mainWindow?.webContents.send("command", "lock-vault");
 
 function hideWindow(window: BrowserWindow) {
   window.hide();
-  hiddenAt = Date.now();
+  hiddenAt ??= Date.now();
   lockVault();
   const hintShown = path.join(app.getPath("userData"), "tray-hint-shown");
   if (existsSync(hintShown)) return;
@@ -214,10 +242,7 @@ function showOfflineScreen(contents: WebContents) {
 // Without this Electron silently refuses to close a page with unsaved changes
 function askBeforeLosingChanges(window: BrowserWindow) {
   window.webContents.on("will-prevent-unload", (event) => {
-    if (refreshing) {
-      refreshing = false;
-      return;
-    }
+    if (refreshing && !quitting) return keepPage();
     // "Zakończ" may come from the icon while the window is hidden
     showWindow();
     const choice = dialog.showMessageBoxSync(window, {
@@ -298,6 +323,7 @@ function createWindow() {
   guardNavigation(window.webContents);
   showOfflineScreen(window.webContents);
   askBeforeLosingChanges(window);
+  recoverFromCrash(window);
   window.setMenu(createMenu(window));
   window.setMenuBarVisibility(false);
   load(window.webContents, takeSignInReturn(process.argv) ?? APP_ORIGIN);

@@ -1,33 +1,33 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-23 (aplikacja na Windows, pakiet 2). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
+Ostatnia aktualizacja: 2026-12-23 (aplikacja na Windows, pakiet 3). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
 
 ## Gdzie jesteśmy
 
 **Web jest zbudowany i na produkcji:** Dziś, Kalendarz, Sport, Nawyki i sen, Pieniądze, Nauka, Projekty, Odżywianie, Podróże, Hasła, Strony, asystent (etapy 1–6), konto, onboarding, Ustawienia i Kosz. Mejson potwierdził 23.12, że funkcje działają, także mapa, zdjęcia i głosówki.
 
 - **Baza:** wszystkie migracje do `20270119100000_health_export` są na produkcji (sprawdzone 23.12). Nie cofać aplikacji do starszych wersji: nie znają nowszych danych.
-- **Makiety:** kanwa „Rhytm Web Design”, jej kopia (235 plików) i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
+- **Makiety:** kanwa „Rhytm Web Design”, jej kopia (238 plików) i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
 - **Bezpieczeństwo:** poprawki po przeglądzie, CSP bez nonce, zgoda na dane o zdrowiu i wiek 16+ są w `main` (PR 193–200).
-- **Aplikacja na Windows:** pakiety 1 i 2 z sześciu są w `main` (PR 206 i 207): okno, instalator bez podpisu i logowanie Google przez przeglądarkę. Wersję 0.1.0 Mejson sprawdził 23.12. Projekt: `specs/2026-12-23-aplikacja-desktopowa-design.md`.
+- **Aplikacja na Windows:** pakiety 1 i 2 z sześciu są w `main` (PR 206 i 207): okno, instalator bez podpisu i logowanie Google przez przeglądarkę. Obie wersje, także logowanie Google, Mejson sprawdził 23.12. Projekt: `specs/2026-12-23-aplikacja-desktopowa-design.md`.
 - **Asystent** działa tylko na kontach z `profiles.assistant_enabled`.
 
 ## W toku
 
+- `feat/desktop-zegar`: pakiet 3 aplikacji na Windows (ikona przy zegarze, start z systemem, skróty, blokady sejfu), wersja 0.3.0. Bez migracji.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
 ## Dalej
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
-1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Dalej pakiet 3: ikona przy zegarze, start z systemem i skróty Ctrl ⇧ B oraz Ctrl ⇧ R.
+1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Po pakiecie 3 pakiet 4: powiadomienia systemowe.
 2. **Telefon**, osobny projekt wyglądu i wdrożenia.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 
 ## Czeka na Mejsona
 
-- Próba logowania Google w aplikacji 0.2.0: przy otwartym i zamkniętym programie, oraz w zwykłej przeglądarce.
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
 - „Require current password when updating” w Supabase (`docs/setup.md`, krok 2.6): niepotwierdzone, czy włączone.
 - Polityka prywatności i regulamin w aplikacji to zaślepki. Ich treść i treść zgody na dane o zdrowiu sprawdza prawnik.

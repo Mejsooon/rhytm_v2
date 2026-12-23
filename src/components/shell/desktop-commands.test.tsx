@@ -12,6 +12,10 @@ const stop = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Missing in jsdom
+  Element.prototype.checkVisibility = function () {
+    return this.closest("[hidden]") === null;
+  };
   vi.stubGlobal("rhytmDesktop", { onCommand: (listener: typeof send) => ((send = listener), stop) });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -45,6 +49,20 @@ it("does not leave an open form", () => {
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   act(() => send!("add-block"));
   expect(push).not.toHaveBeenCalled();
+});
+
+it("works on the locked vault and with a dialog on a screen that was left", () => {
+  render(
+    <>
+      <DesktopCommands />
+      <form role="dialog">locked vault</form>
+      <div hidden>
+        <div role="dialog">left screen</div>
+      </div>
+    </>,
+  );
+  act(() => send!("add-block"));
+  expect(push).toHaveBeenCalledOnce();
 });
 
 it("leaves the keys to the browser outside the desktop app", () => {

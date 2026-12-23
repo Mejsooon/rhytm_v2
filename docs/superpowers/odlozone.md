@@ -264,7 +264,10 @@ Reszta:
 ## Aplikacja na komputer, pakiet 1 (23.12, `feat/desktop-okno`)
 
 - Brak menu pod prawym przyciskiem myszy (kopiuj, wklej) i podpowiedzi pisowni.
-- Awaria procesu strony zostawia puste okno; pomaga Ctrl R.
 - Zamykanie Windows z niezapisaną zmianą: nie sprawdzono, czy ostatnie znaki zdążą się zapisać.
 - Logowanie Google bez „Nie wylogowuj mnie”: po zamknięciu programu przed powrotem z przeglądarki trzeba zacząć od nowa (jest komunikat).
 - Dwa kliknięcia „Kontynuuj z Google” i dokończenie starszej karty: logowanie się nie uda, trzeba kliknąć jeszcze raz. Naprawa wymaga identyfikatora próby w adresie powrotu.
+
+## Aplikacja na komputer, pakiet 3 (23.12, `feat/desktop-zegar`)
+
+- Skróty litera po literze na ekranie Sport nie działają, gdy w dokumencie jest ukryty formularz sejfu z `role="dialog"` (`sport-view.tsx`, warunek na otwarte okna). Znalezione w kodzie, nieodtworzone; w aplikacji sprawdzamy już tylko widoczne okna.

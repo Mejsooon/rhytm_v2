@@ -401,6 +401,45 @@ test("refreshes the page after 12 hours, but not over unsaved changes or an open
   expect(await app.evaluate(() => (globalThis as unknown as { clock: { asked: number } }).clock.asked)).toBe(0);
 });
 
+test("hands over a command to the refreshed page, waits for the network and recovers from a crash", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await app.evaluate(({ net }) => {
+    const real = Date.now;
+    const clock = { ahead: 0 };
+    Object.assign(globalThis, { clock });
+    Date.now = () => real() + clock.ahead;
+    net.isOnline = () => false;
+  });
+  const sleep = () => app.evaluate(() => void ((globalThis as unknown as { clock: { ahead: number } }).clock.ahead += 13 * 60 * 60 * 1000));
+  const same = () => page.evaluate(() => "mark" in window);
+  await page.evaluate(() => Object.assign(window, { mark: 1 }));
+  await listen(page);
+
+  await closeWindow(app);
+  await sleep();
+  await chooseInTray(app, "Dodaj blok");
+  await expect.poll(() => commands(page)).toEqual(["lock-vault", "add-block"]);
+  expect(await same()).toBe(true);
+
+  await closeWindow(app);
+  await app.evaluate(({ net }) => void (net.isOnline = () => true));
+  await chooseInTray(app, "Zapisz bieg");
+  await expect.poll(same).toBe(false);
+  await listen(page);
+  await expect.poll(() => commands(page)).toEqual(["log-run"]);
+
+  const crashed = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isCrashed());
+  const crash = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer());
+  await crash();
+  await expect.poll(crashed).toBe(false);
+  await expect.poll(() => title(app)).toBe("Home");
+  await crash();
+  await expect.poll(crashed).toBe(true);
+  await chooseInTray(app, "Otwórz rhytm");
+  await expect.poll(crashed).toBe(false);
+  await expect.poll(() => title(app)).toBe("Home");
+});
+
 test("turns the start with the system on and off", async ({ app, page }) => {
   await expect(page).toHaveTitle("Home");
   // A test must not change what starts on this computer
