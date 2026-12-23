@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-23 (projekt aplikacji desktopowej). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
+Ostatnia aktualizacja: 2026-12-23 (aplikacja na Windows, pakiet 1). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
 
 ## Gdzie jesteśmy
 
@@ -9,12 +9,11 @@ Ostatnia aktualizacja: 2026-12-23 (projekt aplikacji desktopowej). Skrócony 23.
 - **Baza:** wszystkie migracje do `20270119100000_health_export` są na produkcji (sprawdzone 23.12). Nie cofać aplikacji do starszych wersji: nie znają nowszych danych.
 - **Makiety:** kanwa „Rhytm Web Design”, jej kopia (233 pliki) i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
 - **Bezpieczeństwo:** poprawki po przeglądzie, CSP bez nonce, zgoda na dane o zdrowiu i wiek 16+ są w `main` (PR 193–200).
+- **Aplikacja na Windows:** pakiet 1 z sześciu jest w `main` (PR 206): okno i instalator bez podpisu, wersja 0.1.0, sprawdzona przez Mejsona 23.12. Projekt: `specs/2026-12-23-aplikacja-desktopowa-design.md`.
 - **Asystent** działa tylko na kontach z `profiles.assistant_enabled`.
 
 ## W toku
 
-- `docs/electron-projekt` (PR 205): projekt aplikacji na Windows i macOS, zatwierdzony przez Mejsona 23.12.
-- `feat/desktop-okno`: pakiet 1, działające okno na Windows w `desktop/` (zawiera też PR 205). Mejson potwierdził 23.12, że działa. PR 206 czeka na „scal do main”.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
