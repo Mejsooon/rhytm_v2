@@ -10,6 +10,7 @@ import { CommandMenu } from "@/features/search/command-menu";
 import { VaultProvider } from "@/features/vault/vault-provider";
 import { createClient } from "@/lib/supabase/server";
 import { AppSidebar } from "./app-sidebar";
+import { DesktopCommands } from "./desktop-commands";
 import { SECTIONS_COOKIE } from "./sidebar-section";
 import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
@@ -121,6 +122,7 @@ async function Shell({
           {sidebar.assistant ? <AskProvider>{screens}</AskProvider> : screens}
           <CommandMenu modules={modules} />
           <QuickAddHost />
+          <DesktopCommands />
           <NewPageHost />
           <LimitDialog />
         </SidebarStateProvider>

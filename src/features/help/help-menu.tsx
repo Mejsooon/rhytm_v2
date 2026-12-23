@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { desktopBridge } from "@/lib/desktop";
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { firstStepsCount } from "./actions";
 import { FeedbackDialog, type FeedbackKind } from "./feedback-dialog";
@@ -28,6 +29,11 @@ const SHORTCUTS: [string, string][] = [
   ["Widok dnia / tygodnia / miesiąca (Kalendarz)", "D / W / M"],
   ["Zmień nazwę strony", "F2"],
   ["Ta lista", "?"],
+];
+
+const DESKTOP_SHORTCUTS: [string, string][] = [
+  ["Dodaj blok", "Ctrl ⇧ B"],
+  ["Zapisz bieg", "Ctrl ⇧ R"],
 ];
 
 // Add larger changes at the top: the first date decides whether the badge is shown
@@ -187,7 +193,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           <DialogContent className="gap-0 p-0 sm:max-w-[520px]" aria-describedby={undefined}>
             {header("Skróty klawiszowe", "Na macOS zamiast Ctrl użyj ⌘.")}
             <dl className="m-0 mt-2 px-5 pb-2">
-              {SHORTCUTS.map(([name, keys]) => (
+              {(desktopBridge() ? SHORTCUTS.toSpliced(2, 0, ...DESKTOP_SHORTCUTS) : SHORTCUTS).map(([name, keys]) => (
                 <div key={name} className="flex items-center justify-between gap-3 border-t border-border-soft py-2.5 first:border-t-0">
                   <dt>{name}</dt>
                   <dd className="m-0">

@@ -778,6 +778,24 @@ describe("loading, draft and account change", () => {
     expect(draft.current).toBeNull();
   });
 
+  it("the desktop app locks the vault, and an unsaved draft stops it from refreshing the page", async () => {
+    let send!: (command: string) => void;
+    vi.stubGlobal("rhytmDesktop", { onCommand: (listener: typeof send) => ((send = listener), () => {}) });
+    const view = await mount();
+    await act(async () => void (await view.result.current.unlock(MASTER_PASSWORD)));
+    act(() => send("add-block"));
+    expect(view.result.current.status).toBe("unlocked");
+    act(() => send("lock-vault"));
+    expect(view.result.current.status).toBe("locked");
+
+    const mayLeave = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(mayLeave()).toBe(true);
+    view.result.current.draft.current = DRAFT;
+    expect(mayLeave()).toBe(false);
+    view.unmount();
+    expect(mayLeave()).toBe(true);
+  });
+
   it("saveDraft and readDraft: the draft is encrypted, the newest wins, null removes it also during encryption", async () => {
     const view = await mount();
     const v = () => view.result.current;

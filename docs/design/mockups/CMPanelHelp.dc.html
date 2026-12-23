@@ -187,6 +187,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <dl class="o-kb">
           <div><dt>Szukaj</dt><dd><span class="o-kbd">Ctrl K</span></dd></div>
           <div><dt>Szybkie dodawanie</dt><dd><span class="o-kbd">Ctrl ⇧ K</span></dd></div>
+          <sc-if value="{{dk}}" hint-placeholder-val="{{false}}"><div><dt>Dodaj blok</dt><dd><span class="o-kbd">Ctrl ⇧ B</span></dd></div><div><dt>Zapisz bieg</dt><dd><span class="o-kbd">Ctrl ⇧ R</span></dd></div></sc-if>
           <div><dt>Schowaj pasek boczny</dt><dd><span class="o-kbd">Ctrl \</span></dd></div>
           <div><dt>Widok dnia / tygodnia / miesiąca (Kalendarz)</dt><dd><span class="o-kbd">D / W / M</span></dd></div>
           <div><dt>Zmień nazwę strony</dt><dd><span class="o-kbd">F2</span></dd></div>
@@ -211,7 +212,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","feedback","shortcuts","news"],"default":"menu"},"kind":{"editor":"enum","options":["idea","bug","other"],"default":"idea"},"code":{"editor":"text","default":""},"onClose":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","feedback","shortcuts","news"],"default":"menu"},"kind":{"editor":"enum","options":["idea","bug","other"],"default":"idea"},"code":{"editor":"text","default":""},"desktop":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
@@ -225,7 +226,7 @@ class Component extends DCLogic {
     const contact = st.contact ?? true;
     return {
       vMenu: v === 'menu', vNone: v === 'none', vDialog: v !== 'menu' && v !== 'none',
-      vFeedback: v === 'feedback', vSent: v === 'sent', vShortcuts: v === 'shortcuts', vNews: v === 'news',
+      vFeedback: v === 'feedback', vSent: v === 'sent', vShortcuts: v === 'shortcuts', dk: this.props.desktop === true || this.props.desktop === 'true', vNews: v === 'news',
       hideMenu: () => (typeof this.props.onClose === 'function' && this.props.onClose()), showMenu: () => this.setState({ view: 'menu' }),
       goShortcuts: () => this.setState({ view: 'shortcuts' }), goNews: () => this.setState({ view: 'news' }),
       goIdea: () => this.setState({ view: 'feedback', kind: 'idea' }), goBug: () => this.setState({ view: 'feedback', kind: 'bug' }),

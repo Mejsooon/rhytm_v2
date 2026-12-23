@@ -3,7 +3,7 @@ productName: Rhytm
 directories:
   output: release
 files:
-  - dist/*.js
+  - dist/*.{js,cjs}
   - assets/**
   - package.json
 electronLanguages: [pl, en-US]

@@ -1,23 +1,43 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, BrowserWindow, dialog, Menu, session, shell, type WebContents } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, powerMonitor, session, shell, Tray, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 
 import { APP_ORIGIN } from "./config.js";
 import { externalUrl, isAppUrl, isSignInUrl, signInReturnPath } from "./navigation.js";
 import { mayUse } from "./permissions.js";
+import { createSecretClipboard } from "./secret-clipboard.js";
 
 const OFFLINE_PAGE = path.join(import.meta.dirname, "../assets/offline.html");
 // The link on the offline screen, which has no scripts. It never loads: `will-navigate` catches it
 const RETRY_URL = "https://retry.invalid/";
 const ERR_ABORTED = -3;
 const SIGN_IN_LIMIT_MS = 10 * 60 * 1000;
+const TRAY_ICON = path.join(import.meta.dirname, "../assets/tray.ico");
+// Started by Windows: only the icon by the clock, without the window
+const HIDDEN = "--hidden";
+const LOGIN_ITEM = { args: [HIDDEN] };
+// A window hidden for longer may hold an old version of the page
+const STALE_MS = 12 * 60 * 60 * 1000;
+// A command from the icon waits this long for the page to load
+const COMMAND_LIMIT_MS = 30 * 1000;
 // Tests bring their own profile; they must not take over rhytm:// from the installed program
 const OWN_PROFILE = app.commandLine.hasSwitch("user-data-dir");
 
 let mainWindow: BrowserWindow | null = null;
 // The address that did not load, while the offline screen is shown
 let failedUrl: string | null = null;
+// Without a reference the icon would disappear
+let tray: Tray | null = null;
+let quitting = false;
+let hiddenAt: number | null = null;
+// The page is being refreshed after a long time: with unsaved changes it stays as it is, without a question
+let refreshing = false;
+let readyForCommands = false;
+let waitingCommand: { command: Command; at: number } | null = null;
+const secret = createSecretClipboard(clipboard);
+
+type Command = "add-block" | "log-run";
 
 function openOutside(url: string) {
   const target = externalUrl(url);
@@ -64,6 +84,97 @@ function takeSignInReturn(commandLine: string[]): string | null {
   return APP_ORIGIN + (Date.now() - startedAt < SIGN_IN_LIMIT_MS ? returnPath : "/logowanie?blad=oauth");
 }
 
+function showWindow() {
+  const window = mainWindow;
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  const stale = hiddenAt !== null && Date.now() - hiddenAt > STALE_MS;
+  hiddenAt = null;
+  if (stale) void refresh(window.webContents);
+}
+
+// A form left open in a dialog counts as unsaved too
+async function refresh(contents: WebContents) {
+  const busy = await contents.executeJavaScript("document.querySelector('[role=dialog], [role=alertdialog]') !== null").catch(() => false);
+  if (busy || contents.isDestroyed()) return;
+  refreshing = true;
+  reload(contents);
+}
+
+function sendCommand(command: Command) {
+  waitingCommand = { command, at: Date.now() };
+  showWindow();
+  deliverCommand();
+}
+
+function deliverCommand() {
+  if (!readyForCommands || !waitingCommand) return;
+  if (Date.now() - waitingCommand.at < COMMAND_LIMIT_MS) mainWindow?.webContents.send("command", waitingCommand.command);
+  waitingCommand = null;
+}
+
+const lockVault = () => mainWindow?.webContents.send("command", "lock-vault");
+
+function hideWindow(window: BrowserWindow) {
+  window.hide();
+  hiddenAt = Date.now();
+  lockVault();
+  const hintShown = path.join(app.getPath("userData"), "tray-hint-shown");
+  if (existsSync(hintShown)) return;
+  writeFileSync(hintShown, "");
+  const hint = new Notification({
+    title: "Rhytm działa dalej przy zegarze",
+    body: "Kliknij ikonę, żeby wrócić. Może być schowana pod strzałką. Żeby zamknąć program, wybierz z jej menu „Zakończ”.",
+  });
+  hint.on("click", showWindow);
+  hint.show();
+}
+
+function createTray() {
+  tray = new Tray(TRAY_ICON);
+  tray.setToolTip("Rhytm");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Otwórz rhytm", click: showWindow },
+      { type: "separator" },
+      { label: "Dodaj blok", click: () => sendCommand("add-block") },
+      { label: "Zapisz bieg", click: () => sendCommand("log-run") },
+      { type: "separator" },
+      { label: "Zakończ", click: () => app.quit() },
+    ]),
+  );
+  tray.on("click", showWindow);
+}
+
+// Only the page of rhytm itself, never a frame inside it
+const fromApp = (event: IpcMainEvent | IpcMainInvokeEvent) =>
+  event.senderFrame !== null && event.senderFrame === event.sender.mainFrame && isAppUrl(event.senderFrame.url, APP_ORIGIN);
+
+function answerPage() {
+  const handle = (channel: string, answer: (value: unknown) => unknown) =>
+    ipcMain.handle(channel, (event, value: unknown) => {
+      if (!fromApp(event)) throw new Error("Not allowed");
+      return answer(value);
+    });
+  // Also false when the person turned it off in the Windows settings
+  const startsWithSystem = () => app.getLoginItemSettings(LOGIN_ITEM).executableWillLaunchAtLogin;
+  handle("get-info", () => ({ version: app.getVersion(), startWithSystem: startsWithSystem() }));
+  handle("set-start-with-system", (on) => {
+    if (typeof on !== "boolean") throw new Error("Not a boolean");
+    app.setLoginItemSettings({ ...LOGIN_ITEM, openAtLogin: on });
+    return startsWithSystem();
+  });
+  handle("secret-copied", () => secret.copied());
+  handle("clear-secret", () => secret.clear());
+  ipcMain.on("ready-for-commands", (event) => {
+    if (!fromApp(event)) return;
+    readyForCommands = true;
+    deliverCommand();
+  });
+}
+
 function guardNavigation(contents: WebContents) {
   contents.on("will-navigate", (event) => {
     if (isAppUrl(event.url, APP_ORIGIN)) return;
@@ -93,12 +204,22 @@ function showOfflineScreen(contents: WebContents) {
   });
   contents.on("did-navigate", (_event, url) => {
     if (isAppUrl(url, APP_ORIGIN)) failedUrl = null;
+    // A new page has no listeners yet, and it no longer remembers to clear the clipboard
+    refreshing = false;
+    readyForCommands = false;
+    void secret.clear();
   });
 }
 
 // Without this Electron silently refuses to close a page with unsaved changes
 function askBeforeLosingChanges(window: BrowserWindow) {
   window.webContents.on("will-prevent-unload", (event) => {
+    if (refreshing) {
+      refreshing = false;
+      return;
+    }
+    // "Zakończ" may come from the icon while the window is hidden
+    showWindow();
     const choice = dialog.showMessageBoxSync(window, {
       type: "question",
       title: "Rhytm",
@@ -110,6 +231,7 @@ function askBeforeLosingChanges(window: BrowserWindow) {
       noLink: true,
     });
     if (choice === 1) event.preventDefault();
+    else quitting = false;
   });
 }
 
@@ -151,8 +273,11 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 700,
     title: "Rhytm",
+    show: false,
     backgroundColor: "#ffffff",
     webPreferences: {
+      preload: path.join(import.meta.dirname, "preload.cjs"),
+      additionalArguments: [`--rhytm-origin=${APP_ORIGIN}`],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -164,6 +289,11 @@ function createWindow() {
   });
   mainWindow = window;
   window.on("closed", () => (mainWindow = null));
+  window.on("close", (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    hideWindow(window);
+  });
 
   guardNavigation(window.webContents);
   showOfflineScreen(window.webContents);
@@ -171,6 +301,8 @@ function createWindow() {
   window.setMenu(createMenu(window));
   window.setMenuBarVisibility(false);
   load(window.webContents, takeSignInReturn(process.argv) ?? APP_ORIGIN);
+  if (process.argv.includes(HIDDEN)) hiddenAt = Date.now();
+  else window.show();
 }
 
 // A development run must not share the profile and the lock with the installed program
@@ -179,20 +311,34 @@ if (!app.isPackaged && !OWN_PROFILE) app.setPath("userData", `${app.getPath("use
 // The web recognizes the app by this (src/lib/user-agent.ts)
 app.userAgentFallback += ` RhytmDesktop/${app.getVersion()}`;
 
+// Windows shows notifications only for a program that it knows from the Start menu, where the installer uses this id
+if (app.isPackaged) app.setAppUserModelId("pl.rhytm.desktop");
+
 if (app.requestSingleInstanceLock()) {
   if (app.isPackaged && !OWN_PROFILE) app.setAsDefaultProtocolClient("rhytm");
   app.on("second-instance", (_event, commandLine) => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+    if (!mainWindow || commandLine.includes(HIDDEN)) return;
     const signInReturn = takeSignInReturn(commandLine);
+    // The new page is fresh anyway
+    if (signInReturn) hiddenAt = null;
+    showWindow();
     if (signInReturn) load(mainWindow.webContents, signInReturn);
   });
+  app.on("before-quit", () => (quitting = true));
   app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", (event) => {
+    if (!secret.waiting()) return;
+    event.preventDefault();
+    void secret.clear().finally(() => app.quit());
+  });
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     restrictPermissions();
+    answerPage();
     createWindow();
+    createTray();
+    powerMonitor.on("lock-screen", lockVault);
+    powerMonitor.on("suspend", lockVault);
   });
 } else {
   app.quit();

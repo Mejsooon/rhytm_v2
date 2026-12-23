@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Aplikacja na komputer: ikona przy zegarze</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%}
+.tr{position:relative;box-sizing:border-box;height:100vh;min-height:900px;overflow:hidden;background:#dfe7ee;font-family:'Segoe UI Variable','Segoe UI','Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#1b1b1b}
+.tr *{box-sizing:border-box}
+.tr-bar{position:absolute;left:0;right:0;bottom:0;height:48px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 16px;background:#f3f3f3;border-top:1px solid #dcdcdc;font-size:12px;line-height:16px;text-align:right}
+.tr-ic{display:grid;place-items:center;width:32px;height:40px;border-radius:4px;background:#fff}
+.tr-ic img{display:block;width:16px;height:16px}
+.tr-menu{position:absolute;right:92px;bottom:56px;width:180px;padding:4px 0;border:1px solid #cfcfcf;border-radius:8px;background:#f9f9f9;box-shadow:0 8px 16px rgba(0,0,0,.14)}
+.tr-menu div{padding:6px 16px}
+.tr-menu div:hover{background:#ececec}
+.tr-menu hr{margin:4px 0;border:0;border-top:1px solid #e0e0e0}
+.tr-note{position:absolute;right:16px;bottom:252px;width:364px;padding:12px 16px 16px;border:1px solid #d3d3d3;border-radius:8px;background:#f9f9f9;box-shadow:0 8px 16px rgba(0,0,0,.14)}
+.tr-app{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;line-height:16px}
+.tr-app img{width:16px;height:16px}
+.tr-note b{display:block;font-weight:600}
+.tr-note p{margin:2px 0 0;color:#5d5d5d}
+</style>
+</helmet>
+<main class="tr">
+  <div class="tr-note" role="status"><div class="tr-app"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABtklEQVR4AeyVsUsDMRTGv4uju4uri4sguIgO18lFEURw6d9Qp869A51FEAdBOzh0cHARrDr0Bp3qroJYEUXE/8GYL3fpxRtqtfHOoaG/y8tL+74vL6UVyIxyveOX64+tBKlmN+x3grIiI4euASMMeC0APmLU5OglvBoU6kDqcB3W14W1AYojFcYfDyXudU1oA4Byh7xHrCka7bdgaWrUV8DmYnMeLrFrJ7HfaL/7SQfyPn2sNzKCmlCjFi/jZ2VtGuTl5h4uYU0Sq6TPQjsgJdIroDtiTp16dBNdn52AUIOYqoV2gCaGBvruwPjkBGzYPht7j7G91yvu20CvIoPsDQ2IlbE7kEHa+JvPUpMMr6D4Dmw/N0C+u0fzH2Hm7PtN3szZ/eyamqT4DmSd5b3+Px2oHi6D8HecvD7dwiUzC4sg1CCm0+xAZBZFzDTwRZfuCN26hDWJLSY/ZCgkvNBO5h2L6uxOdNx8IFBzF2Nk6/wAZP1oAz9hda8CYurYtZM4qs7tBvoKPE/m3gWjqQ1cBs1IJUrKbR5fSK1FTaUHbYABE1fhaUlKGRLmXJDU4MG0MDWoleTxCQAA//+EIZjCAAAABklEQVQDAIuVmbwVtu67AAAAAElFTkSuQmCC" alt="">Rhytm</div><b>Rhytm działa dalej przy zegarze</b><p>Kliknij ikonę, żeby wrócić. Może być schowana pod strzałką. Żeby zamknąć program, wybierz z jej menu „Zakończ”.</p></div>
+  <div class="tr-menu" role="menu" aria-label="Rhytm"><div role="menuitem">Otwórz rhytm</div><hr><div role="menuitem">Dodaj blok</div><div role="menuitem">Zapisz bieg</div><hr><div role="menuitem">Zakończ</div></div>
+  <div class="tr-bar"><span class="tr-ic"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABtklEQVR4AeyVsUsDMRTGv4uju4uri4sguIgO18lFEURw6d9Qp869A51FEAdBOzh0cHARrDr0Bp3qroJYEUXE/8GYL3fpxRtqtfHOoaG/y8tL+74vL6UVyIxyveOX64+tBKlmN+x3grIiI4euASMMeC0APmLU5OglvBoU6kDqcB3W14W1AYojFcYfDyXudU1oA4Byh7xHrCka7bdgaWrUV8DmYnMeLrFrJ7HfaL/7SQfyPn2sNzKCmlCjFi/jZ2VtGuTl5h4uYU0Sq6TPQjsgJdIroDtiTp16dBNdn52AUIOYqoV2gCaGBvruwPjkBGzYPht7j7G91yvu20CvIoPsDQ2IlbE7kEHa+JvPUpMMr6D4Dmw/N0C+u0fzH2Hm7PtN3szZ/eyamqT4DmSd5b3+Px2oHi6D8HecvD7dwiUzC4sg1CCm0+xAZBZFzDTwRZfuCN26hDWJLSY/ZCgkvNBO5h2L6uxOdNx8IFBzF2Nk6/wAZP1oAz9hda8CYurYtZM4qs7tBvoKPE/m3gWjqQ1cBs1IJUrKbR5fSK1FTaUHbYABE1fhaUlKGRLmXJDU4MG0MDWoleTxCQAA//+EIZjCAAAABklEQVQDAIuVmbwVtu67AAAAAElFTkSuQmCC" alt="Rhytm"></span><span>20:15<br>23.12.2026</span></div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

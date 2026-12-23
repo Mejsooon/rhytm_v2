@@ -64,6 +64,15 @@ describe("HelpMenu", () => {
     expect(push).toHaveBeenCalledWith("/dzis");
   });
 
+  it("the desktop app adds its own shortcuts to the list", () => {
+    vi.stubGlobal("rhytmDesktop", {});
+    render(<HelpMenu email="a@example.com" />);
+    fireEvent.keyDown(window, { key: "?" });
+    vi.unstubAllGlobals();
+    expect(screen.getByText("Ctrl ⇧ B")).toBeInTheDocument();
+    expect(screen.getByText("Ctrl ⇧ R")).toBeInTheDocument();
+  });
+
   it("\"?\" opens the shortcuts, but not from a text field", () => {
     render(
       <>
@@ -78,6 +87,7 @@ describe("HelpMenu", () => {
     expect(screen.getByText("Ctrl K")).toBeInTheDocument();
     expect(screen.getByText("Ctrl ⇧ K")).toBeInTheDocument();
     expect(screen.getByText("Na macOS zamiast Ctrl użyj ⌘.")).toBeInTheDocument();
+    expect(screen.queryByText("Ctrl ⇧ B")).toBeNull();
   });
 
   it("the shortcut list has D, W and M for the calendar", async () => {
