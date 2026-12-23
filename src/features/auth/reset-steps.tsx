@@ -44,7 +44,7 @@ function Steps() {
             <b>rhytm</b>
             <span>teraz</span>
           </div>
-          <b className="font-semibold">Ustaw nowe hasło w rhytm</b>
+          <b className="font-semibold">Ustaw nowe hasło w Rhytm</b>
           <span className="text-[#52525b]">Ktoś (pewnie Ty) poprosił o reset hasła. Link wygasa po godzinie.</span>
         </div>
         <span className="kk-12 text-center">Nie widzisz wiadomości? Zajrzyj do spamu.</span>
