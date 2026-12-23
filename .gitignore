@@ -20,6 +20,11 @@
 # production
 /build
 
+# desktop app
+/desktop/node_modules
+/desktop/dist
+/desktop/release
+
 # misc
 .DS_Store
 *.pem

@@ -1,5 +1,6 @@
 {
   "done": [
+    "desktop",
     "e2e",
     "eslint.config.mjs",
     "next.config.ts",

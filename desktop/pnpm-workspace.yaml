@@ -1,0 +1,4 @@
+# Its own install: the web (and Vercel) must not download Electron
+nodeLinker: hoisted
+onlyBuiltDependencies:
+  - electron

@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Mockups and documentation are not app code
     "docs/**",
+    "desktop/dist/**",
+    "desktop/release/**",
   ]),
 ]);
 

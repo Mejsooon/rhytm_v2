@@ -1,0 +1,25 @@
+{
+  "name": "rhytm-desktop",
+  "productName": "Rhytm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rhytm",
+  "author": "Rhytm",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "tsc && electron .",
+    "test": "tsc && playwright test app",
+    "test:packaged": "playwright test packaged",
+    "dist": "tsc && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@playwright/test": "^1.65.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
+    "typescript": "^5"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
