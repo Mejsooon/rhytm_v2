@@ -52,7 +52,7 @@ import { bookingProblem, itemSchema, newTripSchema, pointSchema, type BookingInp
 import { dayText, Refusal } from "../changes/planned-change";
 import { clean, listed } from "../context/facts";
 import { label } from "./pick";
-import { action, hasRef, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
+import { action, hasRef, onCard, refOf, refSchema, yesNo, type AppModule, type Env, type Part } from "./core";
 
 const date = isoDateSchema;
 const start = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Godzina ma postać GG:MM.");
@@ -122,13 +122,14 @@ function dayOf(trip: Pick<Trip, "start" | "end">, on: string): number {
 const FAR_KM = 200;
 type Located = Pick<PointInput, "place" | "address" | "at"> & { kind: PointInput["kind"] | null };
 // The map always answers something, so only a place of this whole name near the trip counts. Without one, or without
-// the position of the trip, there is no marker: a wrong one is worse than none.
+// the position of the trip, there is no marker: a wrong one is worse than none. The name stays as it was asked for, because
+// anybody can write the names on the map, and the model reads this one.
 async function locate(place: string, trip: Pick<Trip, "title" | "at">): Promise<Located> {
   const { at } = trip;
   const own = words(place).filter((w) => !words(trip.title).some((t) => sameWord(w, t)));
   const isIt = (name: string) => own.length > 0 && own.every((w) => words(name).some((n) => sameWord(w, n)));
   const found = at && (await findPlaces(`${place}, ${trip.title}`.slice(0, 120), at)).find((p) => isIt(p.title) && distanceKm(p, at) < FAR_KM);
-  return found ? { place: found.title, address: found.address, at: { lat: found.lat, lon: found.lon }, kind: found.kind } : { place, address: "", at: null, kind: null };
+  return found ? { place, address: found.address, at: { lat: found.lat, lon: found.lon }, kind: found.kind } : { place, address: "", at: null, kind: null };
 }
 
 async function toPoint(p: z.infer<typeof newPoint>, trip: Pick<Trip, "title" | "start" | "end" | "at">): Promise<PointInput> {
@@ -148,9 +149,14 @@ async function toPoint(p: z.infer<typeof newPoint>, trip: Pick<Trip, "title" | "
     atStay: false,
   });
 }
+const TEMPLATE = { city: "miasto", mountain: "góry", beach: "plaża", none: "żadna" };
+const POINT_KIND: Record<TripPoint["kind"], string> = { see: "zwiedzanie", food: "jedzenie", transit: "dojazd", air: "lot", bed: "nocleg" };
+const TRAVEL: Record<Travel | "auto", string> = { walk: "pieszo", car: "autem", straight: "w linii prostej", auto: "dobierany sam" };
 const hoursOf = (p: Pick<TripPoint, "startMin" | "endMin">) => (p.startMin === null ? "" : `${hhmm(p.startMin)}${p.endMin === null ? "" : `–${hhmm(p.endMin)}`}`);
 const pointText = (p: Pick<TripPoint, "day" | "startMin" | "endMin" | "cost" | "place">, trip: Pick<Trip, "start">, { today, currency }: TravelData) =>
   [dayText(addDays(trip.start, p.day - 1), today), hoursOf(p), p.place && clean(p.place), p.cost > 0 && tripMoney(p.cost, currency)].filter(Boolean).join(", ");
+
+const newPointText = (p: PointInput, trip: Pick<Trip, "start">, data: TravelData) => `${clean(p.title)} (${[pointText(p, trip, data), p.kind !== "see" && POINT_KIND[p.kind], p.inCalendar && "w kalendarzu"].filter(Boolean).join(", ")})`;
 
 const addPoints = action({
   signature: `add_trip_points { trip: "#…", points: [${POINT}] } dodaje punkty planu do istniejącego wyjazdu`,
@@ -162,7 +168,7 @@ const addPoints = action({
     return {
       input: { tripId: trip.id, points: made },
       name: clean(trip.title),
-      after: listed(made.map((p) => `${clean(p.title)} (${pointText(p, trip, data)})`), 12, "; "),
+      after: made.map((p) => newPointText(p, trip, data)).join("; "),
       title: "Plan wyjazdu uzupełniony",
       openTitle: "Dodać do planu wyjazdu?",
       link: linkTo(trip),
@@ -219,7 +225,9 @@ const editPoint = action({
       input: { tripId: trip.id, point: next, travel },
       name: clean(p.title),
       before: pointText(p, trip, data),
-      after: [next.title !== p.title && clean(next.title), pointText(next, trip, data)].filter(Boolean).join(" · "),
+      after: [next.title !== p.title && clean(next.title), pointText(next, trip, data), next.kind !== p.kind && POINT_KIND[next.kind], next.atStay !== p.atStay && yesNo("w noclegu", next.atStay), next.inCalendar !== p.inCalendar && yesNo("w kalendarzu", next.inCalendar), input.travel && `dojazd ${TRAVEL[input.travel]}`]
+        .filter(Boolean)
+        .join(" · "),
       title: "Punkt planu zmieniony",
       openTitle: "Zmienić punkt planu?",
       link: linkTo(trip),
@@ -387,9 +395,15 @@ const saveTrip = action({
       after: [
         old && old.title !== title && clean(title),
         text(shape),
-        stay.stay && stay.stay !== old?.stay && `nocleg: ${clean(stay.stay)}`,
-        points.length > 0 && `plan: ${listed(points.map((p) => clean(p.title)), 10)}`,
-        items.length > 0 && `do spakowania: ${listed(items.map((i) => clean(i.title)), 10)}`,
+        shape.country !== (old?.country ?? "") && onCard("kraj", shape.country),
+        stay.stay !== (old?.stay ?? "") && onCard("nocleg", stay.stay),
+        stay.stayAddress !== (old?.stayAddress ?? "") && onCard("adres noclegu", stay.stayAddress),
+        input.keep && `zostają zajęcia: ${shape.keep.map((k) => clean(k)).join(", ") || "żadne"}`,
+        input.template && `lista pakowania: ${TEMPLATE[input.template]}`,
+        shape.inCalendar !== (old?.inCalendar ?? true) && yesNo("w kalendarzu", shape.inCalendar),
+        shape.inMoney !== (old?.inMoney ?? true) && yesNo("w Pieniądzach", shape.inMoney),
+        points.length > 0 && `plan: ${points.map((p) => newPointText(p, shape, data)).join("; ")}`,
+        items.length > 0 && `do spakowania: ${items.map((i) => clean(i.title)).join(", ")}`,
         dropped.length > 0 && `usunięte z planu: ${listed(dropped.map((p) => clean(p.title)), 10)}`,
         skipped > 0 && `pominięte w kalendarzu: ${plPlural(skipped, "zajęcie", "zajęcia", "zajęć")}`,
       ].filter(Boolean).join(" · "),
@@ -577,7 +591,20 @@ const saveBookingAction = action({
       input: { tripId: t.trip.id, booking, details: input.details ?? null, code: input.code?.toUpperCase() ?? null },
       name: clean(old?.title ?? title),
       before: old && soFar ? [whenOf(old), modeSoFar && payText(modeSoFar, soFar.gross, soFar.paidIn, old.dueDate)].filter(Boolean).join(" · ") : "",
-      after: [old && old.title !== title && clean(title), whenOf(booking), payText(mode, gross, deposit, booking.dueDate)].filter(Boolean).join(" · ") || KIND_LABEL[kind],
+      after: [
+        old && old.title !== title && clean(title),
+        kind !== old?.kind && KIND_LABEL[kind],
+        whenOf(booking),
+        input.end && `do ${input.end}`,
+        input.return_end && `powrót do ${input.return_end}`,
+        payText(mode, gross, deposit, booking.dueDate),
+        gross > 0 && (input.account || input.paid_on) && mode !== "due" && `zapłata ${booking.pay.date}, konto ${label(data.accounts.find((a) => a.id === booking.pay.accountId)?.name ?? "")}`,
+        input.code != null && onCard("kod", input.code.toUpperCase()),
+        input.details != null && onCard("szczegóły", input.details),
+        booking.inCalendar !== (old?.inCalendar ?? true) && yesNo("w kalendarzu", booking.inCalendar),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       // The payments written down before disappear from Money
       needsClick: Boolean(soFar && soFar.paidIn > 0 && mode !== "paid" && deposit < soFar.paidIn),
       title: old ? "Rezerwacja zmieniona" : "Rezerwacja dodana",

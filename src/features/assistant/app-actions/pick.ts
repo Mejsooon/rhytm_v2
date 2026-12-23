@@ -1,11 +1,10 @@
 // A thing of a short list, pointed at with its reference or in words
 import { plain } from "@/features/food/library";
 import { Refusal } from "../changes/planned-change";
-import { clean } from "../context/facts";
+import { clean, hideAccounts } from "../context/facts";
 import { hasRef } from "./core";
 
-// Names and descriptions from a bank statement can hold an account number, which never leaves the app
-export const label = (text: string) => clean(text.replace(/\d(?:[ -]?\d){9,}/g, "…"));
+export const label = (text: string) => clean(hideAccounts(text));
 
 type Named = { id: string; name: string };
 

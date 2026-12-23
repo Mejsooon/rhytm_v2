@@ -6,7 +6,8 @@ import { planDates, type PlanCard, type PlanForm } from "../../changes/plan";
 import { ASSISTANT_LIMITS } from "../../limits";
 import type { AssistantUsage } from "../../load-conversations";
 
-export type Planned = { kind: "week" | "training" | "meals"; dates: IsoDate[] };
+export const PLAN_KINDS = ["week", "run", "gym", "meals"] as const;
+export type Planned = { kind: (typeof PLAN_KINDS)[number]; dates: IsoDate[] };
 
 // Meals of this many days are free
 const FREE_MEAL_DAYS = 2;
@@ -16,17 +17,14 @@ export const datesFrom = (from: IsoDate, days: number) => Array.from({ length: d
 // null = it is no plan
 export function plannedOf({ menu, plan }: { menu?: { days: { date: IsoDate }[] }; plan?: PlanForm | PlanCard }): Planned | null {
   if (menu) return { kind: "meals", dates: menu.days.map((d) => d.date) };
-  return plan ? { kind: plan.kind, dates: planDates(plan) } : null;
+  return plan ? { kind: plan.kind === "week" ? "week" : plan.sport, dates: planDates(plan) } : null;
 }
 
-const isFree = ({ kind, dates }: Planned, counted: Planned[]) =>
-  (kind === "meals" && dates.length <= FREE_MEAL_DAYS) || counted.some((c) => c.kind === kind && c.dates.some((d) => dates.includes(d)));
-
-// earlier: the cards of the conversation, the oldest first. Only a counted one makes a later one free, so that a chain
-// of corrections cannot move on through the month.
-export function planUse(next: Planned, earlier: Planned[]): "counts" | "free" {
-  const counted = earlier.reduce<Planned[]>((list, p) => (isFree(p, list) ? list : [...list, p]), []);
-  return isFree(next, counted) ? "free" : "counts";
+// counted: the plans of the conversation that used up the limit. Only such a one makes a later one free, so that a chain of
+// corrections cannot move on through the month. A correction keeps at least half of its days.
+export function planUse({ kind, dates }: Planned, counted: Planned[]): "counts" | "free" {
+  if (kind === "meals" && dates.length <= FREE_MEAL_DAYS) return "free";
+  return counted.some((c) => c.kind === kind && dates.filter((d) => c.dates.includes(d)).length * 2 >= dates.length) ? "free" : "counts";
 }
 
 export const limitText = (plan: Plan, { plan: used, resetsOn }: AssistantUsage): string | null =>

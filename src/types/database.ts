@@ -324,6 +324,8 @@ export type Database = {
           kind: string;
           model: string | null;
           output_tokens: number | null;
+          plan_dates: string[] | null;
+          plan_kind: string | null;
           status: string;
           user_id: string;
         };
@@ -337,6 +339,8 @@ export type Database = {
           kind: string;
           model?: string | null;
           output_tokens?: number | null;
+          plan_dates?: string[] | null;
+          plan_kind?: string | null;
           status?: string;
           user_id: string;
         };
@@ -350,6 +354,8 @@ export type Database = {
           kind?: string;
           model?: string | null;
           output_tokens?: number | null;
+          plan_dates?: string[] | null;
+          plan_kind?: string | null;
           status?: string;
           user_id?: string;
         };

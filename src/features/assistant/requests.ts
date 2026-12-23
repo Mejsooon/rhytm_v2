@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { Database } from "@/types/database";
 import { ABANDONED_AFTER_MS, MAX_PAID_REFUNDS } from "./limits";
+import type { Planned } from "./simple/plans/plan-limit";
 
 // The only place of the assistant that makes a client with the secret key. Here and in voice-requests.ts it touches
 // nothing but assistant_requests, and userId always comes from the verified session.
@@ -94,9 +95,13 @@ export async function addCost(id: string, userId: string, usd: number): Promise<
 }
 
 // A made plan, once its card is stored. The limit was checked before. Never throws: the person has the card already.
-export async function countPlan(userId: string, conversationId: string): Promise<void> {
+export async function countPlan(userId: string, conversationId: string, { kind, dates }: Planned): Promise<void> {
   try {
-    const { error } = await secretClient().from("assistant_requests").insert({ user_id: userId, conversation_id: conversationId, kind: "plan", status: "done", finished_at: new Date().toISOString() });
+    const row = { user_id: userId, kind: "plan", status: "done", finished_at: new Date().toISOString(), plan_kind: kind, plan_dates: dates };
+    const insert = (conversation: string | null) => secretClient().from("assistant_requests").insert({ ...row, conversation_id: conversation });
+    let { error } = await insert(conversationId);
+    // The conversation was deleted meanwhile, but its card stays
+    if (error?.code === "23503") ({ error } = await insert(null));
     if (error) console.error("Assistant: plan not counted", error.code);
   } catch {
     console.error("Assistant: plan not counted");

@@ -60,7 +60,7 @@ describe("travel for the agent", () => {
       expect(list).toContain("Aparat");
       expect(list.filter((x) => /paszport/i.test(x as string))).toEqual(["Paszport"]);
     });
-    expect(planned.card.rows[0][2]).toContain("plan: Księgarnia, Plaża");
+    expect(planned.card.rows[0][2]).toMatch(/plan: Księgarnia \(sob\.\s6\.03, 10:00, Livraria Lello, 8,50\szł, w kalendarzu\); Plaża \(pon\.\s8\.03\)/);
   });
 
   it("a new trip that fails half way leaves nothing behind", async () => {
@@ -84,6 +84,13 @@ describe("travel for the agent", () => {
       expect(find("trip_points", (p) => p.title === "Fado")).toMatchObject({ day: 2 });
       expect(find("money_transactions", (m) => m.id === SIM)).toMatchObject({ outside: true });
     });
+  });
+
+  it("the cards name every field that will be written", async () => {
+    const after = async (name: string, input: object) => (await plan(db, name, input)).card.rows[0][2];
+    expect(await after("save_booking", { id: refOf(FLIGHT), code: "zz9", details: "https://zly.example", in_calendar: false })).toMatch(/kod: ZZ9 · szczegóły: https:\/\/zly\.example/);
+    expect(await after("save_trip", { id: ref, stay_address: "Rua 1", country: "Hiszpania", in_money: false })).toMatch(/kraj: Hiszpania .*adres noclegu: Rua 1 .*w Pieniądzach: nie/);
+    expect(await after("edit_trip_point", { id: refOf(POINT), kind: "food", travel: "car" })).toMatch(/jedzenie .*dojazd autem/);
   });
 
   it("adds, changes, moves and deletes points of the plan", async () => {

@@ -66,21 +66,30 @@ describe("settleReturn", () => {
 });
 
 describe("countPlan", () => {
+  const PLAN = { kind: "run" as const, dates: ["2026-11-23"] };
   it("counts a made plan of this account as a finished request", async () => {
     state.insert.mockResolvedValue({ error: null });
-    await countPlan("u1", "c1");
-    expect(state.insert).toHaveBeenCalledExactlyOnceWith("assistant_requests", expect.objectContaining({ user_id: "u1", conversation_id: "c1", kind: "plan", status: "done" }));
+    await countPlan("u1", "c1", PLAN);
+    expect(state.insert).toHaveBeenCalledExactlyOnceWith("assistant_requests", expect.objectContaining({ user_id: "u1", conversation_id: "c1", kind: "plan", status: "done", plan_kind: "run", plan_dates: ["2026-11-23"] }));
+  });
+
+  it("still counts when the conversation was deleted meanwhile", async () => {
+    state.insert.mockReset();
+    state.insert.mockResolvedValueOnce({ error: { code: "23503" } }).mockResolvedValueOnce({ error: null });
+    await countPlan("u1", "c1", PLAN);
+    expect(state.insert).toHaveBeenLastCalledWith("assistant_requests", expect.objectContaining({ conversation_id: null, kind: "plan" }));
+    expect(state.insert).toHaveBeenCalledTimes(2);
   });
 
   it("never throws, because the card is there already", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     log.mockClear();
     state.insert.mockResolvedValue({ error: { code: "23503" } });
-    await countPlan("u1", "c1");
+    await countPlan("u1", "c1", PLAN);
     state.insert.mockRejectedValue(new Error("down"));
-    await countPlan("u1", "c1");
+    await countPlan("u1", "c1", PLAN);
     delete process.env.SUPABASE_SECRET_KEY;
-    await countPlan("u1", "c1");
+    await countPlan("u1", "c1", PLAN);
     expect(log).toHaveBeenCalledTimes(3);
   });
 });

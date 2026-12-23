@@ -45,6 +45,9 @@ async function loadCourse(env: Env, ref: string): Promise<Course> {
 function simulate(course: Course, changes: CourseChange[], today: IsoDate) {
   let after = course;
   let touchesBlocks = false;
+  // Future blocks end, or entries of the lesson log are lost
+  let endsBlocks = false;
+  let cutsLog = false;
   // Of a series that starts
   let blockMinutes: number | null = null;
   let isSame = true;
@@ -53,9 +56,11 @@ function simulate(course: Course, changes: CourseChange[], today: IsoDate) {
     after = { ...after, ...patch };
     if (Object.keys(patch).length > 0 || log || blocks) isSame = false;
     if (blocks) touchesBlocks = true;
+    if (blocks === "end") endsBlocks = true;
+    if (log?.op === "cut" || log?.op === "map") cutsLog = true;
     if ((blocks === "start" || blocks === "replace") && after.plan) blockMinutes = after.plan.durationMin;
   }
-  return { after, touchesBlocks, blockMinutes, isSame };
+  return { after, touchesBlocks, endsBlocks, cutsLog, blockMinutes, isSame };
 }
 
 // The rows behind a change of a course. logs: entries that get other numbers, from the last one; null = all of the course.
@@ -188,7 +193,9 @@ const saveCourse = action({
         input.rename_lessons && `nowe nazwy lekcji: ${input.rename_lessons.map((x) => `${x.number}. ${clean(x.name)}`).join(", ")}`,
         terms.length > 0 && terms.map((t) => `${clean(t.name)} ${dayText(t.date, today)}`).join(", "),
       ]),
-      needsClick: found != null && ((input.blocks === "none" && rows.blocks.length > 0) || lessons.length < found.lessons.length),
+      needsClick:
+        found != null &&
+        ((result.endsBlocks && rows.blocks.length > 0) || result.cutsLog || lessons.length < found.lessons.length || Boolean(input.lessons && found.lessons.some((name, i) => name && name !== lessons[i]))),
       title: found ? "Kurs zmieniony" : "Kurs dodany",
       openTitle: found ? "Zmienić kurs?" : "Dodać kurs?",
       link: coursesLink,

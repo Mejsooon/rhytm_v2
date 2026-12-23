@@ -63,7 +63,9 @@ export function rowsOf(input: RowsData, clock: SportClock, { from, to }: Range):
       const blocks = buildTodayBlocks({ occurrences: expandOccurrences(c.blocks, c.exceptions, from, to), tasks: c.tasks, statuses: c.statuses, ...clock, since: "0000-01-01" })
         .map((b) => ({ date: b.day, startMin: b.startMin, text: `${on(b.day)} ${span(b)} ${clean(b.title)} (${names.get(b.categoryId ?? "") ?? "bez kategorii"}): ${BLOCK_STATUS[b.status]}` }));
       // Workouts are not blocks, and a day without them looks free
-      const workouts = c.sport.map((i) => ({ date: i.date, startMin: i.startMin, text: `${on(i.date)} ${span(i)} trening${showWorkouts ? ` „${clean(i.title)}”` : ""}: ${statusText(i, clock)}` }));
+      const workouts = c.sport
+        .filter((i) => showWorkouts || sportStatus(i, clock) !== "missed")
+        .map((i) => ({ date: i.date, startMin: i.startMin, text: `${on(i.date)} ${span(i)} ${showWorkouts ? `trening „${clean(i.title)}”: ${statusText(i, clock)}` : "zajęte"}` }));
       return [...blocks, ...workouts].sort((x, y) => x.date.localeCompare(y.date) || x.startMin - y.startMin);
     }
     case "projects":

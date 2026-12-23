@@ -37,7 +37,12 @@ describe("single rows", () => {
     expect(text("sleep", days)).not.toContain("TAJNY-TAG");
     // A workout takes up time, but its name belongs to Sport
     expect(text("calendar", { from: "2026-11-21", to: "2026-11-21" })).toContain("9:00–10:12 trening „Długi bieg”: zaplanowane");
-    expect(text("calendar", { from: "2026-11-21", to: "2026-11-21" }, false)).toContain("9:00–10:12 trening: zaplanowane");
+    expect(text("calendar", { from: "2026-11-21", to: "2026-11-21" }, false)).toContain("9:00–10:12 zajęte");
+    // Neither does whether it was done
+    const missed = { ...account, calendar: { ...account.calendar!, sport: account.calendar!.sport.map((i) => ({ ...i, date: "2026-11-10", planned: true })) } };
+    const past = (showWorkouts: boolean) => findRows(rowsData(missed, "calendar", showWorkouts), account.clock, { from: "2026-11-10", to: "2026-11-10" }).rows.join();
+    expect(past(true)).toContain("trening");
+    expect(past(false)).not.toMatch(/trening|zajęte/);
     // Only that the goal does not depend on the weight, never the weight
     expect(contextsOf(account, ["food"]).contexts[0].facts.map((f) => f.text).join()).not.toMatch(/72 kg/i);
   });

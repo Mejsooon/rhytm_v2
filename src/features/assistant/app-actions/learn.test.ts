@@ -59,6 +59,12 @@ describe("courses for the agent", () => {
     await roundTrip("save_course", { id: refOf(PYTHON), done_lessons: 1 }, () => expect(pythonLog()).toEqual([1]));
   });
 
+  it("waits for a click when blocks, log entries or names of lessons would go", async () => {
+    const needsClick = async (input: object) => (await plan(db, "save_course", { id: refOf(PYTHON), ...input })).needsClick;
+    for (const input of [{ status: "fin" }, { status: "plan" }, { done_lessons: 4 }, { done_lessons: 1 }, { lessons: ["A", "B", "C", "D"] }, { blocks: "none" }]) expect(await needsClick(input), JSON.stringify(input)).toBe(true);
+    for (const input of [{ add_lessons: ["Klasy"] }, { due: FRI }]) expect(await needsClick(input), JSON.stringify(input)).toBe(false);
+  });
+
   it("adds and renames lessons, changes the title with its blocks, moves the blocks, starts a planned course", async () => {
     await roundTrip("save_course", { id: refOf(PYTHON), title: "Python 3", add_lessons: ["Klasy"], rename_lessons: [{ number: 3, name: "Słowniki" }], due: FRI }, () => {
       expect(python()).toMatchObject({ title: "Python 3", lessons: ["Start", "Pętle", "Słowniki", "Pliki", "Klasy"], due: FRI, platform: "Udemy", done: 3 });

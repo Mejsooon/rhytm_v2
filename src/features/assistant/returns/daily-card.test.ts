@@ -284,6 +284,21 @@ describe("which card comes", () => {
     expect(mocks.reserveReturn).not.toHaveBeenCalled();
   });
 
+  it("many returns waiting for the same data measure it once", async () => {
+    let reads = 0;
+    before = ({ table: name, op }) => void (name === "sleep_logs" && op === "select" && reads++);
+    db.tables.sleep_logs = [];
+    db.tables.assistant_returns = [forData()];
+    await makeCard();
+    const once = reads;
+    expect(once).toBeGreaterThan(0);
+    db.tables.assistant_returns = Array.from({ length: 20 }, (_, i) => forData({ id: uid(`r${i}`) }));
+    settings().last_card_on = null;
+    reads = 0;
+    await makeCard();
+    expect(reads).toBe(once);
+  });
+
   it("waiting for data ends after its last day", async () => {
     table("assistant_returns").push(forData({ expires_on: "2026-11-16" }), forData({ id: uid("other"), expires_on: TODAY }));
     expect(await makeCard()).toBeNull();

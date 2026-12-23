@@ -27,9 +27,15 @@ export async function pickReturn(supabase: Db, userId: string, access: Access, t
   const waiting = open.filter((r) => r.state === "waiting" && isReadable(r, access.sources));
   const agreement = waiting.find((r) => r.kind === "agreement" && isDue(r, today));
   if (agreement) return agreement;
+  // There are only two of them, and many returns can wait for the same one
+  const measured = new Map<NeedKey, Promise<boolean>>();
+  const hasEnough = (key: NeedKey) => {
+    if (!measured.has(key)) measured.set(key, measureNeeds(supabase, userId, [key], today).then(isEnough));
+    return measured.get(key)!;
+  };
   for (const row of waiting.filter((r) => r.kind === "data" && r.needs.length > 0)) {
     const needs = row.needs as NeedKey[];
-    if (needs.every((key) => access.sources.includes(NEED_SOURCES[key])) && isEnough(await measureNeeds(supabase, userId, needs, today))) return row;
+    if (needs.every((key) => access.sources.includes(NEED_SOURCES[key])) && (await Promise.all(needs.map(hasEnough))).every(Boolean)) return row;
   }
   return null;
 }

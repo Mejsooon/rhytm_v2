@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { quoteIsIn } from "./quote";
+import { quoteIsIn, sentenceOf } from "./quote";
 
 const MESSAGE = "W środy rano pracuję nad „rhytm”,\n a wieczorem   biegam. Kofeiny nie piję po 14:00!";
 
@@ -16,4 +16,10 @@ it("a quote of one or two words has to be the whole message", () => {
   expect(quoteIsIn("kofeiny nie", MESSAGE)).toBe(false);
   expect(quoteIsIn("jestem weganką", "Jestem weganką.")).toBe(true);
   expect(quoteIsIn("weganką", "Jestem weganką.")).toBe(false);
+});
+
+it("a quote is kept with its whole sentence, so that nothing is turned around", () => {
+  const message = "Hej! Nie mam alergii na orzechy, np. na laskowe. Mam psa.\nBiegam rano";
+  expect(sentenceOf("mam alergii na orzechy", message)).toBe("Nie mam alergii na orzechy, np. na laskowe.");
+  expect(sentenceOf("laskowe. Mam psa", message)).toBeNull();
 });

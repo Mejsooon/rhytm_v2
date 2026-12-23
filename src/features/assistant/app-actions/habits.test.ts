@@ -6,7 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
-import { changedThings } from ".";
+import { changedThings, planAction } from ".";
 import { NOW, TODAY, uid, USER, WED } from "../changes/test-plan";
 import { refOf } from "./core";
 import { habits } from "./habits";
@@ -48,6 +48,13 @@ describe("habits for the agent", () => {
       expect(db.all("habit_blocks").at(-1)).toMatchObject({ habit_id: habit("Woda").id, block_id: uid("Nauka") });
     });
     expect(planned.card.rows).toEqual([["Woda", "", "pn, śr, pt · cel 2 l · przypomnienie 08:30 · widać na Dziś · w bloku „Nauka”"]]);
+  });
+
+  it("does not tell the name of a block when Calendar may not be read", async () => {
+    const input = { name: "Woda", block: refOf(uid("Nauka")) };
+    const { card } = await planAction("save_habit", input, ["habits"], { ...envOf(db), mayUse: () => false });
+    expect(card.rows[0][2]).toContain("w bloku z Kalendarza");
+    expect(JSON.stringify(card)).not.toContain("Nauka");
   });
 
   it("edits only the given fields", async () => {

@@ -116,7 +116,7 @@ async function askModel({ supabase, userId, conversationId, sources: ownSources,
       sport: async () => null,
       planRefusal: async () => null,
       ask: () => false,
-      read: sourceReader({ env: { supabase, userId, clock: { today, nowMin } }, readContext, checkAccess, showWorkouts: allowed.includes("sport"), weightKg: person.weightKg, sources, counts }),
+      read: sourceReader({ env: { supabase, userId, clock: { today, nowMin } }, readContext, checkAccess, weightKg: person.weightKg, sources, counts }),
       food: async () => {
         if (!(await checkAccess()).sources.includes("food")) return null;
         if (!sources.includes("food")) sources.push("food");

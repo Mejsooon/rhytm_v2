@@ -112,7 +112,7 @@ const saveHabit = action({
     });
     const after = details(next, pinned);
     const before = found && present && details({ name: found.name, schedule: present, remindAt: found.remindAt, showOnToday: found.showOnToday, goal: oldGoal, countsReading: found.countsReading, icon: found.icon, color: found.color }, found.pinned ?? false);
-    const linked = input.block ? (block ? `w bloku „${clean(block.title)}”` : "bez bloku") : null;
+    const linked = input.block ? (block ? (env.mayUse?.("calendar") ? `w bloku „${clean(block.title)}”` : "w bloku z Kalendarza") : "bez bloku") : null;
     const changed = (Object.keys(after) as (keyof typeof after)[]).filter((key) => before && before[key] !== after[key]);
     if (before && changed.length === 0 && (!input.block || (linkOn(found, today)?.blockId ?? null) === (block?.id ?? null))) throw new Refusal("Nawyk już tak wygląda.");
     return {

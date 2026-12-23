@@ -19,7 +19,7 @@ export function openAccount(): Account {
   db.tables.runs = db.tables.runs.map((r) => ({ difficulty: null, feeling: null, kcal: null, weight_kg_snapshot: null, ...r }));
   return db;
 }
-export const envOf = (db: Account): Env => ({ supabase: db.client as never, userId: USER, clock: { today: TODAY as Env["clock"]["today"], nowMin: 960 } });
+export const envOf = (db: Account): Env => ({ supabase: db.client as never, userId: USER, clock: { today: TODAY as Env["clock"]["today"], nowMin: 960 }, mayUse: () => true });
 export const plan = (db: Account, name: string, input: object, modules: readonly ChangeModule[] = ALL): Promise<PlannedAction> => planAction(name, input, modules, envOf(db));
 
 // The rows that count for a comparison, without what the database sets by itself

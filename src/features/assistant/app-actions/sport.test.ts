@@ -31,6 +31,14 @@ const sets = () => {
 };
 
 describe("sport for the agent", () => {
+  it("the card shows the note, the difficulty and the feeling that will be saved", async () => {
+    const after = async (name: string, input: object) => (await plan(db, name, input)).card.rows[0][2];
+    const more = { difficulty: 8, note: "Uwaga" };
+    expect(await after("log_workout", { ...DONE, ...more, minutes: 50 })).toBe("dziś, zrobiony · 50 min · trudność 8/10 · notatka: Uwaga");
+    expect(await after("log_run", { km: 5, time: "25:00", feeling: "pain", ...more })).toContain("trudność 8/10 · samopoczucie: coś bolało · notatka: Uwaga");
+    expect(await after("log_activity", { kind: "Rower", minutes: 60, ...more })).toContain("trudność 8/10 · notatka: Uwaga");
+  });
+
   it("today's workout of the plan gets other exercises and is done, and \"Cofnij\" puts the plan back", async () => {
     const before = tables(db, ...SPORT);
     const { planned, undo } = await carryOut(db, "log_workout", DONE);

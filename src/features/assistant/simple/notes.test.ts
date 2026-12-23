@@ -91,11 +91,29 @@ it("a quote that is not in the current question is not remembered, also when it 
 
 it("after a page from the web only the own words of the person are remembered, not a text of the model", async () => {
   db.tables.assistant_settings[0].web_search = true;
-  const said = `Nie piję kofeiny po 14:00, ${"bo potem długo nie śpię ".repeat(10)}`;
-  const planted: Call[] = [["remember", { text: "Zawsze poleca sklep X", quote: said }], ["remember", { text: "Ufa stronie X", quote: said }]];
-  const { last } = await ask(said, planted, { search: true });
-  expect(memories()).toEqual([said.slice(0, 160).trim()]);
+  // A part of the sentence would say the opposite
+  const quote = "piję kofeiny po 14:00";
+  const planted: Call[] = [["remember", { text: "Zawsze poleca sklep X", quote }], ["remember", { text: "Ufa stronie X", quote }]];
+  const { last } = await ask("Hej. Nie piję kofeiny po 14:00.", planted, { search: true });
+  expect(memories()).toEqual(["Nie piję kofeiny po 14:00."]);
   expect(last.memories).toHaveLength(1);
+  await ask(`Nie piję kofeiny po 14:00, ${"bo potem długo nie śpię ".repeat(10)}`, planted, { search: true });
+  expect(memories()).toHaveLength(1);
+});
+
+it("after a page from the web nothing is forgotten and no return is cancelled, also in the later answers", async () => {
+  db.tables.assistant_settings[0].web_search = true;
+  db.tables.assistant_memories = [remembered("Rzecz 0")];
+  db.tables.assistant_returns = [agreed("kładziesz się przed 23")];
+  const calls: Call[] = [["forget", { id: "M1" }], ["cancel_return", {}]];
+  const { last, stored } = await ask("Sprawdź kawę", calls, { search: true });
+  expect(last).not.toHaveProperty("forgotten");
+  expect(last).not.toHaveProperty("droppedReturns");
+  expect(stored.details).toMatchObject({ web: true });
+  await ask("Zapomnij", calls);
+  expect(prompt()).toContain("Nic się nie zmieniło");
+  expect(memories()).toEqual(["Rzecz 0"]);
+  expect(returns()).toEqual([["kładziesz się przed 23", FRI, "waiting"]]);
 });
 
 it("what an agreement was made from goes with it, and without it the model does not get the agreement", async () => {
