@@ -56,7 +56,7 @@ export function ResendForm({
         </Submit>
       ) : (
         <p className="m-0 text-[13px] text-[#52525b]">
-          Nie dostałeś wiadomości?{" "}
+          Wiadomość nie dotarła?{" "}
           <button type="submit" disabled={wait > 0 || sending} className={`${LINK} tabular-nums`}>
             {wait > 0 ? `Wyślij ponownie za ${clock(wait)}` : "Wyślij ponownie"}
           </button>

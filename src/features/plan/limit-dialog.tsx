@@ -56,7 +56,9 @@ export function LimitDialog() {
         </tbody>
       </table>
       <p className="m-0 text-xs text-muted-foreground">
-        Możesz też zwolnić miejsce: ukończ, zarchiwizuj albo usuń coś, czego nie używasz. To, co już masz, zostaje.
+        {kind === "modules"
+          ? "Możesz też zwolnić miejsce: usuń z konta moduł, którego nie używasz. Jego dane zostaną."
+          : "Możesz też zwolnić miejsce: ukończ, zarchiwizuj albo usuń coś, czego nie używasz. To, co już masz, zostaje."}
       </p>
     </FormDialog>
   );

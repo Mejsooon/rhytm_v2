@@ -843,7 +843,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <div class="sx-ph"><span class="sx-kk" id="ef-t">:: 02 · <b>Szablon</b> · nazwa i dni</span></div>
               <div class="sx-pb sx-g2">
                 <label class="fld"><span class="lbl">Nazwa szablonu</span><input class="inp" value="{{d.name}}" aria-invalid="{{nameInv}}" onInput="{{onName}}" onChange="{{onName}}" placeholder="np. Push"><sc-if value="{{nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę szablonu.</span></sc-if></label>
-                <div class="fld sx-dg"><span class="lbl">Dni w tygodniu</span><div class="wd2" role="group" aria-label="Dni w tygodniu"><sc-for list="{{days}}" as="w" hint-placeholder-count="7"><button type="button" class="wdb" aria-pressed="{{w.on}}" aria-label="{{w.l}}" onClick="{{w.pick}}">{{w.t}}</button></sc-for></div></div>
+                <div class="fld sx-dg"><span class="lbl">Dni w tygodniu</span><div class="wd2" role="group" aria-label="Dni w tygodniu"><sc-for list="{{days}}" as="w" hint-placeholder-count="7"><button type="button" class="wdb" aria-pressed="{{w.on}}" aria-label="{{w.l}}" onClick="{{w.pick}}">{{w.t}}</button></sc-for></div><sc-if value="{{hasDays}}" hint-placeholder-val="{{true}}"><span style="display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: #52525b">Start o <input class="inp num cin" style="width: 76px" value="{{d.start}}" aria-label="Godzina startu" onInput="{{onStart}}" onChange="{{onStart}}"></span></sc-if></div>
               </div>
             </section>
             <section class="sx-pn rise" style="animation-delay: 90ms" aria-labelledby="ex-t">
@@ -862,7 +862,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 </tbody>
               </table>
               <sc-if value="{{noRows}}" hint-placeholder-val="{{false}}"><div class="emp" style="border-top: 1px solid var(--bd)"><b>Brak ćwiczeń</b><span class="xs mut">Dodaj je z listy po prawej.</span></div></sc-if>
-              <p class="sx-ft">Powtórzenia możesz wpisać jako zakres (8–10), czas jako 45 s albo 1:30. Przerwa w formacie m:ss — od niej liczy się minutnik w treningu.</p>
+              <p class="sx-ft">Powtórzenia możesz wpisać jako zakres (8–10), czas jako 45 s albo 1:30. Przerwa w formacie m:ss, liczy się do szacowanego czasu.</p>
             </section>
           </div>
           <aside class="sx-col">
@@ -1003,10 +1003,10 @@ class Component extends DCLogic {
     const mus = (n) => exOf(n)[1];
     const ini = (n) => n.split(' ').filter((w) => w.length > 2).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || n[0].toUpperCase();
     const T0 = [
-      { id: 'push', name: 'Push', days: [4], last: 'czw. 12.11', ex: [['Wyciskanie na ławce', 4, '5–6', '2:30'], ['Wyciskanie hantli skos', 3, '8–10', '2:00'], ['Pompki na poręczach', 3, '10–12', '1:30'], ['Wznosy bokiem', 3, '12–15', '1:00'], ['Prostowanie ramion na wyciągu', 3, '12', '1:00']] },
-      { id: 'pull', name: 'Pull', days: [0], last: 'pon. 16.11', ex: [['Wiosłowanie sztangą', 4, '6–8', '2:30'], ['Podciąganie', 3, 'max', '2:00'], ['Ściąganie drążka', 3, '10–12', '1:30'], ['Uginanie ramion z hantlami', 3, '10–12', '1:00']] },
-      { id: 'nogi', name: 'Nogi', days: [2], last: 'śr. 04.11', ex: [['Przysiad ze sztangą', 4, '5–6', '3:00'], ['Martwy ciąg rumuński', 3, '8', '2:30'], ['Wykroki', 3, '10', '1:30'], ['Łydki na suwnicy', 3, '15', '1:00'], ['Deska', 3, '45 s', '1:00']] },
-      { id: 'fb', name: 'Full body', days: [], last: 'nieużywany', ex: [['Przysiad ze sztangą', 3, '8', '2:00'], ['Wyciskanie na ławce', 3, '8', '2:00'], ['Wiosłowanie sztangą', 3, '10', '1:30']] }
+      { id: 'push', name: 'Push', days: [4], start: '17:00', last: 'czw. 12.11', ex: [['Wyciskanie na ławce', 4, '5–6', '2:30'], ['Wyciskanie hantli skos', 3, '8–10', '2:00'], ['Pompki na poręczach', 3, '10–12', '1:30'], ['Wznosy bokiem', 3, '12–15', '1:00'], ['Prostowanie ramion na wyciągu', 3, '12', '1:00']] },
+      { id: 'pull', name: 'Pull', days: [0], start: '17:00', last: 'pon. 16.11', ex: [['Wiosłowanie sztangą', 4, '6–8', '2:30'], ['Podciąganie', 3, 'max', '2:00'], ['Ściąganie drążka', 3, '10–12', '1:30'], ['Uginanie ramion z hantlami', 3, '10–12', '1:00']] },
+      { id: 'nogi', name: 'Nogi', days: [2], start: '18:30', last: 'śr. 04.11', ex: [['Przysiad ze sztangą', 4, '5–6', '3:00'], ['Martwy ciąg rumuński', 3, '8', '2:30'], ['Wykroki', 3, '10', '1:30'], ['Łydki na suwnicy', 3, '15', '1:00'], ['Deska', 3, '45 s', '1:00']] },
+      { id: 'fb', name: 'Full body', days: [], start: '17:00', last: '', ex: [['Przysiad ze sztangą', 3, '8', '2:00'], ['Wyciskanie na ławce', 3, '8', '2:00'], ['Wiosłowanie sztangą', 3, '10', '1:30']] }
     ];
     const T = st.t || T0;
     const WD = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'], WDL = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
@@ -1017,7 +1017,7 @@ class Component extends DCLogic {
     const sq = (st.sq || '').trim().toLowerCase();
     const tab = st.tab || 'all';
     const shown = T.filter((t) => (tab === 'all' || (tab === 'day' ? t.days.length : !t.days.length)) && (!sq || t.name.toLowerCase().indexOf(sq) >= 0 || t.ex.some((x) => x[0].toLowerCase().indexOf(sq) >= 0)));
-    const startEdit = (t) => set({ mode: 'edit', d: t ? JSON.parse(JSON.stringify(t)) : { id: 'n' + Date.now(), name: '', days: [], last: 'nowy', ex: [] }, isNew: !t, pop: null, menu: null, nameErr: false, q: '' });
+    const startEdit = (t) => set({ mode: 'edit', d: t ? JSON.parse(JSON.stringify(t)) : { id: 'n' + Date.now(), name: '', days: [], start: '17:00', last: '', ex: [] }, isNew: !t, pop: null, menu: null, nameErr: false, q: '' });
     const d = st.d || (mode === 'edit' ? JSON.parse(JSON.stringify(T0[0])) : null);
     const setD = (o) => set({ d: Object.assign({}, d, o) });
     const exUpd = (i, o) => setD({ ex: d.ex.map((x, j) => j !== i ? x : Object.assign([], x, o)) });
@@ -1050,10 +1050,10 @@ class Component extends DCLogic {
           meta: t.ex.length + ' ćwiczeń · ' + t.ex.reduce((a, x) => a + x[1], 0) + ' serii',
           days: t.days.map((k) => ({ t: WDL[k] })), noDay: !t.days.length, est: 'ok. ' + est(t.ex) + ' min',
           ex: t.ex.slice(0, 4).map((x) => ({ n: x[0], m: x[1] + ' × ' + x[2] })), more: t.ex.length > 4, moreT: '+ ' + (t.ex.length - 4) + ' więcej',
-          last: t.last, dl: 'animation-delay:' + (100 + i * 50) + 'ms',
+          last: t.last ? 'ostatnio ' + t.last : 'jeszcze nieużywany', dl: 'animation-delay:' + (100 + i * 50) + 'ms',
           mOn, mE: mOn ? 'true' : 'false', menu: () => set({ menu: mOn ? null : t.id, pop: mOn ? null : 'm' }),
           edit: () => startEdit(t),
-          dup: () => set({ t: T.concat([Object.assign(JSON.parse(JSON.stringify(t)), { id: t.id + 'k' + Date.now(), name: t.name + ' (kopia)', days: [], last: 'nieużywany' })]), menu: null, pop: null, toast: 'Zduplikowano „' + t.name + '”', canUndo: true, last: T }),
+          dup: () => set({ t: T.concat([Object.assign(JSON.parse(JSON.stringify(t)), { id: t.id + 'k' + Date.now(), name: t.name + ' (kopia)', days: [], last: '' })]), menu: null, pop: null, toast: 'Zduplikowano „' + t.name + '”', canUndo: true, last: T }),
           del: () => set({ t: T.filter((x) => x.id !== t.id), menu: null, pop: null, toast: 'Usunięto szablon „' + t.name + '”', canUndo: true, last: T })
         };
       }),
@@ -1062,6 +1062,7 @@ class Component extends DCLogic {
       editTitle: d ? (st.isNew ? 'Nowy szablon' : 'Edytuj: ' + d.name) : '', editMeta: d ? (st.isNew ? 'Nazwij szablon, wybierz dni i dodaj ćwiczenia.' : d.last + ' · zmiany obejmą kolejne treningi') : '',
       canDelete: !st.isNew,
       d: d || {}, onName: (e) => set({ d: Object.assign({}, d, { name: e.target.value }), nameErr: false }), nameErr: !!st.nameErr, nameInv: st.nameErr ? 'true' : 'false',
+      hasDays: !!d && d.days.length > 0, onStart: (e) => setD({ start: e.target.value }),
       days: d ? WD.map((w, k) => ({ t: w, l: WDL[k], on: d.days.indexOf(k) >= 0 ? 'true' : 'false', pick: () => setD({ days: d.days.indexOf(k) >= 0 ? d.days.filter((x) => x !== k) : d.days.concat([k]).sort() }) })) : [],
       rows: d ? d.ex.map((x, i) => ({
         n: String(i + 1), name: x[0], ini: ini(x[0]), icS: 'background:' + (MC[mus(x[0])] || MC.Brzuch)[0] + ';color:' + (MC[mus(x[0])] || MC.Brzuch)[1],
@@ -1078,7 +1079,7 @@ class Component extends DCLogic {
       qKey: (e) => { if (e && e.key === 'Enter' && q) { e.preventDefault(); lib.length ? addEx(lib[0][0]) : isEx(q) ? set({ q: '' }) : newEx(); } },
       lib: lib.map((l) => ({ t: l[0], m: [l[1], l[2], OWN.includes(l) ? 'moje' : ''].filter(Boolean).join(' · '), ini: ini(l[0]), icS: 'background:' + MC[l[1]][0] + ';color:' + MC[l[1]][1], pick: () => addEx(l[0]) })),
       cancel: () => set({ mode: 'list', d: null }),
-      saveT: () => { if (!d.name.trim()) return set({ nameErr: true }); const exists = T.some((t) => t.id === d.id); set({ t: exists ? T.map((t) => t.id === d.id ? d : t) : T.concat([d]), mode: 'list', d: null, toast: (exists ? 'Zapisano szablon „' : 'Dodano szablon „') + d.name.trim() + '”', canUndo: true, last: T }); },
+      saveT: () => { if (!d.name.trim()) return set({ nameErr: true }); const exists = T.some((t) => t.id === d.id); set({ t: exists ? T.map((t) => t.id === d.id ? d : t) : T.concat([d]), mode: 'list', d: null, toast: (exists ? 'Zapisano szablon „' : 'Dodano szablon „') + d.name.trim() + '”', canUndo: false }); },
       delT: () => set({ t: T.filter((t) => t.id !== d.id), mode: 'list', d: null, toast: 'Usunięto szablon „' + d.name + '”', canUndo: true, last: T }),
       popOn: !!st.pop, closePop: () => set({ pop: null, menu: null }),
       escKey: (e) => { if (e && e.key === 'Escape') set({ pop: null, menu: null }); },

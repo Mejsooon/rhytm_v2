@@ -269,6 +269,8 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .rz:hover::after,.rz:focus-visible::after,.rz.on::after{background:#3f7350}
 .tbl.fx.rzing{cursor:col-resize;user-select:none}
 .hi-fr{display:inline-flex;align-items:center;gap:10px}
+.hi-nav{display:inline-flex;align-items:center;gap:4px}
+.hi-m{display:flex;align-items:center;gap:10px;padding:10px 24px 0;font-family:var(--mono);font-size:12px}
 .rpe{display:inline-flex;align-items:center;gap:8px}
 .rpe-b{width:56px;height:6px;border-radius:999px;background:#f0f0f2;overflow:hidden}
 .rpe-b i{display:block;height:100%;border-radius:999px}
@@ -1065,7 +1067,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="sx-mh rise">
         <div><span class="sx-kk">:: 01 · Sport · listopad 2026 · tydz. 47</span><h1>Sport<span> / 16–22.11</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="acts"><span class="hp"><button type="button" class="btn" disabled="{{hpNOff}}" title="{{hpNTt}}" aria-haspopup="dialog" aria-expanded="{{hpN}}" onClick="{{hpNGo}}">Nadchodzące<sc-if value="{{hpNCnt}}" hint-placeholder-val="{{true}}"><span class="sx-kk">{{upN}}</span></sc-if><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpNOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Nadchodzące">
-          <div class="hp-h"><span class="sx-kk">:: <b>Nadchodzące</b> · do niedzieli</span><a href="CMCalendar.dc.html" class="sx-kk">Kalendarz →</a></div>
+          <div class="hp-h"><span class="sx-kk">:: <b>Nadchodzące</b> · 14 dni</span><a href="CMCalendar.dc.html" class="sx-kk">Kalendarz →</a></div>
           <ol class="tl">
               <sc-for list="{{ups}}" as="u" hint-placeholder-count="3"><li class="{{u.cls}}">
                 <span class="tl-d num"><b>{{u.dn}}</b>{{u.wd}}</span>
@@ -1073,7 +1075,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 <span class="tl-n"><b>{{u.t}}</b><span class="xs mut num">{{u.meta}}</span></span>
                 <span class="tl-a"><button type="button" class="btn g ic s" aria-label="{{u.lMove}}" title="Edytuj" onClick="{{u.move}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><button type="button" class="btn g ic s" aria-label="{{u.lSkip}}" title="Pomiń" onClick="{{u.skip}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 9-6 6"/><path d="m9 9 6 6"/><circle cx="12" cy="12" r="10"/></svg></button></span>
               </li></sc-for>
-              <sc-if value="{{noUp}}" hint-placeholder-val="{{false}}"><li class="tl-e xs mut">Nic więcej w tym tygodniu. Zaplanuj trening z menu „Dodaj trening”.</li></sc-if>
             </ol>
         </div></sc-if></span>
         <span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Rekordy<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Rekordy">
@@ -1133,7 +1134,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <section class="card polec rise" style="animation-delay: 280ms" aria-labelledby="pc-t">
               <div class="ch"><h2 id="pc-t">Twój sport: Pole dance</h2><a href="#" class="xs">Zmień w Ustawieniach → Twój sport</a></div>
               <div class="pc-g">
-                <div><span class="xs mut">Ostatnia figura</span><b>ayesha bez pomocy</b><span class="xs mut num">czw. 12.11 · rekord</span></div>
+                <div><span class="xs mut">Ostatnia sesja</span><b>Pierwszy raz ayesha bez pomocy.</b><span class="xs mut num">czw. 12.11</span></div>
                 <div><span class="xs mut">Śr. sesja</span><b class="num">1 h 00 min</b><span class="xs mut">3 sesje w listopadzie</span></div>
                 <div><span class="xs mut">Śr. trudność</span><b class="num">6/10</b><span class="xs mut">ostatnio 7/10</span></div>
               </div>
@@ -1204,10 +1205,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               </tbody>
             </table>
           </div>
-          <div class="hi-f xs mut num"><span>{{rangeTxt}}</span><span class="hi-fr"><sc-if value="{{cwChanged}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{cwResetAll}}">Przywróć szerokości kolumn</button></sc-if><span>Przeciągnij krawędź nagłówka, żeby zmienić szerokość kolumny.</span></span></div>
+          <div class="hi-f xs mut num"><span class="hi-fr">{{rangeTxt}}<sc-if value="{{navOn}}" hint-placeholder-val="{{true}}"><span class="hi-nav"><button type="button" class="btn g ic s" aria-label="Poprzedni miesiąc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" class="btn g s">Dziś</button><button type="button" class="btn g ic s" aria-label="Następny miesiąc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></span></sc-if></span><span class="hi-fr"><sc-if value="{{cwChanged}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{cwResetAll}}">Przywróć szerokości kolumn</button></sc-if><span>Przeciągnij krawędź nagłówka, żeby zmienić szerokość kolumny.</span></span></div>
         </sc-if>
 
         <sc-if value="{{isCal}}" hint-placeholder-val="{{false}}">
+          <div class="hi-m xs mut num">listopad 2026<span class="hi-nav"><button type="button" class="btn g ic s" aria-label="Poprzedni miesiąc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" class="btn g s">Dziś</button><button type="button" class="btn g ic s" aria-label="Następny miesiąc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></span></div>
           <div class="mcal2">
             <div class="mc2-h" aria-hidden="true"><span>pon.</span><span>wt.</span><span>śr.</span><span>czw.</span><span>pt.</span><span>sob.</span><span>niedz.</span><span>Tydzień</span></div>
             <sc-for list="{{weeks}}" as="w" hint-placeholder-count="6"><div class="mc2-r">
@@ -1225,7 +1227,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <div class="{{w.cls}}"><span class="mc2-wl">{{w.wl}}</span><b class="num">{{w.km}}</b><sc-if value="{{w.hasBar}}" hint-placeholder-val="{{true}}"><span class="mc2-bar" aria-hidden="true"><i class="d" style="{{w.barS}}"></i><i class="p" style="{{w.planS}}"></i></span></sc-if><span class="xs mut num">{{w.cnt}}</span></div>
             </div></sc-for>
           </div>
-          <div class="hi-f xs mut"><span class="lgs"><span><i class="lg-d"></i>zrobiony</span><span><i class="lg-p"></i>zaplanowany</span><span><i class="lg-s"></i>niezrobiony</span></span><span>Kolumna „Tydzień” sumuje kilometry biegu.</span></div>
+          <div class="hi-f xs mut"><span class="lgs"><span><i class="lg-d"></i>zrobiony</span><span><i class="lg-p"></i>zaplanowany</span><span><i class="lg-s"></i>niezrobiony</span></span><span>{{calLg}}</span></div>
         </sc-if>
       </section>
       </sc-if>
@@ -1281,7 +1283,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div class="rpe10" role="radiogroup" aria-label="Trudność od 1 do 10"><sc-for list="{{RD.dots}}" as="d" hint-placeholder-count="10"><button type="button" role="radio" aria-checked="{{d.on}}" class="{{d.cls}}" onClick="{{d.pick}}">{{d.n}}</button></sc-for></div>
         <label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="trasa, pogoda, samopoczucie" value="{{RD.note}}" onInput="{{RD.onNote}}" onChange="{{RD.onNote}}"></label>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{RD.save}}">Zapisz zmiany</button></div>
+      <div class="dlg-f"><sc-if value="{{RD.noT}}" hint-placeholder-val="{{false}}"><span class="xs mut" style="margin-right: auto">Bez czasu bieg zostanie zaplanowany.</span></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{RD.save}}">Zapisz zmiany</button></div>
       <sc-if value="{{dpOn}}" hint-placeholder-val="{{false}}">
         <div class="sel-x" onClick="{{closeDp}}"></div>
         <div class="sel-p selfl mcal" role="dialog" aria-label="Wybierz datę" style="{{dpS}}">
@@ -1296,7 +1298,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- Inny sport -->
   <sc-if value="{{adOn}}" hint-placeholder-val="{{false}}">
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ad-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><h2 id="ad-t">Edytuj trening</h2></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-h"><div><h2 id="ad-t">{{AD.h}}</h2></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="dlg-b">
         <span class="lbl">Sport</span>
         <div class="sgrid" role="radiogroup" aria-label="Sport"><sc-for list="{{AD.types}}" as="t" hint-placeholder-count="12"><button type="button" class="sgb" role="radio" aria-checked="{{t.on}}" onClick="{{t.pick}}"><i style="{{t.dotS}}"></i>{{t.t}}</button></sc-for></div>
@@ -1308,9 +1310,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <sc-if value="{{AD.hasDist}}" hint-placeholder-val="{{false}}"><div class="frow3" style="grid-template-columns: 1fr 2fr"><label class="fld"><span class="lbl">Dystans</span><span class="inp-u"><input class="inp num" value="{{AD.km}}" onInput="{{AD.onKm}}" onChange="{{AD.onKm}}" placeholder="0,0"><i>km</i></span></label><div class="fld"><span class="lbl">Śr. prędkość</span><b class="num" style="line-height: 34px">{{AD.speed}}</b></div></div></sc-if>
           <span class="lbl">Trudność <span class="mut" style="font-weight: 400">· 1 = bardzo lekko, 10 = maks</span></span>
           <div class="rpe10" role="radiogroup" aria-label="Trudność od 1 do 10"><sc-for list="{{AD.dots}}" as="d" hint-placeholder-count="10"><button type="button" role="radio" aria-checked="{{d.on}}" class="{{d.cls}}" onClick="{{d.pick}}">{{d.n}}</button></sc-for></div>
+          <sc-if value="{{AD.need}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wybierz trudność, żeby zapisać trening.</span></sc-if>
         <label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="{{AD.noteP}}" value="{{AD.note}}" onInput="{{AD.onNote}}" onChange="{{AD.onNote}}"></label>
       </div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{AD.save}}">Zapisz zmiany</button></div>
+      <div class="dlg-f"><button type="button" class="btn g dg" style="margin-right: auto" onClick="{{AD.del}}">Usuń trening</button><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{AD.save}}">{{AD.saveT}}</button></div>
       <sc-if value="{{dpOn}}" hint-placeholder-val="{{false}}">
         <div class="sel-x" onClick="{{closeDp}}"></div>
         <div class="sel-p selfl mcal" role="dialog" aria-label="Wybierz datę" style="{{dpS}}">
@@ -1346,13 +1349,15 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <sc-if value="{{LG.own}}" hint-placeholder-val="{{false}}">
           <label class="fld"><span class="lbl">Nazwa</span><input id="lg-own" class="inp" placeholder="np. Kalistenika" value="{{AD.q}}" onInput="{{AD.onQ}}" onChange="{{AD.onQ}}"></label>
           <span class="lbl">Kolor</span><div class="sws" role="radiogroup" aria-label="Kolor sportu"><sc-for list="{{LG.ownSw}}" as="c" hint-placeholder-count="6"><button type="button" class="swb sm" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div>
+          <span style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; cursor: pointer" onClick="{{LG.togD}}"><button type="button" class="cbx" role="checkbox" aria-checked="{{LG.ownD}}" aria-label="Z dystansem"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>Z dystansem</span>
         </sc-if>
         <sc-if value="{{LG.res}}" hint-placeholder-val="{{false}}">
+        <sc-if value="{{RS.early}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 10px; margin-bottom: 4px"><div class="fld"><span class="lbl">Data</span><button type="button" class="sel-t pk" aria-haspopup="dialog" aria-expanded="{{RS.dateE}}" onClick="{{RS.togDate}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b class="num">{{RS.dateL}}</b></button></div><label class="fld" style="width: 116px"><span class="lbl">Start</span><input class="inp num" value="{{RS.start}}" aria-invalid="{{RS.stInv}}" onInput="{{RS.onStart}}" onChange="{{RS.onStart}}" placeholder="gg:mm"></label></div></sc-if>
         <div class="cmp" role="table" aria-label="Plan i wynik">
           <div class="cmp-r cmp-h" role="row"><span role="columnheader"></span><span role="columnheader">Plan</span><span role="columnheader">Wynik</span></div>
-          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Dystans</span><span class="num mut">10,0 km</span><span class="inp-u"><input class="inp num" inputMode="decimal" aria-label="Dystans w kilometrach" value="{{RS.km}}" aria-invalid="{{RS.kmInv}}" onInput="{{RS.onKm}}" onChange="{{RS.onKm}}"><i>km</i></span></div>
-          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Czas</span><span class="num mut">55:00</span><input class="inp num" aria-label="Czas biegu" placeholder="mm:ss" value="{{RS.time}}" aria-invalid="{{RS.timeInv}}" onInput="{{RS.onTime}}" onChange="{{RS.onTime}}"></div>
-          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Tempo</span><span class="num mut">5:30 /km</span><span class="cmp-v"><b class="num">{{RS.pace}}</b><span class="{{RS.dC}}">{{RS.delta}}</span></span></div>
+          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Dystans</span><span class="num mut">{{RS.pKm}}</span><span class="inp-u"><input class="inp num" inputMode="decimal" aria-label="Dystans w kilometrach" value="{{RS.km}}" aria-invalid="{{RS.kmInv}}" onInput="{{RS.onKm}}" onChange="{{RS.onKm}}"><i>km</i></span></div>
+          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Czas</span><span class="num mut">{{RS.pTime}}</span><input class="inp num" aria-label="Czas biegu" placeholder="mm:ss" value="{{RS.time}}" aria-invalid="{{RS.timeInv}}" onInput="{{RS.onTime}}" onChange="{{RS.onTime}}"></div>
+          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Tempo</span><span class="num mut">{{RS.pPace}}</span><span class="cmp-v"><b class="num">{{RS.pace}}</b><span class="{{RS.dC}}">{{RS.delta}}</span></span></div>
         </div>
         <sc-if value="{{RS.hasErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{RS.err}}</span></sc-if>
         <div class="chips"><button type="button" class="chipb" onClick="{{RS.asPlan}}">Zgodnie z planem</button><button type="button" class="chipb" onClick="{{RS.short}}">Krótsza trasa</button></div>
@@ -1418,7 +1423,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="pw-s" role="radiogroup" aria-label="Godzina"><sc-for list="{{PW.slots}}" as="x" hint-placeholder-count="3"><button type="button" class="pw-o" role="radio" aria-checked="{{x.on}}" onClick="{{x.pick}}"><small>{{x.n}}</small><b class="num">{{x.t}}</b><small>{{x.s}}</small></button></sc-for></div>
           <sc-if value="{{PW.noSl}}" hint-placeholder-val="{{false}}"><span class="sm mut">Tego dnia nie ma wolnego miejsca. Wybierz inny dzień albo wpisz godzinę.</span></sc-if>
           <div class="pw-h"><span class="sm mut">albo wpisz</span><input class="inp num" aria-label="Od" value="{{PD.from}}" onInput="{{PW.onFrom}}" onChange="{{PW.onFrom}}" placeholder="gg:mm"><span aria-hidden="true">–</span><input class="inp num" aria-label="Do" value="{{PD.to}}" aria-invalid="{{PD.badS}}" onInput="{{PW.onTo}}" onChange="{{PW.onTo}}" placeholder="gg:mm"><span class="sm mut num">{{PW.len}}</span></div>
-          <sc-if value="{{PD.bad}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Koniec musi być po początku.</span></sc-if>
+          <sc-if value="{{PD.bad}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{PD.badT}}</span></sc-if>
           <sc-if value="{{PD.clash}}" hint-placeholder-val="{{false}}"><div class="sug"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg><span>{{PD.clashT}}</span></div></sc-if>
         </sc-if>
       </div>
@@ -1465,7 +1470,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <label class="fld"><span class="lbl">Do</span><input class="inp num" value="{{PD.to}}" aria-invalid="{{PD.badS}}" onInput="{{PD.onTo}}" onChange="{{PD.onTo}}" placeholder="gg:mm"></label>
           <sc-if value="{{PD.ok}}" hint-placeholder-val="{{true}}"><span class="sm mut num" style="line-height: 38px">{{PW.len}}</span></sc-if>
         </div>
-        <sc-if value="{{PD.bad}}" hint-placeholder-val="{{false}}"><span class="ferr">Koniec musi być po początku.</span></sc-if>
+        <sc-if value="{{PD.bad}}" hint-placeholder-val="{{false}}"><span class="ferr">{{PD.badT}}</span></sc-if>
         <sc-if value="{{PD.clash}}" hint-placeholder-val="{{false}}"><div class="sug"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>{{PD.clashT}}</span></div></sc-if>
       </div>
       <div class="dlg-f"><sc-if value="{{PD.edit}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="color: #b42318; margin-right: auto" onClick="{{PD.del}}">Usuń trening</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{PD.isToday}}" hint-placeholder-val="{{false}}"><a href="CMGymLog.dc.html" class="btn">Wpisz trening teraz</a></sc-if><button type="button" class="btn p" onClick="{{PD.save}}">{{PD.saveT}}</button></div>
@@ -1492,7 +1497,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="dlg-b">
         <sc-if value="{{NZ.both}}" hint-placeholder-val="{{true}}"><div class="opts" role="radiogroup" aria-label="Co zrobić z treningiem">
           <button type="button" role="radio" class="opt" aria-checked="{{NZ.pL}}" onClick="{{NZ.chL}}"><span class="rd" aria-hidden="true"></span><span><b>Zostaw jako niezrobiony</b><span class="sub">Zostanie w historii i w statystykach jako niezrobiony.</span></span></button>
-          <button type="button" role="radio" class="opt" aria-checked="{{NZ.pM}}" onClick="{{NZ.chM}}"><span class="rd" aria-hidden="true"></span><span><b>Przenieś na inny dzień</b><span class="sub">Trening wróci do planu w wybranym dniu tego tygodnia.</span></span></button>
+          <button type="button" role="radio" class="opt" aria-checked="{{NZ.pM}}" onClick="{{NZ.chM}}"><span class="rd" aria-hidden="true"></span><span><b>Przenieś na inny dzień</b><span class="sub">Trening wróci do planu w wybranym dniu.</span></span></button>
         </div></sc-if>
         <sc-if value="{{NZ.lv}}" hint-placeholder-val="{{false}}"><span class="nz-l">Powód (opcjonalnie)</span><div class="chips"><sc-for list="{{NZ.reasons}}" as="o" hint-placeholder-count="5"><button type="button" class="chipb" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></sc-if>
         <sc-if value="{{NZ.mo}}" hint-placeholder-val="{{true}}"><span class="nz-l">Dzień · kropka = bez innego treningu</span><div class="chips"><sc-for list="{{NZ.days}}" as="o" hint-placeholder-count="5"><button type="button" class="{{o.c}}" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div><span class="xs mut">{{NZ.dayNote}}</span></sc-if>
@@ -1507,7 +1512,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"closed":{"editor":"boolean","default":false},"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"mode":{"editor":"select","options":["list","cal"],"default":"list"},"open":{"editor":"select","options":["","run","activity","plan","plan2","planRun","plan3","planEdit","result","run2","run3","act2","act3","result2"],"default":""},"pole":{"editor":"boolean","default":false},"hero":{"editor":"select","options":["v2","axis","week","rings","list"],"default":"v2"},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":2060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"closed":{"editor":"boolean","default":false},"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"rf":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"mode":{"editor":"select","options":["list","cal"],"default":"list"},"open":{"editor":"select","options":["","run","runEdit","activity","plan","plan2","planRun","plan3","planEdit","result","run2","run3","act2","act3","result2"],"default":""},"pole":{"editor":"boolean","default":false},"hero":{"editor":"select","options":["v2","axis","week","rings","list"],"default":"v2"},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":2060}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -1564,7 +1569,7 @@ class Component extends DCLogic {
       const planned = String(Math.round((dp + pp) / 100 * goal * 10) / 10).replace('.', ','), u = unit === 'km' ? ' km' : '';
       return { k: r.t + ' w tym tygodniu', v: r.v + ' z ' + String(goal).replace('.', ',') + u, d: 'razem z planem ' + planned + u };
     });
-    const statRo = (v.stats || []).filter((s) => ['Bieg w listopadzie', 'Rekordy', 'Sesje w listopadzie', 'Czas na drążku', 'Nowe figury'].includes(s.k)).map((s) => ({ k: s.k === 'Rekordy' ? 'Rekordy w listopadzie' : s.k, v: s.v + s.u, d: s.sub.replace('październik: ', 'w październiku ').replace('najlepszy od', 'najlepszy miesiąc od').replace('śr. ', 'średnio ').replace('cel: ', 'cel '),
+    const statRo = (v.stats || []).filter((s) => ['Bieg w listopadzie', 'Rekordy', 'Sesje w listopadzie', 'Czas w listopadzie', 'Średnia trudność'].includes(s.k)).map((s) => ({ k: s.k === 'Rekordy' ? 'Rekordy w listopadzie' : s.k, v: s.v + s.u, d: s.sub.replace('październik: ', 'w październiku '),
       tri: !!s.tri, triC: 'cmp-tri' + (s.tri === 'dn' ? ' dn' : s.tri === 'eq' ? ' eq' : ''), triH: s.triH || '', triD: s.triD || '' }));
     // wykresy w stonowanych odcieniach kolorów sportów: pełne kolory zostają na ikonach i kafelkach
     const MUTE = { '#475569': '#a3adbb', '#c2410c': '#e3a687', '#2f5fd0': '#9fb2e6', '#be185d': '#dfa0bd', '#0e7490': '#93c2cf', '#0369a1': '#93bcd8', '#7c3aed': '#bba6ec', '#b45309': '#ddb58c', '#4d7c0f': '#adc48f', '#a16207': '#d6bd8a', '#db2777': '#eaa5c4' };
@@ -1587,7 +1592,7 @@ class Component extends DCLogic {
   renderVals0() {
     const st = this.state || {};
     // szerokości kolumn historii (stałe; zmieniane przeciąganiem krawędzi nagłówka)
-    const CW0 = [40, 314, 118, 172, 86, 134, 162, 100], CWMIN = [40, 170, 90, 110, 70, 100, 110, 100];
+    const CW0 = [40, 292, 118, 194, 86, 134, 162, 100], CWMIN = [40, 170, 90, 110, 70, 100, 110, 100];
     const cw = st.cw || CW0;
     const setCw = (i, v) => { const n = cw.slice(); n[i] = Math.max(CWMIN[i], Math.min(600, Math.round(v))); this.setState({ cw: n }); };
     const rzDown = (i) => (e) => {
@@ -1610,7 +1615,7 @@ class Component extends DCLogic {
     const pole = P.pole === true || P.pole === 'true';
     const isEmpty = P.empty === true || P.empty === 'true';
     // plansze kroków planowania: 'plan' = krok 1, 'plan2' i 'planRun' = krok 2, 'plan3' = krok 3
-    const poI = st.dlg === undefined ? P.open || '' : '', dlg = st.dlg !== undefined ? st.dlg : /^plan(2|3|Run)$/.test(poI) ? 'plan' : ({ run2: 'run', run3: 'run', act2: 'activity', act3: 'activity', result2: 'result' })[poI] || P.open || null;
+    const poI = st.dlg === undefined ? P.open || '' : '', dlg = st.dlg !== undefined ? st.dlg : /^plan(2|3|Run)$/.test(poI) ? 'plan' : ({ run2: 'run', run3: 'run', act2: 'activity', act3: 'activity', result2: 'result', resultEarly: 'result' })[poI] || P.open || null;
     // only: samo okno nad innym ekranem (statystyki biegu); zamknięcie i zapis oddajemy temu ekranowi
     const set = (o) => P.only && o.dlg === null ? (o.toast ? P.onDone(o.toast, (o.add || []).slice(-1)[0]) : P.onClose()) : this.setState(o);
     const DOW = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
@@ -1631,11 +1636,11 @@ class Component extends DCLogic {
       [15, 'run', 'Długi bieg', 12.0, '5:51', '1:10:12', 7, 'done', '', '', 1, 'Ostatnie 2 km mocniej, nogi dobrze.'],
       [14, 'gym', 'Pull', 0, '', '', 0, 'skip', '', '12 serii', 0, 'Przesunięty, wyjazd.'],
       [13, 'oth', 'Tenis', 0, '', '1:15:00', 6, 'done', '≈ 570 kcal', '', 0, 'Z Kubą, 6:4 4:6. Serwis do poprawy.'],
-      [12, 'gym', 'Push', 0, '', '1:02:00', 8, 'done', '4 322,5 kg', '13 serii', 1, 'Nowy rekord w wyciskaniu: 72,5 × 5.'],
+      [12, 'gym', 'Push', 0, '', '1:02:00', 8, 'done', '4 160,5 kg', '13 serii', 0, 'Nowy rekord w wyciskaniu: 72,5 × 5.'],
       [10, 'run', 'Interwały 6 × 400 m', 6.4, '5:18', '33:55', 9, 'done', '', '', 1, '6 × 400 m, przerwa 90 s.'],
       [8, 'run', 'Spokojny', 10.0, '5:58', '59:40', 5, 'done', '', '', 0, ''],
       [6, 'gym', 'Pull', 0, '', '1:28:00', 7, 'done', '5 158 kg', '12 serii', 0, ''],
-      [5, 'gym', 'Push', 0, '', '1:02:00', 7, 'done', '4 040 kg', '13 serii', 0, ''],
+      [5, 'gym', 'Push', 0, '', '1:02:00', 7, 'done', '3 952 kg', '13 serii', 0, ''],
       [5, 'oth', 'Pole dance', 0, '', '1:00:00', 6, 'done', '≈ 290 kcal', '', 0, 'Nowa figura: ayesha z pomocą.'],
       [4, 'gym', 'Nogi', 0, '', '1:05:00', 7, 'done', '5 740 kg', '9 serii', 0, ''],
       [3, 'run', 'Rozruch', 6.0, '5:55', '35:30', 4, 'done', '', '', 0, ''],
@@ -1645,7 +1650,6 @@ class Component extends DCLogic {
       [12, 'oth', 'Pole dance', 0, '', '1:00:00', 7, 'done', '≈ 290 kcal', '', 1, 'Pierwszy raz ayesha bez pomocy.'],
       [9, 'oth', 'Pole dance', 0, '', '1:00:00', 5, 'done', '≈ 290 kcal', '', 0, '']
     ].filter((x) => pole ? x[2] === 'Pole dance' : !(x[2] === 'Pole dance' && x[0] !== 5)).concat(st.add || []);
-    const PRV = { '12Pole dance': 'ayesha bez pomocy', '15Długi bieg': '12 km · najdłuższy bieg', '12Push': '72,5 kg × 5 · wyciskanie', '10Interwały 6 × 400 m': '5:18 /km · najszybsze tempo' };
     const IC = {
       run: 'M17 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0M13 8l-1.5 5M11.5 13 8 16H5M11.5 13l3 3-.5 5M13 8l3 2 3-1M13 8l-3 1-2 2',
       gym: 'M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829zM2.5 21.5l1.4-1.4M20.1 3.9l1.4-1.4M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829zM9.6 14.4l4.8-4.8',
@@ -1670,7 +1674,12 @@ class Component extends DCLogic {
     const MVX = st.mvx || {};
     const EDX = st.ed || {}, R0 = ALL.map((x) => { const id = x[0] + x[2], r = (EDX[id] || x).slice(); r[13] = id; r[14] = r[0] + r[2]; return r; });
     const L = R0.map((x) => (MVX[x[0] + x[2]] ? [MVX[x[0] + x[2]]].concat(x.slice(1)) : x)).filter((x) => !DEL[x[0] + x[2]]).map((x) => (STX[x[0] + x[2]] ? x.slice(0, 7).concat([STX[x[0] + x[2]]], x.slice(8)) : x)).map((x) => RES[x[0] + x[2]] ? Object.assign(x.slice(), RES[x[0] + x[2]]) : x);
-    const snap = { del: DEL, stx: STX, res: st.res || {}, mvx: MVX, ed: EDX };
+    // rekordy jak w aplikacji: 10 km, najdłuższy bieg i dwa najwyższe szacowane 1RM; z nich znaczki „rekord” w historii i kalendarzu
+    const doneR = L.filter((x) => x[1] === 'run' && x[7] === 'done'), secT = (t) => String(t).split(':').reduce((a, v) => a * 60 + Number(v), 0), legs = L.find((x) => x[0] === 4 && x[2] === 'Nogi');
+    const r10k = doneR.filter((x) => x[3] >= 9.8 && x[3] <= 10.4).sort((a, b) => secT(a[5]) - secT(b[5]))[0], rLong = doneR.slice().sort((a, b) => b[3] - a[3])[0];
+    const RECS = [r10k && [r10k, r10k[5], '10 km', 'bieg'], rLong && [rLong, num(rLong[3].toFixed(1)) + ' km', 'najdłuższy bieg', 'bieg'], legs && [legs, '120 kg', 'łydki na suwnicy · 1RM', 'siłownia'], legs && [legs, '99 kg', 'przysiad ze sztangą · 1RM', 'siłownia']].filter(Boolean);
+    L.forEach((x) => { x[10] = RECS.some((r) => r[0] === x) ? 1 : 0; });
+    const snap = { why: st.why || {}, del: DEL, stx: STX, res: st.res || {}, mvx: MVX, ed: EDX };
     const askMiss = (dn, t) => set({ nz: { k: dn + t, t, d: dn }, wkp: null, cp: null });
     const pop = st.pop || null;
     const live = L.find((x) => x[7] === 'live');
@@ -1696,24 +1705,24 @@ class Component extends DCLogic {
     // ---------- okna: Nowy bieg / Inny sport / Zaplanuj trening ----------
     const WDS = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
     const dTxt = (d) => WDS[new Date(Date.UTC(2026, 10, d)).getUTCDay()] + ' ' + d + '.11';
-    const openDlg = (k, extra) => (e) => { if (e && e.preventDefault) e.preventDefault(); set(Object.assign({ dlg: k, pe: null, pop: null, dp: null, rf: null, af: null, pfm: null, ps: null, pmx: null, ptm: null, ls: null, lmx: null, lTry: null }, extra || {})); };
+    const openDlg = (k, extra) => (e) => { if (e && e.preventDefault) e.preventDefault(); set(Object.assign({ dlg: k, pe: null, pop: null, dp: null, rf: null, af: null, pfm: null, ps: null, pmx: null, ptm: null, ls: null, lmx: null, lTry: null, rs: null, rsDone: false }, extra || {})); };
     const closeDlg = () => set({ dlg: null, dp: null });
     // okno „… — niezrobiony?” jak na Dziś: zostaw z powodem albo przenieś na inny dzień tygodnia
     const NZS = st.nz || null;
     let NZ = null;
     if (NZS) {
-      const ch = NZS.only ? 'move' : NZS.ch || 'move', DAYN = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
+      const ch = NZS.only ? 'move' : NZS.ch || 'move';
       // trening już raz przeniesiony: zapis pod jego pierwotnym kluczem, żeby drugie przeniesienie zadziałało
       const origK = Object.keys(MVX).find((o) => MVX[o] === NZS.d && o.endsWith(NZS.t)) || NZS.k;
       const busy = (d) => L.some((x) => x[0] === d && x[0] + x[2] !== NZS.k && x[7] !== 'skip');
-      const days = [18, 19, 20, 21, 22].filter((d) => d !== NZS.d).map((d) => ({ d, free: !busy(d) }));
+      const days = [18, 19, 20, 21, 22, 23, 24].filter((d) => d !== NZS.d).slice(0, 6).map((d) => ({ d, free: !busy(d) }));
       const pick = NZS.day || (days.find((x) => x.free) || days[0]).d;
-      const lab = (d) => (d === 18 ? 'jutro, ' : '') + DAYN[d - 16] + ' ' + d + '.11';
+      const lab = (d) => (d === 18 ? 'jutro, ' : '') + dTxt(d);
       const upd = (o) => set({ nz: Object.assign({}, NZS, o) });
       const REASONS = ['Brak czasu', 'Zmęczenie', 'Kontuzja', 'Pogoda', 'Coś wypadło'];
       NZ = {
         t: NZS.t, h: NZS.only ? 'Przenieś „' + NZS.t + '”' : NZS.t + ' — niezrobiony?', both: !NZS.only,
-        sub: DAYN[NZS.d - 16] + ' ' + NZS.d + '.11 · ' + (NZS.d === 17 ? 'trwa' : 'w planie'),
+        sub: dTxt(NZS.d) + ' · ' + (STX[NZS.k] === 'skip' || NZS.miss ? 'niezrobiony' : NZS.d === 17 ? 'trwa' : 'w planie'),
         pL: ch === 'leave' ? 'true' : 'false', pM: ch === 'move' ? 'true' : 'false', lv: ch === 'leave', mo: ch === 'move',
         chL: () => upd({ ch: 'leave' }), chM: () => upd({ ch: 'move' }),
         reasons: REASONS.map((r) => ({ t: r, p: NZS.why === r ? 'true' : 'false', go: () => upd({ why: NZS.why === r ? null : r }) })),
@@ -1721,18 +1730,26 @@ class Component extends DCLogic {
         dayNote: busy(pick) ? 'Tego dnia masz już inny trening.' : 'Ten dzień jest wolny od treningów.',
         okT: ch === 'leave' ? 'Zostaw jako niezrobiony' : 'Przenieś na ' + lab(pick).replace('jutro, ', ''),
         ok: () => ch === 'leave'
-          ? set({ nz: null, stx: Object.assign({}, STX, { [NZS.k]: 'skip' }), toast: '„' + NZS.t + '” niezrobiony' + (NZS.why ? ' · ' + NZS.why.toLowerCase() : ''), canUndo: true, last: snap })
+          ? set({ nz: null, why: Object.assign({}, st.why, { [NZS.k]: NZS.why || '' }), stx: Object.assign({}, STX, { [NZS.k]: 'skip' }), toast: '„' + NZS.t + '” niezrobiony' + (NZS.why ? ' · ' + NZS.why.toLowerCase() : ''), canUndo: true, last: snap })
           : set({ nz: null, mvx: Object.assign({}, MVX, { [origK]: pick }), stx: Object.assign({}, STX, { [pick + NZS.t]: 'plan' }), toast: '„' + NZS.t + '” przeniesiony na ' + lab(pick).replace('jutro, ', ''), canUndo: true, last: snap })
       };
     }
     const dp = st.dp;
-    // zapisany trening otwiera się w jednym oknie edycji, jeszcze niezapisany w krokach, z tym, co już wiadomo z planu
+    // zapisany trening i wynik zaplanowanego innego sportu otwierają się w jednym oknie, zaplanowany bieg w oknie wyniku
     const openLog = (x, extra) => {
       const done = x[7] === 'done', at = (x[12] || [])[0], tmd = String(x[5] || '').split(':');
+      if (x[1] === 'run' && !done) return (e) => {
+        const [a, b] = tOf(x), min = (h) => +h.split(':')[0] * 60 + +h.split(':')[1], sec = (min(b) - min(a)) * 60;
+        return openDlg('result', Object.assign({ rs: { it: { d: x[0], n: x[2], km: x[3], s: sec, at: a }, km: num(x[3]), time: hms(sec), day: Math.min(17, x[0]), start: a } }, extra || {}))(e);
+      };
       return x[1] === 'run'
         ? openDlg(done ? 'runEdit' : 'run', Object.assign({ rf: { eid: done ? x[13] : '', day: Math.min(17, x[0]), kind: /Długi/.test(x[2]) ? 'Długi' : /Interwał/.test(x[2]) ? 'Interwały' : /Tempo|tempowy/.test(x[2]) ? 'Tempo' : 'Spokojny', start: at || '07:30', km: num(x[3] || 8), time: x[5] || '', diff: x[6] || 0, note: x[11] || '' } }, extra || {}))
-        : openDlg(done ? 'activityEdit' : 'activity', Object.assign({ ls: done ? null : 2, af: { eid: done ? x[13] : '', type: x[2], day: Math.min(17, x[0]), start: at || '18:00', time: tmd.length === 3 ? tmd[0] + ':' + tmd[1] : '1:00', km: x[3] ? num(x[3]) : '', diff: x[6] || 0, note: x[11] || '' } }, extra || {}));
+        : openDlg('activityEdit', Object.assign({ af: { eid: x[13], fresh: !done, type: x[2], day: Math.min(17, x[0]), start: at || '18:00', time: tmd.length === 3 ? tmd[0] + ':' + tmd[1] : '1:00', km: x[3] ? num(x[3]) : '', diff: x[6] || 0, note: x[11] || '' } }, extra || {}));
     };
+    // siłownia: zrobiony otwiera podsumowanie, niezrobiony dziennik; reszta w oknie sportu
+    const resOf = (x, extra) => x[1] === 'gym' ? () => { window.location.href = x[7] === 'done' ? 'CMGymSummary.dc.html' : 'CMGymLog.dc.html'; } : openLog(x, extra);
+    const toPlan = (x, extra) => set(Object.assign({ stx: Object.assign({}, STX, { [x[0] + x[2]]: 'plan' }), toast: 'Przywrócono „' + x[2] + '”', canUndo: true, last: snap }, extra));
+    const whyT = (id) => { const w = Object.assign({ '14Pull': 'Coś wypadło' }, st.why)[id]; return w ? ' · ' + w.toLowerCase() : ''; };
     const togDp = (k) => (e) => {
       if (dp) return set({ dp: null });
       let x = 20, y = 160;
@@ -1741,11 +1758,12 @@ class Component extends DCLogic {
     };
     const parseT = (s) => { const p = String(s || '').trim().split(':'); if (!/^\d{1,2}(:\d{2}){1,2}$/.test(String(s || '').trim())) return 0; return p.map(Number).reduce((a, v) => a * 60 + v, 0); };
     const mmss = (sec) => Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0');
+    const hms = (sec) => sec < 3600 ? mmss(sec) : Math.floor(sec / 3600) + ':' + mmss(sec % 3600).padStart(5, '0');
     const dots10 = (cur, pick) => Array.from({ length: 10 }, (_, i) => ({ n: String(i + 1), on: cur === i + 1 ? 'true' : 'false', cls: 'r10' + (i + 1 >= 8 ? ' hi' : i + 1 >= 5 ? ' md' : ' lo'), pick: () => pick(i + 1) }));
     const diffT = (d) => !d ? 'wybierz' : d <= 3 ? 'lekko' : d <= 6 ? 'umiarkowanie' : d <= 8 ? 'ciężko' : 'maksymalnie';
 
     // Nowy bieg
-    const rf = Object.assign({ kind: 'Spokojny', day: 17, start: '07:30', km: '8', time: '45:52', diff: 0, note: '' }, st.rf || {});
+    const rf = Object.assign({ kind: 'Spokojny', day: 17, start: '07:30', km: '8', time: '45:52', diff: 0, note: '' }, P.rf || {}, st.rf || {});
     const setRf = (o) => set({ rf: Object.assign({}, rf, o) });
     const rKm = parseFloat(String(rf.km).replace(',', '.'));
     const rSec = parseT(rf.time);
@@ -1757,7 +1775,7 @@ class Component extends DCLogic {
     const rWeek = wkKm + (rOk && rf.day >= 16 && rf.day <= 22 ? rKm : 0);
     const RD = {
       kinds: ['Spokojny', 'Długi', 'Interwały', 'Tempo', 'Zawody'].map((k) => ({ t: k, on: rf.kind === k ? 'true' : 'false', pick: () => setRf({ kind: k }) })),
-      dateL: dTxt(rf.day), dateE: dp ? 'true' : 'false', togDate: togDp('rf'),
+      noT: rNoT, dateL: dTxt(rf.day), dateE: dp ? 'true' : 'false', togDate: togDp('rf'),
       start: rf.start, onStart: (e) => setRf({ start: e.target.value }),
       km: rf.km, onKm: (e) => setRf({ km: e.target.value }), kmInv: rKmBad && String(rf.km).trim() !== '' ? 'true' : 'false',
       time: rf.time, onTime: (e) => setRf({ time: e.target.value }), timeInv: rTimeBad ? 'true' : 'false',
@@ -1775,16 +1793,19 @@ class Component extends DCLogic {
       dots: dots10(rf.diff, (n) => setRf({ diff: n })), diffT: diffT(rf.diff),
       note: rf.note, onNote: (e) => setRf({ note: e.target.value }),
       save: () => {
-        if (!rOk) return;
+        if (!rOk && !(dlg === 'runEdit' && rNoT && !rKmBad)) return;
         const old = rf.eid ? L.find((x) => x[13] === rf.eid) : null, nm = rf.kind === 'Długi' ? 'Długi bieg' : rf.kind, keep = old && (rf.kind === 'Spokojny' ? !/Długi|Interwał|Tempo|Zawody/.test(old[2]) : old[2].indexOf(rf.kind) >= 0);
         const row = [rf.day, 'run', keep ? old[2] : nm, rKm, mmss(rPace), rf.time, rf.diff, 'done', '', '', old ? old[10] : 0, rf.note, [rf.start, hm0(rf.start, rSec / 60)]], msg = num(rKm) + ' km · ' + mmss(rPace) + ' /km';
-        if (old) return set({ ed: Object.assign({}, EDX, { [rf.eid]: row }), dlg: null, dp: null, toast: 'Zapisano zmiany · ' + msg, canUndo: true, last: snap });
+        if (rNoT) { row[4] = ''; row[6] = 0; row[7] = 'plan'; row[12] = tOf([rf.day, 'run', '', rKm]); row[12][0] = rf.start; }
+        const msgE = rNoT ? 'Zaplanowano bieg ' + num(rKm) + ' km' : 'Zapisano bieg ' + msg;
+        if (P.only && dlg === 'runEdit') return set({ dlg: null, toast: msgE });
+        if (old) return set({ ed: Object.assign({}, EDX, { [rf.eid]: row }), dlg: null, dp: null, toast: msgE, canUndo: false });
         set({ add: (st.add || []).concat([row]), dlg: null, dp: null, toast: 'Zapisano bieg ' + msg, canUndo: true, last: Object.assign({}, snap, { add: st.add || [] }) });
       }
     };
 
     // Inny sport
-    const SPORTS = [['Tenis', 7.3, 0, '#2f5fd0'], ['Rower', 7.5, 1, '#0e7490'], ['Pływanie', 7, 1, '#0369a1'], ['Pole dance', 5, 0, '#be185d'], ['Joga', 2.5, 0, '#7c3aed'], ['Squash', 12, 0, '#b45309'], ['Padel', 6, 0, '#4d7c0f'], ['Wspinaczka', 8, 0, '#a16207'], ['Taniec', 5, 0, '#db2777'], ['Pilates', 3, 0, '#9333ea'], ['Spacer', 3.5, 1, '#3f7350'], ['Rolki', 7, 1, '#475569']].concat(st.ownS || []);
+    const SPORTS = [['Tenis', 7.3, 0, '#2f5fd0'], ['Rower', 7.5, 1, '#0e7490'], ['Pływanie', 7, 1, '#0369a1'], ['Pole dance', 5, 0, '#be185d'], ['Joga', 2.5, 0, '#7c3aed'], ['Squash', 12, 0, '#b45309'], ['Padel', 6, 0, '#4d7c0f'], ['Piłka nożna', 7, 0, '#3f7350'], ['Koszykówka', 6.5, 0, '#c2410c'], ['Wspinaczka', 8, 0, '#a16207'], ['Taniec', 5, 0, '#db2777'], ['Pilates', 3, 0, '#9333ea'], ['Boks', 9, 0, '#b42318'], ['Spacer', 3.5, 1, '#3f7350'], ['Rolki', 7, 1, '#475569'], ['Narty', 6, 0, '#0369a1']].concat(st.ownS || []);
     const af = Object.assign({ type: 'Tenis', q: '', st: 'done', day: 17, start: '14:30', time: '1:15', km: '', diff: 0, note: '' }, st.af || {});
     const setAf = (o) => set({ af: Object.assign({}, af, o) });
     const aq = af.q.trim().toLowerCase();
@@ -1795,11 +1816,14 @@ class Component extends DCLogic {
     const PALS = ['#2f5fd0', '#0e7490', '#be185d', '#7c3aed', '#c2410c', '#4d7c0f'];
     const sCol = Object.assign({}, st.sCol || {});
     const curCol = sCol[af.type] || (AT ? AT[3] : '#2f5fd0');
+    const cutK = (o, k) => { const c = Object.assign({}, o); delete c[k]; return c; }, adOld = af.eid ? L.find((x) => x[13] === af.eid) : null;
     const AD = {
+      h: af.fresh ? 'Zapisz wynik' : 'Edytuj trening', saveT: af.fresh ? 'Zapisz trening' : 'Zapisz zmiany', need: !!af.tried && !af.diff,
+      del: () => { if (!adOld) return closeDlg(); set({ dlg: null, dp: null, del: Object.assign({}, DEL, { [adOld[0] + adOld[2]]: true }), toast: 'Usunięto „' + adOld[2] + '”', canUndo: true, last: snap }); },
       q: af.q, onQ: (e) => setAf({ q: e.target.value }),
       types: shown.map((s) => ({ t: s[0], on: af.type === s[0] ? 'true' : 'false', dotS: 'background:' + (sCol[s[0]] || s[3]), pick: () => setAf({ type: s[0], km: s[2] ? (af.km || '') : '' }) })),
       none: shown.length === 0, ownT: aq ? 'Dodaj „' + af.q.trim() + '”' : 'Własny sport',
-      own: () => { const n = af.q.trim(); if (!n) return; const old = SPORTS.find((x) => x[0].toLowerCase() === n.toLowerCase()), o = { dp: null, ls: 2, lmx: Math.max(st.lmx || 0, 2), af: Object.assign({}, af, { type: old ? old[0] : n, q: '', km: '', ownM: false }) }; set(old ? o : Object.assign(o, { ownS: (st.ownS || []).concat([[n, 5, 0, af.ownC || PALS[0]]]) })); },
+      own: () => { const n = af.q.trim(); if (!n) return; const old = SPORTS.find((x) => x[0].toLowerCase() === n.toLowerCase()), o = { dp: null, ls: 2, lmx: Math.max(st.lmx || 0, 2), af: Object.assign({}, af, { type: old ? old[0] : n, q: '', km: '', ownM: false }) }; set(old ? o : Object.assign(o, { ownS: (st.ownS || []).concat([[n, 5, af.ownD ? 1 : 0, af.ownC || PALS[0]]]) })); },
       hasType: !!AT, typeName: af.type,
       sw: PALS.map((c, i) => ({ l: 'Kolor ' + (i + 1), on: curCol === c ? 'true' : 'false', s: '--c:' + c, pick: () => set({ sCol: Object.assign({}, sCol, { [af.type]: c }) }) })),
       dateL: dTxt(af.day), dateE: dp ? 'true' : 'false', togDate: togDp('af'),
@@ -1814,9 +1838,10 @@ class Component extends DCLogic {
       noteP: af.type === 'Tenis' ? 'z kim, wynik, co poprawić' : 'jak poszło, co poprawić',
       save: () => {
         if (!AT || !aMin) return;
+        if (!af.diff) return setAf({ tried: true });
         const row = [af.day, 'oth', af.type, aKm > 0 ? aKm : 0, '', af.st === 'done' && aMin ? Math.floor(aMin / 60) + ':' + String(aMin % 60).padStart(2, '0') + ':00' : '', af.st === 'done' ? af.diff : 0, af.st, aMin ? '≈ ' + kcMet(AT[1], aMin) + ' kcal' : '', '', 0, ''];
         row[11] = af.note; row[12] = [af.start, hm0(af.start, aMin)];
-        if (af.eid) return set({ ed: Object.assign({}, EDX, { [af.eid]: row }), dlg: null, dp: null, toast: 'Zapisano zmiany · ' + af.type, canUndo: true, last: snap });
+        if (af.eid) return set({ ed: Object.assign({}, EDX, { [af.eid]: row }), stx: cutK(cutK(STX, af.day + af.type), adOld ? adOld[0] + adOld[2] : ''), dlg: null, dp: null, toast: 'Zapisano „' + af.type + '” · ' + dTxt(af.day), canUndo: true, last: snap });
         set({ add: (st.add || []).concat([row]), dlg: null, dp: null, toast: 'Zapisano „' + af.type + '” · ' + dTxt(af.day), canUndo: true, last: Object.assign({}, snap, { add: st.add || [] }) });
       }
     };
@@ -1887,7 +1912,7 @@ class Component extends DCLogic {
       kmInv: pfm.kind === 'run' && !(kmP > 0 && kmP <= 100) ? 'true' : 'false', paceInv: pfm.kind === 'run' && !(paceP > 0) ? 'true' : 'false',
       est: runOk ? (runMin >= 60 ? Math.floor(runMin / 60) + ' h ' + (runMin % 60 ? (runMin % 60) + ' min' : '') : runMin + ' min') : '—',
       runErrOn: pfm.kind === 'run' && !runOk, runErr: !(kmP > 0 && kmP <= 100) ? 'Dystans musi być między 0,1 a 100 km.' : 'Tempo wpisz jako m:ss, np. 5:45.',
-      sports: SPORTS.filter((x, i) => i < 10 || x[0] === pfm.sport).map((x) => ({ t: x[0], on: pfm.sport === x[0] ? 'true' : 'false', pick: () => setPf({ sport: x[0] }) })),
+      sports: SPORTS.map((x) => ({ t: x[0], on: pfm.sport === x[0] ? 'true' : 'false', pick: () => setPf({ sport: x[0] }) })),
       title: isEdit ? 'Edytuj trening' : 'Zaplanuj trening',
       desc: isEdit ? PE[2] + ' · zaplanowany na ' + dTxt(PE[0]) + ' · ' + tOf(PE).join('–') : 'Trening pojawi się w kalendarzu sportu i, jeśli chcesz, w kalendarzu głównym.',
       tpls: TPL.map(([k, t, d, s]) => ({ t, sub: s, on: pfm.tpl === k ? 'true' : 'false', pick: () => { const f = toMin(pfm.from); setPf({ tpl: k, to: f !== null ? hhmm(f + d) : pfm.to }); } })),
@@ -1897,7 +1922,7 @@ class Component extends DCLogic {
       onFrom: (e) => { const f = toMin(e.target.value); setPf({ from: e.target.value, to: f !== null && !pBad ? hhmm(f + pLen) : pfm.to }); },
       onTo: (e) => setPf({ to: e.target.value }),
       durs: [45, 60, 75, 90].map((d) => ({ t: d + ' min', on: !pBad && pLen === d ? 'true' : 'false', pick: () => setPf({ to: fm !== null ? hhmm(fm + d) : pfm.to }) })),
-      bad: pBad, ok: !pBad, badS: pBad ? 'true' : 'false',
+      bad: pBad, badT: fm === null || tm === null ? 'Podaj godzinę w formacie GG:MM.' : 'Koniec musi być po początku.', ok: !pBad, badS: pBad ? 'true' : 'false',
       lenT: pBad ? '' : 'Czas trwania: ' + (pLen >= 60 ? Math.floor(pLen / 60) + ' h ' : '') + (pLen % 60 ? (pLen % 60) + ' min' : ''),
       clash: !!hitB, clashT: hitB ? 'O tej porze masz już „' + hitB[2] + '” (' + hhmm(hitB[0] * 60) + '–' + hhmm(hitB[1] * 60) + '). Możesz zapisać mimo to.' : '',
       cal: pfm.cal ? 'true' : 'false', togCal: () => setPf({ cal: !pfm.cal }),
@@ -1924,32 +1949,35 @@ class Component extends DCLogic {
     };
 
     // Zapisz wynik biegu (plan → faktyczny wynik)
-    const rs = Object.assign({ km: '10', time: '55:00', diff: 0, feel: '', note: '', touched: false }, st.rs || {});
+    const rs = Object.assign({ it: { d: 17, n: 'Bieg 10 km', km: 10, s: 3300, at: '16:00' }, day: 17, start: '16:00', km: '10', time: '55:00', diff: 0, feel: '', note: '', touched: false }, poI === 'resultEarly' ? { it: { d: 21, n: 'Długi bieg', km: 14, s: 5100, at: '07:30' }, start: '07:30', km: '14', time: '1:25:00' } : {}, st.rs || {});
+    const rIt = rs.it, rPlP = rIt.s / rIt.km, rTm = hms(rIt.s), rStBad = !/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(rs.start).trim());
     const setRs = (o) => set({ rs: Object.assign({}, rs, o, { touched: true }) });
     const sKm = parseFloat(String(rs.km).replace(',', '.'));
     const sSec = parseT(rs.time);
     const sKmBad = !(sKm > 0 && sKm <= 100), sTimeBad = !sSec;
     const sPace = !sKmBad && !sTimeBad ? sSec / sKm : 0;
-    const dP = sPace ? Math.round(sPace - 330) : 0;
+    const dP = sPace ? Math.round(sPace - rPlP) : 0;
     const RS = {
-      title: st.rsDone ? 'Oznacz jako zrobiony: Bieg 10 km' : 'Zapisz wynik: Bieg 10 km', saveT: st.rsDone ? 'Oznacz jako zrobiony' : 'Zapisz wynik',
+      title: st.rsDone ? 'Oznacz jako zrobiony: ' + rIt.n : 'Zapisz wynik: ' + rIt.n, saveT: st.rsDone ? 'Oznacz jako zrobiony' : 'Zapisz wynik',
       hint: rs.touched ? 'Tempo i kcal liczymy z Twoich wartości.' : 'Wpisaliśmy wartości z planu. Zmień to, co było inaczej — tempo przeliczy się samo.',
       km: rs.km, onKm: (e) => setRs({ km: e.target.value }), kmInv: sKmBad ? 'true' : 'false',
       time: rs.time, onTime: (e) => setRs({ time: e.target.value }), timeInv: sTimeBad && String(rs.time).trim() ? 'true' : 'false',
-      hasErr: sKmBad || sTimeBad, err: sKmBad ? 'Dystans musi być między 0,1 a 100 km.' : 'Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20.',
+      hasErr: sKmBad || sTimeBad || rStBad, err: sKmBad ? 'Dystans musi być między 0,1 a 100 km.' : sTimeBad ? 'Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20.' : 'Godzina startu jako gg:mm, np. 07:30.',
+      // plan na późniejszy dzień: bieg zrobiony wcześniej, więc można wybrać dzień i start (domyślnie dziś)
+      early: rIt.d > 17, dateL: dTxt(rs.day), dateE: dp ? 'true' : 'false', togDate: togDp('rs'), start: rs.start, stInv: rStBad ? 'true' : 'false', onStart: (e) => setRs({ start: e.target.value }), pKm: num(rIt.km.toFixed(1)) + ' km', pTime: rTm, pPace: mmss(rPlP) + ' /km',
       pace: sPace ? mmss(sPace) + ' /km' : '—',
       delta: !sPace ? '' : dP === 0 ? 'jak w planie' : dP < 0 ? 'szybciej o ' + (-dP) + ' s' : 'wolniej o ' + dP + ' s',
       dC: !sPace || dP === 0 ? 'd eq' : dP < 0 ? 'd up' : 'd dn',
-      asPlan: () => set({ rs: Object.assign({}, rs, { km: '10', time: '55:00' }) }),
-      short: () => setRs({ km: '8', time: rs.time === '55:00' ? '45:10' : rs.time }),
+      asPlan: () => set({ rs: Object.assign({}, rs, { km: num(rIt.km), time: rTm }) }),
+      short: () => setRs({ km: num(Math.round(rIt.km * 80) / 100), time: rs.time === rTm ? hms(Math.round(rIt.s * .8)) : rs.time }),
       dots: dots10(rs.diff, (n) => setRs({ diff: n })), diffT: diffT(rs.diff),
       feel: ['Świetnie', 'Dobrze', 'Ciężko', 'Coś bolało'].map((f) => ({ t: f, on: rs.feel === f ? 'true' : 'false', pick: () => setRs({ feel: rs.feel === f ? '' : f }) })),
       note: rs.note, onNote: (e) => set({ rs: Object.assign({}, rs, { note: e.target.value }) }),
       foot: sPace ? '≈ ' + kcRun(sKm) + ' kcal · tydzień: ' + num(Math.round((wkKm + sKm) * 10) / 10) + ' / 25 km' : '',
       save: () => {
-        if (sKmBad || sTimeBad) return;
+        if (sKmBad || sTimeBad || rStBad) return;
         const note = [rs.feel, rs.note.trim()].filter(Boolean).join(' · ');
-        set({ dlg: null, stx: Object.assign({}, STX, { '17Bieg 10 km': 'done' }), res: Object.assign({}, st.res || {}, { '17Bieg 10 km': { 3: sKm, 4: mmss(sPace), 5: rs.time, 6: rs.diff || 0, 11: note } }), rs: null, rsDone: false, toast: (st.rsDone ? 'Zrobione: Bieg 10 km · ' : 'Zapisano bieg · ') + num(sKm) + ' km · ' + mmss(sPace) + ' /km', canUndo: true, last: snap });
+        set({ dlg: null, stx: Object.assign({}, STX, { [rIt.d + rIt.n]: 'done' }), res: Object.assign({}, st.res || {}, { [rIt.d + rIt.n]: { 0: rs.day, 3: sKm, 4: mmss(sPace), 5: rs.time, 6: rs.diff || 0, 11: note } }), rs: null, rsDone: false, toast: (st.rsDone ? 'Zrobione: ' + rIt.n + ' · ' : 'Zapisano bieg · ') + num(sKm) + ' km · ' + mmss(sPace) + ' /km', canUndo: true, last: snap });
       }
     };
 
@@ -1959,19 +1987,19 @@ class Component extends DCLogic {
     const goL = (n, o) => { set(Object.assign({ ls: n, lmx: Math.max(st.lmx || 0, ls, n), lsAt: Date.now(), dp: null }, o || {})); setTimeout(() => { const e = document.querySelector('.pw [aria-checked="true"], .pw-b button, .pw-b input'); if (e) e.focus(); }, 60); };
     const how = ls === lN && (isR || isA || dlg === 'result'), whT = dTxt(LF.day) + ', ' + LF.start, durT = (m) => (m >= 60 ? Math.floor(m / 60) + ' h' : '') + (m >= 60 && m % 60 ? ' ' : '') + (m % 60 ? m % 60 + ' min' : '');
     const lErr = ls === 2 && !how ? (!stOk ? 'Godzina startu jako gg:mm, np. 07:30.' : isA && !aMin ? 'Czas trwania jako g:mm, np. 1:15.' : '') : '';
-    const lOk = dlg === 'result' ? !sKmBad && !sTimeBad : ls === 1 ? (isR ? rOk : !!AT) : ls === 2 ? stOk && (isR || aMin > 0) : true;
+    const lOk = dlg === 'result' ? !sKmBad && !sTimeBad && !rStBad : ls === 1 ? (isR ? rOk : !!AT) : ls === 2 ? stOk && (isR || aMin > 0) : true;
     const wk0 = isR ? rWeek : wkKm + (sKmBad ? 0 : sKm);
     const rated = (isR ? rf.diff : isA ? af.diff : rs.diff) > 0;
     const LG = {
       c: 'dlg pw' + (st.lsAt && Date.now() - st.lsAt < 400 ? ' mv' : ''), kick: isR ? 'zapisz bieg' : isA ? 'zapisz inny sport' : st.rsDone ? 'oznacz jako zrobiony' : 'zapisz wynik', stepT: 'krok ' + ls + ' z ' + lN, bars: Array.from({ length: lN }, (_, i) => ({ c: i < ls ? 'on' : '' })),
       title: how ? 'Jak było?' : dlg === 'result' ? 'Jaki wynik?' : ls === 1 ? (isR ? 'Jaki bieg?' : af.ownM ? 'Własny sport' : af.colM ? 'Kolory sportów' : 'Jaki sport?') : isR ? 'Kiedy?' : 'Kiedy i jak długo?',
-      sub: dlg === 'result' && ls === 1 ? 'Bieg 10 km · plan: wt. 17.11, 16:00, tempo 5:30' : '',
+      sub: dlg === 'result' && ls === 1 ? rIt.n + ' · plan: ' + dTxt(rIt.d) + ', ' + rIt.at + ', tempo ' + mmss(rPlP) : '',
       crumbs: (ls === 1 ? [] : dlg === 'result' ? [[num(rs.km) + ' km · ' + rs.time, 1]] : isR ? [[rf.kind + ', ' + num(rf.km) + ' km · ' + rf.time, 1]] : [[af.type, 1]]).concat(ls === 3 ? [[whT + (isA ? ' · ' + durT(aMin) : ''), 2]] : []).map(([a, n]) => ({ t: a, a: 'Zmień: ' + a, go: () => goL(n) })), hasCr: ls > 1,
       run: isR && ls === 1, spo: isA && ls === 1 && !af.ownM, own: isA && ls === 1 && !!af.ownM, res: dlg === 'result' && ls === 1, when: ls === 2 && (isR || isA), how, noT: isR && ls === 1 && rNoT,
       planIt: () => set({ dlg: 'plan', ps: 2, pmx: 2, rf: null, pfm: { kind: 'run', km: rf.km, rk: rf.kind === 'Tempo' ? 'Tempowy' : rf.kind === 'Zawody' ? 'Spokojny' : rf.kind } }),
       sports: SPORTS.map((s) => ({ t: s[0], dot: 'background:' + (sCol[s[0]] || s[3]), on: (af.colM || (st.lmx || 0) > 1) && af.type === s[0] ? 'true' : 'false', pick: () => af.colM ? setAf({ type: s[0] }) : goL(2, { af: Object.assign({}, af, { type: s[0], km: s[2] ? af.km || '' : '' }) }) })),
       colM: !!af.colM, colT: af.colM ? 'Gotowe' : 'Zmień kolory', colTog: () => setAf({ colM: !af.colM }), addOwn: () => { setAf({ ownM: true, colM: false, q: '' }); setTimeout(() => { const e = document.querySelector('#lg-own'); if (e) e.focus(); }, 60); },
-      ownSw: PALS.map((c, i) => ({ l: 'Kolor ' + (i + 1), on: (af.ownC || PALS[0]) === c ? 'true' : 'false', s: '--c:' + c, pick: () => setAf({ ownC: c }) })), ownOff: af.q.trim() ? 'false' : 'true', ownX: () => setAf({ ownM: false, q: '' }),
+      ownSw: PALS.map((c, i) => ({ l: 'Kolor ' + (i + 1), on: (af.ownC || PALS[0]) === c ? 'true' : 'false', s: '--c:' + c, pick: () => setAf({ ownC: c }) })), ownD: af.ownD ? 'true' : 'false', togD: () => setAf({ ownD: !af.ownD }), ownOff: af.q.trim() ? 'false' : 'true', ownX: () => setAf({ ownM: false, q: '' }),
       days: [11, 12, 13, 14, 15, 16, 17].map((d) => { const o = L.filter((x) => x[0] === d && x[7] === 'done'); return { n: String(d), s: d === 17 ? 'dziś' : d === 16 ? 'wczoraj' : WDS[new Date(Date.UTC(2026, 10, d)).getUTCDay()], on: LF.day === d ? 'true' : 'false', dot: o.length > 0, l: dTxt(d) + (o.length ? ', zapisane: ' + o.map((x) => x[2]).join(', ') : ''), pick: () => setL({ day: d }) }; }),
       had: (() => { const o = L.filter((x) => x[0] === LF.day && x[7] === 'done'); return o.length ? 'Tego dnia zapisane: ' + o.map((x) => x[2]).join(', ') + '.' : ''; })(),
       farC: 'pw-far' + (LF.day < 11 ? ' on' : ''), farT: LF.day < 11 ? dTxt(LF.day) : 'Inny dzień', togDate: togDp(isR ? 'rf' : 'af'), dateE: dp ? 'true' : 'false',
@@ -1987,18 +2015,18 @@ class Component extends DCLogic {
     };
 
     // kalendarzyk w oknach
-    const dpSel = dp ? (dp.k === 'rf' ? rf.day : dp.k === 'af' ? af.day : pDay) : 0;
-    const pickDay = (d) => dp.k === 'rf' ? set({ rf: Object.assign({}, rf, { day: d }), dp: null }) : dp.k === 'af' ? set({ af: Object.assign({}, af, { day: d }), dp: null }) : set({ pfm: Object.assign({}, pfm, { day: d === 17 ? 'today' : d === 18 ? 'tomorrow' : 'other', date: d }), dp: null });
+    const dpSel = dp ? (dp.k === 'rs' ? rs.day : dp.k === 'rf' ? rf.day : dp.k === 'af' ? af.day : pDay) : 0;
+    const pickDay = (d) => dp.k === 'rs' ? set({ rs: Object.assign({}, rs, { day: d }), dp: null }) : dp.k === 'rf' ? set({ rf: Object.assign({}, rf, { day: d }), dp: null }) : dp.k === 'af' ? set({ af: Object.assign({}, af, { day: d }), dp: null }) : set({ pfm: Object.assign({}, pfm, { day: d === 17 ? 'today' : d === 18 ? 'tomorrow' : 'other', date: d }), dp: null });
     const dpDays = [];
     if (dp) for (let i = 0; i < 35; i++) {
       const dt = new Date(Date.UTC(2026, 9, 26 + i)); const d = dt.getUTCDate(), inM = dt.getUTCMonth() === 10;
       const future = inM && d > 17;
-      const dis = !inM || (dp.k === 'rf' && future) || (dp.k === 'af' && future) || (dp.k === 'pf' && d < 17);
+      const dis = !inM || ((dp.k === 'rf' || dp.k === 'rs') && future) || (dp.k === 'af' && future) || (dp.k === 'pf' && d < 17);
       dpDays.push({ n: String(d), on: inM && d === dpSel ? 'true' : 'false', aria: d + (inM ? ' listopada' : ' października'), cls: 'mcd' + (inM ? '' : ' out') + (inM && d === 17 ? ' td' : '') + (dis && inM ? ' pst' : ''), pick: dis ? () => {} : () => pickDay(d) });
     }
 
     // ---------- wykres km tygodniowo ----------
-    const W = pole ? [['41', 2, 0, 2], ['42', 1, 0, 1], ['43', 2, 0, 2], ['44', 1, 0, 1], ['45', 1, 0, 1], ['46', 2, 0, 2], ['47', wkN, wkPlanN, wkN]] : [['41', 14.2, 0, 3], ['42', 11.5, 0, 2], ['43', 19.0, 0, 3], ['44', 8.0, 0, 1], ['45', 16.0, 0, 2], ['46', 18.4, 0, 2], ['47', wkKm, wkPlanKm, wk.filter((x) => x[1] === 'run' && x[7] === 'done').length]];
+    const W = pole ? [['41', 0, 0, 0], ['42', 1, 0, 1], ['43', 0, 0, 0], ['44', 1, 0, 1], ['45', 1, 0, 1], ['46', 2, 0, 2], ['47', wkN, wkPlanN, wkN]] : [['41', 14.2, 0, 3], ['42', 11.5, 0, 2], ['43', 19.0, 0, 3], ['44', 8.0, 0, 1], ['45', 16.0, 0, 2], ['46', 18.4, 0, 2], ['47', wkKm, wkPlanKm, wk.filter((x) => x[1] === 'run' && x[7] === 'done').length]];
     const MAX = pole ? 3 : 30, H = 200, BW = 46, GOAL = pole ? 2 : 25, UN = pole ? ' ses.' : ' km';
     const sy = (v) => H - (v / MAX) * H;
     const hov = st.hov;
@@ -2028,17 +2056,17 @@ class Component extends DCLogic {
     const nov = L.filter((x) => x[7] === 'done');
     const runKm = nov.filter((x) => x[1] === 'run').reduce((a, x) => a + x[3], 0);
     const secs = (t) => { if (!t) return 0; return String(t).split(':').map(Number).reduce((a, v) => a * 60 + v, 0); };
-    const prN = nov.filter((x) => x[10] === 1).length;
+    const prN = RECS.length;
     const stats = (pole ? [
-      ['Sesje w listopadzie', String(nov.length), '', '▲ 1', 'd up', 'cel: 8 w miesiącu', 'up', 'Więcej niż w październiku', 'O 1 sesję więcej niż miesiąc wcześniej.'],
-      ['Czas na drążku', String(Math.round(nov.reduce((a, x) => a + secs(x[5]), 0) / 360) / 10).replace('.', ','), ' h', '▲ 1 h', 'd up', 'śr. 1 h na sesję', 'up', 'Dłużej niż w październiku', 'O 1 h więcej na drążku niż miesiąc wcześniej.'],
-      ['Nowe figury', String(prN), '', prN ? 'nowe' : '—', 'd eq', 'ayesha bez pomocy', prN ? 'up' : null, 'Nowa figura', 'W tym miesiącu opanowana pierwszy raz.'],
+      ['Sesje w listopadzie', String(nov.length), '', '▲ 1', 'd up', 'w październiku 2', 'up', '+1 sesja więcej niż w październiku', 'Liczą się sesje oznaczone jako zrobione.'],
+      ['Czas w listopadzie', String(Math.round(nov.reduce((a, x) => a + secs(x[5]), 0) / 360) / 10).replace('.', ','), ' h', '▲ 1 h', 'd up', 'w październiku 2 h', 'up', '+1 h więcej niż w październiku', 'Suma czasu zrobionych sesji w miesiącu.'],
+      ['Średnia trudność', num(Math.round(nov.reduce((a, x) => a + x[6], 0) / (nov.length || 1) * 10) / 10), ' z 10', '—', 'd eq', 'ostatnio ' + (nov.length ? nov.slice().sort((a, b) => b[0] - a[0])[0][6] : '—') + ' z 10'],
       ['Niezrobione', String(L.filter((x) => x[7] === 'skip').length), '', '—', 'd eq', 'w listopadzie']
     ] : [
       ['Bieg w listopadzie', num(runKm.toFixed(1)), ' km', '▲ 6,1 km', 'd up', 'październik: ' + num((runKm - 6.1).toFixed(1)) + ' km', 'up', '+6,1 km więcej niż w październiku', 'Październik: ' + num((runKm - 6.1).toFixed(1)) + ' km, listopad: ' + num(runKm.toFixed(1)) + ' km.'],
-      ['Objętość siłowni', '22 860', ' kg', '▲ 23%', 'd up', nov.filter((x) => x[1] === 'gym').length + ' treningów · ' + '57 serii', 'up', '+23% więcej niż w październiku', 'Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu.'],
+      ['Objętość siłowni', '22 610,5', ' kg', '▲ 23%', 'd up', nov.filter((x) => x[1] === 'gym').length + ' treningów · ' + '57 serii', 'up', '+23% więcej niż w październiku', 'Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu.'],
       ['Treningi zrobione', String(nov.length), '', '▲ 3', 'd up', 'niezrobione: ' + L.filter((x) => x[7] === 'skip').length, 'up', '+3 treningi więcej niż w październiku', 'Liczą się treningi oznaczone jako zrobione.'],
-      ['Rekordy', String(prN), '', prN ? 'nowe' : '—', prN ? 'd eq' : 'd eq', 'najlepszy od sierpnia', prN ? 'up' : null, 'Nowe rekordy w listopadzie', 'Najlepszy miesiąc od sierpnia.']
+      ['Rekordy', String(prN), '', prN ? 'nowe' : '—', prN ? 'd eq' : 'd eq', 'w październiku 2', prN > 2 ? 'up' : null, 'Więcej rekordów niż w październiku', 'Nowe rekordy w miesiącu: ' + prN + ', miesiąc wcześniej: 2.']
     ]).map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4], sub: s[5], tri: s[6] || null, triH: s[7] || '', triD: s[8] || '', dl: 'animation-delay:' + (120 + i * 40) + 'ms' }));
 
     // ---------- donut: czas wg sportu ----------
@@ -2074,13 +2102,13 @@ class Component extends DCLogic {
     // ---------- nadchodzące ----------
     const ups = L.filter((x) => x[7] === 'plan').sort((a, b) => a[0] - b[0]).map((x, i) => ({
       t: x[2], dn: String(x[0]), wd: dw(x[0]), d: IC[x[1]], icS: icS(x), cls: i === 0 ? 'nx' : '',
-      meta: x[1] === 'run' ? 'Bieg · plan ' + num(x[3]) + ' km' : x[1] === 'gym' ? 'Siłownia · szablon ' + x[2] + ' · ' + x[9] : scOf(key(x)).n + (x[3] ? ' · ' + x[3] + ' km' : ' · ' + tOf(x).join('–') + ' · studio'),
+      meta: x[1] === 'run' ? 'Bieg · plan ' + num(x[3]) + ' km' : x[1] === 'gym' ? 'szablon ' + x[2] + ' · ' + x[9] : scOf(key(x)).n + (x[3] ? ' · ' + num(x[3]) + ' km' : ' · ' + tOf(x).join('–')),
       lMove: 'Edytuj: ' + x[2], lSkip: 'Pomiń: ' + x[2],
       move: openEdit(x),
       skip: () => set({ stx: Object.assign({}, STX, { [x[0] + x[2]]: 'skip' }), toast: 'Pominięto „' + x[2] + '” · ' + dw(x[0]) + ' ' + x[0] + '.11', canUndo: true, last: snap })
     }));
 
-    const prs = L.filter((x) => x[10] === 1 && x[7] === 'done').map((x) => ({ href: x[1] === 'gym' ? 'CMExerciseDetail.dc.html' : x[1] === 'run' ? 'CMRunStats.dc.html' : '#', t: x[2] === scOf(key(x)).n ? x[2] + ' · ' + x[0] + '.11' : x[2] + ' · ' + scOf(key(x)).n.toLowerCase(), v: PRV[x[0] + x[2]] || 'rekord', d: x[0] + '.11' }));
+    const prs = RECS.map(([x, v, k, s]) => ({ href: x[1] === 'gym' ? 'CMExerciseDetail.dc.html' : 'CMRunStats.dc.html', t: x[2] + ' · ' + s, v: v + ' · ' + k, d: x[0] + '.11' }));
 
     // ---------- tabela ----------
     const tab = st.tab || 'all';
@@ -2151,11 +2179,13 @@ class Component extends DCLogic {
           { t: 'Oznacz jako zrobiony', c: 'btn p s', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ cp: null, stx: Object.assign({}, STX, { [id]: 'done' }), toast: '„' + cx[2] + '” oznaczony jako zrobiony', canUndo: true, last: snap }); } },
           { t: 'Zapisz wynik', c: 'btn s', href: '#', go: openDlg('result', close) },
           { t: 'Niezrobione', c: 'btn s g', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); askMiss(cx[0], cx[2]); } }]
-        : [{ t: 'Przywróć do planu', c: 'btn s', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ cp: null, stx: Object.assign({}, STX, { [id]: 'plan' }), toast: 'Przywrócono „' + cx[2] + '”', canUndo: true, last: snap }); } }];
+        : [cx[0] >= 17 ? { t: 'Przywróć do planu', c: 'btn s', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); toPlan(cx, close); } }
+            : { t: 'Przenieś na inny dzień', c: 'btn s', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ cp: null, nz: { k: id, t: cx[2], d: cx[0], only: 'move', miss: 1 } }); } },
+          { t: 'Zapisz wynik', c: 'btn s', href: cx[1] === 'gym' ? 'CMGymLog.dc.html' : '#', go: cx[1] === 'gym' ? () => {} : openLog(cx, close) }];
       CP = {
         t: cx[2], d: IC[cx[1]], icS: 'background:' + c0.bg + ';color:' + c0.ink, pillS: 'background:' + c0.bg + ';color:' + c0.ink, sport: c0.n, pr: cx[10] === 1,
         when: WDL[new Date(Date.UTC(2026, 10, cx[0])).getUTCDay()] + ', ' + cx[0] + ' listopada' + (stx === 'live' ? ' · 16:00–17:00' : ' · ' + hrs),
-        st: stx === 'live' ? 'Trwa, do 17:00' : STT[stx][0], stC: STT[stx][1],
+        st: stx === 'live' ? 'Trwa, do 17:00' : STT[stx][0] + (stx === 'skip' ? whyT(id) : ''), stC: STT[stx][1],
         facts: facts.map((f) => ({ k: f[0], v: f[1] })),
         hasRpe: !!cx[6], rpe: cx[6] + '/10', rpeS: 'width:' + cx[6] * 10 + '%;background:' + (cx[6] >= 8 ? '#c2410c' : cx[6] >= 6 ? '#e2a23b' : '#6b9a78'),
         hasNote: !!cx[11], note: cx[11], acts
@@ -2173,7 +2203,7 @@ class Component extends DCLogic {
           inM, addOn: inM && pop === 'd' + dn, addE: inM && pop === 'd' + dn ? 'true' : 'false', addTog: () => set({ pop: pop === 'd' + dn ? null : 'd' + dn, cp: null }),
           addT: (dn > 17 ? 'Zaplanuj trening · ' : 'Zapisz trening · ') + dw(dn) + ' ' + dn + '.11', addL: (dn > 17 ? 'Zaplanuj trening: ' : 'Zapisz trening: ') + dn + ' listopada',
           addS: (k < 4 ? 'left:6px;right:auto;' : 'right:6px;') + (w >= 3 ? 'top:auto;bottom:calc(100% - 4px)' : 'top:32px'),
-          adds: inM && pop === 'd' + dn ? [['Siłownia', 'gym', 'background:#ecf5ee;color:#2f5239', 'CMGymLog.dc.html'], ['Bieg', 'run', 'background:#fff1e8;color:#9a3412'], ['Inny sport', 'oth', 'background:#eef2fd;color:#1d3b8f']].map(([t, kd, s, h]) => {
+          adds: inM && pop === 'd' + dn ? [['Siłownia', 'gym', 'background:#eef1f5;color:#334155', 'CMGymLog.dc.html'], ['Bieg', 'run', 'background:#fff1e8;color:#9a3412'], ['Inny sport', 'oth', 'background:#eef2fd;color:#1d3b8f']].map(([t, kd, s, h]) => {
             const pd = { kind: kd, day: dn === 18 ? 'tomorrow' : 'other', date: dn, from: '17:30', to: { gym: '18:25', run: '18:20', oth: '18:30' }[kd] };
             return { t, d: IC[kd], icS: s, href: dn <= 17 && h ? h : '#',
               go: dn > 17 ? openDlg('plan', { pfm: pd, ps: 2 }) : kd === 'run' ? openDlg('run', { rf: { day: dn } }) : kd === 'oth' ? openDlg('activity', { af: { day: dn } }) : () => {} }; }) : [],
@@ -2196,17 +2226,20 @@ class Component extends DCLogic {
         items: its.map((x, j) => ({ t: x[2], d: IC[x[1]], icS: icS(x), s: '--c:' + col(x).c + ';animation-delay:' + (120 + i * 50 + j * 40) + 'ms', c: 'swk-t ' + x[7], st: STL[x[7]] || '',
           sub: x[1] === 'run' ? num(x[3]) + ' km' : x[1] === 'gym' ? (x[9] || 'siłownia') : x[3] ? num(x[3]) + ' km' : scOf(key(x)).n,
           tip: x[2] + ' · ' + dn + '.11 · ' + (x[7] === 'live' ? 'trwa, kliknij, żeby oznaczyć jako zrobiony albo niezrobiony' : x[7] === 'plan' ? 'zaplanowany' : x[7] === 'done' ? 'zrobiony' : 'niezrobiony'),
-          popOn: (x[7] === 'live' || x[7] === 'plan') && st.wkp === dn + x[2], when: w + ' ' + dn + '.11 · ' + (x[7] === 'live' ? 'trwa' : 'w planie'), close: () => set({ wkp: null }),
-          // trwający: zrobiony / niezrobiony; w planie: przenieś, edytuj, pomiń
+          popOn: x[7] !== 'done' && st.wkp === dn + x[2], when: w + ' ' + dn + '.11 · ' + (x[7] === 'live' ? 'trwa' : x[7] === 'skip' ? 'niezrobiony' + whyT(dn + x[2]) : 'w planie'), close: () => set({ wkp: null }),
+          // trwający: zrobiony / niezrobiony; niezrobiony: wraca do planu tylko od dziś; w planie: przenieś, edytuj, pomiń
           acts: x[7] === 'live' ? [
             { t: 'Oznacz jako zrobiony', c: 'btn s p', go: openDlg('result', { rs: null, rsDone: true, wkp: null }) },
             { t: 'Niezrobione', c: 'btn s', go: () => askMiss(dn, x[2]) }
-          ] : [
+          ] : x[7] === 'skip' ? (dn >= 17 ? [{ t: 'Przywróć do planu', c: 'btn s p', go: () => toPlan(x, { wkp: null }) }] : []).concat([
+            { t: 'Przenieś na inny dzień', c: dn >= 17 ? 'btn s' : 'btn s p', go: () => set({ wkp: null, nz: { k: dn + x[2], t: x[2], d: dn, only: 'move', miss: 1 } }) },
+            { t: 'Zapisz wynik', c: 'btn s', go: resOf(x, { wkp: null }) }
+          ]) : [
             { t: 'Przenieś na inny dzień', c: 'btn s p', go: () => set({ wkp: null, nz: { k: dn + x[2], t: x[2], d: dn, only: 'move' } }) },
             { t: 'Edytuj', c: 'btn s', go: openEdit(x, { wkp: null }) },
             { t: 'Pomiń', c: 'btn s g', go: () => set({ wkp: null, stx: Object.assign({}, STX, { [dn + x[2]]: 'skip' }), toast: 'Pominięto „' + x[2] + '” · ' + w + ' ' + dn + '.11', canUndo: true, last: snap }) }
           ],
-          go: x[7] === 'live' || x[7] === 'plan' ? () => set({ wkp: st.wkp === dn + x[2] ? null : dn + x[2] }) : () => {} })) }; });
+          go: x[7] !== 'done' ? () => set({ wkp: st.wkp === dn + x[2] ? null : dn + x[2] }) : resOf(x) })) }; });
     const MX = Math.max(...W.map((w) => w[1] + w[2]), pole ? 2 : 25);
     const mini = W.map((w, i) => ({ l: i === W.length - 1 ? 'ten' : w[0], c: i === W.length - 1 ? 'cur' : '', ds: 'height:' + (w[1] / MX * 100).toFixed(1) + '%', ps: 'height:' + (w[2] / MX * 100).toFixed(1) + '%', tip: 'tydz. ' + w[0] + ': ' + num(Math.round(w[1] * 10) / 10) + (pole ? ' sesji' : ' km') + (w[2] ? ' + ' + num(w[2]) + (pole ? '' : ' km') + ' w planie' : '') }));
     const avgW = W.slice(0, 6).reduce((a, w) => a + w[1], 0) / 6;
@@ -2291,14 +2324,14 @@ class Component extends DCLogic {
         save: openDlg('result', { rs: null, rsDone: false }),
         miss: () => askMiss(17, 'Bieg 10 km') },
       nzOn: !!NZ, NZ: NZ || {}, closeNz: () => set({ nz: null }),
-      ups: ups.map((u) => ({ ...u, move: () => { set({ hp: null }); u.move(); } })), upN: String(ups.length), noUp: ups.length === 0, prs, hiN: pole ? '03' : '04',
+      ups: ups.map((u) => ({ ...u, move: () => { set({ hp: null }); u.move(); } })), upN: String(ups.length), prs, hiN: pole ? '03' : '04',
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       ...Object.fromEntries(['N', 'R'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
-      hpNOff: !ups.length && st.hp !== 'N', hpNCnt: ups.length > 0, hpNTt: ups.length ? '' : 'Nic więcej w planie na ten tydzień', hpROff: !prs.length, hpRTt: prs.length ? '' : 'Pojawią się, gdy pobijesz pierwszy rekord',
+      hpNOff: !ups.length && st.hp !== 'N', hpNCnt: ups.length > 0, hpNTt: ups.length ? '' : 'Nic w planie na najbliższe 14 dni', hpROff: !prs.length, hpRTt: prs.length ? '' : 'W tym miesiącu jeszcze bez rekordów',
       addOpen: pop === 'add', addExp: pop === 'add' ? 'true' : 'false', toggleAdd: () => set({ pop: pop === 'add' ? null : 'add' }),
       addItems: [
         { t: 'Bieg', s: 'dystans, czas, tempo', d: IC.run, icS: 'background:#fff1e8;color:#9a3412', href: '#', go: openDlg('run') },
-        { t: 'Siłownia, pusty trening', s: 'ćwiczenia i serie dodasz w trakcie', d: IC.gym, icS: 'background:#ecf5ee;color:#2f5239', href: 'CMGymLog.dc.html', go: () => {} },
+        { t: 'Siłownia, pusty trening', s: 'ćwiczenia i serie dodasz w trakcie', d: IC.gym, icS: 'background:#eef1f5;color:#334155', href: 'CMGymLog.dc.html', go: () => {} },
         { t: 'Inny sport', s: 'tenis, rower, joga, pole dance…', d: IC.oth, icS: 'background:#eef2fd;color:#1d3b8f', href: '#', go: openDlg('activity') }
       ],
       noTpl: isEmpty, tpls: (isEmpty ? [] : ['Push', 'Pull', 'Nogi']).map((t) => ({ t, go: go('Start treningu z szablonu „' + t + '”') })),
@@ -2318,7 +2351,7 @@ class Component extends DCLogic {
       isList: mode === 'list', isCal: mode === 'cal', isListA: mode === 'list' ? 'true' : 'false', isCalA: mode === 'cal' ? 'true' : 'false',
       setList: () => set({ mode: 'list', cp: null }), setCal: () => set({ mode: 'cal', sel: {}, cp: null }),
       ...cwV, tblS: 'width:' + cw.reduce((a, b) => a + b, 0) + 'px', cwChanged: cw.some((w, i) => w !== CW0[i]), cwResetAll: () => this.setState({ cw: CW0 }),
-      rows, empty: rows.length === 0, rangeTxt: rows.length + tr(rows.length) + ' w historii · listopad 2026',
+      rows, empty: rows.length === 0, rangeTxt: rows.length + tr(rows.length) + (q ? ' w całej historii' : ' w historii · listopad 2026'), navOn: !q, calLg: pole ? 'Kolumna „Tydzień” liczy sesje: Pole dance.' : 'Kolumna „Tydzień” sumuje kilometry biegu.',
       anySel: nSel > 0, selTxt: nSel + (nSel === 1 ? ' zaznaczony' : ' zaznaczone'),
       allC: rows.length && nSel === rows.length ? 'true' : nSel ? 'mixed' : 'false',
       toggleAll: () => set({ sel: nSel === rows.length ? {} : Object.fromEntries(rows.map((r) => [r.id, true])) }),
@@ -2326,7 +2359,7 @@ class Component extends DCLogic {
       delSel: () => { const ids = rows.filter((r) => r.on).map((r) => r.id); const nd = Object.assign({}, DEL); ids.forEach((i) => { nd[i] = true; }); set({ del: nd, sel: {}, toast: 'Usunięto ' + ids.length + tr(ids.length), canUndo: true, last: snap }); },
       weeks, CP, closeCp: () => set({ cp: null }),
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ del: l.del || {}, stx: l.stx || {}, res: l.res || {}, mvx: l.mvx || {}, ed: l.ed || {}, add: l.add !== undefined ? l.add : (st.add || []), toast: null, last: null }); },
+      undo: () => { const l = st.last || {}; set({ why: l.why || {}, del: l.del || {}, stx: l.stx || {}, res: l.res || {}, mvx: l.mvx || {}, ed: l.ed || {}, add: l.add !== undefined ? l.add : (st.add || []), toast: null, last: null }); },
       escKey: (e) => { if (e && e.key === 'Escape') { if (st.cp) set({ cp: null }); else if (pop) closePop(); } },
       hcNo: (this.props.closed === true || this.props.closed === 'true') && !this.state.hcOn, hcYes: !((this.props.closed === true || this.props.closed === 'true') && !this.state.hcOn), hcOpen: () => this.setState({ hcOn: true, toast: 'Dane o zdrowiu włączone' }),
       animC: (anim ? '' : 'noanim') + (P.only ? ' bare' : '')

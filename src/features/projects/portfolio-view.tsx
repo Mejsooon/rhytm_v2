@@ -41,7 +41,7 @@ const TABS: Record<ProjectStatus, { name: string; empty: string }> = {
   wip: { name: "Aktywne", empty: "Nie masz projektów w toku." },
   plan: { name: "Planowane", empty: "Nie masz planowanych projektów." },
   hold: { name: "Wstrzymane", empty: "Nic nie jest wstrzymane." },
-  done: { name: "Zrobione", empty: "Jeszcze nic nie oddałeś." },
+  done: { name: "Zrobione", empty: "Nie masz jeszcze zrobionych projektów." },
 };
 const STATUSES = Object.keys(TABS) as ProjectStatus[];
 const ORDER = { late: 0, risk: 1, ok: 2, all: 2, new: 3, none: 4, done: 5 };

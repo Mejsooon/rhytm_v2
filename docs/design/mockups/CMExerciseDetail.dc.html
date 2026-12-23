@@ -816,11 +816,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="sx-mh rise">
         <div><span class="sx-kk" style="display: inline-flex; align-items: center; gap: 8px"><span class="exi" style="width: 22px; height: 22px; border-radius: 4px; font-size: 11px; background: #fff1e8; color: #9a3412">WŁ</span>:: 01 · Sport · ćwiczenie · Klatka</span><h1>Wyciskanie na ławce<span> / historia i rekordy</span></h1><p class="sx-lead" aria-hidden="true"></p><sc-if value="{{noteT}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 6px 0 0">{{noteT}}</p></sc-if></div>
         <div class="acts"><span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpN}}" onClick="{{hpNGo}}">Następny trening<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpNOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Następny trening">
-          <div class="hp-h"><span class="sx-kk">:: <b>Następny trening</b></span></div>
+          <div class="hp-h"><span class="sx-kk">:: <b>Następny trening</b></span><span class="sx-kk" style="color: #3f7350">● zaplanowany</span></div>
           <div class="hp-s"><div class="sx-pb">
               <b style="display: block; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.02em">Push</b>
               <span class="num xs mut">piątek, 20 listopada · 17:00</span>
-              <div class="sx-gl"><span class="sx-kk">Cel na ostatnią serię</span><span class="sx-rov"><b class="num">72,5 × 6</b></span><span class="sx-ros num">ostatnio 72,5 × 5 · +1 powtórzenie</span></div>
+              <div class="sx-gl"><span class="sx-kk">Cel na ostatnią serię</span><span class="sx-rov"><b class="num">72,5 × 5</b></span><span class="sx-ros num">ostatnio 72,5 × 4 · +1 powtórzenie</span></div>
+              <a href="CMGymLog.dc.html" class="btn p s" style="display: flex; justify-content: center; margin-top: 4px">Zapisz trening</a>
             </div></div>
         </div></sc-if></span>
           <span class="hp"><button type="button" class="btn" disabled="{{hpROff}}" title="{{hpRTt}}" aria-haspopup="dialog" aria-expanded="{{hpR}}" onClick="{{hpRGo}}">Rekordy<span class="sx-kk">{{hpRN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpROn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Rekordy">
@@ -1009,9 +1010,10 @@ class Component extends DCLogic {
     ];
     const bwOn = !!st.bw, BW = 72;
     const work = (h) => h[2].filter((s) => !s[2]);
-    const rm = (h) => Math.max(...work(h).map((s) => (s[0] + (bwOn ? BW : 0)) * (1 + s[1] / 30)));
+    const rm = (h) => Math.max(...work(h).map((s) => (s[0] + (bwOn ? BW : 0)) * (1 + s[1] / 30) * 2).map(Math.round)) / 2;
     const mxw = (h) => Math.max(...work(h).map((s) => s[0] + (bwOn ? BW : 0)));
-    const vol = (h) => h[2].reduce((a, s) => a + (s[0] + (bwOn ? BW : 0)) * s[1], 0);
+    const volT = (v) => String(Math.round(v * 10) / 10).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const vol = (h) => work(h).reduce((a, s) => a + (s[0] + (bwOn ? BW : 0)) * s[1], 0);
     // zmiana względem poprzedniego treningu (H[1]) do znaczka przy wyniku
     const dRm = rm(H[0]) - rm(H[1]), dVol = Math.round((vol(H[0]) / vol(H[1]) - 1) * 100);
     const metric = st.m || 'rm', range = st.r || '3m';
@@ -1023,8 +1025,8 @@ class Component extends DCLogic {
     const y0 = lo - pad, y1 = hi + pad;
     const X = (i) => (i / (vals.length - 1)) * 600, Y = (v) => 220 - ((v - y0) / (y1 - y0)) * 220;
     const line = vals.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
-    const fmt = (v) => metric === 'vol' ? Math.round(v).toLocaleString('pl-PL') : num(v.toFixed(1));
-    const U = metric === 'vol' ? 'kg objętości' : 'kg';
+    const fmt = (v) => metric === 'vol' ? volT(v) : num(v.toFixed(1));
+    const U = 'kg';
     const hov = st.h;
     const prIdx = vals.indexOf(hi);
     const open = st.open || { 0: true };
@@ -1047,12 +1049,12 @@ class Component extends DCLogic {
       stats: [
         ['Szacowany rekord', fmt(rm(H[0])).replace(/\s/g, ' ') + ' kg', 'na jedno powtórzenie', Math.abs(dRm) < 0.05 ? 'eq' : dRm >= 0 ? 'up' : 'dn', Math.abs(dRm) < 0.05 ? 'Tyle samo co ' + H[1][0] : (dRm >= 0 ? '+' : '−') + num(Math.abs(dRm).toFixed(1)) + ' kg ' + (dRm >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + num(rm(H[1]).toFixed(1)) + ' kg, ' + H[0][0] + ': ' + num(rm(H[0]).toFixed(1)) + ' kg.'],
         ['Najlepsza seria', '72,5 kg × 5', '12 listopada'],
-        ['Łączny ciężar ostatnio', Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg', 'poprzednio ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg', !dVol ? 'eq' : dVol >= 0 ? 'up' : 'dn', !dVol ? 'Tyle samo co ' + H[1][0] : (dVol >= 0 ? '+' : '−') + Math.abs(dVol) + '% ' + (dVol >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg, ' + H[0][0] + ': ' + Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg.'],
+        ['Łączny ciężar ostatnio', volT(vol(H[0])) + ' kg', 'poprzednio ' + volT(vol(H[1])) + ' kg', !dVol ? 'eq' : dVol >= 0 ? 'up' : 'dn', !dVol ? 'Tyle samo co ' + H[1][0] : (dVol >= 0 ? '+' : '−') + Math.abs(dVol) + '% ' + (dVol >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + volT(vol(H[1])) + ' kg, ' + H[0][0] + ': ' + volT(vol(H[0])) + ' kg.'],
         ['Postęp od sierpnia', '+12,5 kg', 'z 60 na 72,5 kg w serii']
       ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),
       metrics: [['rm', 'Szac. 1RM'], ['max', 'Najcięższa seria'], ['vol', 'Objętość']].map(([k, t]) => ({ t, on: metric === k ? 'true' : 'false', pick: () => set({ m: k, h: null }) })),
       ranges: [['3m', '3 mies.'], ['6m', '6 mies.'], ['all', 'Wszystko']].map(([k, t]) => ({ t, on: range === k ? 'true' : 'false', pick: () => set({ r: k, h: null }) })),
-      chT: metric === 'rm' ? 'szacowany 1RM' : metric === 'max' ? 'najcięższa seria' : 'objętość',
+      chT: metric === 'rm' ? 'szacowany 1RM' : metric === 'max' ? 'najcięższa seria' : 'objętość ostatniego treningu',
       big: fmt(vals[vals.length - 1]), unit: U, delta: (vals[vals.length - 1] - vals[0] >= 0 ? '+' : '') + fmt(vals[vals.length - 1] - vals[0]) + ' od ' + pts[0][0],
       yl: [y1, y0 + (y1 - y0) * 2 / 3, y0 + (y1 - y0) / 3, y0].map((v) => ({ t: fmt(v) })),
       line, area: line + ' L600 220 L0 220 Z',
@@ -1064,12 +1066,12 @@ class Component extends DCLogic {
       xl: [pts[0], pts[Math.floor(pts.length / 3)], pts[Math.floor(pts.length * 2 / 3)], pts[pts.length - 1]].map((h) => ({ t: h[0] })),
       histCount: H.length + ' treningów',
       hist: H.slice(0, showAll ? 12 : 5).map((h, i) => ({
-        d: h[0], w: h[1], sets: h[2].map((s) => (s[2] ? 'R ' : '') + num(s[0]) + '×' + s[1]).join('  '), rm: num(rm(h).toFixed(1)) + ' kg', vol: Math.round(vol(h)).toLocaleString('pl-PL') + ' kg', pr: i === 0,
+        d: h[0], w: h[1], sets: h[2].map((s) => (s[2] ? 'R ' : '') + num(s[0]) + '×' + s[1]).join('  '), rm: num(rm(h).toFixed(1)) + ' kg', vol: volT(vol(h)) + ' kg', pr: i === 0,
         open: !!open[i], exp: open[i] ? 'true' : 'false', tog: () => set({ open: Object.assign({}, open, { [i]: !open[i] }) }),
-        rows: h[2].map((s, j) => ({ n: s[2] ? 'R' : String(j), w: num(s[0]) + ' kg', r: String(s[1]), v: num(s[0] * s[1]) + ' kg' })), note: h[3] || 'Bez notatki'
+        rows: h[2].map((s, j) => ({ n: s[2] ? 'R' : String(j), w: num(s[0]) + ' kg', r: String(s[1]), v: s[2] ? '—' : volT((s[0] + (bwOn ? BW : 0)) * s[1]) + ' kg' })), note: h[3] || 'Bez notatki'
       })),
       moreT: showAll ? 'Pokaż mniej' : 'Pokaż wszystkie (12)', togMore: () => set({ more: !showAll }),
-      prs: [['Szac. 1RM', '84,6 kg', '12.11', true], ['Najcięższa seria', '72,5 kg × 5', '12.11', true], ['Objętość w treningu', '1 473 kg', '12.11', false], ['Najwięcej powtórzeń', '70 kg × 6', '05.11', false]].map((r) => ({ t: r[0], v: r[1], d: r[2], isNew: r[3] })),
+      prs: [['Szacowany 1RM', '84,5 kg', '12.11', true], ['Najcięższa seria', '72,5 × 5', '12.11', true], ['Najwięcej powtórzeń', '70 × 6', '12.11', true], ['Objętość treningu', '1 132,5 kg', '15.10', false]].map((r) => ({ t: r[0], v: r[1], d: r[2], isNew: r[3] })),
       popOn: false, closePop: () => {}, escKey: () => {},
       toastOn: !!st.toast, toast: st.toast || '', canUndo: false, undo: () => {}
     };

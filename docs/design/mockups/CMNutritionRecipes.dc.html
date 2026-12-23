@@ -1028,10 +1028,10 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
 @keyframes nrsh{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 .noanim .nr-sh{animation:none}
 @media (prefers-reduced-motion:reduce){.nr-sh{animation:none}}
-.nr-sh-h{position:relative;display:flex;align-items:center;gap:14px;padding:20px 56px 16px 24px;border-bottom:1px solid var(--bd)}
+.nr-sh-h{position:relative;display:flex;align-items:center;gap:14px;padding:20px 124px 16px 24px;border-bottom:1px solid var(--bd)}
 .nr-sh-h h2{margin:4px 0 2px;font-size:20px;line-height:26px;font-weight:500;letter-spacing:-.02em}
 .nr-sh-h .xs{font-family:var(--mono);font-size:11.5px;color:#6b6b73}
-.nr-sh-h .nr-fav{position:absolute;top:16px;right:52px}
+.nr-sh-h .nr-fav{position:absolute;top:16px;right:88px}.nr-sh-h .anc{position:absolute;top:16px;right:52px}.nr-sh-h .anc .btn{width:28px;height:28px}.nr-sh-h .menu{width:160px}
 .nr-sh-h .xbtn{top:16px;right:16px;width:28px;height:28px}
 .nr-sh-b{flex:1;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:16px 24px 20px}
 .nr-mk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--bd);border-radius:8px}
@@ -1325,7 +1325,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             </table>
             </sc-if>
             <sc-if value="{{pNo}}" hint-placeholder-val="{{false}}"><div class="emp"><b>Nie ma takiego produktu</b><span class="sm mut">Dodaj go do bazy — kcal i makro z etykiety.</span><button type="button" class="btn s" onClick="{{openProdQ}}">+ Nowy produkt „{{pq}}”</button></div></sc-if>
-            <div class="sx-ft"><span class="num">{{pListN}} z {{prN}}</span> · wartości na 100 g albo 100 ml · klik w wiersz dodaje do dziś
+            <div class="sx-ft"><span class="num">{{pListN}} z {{pOf}}</span> · wartości na 100 g albo 100 ml · klik w wiersz dodaje do dziś
               <span class="lnk nr-ft2"><sc-if value="{{pMore}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" onClick="{{togAll}}">{{pMoreT}}</button></sc-if></span></div>
           </section>
       </div>
@@ -1340,6 +1340,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <span class="nr-tile lg" style="{{S.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{S.ic}}"></use></svg></span>
         <div style="min-width: 0"><span class="sx-kk">:: przepis · {{S.tag}}</span><h2 id="sh-t">{{S.t}}</h2><span class="xs">{{S.meta}}</span></div>
         <button type="button" class="nr-fav" aria-pressed="{{S.fav}}" aria-label="{{S.favL}}" onClick="{{S.togFav}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
+        <span class="anc"><button type="button" class="btn g ic" aria-label="Więcej akcji przepisu" aria-haspopup="menu" aria-expanded="{{S.mE}}" onClick="{{S.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button><sc-if value="{{S.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu"><button type="button" role="menuitem" class="mit sm1" onClick="{{S.edit}}">Edytuj</button><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{S.del}}">Usuń</button></div></sc-if></span>
         <button type="button" class="xbtn" aria-label="Zamknij przepis" onClick="{{closeSh}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div class="nr-sh-b">
@@ -1367,7 +1368,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="scrim" onClick="{{closeDlg}}"></div>
     <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="ad-t" onKeyDown="{{dlgKey}}">
       <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
-      <div class="dlg-h"><div><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><span class="sx-kk">:: przepisy · nowy</span></sc-if><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="ad-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Wybierz składniki z bazy i wpisz ilość. Kcal i makro policzymy sami.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-h"><div><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><span class="sx-kk">:: przepisy · edycja</span></sc-if><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="ad-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Wybierz składniki z bazy i wpisz ilość. Kcal i makro policzymy sami.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
       <div class="dlg-b" onKeyDown="{{D.W.key}}" style="gap: 14px">
         <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="nr-g3">
@@ -1422,7 +1423,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="scrim" onClick="{{closeProd}}"></div>
     <div class="{{E.W.c}}" role="dialog" aria-modal="true" aria-labelledby="np-t" onKeyDown="{{dlgKey}}">
       <sc-if value="{{E.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{E.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
-      <div class="dlg-h"><div><sc-if value="{{E.W.one}}" hint-placeholder-val="{{false}}"><span class="sx-kk">:: baza · {{E.kk}}</span></sc-if><sc-if value="{{E.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{E.W.kick}} · {{E.W.stepT}}</span></sc-if><h2 id="np-t" tabindex="-1">{{E.W.h}}</h2><sc-if value="{{E.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{E.lead}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeProd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-h"><div><sc-if value="{{E.W.one}}" hint-placeholder-val="{{false}}"><span class="sx-kk">:: baza · {{E.kk}}</span></sc-if><sc-if value="{{E.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{E.W.kick}} · {{E.W.stepT}}</span></sc-if><h2 id="np-t" tabindex="-1">{{E.W.h}}</h2><sc-if value="{{E.leadOn}}" hint-placeholder-val="{{false}}"><p class="sm mut">{{E.lead}}</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeProd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <sc-if value="{{E.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{E.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
       <div class="dlg-b" onKeyDown="{{E.W.key}}" style="gap: 14px">
         <sc-if value="{{E.W.s1}}" hint-placeholder-val="{{true}}"><div class="nr-g2">
@@ -1437,8 +1438,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <sc-if value="{{E.mOn}}" hint-placeholder-val="{{false}}"><div class="nr-mw"><span>{{E.m1}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Waga miary" value="{{E.mw}}" aria-invalid="{{E.mInv}}" onInput="{{E.onMw}}" onChange="{{E.onMw}}"><i>{{E.u}}</i></span></div></sc-if>
           <sc-if value="{{E.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.mErr}}</span></sc-if></div></sc-if>
         <sc-if value="{{E.W.s1}}" hint-placeholder-val="{{true}}"><span class="nr-hint">{{E.hint}}</span></sc-if>
+        <sc-if value="{{E.used}}" hint-placeholder-val="{{false}}"><span class="nr-hint" id="np-used">{{E.used}}</span></sc-if>
       </div>
-      <div class="dlg-f"><sc-if value="{{E.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{E.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeProd}}">Anuluj</button><sc-if value="{{E.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{E.W.next}}">Dalej</button></sc-if><sc-if value="{{E.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{E.W.next}}">{{E.saveT}}</button></sc-if></div>
+      <div class="dlg-f"><sc-if value="{{E.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{E.W.back}}">← Wstecz</button></sc-if><sc-if value="{{E.W.one}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto; color: {{E.delC}}" disabled="{{E.delOff}}" aria-describedby="np-used" onClick="{{E.del}}">Usuń produkt</button></sc-if><button type="button" class="btn" onClick="{{closeProd}}">Anuluj</button><sc-if value="{{E.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{E.W.next}}">Dalej</button></sc-if><sc-if value="{{E.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{E.W.next}}">{{E.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
@@ -1559,20 +1561,21 @@ class Component extends DCLogic {
       ['soj', 'Sos sojowy', 'ml', 60, 8, 0.5, 6], ['sal', 'Mix sałat', 'g', 20, 1.5, 0.2, 3.5], ['fet', 'Feta light', 'g', 160, 17, 9, 2],
       ['pmk', 'Pomidorki koktajlowe', 'g', 18, 0.9, 0.2, 3.9], ['mor', 'Masło orzechowe', 'g', 600, 25, 50, 16]
     ].map(([id, t, u, k, b, f, c]) => ({ id, t, u, k, b, f, c, mu: (MW0[id] || [])[0] || null, mw: (MW0[id] || [])[1] || 0 }));
-    const edP = st.edP || {}, PR = PB.concat(st.addedP || []).map((p) => edP[p.id] ? Object.assign({}, p, edP[p.id]) : p);
+    const edP = st.edP || {}, delP = st.delP || {}, PR = PB.concat(st.addedP || []).filter((p) => !delP[p.id]).map((p) => edP[p.id] ? Object.assign({}, p, edP[p.id]) : p);
     const pById = (id) => PR.find((p) => p.id === id);
     // ---------- przepisy: składniki na 1 porcję w g/ml, a z 'm' w mierze produktu ----------
     const BASE = [
-      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, n: 14, ic: 'soup', ing: [['owi', 58], ['mle', 287], ['odz', 27], ['ban', 0.5, 'm'], ['cyn', 1, 'm']], st: ['Zagotuj mleko i wsyp płatki, gotuj 3 minuty, mieszając.', 'Zdejmij z ognia, wmieszaj odżywkę białkową.', 'Dodaj pokrojonego banana i posyp cynamonem.'] },
+      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, n: 14, ic: 'egg', ing: [['owi', 58], ['mle', 287], ['odz', 27], ['ban', 0.5, 'm'], ['cyn', 1, 'm']], st: ['Zagotuj mleko i wsyp płatki, gotuj 3 minuty, mieszając.', 'Zdejmij z ognia, wmieszaj odżywkę białkową.', 'Dodaj pokrojonego banana i posyp cynamonem.'] },
       { id: 'skyr', t: 'Skyr z owocami i granolą', tag: 'Przekąska', time: 5, n: 11, ic: 'cherry', ing: [['sky', 187], ['bor', 50], ['gra', 33], ['mio', 5]], st: ['Przełóż skyr do miseczki.', 'Dodaj borówki i granolę, polej miodem.'] },
-      { id: 'kur', t: 'Kurczak teriyaki z ryżem', tag: 'Obiad', time: 30, n: 9, ic: 'drum', ing: [['kur', 150], ['ryz', 79], ['ter', 22], ['bro', 179], ['sez', 10], ['oli', 6]], st: ['Pokrój kurczaka w kostkę i podsmaż na oliwie 6–7 minut.', 'Ugotuj ryż, brokuł gotuj na parze 5 minut.', 'Wlej sos teriyaki do kurczaka, duś 2 minuty i posyp sezamem.'] },
-      { id: 'shk', t: 'Shake potreningowy', tag: 'Przekąska', time: 3, n: 8, ic: 'cup', ing: [['mle', 119], ['odz', 35], ['ban', 1, 'm'], ['mor', 8]], st: ['Wrzuć wszystko do blendera i dolej 150 ml zimnej wody.', 'Miksuj 30 sekund i od razu wypij.'] },
+      { id: 'kur', t: 'Kurczak teriyaki z ryżem', tag: 'Obiad', time: 30, n: 9, ic: 'pot', ing: [['kur', 150], ['ryz', 79], ['ter', 22], ['bro', 179], ['sez', 10], ['oli', 6]], st: ['Pokrój kurczaka w kostkę i podsmaż na oliwie 6–7 minut.', 'Ugotuj ryż, brokuł gotuj na parze 5 minut.', 'Wlej sos teriyaki do kurczaka, duś 2 minuty i posyp sezamem.'] },
+      { id: 'shk', t: 'Shake potreningowy', tag: 'Przekąska', time: 3, n: 8, ic: 'cherry', ing: [['mle', 119], ['odz', 35], ['ban', 1, 'm'], ['mor', 8]], st: ['Wrzuć wszystko do blendera i dolej 150 ml zimnej wody.', 'Miksuj 30 sekund i od razu wypij.'] },
       { id: 'jaj', t: 'Jajecznica na maśle z awokado', tag: 'Śniadanie', time: 10, n: 6, ic: 'egg', ing: [['jaj', 3, 'm'], ['mas', 5], ['awo', 0.5, 'm'], ['chl', 1, 'm'], ['szc', 5]], st: ['Rozgrzej masło na małym ogniu.', 'Wbij jajka i mieszaj powoli, aż się zetną.', 'Podaj z awokado na chlebie, posyp szczypiorkiem.'] },
       { id: 'mak', t: 'Makaron z tuńczykiem i pomidorami', tag: 'Obiad', time: 20, n: 5, ic: 'pot', ing: [['mak', 90], ['tun', 1, 'm'], ['pom', 190], ['czo', 2, 'm'], ['oli', 9]], st: ['Ugotuj makaron al dente.', 'Na oliwie podsmaż czosnek, dodaj pomidory i duś 8 minut.', 'Wmieszaj tuńczyka i makaron, dopraw pieprzem.'] },
-      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, n: 4, ic: 'fish', ing: [['los', 120], ['rsu', 60], ['eda', 38], ['ogo', 0.5, 'm'], ['soj', 11], ['sez', 10]], st: ['Ugotuj ryż i lekko go przestudź.', 'Upiecz łososia 12 minut w 200°C.', 'Ułóż w misce ryż, łososia, edamame i ogórek, polej sosem i posyp sezamem.'] },
+      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, n: 4, ic: 'salad', ing: [['los', 120], ['rsu', 60], ['eda', 38], ['ogo', 0.5, 'm'], ['soj', 11], ['sez', 10]], st: ['Ugotuj ryż i lekko go przestudź.', 'Upiecz łososia 12 minut w 200°C.', 'Ułóż w misce ryż, łososia, edamame i ogórek, polej sosem i posyp sezamem.'] },
       { id: 'sal', t: 'Sałatka z kurczakiem i fetą', tag: 'Kolacja', time: 15, n: 3, ic: 'salad', ing: [['kur', 80], ['sal', 150], ['fet', 76], ['pmk', 115], ['oli', 11], ['mio', 9]], st: ['Podsmaż kurczaka i pokrój w paski.', 'Wymieszaj sałatę, pomidorki i pokruszoną fetę.', 'Dodaj kurczaka i skrop oliwą wymieszaną z miodem.'] }
     ];
-    const ALL = BASE.concat(st.added || []);
+    const edR = st.edR || {}, delR = st.delR || {};
+    const ALL = BASE.concat(st.added || []).filter((r) => !delR[r.id]).map((r) => edR[r.id] ? Object.assign({}, r, edR[r.id]) : r);
     const rById = (id) => ALL.find((r) => r.id === id);
     const gOf = ([id, q, m]) => m ? q * ((pById(id) || {}).mw || 0) : q;
     // makro ze składników: suma g × wartość / 100
@@ -1584,7 +1587,7 @@ class Component extends DCLogic {
     const domOf = (p) => { const a = [[p.b * 4, '#3f7350', 'białko'], [p.f * 9, '#b7791f', 'tłuszcz'], [p.c * 4, '#2f5fd0', 'węglowodany']].sort((x, y) => y[0] - x[0])[0]; return { domS: 'background:' + a[1], domT: 'Najwięcej kcal daje: ' + a[2] }; };
     const favs = st.favs || { ow: true, skyr: true, kur: true };
     const todayK = st.todayK || 0;
-    const snap = { favs, added: st.added || [], addedP: st.addedP || [], edP, recentAdd: st.recentAdd || [], todayK };
+    const snap = { favs, added: st.added || [], addedP: st.addedP || [], edP, edR, delR, delP, recentAdd: st.recentAdd || [], todayK };
     const MEALS = ['Śniadanie', 'Obiad', 'Przekąska', 'Kolacja'];
     // ---------- lista przepisów ----------
     const tab = st.tab || 'Wszystkie', q = (st.q || '').trim().toLowerCase();
@@ -1606,8 +1609,7 @@ class Component extends DCLogic {
     const pq = (st.pq || '').trim().toLowerCase();
     const useOf = (pid) => ALL.filter((r) => r.ing.some(([id]) => id === pid));
     const PL = PR.filter((p) => !pq || p.t.toLowerCase().includes(pq));
-    const pAll = !!st.pAll || !!pq;
-    const PV = pAll ? PL : PL.slice(0, 10);
+    const pPg = st.pPg || 0, PV = PL.slice(0, (pq ? 50 : 10) + pPg * 50), pRest = PV.length < PL.length;
     const usedN = PR.filter((p) => useOf(p.id).length).length;
     // ---------- odczyt ----------
     const favL = ALL.filter((r) => favs[r.id]);
@@ -1636,10 +1638,14 @@ class Component extends DCLogic {
     const sr = D0.sh ? RM.find((r) => r.id === D0.sh) : null;
     const srv = st.srv || 1, chk = st.chk || {};
     const shMeal = st.shMeal || (sr ? sr.tag : 'Obiad'), shDay = st.shDay || 'czw';
+    const PLN = { ow: 4, kur: 5, skyr: 4, sal: 2, mak: 2, shk: 1 }; // niezjedzone pozycje w planie tygodnia
     const DAYS = [['śr', 'śr 18.11'], ['czw', 'czw 19.11'], ['pt', 'pt 20.11'], ['sob', 'sob 21.11'], ['nd', 'nd 22.11']];
     const S = sr ? (() => { const m = sr.m, per = sr.srv || 1;
       return { t: sr.t, tag: sr.tag, ic: sr.ic, tileS: tileS(sr.tag), meta: sr.time + ' min · gotowane ' + sr.n + '× w listopadzie · ' + sr.ing.length + ' ' + plural(sr.ing.length, 'składnik', 'składniki', 'składników'),
         fav: favs[sr.id] ? 'true' : 'false', favL: favs[sr.id] ? 'Usuń z ulubionych' : 'Dodaj do ulubionych', togFav: togFav(sr),
+        mOn: !!st.shMenu, mE: st.shMenu ? 'true' : 'false', menu: () => set({ shMenu: !st.shMenu }),
+        edit: () => set({ shMenu: false, dlg: 'add', f: { id: sr.id, t: sr.t, meal: sr.tag, time: String(sr.time), srv: per, ings: sr.ing.map(([id, q, m]) => ({ id, g: d2(q), m })), q: '', st: sr.st.join('\n') } }),
+        del: () => { const pn = PLN[sr.id] || 0; set({ shMenu: false, sh: null, delR: Object.assign({}, delR, { [sr.id]: true }), toast: 'Usunięto przepis: ' + sr.t + (pn ? ' · z planu ' + plural(pn, 'zniknęła', 'zniknęły', 'zniknęło') + ' ' + pn + ' ' + plural(pn, 'pozycja', 'pozycje', 'pozycji') : ''), canUndo: true, last: snap }); },
         mk: [[fmt(m.k * srv), 'kcal', 'kcal', 'display:none'], [fmt(m.b * srv), 'g', 'białko', 'background:#3f7350'], [fmt(m.f * srv), 'g', 'tłuszcz', 'background:#b7791f'], [fmt(m.c * srv), 'g', 'węgle', 'background:#2f5fd0']].map(([v, u, l, dS]) => ({ v, u, l, dS })),
         srvT: srv + ' ' + plural(srv, 'porcja', 'porcje', 'porcji'), minA: srv <= 1 ? 'true' : 'false', maxA: srv >= 8 ? 'true' : 'false',
         dn: () => { if (srv > 1) set({ srv: srv - 1 }); }, up: () => { if (srv < 8) set({ srv: srv + 1 }); },
@@ -1649,7 +1655,7 @@ class Component extends DCLogic {
         meals: MEALS.map((x) => ({ t: x, on: shMeal === x ? 'true' : 'false', pick: () => set({ shMeal: x }) })),
         days: DAYS.map(([k, t]) => ({ t: k, on: shDay === k ? 'true' : 'false', pick: () => set({ shDay: k }) })),
         toToday: () => set({ sh: null, todayK: todayK + m.k * srv, toast: 'Dodano do dziś · ' + shMeal + ': ' + sr.t + ' × ' + srv + ' (' + fmt(m.k * srv) + ' kcal)', canUndo: true, last: snap }),
-        toPlan: () => set({ sh: null, toast: 'W planie: ' + DAYS.find((d) => d[0] === shDay)[1] + ' · ' + shMeal + ' — ' + sr.t + ' × ' + srv, canUndo: false }) }; })() : {};
+        toPlan: () => set({ sh: null, toast: 'W planie: ' + DAYS.find((d) => d[0] === shDay)[1] + ' · ' + shMeal + ' — ' + sr.t + ' × ' + srv, canUndo: true, last: snap }) }; })() : {};
     // ---------- okno: nowy przepis ----------
     const f = D0.f || { t: '', meal: 'Obiad', time: '', srv: 1, ings: [], q: '', st: '' };
     const up = (o) => set({ f: Object.assign({}, f, o) });
@@ -1661,7 +1667,7 @@ class Component extends DCLogic {
     const unitB = (p, x, put) => [[undefined, p.u], ['m', p.mu]].map(([m, t]) => ({ t, on: !!x.m === !!m ? 'true' : 'false', pick: () => put(toU(p, x, m)) }));
     const fm = mac(fIngs.filter(gOkI).map((x) => [x.id, nv(x.g), x.m]), f.srv);
     const tim = nv(f.time);
-    const dupR = !!(f.t || '').trim() && ALL.some((r) => r.t.toLowerCase() === f.t.trim().toLowerCase());
+    const dupR = !!(f.t || '').trim() && ALL.some((r) => r.id !== f.id && r.t.toLowerCase() === f.t.trim().toLowerCase());
     const tErr = (!!f.tried && !(f.t || '').trim()) || dupR, timeErr = !!f.tried && (isNaN(tim) || tim < 1 || tim > 600 || tim % 1 !== 0);
     const badG = fIngs.some((x) => !gOkI(x));
     const ingErr = (!!f.tried && !fIngs.length) || badG;
@@ -1671,9 +1677,10 @@ class Component extends DCLogic {
     const saveR = () => {
       const t = (f.t || '').trim();
       if (!t || dupR || isNaN(tim) || tim < 1 || tim > 600 || tim % 1 !== 0 || !fIngs.length || badG) return up({ tried: true });
-      const id = 'n' + ((st.added || []).length + 1);
+      const id = f.id || 'n' + ((st.added || []).length + 1);
       const steps = (f.st || '').split('\n').map((x) => x.trim()).filter(Boolean);
       const r = { id, t, tag: f.meal, time: tim, n: 0, ic: MIC[f.meal], srv: f.srv, ing: fIngs.map((x) => x.m ? [x.id, nv(x.g), 'm'] : [x.id, nv(x.g)]), st: steps.length ? steps : ['Kroki dodasz później.'] };
+      if (f.id) { delete r.n; return set({ edR: Object.assign({}, edR, { [id]: r }), dlg: null, f: null, toast: 'Zapisano przepis: ' + t + ' · ' + fmt(fm.k) + ' kcal na porcję', canUndo: true, last: snap }); }
       set({ added: (st.added || []).concat([r]), recentAdd: [{ id: 'r-' + id, isR: true, rid: id, t, s: 'przepis · ' + f.meal + ' · ' + fmt(fm.k) + ' kcal', d: 'dziś', nw: true }].concat(st.recentAdd || []),
         dlg: null, f: null, tab: 'Wszystkie', q: '', toast: 'Zapisano przepis: ' + t + ' · ' + fmt(fm.k) + ' kcal na porcję', canUndo: true, last: snap });
     };
@@ -1717,7 +1724,11 @@ class Component extends DCLogic {
       set({ addedP: (st.addedP || []).concat([p]), recentAdd: rec, pf: null, dlg: back ? 'add' : null, f: back ? Object.assign({}, f, { ings: fIngs.concat([p.mu ? { id: p.id, g: '1', m: 'm' } : { id: p.id, g: '100' }]) }) : f,
         pq: '', toast: 'Dodano produkt: ' + t + (back ? ' · jest już w składnikach' : ''), canUndo: !back, last: snap });
     };
-    const E = { h: pf.id ? 'Edytuj produkt' : 'Nowy produkt', kk: pf.id ? 'edycja' : 'nowy produkt',
+    // produktu używanego w przepisie albo w planie nie da się usunąć
+    const usedIn = pf.id ? useOf(pf.id).map((r) => r.t).concat(['ban', 'bor', 'ryz', 'kur'].includes(pf.id) ? ['plan posiłków'] : []) : [];
+    const E = { used: usedIn.length ? 'Nie da się go usunąć, bo jest używany: ' + usedIn.slice(0, 3).join(', ') + (usedIn.length > 3 ? ' i ' + (usedIn.length - 3) + ' więcej' : '') + '.' : '', delOff: usedIn.length > 0, delC: usedIn.length ? '#8a8a86' : '#b42318',
+      del: () => set({ delP: Object.assign({}, delP, { [pf.id]: true }), pf: null, dlg: null, toast: 'Usunięto produkt: ' + pById(pf.id).t, canUndo: true, last: snap }),
+      h: pf.id ? 'Edytuj produkt' : 'Nowy produkt', kk: pf.id ? 'edycja' : 'nowy produkt',
       ms: [null].concat(Object.keys(MF)).map((m) => ({ t: m || 'bez miary', on: (pf.mu || null) === m ? 'true' : 'false', pick: () => { upP({ mu: m, mw: pf.mw || '' }); if (m) setTimeout(() => { const el = document.querySelector('[aria-label="Waga miary"]'); if (el) el.focus(); }, 60); } })),
       mOn: !!pf.mu, m1: '1 ' + (pf.mu || '') + ' to', mw: pf.mw || '', onMw: (e) => upP({ mw: e.target.value }), mInv: pf.tried && mwBad ? 'true' : 'false', u: pf.u,
       mErr: mLost ? 'Tej miary używają przepisy (' + usedM + '). Możesz ją zmienić na inną, ale nie usunąć.' : pf.tried && mwBad ? 'Podaj, ile to ' + pf.u + ': od 1 do 2000.' : '',
@@ -1730,10 +1741,12 @@ class Component extends DCLogic {
       warn, est: fmt(est), k: fmt(pk), diff: allNum && est ? Math.round(Math.abs(pk - est) / est * 100) + '%' : '',
       okOn: !warn, okC: allNum && !rangeBad ? 'nr-ok' : 'nr-ok mut2', okT: allNum && !rangeBad ? 'Zgadza się z makro: 4·B + 9·T + 4·W = ' + fmt(est) + ' kcal' : 'Sprawdzimy, czy kcal pasują do makro (±15%).',
       hint: 'Miara podpowiada się przy dodawaniu do przepisu i do dziś. Gramy działają zawsze.', saveT: warn ? 'Zapisz mimo różnicy' : 'Zapisz produkt', save: saveP };
+    // sum: zebrany wybór z kroku 1
     E.W = this._wz('pr', D0.dlg === 'product' ? { one: !!pf.id, c: 'dlg', title: E.h, kick: 'nowy produkt', set: upP, save: E.save, steps: [
-      { t: 'Co to za produkt?', ok: () => !!(pf.t || '').trim() && !dupP && !mwBad && !mLost, sum: (pf.t || '').trim() }, { t: 'Co jest na etykiecie?' }] } : null);
+      { t: 'Co to za produkt?', ok: () => !!(pf.t || '').trim() && !dupP && !mwBad && !mLost, sum: (pf.t || '').trim() + ' · na 100 ' + pf.u }, { t: 'Co jest na etykiecie?' }] } : null);
+    E.leadOn = !!E.W.one || (pf.ret === 'add' && !!E.W.s1);
     // przepis pamięta krok, gdy w trakcie dodajesz do bazy nowy produkt
-    D.W = this._wz('rc', D0.dlg === 'add' || pf.ret === 'add' ? { big: true, c: 'dlg nr-w', kick: 'nowy przepis', set: up, save: saveR, steps: [
+    D.W = this._wz('rc', D0.dlg === 'add' || pf.ret === 'add' ? { one: !!f.id, title: 'Edytuj przepis', big: true, c: 'dlg nr-w', kick: 'nowy przepis', set: up, save: saveR, steps: [
       { t: 'Co gotujesz?', ok: () => !!(f.t || '').trim() && !dupR && tim >= 1 && tim <= 600 && tim % 1 === 0, sum: (f.t || '').trim() }, { t: 'Z czego?', ok: () => fIngs.length > 0 && !badG, sum: 'składniki: ' + fIngs.length }, { t: 'Jak to zrobić?' }] } : null);
     // ---------- okno: do dziś ----------
     const td = st.td || null;
@@ -1765,8 +1778,8 @@ class Component extends DCLogic {
         mxA: 'Makro na porcję: białko ' + fmt(r.m.b) + ' g, tłuszcz ' + fmt(r.m.f) + ' g, węglowodany ' + fmt(r.m.c) + ' g', time: r.time + ' min', n: r.n + '×', rc: newIds['r-' + r.id] ? 'nw' : '',
         fav: favs[r.id] ? 'true' : 'false', favL: (favs[r.id] ? 'Usuń z ulubionych: ' : 'Dodaj do ulubionych: ') + r.t, togFav: togFav(r),
         addL: 'Do dziś: ' + r.t, today: openTd('r', r.id), open: () => set({ sh: r.id, srv: 1, chk: {}, shMeal: r.tag }) }, mxS(r.m))),
-      prN: String(PR.length), pq: st.pq || '', onPq: (e) => set({ pq: e.target.value }), pHas: PL.length > 0, pNo: !PL.length, pListN: String(PV.length),
-      pMore: PL.length > 10 && !pq, pMoreT: st.pAll ? 'Pokaż mniej' : 'Pokaż wszystkie (' + PL.length + ')', togAll: () => set({ pAll: !st.pAll }),
+      prN: String(PR.length), pq: st.pq || '', onPq: (e) => set({ pq: e.target.value, pPg: 0 }), pHas: PL.length > 0, pNo: !PL.length, pListN: String(PV.length),
+      pOf: String(pq ? PL.length : PR.length), pMore: pRest || pPg > 0, pMoreT: pRest ? 'Pokaż więcej' : 'Pokaż mniej', togAll: () => set({ pPg: pRest ? pPg + 1 : 0 }),
       openProdQ: () => set({ dlg: 'product', pf: { t: (st.pq || '').trim().replace(/^./, (x) => x.toUpperCase()), u: 'g', k: '', b: '', f: '', c: '' } }),
       prods: PV.map((p) => { const us = useOf(p.id);
         return Object.assign({ t: p.t, u: p.u, k: fmt(p.k), b: d1(p.b), f: d1(p.f), c: d1(p.c), rc: newIds['r-' + p.id] ? 'nw' : '',
@@ -1774,7 +1787,7 @@ class Component extends DCLogic {
           addL: 'Do dziś: ' + p.t, today: openTd('p', p.id), mh: p.mu ? ' · ' + mHint(p) : '', edL: 'Edytuj: ' + p.t,
           edit: (e) => { if (e && e.stopPropagation) e.stopPropagation(); set({ dlg: 'product', sh: null, pf: { id: p.id, t: p.t, u: p.u, k: d2(p.k), b: d2(p.b), f: d2(p.f), c: d2(p.c), mu: p.mu, mw: p.mu ? d2(p.mw) : '' } }); } }, domOf(p)); }),
       recent,
-      shOn: !!sr, S, closeSh: () => set({ sh: null }),
+      shOn: !!sr, S, closeSh: () => set({ sh: null, shMenu: false }),
       addOn: D0.dlg === 'add', D,
       openAdd: () => set({ dlg: 'add', sh: null, f: { t: '', meal: 'Obiad', time: '', srv: 1, ings: [], q: '', st: '' } }),
       closeDlg: () => set({ dlg: null, f: null }),
@@ -1785,7 +1798,7 @@ class Component extends DCLogic {
       dlgKey: (e) => { if (e && e.key === 'Escape') { e.stopPropagation(); set(D0.dlg === 'product' && pf.ret === 'add' ? { dlg: 'add', pf: null } : { dlg: null, sh: null }); } },
       escKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, sh: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ favs: l.favs, added: l.added || [], addedP: l.addedP || [], edP: l.edP || {}, recentAdd: l.recentAdd || [], todayK: l.todayK || 0, toast: null, last: null, canUndo: false }); }
+      undo: () => { const l = st.last || {}; set({ favs: l.favs, added: l.added || [], addedP: l.addedP || [], edP: l.edP || {}, edR: l.edR || {}, delR: l.delR || {}, delP: l.delP || {}, recentAdd: l.recentAdd || [], todayK: l.todayK || 0, toast: null, last: null, canUndo: false }); }
     };
   }
 }

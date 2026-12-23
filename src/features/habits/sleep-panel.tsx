@@ -291,7 +291,7 @@ export function SleepPanel({
               ? "Brak wpisów w tym okresie. Kliknij słupek, żeby zapisać noc."
               : view === "dur"
                 ? `Żółte słupki: noce krótsze niż ${((goalMin - 30) / 60).toLocaleString("pl-PL", { maximumFractionDigits: 2 })} h.${nightBars.at(-1)?.sleep ? " Ciemny: ostatnia noc." : ""}`
-                : `Słupek pokazuje, od której do której spałeś (${timeText(top).replace(/^0/, "")} u góry, ${timeText(bottom).replace(/^0/, "")} na dole).`}
+                : `Słupek pokazuje sen od zaśnięcia do pobudki (${timeText(top).replace(/^0/, "")} u góry, ${timeText(bottom).replace(/^0/, "")} na dole).`}
           </p>
         </div>
       </div>

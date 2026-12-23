@@ -122,7 +122,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
   websites: {
     name: "Strony WWW",
     icon: "lucide:globe",
-    desc: "Strony, które zbudowałeś albo budujesz dla klientów.",
+    desc: "Gotowe i budowane strony dla klientów.",
     fields: [
       { key: "name", name: "Nazwa", type: "text", is_title: true, config: { empty_label: "Bez nazwy" } },
       { key: "url", name: "URL", type: "url" },

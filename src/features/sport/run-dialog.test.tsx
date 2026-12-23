@@ -109,7 +109,7 @@ describe("RunDialog", () => {
   });
 
   it("a result entered while editing a plan has \"Cofnij\", which gives the plan back", async () => {
-    renderDialog({ item: run("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), result: true });
+    renderDialog({ item: run("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), date: today });
     await fill("Czas", "50:00");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Wybierz trudność, żeby zapisać trening.");
@@ -131,13 +131,6 @@ describe("RunDialog", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-20", durationS: null }));
-  });
-
-  it("the result of a plan without a duration does not move the plan to today", async () => {
-    renderDialog({ item: run("b1", "2026-11-21", { planned: true, distanceKm: 10 }), result: true });
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Wpisz czas biegu.");
-    expect(m.saveRun).not.toHaveBeenCalled();
   });
 
   it("a server error at a field keeps the dialog open, and a failed deletion does not save", async () => {

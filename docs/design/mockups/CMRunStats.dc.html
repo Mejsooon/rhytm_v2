@@ -627,7 +627,8 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .rs-tb th:first-child,.rs-tb td:first-child{padding-left:24px}.rs-tb th:last-child,.rs-tb td:last-child{padding-right:24px}
 .rs-tb .r{text-align:right}.rs-tb .num{font-family:"Geist Mono",ui-monospace,monospace;font-size:12.5px}
 .rs-tb td b{font-weight:500;margin-right:8px}
-.rs-tb tr.live td{background:rgba(208,104,42,.05)}
+.rs-tb tr.live td{background:rgba(208,104,42,.05)}.rs-tb tr.rw{cursor:pointer}.rs-tb tr.rw:not(.live):hover td{background:#fafaf8}.rs-tb tr.rw.live:hover td{background:rgba(208,104,42,.08)}
+.rs-tn{padding:0;border:0;border-radius:4px;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .rs-pr td{height:52px}.rs-pr td span{display:block;font-size:14px;line-height:20px}.rs-pr td small{display:block;font-size:11.5px;line-height:16px;color:#6b6b73}.rs-pr td.r b{margin:0;font-size:13.5px;font-weight:600;white-space:nowrap}
 .rs-kd{display:grid;grid-template-columns:90px minmax(0,1fr) 64px;align-items:center;gap:10px;height:36px;font-size:14px}
 .rs-kd b{text-align:right;font-weight:500;font-size:12.5px}
@@ -804,7 +805,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <div class="pn-h"><span class="kk" id="tb-t">:: 04 · <b>Biegi</b> · listopad</span><span class="kk">{{runsN}}</span></div>
               <table class="rs-tb">
                 <thead><tr><th>Data</th><th>Bieg</th><th class="r">Dystans</th><th class="r">Czas</th><th class="r">Tempo</th><th class="r">Wysiłek</th></tr></thead>
-                <tbody><sc-for list="{{runs}}" as="r" hint-placeholder-count="6"><tr class="{{r.c}}"><td class="num">{{r.d}}</td><td><b>{{r.t}}</b><sc-if value="{{r.pr}}" hint-placeholder-val="{{false}}"><span class="bdg ok"><i></i>rekord</span></sc-if><sc-if value="{{r.live}}" hint-placeholder-val="{{false}}"><span class="bdg warn"><i></i>trwa</span></sc-if></td><td class="r num">{{r.km}}</td><td class="r num">{{r.tm}}</td><td class="r num">{{r.pc}}</td><td class="r num">{{r.rpe}}</td></tr></sc-for></tbody>
+                <tbody><sc-for list="{{runs}}" as="r" hint-placeholder-count="6"><tr class="{{r.c}}" onClick="{{r.go}}"><td class="num">{{r.d}}</td><td><b><button type="button" class="rs-tn">{{r.t}}</button></b><sc-if value="{{r.pr}}" hint-placeholder-val="{{false}}"><span class="bdg ok"><i></i>rekord</span></sc-if><sc-if value="{{r.live}}" hint-placeholder-val="{{false}}"><span class="bdg warn"><i></i>trwa</span></sc-if></td><td class="r num">{{r.km}}</td><td class="r num">{{r.tm}}</td><td class="r num">{{r.pc}}</td><td class="r num">{{r.rpe}}</td></tr></sc-for></tbody>
               </table>
             </section>
         </div>
@@ -817,7 +818,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <sc-if value="{{ovHelp}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelHelp" on-close="{{closeOv}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{ovQuick}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelQuick" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{ovCmd}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelCmd" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
-  <sc-if value="{{ovRun}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMSport" only="{{ovRun}}" open="run" on-close="{{closeOv}}" on-done="{{runDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
+  <sc-if value="{{ovRun}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMSport" only="{{ovRun}}" open="{{ovOpen}}" rf="{{ovRf}}" on-close="{{closeOv}}" on-done="{{runDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="toast in" role="status"><span>{{toast}}</span><sc-if value="{{undoOn}}" hint-placeholder-val="{{false}}"><button type="button" class="tb" onClick="{{undo}}">Cofnij</button></sc-if><button type="button" class="tb" aria-label="Zamknij" onClick="{{closeToast}}">✕</button></div></sc-if>
 </div>
 </x-dc>
@@ -858,10 +859,10 @@ class Component extends DCLogic {
     const wk = W.map(([l, d, p], i) => ({ c: 'rs-w' + (i === 7 ? ' td' : ''), l: i === 7 ? 'ten tydz.' : l, v: i === 7 ? num(d) + ' + ' + p : kmF(d),
       dS: 'height:' + (d / MAXK * 170).toFixed(1) + 'px', pS: 'height:' + (p / MAXK * 170).toFixed(1) + 'px', tip: l + ': ' + kmF(d) + ' km' + (p ? ', w planie ' + p + ' km' : '') }));
     const vals = {
-      addRun: () => { set({ ov: 'run' }); setTimeout(() => { const e = document.querySelector('.ovl .dlg [aria-checked="true"]'); if (e) e.focus(); }, 120); },
-      ovRun: ov === 'run', runDone: (m, r) => r && r[1] === 'run' && r[7] === 'done' ? say(m, { ov: null, add: add.concat([r]), undoTo: { add } }) : say(m, { ov: null }),
+      addRun: () => { set({ ov: 'run', ovO: 'run', ovR: null }); setTimeout(() => { const e = document.querySelector('.ovl .dlg [aria-checked="true"]'); if (e) e.focus(); }, 120); },
+      ovRun: ov === 'run', ovOpen: st.ovO || 'run', ovRf: st.ovR || null, runDone: (m, r) => r && r[1] === 'run' && r[7] === 'done' ? say(m, { ov: null, add: add.concat([r]), undoTo: { add } }) : say(m, { ov: null }),
       undoOn: !!st.undoTo, undo: () => set(Object.assign({ toast: '', undoTo: null }, st.undoTo)),
-      extend: () => say('„Długi bieg” wydłużony do 15 km', { ext: true, undoTo: { ext: false } }), nxT: 'Długi bieg · plan ' + (st.ext ? 15 : 14) + ' km', gapOn: gap > 0, gapT: gap > 0 ? 'Do celu tygodnia brakuje ' + num(gap) + ' km. Wydłuż ten bieg do 15 km albo dołóż krótki rozruch.' : 'Z tym biegiem cel tygodnia, 25 km, będzie zrobiony.',
+      extend: () => say('„Długi bieg” wydłużony do 15 km', { ext: true, undoTo: { ext: false } }), nxT: 'Długi bieg · plan ' + (st.ext ? 15 : 14) + ' km', gapOn: gap > 0, gapT: gap > 0 ? 'Do celu tygodnia brakuje ' + num(gap) + ' km. Wydłuż ten bieg do 15 km albo dołóż krótki rozruch.' : 'Plan tygodnia nie ma luk w kilometrach.',
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
       hpRN: '4', hpROff: !RUNS.length, hpRTt: '', hpTOff: !RUNS.length, hpTTt: '',
       ...Object.fromEntries(['N', 'R', 'T'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
@@ -869,7 +870,7 @@ class Component extends DCLogic {
         ['Bieg w tym tygodniu', num(now) + ' z 25 km', 'razem z planem ' + num(plan) + ' km'],
         ['Bieg w listopadzie', kmF(tot) + ' km', 'w październiku 36,3 km', 'up', '+' + kmF(tot - 36.3) + ' km więcej niż w październiku', 'Październik: 36,3 km, listopad: ' + kmF(tot) + ' km.'],
         ['Średnie tempo', mm(avg) + ' /km', 'z ' + done.length + (easy ? ' spokojnych biegów' : ' biegów')],
-        ['Najdłuższy bieg', kmF(far[2]) + ' km', far[1] + ', ' + far[0] + '.11']
+        ['Najdłuższy bieg w listopadzie', kmF(far[2]) + ' km', far[1] + ', ' + far[0] + '.11']
       ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),
       wk, goalS: 'bottom:' + (25 / MAXK * 170 + 18).toFixed(1) + 'px', kmAria: 'Kilometry tygodniowo: ' + W.map((w) => w[0] + ' ' + kmF(w[1])).join(', '),
       pf: [['Wszystkie', false], ['Spokojne', true]].map(([t, e]) => ({ t, p: easy === e ? 'true' : 'false', go: () => easy === e ? null : set({ easy: e, easyN: (st.easyN || 0) + 1, easyAt: Date.now() }) })),
@@ -878,7 +879,7 @@ class Component extends DCLogic {
       pts: sorted.map((r) => ({ c: 'rs-pt' + (r[4] === best ? ' best' : ''), s: 'left:' + (xOf(r[0]) / 6).toFixed(2) + '%;top:' + (yOf(r[4]) / 1.8).toFixed(2) + '%', v: mm(r[4]), tip: r[0] + '.11 · ' + r[1] + ' · ' + mm(r[4]) + ' /km' })),
       paceAria: 'Tempo biegów w listopadzie: ' + sorted.map((r) => r[0] + '.11 ' + mm(r[4])).join(', '),
       runsN: RUNS.length + ' biegów · ' + kmF(tot) + ' km',
-      runs: RUNS.map((r) => [r, ...r]).map(([r, d, t, km, tm, pc, rpe, f]) => ({ c: f === 'live' ? 'live' : '', d: wd(d) + ' ' + d + '.11', t, km: km ? kmF(km) + ' km' : 'plan 10 km', tm, pc: pc ? mm(pc) + ' /km' : '—', rpe: rpe ? rpe + '/10' : '—', pr: !!pr(r), live: f === 'live' })),
+      runs: RUNS.map((r) => [r, ...r]).map(([r, d, t, km, tm, pc, rpe, f]) => ({ c: 'rw' + (f === 'live' ? ' live' : ''), go: () => set(f === 'live' ? { ov: 'run', ovO: 'result', ovR: null } : { ov: 'run', ovO: 'runEdit', ovR: { kind: /Długi/.test(t) ? 'Długi' : /Interwał/.test(t) ? 'Interwały' : /Tempo/.test(t) ? 'Tempo' : 'Spokojny', day: d, km: num(km), time: tm, diff: rpe || 0 } }), d: wd(d) + ' ' + d + '.11', t, km: km ? kmF(km) + ' km' : 'plan 10 km', tm, pc: pc ? mm(pc) + ' /km' : '—', rpe: rpe ? rpe + '/10' : '—', pr: !!pr(r), live: f === 'live' })),
       prs: [['Najdłuższy bieg', kmF(far[2]) + ' km', far[0] + '.11'], ['Najszybsze tempo', mm(fast[4]) + ' /km', fast[0] + '.11'], ['Najwięcej w tygodniu', kmF(top[1]) + ' km', { '9.11': '9–15.11', '16.11': '16–22.11', '2.11': '2–8.11' }[top[0]] || top[0]], ['Najszybsze 10 km', ten[3], ten[0] + '.11']].map(([k, v, d]) => ({ k, v, d })),
       kinds: [['Spokojne', /^(Spokojny|Rozruch)/], ['Długie', /^Długi/], ['Interwały', /^Interwał/], ['Tempo', /^Tempo/], ['Zawody', /^Zawody/]].map(([t, re]) => [t, sum(D.filter((r) => re.test(r[1])))]).filter((k) => k[1]).map(([t, v]) => ({ t, v: kmF(v) + ' km', s: 'width:' + (v / tot * 100).toFixed(1) + '%' }))
     };

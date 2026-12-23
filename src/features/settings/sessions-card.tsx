@@ -142,7 +142,7 @@ export function SessionsCard({
   const icon = (mobile: boolean) => <RowIcon>{mobile ? "TEL" : "PC"}</RowIcon>;
   const count = others.length;
   return (
-    <Section testId="sessions-card" nr="04" title="Sesje" description="Urządzenia i przeglądarki, na których jesteś zalogowany." meta={figure}>
+    <Section testId="sessions-card" nr="04" title="Sesje" description="Urządzenia i przeglądarki z dostępem do Twojego konta." meta={figure}>
       <Row title={current.label} description="teraz" icon={icon(current.mobile)}>
         <Pill tone="ok" dot>
           Ta sesja

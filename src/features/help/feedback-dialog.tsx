@@ -112,7 +112,7 @@ export function FeedbackDialog({
           <>
             <div className="px-5 pt-5 pb-1 pr-14">
               <DialogTitle className="font-medium tracking-[-0.01em]">Wyślij opinię</DialogTitle>
-              <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">Czytamy każdą.</p>
+              <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">Czytamy każdą. Odpowiadamy z kontakt@rhytm.pl.</p>
             </div>
             <div className="flex flex-col gap-3 px-5 py-3.5">
               <Segment

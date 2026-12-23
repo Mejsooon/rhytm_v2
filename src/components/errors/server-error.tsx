@@ -112,8 +112,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
               {!checking && attempts > 0 ? `Nadal nie działa (próba ${attempts}). Spróbuj za chwilę.` : ""}
             </div>
             <div className="rounded-[8px] border border-black/[.07] bg-black/[.02] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
-              To, co zapisałeś przed błędem, jest bezpieczne. Zmiany z tego widoku, których nie zdążyłeś zapisać, mogły
-              przepaść.
+              To, co zostało zapisane przed błędem, jest bezpieczne. Niezapisane zmiany z tego widoku mogły przepaść.
             </div>
           </div>
         </section>

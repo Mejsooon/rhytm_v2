@@ -15,8 +15,8 @@
 .hbp .sb-pc{position:relative}.hbp .sb-pc::before{content:"";position:absolute;inset:-7px}
 .hbp .sb-pc:focus-visible{outline:none;border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.25)}
 .hbp .sb-pc:disabled{border-style:dashed;background:transparent;box-shadow:none;cursor:not-allowed}
-.hbp .sb-ps{font-family:"Geist Mono",ui-monospace,monospace}.hbp .sb-ps::after{content:" d";color:#6b6b73;font-weight:400}
-.hbp .sb-ps.no{font-weight:400;color:#6b6b73 !important}.hbp .sb-ps.no::after{content:none}
+.hbp .sb-ps{font-family:"Geist Mono",ui-monospace,monospace}.hbp .sb-ps::after{content:none}.hbp .sb-ps svg{display:block}
+.hbp .sb-ps.no{font-weight:400;color:#6b6b73 !important}
 .hbp .sb-pw{position:relative;height:0;margin-bottom:-2px}.hbp .sb-pv{position:fixed;inset:0;z-index:39}
 .hbp .sb-pm{position:absolute;z-index:40;top:2px;left:8px;right:8px;display:flex;flex-direction:column;padding:4px;border:1px solid rgba(0,0,0,.08);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
 .hbp .sb-pm button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:32px;padding:0 8px;border:0;border-radius:4px;background:none;font:inherit;font-size:13px;color:#18181b;text-align:left;cursor:pointer}
@@ -28,7 +28,7 @@
 <div class="hbp">
     <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{pinC}}</span><button type="button" aria-label="Przypnij nawyk" title="Przypnij nawyk" aria-haspopup="menu" aria-expanded="{{pinE}}" onClick="{{pinTog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
     <sc-if value="{{pinOn}}" hint-placeholder-val="{{false}}"><div class="sb-pv" aria-hidden="true" onClick="{{pinX}}"></div><div class="sb-pw"><div class="{{pinMC}}" role="menu" aria-label="Przypięte nawyki"><sc-for list="{{pinL}}" as="h" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{h.p}}" onClick="{{h.go}}"><span>{{h.t}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-for></div></div></sc-if>
-    <sc-for list="{{pinR}}" as="h" hint-placeholder-count="3"><div class="sb-p"><button type="button" class="sb-pc" role="checkbox" aria-checked="{{h.on}}" aria-label="{{h.t}}" title="{{h.a}}" data-on="{{h.on}}" disabled="{{h.off}}" onClick="{{h.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><a href="CMHabitDetail.dc.html" class="sb-pn">{{h.t}}</a><span class="{{h.sC}}">{{h.s}}</span></div></sc-for>
+    <sc-for list="{{pinR}}" as="h" hint-placeholder-count="3"><div class="sb-p"><button type="button" class="sb-pc" role="checkbox" aria-checked="{{h.on}}" aria-label="{{h.t}}" title="{{h.a}}" data-on="{{h.on}}" disabled="{{h.off}}" onClick="{{h.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><a href="CMHabitDetail.dc.html" class="sb-pn">{{h.t}}</a><span class="{{h.sC}}"><sc-if value="{{h.fl}}" hint-placeholder-val="{{true}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg></sc-if>{{h.s}}</span></div></sc-for>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"onCount":{"editor":null},"$preview":{"width":240,"height":130}}'>
@@ -45,7 +45,7 @@ class Component extends DCLogic {
       pinC: due.filter((i) => hb[i]).length + '/' + due.length, pinOn: !!st.pinO, pinE: st.pinO ? 'true' : 'false', pinTog: () => this.setState({ pinO: !st.pinO }), pinMC: 'sb-pm', pinX: () => this.setState({ pinO: false }),
       pinL: HB.map((h, i) => ({ t: h[0], p: pins[i] ? 'true' : 'false', go: () => this.setState({ pins: flip(pins, i) }) })),
       // onCount: ekran poprawia licznik przy „Nawyki i sen”
-      pinR: mine.map((i) => { const off = hb[i] === null, on = !!hb[i]; return { t: HB[i][0], s: off ? 'nie dziś' : String(HB[i][1] + (on ? 1 : 0)), sC: 'sb-ps num' + (off ? ' no' : ''), off, on: on ? 'true' : 'false', a: off ? 'Dziś nie wypada' : on ? 'Zrobione dziś' : 'Do zrobienia dziś', tog: () => { if (off) return; const n = flip(hb, i); this.setState({ hb: n }); if (P.onCount) P.onCount(n.filter(Boolean).length); } }; })
+      pinR: mine.map((i) => { const off = hb[i] === null, on = !!hb[i]; return { t: HB[i][0], s: off ? 'nie dziś' : String(HB[i][1] + (on ? 1 : 0)), sC: 'sb-ps num' + (off ? ' no' : ''), off, fl: !off, on: on ? 'true' : 'false', a: off ? 'Dziś nie wypada' : on ? 'Zrobione dziś' : 'Do zrobienia dziś', tog: () => { if (off) return; const n = flip(hb, i); this.setState({ hb: n }); if (P.onCount) P.onCount(n.filter(Boolean).length); } }; })
     };
   }
 }

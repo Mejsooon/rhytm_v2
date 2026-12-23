@@ -677,13 +677,7 @@ export function SportView({
             onClose={closeRun}
           />
         ))}
-      {/* A result before the schedule is a run done on another day: the dialog with a date, set to today */}
-      {runResult &&
-        (runResult.item.date > today ? (
-          <RunDialog item={runResult.item} result date={today} start={hhmm(runResult.item.startMin)} {...runProps} onClose={() => setRunResult(null)} />
-        ) : (
-          <RunResultDialog item={runResult.item} mode={runResult.mode} data={{ ...data, items }} flush={flush} onClose={() => setRunResult(null)} />
-        ))}
+      {runResult && <RunResultDialog item={runResult.item} mode={runResult.mode} data={{ ...data, items }} flush={flush} onClose={() => setRunResult(null)} />}
       {activity && !activity.item && (
         <ActivitySteps
           date={activity.date ?? today}

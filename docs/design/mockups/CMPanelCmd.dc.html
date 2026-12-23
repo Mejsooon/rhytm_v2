@@ -138,7 +138,6 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3"><button type="button" role="option" aria-selected="{{it.sel}}" class="{{it.cls}}" onClick="{{it.go}}" onMouseEnter="{{it.hover}}">
             <span class="o-cic" style="{{it.icS}}" aria-hidden="true">{{it.ic}}</span>
             <span class="o-ct"><b>{{it.a}}</b><span>{{it.b}}</span></span>
-            <sc-if value="{{it.hasKey}}" hint-placeholder-val="{{false}}"><span class="o-kbd">{{it.key}}</span></sc-if>
             <sc-if value="{{it.selB}}" hint-placeholder-val="{{false}}"><span class="o-kbd">↵</span></sc-if>
           </button></sc-for>
         </div></sc-for>
@@ -157,26 +156,25 @@ class Component extends DCLogic {
     const ql = q.trim().toLowerCase();
     const scope = st.scope || 'all';
     const I = (c, bg) => 'background:' + bg + ';color:' + c;
-    const ACT = I('#3d3206', '#f6e7a6'), CAL = I('#2643a8', '#eef2fd'), RUN = I('#9a3412', '#fff1e8'), GYM = I('#3f3f46', '#f4f4f5'), HAB = I('#2f5239', '#ecf5ee'), MOD = I('#5b21b6', '#f3effe');
-    // [grupa, zakres, nazwa, opis, ikona, styl, skrót]
+    // [grupa, znak (brak = pierwsza litera nazwy), styl]
+    const G = { act: ['Szybkie akcje', '+', I('#3d3206', '#f6e7a6')], cal: ['Kalendarz', '▦', I('#2643a8', '#eef2fd')], sport: ['Sport', 'S', I('#9a3412', '#fff1e8')], hab: ['Nawyki', '✓', I('#2f5239', '#ecf5ee')], learn: ['Nauka', 'N', I('#7a5a06', '#fdf6dc')], proj: ['Projekty', 'P', I('#3f3f46', '#f4f4f5')], travel: ['Podróże', '✈', I('#be185d', '#fdf2f8')], food: ['Odżywianie', 'O', I('#9a3412', '#fff1e8')], mod: ['Moduły', '', I('#5b21b6', '#f3effe')], page: ['Strony', '', I('#5b21b6', '#f3effe')] };
     const DATA = [
-      ['Szybkie akcje', 'act', 'Dodaj blok', 'w kalendarzu, dziś albo na wybrany dzień', '+', ACT, 'B'],
-      ['Szybkie akcje', 'act', 'Zapisz bieg', 'dystans, czas, tempo', '+', ACT, 'R'],
-      ['Szybkie akcje', 'act', 'Zapisz trening na siłowni', 'z szablonu Push / Pull / Nogi', '+', ACT, ''],
-      ['Szybkie akcje', 'act', 'Zapisz sen', 'noc z 16 na 17.11', '+', ACT, ''],
-      ['Kalendarz', 'cal', 'rhytm — kod', 'dziś 10:00–12:30 · Projekty', '▦', CAL, ''],
-      ['Kalendarz', 'cal', 'Wykład — Systemy operacyjne', 'dziś 13:00–14:30 · Studia', '▦', CAL, ''],
-      ['Kalendarz', 'cal', 'Nauka do kolokwium', 'dziś 18:30–20:00 · Studia', '▦', CAL, ''],
-      ['Sport', 'sport', 'Bieg 10 km', 'dziś 16:00 · w trakcie', 'B', RUN, ''],
-      ['Sport', 'sport', 'Szablon Push', 'siłownia · 4 ćwiczenia', 'S', GYM, ''],
-      ['Sport', 'sport', 'Wyciskanie na ławce', 'ćwiczenie · historia i rekordy', 'S', GYM, ''],
-      ['Nawyki', 'hab', 'Woda 2 l', 'codziennie · seria 12 dni', '✓', HAB, ''],
-      ['Nawyki', 'hab', 'Czytanie 20 min', 'codziennie · seria 9 dni', '✓', HAB, ''],
-      ['Moduły', 'mod', 'Subskrypcje', '6 aktywnych · 128,96 zł / mies.', '$', MOD, ''],
-      ['Moduły', 'mod', 'Książki', '11 pozycji · czytam: 2', 'K', MOD, ''],
-      ['Moduły', 'mod', 'Netflix', 'Subskrypcje · 43,00 zł · odnowienie jutro', '$', MOD, '']
-    ].filter((d) => !nh || (d[1] !== 'sport' && ['Zapisz bieg', 'Zapisz trening na siłowni', 'Zapisz sen'].indexOf(d[2]) < 0));
-    const SC = [['all', 'Wszystko'], ['cal', 'Kalendarz'], ['sport', 'Sport'], ['hab', 'Nawyki'], ['mod', 'Moduły']].filter((x) => !nh || x[0] !== 'sport');
+      ['act', 'Dodaj blok', 'w kalendarzu, dziś albo na wybrany dzień'], ['act', 'Zapisz bieg', 'dystans, czas, tempo'],
+      ['act', 'Zapisz trening na siłowni', 'z szablonu albo od zera'], ['act', 'Zapisz sen', 'noc z 16 na 17.11'],
+      ['act', 'Dodaj posiłek', 'przepis albo produkt na dziś'], ['act', 'Nowy wyjazd', 'termin, budżet i lista do spakowania'],
+      ['act', 'Szybkie dodawanie', 'bieg, blok, sen… jednym zdaniem'], ['act', 'Nowy nawyk', 'harmonogram i przypomnienie'],
+      ['act', 'Nowa strona', 'pusta kartka z tekstem, listami i bazami danych'],
+      ['cal', 'rhytm — kod', 'dziś 10:00–12:30 · Projekty'], ['cal', 'Wykład — SO', 'dziś 13:00–14:30 · Studia'], ['cal', 'Nauka do kolokwium', 'dziś 18:30–20:00 · Studia'],
+      ['sport', 'Bieg 10 km', 'dziś 16:00 · bieg'], ['sport', 'Szablon Full body', 'siłownia · 3 ćwiczenia'], ['sport', 'Szablon Nogi', 'siłownia · 5 ćwiczeń'],
+      ['hab', 'Suplementy', 'codziennie · seria 21 dni'], ['hab', 'Woda 2 l', 'codziennie · seria 12 dni'], ['hab', 'Czytanie 20 min', 'codziennie · seria 6 dni'], ['hab', 'Rozciąganie', 'pn, śr, pt · seria 3 dni'], ['hab', 'Bez słodyczy', 'codziennie · seria 2 dni'],
+      ['learn', 'Atomic Habits', 'James Clear · Czytam'], ['learn', 'Hacking: The Art of Exploitation', 'Jon Erickson · Czytam'], ['learn', 'Jr Penetration Tester', 'TryHackMe · W trakcie'], ['learn', 'Python od podstaw', 'Udemy · W trakcie'], ['learn', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · W trakcie'],
+      ['proj', 'Chainlock', 'Własne · W toku'], ['proj', 'Projekt z baz danych — drony', 'Studia · W toku'], ['proj', 'rhytm v3', 'Własne · W toku'], ['proj', 'Projekty', 'zadanie · rhytm v3'], ['proj', 'Ustawienia i kosz', 'zadanie · rhytm v3'],
+      ['travel', 'Lizbona', '12–16.01.2027 · za 56 dni'], ['travel', 'Tatry', '21–23.02.2027 · za 96 dni'],
+      ['food', 'Kurczak teriyaki z ryżem', 'Obiad · 30 min'], ['food', 'Owsianka proteinowa z bananem', 'Śniadanie · 10 min'], ['food', 'Skyr z owocami i granolą', 'Przekąska · 5 min'],
+      ['mod', 'Pieniądze', '12 aktywnych subskrypcji · 517,79 zł / mies.'], ['mod', 'Netflix', 'Subskrypcje · 43,00 zł · odnowienie jutro'], ['mod', 'Nauka', '5 w toku'], ['mod', 'Projekty', '8 projektów'], ['mod', 'Podróże', '2 nadchodzące'], ['mod', 'Odżywianie', '8 przepisów'],
+      ['page', 'Pluginy Claude Code', '7 pozycji'], ['page', 'Strony internetowe', '8 pozycji']
+    ].filter((d) => !nh || (d[0] !== 'sport' && d[0] !== 'food' && ['Zapisz bieg', 'Zapisz trening na siłowni', 'Zapisz sen', 'Dodaj posiłek', 'Odżywianie'].indexOf(d[1]) < 0)).map((d) => [G[d[0]][0], d[0], d[1], d[2], G[d[0]][1] || d[1][0], G[d[0]][2]]);
+    const SC = [['all', 'Wszystko'], ...['cal', 'sport', 'hab', 'learn', 'proj', 'travel', 'food', 'mod', 'page'].map((k) => [k, G[k][0]])].filter((x) => !nh || (x[0] !== 'sport' && x[0] !== 'food'));
     const match = (d) => (scope === 'all' || d[1] === scope || d[1] === 'act') && (!ql || (d[2] + ' ' + d[3]).toLowerCase().indexOf(ql) >= 0);
     const vis = DATA.filter(match);
     const sel = Math.min(st.sel || 0, Math.max(0, vis.length - 1));
@@ -187,7 +185,7 @@ class Component extends DCLogic {
     const groups = names.map((name) => {
       const items = vis.filter((d) => d[0] === name).map((d) => {
         const idx = vis.indexOf(d);
-        return { a: d[2], b: d[3], ic: d[4], icS: d[5], key: d[6] ? 'Ctrl ⇧ ' + d[6] : '', hasKey: !!d[6] && idx !== sel, sel: idx === sel ? 'true' : 'false', selB: idx === sel, cls: 'o-ci' + (idx === sel ? ' o-on' : ''), go: go(d), hover: () => this.setState({ sel: idx }) };
+        return { a: d[2], b: d[3], ic: d[4], icS: d[5], sel: idx === sel ? 'true' : 'false', selB: idx === sel, cls: 'o-ci' + (idx === sel ? ' o-on' : ''), go: go(d), hover: () => this.setState({ sel: idx }) };
       });
       return { name, n: items.length, items };
     });
@@ -198,10 +196,11 @@ class Component extends DCLogic {
         if (e.key === 'Escape') { (typeof this.props.onClose === 'function' && this.props.onClose()); return; }
         if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ sel: (sel + 1) % Math.max(1, vis.length) }); }
         if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ sel: (sel - 1 + vis.length) % Math.max(1, vis.length) }); }
+        if (/^Arrow(Down|Up)$/.test(e.key)) { const b = e.currentTarget; setTimeout(() => { const x = b.querySelector('.o-ci.o-on'); if (x) x.scrollIntoView({ block: 'nearest' }); }, 0); }
         if (e.key === 'Enter' && vis[sel]) go(vis[sel])();
       },
       close: () => (typeof this.props.onClose === 'function' && this.props.onClose()), reopen: () => {},
-      scopes: SC.map((s) => ({ t: s[1], n: DATA.filter((d) => s[0] === 'all' || d[1] === s[0]).length, p: scope === s[0] ? 'true' : 'false', pick: () => this.setState({ scope: s[0], sel: 0 }) })),
+      scopes: SC.map((s) => ({ t: s[1], n: DATA.filter((d) => (s[0] === 'all' || d[1] === s[0]) && (!ql || (d[2] + ' ' + d[3]).toLowerCase().indexOf(ql) >= 0)).length, p: scope === s[0] ? 'true' : 'false', pick: () => this.setState({ scope: s[0], sel: 0 }) })),
       groups, empty: vis.length === 0,
       toastOn: !!st.toast, toast: st.toast || '', hideToast: () => this.setState({ toast: null })
     };
