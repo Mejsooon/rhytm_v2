@@ -259,3 +259,4 @@ Reszta:
 - Lista oczekujących nie ma Turnstile ani własnego limitu.
 - Ważność kodu z maila ustawia się w panelu Supabase, nie w repo.
 - Nazwy stron z linków mają limit na konto, bez limitu na jedną witrynę.
+- `src/features/sport/return-focus.test.tsx` raz padł w CI (23.12, PR 202): po zamknięciu górnego okna zniknęło też okno pod spodem. Po ponowieniu przeszedł, lokalnie 3 na 3. Sprawdzić, czy Escape nie zamyka czasem obu okien.
