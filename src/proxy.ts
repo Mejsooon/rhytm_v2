@@ -18,10 +18,11 @@ export async function proxy(request: NextRequest) {
   // unknown state (null): then onboarding does not redirect.
   let isOnboarded: boolean | null = false;
   let deletionRequestedAt: string | null = null;
+  let needsStart = false;
   if (user) {
     const { data, error } = await supabase
       .from("profiles")
-      .select("onboarded_at, deletion_requested_at")
+      .select("onboarded_at, deletion_requested_at, age_confirmed_at")
       .eq("user_id", user.id)
       .maybeSingle();
     if (error?.code === "42703") {
@@ -35,6 +36,7 @@ export async function proxy(request: NextRequest) {
     } else {
       isOnboarded = error ? null : data?.onboarded_at != null;
       deletionRequestedAt = error ? null : (data?.deletion_requested_at ?? null);
+      needsStart = !error && data?.age_confirmed_at === null;
     }
   }
 
@@ -43,6 +45,7 @@ export async function proxy(request: NextRequest) {
     isLoggedIn: user != null,
     isOnboarded,
     deletionRequestedAt,
+    needsStart,
   });
 
   if (!decision) {

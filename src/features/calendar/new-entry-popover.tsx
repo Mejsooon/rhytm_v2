@@ -11,6 +11,7 @@ import {
   PopoverContent,
 } from "@/components/ui/popover";
 import { formatClockTime } from "@/lib/time/timezones";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { askSport } from "@/features/sport/link-request";
 import { weekdayOf } from "./view-range";
 
@@ -40,6 +41,7 @@ export function NewEntryPopover({
   onBlock: () => void;
   onClose: () => void;
 }) {
+  const health = useHealthConsent();
   if (!anchor) return null;
 
   const [, month, day] = date.split("-");
@@ -108,59 +110,63 @@ export function NewEntryPopover({
             </span>
           </span>
         </Button>
-        <Button variant="ghost" asChild className={OPTION}>
-          <Link href={`/sport?nowy=bieg&${params}`}>
-            <span
-              aria-hidden="true"
-              className={`${TILE} bg-warning/10 text-warning-foreground`}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+        {health && (
+          <Button variant="ghost" asChild className={OPTION}>
+            <Link href={`/sport?nowy=bieg&${params}`}>
+              <span
+                aria-hidden="true"
+                className={`${TILE} bg-warning/10 text-warning-foreground`}
               >
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-              </svg>
-            </span>
-            <span className="flex flex-col">
-              <span className="font-medium">Bieg</span>
-              <span className="text-xs text-muted-foreground">
-                dystans, czas, tempo
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                </svg>
               </span>
-            </span>
-          </Link>
-        </Button>
-        <Button variant="ghost" asChild className={OPTION}>
-          <Link href={`/sport?nowy=silownia&${params}`} onClick={() => askSport("silownia")}>
-            <span
-              aria-hidden="true"
-              className={`${TILE} bg-black/5 text-soft-foreground`}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
+              <span className="flex flex-col">
+                <span className="font-medium">Bieg</span>
+                <span className="text-xs text-muted-foreground">
+                  dystans, czas, tempo
+                </span>
+              </span>
+            </Link>
+          </Button>
+        )}
+        {health && (
+          <Button variant="ghost" asChild className={OPTION}>
+            <Link href={`/sport?nowy=silownia&${params}`} onClick={() => askSport("silownia")}>
+              <span
+                aria-hidden="true"
+                className={`${TILE} bg-black/5 text-soft-foreground`}
               >
-                <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 11v2M22 11v2" />
-              </svg>
-            </span>
-            <span className="flex flex-col">
-              <span className="font-medium">Siłownia</span>
-              <span className="text-xs text-muted-foreground">
-                trening siłowy
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 11v2M22 11v2" />
+                </svg>
               </span>
-            </span>
-          </Link>
-        </Button>
+              <span className="flex flex-col">
+                <span className="font-medium">Siłownia</span>
+                <span className="text-xs text-muted-foreground">
+                  trening siłowy
+                </span>
+              </span>
+            </Link>
+          </Button>
+        )}
       </PopoverContent>
     </Popover>
   );

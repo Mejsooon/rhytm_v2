@@ -24,6 +24,7 @@ import { DeleteAccountCard } from "@/features/settings/delete-account-card";
 import { DEFAULT_KCAL, type GoalKind } from "@/features/food/goals";
 import { ExportCard } from "@/features/settings/export-card";
 import { GoalsCard } from "@/features/settings/goals-card";
+import { HealthCard } from "@/features/health/health-card";
 import { SportCard } from "@/features/settings/sport-card";
 import { activityKinds } from "@/features/sport/activities";
 import { trackedWithDefaults } from "@/features/today/model";
@@ -65,7 +66,7 @@ async function General() {
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports, clock, learn_goal_hours",
+      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports, clock, learn_goal_hours, health_consent",
     )
     .eq("user_id", user.id)
     .maybeSingle();
@@ -128,11 +129,13 @@ async function General() {
           fat: foodGoal?.fat_g ?? 70,
         }}
       />
-      <SportCard
-        saved={trackedWithDefaults(profile?.tracked_sports)}
-        run={{ kmOn: profile?.km_goal_on ?? true, km: profile?.weekly_km_goal ?? 25 }}
-        kinds={activityKinds(kinds ?? []).map((k) => ({ name: k.name, color: k.color }))}
-      />
+      {profile?.health_consent !== false && (
+        <SportCard
+          saved={trackedWithDefaults(profile?.tracked_sports)}
+          run={{ kmOn: profile?.km_goal_on ?? true, km: profile?.weekly_km_goal ?? 25 }}
+          kinds={activityKinds(kinds ?? []).map((k) => ({ name: k.name, color: k.color }))}
+        />
+      )}
       <AppearanceCard clock={clock} currency={currency === "EUR" || currency === "USD" || currency === "GBP" ? currency : "PLN"} />
       <Section testId="trash-card" nr="06" title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
         <Row
@@ -164,7 +167,7 @@ async function Account({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("timezone")
+    .select("timezone, health_consent, health_consent_at, health_hold")
     .eq("user_id", user.id)
     .maybeSingle();
   // Does the account have a password: from the database (a Google account can set one with a link, without an "email"
@@ -208,6 +211,15 @@ async function Account({
         timeZone={safeTimezone(profile?.timezone)}
       />
       <ExportCard userId={user.id} />
+      {/* A read error hides the card instead of showing a wrong state */}
+      {profile && (
+        <HealthCard
+          consent={profile.health_consent !== false}
+          decidedAt={profile.health_consent_at}
+          waiting={profile.health_hold !== null}
+          timeZone={safeTimezone(profile.timezone)}
+        />
+      )}
       <DeleteAccountCard />
     </>
   );

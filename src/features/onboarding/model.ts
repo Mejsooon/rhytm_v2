@@ -26,6 +26,8 @@ export const GOALS = [
 
 export type GoalKey = (typeof GOALS)[number]["key"];
 export const GOAL_KEYS: GoalKey[] = GOALS.map((g) => g.key);
+// Hidden without the consent to health data
+export const HEALTH_GOALS: readonly GoalKey[] = ["train", "sleep", "food"];
 
 export const SPORTS = ["Bieganie", "Siłownia", "Rower", "Pływanie", "Joga", "Pole dance", "Wspinaczka"] as const;
 export type Sport = (typeof SPORTS)[number];

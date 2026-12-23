@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { Bell, Check, Moon, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import type { HabitDialog } from "./habit-dialog";
@@ -44,6 +45,7 @@ export function HabitsEmpty({
   onNewHabit: (preset?: HabitPreset) => void;
   onNewSleep: () => void;
 }) {
+  const health = useHealthConsent();
   return (
     <div className="flex flex-col gap-4">
       <section aria-labelledby="pusto-t" className={cn(CARD, "flex flex-col items-center px-6 pt-10 pb-[30px] text-center [animation-delay:60ms]")}>
@@ -56,20 +58,22 @@ export function HabitsEmpty({
           </span>
         </div>
         <h2 id="pusto-t" className="m-0 mt-[18px] mb-1.5 font-[family-name:var(--font-dm-sans)] text-[22px] leading-7 font-medium">
-          Dodaj pierwszy nawyk albo wpis snu
+          {health ? "Dodaj pierwszy nawyk albo wpis snu" : "Dodaj pierwszy nawyk"}
         </h2>
         <p className="m-0 max-w-[460px] text-[13px] leading-[18px] text-[#52525b]">
-          Nawyki odhaczasz tutaj albo na ekranie Dziś. Sen zapisujesz rano: wystarczą godziny zaśnięcia i pobudki.
+          Nawyki odhaczasz tutaj albo na ekranie Dziś.{health && " Sen zapisujesz rano: wystarczą godziny zaśnięcia i pobudki."}
         </p>
         <div className="mt-5 flex gap-2">
           <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => onNewHabit()}>
             <Plus aria-hidden="true" className="size-[15px]" />
             Dodaj nawyk
           </Button>
-          <Button variant="outline" className="gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4" onClick={onNewSleep}>
-            <Moon aria-hidden="true" className="size-[15px]" />
-            Zapisz sen
-          </Button>
+          {health && (
+            <Button variant="outline" className="gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4" onClick={onNewSleep}>
+              <Moon aria-hidden="true" className="size-[15px]" />
+              Zapisz sen
+            </Button>
+          )}
         </div>
         <div className="mt-6 flex w-full max-w-[620px] flex-col items-center gap-2 border-t border-[#f0f0f2] pt-5">
           <span className="text-xs leading-4 text-[#52525b]">Szybki start, kliknij, żeby dopasować:</span>

@@ -54,7 +54,7 @@ if (!user) {
   const password = await newPassword("Hasło do logowania");
   user = ok(await admin.auth.admin.createUser({ email: EMAIL, password, email_confirm: true }), "Zakładanie konta").user;
 }
-ok(await admin.from("profiles").update({ plan: "ultra", assistant_enabled: true }).eq("user_id", user.id), "Plan Ultra");
+ok(await admin.from("profiles").update({ plan: "ultra", assistant_enabled: true, age_confirmed_at: new Date().toISOString(), health_consent: true, health_consent_version: 1 }).eq("user_id", user.id), "Plan Ultra");
 
 const link = ok(await admin.auth.admin.generateLink({ type: "magiclink", email: EMAIL }), "Logowanie");
 const client = createClient(url, publishable, session);

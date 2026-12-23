@@ -14,6 +14,7 @@ import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { createHabit, saveSleepLog } from "@/features/habits/actions";
 import type { SleepLog } from "@/features/habits/sleep";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKind } from "@/features/sport/activities";
 import { saveActivity } from "@/features/sport/activity-actions";
@@ -68,6 +69,7 @@ export function QuickAddDialog({
   loading?: boolean;
 }) {
   const router = useRouter();
+  const health = useHealthConsent();
   const [text, setText] = useState(initialText);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +78,8 @@ export function QuickAddDialog({
 
   const p = parseQuickAdd(text, today, templates, kinds);
   const type = TYPES[p.type];
+  // Without the consent to health data workouts and sleep are not saved
+  const closed = !health && p.type !== "block" && p.type !== "habit";
   // Default time: today the nearest full hour, on other days 9:00 (block) or 18:00 (workout)
   const start =
     p.startMin ??
@@ -124,7 +128,7 @@ export function QuickAddDialog({
   ].map((e) => e.toLowerCase());
 
   async function save() {
-    if (isEmpty || loading || submitting.current) return;
+    if (isEmpty || loading || closed || submitting.current) return;
     const problem =
       (p.type === "block" || p.type === "habit") && p.title === ""
         ? "Dopisz nazwę."
@@ -256,11 +260,13 @@ export function QuickAddDialog({
                 ))}
               </dl>
               <p className="m-0 mt-2.5 text-xs text-muted-foreground">
-                {p.type === "gym" && !plansGym
+                {closed
+                  ? "To dane o zdrowiu. Włącz je w Ustawieniach, w zakładce Konto."
+                  : p.type === "gym" && !plansGym
                   ? "Otworzymy wpis treningu, w którym dodasz ćwiczenia i serie."
                   : p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : type.description}
               </p>
-              {missing.length > 0 && (
+              {missing.length > 0 && !closed && (
                 <p className="m-0 mt-1.5 text-xs text-warning-foreground">
                   {`Nie rozpoznano: ${missing.join(", ")}. Dopisz w tekście albo uzupełnij w pełnym formularzu.`}
                 </p>
@@ -269,7 +275,7 @@ export function QuickAddDialog({
           )}
           {isEmpty && (
             <p className="mx-4 mt-3.5 mb-0 text-[13px] leading-[18px] text-muted-foreground">
-              Napisz, co chcesz dodać: bieg, trening, blok, sen albo nawyk. Dzień i godzinę rozpoznamy z tekstu.
+              Napisz, co chcesz dodać: {health ? "bieg, trening, blok, sen albo nawyk" : "blok albo nawyk"}. Dzień i godzinę rozpoznamy z tekstu.
             </p>
           )}
           {error && (
@@ -280,7 +286,7 @@ export function QuickAddDialog({
           <div className="px-4 pt-3.5">
             <span className="text-xs text-muted-foreground">Przykłady</span>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {EXAMPLES.map((x) => (
+              {EXAMPLES.filter((x) => health || /^(blok|nawyk)/.test(x)).map((x) => (
                 <button
                   key={x}
                   type="button"
@@ -295,13 +301,13 @@ export function QuickAddDialog({
           </div>
 
           <div className="mt-3.5 flex items-center gap-2.5 border-t border-black/[.07] bg-black/[.02] px-3 py-2.5">
-            <Button type="button" variant="ghost" size="sm" className="text-[13.5px] hover:bg-black/[.04]" disabled={loading} onClick={() => onFullForm(p.type)}>
+            <Button type="button" variant="ghost" size="sm" className="text-[13.5px] hover:bg-black/[.04]" disabled={loading || closed} onClick={() => onFullForm(p.type)}>
               Otwórz pełny formularz
             </Button>
             <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
               <Kbd>↵</Kbd> zapisz
             </span>
-            <Button type="submit" size="sm" className="text-[13.5px]" disabled={isEmpty || pending || loading}>
+            <Button type="submit" size="sm" className="text-[13.5px]" disabled={isEmpty || pending || loading || closed}>
               {isEmpty || loading ? "Dodaj" : `Dodaj: ${name.toLowerCase()}`}
             </Button>
           </div>

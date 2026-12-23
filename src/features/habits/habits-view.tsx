@@ -12,6 +12,7 @@ import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
+import { HealthClosed, useHealthConsent } from "@/features/health/health-gate";
 import { useUndoToast } from "@/features/sport/sport-dialog";
 import { useSportClock } from "@/features/sport/use-sport-clock";
 import { shortDay } from "@/features/sport/week-model";
@@ -51,6 +52,7 @@ export function HabitsView({
   openOnLoad: "nawyk" | "czytanie" | "sen" | null;
 }) {
   const { today, weekStart, clock } = data;
+  const health = useHealthConsent();
   const bedtime = data.sleepBedtime ?? "23:00";
   // After midnight the clock refreshes the page data, so today always comes from the server
   const { nowMin } = useSportClock({ today, nowMin: data.nowMin, timezone: data.timezone });
@@ -92,10 +94,10 @@ export function HabitsView({
   useEffect(() => {
     if (!openOnLoad) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- opening the dialog reacts to an address parameter
-    if (openOnLoad === "sen") onNight(newNight);
-    else onNewHabit(openOnLoad === "czytanie" ? READING : undefined);
+    if (openOnLoad === "sen" && health) onNight(newNight);
+    else if (openOnLoad !== "sen") onNewHabit(openOnLoad === "czytanie" ? READING : undefined);
     replace(initialTab ? `/nawyki?tab=${initialTab}` : "/nawyki");
-  }, [openOnLoad, initialTab, newNight, onNewHabit, onNight, replace]);
+  }, [openOnLoad, health, initialTab, newNight, onNewHabit, onNight, replace]);
   const closeDialog = (open: boolean) => {
     if (open) return;
     setDialog(null);
@@ -205,14 +207,16 @@ export function HabitsView({
                   </span>
                 </Link>
               </Button>
-              <Button
-                variant="outline"
-                className="gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4"
-                onClick={() => onNight(newNight)}
-              >
-                <Moon aria-hidden="true" className="size-[15px]" />
-                Wpis snu
-              </Button>
+              {health && (
+                <Button
+                  variant="outline"
+                  className="gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4"
+                  onClick={() => onNight(newNight)}
+                >
+                  <Moon aria-hidden="true" className="size-[15px]" />
+                  Wpis snu
+                </Button>
+              )}
               <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => onNewHabit()}>
                 <Plus aria-hidden="true" className="size-[15px]" />
                 Dodaj nawyk
@@ -228,14 +232,16 @@ export function HabitsView({
             after="i sen"
             spaceBelow
           >
-            <InsightPanel
-              insight={insight}
-              goalMin={data.sleepGoalMin}
-              remindAt={remindAt}
-              clock={clock}
-              pending={insight.state === "ready" && dueToday(insight.habit, checks, today, weekStart) && !checks.get(insight.habit.id)?.has(today)}
-              onRemind={(h) => void remind(h)}
-            />
+            {health && (
+              <InsightPanel
+                insight={insight}
+                goalMin={data.sleepGoalMin}
+                remindAt={remindAt}
+                clock={clock}
+                pending={insight.state === "ready" && dueToday(insight.habit, checks, today, weekStart) && !checks.get(insight.habit.id)?.has(today)}
+                onRemind={(h) => void remind(h)}
+              />
+            )}
           </PageHeading>
 
           {isEmpty ? (
@@ -243,7 +249,7 @@ export function HabitsView({
           ) : (
             <>
               <div className={cn("[animation-delay:40ms]", ENTRANCE)}>
-                <KpiRow label="Odczyt nawyków i snu" items={readouts} />
+                <KpiRow label="Odczyt nawyków i snu" items={health ? readouts : readouts.filter((r) => r.name !== "Średni sen")} />
               </div>
               <div className={cn("[animation-delay:80ms]", ENTRANCE)}>
                 <HabitsDayAxis
@@ -286,7 +292,11 @@ export function HabitsView({
                 />
               </div>
               <div className={cn("[animation-delay:160ms]", ENTRANCE)}>
-                <SleepPanel logs={data.sleepLogs} today={today} range={range} goalMin={data.sleepGoalMin} bedtime={bedtime} clock={clock} onRange={setRange} onNight={onNight} />
+                {health ? <SleepPanel logs={data.sleepLogs} today={today} range={range} goalMin={data.sleepGoalMin} bedtime={bedtime} clock={clock} onRange={setRange} onNight={onNight} /> : (
+                  <div className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+                    <HealthClosed part="Sen" />
+                  </div>
+                )}
               </div>
               <div className={cn("[animation-delay:200ms]", ENTRANCE)}>
                 <HabitHeatmap habits={habits} checks={checks} today={today} weekStart={weekStart} />

@@ -4,9 +4,10 @@
 import { useId, useState } from "react";
 import { Activity, Apple, Check, Folder, GraduationCap, Lock, Moon, Plane, Wallet, type LucideIcon } from "lucide-react";
 
+import { useHealthConsent } from "@/features/health/health-gate";
 import { LIMIT_INFO } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
-import { GOALS, modulesForGoals, SPORTS, type GoalKey, type OnboardingDraft } from "../model";
+import { GOALS, modulesForGoals, SPORTS, HEALTH_GOALS, type GoalKey, type OnboardingDraft } from "../model";
 import { CHIP, INPUT, StepHeading } from "./parts";
 
 export const GOAL_ICONS: Record<GoalKey, LucideIcon> = {
@@ -35,6 +36,7 @@ export function StepGoals({
   free: boolean;
 }) {
   const id = useId();
+  const health = useHealthConsent();
   const [atLimit, setAtLimit] = useState(false);
   const nameMissing = tried && draft.name.trim() === "";
 
@@ -75,7 +77,7 @@ export function StepGoals({
       </div>
 
       <div role="group" aria-label="Cele" className="grid grid-flow-row-dense grid-cols-2 gap-2.5">
-        {GOALS.map((g) => {
+        {GOALS.filter((g) => health || !HEALTH_GOALS.includes(g.key)).map((g) => {
           const on = draft.goals.includes(g.key);
           const Icon = GOAL_ICONS[g.key];
           const showSports = on && g.key === "train";
@@ -144,9 +146,12 @@ export function StepGoals({
         })}
       </div>
 
+      {!health && (
+        <p className="m-0 text-[13px] leading-[18px] text-[#52525b]">Trening, sen i odżywianie dołożysz po włączeniu danych o zdrowiu w Ustawieniach, w zakładce Konto.</p>
+      )}
       {atLimit ? (
         <p role="status" className="m-0 text-[13px] leading-[18px] text-[#52525b]">
-          Plan Free ma {LIMIT} moduły do wyboru. Odznacz jeden z nich albo dołóż ten później w Pro. Trening, sen i hasła są bez limitu.
+          Plan Free ma {LIMIT} moduły do wyboru. Odznacz jeden z nich albo dołóż ten później w Pro. {health ? "Trening, sen i hasła są" : "Hasła są"} bez limitu.
         </p>
       ) : (
         draft.goals.length > 4 && (

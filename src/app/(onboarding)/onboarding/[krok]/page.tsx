@@ -6,7 +6,8 @@ import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { loadDraft } from "@/features/onboarding/load-draft";
 import { isUnlimited } from "@/features/plan/limits";
-import { resumeStep, type Step } from "@/features/onboarding/model";
+import { HEALTH_GOALS, resumeStep, type Step } from "@/features/onboarding/model";
+import { HealthProvider } from "@/features/health/health-gate";
 import { OnboardingWizard } from "@/features/onboarding/wizard";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -30,9 +31,13 @@ async function StepContent({ params }: { params: Promise<{ krok: string }> }) {
 
   // An onboarded account does not return to the wizard (saving steps would change its goals and blocks)
   if (profile.onboarded_at) redirect("/dzis");
+  // A Server Action redirect skips the proxy
+  if (profile.age_confirmed_at === null) redirect("/zanim-zaczniesz");
+  const health = profile.health_consent !== false;
+  const goals = (profile.goals ?? []).filter((g) => health || !(HEALTH_GOALS as string[]).includes(g));
 
   // Steps the user has not saved yet cannot be skipped
-  const reached = resumeStep(profile.onboarding_step, profile.goals);
+  const reached = resumeStep(profile.onboarding_step, goals);
   if (step > reached) redirect(`/onboarding/${reached}`);
 
   const timeZone = safeTimezone(profile.timezone);
@@ -47,15 +52,17 @@ async function StepContent({ params }: { params: Promise<{ krok: string }> }) {
     .order("start_local");
 
   return (
-    <OnboardingWizard
-      step={step}
-      reached={reached}
-      today={today}
-      nowMin={minutesNow(timeZone)}
-      savedDay={blocks?.[0]?.start_local.slice(0, 10) ?? null}
-      free={!isUnlimited(profile.plan)}
-      initialDraft={loadDraft(profile, blocks ?? [])}
-    />
+    <HealthProvider value={health}>
+      <OnboardingWizard
+        step={step}
+        reached={reached}
+        today={today}
+        nowMin={minutesNow(timeZone)}
+        savedDay={blocks?.[0]?.start_local.slice(0, 10) ?? null}
+        free={!isUnlimited(profile.plan)}
+        initialDraft={loadDraft({ ...profile, goals }, blocks ?? [])}
+      />
+    </HealthProvider>
   );
 }
 

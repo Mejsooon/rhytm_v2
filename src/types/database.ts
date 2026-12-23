@@ -2216,8 +2216,19 @@ export type Database = {
         };
         Relationships: [];
       };
+      health_consents: {
+        Row: { id: string; user_id: string; created_at: string; granted: boolean; consent_version: number };
+        Insert: { id?: string; user_id: string; created_at?: string; granted: boolean; consent_version: number };
+        Update: { id?: string; user_id?: string; created_at?: string; granted?: boolean; consent_version?: number };
+        Relationships: [];
+      };
       profiles: {
         Row: {
+          age_confirmed_at: string | null;
+          health_consent: boolean | null;
+          health_consent_at: string | null;
+          health_consent_version: number | null;
+          health_hold: Json | null;
           address_form: string;
           assistant_enabled: boolean;
           avatar_path: string | null;
@@ -2270,6 +2281,11 @@ export type Database = {
           weight_kg: number | null;
         };
         Insert: {
+          age_confirmed_at?: string | null;
+          health_consent?: boolean | null;
+          health_consent_at?: string | null;
+          health_consent_version?: number | null;
+          health_hold?: Json | null;
           address_form?: string;
           assistant_enabled?: boolean;
           avatar_path?: string | null;
@@ -2322,6 +2338,11 @@ export type Database = {
           weight_kg?: number | null;
         };
         Update: {
+          age_confirmed_at?: string | null;
+          health_consent?: boolean | null;
+          health_consent_at?: string | null;
+          health_consent_version?: number | null;
+          health_hold?: Json | null;
           address_form?: string;
           assistant_enabled?: boolean;
           avatar_path?: string | null;

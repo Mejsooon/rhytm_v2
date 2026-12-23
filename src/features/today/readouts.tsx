@@ -2,6 +2,7 @@
 
 import { KpiRow, type Kpi } from "@/components/kpi-row";
 import { addDays } from "@/features/calendar/view-range";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { archivedSince } from "@/features/habits/model";
 import { sleepMinutes } from "@/features/habits/sleep";
 import { rowsForm } from "@/features/pages/rows-label";
@@ -23,6 +24,7 @@ export function Readouts({
   blocks: TodayBlock[];
   empty: boolean;
 }) {
+  const health = useHealthConsent();
   const { today, profile } = data;
   const onTrip = data.trip?.trip.mode === "on";
   const c = dayCounts(blocks, today);
@@ -70,7 +72,7 @@ export function Readouts({
     .map((l) => sleepMinutes(l.sleptAt, l.wokeAt))
     .filter((m): m is number => m !== null);
   const average = nights.length ? Math.round(nights.reduce((s, m) => s + m, 0) / nights.length) : null;
-  const items: Kpi[] = [
+  const tiles: Kpi[] = [
     {
       name: "Zrobione bloki",
       value: c.total ? `${c.done} z ${c.total}` : "0",
@@ -156,6 +158,8 @@ export function Readouts({
       },
     },
   ];
+
+  const items = health ? tiles : tiles.filter((t) => t.name !== "Sen ostatniej nocy");
 
   // A new account has nothing to put in the tooltips yet
   return <KpiRow label="Odczyt dnia" items={empty ? items.map((kpi) => ({ ...kpi, tip: undefined })) : items} />;

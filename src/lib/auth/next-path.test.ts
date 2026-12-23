@@ -35,4 +35,9 @@ describe("pathAfterLogin", () => {
       }),
     ).toBe("/dzis");
   });
+  it("the age not confirmed yet → /zanim-zaczniesz, unless the account is being deleted", () => {
+    const profile = { onboarded_at: "2026-11-16T10:00:00Z", age_confirmed_at: null };
+    expect(pathAfterLogin(profile)).toBe("/zanim-zaczniesz");
+    expect(pathAfterLogin({ ...profile, deletion_requested_at: "2026-11-24T10:00:00Z" })).toBe("/konto-usuniete");
+  });
 });
