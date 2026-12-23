@@ -1,10 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-23 (zgoda na dane o zdrowiu i wiek 16+ scalone).
+Ostatnia aktualizacja: 2026-12-23 (poprawki po decyzjach o zgodzie i makiety scalone).
 
 ## Następny krok (start w nowym czacie)
 
-**Poprawki po decyzjach o zgodzie i makiety, gałąź `feat/zgoda-poprawki`, w toku:** pamięć asystenta, eksport i rejestracja, plansze zgody na kanwie; migracja `20270119100000_health_export.sql` do uruchomienia (`dziennik/2026-12-23.md`).
+**Poprawki po decyzjach o zgodzie i makiety, scalone 23.12 (PR 200)**: pamięć asystenta, eksport, rejestracja i czternaście plansz na kanwie; migracja `20270119100000_health_export.sql` na produkcji (`dziennik/2026-12-23.md`).
 
 **Zgoda na dane o zdrowiu i wiek 16+, scalone 23.12 (PR 199)**, migracja `20270118100000_health_consent.sql` na produkcji (`dziennik/2026-12-23.md`). Czeka na sprawdzenie przez Mejsona na żywo.
 
