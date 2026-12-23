@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { dropSessionCookies, SHORT_SESSION_COOKIE } from "@/lib/supabase/session-cookie";
+import { isDesktopApp } from "@/lib/user-agent";
 
 export type AuthFormState = {
   status: "idle" | "error" | "success";
@@ -151,15 +152,18 @@ async function siteOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-// Signing in with Google: redirects to the provider, which returns to /auth/callback
+// Signing in with Google: redirects to the provider, which returns to /auth/callback. The desktop app opens the
+// provider in the browser, so there the return page hands the code back to the app.
 export async function signInWithGoogle(formData: FormData): Promise<never> {
   const origin = await siteOrigin();
+
+  const returnPath = isDesktopApp((await headers()).get("user-agent")) ? "/auth/desktop" : "/auth/callback";
 
   await rememberSession(formData);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${origin}/auth/callback` },
+    options: { redirectTo: `${origin}${returnPath}` },
   });
   if (error || !data.url) {
     redirect("/logowanie?blad=oauth");

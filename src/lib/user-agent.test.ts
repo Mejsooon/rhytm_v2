@@ -23,6 +23,10 @@ describe("describeUserAgent", () => {
     });
   });
 
+  it("the desktop app on Windows", () => {
+    expect(describeUserAgent(`${CHROME_WINDOWS} RhytmDesktop/0.2.0`)).toEqual({ label: "rhytm · Windows", mobile: false });
+  });
+
   it("Chrome on Windows", () => {
     expect(describeUserAgent(CHROME_WINDOWS)).toEqual({
       label: "Chrome · Windows",

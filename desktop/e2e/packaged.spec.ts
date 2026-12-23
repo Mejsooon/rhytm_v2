@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -32,5 +32,25 @@ test("the packaged program shows the offline screen and ignores another address"
     await ended;
     other.close();
     rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+// Only in CI: it starts the program with the real profile and registers rhytm:// for the whole Windows account
+test("the packaged program registers rhytm://", async () => {
+  test.skip(!process.env.CI, "would take over rhytm:// from the installed program");
+  const exe = path.join(import.meta.dirname, "../release/win-unpacked/Rhytm.exe");
+  const program = spawn(exe);
+  const ended = once(program, "exit");
+  try {
+    await expect.poll(() => {
+      try {
+        return execFileSync("reg", ["query", "HKCU\\Software\\Classes\\rhytm\\shell\\open\\command", "/ve"], { encoding: "utf8", stdio: "pipe" });
+      } catch {
+        return "";
+      }
+    }, { timeout: 20_000 }).toContain(`"${exe}" "%1"`);
+  } finally {
+    program.kill();
+    await ended;
   }
 });

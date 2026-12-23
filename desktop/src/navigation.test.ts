@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { externalUrl, isAppUrl, isSignInUrl } from "./navigation";
+import { externalUrl, isAppUrl, isSignInUrl, signInReturnPath } from "./navigation";
 
 const APP = "https://rhytm.example";
 
@@ -40,5 +40,27 @@ describe("isSignInUrl", () => {
     expect(isSignInUrl("https://abc.supabase.co/auth/v1/authorize?provider=google")).toBe(true);
     expect(isSignInUrl("https://abc.supabase.co/storage/v1/object/a.png")).toBe(false);
     expect(isSignInUrl("https://supabase.co.evil.com/auth/v1/authorize")).toBe(false);
+    expect(isSignInUrl("search-ms://abc.supabase.co/auth/v1/authorize")).toBe(false);
+    expect(isSignInUrl("file://abc.supabase.co/auth/v1/authorize")).toBe(false);
+  });
+});
+
+describe("signInReturnPath", () => {
+  it("builds the page address from the code", () => {
+    expect(signInReturnPath("rhytm://auth/callback?code=3f2b-1")).toBe("/auth/callback?code=3f2b-1");
+  });
+
+  it.each([
+    "rhytm://auth/callback",
+    "rhytm://auth/callback?code=",
+    "rhytm://auth/callback?code=a&next=/x",
+    "rhytm://auth/callback?code=a#b",
+    "rhytm://auth/callback?code=../x",
+    "rhytm://auth/other?code=a",
+    "rhytm://evil/callback?code=a",
+    "https://auth/callback?code=a",
+    "--flag",
+  ])("rejects %s", (link) => {
+    expect(signInReturnPath(link)).toBeNull();
   });
 });
