@@ -7,6 +7,12 @@ values
   ('00000000-0000-0000-0000-0000000000a3', 'a3@test.pl', '{"display_name":"A"}'),
   ('00000000-0000-0000-0000-0000000000b3', 'b3@test.pl', '{"display_name":"B"}');
 
+-- Urządzenie należy do sesji (session_id z tokenu)
+insert into auth.sessions (id, user_id, created_at, updated_at)
+values
+  ('00000000-0000-0000-0000-0000000053a3', '00000000-0000-0000-0000-0000000000a3', now(), now()),
+  ('00000000-0000-0000-0000-0000000053b3', '00000000-0000-0000-0000-0000000000b3', now(), now());
+
 -- Schemat i uprawnienia
 select has_table('public', 'push_subscriptions', 'istnieje push_subscriptions');
 select has_function('public', 'save_push_subscription', array['text', 'text', 'text', 'text'],
@@ -83,7 +89,7 @@ select throws_ok(
 );
 
 -- Od teraz jako A
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a3","session_id":"00000000-0000-0000-0000-0000000053a3","role":"authenticated"}', true);
 
 select isnt(
   public.save_push_subscription('https://fcm.googleapis.com/fcm/send/a1', 'klucz-a1', 'auth-a1', 'Chrome · Linux'),
@@ -169,7 +175,7 @@ select results_eq(
 );
 
 -- RLS: B nie widzi, nie zmienia i nie usuwa urządzeń A
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3","session_id":"00000000-0000-0000-0000-0000000053b3","role":"authenticated"}', true);
 select is((select count(*) from public.push_subscriptions), 0::bigint, 'B nie widzi urządzeń A');
 update public.push_subscriptions as ps set enabled = true
 where ps.endpoint = 'https://fcm.googleapis.com/fcm/send/a1';
@@ -190,7 +196,7 @@ select ok(
 
 -- Przejęcie endpointu A przez B: z innymi kluczami odrzucone (sama znajomość adresu nie wystarcza)
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3","session_id":"00000000-0000-0000-0000-0000000053b3","role":"authenticated"}', true);
 select throws_ok(
   $$select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/a1', 'klucz-b', 'auth-b', 'Firefox · Linux')$$,
   'P0001', 'invalid subscription', 'przejęcie z innymi kluczami odrzucone'
@@ -205,7 +211,7 @@ select results_eq(
 
 -- Przejęcie z tymi samymi kluczami (ta sama przeglądarka, inne konto)
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b3","session_id":"00000000-0000-0000-0000-0000000053b3","role":"authenticated"}', true);
 select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/a1', 'klucz-a1-nowy', 'auth-a1', 'Firefox · Linux');
 
 reset role;

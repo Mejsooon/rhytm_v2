@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { createVault, resetVault, rewrapVault as rewrapVaultAction, saveVaultSettings } from "./actions";
 import { addFailure, clearAttempts, MAX_TRIES, readAttempts, type Attempts } from "./attempts";
+import { VAULT_CHANNEL } from "./channel";
 import { getVault } from "./get-vault";
 import { vaultMaterialSchema } from "./schemas";
 import { DEFAULT_VAULT_SETTINGS, type VaultSettings } from "./settings";
@@ -65,10 +66,8 @@ export type VaultState = {
   idleLock: React.RefObject<boolean>;
 };
 
-// Tabs of the same browser: "lock" = locked with the button, "reset" = the vault was removed. The key never goes this
-// way. The name stays Polish, because tabs with an older version of the app listen to it.
-const CHANNEL = "rhytm-sejf";
-
+// How often an unlocked tab checks that its session still exists
+const SESSION_CHECK_MS = 60_000;
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
 const NOT_SAVED = "Nie zapisano. Sejf musi być odblokowany.";
 const VAULT_ERROR = "Nie udało się połączyć z sejfem. Spróbuj ponownie.";
@@ -248,7 +247,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       if (e.persisted) lockAndReload();
     };
     window.addEventListener("pagehide", onPageHide);
-    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(VAULT_CHANNEL);
     channelRef.current = channel;
     if (channel)
       channel.onmessage = (e: MessageEvent) => {
@@ -266,9 +265,19 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     };
   }, [lock, refresh]);
 
+  // The session may end on another device or in another tab. Only then refresh() runs, because it would drop an unsaved
+  // draft after a reset elsewhere.
+  const checkSession = React.useCallback(async () => {
+    const epoch = epochRef.current;
+    const res = await getVault().catch(() => null);
+    if (!res || epoch !== epochRef.current) return;
+    if (res.ok ? res.userId !== userIdRef.current : res.signedOut) void refresh();
+  }, [refresh]);
+
   // The countdown and activity work only with the vault unlocked
   React.useEffect(() => {
     if (status !== "unlocked") return;
+    const sessionTimer = setInterval(() => void checkSession(), SESSION_CHECK_MS);
     const check = () => {
       const left = deadlineRef.current - Date.now();
       if (left <= 0) {
@@ -283,7 +292,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     };
     // On return to the tab the time is checked at once (timers may be paused in the background)
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") check();
+      if (document.visibilityState !== "visible") return;
+      check();
+      if (keyRef.current) void checkSession();
     };
     const id = setInterval(check, 1000);
     // scroll of scrolled containers does not bubble, so it is listened to in the capture phase
@@ -292,10 +303,11 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       clearInterval(id);
+      clearInterval(sessionTimer);
       for (const name of ACTIVITY_EVENTS) window.removeEventListener(name, onActivity, name === "scroll" ? { capture: true } : undefined);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [status, lock]);
+  }, [status, lock, checkSession]);
 
   const setup = React.useCallback(
     async (password: string): Promise<VaultResult> => {

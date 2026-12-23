@@ -51,8 +51,10 @@ select '00000000-0000-0000-0000-0000000112b1', 'https://fcm.googleapis.com/fcm/s
 from generate_series(1, 10) as g (n);
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, label)
 values ('00000000-0000-0000-0000-0000000112a1', 'https://fcm.googleapis.com/fcm/send/limits-a', 'k', 'x', 'Chrome');
+insert into auth.sessions (id, user_id, created_at, updated_at)
+values ('00000000-0000-0000-0000-0000000512b1', '00000000-0000-0000-0000-0000000112b1', now(), now());
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000112b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000112b1","session_id":"00000000-0000-0000-0000-0000000512b1","role":"authenticated"}', true);
 select isnt(public.save_push_subscription('https://fcm.googleapis.com/fcm/send/b-new', 'k', 'x', 'Chrome'), null, 'a new device is saved');
 select is((select count(*)::int from public.push_subscriptions), 10, 'ten devices stay');
 select is((select count(*)::int from public.push_subscriptions where endpoint like '%/b10'), 0, 'the oldest device is gone');

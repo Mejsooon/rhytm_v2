@@ -2693,6 +2693,7 @@ export type Database = {
           label: string;
           last_seen_at: string;
           p256dh: string;
+          session_id: string | null;
           user_id: string;
         };
         Insert: {
@@ -2704,6 +2705,7 @@ export type Database = {
           label: string;
           last_seen_at?: string;
           p256dh: string;
+          session_id?: string | null;
           user_id?: string;
         };
         Update: {
@@ -2715,6 +2717,7 @@ export type Database = {
           label?: string;
           last_seen_at?: string;
           p256dh?: string;
+          session_id?: string | null;
           user_id?: string;
         };
         Relationships: [];

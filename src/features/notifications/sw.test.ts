@@ -50,7 +50,7 @@ describe("public/sw.js — notificationclick", () => {
     const tab = fakeWindow(async () => ({}));
     const { self, click } = run([tab]);
     await click("/nawyki/1?x=1#a");
-    expect(tab.navigate).toHaveBeenCalledWith("/nawyki/1?x=1#a");
+    expect(tab.navigate).toHaveBeenCalledWith("https://rhytm.example/nawyki/1?x=1#a");
     expect(tab.focus).toHaveBeenCalled();
     expect(self.clients.openWindow).not.toHaveBeenCalled();
   });
@@ -65,11 +65,11 @@ describe("public/sw.js — notificationclick", () => {
     expect(self.clients.openWindow).toHaveBeenLastCalledWith("/dzis");
   });
 
-  it("full same-origin address is reduced to its path", async () => {
+  it("full same-origin address is opened as it is", async () => {
     const { self, click } = run([]);
     await click("https://rhytm.example/kalendarz?widok=dzien&data=2026-12-02");
     expect(self.clients.openWindow).toHaveBeenCalledWith(
-      "/kalendarz?widok=dzien&data=2026-12-02",
+      "https://rhytm.example/kalendarz?widok=dzien&data=2026-12-02",
     );
   });
 
@@ -80,13 +80,20 @@ describe("public/sw.js — notificationclick", () => {
     const { self, click } = run([tab]);
     await click("/strony/1");
     expect(tab.focus).toHaveBeenCalled();
-    expect(self.clients.openWindow).toHaveBeenCalledWith("/strony/1");
+    expect(self.clients.openWindow).toHaveBeenCalledWith("https://rhytm.example/strony/1");
   });
 
   it("no open tabs opens a new window; no address means /dzis", async () => {
     const { self, click } = run([]);
     await click(undefined);
-    expect(self.clients.openWindow).toHaveBeenCalledWith("/dzis");
+    expect(self.clients.openWindow).toHaveBeenCalledWith("https://rhytm.example/dzis");
+  });
+
+  it("a path that starts with // after normalization stays on this origin", async () => {
+    const { self, click } = run([]);
+    await click("/.//zly.example/x");
+    const opened = (self.clients.openWindow.mock.calls as unknown[][])[0][0] as string;
+    expect(new URL(opened, "https://rhytm.example").origin).toBe("https://rhytm.example");
   });
 
   it("activate claims the open tabs (clients.claim)", async () => {

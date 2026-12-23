@@ -39,9 +39,10 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
   const requirements = [
     { text: "min. 12 znaków", ok: [...password].length >= 12 },
     { text: "małe i wielkie litery", ok: /\p{Ll}/u.test(password) && /\p{Lu}/u.test(password) },
+    { text: "bez łatwych wzorów", ok: masterPasswordStrength(password) >= MASTER_MIN_STRENGTH },
     { text: "cyfra i symbol", ok: /\d/.test(password) && /[^\p{L}\p{N}]/u.test(password) },
   ];
-  const strongEnough = requirements.every((r) => r.ok) && masterPasswordStrength(password) >= MASTER_MIN_STRENGTH;
+  const strongEnough = requirements.every((r) => r.ok);
   const repeatError = repeated === "" ? tried && "Powtórz hasło." : repeated !== password && "Hasła się różnią.";
   const canSubmit = strongEnough && password === repeated && consent && !pending;
   const strength = score(password);

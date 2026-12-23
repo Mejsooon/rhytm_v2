@@ -20,6 +20,7 @@ vi.mock("./crypto", async (importOriginal) => {
 
 import { createVaultMaterial, unwrapDataKey, type VaultMaterial } from "./crypto";
 import { LOCK_MS, readAttempts } from "./attempts";
+import { lockVaultTabs } from "./channel";
 import { useVault, VaultProvider } from "./vault-provider";
 
 const MASTER_PASSWORD = "poprawne-haslo-glowne";
@@ -252,7 +253,7 @@ describe("VaultProvider", () => {
     });
     let result: unknown;
     await act(async () => {
-      result = await view.result.current.changePassword(MASTER_PASSWORD, "nowe-haslo-glowne");
+      result = await view.result.current.changePassword(MASTER_PASSWORD, "nowe-zdanie-klucz");
     });
     expect(result).toEqual({ ok: true });
     expect(rewrapVaultAction).toHaveBeenCalledTimes(1);
@@ -260,7 +261,7 @@ describe("VaultProvider", () => {
 
     rewrapVaultAction.mockResolvedValue({ ok: true, updated_at: "2026-11-04T10:00:00Z" });
     await act(async () => {
-      await view.result.current.changePassword("nowe-haslo-glowne", "jeszcze-inne-haslo");
+      await view.result.current.changePassword("nowe-zdanie-klucz", "jeszcze-inne-haslo");
     });
     expect(rewrapVaultAction.mock.calls[1][1]).toBe("2026-11-03T10:00:00Z");
   });
@@ -269,7 +270,7 @@ describe("VaultProvider", () => {
     const view = await mount();
     let result: unknown;
     await act(async () => {
-      result = await view.result.current.changePassword("zle", "nowe-haslo-glowne");
+      result = await view.result.current.changePassword("zle", "nowe-zdanie-klucz");
     });
     expect(result).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
     expect(rewrapVaultAction).not.toHaveBeenCalled();
@@ -324,7 +325,7 @@ describe("VaultProvider", () => {
     });
     let result: unknown;
     await act(async () => {
-      result = await view.result.current.changePassword(OTHER_PASSWORD, "nowe-haslo-glowne");
+      result = await view.result.current.changePassword(OTHER_PASSWORD, "nowe-zdanie-klucz");
     });
     expect(result).toEqual({ ok: true });
     expect(rewrapVaultAction.mock.calls[0][1]).toBe("2026-11-05T10:00:00Z");
@@ -448,7 +449,7 @@ describe("VaultProvider", () => {
     });
     // A wrong old password forces the vault to be read again (refresh) with the key unlocked
     await act(async () => {
-      await view.result.current.changePassword("zle-haslo-glowne", "nowe-haslo-glowne");
+      await view.result.current.changePassword("zle-haslo-glowne", "nowe-zdanie-klucz");
     });
     expect(view.result.current.status).toBe("locked");
     expect(view.result.current.generation).toBe(4);
@@ -552,7 +553,7 @@ describe("master password attempt counter", () => {
     const refusal = { ok: false, reason: "blocked", message: "Za dużo błędnych prób. Spróbuj za 4:05." };
     await act(async () => {
       expect(await view.result.current.unlock(MASTER_PASSWORD)).toEqual(refusal);
-      expect(await view.result.current.changePassword(MASTER_PASSWORD, "nowe-haslo-glowne")).toEqual(refusal);
+      expect(await view.result.current.changePassword(MASTER_PASSWORD, "nowe-zdanie-klucz")).toEqual(refusal);
     });
     expect(pbkdf2).not.toHaveBeenCalled();
     expect(unwrapDataKey).not.toHaveBeenCalled();
@@ -605,7 +606,7 @@ describe("master password attempt counter", () => {
     const view = await mount();
     await act(async () => {
       expect(await view.result.current.unlock(MASTER_PASSWORD)).toEqual(VAULT_ERROR);
-      expect(await view.result.current.changePassword(MASTER_PASSWORD, "nowe-haslo-glowne")).toEqual(VAULT_ERROR);
+      expect(await view.result.current.changePassword(MASTER_PASSWORD, "nowe-zdanie-klucz")).toEqual(VAULT_ERROR);
     });
     expect(unwrapDataKey).not.toHaveBeenCalled();
     getVault.mockResolvedValue(good);
@@ -734,7 +735,7 @@ describe("master password attempt counter", () => {
     const view = await mount();
     getVault.mockResolvedValue(newerVault());
     await act(async () => {
-      expect(await view.result.current.changePassword(OTHER_PASSWORD, "nowe-haslo-glowne")).toEqual({ ok: true });
+      expect(await view.result.current.changePassword(OTHER_PASSWORD, "nowe-zdanie-klucz")).toEqual({ ok: true });
     });
     expect(readAttempts("u1").left).toBe(5);
   });
@@ -851,7 +852,7 @@ describe("loading, draft and account change", () => {
     getVault.mockResolvedValue({ ...newerVault(), userId: "u2" });
     let result: unknown;
     await act(async () => {
-      result = await view.result.current.changePassword("zle", "nowe-haslo-glowne");
+      result = await view.result.current.changePassword("zle", "nowe-zdanie-klucz");
     });
     expect(result).toEqual({ ok: false, message: "Sejf został zablokowany. Spróbuj ponownie." });
     expect(view.result.current.status).toBe("locked");
@@ -896,6 +897,20 @@ it("signing out in another tab takes the key away", async () => {
   errorLog.mockRestore();
 });
 
+it("an unlocked tab notices by itself that its session has ended", async () => {
+  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  const view = await mount();
+  await act(async () => void (await view.result.current.unlock(MASTER_PASSWORD)));
+  getVault.mockResolvedValue({ ok: false });
+  await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+  // A server error is not a sign-out
+  expect(view.result.current.status).toBe("unlocked");
+  getVault.mockResolvedValue({ ok: false, signedOut: true });
+  await act(async () => void vi.advanceTimersByTime(60_000));
+  expect(view.result.current.status).toBe("locked");
+  errorLog.mockRestore();
+});
+
 describe("several tabs", () => {
   // A message reaches the other channels of this name, as in a browser
   class Channel {
@@ -930,6 +945,12 @@ describe("several tabs", () => {
     expect(a.result.current.status).toBe("locked");
     expect(b.result.current.status).toBe("locked");
     expect(await b.result.current.decrypt({ v: 1, g: 3, iv: "", ct: "" })).toBeNull();
+  });
+
+  it("signing out locks the vault in the other tabs", async () => {
+    const tab = await openTab();
+    act(() => lockVaultTabs());
+    expect(tab.result.current.status).toBe("locked");
   });
 
   it("idleness of one tab does not lock another where someone is working", async () => {
