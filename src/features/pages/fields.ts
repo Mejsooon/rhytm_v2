@@ -196,7 +196,8 @@ export function nextRenewal(anchor: string, cycle: Cycle, today: string): string
   const [todayYear, todayMonth] = today.split("-").map(Number);
   // An estimate from the difference in months, then moved to the first date due today or later
   let k = Math.max(1, Math.floor((todayYear * 12 + todayMonth - (anchorYear * 12 + anchorMonth)) / step) - 1);
-  while (addCycle(anchor, cycle, k) < today) k += 1;
+  // The estimate is at most two cycles early; without the limit the text comparison would not end past the year 9999
+  for (const limit = k + 2; k < limit && addCycle(anchor, cycle, k) < today; ) k += 1;
   return addCycle(anchor, cycle, k);
 }
 

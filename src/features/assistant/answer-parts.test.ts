@@ -89,3 +89,9 @@ describe("answerBlocks", () => {
 it("the copied text has no signs of Markdown", () => {
   expect(plainAnswer("Razem **7 h**. [[K1]]\n\n| Dzień | kcal |\n|---|---|\n| Pon. | 450 [[K2]] |\n\n- bieg")).toBe("Razem 7 h.\n\nDzień | kcal\nPon. | 450\n\n- bieg");
 });
+
+it("plainAnswer takes linear time on brackets, spaces and table marks", () => {
+  const start = performance.now();
+  for (const text of ["[".repeat(100_000), `|${"-".repeat(100_000)}x`, `| a${" ".repeat(100_000)}b |`, `${" ".repeat(100_000)}x`]) plainAnswer(text);
+  expect(performance.now() - start).toBeLessThan(1000);
+});

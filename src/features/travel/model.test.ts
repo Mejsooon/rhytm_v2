@@ -369,3 +369,11 @@ describe("today card", () => {
     expect(cardAt("2027-02-14T11:20:00Z")).toMatchObject({ phase: "on", day: 3, nowMin: h("11:20"), away: true, next: { title: "Pałac Pena" }, spentToday: toCents(18), money: { total: toCents(2973) } });
   });
 });
+
+it("tripSkips reads only the days that the trip skips", () => {
+  const s = schedule();
+  const block = { ...s.blocks[0], id: "every-day", start_local: "2026-01-01T08:00:00", recurrence: { freq: "daily" } };
+  const skipped = (occurrence_date: string) => ({ ...s.exceptions[0], block_id: "every-day", occurrence_date, kind: "cancelled", new_start_local: null, trip_id: "t1" });
+  const found = tripSkips({ ...s, blocks: [block], exceptions: [skipped("2026-12-01"), skipped("9999-12-31")] } as never, "t1");
+  expect(found.map((i) => i.date)).toEqual(["2026-12-01"]);
+});

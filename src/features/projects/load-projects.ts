@@ -13,6 +13,9 @@ import type { Database } from "@/types/database";
 import { ensureProjects } from "./ensure-projects";
 import type { BlockItem, Priority, Project, ProjectsData, ProjectStatus, SeriesDay, SeriesPlan, Task, TaskStatus } from "./model";
 
+// How far ahead to look for a day left in a series
+const SERIES_HORIZON_DAYS = 730;
+
 export type ProjectOption = { id: string; title: string; status: ProjectStatus; color: number };
 
 export async function loadProjectCount(supabase: SupabaseClient<Database>, userId: string): Promise<number> {
@@ -291,7 +294,8 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         const ownExceptions = exceptions.filter((row) => row.block_id === b.id);
         // A week past the last recorded day is enough: further on the series has only regular occurrences
         const last = [today, b.start_local, ...(recordedDays.get(b.id) ?? []), ...ownExceptions.map((row) => row.new_start_local ?? "")].sort().at(-1)!.slice(0, 10);
-        const remaining = expandOccurrences([b], ownExceptions, today, addDays(last, 7)).filter(isFuture);
+        const horizon = addDays(today, SERIES_HORIZON_DAYS);
+        const remaining = expandOccurrences([b], ownExceptions, today, last < horizon ? addDays(last, 7) : horizon).filter(isFuture);
         const hasEnded = until !== null && until < today;
         // Cancelled days are still ahead of the series too: they have to stay cancelled after it is extended
         const alive = !hasEnded && (remaining.length > 0 || ownExceptions.some((row) => row.kind === "cancelled" && row.occurrence_date >= today));

@@ -3,7 +3,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow, type CategoryRow } from "@/features/calendar/load-calendar";
 import type { BlockRow } from "@/features/calendar/occurrences";
-import { addDays } from "@/features/calendar/view-range";
+import { addDays, FIRST_DAY } from "@/features/calendar/view-range";
 import { idSchema } from "@/features/calendar/schemas";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
@@ -68,7 +68,8 @@ export function mapHabits(
     const schedules: ScheduleVersion[] = scheduleRows
       .filter((s) => s.habit_id === h.id)
       .map((s) => ({
-        validFrom: s.valid_from,
+        // The streaks go day by day down to the first version
+        validFrom: s.valid_from < FIRST_DAY ? FIRST_DAY : s.valid_from,
         type: s.schedule_type as ScheduleType,
         weekdays: s.weekdays ?? [],
         timesPerWeek: s.times_per_week,

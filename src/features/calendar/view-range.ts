@@ -7,6 +7,12 @@ import {
 
 export type CalendarView = "dzien" | "tydzien" | "miesiac";
 
+// The days the app works with. Dates are compared as text, so a day loop that passes the year 9999 would not end
+// ("10000-01-01" < "9999-12-31"); loops over days from the database or a request stay inside this window.
+export const FIRST_DAY: IsoDate = "2000-01-01";
+export const LAST_DAY: IsoDate = "2099-12-31";
+export const clampDay = (date: IsoDate): IsoDate => (date < FIRST_DAY ? FIRST_DAY : date > LAST_DAY ? LAST_DAY : date);
+
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 export function addDays(date: IsoDate, n: number): IsoDate {
@@ -61,7 +67,8 @@ export function parseCalendarParams(
     if (
       parsed.getUTCFullYear() === y &&
       parsed.getUTCMonth() === m - 1 &&
-      parsed.getUTCDate() === d
+      parsed.getUTCDate() === d &&
+      clampDay(sp.data) === sp.data
     ) {
       date = sp.data;
     }

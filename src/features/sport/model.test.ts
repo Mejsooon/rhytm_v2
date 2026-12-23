@@ -942,3 +942,9 @@ describe("set types and exercise kinds", () => {
     expect(formatSet(set({ reps: null }), "wr")).toBeNull();
   });
 });
+
+it("templateOccurrences stops at the last year of the app", () => {
+  const everyDay = template({ plan_since: "2026-11-12", weekdays: [1, 2, 3, 4, 5, 6, 7] });
+  expect(templateOccurrences([everyDay], [], [], [], "9999-12-29", "9999-12-31")).toEqual([]);
+  expect(templateOccurrences([everyDay], [], [], [], "2099-12-31", "9999-12-31").map((i) => i.date)).toEqual(["2099-12-31"]);
+});

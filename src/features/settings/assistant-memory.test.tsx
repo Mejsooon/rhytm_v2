@@ -41,7 +41,7 @@ it("corrects with Enter, and Escape leaves it as it was", async () => {
   await press("Popraw: Ma psa");
   await userEvent.type(field(), " i kota{Enter}");
   expect(actions.editMemory).toHaveBeenCalledExactlyOnceWith("a", "Ma psa i kota");
-  expect(screen.getByText("Ma psa i kota")).toBeInTheDocument();
+  expect(await screen.findByText("Ma psa i kota")).toBeInTheDocument();
   await vi.waitFor(() => expect(button("Popraw: Ma psa i kota")).toHaveFocus());
 });
 

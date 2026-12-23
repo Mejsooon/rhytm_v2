@@ -1,9 +1,10 @@
 // Mirrors the rules from the calendar.sql migration
 import { z } from "zod";
+import { clampDay } from "./view-range";
 
 export const idSchema = z.string().uuid("Nieprawidłowy identyfikator.");
 
-// A date that really exists (rejects for example 2026-13-45 and 2026-02-30)
+// A date that really exists (rejects for example 2026-13-45 and 2026-02-30), in the years the app works with
 export const isoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Nieprawidłowa data.")
@@ -12,7 +13,8 @@ export const isoDateSchema = z
     return (
       !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === d
     );
-  }, "Nieprawidłowa data.");
+  }, "Nieprawidłowa data.")
+  .refine((d) => clampDay(d) === d, "Wybierz datę z lat 2000–2099.");
 
 export const recurrenceSchema = z
   .object({

@@ -276,3 +276,8 @@ describe("rowCycle and rowActive", () => {
   });
 });
 
+it("nextRenewal ends also at the end of the year 9999", () => {
+  expect(nextRenewal("9990-01-20", "month", "9999-12-21")).toBe("10000-01-20");
+  expect(nextRenewal("2024-02-29", "year", "2026-03-01")).toBe("2027-02-28");
+  expect(nextRenewal("2026-01-10", "month", "2026-03-11")).toBe("2026-04-10");
+});

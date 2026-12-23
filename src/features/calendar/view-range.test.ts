@@ -100,3 +100,8 @@ describe("weekdayOf and the month view from Sunday", () => {
     expect(range.days).toHaveLength(42);
   });
 });
+
+it("a date in the address outside the years of the app becomes today", () => {
+  expect(parseCalendarParams({ widok: "dzien", data: "9999-12-15" }, "2026-11-17").date).toBe("2026-11-17");
+  expect(parseCalendarParams({ widok: "dzien", data: "2099-12-15" }, "2026-11-17").date).toBe("2099-12-15");
+});

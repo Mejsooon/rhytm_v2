@@ -140,10 +140,12 @@ function plainText(value: CellValue, field: PageField): string {
 }
 
 const NUMBER = /^-?\d[\d\s]*([.,]\d+)?\s*(zł|%|€|\$)?$/i;
+// The pattern takes quadratic time on a long run of spaces
+const MAX_NUMBER_CHARS = 40;
 function toNumber(x: unknown): number | null {
   if (typeof x === "number") return Number.isFinite(x) ? x : null;
   const s = typeof x === "string" ? x.trim() : "";
-  return NUMBER.test(s) ? Number.parseFloat(s.replace(/[^\d.,-]/g, "").replace(",", ".")) : null;
+  return s.length <= MAX_NUMBER_CHARS && NUMBER.test(s) ? Number.parseFloat(s.replace(/[^\d.,-]/g, "").replace(",", ".")) : null;
 }
 // "17.11.2026" or "2026-11-17" → "2026-11-17"; a date not in the calendar is null
 function toIso(x: unknown): string | null {

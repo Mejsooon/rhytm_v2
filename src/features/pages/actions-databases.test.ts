@@ -88,6 +88,13 @@ describe("rows", () => {
     });
     expect((await copyRows(BLOCK, [{ from: id(50), id: id(12), parentId: null, position: 4 }])).ok).toBe(false);
   });
+  it("many copies of one large row are refused before they fill the memory", async () => {
+    tables.page_rows = fakeTable({ data: [{ id: ROW, values: {}, body: [{ id: "k", t: "text", v: "x".repeat(400_000) }], icon: "" }] });
+    const copies = Array.from({ length: 60 }, (_, i) => ({ from: ROW, id: id(100 + i), parentId: null, position: i }));
+    expect(await copyRows(BLOCK, copies)).toMatchObject({ ok: false, message: "Za dużo treści naraz. Skopiuj mniej wierszy." });
+    expect(rpc).not.toHaveBeenCalled();
+    expect((await copyRows(BLOCK, copies.slice(0, 2))).ok).toBe(true);
+  });
   it("copying a row with a database in its body: the database gets a new id and its own copy, a trashed one stays; a failed copy takes the rows back", async () => {
     const body = [{ id: "x", type: "database", props: { ref: id(70) } }, { id: "y", type: "database", props: { ref: id(71) } }];
     tables.page_rows = fakeTable({ data: [{ id: ROW, values: {}, body, icon: "" }] });

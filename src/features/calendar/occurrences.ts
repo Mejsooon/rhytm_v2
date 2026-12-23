@@ -1,7 +1,7 @@
 // Times are wall-clock times (no time zones), so a DST change does not shift blocks
 import type { Database } from "@/types/database";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { addDays, weekdayOf } from "./view-range";
+import { addDays, clampDay, FIRST_DAY, weekdayOf } from "./view-range";
 
 export type BlockRow = Database["public"]["Tables"]["blocks"]["Row"];
 export type ExceptionRow =
@@ -109,8 +109,8 @@ export function expandOccurrences(
 
     // 1) Days in the range: regular occurrences and ones changed within the same day
     const firstDay = from > startDate ? from : startDate;
-    const lastDay = lastActiveDay < to ? lastActiveDay : to;
-    for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
+    const lastDay = clampDay(lastActiveDay < to ? lastActiveDay : to);
+    for (let day = firstDay < FIRST_DAY ? FIRST_DAY : firstDay; day <= lastDay; day = addDays(day, 1)) {
       if (!matchesPattern(day)) continue;
       const exception = exceptionsByKey.get(`${block.id}:${day}`);
       if (exception?.kind === "cancelled") continue;
