@@ -34,6 +34,23 @@ async function roundTrip(name: string, input: object, look: () => void) {
 }
 
 describe("money for the agent", () => {
+  it("no account number leaves the app, whatever stands between its digits", async () => {
+    byId("money_transactions", uid("Kino")).description = "Zwrot 12\u00a03456  7890\t1234–5678 9012";
+    const list = async () => (await money.list(envOf(db), {})).join("\n");
+    expect(await list()).toContain("„Zwrot …”");
+    byId("money_transactions", uid("Kino")).description = "Kino 2026-11-14 18:30";
+    expect(await list()).toContain("„Kino 2026-11-14 18:30”");
+  });
+
+  it("tells when it lists the title of a transfer that came in from the bank", async () => {
+    const onOutsideText = vi.fn();
+    await money.list({ ...envOf(db), onOutsideText }, {});
+    expect(onOutsideText).not.toHaveBeenCalled();
+    Object.assign(byId("money_transactions", uid("Kino")), { kind: "income", import_id: uid("import") });
+    await money.list({ ...envOf(db), onOutsideText }, {});
+    expect(onOutsideText).toHaveBeenCalled();
+  });
+
   it("adds an expense, an income and a transfer", async () => {
     const planned = await roundTrip("save_transaction", { amount: 24.5, name: "Lidl", category: "jedzenie" }, () => expect(last("money_transactions")).toMatchObject({ kind: "expense", amount: 24.5, date: TODAY, category_id: FOOD, account_id: CARD }));
     expect(planned.card.rows[0]).toEqual(["Lidl", "", "wydatek · 24,50 zł · Jedzenie · dziś · Karta"]);

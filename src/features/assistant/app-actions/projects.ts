@@ -11,14 +11,14 @@ import { seriesLabel } from "@/features/projects/blocks-model";
 import { loadProjects } from "@/features/projects/load-projects";
 import { PROJECT_STATUS, type Area, type Milestone, type Project, type ProjectsData, type SeriesPlan, type Task } from "@/features/projects/model";
 import { addProject, changeProject, undoProject, type SaveResult } from "@/features/projects/project-actions";
-import { leaveQuestion, newProjectChange, projectChange, projectError, taskError, type ProjectChange, type ProjectInput, type SaveChange } from "@/features/projects/project-change";
+import { leaveQuestion, newProjectChange, projectChange, NOTHING_NAMED, projectError, taskError, type ProjectChange, type ProjectInput, type SaveChange } from "@/features/projects/project-change";
 import { areaInputSchema, projectInputSchema, taskInputSchema } from "@/features/projects/schemas";
 import { addTasks, deleteTask, saveTask, type TaskInput } from "@/features/projects/task-actions";
 import { hhmm, plPlural } from "@/features/sport/model";
 import type { Json } from "@/types/database";
 import { dayText, Refusal } from "../changes/planned-change";
 import { clean } from "../context/facts";
-import { action, byRef, hasRef, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
+import { action, byRef, hasRef, onCard, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
 
 const NONE = "none";
 const date = isoDateSchema;
@@ -124,7 +124,10 @@ function newTask(t: z.infer<typeof newTaskFields>, milestones: { id: string | nu
   return task;
 }
 const slotText = (b: TaskInput["block"], today: IsoDate) => (b ? `blok ${dayText(b.date, today)} ${hhmm(b.startMin)}–${hhmm(b.endMin)}` : "bez bloku");
-const taskText = (t: TaskInput, today: IsoDate) => [clean(t.title), t.due && `termin ${dayText(t.due, today)}`, t.block && slotText(t.block, today)].filter(Boolean).join(", ");
+// Up to 50 tasks have to fit on one card
+const TASK_NOTE = 60;
+const taskText = (t: NewTask, today: IsoDate) =>
+  [clean(t.title), t.status !== "todo" && TASK_STATUS[t.status], t.priority !== "mid" && PRIORITY[t.priority], t.milestone && `kamień ${clean(t.milestone)}`, t.due && `termin ${dayText(t.due, today)}`, t.block && slotText(t.block, today), t.note.trim() && onCard("notatka", t.note, TASK_NOTE)].filter(Boolean).join(", ");
 
 // Projects ------------------------------------------------------------------------------------------------------------
 
@@ -252,8 +255,12 @@ async function planNew(input: ProjectFields, env: Env) {
     after: [
       clean(area.name),
       PROJECT_STATUS[values.status].toLowerCase(),
+      from && from !== today && `start ${dayText(from, today)}`,
       values.due && `termin ${dayText(values.due, today)}`,
       values.series && (notice ? NO_ROOM : `stałe bloki: ${seriesLabel(values.series)}`),
+      input.hours && `${input.hours} h w tygodniu`,
+      values.description.trim() && onCard("opis", values.description),
+      values.repo.trim() && onCard("repozytorium", values.repo),
       values.milestones.length > 0 && `kamienie: ${values.milestones.map((m) => `${clean(m.name)} (do ${dayText(m.to, today)})`).join(", ")}`,
       tasks.length > 0 && `zadania: ${tasks.map((t) => taskText(t, today)).join("; ")}`,
     ].filter(Boolean).join(" · "),
@@ -293,12 +300,22 @@ async function planEdit(id: string, input: ProjectFields, env: Env) {
   // With the status alone the app also moves a start that is still ahead
   const change: ProjectChange = isOnlyStatus ? { kind: "status", to, leave } : { kind: "edit", values, leave };
   const { input: changed, log, notice } = await planChanged(env, data, p, change, input.loseTasks === true);
+  // The log of the project does not name these
+  const unnamed = [
+    values.areaId !== old.areaId && `obszar: ${clean(data.areas.find((a) => a.id === values.areaId)!.name)}`,
+    values.description !== old.description && onCard("opis", values.description),
+    values.repo !== old.repo && onCard("repozytorium", values.repo),
+    ...values.milestones.flatMap((m) => {
+      const was = old.milestones.find((x) => x.id === m.id);
+      return was && was.name !== m.name ? [`kamień ${clean(was.name)} → ${clean(m.name)}`] : [];
+    }),
+  ].filter((text) => text !== false);
   const keepsPinned = question !== null && question.calendar > 0 && !leave.removeCalendar;
   return {
     input: changed,
     name: clean(p.title),
     before: PROJECT_STATUS[p.status].toLowerCase(),
-    after: [...log.map((text) => clean(text, 200)), notice && NO_ROOM, keepsPinned && "bloki przypięte w Kalendarzu zostają"].filter(Boolean).join(" · "),
+    after: [...log.filter((text) => unnamed.length === 0 || text !== NOTHING_NAMED).map((text) => clean(text, 200)), ...unnamed, notice && NO_ROOM, keepsPinned && "bloki przypięte w Kalendarzu zostają"].filter(Boolean).join(" · "),
     needsClick: input.loseTasks === true || leave.removeCalendar || changed.touched.blocks.length > 0,
     title: "Projekt zmieniony",
     openTitle: "Zmienić projekt?",
@@ -437,7 +454,7 @@ const editTask = action({
         differs("due") && (t.due ? `termin ${dayText(t.due, today)}` : "bez terminu"),
         differs("milestoneId") && (t.milestoneId ? `kamień ${clean(p.milestones.find((m) => m.id === t.milestoneId)!.name)}` : "bez kamienia"),
         differs("block") && slotText(t.block, today),
-        differs("note") && (t.note.trim() ? `notatka: ${clean(t.note, 120)}` : "bez notatki"),
+        differs("note") && onCard("notatka", t.note),
       ].filter(Boolean).join(" · ");
     return {
       input: { id: task.id, next, was: JSON.stringify(old), blocks: differs("block") && task.block?.own ? [task.block.blockId] : [] },

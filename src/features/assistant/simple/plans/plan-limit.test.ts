@@ -6,15 +6,17 @@ const planned = (kind: Planned["kind"], from: string, days: number): Planned => 
 const WEEK = planned("week", "2026-11-23", 7);
 
 describe("planUse", () => {
-  it("counts the first plan, and the same kind on overlapping days after it is free", () => {
+  it("counts the first plan, and the same kind on at least half of its days is free", () => {
     expect(planUse(WEEK, [])).toBe("counts");
     expect(planUse(WEEK, [WEEK])).toBe("free");
-    expect(planUse(planned("week", "2026-11-29", 7), [WEEK])).toBe("free");
+    expect(planUse(planned("week", "2026-11-26", 7), [WEEK])).toBe("free");
+    expect(planUse(planned("week", "2026-11-27", 7), [WEEK])).toBe("counts");
   });
 
   it("counts other days and another kind", () => {
     expect(planUse(planned("week", "2026-11-30", 7), [WEEK])).toBe("counts");
-    expect(planUse(planned("training", "2026-11-23", 28), [WEEK])).toBe("counts");
+    expect(planUse(planned("run", "2026-11-23", 28), [WEEK])).toBe("counts");
+    expect(planUse(planned("gym", "2026-11-23", 28), [planned("run", "2026-11-23", 28)])).toBe("counts");
     expect(planUse(planned("meals", "2026-11-23", 7), [WEEK])).toBe("counts");
   });
 
@@ -27,8 +29,7 @@ describe("planUse", () => {
   });
 
   it("a free correction does not open the days after it", () => {
-    const moved = planned("week", "2026-11-28", 7);
-    expect(planUse(moved, [WEEK])).toBe("free");
-    expect(planUse(planned("week", "2026-12-02", 7), [WEEK, moved])).toBe("counts");
+    expect(planUse(planned("week", "2026-11-26", 7), [WEEK])).toBe("free");
+    expect(planUse(planned("week", "2026-11-29", 7), [WEEK])).toBe("counts");
   });
 });

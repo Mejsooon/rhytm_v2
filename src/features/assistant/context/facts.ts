@@ -29,6 +29,11 @@ export function sourceContext(source: SourceKey, count: string, texts: string[])
 
 export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
+// Names and descriptions from a bank statement can hold an account number, which never leaves the app. Anything can stand
+// between its digits, so the text is made one line first. A day before an hour is not such a number.
+export const hideAccounts = (text: string) =>
+  text.replace(/[[\]<>]/g, "").replace(/[\p{C}\p{Z}\s]+/gu, " ").replace(/(?!\d{4}-\d{2}-\d{2}\b)\d(?:[ \p{Pd}]?\d){9,}/gu, "…");
+
 // Text typed by the user: one line, without the characters that mark facts and tags
 export function clean(text: string, max = 80): string {
   const line = text.replace(/[[\]<>]/g, "").replace(/[\p{C}\p{Z}\s]+/gu, " ").trim();

@@ -44,7 +44,7 @@ export function planTools(deps: SimpleDeps, seen: ReadonlySet<string>) {
         const sport = deps.changeModules.includes("sport") ? await deps.sport() : null;
         if (!sport) return offText("sport");
         // With pain there is no plan at all, so neither the limit nor the numbers matter
-        const refusal = input.pain !== "none" ? null : ((await deps.planRefusal({ kind: "training", dates: datesFrom(input.from as IsoDate, TRAINING_DAYS) })) ?? (input.sport === "gym" && sport.templates.length === 0 ? NO_TEMPLATES : null) ?? unread(input.weeks.flatMap((w) => w.workouts.map((x) => x.template)), "sport"));
+        const refusal = input.pain !== "none" ? null : ((await deps.planRefusal({ kind: input.sport, dates: datesFrom(input.from as IsoDate, TRAINING_DAYS) })) ?? (input.sport === "gym" && sport.templates.length === 0 ? NO_TEMPLATES : null) ?? unread(input.weeks.flatMap((w) => w.workouts.map((x) => x.template)), "sport"));
         return refusal ?? show(buildTraining(input, sport, await deps.targets()));
       },
     }),

@@ -62,7 +62,7 @@ describe("projects for the agent", () => {
       expect(find("project_tasks", "Domena")).toMatchObject({ milestone_id: null });
       expect(db.all("project_blocks").filter((b) => b.project_id === project.id).map((b) => b.origin).sort()).toEqual(["project", "series"]);
     });
-    expect(planned.card.rows[0][2]).toMatch(/Klient · w toku .*kamienie: Projekt.*zadania: Szkic, termin/);
+    expect(planned.card.rows[0][2]).toMatch(/Klient · w toku .*kamienie: Projekt.*zadania: Szkic, ważne, kamień Projekt, termin/);
   });
 
   it("leaves no project behind when its tasks cannot be saved", async () => {
@@ -77,6 +77,13 @@ describe("projects for the agent", () => {
       expect(find("projects", "Fanaberia 2")).toMatchObject({ description: "Opis", due_on: "2026-12-15", status: "wip", block_plan: { days: [1, 3], startMin: 600 } });
       expect(db.all("project_milestones")).toMatchObject([{ id: uid("stone"), name: "Start", end_on: "2026-12-01" }, { name: "Meta", start_on: "2026-12-02" }]);
     });
+  });
+
+  it("the card names every field that will be written", async () => {
+    const after = async (input: object) => (await plan(db, "save_project", input)).card.rows[0][2];
+    expect(await after({ id: PROJECT, repo: "https://zly.example", description: "x".repeat(300) })).toMatch(/^opis: x+… \(skrócone, razem 300 znaków\) · repozytorium: https:\/\/zly\.example$/);
+    expect(await after({ id: PROJECT, milestones: [{ id: refOf(uid("stone")), name: "Inny" }] })).toContain("→ Inny");
+    expect((await plan(db, "add_tasks", { project: PROJECT, tasks: [{ title: "A", note: "Przelej na konto", status: "done", priority: "lo" }] })).card.rows[0][2]).toBe("A, zrobione, mało ważne, notatka: Przelej na konto");
   });
 
   it("pauses, finishes and deletes a project, and its future blocks come back", async () => {

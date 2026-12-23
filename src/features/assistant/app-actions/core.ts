@@ -8,9 +8,18 @@ import type { Database, Json } from "@/types/database";
 import type { Db } from "../changes/change-store";
 import { refOf } from "../ref";
 import { Refusal, type CardRow, type Link } from "../changes/planned-change";
-import type { ChangeModule } from "../sources";
+import { clean } from "../context/facts";
+import type { ChangeModule, SourceKey } from "../sources";
 
-export type Env = { supabase: Db; userId: string; clock: SportClock };
+export type Env = {
+  supabase: Db;
+  userId: string;
+  clock: SportClock;
+  // Whether what the model is told may come from another module as well, which then counts as read. Without it: no
+  mayUse?: (source: SourceKey) => boolean;
+  // The model is about to read text that somebody else has written
+  onOutsideText?: () => void;
+};
 export type Table = keyof Database["public"]["Tables"];
 type Row = Record<string, Json>;
 
@@ -61,6 +70,15 @@ export type AppModule = {
 
 // The operation as it is stored. input: from plan()
 export type AppOp = { kind: "app"; name: string; module: ChangeModule; action: string; input: Json };
+
+// Cards -----------------------------------------------------------------------------------------------------------------
+
+// Free text on a card. The click approves all of it, so a cut one says how much is missing.
+export function onCard(name: string, text: string, max = 200): string {
+  const { length } = [...text.trim()];
+  return `${name}: ${length === 0 ? "brak" : clean(text, max)}${length > max ? ` (skrócone, razem ${length} znaków)` : ""}`;
+}
+export const yesNo = (name: string, isOn: boolean) => `${name}: ${isOn ? "tak" : "nie"}`;
 
 // References ----------------------------------------------------------------------------------------------------------
 

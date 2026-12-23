@@ -14,6 +14,7 @@ import { plainAnswer } from "./plain-answer";
 import type { ReturnDay } from "./returns/return-dates";
 import { loadReturnDays, loadReturns, type ReturnView } from "./returns/return-store";
 import { questionSchema } from "./simple/plans/question";
+import type { Planned } from "./simple/plans/plan-limit";
 import type { SourceKey } from "./sources";
 import { aboutSchema, voiceSchema, type AskAbout } from "./store-question";
 import { isWebUrl } from "./web-source";
@@ -27,6 +28,8 @@ const detailsSchema = z.object({
   citations: z.record(z.string(), z.object({ source: z.string(), text: z.string(), url: webUrl.optional().catch(undefined), date: webDay })),
   // Pages that were found, when the text points to none of them
   pages: z.array(z.object({ url: webUrl, title: z.string(), date: webDay })).optional().catch(undefined),
+  // A page from the web was in front of this answer or of an earlier one of the conversation
+  web: z.literal(true).optional().catch(undefined),
   // What the answer was given this time: [source, for example "23 bloki"]
   counts: z.array(z.tuple([z.string() as z.ZodType<SourceKey>, z.string()])),
   suggestions: z.array(z.string()),
@@ -189,6 +192,13 @@ export async function loadHistorySummary(supabase: Db, userId: string): Promise<
 const usageSchema = z.object({ question: z.number(), plan: z.number(), spent: z.number() });
 
 // Requests used this month; the limits are in ASSISTANT_LIMITS and COST_LIMITS. Throws on a read error.
+// The plans of this conversation that used up the limit. Only the server writes these rows, unlike the cards.
+export async function loadCountedPlans(supabase: Db, userId: string, conversationId: string): Promise<Planned[]> {
+  const { data, error } = await supabase.from("assistant_requests").select("plan_kind, plan_dates").eq("user_id", userId).eq("conversation_id", conversationId).eq("kind", "plan").not("plan_kind", "is", null);
+  if (error) throw new Error(`Assistant counted plans: ${error.code}`);
+  return data.map((row) => ({ kind: row.plan_kind as Planned["kind"], dates: row.plan_dates ?? [] }));
+}
+
 export async function loadUsage(supabase: Db, now = new Date()): Promise<AssistantUsage> {
   const { data, error } = await supabase.rpc("assistant_usage");
   if (error) throw new Error(error.message);

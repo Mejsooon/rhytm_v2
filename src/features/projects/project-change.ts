@@ -50,6 +50,8 @@ export type ProjectChange =
   | { kind: "status"; to: ProjectStatus; leave?: LeaveChoice }
   | { kind: "edit"; values: ProjectInput; leave?: LeaveChoice }
   | { kind: "delete"; leave?: LeaveChoice };
+// The log when nothing in it says what has changed
+export const NOTHING_NAMED = "zapisano dane projektu";
 export type ChangeTime = Pick<ProjectsData, "today" | "nowMin" | "timezone" | "weekStart">;
 
 const localTime = (date: IsoDate, min: number) => `${date}T${formatClockTime(Math.floor(min / 60), min % 60, "24")}`;
@@ -191,7 +193,7 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
     const skipped = close ? 0 : p.tasks.filter((x) => x.status !== "done").length;
     log.push(`projekt zakończony${total > 0 ? ` · ${total - skipped}/${total}` : ""}${skipped > 0 ? ` · pominięto ${skipped}` : ""}`);
   }
-  if (log.length === 0) log.push("zapisano dane projektu");
+  if (log.length === 0) log.push(NOTHING_NAMED);
 
   const week = viewRange("tydzien", t.today, t.weekStart).from;
   return {

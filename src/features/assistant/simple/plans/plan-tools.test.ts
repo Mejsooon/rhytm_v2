@@ -93,7 +93,7 @@ describe("plan_training", () => {
     const { made, run, deps } = setup();
     expect(await run("plan_training", runs())).toContain("Tydzień 4");
     expect(made).toMatchObject([{ needsClick: true, plan: { kind: "training", sport: "run" }, ops: { length: 4 }, card: { modules: ["sport"] } }]);
-    expect(deps.planRefusal).toHaveBeenCalledWith({ kind: "training", dates: datesFrom(FROM, 28) });
+    expect(deps.planRefusal).toHaveBeenCalledWith({ kind: "run", dates: datesFrom(FROM, 28) });
   });
 
   it.each(["some", "unknown"] as const)("makes no plan when the pain is %s, also when the limit is used up", async (pain) => {

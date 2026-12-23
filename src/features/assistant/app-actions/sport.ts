@@ -12,13 +12,13 @@ import { activityKinds } from "@/features/sport/activities";
 import { saveActivity } from "@/features/sport/activity-actions";
 import { cancelGymLog, openGymLog, saveGymLog } from "@/features/sport/gym-actions";
 import { loadSport, type SportData } from "@/features/sport/load-sport";
-import { formatDuration, hhmm, plPlural, RUN_KIND_LABEL, SPORT_STATUS_LABEL, sportStatus, type Feeling, type RunKind, type SkipReason, type SportItem } from "@/features/sport/model";
+import { FEELINGS, formatDuration, hhmm, plPlural, RUN_KIND_LABEL, SPORT_STATUS_LABEL, sportStatus, type Feeling, type RunKind, type SkipReason, type SportItem } from "@/features/sport/model";
 import { replaceWorkoutSets, type WorkoutExercise } from "@/features/sport/replace-sets";
 import { deleteItems, markMissed, type SportTarget } from "@/features/sport/session-actions";
 import { formatNumber, shortDay } from "@/features/sport/week-model";
 import { dayText, Refusal } from "../changes/planned-change";
 import { clean, time } from "../context/facts";
-import { action, byRef, hasRef, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
+import { action, byRef, hasRef, onCard, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
 
 const date = isoDateSchema;
 const start = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Godzina ma postać GG:MM.");
@@ -51,6 +51,14 @@ function findItem(data: SportData, ref: string | null | undefined, day: IsoDate,
   if (open.length > 1) throw new Refusal(`Tego dnia są w planie: ${open.map((i) => `„${clean(i.title)}” ${refOf((i.sessionId ?? i.templateId)!)}`).join(", ")}. Podaj id.`);
   return open[0] ?? null;
 }
+
+// What was given besides the day and the result
+const extras = (input: { start?: string | null; difficulty?: number | null; feeling?: Feeling | null; note?: string | null }) => [
+  input.start && `godz. ${input.start}`,
+  input.difficulty && `trudność ${input.difficulty}/10`,
+  input.feeling && `samopoczucie: ${FEELINGS[input.feeling].toLowerCase()}`,
+  input.note != null && onCard("notatka", input.note),
+];
 
 type Sets = WorkoutExercise["sets"];
 const setText = (s: Sets[number]) =>
@@ -148,7 +156,7 @@ const logWorkout = action({
       input: workout,
       name: clean(found?.title ?? "Trening siłowy"),
       before: found ? `${dayText(found.date, today)}, ${SPORT_STATUS_LABEL[sportStatus(found, env.clock)].toLowerCase()}` : "",
-      after: `${dayText(on, today)}${isDone ? ", zrobiony" : ""}`,
+      after: [`${dayText(on, today)}${isDone ? ", zrobiony" : ""}`, input.minutes && `${input.minutes} min`, ...extras(input)].filter(Boolean).join(" · "),
       details: exercises?.map(({ name, sets }) => [clean(name), "", setsText(sets)]),
       title: isDone ? "Trening zapisany" : "Trening zmieniony",
       openTitle: isDone ? "Zapisać trening?" : "Zmienić trening?",
@@ -230,7 +238,7 @@ const logRun = action({
       },
       name: `Bieg · ${RUN_KIND_LABEL[kind]}`,
       before: found ? text(found.date, found.distanceKm, found.durationS) : "",
-      after: text(on, km, durationS),
+      after: [text(on, km, durationS), durationS === null && input.minutes && `${input.minutes} min`, ...extras(input)].filter(Boolean).join(" · "),
       title: found ? "Bieg zmieniony" : "Bieg dodany",
       openTitle: found ? "Zmienić bieg?" : "Dodać bieg?",
       link,
@@ -285,7 +293,7 @@ const logActivity = action({
       },
       name: clean(name),
       before: found ? dayText(found.date, today) : "",
-      after: [dayText(on, today), length !== null && `${length} min`, km !== null && `${formatNumber(km)} km`, isDone && "zrobione"].filter(Boolean).join(" · "),
+      after: [dayText(on, today), length !== null && `${length} min`, km !== null && `${formatNumber(km)} km`, isDone && "zrobione", ...extras(input)].filter(Boolean).join(" · "),
       title: "Aktywność zapisana",
       openTitle: "Zapisać aktywność?",
       link,

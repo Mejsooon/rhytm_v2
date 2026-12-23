@@ -4,6 +4,8 @@ Ostatnia aktualizacja: 2026-12-22 (makiety z 22.12 i powiadomienia na środku sc
 
 ## Następny krok (start w nowym czacie)
 
+**Asystent: karty, zgody i limit planów, scalone 23.12 (PR 196)**, migracja `20270116100000_assistant_counted_plans.sql` na produkcji (`dziennik/2026-12-23.md`).
+
 **Sesje, urządzenia i sejf, scalone 23.12 (PR 195)**, migracja `20270115100000_push_devices_by_session.sql` na produkcji (`dziennik/2026-12-23.md`).
 
 **Logowanie i konto, scalone 23.12 (PR 194)**, migracja `20270114100000_account_limits.sql` na produkcji (`dziennik/2026-12-23.md`).

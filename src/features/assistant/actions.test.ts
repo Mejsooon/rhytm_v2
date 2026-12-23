@@ -368,6 +368,8 @@ describe("returns and memory", () => {
     for (const date of ["2026-11-18", "2027-05-18", "2026-02-30"]) expect(await setReturn(ID, date), date).toMatchObject({ ok: false });
     expect(await setReturn(ID, "2026-11-19")).toEqual({ ok: true });
     expect(shown()).toEqual([["u1", "agreement", "", "2026-11-19", "waiting"]]);
+    // It goes by the title, which was made from the first answer
+    expect(tables.assistant_returns[0].sources).toEqual(["sleep"]);
   });
 
   it("another day moves the open agreement and forgets what was prepared", async () => {

@@ -7,3 +7,8 @@ export function quoteIsIn(quote: string, message: string): boolean {
   if (!part) return false;
   return part.split(" ").length < 3 ? part === whole : ` ${whole} `.includes(` ${part} `);
 }
+
+// The whole sentence around the quote, because a part of it can say the opposite: "mam alergii" from "nie mam alergii".
+// null = the quote goes over several sentences.
+export const sentenceOf = (quote: string, message: string): string | null =>
+  message.split(/(?<=[.!?…])\s+(?=\p{Lu})|\n+/u).find((sentence) => quoteIsIn(quote, sentence))?.trim() ?? null;

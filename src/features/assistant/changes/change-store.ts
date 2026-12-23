@@ -188,22 +188,19 @@ export async function loadRecentRows(supabase: Db, userId: string): Promise<Chan
 
 // The newest meal plan or made plan of the conversation, for a question that changes a part of it. picks: what is saved
 // now; null = it is only a draft
-async function loadLast<K extends "menu" | "plan">(supabase: Db, userId: string, conversationId: string, key: K): Promise<{ form: NonNullable<StoredCard[K]>["form"]; picks: MenuPicks | null; messageId: string | null } | null> {
+//
+// Its names and reasons can come from anything that its answer has read, so all of that has to be allowed now. null = there
+// is none, or it may not be told.
+async function loadLast<K extends "menu" | "plan">(supabase: Db, userId: string, conversationId: string, key: K, allowed: readonly SourceKey[]): Promise<{ form: NonNullable<StoredCard[K]>["form"]; picks: MenuPicks | null; sources: SourceKey[] } | null> {
   const { data, error } = await supabase.from("assistant_changes").select("card, message_id, state, applied_at").eq("user_id", userId).eq("conversation_id", conversationId).order("created_at", { ascending: false });
   if (error) throw fail(key, error.code);
   const row = (data as unknown as Pick<ChangeRow, "card" | "message_id" | "state" | "applied_at">[]).find((r) => r.card[key]);
   const card = row?.card[key];
-  return row && card ? { form: card.form, picks: canAddAgain(row) ? null : card.picks, messageId: row.message_id } : null;
+  if (!row?.message_id || !card) return null;
+  const { data: message, error: messageError } = await supabase.from("assistant_messages").select("sources").eq("id", row.message_id).eq("user_id", userId).maybeSingle();
+  if (messageError) throw fail(key, messageError.code);
+  const sources = message?.sources as SourceKey[] | undefined;
+  return sources?.every((s) => allowed.includes(s)) ? { form: card.form, picks: canAddAgain(row) ? null : card.picks, sources } : null;
 }
-export const loadLastMenu = async (supabase: Db, userId: string, conversationId: string) => (await loadLast(supabase, userId, conversationId, "menu"))?.form ?? null;
-
-// Its names and reasons can come from anything that its answer has read, so all of that has to be allowed now. null = there
-// is no plan, or it may not be told.
-export async function loadLastPlan(supabase: Db, userId: string, conversationId: string, allowed: readonly SourceKey[]): Promise<{ form: PlanForm; picks: MenuPicks | null; sources: SourceKey[] } | null> {
-  const last = await loadLast(supabase, userId, conversationId, "plan");
-  if (!last?.messageId) return null;
-  const { data, error } = await supabase.from("assistant_messages").select("sources").eq("id", last.messageId).eq("user_id", userId).maybeSingle();
-  if (error) throw fail("plan", error.code);
-  const sources = data?.sources as SourceKey[] | undefined;
-  return sources?.every((s) => allowed.includes(s)) ? { form: last.form, picks: last.picks, sources } : null;
-}
+export const loadLastMenu = (supabase: Db, userId: string, conversationId: string, allowed: readonly SourceKey[]) => loadLast(supabase, userId, conversationId, "menu", allowed);
+export const loadLastPlan = (supabase: Db, userId: string, conversationId: string, allowed: readonly SourceKey[]) => loadLast(supabase, userId, conversationId, "plan", allowed);

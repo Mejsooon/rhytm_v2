@@ -98,12 +98,20 @@ export async function dropReturn(supabase: Db, userId: string, conversationId: s
   return data.length > 0;
 }
 
+// A return without a text of its own goes by the title of the conversation, which was made from the first answer
+async function titleSources(supabase: Db, userId: string, conversationId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("assistant_messages").select("sources").eq("conversation_id", conversationId).eq("user_id", userId).eq("role", "assistant").eq("status", "done").order("seq").limit(1).maybeSingle();
+  if (error) throw failed("title not read", error);
+  return data?.sources ?? [];
+}
+
 // Moves an open agreement, so that its line stays under its answer. Another return is replaced with an agreement.
 export async function setReturnDate(supabase: Db, userId: string, conversationId: string, date: IsoDate): Promise<void> {
   const { data: open, error: readError } = await supabase.from("assistant_returns").select("id, kind, text, sources").eq("conversation_id", conversationId).eq("user_id", userId).in("state", OPEN_STATES).maybeSingle();
   if (readError) throw failed("not read", readError);
   if (open?.kind !== "agreement") {
-    await storeReturn(supabase, userId, { conversation_id: conversationId, kind: "agreement", text: open?.text ?? "", sources: open?.sources ?? [], due_on: date });
+    const text = open?.text ?? "";
+    await storeReturn(supabase, userId, { conversation_id: conversationId, kind: "agreement", text, sources: text.trim() ? open!.sources : await titleSources(supabase, userId, conversationId), due_on: date });
     return;
   }
   // What was prepared for the old day is no longer true on the new one

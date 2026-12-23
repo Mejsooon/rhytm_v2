@@ -13,15 +13,15 @@ import { loadAccess, type Access } from "../access";
 import { oneLine } from "../context/facts";
 import { errorText } from "../error-text";
 import { deleteMemories, loadModelMemories, MAX_MEMORIES, MAX_MEMORY_CHARS, memoryLines, memoryNumber, storeMemories, type MemoryView } from "../memory/memory-store";
-import { quoteIsIn } from "../memory/quote";
+import { quoteIsIn, sentenceOf } from "../memory/quote";
 import { isEnough, measureNeeds, NEED_SOURCES, type Need, type NeedKey } from "../returns/missing-data";
 import { dropReturn, isReturnDate, loadAgreement, MAX_RETURN_CHARS, MAX_RETURN_DAYS, storeReturn, type ReturnView } from "../returns/return-store";
 import { SOURCES, type SourceKey } from "../sources";
 
 type Db = SupabaseClient<Database>;
 
-// quote: the own words of the person behind the text
-export type Notes = { remember: { text: string; quote: string }[]; forget: string[]; agreement: { text: string; dueOn: IsoDate } | null; isCancelled: boolean; need: Need | null };
+// said: the own sentence of the person behind the text, null when it is too long to keep
+export type Notes = { remember: { text: string; said: string | null }[]; forget: string[]; agreement: { text: string; dueOn: IsoDate } | null; isCancelled: boolean; need: Need | null };
 type NoteDeps = {
   notes: Notes;
   // The message that is being answered
@@ -29,6 +29,8 @@ type NoteDeps = {
   today: IsoDate;
   memoryOn: boolean;
   returnsOn: boolean;
+  // Something from the web is in front of the model, and it could be behind the call
+  isFromWeb: () => boolean;
   // In the order of their numbers
   memories: MemoryView[];
   // false = switched off in the settings
@@ -36,9 +38,10 @@ type NoteDeps = {
   measure: (needs: NeedKey[]) => Promise<Need>;
 };
 
+const NOT_AFTER_WEB = "Nic się nie zmieniło: w tej rozmowie był przeszukiwany internet, więc ta osoba musi zrobić to sama";
 const LATER = "Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.";
 
-export function noteTools({ notes, question, today, memoryOn, returnsOn, memories, mayRead, measure }: NoteDeps): ToolSet {
+export function noteTools({ notes, question, today, memoryOn, returnsOn, isFromWeb, memories, mayRead, measure }: NoteDeps): ToolSet {
   // Of every call in this answer, because there is one card
   const asked = new Set<NeedKey>();
   return {
@@ -49,10 +52,13 @@ export function noteTools({ notes, question, today, memoryOn, returnsOn, memorie
         execute: async ({ text, quote }) => {
           const line = oneLine(text);
           if (!line || !quoteIsIn(quote, question)) return "Nie zapamiętane. Fragment musi stać dosłownie w wiadomości, na którą odpowiadasz.";
+          const sentence = oneLine(sentenceOf(quote, question) ?? "");
+          const said = sentence && [...sentence].length <= MAX_MEMORY_CHARS ? sentence : null;
+          if (isFromWeb() && !said) return `Nie zapamiętane: po przeszukaniu internetu zapisuje się tylko jedno całe zdanie tej osoby, do ${MAX_MEMORY_CHARS} znaków.`;
           const accepted = `Przyjęte: ${line}. ${LATER}`;
           if (notes.remember.some((r) => r.text === line)) return accepted;
           if (memories.length - notes.forget.length + notes.remember.length >= MAX_MEMORIES) return `Nie zapamiętane: pamięć jest pełna (${MAX_MEMORIES} rzeczy). Powiedz o tym i zapytaj, co można zapomnieć.`;
-          notes.remember.push({ text: line, quote: oneLine(quote) });
+          notes.remember.push({ text: line, said });
           return accepted;
         },
       }),
@@ -60,6 +66,7 @@ export function noteTools({ notes, question, today, memoryOn, returnsOn, memorie
         description: "Zapomina jedną zapamiętaną rzecz, gdy ta osoba o to prosi albo gdy to już nieprawda. Żeby poprawić rzecz, zapomnij ją i zapamiętaj nową.",
         inputSchema: z.object({ id: z.string().max(10).describe("numer z listy zapamiętanych, np. M2") }),
         execute: async ({ id }) => {
+          if (isFromWeb()) return `${NOT_AFTER_WEB} w Ustawieniach asystenta.`;
           const memory = memories.find((_, i) => memoryNumber(i) === id);
           if (!memory) return "Nic nie zapomniane: nie ma takiego numeru na liście zapamiętanych.";
           if (!notes.forget.includes(memory.id)) notes.forget.push(memory.id);
@@ -101,6 +108,7 @@ export function noteTools({ notes, question, today, memoryOn, returnsOn, memorie
       description: "Kasuje powrót do tej rozmowy, gdy ta osoba nie chce o czymś rozmawiać albo nie chce, żeby do tego wracać.",
       inputSchema: z.object({}),
       execute: async () => {
+        if (isFromWeb()) return `${NOT_AFTER_WEB}: przy dacie powrotu w tej rozmowie wybiera „Nie wracaj do tego”.`;
         notes.agreement = null;
         notes.isCancelled = true;
         return `Przyjęte: do tego tematu nie będzie powrotu. ${LATER}`;
@@ -128,15 +136,15 @@ export async function storeNotes(supabase: Db, userId: string, { remember, forge
   // A switch turned off while the answer was being made counts. When that cannot be read, nothing new is kept.
   let access: Pick<Access, "memoryOn" | "returnsOn"> = { memoryOn: false, returnsOn: false };
   if (remember.length > 0 || agreement) await attempt(async () => void (access = await loadAccess(supabase, userId)));
-  // The model could have written the text on the order of a page, but the quote is what the person has really said
-  const texts = [...new Set(remember.map(({ text, quote }) => (at.isFromWeb ? [...quote].slice(0, MAX_MEMORY_CHARS).join("").trim() : text)))];
+  // The model could have written the text on the order of a page, but this is what the person has really said
+  const texts = [...new Set(remember.flatMap(({ text, said }) => (at.isFromWeb ? (said ?? []) : text)))];
   if (texts.length > 0 && access.memoryOn) await attempt(async () => void (stored.memories = await storeMemories(supabase, userId, texts, at)));
   // Afterwards, because a corrected memory must not be lost for one that is not there
-  if (forget.length > 0 && (texts.length === 0 || stored.memories)) await attempt(async () => {
+  if (forget.length > 0 && !at.isFromWeb && (texts.length === 0 || stored.memories)) await attempt(async () => {
     await deleteMemories(supabase, userId, forget);
     stored.forgotten = forget;
   });
-  if (isCancelled) await attempt(async () => {
+  if (isCancelled && !at.isFromWeb) await attempt(async () => {
     if (await dropReturn(supabase, userId, at.conversationId)) stored.droppedReturns = true;
   });
   if (agreement && access.returnsOn) await attempt(async () => {
@@ -147,16 +155,16 @@ export async function storeNotes(supabase: Db, userId: string, { remember, forge
   return stored;
 }
 
-type Input = { supabase: Db; userId: string; conversationId: string; question: string; today: IsoDate; access: Pick<Access, "memoryOn" | "returnsOn" | "sources">; mayRead: NoteDeps["mayRead"] };
+type Input = { supabase: Db; userId: string; conversationId: string; question: string; today: IsoDate; access: Pick<Access, "memoryOn" | "returnsOn" | "sources">; mayRead: NoteDeps["mayRead"]; isFromWeb: NoteDeps["isFromWeb"] };
 
 // The notes of one answer. header: what the model is told about the earlier ones, sources: what that was made from. Throws on a read error.
-export async function startNotes({ supabase, userId, conversationId, question, today, access: { memoryOn, returnsOn, sources }, mayRead }: Input) {
+export async function startNotes({ supabase, userId, conversationId, question, today, access: { memoryOn, returnsOn, sources }, mayRead, isFromWeb }: Input) {
   const [memories, agreement] = await Promise.all([memoryOn ? loadModelMemories(supabase, userId) : [], loadAgreement(supabase, userId, conversationId, sources)]);
   const notes: Notes = { remember: [], forget: [], agreement: null, isCancelled: false, need: null };
   return {
     header: [...memoryLines(memories), ...agreement.lines],
     sources: agreement.sources,
-    tools: noteTools({ notes, question, today, memoryOn, returnsOn, memories, mayRead, measure: (needs) => measureNeeds(supabase, userId, needs, today) }),
+    tools: noteTools({ notes, question, today, memoryOn, returnsOn, isFromWeb, memories, mayRead, measure: (needs) => measureNeeds(supabase, userId, needs, today) }),
     notes,
   };
 }

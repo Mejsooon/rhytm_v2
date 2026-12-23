@@ -14,7 +14,6 @@ type Input = {
   readContext: ReturnType<typeof startContext>;
   // Asked before every read. Throws when nothing may be read any more
   checkAccess: () => Promise<{ sources: SourceKey[] }>;
-  showWorkouts: boolean;
   weightKg: number | null;
   sources: SourceKey[];
   counts: AnswerDetails["counts"];
@@ -24,20 +23,24 @@ type Input = {
   onOff?: () => void;
 };
 
-export const sourceReader = ({ env, readContext, checkAccess, showWorkouts, weightKg, sources, counts, say, onOff }: Input): SimpleDeps["read"] => async ({ module, ...filter }) => {
-  if (!(await checkAccess()).sources.includes(module)) {
+export const sourceReader = ({ env, readContext, checkAccess, weightKg, sources, counts, say, onOff }: Input): SimpleDeps["read"] => async ({ module, ...filter }) => {
+  const { sources: allowed } = await checkAccess();
+  if (!allowed.includes(module)) {
     onOff?.();
     return null;
   }
   const done = say?.(readLine({ module, ...filter }));
   const listed = await APP_MODULES[SOURCES[module].module].list(env, filter);
   const isSearch = listed.length === 0 && Object.values(filter).some(Boolean) && (ROW_SOURCES as readonly SourceKey[]).includes(module);
+  const showWorkouts = allowed.includes("sport");
   const { contexts: [own], rows: found = [], notes = [] } = await readContext([module], isSearch ? { source: module as (typeof ROW_SOURCES)[number], ...filter, showWorkouts } : undefined);
   done?.();
   if (!sources.includes(module)) {
     sources.push(module);
     counts.push([module, own.count]);
   }
+  // The rows of the calendar name the workouts too
+  if (isSearch && module === "calendar" && showWorkouts && found.length > 0 && !sources.includes("sport")) sources.push("sport");
   if (isSearch) return [...found, ...notes];
   // The single things with their references; the summary only when nothing was asked for in particular
   if (listed.length > 0 && Object.values(filter).some(Boolean)) return listed;

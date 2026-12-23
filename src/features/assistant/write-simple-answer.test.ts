@@ -112,6 +112,30 @@ it("two calls are one card, and a deletion or a search on the web leaves it wait
   expect(db.plan()).toEqual(before);
 });
 
+it("the web stays behind a change for the rest of the conversation", async () => {
+  await ask("Sprawdź godziny", [{ search: "godziny otwarcia", text: "Od 13." }]);
+  const { stored } = await ask("A jutro?", [{ text: "Też od 13." }]);
+  expect(stored.details).toMatchObject({ web: true });
+  // The answer with the page is not in the history any more
+  db.tables.assistant_messages = [stored];
+  const { last } = await ask("To przesuń", [READ, { calls: [["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30 }] }]] }, { text: "Karta czeka." }]);
+  expect((last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
+});
+
+it("the place on the screen goes without account numbers, and not at all when its module is off", async () => {
+  const about = { module: "projects", label: "Przelew 12 3456 7890 1234", detail: "Fanaberia" };
+  const first = () => db.tables.assistant_messages.unshift({ id: uid("place"), conversation_id: TALK, user_id: USER, seq: 0, role: "user", status: "done", text: "Co to?", sources: [], details: { about } });
+  first();
+  const on = await ask("Co to?", [{ text: "Projekt." }]);
+  expect(sent()).toContain("Przelew … · Fanaberia");
+  expect(on.stored.sources).toEqual(["projects"]);
+  db.tables.assistant_settings[0].read_modules = ["calendar"];
+  const off = await ask("A teraz?", [{ text: "Projekty są wyłączone w Ustawieniach." }]);
+  expect(sent()).not.toContain("Fanaberia");
+  expect(sent()).not.toContain("3456");
+  expect(off.stored).toMatchObject({ sources: [], details: { link: { label: "Otwórz Ustawienia" } } });
+});
+
 it("a number that was not read in this answer changes nothing", async () => {
   const id = await idOf("Fryzjer");
   const { last } = await ask("Przesuń fryzjera na 18", [{ calls: [move(id)] }, { text: "Nie udało się." }]);
@@ -205,8 +229,13 @@ describe("made plans and their limit", () => {
     const first = await ask("Ułóż mi dwa dni", [{ calls: [week()] }, { calls: [week(WED, "Szkic")] }, answer]);
     expect(first.last).toMatchObject({ t: "done", planned: true, change: { state: "open", plan: { card: { items: [{ name: "Szkic" }] } } } });
     expect(plans()).toHaveLength(1);
-    expect(mocks.countPlan).toHaveBeenCalledExactlyOnceWith(USER, TALK);
+    expect(mocks.countPlan).toHaveBeenCalledExactlyOnceWith(USER, TALK, { kind: "week", dates: [WED, THU] });
     expect(db.plan()).toEqual(before);
+    // Its card can be edited by the person, so by itself it makes nothing free
+    useUp(8);
+    await ask("Przesuń to o dzień", [{ calls: [week(THU, "Poprawka")] }, answer]);
+    expect(sent()).toContain("następny będzie od 1.12");
+    db.tables.assistant_requests = [{ id: uid("counted"), user_id: USER, conversation_id: TALK, kind: "plan", plan_kind: "week", plan_dates: [WED, THU] }];
 
     useUp(8);
     const second = await ask("Przesuń to o dzień", [{ calls: [week(THU, "Poprawka")] }, answer]);

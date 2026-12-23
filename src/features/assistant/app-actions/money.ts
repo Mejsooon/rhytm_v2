@@ -440,7 +440,7 @@ export const money: AppModule = {
       loadSubs(env),
       supabase
         .from("money_transactions")
-        .select("id, kind, date, description, amount, category_id, account_id, to_account_id, renewal_date")
+        .select("id, kind, date, description, amount, category_id, account_id, to_account_id, renewal_date, import_id")
         .eq("user_id", userId)
         .eq("outside", false)
         .is("deleted_at", null)
@@ -453,6 +453,8 @@ export const money: AppModule = {
     ]);
     if (balances.error) throw new Error(`Assistant action: balances ${balances.error.code}`);
     const wanted = plain(name ?? "");
+    // The title of a transfer that came in was written by its sender
+    if ((rows.data ?? []).some((t) => t.import_id && t.kind === "income")) env.onOutsideText?.();
     const matching = (lines: string[]) => lines.filter((line) => plain(line).includes(wanted));
     const entries = matching(
       read(rows, "transactions").map((t) => {

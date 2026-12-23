@@ -11,6 +11,7 @@ import { loadFood } from "@/features/food/load-food";
 import { buildMenu, type MealsInput } from "../simple/menu";
 import { applyChange, applyMenu, declineChange, listChanges, redoChange, undoChange } from "./change-actions";
 import { insertRow, loadConversationChanges, loadLastMenu, loadRow, type Db } from "./change-store";
+import type { SourceKey } from "../sources";
 import { storeMenu } from "./execute";
 import type { MenuForm, MenuPicks } from "./menu";
 import { seedFood } from "./test-food";
@@ -160,8 +161,12 @@ describe("a meal plan", () => {
 
   it("the last plan of the conversation is there for the next question, and fits the limit of the database", async () => {
     const { id, form } = await store();
-    expect(await loadLastMenu(supabase(), USER, "c1")).toEqual(form);
-    expect(await loadLastMenu(supabase(), USER, "c2")).toBeNull();
+    const last = (allowed: SourceKey[], conversation = "c1") => loadLastMenu(supabase(), USER, conversation, allowed);
+    db.all("assistant_messages").push({ id: "m1", user_id: USER, sources: ["food", "habits"] });
+    expect(await last(["food", "habits"])).toMatchObject({ form, sources: ["food", "habits"] });
+    // Its names can come from the other module
+    expect(await last(["food"])).toBeNull();
+    expect(await last(["food", "habits"], "c2")).toBeNull();
     const row = (await loadRow(supabase(), USER, id))!;
     for (const value of [row.card, row.ops]) expect(Buffer.byteLength(JSON.stringify(value, null, 1))).toBeLessThan(20_000);
   });
