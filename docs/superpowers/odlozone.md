@@ -260,3 +260,9 @@ Reszta:
 
 - Escape wciśnięty w tej samej chwili, w której pojawia się drugie okno, zamyka okno pod spodem razem z nim (Radix przepina obsługę klawisza po pokazaniu okna). To milisekundy, więc w użyciu nie powinno się zdarzyć.
 - Zmiana szablonu treningu z ułożonego planu usuwa też ciężar wpisany ręcznie bez powtórzeń, bo wygląda tak samo jak ciężar z planu.
+
+## Aplikacja na komputer, pakiet 1 (23.12, `feat/desktop-okno`)
+
+- Brak menu pod prawym przyciskiem myszy (kopiuj, wklej) i podpowiedzi pisowni.
+- Awaria procesu strony zostawia puste okno; pomaga Ctrl R.
+- Zamykanie Windows z niezapisaną zmianą: nie sprawdzono, czy ostatnie znaki zdążą się zapisać.

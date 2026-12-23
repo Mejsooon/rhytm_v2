@@ -27,7 +27,24 @@ function load(contents: WebContents, url: string) {
 
 function reload(contents: WebContents) {
   if (failedUrl) load(contents, failedUrl);
+  // The offline screen reached through the history
+  else if (!isAppUrl(contents.getURL(), APP_ORIGIN)) load(contents, APP_ORIGIN);
   else contents.reload();
+}
+
+// Next.js waits for the page to unload after a redirect to another site, so a cancelled one would leave the password
+// form dead: the page has to load again
+async function refuseGoogleSignIn(contents: WebContents) {
+  if (mainWindow) {
+    await dialog.showMessageBox(mainWindow, {
+      type: "info",
+      title: "Rhytm",
+      message: "Logowanie przez Google w aplikacji będzie dostępne wkrótce.",
+      detail: "Na razie zaloguj się e-mailem i hasłem.",
+      buttons: ["OK"],
+    });
+  }
+  if (!contents.isDestroyed()) reload(contents);
 }
 
 function guardNavigation(contents: WebContents) {
@@ -35,10 +52,13 @@ function guardNavigation(contents: WebContents) {
     if (isAppUrl(event.url, APP_ORIGIN)) return;
     event.preventDefault();
     if (event.url === RETRY_URL) reload(contents);
+    else if (isSignInUrl(event.url)) void refuseGoogleSignIn(contents);
     else openOutside(event.url);
   });
   contents.on("will-redirect", (event) => {
-    if (event.isMainFrame && !isAppUrl(event.url, APP_ORIGIN)) event.preventDefault();
+    if (!event.isMainFrame || isAppUrl(event.url, APP_ORIGIN)) return;
+    event.preventDefault();
+    if (isSignInUrl(event.url)) void refuseGoogleSignIn(contents);
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
   contents.setWindowOpenHandler(({ url }) => {
@@ -135,6 +155,9 @@ function createWindow() {
   window.setMenuBarVisibility(false);
   load(window.webContents, APP_ORIGIN);
 }
+
+// A development run must not share the profile and the lock with the installed program
+if (!app.isPackaged && !app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", `${app.getPath("userData")}-dev`);
 
 if (app.requestSingleInstanceLock()) {
   app.on("second-instance", () => {

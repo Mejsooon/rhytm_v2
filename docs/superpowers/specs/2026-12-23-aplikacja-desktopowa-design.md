@@ -1,6 +1,6 @@
 # Aplikacja na Windows i macOS (Electron)
 
-**Stan:** projekt czeka na zatwierdzenie Mejsona. Do tego czasu nie powstaje kod aplikacji.
+**Stan:** zatwierdzony przez Mejsona 23.12.2026, razem z propozycjami z „Do decyzji”.
 
 ## Po co
 
@@ -35,7 +35,7 @@ O certyfikacie Mejson zdecydował po uwadze o ostrzeżeniach, na przykładzie [L
 | „Nie wylogowuj mnie” odznaczone | sesja znika z zamknięciem przeglądarki | znika dopiero po „Zakończ”, nie po schowaniu okna |
 | Google | przekierowanie w tym samym oknie | [Google zabrania](https://developers.google.com/identity/protocols/oauth2/policies) okien aplikacji, więc przez przeglądarkę (niżej) |
 | Linki z e-maili | `/auth/confirm` → `/potwierdz` | otwierają się w przeglądarce. Rejestrację można dokończyć kodem w aplikacji, a po resecie hasła trzeba się w niej zalogować |
-| Turnstile | skrypt i ramka Cloudflare | adres strony się nie zmienia, więc powinien działać; **niesprawdzone**, pierwszy test pakietu 1 |
+| Turnstile | skrypt i ramka Cloudflare | działa: token wydany w oknie Electrona 23.12 na produkcyjnym logowaniu |
 | CSP | nagłówki w `next.config.ts` | bez zmian, bo strona przychodzi z tego samego adresu |
 | Push | service worker i `PushManager` | [nie działa w Electronie](https://github.com/electron/electron/issues/3095), powiadomienia idą inną drogą (niżej) |
 | Sejf | klucz tylko w pamięci strony, blokada po bezczynności, schowek czyszczony przy aktywnym oknie | dodatkowe blokady i czyszczenie w tle (niżej) |
@@ -139,19 +139,19 @@ Azure Artifact Signing (ok. 10 USD miesięcznie) [nie przyjmuje osób prywatnych
 
 | Ryzyko | Co robimy |
 |---|---|
-| Turnstile nie przepuści okna Electrona i nie da się zalogować | sprawdzamy jako pierwsze w pakiecie 1 |
+| Turnstile nie przepuści okna Electrona i nie da się zalogować | sprawdzone 23.12: Turnstile przechodzi; zostaje logowanie prawdziwym hasłem |
 | Windows [ostrzega przed niepodpisanym plikiem](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), a Smart App Control może go zablokować. Popularny program zbiera reputację szybciej niż nowy rhytm | przed betą instalacja na 2–3 obcych komputerach; jeśli przeszkadza, certyfikat bez zmiany instalatora |
 | Bez certyfikatu Windows nie sprawdza, kto wydał aktualizację. Przejęte konto GitHub mogłoby rozesłać złośliwą wersję | 2FA na GitHubie, wydania tylko z CI, suma SHA-512. Podpisany opis aktualizacji ma `electron-builder` 27, dziś w wersji alfa: włączyć, gdy będzie stabilny |
 | Luka XSS w webie dostaje dostęp do mostka | mostek nie czyta plików i niczego nie uruchamia; najgorszy skutek to fałszywe powiadomienie albo zmiana dwóch ustawień |
 | Zmiana webu psuje starszą aplikację | web sprawdza, czy dana funkcja mostka istnieje; funkcji mostka nie usuwamy |
-| Zmiana domeny (dziś `vercel.app`) odcina zainstalowane aplikacje | najlepiej ustalić domenę przed betą; stary adres musi potem przekierowywać, a aplikacja dostać aktualizację wcześniej |
+| Zmiana domeny (dziś `vercel.app`) odcina zainstalowane aplikacje | najlepiej ustalić domenę przed betą; aplikacja musi dostać aktualizację z nowym adresem, zanim stary zacznie przekierowywać, bo okno blokuje przekierowania na obce adresy i zostałoby puste |
 | Błędy tylko na macOS, bo Mejson nie ma Maca | testy w CI i test z osobą z Makiem przed betą |
 | Repo stanie się prywatne i aktualizacje przestaną działać | najpierw przenieść pliki i wydać wersję z nowym adresem |
 | Hasło zostaje w historii schowka Windows (Win + V) | to samo dzieje się w przeglądarce; poza zakresem |
 
 ## Do decyzji przy zatwierdzaniu
 
-Decyzje Claude'a, każda do zmiany:
+Decyzje Claude'a, przyjęte przez Mejsona 23.12:
 
 1. **Zamknięcie okna chowa rhytm przy zegarze**, zamiast go kończyć. Koszt pomyłki: mały.
 2. **Sejf blokuje się przy schowaniu okna.** Bezpieczniej, ale częściej wpisuje się hasło główne. Koszt: mały.

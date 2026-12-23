@@ -7,27 +7,28 @@ Ostatnia aktualizacja: 2026-12-23 (projekt aplikacji desktopowej). Skrócony 23.
 **Web jest zbudowany i na produkcji:** Dziś, Kalendarz, Sport, Nawyki i sen, Pieniądze, Nauka, Projekty, Odżywianie, Podróże, Hasła, Strony, asystent (etapy 1–6), konto, onboarding, Ustawienia i Kosz. Mejson potwierdził 23.12, że funkcje działają, także mapa, zdjęcia i głosówki.
 
 - **Baza:** wszystkie migracje do `20270119100000_health_export` są na produkcji (sprawdzone 23.12). Nie cofać aplikacji do starszych wersji: nie znają nowszych danych.
-- **Makiety:** kanwa „Rhytm Web Design”, jej kopia (232 pliki) i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
+- **Makiety:** kanwa „Rhytm Web Design”, jej kopia (233 pliki) i aplikacja są zgodne. Świadome uproszczenia: `makiety-porownanie-2026-12-23.md`.
 - **Bezpieczeństwo:** poprawki po przeglądzie, CSP bez nonce, zgoda na dane o zdrowiu i wiek 16+ są w `main` (PR 193–200).
 - **Asystent** działa tylko na kontach z `profiles.assistant_enabled`.
 
 ## W toku
 
-- `docs/electron-projekt`: projekt aplikacji na Windows i macOS, `specs/2026-12-23-aplikacja-desktopowa-design.md`. Czeka na zatwierdzenie Mejsona, kodu aplikacji jeszcze nie ma.
+- `docs/electron-projekt` (PR 205): projekt aplikacji na Windows i macOS, zatwierdzony przez Mejsona 23.12.
+- `feat/desktop-okno`: pakiet 1, działające okno na Windows w `desktop/` (zawiera też PR 205). Czeka na sprawdzenie przez Mejsona: logowanie hasłem, głosówka, eksport, link zewnętrzny.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
 ## Dalej
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
-1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Po zatwierdzeniu projektu: plan i pakiet 1 (działające okno na Windows). Skróty Ctrl ⇧ B i Ctrl ⇧ R są w pakiecie 3.
+1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Dalej pakiet 2: logowanie Google przez przeglądarkę. Skróty Ctrl ⇧ B i Ctrl ⇧ R są w pakiecie 3.
 2. **Telefon**, osobny projekt wyglądu i wdrożenia.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 
 ## Czeka na Mejsona
 
-- Zatwierdzenie projektu aplikacji desktopowej i pięć punktów „Do decyzji” na jego końcu.
+- Sprawdzenie pierwszej wersji na Windows (lista w PR pakietu 1).
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
 - „Require current password when updating” w Supabase (`docs/setup.md`, krok 2.6): niepotwierdzone, czy włączone.
 - Polityka prywatności i regulamin w aplikacji to zaślepki. Ich treść i treść zgody na dane o zdrowiu sprawdza prawnik.
@@ -50,5 +51,6 @@ Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seria
 - **Moduły:** `src/features/<moduł>/`, z akcjami serwera w `actions.ts`.
 - **Strony:** `src/features/pages/`, tabela w `table/`, edytor bloków w `editor/`.
 - **Asystent:** `src/features/assistant/`, zmiany z „Cofnij” w `changes/`.
+- **Aplikacja na komputer:** `desktop/`, z własną instalacją (`pnpm install` w tym folderze). `pnpm start` otwiera okno, `pnpm test` testuje, `pnpm dist` robi instalator w `desktop/release/`.
 - **Powłoka:** `src/components/shell/`. **Kontrolki:** `src/components/ui/`, starsze w `src/components/controls/`.
 - **Testy:** e2e w `e2e/`, pgTAP w `supabase/tests/`, zrzuty w `e2e/visual.spec.ts`.

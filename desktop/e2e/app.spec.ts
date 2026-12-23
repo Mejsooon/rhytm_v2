@@ -20,7 +20,13 @@ const HOME = `<!doctype html><title>Home</title><h1>Home</h1>
 ${Object.entries(LINKS).map(([id, href]) => `<a id="${id}" href="${href}">${id}</a> <a id="${id}-new" target="_blank" href="${href}">${id} new</a>`).join("<br>")}
 <a id="own-new" target="_blank" href="/second">own</a>
 <a id="download" download="data.csv" href="/file">download</a>
-<script>window.unsaved = false; addEventListener("beforeunload", (e) => window.unsaved && e.preventDefault());</script>`;
+<button id="export">export</button>
+<script>window.unsaved = false; addEventListener("beforeunload", (e) => window.unsaved && e.preventDefault());
+document.getElementById("export").onclick = () => {
+  const url = URL.createObjectURL(new Blob(["a,b"]));
+  Object.assign(document.createElement("a"), { href: url, download: "data.csv" }).click();
+  URL.revokeObjectURL(url);
+};</script>`;
 
 class Site {
   server: Server | null = null;
@@ -107,10 +113,25 @@ test("sends other sites to the browser and stays in the app", async ({ app, page
 
 test("does not open scripts, files, other programs or the Google sign-in", async ({ app, page }) => {
   await expect(page).toHaveTitle("Home");
-  await clickBlocked(app, ["script-new", "file", "file-new", "protocol", "protocol-new", "sign-in", "sign-in-new"]);
+  await clickBlocked(app, ["script-new", "file", "file-new", "protocol", "protocol-new", "sign-in-new"]);
   expect(await opened(app)).toEqual([]);
   expect(await title(app)).toBe("Home");
   expect(app.windows()).toHaveLength(1);
+});
+
+// Next.js waits for the page to unload after such a redirect, so without a reload the password form would stay dead
+test("explains that Google sign-in is missing and brings the page back to life", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await app.evaluate(({ dialog }) => {
+    const messages: string[] = [];
+    Object.assign(globalThis, { messages });
+    dialog.showMessageBox = (async (_window: unknown, options: { message: string }) => (messages.push(options.message), { response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox;
+  });
+  await page.evaluate(() => Object.assign(window, { stale: true }));
+  await clickBlocked(app, ["sign-in"]);
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("window.stale === undefined && document.title === 'Home'") as Promise<boolean>)).toBe(true);
+  expect(await app.evaluate(() => (globalThis as unknown as { messages: string[] }).messages)).toHaveLength(1);
+  expect(await opened(app)).toEqual([]);
 });
 
 test("does not follow a redirect to another site", async ({ app, page }) => {
@@ -141,12 +162,12 @@ test("allows the microphone and copying", async ({ page }) => {
   await page.evaluate(() => navigator.clipboard.write([]).catch((e: Error) => { if (e.name === "NotAllowedError") throw e; }));
 });
 
-test("saves a file and keeps the page", async ({ app, page, userData }) => {
+for (const id of ["download", "export"]) test(`saves a file from #${id} and keeps the page`, async ({ app, page, userData }) => {
   const file = path.join(userData, "saved.csv");
   await app.evaluate(({ session }, savePath) => {
     session.defaultSession.on("will-download", (_event, item) => item.setSavePath(savePath));
   }, file);
-  await page.click("#download");
+  await page.click(`#${id}`);
   await expect.poll(() => { try { return readFileSync(file, "utf8"); } catch { return null; } }).toBe("a,b");
   await expect(page).toHaveTitle("Home");
 });
@@ -192,13 +213,19 @@ test.describe("without the internet", () => {
   });
 });
 
-test("goes back to the page that did not load", async ({ page, site }) => {
+test("goes back to the page that did not load", async ({ app, page, site }) => {
   await expect(page).toHaveTitle("Home");
   await site.stop();
   await page.click("#own-new");
   await expect(page.getByRole("heading", { name: "Nie ma internetu" })).toBeVisible();
-  await page.screenshot({ path: path.join(import.meta.dirname, "../dist/offline.png") });
   await site.start();
   await page.getByRole("link", { name: "Spróbuj ponownie" }).click();
   await expect(page).toHaveTitle("Second");
+
+  // The offline screen may still be in the history, and it must not be a dead end there
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.navigationHistory.goBack());
+  await page.waitForTimeout(500);
+  const retry = page.getByRole("link", { name: "Spróbuj ponownie" });
+  if (await retry.isVisible()) await retry.click();
+  await expect(page).toHaveTitle("Home");
 });
