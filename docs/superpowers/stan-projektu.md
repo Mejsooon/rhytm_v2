@@ -14,7 +14,7 @@ Ostatnia aktualizacja: 2026-12-23 (projekt aplikacji desktopowej). Skrócony 23.
 ## W toku
 
 - `docs/electron-projekt` (PR 205): projekt aplikacji na Windows i macOS, zatwierdzony przez Mejsona 23.12.
-- `feat/desktop-okno`: pakiet 1, działające okno na Windows w `desktop/` (zawiera też PR 205). Czeka na sprawdzenie przez Mejsona: logowanie hasłem, głosówka, eksport, link zewnętrzny.
+- `feat/desktop-okno`: pakiet 1, działające okno na Windows w `desktop/` (zawiera też PR 205). Mejson potwierdził 23.12, że działa. PR 206 czeka na „scal do main”.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
@@ -28,7 +28,6 @@ Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seria
 
 ## Czeka na Mejsona
 
-- Sprawdzenie pierwszej wersji na Windows (lista w PR pakietu 1).
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
 - „Require current password when updating” w Supabase (`docs/setup.md`, krok 2.6): niepotwierdzone, czy włączone.
 - Polityka prywatności i regulamin w aplikacji to zaślepki. Ich treść i treść zgody na dane o zdrowiu sprawdza prawnik.
