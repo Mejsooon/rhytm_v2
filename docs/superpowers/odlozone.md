@@ -4,16 +4,15 @@ Lista skrócona 17.12: wpisy sprzed 11.12 dotyczyły głównie telefonu i ekran�
 
 ## Osobne decyzje
 
-- **CSP z nonce** (ochrona przed wstrzykniętym kodem, ważna dla sejfu): osobny pakiet przed betą.
+- **CSP bez nonce** (działa od PR 198): skrypty mają nadal `unsafe-inline`, bo nonce wymaga renderowania każdej strony osobno, a tego nie robi `cacheComponents`.
 - **Nieużywane kolumny**, usunięcie kasuje dane, więc tylko po zgodzie Mejsona: `study_field`, `referral_source`, `referral_other`, `roles`, `calendar_from_hour`, `calendar_to_hour` i `notification_settings.weekly_summary`.
 
 ## Ze starszych wpisów, nadal aktualne
 
-- Brak limitu liczby zgłoszeń na konto (`feedback`).
+- Eksport danych powstaje w pamięci (limit wywołań już jest).
+- Zamknięcie karty w ciągu 5 s od usunięcia bloku wysyła zapis od razu, ale bez `keepalive`, więc przeglądarka może go przerwać i blok wróci (`use-deferred-delete.ts`).
 - Polityka prywatności to jeszcze zaślepka; w treści uwzględnić zgłoszenia (`feedback`) i powiadomienia.
-- Eksport danych powstaje w pamięci i nie ma limitu wywołań.
 - Przypomnienie oznaczone jako wysłane przepada bez ponowienia, gdy trasa na Vercelu zwróci błąd.
-- Zamknięcie karty w ciągu 5 s od usunięcia bloku: zapis może się przerwać i blok wróci (`use-deferred-delete.ts`, potrzebny `keepalive`).
 - Statusy bloków na Dziś czytane są bez stronicowania, do 1000 wierszy (`load-today.ts`).
 - `src/components/ui` (m.in. `sidebar`, `number-ticker`, `progress`) ma lokalne poprawki ze znacznikiem `// rhytm:`; ponowna instalacja z rejestru je cofnie.
 - e2e: krok Supabase w CI czasem pada na limicie pobrań albo na sieci Dockera; pomaga ponowienie.
@@ -64,7 +63,7 @@ Lista skrócona 17.12: wpisy sprzed 11.12 dotyczyły głównie telefonu i ekran�
 - „Anuluj” planu bez szablonu i bez wpisanych serii nie ostrzega o usuniętych ćwiczeniach.
 - „Anuluj” na skopiowanym treningu odtwarza ćwiczenia z szablonu, nie z kopii.
 - Pusty szkic użyty ponownie po edycji szablonu ma jeszcze stare ćwiczenia (`openGymLog`).
-- Kruchy test `today/readouts.test.tsx`; kolory na sztywno w siatkach Kalendarza; podwójny komparator kolejki w `sport-side`.
+- Kolory na sztywno w siatkach Kalendarza; podwójny komparator kolejki w `sport-side`.
 - Statystyki biegu: podpisy osi i słupków cyframi mono zamiast Inter z makiety; karta odczytu niższa o 6 px.
 
 ## Nawyki i sen (12.12, `feat/nawyki-data-design`)
@@ -204,7 +203,6 @@ Reszta:
 
 ## Asystent jako agent, 2026-12-19
 
-- Przed sprzedażą: miesięczny limit kosztu na konto, bo limit na pytanie nie chroni całego miesiąca.
 - Blok o nazwie ogólnego słowa („Sen”) blokuje też ogólne podpowiedzi z tym słowem.
 - Po odpowiedzi z wagą pytanie tylko o sport nie widzi tej odpowiedzi w historii.
 - Parallel jest darmowy w trybie `fast` do 31.01.2027, potem 5 $ za 1000 wyszukiwań.
@@ -239,8 +237,6 @@ Reszta:
 
 ## Asystent, ułożone plany, 2026-12-21
 
-- `changeWorkout` (`features/sport/actions.ts`) uznaje zaplanowany ciężar za wpisany wynik, więc treningowi z ułożonego planu nie da się zmienić szablonu.
-- `loadLastMenu` sprawdza tylko zgodę na Odżywianie, a nie na wszystkie źródła swojej odpowiedzi. Wzór jest w `loadLastPlan`.
 - Na karcie treningu słupek tygodnia maleje po odznaczeniu siłowni wypadającej we własny dzień szablonu, choć ten trening i tak zostaje w planie.
 
 ## Rejestracja w trybie deweloperskim, 2026-12-22
@@ -259,4 +255,8 @@ Reszta:
 - Lista oczekujących nie ma Turnstile ani własnego limitu.
 - Ważność kodu z maila ustawia się w panelu Supabase, nie w repo.
 - Nazwy stron z linków mają limit na konto, bez limitu na jedną witrynę.
-- `src/features/sport/return-focus.test.tsx` raz padł w CI (23.12, PR 202): po zamknięciu górnego okna zniknęło też okno pod spodem. Po ponowieniu przeszedł, lokalnie 3 na 3. Sprawdzić, czy Escape nie zamyka czasem obu okien.
+
+## Porządki, 2026-12-23
+
+- Escape wciśnięty w tej samej chwili, w której pojawia się drugie okno, zamyka okno pod spodem razem z nim (Radix przepina obsługę klawisza po pokazaniu okna). To milisekundy, więc w użyciu nie powinno się zdarzyć.
+- Zmiana szablonu treningu z ułożonego planu usuwa też ciężar wpisany ręcznie bez powtórzeń, bo wygląda tak samo jak ciężar z planu.

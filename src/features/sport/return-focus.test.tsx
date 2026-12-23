@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
@@ -74,7 +74,9 @@ it("after closing a dialog above a dialog the focus stays in the one below, and 
   render(<Question />);
   await user.click(screen.getByRole("button", { name: "Otwórz" }));
   await user.click(screen.getByRole("button", { name: "Zapisz" }));
-  await screen.findByRole("dialog", { name: "Pytanie" });
+  // Radix moves Escape to the new dialog in effects, after it appears; act waits for them
+  await act(() => new Promise((r) => setTimeout(r, 30)));
+  expect(screen.getByRole("dialog", { name: "Pytanie" })).toBeInTheDocument();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pytanie" })).toBeNull());
   await waitFor(() => expect(screen.getByRole("dialog", { name: "Pod spodem" }).contains(document.activeElement)).toBe(true));

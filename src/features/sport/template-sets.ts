@@ -124,11 +124,13 @@ export async function setsForPlan(
   return data?.length ? true : setsFromTemplate(supabase, userId, session.id, session.template_id);
 }
 
-// Which of the given sessions have at least one set with an entered value; null = read error
+// Which of the given sessions have at least one set with an entered value; null = read error.
+// weightCounts false: a weight alone is no result, because a made plan writes it into the empty sets
 export async function sessionsWithValues(
   supabase: SupabaseClient<Database>,
   userId: string,
   sessionIds: string[],
+  weightCounts = true,
 ): Promise<Set<string> | null> {
   if (sessionIds.length === 0) return new Set();
   const { data, error } = await supabase
@@ -139,7 +141,7 @@ export async function sessionsWithValues(
   if (error) return null;
   return new Set(
     (data ?? [])
-      .filter((s) => s.done || [s.weight_kg, s.reps, s.duration_s, s.distance_km].some((v) => v != null))
+      .filter((s) => s.done || [weightCounts ? s.weight_kg : null, s.reps, s.duration_s, s.distance_km].some((v) => v != null))
       .map((s) => s.session_id),
   );
 }
