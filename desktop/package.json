@@ -1,7 +1,7 @@
 {
   "name": "rhytm-desktop",
   "productName": "Rhytm",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Rhytm",
   "author": "Rhytm",
@@ -21,5 +21,8 @@
     "electron-builder": "26.18.1",
     "typescript": "^5"
   },
-  "packageManager": "pnpm@10.28.0"
+  "packageManager": "pnpm@10.28.0",
+  "dependencies": {
+    "electron-updater": "6.8.12"
+  }
 }

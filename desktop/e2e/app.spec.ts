@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -29,11 +30,14 @@ document.getElementById("export").onclick = () => {
   URL.revokeObjectURL(url);
 };</script>`;
 
+const INSTALLER = "new version";
+
 class Site {
   server: Server | null = null;
   port = 0;
   callbacks: string[] = [];
   userAgent = "";
+  update = "";
 
   async start() {
     this.server = createServer((request, response) => {
@@ -45,6 +49,8 @@ class Site {
       if (request.url === "/logowanie?blad=oauth") return response.writeHead(200, { "content-type": "text/html" }).end("<title>Not signed in</title>");
       if (request.url === "/sign-in") return response.writeHead(303, { location: LINKS["sign-in"] }).end();
       if (request.url === "/redirect") return response.writeHead(302, { location: LINKS.external }).end();
+      if (request.url?.startsWith("/latest.yml")) return response.end(this.update);
+      if (request.url === "/Setup.exe") return response.end(INSTALLER);
       if (request.url === "/file") return response.writeHead(200, { "content-disposition": "attachment; filename=data.csv" }).end("a,b");
       response.writeHead(200, { "content-type": "text/html" }).end(request.url === "/second" ? "<title>Second</title>" : HOME);
     });
@@ -562,6 +568,99 @@ test("replaces a hidden window that crashed, without ending the program", async 
   expect(await visible(app)).toBe(false);
   await chooseInTray(app, "Otwórz rhytm");
   expect(await visible(app)).toBe(true);
+});
+
+test.describe("with a newer version", () => {
+  const updated = test.extend<{ version: string }>({
+    version: ["99.0.0", { option: true }],
+    app: async ({ site, userData, version }, provide) => {
+      const sha512 = createHash("sha512").update(INSTALLER).digest("base64");
+      site.update = `version: ${version}\nfiles:\n  - url: Setup.exe\n    sha512: ${sha512}\n    size: ${INSTALLER.length}\npath: Setup.exe\nsha512: ${sha512}\nreleaseDate: '2027-01-01T00:00:00.000Z'\n`;
+      const config = path.join(userData, "update.yml");
+      writeFileSync(config, `provider: generic\nurl: http://127.0.0.1:${site.port}\nupdaterCacheDirName: updates\n`);
+      const before = { LOCALAPPDATA: process.env.LOCALAPPDATA, RHYTM_UPDATE_CONFIG: process.env.RHYTM_UPDATE_CONFIG };
+      Object.assign(process.env, { LOCALAPPDATA: userData, RHYTM_UPDATE_CONFIG: config });
+      const app = await launch(userData, site).finally(() => {
+        process.env.LOCALAPPDATA = before.LOCALAPPDATA;
+        delete process.env.RHYTM_UPDATE_CONFIG;
+      });
+      const ended = once(app.process(), "exit");
+      await provide(app);
+      await app.evaluate(({ app }) => app.exit()).catch(() => {});
+      await ended;
+    },
+  });
+  const LABEL = "Uruchom ponownie i zaktualizuj";
+  const offered = (app: ElectronApplication) => app.evaluate((_electron, label) => (globalThis as unknown as { trayMenu: Electron.Menu }).trayMenu.items.some((item) => item.label === label), LABEL);
+  // The program ends right after the installer starts, so what it was started with is written to a file
+  const recordInstalls = (app: ElectronApplication, file: string) =>
+    app.evaluate(({ app }, file) => {
+      app.on("quit", () => process.getBuiltinModule("node:fs").writeFileSync(file, JSON.stringify((globalThis as unknown as { installs: unknown[] }).installs)));
+    }, file);
+
+  for (const [name, label, options] of [["restarts", LABEL, [[true, true]]], ["installs it at the end", "Zakończ", [[true, false]]]] as const)
+    updated(`${name} from the icon`, async ({ app, page, userData }) => {
+      await expect(page).toHaveTitle("Home");
+      await expect.poll(() => offered(app), { timeout: 10_000 }).toBe(true);
+      const file = path.join(userData, "installs.json");
+      await recordInstalls(app, file);
+      const ended = once(app.process(), "exit");
+      await chooseInTray(app, label).catch(() => {});
+      await ended;
+      expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(options);
+    });
+
+  updated("comes back when the downloaded installer is gone", async ({ app, page, userData }) => {
+    await expect(page).toHaveTitle("Home");
+    await expect.poll(() => offered(app), { timeout: 10_000 }).toBe(true);
+    rmSync(path.join(userData, "updates"), { recursive: true });
+    const file = path.join(userData, "relaunched");
+    await app.evaluate(({ app }, file) => void (app.relaunch = () => process.getBuiltinModule("node:fs").writeFileSync(file, "yes")), file);
+    const ended = once(app.process(), "exit");
+    await chooseInTray(app, LABEL).catch(() => {});
+    await ended;
+    expect(readFileSync(file, "utf8")).toBe("yes");
+  });
+
+  updated("does not restart over a form or unsaved changes", async ({ app, page, userData }) => {
+    await expect(page).toHaveTitle("Home");
+    await expect.poll(() => offered(app), { timeout: 10_000 }).toBe(true);
+    await app.evaluate(({ dialog }) => {
+      const asked: number[] = [];
+      Object.assign(globalThis, { asked });
+      dialog.showMessageBoxSync = () => asked.push(0) && 0;
+    });
+    const asked = () => app.evaluate(() => (globalThis as unknown as { asked: number[] }).asked.length);
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<div role=dialog>form</div>"));
+    await chooseInTray(app, LABEL);
+    await expect.poll(asked).toBe(1);
+    await page.evaluate(() => {
+      document.querySelector("[role=dialog]")!.remove();
+      Object.assign(window, { unsaved: true });
+    });
+    await page.locator("h1").click();
+    await chooseInTray(app, LABEL);
+    await expect.poll(asked).toBe(2);
+    expect(await visible(app)).toBe(true);
+
+    // The stopped restart must not come back with an ordinary end of the program
+    await page.evaluate(() => Object.assign(window, { unsaved: false }));
+    const file = path.join(userData, "installs.json");
+    await recordInstalls(app, file);
+    const ended = once(app.process(), "exit");
+    await chooseInTray(app, "Zakończ").catch(() => {});
+    await ended;
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual([[true, false]]);
+  });
+
+  updated.describe("that is really older", () => {
+    updated.use({ version: "0.0.1" });
+    updated("stays with the present one", async ({ app, page }) => {
+      await expect(page).toHaveTitle("Home");
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+      expect(await offered(app)).toBe(false);
+    });
+  });
 });
 
 test("turns the start with the system on and off", async ({ app, page }) => {

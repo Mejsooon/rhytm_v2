@@ -1,6 +1,6 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Web Design”** (dawniej „Rhytm Data Design”, artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 239 plików z ekranami na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Web Design”** (dawniej „Rhytm Data Design”, artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 240 plików z ekranami na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
@@ -26,7 +26,7 @@
 - **Asystent** (24 i komponent `CMAsk`, stan z 21.12: dopasowane do aplikacji po wszystkich etapach asystenta; razem z nim `CMTodayFlow`, `CMCalendar`, `CMProjects`, `CMPanelCmd`, `CMSettings` i `CMSettingsPlanUltra`): `CMChat`, `CMChatDo`, `CMChatVoice`, `CMChatApply`, `CMChatReview`, `CMChatPlanWeek`, `CMChatPlanTraining`, `CMChatPlanMenu`, `CMChatNew`, `CMChatStart`, `CMChatRenew`, `CMChatEmpty`, `CMChatLimit`, `CMChatError`, `CMChatWeb`, `CMProjectsAsk`, `CMProjectsAskChange`, `CMProjectsAskLimit`, `CMTodayAsk`, `CMTodayAskChange`, `CMCalendarAsk`, `CMSettingsAssistant`, `CMSettingsAssistantNoHealth`, `CMSettingsAssistantUltra`
 - **Logowanie i Onboarding** (19, stan z 21.12 wieczorem: obok formularza pikselowy krajobraz, `art="krajobraz"`, zamiast tygodnia 3D): `CMOnboarding`, `CMOnboardingToday`, `CMOnboardingHabit`, `CMOnboardingLate`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMLinkExpiredBoard`, `CMConfirmBoard`, `CMStartBoard`, `CMStartBoardExisting`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`, `CMOnboardingNoHealth`
 - **Moduły w menu** (3, nowe 21.12): `CMModulesMenu`, `CMModulesAdd`, `CMModulesRemove`
-- **Aplikacja na komputer** (7, nowa 23.12): `CMDesktopOffline`, `CMDesktopReturn`, `CMDesktopReturnError` (powrót z przeglądarki po logowaniu Google), `CMDesktopTray` (menu i powiadomienie rysuje system), `CMDesktopShortcuts`, `CMDesktopSettings`, `CMDesktopNotifications`. Aplikacja pokazuje stronę w rozmiarze 80%, plansze są w 100%. Kopia układu w aplikacji: `desktop/assets/offline.html`
+- **Aplikacja na komputer** (8, nowa 23.12): `CMDesktopOffline`, `CMDesktopReturn`, `CMDesktopReturnError` (powrót z przeglądarki po logowaniu Google), `CMDesktopTray` (menu i powiadomienie rysuje system), `CMDesktopShortcuts`, `CMDesktopSettings`, `CMDesktopNotifications`, `CMDesktopUpdate`. Aplikacja pokazuje stronę w rozmiarze 80%, plansze są w 100%. Kopia układu w aplikacji: `desktop/assets/offline.html`
 
 Wieczorem 21.12 w 33 makietach stare logo zastąpiło nowe (pikselowe słońce za wzgórzem i napis „rhytm”).
 

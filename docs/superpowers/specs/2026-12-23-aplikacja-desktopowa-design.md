@@ -85,7 +85,7 @@ Kod przechwycony po drodze jest bezużyteczny, bo drugi składnik (PKCE) leży w
 
 **Świeżość webu:** okno schowane całymi dniami trzyma starą wersję strony. Po powrocie z ukrycia dłuższego niż 12 godzin strona wczytuje się od nowa, chyba że ma niezapisane zmiany.
 
-**Aktualizacje:** aplikacja sprawdza GitHub Releases przy starcie i co 6 godzin, pobiera w tle i instaluje przy „Zakończ”. W menu ikony pojawia się wtedy „Uruchom ponownie i zaktualizuj”. Na macOS działa to [dopiero po podpisaniu](https://www.electron.build/docs/features/auto-update).
+**Aktualizacje:** aplikacja sprawdza GitHub Releases przy starcie i co 6 godzin, pobiera w tle i instaluje przy „Zakończ”. W menu ikony pojawia się wtedy „Uruchom ponownie i zaktualizuj” i raz pokazuje się powiadomienie, bo kto tylko wyłącza komputer, nigdy nie wybiera „Zakończ”. Na macOS działa to [dopiero po podpisaniu](https://www.electron.build/docs/features/auto-update).
 
 ## Zasady bezpieczeństwa okna
 
@@ -143,6 +143,7 @@ Azure Artifact Signing (ok. 10 USD miesięcznie) [nie przyjmuje osób prywatnych
 | Windows [ostrzega przed niepodpisanym plikiem](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), a Smart App Control może go zablokować. Popularny program zbiera reputację szybciej niż nowy rhytm | przed betą instalacja na 2–3 obcych komputerach; jeśli przeszkadza, certyfikat bez zmiany instalatora |
 | Bez certyfikatu Windows nie sprawdza, kto wydał aktualizację. Przejęte konto GitHub mogłoby rozesłać złośliwą wersję | 2FA na GitHubie, wydania tylko z CI, suma SHA-512. Podpisany opis aktualizacji ma `electron-builder` 27, dziś w wersji alfa: włączyć, gdy będzie stabilny |
 | Luka XSS w webie dostaje dostęp do mostka | mostek nie czyta plików i niczego nie uruchamia; najgorszy skutek to fałszywe powiadomienie albo zmiana dwóch ustawień |
+| Komputer wyłączony w kilka sekund po „Zakończ” przerywa instalację nowej wersji i programu może nie być. Tak działa każdy instalator z `electron-builder`; danych to nie dotyczy | instalator pobiera się jeszcze raz ze strony wydań; gdyby się zdarzało, instalować tylko po „Uruchom ponownie i zaktualizuj” |
 | Zmiana webu psuje starszą aplikację | web sprawdza, czy dana funkcja mostka istnieje; funkcji mostka nie usuwamy |
 | Zmiana domeny (dziś `vercel.app`) odcina zainstalowane aplikacje | najlepiej ustalić domenę przed betą; aplikacja musi dostać aktualizację z nowym adresem, zanim stary zacznie przekierowywać, bo okno blokuje przekierowania na obce adresy i zostałoby puste |
 | Błędy tylko na macOS, bo Mejson nie ma Maca | testy w CI i test z osobą z Makiem przed betą |
