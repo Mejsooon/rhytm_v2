@@ -4,6 +4,8 @@ Ostatnia aktualizacja: 2026-12-23 (zgoda na dane o zdrowiu i wiek 16+ scalone).
 
 ## Następny krok (start w nowym czacie)
 
+**Poprawki po decyzjach o zgodzie i makiety, gałąź `feat/zgoda-poprawki`, w toku:** pamięć asystenta, eksport i rejestracja, plansze zgody na kanwie; migracja `20270119100000_health_export.sql` do uruchomienia (`dziennik/2026-12-23.md`).
+
 **Zgoda na dane o zdrowiu i wiek 16+, scalone 23.12 (PR 199)**, migracja `20270118100000_health_consent.sql` na produkcji (`dziennik/2026-12-23.md`). Czeka na sprawdzenie przez Mejsona na żywo.
 
 **Drobne zabezpieczenia i CSP, scalone 23.12 (PR 198)**, migracja `20270117100000_account_row_limits.sql` na produkcji (`dziennik/2026-12-23.md`).

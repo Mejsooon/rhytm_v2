@@ -55,7 +55,8 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   Claude-Session: <link do bieżącej sesji>
   ```
-- **Makiety na kanwie „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`, od 2026-12-10) są wiążące w sprawach wyglądu i wygrywają z planem. Stara kanwa „Rhytm — Web Design” (`9944efef-…`) to archiwum.
+- **Makiety na kanwie „Rhytm Web Design”** (dawniej „Rhytm Data Design”, artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`, od 2026-12-10) są wiążące w sprawach wyglądu i wygrywają z planem. Stara kanwa „Rhytm — Web Design” (`9944efef-…`) to archiwum.
+  - **Makiety i aplikacja zgadzają się w 100% (decyzja Mejsona z 2026-12-23).** Cokolwiek dodajesz, zmieniasz albo usuwasz w aplikacji i widać to na ekranie (układ, tekst, stan, okno, przycisk), robisz to samo na kanwie w tym samym pakiecie. Nowy ekran albo stan dostaje własną planszę, usunięty znika z kanwy. Pakiet nie jest skończony, dopóki kanwa, jej kopia w `docs/design/mockups` i aplikacja nie pokazują tego samego.
   - Kopia całej kanwy leży w `docs/design/mockups`; przy zmianach na kanwie podmień pliki 1:1 (bez zamian ścieżek). Opis i lista sekcji: `docs/design/mockups/README.md`.
   - Notatki „… — z czego się składa” są tylko w `project/canvas.json` artefaktu.
   - Zrzut makiety (1440 × 900): `PW_CHANNEL=chrome pnpm -s mockups:shots <Nazwa>`.

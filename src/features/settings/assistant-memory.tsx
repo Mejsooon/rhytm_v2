@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { editMemory, forgetMemories, forgetMemory, restoreMemories } from "@/features/assistant/actions";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { localDate } from "@/features/assistant/chat-texts";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
 import { MAX_MEMORY_CHARS, type MemoryView } from "@/features/assistant/memory/memory-store";
@@ -99,6 +100,7 @@ function MemoryItem({ memory, isForgotten, clock, onEdit, onForget, onRestore }:
 // isOn: the switch, false also without a consent
 export function AssistantMemory({ memories, isOn, hasConsent, clock }: { memories: MemoryView[]; isOn: boolean; hasConsent: boolean; clock: Clock }) {
   const { refresh } = useRouter();
+  const health = useHealthConsent();
   const track = useTrackSave();
   const [changes, setChanges] = React.useState<Record<string, Change>>({});
   const [error, setError] = React.useState("");
@@ -153,7 +155,7 @@ export function AssistantMemory({ memories, isOn, hasConsent, clock }: { memorie
       {!isOn && (
         <Row
           title="Pamięć jest wyłączona"
-          description={`${shown.length > 0 ? "Te rzeczy zostają zapisane, ale asystent z nich nie korzysta." : "Asystent niczego nie zapamiętuje."} ${hasConsent ? "Włączysz ją wyżej." : "Najpierw potrzebuje Twojej zgody."}`}
+          description={`${shown.length > 0 ? "Te rzeczy zostają zapisane, ale asystent z nich nie korzysta." : "Asystent niczego nie zapamiętuje."} ${!hasConsent ? "Najpierw potrzebuje Twojej zgody." : health ? "Włączysz ją wyżej." : "Działa tylko ze zgodą na dane o zdrowiu, w zakładce Konto."}`}
         />
       )}
       <RowError>{error}</RowError>

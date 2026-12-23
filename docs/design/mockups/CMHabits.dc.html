@@ -1031,17 +1031,17 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><b>Nawyki i sen</b></div>
-      <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMHabitsArchive.dc.html" class="btn g">Archiwum<span class="cnt num">{{archN}}</span></a><button type="button" class="btn" onClick="{{goSleep}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Wpis snu</button><button type="button" class="btn p" onClick="{{goAdd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj nawyk</button></div>
+      <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMHabitsArchive.dc.html" class="btn g">Archiwum<span class="cnt num">{{archN}}</span></a><sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" onClick="{{goSleep}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Wpis snu</button></sc-if><button type="button" class="btn p" onClick="{{goAdd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj nawyk</button></div>
     </header>
     <div class="page">
       <div class="sx-mh rise">
         <div><span class="sx-kk">:: 01 · Nawyki i sen · wt. 17.11 · teraz 16:20</span><h1>Nawyki<span> / i sen</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
-        <div class="acts"><sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}"><span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpW}}" onClick="{{hpWGo}}">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpWOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wniosek">
+        <div class="acts"><sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}"><sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}"><span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpW}}" onClick="{{hpWGo}}">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpWOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wniosek">
           <div class="hp-h"><span class="sx-kk">:: <b>Wniosek</b> · 14 nocy</span></div>
           <div class="hp-b"><div class="wn-r"><span>Z „Bez telefonu”</span><span class="wn-tr"><i style="width: 93%"></i></span><b class="num">7:52 h</b></div><div class="wn-r"><span>Bez tego nawyku</span><span class="wn-tr"><i class="lo" style="width: 65%"></i></span><b class="num">7:18 h</b></div><p>W noce z odhaczonym „Bez telefonu po 23:00” śpisz średnio o 34 min dłużej. Dziś jeszcze nieodhaczony.</p>
             <div class="wn-b"><button type="button" class="btn s p" onClick="{{wnGo}}">Przypomnij o 22:30</button><button type="button" class="btn s g" onClick="{{wnWhy}}" aria-expanded="{{wnOpenA}}">Skąd to wiem?</button></div>
             <sc-if value="{{wnOpen}}" hint-placeholder-val="{{false}}"><p class="hp-w">14 ostatnich nocy: 6 z odhaczonym nawykiem (średnio 7:52 h) i 8 bez niego (7:18 h). Liczymy noce z wpisem snu, a nawyk liczy się, gdy był odhaczony tego wieczoru.</p></sc-if></div>
-        </div></sc-if></span></sc-if><sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" disabled title="Pojawi się po 10 nocach z wpisem snu">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></sc-if></div>
+        </div></sc-if></span></sc-if></sc-if><sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" disabled title="Pojawi się po 10 nocach z wpisem snu">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></sc-if></div>
       </div>
 
       <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
@@ -1066,7 +1066,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       </div>
       </sc-if>
       <sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}">
-      <section class="sx-pn sx-ro kpi rise" style="animation-delay: 40ms" aria-label="Odczyt nawyków i snu">
+      <section class="sx-pn sx-ro kpi rise" style="{{roS}}" aria-label="Odczyt nawyków i snu">
         <sc-for list="{{ro}}" as="r" hint-placeholder-count="4"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
           <span class="kpi-k">{{r.k}}</span>
           <span class="sx-rov kpi-l"><b class="{{r.vC}}">{{r.v}}</b><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
@@ -1080,12 +1080,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div class="ntl">
               <div class="ntl-all"><span class="xs mut">Cały dzień</span><sc-for list="{{tlAll}}" as="m" hint-placeholder-count="1"><button type="button" class="{{m.c}}" role="checkbox" aria-checked="{{m.p}}" aria-label="{{m.lbl}}" onClick="{{m.tog}}"><span class="tck"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>{{m.t}}</button></sc-for></div>
               <div class="ntl-pl">
-                <span class="ntl-zz" style="{{tlSleepL}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><b>Sen {{tlSleepT}}</b><em>{{tlSleepR}}</em></span>
+<sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}"><span class="ntl-zz" style="{{tlSleepL}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><b>Sen {{tlSleepT}}</b><em>{{tlSleepR}}</em></span></sc-if>
                 <sc-for list="{{tlM}}" as="m" hint-placeholder-count="4"><span class="{{m.w}}" style="{{m.s}}"><button type="button" class="{{m.c}}" role="checkbox" aria-checked="{{m.p}}" aria-label="{{m.lbl}}" onClick="{{m.tog}}"><span class="tck"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><b>{{m.t}}</b><em class="num">{{m.tm}}</em></button><i class="ntm-st" style="{{m.st}}"></i></span></sc-for>
               </div>
               <div class="ntl-ax">
                 <i class="ntl-past" style="{{tlPast}}"></i>
-                <i class="ntl-sl" style="{{tlSleep}}"></i>
+                <sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}"><i class="ntl-sl" style="{{tlSleep}}"></i></sc-if>
                 <i class="ntl-pln" style="{{tlPlan}}" title="Plan snu: w łóżku o 23:30"></i>
                 <sc-for list="{{tlM}}" as="m" hint-placeholder-count="4"><i class="{{m.dc}}" style="{{m.ds}}"></i></sc-for>
                 <span class="ntl-now" style="{{tlNow}}"><em>16:20</em></span>
@@ -1118,6 +1118,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <div class="hi-f xs mut"><span class="lgs"><span><i class="lk d"></i>zrobione</span><span><i class="lk n"></i>niezrobione</span><span><i class="lk x"></i>nie w planie</span></span><span>Kliknij dzień w „Ostatnie 7 dni”, żeby go zmienić.</span></div>
           </section>
 
+<sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}">
           <section class="sx-pn rise" style="animation-delay: 160ms" aria-labelledby="sl-t">
             <div class="sx-ph"><span class="sx-kk" id="sl-t">:: 04 · <b>Sen</b> · {{slN}} nocy</span><div class="sx-phr"><div class="seg" role="group" aria-label="Zakres"><sc-for list="{{rng}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div><div class="seg" role="group" aria-label="Widok snu"><sc-for list="{{slV}}" as="v" hint-placeholder-count="2"><button type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}">{{v.t}}</button></sc-for></div></div></div>
             <div class="sln">
@@ -1137,6 +1138,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               </div>
             </div>
           </section>
+</sc-if>
+          <sc-if value="{{hcNo}}" hint-placeholder-val="{{false}}"><section class="sx-pn rise" style="animation-delay: 160ms"><div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; text-align: center"><span style="display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fff; color: #52525b; box-shadow: 0 1px 2px rgba(16,24,40,.05)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.220 13H9.5l.5-1 2 4.5 2-7 1.5 3.500h5.270"/></svg></span><h2 style="margin: 0; font-family: inherit; font-size: 16px; line-height: 1.3; font-weight: 600; letter-spacing: 0">Sen: potrzebna Twoja zgoda</h2><p style="margin: 0; max-width: 460px; font-size: 14px; line-height: 20px; color: #52525b">To dane o zdrowiu. Klikając „Włącz”, potwierdzasz: Zgadzam się, żeby rhytm zapisywał i pokazywał moje dane o zdrowiu: sen, treningi, posiłki, wagę i wzrost. Zgodę cofniesz w Ustawieniach, w zakładce Konto.</p><div style="display: flex; gap: 8px; margin-top: 8px"><button type="button" class="btn p" onClick="{{hcOpen}}">Włącz</button></div></div></section></sc-if>
 
           <section class="sx-pn rise" style="animation-delay: 200ms" aria-labelledby="hm-t">
             <div class="sx-ph"><span class="sx-kk" id="hm-t">:: 05 · <b>Historia nawyków</b> · 26 tygodni</span><div class="tabs" role="tablist" aria-label="Nawyk"><sc-for list="{{hmOpts}}" as="o" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
@@ -1242,7 +1245,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","habit","reading","sleep"],"default":""},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"closed":{"editor":"boolean","default":false},"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","habit","reading","sleep"],"default":""},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
   // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
@@ -1340,7 +1343,7 @@ class Component extends DCLogic {
     const OV = { 'Dziś': () => ({ k: 'Nawyki na dziś', v: done + ' z ' + due }), 'Ten tydzień': (x) => ({ k: 'Wykonanie w tym tygodniu', v: x.v + '%', d: 'od poniedziałku do dziś' }),
       'Najdłuższa seria': (x) => ({ v: x.v + ' ' + x.u, d: 'Suplementy, od 27.10' }), 'Sen, średnio': (x) => ({ k: 'Średni sen', v: x.v + ' h', d: 'ostatnie ' + (v.nights || []).length + ' nocy, cel 8 h' }) };
     const four = Object.keys(OV).map((k) => ro.find((x) => x.k === k)).filter(Boolean).map((x) => Object.assign({}, x, { vC: 'kpi-v cu' }, OV[x.k](x)));
-    return Object.assign(v, { ro: four, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
+    return Object.assign(v, { ro: v.hcNo ? four.filter((x) => x.k !== 'Średni sen') : four, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
   }
 
   renderVals0() {
@@ -1585,6 +1588,7 @@ class Component extends DCLogic {
     const fmtIn = (mm) => (mm >= 60 ? Math.floor(mm / 60) + ' h ' : '') + (mm % 60 ? (mm % 60) + ' min' : '');
     const toastTo = (t) => () => set({ toast: t, canUndo: false });
     return {
+      hcNo: (this.props.closed === true || this.props.closed === 'true') && !this.state.hcOn, hcYes: !((this.props.closed === true || this.props.closed === 'true') && !this.state.hcOn), roS: 'animation-delay:40ms' + ((this.props.closed === true || this.props.closed === 'true') && !this.state.hcOn ? ';grid-template-columns:repeat(3,minmax(0,1fr))' : ''), hcOpen: () => this.setState({ hcOn: true, toast: 'Dane o zdrowiu włączone' }),
       animC: (anim ? '' : 'noanim') + (P.only ? ' bare' : ''),
       rng: rngs.map(([k, t]) => ({ t, on: R === k ? 'true' : 'false', pick: () => set({ r: k, sh: null }) })), rngT: nD + ' dni', xlS: nD === 30 ? 'gap:3px' : '',
       ringDa: (due.length ? doneN / due.length * RINGC : 0).toFixed(1) + ' ' + RINGC.toFixed(1),

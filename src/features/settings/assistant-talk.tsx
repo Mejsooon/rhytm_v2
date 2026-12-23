@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { saveTalkSwitch } from "@/features/assistant/actions";
+import { useHealthConsent } from "@/features/health/health-gate";
 import { useAutosave } from "./autosave";
 import { Row, RowError, Toggle } from "./section";
 
@@ -29,14 +30,21 @@ function TalkSwitch({ name, title, description, isOn, disabled }: { name: keyof 
 
 // talk: all off without a consent
 export function TalkSwitches({ talk, hasConsent, readsHabits }: { talk: TalkSettings; hasConsent: boolean; readsHabits: boolean }) {
+  const health = useHealthConsent();
   return SWITCHES.map(({ key, title, description }) => (
     <TalkSwitch
       key={key}
       name={key}
       title={title}
-      description={key === "habitReviewOn" && hasConsent && !readsHabits ? "Żeby przegląd działał, asystent musi móc czytać Nawyki i sen." : description}
+      description={
+        key === "habitReviewOn" && hasConsent && !readsHabits
+          ? "Żeby przegląd działał, asystent musi móc czytać Nawyki i sen."
+          : key === "memoryOn" && !health
+            ? "Pamięć działa tylko ze zgodą na dane o zdrowiu. Włączysz ją w zakładce Konto."
+            : description
+      }
       isOn={talk[key]}
-      disabled={!hasConsent}
+      disabled={!hasConsent || (key === "memoryOn" && !health)}
     />
   ));
 }

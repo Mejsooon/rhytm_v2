@@ -91,6 +91,20 @@ const TABLES: [string, string[], string][] = [
   ],
 ];
 
+// Closed by the database without the consent to health data; the export reads them through export_health_data()
+const HEALTH_TABLES = [
+  "sleep_logs",
+  "workout_templates",
+  "workout_template_items",
+  "template_skips",
+  "sport_sessions",
+  "runs",
+  "activities",
+  "gym_sets",
+  "food_goals",
+  "food_entries",
+];
+
 // Read page = PostgREST's max_rows limit (supabase/config.toml)
 const PAGE_SIZE = 1000;
 
@@ -141,8 +155,22 @@ export async function GET() {
 
   // The date in the file name uses the profile's time zone
   const profile = tables.profiles?.[0] as
-    | { timezone?: string | null }
+    | { timezone?: string | null; health_consent?: boolean | null }
     | undefined;
+
+  // After a withdrawal the policies return empty tables, but the data still exists until it is deleted
+  if (profile?.health_consent === false) {
+    const { data, error } = await db.rpc("export_health_data");
+    for (const table of HEALTH_TABLES) {
+      const rows = (data as Record<string, unknown[]> | null)?.[table];
+      if (!error && rows) tables[table] = rows;
+      else {
+        delete tables[table];
+        if (!skipped.includes(table)) skipped.push(table);
+      }
+    }
+  }
+
   const now = new Date();
   const date = new Intl.DateTimeFormat("en-CA", {
     timeZone: safeTimezone(profile?.timezone),
