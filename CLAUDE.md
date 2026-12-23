@@ -34,14 +34,7 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - scalanie do `main` tylko po słowach Mejsona „scal do main”, przez `git merge --no-ff`, z testami na połączonym kodzie;
   - **Bez pytania (od 2026-11-27):** po zielonych testach lokalnych Claude sam commituje, wypycha gałąź `feat/*` albo `docs/*` i otwiera pull request; czerwone CI poprawia sam. Do `main` scala dopiero po „scal do main”;
   - zdalne gałęzie usuwa Mejson.
-- **Od 2026-11-26 migracje na produkcję wykonuje Mejson** (`pnpm exec supabase db push --remote`). Claude pisze migrację z testem pgTAP i podaje Mejsonowi gotowe polecenie oraz kolejność. Kod pakietu z migracją, który nie działa na starej bazie, Claude scala dopiero po potwierdzeniu Mejsona, że migracja przeszła; migracje usuwające dane opisuje wprost przed uruchomieniem. Poniższe zasady konektora są archiwalne.
-- **Migracje (archiwum, do 2026-11-25)** wykonywał Claude przez konektor Supabase (decyzja Mejsona z 2026-11-23). Każda migracja ma test pgTAP w `supabase/tests/`. Zasady:
-  - migracja idzie na produkcję dopiero po zielonym CI i po scaleniu do `main` („scal do main”), nigdy z gałęzi w trakcie pracy;
-  - przed wykonaniem Claude podaje, czy migracja idzie przed wdrożeniem kodu na Vercel, czy po nim, i trzyma się tej kolejności;
-  - **migracje usuwające dane** (DELETE, DROP z danymi, zawężenie typu) tylko po wyraźnym potwierdzeniu Mejsona w rozmowie;
-  - po wykonaniu `list_migrations` musi pokazać tę samą wersję co nazwa pliku w `supabase/migrations/`. Konektor (`apply_migration`) nadaje wersję z bieżącej godziny, więc zaraz po migracji popraw wersję w historii produkcji na numer z nazwy pliku: `update supabase_migrations.schema_migrations as m set version = '<wersja z pliku>' where m.version = '<wersja nadana>' and m.name = '<nazwa>';` (zgoda Mejsona z 2026-11-24). **Nie zmieniaj nazwy pliku w repo** — wersja z godziny może wypaść przed późniejszymi migracjami i zepsuć kolejność na czystej bazie w CI. Bez tej poprawki `supabase db push` puściłby migrację drugi raz;
-  - konektor przy każdej migracji pyta Mejsona o zgodę w interfejsie (wygasa po 120 s), więc migracji nie da się wykonać, gdy Mejsona nie ma — wtedy kod musi działać na starej bazie, a migracja czeka;
-  - jeśli konektor nie działa, migrację uruchamia Mejson (`pnpm exec supabase db push --remote`).
+- **Migracje na produkcję wykonuje Mejson** (`pnpm exec supabase db push --remote`), po zielonym CI. Claude pisze migrację z testem pgTAP w `supabase/tests/` i podaje Mejsonowi gotowe polecenie oraz kolejność: przed wdrożeniem kodu na Vercel czy po nim. Kod pakietu z migracją, który nie działa na starej bazie, Claude scala dopiero po potwierdzeniu Mejsona, że migracja przeszła. Migracje usuwające dane (DELETE, DROP z danymi, zawężenie typu) opisuje wprost i podaje polecenie dopiero po wyraźnym potwierdzeniu Mejsona w rozmowie.
 - **Sekretów** (kluczy, haseł, tokenów) nie wpisuje się w czacie.
 - **Kod:**
   - **po angielsku** (decyzja Mejsona z 2026-12-17): nazwy plików, funkcji, zmiennych i typów, wewnętrzne identyfikatory (`id`, `data-*`, grupy CSS), tytuły testów oraz nowe migracje. Nazwy czytelne i pełne, jednoliterowe tylko w krótkich funkcjach;
@@ -52,7 +45,7 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - w SQL aliasy zawsze z jawnym `AS`.
 - **Trailer każdego commita:**
   ```
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-Authored-By: Claude <nazwa i wersja modelu bieżącej sesji> <noreply@anthropic.com>
   Claude-Session: <link do bieżącej sesji>
   ```
 - **Makiety na kanwie „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`, od 2026-12-10) są wiążące w sprawach wyglądu i wygrywają z planem. Stara kanwa „Rhytm — Web Design” (`9944efef-…`) to archiwum.
@@ -60,6 +53,12 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - Notatki „… — z czego się składa” są tylko w `project/canvas.json` artefaktu.
   - Zrzut makiety (1440 × 900): `PW_CHANNEL=chrome pnpm -s mockups:shots <Nazwa>`.
 - **Komentarze na kanwie:** odpowiadaj w wątku i nie rozwiązuj go. W rozmowie wystarczy jedna krótka linijka.
+- **PRD** (`.agents/prd.md`) mówi, dla kogo jest rhytm, co wchodzi do premiery i po czym poznamy, że się udało.
+  - **Kiedy sprawdzać:** po każdym skończonym kawałku pracy, razem z wpisem do dziennika, i po każdej decyzji Mejsona o produkcie. Pytanie brzmi: czy to zmienia zakres albo kolejność premiery, plany, ceny i limity, odbiorców, cele, żelazne wymagania albo ryzyka? Także wtedy, gdy element z tabeli zakresu zaczął działać na `main`.
+  - **Jeśli tak:** decyzję Mejsona wpisz od razu i powiedz o tym w rozmowie jednym zdaniem. Własny pomysł oznacz **[propozycja]** i zapytaj o zgodę.
+  - **Jeśli nie** (poprawki, wygląd, refaktoryzacja, testy): nic nie zmieniaj i o tym nie pisz.
+  - **Gdzie leży:** tylko w głównym folderze repo (pierwszy wiersz `git worktree list`), poza gitem, bo repo jest publiczne. Nie commituj go i nie przepisuj jego treści do commitów ani pull requestów. Jeśli pliku nie ma, powiedz o tym i nie twórz nowego.
+- **Styl na zewnątrz:** pliki `.agents/` leżą w głównym folderze repo, poza gitem, a plansze w artefakcie „Rhytm Branding” (`447c3e32-34cd-4cf4-8524-234c4ff5e957`). Przed stroną, postem, reklamą i kampanią przeczytaj `.agents/styl-strony.md`, obejrzyj dział „05 · Strona i styl” (plansze 32–47, 68, 69) i żywą stronę. Przed filmem i rolką przeczytaj `.agents/styl-filmow.md` i obejrzyj dział „06 · Launch video” albo „07 · Rolki”. Aplikacja ma własne, cichsze zasady: tam wiążące są makiety.
 - **Na koniec etapu** daj Mejsonowi listę „Do decyzji”: rzeczy do potwierdzenia i decyzje podjęte po drodze, każdą z kosztem pomyłki.
 
 ## Technika
@@ -70,7 +69,7 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
 - **e2e i pgTAP działają tylko w CI na GitHubie,** bo lokalnie nie ma Dockera.
   - Logi: `gh run view <id> --log-failed`. Artefakty (zrzuty i ślady nieudanych testów): `gh run download <id> -n e2e-wyniki-<część>`.
   - Testy e2e importują `test` i `expect` z `./helpers/test`, nie z `@playwright/test`: wspólne `test` po `goto` i `reload` czeka, aż zniknie ukryta kopia strumieniowanej strony. Własny `browser.newContext()` wymaga `settleNavigations(context)`.
-- **Niestabilne testy e2e:** pakiet sprzątania (24.11) ustabilizował kliknięcia w siatkę kalendarza i testy przy północy (`e2e/helpers/calendar.ts`: `waitForGrid`, `clickSlot`). Zadania w CI czasem padają, zanim ruszą testy: limit GitHuba („rate limit exceeded”), zajęty port 54324 („address already in use”) albo brak połączenia z github.com — to nie błąd kodu. Przed uznaniem błędu uruchom ponownie (`gh run rerun <id> --failed`).
+- **Niestabilne testy e2e:** w siatkę kalendarza klikaj przez `waitForGrid` i `clickSlot` z `e2e/helpers/calendar.ts`. Zadania w CI czasem padają, zanim ruszą testy: limit GitHuba („rate limit exceeded”), zajęty port 54324 („address already in use”) albo brak połączenia z github.com — to nie błąd kodu. Przed uznaniem błędu uruchom ponownie (`gh run rerun <id> --failed`).
 
 ## Proces
 
