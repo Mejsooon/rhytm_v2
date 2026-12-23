@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => actions);
 
+import { HealthProvider } from "@/features/health/health-gate";
 import { HabitsView } from "./habits-view";
 import type { HabitsPageData } from "./load-habits";
 import type { Habit } from "./model";
@@ -487,4 +488,15 @@ describe("sleep, insight and empty state", () => {
     await vi.waitFor(() => expect(document.activeElement).toContainElement(screen.getByRole("tab", { name: /Do zrobienia/ })));
     expect(document.body).not.toHaveFocus();
   });
+});
+
+it("mentions no sleep on the empty screen without the consent to health data", () => {
+  render(
+    <HealthProvider value={false}>
+      <HabitsView data={pageData({ habits: [], checks: [], todayCount: 0 })} initialTab={null} openOnLoad={null} />
+    </HealthProvider>,
+  );
+  expect(screen.getByText("Heatmapa nawyków")).toBeInTheDocument();
+  expect(screen.queryByText("Sen")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /sen|snu/i })).not.toBeInTheDocument();
 });

@@ -103,7 +103,7 @@ export function HabitsEmpty({
           </div>
         </div>
       </section>
-      <div className="grid grid-cols-3 gap-4">
+      <div className={cn("grid gap-4", health ? "grid-cols-3" : "grid-cols-2")}>
         <section className={cn(CARD, "px-[18px] py-4 [animation-delay:120ms]")}>
           <div aria-hidden="true" className={cn(PREVIEW, "grid auto-cols-fr grid-flow-col grid-rows-7 gap-0.5")}>
             {Array.from({ length: 210 }, (_, i) => (
@@ -115,15 +115,17 @@ export function HabitsEmpty({
             Dni z celem z ostatnich 6 miesięcy. Pierwsze kratki zapełnią się po kilku dniach.
           </p>
         </section>
-        <section className={cn(CARD, "px-[18px] py-4 [animation-delay:160ms]")}>
-          <div aria-hidden="true" className={cn(PREVIEW, "flex items-end gap-1.5")}>
-            {[62, 70, 55, 74, 66, 58, 72, 68, 60, 76].map((h, i) => (
-              <i key={i} className="flex-1 rounded-t-[4px] rounded-b-[2px] bg-[#e3ede5]" style={{ height: `${h}%` }} />
-            ))}
-          </div>
-          <b className="block text-[13px] leading-5">Sen</b>
-          <p className="m-0 mt-1 text-xs leading-4 text-[#52525b]">{`Średnia długość, pora zasypiania i noce z celem ${goalLabel(goalMin)}.`}</p>
-        </section>
+        {health && (
+          <section className={cn(CARD, "px-[18px] py-4 [animation-delay:160ms]")}>
+            <div aria-hidden="true" className={cn(PREVIEW, "flex items-end gap-1.5")}>
+              {[62, 70, 55, 74, 66, 58, 72, 68, 60, 76].map((h, i) => (
+                <i key={i} className="flex-1 rounded-t-[4px] rounded-b-[2px] bg-[#e3ede5]" style={{ height: `${h}%` }} />
+              ))}
+            </div>
+            <b className="block text-[13px] leading-5">Sen</b>
+            <p className="m-0 mt-1 text-xs leading-4 text-[#52525b]">{`Średnia długość, pora zasypiania i noce z celem ${goalLabel(goalMin)}.`}</p>
+          </section>
+        )}
         <section className={cn(CARD, "px-[18px] py-4 [animation-delay:200ms]")}>
           <div aria-hidden="true" className={cn(PREVIEW, "flex items-center gap-2.5")}>
             <span className="grid size-[30px] flex-none place-items-center rounded-md bg-[#fdf6dc] text-[#8a6408]">

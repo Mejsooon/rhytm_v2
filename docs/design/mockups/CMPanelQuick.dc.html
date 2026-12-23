@@ -123,7 +123,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <section class="o-panel o-qa" role="dialog" aria-modal="true" aria-label="Szybkie dodawanie" onKeyDown="{{key}}">
       <div class="o-qa-in">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-        <input type="text" aria-label="Co chcesz dodać?" placeholder="Np. bieg 10 km jutro 7:00" value="{{q}}" onChange="{{onQ}}">
+        <input type="text" aria-label="Co chcesz dodać?" placeholder="{{ph}}" value="{{q}}" onChange="{{onQ}}">
         <span class="o-kbd">esc</span>
       </div>
       <sc-if value="{{has}}" hint-placeholder-val="{{true}}">
@@ -184,7 +184,7 @@ class Component extends DCLogic {
     const open = st.open !== false;
     const save = () => { if (!has || shut) return; const msg = 'Dodano: ' + t[0].toLowerCase() + ' · ' + day + (time !== '—' ? ', ' + time : ''); if (typeof this.props.onDone === 'function') this.props.onDone(msg); else this.setState({ q: '' }); };
     return {
-      open, closed: !open, q, has, none: !has,
+      ph: nh ? 'Np. blok nauka jutro 18–20' : 'Np. bieg 10 km jutro 7:00', open, closed: !open, q, has, none: !has,
       onQ: (e) => this.setState({ q: e.target.value }),
       key: (e) => { if (e.key === 'Escape') (typeof this.props.onClose === 'function' && this.props.onClose()); if (e.key === 'Enter') save(); },
       close: () => (typeof this.props.onClose === 'function' && this.props.onClose()), reopen: () => {},

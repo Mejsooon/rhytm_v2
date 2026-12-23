@@ -221,7 +221,7 @@ export function QuickAddDialog({
                 setError("");
               }}
               aria-label="Co chcesz dodać?"
-              placeholder="Np. bieg 10 km jutro 7:00"
+              placeholder={health ? "Np. bieg 10 km jutro 7:00" : "Np. blok nauka jutro 18–20"}
               maxLength={80}
               className="min-w-0 flex-1 border-0 bg-transparent text-base leading-6 outline-none"
             />
