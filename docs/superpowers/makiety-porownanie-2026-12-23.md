@@ -2,6 +2,18 @@
 
 Porównane 224 pliki z `docs/design/mockups` z kodem `main` (`1e9a8a72`). Makiety czytane razem ze skryptem, aplikacja tylko z kodu: kolory, odstępy i ucinanie tekstu nie są sprawdzone. Numery linii bywają przybliżone, przed poprawką szukaj po cytacie.
 
+**Stan po poprawkach (23.12):** makiety i kanwa poprawione według tej listy, z siedmioma nowymi planszami. Trzy decyzje poniżej przyjęte według rekomendacji: makiety pokazują stan dzisiejszy (plansze planów Pro i Ultra z dopiskiem „stan po uruchomieniu płatności”), zdanie o kontakcie jest też w aplikacji, „zaktualizuj szablon” domyślnie wyłączony. Trzy pozycje „Do poprawy w aplikacji” czekają.
+
+**Świadome uproszczenia makiet:**
+- Sport: strzałki miesięcy w historii nic nie robią, a poprawiony bieg w statystykach nie zmienia tabeli.
+- Pieniądze: daty tylko od 01.09.2026, bo tam zaczynają się przykładowe dane.
+- Strony: import z CSV nie tworzy nowych opcji, strony nie da się przeciągnąć między sekcjami paska.
+- Podróże: odległości i czasy dojazdu są szacowane.
+- Hasła: „bez łatwych wzorów” sprawdza prosta reguła.
+- Powiadomienia: panel pokazuje 15 z 18 rodzajów.
+- Nowe konto: po pierwszym bloku zostaje prosta lista.
+- Stany z części „bez planszy”, poza siedmioma dorobionymi, nadal nie mają plansz.
+
 **Uwaga na pewność:** listę zebrało pięć osobnych przeglądów. Z najważniejszych pozycji sprawdzonych drugi raz dwie były fałszywe i są usunięte (brak „Cofnij” w Projektach, plakietka „co tydzień” w Kalendarzu). Każdą pozycję potwierdź w kodzie przed zmianą makiety.
 
 **Już rozstrzygnięte w dzienniku, do poprawy jest makieta:**
@@ -10,7 +22,7 @@ Porównane 224 pliki z `docs/design/mockups` z kodem `main` (`1e9a8a72`). Makiet
 - Ekran błędu bez „Statusu usług” (22.12).
 - Okno zadania w Projektach ma „Bez kamienia” i przełącznik nowego bloku zamiast listy istniejących (21.12).
 
-**Do decyzji Mejsona:**
+**Decyzje (rozstrzygnięte 23.12, patrz wyżej):**
 - Czy makiety pokazują rzeczy zaplanowane na później: płatności, faktury i anulowanie planu, e-mail jako kanał powiadomień.
 - Zdanie „Odpowiadamy z kontakt@rhytm.pl” w oknie opinii: aplikacja go nie ma, bo skrzynki wtedy nie było.
 - Domyślny stan „zaktualizuj szablon” po treningu: makieta włączony, aplikacja wyłączony.

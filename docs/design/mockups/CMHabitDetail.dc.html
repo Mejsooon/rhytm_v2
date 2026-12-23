@@ -947,8 +947,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <sc-if value="{{delOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{noDel}}"></div>
     <div class="dlg sm2" role="alertdialog" aria-modal="true" aria-labelledby="dl-t" aria-describedby="dl-d">
-      <div class="dlg-h"><div><h2 id="dl-t">Usunąć „{{name}}”?</h2><p class="sm mut" id="dl-d">Zniknie też historia: {{doneTot}} odhaczeń i notatki ({{noteN}}). Zadanie zniknie z bloku Poranna rutyna. Jeśli chcesz tylko przestać go śledzić, wybierz Archiwizuj.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{noDel}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-      <div class="dlg-f"><button type="button" class="btn" onClick="{{noDel}}">Anuluj</button><button type="button" class="btn" onClick="{{archive}}">Archiwizuj</button><a href="CMHabits.dc.html" class="btn danger">Usuń na zawsze</a></div>
+      <div class="dlg-h"><div><h2 id="dl-t">Usunąć „{{name}}”?</h2><p class="sm mut" id="dl-d">Trafi do Kosza razem z historią: {{doneTot}} odhaczeń i notatki ({{noteN}}). Przywrócisz go przez 30 dni. Zadanie zniknie z bloku Poranna rutyna. Jeśli chcesz tylko przestać go śledzić, wybierz Archiwizuj.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{noDel}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{noDel}}">Anuluj</button><button type="button" class="btn" onClick="{{archive}}">Archiwizuj</button><a href="CMHabits.dc.html" class="btn danger">Usuń nawyk</a></div>
     </div>
   </sc-if>
 
@@ -1057,8 +1057,9 @@ class Component extends DCLogic {
     let streak = 0; for (const n of schedNov) { if (novState(n) === 'done') streak++; else break; }
     const doneNov = schedNov.filter((n) => novState(n) === 'done').length;
     const doneOct = Array.from({ length: 31 }, (_, i) => i + 1).filter((n) => stOf(9, n, wdOf(9, n)) === 'done').length;
+    const doneO2 = [19, 21, 23, 26, 28, 30].filter((n) => stOf(9, n, wdOf(9, n)) === 'done').length;
     const R = st.r || '30';
-    const rate = R === '7' ? Math.round(schedNov.slice(0, 3).filter((n) => novState(n) === 'done').length / 3 * 100) : R === '30' ? Math.round(doneNov / 7 * 100) : Math.round((doneNov + doneOct) / (7 + 13) * 100);
+    const rate = R === '7' ? Math.round(schedNov.slice(0, 3).filter((n) => novState(n) === 'done').length / 3 * 100) : R === '30' ? Math.round((doneNov + doneO2) / 13 * 100) : Math.round((doneNov + doneOct) / (7 + 13) * 100);
     const doneTot = doneNov + doneOct;
     // tygodnie
     const W = [['29.09', 2], ['06.10', 3], ['13.10', 2], ['20.10', 3], ['27.10', 3], ['03.11', schedNov.slice(4, 6).concat([2]).filter((n) => novState(n) === 'done').length], ['10.11', [9, 11, 13].filter((n) => novState(n) === 'done').length], ['16.11', novState(16) === 'done' ? 1 : 0]];
@@ -1074,7 +1075,7 @@ class Component extends DCLogic {
       rng: [['7', '7 dni'], ['30', '30 dni'], ['all', 'Od początku']].map(([k, t]) => ({ t, on: R === k ? 'true' : 'false', pick: () => set({ r: k }) })),
       stats: [
         ['Obecna seria', streak + (streak === 1 ? ' raz' : ' razy'), 'z rzędu w dni z planu'],
-        ['Skuteczność', rate + '%', R === '7' ? 'z ostatnich 3 dni z planu' : R === '30' ? 'z 7 dni z planu w listopadzie' : 'od 1 października', R === 'all' ? null : 'up', '+8 pkt więcej niż w poprzednich ' + R + ' dniach', 'Teraz ' + rate + '%, w poprzednich ' + R + ' dniach ' + (rate - 8) + '%.'],
+        ['Skuteczność', rate + '%', R === '7' ? 'z 3 dni z planu w ostatnich 7' : R === '30' ? 'z 13 dni z planu w ostatnich 30' : 'od 1 października', R === 'all' ? null : 'up', '+8 pkt więcej niż w poprzednich ' + R + ' dniach', 'Teraz ' + rate + '%, w poprzednich ' + R + ' dniach ' + (rate - 8) + '%.'],
         ['Odhaczone łącznie', doneTot + ' razy', 'od 1 października'],
         ['Najdłuższa seria', '6 razy', '20–31 października']
       ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),

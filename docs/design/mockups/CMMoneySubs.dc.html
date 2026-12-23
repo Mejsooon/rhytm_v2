@@ -911,6 +911,38 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
 .crumb .cr{color:#6b6b73;text-decoration:none}.crumb .cr:hover{color:#18181b}
+/* pole daty: przycisk z kalendarzem + Popover z miesiącem (jak DateField w aplikacji) */
+.dtf{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;height:36px;padding:0 10px;border:1px solid rgba(0,0,0,.1);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#18181b;cursor:pointer;white-space:nowrap}
+.dtf:hover{border-color:#c4c4cc}.dtf svg{color:#6b6b73;flex:none}
+.dtf b{font-family:"Geist Mono",ui-monospace,monospace;font-size:13px;font-weight:600}
+.dtf[aria-invalid="true"]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
+.dp-x{position:fixed;inset:0;z-index:69}
+.dp{position:fixed;z-index:70;box-sizing:border-box;width:246px;padding:10px;border:1px solid rgba(0,0,0,.07);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);color:#18181b;font-family:'Inter',system-ui,sans-serif}
+.dp button{font-family:inherit;cursor:pointer}
+.dp-h{display:flex;align-items:center;justify-content:space-between;height:32px;margin-bottom:4px}.dp-h b{font-size:14px;font-weight:500}
+.dp-h button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:#52525b}.dp-h button:hover{background:rgba(0,0,0,.04)}
+.dp-g{display:grid;grid-template-columns:repeat(7,32px)}
+.dp-g span{height:24px;font-size:12px;line-height:24px;text-align:center;color:#6b6b73}
+.dp-g button{width:32px;height:32px;padding:0;border:0;border-radius:6px;background:transparent;font-size:13px;color:#18181b}
+.dp-g button:hover{background:rgba(0,0,0,.05)}.dp-g button.td{box-shadow:inset 0 0 0 1px #3f7350}.dp-g button.on{background:#18181b;color:#fff}
+.dp-g button.out{color:#a1a1aa}.dp-g button:disabled{color:#c4c4c8;background:transparent;cursor:default}
+.dp-q{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.07)}
+.dp-q button{height:30px;padding:0 10px;border:1px solid rgba(0,0,0,.1);border-radius:6px;background:#fff;font-size:13px;color:#18181b}.dp-q button:hover{background:rgba(0,0,0,.04)}
+/* import z CSV: wspólne okno tabel (FormDialog) */
+.csv{width:min(640px,calc(100vw - 32px))}.csv .dlg-b{gap:16px;padding:4px 24px 20px}.csv .dlg-h{padding:24px 24px 12px}.csv .dlg-f{align-items:center;justify-content:space-between;padding:16px 24px}
+.csv-st{display:flex;align-items:center;gap:8px;margin:0;padding:0;list-style:none;font-size:12px;font-weight:500;color:#a3a3a3}
+.csv-st li{display:inline-flex;align-items:center;gap:6px}.csv-st .on,.csv-st .ok{color:#18181b}.csv-st .on{font-weight:600}
+.csv-st span{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.06)}.csv-st .on span{background:#18181b;color:#fff}.csv-st .ok span{background:#15803d;color:#fff}
+.csv-dz{display:flex;flex-direction:column;align-items:center;gap:8px;padding:36px 16px;border:1.5px dashed rgba(0,0,0,.18);border-radius:12px;background:#fafafa;font:inherit;font-size:14px;color:inherit;cursor:pointer}.csv-dz b{font-weight:500}
+.csv-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:9px;background:#fff}
+.csv-fl{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:6px;background:rgba(0,0,0,.035);font-size:14px}.csv-fl>span:nth-child(2){flex:1;min-width:0}.csv-fl b{display:block;font-weight:500}
+.csv-m{overflow:hidden;border:1px solid var(--bd);border-radius:12px}.csv-m>div{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid rgba(0,0,0,.06);font-size:14px}.csv-m>div:first-child{border-top:0}
+.csv-m b{flex:1;min-width:0;font-weight:500}.csv-m .ex{flex:none;width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.csv-s{position:relative;flex:none;width:200px}.csv-s svg{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none}
+.csv-s select{width:100%;height:32px;padding:0 32px 0 11px;border:1px solid var(--inp);border-radius:6px;background:#fff;appearance:none;font:inherit;font-size:14px;color:#18181b}
+.csv-sw{display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;font:inherit;font-size:13px;color:#18181b;text-align:left;cursor:pointer}.csv-sw:disabled{opacity:.5;cursor:default}
+.csv-sw[aria-checked="true"] .sw2{background:#3f7350}.csv-sw[aria-checked="true"] .sw2::after{transform:translateX(14px)}
+.csv-ok{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;text-align:center}.csv-ok b{font-size:16px;font-weight:600}.csv-ok .csv-ic{width:44px;height:44px;background:#f0fdf4;color:#15803d}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -962,10 +994,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="hp-h"><span class="sx-kk">:: <b>Kalendarz</b></span><a href="CMCalendarRenewal.dc.html" class="lnk xs">Podgląd w kalendarzu</a></div>
           <div class="cal2">
               <button type="button" class="swrow" role="switch" aria-checked="{{calOn}}" onClick="{{togCal}}"><span class="sw2" aria-hidden="true"></span><span><b class="sm" style="display: block; font-weight: 500">Odnowienia w kalendarzu</b><span class="xs mut">{{calHint}}</span></span></button>
-              <button type="button" class="swrow" role="switch" aria-checked="{{todayOn}}" onClick="{{togToday}}"><span class="sw2" aria-hidden="true"></span><span><b class="sm" style="display: block; font-weight: 500">Kartka na ekranie Dziś</b><span class="xs mut">dzień przed płatnością, np. „Jutro: Netflix”</span></span></button>
+              <button type="button" class="swrow" role="switch" aria-checked="{{todayOn}}" onClick="{{togToday}}"><span class="sw2" aria-hidden="true"></span><span><b class="sm" style="display: block; font-weight: 500">Odnowienia na ekranie Dziś</b><span class="xs mut">w przycisku „Odnowienia” dzień przed płatnością i w jej dniu</span></span></button>
             </div>
         </div></sc-if></span>
-        <span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpW}}" onClick="{{hpWGo}}">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpWOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wniosek">
+        <span class="hp"><button type="button" class="btn" disabled="{{hpWOff}}" title="{{hpWTt}}" aria-haspopup="dialog" aria-expanded="{{hpW}}" onClick="{{hpWGo}}">Wniosek<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpWOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Wniosek">
           <div class="hp-h"><span class="sx-kk">:: <b>Wniosek</b> · dwie chmury</span></div>
           <sc-for list="{{wnRows}}" as="w" hint-placeholder-count="2"><div class="{{w.c}}"><span>{{w.t}}</span><span class="wn2-tr"><i style="{{w.s}}"></i></span><b>{{w.v}}</b></div></sc-for>
             <p class="wn2-t">{{wnTxt}}</p>
@@ -988,7 +1020,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <!-- Na co idą pieniądze: stacked pasek + tabela kategorii (klik filtruje listę) -->
           <section class="sx-pn rise" style="animation-delay: 80ms" aria-labelledby="ct-t">
             <div class="sx-ph"><span class="sx-kk" id="ct-t">:: 02 · <b>Na co idą pieniądze</b> · miesięcznie, roczne / 12</span>
-              <sc-if value="{{hlOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" onClick="{{clearHl}}">Pokaż wszystkie</button></sc-if>
+              <sc-if value="{{hlOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" aria-label="Usuń filtr: {{hlT}}" onClick="{{clearHl}}"><i class="dot8" style="{{hlD}}"></i>{{hlT}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></sc-if>
               <sc-if value="{{hlOff}}" hint-placeholder-val="{{true}}"><span class="sx-kk">kliknij kategorię, żeby filtrować</span></sc-if>
             </div>
             <div class="sx-pb" style="padding-bottom: 8px">
@@ -1028,7 +1060,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                   <td><span class="ctag"><i class="dot8" style="{{s.dot}}"></i>{{s.cat}}</span></td>
                   <td class="r">{{s.priceN}}<span class="mut">{{s.cycT}}</span></td>
                   <td class="r">{{s.monT}}</td>
-                  <td class="dt">{{s.date}} <span>· {{s.when}}</span></td>
+                  <td class="dt">{{s.date}} <span>· {{s.whenT}}</span></td>
                   <td class="r"><span class="anc"><button type="button" class="btn g ic s" aria-label="Akcje: {{s.name}}" aria-haspopup="menu" aria-expanded="{{s.mE}}" onClick="{{s.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button><sc-if value="{{s.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 220px"><button type="button" role="menuitem" class="mit sm1" onClick="{{s.edit}}"><span class="mt"><b>Edytuj</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{s.pause}}"><span class="mt"><b>{{s.pauseT}}</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{s.calT}}"><span class="mt"><b>{{s.calTxt}}</b></span></button><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{s.del}}"><span class="mt"><b>Usuń</b></span></button></div></sc-if></span></td>
                 </tr></sc-for></tbody>
               </table></div>
@@ -1038,7 +1070,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 <div class="sgr"><sc-for list="{{g.items}}" as="s" hint-placeholder-count="3"><article class="{{s.cc}}">
                   <div class="sc-t"><span class="lgo" style="{{s.lS}}" aria-hidden="true">{{s.ini}}</span><span class="sc-n"><b>{{s.name}}</b><span class="xs mut">{{s.cat}}</span></span><span class="anc"><button type="button" class="btn g ic s" aria-label="Akcje: {{s.name}}" aria-haspopup="menu" aria-expanded="{{s.mE}}" onClick="{{s.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button><sc-if value="{{s.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 220px"><button type="button" role="menuitem" class="mit sm1" onClick="{{s.edit}}"><span class="mt"><b>Edytuj</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{s.pause}}"><span class="mt"><b>{{s.pauseT}}</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{s.calT}}"><span class="mt"><b>{{s.calTxt}}</b></span></button><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{s.del}}"><span class="mt"><b>Usuń</b></span></button></div></sc-if></span></div>
                   <div class="sc-p"><b class="num">{{s.price}}</b><span class="xs mut">/ {{s.cyc}}</span><span class="{{s.stC}}"><i></i>{{s.st}}</span></div>
-                  <div class="sc-r"><div class="sc-rl xs"><span class="mut">{{s.line}}</span><b class="num">{{s.when}}</b></div><div class="cyc" aria-hidden="true"><i style="{{s.bar}}"></i></div></div>
+                  <div class="sc-r"><div class="sc-rl xs"><span class="mut">{{s.line}}</span><sc-if value="{{s.when}}" hint-placeholder-val="{{true}}"><b class="num">{{s.when}}</b></sc-if></div><div class="cyc" aria-hidden="true"><i style="{{s.bar}}"></i></div></div>
                   <div class="sc-f xs mut"><span class="calb {{s.calC}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>{{s.calL}}</span><span class="num">{{s.monS}}</span></div>
                 </article></sc-for></div></div></sc-for>
             </sc-if>
@@ -1053,7 +1085,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="scrim" onClick="{{closeDlg}}"></div>
     <div class="{{D.W.c}}" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
       <sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><div class="wz-p" aria-hidden="true"><sc-for list="{{D.W.bars}}" as="b" hint-placeholder-count="3"><i class="{{b.c}}"></i></sc-for></div></sc-if>
-      <div class="dlg-h"><div><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="sd-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Odnowienie pokażemy w kalendarzu dzień wcześniej.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-h"><div><sc-if value="{{D.W.on}}" hint-placeholder-val="{{true}}"><span class="sx-kk">:: {{D.W.kick}} · {{D.W.stepT}}</span></sc-if><h2 id="sd-t" tabindex="-1">{{D.W.h}}</h2><sc-if value="{{D.W.one}}" hint-placeholder-val="{{false}}"><p class="sm mut">Przypomnimy dzień przed płatnością.</p></sc-if></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <sc-if value="{{D.W.hasCr}}" hint-placeholder-val="{{false}}"><div class="wz-cr"><sc-for list="{{D.W.crumbs}}" as="c" hint-placeholder-count="1"><button type="button" aria-label="{{c.a}}" title="Zmień" onClick="{{c.go}}">{{c.t}}</button></sc-for></div></sc-if>
       <div class="dlg-b" onKeyDown="{{D.W.key}}">
         <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="hn-row"><span class="lgo big" style="{{D.lS}}" aria-hidden="true">{{D.ini}}</span><label class="fld" style="flex: 1"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Netflix" value="{{D.name}}" aria-invalid="{{D.nameInv}}" onInput="{{D.onName}}" onChange="{{D.onName}}"><sc-if value="{{D.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj nazwę subskrypcji.</span></sc-if></label></div></sc-if>
@@ -1062,8 +1094,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="fld"><span class="lbl">Cykl</span><div class="seg" role="radiogroup" aria-label="Cykl płatności"><sc-for list="{{D.cycles}}" as="c" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{c.on}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div>
         </div></sc-if>
         <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Następne odnowienie</span>
-          <div class="dt-r"><input class="inp num" style="width: 150px" placeholder="dd.mm.rrrr" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="3"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div>
-          <sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr, np. 17.12.2026.</span></sc-if>
+          <div class="dt-r"><button type="button" class="dtf" aria-haspopup="dialog" aria-label="Następne odnowienie: {{D.dt.t}}" aria-invalid="{{D.dateInv}}" onClick="{{D.dt.go}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b>{{D.dt.t}}</b></button><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="3"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div>
+          <sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj datę od jutra, np. 17.12.2026.</span></sc-if>
         </div></sc-if>
         <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Rodzaj</span><div class="chips" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for></div></div></sc-if>
         <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div></sc-if>
@@ -1079,6 +1111,34 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="scrim" onClick="{{noDel}}"></div>
     <div class="dlg sm2" role="alertdialog" aria-modal="true" aria-labelledby="dl-t"><div class="dlg-h"><div><h2 id="dl-t">Usunąć „{{delName}}”?</h2><p class="sm mut">Zniknie z listy, sum i kalendarza. Jeśli tylko przestajesz płacić na jakiś czas, wybierz Wstrzymaj.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{noDel}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{noDel}}">Anuluj</button><button type="button" class="btn" onClick="{{delPause}}">Wstrzymaj</button><button type="button" class="btn danger" onClick="{{doDel}}">Usuń</button></div></div>
+  </sc-if>
+  <!-- Import z CSV: Dialog wspólny dla tabel, trzy kroki -->
+  <sc-if value="{{I.on}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg csv" role="dialog" aria-modal="true" aria-labelledby="csv-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><h2 id="csv-t">Importuj z CSV</h2><p class="sm mut">{{I.sub}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <ol class="csv-st"><sc-for list="{{I.steps}}" as="s" hint-placeholder-count="3"><li class="{{s.c}}"><span>{{s.n}}</span>{{s.t}}</li></sc-for></ol>
+        <sc-if value="{{I.s1}}" hint-placeholder-val="{{false}}"><button type="button" class="csv-dz" onClick="{{I.load}}"><span class="csv-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg></span><b>Przeciągnij plik CSV albo kliknij, żeby wybrać</b><span class="xs mut">Pierwszy wiersz to nazwy kolumn · UTF-8 · do 5 000 wierszy</span></button></sc-if>
+        <sc-if value="{{I.s2}}" hint-placeholder-val="{{true}}">
+          <div class="csv-fl"><span class="csv-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg></span><span><b>subskrypcje.csv</b><span class="xs mut">5 wierszy · 6 kolumn</span></span><button type="button" class="btn s g" onClick="{{I.again}}">Zmień plik</button></div>
+          <span class="xs mut" style="font-weight: 500">Dopasuj kolumny z pliku do pól tabeli Subskrypcje</span>
+          <div class="csv-m"><sc-for list="{{I.map}}" as="m" hint-placeholder-count="6"><div><b>{{m.t}}</b><span class="xs mut" aria-hidden="true">→</span><span class="csv-s"><select aria-label="Pole dla kolumny {{m.t}}" onChange="{{m.go}}"><sc-for list="{{m.opts}}" as="o" hint-placeholder-count="7"><option value="{{o.v}}" selected="{{o.s}}">{{o.t}}</option></sc-for></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><span class="ex xs mut num">{{m.ex}}</span></div></sc-for></div>
+          <button type="button" class="csv-sw" role="switch" aria-checked="{{I.dup}}" disabled="{{I.dupOff}}" onClick="{{I.togDup}}"><span class="sw2" aria-hidden="true"></span>Pomiń wiersze, które już są w tabeli (po tytule)</button>
+        </sc-if>
+        <sc-if value="{{I.s3}}" hint-placeholder-val="{{false}}"><div class="csv-ok"><span class="csv-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><b>{{I.done}}</b><sc-if value="{{I.note}}" hint-placeholder-val="{{true}}"><span class="xs mut">{{I.note}}</span></sc-if></div></sc-if>
+      </div>
+      <div class="dlg-f"><span class="xs mut">{{I.ft}}</span><span style="display: flex; gap: 8px"><sc-if value="{{I.canX}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" onClick="{{closeDlg}}">Anuluj</button></sc-if><button type="button" class="btn p" disabled="{{I.stop}}" onClick="{{I.go}}">{{I.goT}}</button></span></div>
+    </div>
+  </sc-if>
+  <!-- Wybór daty: shadcn Popover + Calendar, wspólny dla pól daty -->
+  <sc-if value="{{dp.on}}" hint-placeholder-val="{{false}}">
+    <span class="dp-x" aria-hidden="true" onClick="{{dp.close}}"></span>
+    <div class="dp" role="dialog" aria-label="Wybierz datę" style="{{dp.pos}}">
+      <div class="dp-h"><button type="button" aria-label="Poprzedni miesiąc" onClick="{{dp.prev}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><b>{{dp.title}}</b><button type="button" aria-label="Następny miesiąc" onClick="{{dp.next}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+      <div class="dp-g"><sc-for list="{{dp.dows}}" as="w" hint-placeholder-count="7"><span>{{w}}</span></sc-for><sc-for list="{{dp.days}}" as="d" hint-placeholder-count="35"><button type="button" class="{{d.c}}" disabled="{{d.off}}" aria-label="{{d.a}}" aria-pressed="{{d.p}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div>
+      <sc-if value="{{dp.hasQ}}" hint-placeholder-val="{{false}}"><div class="dp-q"><sc-for list="{{dp.quick}}" as="q" hint-placeholder-count="2"><button type="button" onClick="{{q.go}}">{{q.t}}</button></sc-for></div></sc-if>
+    </div>
   </sc-if>
 
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
@@ -1142,6 +1202,22 @@ class Component extends DCLogic {
   componentWillUnmount() { this._cuStop(); window.removeEventListener('keydown', this._hk); }
   componentDidUpdate() { this._cuRun(); }
   componentDidMount() { this._cuRun(); this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
+  // pole daty: v i wynik pick to „rrrr-mm-dd”; o = { min, max, full, quick: [[tekst, data]] }
+  _df(v, pick, o) {
+    const O = o || {}, W = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
+    const t = !v ? 'Wybierz' : O.full ? v.slice(8) + '.' + v.slice(5, 7) + '.' + v.slice(0, 4) : W[new Date(v).getUTCDay()] + ' ' + +v.slice(8) + '.' + v.slice(5, 7) + (v.slice(0, 4) === '2026' ? '' : '.' + v.slice(0, 4));
+    return { t, go: (e) => { const r = e.currentTarget.getBoundingClientRect(), h = O.quick ? 340 : 290; this.setState({ dp: { v, pick, O, m: (v || O.min || '2026-11-17').slice(0, 7), x: Math.min(r.left, window.innerWidth - 254), y: r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - 6 - h) : r.bottom + 6 } }); } };
+  }
+  _dp() {
+    const s = (this.state || {}).dp;
+    if (!s) return { on: false, dows: [], days: [], quick: [] };
+    const M = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'], G = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+    const y = +s.m.slice(0, 4), m = +s.m.slice(5) - 1, iso = (t) => new Date(t).toISOString().slice(0, 10), first = Date.UTC(y, m, 1), lead = (new Date(first).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const go = (k) => () => this.setState({ dp: { ...s, m: iso(Date.UTC(y, m + k, 1)).slice(0, 7) } }), pick = (d) => () => { this.setState({ dp: null }); s.pick(d); };
+    return { on: true, pos: 'left:' + s.x + 'px;top:' + s.y + 'px', title: M[m] + ' ' + y, prev: go(-1), next: go(1), close: () => this.setState({ dp: null }), dows: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'],
+      days: Array.from({ length: Math.ceil((lead + n) / 7) * 7 }, (_, i) => { const d = iso(first + (i - lead) * 864e5); return { t: String(+d.slice(8)), a: +d.slice(8) + ' ' + G[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4), c: d === s.v ? 'on' : (d === '2026-11-17' ? 'td' : '') + (d.slice(0, 7) !== s.m ? ' out' : ''), p: d === s.v ? 'true' : 'false', off: !!((s.O.min && d < s.O.min) || (s.O.max && d > s.O.max)), go: pick(d) }; }),
+      hasQ: !!s.O.quick, quick: (s.O.quick || []).map(([t, d]) => ({ t, go: pick(d) })) };
+  }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
@@ -1151,9 +1227,9 @@ class Component extends DCLogic {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const dlgInit = st.inited ? st.dlg : (P.open === 'add' ? 'add' : null);
+    const dlgInit = st.inited ? st.dlg : (P.open === 'add' ? 'add' : P.open === 'import' ? 'import' : null);
     const set = (o) => this.setState(Object.assign({ inited: true, dlg: dlgInit }, o));
-    const CAT = { Rozrywka: ['#f6e7a6', '#fdf6dc', '#7a5a06'], Praca: ['#93bb9e', '#ecf5ee', '#2f5239'], Chmura: ['#8ea3e0', '#eef2fd', '#2643a8'], Zdrowie: ['#5b8c69', '#e3ede5', '#1d3527'], Sport: ['#e9a46b', '#fff1e8', '#9a3412'], Nauka: ['#c9b3e6', '#f4effb', '#5b3b8c'] };
+    const CAT = { Rozrywka: ['#f6e7a6', '#fdf6dc', '#7a5a06'], Praca: ['#93bb9e', '#ecf5ee', '#2f5239'], Chmura: ['#8ea3e0', '#eef2fd', '#2643a8'], Zdrowie: ['#5b8c69', '#e3ede5', '#1d3527'], Sport: ['#e9a46b', '#fff1e8', '#9a3412'], Nauka: ['#c9b3e6', '#f4effb', '#5b3b8c'], Inne: ['#a1a1aa', '#f4f4f5', '#52525b'] };
     // [id, nazwa, cena, cykl, odnowienie, kategoria, aktywna]
     const BASE = [
       [1, 'Netflix', 43.00, 'mies.', '18.11.2026', 'Rozrywka', true], [2, 'YouTube Premium', 29.99, 'mies.', '24.11.2026', 'Rozrywka', true],
@@ -1201,6 +1277,8 @@ class Component extends DCLogic {
     const match = (x) => (!q || x[1].toLowerCase().includes(q)) && (!anyF || fc[x[5]]) && (!hl || x[5] === hl);
     const inTab = (x) => tab === 'all' || (tab === 'on' ? isOn(x) : tab === 'soon' ? soon(x) : !isOn(x));
     const base = L.filter(match);
+    const remT = (x) => noCal[x[0]] ? 'bez przypomnienia' : 'przypomnienie ' + (days(x[4]) === 1 ? 'dziś' : dm(parse(x[4]) - 86400000));
+    const iso = (d) => d.slice(6) + '-' + d.slice(3, 5) + '-' + d.slice(0, 2), pl = (d) => d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
     const menuId = st.menu;
     const item = (x) => {
       const on = isOn(x), dd = days(x[4]), s = soon(x), cyc = x[3] === 'rok' ? 365 : 30, cal = !noCal[x[0]];
@@ -1210,9 +1288,9 @@ class Component extends DCLogic {
         price: zl(x[2]), priceN: n2(x[2]), cyc: x[3] === 'rok' ? 'rok' : 'mies.',
         st: !on ? 'Wstrzymana' : s ? 'Wkrótce' : 'Aktywna', stC: !on ? 'pill gr' : s ? 'pill warn' : 'pill ok',
         cc: 'sc' + (!on ? ' off' : s ? ' soon' : '') + (mOn ? ' mo' : ''), rc: on ? '' : 'off',
-        line: on ? 'Odnowienie ' + x[4].slice(0, 5) : 'Wstrzymana od ' + x[4].slice(0, 5), when: on ? whenT(dd) : 'wstrzymana', date: x[4].slice(0, 5),
+        line: on ? 'Odnowienie ' + x[4].slice(0, 5) : 'Wstrzymana', when: on ? whenT(dd) : '', whenT: on ? whenT(dd) : 'wstrzymana', date: x[4].slice(0, 5),
         bar: 'width:' + (on ? Math.max(4, Math.min(100, (1 - dd / cyc) * 100)) : 0) + '%',
-        calC: cal && on ? 'on' : '', calL: !on ? 'bez przypomnienia' : cal ? (dd <= 1 ? 'kalendarz: dziś' : 'kalendarz ' + dm(parse(x[4]) - 86400000)) : 'bez kalendarza', cycT: x[3] === 'rok' ? ' / rok' : '', monT: on ? n2(mon(x)) : '—', monS: !on ? 'wstrzymana' : x[3] === 'rok' ? '≈ ' + n2(mon(x)) + ' / mies.' : 'co miesiąc',
+        calC: cal && on ? 'on' : '', calL: !on ? 'bez przypomnienia' : remT(x), cycT: x[3] === 'rok' ? ' / rok' : '', monT: on ? n2(mon(x)) : '—', monS: !on ? 'wstrzymana' : x[3] === 'rok' ? '≈ ' + n2(mon(x)) + ' / mies.' : 'co miesiąc',
         mOn, mE: mOn ? 'true' : 'false', menu: () => set({ menu: mOn ? null : x[0], fOn: false }),
         pauseT: on ? 'Wstrzymaj' : 'Wznów',
         pause: () => set({ paused: Object.assign({}, paused, { [x[0]]: on }), menu: null, toast: (on ? 'Wstrzymano „' : 'Wznowiono „') + x[1] + '”' + (on ? ', nie liczy się do sum' : ''), canUndo: true, last: snap }),
@@ -1244,7 +1322,7 @@ class Component extends DCLogic {
     const Ddemo = { name: 'Notion Plus', price: '42,00', cy: 'mies.', date: '27.11.2026', cat: 'Praca', cal: true, tried: false };
     const fx = st.f || (!st.inited && P.open === 'add' ? Ddemo : null);
     const pr = fx ? parseFloat(String(fx.price || '').replace(/\s/g, '').replace(',', '.')) : 0;
-    const prOk = pr > 0, dOk = fx ? parse(fx.date) !== null : false, nOk = fx ? !!(fx.name || '').trim() : false;
+    const prOk = pr > 0, dOk = fx ? !!fx.date && days(fx.date) > 0 : false, nOk = fx ? !!(fx.name || '').trim() : false;
     const fMon = prOk ? (fx.cy === 'rok' ? pr / 12 : pr) : 0;
     const fOld = fx && fx.id ? (() => { const o = L.find((x) => x[0] === fx.id); return o && isOn(o) ? mon(o) : 0; })() : 0;
     const setF = (o) => set({ f: Object.assign({}, fx, o) });
@@ -1255,7 +1333,7 @@ class Component extends DCLogic {
       ini: nOk ? ini(fx.name) : '?', lS: lS(fx.cat),
       price: fx.price, onPrice: (e) => setF({ price: e.target.value }), priceErr: fx.tried && nOk && !prOk, priceInv: fx.tried && !prOk ? 'true' : 'false',
       cycles: [['mies.', 'Miesięcznie'], ['rok', 'Rocznie']].map(([k, t]) => ({ t, on: fx.cy === k ? 'true' : 'false', pick: () => setF({ cy: k }) })),
-      date: fx.date, onDate: (e) => setF({ date: e.target.value }), dateErr: fx.tried && !dOk, dateInv: fx.tried && !dOk ? 'true' : 'false',
+      dt: this._df(fx.date && iso(fx.date), (d) => setF({ date: pl(d) }), { min: '2026-11-18' }), dateErr: fx.tried && !dOk, dateInv: fx.tried && !dOk ? 'true' : 'false',
       quick: [['Jutro', 1], ['Za tydzień', 7], ['Za miesiąc', 30]].map(([t, n]) => ({ t, on: fx.date === qd(n) ? 'true' : 'false', pick: () => setF({ date: qd(n) }) })),
       cats: Object.keys(CAT).map((k) => ({ t: k, d: 'background:' + CAT[k][0], on: fx.cat === k ? 'true' : 'false', pick: () => setF({ cat: k }) })),
       // konta jak na planszy CMMoney
@@ -1264,7 +1342,7 @@ class Component extends DCLogic {
       mon: prOk ? zl(fMon) : '—', year: prOk ? zl0(fMon * 12) : '—', total: zl(total - fOld + fMon),
       save: () => {
         if (!nOk || !prOk || !dOk) return setF({ tried: true });
-        const rec = [fx.id || 100 + (st.added || []).length, fx.name.trim(), pr, fx.cy, fx.date.trim().replace(/^(\d)\./, '0$1.'), fx.cat, true, fx.acc || 'Karta'];
+        const rec = [fx.id || 100 + (st.added || []).length, fx.name.trim(), pr, fx.cy, fx.date, fx.cat, true, fx.acc || 'Karta'];
         const nc = Object.assign({}, noCal, { [rec[0]]: !fx.cal });
         if (fx.id) set({ ed: Object.assign({}, ed, { [fx.id]: rec }), noCal: nc, dlg: null, f: null, toast: 'Zapisano „' + rec[1] + '”', canUndo: true, last: snap });
         else set({ added: (st.added || []).concat([rec]), noCal: nc, dlg: null, f: null, tab: 'all', toast: 'Dodano „' + rec[1] + '” · ' + zl(fMon) + ' / mies.', canUndo: true, last: snap });
@@ -1273,6 +1351,29 @@ class Component extends DCLogic {
     if (fx) D.W = this._wz('sub', { one: !!fx.id, c: 'dlg', title: D.title, kick: 'subskrypcja', set: setF, save: D.save, steps: [
       { t: 'Co i za ile?', ok: () => nOk && prOk, sum: (fx.name || '').trim() + ' · ' + zl(prOk ? pr : 0) }, { t: 'Kiedy następna płatność?', ok: () => dOk, sum: (fx.date || '').trim() }, { t: 'Z czego płacisz?' }] });
     else this._wz('sub');
+    // import z CSV: okno wspólne dla tabel (Dodaj wiersze do tabeli Subskrypcje)
+    const ix = st.im || (!st.inited && P.open === 'import' ? { s: 2 } : null);
+    let I = { on: false };
+    if (ix) {
+      const setI = (o) => set({ dlg: 'import', im: Object.assign({}, ix, o) });
+      const FLD = ['Nazwa', 'Kwota cykliczna', 'Data odnowienia', 'Kategoria', 'Aktywna'];
+      const COL = FLD.concat(['Karta']);
+      const CSV = [['Netflix', '43,00 zł / mies.', '18.11.2026', 'Rozrywka', 'tak', 'Revolut'], ['Audioteka', '29,90 zł / mies.', '21.11.2026', 'Rozrywka', 'tak', 'Revolut'], ['Spotify', '23,99 zł / mies.', '02.12.2026', 'Rozrywka', 'tak', 'Revolut'], ['Figma', '65,00 zł / mies.', '06.12.2026', 'Praca', 'tak', 'mBank'], ['Allegro Smart!', '69,90 zł / rok', '11.05.2027', 'Praca', 'tak', 'mBank']];
+      const mp = ix.map || COL.map((c) => FLD.indexOf(c)), s = ix.s, ttl = mp.includes(0), dup = ttl && !ix.noDup;
+      const val = (r, k) => { const i = mp.indexOf(k); return i < 0 ? '' : r[i]; };
+      const has = L.map((x) => x[1].toLowerCase()), keep = CSV.filter((r) => !dup || !has.includes(val(r, 0).toLowerCase())), used = mp.filter((k) => k >= 0).length;
+      const nW = (n) => n + ' ' + plural(n, 'wiersz', 'wiersze', 'wierszy'), sk = COL.filter((_, i) => mp[i] < 0);
+      I = { on: true, s1: s === 1, s2: s === 2, s3: s === 3, sub: s === 3 ? 'Gotowe.' : s === 1 ? 'Dodaj wiersze do tabeli Subskrypcje z pliku CSV.' : 'Sprawdź, które kolumny trafią do których pól.',
+        steps: ['Plik', 'Kolumny', 'Gotowe'].map((t, i) => ({ t, n: String(i + 1), c: i + 1 === s ? 'on' : i + 1 < s ? 'ok' : '' })),
+        load: () => setI({ s: 2 }), again: () => setI({ s: 1, map: null }),
+        map: COL.map((c, i) => ({ t: c, ex: CSV[0][i], go: (e) => { const m = mp.slice(); m[i] = +e.target.value; setI({ map: m }); }, opts: FLD.map((t, k) => ({ t, v: String(k), s: mp[i] === k })).concat([{ t: 'Nie importuj', v: '-1', s: mp[i] < 0 }]) })),
+        dup: dup ? 'true' : 'false', dupOff: !ttl, togDup: () => setI({ noDup: !ix.noDup }),
+        ft: s === 2 ? '5 wierszy · ' + used + ' z 6 kolumn' : '', canX: s < 3, stop: s === 1 || (s === 2 && !keep.length), goT: s === 1 ? 'Dalej' : s === 2 ? 'Importuj 5 wierszy' : 'Gotowe',
+        done: 'Zaimportowano ' + nW(ix.n || 0), note: [ix.sk ? ix.sk + ' pominięte jako duplikaty' : '', sk.length ? (sk.length === 1 ? '1 kolumna nie została zaimportowana' : sk.length + ' ' + plural(sk.length, '', 'kolumny nie zostały zaimportowane', 'kolumn nie zostało zaimportowanych')) + ' (' + sk.map((c) => '„' + c + '”').join(', ') + ')' : ''].filter(Boolean).join(' · '),
+        go: () => { if (s === 3) return set({ dlg: null, im: null });
+          const recs = keep.map((r, i) => { const a = val(r, 1), d = val(r, 2), c = val(r, 3); return [100 + (st.added || []).length + i, val(r, 0) || 'Bez nazwy', parseFloat(a.replace(',', '.')) || 0, / rok/.test(a) ? 'rok' : 'mies.', parse(d) ? d : qd(30), CAT[c] ? c : 'Inne', val(r, 4) !== 'nie']; });
+          set({ dlg: 'import', im: Object.assign({}, ix, { s: 3, n: keep.length, sk: CSV.length - keep.length }), added: (st.added || []).concat(recs), tab: 'all' }); } };
+    }
     const dOn = (st.inited ? st.dlg : dlgInit) === 'add';
     const nx = up[0];
     const nov = act.filter((x) => days(x[4]) >= 0 && days(x[4]) <= MONTH_END);
@@ -1284,16 +1385,15 @@ class Component extends DCLogic {
     const off = L.filter((x) => !isOn(x));
     const delX = st.askDel ? L.find((x) => x[0] === st.askDel) : null;
     // wniosek: dwie chmury
-    const clouds = L.filter((x) => x[5] === 'Chmura');
+    const clouds = act.filter((x) => x[5] === 'Chmura');
     const cMax = Math.max(1, ...clouds.map((x) => x[2]));
     const ic = L.find((x) => x[0] === 3);
-    const icOn = ic ? isOn(ic) : false;
     const cloudSum = clouds.filter(isOn).reduce((a, x) => a + mon(x), 0);
     const ro = [
-      { k: 'Koszt miesięczny', v: zl(total), d: act.length + ' ' + plural(act.length, 'aktywna subskrypcja', 'aktywne subskrypcje', 'aktywnych subskrypcji'), rows: [{ k: 'Aktywne miesięczne', v: zl(monthlyOnly) }, { k: 'Roczne rozłożone na 12', v: zl(yearly.reduce((a, x) => a + x[2], 0) / 12) }, { k: 'Od października', v: '+40 zł · GitHub Copilot' }], note: 'Wstrzymane się nie liczą.' },
+      { k: 'Koszt miesięczny', v: zl(total), d: act.length + ' ' + plural(act.length, 'aktywna subskrypcja', 'aktywne subskrypcje', 'aktywnych subskrypcji'), rows: [{ k: 'Aktywne miesięczne', v: zl(monthlyOnly) }, { k: 'Roczne rozłożone na 12', v: zl(yearly.reduce((a, x) => a + x[2], 0) / 12) }, { k: 'Od października', v: '+40 zł · GitHub Copilot' }].concat(off.length ? [{ k: 'Wstrzymane', v: off.map((x) => x[1]).join(', ') }] : []), note: 'Wstrzymane się nie liczą.' },
       { k: 'Koszt roczny', v: zl0(yearC / 100), d: 'przy obecnych cenach', rows: [{ k: 'W tym płatne raz w roku', v: zl(yearly.reduce((a, x) => a + x[2], 0)) }], note: 'Miesięczne razy 12 plus pełne ceny rocznych subskrypcji.' },
-      { k: 'Do zapłaty w listopadzie', v: zl(leftMonth), d: nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', rows: nov.map((x) => ({ k: x[1], v: x[4].slice(0, 5) })).concat([{ k: 'Już zapłacone', v: zl(paid) }, { k: 'Razem w listopadzie', v: zl(paid + leftMonth) }]), note: 'Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.' },
-      { k: 'Następne odnowienie', v: nx ? nx[1] : '—', d: nx ? whenT(days(nx[4])) + ', ' + zl(nx[2]) : 'brak w 30 dniach', rows: nx ? [{ k: 'Kalendarz', v: st.calOff || noCal[nx[0]] ? 'bez bloku' : 'blok ' + (days(nx[4]) <= 1 ? 'dziś' : dm(parse(nx[4]) - 86400000)) }] : [], note: 'Blok w Kalendarzu i kartka na Dziś pojawiają się dzień przed płatnością.' }
+      { k: 'Do zapłaty w listopadzie', v: zl(leftMonth), d: nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', rows: nov.map((x) => ({ k: x[1], v: x[4].slice(0, 5) })).concat([{ k: 'Już zapłacone', v: zl(paid) }, { k: 'Razem w listopadzie', v: zl(paid + leftMonth) }, { k: 'Udział w wydatkach bez podróży', v: (paid / novAll * 100).toFixed(1).replace('.', ',') + '%' }]), note: 'Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.' },
+      { k: 'Następne odnowienie', v: nx ? nx[1] : '—', d: nx ? whenT(days(nx[4])) + ', ' + zl(nx[2]) : 'brak w 30 dniach', rows: nx ? [{ k: 'Subskrypcja', v: nx[1] }, { k: 'Termin', v: nx[4].slice(0, 5) }, { k: 'Kalendarz', v: remT(nx) }] : [], note: nx && noCal[nx[0]] ? 'Ta subskrypcja jest ukryta w Kalendarzu, więc nie ma też przypomnienia ani miejsca w „Odnowieniach” na Dziś.' : (st.calOff ? 'Odnowienia są ukryte w Kalendarzu.' : 'W Kalendarzu widać je w dniu płatności.') + ' Przypomnienie pojawia się dzień wcześniej.' + (st.todayOff ? '' : ' Na ekranie Dziś są w przycisku „Odnowienia” dzień przed płatnością i w jej dniu.') }
     ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     return {
       animC: anim ? '' : 'noanim',
@@ -1301,7 +1401,7 @@ class Component extends DCLogic {
       views: [['table', 'Tabela'], ['cards', 'Karty']].map(([k, t]) => ({ t, on: view === k ? 'true' : 'false', pick: () => set({ view: k, menu: null }) })),
       isCards: view === 'cards', isTable: view === 'table' && rows.length > 0,
       catBar,
-      hlOn: !!hl, hlOff: !hl, clearHl: () => set({ hl: null }),
+      hlT: hl || '', hlD: hl ? 'background:' + CAT[hl][0] : '', hlOn: !!hl, hlOff: !hl, clearHl: () => set({ hl: null }),
       listN: String(L.length),
       tabs: [['all', 'Wszystkie', L.length], ['on', 'Aktywne', act.length], ['soon', 'W 7 dni', L.filter(soon).length], ['off', 'Wstrzymane', L.length - act.length]].map(([k, t, n]) => ({ t, n: String(n), p: tab === k ? 'true' : 'false', pick: () => set({ tab: k, menu: null }) })),
       q: st.q || '', onQ: (e) => set({ q: e.target.value }),
@@ -1316,19 +1416,20 @@ class Component extends DCLogic {
       ...Object.fromEntries(['U', 'C', 'W'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       upSum: 'razem ' + zl(up.reduce((a, x) => a + x[2], 0)),
       calOn: st.calOff ? 'false' : 'true', togCal: () => set({ calOff: !st.calOff, toast: st.calOff ? 'Odnowienia wróciły do kalendarza' : 'Odnowienia ukryte w kalendarzu', canUndo: false }),
-      calHint: st.calOff ? 'ukryte, lista zostaje tutaj' : 'blok przypomnienia dzień przed płatnością',
+      calHint: st.calOff ? 'ukryte, lista zostaje tutaj' : 'w dniu płatności',
       todayOn: st.todayOff ? 'false' : 'true', togToday: () => set({ todayOff: !st.todayOff }),
-      wnRows: clouds.map((x) => ({ t: x[1], v: zl(x[2]), c: 'wn2-r' + (isOn(x) ? '' : ' off'), s: 'width:' + (x[2] / cMax * 100).toFixed(1) + '%' })),
-      wnTxt: icOn && clouds.filter(isOn).length > 1 ? 'Dwie chmury kosztują razem ' + zl(cloudSum) + ' miesięcznie. Google One 2 TB pewnie wystarczy, iCloud+ możesz wstrzymać przed odnowieniem 15.12.' : 'Zostaje jedna chmura: ' + zl(cloudSum) + ' miesięcznie.',
-      wnBtn: icOn ? 'Wstrzymaj iCloud+' : 'Wznów iCloud+',
-      wnGo: () => ic && set({ hp: null, paused: Object.assign({}, paused, { 3: icOn }), toast: (icOn ? 'Wstrzymano „' : 'Wznowiono „') + ic[1] + '”', canUndo: true, last: snap }),
+      hpWOff: clouds.length < 2, hpWTt: clouds.length < 2 ? 'Pojawi się, gdy będziesz mieć co najmniej dwie aktywne chmury z ceną' : '',
+      wnRows: clouds.map((x) => ({ t: x[1], v: zl(x[2]), c: 'wn2-r', s: 'width:' + (x[2] / cMax * 100).toFixed(1) + '%' })),
+      wnTxt: 'Dwie chmury kosztują razem ' + zl(cloudSum) + ' miesięcznie. Google One 2 TB pewnie wystarczy, iCloud+ możesz wstrzymać przed odnowieniem 15.12.',
+      wnBtn: 'Wstrzymaj iCloud+',
+      wnGo: () => ic && set({ hp: null, paused: Object.assign({}, paused, { 3: true }), toast: 'Wstrzymano „' + ic[1] + '”', canUndo: true, last: snap }),
       wnShow: () => set({ hp: null, hl: 'Chmura', tab: 'all', menu: null }),
       dOn, D, openAdd: () => set({ dlg: 'add', menu: null, f: { name: '', price: '', cy: 'mies.', date: qd(30), cat: 'Rozrywka', cal: true, tried: false } }),
-      closeDlg: () => set({ dlg: null, f: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, f: null }); },
+      closeDlg: () => set({ dlg: null, f: null, im: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set(st.dp ? { dp: null } : { dlg: null, f: null, im: null }); },
       delOn: !!delX, delName: delX ? delX[1] : '', noDel: () => set({ askDel: null }),
       delPause: () => delX && set({ askDel: null, paused: Object.assign({}, paused, { [delX[0]]: true }), toast: 'Wstrzymano „' + delX[1] + '”', canUndo: true, last: snap }),
       doDel: () => delX && set({ askDel: null, gone: Object.assign({}, del, { [delX[0]]: true }), toast: 'Usunięto „' + delX[1] + '”', canUndo: true, last: snap }),
-      importCsv: () => set({ toast: 'Import z CSV otworzy kreator mapowania kolumn', canUndo: false }),
+      I, dp: this._dp(), importCsv: () => set({ dlg: 'import', im: { s: 1 }, menu: null, hp: null, toast: null }),
       popOn: !!(st.menu || st.fOn), closePop: () => set({ menu: null, fOn: false }),
       escKey: (e) => { if (e && e.key === 'Escape') set({ menu: null, fOn: false, askDel: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,

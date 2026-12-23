@@ -1093,6 +1093,27 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
 .crumb .cr{color:#6b6b73;text-decoration:none}.crumb .cr:hover{color:#18181b}
+/* pole daty: przycisk z kalendarzem + Popover z miesiącem (jak DateField w aplikacji) */
+.dtf{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;height:36px;padding:0 10px;border:1px solid rgba(0,0,0,.1);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#18181b;cursor:pointer;white-space:nowrap}
+.dtf:hover{border-color:#c4c4cc}.dtf svg{color:#6b6b73;flex:none}
+.dtf b{font-family:"Geist Mono",ui-monospace,monospace;font-size:13px;font-weight:600}
+.dtf[aria-invalid="true"]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
+.dp-x{position:fixed;inset:0;z-index:69}
+.dp{position:fixed;z-index:70;box-sizing:border-box;width:246px;padding:10px;border:1px solid rgba(0,0,0,.07);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);color:#18181b;font-family:'Inter',system-ui,sans-serif}
+.dp button{font-family:inherit;cursor:pointer}
+.dp-h{display:flex;align-items:center;justify-content:space-between;height:32px;margin-bottom:4px}.dp-h b{font-size:14px;font-weight:500}
+.dp-h button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:#52525b}.dp-h button:hover{background:rgba(0,0,0,.04)}
+.dp-g{display:grid;grid-template-columns:repeat(7,32px)}
+.dp-g span{height:24px;font-size:12px;line-height:24px;text-align:center;color:#6b6b73}
+.dp-g button{width:32px;height:32px;padding:0;border:0;border-radius:6px;background:transparent;font-size:13px;color:#18181b}
+.dp-g button:hover{background:rgba(0,0,0,.05)}.dp-g button.td{box-shadow:inset 0 0 0 1px #3f7350}.dp-g button.on{background:#18181b;color:#fff}
+.dp-g button.out{color:#a1a1aa}.dp-g button:disabled{color:#c4c4c8;background:transparent;cursor:default}
+.dp-q{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.07)}
+.dp-q button{height:30px;padding:0 10px;border:1px solid rgba(0,0,0,.1);border-radius:6px;background:#fff;font-size:13px;color:#18181b}.dp-q button:hover{background:rgba(0,0,0,.04)}
+.tf-r .dtf,.frow2 .dtf{align-self:stretch}
+.lb2{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.lb2 .lnk{font-size:12px;line-height:16px}
+.sh-gr{display:flex;align-items:center;justify-content:space-between;gap:12px}.sh-gr .sh-g{flex:1;min-width:0}
+.inp-u{position:relative;display:block}.inp-u .inp{width:100%;padding-right:40px}.inp-u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:#6b6b73;pointer-events:none}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1216,7 +1237,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                     <sc-if value="{{c.plan}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" onClick="{{c.start}}">Zacznij</button></sc-if>
                     <sc-if value="{{c.fin}}" hint-placeholder-val="{{false}}"><span class="pill ok"><i></i>certyfikat</span></sc-if>
                     <span class="anc"><button type="button" class="btn g ic s" aria-label="Akcje: {{c.t}}" aria-haspopup="menu" aria-expanded="{{c.mE}}" onClick="{{c.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-                      <sc-if value="{{c.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 210px"><button type="button" role="menuitem" class="mit sm1" onClick="{{c.open}}"><span class="mt"><b>Otwórz kurs</b></span></button><span class="xs mut" style="padding: 6px 10px 2px; display: block">Przenieś do</span><sc-for list="{{c.moves}}" as="m" hint-placeholder-count="2"><button type="button" role="menuitem" class="mit sm1" onClick="{{m.go}}"><span class="mt"><b>{{m.t}}</b></span></button></sc-for><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{c.del}}"><span class="mt"><b>Usuń kurs</b></span></button></div></sc-if></span>
+                      <sc-if value="{{c.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 210px"><button type="button" role="menuitem" class="mit sm1" onClick="{{c.open}}"><span class="mt"><b>Otwórz kurs</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{c.edit}}"><span class="mt"><b>Edytuj</b></span></button><span class="xs mut" style="padding: 6px 10px 2px; display: block">Przenieś do</span><sc-for list="{{c.moves}}" as="m" hint-placeholder-count="2"><button type="button" role="menuitem" class="mit sm1" onClick="{{m.go}}"><span class="mt"><b>{{m.t}}</b></span></button></sc-for><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{c.del}}"><span class="mt"><b>Usuń kurs</b></span></button></div></sc-if></span>
                   </span></td>
                 </tr></sc-for></tbody>
               </table></div>
@@ -1243,7 +1264,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="sh-h"><div class="sh-hm"><span class="lgo big" style="{{S.lgS}}">{{S.ini}}</span><div><h2 id="sh-t">{{S.t}}</h2><span class="sm mut">{{S.src}}</span></div></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeSh}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="sh-b">
         <div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status"><sc-for list="{{S.sts}}" as="s" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div>
-        <dl class="sh-g"><div><dt>Platforma</dt><dd class="sm">{{S.plat}}</dd></div><div><dt>Ukończ do</dt><dd class="sm num">{{S.due}}</dd></div></dl>
+        <div class="sh-gr"><dl class="sh-g"><div><dt>Platforma</dt><dd class="sm">{{S.plat}}</dd></div><div><dt>Ukończ do</dt><dd class="sm num">{{S.due}}</dd></div></dl><button type="button" class="btn s" onClick="{{S.edit}}">Edytuj</button></div>
         <sc-if value="{{S.bRo}}" hint-placeholder-val="{{true}}"><div class="sh-bl"><div><span class="lbl">Bloki nauki</span><span class="sm">{{S.bT}}</span></div><sc-if value="{{S.bCan}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{S.bEdit}}">{{S.bBtn}}</button></sc-if></div></sc-if>
         <sc-if value="{{S.bEd}}" hint-placeholder-val="{{false}}"><div class="bt"><b class="sm">Bloki nauki</b>
           <div class="fld"><span class="lbl">Dni</span><div class="dy" role="group" aria-label="Dni tygodnia"><sc-for list="{{S.B.days}}" as="d" hint-placeholder-count="7"><button type="button" class="chipb" aria-pressed="{{d.on}}" aria-label="{{d.l}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div><sc-if value="{{S.B.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz przynajmniej jeden dzień.</span></sc-if></div>
@@ -1260,9 +1281,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <ul class="tk" style="margin: 0"><sc-for list="{{S.tms}}" as="m" hint-placeholder-count="2"><li class="{{m.c}}"><button type="button" class="hck" role="checkbox" aria-checked="{{m.p}}" aria-label="{{m.okL}}" onClick="{{m.tog}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><span class="xs mut tm-d">{{m.d}}</span><button type="button" class="ls-b" aria-label="{{m.edL}}" onClick="{{m.edit}}">{{m.t}}</button><sc-if value="{{m.over}}" hint-placeholder-val="{{false}}"><span class="pill bad">po terminie</span></sc-if><button type="button" class="ls-x ls-d" aria-label="{{m.delL}}" onClick="{{m.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></li></sc-for></ul>
           <sc-if value="{{S.tmForm}}" hint-placeholder-val="{{false}}"><div class="tf">
           <label class="fld"><span class="lbl">Nazwa</span><input class="inp" id="tf-n" maxlength="80" placeholder="np. Test modułu 8" value="{{T.n}}" aria-invalid="{{T.nInv}}" onInput="{{T.onN}}" onChange="{{T.onN}}"><sc-if value="{{T.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę terminu.</span></sc-if></label>
-          <div class="tf-r"><label class="fld"><span class="lbl">Data</span><input class="inp num" placeholder="dd.mm.rrrr" value="{{T.d}}" aria-invalid="{{T.dInv}}" onInput="{{T.onD}}" onChange="{{T.onD}}"></label>
+          <div class="tf-r"><div class="fld"><span class="lbl">Data</span><button type="button" class="dtf" aria-haspopup="dialog" aria-label="Data: {{T.dt.t}}" aria-invalid="{{T.dInv}}" onClick="{{T.dt.go}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b>{{T.dt.t}}</b></button></div>
           <label class="fld"><span class="lbl">Godzina</span><input class="inp num" placeholder="opcjonalnie" maxlength="5" value="{{T.h}}" aria-invalid="{{T.hInv}}" onInput="{{T.onH}}" onChange="{{T.onH}}"></label></div>
-          <sc-if value="{{T.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr, nie wcześniej niż dziś.</span></sc-if>
+          <sc-if value="{{T.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz datę, nie wcześniej niż dziś.</span></sc-if>
           <sc-if value="{{T.hErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz godzinę jako gg:mm albo zostaw puste.</span></sc-if>
           <p class="xs mut" style="margin: 0">W Kalendarzu widać go na górze dnia. Nie zajmuje czasu w planie.</p>
           <div class="pl-f"><button type="button" class="btn s" onClick="{{T.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{T.save}}">{{T.saveT}}</button></div>
@@ -1300,9 +1321,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div class="fld"><span class="lbl">Kurs</span><div class="chips" role="radiogroup" aria-label="Kurs"><sc-for list="{{T.crs}}" as="g" hint-placeholder-count="4"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for></div></div>
         <div class="tf">
           <label class="fld"><span class="lbl">Nazwa</span><input class="inp" id="tf-m" maxlength="80" placeholder="np. Test modułu 8" value="{{T.n}}" aria-invalid="{{T.nInv}}" onInput="{{T.onN}}" onChange="{{T.onN}}"><sc-if value="{{T.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę terminu.</span></sc-if></label>
-          <div class="tf-r"><label class="fld"><span class="lbl">Data</span><input class="inp num" placeholder="dd.mm.rrrr" value="{{T.d}}" aria-invalid="{{T.dInv}}" onInput="{{T.onD}}" onChange="{{T.onD}}"></label>
+          <div class="tf-r"><div class="fld"><span class="lbl">Data</span><button type="button" class="dtf" aria-haspopup="dialog" aria-label="Data: {{T.dt.t}}" aria-invalid="{{T.dInv}}" onClick="{{T.dt.go}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b>{{T.dt.t}}</b></button></div>
           <label class="fld"><span class="lbl">Godzina</span><input class="inp num" placeholder="opcjonalnie" maxlength="5" value="{{T.h}}" aria-invalid="{{T.hInv}}" onInput="{{T.onH}}" onChange="{{T.onH}}"></label></div>
-          <sc-if value="{{T.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr, nie wcześniej niż dziś.</span></sc-if>
+          <sc-if value="{{T.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz datę, nie wcześniej niż dziś.</span></sc-if>
           <sc-if value="{{T.hErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz godzinę jako gg:mm albo zostaw puste.</span></sc-if>
           <p class="xs mut" style="margin: 0">W Kalendarzu widać go na górze dnia. Nie zajmuje czasu w planie.</p>
         </div>
@@ -1321,8 +1342,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">Nazwa kursu</span><input class="inp" placeholder="np. Python od podstaw" value="{{D.t}}" aria-invalid="{{D.tInv}}" onInput="{{D.onT}}" onChange="{{D.onT}}"><sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę kursu.</span></sc-if></label></sc-if>
         <sc-if value="{{D.W.s1}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Platforma</span><div class="chips" role="radiogroup" aria-label="Platforma"><sc-for list="{{D.plats}}" as="g" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for></div></div></sc-if>
         <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><div class="frow2">
-          <label class="fld"><span class="lbl">Liczba lekcji</span><input class="inp num" inputMode="numeric" placeholder="np. 20" disabled="{{D.lsOn}}" value="{{D.tot}}" aria-invalid="{{D.totInv}}" onInput="{{D.onTot}}" onChange="{{D.onTot}}"><sc-if value="{{D.totErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj liczbę od 1 do 500.</span></sc-if></label>
-          <label class="fld"><span class="lbl">Ukończ do <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp num" placeholder="dd.mm.rrrr" value="{{D.due}}" aria-invalid="{{D.dueInv}}" onInput="{{D.onDue}}" onChange="{{D.onDue}}"><sc-if value="{{D.dueErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr, nie wcześniej niż dziś.</span></sc-if></label>
+          <sc-if value="{{D.isNew}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">Liczba lekcji</span><input class="inp num" inputMode="numeric" placeholder="np. 20" disabled="{{D.lsOn}}" value="{{D.tot}}" aria-invalid="{{D.totInv}}" onInput="{{D.onTot}}" onChange="{{D.onTot}}"><sc-if value="{{D.totErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj liczbę od 1 do 500.</span></sc-if></label></sc-if>
+          <label class="fld" style="{{D.minO}}"><span class="lbl">Długość lekcji</span><span class="inp-u"><input class="inp num" inputMode="numeric" placeholder="np. 30" value="{{D.min}}" aria-invalid="{{D.minInv}}" onInput="{{D.onMin}}" onChange="{{D.onMin}}"><i>min</i></span><sc-if value="{{D.minErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj od 5 do 480 minut.</span></sc-if></label>
+          <div class="fld"><span class="lb2"><span class="lbl">Ukończ do<sc-if value="{{D.dueNo}}" hint-placeholder-val="{{true}}"><span style="font-weight: 400"> opcjonalnie</span></sc-if></span><sc-if value="{{D.dueOn}}" hint-placeholder-val="{{false}}"><button type="button" class="lnk" aria-label="Wyczyść „Ukończ do”" onClick="{{D.dueX}}">Wyczyść</button></sc-if></span><button type="button" class="dtf" aria-haspopup="dialog" aria-label="Ukończ do: {{D.dt.t}}" onClick="{{D.dt.go}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b>{{D.dt.t}}</b></button></div>
         </div></sc-if>
         <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.lsOff}}" hint-placeholder-val="{{true}}"><button type="button" class="lnk" style="align-self: flex-start; font-size: 13px" onClick="{{D.lsOpen}}">Wklej listę lekcji</button></sc-if></sc-if>
         <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.lsOn}}" hint-placeholder-val="{{false}}"><div class="pl">
@@ -1332,8 +1354,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <sc-if value="{{D.L.has}}" hint-placeholder-val="{{false}}"><div class="pl-r" aria-live="polite"><b>{{D.L.cnt}}</b><sc-for list="{{D.L.first}}" as="p" hint-placeholder-count="3"><span>{{p}}</span></sc-for></div></sc-if>
           <sc-if value="{{D.L.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.L.err}}</span></sc-if>
         </div></sc-if></sc-if>
-        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div></sc-if>
-        <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{D.blk}}" onClick="{{D.togBlk}}"><span class="sw2" aria-hidden="true"></span><span><b>Zaplanuj bloki nauki w Kalendarzu</b><span class="xs mut">Blok cykliczny z nazwą kursu, kategoria Kursy</span></span></button></sc-if>
+        <sc-if value="{{D.n3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div></sc-if>
+        <sc-if value="{{D.n3}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{D.blk}}" onClick="{{D.togBlk}}"><span class="sw2" aria-hidden="true"></span><span><b>Zaplanuj bloki nauki w Kalendarzu</b><span class="xs mut">Blok cykliczny z nazwą kursu, kategoria Kursy</span></span></button></sc-if>
         <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.bOn}}" hint-placeholder-val="{{false}}"><div class="bt">
           <div class="fld"><span class="lbl">Dni</span><div class="dy" role="group" aria-label="Dni tygodnia"><sc-for list="{{D.B.days}}" as="d" hint-placeholder-count="7"><button type="button" class="chipb" aria-pressed="{{d.on}}" aria-label="{{d.l}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div><sc-if value="{{D.B.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz przynajmniej jeden dzień.</span></sc-if></div>
           <div class="bt-r"><label class="fld"><span class="lbl">Godzina</span><input class="inp num tm" placeholder="gg:mm" maxlength="5" value="{{D.B.h}}" aria-invalid="{{D.B.hInv}}" onInput="{{D.B.onH}}" onChange="{{D.B.onH}}"></label>
@@ -1345,16 +1367,25 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div></sc-if></sc-if>
         <sc-if value="{{D.W.s3}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Podgląd wiersza</span><div class="pvc"><span class="lgo" style="{{D.pvS}}">{{D.pvIni}}</span><span><b>{{D.pvT}}</b><span class="xs mut">{{D.pvSrc}}</span></span><span class="{{D.pvPc}}"><i></i>{{D.pvStat}}</span></div></div></sc-if>
       </div>
-      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dodaj kurs</button></sc-if></div>
+      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">{{D.saveT}}</button></sc-if></div>
     </div>
   </sc-if>
 
+  <!-- Wybór daty: shadcn Popover + Calendar, wspólny dla pól daty -->
+  <sc-if value="{{dp.on}}" hint-placeholder-val="{{false}}">
+    <span class="dp-x" aria-hidden="true" onClick="{{dp.close}}"></span>
+    <div class="dp" role="dialog" aria-label="Wybierz datę" style="{{dp.pos}}">
+      <div class="dp-h"><button type="button" aria-label="Poprzedni miesiąc" onClick="{{dp.prev}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><b>{{dp.title}}</b><button type="button" aria-label="Następny miesiąc" onClick="{{dp.next}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+      <div class="dp-g"><sc-for list="{{dp.dows}}" as="w" hint-placeholder-count="7"><span>{{w}}</span></sc-for><sc-for list="{{dp.days}}" as="d" hint-placeholder-count="35"><button type="button" class="{{d.c}}" disabled="{{d.off}}" aria-label="{{d.a}}" aria-pressed="{{d.p}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div>
+      <sc-if value="{{dp.hasQ}}" hint-placeholder-val="{{false}}"><div class="dp-q"><sc-for list="{{dp.quick}}" as="q" hint-placeholder-count="2"><button type="button" onClick="{{q.go}}">{{q.t}}</button></sc-for></div></sc-if>
+    </div>
+  </sc-if>
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
-    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
+    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if><sc-if value="{{noTimeOn}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{noTime}}">Nie licz czasu</button></sc-if></div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"noread":{"editor":"boolean","default":false},"open":{"editor":"select","options":["","add","list","blocks","term","sheet"],"default":""},"$preview":{"width":1440,"height":1800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"noread":{"editor":"boolean","default":false},"open":{"editor":"select","options":["","add","list","blocks","term","sheet","edit"],"default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   // okna dodawania w krótkich krokach: pasek postępu, zebrane wybory, Wstecz i Dalej. „Dalej” sprawdza tylko bieżący krok.
   // Edycja (one) zostaje jednym oknem. Bez parametrów: okno zamknięte, następnym razem zaczyna od pierwszego kroku.
@@ -1410,6 +1441,22 @@ class Component extends DCLogic {
   componentWillUnmount() { this._cuStop(); window.removeEventListener('keydown', this._hk); }
   componentDidUpdate() { this._cuRun(); }
   componentDidMount() { this._cuRun(); this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
+  // pole daty: v i wynik pick to „rrrr-mm-dd”; o = { min, max, full, quick: [[tekst, data]] }
+  _df(v, pick, o) {
+    const O = o || {}, W = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
+    const t = !v ? 'Wybierz' : O.full ? v.slice(8) + '.' + v.slice(5, 7) + '.' + v.slice(0, 4) : W[new Date(v).getUTCDay()] + ' ' + +v.slice(8) + '.' + v.slice(5, 7) + (v.slice(0, 4) === '2026' ? '' : '.' + v.slice(0, 4));
+    return { t, go: (e) => { const r = e.currentTarget.getBoundingClientRect(), h = O.quick ? 340 : 290; this.setState({ dp: { v, pick, O, m: (v || O.min || '2026-11-17').slice(0, 7), x: Math.min(r.left, window.innerWidth - 254), y: r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - 6 - h) : r.bottom + 6 } }); } };
+  }
+  _dp() {
+    const s = (this.state || {}).dp;
+    if (!s) return { on: false, dows: [], days: [], quick: [] };
+    const M = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'], G = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+    const y = +s.m.slice(0, 4), m = +s.m.slice(5) - 1, iso = (t) => new Date(t).toISOString().slice(0, 10), first = Date.UTC(y, m, 1), lead = (new Date(first).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const go = (k) => () => this.setState({ dp: { ...s, m: iso(Date.UTC(y, m + k, 1)).slice(0, 7) } }), pick = (d) => () => { this.setState({ dp: null }); s.pick(d); };
+    return { on: true, pos: 'left:' + s.x + 'px;top:' + s.y + 'px', title: M[m] + ' ' + y, prev: go(-1), next: go(1), close: () => this.setState({ dp: null }), dows: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'],
+      days: Array.from({ length: Math.ceil((lead + n) / 7) * 7 }, (_, i) => { const d = iso(first + (i - lead) * 864e5); return { t: String(+d.slice(8)), a: +d.slice(8) + ' ' + G[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4), c: d === s.v ? 'on' : (d === '2026-11-17' ? 'td' : '') + (d.slice(0, 7) !== s.m ? ' out' : ''), p: d === s.v ? 'true' : 'false', off: !!((s.O.min && d < s.O.min) || (s.O.max && d > s.O.max)), go: pick(d) }; }),
+      hasQ: !!s.O.quick, quick: (s.O.quick || []).map(([t, d]) => ({ t, go: pick(d) })) };
+  }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
@@ -1419,9 +1466,9 @@ class Component extends DCLogic {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const init = st.inited ? {} : { dlg: ['add', 'list', 'blocks'].includes(P.open) ? 'add' : null, sh: P.open === 'sheet' ? 'jpt' : P.open === 'term' ? 'net' : null, tf: P.open === 'term' ? { cid: 'net', id: null, n: 'Egzamin końcowy', d: '18.12.2026', h: '10:00' } : null };
+    const init = st.inited ? {} : { dlg: ['add', 'list', 'blocks', 'edit'].includes(P.open) ? 'add' : null, sh: P.open === 'sheet' ? 'jpt' : P.open === 'term' ? 'net' : null, tf: P.open === 'term' ? { cid: 'net', id: null, n: 'Egzamin końcowy', d: '18.12.2026', h: '10:00' } : null };
     const S0 = Object.assign({ dlg: null, sh: null, tf: null }, st.inited ? { dlg: st.dlg, sh: st.sh, tf: st.tf } : init);
-    const set = (o) => this.setState(Object.assign({ inited: true, dlg: S0.dlg, sh: S0.sh, tf: S0.tf }, o));
+    const set = (o) => this.setState(Object.assign({ inited: true, dlg: S0.dlg, sh: S0.sh, tf: S0.tf, ntq: null }, o));
     const L0 = {
       jpt: ['Wprowadzenie do pentestów', 'Etyka i zakres testów', 'Metodologia: rozpoznanie', 'Nmap — skanowanie portów', 'Nmap — skrypty NSE', 'Enumeracja usług', 'Protokoły sieciowe', 'Web — jak działa HTTP', 'OWASP Top 10 — przegląd', 'Content discovery', 'Subdomain enumeration', 'Uwierzytelnianie — błędy', 'IDOR', 'File inclusion', 'Burp Suite — podstawy', 'Burp Suite — Repeater', 'Burp Suite — Intruder', 'SQL injection', 'XSS', 'Command injection', 'SSRF', 'Metasploit — wprowadzenie', 'Metasploit — exploitation', 'Reverse i bind shell', 'Eskalacja uprawnień Linux', 'Eskalacja uprawnień Windows', 'Hasła — łamanie hashy', 'Raportowanie', 'Pokój ćwiczeniowy 1', 'Pokój ćwiczeniowy 2', 'Pokój ćwiczeniowy 3', 'Egzamin końcowy'],
       py: ['Instalacja i pierwsze kroki'].concat(Array.from({ length: 40 }, (_, i) => 'Temat ' + (i + 2))).concat(['Słowniki i zbiory', 'Słowniki — metody', 'Funkcje — argumenty', 'Funkcje — zakres zmiennych', 'Moduły i pakiety', 'Pliki — odczyt', 'Pliki — zapis', 'Wyjątki', 'Klasy — podstawy', 'Klasy — dziedziczenie', 'Generatory', 'Dekoratory', 'Testy z pytest', 'Wirtualne środowiska', 'Requests i API', 'Projekt: parser logów', 'Projekt: CLI', 'Projekt: API z FastAPI', 'Podsumowanie', 'Quiz końcowy', 'Bonus: typowanie', 'Bonus: asyncio', 'Certyfikat']),
@@ -1429,21 +1476,25 @@ class Component extends DCLogic {
       fr: ['Interfejs Framera', 'Stack i layout', 'Komponenty', 'Warianty', 'Interakcje', 'CMS', 'Responsywność', 'Animacje', 'SEO', 'Publikacja', 'Własna domena', 'Projekt końcowy']
     };
     const BASE = [
-      { id: 'jpt', t: 'Jr Penetration Tester', plat: 'TryHackMe', src: 'TryHackMe · ścieżka · 32 lekcje', ini: 'TH', col: '#b91c1c', done: 14, tot: 32, st: 'active', due: '31.01.2027', mins: 45, bl: { wd: [2], h: '20:00', len: 45 } },
-      { id: 'py', t: 'Python od podstaw', plat: 'Udemy', src: 'Udemy · 22 h wideo · 64 lekcje', ini: 'PY', col: '#1d4ed8', done: 41, tot: 64, st: 'active', due: '', mins: 20, bl: { wd: [4], h: '19:00', len: 30 } },
-      { id: 'net', t: 'Sieci komputerowe — CCNA 1', plat: 'Cisco NetAcad', src: 'Cisco NetAcad · 17 modułów', ini: 'CC', col: '#0e7490', done: 6, tot: 17, st: 'active', due: '20.12.2026', mins: 60, bl: { wd: [6], h: '10:00', len: 60 } },
-      { id: 'fr', t: 'Framer dla projektantów', plat: 'Framer Academy', src: 'Framer Academy · 12 lekcji', ini: 'FR', col: '#27272a', done: 0, tot: 12, st: 'plan', due: '', mins: 25 },
-      { id: 'mat', t: 'Matematyka dyskretna', plat: 'YouTube', src: 'YouTube · playlista · 20 nagrań', ini: 'MD', col: '#6366f1', done: 0, tot: 20, st: 'plan', due: '23.11.2026', mins: 30 },
-      { id: 'lin', t: 'Linux Fundamentals', plat: 'TryHackMe', src: 'TryHackMe · moduł · 9 lekcji', ini: 'TH', col: '#b91c1c', done: 9, tot: 9, st: 'fin', due: '', fin: '03.11.2026', mins: 30 },
-      { id: 'git', t: 'Git i GitHub', plat: 'Udemy', src: 'Udemy · 6 h wideo · 18 lekcji', ini: 'GT', col: '#ea580c', done: 18, tot: 18, st: 'fin', due: '', fin: '14.10.2026', mins: 20 }
+      { id: 'jpt', t: 'Jr Penetration Tester', plat: 'TryHackMe', done: 14, tot: 32, st: 'active', due: '31.01.2027', mins: 45, bl: { wd: [2], h: '20:00', len: 45 } },
+      { id: 'py', t: 'Python od podstaw', plat: 'Udemy', done: 41, tot: 64, st: 'active', due: '', mins: 20, bl: { wd: [4], h: '19:00', len: 30 } },
+      { id: 'net', t: 'Sieci komputerowe — CCNA 1', plat: 'Cisco NetAcad', done: 6, tot: 17, st: 'active', due: '20.12.2026', mins: 60, bl: { wd: [6], h: '10:00', len: 60 } },
+      { id: 'fr', t: 'Framer dla projektantów', plat: 'Inna', done: 0, tot: 12, st: 'plan', due: '', mins: 25 },
+      { id: 'mat', t: 'Matematyka dyskretna', plat: 'YouTube', done: 0, tot: 20, st: 'plan', due: '23.11.2026', mins: 30 },
+      { id: 'lin', t: 'Linux Fundamentals', plat: 'TryHackMe', done: 9, tot: 9, st: 'fin', due: '', fin: '03.11.2026', mins: 30 },
+      { id: 'git', t: 'Git i GitHub', plat: 'Udemy', done: 18, tot: 18, st: 'fin', due: '', fin: '14.10.2026', mins: 20 }
     ];
     const plural = (n, f) => n === 1 ? f[0] : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? f[1] : f[2];
     const SL = { active: 'W trakcie', plan: 'Planowane', fin: 'Ukończone' };
     const D = st.d || {}, SS = st.s || {}, gone = st.gone || {};
     // listy lekcji zmienione przez użytkownika: [nazwa albo '' (bez nazwy)]; długość listy = liczba lekcji
     const LS = st.ls || {};
-    const snap = { d: D, s: SS, gone, added: st.added || [], ls: LS, bl: st.bl || {}, tm: st.tm || {} };
-    const C = BASE.concat(st.added || []).filter((c) => !gone[c.id]).map((c0) => { const l = LS[c0.id], c = l ? Object.assign({}, c0, { tot: l.length, src: c0.src.replace(/\d+ \S+$/, l.length + ' ' + plural(l.length, ['lekcja', 'lekcje', 'lekcji'])) }) : c0; const done = D[c.id] !== undefined ? D[c.id] : c.done; const s = SS[c.id] || (done >= c.tot ? 'fin' : c.st); return Object.assign({}, c, { done, s: done >= c.tot ? 'fin' : s, bl: (st.bl || {})[c.id] !== undefined ? st.bl[c.id] : c.bl || null }); });
+    const snap = { d: D, s: SS, gone, added: st.added || [], ls: LS, bl: st.bl || {}, tm: st.tm || {}, det: st.det || {}, nt: st.nt || {} };
+    // inicjały i kolor daje platforma; „Inna” bierze dwie pierwsze litery nazwy
+    const PL = { 'Udemy': ['UD', '#a435f0'], 'TryHackMe': ['TH', '#b91c1c'], 'Coursera': ['CO', '#1d4ed8'], 'Cisco NetAcad': ['CC', '#0e7490'], 'YouTube': ['YT', '#dc2626'], 'Inna': ['KU', '#52525b'] };
+    const iniOf = (p, t) => (p === 'Inna' && t.replace(/[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/g, '').slice(0, 2).toUpperCase()) || PL[p][0];
+    const DT = st.det || {}, NT = st.nt || {};
+    const C = BASE.concat(st.added || []).filter((c) => !gone[c.id]).map((c0) => { const l = LS[c0.id], c = Object.assign({}, c0, l ? { tot: l.length } : {}, DT[c0.id]); Object.assign(c, { src: c.plat + ' · ' + c.tot + ' ' + plural(c.tot, ['lekcja', 'lekcje', 'lekcji']), ini: iniOf(c.plat, c.t), col: PL[c.plat][1] }); const done = D[c.id] !== undefined ? D[c.id] : c.done; const s = SS[c.id] || (done >= c.tot ? 'fin' : c.st); return Object.assign({}, c, { done, s: done >= c.tot ? 'fin' : s, bl: (st.bl || {})[c.id] !== undefined ? st.bl[c.id] : c.bl || null }); });
     // bloki nauki: { wd: dni 0–6, h: 'gg:mm', len: min }. Zajęte terminy jak w makiecie Kalendarza: [dzień, od, do, tytuł]
     const WK = ['pn', 'wt', 'śr', 'czw', 'pt', 'sob', 'niedz'], WF = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
     const BUSY = [[0, 8, 10, 'Matematyka — ćwiczenia'], [0, 13, 15, 'Systemy operacyjne'], [0, 17, 18.5, 'Siłownia — plecy'], [0, 19, 20.5, 'Bazy danych — projekt'], [1, 7, 7.5, 'Poranna rutyna'], [1, 10, 12.5, 'rhytm — kod'], [1, 13, 14.5, 'Wykład — Systemy operacyjne'], [1, 16, 17, 'Bieg 10 km'], [1, 18.5, 20, 'Nauka do kolokwium'], [1, 21.5, 22, 'Czytanie'], [2, 7, 7.5, 'Poranna rutyna'], [2, 9, 11, 'rhytm — kod'], [2, 12, 13.5, 'Bazy danych — wykład'], [2, 15, 17, 'Framer — strona klienta'], [2, 18.5, 20, 'Siłownia — nogi'], [3, 7, 7.75, 'Bieg regeneracyjny 6 km'], [3, 10, 12, 'Wykład — Matematyka'], [3, 14, 16, 'Nauka C#'], [3, 19, 20, 'Sprzątanie'], [4, 9, 12, 'rhytm — kod'], [4, 13, 15, 'Framer — strona klienta'], [4, 17, 18.5, 'Siłownia — klatka'], [5, 9, 10.5, 'Długi bieg 14 km'], [5, 12, 13, 'Zakupy'], [5, 14, 16, 'rhytm — landing'], [6, 19, 19.5, 'Planowanie tygodnia'], [6, 20, 21, 'Czytanie']];
@@ -1473,13 +1524,14 @@ class Component extends DCLogic {
     // zmiana listy kursu: postęp idzie po kolei, ukończony kurs z nową lekcją wraca do „W trakcie”
     const setList = (c, l, done, o) => { const v = Math.min(done, l.length), fin = v >= l.length; set(Object.assign({ ls: Object.assign({}, LS, { [c.id]: l }), d: Object.assign({}, D, { [c.id]: v }), s: Object.assign({}, SS, { [c.id]: fin ? 'fin' : c.s === 'fin' ? 'active' : c.s }), le: null, pl: null, canUndo: true, last: snap }, o, { toast: o.toast + (fin && c.s !== 'fin' ? ' · kurs ukończony' : !fin && c.s === 'fin' ? ' · kurs wraca do „W trakcie”' : '') })); };
     const pctOf = (c) => Math.round(c.done / c.tot * 100);
-    const setDone = (c, n, extra) => { const v = Math.max(0, Math.min(c.tot, n)); const fin = v >= c.tot; set(Object.assign({ d: Object.assign({}, D, { [c.id]: v }), s: Object.assign({}, SS, { [c.id]: fin ? 'fin' : v > 0 && c.s === 'plan' ? 'active' : SS[c.id] || c.s }), toast: fin ? 'Ukończono kurs „' + c.t + '” — certyfikat dodany' + (c.bl ? ', przyszłe bloki usunięte' : '') : v > c.done ? 'Ukończono: ' + lname(c, v - 1) : 'Cofnięto postęp w „' + c.t + '”', canUndo: true, last: snap, menu: null }, extra || {})); };
+    const setDone = (c, n, extra) => { const v = Math.max(0, Math.min(c.tot, n)); const fin = v >= c.tot, k = v - c.done, add = k > 1 ? ' · +' + hmS(k * c.mins) + ' dziś' : ''; set(Object.assign({ d: Object.assign({}, D, { [c.id]: v }), s: Object.assign({}, SS, { [c.id]: fin ? 'fin' : v > 0 && c.s === 'plan' ? 'active' : SS[c.id] || c.s }), toast: fin ? 'Ukończono kurs „' + c.t + '” — certyfikat dodany' + (c.bl ? ', przyszłe bloki usunięte' : '') + add : k > 1 ? 'Ukończono ' + k + ' ' + plural(k, ['lekcję', 'lekcje', 'lekcji']) + add : v > c.done ? 'Ukończono: ' + lname(c, v - 1) : 'Cofnięto postęp w „' + c.t + '”', canUndo: true, last: snap, ntq: k > 1 ? { id: c.id, n: k, last: snap } : null, menu: null }, extra || {})); };
+    const hmS = (m) => m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min' : m + ' min';
     const active = C.filter((c) => c.s === 'active');
     const featId = active.find((c) => c.id === st.feat) ? st.feat : (active[0] || {}).id;
     const fc = C.find((c) => c.id === featId);
     // lekcje ukończone ponad stan startowy; do czasu nauki wchodzi długość lekcji danego kursu
     const extraL = Object.keys(D).reduce((a, k) => { const b = BASE.find((c) => c.id === k); return a + Math.max(0, (D[k] || 0) - (b ? b.done : 0)); }, 0);
-    const extraM = C.reduce((a, c) => { const b = BASE.find((x) => x.id === c.id); return a + Math.max(0, (D[c.id] || 0) - (b ? b.done : 0)) * c.mins; }, 0);
+    const extraM = C.reduce((a, c) => { const b = BASE.find((x) => x.id === c.id); return a + Math.max(0, (D[c.id] || 0) - (b ? b.done : 0) - (NT[c.id] || 0)) * c.mins; }, 0);
     const goal = st.goal || 5;
     const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
     const tab = st.tab || 'active';
@@ -1500,6 +1552,8 @@ class Component extends DCLogic {
     // 7 dni do dziś: [etykieta, kursy min, czytanie min]
     const DAYS = [['śr', 0, 0], ['cz', 0, 0], ['pt', 0, 20], ['sb', 0, 20], ['nd', 0, 20], ['pn', 90, 20], ['dziś', 30 + extraM, 0]].map(([d, k, c]) => [d, k, noRead ? 0 : c]);
     const lessons = 4 + extraL;
+    const iso = (d) => d ? d.slice(6) + '-' + d.slice(3, 5) + '-' + d.slice(0, 2) : null, pl2 = (d) => d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+    const editF = (c) => ({ id: c.id, t: c.t, plat: c.plat, min: String(c.mins), due: c.due, tot: String(c.tot), st: c.s, blk: false });
     // sheet
     const sc = S0.sh ? C.find((c) => c.id === S0.sh) : null;
     let S = {};
@@ -1508,7 +1562,7 @@ class Component extends DCLogic {
       const focus = (id) => setTimeout(() => { const el = document.getElementById(id); if (el) el.focus(); }, 60);
       const saveLe = (o) => { const v = le.v.trim(); if (v === nm[le.i]) return set(Object.assign({ le: null }, o)); setList(sc, nm.map((x, j) => j === le.i ? v : x), sc.done, Object.assign({ toast: v ? 'Zmieniono nazwę lekcji ' + (le.i + 1) : 'Lekcja ' + (le.i + 1) + ' jest bez nazwy' }, o)); };
       const be = st.be, setBl = (b, toast) => set({ bl: Object.assign({}, st.bl, { [sc.id]: b }), be: null, toast, canUndo: true, last: snap });
-      S = { bRo: !be, bEd: !!be, bHas: !!sc.bl, bCan: sc.s !== 'fin', bBtn: sc.bl ? 'Zmień' : 'Zaplanuj', bT: sc.s === 'fin' ? 'brak, kurs ukończony' : sc.bl ? blT(sc.bl) + ' · ' + sc.bl.len + ' min' + (sc.s === 'plan' ? ' · od startu kursu' : '') : 'brak',
+      S = { edit: () => set({ dlg: 'add', toast: null, f: editF(sc), le: null, pl: null, be: null, tf: null }), bRo: !be, bEd: !!be, bHas: !!sc.bl, bCan: sc.s !== 'fin', bBtn: sc.bl ? 'Zmień' : 'Zaplanuj', bT: sc.s === 'fin' ? 'brak, kurs ukończony' : sc.bl ? blT(sc.bl) + ' · ' + sc.bl.len + ' min' + (sc.s === 'plan' ? ' · od startu kursu' : '') : 'brak',
         bEdit: () => set({ be: { b: sc.bl || suggest(sc.id) }, le: null, pl: null }), bStop: () => set({ be: null }), B: be ? blV(be.b, be.tried, sc.s === 'active', sc.id, (b) => set({ be: { b, tried: be.tried } })) : {},
         bDel: () => setBl(null, 'Usunięto przyszłe bloki kursu „' + sc.t + '”'), bSave: () => blOk(be.b) ? setBl(be.b, 'Bloki nauki: ' + blT(be.b) + (sc.s === 'plan' ? ', od startu kursu' : '')) : set({ be: { b: be.b, tried: true } }),
         t: sc.t, src: sc.src, ini: sc.ini, lgS: 'background:' + sc.col + ';color:#fff', plat: sc.plat, due: sc.due || (sc.fin ? 'ukończony ' + sc.fin : 'bez terminu'),
@@ -1527,8 +1581,8 @@ class Component extends DCLogic {
         del: () => set({ gone: Object.assign({}, gone, { [sc.id]: true }), sh: null, toast: 'Usunięto kurs „' + sc.t + '”' + (sc.bl && sc.s === 'active' ? ' i przyszłe bloki' : ''), canUndo: true, last: snap }) };
     }
     // okno
-    const PL = { 'Udemy': ['UD', '#a435f0'], 'TryHackMe': ['TH', '#b91c1c'], 'Coursera': ['CO', '#1d4ed8'], 'Cisco NetAcad': ['CC', '#0e7490'], 'YouTube': ['YT', '#dc2626'], 'Inna': ['KU', '#52525b'] };
-    const fx = st.f || (S0.dlg === 'add' ? { t: P.open === 'add' && !st.inited ? 'Kryptografia w praktyce' : '', plat: 'Coursera', tot: '24', due: '', st: 'plan', blk: false } : null);
+    const fx = st.f || (S0.dlg === 'add' ? { t: P.open === 'add' && !st.inited ? 'Kryptografia w praktyce' : '', plat: 'Coursera', tot: '24', min: '30', due: '', st: 'plan', blk: false } : null);
+    if (fx && P.open === 'edit' && !st.inited) Object.assign(fx, editF(C[0]));
     if (fx && P.open === 'blocks' && !st.inited) Object.assign(fx, { t: 'Kryptografia w praktyce', st: 'active', blk: true, b: suggest() });
     if (fx && P.open === 'list' && !st.inited) Object.assign(fx, { t: 'Kryptografia w praktyce', raw: '1. Wprowadzenie i historia szyfrów 08:24\n2. Szyfry klasyczne 12:10\n3. Szyfry blokowe — AES 15:42\n4. Tryby pracy szyfrów 11:05\n5. Funkcje skrótu 09:37\n6. Podpis cyfrowy 13:18\n7. Wymiana kluczy — Diffie-Hellman 14:51\n8. Certyfikaty i TLS 16:20' });
     let Dd = {};
@@ -1537,24 +1591,27 @@ class Component extends DCLogic {
       const setF = (o) => set({ f: Object.assign({}, fx, o) });
       const lsOn = fx.raw !== undefined, fl = lsOn ? clean(fx.raw) : [];
       const t = (fx.t || '').trim(), totN = lsOn ? fl.length : parseInt(fx.tot, 10), totOk = (lsOn || /^\d+$/.test(String(fx.tot || '').trim())) && totN >= 1 && totN <= 500;
-      const dueOk = !(fx.due || '').trim() || (parse(fx.due) !== null && days(fx.due) >= 0);
-      const pl = PL[fx.plat || 'Udemy'], ini = fx.plat === 'Inna' ? ((t || 'KU').replace(/[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/g, '').slice(0, 2).toUpperCase() || 'KU') : pl[0];
+      const eid = fx.id || '', minN = /^\d+$/.test(String(fx.min || '').trim()) ? +fx.min : 0, minOk = minN >= 5 && minN <= 480;
+      const pl = PL[fx.plat || 'Udemy'], ini = iniOf(fx.plat || 'Udemy', t);
       Dd = { t: fx.t || '', onT: (e) => setF({ t: e.target.value }), tErr: !!fx.tried && !t, tInv: fx.tried && !t ? 'true' : 'false',
         plats: Object.keys(PL).map((g) => ({ t: g, d: 'background:' + PL[g][1], on: (fx.plat || 'Udemy') === g ? 'true' : 'false', pick: () => setF({ plat: g }) })),
-        lsOn, lsOff: !lsOn, lsOpen: () => setF({ raw: '' }), lsClose: () => setF({ raw: undefined, tot: fl.length ? String(fl.length) : fx.tot }), L: lsOn ? listV(fx.raw, fx.tried, (v) => setF({ raw: v })) : {},
+        isNew: !eid, saveT: eid ? 'Zapisz zmiany' : 'Dodaj kurs', min: fx.min, onMin: (e) => setF({ min: e.target.value }), minO: eid ? '' : 'order: 9', minErr: !!fx.tried && !minOk, minInv: fx.tried && !minOk ? 'true' : 'false',
+        lsOn, lsOff: !lsOn && !eid, lsOpen: () => setF({ raw: '' }), lsClose: () => setF({ raw: undefined, tot: fl.length ? String(fl.length) : fx.tot }), L: lsOn ? listV(fx.raw, fx.tried, (v) => setF({ raw: v })) : {},
         tot: lsOn ? (fl.length ? String(fl.length) : '') : fx.tot || '', onTot: (e) => setF({ tot: e.target.value }), totErr: !!fx.tried && !totOk && !lsOn, totInv: fx.tried && !totOk && !lsOn ? 'true' : 'false',
-        due: fx.due || '', onDue: (e) => setF({ due: e.target.value }), dueErr: !!fx.tried && !dueOk, dueInv: fx.tried && !dueOk ? 'true' : 'false',
+        dt: this._df(iso(fx.due), (d) => setF({ due: pl2(d) }), { min: '2026-11-17' }), dueNo: !fx.due, dueOn: !!fx.due, dueX: () => setF({ due: '' }),
         sts: [['plan', 'Planowany'], ['active', 'Zaczynam teraz']].map(([k, l]) => ({ t: l, on: fx.st === k ? 'true' : 'false', pick: () => setF({ st: k }) })),
         blk: fx.blk ? 'true' : 'false', togBlk: () => setF({ blk: !fx.blk, b: fx.b || suggest() }), bOn: !!fx.blk, B: fx.blk ? blV(fx.b, fx.tried, fx.st === 'active', null, (b) => setF({ b })) : {},
-        pvS: 'background:' + pl[1], pvIni: ini, pvT: t || 'Nazwa kursu', pvSrc: (fx.plat || 'Udemy') + ' · ' + (totOk ? totN : '?') + ' ' + plural(totOk ? totN : 5, ['lekcja', 'lekcje', 'lekcji']) + ((fx.due || '').trim() && dueOk ? ' · do ' + fx.due.trim() : ''),
-        pvStat: fx.st === 'active' ? 'W trakcie' : 'Planowany', pvPc: fx.st === 'active' ? 'pill info' : 'pill gr',
+        pvS: 'background:' + pl[1], pvIni: ini, pvT: t || 'Nazwa kursu', pvSrc: (fx.plat || 'Udemy') + ' · ' + (totOk ? totN : '?') + ' ' + plural(totOk ? totN : 5, ['lekcja', 'lekcje', 'lekcji']) + (fx.due ? ' · do ' + fx.due : ''),
+        pvStat: { active: 'W trakcie', plan: 'Planowany', fin: 'Ukończony' }[fx.st], pvPc: { active: 'pill info', plan: 'pill gr', fin: 'pill ok' }[fx.st],
         save: () => {
-          if (!t || !totOk || !dueOk || (fx.blk && !blOk(fx.b))) return setF({ tried: true });
+          if (!t || !totOk || !minOk || (fx.blk && !blOk(fx.b))) return setF({ tried: true });
+          if (eid) return set({ det: Object.assign({}, DT, { [eid]: { t, plat: fx.plat, mins: minN, due: fx.due } }), dlg: null, f: null, toast: 'Zapisano „' + t + '”', canUndo: true, last: snap });
           const id = 'u' + (st.added || []).length;
-          set({ ls: lsOn ? Object.assign({}, LS, { [id]: fl }) : LS, added: (st.added || []).concat([{ id, t, plat: fx.plat || 'Udemy', src: (fx.plat || 'Udemy') + ' · ' + totN + ' ' + plural(totN, ['lekcja', 'lekcje', 'lekcji']), ini, col: pl[1], done: 0, tot: totN, st: fx.st, due: (fx.due || '').trim(), mins: 30, bl: fx.blk ? fx.b : null }]), dlg: null, f: null, tab: fx.st, feat: fx.st === 'active' ? id : st.feat, toast: 'Dodano kurs „' + t + '”' + (fx.blk ? ' · bloki: ' + blT(fx.b) + (fx.st === 'plan' ? ', od startu kursu' : '') : ''), canUndo: true, last: snap });
+          set({ ls: lsOn ? Object.assign({}, LS, { [id]: fl }) : LS, added: (st.added || []).concat([{ id, t, plat: fx.plat || 'Udemy', done: 0, tot: totN, st: fx.st, due: fx.due || '', mins: minN, bl: fx.blk ? fx.b : null }]), dlg: null, f: null, tab: fx.st, feat: fx.st === 'active' ? id : st.feat, toast: 'Dodano kurs „' + t + '”' + (fx.blk ? ' · bloki: ' + blT(fx.b) + (fx.st === 'plan' ? ', od startu kursu' : '') : ''), canUndo: true, last: snap });
         } };
-      Dd.W = this._wz('crs', { start: st.inited ? 1 : P.open === 'blocks' ? 3 : P.open === 'list' ? 2 : 1, c: 'dlg', kick: 'nowy kurs', set: setF, save: Dd.save, steps: [
-        { t: 'Jaki to kurs?', ok: () => !!t, sum: t }, { t: 'Ile ma lekcji?', ok: () => totOk && dueOk, sum: totN + ' ' + plural(totN, ['lekcja', 'lekcje', 'lekcji']) + ((fx.due || '').trim() ? ', do ' + fx.due.trim() : '') }, { t: 'Kiedy się uczysz?' }] });
+      Dd.W = this._wz('crs', { start: st.inited ? 1 : P.open === 'blocks' ? 3 : P.open === 'list' ? 2 : 1, one: !!eid, c: 'dlg', title: 'Edytuj kurs', kick: 'nowy kurs', set: setF, save: Dd.save, steps: [
+        { t: 'Jaki to kurs?', ok: () => !!t, sum: t }, { t: 'Ile ma lekcji?', ok: () => totOk && minOk, sum: totN + ' ' + plural(totN, ['lekcja', 'lekcje', 'lekcji']) + (fx.due ? ', do ' + fx.due : '') }, { t: 'Kiedy się uczysz?' }] });
+      Dd.n3 = Dd.W.s3 && !eid;
     }
     // własne terminy kursów: { id, n: nazwa, d: 'dd.mm.rrrr', h: 'gg:mm' albo '', ok: odhaczony }
     const TM0 = { net: [{ id: 'm6', n: 'Test modułu 6', d: '05.11.2026', h: '', ok: true }, { id: 'm7', n: 'Test modułu 7', d: '19.11.2026', h: '17:00', ok: false }, { id: 'm8', n: 'Test modułu 8', d: '09.12.2026', h: '', ok: false }] };
@@ -1567,13 +1624,13 @@ class Component extends DCLogic {
     let T = {};
     if (tf) {
       const setT = (o) => set({ tf: Object.assign({}, tf, o) }), l = tmOf(tf.cid), old = l.find((m) => m.id === tf.id);
-      const dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(tf.d.trim()), dv = parse(tf.d), real = dv !== null && new Date(dv).getUTCDate() === +dm[1] && new Date(dv).getUTCMonth() === +dm[2] - 1;
-      const dBad = !real || (days(tf.d) < 0 && !(old && parse(old.d) === dv)), hBad = !!tf.h.trim() && hOf(tf.h) === null, nBad = !tf.n.trim();
-      T = { n: tf.n, d: tf.d, h: tf.h, onN: (e) => setT({ n: e.target.value }), onD: (e) => setT({ d: e.target.value }), onH: (e) => setT({ h: e.target.value }),
+      const dv = parse(tf.d);
+      const dBad = dv === null || (days(tf.d) < 0 && !(old && parse(old.d) === dv)), hBad = !!tf.h.trim() && hOf(tf.h) === null, nBad = !tf.n.trim();
+      T = { n: tf.n, dt: this._df(iso(tf.d), (d) => setT({ d: pl2(d) }), { min: '2026-11-17' }), h: tf.h, onN: (e) => setT({ n: e.target.value }), onH: (e) => setT({ h: e.target.value }),
         nErr: !!tf.tried && nBad, dErr: !!tf.tried && dBad, hErr: !!tf.tried && hBad, nInv: tf.tried && nBad ? 'true' : 'false', dInv: tf.tried && dBad ? 'true' : 'false', hInv: tf.tried && hBad ? 'true' : 'false',
         crs: C.filter((c) => c.s !== 'fin').map((c) => ({ t: c.t, d: 'background:' + c.col, on: c.id === tf.cid ? 'true' : 'false', pick: () => setT({ cid: c.id }) })),
         saveT: old ? 'Zapisz termin' : 'Dodaj termin', stop: () => set({ tf: null }),
-        save: () => { if (nBad || dBad || hBad) return setT({ tried: true }); const r = { id: old ? old.id : 'u' + Date.now(), n: tf.n.trim(), d: dm[1].padStart(2, '0') + '.' + dm[2].padStart(2, '0') + '.' + dm[3], h: tf.h.trim() ? hT(hOf(tf.h)) : '', ok: old ? old.ok : false };
+        save: () => { if (nBad || dBad || hBad) return setT({ tried: true }); const r = { id: old ? old.id : 'u' + Date.now(), n: tf.n.trim(), d: tf.d, h: tf.h.trim() ? hT(hOf(tf.h)) : '', ok: old ? old.ok : false };
           setTm(tf.cid, old ? l.map((m) => m.id === old.id ? r : m) : l.concat([r]), (old ? 'Zapisano termin „' : 'Dodano termin „') + r.n + '” · ' + r.d.slice(0, 5) + (r.h ? ', ' + r.h : ''), { tf: null }); } };
     }
     if (sc) {
@@ -1594,9 +1651,9 @@ class Component extends DCLogic {
     const fb = fc && fc.bl, fbT = fb ? WF[(1 + nextOff(fb)) % 7] + ' ' + hT(hOf(fb.h)) : '', fbS = fb ? WK[(1 + nextOff(fb)) % 7] + '. ' + hT(hOf(fb.h)) : 'bez bloku';
     const ro = [
       { k: 'Kursy w trakcie', v: String(active.length), d: plan.length ? plan.length + ' ' + plural(plan.length, ['planowany', 'planowane', 'planowanych']) : 'żaden nie czeka', rows: [{ k: 'Ukończone', v: String(certs.length) }, { k: 'Czytane książki', v: '2' }, { k: 'Licznik „Nauka”', v: String(active.length + 2) }], note: 'Kursy w trakcie razem z czytanymi książkami dają licznik „Nauka” w pasku bocznym.' },
-      { k: 'Następna lekcja', v: nxParts[0] || '—', d: fc ? (fb ? fbT : 'bez bloku') + ', ' + fc.mins + ' min' : 'brak kursu w trakcie', rows: fc ? [{ k: 'Kurs', v: fc.t }, { k: 'Lekcja', v: Math.min(fc.done + 1, fc.tot) + ' z ' + fc.tot }] : [], note: !fc ? 'Zacznij kurs, żeby zaplanować lekcję.' : fb ? '„Ukończ lekcję” przesuwa blok na następną.' : 'Termin ustawisz w panelu kursu: Wszystkie lekcje → Bloki nauki.' },
+      { k: 'Następna lekcja', v: nxParts[0] || '—', d: fc ? (fb ? fbT : 'bez bloku') + ', ' + fc.mins + ' min' : 'brak kursu w trakcie', rows: fc ? [{ k: 'Kurs', v: fc.t }, { k: 'Lekcja', v: Math.min(fc.done + 1, fc.tot) + ' z ' + fc.tot }].concat(nxParts.length > 1 ? [{ k: 'Temat', v: nxName }] : []) : [], note: !fc ? 'Zacznij kurs, żeby zaplanować lekcję.' : fb ? 'Blok „Kursy” w Kalendarzu.' : 'Termin ustawisz w panelu kursu: Wszystkie lekcje → Bloki nauki.' },
       { k: 'Najbliższy termin', v: dl0 ? days(dl0.d) + ' ' + plural(days(dl0.d), ['dzień', 'dni', 'dni']) : '—', d: dl0 ? dl0.t + ', ' + dl0.d.slice(0, 5) : 'brak terminów', rows: dl0 ? [{ k: 'Kurs', v: dl0.c.t }, { k: 'Termin', v: dl0.d + (dl0.h ? ', ' + dl0.h : '') }, { k: 'Wszystkich terminów', v: String(dlAll.length) }] : [], note: dl0 ? '' : 'Żaden kurs nie ma terminu.' },
-      { k: 'Nauka w ostatnich 7 dniach', v: hm(tMin) + ' h', d: tMin >= gMin ? 'cel ' + goal + ' h osiągnięty' : 'cel ' + goal + ' h tygodniowo', rows: [{ k: 'Kursy', v: hmL(kMin) }, { k: 'Czytanie', v: noRead ? 'brak nawyku' : hmL(cMin) }, { k: 'Ukończone lekcje', v: String(lessons) }], note: 'Kursy to lekcje i bloki w Kalendarzu, czytanie to minuty z nawyku czytania. Ta sama liczba jest w Książkach.' }
+      { k: 'Nauka w ostatnich 7 dniach', v: hm(tMin) + ' h', d: tMin >= gMin ? 'cel ' + goal + ' h osiągnięty' : 'cel ' + goal + ' h tygodniowo', rows: [{ k: 'Kursy', v: hmL(kMin) }, { k: 'Czytanie', v: noRead ? 'brak nawyku' : hmL(cMin) }, { k: 'Ukończone lekcje', v: String(lessons) }], note: 'Kursy to lekcje i bloki „Kursy” w Kalendarzu, czytanie to minuty z nawyku ' + (noRead ? '„Licz jako czytanie”, którego jeszcze nie masz' : '„Czytanie 20 min”, 4 × 20 min') + '. Ta sama liczba jest w Książkach.' }
     ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
     return {
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
@@ -1620,7 +1677,7 @@ class Component extends DCLogic {
           next: c.s === 'fin' ? (c.fin || '17.11.2026') : c.s === 'plan' ? (c.due ? 'przed ' + c.due.slice(0, 5) : 'bez terminu') : raw(c, c.done) ? (c.done + 1) + '. ' + raw(c, c.done) : 'Lekcja ' + (c.done + 1) + ' z ' + c.tot,
           due: c.due ? c.due.slice(0, 5) : '—', dueC: c.due ? 'dt' : 'dt no',
           active: c.s === 'active', plan: c.s === 'plan', fin: c.s === 'fin', doneL: 'Ukończ lekcję: ' + c.t,
-          done: () => setDone(c, c.done + 1), start: () => set({ s: Object.assign({}, SS, { [c.id]: 'active' }), feat: c.id, tab: 'active', toast: 'Zaczynasz „' + c.t + '”' + (c.bl ? ' · bloki: ' + blT(c.bl) : ''), canUndo: true, last: snap }), open: () => open(c),
+          done: () => setDone(c, c.done + 1), start: () => set({ s: Object.assign({}, SS, { [c.id]: 'active' }), feat: c.id, tab: 'active', toast: 'Zaczynasz „' + c.t + '”' + (c.bl ? ' · bloki: ' + blT(c.bl) : ''), canUndo: true, last: snap }), open: () => open(c), edit: () => set({ dlg: 'add', toast: null, menu: null, f: editF(c) }),
           mOn, mE: mOn ? 'true' : 'false', menu: () => set({ menu: mOn ? null : c.id }),
           moves: ['active', 'plan'].filter((k) => k !== c.s).map((k) => ({ t: SL[k], go: () => set({ s: Object.assign({}, SS, { [c.id]: k }), d: c.s === 'fin' ? Object.assign({}, D, { [c.id]: Math.max(0, c.tot - 1) }) : D, menu: null, toast: '„' + c.t + '” → ' + SL[k], canUndo: true, last: snap }) })),
           del: () => set({ gone: Object.assign({}, gone, { [c.id]: true }), menu: null, toast: 'Usunięto kurs „' + c.t + '”' + (c.bl && c.s === 'active' ? ' i przyszłe bloki' : ''), canUndo: true, last: snap }) }; }),
@@ -1629,7 +1686,7 @@ class Component extends DCLogic {
       wkT: hm(tMin), goal: String(goal), wkPct: wkPctN + '%', wkPill: tMin >= gMin ? 'pill ok' : 'pill gr',
       noRead, hasRead: !noRead,
       wkKs: hm(kMin), wkCs: hm(cMin), wkFt: (tMin >= gMin ? 'ponad cel ' + hm(tMin - gMin) : 'zostało ' + hm(gMin - tMin)) + ' · 11–17.11 · z Książkami',
-      goalUp: () => set({ goal: Math.min(20, goal + 1) }), goalDn: () => set({ goal: Math.max(1, goal - 1) }),
+      goalUp: () => set({ goal: Math.min(40, goal + 1) }), goalDn: () => set({ goal: Math.max(1, goal - 1) }),
       // skala słupka: 150 min = pełna wysokość; kreska = cel / 7 dni
       wkGoalS: 'bottom:calc(18px + (100% - 18px) * ' + Math.min(1, gMin / 7 / 150).toFixed(3) + ')',
       wkAria: 'Nauka w 7 dniach do dziś: ' + hm(tMin) + ' z ' + goal + ' h, kursy ' + hm(kMin) + ', czytanie ' + hm(cMin),
@@ -1640,13 +1697,14 @@ class Component extends DCLogic {
       certs: certs.map((c) => ({ t: c.t, p: c.plat, d: (c.fin || '17.11.2026').slice(0, 5) })), certN: String(certs.length), noCert: !certs.length,
       shOn: !!sc, S, closeSh: () => set({ sh: null, le: null, pl: null, be: null, tf: null }),
       dOn: !!fx, D: Dd,
-      openAdd: () => set({ dlg: 'add', toast: null, f: { t: '', plat: 'Udemy', tot: '20', due: '', st: 'plan', blk: false }, menu: null }),
+      openAdd: () => set({ dlg: 'add', toast: null, f: { t: '', plat: 'Udemy', tot: '', min: '30', due: '', st: 'plan', blk: false }, menu: null }),
       closeDlg: () => set({ dlg: null, f: null }),
-      dlgKey: (e) => { if (e && e.key === 'Escape') set(st.le || st.pl || st.be || S0.tf ? { le: null, pl: null, be: null, tf: null } : { dlg: null, f: null, sh: null }); },
+      dlgKey: (e) => { if (e && e.key === 'Escape') set(st.dp ? { dp: null } : fx ? { dlg: null, f: null } : st.le || st.pl || st.be || S0.tf ? { le: null, pl: null, be: null, tf: null } : { dlg: null, f: null, sh: null }); },
       popOn: !!st.menu, closePop: () => set({ menu: null }),
-      escKey: (e) => { if (e && e.key === 'Escape') set(st.le || st.pl || st.be || S0.tf ? { le: null, pl: null, be: null, tf: null } : { menu: null, dlg: null, f: null, sh: null }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set(st.dp ? { dp: null } : fx ? { dlg: null, f: null } : st.le || st.pl || st.be || S0.tf ? { le: null, pl: null, be: null, tf: null } : { menu: null, dlg: null, f: null, sh: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ d: l.d || {}, s: l.s || {}, gone: l.gone || {}, added: l.added || [], ls: l.ls || {}, bl: l.bl || {}, tm: l.tm || {}, tf: null, le: null, pl: null, be: null, toast: null, last: null }); }
+      noTimeOn: !!st.toast && !!st.ntq, noTime: () => set({ nt: Object.assign({}, NT, { [st.ntq.id]: (NT[st.ntq.id] || 0) + st.ntq.n }), toast: 'Czas tych lekcji nie jest liczony', canUndo: true, last: st.ntq.last }), dp: this._dp(),
+      undo: () => { const l = st.last || {}; set({ d: l.d || {}, s: l.s || {}, gone: l.gone || {}, added: l.added || [], ls: l.ls || {}, bl: l.bl || {}, tm: l.tm || {}, det: l.det || {}, nt: l.nt || {}, tf: null, le: null, pl: null, be: null, toast: null, last: null }); }
     };
   }
 }

@@ -1294,6 +1294,18 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
 .crumb .cr{color:#6b6b73;text-decoration:none}.crumb .cr:hover{color:#18181b}
+.map-c{position:absolute;top:10px;right:10px;z-index:10;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(0,0,0,.1);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.map-c button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;background:#fff;font:17px/1 var(--sans, 'Inter'), sans-serif;color:#18181b;cursor:pointer}.map-c button+button{border-top:1px solid rgba(0,0,0,.07)}.map-c button:hover{background:#f4f4f5}
+.map-a{position:absolute;right:0;bottom:0;z-index:10;display:flex;gap:.5ch;padding:1px 6px;background:rgba(255,255,255,.8);font-size:12px;line-height:16px;white-space:nowrap;color:#6b6b73}.map-a a{color:inherit;text-decoration:none}.map-a a:hover{text-decoration:underline}
+.tp-lgl.w{border-top-style:dotted}
+.tp-ls.c{border-top:2px solid #52525b}.tp-ls.w{border-top:3px dotted #52525b}
+.tp-mode{position:absolute;left:10px;top:10px;z-index:10;box-shadow:0 1px 2px rgba(0,0,0,.1)}.tp-mode button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;font-size:13px}
+.tp-leg .tp-lb{font-family:var(--mono);font-size:12px;font-weight:400}
+.tp-pl{height:400px;box-sizing:border-box}.tp-pr2{min-height:0;overflow-y:auto}
+.tp-leg{display:flex;align-items:center;height:24px;padding-left:112px}
+.tp-lb{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border:0;border-radius:4px;background:transparent;font-family:var(--mono);font-size:12px;color:#6b6b73;cursor:pointer}.tp-lb:hover,.tp-lb[aria-expanded="true"]{background:rgba(0,0,0,.04);color:#18181b}
+.tp-leg .menu{left:0;right:auto;width:max-content}.tp-lx{position:fixed;inset:0;z-index:39}
+.tp-none button{padding:0;border:0;background:transparent;font:inherit;color:#18181b;text-decoration:underline;cursor:pointer}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1365,7 +1377,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="hp-h"><span class="sx-kk">:: <b>Do spakowania</b></span><button type="button" class="lnk" onClick="{{packReset}}">Odznacz wszystko</button></div>
           <div class="hp-s"><div class="tp-pk">
               <div class="tp-pkh"><span>Szablon <b>{{tplN}}</b></span><span class="sx-pg2 tp-pkb" role="img" aria-label="{{packA}}"><i style="{{packBar}}"></i></span></div>
-              <sc-for list="{{packG}}" as="g" hint-placeholder-count="3"><div class="tp-pg"><span class="sx-kk">{{g.t}}</span><span class="sx-kk num">{{g.n}}</span></div>
+              <sc-if value="{{packNo}}" hint-placeholder-val="{{false}}"><p class="tp-none" style="padding: 10px 0 0">Lista jest pusta. Dodaj pierwszą rzecz albo wybierz szablon w oknie <button type="button" onClick="{{openEdit}}">Edytuj wyjazd</button>.</p></sc-if><sc-for list="{{packG}}" as="g" hint-placeholder-count="3"><div class="tp-pg"><span class="sx-kk">{{g.t}}</span><span class="sx-kk num">{{g.n}}</span></div>
                 <sc-for list="{{g.items}}" as="x" hint-placeholder-count="3"><div class="tp-pi"><button type="button" class="ckr" role="checkbox" aria-checked="{{x.p}}" onClick="{{x.tog}}"><span class="cbx2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="{{x.c}}">{{x.t}}</span></button><small>{{x.note}}</small></div></sc-for>
               </sc-for>
               <div class="tp-pa"><input class="inp" placeholder="Dodaj rzecz" aria-label="Nowa rzecz do spakowania" value="{{packDraft}}" onInput="{{onPackDraft}}" onKeyDown="{{packKey}}"><div class="seg" role="radiogroup" aria-label="Grupa"><sc-for list="{{packTo}}" as="t" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{t.p}}" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div><button type="button" class="btn s ic" aria-label="Dodaj rzecz" onClick="{{packAdd}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
@@ -1415,10 +1427,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 <span class="tp-tip" role="tooltip"><b>{{m.t}}</b><span class="tp-tl">{{m.when}}</span><span class="tp-tl">{{m.cost}}</span></span>
               </button></sc-for>
               <div class="tp-sc" aria-hidden="true"><i style="{{scale.s}}"></i><span>{{scale.t}}</span></div>
-              <div class="tp-n" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26"><rect x="0.5" y="0.5" width="25" height="25" rx="5" fill="#fff" stroke="#e4e4e7"></rect><path d="M13 5 17 18 13 15.5 9 18Z" fill="#18181b"></path></svg><span>N</span></div>
+              <sc-if value="{{hasLegs}}" hint-placeholder-val="{{true}}"><div class="seg tp-mode" role="radiogroup" aria-label="{{modeA}}"><sc-for list="{{modes}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{o.p}}" aria-pressed="{{o.p}}" onClick="{{o.pick}}"><sc-if value="{{o.iW}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4"/></svg></sc-if><sc-if value="{{o.iC}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8M7 14h.01M17 14h.01"/><rect width="18" height="8" x="3" y="10" rx="2"/><path d="M5 18v2M19 18v2"/></svg></sc-if>{{o.t}}</button></sc-for></div></sc-if>
+              <span class="map-c"><button type="button" aria-label="Przybliż" onClick="{{mzIn}}">+</button><button type="button" aria-label="Oddal" onClick="{{mzOut}}">−</button><button type="button" aria-label="Pokaż całość" title="Pokaż całość" onClick="{{mzAll}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></span><span class="map-a"><a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a><a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></span>
             </div>
 </sc-if>
-            <p class="sx-ft"><span>{{distT}}</span><span class="tp-ftr"><i class="tp-ls"></i>pieszo<i class="tp-ls d"></i>metro, tramwaj, pociąg</span></p>
+            <p class="sx-ft"><span>{{distT}}</span><span class="tp-ftr"><i class="tp-ls w"></i>pieszo<i class="tp-ls c"></i>samochodem<i class="tp-ls d"></i>linia prosta</span></p>
           </section>
 
           <!-- Plan dni: oś z kwadratowymi znacznikami dni -->
@@ -1428,14 +1441,14 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <sc-for list="{{days}}" as="d" hint-placeholder-count="5"><div class="tp-day" style="{{d.cs}}">
                 <div class="tp-dh"><span class="tp-dq">{{d.n}}</span><b>{{d.t}}</b><span class="tp-dd">{{d.dt}}</span><span class="tp-dm">{{d.meta}}</span>
                   <sc-if value="{{d.hasItems}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s g tp-dp" onClick="{{d.openAdd}}" aria-label="Dodaj punkt: {{d.t}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>punkt</button></sc-if></div>
-                <sc-for list="{{d.items}}" as="i" hint-placeholder-count="3"><div class="{{i.c}}" onClick="{{i.pick}}" onMouseEnter="{{i.hov}}" onMouseLeave="{{unhov}}">
+                <sc-for list="{{d.items}}" as="i" hint-placeholder-count="3"><sc-if value="{{i.leg}}" hint-placeholder-val="{{false}}"><div class="tp-leg"><span class="anc"><button type="button" class="tp-lb" aria-label="{{i.legA}}" aria-haspopup="menu" aria-expanded="{{i.legE}}" onClick="{{i.legGo}}"><sc-if value="{{i.iW}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4"/></svg></sc-if><sc-if value="{{i.iC}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8M7 14h.01M17 14h.01"/><rect width="18" height="8" x="3" y="10" rx="2"/><path d="M5 18v2M19 18v2"/></svg></sc-if><sc-if value="{{i.iS}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="m8.2 16.8 7.6-9.6"/></svg></sc-if>{{i.leg}}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{i.legOn}}" hint-placeholder-val="{{false}}"><span class="tp-lx" aria-hidden="true" onClick="{{i.legGo}}"></span><div class="menu" role="menu"><sc-for list="{{i.legM}}" as="o" hint-placeholder-count="3"><button type="button" role="menuitemradio" class="mit sm1" aria-checked="{{o.p}}" onClick="{{o.pick}}"><span>{{o.t}}</span><sc-if value="{{o.s}}" hint-placeholder-val="{{false}}"><span class="mut">{{o.s}}</span></sc-if></button></sc-for></div></sc-if></span></div></sc-if><div class="{{i.c}}" onClick="{{i.pick}}" onMouseEnter="{{i.hov}}" onMouseLeave="{{unhov}}">
                   <span class="tp-tm">{{i.tm}}<sc-if value="{{i.te}}" hint-placeholder-val="{{false}}"><small>–{{i.te}}</small></sc-if></span>
-                  <span class="{{i.nC}}">{{i.n}}<sc-if value="{{i.isBed}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></sc-if></span>
+                  <span class="{{i.nC}}">{{i.n}}<sc-if value="{{i.isFl}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></sc-if><sc-if value="{{i.isBed}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></sc-if></span>
                   <span class="tp-tx"><sc-if value="{{i.iPl}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></sc-if><sc-if value="{{i.iBed}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></sc-if><sc-if value="{{i.iSee}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></svg></sc-if><sc-if value="{{i.iFood}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></sc-if><sc-if value="{{i.iTr}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/></svg></sc-if><b title="{{i.t}}">{{i.t}}</b><sc-if value="{{i.hasPl}}" hint-placeholder-val="{{true}}"><small>{{i.pl}}</small></sc-if><sc-if value="{{i.na}}" hint-placeholder-val="{{false}}"><small>bez adresu</small><button type="button" class="tp-adp" onClick="{{i.addPl}}">Dodaj miejsce</button></sc-if></span>
                   <span class="{{i.costC}}">{{i.cost}}</span>
                   <button type="button" class="tp-cal" role="switch" disabled="{{i.calOff}}" aria-checked="{{i.cal}}" aria-label="{{i.calL}}" title="{{i.calL}}" onClick="{{i.togCal}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></button>
                   <button type="button" class="tp-x ed" aria-label="{{i.editL}}" title="Edytuj" onClick="{{i.edit}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
-                  <button type="button" class="tp-x" aria-label="{{i.delL}}" title="Usuń" onClick="{{i.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+                  <sc-if value="{{i.isPt}}" hint-placeholder-val="{{true}}"><button type="button" class="tp-x" aria-label="{{i.delL}}" title="Usuń" onClick="{{i.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></sc-if>
                 </div></sc-for>
                 <sc-if value="{{d.empty}}" hint-placeholder-val="{{false}}"><div class="tp-emp"><span>Pusty dzień · nic jeszcze nie zaplanowane</span><button type="button" class="btn s" onClick="{{d.openAdd}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj plan dnia</button></div></sc-if>
                 <sc-if value="{{d.adding}}" hint-placeholder-val="{{false}}"><div class="tp-add">
@@ -1538,10 +1551,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="dlg tp-pd" role="dialog" aria-modal="true" aria-labelledby="pp-t" onKeyDown="{{dlgKey}}">
       <div class="dlg-h"><div><span class="sx-kk">:: punkt planu · miejsce</span><h2 id="pp-t">Wybierz miejsce</h2></div><button type="button" class="xbtn" aria-label="Wróć do punktu" onClick="{{PP.back}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="tp-pb">
-        <div class="tp-pl"><label class="tp-sq"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="Nazwa albo adres" aria-label="Szukaj miejsca" value="{{PP.q}}" onInput="{{PP.onQ}}"></label>
+        <div class="tp-pl"><label class="tp-sq"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="Nazwa albo adres" aria-label="Szukaj miejsca" value="{{PP.q}}" onInput="{{PP.onQ}}" onKeyDown="{{PP.key}}"></label>
           <sc-if value="{{PP.head}}" hint-placeholder-val="{{true}}"><span class="sx-kk tp-plh">{{PP.head}}</span></sc-if>
-          <div class="tp-pr2" role="listbox" aria-label="Miejsca"><sc-for list="{{PP.list}}" as="r" hint-placeholder-count="4"><button type="button" role="option" aria-selected="{{r.p}}" onClick="{{r.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span><b>{{r.t}}</b><small>{{r.s}}</small></span></button></sc-for></div>
-          <sc-if value="{{PP.none}}" hint-placeholder-val="{{false}}"><p class="tp-none">Nic nie znaleźliśmy. Zmień nazwę albo kliknij miejsce na mapie.</p></sc-if></div>
+          <div class="tp-pr2" role="listbox" aria-label="Miejsca"><sc-for list="{{PP.list}}" as="r" hint-placeholder-count="4"><button type="button" role="option" aria-selected="{{r.p}}" onClick="{{r.pick}}"><sc-if value="{{r.bed}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></sc-if><sc-if value="{{r.pin}}" hint-placeholder-val="{{true}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg></sc-if><span><b>{{r.t}}</b><small>{{r.s}}</small></span></button></sc-for></div>
+          <sc-if value="{{PP.none}}" hint-placeholder-val="{{false}}"><p class="tp-none">Nic nie znaleźliśmy. <sc-if value="{{PP.noEx}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{PP.exact}}">Enter: szukaj dokładniej</button> </sc-if>Zmień nazwę albo kliknij miejsce na mapie.</p></sc-if></div>
         <div class="tp-sm" onClick="{{PP.click}}" aria-label="Mapa: kliknij, żeby wskazać miejsce">
           <svg width="420" height="400" aria-hidden="true"><defs>
             <pattern id="tp-u1" width=".17" height=".12" patternUnits="userSpaceOnUse" patternTransform="rotate(14)"><rect width=".17" height=".12" fill="#ebe8e1"/><path d="M0 0H.17M0 0V.12" stroke="#fff" stroke-width=".02" fill="none"/></pattern>
@@ -1554,7 +1567,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <i class="tp-sb" style="{{PP.bedS}}" title="Nocleg"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></i>
           <sc-for list="{{PP.others}}" as="o" hint-placeholder-count="2"><button type="button" class="tp-so" style="{{o.s}}" title="{{o.t}}" aria-label="Wybierz: {{o.t}}" onClick="{{o.pick}}"></button></sc-for>
           <sc-if value="{{PP.hasS}}" hint-placeholder-val="{{true}}"><span class="tp-sp" style="{{PP.pinS}}" title="Przeciągnij, żeby poprawić" onMouseDown="{{PP.drag}}"><svg width="30" height="38" viewBox="0 0 30 38" aria-hidden="true"><path d="M15 37C15 37 28 23.5 28 14.5A13 13 0 0 0 2 14.5C2 23.5 15 37 15 37Z" fill="#c2410c" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="4.5" fill="#fff"/></svg></span></sc-if>
-          <span class="tp-sz"><button type="button" aria-label="Przybliż" onClick="{{PP.zin}}">+</button><button type="button" aria-label="Oddal" onClick="{{PP.zout}}">−</button></span><span class="tp-sa">© dane mapy</span>
+          <span class="tp-sz"><button type="button" aria-label="Przybliż" onClick="{{PP.zin}}">+</button><button type="button" aria-label="Oddal" onClick="{{PP.zout}}">−</button></span><span class="map-a"><a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a><a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></span>
         </div>
       </div>
       <div class="dlg-f tp-pf"><span class="tp-plt"><b>{{PP.selT}}</b><small>{{PP.selS}}</small></span><button type="button" class="btn" onClick="{{PP.back}}">Wróć</button><button type="button" class="btn p" aria-disabled="{{PP.off}}" onClick="{{PP.ok}}">Wybierz miejsce</button></div>
@@ -1580,19 +1593,21 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <sc-if value="{{E.warn}}" hint-placeholder-val="{{false}}"><div class="tp-wb" role="alert"><b>{{E.warnT}}</b>
           <button type="button" class="ckr" role="checkbox" aria-checked="{{E.cut}}" onClick="{{E.togCut}}"><span class="cbx2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span>{{E.cutL}}</span></button>
           <sc-if value="{{E.cutErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Zaznacz, żeby zapisać krótszy wyjazd.</span></sc-if></div></sc-if>
+        <sc-if value="{{E.outT}}" hint-placeholder-val="{{false}}"><div class="tp-wb" role="alert"><b>{{E.outT}}</b></div></sc-if>
         <div class="frow3">
           <div class="fld"><label class="lbl" for="ew-b">Budżet</label><span class="inp-u"><input id="ew-b" class="inp" inputmode="decimal" placeholder="3000" aria-label="Budżet wyjazdu" aria-invalid="{{E.bInv}}" value="{{E.budget}}" onInput="{{E.onBudget}}" onChange="{{E.chBudget}}"><i>zł</i></span></div>
           <div class="fld"><label class="lbl" for="ew-s">Nocleg</label><input id="ew-s" class="inp" placeholder="np. Casa Alfama" aria-label="Nocleg: nazwa" value="{{E.stay}}" onInput="{{E.onStay}}"></div>
           <div class="fld"><label class="lbl" for="ew-a">Adres noclegu</label><input id="ew-a" class="inp" placeholder="ulica, dzielnica" aria-label="Nocleg: adres" value="{{E.addr}}" onInput="{{E.onAddr}}"></div>
         </div>
         <sc-if value="{{E.bErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Budżet od 1 do 100 000 zł, np. 3500 albo 2999,99.</span></sc-if>
-        <div class="frow2">
+        <div class="frow2" style="grid-template-columns: auto minmax(0, 1fr); gap: 16px">
           <div class="fld"><span class="lbl">Szablon pakowania</span><div class="seg" role="radiogroup" aria-label="Szablon pakowania"><sc-for list="{{E.tpls}}" as="t" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{t.p}}" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></div>
           <div class="fld"><span class="lbl">Kolor wyjazdu</span><div class="tp-sws" role="radiogroup" aria-label="Kolor wyjazdu"><sc-for list="{{E.cols}}" as="c" hint-placeholder-count="5"><button type="button" class="tp-sw" role="radio" aria-checked="{{c.p}}" aria-label="{{c.l}}" title="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div></div>
         </div>
+        <sc-if value="{{E.tplN}}" hint-placeholder-val="{{false}}"><span class="xs mut">Z obecnej listy zostaną rzeczy własne i odhaczone, reszta zniknie.</span></sc-if>
         <div class="frow2">
           <button type="button" class="swrow" role="switch" aria-checked="{{E.cal}}" onClick="{{E.togCal}}"><span class="sw2"></span><span><b>Dodaj do Kalendarza</b><span class="xs mut">pasek na cały dzień, loty i wybrane punkty planu jako bloki</span></span></button>
-          <button type="button" class="swrow" role="switch" aria-checked="{{E.money}}" onClick="{{E.togMoney}}"><span class="sw2"></span><span><b>Kategoria Podróże w Pieniądzach</b><span class="xs mut">plan i wydatki wyjazdu</span></span></button>
+          <button type="button" class="swrow" role="switch" aria-checked="{{E.money}}" onClick="{{E.togMoney}}"><span class="sw2"></span><span><b>Kategoria Podróże w Pieniądzach</b><span class="xs mut">{{E.monT}}</span></span></button>
         </div>
         <div class="zb"><button type="button" class="zb-h" aria-expanded="{{E.Z.ex}}" onClick="{{E.Z.tog}}"><span><b>Zabierz na wyjazd</b><small>{{E.Z.s}}</small></span><svg class="zb-v" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
           <sc-if value="{{E.Z.open}}" hint-placeholder-val="{{false}}"><div class="zb-b"><div class="zb-l"><sc-for list="{{E.Z.list}}" as="z" hint-placeholder-count="6"><button type="button" class="ckr" role="checkbox" aria-checked="{{z.p}}" onClick="{{z.pick}}"><span class="cbx2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="zb-t"><i style="{{z.d}}"></i><b>{{z.t}}</b><small>{{z.w}}</small></span></button></sc-for></div>
@@ -1654,7 +1669,7 @@ class Component extends DCLogic {
     const MIES = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
     const MSH = ['STY', 'LUT', 'MAR', 'KWI', 'MAJ', 'CZE', 'LIP', 'SIE', 'WRZ', 'PAŹ', 'LIS', 'GRU'];
     const TCOLS = [['#c2410c', 'Pomarańczowy'], ['#3f7350', 'Zielony'], ['#2f5fd0', 'Niebieski'], ['#be185d', 'Różowy'], ['#3f3f46', 'Grafit']];
-    const TPLS = [['city', 'Miasto · zima'], ['mnt', 'Góry'], ['beach', 'Plaża']];
+    const TPLS = [['city', 'Miasto · zima'], ['mnt', 'Góry'], ['beach', 'Plaża'], ['none', 'Bez listy']];
     const TRIP0 = { t: 'Lizbona', country: 'Portugalia', code: 'WAW → LIS', from: '12.02.2027', to: '16.02.2027', people: 2, budget: 3000, stay: 'Casa Alfama', addr: 'Rua de São Miguel', tpl: 'city', col: 0, cal: true, money: true, keep: { 'Czytanie': true } };
     // 'new' = wyjazd zaraz po utworzeniu: bez rezerwacji, planu i wydatków
     const NEW = P.open === 'new';
@@ -1673,24 +1688,22 @@ class Component extends DCLogic {
     const DAYS = Array.from({ length: NDAYS }, (_, k) => { const d = dAt(k); return [DOW[d.getDay()], dmy(d)]; });
     // punkty: k = typ (pl lot, bed nocleg, see atrakcja, food jedzenie, tr transport), wp = punkt przesiadki bez numeru, l = etykieta po lewej
     const PTS = {
-      lis: { t: 'Lotnisko LIS', la: 38.7742, lo: -9.1342, k: 'pl', l: true },
+      lis: { t: 'Lotnisko LIS', a: 'Alameda das Comunidades Portuguesas', la: 38.7742, lo: -9.1342, k: 'pl', l: true },
       casa: { t: TR.stay, la: 38.7118, lo: -9.1300, k: 'bed' },
-      baixa: { t: 'Baixa', la: 38.7107, lo: -9.1366, wp: true },
       tom: { t: 'Time Out Market', la: 38.7069, lo: -9.1459, k: 'food', l: true },
       jer: { t: 'Klasztor Hieronimitów', la: 38.6979, lo: -9.2068, k: 'see', l: true },
       past: { t: 'Pastéis de Belém', la: 38.6975, lo: -9.2032, k: 'food' },
       mir: { t: 'Miradouro da Senhora do Monte', la: 38.7193, lo: -9.1324, k: 'see' },
       ros: { t: 'Dworzec Rossio', la: 38.7139, lo: -9.1411, k: 'tr', l: true },
-      sin: { t: 'Sintra (dworzec)', la: 38.7985, lo: -9.3858, wp: true },
-      pena: { t: 'Pałac Pena', la: 38.7876, lo: -9.3906, k: 'see' }
+      pena: { t: 'Pałac Pena', a: 'Estrada da Pena, Sintra', la: 38.7876, lo: -9.3906, k: 'see' }
     };
-    // plan: m = jak dojechać do punktu (walk / metro / tram / train), to = dokąd dalej transportem, via = przesiadki po drodze
+    // plan: m = jak dojechać do punktu (walk / car / straight = pociąg, metro, prom); bez m: do 2 km pieszo, dalej samochodem. Loty dokłada rezerwacja
     const PLAN0 = [
-      [{ tm: '10:20', t: 'Przylot, transfer metrem do Baixa', p: 'lis', to: 'baixa', toM: 'metro' }, { tm: '15:00', t: 'Zameldowanie, spacer po Alfamie', p: 'casa', cal: true }, { tm: '20:00', t: 'Kolacja: Time Out Market', p: 'tom', c: 140, e: '22:00' }],
-      [{ tm: '09:00', t: 'Belém: klasztor Hieronimitów', p: 'jer', c: 36, m: 'tram', e: '11:30' }, { tm: '13:00', t: 'Pastéis de Belém', p: 'past' }, { tm: '17:30', t: 'Zachód słońca w Miradouro da Senhora do Monte', p: 'mir', m: 'tram' }],
-      [{ tm: '10:00', t: 'Pociąg do Sintry', p: 'ros', c: 18, to: 'sin', toM: 'train', cal: true }, { tm: '12:00', t: 'Pałac Pena', p: 'pena', c: 190, e: '15:00', cal: true }, { tm: '19:00', t: 'Powrót do Lizbony', p: 'ros', via: ['sin'], m: 'train' }],
+      [{ tm: '10:20', t: 'Przylot, transfer metrem do Baixa', p: 'lis' }, { tm: '15:00', t: 'Zameldowanie, spacer po Alfamie', p: 'casa', cal: true, m: 'straight' }, { tm: '20:00', t: 'Kolacja: Time Out Market', p: 'tom', c: 140, e: '22:00' }],
+      [{ tm: '09:00', t: 'Belém: klasztor Hieronimitów', p: 'jer', c: 36, m: 'straight', e: '11:30' }, { tm: '13:00', t: 'Pastéis de Belém', p: 'past' }, { tm: '17:30', t: 'Zachód słońca w Miradouro da Senhora do Monte', p: 'mir', m: 'straight' }],
+      [{ tm: '10:00', t: 'Pociąg do Sintry', p: 'ros', c: 18, cal: true }, { tm: '12:00', t: 'Pałac Pena', p: 'pena', c: 190, m: 'straight', e: '15:00', cal: true }, { tm: '19:00', t: 'Powrót do Lizbony', p: 'ros', m: 'straight' }],
       [],
-      [{ tm: '12:00', t: 'Wymeldowanie', p: 'casa' }, { tm: '19:40', t: 'Wylot do Warszawy', p: 'lis', m: 'metro', fl: true }]
+      [{ tm: '12:00', t: 'Wymeldowanie', p: 'casa' }, { tm: '17:00', t: 'Metro na lotnisko', p: 'lis', m: 'straight' }]
     ];
     const FADO = { tm: '21:00', t: 'Fado w Alfamie', p: 'x0', e: '' };
     if (P.open === 'place') PLAN0[1].push(FADO);
@@ -1703,7 +1716,8 @@ class Component extends DCLogic {
     const EX0 = NEW ? [] : [{ t: 'Karta SIM', v: 39, d: '16.11.2026', a: 'Karta' }, { t: 'Ubezpieczenie podróżne', v: 50, d: '14.11.2026', a: 'Karta' }];
     const PACKS = { city: { 'Dokumenty': [['Paszport'], ['Karta EKUZ'], ['Bilety (aplikacja)']], 'Ubrania': [['Kurtka przeciwdeszczowa'], ['Wygodne buty'], ['Sweter']], 'Elektronika': [['Ładowarka'], ['Adapter', 'niepotrzebny w PT (EU)'], ['Powerbank']] },
       mnt: { 'Dokumenty': [['Dowód osobisty'], ['Karta EKUZ']], 'Ubrania': [['Kurtka puchowa'], ['Buty trekkingowe'], ['Czapka i rękawiczki']], 'Elektronika': [['Ładowarka'], ['Powerbank'], ['Czołówka']] },
-      beach: { 'Dokumenty': [['Paszport'], ['Bilety (aplikacja)']], 'Ubrania': [['Strój kąpielowy'], ['Klapki'], ['Kapelusz']], 'Elektronika': [['Ładowarka'], ['Powerbank']] } };
+      beach: { 'Dokumenty': [['Paszport'], ['Bilety (aplikacja)']], 'Ubrania': [['Strój kąpielowy'], ['Klapki'], ['Kapelusz']], 'Elektronika': [['Ładowarka'], ['Powerbank']] },
+      none: { 'Dokumenty': [], 'Ubrania': [], 'Elektronika': [] } };
     const PACK = PACKS[TR.tpl] || PACKS.city, TPLN = (TPLS.find((x) => x[0] === TR.tpl) || TPLS[0])[1];
     const CHK0 = NEW ? {} : { 'Paszport': true, 'Karta EKUZ': true, 'Wygodne buty': true };
     const IC = { pl: ['#eef2fd', '#2643a8', 'LOT'], bed: ['#ecf5ee', '#2f5239', 'NOC'], tic: ['#fff7ed', '#c2410c', 'BIL'], oth: ['#f4f4f5', '#3f3f46', 'INNE'] };
@@ -1722,7 +1736,8 @@ class Component extends DCLogic {
     const sumEx = EXP.reduce((a, e) => a + e.v, 0);
     const spent = sumBk + sumPl + sumEx, paidBk = BK.reduce((a, b) => a + payIn(b) - payBack(b), 0), dueBk = BK.reduce((a, b) => a + bkLeft(b), 0), inMoney = paidBk + sumEx;
     const itemN = PL.reduce((a, d) => a + d.length, 0);
-    const planned = PL.filter((d) => d.length).length;
+    const busy = (di) => PL[di].length > 0 || BK.some((b) => b.k === 'pl' && ((b.date === DAYS[di][1] && b.tm) || (b.date2 === DAYS[di][1] && b.tm2)));
+    const planned = PL.filter((_, k) => busy(k)).length;
 
     // ---- pakowanie ----
     const groups = Object.keys(PACK).map((g) => ({ t: g, items: PACK[g].concat((PX[g] || []).map((x) => [x])) }));
@@ -1730,15 +1745,19 @@ class Component extends DCLogic {
     const nP = allP.filter((x) => chk[x]).length;
 
     // ---- trasa dnia: węzły w kolejności planu ----
+    const hav = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.la - a.la) * r, dLo = (b.lo - a.lo) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
     const routes = PL.map((items, di) => {
       const nodes = [];
-      const push = (p, m, ii) => { if (nodes.length && nodes[nodes.length - 1].p === p) { if (ii !== undefined && nodes[nodes.length - 1].ii === undefined) nodes[nodes.length - 1].ii = ii; return; } nodes.push({ p, m: m || 'walk', ii }); };
-      if (di > 0) push('casa');
-      items.forEach((it, ii) => { (it.via || []).forEach((v) => push(v, it.m)); push(it.p, it.m, ii); if (it.to) push(it.to, it.toM); });
+      if (di > 0) nodes.push({ p: 'casa' });
+      items.forEach((it, ii) => { const a = nodes[nodes.length - 1], b = pt(it.p); if (b.na || (a && a.p === it.p)) return; if (!a) return nodes.push({ p: it.p, ii });
+        const air = hav(pt(a.p), b), m = it.m || (air <= 2 ? 'walk' : 'car'), k = m === 'straight' ? air : air * 1.3; nodes.push({ p: it.p, ii, m, km: k, min: m === 'walk' ? k * 12 : m === 'car' ? k * 2.2 + 3 : 0 }); });
       return nodes;
     });
-    const hav = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b.la - a.la) * r, dLo = (b.lo - a.lo) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
-    const dist = routes.map((n) => n.slice(1).reduce((a, x, k) => a + hav(pt(n[k].p), pt(x.p)), 0));
+    const TV = { walk: 'Pieszo', car: 'Samochodem', straight: 'W linii prostej' }, hrs = (v) => { const n = Math.max(1, Math.round(v)); return [n >= 60 ? Math.floor(n / 60) + ' h' : '', n % 60 ? n % 60 + ' min' : ''].filter(Boolean).join(' '); };
+    const legT = (n) => TV[n.m] + (n.min ? ' ' + hrs(n.min) : '') + ' · ' + (n.min ? '' : '≈ ') + km(n.km);
+    // zmiana sposobu dojazdu: jeden odcinek albo wszystkie widoczne; null = domyślnie
+    const setTv = (keys, m, toast) => set({ plan: PL.map((d, a) => d.map((x, b) => { if (!keys.includes(a + ':' + b)) return x; const o = Object.assign({}, x); if (m) o.m = m; else delete o.m; return o; })), lm: null, last: snap, canUndo: true, toast });
+    const dist = routes.map((n) => n.slice(1).reduce((a, x) => a + x.km, 0));
     const distAll = dist.reduce((a, v) => a + v, 0);
 
     // ---- widok mapy: Wszystkie albo jeden dzień ----
@@ -1752,7 +1771,7 @@ class Component extends DCLogic {
     const xs = ids.map((id) => wx(pt(id).lo)), ys = ids.map((id) => wy(pt(id).la));
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
-    const s = Math.min((W - 2 * MX) / Math.max(maxX - minX, 1.6), (H - 2 * MY) / Math.max(maxY - minY, 1.2));
+    const s = Math.min((W - 2 * MX) / Math.max(maxX - minX, 1.6), (H - 2 * MY) / Math.max(maxY - minY, 1.2)) * (st.mz || 1);
     const px = (la, lo) => [W / 2 + (wx(lo) - midX) * s, H / 2 + (wy(la) - midY) * s];
     const pos = (la, lo) => { const [x, y] = px(la, lo); return 'left:' + (x / W * 100).toFixed(2) + '%;top:' + (y / H * 100).toFixed(2) + '%'; };
     const gT = 'transform:translate(' + (W / 2 - midX * s).toFixed(2) + 'px,' + (H / 2 - midY * s).toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
@@ -1763,12 +1782,12 @@ class Component extends DCLogic {
     const svgC = 'tp-svg ' + (s >= 40 ? 'k1' : 'k5');
     const scale = { s: 'width:' + Math.round(step * s) + 'px', t: String(step).replace('.', ',') + ' km' };
 
-    // odcinki tras widocznych dni jako obrócone kreski HTML (procenty, więc skalują się z mapą); przerywane = transport
+    // odcinki tras widocznych dni jako obrócone kreski HTML (procenty, więc skalują się z mapą); kropki = pieszo, ciągła = samochodem, przerywana = linia prosta
     const legs = [];
     const legKey = {};
-    vis.forEach((di) => routes[di].forEach((n, k) => { if (!k) return; const key = di + ':' + [routes[di][k - 1].p, n.p].sort().join('-'); if (legKey[key]) return; legKey[key] = 1; const a = pt(routes[di][k - 1].p), b = pt(n.p); const [x1, y1] = px(a.la, a.lo), [x2, y2] = px(b.la, b.lo);
+    vis.forEach((di) => routes[di].forEach((n, k) => { if (!k) return; const key = di + ':' + [routes[di][k - 1].p, n.p].sort().join('-'); if (legKey[key]) return; legKey[key] = 1; const [a, b] = [routes[di][k - 1].p, n.p].sort().map(pt); const [x1, y1] = px(a.la, a.lo), [x2, y2] = px(b.la, b.lo);
       const len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
-      legs.push({ c: 'tp-lgl' + (n.m === 'walk' ? '' : ' d'), s: 'left:' + (x1 / W * 100).toFixed(2) + '%;top:' + (y1 / H * 100).toFixed(2) + '%;width:' + (len / W * 100).toFixed(2) + '%;transform:rotate(' + ang.toFixed(2) + 'deg);--c:' + COL[di % COL.length] }); }));
+      legs.push({ c: 'tp-lgl' + ({ walk: ' w', straight: ' d' }[n.m] || ''), s: 'left:' + (x1 / W * 100).toFixed(2) + '%;top:' + (y1 / H * 100).toFixed(2) + '%;width:' + (len / W * 100).toFixed(2) + '%;transform:rotate(' + ang.toFixed(2) + 'deg);--c:' + COL[di % COL.length] }); }));
 
     // znaczniki: numer w kolejności dnia, nocleg większy i stały
     const sp = st.sp, hv = st.hv;
@@ -1813,10 +1832,12 @@ class Component extends DCLogic {
     const mnt = (x) => +x.slice(0, 2) * 60 + +x.slice(3), hhm = (m) => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
     const blkEnd = (tm, e, nexts) => { if (e) return e; const a = mnt(tm), n = (nexts || []).filter((x) => x && x !== '—' && mnt(x) >= a + 15).map(mnt); return hhm(Math.min(a + 60, 1440, ...n)); };
     const itEnd = (it, items) => blkEnd(it.tm, it.e, items.map((x) => x.tm));
-    const flBack = TR.cal && (st.bk || BK0).some((b) => b.k === 'pl' && b.cal && b.date2 && b.tm2);
+    // loty z rezerwacji stoją w planie dnia jako osobne wiersze
+    const flights = BK.flatMap((b, bi) => b.k !== 'pl' ? [] : [[b.date, b.tm, b.te, b.calT || b.t, ['Warszawa', TR.t]], [b.date2, b.tm2, b.te2, b.calT2 || b.t + ' · powrót', [TR.t, 'Warszawa']]].filter((l) => l[0] && l[1]).map(([d, tm, te, t, c]) => { const [name, nr] = t.split(' · '); return { bi, d, tm, te, t: name, cal: TR.cal && b.cal, s: [/\d/.test(nr || '') ? nr : '', c.join(' → '), te && te < tm ? 'ląduje następnego dnia' : ''].filter(Boolean).join(' · ') }; }));
+    const flOf = (di) => flights.filter((l) => l.d === DAYS[di][1]);
     // edycja punktu; godziny lotu zmienia się w rezerwacji
     const formPt = (di, ii) => { const it = PL[di][ii]; return { di, ii, day: di, tm: it.tm === '—' ? '' : it.tm, te: it.e || '', tx: it.t, c: it.c ? num(it.c).replace(/\s/g, '') : '', cal: !!it.cal, p: it.p }; };
-    const openPt = (di, ii, place) => { const it = PL[di][ii], bi = BK.findIndex((b) => b.k === 'pl'); if (it.fl && flBack && bi >= 0) return bkEdit(BK[bi], bi); set({ pe: formPt(di, ii), pp: place ? { q: it.t } : null }); };
+    const openPt = (di, ii, place) => { const it = PL[di][ii]; set({ pe: formPt(di, ii), pp: place ? { q: it.t } : null }); };
     const addItem = (di) => {
       const cur = this.state.dr || {}, tx = (cur.tx || '').trim(), tm = normTm(cur.tm), te = normTm(cur.te), cv = money(cur.c);
       if (tm === null) return setDr({ err: 'tm' });
@@ -1832,24 +1853,26 @@ class Component extends DCLogic {
     };
     const errT = { tm: 'Godzina 00:00–23:59, np. 930 albo 9:30.', te: '„Do” musi być po godzinie startu, np. 11:30.', tx: 'Wpisz, co planujesz.', c: 'Koszt w złotych, np. 80 albo 12,50.' };
     const days = PL.map((items, di) => {
-      const sum = items.reduce((a, i) => a + (i.c || 0), 0), adding = addDi === di;
+      const sum = items.reduce((a, i) => a + (i.c || 0), 0), adding = addDi === di, fl = flOf(di), any = items.length + fl.length > 0, r = routes[di];
       return { n: String(di + 1), t: 'Dzień ' + (di + 1), dt: DAYS[di][0] + ' ' + DAYS[di][1], cs: '--c:' + COL[di % COL.length],
-        meta: items.length ? items.length + ' ' + plural(items.length, ['punkt', 'punkty', 'punktów']) + ' · ' + (sum ? zl(sum) : 'bez kosztów') + ' · ≈ ' + km(dist[di]) : 'pusty',
-        hasItems: items.length > 0, empty: !items.length && !adding, adding,
+        meta: any ? [items.length ? items.length + ' ' + plural(items.length, ['punkt', 'punkty', 'punktów']) : '', fl.length ? (fl.length === 1 ? 'lot' : fl.length + ' ' + plural(fl.length, ['lot', 'loty', 'lotów'])) : '', sum ? zl(sum) : 'bez kosztów', dist[di] ? '≈ ' + km(dist[di]) : ''].filter(Boolean).join(' · ') : 'pusty',
+        hasItems: any, empty: !any && !adding, adding,
         openAdd: () => set({ addDi: di, dr: { tm: '', te: '', tx: '', c: '' } }), cancel: () => set({ addDi: null, dr: { tm: '', te: '', tx: '', c: '' } }),
         tm: DR.tm || '', te: DR.te || '', teL: 'Dzień ' + (di + 1) + ': do godziny', teInv: DR.err === 'te' ? 'true' : 'false', onTe: (e) => quiet('dr', { te: e.target.value }), tx: DR.tx || '', c: DR.c || '',
         tmL: 'Dzień ' + (di + 1) + ': godzina', txL: 'Dzień ' + (di + 1) + ': nowy punkt planu', cL: 'Dzień ' + (di + 1) + ': koszt w zł',
         tmInv: DR.err === 'tm' ? 'true' : 'false', hasErr: !!DR.err, errT: errT[DR.err] || '',
         onTm: (e) => quiet('dr', { tm: e.target.value }), onTx: (e) => quiet('dr', { tx: e.target.value }), onC: (e) => quiet('dr', { c: e.target.value }),
         key: (e) => { if (e.key === 'Enter') { e.preventDefault(); addItem(di); } else if (e.key === 'Escape') set({ addDi: null }); }, add: () => addItem(di),
-        items: items.map((it, ii) => { const q = pt(it.p), bed = it.p === 'casa', on = it.p === sp || it.p === hv;
-          return Object.assign({ c: 'tp-it' + (on ? ' on' : ''), na: !!q.na, hasPl: !q.na && !it.t.toLowerCase().includes(q.t.toLowerCase()), editL: 'Edytuj: ' + it.t, edit: (e) => { e.stopPropagation(); openPt(di, ii); }, addPl: (e) => { e.stopPropagation(); openPt(di, ii, true); }, tm: it.tm, te: it.e || '', n: bed ? '' : String(numOf[di][it.p] || ''), nC: 'tp-nq' + (bed ? ' bed' : ''), isBed: bed,
-            t: it.t, pl: q.na ? 'bez adresu' : q.t + (it.to ? ' → ' + pt(it.to).t : ''), cost: it.c ? zl(it.c) : 'Brak kwoty', costC: 'tp-co' + (it.c ? '' : ' no'),
-            calOff: !(it.cal || (it.fl && flBack)), cal: it.cal || (it.fl && flBack) ? 'true' : 'false', calL: it.fl && flBack ? 'W Kalendarzu z rezerwacji lotu' : (it.cal ? 'W Kalendarzu: ' + it.t : 'Nie ma w Kalendarzu: ' + it.t + '. Dodasz w edycji punktu'),
-            togCal: (e) => { e.stopPropagation(); if (it.fl && flBack) return set({ toast: 'Ten lot jest w Kalendarzu z rezerwacji. Wyłączysz go tam.', canUndo: false }); set({ plan: PL.map((d, k) => k === di ? d.map((x, z) => z === ii ? Object.assign({}, x, { cal: !x.cal }) : x) : d), toast: (it.cal ? 'Usunięto z Kalendarza: ' : 'W Kalendarzu: ') + it.t + ' · ' + DAYS[di][1] + ' ' + it.tm + '–' + itEnd(it, items), last: snap, canUndo: true }); },
+        items: items.map((it, ii) => { const q = pt(it.p), bed = it.p === 'casa', on = it.p === sp || it.p === hv, lk = di + ':' + ii, ni = r.findIndex((x) => x.ii === ii && x.m), L = ni > 0 ? r[ni] : null;
+          return Object.assign({ isPt: true, isFl: false, leg: L ? legT(L) : '', iW: !!L && L.m === 'walk', iC: !!L && L.m === 'car', iS: !!L && L.m === 'straight', legA: L ? 'Dojazd do: ' + it.t + '. ' + legT(L) + '. Zmień sposób' : '', legOn: st.lm === lk, legE: st.lm === lk ? 'true' : 'false', legGo: () => set({ lm: st.lm === lk ? null : lk }),
+            legM: Object.keys(TV).map((k) => ({ t: TV[k], s: k === 'straight' ? 'pociąg, metro, prom' : '', p: L && L.m === k ? 'true' : 'false', pick: () => setTv([lk], k, TV[k] + ' do: ' + it.t) })), c: 'tp-it' + (on ? ' on' : ''), na: !!q.na, hasPl: !q.na && !it.t.toLowerCase().includes(q.t.toLowerCase()), editL: 'Edytuj: ' + it.t, edit: (e) => { e.stopPropagation(); openPt(di, ii); }, addPl: (e) => { e.stopPropagation(); openPt(di, ii, true); }, tm: it.tm, te: it.e || '', n: bed ? '' : String(numOf[di][it.p] || ''), nC: 'tp-nq' + (bed ? ' bed' : ''), isBed: bed,
+            t: it.t, pl: q.na ? 'bez adresu' : q.t, cost: it.c ? zl(it.c) : 'Brak kwoty', costC: 'tp-co' + (it.c ? '' : ' no'),
+            calOff: !it.cal, cal: it.cal ? 'true' : 'false', calL: (it.cal ? 'W Kalendarzu: ' + it.t : 'Nie ma w Kalendarzu: ' + it.t + '. Dodasz w edycji punktu'),
+            togCal: (e) => { e.stopPropagation(); set({ plan: PL.map((d, k) => k === di ? d.map((x, z) => z === ii ? Object.assign({}, x, { cal: !x.cal }) : x) : d), toast: (it.cal ? 'Usunięto z Kalendarza: ' : 'W Kalendarzu: ') + it.t + ' · ' + DAYS[di][1] + ' ' + it.tm + '–' + itEnd(it, items), last: snap, canUndo: true }); },
             delL: 'Usuń: ' + it.t, del: (e) => { e.stopPropagation(); putPlan(PL.map((d, k) => k === di ? d.filter((_, z) => z !== ii) : d), { toast: 'Usunięto „' + it.t + '”' }); },
             pick: () => set({ sp: it.p, day: dSel === 'all' || dSel === di ? dSel : di }), hov: () => { if (st.hv !== it.p) set({ hv: it.p }); } }, kinds(bed ? 'bed' : q.k || 'see'));
-        }) };
+        }).concat(fl.map((l) => Object.assign({ isPt: false, isFl: true, leg: '', c: 'tp-it', na: false, hasPl: true, tm: l.tm, te: l.te || '', n: '', nC: 'tp-nq', isBed: false, t: l.t, pl: l.s, cost: 'w rezerwacji', costC: 'tp-co no', editL: 'Edytuj rezerwację: ' + l.t, edit: (e) => { e.stopPropagation(); bkEdit(BK[l.bi], l.bi); },
+          cal: l.cal ? 'true' : 'false', calOff: !l.cal, calL: l.cal ? 'W Kalendarzu: ' + l.t : 'Nie ma w Kalendarzu: ' + l.t + '. Dodasz w edycji rezerwacji', togCal: (e) => { e.stopPropagation(); set({ toast: 'Ten lot jest w Kalendarzu z rezerwacji. Wyłączysz go tam.', canUndo: false }); }, pick: () => {}, hov: () => {} }, kinds('pl')))).sort(cmpTm) };
     });
 
     // ---- okno punktu planu ----
@@ -1872,8 +1895,8 @@ class Component extends DCLogic {
           const f = this.state.pe || pe, w = cP(f), it = PL[f.di][f.ii];
           if (!w.tmOk || !w.teOk || !w.tx || !w.cOk) return upP({ tried: true });
           let xp = XP, p = f.p; const o = Object.assign({}, it);
-          // nowe miejsce zrywa stary sposób dojazdu (metro, pociąg), bo dotyczył innej trasy
-          if (f.pn) { p = 'x' + (Object.keys(XP).length + 1); delete o.to; delete o.toM; delete o.via; delete o.m; const n = Object.keys(XP).length + 1; xp = Object.assign({}, XP, { [p]: f.pn.na ? { t: w.tx, la: casa.la + 0.0028, lo: casa.lo + 0.0042 + 0.0016 * n, k: 'see', na: true } : f.pn }); }
+          // nowe miejsce zrywa stary sposób dojazdu, bo dotyczył innej trasy
+          if (f.pn) { p = 'x' + (Object.keys(XP).length + 1); delete o.m; const n = Object.keys(XP).length + 1; xp = Object.assign({}, XP, { [p]: f.pn.na ? { t: w.tx, la: casa.la + 0.0028, lo: casa.lo + 0.0042 + 0.0016 * n, k: 'see', na: true } : f.pn }); }
           const ni = Object.assign(o, { tm: w.tm || '—', e: w.te || '', t: w.tx, c: w.c || 0, p, cal: !!f.cal && !!w.tm });
           const rest = PL.map((d, k) => k === f.di ? d.filter((_, z) => z !== f.ii) : d), plan = rest.map((d, k) => k === f.day ? d.concat([ni]).sort(cmpTm) : d);
           putPlan(plan, { xp, pe: null, pp: null, sp: p, toast: f.day !== f.di ? 'Przeniesiono „' + w.tx + '” na dzień ' + (f.day + 1) : 'Zapisano „' + w.tx + '”' });
@@ -1888,7 +1911,9 @@ class Component extends DCLogic {
         ['Pastéis de Belém', 'Rua de Belém 84', 38.6975, -9.2032, 'food'], ['Klasztor Hieronimitów', 'Praça do Império', 38.6979, -9.2068, 'see'], ['Time Out Market', 'Avenida 24 de Julho 49', 38.7069, -9.1459, 'food'], ['Miradouro da Senhora do Monte', 'Largo Monte', 38.7193, -9.1324, 'see'], ['Dworzec Rossio', 'Rua 1º de Dezembro', 38.7139, -9.1411, 'tr']].map((g) => ({ t: g[0], a: g[1], la: g[2], lo: g[3], k: g[4] }));
       const nz = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'), Q = nz(pp.q).trim();
       const hit = (w) => GEO.filter((g) => nz(g.t + ' ' + g.a).includes(w)), words = Q.split(/\s+/).filter((w) => w.length > 3);
-      const found = (!Q ? GEO.slice() : hit(Q).length ? hit(Q) : GEO.filter((g) => words.some((w) => nz(g.t + ' ' + g.a).includes(w)))).sort((a, b) => hav(casa, a) - hav(casa, b)).slice(0, 6);
+      // puste pole: nocleg i miejsca już użyte w planie
+      const used = [Object.assign({}, casa, { a: TR.addr + ' · nocleg', bed: true })].concat(PL.flat().map((it) => it.p).filter((p, k, a) => p !== 'casa' && !pt(p).na && a.indexOf(p) === k).map((p) => Object.assign({ a: (GEO.find((g) => g.t === pt(p).t) || {}).a }, pt(p))));
+      const found = !Q ? used : pp.sr ? [] : (hit(Q).length ? hit(Q) : GEO.filter((g) => words.some((w) => nz(g.t + ' ' + g.a).includes(w)))).sort((a, b) => hav(casa, a) - hav(casa, b)).slice(0, 6);
       const cur0 = pe.pn || (pe.p ? pt(pe.p) : null), sel = pp.pin || (pp.sel !== undefined ? found[pp.sel] : null) || (cur0 && !cur0.na ? cur0 : null);
       const c0 = pp.c || sel || casa, Z = pp.z || 190, MW = 420, MH = 400, cx = wx(c0.lo), cy = wy(c0.la);
       const upQ = (o) => set({ pe: this.state.pe || pe, pp: Object.assign({}, this.state.pp || pp, o) });
@@ -1896,8 +1921,10 @@ class Component extends DCLogic {
       const un = (x, y) => ({ lo: ((x - MW / 2) / Z + cx) / KX - 9.25, la: 38.74 - ((y - MH / 2) / Z + cy) / KY });
       const put = (x, y) => upQ({ c: { la: c0.la, lo: c0.lo }, sel: undefined, pin: Object.assign(un(x, y), { t: (this.state.pe || pe).tx || 'Miejsce na mapie', a: 'wskazane na mapie', k: 'see' }) });
       const [sx, sy] = sel ? at(sel) : [0, 0];
-      PP = { q: pp.q, onQ: (e) => { const val = e.target.value; clearTimeout(this._qT); this.state.pp = Object.assign({}, this.state.pp || pp, { q: val }); this._qT = setTimeout(() => upQ({ sel: undefined }), 250); },
-        list: found.map((g, k) => ({ t: g.t, s: g.a + ' · ' + fromBed(g), p: sel && sel.t === g.t && !pp.pin ? 'true' : 'false', pick: () => upQ({ sel: k, pin: null, c: null }) })), none: !found.length, head: Q ? found.length ? 'Wyniki' : '' : 'W pobliżu noclegu',
+      PP = { q: pp.q, onQ: (e) => { const val = e.target.value; clearTimeout(this._qT); this.state.pp = Object.assign({}, this.state.pp || pp, { q: val, sel: undefined, pin: null, ex: false }); this._qT = setTimeout(() => { upQ({ sr: !!val.trim() }); this._qT = setTimeout(() => upQ({ sr: false }), 300); }, 250); },
+        noEx: !pp.ex, exact: () => { upQ({ sr: true }); this._qT = setTimeout(() => upQ({ sr: false, ex: true }), 700); },
+        key: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (sel && (pp.pin || pp.sel !== undefined)) PP.ok(); else if (!found.length && !pp.ex) PP.exact(); else if (found.length) upQ({ sel: 0, pin: null, c: null }); },
+        list: found.map((g, k) => ({ bed: !!g.bed, pin: !g.bed, t: g.t, s: g.bed ? g.a : [g.a, fromBed(g)].filter(Boolean).join(' · '), p: sel && sel.t === g.t && !pp.pin ? 'true' : 'false', pick: () => upQ({ sel: k, pin: null, c: null }) })), none: !!Q && !pp.sr && !found.length, head: pp.sr ? 'Szukam…' : Q ? found.length ? 'Wyniki' : '' : 'W tym wyjeździe',
         g: 'transform:translate(' + (MW / 2 - cx * Z).toFixed(1) + 'px,' + (MH / 2 - cy * Z).toFixed(1) + 'px) scale(' + Z + ')',
         lbl: [['Alfama', 38.7125, -9.1285], ['Baixa', 38.7108, -9.1378], ['Bairro Alto', 38.7138, -9.1455], ['Graça', 38.7178, -9.1298], ['Belém', 38.6985, -9.2085], ['Tag', 38.7035, -9.1305]].map(([n, la, lo]) => ({ t: n, at: at({ la, lo }) })).filter((l) => l.at[0] > 20 && l.at[0] < MW - 40 && l.at[1] > 10 && l.at[1] < MH - 10).map((l) => ({ t: l.t, s: 'left:' + l.at[0].toFixed(0) + 'px;top:' + l.at[1].toFixed(0) + 'px' })),
         others: found.map((g, k) => ({ g, k })).filter((o) => !sel || pp.pin || o.g.t !== sel.t).map((o) => ({ o, at: at(o.g) })).filter((o) => o.at[0] > 6 && o.at[0] < MW - 6 && o.at[1] > 6 && o.at[1] < MH - 6).map((o) => ({ s: 'left:' + o.at[0].toFixed(0) + 'px;top:' + o.at[1].toFixed(0) + 'px', t: o.o.g.t, pick: (e) => { e.stopPropagation(); upQ({ sel: o.o.k, pin: null, c: null }); } })),
@@ -1933,12 +1960,12 @@ class Component extends DCLogic {
       const qF = (p) => { this.state.f = Object.assign({}, this.state.f || fx, p); };
       // lot powrotny: puste pola = w jedną stronę; lądowanie może być następnego dnia
       const back = (f) => { const any = f.k === 'pl' && [f.date2, f.tm2, f.te2].some((x) => String(x || '').trim()), m = String(f.date2 || '').trim().match(/^(\d{1,2})\.(\d{1,2})$/), d2 = m && new Date(D0.getFullYear(), +m[2] - 1, +m[1]), tm2 = normTm(f.tm2), te2 = normTm(f.te2);
-        return { any, d2: d2 ? dmy(d2) : '', tm2, te2, d2Ok: !any || (!!d2 && d2 >= D0 && d2 <= D1), tm2Ok: !any || !!tm2, te2Ok: !any || (te2 !== null && te2 !== tm2) }; };
+        return { any, d2: d2 ? dmy(d2) : '', tm2, te2, d2No: any && (!d2 || !tm2), d2Ok: !any || (!!d2 && d2 >= D0 && d2 <= D1 && (() => { const a = String(f.date || '').trim().match(/^(\d{1,2})\.(\d{1,2})$/), d1 = a && new Date(D0.getFullYear(), +a[2] - 1, +a[1]), t1 = normTm(f.tm); return !d1 || d2 > d1 || (+d2 === +d1 && (!t1 || !tm2 || tm2 > t1)); })()), tm2Ok: !any || !!tm2, te2Ok: !any || (te2 !== null && te2 !== tm2) }; };
       const calc = (f) => { const t = (f.t || '').trim(), pv = money(f.price), pOk = !isNaN(pv);
         const dm = String(f.date || '').trim().match(/^(\d{1,2})\.(\d{1,2})$/), dd = dm && new Date(D0.getFullYear(), +dm[2] - 1, +dm[1]), dOk = !String(f.date || '').trim() || (!!dd && dd >= D0 && dd <= D1), tmV = normTm(f.tm), tOk = tmV !== null;
         const add = pOk ? pv * (f.per === 'os' ? PEOPLE : 1) : 0; return { t, pv, pOk, dm, dOk, tmV, tOk, add, te: normTm(f.te), teOk: (() => { const e = normTm(f.te); return e !== null && (!e || (!!tmV && (f.k === 'pl' ? e !== tmV : e > tmV))); })(), ...back(f), after: spent - (f.i !== undefined ? bkTot(BK[f.i]) : 0) + add,
         depV: money(f.dep), pdOk: !add || f.pay === 'due' || (!!pd(f.pd) && pd(f.pd) <= TODAY), depOk: !add || f.pay !== 'dep' || (money(f.dep) > 0 && money(f.dep) < add), dueOk: !add || f.pay === 'paid' || (!!pd(f.due) && pd(f.due) >= TODAY) }; };
-      const { t, pv, pOk, dOk, tmV, tOk, add, after, depV, pdOk, depOk, dueOk, te, teOk, any, d2Ok, tm2Ok, te2Ok } = calc(fx), pl = fx.k === 'pl', ed = fx.i !== undefined;
+      const { t, pv, pOk, dOk, tmV, tOk, add, after, depV, pdOk, depOk, dueOk, te, teOk, any, d2No, d2Ok, tm2Ok, te2Ok } = calc(fx), pl = fx.k === 'pl', ed = fx.i !== undefined;
       D = { h: ed ? 'Edytuj rezerwację' : 'Nowa rezerwacja', saveT: ed ? 'Zapisz zmiany' : 'Dodaj rezerwację', lead: TR.money ? 'Do Pieniędzy trafi tylko to, co zapłacone, w dniu zapłaty.' : 'Ten wyjazd jest poza Pieniędzmi, płatności widać tylko tutaj.',
         hasP: add > 0, payM: [['paid', 'Opłacona'], ['dep', 'Zaliczka'], ['due', 'Do opłacenia']].map(([k, l]) => ({ t: l, p: fx.pay === k ? 'true' : 'false', pick: () => upF(Object.assign({ pay: k }, ed && k === 'paid' && bkLeft(BK[fx.i]) ? { pd: NOWD } : {})) })),
         isPd: fx.pay !== 'due', isDep: fx.pay === 'dep', isDue: fx.pay !== 'paid', pdL: fx.pay === 'dep' ? 'Data zaliczki' : 'Zapłacone dnia', dueL: fx.pay === 'dep' ? 'Reszta do' : 'Termin płatności',
@@ -1950,7 +1977,7 @@ class Component extends DCLogic {
         t: fx.t || '', onT: (e) => qF({ t: e.target.value }), tErr: !!fx.tried && !t, tInv: fx.tried && !t ? 'true' : 'false',
         d: fx.d || '', onD: (e) => qF({ d: e.target.value }), date: fx.date || '', onDate: (e) => qF({ date: e.target.value }), tm: fx.tm || '', onTm: (e) => qF({ tm: e.target.value }),
         code: fx.code || '', onCode: (e) => qF({ code: e.target.value.toUpperCase() }),
-        dtInv: fx.tried && !dOk ? 'true' : 'false', tmInv: fx.tried && !tOk ? 'true' : 'false', whenErr: !!fx.tried && (!dOk || !tOk || !teOk || !d2Ok || !tm2Ok || !te2Ok), whenE: !dOk || !tOk || !d2Ok ? 'Data w terminie wyjazdu (' + dmy(D0) + '–' + dmy(D1) + '), godzina 00:00–23:59.' : !teOk ? (pl ? 'Lądowanie: inna godzina niż wylot.' : '„Do” musi być po godzinie startu.') : 'Powrót: podaj datę i godzinę wylotu.',
+        dtInv: fx.tried && !dOk ? 'true' : 'false', tmInv: fx.tried && !tOk ? 'true' : 'false', whenErr: !!fx.tried && (!dOk || !tOk || !teOk || !d2Ok || !tm2Ok || !te2Ok), whenE: !dOk || !tOk ? 'Data w terminie wyjazdu (' + dmy(D0) + '–' + dmy(D1) + '), godzina 00:00–23:59.' : !teOk ? (pl ? 'Lądowanie: inna godzina niż wylot.' : '„Do” musi być po godzinie startu.') : d2No || !te2Ok ? 'Powrót: podaj datę i godzinę wylotu.' : 'Powrót: data po wylocie i w terminie wyjazdu.',
         isPl: pl, h1: pl ? 'Wylot' : 'Od', h2: pl ? 'Lądowanie' : 'Do', te: fx.te || '', onTe: (e) => qF({ te: e.target.value }), teInv: fx.tried && !teOk ? 'true' : 'false',
         date2: fx.date2 || '', onDate2: (e) => qF({ date2: e.target.value }), d2Inv: fx.tried && !d2Ok ? 'true' : 'false', tm2: fx.tm2 || '', onTm2: (e) => qF({ tm2: e.target.value }), tm2Inv: fx.tried && !tm2Ok ? 'true' : 'false', te2: fx.te2 || '', onTe2: (e) => qF({ te2: e.target.value }), te2Inv: fx.tried && !te2Ok ? 'true' : 'false',
         price: fx.price || '', onPrice: (e) => qF({ price: e.target.value }), chPrice: () => upF({}), pErr: !!fx.tried && !pOk, pInv: fx.tried && !pOk ? 'true' : 'false',
@@ -2012,13 +2039,16 @@ class Component extends DCLogic {
         from: ex.from || '', to: ex.to || '', onFrom: (e) => qX({ from: e.target.value }), onTo: (e) => qX({ to: e.target.value }), chDate: () => upX({}),
         dErr: !!ex.tried && !(v.ordOk && v.lenOk), dInv: ex.tried && !v.fmtOk ? 'true' : 'false',
         dErrT: !v.fmtOk ? 'Daty w formacie dd.mm.rrrr, np. 12.02.2027.' : !v.ordOk ? 'Powrót nie może być przed wyjazdem.' : 'Wyjazd może mieć najwyżej 30 nocy.',
-        people: String(ppl), less: () => upX({ people: Math.max(1, ppl - 1) }), more: () => upX({ people: Math.min(12, ppl + 1) }), lessOff: ppl <= 1 ? 'true' : 'false', moreOff: ppl >= 12 ? 'true' : 'false',
+        people: String(ppl), less: () => upX({ people: Math.max(1, ppl - 1) }), more: () => upX({ people: Math.min(20, ppl + 1) }), lessOff: ppl <= 1 ? 'true' : 'false', moreOff: ppl >= 20 ? 'true' : 'false',
         budget: ex.budget || '', onBudget: (e) => qX({ budget: e.target.value }), chBudget: () => upX({}), bErr: !!ex.tried && !v.bOk, bInv: ex.tried && !v.bOk ? 'true' : 'false',
         stay: ex.stay || '', onStay: (e) => qX({ stay: e.target.value }), addr: ex.addr || '', onAddr: (e) => qX({ addr: e.target.value }),
         tpls: TPLS.map(([k, l]) => ({ t: l, p: ex.tpl === k ? 'true' : 'false', pick: () => upX({ tpl: k }) })),
         cols: TCOLS.map(([c, l], k) => ({ l, p: (ex.col || 0) === k ? 'true' : 'false', s: 'background:' + c, pick: () => upX({ col: k }) })),
         Z: zab(v.a, v.b, ex.keep || {}, st.zo !== undefined ? st.zo : P.open === 'edit', () => set({ zo: !(st.zo !== undefined ? st.zo : P.open === 'edit'), e: Object.assign({}, this.state.e || ex) }), (keep) => upX({ keep })),
         cal: ex.cal ? 'true' : 'false', togCal: () => upX({ cal: !ex.cal }), money: ex.money ? 'true' : 'false', togMoney: () => upX({ money: !ex.money }),
+        monT: !!ex.money === !!TR.money || !inMoney ? 'plan i wydatki wyjazdu' : ex.money ? 'zapłacone ' + zl(inMoney) + ' dojdzie do Pieniędzy i sald kont' : 'zapłacone ' + zl(inMoney) + ' zniknie z Pieniędzy i sald kont, tu zostanie',
+        tplN: ex.tpl !== TR.tpl && allP.length > 0,
+        outT: (() => { const n = v.ordOk && v.lenOk ? BK.filter((b) => [b.date, b.date2].some((d) => { const o = d && pd(d + '.' + D0.getFullYear()); return o && (o < v.a || o > v.b); })).length : 0; return n ? n + ' ' + plural(n, ['rezerwacja ma datę', 'rezerwacje mają daty', 'rezerwacji ma daty']) + ' poza nowym terminem. Popraw ' + (n === 1 ? 'ją' : 'je') + ' po zapisie.' : ''; })(),
         warn: v.lost.length > 0, warnT: (v.lost.length === 1 ? 'Dzień ' + (v.lost[0] + 1) + ' (' + DAYS[v.lost[0]][0] + ' ' + DAYS[v.lost[0]][1] + ') ma ' : (lostR.charAt(0).toUpperCase() + lostR.slice(1)).replace(/^Dni/, 'Dni') + ' mają ') + v.lostN + ' ' + plural(v.lostN, ['punkt', 'punkty', 'punktów']) + ' planu. Skrócenie wyjazdu je usunie.',
         cutL: 'Usuń punkty z ' + lostR, cut: ex.cut ? 'true' : 'false', togCut: () => upX({ cut: !ex.cut }), cutErr: !!ex.tried && v.lost.length > 0 && !ex.cut,
         pv: v.ordOk ? rngLong(v.a, v.b) + ' · ' + nTxt(v.n) + ' · ' + v.nd + ' dni' : 'termin do poprawy', pvB: v.bOk ? 'budżet ' + num(spent) + ' / ' + zl(v.bv) + (spent > v.bv ? ' · ponad o ' + zl(spent - v.bv) : ' · zostaje ' + zl(v.bv - spent)) : 'budżet do poprawy',
@@ -2029,7 +2059,9 @@ class Component extends DCLogic {
           const trip = { t: w.t, country: (f.country || '').trim() || '—', code: (f.code || '').trim() || '—', from: dmy(w.a) + '.' + w.a.getFullYear(), to: dmy(w.b) + '.' + w.b.getFullYear(), people: f.people || 1, budget: Math.round(w.bv * 100) / 100,
             stay: (f.stay || '').trim() || 'Nocleg', addr: (f.addr || '').trim() || 'bez adresu', tpl: f.tpl, col: f.col || 0, cal: !!f.cal, money: !!f.money, keep: f.keep || {} };
           const plan = PL.slice(0, w.nd).concat(Array.from({ length: Math.max(0, w.nd - PL.length) }, () => []));
-          set({ trip, plan, e: null, addDi: null, last: snap, canUndo: true, toast: 'Zapisano wyjazd „' + trip.t + '” · ' + rngShort(w.a, w.b) + ' · ' + nTxt(w.n) + (w.lostN ? ' · usunięto ' + w.lostN + ' ' + plural(w.lostN, ['punkt', 'punkty', 'punktów']) : '') });
+          // przy zmianie szablonu odhaczone rzeczy zostają na liście
+          const pk = Object.assign({}, PX), NP = PACKS[trip.tpl]; if (trip.tpl !== TR.tpl) Object.keys(PACK).forEach((g) => { const has = (NP[g] || []).map((x) => x[0]).concat(pk[g] || []); pk[g] = (pk[g] || []).concat(PACK[g].map((x) => x[0]).filter((x) => chk[x] && !has.includes(x))); });
+          set({ trip, plan, pk, e: null, addDi: null, last: snap, canUndo: true, toast: 'Zapisano wyjazd „' + trip.t + '” · ' + rngShort(w.a, w.b) + ' · ' + nTxt(w.n) + (w.lostN ? ' · usunięto ' + w.lostN + ' ' + plural(w.lostN, ['punkt', 'punkty', 'punktów']) : '') });
         } };
     }
 
@@ -2060,21 +2092,24 @@ class Component extends DCLogic {
       moneyT: TR.money ? 'w Pieniądzach ' + zl(inMoney) : 'poza Pieniędzmi', calOff: !TR.cal,
       addPlanTop: () => { const di = dSel !== 'all' ? dSel : Math.max(0, PL.findIndex((d) => !d.length)); set({ addDi: di, dr: { tm: '', te: '', tx: '', c: '' } }); setTimeout(() => { const el = document.querySelector('[aria-label="Dzień ' + (di + 1) + ': godzina"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60); },
       ro: [
-        { k: 'Do wyjazdu', v: Math.max(0, TO_GO) + (TO_GO === 1 ? ' dzień' : ' dni'), d: (BK.find((b) => b.k === 'pl' && b.tm) ? 'wylot ' : 'start ') + DAYS[0][1] + (BK.find((b) => b.k === 'pl' && b.tm) ? ' o ' + BK.find((b) => b.k === 'pl' && b.tm).tm : ''), rows: [{ k: 'Termin', v: rngShort(D0, D1) }, { k: 'Długość', v: nTxt(NIGHTS) }], note: 'W dniu wyjazdu karta wyjazdu pojawi się na Dziś.' },
+        { k: 'Do wyjazdu', v: Math.max(0, TO_GO) + (TO_GO === 1 ? ' dzień' : ' dni'), d: (BK.find((b) => b.k === 'pl' && b.tm) ? 'wylot ' : 'start ') + DAYS[0][1] + (BK.find((b) => b.k === 'pl' && b.tm) ? ' o ' + BK.find((b) => b.k === 'pl' && b.tm).tm : ''), rows: [{ k: 'Termin', v: rngShort(D0, D1) + '.' + D1.getFullYear() }, { k: 'Długość', v: NDAYS + ' ' + plural(NDAYS, ['dzień', 'dni', 'dni']) + ', ' + nTxt(NIGHTS) }], note: 'Od 7 dni przed wyjazdem jest też na Dziś.' },
         { k: leftV >= 0 ? 'Zostało z budżetu' : 'Ponad budżet', v: zl(Math.abs(leftV)), bad: leftV < 0, d: 'z ' + zl(BUDGET), rows: [{ k: 'Rezerwacje', v: zl(sumBk) }, { k: 'Koszty z planu dni', v: zl(sumPl) }, { k: 'Inne wydatki', v: zl(sumEx) }, { k: 'Już w Pieniądzach', v: TR.money ? zl(inMoney) : '—' }], note: 'Koszty z planu dni to szacunek. Do Pieniędzy trafi dopiero wpisany wydatek.' },
-        { k: 'Do zapłaty za rezerwacje', v: zl(dueBk), d: !BK.length ? 'brak rezerwacji' : dueBk ? 'z ' + zl(sumBk) + ' za ' + BK.length + ' ' + plural(BK.length, ['rezerwację', 'rezerwacje', 'rezerwacji']) : 'wszystko opłacone', rows: BK.filter((b) => b.code).map((b) => ({ k: b.t.split(' · ')[0], v: b.code })), note: 'Kody skopiujesz w panelu Rezerwacje.' },
-        { k: 'Zaplanowane dni', v: planned + ' z ' + NDAYS, d: !planned ? 'nic jeszcze nie zaplanowane' : planned < NDAYS ? (NDAYS - planned > 1 ? 'puste dni: ' : 'pusty dzień: ') + PL.map((d, k) => d.length ? 0 : k + 1).filter(Boolean).join(', ') : 'wszystkie dni zaplanowane', rows: [{ k: 'Punkty planu', v: String(itemN) }, { k: 'Koszt', v: zl(sumPl) }], note: 'Dni z co najmniej jednym punktem planu.' }
+        { k: 'Do zapłaty za rezerwacje', v: zl(dueBk), d: !BK.length ? 'brak rezerwacji' : dueBk ? 'z ' + zl(sumBk) + ' za ' + BK.length + ' ' + plural(BK.length, ['rezerwację', 'rezerwacje', 'rezerwacji']) : 'wszystko opłacone', rows: BK.filter((b) => b.code).map((b) => ({ k: b.t.split(' · ')[0], v: b.code })), note: BK.length ? 'Kody skopiujesz w panelu Rezerwacje.' : 'Kody rezerwacji będą w panelu Rezerwacje.' },
+        { k: 'Zaplanowane dni', v: planned + ' z ' + NDAYS, d: !planned ? 'nic jeszcze nie zaplanowane' : planned < NDAYS ? (NDAYS - planned > 1 ? 'puste dni: ' : 'pusty dzień: ') + PL.map((_, k) => busy(k) ? 0 : k + 1).filter(Boolean).join(', ') : 'wszystkie dni zaplanowane', rows: [{ k: 'Punkty planu', v: String(itemN) }, { k: 'Koszt', v: zl(sumPl) }], note: 'Dni z co najmniej jednym punktem planu albo lotem.' }
       ].map((r, i) => Object.assign({}, r, { id: 'ro-' + i, vC: 'kpi-v' + (r.bad ? ' dn' : '') })),
       // mapa
-      segs: [['all', 'Wszystkie', '#18181b']].concat(DAYS.map((d, k) => [k, 'Dzień ' + (k + 1), COL[k % COL.length]])).map(([k, t, c]) => ({ al: t, t: NDAYS > 5 && k !== 'all' ? 'D' + (k + 1) : t, on: dSel === k ? 'true' : 'false', dot: 'background:' + c, pick: () => set({ day: k, sp: null, hv: null }) })),
+      segs: [['all', 'Wszystkie', '#18181b']].concat(DAYS.map((d, k) => [k, 'Dzień ' + (k + 1), COL[k % COL.length]])).map(([k, t, c]) => ({ al: t, t: NDAYS > 5 && k !== 'all' ? 'D' + (k + 1) : t, on: dSel === k ? 'true' : 'false', dot: 'background:' + c, pick: () => set({ day: k, mz: 1, sp: null, hv: null }) })),
       mapA: dSel === 'all' ? 'Mapa trasy: wszystkie dni' : 'Mapa trasy: ' + dayTxt(dSel),
+      mzIn: () => set({ mz: Math.min(8, (st.mz || 1) * 1.5) }), mzOut: () => set({ mz: Math.max(.3, (st.mz || 1) / 1.5) }), mzAll: () => set({ mz: 1 }),
+      ...(() => { const L = vis.flatMap((di) => routes[di].filter((n) => n.m).map((n) => ({ k: di + ':' + n.ii, m: n.m }))), one = L.length && L.every((l) => l.m === L[0].m) ? L[0].m : '', sc = dSel === 'all' ? 'cały wyjazd' : 'dzień ' + (dSel + 1);
+        return { hasLegs: L.length > 0, modeA: 'Jak się poruszasz: ' + sc, modes: [['walk', 'Pieszo'], ['car', 'Samochodem']].map(([k, t]) => ({ t, iW: k === 'walk', iC: k === 'car', p: one === k ? 'true' : 'false', pick: () => setTv(L.map((l) => l.k), one === k ? null : k, 'Trasa, ' + sc + ': ' + (one === k ? 'blisko pieszo, dalej samochodem' : k === 'walk' ? 'pieszo' : 'samochodem')) })) }; })(),
       gT, svgC, waterL, legs, marks, wps, scale,
       unhov: () => { if (st.hv) set({ hv: null }); },
-      distT: NEW ? 'Trasa policzy się z punktów planu' : dSel === 'all' ? 'Cała trasa na miejscu ≈ ' + km(distAll) + ' · bez lotu WAW ⇄ LIS' : 'Odległość dnia ≈ ' + km(dist[dSel]) + ' · ' + dayTxt(dSel),
+      distT: NEW ? 'Trasa policzy się z punktów planu' : dSel === 'all' ? 'Cała trasa na miejscu ≈ ' + km(distAll) + ' · bez lotu WAW ⇄ LIS' : dist[dSel] ? 'Odległość dnia ≈ ' + km(dist[dSel]) + ' · ' + dayTxt(dSel) : dayTxt(dSel) + ' · bez trasy',
       // plan
       // dzień wybrany na mapie zawęża też plan
       planN: dSel === 'all' ? NDAYS + ' dni' : dayTxt(dSel), days: days.filter((_, k) => dSel === 'all' || dSel === k), oneDay: dSel !== 'all', allDays: () => set({ day: 'all', sp: null, hv: null }), planSum: zl(sumPl),
-      calF: TR.cal ? calB + ' ' + plural(calB, ['blok', 'bloki', 'bloków']) + ' w Kalendarzu, godziny lokalne' : 'wyjazd nie trafia do Kalendarza, włączysz to w Edytuj',
+      calF: TR.cal ? calB + ' ' + plural(calB, ['blok', 'bloki', 'bloków']) + ' w Kalendarzu, godziny lokalne' + (TR.country === 'Portugalia' ? ' (' + TR.t + ' −1 h)' : '') : 'wyjazd nie trafia do Kalendarza, włączysz to w Edytuj',
       // rezerwacje
       bkN: String(BK.length), bkSum: zl(sumBk),
       books: BK.map((b, i) => { const ic = IC[b.k] || IC.oth, w = (d, a, e) => d ? d + (a ? ' ' + a + (e ? '–' + e : '') : '') : ''; return { t: b.t, d: [w(b.date, b.tm, b.te), w(b.date2, b.tm2, b.te2), b.d].filter(Boolean).join(' · ') || 'bez szczegółów', code: b.code, hasCode: !!b.code, ini: ic[2], icS: 'background:' + ic[0] + ';color:' + ic[1],
@@ -2096,7 +2131,7 @@ class Component extends DCLogic {
       ef: { v: efv.v || '', t: efv.t || '', onV: (e) => quiet('ef', { v: e.target.value }), onT: (e) => quiet('ef', { t: e.target.value }), err: !!efv.err, inv: efv.err ? 'true' : 'false', add: efAdd, key: (e) => { if (e.key === 'Enter') { e.preventDefault(); efAdd(); } } },
       // pakowanie
       packN: String(nP), packAll: String(allP.length), packA: 'Spakowane ' + nP + ' z ' + allP.length, packBar: 'width:' + (allP.length ? nP / allP.length * 100 : 0).toFixed(2) + '%',
-      packG: groups.map((g) => ({ t: g.t, n: g.items.filter((x) => chk[x[0]]).length + '/' + g.items.length,
+      packNo: !allP.length, packG: groups.filter((g) => g.items.length).map((g) => ({ t: g.t, n: g.items.filter((x) => chk[x[0]]).length + '/' + g.items.length,
         items: g.items.map(([x, note]) => ({ t: x, note: TR.country === 'Portugalia' ? note || '' : '', p: chk[x] ? 'true' : 'false', c: chk[x] ? 'tp-dn' : '', tog: () => set({ chk: Object.assign({}, chk, { [x]: !chk[x] }) }) })) })),
       packTo: [['Dokumenty', 'Dok.'], ['Ubrania', 'Ubr.'], ['Elektronika', 'Elek.']].map(([g, l]) => ({ t: l, p: pTo === g ? 'true' : 'false', pick: () => set({ pTo: g }) })),
       packDraft: st.pDraft || '', onPackDraft: (e) => { this.state.pDraft = e.target.value; }, packKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); packAdd(); } }, packAdd,
@@ -2104,10 +2139,10 @@ class Component extends DCLogic {
       // okno
       stepsOn: NEW && STEPS.some((x) => x.no), steps: STEPS, stepN: STEPS.filter((x) => x.ok).length + ' z 3', mapOn: !NEW, mapOff: NEW,
       peOn: !!pe && !pp, PE, ppOn: !!pe && !!pp, PP,
-      dOn: !!fx, D, eOn: !!ex, E, openEdit: () => set({ e: formOf(TR), f: null }), closeEdit: () => set({ e: null }),
+      dOn: !!fx, D, eOn: !!ex, E, openEdit: () => set({ e: formOf(TR), f: null, hp: null }), closeEdit: () => set({ e: null }),
       closeDlg: () => set({ f: null }),
       dlgKey: (e) => { if (e && e.key === 'Escape') { if (pp) return set({ pp: null, pe: this.state.pe || pe }); set({ f: null, e: null, rf: null, rb: null, pe: null }); } },
-      escKey: (e) => { if (e && e.key === 'Escape') set({ f: null, e: null, sp: null, bm: null, rf: null, rb: null }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set({ lm: null, f: null, e: null, sp: null, bm: null, rf: null, rb: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
       undo: () => { const l = st.last || {}; set({ plan: l.plan, xp: l.xp, bk: l.bk, ex: l.ex, chk: l.chk, pk: l.pk, trip: l.trip, toast: null, last: null, canUndo: false }); }
     };

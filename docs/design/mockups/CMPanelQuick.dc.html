@@ -168,19 +168,22 @@ class Component extends DCLogic {
     const one = (low.match(/(\d{1,2}:\d{2})/) || [])[1];
     const mins = (a, b) => { const f = (s) => +s.split(':')[0] * 60 + +s.split(':')[1]; let d = f(b) - f(a); if (d <= 0) d += 1440; return d; };
     const dur = (m) => Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
-    const time = rng ? hm(rng[1]) + '–' + hm(rng[2]) : one ? hm(one) : '—';
+    let time = rng ? hm(rng[1]) + '–' + hm(rng[2]) : one ? hm(one) : '—';
     const len = rng ? dur(mins(hm(rng[1]), hm(rng[2]))) : '—';
     const km = (low.match(/(\d+[.,]?\d*)\s?km/) || [])[1];
     const tpl = /push/.test(low) ? 'Push' : /pull/.test(low) ? 'Pull' : /nogi/.test(low) ? 'Nogi' : '';
     const ic = (c, bg) => 'background:' + bg + ';color:' + c;
     let t;
-    if (/bieg/.test(low)) t = ['Bieg', 'B', ic('#9a3412', '#fff1e8'), 'Start', 'Dystans', km ? km.replace('.', ',') + ' km' : '—', 'Pojawi się w kalendarzu i w Sporcie. Kilometry doliczymy do celu tygodnia.'];
-    else if (/siłown|push|pull|nogi|trening/.test(low)) t = ['Trening siłowy', 'S', ic('#3f3f46', '#f4f4f5'), 'Godziny', 'Szablon', tpl || 'bez szablonu', 'Zapiszesz go po fakcie. Formularz wypełni się z szablonu.'];
-    else if (/sen|spa/.test(low)) t = ['Sen', 'Z', ic('#2643a8', '#eef2fd'), 'Od–do', 'Długość', len, 'Wpis snu na noc przed wybranym dniem.'];
-    else if (/nawyk/.test(low)) t = ['Nawyk', 'N', ic('#2f5239', '#ecf5ee'), 'Przypomnienie', 'Powtarzanie', 'codziennie', 'Pojawi się w „Nawykach na dziś”.'];
-    else t = ['Blok', '▦', ic('#14532d', '#ecf8f0'), 'Godziny', 'Długość', len, 'Blok trafi do kalendarza. Zadania dopiszesz po kliknięciu.'];
-    const has = q.trim().length > 0, nh = this.props.nohealth === true || this.props.nohealth === 'true', shut = nh && has && ['Bieg', 'Trening siłowy', 'Sen'].indexOf(t[0]) >= 0;
-    const EX = ['bieg 8 km jutro 7:00', 'siłownia push pt 17–18:30', 'blok Nauka C# czw 14–16', 'sen 23:30–7:00', 'nawyk woda 2 l'].filter((x) => !nh || /^(blok|nawyk)/.test(x));
+    if (/bieg/.test(low)) t = ['Bieg', 'B', ic('#9a3412', '#fff1e8'), 'Dystans', km ? km.replace('.', ',') + ' km' : '—', 'Zapiszemy jako zaplanowany bieg w Sporcie i w kalendarzu. Czas i tempo uzupełnisz po treningu.'];
+    else if (/siłown|push|pull|nogi|trening/.test(low)) t = ['Trening siłowy', 'S', ic('#3f3f46', '#f4f4f5'), 'Szablon', tpl || 'pusty', 'Zaplanujemy trening. Serie wpiszesz po nim.'];
+    else if (/tenis/.test(low)) t = ['Tenis', 'A', ic('#3f3f46', '#f4f4f5'), 'Czas trwania', len, 'Zapiszemy jako trening „Tenis” w Sporcie, w jej kolorze.'];
+    else if (/sen|spa/.test(low)) t = ['Sen', 'Z', ic('#2643a8', '#eef2fd'), 'Czas trwania', len, 'Zapiszemy jako ostatnią noc w Nawykach i śnie.'];
+    else if (/nawyk/.test(low)) t = ['Nawyk', 'N', ic('#2f5239', '#ecf5ee'), 'Powtarzanie', 'codziennie', 'Dodamy nowy nawyk do odhaczania na ekranie Dziś.'];
+    else t = ['Blok', '▦', ic('#14532d', '#ecf8f0'), 'Czas trwania', len, 'Zapiszemy jako blok w kalendarzu. Kategorię i zadania dodasz w dymku bloku.'];
+    if (t[0] === 'Sen') day = 'ostatnia noc';
+    if (t[0] === 'Nawyk') time = '—';
+    const has = q.trim().length > 0, nh = this.props.nohealth === true || this.props.nohealth === 'true', shut = nh && has && ['Blok', 'Nawyk'].indexOf(t[0]) < 0;
+    const EX = ['bieg 10 km jutro 18:00', 'siłownia push pt 17:00', 'tenis sob 10–12', 'blok nauka matma jutro 8–10', 'sen 23:40–7:10', 'nawyk woda 2 l'].filter((x) => !nh || /^(blok|nawyk)/.test(x));
     const open = st.open !== false;
     const save = () => { if (!has || shut) return; const msg = 'Dodano: ' + t[0].toLowerCase() + ' · ' + day + (time !== '—' ? ', ' + time : ''); if (typeof this.props.onDone === 'function') this.props.onDone(msg); else this.setState({ q: '' }); };
     return {
@@ -188,7 +191,7 @@ class Component extends DCLogic {
       onQ: (e) => this.setState({ q: e.target.value }),
       key: (e) => { if (e.key === 'Escape') (typeof this.props.onClose === 'function' && this.props.onClose()); if (e.key === 'Enter') save(); },
       close: () => (typeof this.props.onClose === 'function' && this.props.onClose()), reopen: () => {},
-      typ: t[0], icT: t[1], icS: t[2], tLbl: t[3], xLbl: t[4], xVal: t[5], note: shut ? 'To dane o zdrowiu. Włącz je w Ustawieniach, w zakładce Konto.' : t[6], shut, formOn: !shut, kinds: nh ? 'blok albo nawyk' : 'bieg, trening, blok, sen albo nawyk', day, time,
+      typ: t[0], icT: t[1], icS: t[2], tLbl: t[0] === 'Sen' ? 'Od–do' : rng ? 'Godziny' : 'Godzina', xLbl: t[3], xVal: t[4], note: shut ? 'To dane o zdrowiu. Włącz je w Ustawieniach, w zakładce Konto.' : t[5], shut, formOn: !shut, kinds: nh ? 'blok albo nawyk' : 'bieg, trening, blok, sen albo nawyk', day, time,
       ex: EX.map((x) => ({ x, pick: () => this.setState({ q: x }) })),
       off: !has || shut, saveT: has ? 'Dodaj: ' + t[0].toLowerCase() : 'Dodaj', save,
       toastOn: !!st.toast, toast: st.toast || '', undo: () => this.setState({ toast: null })

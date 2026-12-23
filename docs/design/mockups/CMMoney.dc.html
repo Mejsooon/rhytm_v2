@@ -1026,6 +1026,58 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 /* 21.12: bez napisu pod tytułem, miejsce po nim zostaje */
 .sx-lead:empty{height:1lh}
 .crumb .cr{color:#6b6b73;text-decoration:none}.crumb .cr:hover{color:#18181b}
+/* podróże nad słupkiem dnia; ucięte, gdy kwota nie mieści się w skali */
+.mo2 .dc-t{overflow:hidden}
+.mo2 .dc-t i.tr{position:relative;background:#7fb4c2;border-radius:3px 3px 0 0}.mo2 .dc-t i.tr.cut::after{content:"";position:absolute;left:0;right:0;top:10px;height:3px;background:#fff;transform:skewY(-12deg)}
+.mo2 .dc-t i.tr+i{border-radius:0}
+.sx-lg i.r{background:#7fb4c2}.sx-lg i.c{position:relative;overflow:hidden;background:#7fb4c2}.sx-lg i.c::after{content:"";position:absolute;left:0;right:0;top:3px;height:2px;background:#fff;transform:skewY(-12deg)}
+.tip.lt .tt-r{align-items:baseline}.tip.lt .tt-r span.tr{white-space:normal}
+.upn a{color:inherit;text-decoration:none}.upn a:hover{text-decoration:underline;text-underline-offset:3px}
+.dlg .swrow:disabled{cursor:default;opacity:.6}
+/* pole daty: przycisk z kalendarzem + Popover z miesiącem (jak DateField w aplikacji) */
+.dtf{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;height:36px;padding:0 10px;border:1px solid rgba(0,0,0,.1);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#18181b;cursor:pointer;white-space:nowrap}
+.dtf:hover{border-color:#c4c4cc}.dtf svg{color:#6b6b73;flex:none}
+.dtf b{font-family:"Geist Mono",ui-monospace,monospace;font-size:13px;font-weight:600}
+.dtf[aria-invalid="true"]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
+.dp-x{position:fixed;inset:0;z-index:69}
+.dp{position:fixed;z-index:70;box-sizing:border-box;width:246px;padding:10px;border:1px solid rgba(0,0,0,.07);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);color:#18181b;font-family:'Inter',system-ui,sans-serif}
+.dp button{font-family:inherit;cursor:pointer}
+.dp-h{display:flex;align-items:center;justify-content:space-between;height:32px;margin-bottom:4px}.dp-h b{font-size:14px;font-weight:500}
+.dp-h button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:#52525b}.dp-h button:hover{background:rgba(0,0,0,.04)}
+.dp-g{display:grid;grid-template-columns:repeat(7,32px)}
+.dp-g span{height:24px;font-size:12px;line-height:24px;text-align:center;color:#6b6b73}
+.dp-g button{width:32px;height:32px;padding:0;border:0;border-radius:6px;background:transparent;font-size:13px;color:#18181b}
+.dp-g button:hover{background:rgba(0,0,0,.05)}.dp-g button.td{box-shadow:inset 0 0 0 1px #3f7350}.dp-g button.on{background:#18181b;color:#fff}
+.dp-g button.out{color:#a1a1aa}.dp-g button:disabled{color:#c4c4c8;background:transparent;cursor:default}
+.dp-q{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.07)}
+.dp-q button{height:30px;padding:0 10px;border:1px solid rgba(0,0,0,.1);border-radius:6px;background:#fff;font-size:13px;color:#18181b}.dp-q button:hover{background:rgba(0,0,0,.04)}
+/* import wyciągu: kroki, strefa pliku, tabela podglądu (jak ImportDialog w aplikacji) */
+.imst{display:flex;align-items:center;gap:16px;margin:0 0 4px;padding:0;list-style:none;font-size:13px;line-height:20px;color:#6b6b73}
+.imst li{display:flex;align-items:center;gap:6px}.imst li.on{color:#18181b;font-weight:500}
+.imst span{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:#f4f4f5;font-family:var(--mono);font-size:12px;font-weight:500;color:#6b6b73}
+.imst .on span{background:#18181b;color:#fff}.imst .ok span{background:#ecf5ee;color:#2f5239}
+.imdz{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 16px;border:1px dashed rgba(0,0,0,.18);border-radius:8px;background:#fafafa;font-size:14px;color:#18181b;cursor:pointer}
+.imdz:hover{border-color:#3f7350;background:#f6faf7}.imdz svg{margin-bottom:4px;color:#3f7350}.imdz b{font-weight:500}.imdz span{font-size:13px;color:#6b6b73}
+.imfl{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;border:1px solid #f0f0f2;border-radius:8px;background:#fafafa;font-size:13px;line-height:20px}
+.imfl b{font-weight:500}.imfl span{font-family:var(--mono);font-size:12px;color:#52525b}
+.im3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.imsl{position:relative;display:block}.imsl svg{position:absolute;right:7px;top:50%;transform:translateY(-50%);color:#6b6b73;pointer-events:none}
+.imsl select{width:100%;height:36px;padding:0 28px 0 10px;border:1px solid var(--inp);border-radius:6px;background:#fff;appearance:none;font:inherit;font-size:14px;color:#18181b;text-overflow:ellipsis;cursor:pointer}
+.imsl select:hover{border-color:#c4c4cc}.imsl select:disabled{opacity:.5;cursor:default}
+.imt{flex:none;max-height:400px;overflow-y:auto;border:1px solid var(--bd);border-radius:8px}
+.imt table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+.imt th{position:sticky;top:0;z-index:1;height:36px;padding:0 8px;background:#fafafa;box-shadow:inset 0 -1px 0 rgba(0,0,0,.07);font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.07em;text-align:left;text-transform:uppercase;color:#6b6b73}
+.imt td{height:44px;padding:4px 8px;border-top:1px solid var(--bd);vertical-align:middle}.imt tbody tr:first-child td{border-top:0}
+.imt th:first-child,.imt td:first-child{padding-left:14px}.imt th:last-child,.imt td:last-child{padding-right:14px;text-align:right}
+.imt .n{font-family:var(--mono);font-size:12.5px;color:#52525b}.imt .a{font-family:var(--mono);font-size:12.5px;font-weight:700;white-space:nowrap}.imt .a.in{color:#2f5239}
+.imt td>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}.imt small{display:block;font-size:12px;line-height:16px;color:#7a5a06}
+.imt tr.off td,.imt tr.off .a{color:#6b6b73}.imt .imsl select{height:32px;padding:0 24px 0 8px;font-size:13px}
+.imck{display:grid;place-items:center;width:16px;height:16px;padding:0;border:1px solid #c4c4cc;border-radius:4px;background:#fff;color:#fff;cursor:pointer}.imck svg{display:none}
+.imck[aria-checked="true"]{border-color:#3f7350;background:#3f7350}.imck[aria-checked="true"] svg{display:block}
+.imsk{margin:0;padding:6px 14px;border:1px solid #f0f0f2;border-radius:8px;background:#fafafa;list-style:none;font-size:13px;line-height:24px;color:#52525b}
+.imsk li{display:flex;align-items:baseline;gap:12px}.imsk .n{flex:none;width:84px;font-family:var(--mono);font-size:12px}.imsk .t{flex:1;min-width:0}.imsk .a{flex:none;font-family:var(--mono);font-size:12px}.imsk .r{flex:none;width:150px;text-align:right;color:#7a5a06}
+.imsm{display:grid;flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;overflow:hidden;border:1px solid #f0f0f2;border-radius:8px;background:#f0f0f2}
+.imsm div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:#fafafa}.imsm span{font-size:12px;line-height:16px;color:#52525b}.imsm b{font-family:var(--mono);font-size:15px;line-height:20px;font-weight:500}
 </style>
 </helmet>
 <div class="cm {{animC}}">
@@ -1070,7 +1122,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div><span class="sx-kk">:: 01 · Pieniądze · {{mKick}}</span><h1>Pieniądze<span> / {{mName}}</span></h1><p class="sx-lead" aria-hidden="true"></p></div>
         <div class="mh-r"><span class="hp"><button type="button" class="btn" disabled="{{hpPOff}}" title="{{hpPTt}}" aria-haspopup="dialog" aria-expanded="{{hpP}}" onClick="{{hpPGo}}">Płatności<span class="sx-kk">{{hpPN}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpPOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Płatności">
           <div class="hp-h"><span class="sx-kk">:: <b>{{upT}}</b> · {{upP}}</span></div>
-          <div class="hp-s"><ul class="upl"><sc-for list="{{ups}}" as="u" hint-placeholder-count="8"><li class="{{u.rc}}"><span class="upd"><b>{{u.dd}}</b><small>{{u.mm}}</small></span><span class="upn"><b>{{u.t}}</b><span>{{u.sub}}</span></span><span class="upv">{{u.v}}</span></li></sc-for></ul></div>
+          <div class="hp-s"><ul class="upl"><sc-for list="{{ups}}" as="u" hint-placeholder-count="8"><li class="{{u.rc}}"><span class="upd"><b>{{u.dd}}</b><small>{{u.mm}}</small></span><span class="upn"><b><sc-if value="{{u.trip}}" hint-placeholder-val="{{false}}"><a href="{{u.href}}" title="Otwórz wyjazd">{{u.t}}</a></sc-if><sc-if value="{{u.noTrip}}" hint-placeholder-val="{{true}}">{{u.t}}</sc-if></b><span>{{u.sub}}</span></span><span class="upv">{{u.v}}</span></li></sc-for></ul></div>
           <div class="pnf"><span>razem {{upSumT}}</span><a href="CMMoneySubs.dc.html">Wszystkie subskrypcje →</a></div>
         </div></sc-if></span>
         <span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpK}}" onClick="{{hpKGo}}">Konta<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpKOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Konta">
@@ -1094,7 +1146,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="sx-col">
           <!-- 02 · Wydatki dziennie: bilans (przychody − wydane = zostało) + słupki dni z linią dziennego limitu i dymkiem -->
           <section class="sx-pn rise" style="animation-delay: 80ms" aria-labelledby="dz-t">
-            <div class="sx-ph"><span class="sx-kk" id="dz-t" title="Limit i słupki nie obejmują podróży, bo mają własny budżet">:: 02 · <b>Wydatki dziennie</b> · limit <b class="num">{{dayLimT}}</b> bez stałych</span><span class="sx-kk sx-lg"><span><i class="d"></i>w limicie</span><span><i class="o"></i>ponad limit</span><span><i class="f"></i>stałe</span><span><i class="l"></i>limit</span></span></div>
+            <div class="sx-ph"><span class="sx-kk" id="dz-t" title="Limit nie obejmuje podróży, bo mają własny budżet">:: 02 · <b>Wydatki dziennie</b> · limit <b class="num">{{dayLimT}}</b> bez stałych</span><span class="sx-kk sx-lg"><span><i class="d"></i>w limicie</span><span><i class="o"></i>ponad limit</span><span><i class="f"></i>stałe</span><sc-if value="{{hasTripM}}" hint-placeholder-val="{{true}}"><span><i class="r"></i>podróże</span></sc-if><sc-if value="{{hasCut}}" hint-placeholder-val="{{true}}"><span title="Kwota nie mieści się w skali. Dokładną zobaczysz po najechaniu na dzień."><i class="c"></i>ponad skalę</span></sc-if><span><i class="l"></i>limit</span></span></div>
             <div class="mo2">
               <div class="mo2-l">
                 <dl class="eq">
@@ -1110,8 +1162,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                   <sc-if value="{{pastM}}" hint-placeholder-val="{{false}}"><span class="{{paceC}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>{{paceT}}</span></sc-if></div>
               </div>
               <div class="mo2-r">
-                <div class="dc" onMouseLeave="{{dOff}}"><span class="dc-g" style="{{limLine}}" aria-hidden="true"></span><sc-for list="{{daysL}}" as="d" hint-placeholder-count="30"><div class="dc-c" onMouseEnter="{{d.on}}"><span class="dc-t"><i class="{{d.c}}" style="{{d.s}}"></i><i class="{{d.fc}}" style="{{d.fs}}"></i></span><em class="{{d.lc}}">{{d.l}}</em></div></sc-for>
-                  <sc-if value="{{dTipOn}}" hint-placeholder-val="{{false}}"><div class="tip lt" style="{{dTip.pos}}"><b>{{dTip.a}}</b><sc-for list="{{dTip.rows}}" as="r" hint-placeholder-count="2"><div class="tt-r"><span>{{r.t}}</span><b>{{r.v}}</b></div></sc-for></div></sc-if></div>
+                <div class="dc" onMouseLeave="{{dOff}}"><span class="dc-g" style="{{limLine}}" aria-hidden="true"></span><sc-for list="{{daysL}}" as="d" hint-placeholder-count="30"><div class="dc-c" onMouseEnter="{{d.on}}"><span class="dc-t"><sc-if value="{{d.tr}}" hint-placeholder-val="{{false}}"><i class="{{d.tc}}" style="{{d.ts}}"></i></sc-if><i class="{{d.c}}" style="{{d.s}}"></i><i class="{{d.fc}}" style="{{d.fs}}"></i></span><em class="{{d.lc}}">{{d.l}}</em></div></sc-for>
+                  <sc-if value="{{dTipOn}}" hint-placeholder-val="{{false}}"><div class="tip lt" style="{{dTip.pos}}"><b>{{dTip.a}}</b><sc-for list="{{dTip.rows}}" as="r" hint-placeholder-count="2"><div class="tt-r"><span class="{{r.c}}">{{r.t}}</span><b>{{r.v}}</b></div></sc-for></div></sc-if></div>
               </div>
             </div>
           </section>
@@ -1125,7 +1177,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <sc-if value="{{c.btn}}" hint-placeholder-val="{{true}}"><button type="button" class="cl-b" aria-pressed="{{c.sel}}" onClick="{{c.pick}}"><span class="ico" style="{{c.icS}}"><i class="dot8" style="{{c.dot}}"></i></span><span class="cl-n"><b class="sm">{{c.t}}</b><span class="xs mut">{{c.txN}}</span></span></button></sc-if>
               <button type="button" class="btn g ic s cl-e" aria-label="Edytuj kategorię: {{c.t}}" title="Edytuj kategorię" onClick="{{c.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
               <div class="cl-p"><div class="cl-v"><b class="num">{{c.spent}}</b><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="xs mut">/</span></sc-if><span class="anc"><button type="button" class="lim num xs" aria-haspopup="dialog" aria-expanded="{{c.lE}}" disabled="{{c.ro}}" onClick="{{c.editLim}}" title="{{c.limH}}">{{c.lim}}</button>
-                <sc-if value="{{c.lOn}}" hint-placeholder-val="{{false}}"><div class="menu limp" role="dialog" aria-label="Limit: {{c.t}}"><label class="fld"><span class="lbl">Limit miesięczny</span><span class="inp-u"><input class="inp num" inputMode="decimal" value="{{limV}}" aria-invalid="{{limInv}}" onInput="{{onLim}}" onChange="{{onLim}}" onKeyDown="{{limKey}}"><i>zł</i></span></label><sc-if value="{{limErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj kwotę od 10 zł.</span></sc-if><div class="fp-f" style="padding: 8px 0 0"><button type="button" class="btn s g" onClick="{{closePop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{saveLim}}">Zapisz</button></div></div></sc-if></span><sc-if value="{{c.pc}}" hint-placeholder-val="{{true}}"><span class="cl-pc">{{c.pc}} wydatków</span></sc-if><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="{{c.leftC}}">{{c.left}}</span></sc-if><sc-if value="{{c.trp}}" hint-placeholder-val="{{false}}"><a class="pill gr" href="CMTrip.dc.html">{{c.trT}}</a></sc-if></div>
+                <sc-if value="{{c.lOn}}" hint-placeholder-val="{{false}}"><div class="menu limp" role="dialog" aria-label="Limit: {{c.t}}"><label class="fld"><span class="lbl">Limit miesięczny</span><span class="inp-u"><input class="inp num" inputMode="decimal" placeholder="{{limPh}}" value="{{limV}}" aria-invalid="{{limInv}}" onInput="{{onLim}}" onChange="{{onLim}}" onKeyDown="{{limKey}}"><i>zł</i></span></label><sc-if value="{{limErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj kwotę od 10 zł.</span></sc-if><div class="fp-f" style="padding: 8px 0 0"><button type="button" class="btn s g" onClick="{{closePop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{saveLim}}">Zapisz</button></div></div></sc-if></span><sc-if value="{{c.pc}}" hint-placeholder-val="{{true}}"><span class="cl-pc">{{c.pc}} wydatków</span></sc-if><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="{{c.leftC}}">{{c.left}}</span></sc-if><sc-if value="{{c.trp}}" hint-placeholder-val="{{false}}"><a class="pill gr" href="CMTrip.dc.html">{{c.trT}}</a></sc-if></div>
                 <sc-if value="{{c.trp}}" hint-placeholder-val="{{false}}"><div class="clb"><i style="{{c.trB}}"></i></div></sc-if>
                 <sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><div class="clb"><i class="{{c.barC}}" style="{{c.bar}}"></i><span class="clb-pace" style="{{c.pace}}" aria-hidden="true"></span></div></sc-if></div>
             </div></sc-for></div>
@@ -1174,10 +1226,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <div class="fld"><span class="lbl">Z konta</span><div class="chips" role="radiogroup" aria-label="Z konta"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
           <div class="fld"><span class="lbl">Na konto</span><div class="chips" role="radiogroup" aria-label="Na konto"><sc-for list="{{D.tos}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
         </sc-if></sc-if>
-        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.hasDate}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Data</span><div class="dt-r"><input class="inp num" style="width: 92px" placeholder="dd.mm" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data od 01.09 do 30.11, np. 12.11.</span></sc-if></div><sc-if value="{{D.oldT}}" hint-placeholder-val="{{false}}"><span class="xs mut">{{D.oldT}}</span></sc-if></sc-if></sc-if>
+        <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.hasDate}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Data</span><div class="dt-r"><button type="button" class="dtf" aria-haspopup="dialog" aria-label="Data: {{D.dt.t}}" onClick="{{D.dt.go}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b>{{D.dt.t}}</b></button><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div></div><sc-if value="{{D.oldT}}" hint-placeholder-val="{{false}}"><span class="xs mut">{{D.oldT}}</span></sc-if></sc-if></sc-if>
         <sc-if value="{{D.W.s2}}" hint-placeholder-val="{{false}}"><sc-if value="{{D.isSub}}" hint-placeholder-val="{{false}}">
           <div class="frow2">
-            <div class="fld"><span class="lbl">Następne odnowienie</span><div class="dt-r"><input class="inp num" style="width: 120px" placeholder="dd.mm.rrrr" value="{{D.next}}" aria-invalid="{{D.nextInv}}" onInput="{{D.onNext}}" onChange="{{D.onNext}}"><div class="chips"><sc-for list="{{D.nquick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.nextErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data od jutra, np. 01.12.2026.</span></sc-if></div>
+            <div class="fld"><span class="lbl">Następne odnowienie</span><div class="dt-r"><button type="button" class="dtf" aria-haspopup="dialog" aria-label="Data: {{D.nt.t}}" onClick="{{D.nt.go}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b>{{D.nt.t}}</b></button><div class="chips"><sc-for list="{{D.nquick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div></div>
             <div class="fld"><span class="lbl">Cykl</span><div class="seg" role="radiogroup" aria-label="Cykl"><sc-for list="{{D.cycles}}" as="y" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{y.on}}" aria-pressed="{{y.on}}" onClick="{{y.pick}}">{{y.t}}</button></sc-for></div></div>
           </div>
           <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
@@ -1201,10 +1253,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <label class="fld"><span class="lbl">Bank albo podpis (opcjonalnie)</span><input class="inp" placeholder="np. PKO" value="{{A.bank}}" onInput="{{A.onBank}}" onChange="{{A.onBank}}"></label>
         <div class="frow2" style="{{A.rowS}}">
           <label class="fld"><span class="lbl">{{A.balL}}</span><span class="inp-u"><input class="inp num" inputMode="decimal" placeholder="0,00" value="{{A.bal}}" aria-invalid="{{A.balInv}}" onInput="{{A.onBal}}" onChange="{{A.onBal}}"><i>zł</i></span><sc-if value="{{A.balErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz kwotę, np. 1250,40.</span></sc-if></label>
-          <sc-if value="{{A.askDay}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Stan na dzień</span><input class="inp num" placeholder="dd.mm" value="{{A.day}}" aria-invalid="{{A.dayInv}}" onInput="{{A.onDay}}" onChange="{{A.onDay}}"><sc-if value="{{A.dayErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Dzień od 01.11 do dziś, np. 17.11.</span></sc-if></label></sc-if>
+          <sc-if value="{{A.askDay}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Stan na dzień</span><button type="button" class="dtf" aria-haspopup="dialog" aria-label="Data: {{A.dt.t}}" onClick="{{A.dt.go}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b>{{A.dt.t}}</b></button></div></sc-if>
         </div>
         <span class="xs mut">{{A.hint}}</span>
-        <button type="button" class="swrow" role="switch" aria-checked="{{A.main}}" onClick="{{A.togMain}}"><span style="flex: 1"><b>Konto domyślne</b><span class="xs mut">Zaznaczone od razu przy nowej transakcji.</span></span><span class="sw2" aria-hidden="true"></span></button>
+        <button type="button" class="swrow" role="switch" aria-checked="{{A.main}}" disabled="{{A.wasMain}}" onClick="{{A.togMain}}"><span style="flex: 1"><b>Konto domyślne</b><span class="xs mut">{{A.mainT}}</span></span><span class="sw2" aria-hidden="true"></span></button>
       </div>
       <div class="dlg-f"><sc-if value="{{A.canDel}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto; color: #b42318" onClick="{{A.del}}">{{A.delT}}</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{A.save}}">{{A.saveT}}</button></div>
     </div>
@@ -1226,8 +1278,45 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </div>
   </sc-if>
 
+  <!-- Import wyciągu: szerokie okno w trzech krokach (Plik → Konto i kolumny → Podgląd) -->
+  <sc-if value="{{I.on}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="im-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><h2 id="im-t">Importuj wyciąg</h2><p class="sm mut">{{I.sub}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <ol class="imst" aria-label="Kroki"><sc-for list="{{I.steps}}" as="s" hint-placeholder-count="3"><li class="{{s.c}}"><span>{{s.n}}</span>{{s.t}}</li></sc-for></ol>
+        <sc-if value="{{I.s0}}" hint-placeholder-val="{{false}}"><button type="button" class="imdz" onClick="{{I.next}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg><b>Przeciągnij plik CSV albo kliknij, żeby wybrać</b><span>Do 1 MB i 2 000 wierszy. Nic się nie zapisze przed podglądem.</span></button></sc-if>
+        <sc-if value="{{I.s1}}" hint-placeholder-val="{{true}}">
+          <p class="imfl"><b>revolut_listopad_2026.csv</b><span>{{I.rowsT}}</span></p>
+          <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{I.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
+          <div class="im3"><sc-for list="{{I.cols}}" as="c" hint-placeholder-count="3"><label class="fld"><span class="lbl">{{c.t}}</span><span class="imsl"><select onChange="{{c.go}}"><sc-for list="{{c.opts}}" as="o" hint-placeholder-count="7"><option value="{{o.v}}" selected="{{o.s}}">{{o.t}}</option></sc-for></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></label></sc-for></div>
+          <div class="fld"><span class="lbl">Tak to odczytujemy</span><sc-if value="{{I.bad}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{I.badT}}</span></sc-if><sc-if value="{{I.ok}}" hint-placeholder-val="{{true}}"><div class="imt"><table><tbody><sc-for list="{{I.first}}" as="r" hint-placeholder-count="3"><tr><td class="n" style="width: 104px">{{r.d}}</td><td><b style="font-weight: 400">{{r.t}}</b></td><td class="{{r.ac}}" style="width: 130px">{{r.a}}</td></tr></sc-for></tbody></table></div><span class="xs mut">{{I.skT}}</span></sc-if></div>
+        </sc-if>
+        <sc-if value="{{I.s2}}" hint-placeholder-val="{{false}}">
+          <div class="imt"><table><thead><tr><th style="width: 40px"><span class="sr">Importuj</span></th><th style="width: 60px">Data</th><th>Opis</th><th style="width: 212px">Kategoria</th><th style="width: 116px">Kwota</th></tr></thead><tbody><sc-for list="{{I.rows}}" as="r" hint-placeholder-count="10"><tr class="{{r.c}}">
+            <td><button type="button" class="imck" role="checkbox" aria-checked="{{r.on}}" aria-label="Importuj: {{r.t}}, {{r.d}}" onClick="{{r.tog}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></td><td class="n">{{r.d}}</td><td><b title="{{r.t}}">{{r.t}}</b><sc-if value="{{r.why}}" hint-placeholder-val="{{false}}"><small>{{r.why}}</small></sc-if></td>
+            <td><span class="imsl"><select aria-label="Kategoria: {{r.t}}, {{r.d}}" disabled="{{r.off}}" onChange="{{r.go}}"><sc-for list="{{r.opts}}" as="o" hint-placeholder-count="8"><option value="{{o.v}}" selected="{{o.s}}">{{o.t}}</option></sc-for><optgroup label="{{r.xfL}}"><sc-for list="{{r.xf}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" selected="{{o.s}}">{{o.t}}</option></sc-for></optgroup></select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></td><td class="{{r.ac}}">{{r.a}}</td>
+          </tr></sc-for></tbody></table></div>
+          <div class="fld"><span class="lbl">{{I.skH}}</span><ul class="imsk"><sc-for list="{{I.sk}}" as="s" hint-placeholder-count="2"><li><span class="n">{{s.d}}</span><span class="t">{{s.t}}</span><span class="a">{{s.a}}</span><span class="r">{{s.r}}</span></li></sc-for></ul></div>
+          <div class="imsm" role="group" aria-label="Po imporcie"><sc-for list="{{I.sum}}" as="s" hint-placeholder-count="3"><div><span>{{s.k}}</span><b>{{s.v}}</b></div></sc-for></div>
+        </sc-if>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{I.back}}">{{I.backT}}</button><sc-if value="{{I.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" disabled="{{I.stop}}" onClick="{{I.next}}">{{I.nextT}}</button></sc-if></div>
+    </div>
+  </sc-if>
+
+  <!-- Wybór daty: shadcn Popover + Calendar, wspólny dla pól daty -->
+  <sc-if value="{{dp.on}}" hint-placeholder-val="{{false}}">
+    <span class="dp-x" aria-hidden="true" onClick="{{dp.close}}"></span>
+    <div class="dp" role="dialog" aria-label="Wybierz datę" style="{{dp.pos}}">
+      <div class="dp-h"><button type="button" aria-label="Poprzedni miesiąc" onClick="{{dp.prev}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><b>{{dp.title}}</b><button type="button" aria-label="Następny miesiąc" onClick="{{dp.next}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+      <div class="dp-g"><sc-for list="{{dp.dows}}" as="w" hint-placeholder-count="7"><span>{{w}}</span></sc-for><sc-for list="{{dp.days}}" as="d" hint-placeholder-count="35"><button type="button" class="{{d.c}}" disabled="{{d.off}}" aria-label="{{d.a}}" aria-pressed="{{d.p}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div>
+      <sc-if value="{{dp.hasQ}}" hint-placeholder-val="{{false}}"><div class="dp-q"><sc-for list="{{dp.quick}}" as="q" hint-placeholder-count="2"><button type="button" onClick="{{q.go}}">{{q.t}}</button></sc-for></div></sc-if>
+    </div>
+  </sc-if>
+
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
-    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
+    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if><sc-if value="{{fixOn}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{fixBal}}">Popraw saldo</button></sc-if></div>
   </sc-if>
 </div>
 </x-dc>
@@ -1287,6 +1376,22 @@ class Component extends DCLogic {
   componentWillUnmount() { this._cuStop(); window.removeEventListener('keydown', this._hk); }
   componentDidUpdate() { this._cuRun(); }
   componentDidMount() { this._cuRun(); this._hk = (e) => { if (e.key === 'Escape' && (this.state || {}).hp) this.setState({ hp: null }); }; window.addEventListener('keydown', this._hk); }
+  // pole daty: v i wynik pick to „rrrr-mm-dd”; o = { min, max, full, quick: [[tekst, data]] }
+  _df(v, pick, o) {
+    const O = o || {}, W = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
+    const t = !v ? 'Wybierz' : O.full ? v.slice(8) + '.' + v.slice(5, 7) + '.' + v.slice(0, 4) : W[new Date(v).getUTCDay()] + ' ' + +v.slice(8) + '.' + v.slice(5, 7) + (v.slice(0, 4) === '2026' ? '' : '.' + v.slice(0, 4));
+    return { t, go: (e) => { const r = e.currentTarget.getBoundingClientRect(), h = O.quick ? 340 : 290; this.setState({ dp: { v, pick, O, m: (v || O.min || '2026-11-17').slice(0, 7), x: Math.min(r.left, window.innerWidth - 254), y: r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - 6 - h) : r.bottom + 6 } }); } };
+  }
+  _dp() {
+    const s = (this.state || {}).dp;
+    if (!s) return { on: false, dows: [], days: [], quick: [] };
+    const M = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'], G = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+    const y = +s.m.slice(0, 4), m = +s.m.slice(5) - 1, iso = (t) => new Date(t).toISOString().slice(0, 10), first = Date.UTC(y, m, 1), lead = (new Date(first).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const go = (k) => () => this.setState({ dp: { ...s, m: iso(Date.UTC(y, m + k, 1)).slice(0, 7) } }), pick = (d) => () => { this.setState({ dp: null }); s.pick(d); };
+    return { on: true, pos: 'left:' + s.x + 'px;top:' + s.y + 'px', title: M[m] + ' ' + y, prev: go(-1), next: go(1), close: () => this.setState({ dp: null }), dows: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'],
+      days: Array.from({ length: Math.ceil((lead + n) / 7) * 7 }, (_, i) => { const d = iso(first + (i - lead) * 864e5); return { t: String(+d.slice(8)), a: +d.slice(8) + ' ' + G[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4), c: d === s.v ? 'on' : (d === '2026-11-17' ? 'td' : '') + (d.slice(0, 7) !== s.m ? ' out' : ''), p: d === s.v ? 'true' : 'false', off: !!((s.O.min && d < s.O.min) || (s.O.max && d > s.O.max)), go: pick(d) }; }),
+      hasQ: !!s.O.quick, quick: (s.O.quick || []).map(([t, d]) => ({ t, go: pick(d) })) };
+  }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
   renderVals() {
     const h = (this.state || {}).sbH || {}, sec = (k) => ({ ['sb' + k]: h[k] ? 'false' : 'true', ['sb' + k + 'T']: h[k] ? 'Rozwiń' : 'Zwiń', ['sb' + k + 'Go']: () => this.setState((s) => ({ sbH: { ...((s || {}).sbH), [k]: !((s || {}).sbH || {})[k] } })) });
@@ -1296,7 +1401,7 @@ class Component extends DCLogic {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const dlg0 = st.inited ? st.dlg : (P.open === 'add' || P.open === 'xfer' ? 'add' : P.open === 'acc' ? 'acc' : null);
+    const dlg0 = st.inited ? st.dlg : (P.open === 'add' || P.open === 'xfer' ? 'add' : P.open === 'acc' ? 'acc' : P.open === 'import' ? 'import' : null);
     // miesiące z danymi; cur = bieżący (listopad). Wrzesień jest pierwszy, w przyszłość nie idziemy
     const MON = [{ n: 9, t: 'wrzesień', g: 'września', w: 'we wrześniu', nd: 30 }, { n: 10, t: 'październik', g: 'października', w: 'w październiku', nd: 31 }, { n: 11, t: 'listopad', g: 'listopada', w: 'w listopadzie', nd: 30 }];
     const mN = st.m || (!st.inited && P.open === 'prev' ? 10 : 11), mI = MON.findIndex((x) => x.n === mN), M = MON[mI], PM = MON[mI - 1], past = mN < 11;
@@ -1396,7 +1501,7 @@ class Component extends DCLogic {
     // limit dzienny dotyczy wydatków zmiennych; stałe płatności są w słupku osobno
     const dayLim = (limSum - lims.fixed) / ND;
     // nieopłacone rezerwacje z Podróży: jeszcze nie wydatek, tylko termin
-    const TPAY = [['t1', 'Lisboa Card', 200, 'podróż', 10, 12, 2026, true], ['t2', 'Casa Alfama, reszta', 620, 'podróż', 12, 2, 2027, true], ['t3', 'Nocleg w Tatrach', 640, 'podróż', 1, 3, 2027, true]];
+    const TPAY = [['t1', 'Lisboa Card', 200, 'podróż', 10, 12, 2026, true, 'Lizbona'], ['t2', 'Casa Alfama, reszta', 620, 'podróż', 12, 2, 2027, true, 'Lizbona'], ['t3', 'Nocleg w Tatrach', 640, 'podróż', 1, 3, 2027, true, 'Tatry']];
     const ups = act.concat(TPAY).map((x) => [x, dd(x)]).filter((p) => p[1] > 0 && p[1] <= 30).sort((a, b) => a[1] - b[1]);
     const nx = ups[0];
     const MO = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
@@ -1405,25 +1510,28 @@ class Component extends DCLogic {
     const kind = st.kind || 'all';
     const q = (st.q || '').trim().toLowerCase();
     // dzienne
-    const perAll = Array.from({ length: ND }, (_, i) => exp.filter((t) => t[1] === i + 1)), perDay = perAll.map((a) => a.filter((t) => t[3] !== 'trip')); // podróże poza słupkami i limitem dziennym
+    const perAll = Array.from({ length: ND }, (_, i) => exp.filter((t) => t[1] === i + 1)), perDay = perAll.map((a) => a.filter((t) => t[3] !== 'trip')); // podróże poza limitem dziennym, w słupku osobno
     const dsum = perDay.map((a) => -a.reduce((s, t) => s + t[5], 0));
     const dfix = perDay.map((a) => -a.filter((t) => t[3] === 'fixed').reduce((s, t) => s + t[5], 0));
     const dfree = perDay.map((a) => -a.filter((t) => t[3] !== 'fixed' && !hasLim(t[3])).reduce((s, t) => s + t[5], 0));
-    const maxV = Math.max(200, ...dsum) * 1.1;
+    const dtrip = perAll.map((a) => -a.filter((t) => t[3] === 'trip').reduce((s, t) => s + t[5], 0));
+    // skala: najwyższy dzień albo limit; podróż podnosi ją najwyżej trzy razy, wyższy słupek jest ucięty
+    const base = Math.max(200, dayLim, ...dsum), maxV = Math.max(base, Math.min(base * 3, Math.max(...dsum.map((v, i) => v + dtrip[i])))) * 1.1, isCut = (i) => dtrip[i] > 0 && dsum[i] + dtrip[i] > maxV;
     const dh = st.dh;
     const expectSpent = limSum * TD / ND;
     const menuId = st.menu;
     const txs = L.filter((t) => (!cat || t[3] === cat) && (kind === 'all' || (!neu(t) && (kind === 'out' ? t[5] < 0 : t[5] > 0))) && (!q || t[2].toLowerCase().includes(q))).sort((a, b) => b[1] - a[1] || (typeof b[0] === 'string' ? 1 : 0) - (typeof a[0] === 'string' ? 1 : 0));
     // limit popover
     const limFor = st.limFor || null;
-    const limV = st.limV !== undefined ? st.limV : (limFor && hasLim(limFor) ? String(lims[limFor]).replace('.', ',') : '');
+    const limV = st.limV !== undefined ? st.limV : (limFor && hasLim(limFor) && (limFor !== 'fixed' || (st.lims || {}).fixed) ? String(lims[limFor]).replace('.', ',') : '');
     const limNum = parseFloat(String(limV).replace(/\s/g, '').replace(',', '.'));
-    const limOk = limNum >= 10;
-    const saveLim = () => { if (!limOk) return this.setState({ limErr: true }); set({ lims: Object.assign({}, st.lims || {}, { [limFor]: Math.round(limNum) }), limFor: null, limV: undefined, limErr: false, toast: 'Limit „' + CM[limFor][1] + '”: ' + zl(Math.round(limNum), 0), canUndo: true, last: snap }); };
+    const limOk = limNum >= 10, limNo = !String(limV).trim(), limPh = limFor === 'fixed' ? 'automatyczny' : 'bez limitu';
+    const saveLim = () => { if (!limOk && !limNo) return this.setState({ limErr: true }); const nl = Object.assign({}, st.lims || {}); if (!limNo) nl[limFor] = Math.round(limNum); else if (limFor === 'fixed') delete nl.fixed; else nl[limFor] = null; set({ lims: nl, limFor: null, limV: undefined, limErr: false, toast: 'Limit „' + CM[limFor][1] + '”: ' + (limNo ? limPh : zl(Math.round(limNum), 0)), canUndo: true, last: snap }); };
     const freeCol = (['#dfa9c0', '#cbb0dd', '#bccb95', '#a3adba'].find((h) => !CATS.some((x) => x[2] === h)) || '#a3adba');
     // okno: wydatek, przychód albo stała płatność (subskrypcja)
     const fx = st.f || (!st.inited && P.open === 'add' ? { kind: 'out', amt: '64,90', desc: 'Rossmann', cat: 'food', date: '17.11', acc: 'Karta', cyc: 'mies.', next: '01.12.2026', tried: false } : !st.inited && P.open === 'xfer' ? { kind: 'xfer', amt: '300', desc: '', cat: 'food', date: '17.11', acc: 'Konto osobiste', to: 'Oszczędności', cyc: 'mies.', next: '01.12.2026', tried: false } : null);
     const setF = (o) => set({ f: Object.assign({}, fx, o) });
+    const isoD = (s) => { const x = String(s || '').split('.'); return x.length > 1 ? (x[2] || '2026') + '-' + x[1] + '-' + x[0].padStart(2, '0') : ''; };
     let D = {};
     if (!fx) this._wz('tx');
     if (fx) {
@@ -1455,10 +1563,10 @@ class Component extends DCLogic {
         descL: sub ? 'Nazwa subskrypcji' : 'Opis', descErrT: sub ? 'Podaj nazwę, np. Netflix.' : 'Dodaj krótki opis, np. nazwę sklepu.',
         desc: fx.desc, onDesc: (e) => setF({ desc: e.target.value }), descErr: fx.tried && !nOk, descInv: fx.tried && !nOk ? 'true' : 'false', ph: sub ? 'np. Netflix' : out ? 'np. Biedronka' : 'np. Zlecenie Framer',
         cats: (out ? CATS : INC.concat([CM.other])).map((x) => ({ t: x[1], d: 'background:' + x[2], on: fx.cat === x[0] ? 'true' : 'false', pick: () => setF({ cat: x[0] }) })),
-        date: fx.date, onDate: (e) => setF({ date: e.target.value }), dateErr: fx.tried && !dOk, dateInv: fx.tried && !dOk ? 'true' : 'false',
+        dt: this._df(isoD(fx.date), (d) => setF({ date: d.slice(8) + '.' + d.slice(5, 7) }), { min: '2026-09-01', max: '2026-11-17' }),
         quick: (past ? [[ND + '.' + p2(mN), ND + '.' + p2(mN)], ['01.' + p2(mN), '01.' + p2(mN)]] : [['Dziś', '17.11'], ['Wczoraj', '16.11']]).map(([t, v]) => ({ t, on: fx.date === v ? 'true' : 'false', pick: () => setF({ date: v }) })),
         accs: pickL.map((x) => ({ t: x.n, on: fx.acc === x.id ? 'true' : 'false', pick: () => setF({ acc: x.id, to: x.id === toId ? fx.acc : toId }) })),
-        next: fx.next, onNext: (e) => setF({ next: e.target.value }), nextErr: fx.tried && !nOk2, nextInv: fx.tried && !nOk2 ? 'true' : 'false',
+        nt: this._df(isoD(fx.next), (d) => setF({ next: d.slice(8) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) }), { min: '2026-11-18' }),
         nquick: [['1.12', '01.12.2026'], ['17.12', '17.12.2026']].map(([t, v]) => ({ t, on: fx.next === v ? 'true' : 'false', pick: () => setF({ next: v }) })),
         cycles: [['mies.', 'Miesięcznie'], ['rok', 'Rocznie']].map(([k, t]) => ({ t, on: fx.cyc === k ? 'true' : 'false', pick: () => setF({ cyc: k }) })),
         isTrip, trips: TRIPS.map((x) => x[0]).concat(['']).map((n) => ({ t: n || 'bez wyjazdu', on: tripN === n ? 'true' : 'false', pick: () => setF({ trip: n }) })), isOut: out, newCat: () => set({ c: { n: '', col: freeCol, lim: '', fromTx: true, tried: false } }),
@@ -1467,12 +1575,12 @@ class Component extends DCLogic {
         pvLim: sub ? '/ mies.' : '/ ' + zl(lim, 0), pvAfter: sub ? zl(monthly + mAdd) : zl(after, 0), pvC: !sub && after > lim ? 't-ov' : '',
         pvBefore: sub ? 'width:' + (monthly / (monthly + mAdd) * 100) + '%;background:#a16207' : 'width:' + Math.min(100, before / lim * 100) + '%;background:' + (after > lim ? '#d1453b' : '#3f7350'),
         pvAdd: sub ? 'width:' + (mAdd / (monthly + mAdd) * 100) + '%' : 'width:' + Math.max(0, Math.min(100, after / lim * 100) - Math.min(100, before / lim * 100)) + '%',
-        pvTxt: !aOk ? (sub ? 'Wpisz cenę, żeby zobaczyć stałe koszty.' : 'Wpisz kwotę, żeby zobaczyć wpływ na budżet.') : sub ? 'Teraz ' + zl(monthly) + ' miesięcznie, po dodaniu +' + zl(mAdd) + '. Odnowienie trafi do Kalendarza dzień wcześniej.' : isTrip ? (after > lim ? 'Ponad budżet wyjazdu o ' + zl(after - lim) + '.' : 'W budżecie wyjazdu zostanie ' + zl(lim - after) + '. Bez wpływu na limity miesiąca.') : after > lim ? (dPast ? 'Limit przekroczony o ' : 'Przekroczysz limit o ') + zl(after - lim) + '.' : 'Zostanie ' + zl(lim - after) + (dPast ? ' poniżej limitu.' : ' do końca miesiąca.'),
+        pvTxt: !aOk ? (sub ? 'Wpisz cenę, żeby zobaczyć stałe koszty.' : 'Wpisz kwotę, żeby zobaczyć wpływ na budżet.') : sub ? 'Teraz ' + zl(monthly) + ' miesięcznie, po dodaniu +' + zl(mAdd) + '. Przypomnienie dzień wcześniej.' : isTrip ? (after > lim ? 'Ponad budżet wyjazdu o ' + zl(after - lim) + '.' : 'W budżecie wyjazdu zostanie ' + zl(lim - after) + '. Bez wpływu na limity miesiąca.') : after > lim ? (dPast ? 'Limit przekroczony o ' : 'Przekroczysz limit o ') + zl(after - lim) + '.' : 'Zostanie ' + zl(lim - after) + (dPast ? ' poniżej limitu.' : ' do końca miesiąca.'),
         save: () => {
           if (sub) {
             if (!aOk || !nOk || !nOk2) return setF({ tried: true });
             const rec = ['u' + ((st.subsAdded || []).length + 1) + 's', fx.desc.trim(), a, fx.cyc, nDay[4], nDay[5], nDay[6], true, fx.acc];
-            return set({ subsAdded: (st.subsAdded || []).concat([rec]), dlg: null, f: null, toast: 'Dodano subskrypcję „' + rec[1] + '” · w kalendarzu dzień wcześniej', canUndo: true, last: snap });
+            return set({ subsAdded: (st.subsAdded || []).concat([rec]), dlg: null, f: null, toast: 'Dodano subskrypcję „' + rec[1] + '” · przypomnienie dzień wcześniej', canUndo: true, last: snap });
           }
           if (!aOk || !dOk || (!nOk && !xf)) return setF({ tried: true });
           const day = +dx[1], inT = dM === mN ? '' : ' · zapisano ' + MON.find((x) => x.n === dM).w;
@@ -1530,7 +1638,7 @@ class Component extends DCLogic {
       const cur = ax.id ? acc(ax.id) : null, now = cur ? balOf(cur) : null, fix = now !== null;
       const empty = !String(ax.bal).trim(), v = num2(ax.bal), vOk = empty ? !fix : /^[-−]?[\d\s\u00a0]+([.,]\d{1,2})?$/.test(String(ax.bal).trim());
       const nm = ax.n.trim(), dup = accs.some((x) => x.id !== ax.id && x.n.toLowerCase() === nm.toLowerCase());
-      const dm = /^(\d{1,2})\.11$/.exec(String(ax.day).trim()), dOk = fix || empty || (!!dm && +dm[1] >= 1 && +dm[1] <= 17);
+      const dm = String(ax.day).split('.');
       const diff = fix && vOk ? Math.round((v - now) * 100) / 100 : 0;
       const txN = cur ? ofAcc(cur.id).length : 0;
       const tr = ax.tried;
@@ -1539,20 +1647,58 @@ class Component extends DCLogic {
         types: ATYPES.map(([k, t]) => ({ t, on: ax.type === k ? 'true' : 'false', pick: () => setA({ type: k }) })),
         bank: ax.bank, onBank: (e) => setA({ bank: e.target.value }),
         balL: fix ? past ? 'Saldo dziś, 17.11' : 'Saldo teraz' : 'Saldo', bal: ax.bal, onBal: (e) => setA({ bal: e.target.value }), balErr: tr && !vOk, balInv: tr && !vOk ? 'true' : 'false',
-        askDay: !fix, rowS: 'grid-template-columns:' + (fix ? '1fr' : '1fr 1fr'), day: ax.day, onDay: (e) => setA({ day: e.target.value }), dayErr: tr && !dOk, dayInv: tr && !dOk ? 'true' : 'false',
+        askDay: !fix, rowS: 'grid-template-columns:' + (fix ? '1fr' : '1fr 1fr'), dt: this._df(isoD(ax.day), (d) => setA({ day: d.slice(8) + '.' + d.slice(5, 7) }), { min: '2026-09-01', max: '2026-11-17', quick: [['Dziś', '2026-11-17'], ['Wczoraj', '2026-11-16']] }),
         hint: fix ? (diff ? 'Różnica ' + (diff > 0 ? '+' : '') + zl(diff) + ' zapisze się dziś jako korekta. Nie liczy się do wydatków ani budżetów.' : 'Gdy kwota różni się od tej w banku, wpisz prawdziwą. Zapiszemy korektę.') : empty ? 'Możesz pominąć saldo i ustawić je później.' : 'Od tego dnia saldo zmieniają transakcje, odnowienia i przelewy.',
-        main: ax.main ? 'true' : 'false', togMain: () => (cur && cur.id === mainId ? null : setA({ main: !ax.main })),
+        main: ax.main ? 'true' : 'false', wasMain: !!cur && cur.id === mainId, mainT: 'Zaznaczone od razu przy nowej transakcji.' + (cur && cur.id === mainId ? ' Zmienisz to na innym koncie.' : ''), togMain: () => setA({ main: !ax.main }),
         canDel: !!cur && live.length > 1, delT: txN ? 'Archiwizuj' : 'Usuń konto',
         del: () => { const rest = txN ? accs.map((x) => x.id === cur.id ? Object.assign({}, x, { arch: true, main: false }) : x) : accs.filter((x) => x.id !== cur.id);
           set({ accs: rest, dlg: null, a: null, toast: (txN ? 'Zarchiwizowano konto „' : 'Usunięto konto „') + cur.n + '”' + (txN ? ' · transakcje zostają' : ''), canUndo: true, last: snap }); },
         save: () => {
-          if (!nm || dup || !vOk || !dOk) return setA({ tried: true });
-          const id = cur ? cur.id : 'a' + (accs.length + 1) + '-' + nm, from = 1100 + (dm ? +dm[1] : 17);
+          if (!nm || dup || !vOk) return setA({ tried: true });
+          const id = cur ? cur.id : 'a' + (accs.length + 1) + '-' + nm, from = +dm[1] * 100 + +dm[0];
           const rec = Object.assign({}, cur || { id, start: null, from: 1117 }, { n: nm, type: ax.type, bank: ax.bank.trim(), main: ax.main });
           if (!fix && !empty) Object.assign(rec, { start: v, from, skip: ofAcc(id).filter((x) => abs(x) === from).map((x) => x[0]) });
           const next = (cur ? accs.map((x) => x.id === id ? rec : x) : accs.concat([rec])).map((x) => ax.main && x.id !== id ? Object.assign({}, x, { main: false }) : x);
           set(Object.assign({ accs: next, dlg: null, a: null, toast: diff ? 'Saldo „' + nm + '”: ' + zl(v) + ' · korekta ' + (diff > 0 ? '+' : '') + zl(diff) : cur ? 'Zapisano konto „' + nm + '”' : 'Dodano konto „' + nm + '”', canUndo: true, last: snap },
             diff ? { added: [[newId, 17, 'Korekta salda', 'corr', id, diff]].concat(st.added || []), lastNew: newId } : {}));
+        } };
+    }
+    // import wyciągu: plik Revoluta z karty; kolumny, powody i skutek jak w ImportDialog
+    const ix = st.im || (!st.inited && P.open === 'import' ? { s: 1 } : null);
+    let I = { on: false };
+    if (ix && dlg0 === 'import') {
+      const setI = (o) => set({ im: Object.assign({}, ix, o) });
+      const HEAD = ['Typ', 'Data rozpoczęcia', 'Data zrealizowania', 'Opis', 'Kwota', 'Waluta', 'Stan'], W = 'Płatność kartą', Z = 'ZAKOŃCZONO';
+      // [wiersz pliku], stan wobec zapisanych transakcji, kategoria
+      const FILE = [
+        [[W, '2026-11-17', '2026-11-17', 'Biedronka', '-86.40', 'PLN', Z], 'już zapisana wcześniej', 'food'], [[W, '2026-11-17', '2026-11-17', 'Netflix', '-43.00', 'PLN', Z], 'zapisze się jako odnowienie 18.11', 'fixed'],
+        [[W, '2026-11-16', '2026-11-16', 'Cinema City', '-38.00', 'PLN', Z], 'podobna do wpisu »Kino, Diuna«', 'misc'], [[W, '2026-11-15', '2026-11-15', 'Apple', '-4.99', 'PLN', Z], 'już jest jako odnowienie', 'misc'],
+        [[W, '2026-11-13', '2026-11-13', 'Żabka', '-12.60', 'PLN', Z], '', 'food'], [[W, '2026-11-13', '2026-11-13', 'Rossmann', '-31.90', 'PLN', Z], '', 'misc'],
+        [[W, '2026-11-09', '2026-11-09', 'Decathlon', '-79.99', 'PLN', Z], '', 'misc'], [['Zwrot', '2026-11-07', '2026-11-07', 'Zwrot Allegro', '45.00', 'PLN', Z], '', ''],
+        [[W, '2026-11-06', '2026-11-06', 'Orlen', '-83.00', 'PLN', Z], 'już zapisana wcześniej', 'trans'], [[W, '2026-11-04', '2026-11-04', 'Lidl', '-27.30', 'PLN', Z], '', 'food']
+      ];
+      const SKIP = [{ d: '2026-11-17', t: 'Bolt', a: '-18.40', r: 'niezakończona' }, { d: '2026-11-11', t: 'Hotel Praga', a: '-1250.00', r: 'inna waluta (CZK)' }];
+      const s = ix.s, aid = ix.acc || mainId, col = Object.assign({ d: 2, o: 3, a: 4 }, ix.col), badR = !(col.d === 1 || col.d === 2) ? 'nieczytelna data' : col.a !== 4 ? 'nieczytelna kwota' : '';
+      const nRow = (n) => n + ' ' + (n === 1 ? 'wiersz' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'wiersze' : 'wierszy'), nTx = (n) => n + ' ' + (n === 1 ? 'transakcję' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'transakcje' : 'transakcji');
+      const R = FILE.map(([f, why, c], i) => { const a = parseFloat(f[4]), on = (ix.on || {})[i] === undefined ? !why : ix.on[i], v = (ix.cat || {})[i] === undefined ? (c ? 'cat:' + c : '') : ix.cat[i]; return { i, day: f[2], t: f[col.o], a, why, on, v }; });
+      const sel = R.filter((r) => r.on), oth = live.filter((x) => x.id !== aid), bal = balOf(acc(aid));
+      I = { on: true, s0: s === 0, s1: s === 1, s2: s === 2, sub: ['Plik CSV z historią konta, pobrany z banku.', 'Sprawdź konto i kolumny rozpoznane w pliku.', 'Zaznaczone wiersze zapiszą się jako transakcje konta „' + acc(aid).n + '”.'][s],
+        steps: ['Plik', 'Konto i kolumny', 'Podgląd'].map((t, i) => ({ t, n: String(i + 1), c: i === s ? 'on' : i < s ? 'ok' : '' })), rowsT: nRow(FILE.length + SKIP.length),
+        accs: live.map((x) => ({ t: x.n, on: aid === x.id ? 'true' : 'false', pick: () => setI({ acc: x.id }) })),
+        cols: [['d', 'Data'], ['o', 'Opis'], ['a', 'Kwota']].map(([k, t]) => ({ t, opts: HEAD.map((h, i) => ({ v: String(i), t: h, s: i === col[k] })), go: (e) => setI({ col: Object.assign({}, col, { [k]: +e.target.value }) }) })),
+        bad: !!badR, ok: !badR, badT: 'Żaden wiersz nie pasuje (' + badR + '). Wybierz inne kolumny albo plik.', skT: SKIP.length + ' wiersze odpadną. Powody zobaczysz w podglądzie.',
+        first: R.slice(0, 3).map((r) => ({ d: r.day.slice(8) + '.' + r.day.slice(5, 7) + '.2026', t: r.t, a: (r.a > 0 ? '+' : '') + zl(r.a), ac: 'a' + (r.a > 0 ? ' in' : '') })),
+        rows: R.map((r) => ({ d: r.day.slice(8) + '.' + r.day.slice(5, 7), t: r.t, why: r.why, c: r.on ? '' : 'off', on: r.on ? 'true' : 'false', off: !r.on, a: (r.a > 0 ? '+' : '') + zl(r.a), ac: 'a' + (r.a > 0 ? ' in' : ''),
+          opts: r.a > 0 ? [{ v: '', t: 'Przychód', s: !r.v }] : CATS.map((c) => ({ v: 'cat:' + c[0], t: c[1], s: r.v === 'cat:' + c[0] })), xfL: r.a < 0 ? 'Przelew na konto' : 'Przelew z konta', xf: oth.map((x) => ({ v: 'account:' + x.id, t: 'Przelew ' + (r.a < 0 ? '→ ' : '← ') + x.n, s: r.v === 'account:' + x.id })),
+          tog: () => setI({ on: Object.assign({}, ix.on, { [r.i]: !r.on }) }), go: (e) => setI({ cat: Object.assign({}, ix.cat, { [r.i]: e.target.value }) }) })),
+        skH: 'Pominięte · ' + SKIP.length, sk: SKIP, sum: [{ k: 'Zaznaczone', v: sel.length + ' z ' + R.length }, { k: 'Suma zaznaczonych', v: zl(sel.reduce((x, r) => x + r.a, 0)) }, { k: 'Saldo po imporcie', v: bal === null ? '—' : zl(bal + sel.reduce((x, r) => x + r.a, 0)) }],
+        back: () => s === 0 ? set({ dlg: null, im: null }) : setI({ s: s - 1 }), backT: s === 0 ? 'Anuluj' : 'Wstecz', more: s > 0, stop: s === 1 ? !!badR : !sel.length, nextT: s === 2 ? 'Importuj ' + nTx(sel.length) : 'Dalej',
+        next: () => {
+          if (s < 2) return setI(s === 1 ? { s: 2, on: {}, cat: {} } : { s: 1 });
+          const n0 = (st.added || []).length;
+          const recs = sel.map((r, i) => { const id = 'u' + (n0 + i + 1), day = +r.day.slice(8), to = r.v.startsWith('account:') ? r.v.slice(8) : null;
+            return to ? (r.a < 0 ? [id, day, acc(aid).n + ' → ' + acc(to).n, 'xfer', aid, r.a, to] : [id, day, acc(to).n + ' → ' + acc(aid).n, 'xfer', to, -r.a, aid]) : [id, day, r.t, r.a > 0 ? 'inc' : r.v.slice(4), aid, r.a]; });
+          set({ m: 11, added: recs.concat(st.added || []), dlg: null, im: null, fixAcc: aid, toast: 'Zaimportowano ' + nTx(recs.length), canUndo: true, last: snap });
         } };
     }
     const afterFix = left - restNovSum, mEnd = past ? mN * 100 + 31 : 0;
@@ -1561,34 +1707,35 @@ class Component extends DCLogic {
     // zmiana względem poprzedniego okresu: znaczek przy wyniku z dymkiem zamiast linijki na karcie
     const pI = PM ? incIn(PM.n) : 0, pS = PM ? spentIn(PM.n) - spentIn(PM.n, 'trip') : 0, pct = (a, b) => Math.round(Math.abs(a / b - 1) * 100);
     const cmp = (a, b, more) => b && pct(a, b) ? { tri: (a > b) === more ? 'up' : 'dn', triH: (a > b ? '+' : '−') + pct(a, b) + '% ' + (a > b ? 'więcej' : 'mniej') + ' niż ' + PM.w, triD: M.w[0].toUpperCase() + M.w.slice(1) + ' ' + zl(a, 0) + ', ' + PM.w + ' ' + zl(b, 0) + '.' } : b ? { tri: 'eq', triH: 'Tyle samo co ' + PM.w, triD: M.w[0].toUpperCase() + M.w.slice(1) + ' ' + zl(a, 0) + ', ' + PM.w + ' ' + zl(b, 0) + '.' } : {};
+    const keepR = income > 0 ? [{ k: 'Zostaje z przychodów', v: save + '%' }] : [];
     const big = exp.filter((x) => x[3] !== 'fixed' && x[3] !== 'trip').sort((a, b) => a[5] - b[5])[0];
     const ro = (past ? [
-      { k: 'Zostało na koniec miesiąca', v: zl(left), bad: left < 0, d: 'z ' + zl(income, 0) + ' przychodów', rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }].concat(fromSav ? [{ k: 'Opłacone z oszczędności', v: '+' + zl(fromSav) }] : []), note: 'Nie przechodzi na kolejny miesiąc.' },
+      { k: 'Zostało na koniec miesiąca', v: zl(left), bad: left < 0, d: 'z ' + zl(income, 0) + ' przychodów', rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }].concat(fromSav ? [{ k: 'Opłacone z oszczędności', v: '+' + zl(fromSav) }] : []).concat(keepR), note: 'Nie przechodzi na kolejny miesiąc.' },
       Object.assign({ k: 'Przychody ' + M.w, v: zl(income, 0), d: inc.length + (inc.length === 1 ? ' wpływ' : inc.length % 10 > 1 && inc.length % 10 < 5 && (inc.length % 100 < 12 || inc.length % 100 > 14) ? ' wpływy' : ' wpływów'), rows: inc.map((x) => ({ k: x[2].split(',')[0] + ' (' + x[1] + '.' + p2(mN) + ')', v: zl(x[5], 0) })), note: '' }, cmp(income, pI, true)),
-      Object.assign({ k: 'Wydatki ' + M.w, v: zl(spent, 0), d: paced <= limSum ? 'w limitach' : 'ponad limity', rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'W tym podróże', v: zl(tripM) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'Suma limitów', v: zl(limSum, 0) }], note: '' }, cmp(spent - tripM, pS, false)),
-      { k: 'Największy wydatek', v: big ? zl(-big[5]) : '—', d: big ? big[2].split(',')[0] + ', ' + p2(big[1]) + '.' + p2(mN) : 'brak', rows: [], note: 'Bez stałych płatności i podróży.' }
+      Object.assign({ k: 'Wydatki ' + M.w, v: zl(spent, 0), d: paced <= limSum ? 'w limitach' : 'ponad limity', rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'Dziennie bez podróży', v: zl((spent - tripM) / ND, 0) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'W tym stałe płatności', v: zl(fixPaid) }].concat(tripM ? [{ k: 'W tym podróże', v: zl(tripM) }] : [], [{ k: 'Suma limitów', v: zl(limSum, 0) }]), note: '' }, cmp(spent - tripM, pS, false)),
+      { k: 'Największy wydatek', v: big ? zl(-big[5]) : '—', d: big ? big[2].split(',')[0] + ', ' + p2(big[1]) + '.' + p2(mN) : 'brak', rows: big ? [{ k: 'Kategoria', v: CM[big[3]][1] }] : [], note: 'Bez stałych płatności i podróży.' }
     ] : [
       { k: 'Zostało do wydania', v: zl(left), bad: left < 0, d: 'ok. ' + zl(Math.max(0, left) / 13, 0) + ' dziennie przez 13 dni',
-        rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }, { k: 'Opłacone z oszczędności', v: '+' + zl(fromSav) }, { k: 'Odnowienia do 30.11', v: zl(restNovSum) }, { k: 'Po odnowieniach zostaje', v: zl(afterFix) }], note: '' },
+        rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }].concat(fromSav ? [{ k: 'Opłacone z oszczędności', v: '+' + zl(fromSav) }] : [], keepR, [{ k: 'Odnowienia do 30.11', v: zl(restNovSum) }, { k: 'Po odnowieniach zostaje', v: zl(afterFix) }]), note: '' },
       { k: 'Przychody ' + M.w, v: zl(income, 0), d: inc.length + (inc.length === 1 ? ' wpływ' : inc.length < 5 && inc.length ? ' wpływy' : ' wpływów'), tri: cmp(income, pI, true).tri, triH: cmp(income, pI, true).triH, triD: cmp(income, pI, true).triD, rows: inc.map((t) => ({ k: t[2].split(',')[0] + ' (' + t[1] + '.11)', v: zl(t[5], 0) })), note: '' },
       { k: 'Wydatki ' + M.w, v: zl(spent, 0), d: paced > expectSpent ? 'szybciej niż w planie' : 'zgodnie z planem', tri: paced > expectSpent ? 'dn' : null, triH: 'Tempo o ' + zl(paced - expectSpent, 0) + ' szybsze niż plan', triD: 'W kategoriach z limitem wydane ' + zl(paced, 0) + ', plan na ' + TD + ' dni to ' + zl(expectSpent, 0) + '.',
-        rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'Dziennie bez podróży', v: zl((spent - tripM) / TD, 0) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'W tym stałe płatności', v: zl(fixPaid) }, { k: 'W tym podróże', v: zl(tripM) }, { k: 'Plan na 17 dni', v: zl(expectSpent, 0) }], note: '' },
+        rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'Dziennie bez podróży', v: zl((spent - tripM) / TD, 0) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'W tym stałe płatności', v: zl(fixPaid) }, { k: 'W tym podróże', v: zl(tripM) }, { k: 'Plan na 17 dni', v: zl(expectSpent, 0) }, { k: paced <= expectSpent ? 'Zapas do planu' : 'Ponad plan', v: zl(Math.abs(expectSpent - paced), 0) }], note: '' },
       { k: 'Następna płatność', v: nx ? zl(nx[0][2]) : '—', d: nx ? nx[0][1] + ', ' + whenT(nx[1]) : 'brak w 30 dniach',
-        rows: nx ? [{ k: 'Płatność', v: nx[0][1] }, { k: 'Termin', v: String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') }] : [], note: nx ? 'Trafi do Stałych płatności. Przypomnienie jest w Kalendarzu dzień wcześniej.' : 'Żadna subskrypcja nie odnawia się w najbliższych 30 dniach.' }
+        rows: nx ? [{ k: 'Płatność', v: nx[0][1] }, { k: 'Termin', v: String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') }, nx[0][3] === 'podróż' ? { k: 'Wyjazd', v: nx[0][8] } : { k: 'Z konta', v: acc(nx[0][8] || mainId).n }] : [], note: !nx ? 'W najbliższych 30 dniach nie ma odnowień ani płatności za wyjazdy.' : nx[0][3] === 'podróż' ? 'Trafi do Podróży, gdy oznaczysz rezerwację jako opłaconą.' : 'Trafi do Stałych płatności. Przypomnienie przyjdzie dzień wcześniej.' }
     ]).map((r, i) => Object.assign({ id: 'ro-' + i }, r, { vC: 'kpi-v cu' + (r.bad ? ' dn' : ''), tri: !!r.tri, triC: 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''), triH: r.tri ? r.triH : '', triD: r.tri ? r.triD : '' }));
     return {
       animC: anim ? '' : 'noanim', ro,
       mCrumb: M.t[0].toUpperCase() + M.t.slice(1), mName: M.t, mKick: M.t + ' 2026 · ' + (past ? 'zamknięty miesiąc' : 'dzień 17 z 30'),
       noPrev: !PM, noNext: !past, goPrev: PM ? goM(PM.n) : () => {}, goNext: past ? goM(mN + 1) : () => {}, goCur: goM(11), prevL: PM ? 'Poprzedni miesiąc: ' + PM.t : 'To pierwszy miesiąc z transakcjami', nextL: past ? 'Następny miesiąc: ' + MON[mI + 1].t : 'To bieżący miesiąc',
       leftT: zl(left), fixPaidT: zl(fixPaid),
-      spentT: zl(spent), incT: zl(income, 0), tripT: zl(tripM), hasTripM: tripM > 0, savT: zl(fromSav, 0), hasSav: fromSav > 0, spentW: 'width:' + Math.min(100, (spent - fromSav) / Math.max(1, income) * 100) + '%', dayPos: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', leftL: past ? 'Zostało' : 'Zostało do wydania',
+      spentT: zl(spent), incT: zl(income, 0), tripT: zl(tripM), hasTripM: tripM > 0, hasCut: dtrip.some((_, i) => isCut(i)), savT: zl(fromSav, 0), hasSav: fromSav > 0, spentW: 'width:' + Math.min(100, (spent - fromSav) / Math.max(1, income) * 100) + '%', dayPos: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', leftL: past ? 'Zostało' : 'Zostało do wydania',
       spentP: Math.round((spent - fromSav) / Math.max(1, income) * 100) + '%', paceC: 'pace' + (paced <= expectSpent ? '' : ' bad'),
       paceT: past ? zl(Math.abs(limSum - paced), 0) + (paced <= limSum ? ' poniżej limitów' : ' ponad limity') : paced <= expectSpent ? zl(expectSpent - paced, 0) + ' mniej niż zakłada plan' : zl(paced - expectSpent, 0) + ' szybciej niż plan',
       dayLimT: zl(dayLim, 0),
       limLine: 'bottom:calc(' + (dayLim / maxV * 100).toFixed(2) + '% * (200 - 18) / 200 + 18px)',
-      daysL: dsum.map((v0, i) => { const f = dfix[i], v = v0 - f, fut = i + 1 > TD; return { fc: 'fx' + (v > 0 ? '' : ' solo'), fs: 'height:' + (fut ? 0 : f / maxV * 100) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', l: !past && i + 1 === TD ? 'dziś' : (i + 1) % 5 === 0 || i === 0 ? String(i + 1) : '', lc: !past && i + 1 === TD ? 'td' : '', c: (fut ? 'fut' : !past && i + 1 === TD ? 'td' : v - dfree[i] > dayLim ? 'ov' : '') + (f > 0 ? ' tp' : ''), s: 'height:' + (fut ? 4 : f > 0 && v <= 0 ? 0 : Math.max(2, v / maxV * 100)) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', on: () => { if (st.dh !== i) set({ dh: i }); } }; }),
+      daysL: dsum.map((v0, i) => { const f = dfix[i], v = v0 - f, fut = i + 1 > TD, tr = dtrip[i] > 0; return { tr, tc: 'tr' + (isCut(i) ? ' cut' : ''), ts: 'height:' + Math.max(2, Math.min(dtrip[i], maxV - v0) / maxV * 100) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', fc: 'fx' + (v > 0 ? '' : ' solo'), fs: 'height:' + (fut ? 0 : f / maxV * 100) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', l: !past && i + 1 === TD ? 'dziś' : (i + 1) % 5 === 0 || i === 0 ? String(i + 1) : '', lc: !past && i + 1 === TD ? 'td' : '', c: (fut ? 'fut' : !past && i + 1 === TD ? 'td' : v - dfree[i] > dayLim ? 'ov' : '') + (f > 0 ? ' tp' : ''), s: 'height:' + (fut ? 4 : (f > 0 || tr) && v <= 0 ? 0 : Math.max(2, v / maxV * 100)) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', on: () => { if (st.dh !== i) set({ dh: i }); } }; }),
       dTipOn: dh !== undefined && dh !== null, dOff: () => { if (dh !== null && dh !== undefined) set({ dh: null }); },
-      dTip: dh !== undefined && dh !== null ? { a: (dh + 1) + ' ' + M.g + ' · ' + (dh + 1 > TD ? 'przed Tobą' : zl(dsum[dh])), rows: (perAll[dh] || []).map((t) => ({ t: t[2] + (t[3] === 'trip' ? ' (podróż, poza limitem)' : t[3] === 'fixed' ? ' (subskrypcja)' : ''), v: zl(t[5]) })), pos: 'left:clamp(105px,' + ((dh + .5) / ND * 100) + '%,calc(100% - 105px))' } : {},
+      dTip: dh !== undefined && dh !== null ? { a: (dh + 1) + ' ' + M.g + ' · ' + (dh + 1 > TD ? 'przed Tobą' : zl(dsum[dh] + dtrip[dh])), rows: (perAll[dh] || []).map((t) => ({ c: t[3] === 'trip' ? 'tr' : '', t: t[2] + (t[3] === 'trip' ? ' (podróż, poza limitem)' : t[3] === 'fixed' ? ' (subskrypcja)' : ''), v: zl(t[5]) })), pos: ((w) => 'width:' + w * 2 + 'px;left:clamp(' + w + 'px,' + ((dh + .5) / ND * 100) + '%,calc(100% - ' + w + 'px))')(dtrip[dh] > 0 ? 140 : 105) } : {},
       catOn: !!cat, catFT: cat ? CM[cat][1] : '', catFD: cat ? 'background:' + CM[cat][2] : '', clearCat: () => set({ cat: null }),
       catsOkT: (limCats.length - overs.length) + ' z ' + limCats.length + ' w limicie',
       cOn: !!cx, CD, closeC: () => set({ c: null }), cKey: (e) => { if (e && e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); set({ c: null }); } },
@@ -1602,7 +1749,7 @@ class Component extends DCLogic {
           bar: 'width:' + Math.min(100, r * 100) + '%', barC: fix && past ? '' : sp > lim ? 'ov' : !fix && !past && r > .85 ? 'hot' : '', pace: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', rc: (cat === c[0] ? 'sel' : cat ? 'dim' : ''), sel: cat === c[0] ? 'true' : 'false',
           pick: () => set({ cat: cat === c[0] ? null : c[0], kind: 'out' }),
           lOn, lE: lOn ? 'true' : 'false', editLim: () => set({ limFor: lOn ? null : c[0], limV: undefined, limErr: false, menu: null }) }; }),
-      limV, onLim: (e) => this.setState({ limV: e.target.value, limErr: false }), limErr: !!st.limErr, limInv: st.limErr ? 'true' : 'false', saveLim,
+      limV, limPh, onLim: (e) => this.setState({ limV: e.target.value, limErr: false }), limErr: !!st.limErr, limInv: st.limErr ? 'true' : 'false', saveLim,
       limKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); saveLim(); } },
       txTitle: cat ? CM[cat][1] : 'Transakcje', txN: String(txs.length),
       kinds: [['all', 'Wszystkie'], ['out', 'Wydatki'], ['in', 'Przychody']].map(([k, t]) => ({ t, p: kind === k ? 'true' : 'false', pick: () => set({ kind: k, cat: k === 'in' ? null : cat }) })),
@@ -1615,8 +1762,8 @@ class Component extends DCLogic {
         del: () => set({ gone: Object.assign({}, gone, { [t[0]]: true }), menu: null, toast: 'Usunięto „' + t[2] + '” (' + zl(t[5]) + ')' + (t[8] ? ' · w wyjeździe znów do opłacenia' : ''), canUndo: true, last: snap }) }; }),
       noTx: !txs.length, txSum: 'suma widocznych: ' + zl(txs.filter((t) => !neu(t)).reduce((a, t) => a + t[5], 0)),
       upT: past ? 'Opłacone płatności' : 'Najbliższe płatności', upP: past ? M.t : '30 dni',
-      ups: past ? exp.filter((x) => x[3] === 'fixed').sort((a, b) => a[1] - b[1]).map((x) => ({ dd: p2(x[1]), mm: MO[mN - 1], t: x[2], sub: 'z konta ' + acc(x[4]).n, v: zl(-x[5]), rc: '' })) : ups.map(([x, n], i) => ({ dd: String(x[4]).padStart(2, '0'), mm: MO[x[5] - 1], t: x[1], sub: whenT(n) + ' · ' + (x[3] === 'podróż' ? 'podróż' : x[3] === 'rok' ? 'rocznie' : 'miesięcznie'), v: zl(x[2]), rc: i === 0 ? 'nx' : '' })),
-      upSumT: zl(past ? fixPaid : ups.reduce((a, p) => a + p[0][2], 0)), hpPN: String(past ? exp.filter((x) => x[3] === 'fixed').length : ups.length), hpPOff: !(past ? exp.some((x) => x[3] === 'fixed') : ups.length), hpPTt: 'Brak płatności w najbliższych 30 dniach'.slice(0, (past ? exp.some((x) => x[3] === 'fixed') : ups.length) ? 0 : undefined),
+      ups: past ? exp.filter((x) => x[3] === 'fixed').sort((a, b) => a[1] - b[1]).map((x) => ({ dd: p2(x[1]), mm: MO[mN - 1], t: x[2], noTrip: true, sub: 'z konta ' + acc(x[4]).n, v: zl(-x[5]), rc: '' })) : ups.map(([x, n], i) => ({ dd: String(x[4]).padStart(2, '0'), mm: MO[x[5] - 1], t: x[1], trip: x[3] === 'podróż', noTrip: x[3] !== 'podróż', href: x[8] === 'Lizbona' ? 'CMTrip.dc.html' : 'CMTravel.dc.html', sub: whenT(n) + ' · ' + (x[3] === 'podróż' ? 'podróż' : x[3] === 'rok' ? 'rocznie' : 'miesięcznie'), v: zl(x[2]), rc: i === 0 ? 'nx' : '' })),
+      upSumT: zl(past ? fixPaid : ups.reduce((a, p) => a + p[0][2], 0)), hpPN: String(past ? exp.filter((x) => x[3] === 'fixed').length : ups.length), hpPOff: !(past ? exp.some((x) => x[3] === 'fixed') : ups.length), hpPTt: (past ? 'Bez stałych płatności w tym miesiącu' : 'Brak płatności w najbliższych 30 dniach').slice(0, (past ? exp.some((x) => x[3] === 'fixed') : ups.length) ? 0 : undefined),
       pastM: past,
       donut: dParts.map(([c, v]) => ({ w: 'width:' + (v / Math.max(1, spent) * 100).toFixed(2) + '%;background:' + c[2], c: 'sgb' + (cat && cat !== c[0] ? ' dim' : ''), p: cat === c[0] ? 'true' : 'false', lbl: (cat === c[0] ? 'Usuń filtr: ' + c[1] : c[1] + ' · ' + zl(v, 0) + ' · ' + Math.round(v / Math.max(1, spent) * 100) + '%'), go: () => set({ cat: cat === c[0] ? null : c[0], kind: 'out' }) })),
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
@@ -1630,10 +1777,11 @@ class Component extends DCLogic {
       hasArch: accs.length > live.length, archT: 'Zarchiwizowane (' + (accs.length - live.length) + ')', archOn: !!st.archO, archE: st.archO ? 'true' : 'false', archTog: () => set({ archO: !st.archO }),
       archL: accs.filter((a) => a.arch).map((a) => ({ t: a.n, back: () => set({ accs: accs.map((x) => x.id === a.id ? Object.assign({}, x, { arch: false }) : x), toast: 'Przywrócono konto „' + a.n + '”', canUndo: true, last: snap }) })),
       aOn: !!ax && dlg0 === 'acc', A,
-      dOn: !!fx && dlg0 === 'add', D,
+      dOn: !!fx && dlg0 === 'add', D, I, dp: this._dp(),
       openAdd: () => set({ dlg: 'add', menu: null, limFor: null, f: { kind: 'out', amt: '', desc: '', cat: cat && cat !== 'inc' ? cat : catDef, date: past ? ND + '.' + p2(mN) : '17.11', acc: mainId, cyc: 'mies.', next: '01.12.2026', tried: false } }),
-      closeDlg: () => set({ dlg: null, f: null, a: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set(cx ? { c: null } : { dlg: null, f: null, a: null }); },
-      importCsv: () => set({ toast: 'Import wyciągu otworzy kreator: plik CSV z banku → mapowanie kolumn', canUndo: false }),
+      closeDlg: () => set({ dlg: null, f: null, a: null, im: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set(st.dp ? { dp: null } : cx ? { c: null } : { dlg: null, f: null, a: null }); },
+      importCsv: () => set({ dlg: 'import', im: { s: 0 }, menu: null, limFor: null }),
+      fixOn: !!st.fixAcc && /^Zaimportowano/.test(st.toast || ''), fixBal: () => set({ dlg: 'acc', toast: null, a: formOf(acc(st.fixAcc)) }),
       popOn: !!(st.menu || st.limFor), closePop: () => set({ menu: null, limFor: null, limErr: false }),
       escKey: (e) => { if (e && e.key === 'Escape') set(cx ? { c: null } : { menu: null, limFor: null, dlg: null, f: null, a: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,

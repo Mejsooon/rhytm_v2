@@ -74,8 +74,6 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .sb-pn:hover{color:#18181b;text-decoration:underline}
 .sb-ps{display:inline-flex;align-items:center;gap:2px;font-size:12px}
 .sb-pe{margin:2px 8px 0 12px}
-.sb-ps svg{display:none}
-.sb-ps::after{content:" d";color:#6b6b73;font-weight:400}
 .sb-ps{font-family:"Geist Mono",ui-monospace,monospace;font-weight:600}
 
 /* ===== Dziś „przyrząd” (propozycja 9.12): mono + kratki + jeden akcent ===== */
@@ -680,7 +678,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 /* ===== poprawki UX 15.12: czytelność drobnego tekstu, padding, obszary kliknięcia ===== */
 /* drobny tekst: min. 11 px, kolor co najmniej #71717a (4,8:1) */
 .sb-g,.sb-g .sb-c,.kbd{font-size:11px}
-.sb-c,.sb-ps::after{color:#6b6b73}
+.sb-c{color:#6b6b73}
 .mh h1 span{color:#8a8a86}
 .ro-v small{color:#6b6b73}
 .wk .cl.z,.wk .cl.f,.wk .sg em,.hb .r em{color:#6b6b73}
@@ -795,7 +793,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-pc{position:relative}.sb-pc::before{content:"";position:absolute;inset:-7px}
 .sb-pc:focus-visible{outline:none;border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.25)}
 .sb-pc:disabled{border-style:dashed;background:transparent;box-shadow:none;cursor:not-allowed}
-.sb-ps.no{font-weight:400;color:#6b6b73 !important}.sb-ps.no::after{content:none}
+.sb-ps.no{font-weight:400;color:#6b6b73 !important}
+.rgi:disabled{opacity:.5;cursor:not-allowed}
+.lg-bar .sg.zz{cursor:default;filter:none}
+.tp-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tp-l li{display:flex;align-items:center;gap:10px;font-size:14px}
+.tp-l .mono{width:92px;font-size:12.5px;color:#52525b}
+.tp-l i{width:8px;height:8px;flex:none;border-radius:3px}
 /* okna z długą treścią: przyciski zawsze widoczne na dole */
 .dlg-sum .dlg-b,.dlg-mv .dlg-b{position:sticky;bottom:-24px;z-index:1;margin:8px -24px -24px;padding:14px 24px;border-top:1px solid var(--bd);background:#fff}
 /* pikselowy krajobraz tylko w spokojnych momentach: wolny i podsumowany dzień */
@@ -821,7 +825,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMChat.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Rozmowy</a>
     <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{pinC}}</span><button type="button" aria-label="Przypnij nawyk" title="Przypnij nawyk" aria-haspopup="menu" aria-expanded="{{pinE}}" onClick="{{pinTog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
     <sc-if value="{{pinOn}}" hint-placeholder-val="{{false}}"><div class="sb-pv" aria-hidden="true" onClick="{{pinX}}"></div><div class="sb-pw"><div class="{{pinMC}}" role="menu" aria-label="Przypięte nawyki"><sc-for list="{{pinL}}" as="h" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{h.p}}" onClick="{{h.go}}"><span>{{h.t}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-for></div></div></sc-if>
-    <sc-for list="{{pinR}}" as="h" hint-placeholder-count="3"><div class="sb-p"><button type="button" class="sb-pc" role="checkbox" aria-checked="{{h.on}}" aria-label="{{h.t}}" title="{{h.a}}" data-on="{{h.on}}" disabled="{{h.off}}" onClick="{{h.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><a href="CMHabitDetail.dc.html" class="sb-pn">{{h.t}}</a><span class="{{h.sC}}">{{h.s}}</span></div></sc-for>
+    <sc-for list="{{pinR}}" as="h" hint-placeholder-count="3"><div class="sb-p"><button type="button" class="sb-pc" role="checkbox" aria-checked="{{h.on}}" aria-label="{{h.t}}" title="{{h.a}}" data-on="{{h.on}}" disabled="{{h.off}}" onClick="{{h.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><a href="CMHabitDetail.dc.html" class="sb-pn">{{h.t}}</a><span class="{{h.sC}}"><sc-if value="{{h.fl}}" hint-placeholder-val="{{true}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg></sc-if>{{h.s}}</span></div></sc-for>
     <dc-import name="CMModules" active="" demo="{{modDemo}}" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
@@ -869,7 +873,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                 <div class="wn-row"><span>po 18:00</span><span class="pg w" role="progressbar" aria-label="Po 18:00: 62 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><i style="width: 62%"></i></span><b class="ac">62%</b></div>
                 <sc-if value="{{sgT}}" hint-placeholder-val="{{true}}"><p>{{sgT}}</p></sc-if>
                 <div class="wn-b"><sc-if value="{{sgOn}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s p" onClick="{{toastMove}}">{{moveT}}</button></sc-if><button type="button" class="btn s g" aria-expanded="{{whyA}}" onClick="{{why}}">Skąd to wiem?</button></div>
-                <sc-if value="{{whyOn}}" hint-placeholder-val="{{false}}"><p class="hp-w">39 bloków z 4 tygodni. Start 10–13: zrobione 24 z 26, po 18:00: 8 z 13. Liczą się bloki zrobione i niezrobione, a pora to start bloku.</p></sc-if>
+                <sc-if value="{{whyOn}}" hint-placeholder-val="{{false}}"><p class="hp-w">Bloki z 4 tygodni: 39. Start 10–13: zrobione 24 z 26, po 18:00: 8 z 13. Liczą się bloki zrobione i niezrobione, a pora to start bloku.</p></sc-if>
               </div>
             </div></sc-if></span>
             <span class="hp"><button type="button" class="btn" disabled="{{odOff}}" title="{{odTt}}" aria-haspopup="dialog" aria-expanded="{{hpO}}" onClick="{{hpOGo}}">Odnowienia<sc-if value="{{noTrip}}" hint-placeholder-val="{{true}}"><span class="kk">1</span></sc-if><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpOOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Odnowienia">
@@ -915,7 +919,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <section class="pn rise" style="animation-delay: 80ms" aria-labelledby="lg-t">
           <div class="pn-h"><span class="kk" id="lg-t">:: 02 · <b>Przebieg dnia</b> · <span class="lg-sum">{{lgSum}}</span></span><span class="lg-fx"><sc-if value="{{catOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" aria-label="Usuń filtr: {{catF}}" onClick="{{catClear}}"><i style="{{catDot}}"></i>{{catF}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></sc-if><a href="CMCalendar.dc.html" class="kk">Kalendarz →</a></span></div>
           <div class="lg-o">
-            <div class="lg-bar" role="group" aria-label="Filtr kategorii"><span class="lg-past" style="{{pastS}}" aria-hidden="true"></span><sc-for list="{{segs}}" as="g" hint-placeholder-count="6"><button type="button" class="{{g.c}}" style="{{g.s}}" aria-pressed="{{g.p}}" aria-label="{{g.lbl}}" title="{{g.lbl}}" onClick="{{g.go}}"></button></sc-for><b class="lg-now" style="{{nowA}}" aria-hidden="true"></b></div>
+            <div class="lg-bar" role="group" aria-label="Filtr kategorii"><span class="lg-past" style="{{pastS}}" aria-hidden="true"></span><sc-for list="{{segZ}}" as="g" hint-placeholder-count="2"><i class="{{g.c}}" style="{{g.s}}" aria-hidden="true"></i></sc-for><sc-for list="{{segs}}" as="g" hint-placeholder-count="6"><button type="button" class="{{g.c}}" style="{{g.s}}" aria-pressed="{{g.p}}" aria-label="{{g.lbl}}" title="{{g.lbl}}" onClick="{{g.go}}"></button></sc-for><b class="lg-now" style="{{nowA}}" aria-hidden="true"></b></div>
             <div class="lg-hr" aria-hidden="true"><span class="f">06:00</span><sc-for list="{{hrs4}}" as="h" hint-placeholder-count="2"><span style="{{h.s}}">{{h.t}}</span></sc-for><span class="l">24:00</span></div>
           </div>
           <sc-if value="{{banOn}}" hint-placeholder-val="{{false}}"><div class="{{banC}}"><sc-if value="{{banSky}}" hint-placeholder-val="{{false}}"><div class="{{banSky}}" aria-hidden="true"></div></sc-if>
@@ -951,7 +955,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               </span>
               <div class="lg-x"><div class="lg-xi">
                 <ul class="lg-tl"><sc-for list="{{r.tasks}}" as="t" hint-placeholder-count="3"><li class="{{t.c}}"><label class="ck-l"><button type="button" class="ck" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>{{t.t}}</label><sc-if value="{{t.pm}}" hint-placeholder-val="{{false}}"><a href="CMProject.dc.html" class="lg-pt" title="Zadanie z projektu, odhaczone tutaj jest zrobione też w projekcie"><i></i>rhytm v3 · {{t.pm}}</a></sc-if></li></sc-for></ul>
-                <div class="lg-ask"><span><b>Sugestia: zrobiony.</b> {{r.askT}}</span><button type="button" class="btn s p" onClick="{{r.ok}}">Zrobione</button><button type="button" class="btn s" onClick="{{r.no}}">Niezrobione…</button><button type="button" class="btn s g" onClick="{{r.lat}}">Później</button></div>
+                <div class="lg-ask"><span><b>Sugestia: {{r.askV}}.</b> {{r.askT}}</span><button type="button" class="btn s p" onClick="{{r.ok}}">Zrobione</button><button type="button" class="btn s" onClick="{{r.no}}">Niezrobione…</button><button type="button" class="btn s g" onClick="{{r.lat}}">Później</button></div>
                 <div class="lg-hint"><span>Wszystkie zadania zrobione. Zakończyć blok {{r.earlyT}}?</span><button type="button" class="btn s p" onClick="{{r.fin}}">Zakończ blok</button></div>
               </div></div>
               <span class="lg-tbar" aria-hidden="true"><i style="{{r.tbS}}"></i></span>
@@ -1003,7 +1007,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <ul class="dlg-l"><sc-for list="{{D.tasks}}" as="t" hint-placeholder-count="2"><li class="{{t.c}}"><label class="ck-l"><button type="button" class="ck" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>{{t.t}}</label><sc-if value="{{t.pm}}" hint-placeholder-val="{{false}}"><a href="CMProject.dc.html" class="lg-pt" title="Zadanie z projektu, odhaczone tutaj jest zrobione też w projekcie"><i></i>rhytm v3 · {{t.pm}}</a></sc-if></li></sc-for></ul>
     <div class="dlg-rest">
       <span class="kk">Co z resztą?</span>
-      <div class="rg" role="radiogroup" aria-label="Co z niezrobionymi zadaniami"><sc-for list="{{D.opts}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" class="rgi" aria-checked="{{o.p}}" onClick="{{o.go}}"><span class="rgd" aria-hidden="true"></span><span><b>{{o.t}}</b><small>{{o.m}}</small></span></button></sc-for></div>
+      <div class="rg" role="radiogroup" aria-label="Co z niezrobionymi zadaniami"><sc-for list="{{D.opts}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" class="rgi" disabled="{{o.off}}" aria-checked="{{o.p}}" onClick="{{o.go}}"><span class="rgd" aria-hidden="true"></span><span><b>{{o.t}}</b><small>{{o.m}}</small></span></button></sc-for></div>
       <span class="kk">Zapisz blok jako</span>
       <div class="tg" role="radiogroup" aria-label="Status bloku"><sc-for list="{{D.res}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div>
     </div>
@@ -1033,6 +1037,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </div>
     <div class="dlg-b"><button type="button" class="btn" onClick="{{mvX}}">Anuluj</button><button type="button" class="btn p" onClick="{{M.ok}}">{{M.okT}}</button></div>
   </div></sc-if>
+  <sc-if value="{{tpOn}}" hint-placeholder-val="{{false}}"><div class="dlg-o" aria-hidden="true" onClick="{{tpX}}"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="tp-t">
+    <button type="button" class="bp-c dlg-c" aria-label="Zamknij" onClick="{{tpX}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <h3 id="tp-t">Szablon „Wtorek”</h3>
+    <p class="dlg-d">4 bloki jak w zeszły wtorek. Wybierz, które wstawić.</p>
+    <ul class="tp-l"><sc-for list="{{tpL}}" as="t" hint-placeholder-count="4"><li><button type="button" class="ck" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><span class="mono">{{t.w}}</span><i style="{{t.dot}}"></i><span>{{t.t}}</span></li></sc-for></ul>
+    <div class="dlg-b"><button type="button" class="btn" onClick="{{tpX}}">Anuluj</button><button type="button" class="btn p" disabled="{{tpOff}}" onClick="{{tpOk}}">{{tpT}}</button></div>
+  </div></sc-if>
   <sc-if value="{{sumOn}}" hint-placeholder-val="{{false}}"><div class="dlg-o" aria-hidden="true" onClick="{{sumX}}"></div><div class="{{S.c}}" role="dialog" aria-modal="true" aria-labelledby="sum-t">
     <button type="button" class="bp-c dlg-c" aria-label="Zamknij" onClick="{{sumX}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     <h3 id="sum-t">Podsumuj dzień</h3>
@@ -1060,7 +1071,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 <dc-import name="CMAsk" on="{{akOn}}" limit="{{akLim}}" demo="{{akDemo}}" act="{{akAct}}" on-act="{{akDo}}" on-toggle="{{akTog}}" hint-size="0,0"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move","add"],"default":""},"pole":{"editor":"boolean","default":false},"trip":{"editor":"enum","options":["","soon","fly","on"],"default":""},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","limit","card","act"],"default":""},"askAt":{"editor":"string","default":""},"$preview":{"width":1440,"height":2020}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move","add","template"],"default":""},"pole":{"editor":"boolean","default":false},"trip":{"editor":"enum","options":["","soon","fly","on"],"default":""},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","limit","card","act"],"default":""},"askAt":{"editor":"string","default":""},"$preview":{"width":1440,"height":2020}}'>
 
 class Component extends DCLogic {
   componentDidMount() { this.start(); }
@@ -1075,7 +1086,7 @@ class Component extends DCLogic {
       if (s.toast) { if (s.toastKey !== s.toast) { o.toastKey = s.toast; o.toastAt = Date.now(); } else if (Date.now() - s.toastAt > 6000) { o.toast = ''; o.undo = null; } }
       this.setState(o);
     }, 1000);
-    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null, pinO: false, ov: null, hp: null, sumO: false, mvD: null, adM: false }); };
+    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null, tpO: false, pinO: false, ov: null, hp: null, sumO: false, mvD: null, adM: false }); };
     window.addEventListener('keydown', this.kd);
   }
   componentWillUnmount() { clearInterval(this.iv); window.removeEventListener('keydown', this.kd); }
@@ -1089,7 +1100,6 @@ class Component extends DCLogic {
     const set = (o) => this.setState(o);
     // wyjazd: 'soon' = 3 dni przed, 'fly' = dzień wylotu, 'on' = w trakcie
     const TRP = { soon: { i: 1, h1: 'Wtorek 09.02', d: 'dzień 2 z 7' }, fly: { i: 4, h1: 'Piątek 12.02', d: 'dzień 5 z 7', now: 5 + 10 / 60, clk: '05:10' }, on: { i: 6, h1: 'Niedziela 14.02', d: 'dzień 7 z 7', now: 11 + 20 / 60, clk: '11:20' } }, TM = TRP[(this.props || {}).trip] ? this.props.trip : '', TD = TRP[TM] || null, AWAY = TM === 'fly' || TM === 'on', TDI = TD ? TD.i : 1;
-    const dT = (s) => TD ? s.replace(/\b(1[6-9]|2[0-2])\.11\b/g, (m, d) => String(d - 8).padStart(2, '0') + '.02') : s;
     const H0 = 6, SPAN = 18, NOW = AWAY ? TD.now : ({ ended: 17 + 5 / 60, evening: 22 + 5 / 60 })[(this.props || {}).mode] || 16 + 20 / 60;
     const pos = (a, b) => 'left:' + ((a - H0) / SPAN * 100).toFixed(2) + '%;width:' + ((b - a) / SPAN * 100).toFixed(2) + '%';
     const at = (h) => 'left:' + ((Math.max(h, H0) - H0) / SPAN * 100).toFixed(2) + '%';
@@ -1198,7 +1208,7 @@ class Component extends DCLogic {
       openQuick: (e) => { set({ ov: 'quick' }); fOv(e, '.o-qa-in input'); },
       openCmd: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: 'cmd' }); fOv(e, '.o-cmd-in input'); },
       closeOv: () => set({ ov: null }),
-      ovDone: (msg, n) => n === 'Dodaj blok' ? ovVals.openQuick() : set({ ov: null, toast: msg, toastKey: msg, toastAt: Date.now() }),
+      ovDone: (msg, n) => n === 'Dodaj blok' || n === 'Szybkie dodawanie' ? ovVals.openQuick() : set({ ov: null, toast: msg, toastKey: msg, toastAt: Date.now() }),
       bellDot: nNew > 0, bellLbl: 'Powiadomienia' + (nNew ? ', nieprzeczytane: ' + nNew : '')
     };
     // ===== tryby ekranu: dzień / koniec bloku / wieczór / dzień wolny; Pole dance =====
@@ -1210,7 +1220,9 @@ class Component extends DCLogic {
     if (MODE === 'evening') { BL[4][4] = 'pend'; TASKS[4][0][1] = 1; TASKS[4][1][1] = 1; BL[5][4] = 'pend'; }
     const fsel = st.fs || {};   // dzień wolny: podpowiedzi dodane na dziś
     const FREE = [['Bieg 10 km', 'Sport', 18, 19, 'z planu na środę · 1 h'], ['Matematyka', 'Studia', 17, 19, 'zaległe z wczoraj · 2 h'], ['Czytanie', 'Dom', 21.5, 22, 'nawyk na dziś · 30 min']];
-    if (MODE === 'free') { BL.splice(0); TASKS.splice(0); FREE.forEach(([t, c, a, b], k) => { if (fsel[k]) { BL.push([a, b, t, c, 'plan']); TASKS.push([]); } }); }
+    // „Z szablonu dnia”: stałe bloki z zeszłego wtorku; wstawione dostają stan według godziny (jest 16:20)
+    const TPL = [[10, 12.5, 'rhytm — kod', 'Projekty', 'pend'], [13, 14.5, 'Wykład — SO', 'Studia', 'pend'], [16, 17, NH ? 'Spacer po mieście' : 'Bieg 10 km', 'Sport', 'live'], [18.5, 20, 'Nauka do kolokwium', 'Studia', 'plan']];
+    if (MODE === 'free') { BL.splice(0); TASKS.splice(0); FREE.forEach(([t, c, a, b], k) => { if (fsel[k]) { BL.push([a, b, t, c, 'plan']); TASKS.push([]); } }); TPL.forEach(([a, b, t, c, s], k) => { if ((st.tpi || {})[k]) { BL.push([a, b, t, c, s]); TASKS.push([]); } }); }
     // blok „Czytanie” i nawyk „Czytanie 20 min” to to samo: zrobiony blok odhacza nawyk
     const RD = BL.findIndex((b) => b[2] === 'Czytanie'), hbR = Object.assign({}, hb, { 1: true });
     // ===== przebieg dnia: stan i zachowania =====
@@ -1224,7 +1236,7 @@ class Component extends DCLogic {
     const pad = (n) => String(n).padStart(2, '0');
     const hm = (h) => Math.floor(h) + ':' + pad(Math.round((h % 1) * 60));
     const tdone = (i, j) => tk[i + ':' + j] !== undefined ? tk[i + ':' + j] : !!TASKS[i][j][1];
-    const snap = () => ({ tcd: st.tcd || {}, md: st.md || {}, bs, ends, mvd, tk, hb, extra, sec, op, confB, fs: fsel });
+    const snap = () => ({ tcd: st.tcd || {}, md: st.md || {}, bs, ends, mvd, tk, hb, extra, sec, op, confB, fs: fsel, tpi: st.tpi });
     const now = Date.now();
     const fresh = (k, ms) => !!st[k] && now - st[k] < ms;
     const act = (o, msg, i) => set(Object.assign({ undo: snap(), toast: msg, undoFor: msg, toastKey: msg, toastAt: Date.now(), menu: null, mv: null, dlg: null, fl: i === undefined ? null : i, flAt: Date.now() }, o));
@@ -1235,14 +1247,34 @@ class Component extends DCLogic {
     const early = (s) => s > 90 ? Math.round(s / 60) + ' min przed czasem' : (s < -60 ? Math.round(-s / 60) + ' min po czasie' : 'o czasie');
     // wiersze
     const items = [];
-    const blank = { tk: '', tkS: '', tkP: '0', tkA: '', p: 'false', lbl: '', tog: () => {}, ex: 'false', go: () => {}, tasks: [], okL: '', noL: '', ok: () => {}, no: () => {},
+    const blank = { tk: '', tkS: '', tkP: '0', tkA: '', p: 'false', lbl: '', tog: () => {}, ex: 'false', go: () => {}, tasks: [], okL: '', noL: '', ok: () => {}, no: () => {}, askV: '',
       mvEx: 'false', mvGo: () => {}, lat: () => {}, askT: '', fin: () => {}, more: () => {}, mnEx: 'false', ext: () => {}, extT: '', skip: () => {}, slots: [], earlyT: '', tbS: '', st: '', why: '', whyK: '', noWhy: true, wn: '' };
     const yS = confB.y || (MODE === 'day' || MODE === 'ended' ? null : 'skip');
-    items.push({ h: -1, k: 'Studia', r: Object.assign({}, blank, { c: 'lg-r b ' + (yS ? yS + (flOn('y') ? ' gone' : ' hid') : 'pend'), time: 'wczoraj', n: 'Matematyka — ćwiczenia', cat: 'Studia', dot: 'background:' + C.Studia, dur: '1,5 h', info: yS === 'done' ? 'zrobione' : yS === 'miss' ? 'niezrobione' : yS === 'moved' ? 'przeniesione' : 'potwierdź',
+    items.push({ h: -1, k: 'Studia', r: Object.assign({}, blank, { c: 'lg-r b ' + (yS ? yS + (flOn('y') ? ' gone' : ' hid') : 'pend'), time: 'wczoraj', n: 'Matematyka — ćwiczenia', cat: 'Studia', dot: 'background:' + C.Studia, dur: '2 h', info: yS === 'done' ? 'zrobione' : yS === 'miss' ? 'niezrobione' : yS === 'moved' ? 'przeniesione' : 'potwierdź',
       okL: 'Zrobione: Matematyka — ćwiczenia', noL: 'Niezrobione: Matematyka — ćwiczenia',
       ok: () => act({ confB: Object.assign({}, confB, { y: 'done' }) }, 'Matematyka — ćwiczenia (wczoraj) · zrobione', 'y'),
       no: () => set({ mvD: { k: 'y' }, mvDAt: Date.now() }) }) });
-    items.push({ h: 0, f: 'sen', r: Object.assign({}, blank, { c: 'lg-r s', time: TM === 'fly' ? '22:10–03:50' : TM === 'on' ? '23:50–07:40' : '23:40–07:20', n: 'Sen', cat: TM === 'fly' ? 'krócej przez wylot' : TM === 'on' ? '10 min poniżej celu 8:00' : '20 min poniżej celu 8:00', dot: 'background:#c3ccdb', dur: TM === 'fly' ? '5:40 h' : TM === 'on' ? '7:50 h' : '7:40 h', info: '' }) });
+    items.push({ h: 0, f: 'sen', r: Object.assign({}, blank, { c: 'lg-r s', time: TM === 'fly' ? '22:10–03:50' : TM === 'on' ? '23:50–07:40' : '23:40–07:20', n: 'Sen', cat: TM === 'fly' ? '140 min poniżej celu 8:00' : TM === 'on' ? '10 min poniżej celu 8:00' : '20 min poniżej celu 8:00', dot: 'background:#c3ccdb', dur: TM === 'fly' ? '5:40 h' : TM === 'on' ? '7:50 h' : '7:40 h', info: '' }) });
+    // bloki z wyjazdu: tylko to, co jest w Kalendarzu; nie pytamy, czy zrobione, i nie liczymy ich w bloki dnia
+    const TBL = TM === 'fly' ? [[6 + 35 / 60, 10 + 20 / 60, 'Lot WAW → LIS', '06:35–10:20', '4:45 h'], [15, 16, 'Zameldowanie, spacer po Alfamie', '', '1 h']] : TM === 'on' ? [[10, 11, 'Pociąg do Sintry', '', '1 h'], [12, 15, 'Pałac Pena', '', '3 h']] : [];
+    // wolne terminy liczone jak w aplikacji: najlepsza pora, ta sama pora, pierwsze wolne, najdłuższa luka w 7 dniach; WKB = zajęte godziny z Kalendarza, od poniedziałku
+    const WKB = [[[8, 10], [13, 15], [17, 18.5], [19, 20.5]], [], [[7, 7.5], [9, 11], [12, 13.5], [15, 17], [18.5, 20]], [[7, 7.75], [10, 12], [14, 16], [19, 20]], [[9, 12], [13, 15], [15.5, 16.25], [17, 18.5]], [[9, 10.5], [12, 13], [14, 16]], [[19, 19.5], [20, 21]]];
+    const sdT = (j) => ['pn', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'][(TDI + j) % 7] + ' ' + ((TD ? +TD.h1.match(/\d+/)[0] : 17) + j) + (TD ? '.2' : '.11');
+    const busyAt = (j, k) => j ? WKB[(TDI + j) % 7] : BL.map((x, i) => i === k || mvd[i] === 'jutro' ? null : typeof mvd[i] === 'number' ? [mvd[i], mvd[i] + x[1] - x[0]] : [x[0], ends[i] || x[1]]).concat(TBL).filter(Boolean);
+    const isFree = (j, s, d, k) => (j || s >= NOW + 0.25) && s + d <= 23 && !busyAt(j, k).some((x) => x[0] < s + d && x[1] > s);
+    const freeGaps = (j, from, k) => { const o = []; let c = from; busyAt(j, k).slice().sort((x, y) => x[0] - y[0]).forEach((x) => { if (x[0] > c) o.push([c, x[0]]); c = Math.max(c, x[1]); }); if (c < 23) o.push([c, 23]); return o; };
+    const lenT = (d) => [d >= 1 ? Math.floor(d) + ' h' : '', d % 1 ? Math.round(d % 1 * 60) + ' min' : ''].filter(Boolean).join(' ');
+    const slotsFor = (k, dur, same) => {
+      const o = [], W7 = [0, 1, 2, 3, 4, 5, 6];
+      const put = (j, s, why) => { if (o.some((x) => x.j === j && x.s === s)) return; const d = sdT(j); o.push({ j, s, why, t: (j === 0 ? 'Dziś' : j === 1 ? 'Jutro, ' + d : d.charAt(0).toUpperCase() + d.slice(1)) + ' · ' + fmt(s) + '–' + fmt(s + dur), short: (j ? d : 'dziś') + ', ' + fmt(s), val: j ? 'jutro' : s }); };
+      const first = (hs, why) => { for (const j of W7) for (const s of hs) if (isFree(j, s, dur, k)) return put(j, s, why); };
+      first([10, 10.5, 11, 11.5, 12, 12.5], 'start 10–13: kończysz 92% bloków');
+      first([same], 'ta sama pora');
+      first(Array.from({ length: 31 }, (_, i) => 7 + i / 2), 'pierwsze wolne ' + lenT(dur));
+      let L = null; W7.forEach((j) => freeGaps(j, j ? 7 : Math.max(7, Math.ceil((NOW + 0.25) * 2) / 2), k).forEach(([a, b]) => { if (b - a >= dur && (!L || b - a > L[2])) L = [j, a, b - a]; }));
+      if (L) put(L[0], L[1], 'najdłuższy wolny czas w tym tygodniu');
+      return o.slice(0, 3);
+    };
     let liveOn = false, nextSet = AWAY; // w wyjeździe następny jest blok z wyjazdu
     const cnt = { done: 0, live: 0, plan: 0, pend: 0, all: 0 };
     BL.forEach(([a0, b0, t, c, s0], i) => {
@@ -1255,19 +1287,17 @@ class Component extends DCLogic {
       if (!gone) { cnt.all++; if (s === 'done' || s === 'part') cnt.done++; else if (s === 'live') cnt.live++; else if (s === 'plan') cnt.plan++; else if (s === 'pend' || s === 'ask' || s === 'later') cnt.pend++; }
       if (s === 'live') liveOn = true;
       const tasks = TASKS[i].map(([tt, , pm], j) => { const d = tdone(i, j); return { t: tt, pm: pm || '', c: d ? 'dn' : '', p: d ? 'true' : 'false', lbl: (d ? 'Odznacz: ' : 'Odhacz: ') + tt, tog: () => set({ tk: Object.assign({}, tk, { [i + ':' + j]: !d }) }) }; });
+      // nawyk bloku stoi w jego zadaniach i nie ma już własnego wiersza
+      if (i === RD) tasks.push({ t: 'Czytanie 20 min', pm: '', c: hb[1] ? 'dn' : '', p: hb[1] ? 'true' : 'false', lbl: (hb[1] ? 'Odznacz: ' : 'Odhacz: ') + 'Czytanie 20 min', tog: () => set({ hb: Object.assign({}, hb, { 1: !hb[1] }) }) });
       const dn = tasks.filter((q) => q.c).length, all = tasks.length;
       const left = sec;
       const fin = () => {
         const open = TASKS[i].map((x, j) => j).filter((j) => !tdone(i, j));
         if (!open.length) act({ bs: Object.assign({}, bs, { [i]: 'done' }), extra: Object.assign({}, extra, { [i]: early(left) }), op: -1 }, t + ' · zrobione, ' + early(left), i);
-        else set({ dlg: { i: i, ids: open, opt: 'jutro', res: 'part' }, dlgAt: Date.now(), menu: null, mv: null });
+        else set({ dlg: { i: i, ids: open, opt: 'next', res: 'part' }, dlgAt: Date.now(), menu: null, mv: null });
       };
       const dur = b - a;
-      const slots = [
-        { c: 'lg-slot rec', t: dT('Czw 19.11') + ' · 12:00–' + fmt(12 + dur), m: 'Najlepsza pora: 92% bloków zrobionych', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → ' + dT('czw 19.11') + ', 12:00', i) },
-        { c: 'lg-slot', t: 'Dziś · ' + fmt(Math.min(a + 1.5, 24 - dur)) + '–' + fmt(Math.min(a + 1.5, 24 - dur) + dur), m: 'Wolne · później niż teraz', go: () => act({ mvd: Object.assign({}, mvd, { [i]: Math.min(a + 1.5, 24 - dur) }) }, t + ' → dziś ' + fmt(Math.min(a + 1.5, 24 - dur)), i) },
-        { c: 'lg-slot', t: 'Jutro · 7:30–' + fmt(7.5 + dur), m: 'Wolne rano', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → jutro 7:30', i) }
-      ];
+      const slots = slotsFor(i, dur, a).filter((x) => x.j || x.s !== a).map((x, j) => ({ c: 'lg-slot' + (j ? '' : ' rec'), t: x.t, m: x.why, go: () => act({ mvd: Object.assign({}, mvd, { [i]: x.val }) }, t + ' → ' + x.short, i) }));
       let info = '';
       if (gone) info = 'przeniesione';
       else if (s === 'done') info = extra[i] ? 'zrobione · ' + extra[i] : 'zrobione';
@@ -1284,11 +1314,11 @@ class Component extends DCLogic {
       if (s === 'live' && left < 0) cl += ' over';
       if (s === 'plan' && !gone && !nextSet && !items.some((x) => x.r.c.indexOf(' live') >= 0) && !BL.some((x, k) => (bs[k] || x[4]) === 'live')) { nextSet = true; cl += ' next'; info = 'następny · ' + info; }
       items.push({ h: a, k: c, f: !gone && (s === 'done' || s === 'part') ? 'blok' : '', fk: i, r: Object.assign({}, blank, { c: cl, time: fmt(a) + '–' + fmt(b), n: t, cat: c, dot: 'background:' + C[BL[i][3]], wn: t === 'Nauka do kolokwium' && s === 'plan' && !gone && a >= 18 ? 'Bloki po 18:00 kończysz w 62%, start 10–13 w 92%' : '', dur: String(Math.round(dur * 4) / 4).replace('.', ',') + ' h', info: info, why, noWhy: !why, whyK: /zadani/.test(why) ? 'Zostało' : 'Powód',
-        tk: all ? dn + '/' + all : '—', tkS: 'width:' + (all ? Math.round(dn / all * 100) : 0) + '%', tkP: String(all ? Math.round(dn / all * 100) : 0), tkA: 'Zadania ' + t + ': ' + dn + ' z ' + all,
+        tk: all ? dn + '/' + all : '—', tkS: 'width:' + (all ? Math.round(dn / all * 100) : 0) + '%', tkP: String(all ? Math.round(dn / all * 100) : 0), tkA: (i === RD ? 'Zadania i nawyki ' : 'Zadania ') + t + ': ' + dn + ' z ' + all,
         ex: op === i ? 'true' : 'false', go: () => { if (all) set({ op: op === i ? -1 : i, opAt: Date.now() }); }, tasks: tasks, earlyT: s === 'live' ? early(left) : '',
         okL: 'Zrobione: ' + t, noL: 'Niezrobione: ' + t,
         ok: () => act(Object.assign({ bs: Object.assign({}, bs, { [i]: 'done' }) }, i === RD ? { hb: hbR } : {}), t + ' · zrobione' + (i === RD && !hb[1] ? ', nawyk też' : ''), i),
-        no: () => set({ mvD: { k: i }, mvDAt: Date.now() }), lat: () => act({ bs: Object.assign({}, bs, { [i]: 'later' }) }, 'Później zapytamy ponownie', i), askT: dn + ' z ' + all + ' zadań odhaczone.',
+        no: () => set({ mvD: { k: i }, mvDAt: Date.now() }), lat: () => act({ bs: Object.assign({}, bs, { [i]: 'later' }) }, 'Później zapytamy ponownie', i), askV: 'zrobiony', askT: dn + ' z ' + all + ' zadań odhaczone.',
         mvEx: mvO === i ? 'true' : 'false', mvGo: () => set({ mv: mvO === i ? null : i, menu: null, popAt: Date.now() }), slots: slots,
         fin: fin, more: () => set({ menu: menu === i ? null : i, mv: null, popAt: Date.now() }), mnEx: menu === i ? 'true' : 'false',
         ext: () => act({ ends: Object.assign({}, ends, { [i]: b + 0.25 }), sec: sec + 900 }, t + ' · przedłużony do ' + fmt(b + 0.25), i), extT: fmt(b + 0.25),
@@ -1296,13 +1326,12 @@ class Component extends DCLogic {
         tbS: s === 'live' ? 'width:' + Math.max(0, Math.min(100, (1 - left / ((b - a) * 3600)) * 100)).toFixed(2) + '%' : '' }) });
     });
     [[8, 3], [20, 0], [21.5, 1], [22.75, 2]].forEach(([h, i]) => {
+      if (i === 1 && RD >= 0 && mvd[RD] !== 'jutro') return;
       const on = hb[i];
-      items.push({ h: h + 0.01, f: on && h <= NOW ? 'nawyk' : '', fk: 'h' + i, r: Object.assign({}, blank, { c: 'lg-r h' + (on ? ' on' : '') + (flOn('h' + i) ? ' fl' : ''), time: fmt(h), n: HB[i][0], cat: i === 1 && !on && RD >= 0 && mvd[RD] !== 'jutro' ? 'nawyk · odhaczy go blok „Czytanie”' : 'nawyk', dot: 'background:#3f7350', dur: '', info: on ? 'zrobiony' : (h > NOW ? 'za ' + hm(h - NOW) : 'po czasie'),
+      items.push({ h: h + 0.01, f: on && h <= NOW ? 'nawyk' : '', fk: 'h' + i, r: Object.assign({}, blank, { c: 'lg-r h' + (on ? ' on' : '') + (flOn('h' + i) ? ' fl' : ''), time: fmt(h), n: HB[i][0], cat: 'nawyk', dot: 'background:#3f7350', dur: '', info: on ? 'zrobiony' : (h > NOW ? 'za ' + hm(h - NOW) : 'po czasie'),
         p: on ? 'true' : 'false', lbl: (on ? 'Odznacz: ' : 'Odhacz: ') + HB[i][0], tog: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }), go: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }) }) });
     });
     items.push({ h: 23.5, r: Object.assign({}, blank, { c: 'lg-r s plan', time: 'od 23:30', n: 'Sen', cat: 'cel 8:00 · pobudka 07:30', dot: 'background:#c3ccdb', dur: '8:00 h', info: 'za ' + hm(23.5 - NOW) }) });
-    // bloki z wyjazdu: tylko to, co jest w Kalendarzu; nie pytamy, czy zrobione, i nie liczymy ich w bloki dnia
-    const TBL = TM === 'fly' ? [[6 + 35 / 60, 10 + 20 / 60, 'Lot WAW → LIS', '06:35–10:20', '4:45 h'], [15, 16, 'Zameldowanie, spacer po Alfamie', '', '1 h']] : TM === 'on' ? [[10, 11, 'Pociąg do Sintry', '', '1 h'], [12, 15, 'Pałac Pena', '', '3 h']] : [];
     const tbN = TBL.findIndex((x) => x[0] > NOW);
     TBL.forEach(([a, b, n, w, du], i) => items.push({ h: a, k: 'Podróże', f: b <= NOW ? 'punkt' : '', r: Object.assign({}, blank, { c: 'lg-r s trp' + (b > NOW ? ' plan' : '') + (i === tbN ? ' next' : ''), time: w || fmt(a) + '–' + fmt(b), n, cat: 'Podróże', dot: 'background:' + C['Podróże'], dur: du, info: b <= NOW ? 'za Tobą' : a > NOW ? (i === tbN ? 'następny · ' : '') + 'za ' + hm(a - NOW) : 'teraz' }) }));
     const catF = st.catF || null;
@@ -1321,6 +1350,8 @@ class Component extends DCLogic {
         p: catF === c ? 'true' : 'false', lbl: catF === c ? 'Usuń filtr: ' + c : 'Pokaż tylko: ' + c + ' (' + t + ')', go: () => set({ catF: catF === c ? null : c, catP: catF, pastP: pastO, catAt: Date.now(), menu: null, mv: null }) };
     });
     TBL.forEach(([a, b, n]) => segs.push({ c: 'sg ' + (b <= NOW ? 'done' : 'plan') + (catF && catF !== 'Podróże' ? ' dim' : ''), s: pos(a, b) + ';background:' + C['Podróże'], p: catF === 'Podróże' ? 'true' : 'false', lbl: 'Pokaż tylko: Podróże (' + n + ')', go: () => set({ catF: catF === 'Podróże' ? null : 'Podróże', catP: catF, pastP: pastO, catAt: Date.now(), menu: null, mv: null }) }));
+    // sen na pasku: tylko tło, bez filtra (od 06:00 do pobudki i od planowanej pory snu)
+    const wake = TM === 'fly' ? 0 : TM === 'on' ? 7 + 40 / 60 : 7 + 20 / 60, segZ = NH ? [] : [[6, wake, 'done'], [23.5, 24, 'plan']].filter((x) => x[1] > x[0]).map(([a, b, s]) => ({ c: 'sg zz ' + s, s: pos(a, b) + ';background:#d9dfe9' }));
     const hrs4 = [12, 18].map((h) => ({ t: h + ':00', s: at(h) }));
     const pendN = cnt.pend + (yS ? 0 : 1);
     const lgSum = !cnt.all && AWAY ? 'dziś tylko wyjazd' : !cnt.all && MODE === 'free' ? 'dzień bez bloków' : cnt.done + ' zrobione · ' + (cnt.live ? '1 trwa · ' : '') + cnt.plan + ' przed Tobą' + (pendN ? ' · ' + pendN + ' do potwierdzenia' : '');
@@ -1333,15 +1364,15 @@ class Component extends DCLogic {
       const ids = dlg.ids;
       const leftN = ids.filter((j) => !tdone(i, j)).length;
       const allDone = leftN === 0;
-      const OPT = [['jutro', 'Przenieś na jutro', 'śr 18.11 · trafią do zadań dnia'], ['next', 'Dołącz do następnego biegu', 'sb 21.11 · Długi bieg 14 km'], ['drop', 'Usuń z planu', 'Zadania znikną, blok zostanie']].filter((x) => !NH || x[0] !== 'next').map((x) => x.map(dT));
+      const OPT = [['jutro', 'Przenieś na jutro', 'Jutro nie ma bloku tej kategorii'], ['next', 'Dołącz do następnego bloku', sdT(2) + ' · Bieg regeneracyjny 6 km'], ['drop', 'Usuń z planu', 'Zadania znikną, blok zostanie']];
       const RES = [['part', 'Częściowo'], ['done', 'Zrobiony'], ['miss', 'Niezrobiony']];
-      const optShort = { jutro: ' → jutro', next: ' → sobota', drop: ' usunięte' };
+      const optShort = { jutro: ' → jutro', next: ' → czwartek', drop: ' usunięte' };
       const resL = { part: 'częściowo zrobiony', done: 'zrobiony', miss: 'niezrobiony' };
       D = {
         c: 'dlg' + (allDone ? ' all' : '') + (fresh('dlgAt', 450) ? ' in' : ''), t: t,
         sub: (allDone ? 'Wszystkie zadania zrobione' : leftN + ' z ' + TASKS[i].length + ' zadań niezrobione') + ' · kończysz ' + early(sec) + '.',
         tasks: ids.map((j) => { const d = tdone(i, j), tt = TASKS[i][j][0]; return { t: tt, c: d ? 'dn' : '', p: d ? 'true' : 'false', lbl: (d ? 'Odznacz: ' : 'Odhacz: ') + tt, tog: () => set({ tk: Object.assign({}, tk, { [i + ':' + j]: !d }) }) }; }),
-        opts: OPT.map(([k, tt, m]) => ({ t: tt, m: m, p: dlg.opt === k ? 'true' : 'false', go: () => set({ dlg: Object.assign({}, dlg, { opt: k }) }) })),
+        opts: OPT.map(([k, tt, m]) => ({ t: tt, m: m, off: k === 'jutro', p: dlg.opt === k ? 'true' : 'false', go: () => set({ dlg: Object.assign({}, dlg, { opt: k }) }) })),
         res: RES.map(([k, tt]) => ({ t: tt, p: dlg.res === k ? 'true' : 'false', go: () => set({ dlg: Object.assign({}, dlg, { res: k }) }) })),
         okT: allDone ? 'Zakończ jako zrobiony' : 'Zakończ blok',
         ok: () => {
@@ -1352,7 +1383,7 @@ class Component extends DCLogic {
       };
     }
     const flowVals = {
-      lg, segs, hrs4, lgSum, catOn: !!catF, catF: catF || '', catDot: catF ? 'background:' + C[catF] : '', catClear: () => set({ catF: null, catP: catF, pastP: pastO, catAt: Date.now() }), nowA, D, dlgOn: !!dlg, dlgOC: 'dlg-o' + (fresh('dlgAt', 450) ? ' in' : ''), toastC: 'toast' + (fresh('toastAt', 450) || !st.toastAt ? ' in' : ''), rdy: st.ready ? ' ready' : '', dlgX: () => set({ dlg: null }),
+      lg, segs, segZ, hrs4, lgSum, catOn: !!catF, catF: catF || '', catDot: catF ? 'background:' + C[catF] : '', catClear: () => set({ catF: null, catP: catF, pastP: pastO, catAt: Date.now() }), nowA, D, dlgOn: !!dlg, dlgOC: 'dlg-o' + (fresh('dlgAt', 450) ? ' in' : ''), toastC: 'toast' + (fresh('toastAt', 450) || !st.toastAt ? ' in' : ''), rdy: st.ready ? ' ready' : '', dlgX: () => set({ dlg: null }),
       popAny: menu !== null && menu !== undefined || mvO !== null && mvO !== undefined, closePops: () => set({ menu: null, mv: null }),
       undoOn: !!st.undo && st.undoFor === st.toast, undo
     };
@@ -1360,23 +1391,14 @@ class Component extends DCLogic {
     const CLK = { day: '16:20', ended: '17:05', evening: '22:05', free: '16:20', trip: TD && TD.clk }[MODE];
     const plB = (n) => n === 1 ? 'blok czeka' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'bloki czekają' : 'bloków czeka';
     const KEY = { 2: 'w', y: 'm', 3: 'r', 4: 'n', 5: 'c' };
-    const SL = {
-      w: [['Jutro, śr 18.11 · 13:30–15:00', 'od razu po wykładzie z baz danych', 'śr 18.11, 13:30', 'jutro'], ['Czw 19.11 · 17:30–19:00', 'między „Nauką C#” a „Sprzątaniem”', 'czw 19.11, 17:30', 'jutro'], ['Nd 22.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
-      m: [['Czw 19.11 · 12:00–14:00', 'pierwsze wolne 2 h w ciągu dnia', 'czw 19.11, 12:00', 'jutro'], ['Czw 19.11 · 16:00–18:00', 'po „Nauce C#”', 'czw 19.11, 16:00', 'jutro'], ['Nd 22.11 · 11:30–13:30', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
-      r: MODE === 'evening'
-        ? [['Jutro, śr 18.11 · 17:00–18:00', 'przed siłownią', 'śr 18.11, 17:00', 'jutro'], ['Czw 19.11 · 17:00–18:00', 'wolne popołudnie', 'czw 19.11, 17:00', 'jutro'], ['Nd 22.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']]
-        : [['Dziś · 20:00–21:00', 'wolne po „Nauce do kolokwium”', 'dziś, 20:00', 20], ['Jutro, śr 18.11 · 17:00–18:00', 'przed siłownią', 'śr 18.11, 17:00', 'jutro'], ['Nd 22.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
-      n: [['Czw 19.11 · 12:00–13:30', 'start 10–13: kończysz 92% bloków, po 18:00 — 62%', 'czw 19.11, 12:00', 'jutro'], ['Jutro, śr 18.11 · 13:30–15:00', 'od razu po wykładzie z baz danych', 'śr 18.11, 13:30', 'jutro'], ['Nd 22.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'nd 22.11, 11:30', 'jutro']],
-      c: [['Jutro, śr 18.11 · 21:30–22:00', 'ta sama pora', 'śr 18.11, 21:30', 'jutro'], ['Czw 19.11 · 21:00–21:30', 'po „Sprzątaniu”', 'czw 19.11, 21:00', 'jutro'], ['Sob 21.11 · 20:00–20:30', 'wolny wieczór', 'sob 21.11, 20:00', 'jutro']]
-    };
-    Object.keys(SL).forEach((k) => { SL[k] = SL[k].map((x) => x.map((v) => typeof v === 'string' ? dT(v) : v)); });
+    const SLT = (k) => { const bi = binfo(k); return slotsFor(k, bi.dur, bi.a); };
     const DEF = { w: 'ok', m: 'mv', r: 'ok', n: 'mv', c: hb[1] ? 'ok' : 'no' };
-    const SUG = { w: 'Sugestia: zrobiony — wykład z planu zajęć', m: 'Sugestia: częściowo — 1 z 3 zadań', r: 'Sugestia: zrobiony — 2 z 3 zadań odhaczone', n: 'Sugestia: przenieś resztę — 2 z 4 zadań zostały', c: hb[1] ? 'Sugestia: zrobiony — nawyk odhaczony' : 'Sugestia: niezrobiony — nawyk nieodhaczony' };
+    const SUG = { w: 'Sugestia: zrobiony — blok bez zadań', m: 'Sugestia: częściowo — 1 z 3 zadań', r: 'Sugestia: zrobiony — 2 z 3 zadań odhaczone', n: 'Sugestia: przenieś resztę — 2 z 4 zadań zostały', c: hb[1] ? 'Sugestia: zrobiony — nawyk odhaczony' : 'Sugestia: niezrobiony — nawyk nieodhaczony' };
     const REASONS = ['Brak czasu', 'Zmęczenie', 'Coś wypadło', 'Wyleciało z głowy'];
     const binfo = (k) => {
       if (k === 'y') return { t: 'Matematyka — ćwiczenia', cat: 'Studia', when: 'Wczoraj 08:00–10:00', a: 8, dur: 2, all: 3, left: 2, meta: '1/3 zadań' };
       const [a, b, t, c] = BL[k]; const all = TASKS[k].length; const dn = TASKS[k].filter((x, j) => tdone(k, j)).length;
-      return { t, cat: c, when: 'Dziś ' + fmt(a) + '–' + fmt(b), a, dur: b - a, all, left: all - dn, meta: all ? dn + '/' + all + ' zadań' : (k === 2 ? 'z Kalendarza Google' : k === RD ? 'nawyk „Czytanie 20 min” ' + (hb[1] ? 'odhaczony' : 'nieodhaczony') : '') };
+      return { t, cat: c, when: 'Dziś ' + fmt(a) + '–' + fmt(b), a, dur: b - a, all, left: all - dn, meta: all ? dn + '/' + all + ' zadań' : (k === RD ? (hb[1] ? 1 : 0) + '/1 nawyków' : '') };
     };
     // zbiera zmiany kilku decyzji w jeden zapis
     const draft = () => ({ bs: Object.assign({}, bs), mvd: Object.assign({}, mvd), extra: Object.assign({}, extra), confB: Object.assign({}, confB) });
@@ -1387,31 +1409,30 @@ class Component extends DCLogic {
     const mvS = st.mvD !== undefined ? st.mvD : (PR.open === 'move' && MODE !== 'free' ? { k: MODE === 'evening' ? 4 : 2 } : null);
     let M = { c: 'dlg dlg-mv', t: '', sub: '', reasons: [], slots: [], days: [], times: [], whats: [], okT: '', ok: () => {}, endT: '', chL: () => {}, chM: () => {}, pL: 'false', pM: 'true', own: () => {}, pO: 'false' };
     if (mvS) {
-      const k = mvS.k, bi = binfo(k), key = KEY[k] || 'w', sl = SL[key];
-      const ch = mvS.ch || 'move', slot = mvS.slot === undefined ? 0 : mvS.slot, day = mvS.day === undefined ? 1 : mvS.day, time = mvS.time || '13:30';
+      const k = mvS.k, bi = binfo(k), sl = SLT(k), ht = bi.left > 0 && bi.left < bi.all;
+      const ch = mvS.ch || 'move', slot = mvS.slot === undefined ? 0 : mvS.slot, p0 = sl[0] || { j: 1, s: bi.a }, day = mvS.day === undefined ? p0.j : mvS.day, time = mvS.time === undefined ? p0.s : mvS.time;
       const upd = (o) => set({ mvD: Object.assign({}, mvS, o) });
-      const DAYS = ['dziś, wt 17.11', 'jutro, śr 18.11', 'czw 19.11', 'pt 20.11', 'sob 21.11', 'nd 22.11'].map(dT);
-      const TIMES = [['07:30', 'wolne'], ['10:00', ''], ['13:30', 'wolne'], ['15:00', ''], ['17:00', 'wolne'], ['20:00', 'wolne']];
-      const tH = (x) => +x.slice(0, 2) + (+x.slice(3) / 60);
-      const durT = (bi.dur >= 1 ? Math.floor(bi.dur) + ' h' : '') + (bi.dur % 1 ? ' ' + Math.round((bi.dur % 1) * 60) + ' min' : '');
+      const DAYS = [0, 1, 2, 3, 4, 5].map((j) => (j === 0 ? 'dziś, ' : j === 1 ? 'jutro, ' : '') + sdT(j));
+      const from = day ? 6 : Math.max(6, Math.ceil((NOW + 0.25) * 4) / 4);
+      const TIMES = [...new Set([7, 10, 13, 15, 17.5, 20].concat(freeGaps(day, from, k).filter((x) => x[1] - x[0] >= bi.dur).slice(0, 3).map((x) => x[0]), time))].filter((x) => day || x >= NOW + 0.25 || x === time).sort((x, y) => x - y);
       const own = slot === 'own';
-      const short = own ? DAYS[day] + ', ' + time : sl[slot][2];
+      const short = own ? (day ? sdT(day) : 'dziś') + ', ' + fmt(time) : sl[slot].short;
       M = {
-        c: 'dlg dlg-mv ' + (ch === 'leave' ? 'lv' : 'mo') + (own ? ' own' : '') + (bi.all ? ' ht' : '') + (fresh('mvDAt', 450) ? ' in' : ''),
+        c: 'dlg dlg-mv ' + (ch === 'leave' ? 'lv' : 'mo') + (own ? ' own' : '') + (ht ? ' ht' : '') + (fresh('mvDAt', 450) ? ' in' : ''),
         t: bi.t, sub: bi.when + ' · ' + bi.cat + (bi.all ? ' · ' + bi.meta : ''),
         pL: ch === 'leave' ? 'true' : 'false', pM: ch === 'move' ? 'true' : 'false', chL: () => upd({ ch: 'leave' }), chM: () => upd({ ch: 'move' }),
         reasons: REASONS.map((r) => ({ t: r, p: mvS.why === r ? 'true' : 'false', go: () => upd({ why: mvS.why === r ? null : r }) })),
         whats: [['rest', 'Tylko niezrobione zadania (' + bi.left + ')'], ['all', 'Cały blok']].map(([w, tt]) => ({ t: tt, p: (mvS.what || 'rest') === w ? 'true' : 'false', go: () => upd({ what: w }) })),
-        slots: sl.map(([lb, why], j) => ({ c: 'rgi' + (j === 0 ? ' rec' : ''), t: lb, m: why, p: slot === j ? 'true' : 'false', go: () => upd({ slot: j }) })),
+        slots: sl.map((x, j) => ({ c: 'rgi' + (j === 0 ? ' rec' : ''), t: x.t, m: x.why, p: slot === j ? 'true' : 'false', go: () => upd({ slot: j }) })),
         pO: own ? 'true' : 'false', own: () => upd({ slot: 'own' }),
         days: DAYS.map((d, j) => ({ t: d, p: day === j ? 'true' : 'false', go: () => upd({ day: j }) })),
-        times: TIMES.map(([x, f]) => ({ t: x, c: 'chip' + (f ? ' free' : ''), p: time === x ? 'true' : 'false', go: () => upd({ time: x }) })),
-        endT: 'do ' + fmt(tH(time) + bi.dur) + ' · ' + durT.trim() + ', tyle co blok',
+        times: TIMES.map((x) => ({ t: fmt(x), c: 'chip' + (isFree(day, x, bi.dur, k) ? ' free' : ''), p: time === x ? 'true' : 'false', go: () => upd({ time: x }) })),
+        endT: 'do ' + fmt(time + bi.dur) + ' · ' + lenT(bi.dur) + ', tyle co blok',
         okT: ch === 'leave' ? 'Zostaw jako niezrobiony' : 'Przenieś na ' + short,
         ok: () => {
           const d = draft();
           if (ch === 'leave') { putMiss(d, k, mvS.why); return act(Object.assign(d, { mvD: null }), '„' + bi.t + '” niezrobione' + (mvS.why ? ' · ' + mvS.why.toLowerCase() : ''), k); }
-          putMove(d, k, own ? (day === 0 ? tH(time) : 'jutro') : sl[slot][3]);
+          putMove(d, k, own ? (day ? 'jutro' : time) : sl[slot].val);
           act(Object.assign(d, { mvD: null }), '„' + bi.t + '” przeniesione na ' + short, k);
         }
       };
@@ -1419,8 +1440,8 @@ class Component extends DCLogic {
     // okno „Podsumuj dzień”
     const sumOn = st.sumO !== undefined ? st.sumO : (PR.open === 'summary');
     const pendK = [];
-    if (!yS) pendK.push('y');
     BL.forEach((x, i) => { const s = bs[i] || x[4]; if ((s === 'pend' || s === 'ask' || s === 'later') && mvd[i] !== 'jutro') pendK.push(i); });
+    if (!yS) pendK.push('y');
     const sd = st.sd || {}, ss = st.ss || {}, sr = st.sr || {}, sx = st.sx || {};
     const decOf = (k) => sd[k] || DEF[KEY[k]] || 'ok';
     // posiłki bez odhaczenia z Odżywiania (tylko wieczorem); bez wyboru zostają do potwierdzenia na jutro
@@ -1429,11 +1450,11 @@ class Component extends DCLogic {
       c: 'dlg dlg-sum' + (pendK.some((k) => sx[k] && decOf(k) === 'mv') ? ' wide' : '') + (pendK.length || MEAL.length ? '' : ' none') + (fresh('sumAt', 450) ? ' in' : ''),
       sub: (MODE === 'evening' ? 'Wtorek, 17 listopada · ' : '') + [pendK.length || !MEAL.length ? pendK.length + ' ' + plB(pendK.length) + ' na decyzję' : '', MEAL.length ? 'posiłki do potwierdzenia: ' + MEAL.length : ''].filter(Boolean).join(', ') + (MODE === 'evening' ? '' : ' (z dziś i wczoraj)'),
       rows: pendK.map((k) => {
-        const bi = binfo(k), key = KEY[k] || 'w', dec = decOf(k), slot = ss[k] || 0;
-        return { c: 'sm-r ' + dec + (sx[k] ? ' open' : ''), t: bi.t, pickT: SL[key][slot][0], chg: () => set({ sx: Object.assign({}, sx, { [k]: true }) }), meta: bi.when + (bi.meta ? ' · ' + bi.meta : ''), dot: 'background:' + C[bi.cat], sug: SUG[key] || '',
+        const bi = binfo(k), key = KEY[k] || 'w', dec = decOf(k), slot = ss[k] || 0, sl = SLT(k);
+        return { c: 'sm-r ' + dec + (sx[k] ? ' open' : ''), t: bi.t, pickT: sl[slot].t, chg: () => set({ sx: Object.assign({}, sx, { [k]: true }) }), meta: bi.when + (bi.meta ? ' · ' + bi.meta : ''), dot: 'background:' + C[bi.cat], sug: SUG[key] || '',
           opts: [['ok', 'Zrobione'], ['no', 'Niezrobione'], ['mv', 'Przenieś']].map(([v, tt]) => ({ t: tt, p: dec === v ? 'true' : 'false', go: () => set({ sd: Object.assign({}, sd, { [k]: v }), sx: Object.assign({}, sx, { [k]: v === 'mv' }) }) })),
           reasons: REASONS.map((r) => ({ t: r, p: sr[k] === r ? 'true' : 'false', go: () => set({ sr: Object.assign({}, sr, { [k]: sr[k] === r ? null : r }) }) })),
-          slots: SL[key].map(([lb, why], j) => ({ c: 'lg-slot' + (slot === j ? ' on' : ''), t: lb, m: why, go: () => set({ ss: Object.assign({}, ss, { [k]: j }), sx: Object.assign({}, sx, { [k]: false }) }) })) };
+          slots: sl.map((x, j) => ({ c: 'lg-slot' + (slot === j ? ' on' : ''), t: x.t, m: x.why, go: () => set({ ss: Object.assign({}, ss, { [k]: j }), sx: Object.assign({}, sx, { [k]: false }) }) })) };
       }),
       hasM: MEAL.length > 0, meals: MEAL.map(([k, m, n, kc]) => ({ t: n, meta: m + ' · ' + kc + ' kcal', opts: [['ok', 'Zjedzone'], ['no', 'Pominięte']].map(([v, tt]) => ({ t: tt, p: sm[k] === v ? 'true' : 'false', go: () => set({ sm: Object.assign({}, sm, { [k]: sm[k] === v ? null : v }) }) })) })),
       allOk: () => set({ sd: Object.assign({}, sd, Object.fromEntries(pendK.map((k) => [k, 'ok']))), sm: Object.assign({}, sm, Object.fromEntries(MEAL.map((x) => [x[0], 'ok']))) }),
@@ -1441,29 +1462,32 @@ class Component extends DCLogic {
       saveT: 'Zapisz (' + (pendK.length + mSel.length) + (mSel.length < MEAL.length ? ' z ' + (pendK.length + MEAL.length) : '') + ')',
       save: () => {
         const d = draft(); const n = { ok: 0, mv: 0, no: 0 };
-        pendK.forEach((k) => { const dec = decOf(k); n[dec]++; if (dec === 'ok') putDone(d, k); else if (dec === 'no') putMiss(d, k, sr[k]); else putMove(d, k, SL[KEY[k] || 'w'][ss[k] || 0][3]); });
+        pendK.forEach((k) => { const dec = decOf(k); n[dec]++; if (dec === 'ok') putDone(d, k); else if (dec === 'no') putMiss(d, k, sr[k]); else putMove(d, k, SLT(k)[ss[k] || 0].val); });
         const parts = [[n.ok, 'zrobione'], [n.mv, 'przeniesione'], [n.no, 'niezrobione']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[1]);
         const mOk = mSel.filter((x) => sm[x[0]] === 'ok').length, mNo = mSel.length - mOk; if (mOk) parts.push('posiłki zjedzone: ' + mOk); if (mNo) parts.push('pominięte: ' + mNo); if (!parts.length) return set({ sumO: false });
         act(Object.assign(d, { md: Object.assign({}, md, sm), sm: {}, sumO: false, sd: {}, ss: {}, sr: {}, sx: {} }), 'Zapisano podsumowanie: ' + parts.join(', '));
       }
     };
     // belka na górze przebiegu: wieczór i dzień wolny
-    const fBan = MODE === 'free', eBan = MODE === 'evening';
+    const fBan = MODE === 'free' && !BL.length, eBan = MODE === 'evening';
+    const tpOn = st.tpO !== undefined ? st.tpO : PR.open === 'template', tpS = st.tps || [true, true, true, true], tpN = tpS.filter(Boolean).length;
     const freeS = FREE.map(([t, c, a, b, m], k) => ({ c: 'ban-i' + (fsel[k] ? ' on' : ''), t, dot: 'background:' + C[c], m: fsel[k] ? 'dodane na dziś · ' + fmt(a) + '–' + fmt(b) : m, p: fsel[k] ? 'true' : 'false', bt: fsel[k] ? 'Dodane' : 'Na dziś',
       go: () => act({ fs: Object.assign({}, fsel, { [k]: !fsel[k] }) }, fsel[k] ? '„' + t + '” usunięte z dziś' : '„' + t + '” na dziś, ' + fmt(a) + '–' + fmt(b)) }));
     const modeVals = {
       CLK, M, mvOn: !!mvS, mvX: () => set({ mvD: null }), S, sumOn, sumX: () => set({ sumO: false }),
       openSum: () => set({ sumO: true, sumAt: Date.now() }),
-      moveN: () => set({ mvD: { k: 4 }, mvDAt: Date.now() }),
-      moveT: 'Przenieś naukę na czwartek, 12:00',
+      moveN: () => set({ mvD: { k: 4, slot: 'own', day: 2, time: 12 }, mvDAt: Date.now() }),
+      moveT: 'Przenieś na czwartek, 12:00',
       sumBC: 'btn' + (MODE === 'evening' && pendN ? ' p' : ''), pendT: pendN + MEAL.length ? String(pendN + MEAL.length) : '', sumOff: !(pendN + MEAL.length), sumTt: pendN + MEAL.length ? '' : 'Nic nie czeka na potwierdzenie',
-      banOn: fBan || eBan, banC: 'ban' + (fBan ? ' free' : ' eve') + (eBan && !pendN ? ' done' : ''),
+      banOn: fBan || eBan, banC: 'ban' + (fBan ? ' free' : ' eve') + (eBan && !(pendN + MEAL.length) ? ' done' : ''),
       banK: fBan ? 'Dziś bez bloków · 16:20' : 'Koniec dnia · 22:05',
-      banH: fBan ? 'Wolny dzień' : pendN ? 'Czas na podsumowanie' : 'Dzień podsumowany',
-      banP: fBan ? 'Nic nie zaplanowane. Odpocznij albo wstaw coś w wolny czas — od teraz do 23:00 masz 6 h 40 min.' : pendN ? (MEAL.length ? pendN + ' ' + plB(pendN).split(' ')[0] + ' i ' + (MEAL.length === 1 ? '1 posiłek' : MEAL.length + ' posiłki') + ' czekają' : pendN + ' ' + plB(pendN)) + ' na decyzję. Zajmie to minutę.' : 'Dobranoc. Jutro o 07:00: Poranna rutyna.',
-      banSky: fBan ? 'sky dzien' : eBan && !pendN ? 'sky noc' : '',
+      banH: fBan ? 'Wolny dzień' : pendN + MEAL.length ? 'Czas na podsumowanie' : 'Dzień podsumowany',
+      banP: fBan ? 'Nic nie zaplanowane. Odpocznij albo wstaw coś w wolny czas — od teraz do 23:00 masz 6 h 40 min.' : pendN + MEAL.length ? [pendN ? pendN + ' ' + plB(pendN) + ' na decyzję' : '', MEAL.length ? (pendN ? 'p' : 'P') + 'osiłki do potwierdzenia: ' + MEAL.length : ''].filter(Boolean).join(', ') + '. Zajmie to minutę.' : 'Dobranoc. Jutro o 07:00: Poranna rutyna.',
+      banSky: fBan ? 'sky dzien' : eBan && !(pendN + MEAL.length) ? 'sky noc' : '',
       banSum: eBan && pendN + MEAL.length > 0, banFree: fBan, freeS,
-      tpl: () => act({}, 'Szablon „Wtorek” — 4 bloki jak w zeszły wtorek. Wybierz, które wstawić.'),
+      tpl: () => set({ tpO: true }), tpOn, tpX: () => set({ tpO: false }), tpOff: !tpN, tpT: 'Wstaw (' + tpN + ')',
+      tpL: TPL.map(([a, b, t, c], k) => ({ t, w: fmt(a) + '–' + fmt(b), dot: 'background:' + C[c], p: tpS[k] ? 'true' : 'false', lbl: (tpS[k] ? 'Odznacz: ' : 'Zaznacz: ') + t, tog: () => set({ tps: tpS.map((v, i) => i === k ? !v : v) }) })),
+      tpOk: () => act({ tpi: tpS, tpO: false, op: -1 }, 'Wstawiono ' + tpN + (tpN === 1 ? ' blok' : ' bloki') + ' z szablonu „Wtorek”'),
       roPole: POLE
     };
     // czas w blokach: tylko zrobione (i częściowo) bloki
@@ -1472,18 +1496,20 @@ class Component extends DCLogic {
     const cz = (h) => h.toFixed(1).replace('.', ',');
     const tkN = 1;
     const cells = (n, k) => { const a = []; for (let i = 0; i < 20; i++) a.push(i < n ? k : ''); return a; };
+    // wiersze dymków liczą się z bloków i nawyków dnia, więc zgadzają się w każdym trybie
+    const nmB = (l, tm) => BL.filter((x, i) => mvd[i] !== 'jutro' && l.indexOf(bs[i] || x[4]) >= 0).map((x) => x[2] + (tm ? ' ' + fmt(x[0]) : '')).join(', ');
+    const czW = BL.reduce((h, x, i) => mvd[i] !== 'jutro' && ['pend', 'ask', 'later'].indexOf(bs[i] || x[4]) >= 0 ? h + x[1] - x[0] : h, 0), nmW = nmB(['pend', 'ask', 'later'], 1), rowsB = [['Zrobione', nmB(['done', 'part'])], ['Trwa', nmB(['live'])], ['Do potwierdzenia', nmW], ['Przed Tobą', nmB(['plan'])]].filter((x) => x[1]).map(([k, v]) => ({ k, v }));
     const ro = [
-      { k: 'Zrobione bloki', v: roB.v.replace('/', ' z '), d: roB.d.replace(' · ', ', '), rows: [{ k: 'Zrobione', v: 'Poranna rutyna, rhytm — kod' }, { k: 'Trwa', v: NH ? 'Spacer po mieście' : 'Bieg 10 km' }, { k: 'Do potwierdzenia', v: 'Wykład 13:00' }, { k: 'Przed Tobą', v: 'Nauka do kolokwium, Czytanie' }], note: '' },
-      { k: 'Czas w blokach', v: cz(czD) + ' h', d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', rows: [{ k: 'Zrobione', v: '3,0 h' }, { k: 'W planie', v: '7,5 h' }, { k: 'Do potwierdzenia', v: '+1,5 h · Wykład 13:00' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], note: 'Liczą się tylko zrobione bloki.' },
-      { k: 'Nawyki na dziś', v: habDone + ' z 5', d: habDone === 5 ? 'wszystkie odhaczone' : habDone === 4 ? 'został 1' : habDone ? 'zostały ' + (5 - habDone) : 'zostało 5', rows: [{ k: 'Zrobione', v: 'Woda 2 l, Suplementy, Bez słodyczy' }, { k: 'Czytanie 20 min', v: '21:30' }, { k: 'Bez telefonu po 23:00', v: '22:45' }], note: '' },
+      { k: 'Zrobione bloki', v: roB.v.replace('/', ' z '), d: roB.d.replace(' · ', ', '), rows: rowsB, note: rowsB.length ? '' : 'Na dziś nie ma bloków.' },
+      { k: 'Czas w blokach', v: cz(czD) + ' h', d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', rows: [{ k: 'Zrobione', v: cz(czD) + ' h' }, { k: 'W planie', v: cz(czP) + ' h' }].concat(czW ? [{ k: 'Do potwierdzenia', v: '+' + cz(czW) + ' h · ' + nmW }] : []), note: 'Liczą się tylko zrobione bloki.' },
+      { k: 'Nawyki na dziś', v: habDone + ' z 5', d: habDone === 5 ? 'wszystkie odhaczone' : habDone === 4 ? 'został 1' : habDone ? 'zostały ' + (5 - habDone) : 'zostało 5', rows: (habDone ? [{ k: 'Zrobione', v: HB.filter((h, i) => hb[i]).map((h) => h[0]).join(', ') }] : []).concat(HB.map((h, i) => hb[i] ? null : { k: h[0], v: h[1].split(' · ')[1] || 'bez godziny' }).filter(Boolean)), note: '' },
       { k: 'Sen ostatniej nocy', v: '7:40 h', d: '20 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '' }
     ];
     if (AWAY) {
-      const f = TM === 'fly', left = HB.map((h, i) => hb[i] ? '' : h[0]).filter(Boolean).join(', ');
-      Object.assign(ro[0], { d: f ? 'dziś tylko wyjazd' : '1 przed Tobą', rows: f ? [] : [{ k: 'Przed Tobą', v: 'Czytanie' }], note: 'Bloki wyjazdu i pominięte stałe bloki się tu nie liczą.' });
-      Object.assign(ro[1], { d: f ? 'dziś tylko wyjazd' : 'z 1,0 h w planie', rows: [{ k: 'W planie', v: f ? '0 h' : '1,0 h' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }] });
-      Object.assign(ro[2], { rows: [{ k: 'Zostały', v: left || 'komplet' }] });
-      Object.assign(ro[3], f ? { v: '5:40 h', d: 'krócej przez wylot', rows: [{ k: 'Zaśnięcie', v: '22:10' }, { k: 'Pobudka', v: '03:50' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }] } : { v: '7:50 h', d: '10 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:50' }, { k: 'Pobudka', v: '07:40' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }] });
+      const f = TM === 'fly';
+      Object.assign(ro[0], { d: f ? 'dziś tylko wyjazd' : '1 przed Tobą', note: 'Bloki wyjazdu i pominięte stałe bloki się tu nie liczą.' });
+      if (f) ro[1].d = 'dziś tylko wyjazd';
+      Object.assign(ro[3], f ? { v: '5:40 h', d: '140 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '22:10' }, { k: 'Pobudka', v: '03:50' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }] } : { v: '7:50 h', d: '10 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:50' }, { k: 'Pobudka', v: '07:40' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }] });
     }
     const tcd = st.tcd || {}, zl = (v) => (v % 1 ? v.toFixed(2) : String(v)).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g, ' ') + ' zł', tcSet = (o, msg) => act({ tcd: Object.assign({}, tcd, o) }, msg);
     // plan dnia z wyjazdu: wszystkie punkty, także te spoza Kalendarza
@@ -1491,7 +1517,7 @@ class Component extends DCLogic {
     const nxI = PTS.findIndex((x) => x[0] > NOW), nx = PTS[nxI] || [0, '', ''], inT = (h) => (h >= 1 ? Math.floor(h) + ' h ' : '') + Math.round(h % 1 * 60) + ' min';
     const tcX = tcd.ex || 0, tcAll = 2771 + tcX, tcB = 3000, tcI = st.tcI || { n: '', v: '' }, tcErr = st.tcErr || '';
     const TODO = (TM === 'soon' ? [['pay', 'Zapłać: Casa Alfama', '620 zł do pt. 12.02'], ['pack', 'Spakuj 6 rzeczy', 'gotowe 3 z 9', 'Lista'], ['plan', 'Dzień 4 bez planu', 'pn. 15.02', 'Zaplanuj']] : [['pay', 'Zapłać: Casa Alfama', '620 zł, dziś na miejscu'], ['k1', 'Spakuj: Ładowarka', ''], ['k2', 'Spakuj: Powerbank', '']])
-      .map(([k, n, s, go]) => { const on = !!tcd[k], pay = k === 'pay'; return { t: n, s: on && pay ? '620 zł opłacone, w Pieniądzach' : s, go: go || '', ck: !go, c: on ? 'dn' : '', p: on ? 'true' : 'false', lbl: (on ? 'Cofnij: ' : pay ? 'Oznacz jako opłacone: ' : 'Odhacz: ') + n, tog: () => tcSet({ [k]: !on }, on ? n + ' · cofnięte' : pay ? 'Casa Alfama opłacona · 620 zł z konta Karta' : n.replace('Spakuj: ', '') + ' · spakowane') }; });
+      .map(([k, n, s, go]) => { const on = !!tcd[k], pay = k === 'pay'; return { t: n, s: on && pay ? '620 zł opłacone, w Pieniądzach' : s, go: go || '', ck: !go, c: on ? 'dn' : '', p: on ? 'true' : 'false', lbl: pay ? (on ? 'Opłacone: Casa Alfama' : 'Oznacz jako opłacone: Casa Alfama') : (on ? 'Cofnij: ' : 'Odhacz: ') + n, tog: pay && on ? () => {} : () => tcSet({ [k]: !on }, on ? n + ' · cofnięte' : pay ? 'Opłacone: Casa Alfama, 620 zł · w Pieniądzach z konta Karta' : n.replace('Spakuj: ', '') + ' · spakowane') }; });
     const tdL = TODO.filter((x) => !x.c).length;
     const addX = () => {
       const i = this.state.tcI || {}, n = (i.n || '').trim(), v = +String(i.v || '').replace(/\s/g, '').replace(',', '.');
@@ -1513,7 +1539,7 @@ const akOn = st.ak !== undefined ? !!st.ak : PR.ask === 'on' || PR.ask === 'limi
       pinC: pinT.filter((h) => hb[h[2]]).length + '/' + pinT.length, pinOn: !!st.pinO, pinE: st.pinO ? 'true' : 'false', pinTog: () => set({ pinO: !st.pinO, pinAt: Date.now() }), pinMC: 'lg-menu sb-pm' + (fresh('pinAt', 200) ? ' in' : ''), pinX: () => set({ pinO: false }),
       pinL: PINH.map((h) => ({ t: h[0], p: pins[h[0]] ? 'true' : 'false', go: () => set({ pins: Object.assign({}, pins, { [h[0]]: !pins[h[0]] }) }) })),
       // nawyk, który dziś nie wypada, nie wchodzi do licznika: kwadrat jest nieaktywny, a zamiast serii stoi „nie dziś”
-      pinR: pinD.map((h) => { const i = h[2], off = i === null, on = !off && !!hb[i]; return { t: h[0], s: off ? 'nie dziś' : habits[i].s, sC: 'sb-ps num' + (off ? ' no' : ''), off, on: on ? 'true' : 'false', a: off ? 'Dziś nie wypada' : on ? 'Zrobione dziś' : 'Do zrobienia dziś', tog: off ? () => {} : () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }) }; }),
+      pinR: pinD.map((h) => { const i = h[2], off = i === null, on = !off && !!hb[i]; return { t: h[0], s: off ? 'nie dziś' : habits[i].s, sC: 'sb-ps num' + (off ? ' no' : ''), off, fl: !off, on: on ? 'true' : 'false', a: off ? 'Dziś nie wypada' : on ? 'Zrobione dziś' : 'Do zrobienia dziś', tog: off ? () => {} : () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }) }; }),
       nhOn: NH, nhOff: !NH, roS: 'animation-delay:40ms' + (NH ? ';grid-template-columns:repeat(3,minmax(0,1fr))' : ''),
       ...flowVals,
       TC, tcSoon: TM === 'soon', tcAway: AWAY, skT: TM === 'fly' ? 'Framer — strona klienta, Siłownia — klatka' : 'Planowanie tygodnia', noTrip: !TD, sgOn: !AWAY && MODE !== 'free' && BL[4][2] === 'Nauka do kolokwium' && mvd[4] === undefined && (bs[4] || BL[4][4]) !== 'done', h1T: TD ? TD.h1 : 'Wtorek 17.11', kT: TD ? 'tydz. 6 · ' + TD.d : 'tydz. 47 · dzień 2 z 7', wkR: TD ? '08–14.02' : '16–22.11', wkB: TD ? '8–14 lut' : '16–22 lis', calH: TD ? 'CMCalendarTrip.dc.html' : 'CMCalendar.dc.html', tzT: TM === 'on' ? 'Lizbona, −1 h' : 'Warszawa',
@@ -1534,7 +1560,7 @@ const akOn = st.ak !== undefined ? !!st.ak : PR.ask === 'on' || PR.ask === 'limi
       toastSum: modeVals.openSum, toastDone: () => set({ toast: 'Bieg 10 km · zapisz wynik' }), toastMove: () => { set({ hp: null }); modeVals.moveN(); },
       ...Object.fromEntries(['T', 'W', 'O'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k, why: false })]])), hpX: () => set({ hp: null }),
       // bez danych przycisk zostaje na miejscu, ale jest nieaktywny
-      wnOff: false, wnTt: '', odOff: !!TD, odTt: TD ? 'Brak odnowień w najbliższych dniach' : '',
+      wnOff: false, wnTt: '', odOff: !!TD, odTt: TD ? 'Brak odnowień z przypomnieniem dziś i jutro' : '',
       sgT: !AWAY && (MODE === 'day' || MODE === 'ended') ? '„Nauka do kolokwium” stoi dziś na 18:30, a o tej porze kończysz 62% bloków. W czwartek 12:00–13:30 jest wolne.' : ''
     };
   }

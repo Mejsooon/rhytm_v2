@@ -667,10 +667,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <div class="dz">
         <div class="mh rise">
-          <div><span class="kk">:: błąd 500 · <span class="mono">{{upd}}</span></span><h1>Coś poszło nie tak<span> po naszej stronie</span></h1><p class="lead">Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.</p></div>
-          <div class="acts"><span class="{{pillC}}"><i></i>{{pillT}}</span></div>
+          <div><span class="kk">:: błąd 500</span><h1>Coś poszło nie tak<span> po naszej stronie</span></h1><p class="lead">Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.</p></div>
         </div>
-        <div class="cols">
+        <div class="cols" style="grid-template-columns: minmax(0, 1fr)">
           <div class="col">
             <section class="pn rise" style="animation-delay: 60ms" aria-labelledby="er-t">
               <div class="pn-h"><span class="kk" id="er-t">:: 01 · <b>Co teraz</b></span><span class="kk">próby: <b class="mono">{{tries}}</b></span></div>
@@ -681,15 +680,9 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
                   <a href="CMTodayFlow.dc.html" class="btn">Wróć do Dziś</a>
                   <button type="button" class="btn g" onClick="{{report}}">Zgłoś błąd</button>
                 </div>
-                <sc-if value="{{msgOn}}" hint-placeholder-val="{{false}}"><div class="{{msgC}}" role="status">{{msgT}}</div></sc-if>
-                <div class="alrt">Zmiany zapisane przed błędem są na serwerze. Niezapisane zostają w tej karcie, dopóki jej nie zamkniesz.</div>
+                <sc-if value="{{msgOn}}" hint-placeholder-val="{{false}}"><div class="alrt warn" role="status">{{msgT}}</div></sc-if>
+                <div class="alrt">To, co zostało zapisane przed błędem, jest bezpieczne. Niezapisane zmiany z tego widoku mogły przepaść.</div>
               </div>
-            </section>
-          </div>
-          <div class="col">
-            <section class="pn rise" style="animation-delay: 100ms" aria-labelledby="su-t">
-              <div class="pn-h"><span class="kk" id="su-t">:: 02 · <b>Status usług</b></span><span class="kk">aktualizacja: <b class="mono">{{upd}}</b></span></div>
-              <ul class="st-l"><sc-for list="{{svc}}" as="s" hint-placeholder-count="5"><li><span class="{{s.dc}}" aria-hidden="true"></span><b>{{s.t}}</b><span class="{{s.c}}"><i></i>{{s.v}}</span></li></sc-for></ul>
             </section>
           </div>
         </div>
@@ -700,6 +693,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <!-- nakładki: komponenty CMPanel* (Popover / DropdownMenu / Dialog / Command) -->
   <sc-if value="{{ovNotif}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelNotif" none="{{notifNone}}" on-close="{{closeOv}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{ovHelp}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelHelp" on-close="{{closeOv}}" hint-size="100%,100%"></dc-import></div></sc-if>
+  <sc-if value="{{ovReport}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelHelp" view="feedback" kind="bug" code="7f3a-91c2" on-close="{{closeOv}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{ovQuick}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelQuick" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{ovCmd}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelCmd" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="toast in" role="status"><span>{{toast}}</span><button type="button" class="tb" aria-label="Zamknij" onClick="{{closeToast}}">✕</button></div></sc-if>
@@ -719,21 +713,18 @@ class Component extends DCLogic {
     const PR = this.props || {};
     const ov = st.ov !== undefined ? st.ov : (PR.ov || null);
     const say = (t) => { clearTimeout(this.tt); set({ toast: t }); this.tt = setTimeout(() => this.setState({ toast: '' }), 4000); };
-    const tries = st.tries || 0, fixed = tries >= 2, busy = !!st.busy;
+    const tries = st.tries || 0, busy = !!st.busy;
     const retry = () => { if (busy) return; set({ busy: true }); setTimeout(() => this.setState({ busy: false, tries: (this.state.tries || 0) + 1 }), 900); };
-    const SV = [['Aplikacja', 1], ['Synchronizacja danych', fixed ? 1 : 0], ['Logowanie', 1], ['Powiadomienia', 1], ['Kopie zapasowe', 1]];
     const vals = {
-      upd: fixed ? 'teraz' : '11:32', tries: String(tries), busy, busyA: busy ? 'true' : 'false',
-      retryT: busy ? 'Sprawdzam…' : fixed ? 'Wróć do aplikacji' : 'Odśwież', retry,
+      tries: String(tries), busy, busyA: busy ? 'true' : 'false',
+      retryT: busy ? 'Sprawdzam…' : 'Odśwież', retry,
       copyT: st.cp ? 'Skopiowano' : 'Kopiuj', copy: () => { try { navigator.clipboard.writeText('7f3a-91c2'); } catch (e) {} set({ cp: true }); },
-      report: () => set({ ov: 'help' }),
-      msgOn: tries > 0, msgC: fixed ? 'alrt ok' : 'alrt warn', msgT: fixed ? 'Usługi wróciły. Możesz kontynuować.' : 'Nadal nie działa (próba ' + tries + '). Spróbuj za chwilę.',
-      pillC: fixed ? 'bdg ok' : 'bdg warn', pillT: fixed ? 'Usługi działają' : 'Zakłócenia synchronizacji',
-      svc: SV.map(([t, ok]) => ({ t, v: ok ? 'Działa' : 'Zakłócenia', c: ok ? 'bdg ok' : 'bdg warn', dc: ok ? 'sdot' : 'sdot warn' }))
+      report: () => set({ ov: 'report' }),
+      msgOn: tries > 0 && !busy, msgT: 'Nadal nie działa (próba ' + tries + '). Spróbuj za chwilę.'
     };
     return Object.assign({
       rootC: 'cm ready', clk: '16:20', habDone: '3', helpE: ov === 'help' ? 'true' : 'false', notifE: ov === 'notif' ? 'true' : 'false', bellDot: true, bellLbl: 'Powiadomienia',
-      ovNotif: ov === 'notif', ovHelp: ov === 'help', ovQuick: ov === 'quick', ovCmd: ov === 'cmd', notifNone: false,
+      ovNotif: ov === 'notif', ovHelp: ov === 'help', ovReport: ov === 'report', ovQuick: ov === 'quick', ovCmd: ov === 'cmd', notifNone: false,
       openNotif: () => set({ ov: ov === 'notif' ? null : 'notif' }), openHelp: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: ov === 'help' ? null : 'help' }); },
       openQuick: () => set({ ov: 'quick' }), openCmd: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: 'cmd' }); }, closeOv: () => set({ ov: null }), ovDone: (m) => { set({ ov: null }); say(m); },
       toastOn: !!st.toast, toast: st.toast || '', closeToast: () => set({ toast: '' })

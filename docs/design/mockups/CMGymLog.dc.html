@@ -862,7 +862,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><a href="CMSport.dc.html" class="cr">Sport</a><span aria-hidden="true">/</span><b>{{title}}</b></div>
-      <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMWorkoutTemplates.dc.html" class="btn g">Szablony</a><button type="button" class="btn" onClick="{{askDisc}}">Anuluj</button><button type="button" class="btn p" onClick="{{askFin}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zapisz trening</button></div>
+      <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMWorkoutTemplates.dc.html" class="btn g">Szablony</a><button type="button" class="btn" onClick="{{askDisc}}">Anuluj</button><button type="button" class="btn p" disabled="{{noDone}}" onClick="{{askFin}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zapisz trening</button></div>
     </header>
     <div class="page">
       <div class="sx-mh rise">
@@ -957,7 +957,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <span class="rpe-l xs mut" aria-hidden="true"><span>bardzo lekko</span><span>maksymalnie</span></span>
         <sc-if value="{{finNeed}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wybierz trudność, żeby zapisać trening.</span></sc-if>
         <label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="samopoczucie, co poprawić"></label>
-        <button type="button" class="swrow" role="switch" aria-checked="{{saveTpl}}" onClick="{{togTpl}}"><span class="sw2" aria-hidden="true"></span><span><b>Zaktualizuj szablon Push</b><span class="xs mut">ciężary z dzisiaj staną się planem na następny raz</span></span></button>
+        <button type="button" class="swrow" role="switch" aria-checked="{{saveTpl}}" onClick="{{togTpl}}"><span class="sw2" aria-hidden="true"></span><span><b>{{tplT}}</b><span class="xs mut">{{tplS}}</span></span></button>
       </div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Wróć do edycji</button><a href="{{finHref}}" class="btn p" aria-disabled="{{finOff}}" onClick="{{finGo}}">Zapisz trening</a></div>
     </div>
@@ -1092,7 +1092,7 @@ class Component extends DCLogic {
     const sd = String(v.kpis[1].v).split("/"), dn = +sd[0] || 0, tn = +sd[1] || 0;
     // cztery liczby, każda z jednym zdaniem
     const KT = ['Objętość treningu', 'Wpisane serie', 'Wpisane ćwiczenia', 'Czas treningu'];
-    v.kpis = v.kpis.map((k, i) => Object.assign(k, { k: KT[i], v: !tn && (i === 1 || i === 2) ? '0' : (k.v + k.u).replace('/', ' z '), d: !tn && (i === 1 || i === 2) ? 'dodaj pierwsze ćwiczenie' : i === 1 ? (tn > dn ? 'zostało ' + (tn - dn) : 'wszystkie wpisane') : i === 2 ? 'ze wszystkimi seriami' : String(k.s).replace(': ', ' '), vC: 'kpi-v cu', tri: !!k.tri }));
+    v.kpis = v.kpis.map((k, i) => Object.assign(k, { k: KT[i], v: !tn && (i === 1 || i === 2) ? '0' : (k.v + k.u).replace('/', ' z '), d: !tn && (i === 1 || i === 2) ? 'dodaj pierwsze ćwiczenie' : i === 1 ? (tn > dn ? (tn - dn) + ((n) => n === 1 ? ' pusta' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' puste' : ' pustych')(tn - dn) : 'wszystkie wpisane') : i === 2 ? 'ze wszystkimi seriami' : String(k.s).replace(': ', ' '), vC: 'kpi-v cu', tri: !!k.tri }));
     v.ex = v.ex.map((e, i) => Object.assign(e, { no: String(i + 2).padStart(2, "0") }));
     return v;
   }
@@ -1139,7 +1139,7 @@ class Component extends DCLogic {
         if (!isW) wk += 1;
         const lbl = isW ? 'R' : s.ty === 'D' ? 'D' : s.ty === 'F' ? 'F' : String(wk);
         totN += 1;
-        if (repN(s) > 0) { doneN += 1; n += 1; vol += noA || ds ? 0 : kgN(s) * repN(s); }
+        if (repN(s) > 0) { doneN += 1; n += 1; vol += isW || tm || ds ? 0 : (bw || wb ? 72 + kgN(s) : kgN(s)) * repN(s); } // masa ciała z Profilu (72 kg); rozgrzewka się nie liczy
         return {
           lbl, tyC: 'sty' + (isW ? ' w' : s.ty === 'D' ? ' d' : s.ty === 'F' ? ' f' : ''), tyL: 'Seria ' + lbl + (TYL[s.ty] ? ', ' + TYL[s.ty] : '') + '. Kliknij, żeby zmienić typ',
           cycle: () => upd(ei, si, { ty: TY[(TY.indexOf(s.ty === 'R' || s.ty === 'D' || s.ty === 'F' ? s.ty : '1') + 1) % 4] }),
@@ -1155,7 +1155,7 @@ class Component extends DCLogic {
       const tot = e.sets.length;
       return {
         name: L[1], ini: ini(L[1]), icS: 'background:' + bg + ';color:' + ink,
-        meta: [L[2], L[3].toLowerCase()].filter(Boolean).join(' · ') + (e.id === 'bench' ? ' · plan 4 × 5–6 · 72,5 kg' : e.id === 'incl' ? ' · plan 3 × 8–10' : e.id === 'dips' ? ' · plan 3 × 10–12' : e.id === 'lat' ? ' · plan 3 × 12–15' : ''),
+        meta: [L[2], L[3].toLowerCase()].filter(Boolean).join(' · ') + (e.id === 'bench' ? ' · plan 4 × 5–6' : e.id === 'incl' ? ' · plan 3 × 8–10' : e.id === 'dips' ? ' · plan 3 × 10–12' : e.id === 'lat' ? ' · plan 3 × 12–15' : ''),
         pr: e.id === 'bench' && e.sets.some((s) => repN(s) > 0 && kgN(s) >= 72.5 && repN(s) >= 5),
         allDone: tot > 0 && n === tot,
         colA: noA ? 'Ciężar' : ds ? 'km' : wb ? '+kg' : 'kg', colB: tm || ds ? 'Czas' : 'Powt.',
@@ -1189,9 +1189,9 @@ class Component extends DCLogic {
     const left = totN - doneN;
     // kcal ponad spoczynek: (MET z trudności − 1) × 72 kg × godziny, do 10
     const dM = /^(\d+):([0-5]\d)$/.exec(String(st.dur !== undefined ? st.dur : '1:05').trim()), finKc = dM ? '≈ ' + Math.round(((!pd ? 5 : pd <= 4 ? 3.5 : pd <= 7 ? 5 : 6) - 1) * 72 * (+dM[1] + dM[2] / 60) / 10) * 10 : 'podaj czas';
-    const HIST = [['15.10', 3980], ['22.10', 4040], ['29.10', 4150], ['5.11', 4040], ['12.11', 4322.5]];
-    const vmax = Math.max(vol, 4322.5) * 1.1;
-    const fmtV = (v) => Math.round(v).toLocaleString('pl-PL').replace(/,/g, ' ');
+    const HIST = [['15.10', 3770], ['22.10', 3840], ['29.10', 3905], ['5.11', 3952], ['12.11', 4160.5]];
+    const vmax = Math.max(vol, 4160.5) * 1.1;
+    const fmtV = (v) => String(Math.round(v * 10) / 10).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     return {
       animC: anim ? '' : 'noanim',
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
@@ -1204,7 +1204,7 @@ class Component extends DCLogic {
       dur: st.dur !== undefined ? st.dur : '1:05', onDur: (e) => set({ dur: e.target.value }),
       kpis: [
         // w trakcie wpisywania mniejsza objętość to nie spadek: szary postęp zamiast znaczka
-        ['Objętość', fmtV(vol), ' kg', vol && vol < 4322.5 ? Math.round(vol / 4322.5 * 100) + '% ost.' : '', vol >= 4322.5 ? 'd up' : 'd eq', 'ostatni Push: 4 322 kg', vol >= 4322.5 ? (Math.round(vol / 43.225) === 100 ? 'eq' : 'up') : null, Math.round(vol / 43.225) === 100 && vol >= 4322.5 ? 'Tyle samo co ostatni Push' : vol >= 4322.5 ? '+' + Math.round((vol / 4322.5 - 1) * 100) + '% więcej niż ostatni Push' : Math.round(vol / 4322.5 * 100) + '% objętości ostatniego Push', 'Ostatni Push: 4 322 kg, dziś: ' + fmtV(vol) + ' kg.'],
+        ['Objętość', fmtV(vol), ' kg', vol && vol < 4160.5 ? Math.round(vol / 4160.5 * 100) + '% ost.' : '', vol >= 4160.5 ? 'd up' : 'd eq', 'ostatni Push: 4 160,5 kg', vol >= 4160.5 ? (Math.round(vol / 41.605) === 100 ? 'eq' : 'up') : null, Math.round(vol / 41.605) === 100 && vol >= 4160.5 ? 'Tyle samo co ostatni Push' : vol >= 4160.5 ? '+' + Math.round((vol / 4160.5 - 1) * 100) + '% więcej niż ostatni Push' : Math.round(vol / 4160.5 * 100) + '% objętości ostatniego Push', 'Ostatni Push: 4 160,5 kg, dziś: ' + fmtV(vol) + ' kg.'],
         ['Serie wpisane', doneN + '/' + totN, '', '', '', left ? 'puste: ' + left : 'wszystkie wpisane'],
         ['Ćwiczenia', exDone + '/' + EX.length, '', '', '', 'wpisane w całości'],
         ['Czas', st.dur || '1:05', ' h', '', '', 'start ' + (st.start || '16:00')]
@@ -1215,7 +1215,7 @@ class Component extends DCLogic {
       restMinus: () => set({ rest: Math.max(0, rest - 15) }), restPlus: () => set({ rest: rest + 15 }), restSkip: () => set({ rest: 0 }),
       hist: HIST.concat([['dziś', vol]]).map((h, i) => ({ d: h[0], v: h[1] ? (h[1] / 1000).toFixed(1).replace('.', ',') + ' t' : '—', c: i === 5 ? 'cur' : '', s: 'height:' + Math.max(4, h[1] / vmax * 100) + '%;animation-delay:' + (200 + i * 60) + 'ms' })),
       histAria: 'Objętość ostatnich treningów Push: ' + HIST.map((h) => h[0] + ' ' + fmtV(h[1]) + ' kg').join(', ') + ', dziś ' + fmtV(vol) + ' kg',
-      histTxt: vol >= 4322.5 ? 'Najwyższa objętość z ostatnich 6 treningów.' : 'Do poprzedniego wyniku brakuje ' + fmtV(4322.5 - vol) + ' kg.',
+      histTxt: vol >= 4160.5 ? 'Najwyższa objętość z ostatnich 6 treningów.' : 'Do poprzedniego wyniku brakuje ' + fmtV(4160.5 - vol) + ' kg.',
       ...this._xDlg(st.xf || null, LIB.map((l) => l[1]), (r) => {
         const rec = (id) => [id, r.name, r.mus, r.eq, KC[r.kind], r.note, r.rest], old = r.old && LIB.find((l) => l[1] === r.old);
         if (r.lib) return set({ xf: null, lx: Object.assign({}, LX, { [old[0]]: [r.note, r.rest] }), toast: 'Zapisano „' + r.name + '”', canUndo: false });
@@ -1227,21 +1227,21 @@ class Component extends DCLogic {
       openPick: () => set({ dlg: 'pick', pop: null }),
       dlgOn: !!dlg, pickOn: dlg === 'pick', finOn: dlg === 'fin', discOn: dlg === 'disc', closeDlg,
       q: st.q || '', onQ: (e) => set({ q: e.target.value }),
-      musc: ['Wszystkie', 'Klatka', 'Barki', 'Plecy', 'Nogi', 'Biceps', 'Triceps', 'Brzuch'].map((m) => ({ t: m, on: mf === m ? 'true' : 'false', pick: () => set({ mf: m }) })),
+      musc: ['Wszystkie', 'Klatka', 'Plecy', 'Barki', 'Biceps', 'Triceps', 'Nogi', 'Brzuch', 'Inne'].map((m) => ({ t: m, on: mf === m ? 'true' : 'false', pick: () => set({ mf: m }) })),
       lib, noRes: lib.length === 0 && !!q,
       createQ: () => this._xOpen({ name: LIB.some((l) => l[1].toLowerCase() === q) ? '' : (st.q || '').trim(), mus: mf === 'Wszystkie' ? '' : mf, back: 'pick', saveT: 'Dodaj do treningu' }, { dlg: null }), createT: q && !LIB.some((l) => l[1].toLowerCase() === q) ? 'Utwórz „' + st.q.trim() + '”' : 'Nowe ćwiczenie',
       selTxt: nSel ? 'Zaznaczone: ' + nSel : 'Nic nie zaznaczono',
       addTxt: nSel ? 'Dodaj ' + nSel : 'Dodaj',
       addSel: () => { const ids = Object.keys(sel).filter((k) => sel[k]); if (!ids.length) return; set({ ex: EX.concat(ids.map((id) => ({ id, note: '', sets: [1, 2, 3].map((n) => ({ ty: String(n), kg: '', reps: '', dn: false })) }))), dlg: null, sel: {}, q: '', toast: 'Dodano ' + ids.length + (ids.length === 1 ? ' ćwiczenie' : ' ćwiczenia'), canUndo: false }); },
-      askFin: () => set({ dlg: 'fin' }), askDisc: () => set({ dlg: 'disc' }),
+      askFin: () => set({ dlg: 'fin' }), askDisc: () => { if (doneN) set({ dlg: 'disc' }); else window.location.href = 'CMSport.dc.html'; }, noDone: !doneN,
       finD: (tpl === 'empty' ? 'Nowy trening' : tpl) + ' · wt. 17.11 · ' + (st.start || '16:00') + ' · ' + (st.dur || '1:05') + ' h',
-      finStats: [['Objętość', fmtV(vol) + ' kg'], ['Serie', doneN + '/' + totN], ['Ćwiczenia', String(EX.length)], ['Czas', (st.dur || '1:05') + ' h'], ['Kcal', finKc]].map((f) => ({ k: f[0], v: f[1] })),
+      finStats: [['Objętość', fmtV(vol) + ' kg'], ['Serie', doneN + '/' + totN], ['Ćwiczenia', String(EX.filter((e) => e.sets.some((s) => repN(s) > 0)).length)], ['Czas', (st.dur || '1:05') + ' h'], ['Kcal', finKc]].map((f) => ({ k: f[0], v: f[1] })),
       finPr: ex.some((e) => e.pr), finLeft: left > 0, finLeftT: 'Puste serie (' + left + ') nie zostaną zapisane.',
       finOff: pd ? 'false' : 'true', finHref: pd ? 'CMGymSummary.dc.html' : '#', finGo: (e) => { if (pd) return; e.preventDefault(); set({ finTry: true }); }, finNeed: !!st.finTry && !pd, finC: 'rpe10' + (st.finTry && !pd ? ' bad' : ''),
       finRt: !pd ? 'wybierz od 1 do 10' : pd <= 3 ? 'lekko' : pd <= 6 ? 'umiarkowanie' : pd <= 8 ? 'ciężko' : 'maksymalnie',
       finDots: Array.from({ length: 10 }, (_, i) => ({ n: String(i + 1), on: pd === i + 1 ? 'true' : 'false', cls: 'r10' + (i + 1 >= 8 ? ' hi' : i + 1 >= 5 ? ' md' : ' lo'), pick: () => set({ diff: i + 1 }) })),
-      saveTpl: st.saveTpl === false ? 'false' : 'true', togTpl: () => set({ saveTpl: st.saveTpl === false }),
-      discD: doneN ? 'Wpisane serie (' + doneN + ') nie zostaną zapisane.' : 'Nic jeszcze nie zapisano.',
+      saveTpl: st.saveTpl ? 'true' : 'false', togTpl: () => set({ saveTpl: !st.saveTpl }), tplT: tpl === 'empty' ? 'Zapisz jako szablon' : 'Zaktualizuj szablon ' + tpl, tplS: tpl === 'empty' ? 'ćwiczenia i liczba serii trafią do szablonu „Nowy trening”' : 'dzisiejsze ćwiczenia i liczba serii staną się planem na następny raz',
+      discD: 'Wpisane serie (' + doneN + ') nie zostaną zapisane. Trening zostanie w planie.',
       popOn: !!st.pop, closePop: () => set({ pop: null, menu: null }),
       escKey: (e) => { if (e && e.key === 'Escape') set({ pop: null, menu: null, dlg: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo, undo: () => set({ ex: st.last || EX, toast: null, last: null })

@@ -156,7 +156,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <button type="button" role="menuitem" class="o-mi" onClick="{{goIdea}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Wyślij opinię</button>
       <button type="button" role="menuitem" class="o-mi" onClick="{{goBug}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Zgłoś błąd</button>
       <div class="o-sep" role="separator"></div>
-      <div class="o-hm-f o-xs o-mut">Rhytm · wersja 3.0 · <a href="#">Regulamin</a> · <a href="#">Prywatność</a></div>
+      <div class="o-hm-f o-xs o-mut">Rhytm · wersja 0.1.0 · <a href="#">Regulamin</a> · <a href="#">Prywatność</a></div>
     </div>
   </sc-if>
 
@@ -169,7 +169,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div class="o-db">
           <div class="o-seg" role="radiogroup" aria-label="Rodzaj"><button type="button" role="radio" aria-checked="{{kIdea}}" onClick="{{setIdea}}">Pomysł</button><button type="button" role="radio" aria-checked="{{kBug}}" onClick="{{setBug}}">Błąd</button><button type="button" role="radio" aria-checked="{{kOther}}" onClick="{{setOther}}">Inne</button></div>
           <label class="o-fld"><span class="o-lbl">{{fieldLabel}}</span><textarea rows="5" placeholder="{{ph}}" value="{{txt}}" onChange="{{onTxt}}"></textarea></label>
-          <div class="o-info"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Dołączymy automatycznie: ekran „Dziś”, przeglądarkę (Chrome · Parrot OS) i wersję aplikacji.</div>
+          <sc-if value="{{isBug}}" hint-placeholder-val="{{false}}"><div class="o-info"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Dołączymy automatycznie: ekran „Dziś”, przeglądarkę i wersję aplikacji{{codeT}}.</div></sc-if>
           <label class="o-cb"><input type="checkbox" checked="{{contact}}" onChange="{{toggleContact}}"><span>Możecie do mnie napisać w tej sprawie</span></label>
         </div>
         <div class="o-df"><button type="button" class="o-btn" onClick="{{close}}">Anuluj</button><button type="button" class="o-btn o-p" disabled="{{sendOff}}" onClick="{{send}}">Wyślij</button></div>
@@ -178,28 +178,31 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div class="o-done">
           <span class="o-ok-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
           <h2 id="hd-t">Dzięki, dostaliśmy to</h2>
-          <p class="o-sm o-mut">Jeśli chcesz odpowiedzi, odpiszemy na adres z Twojego konta.</p>
+          <p class="o-sm o-mut">Jeśli kontakt był zaznaczony, odpiszemy na mejson@example.com.</p>
           <button type="button" class="o-btn o-p" onClick="{{close}}">Gotowe</button>
         </div>
       </sc-if>
       <sc-if value="{{vShortcuts}}" hint-placeholder-val="{{false}}">
         <div class="o-dh"><div><h2 id="hd-t">Skróty klawiszowe</h2><p class="o-sm o-mut">Na macOS zamiast Ctrl użyj ⌘.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
         <dl class="o-kb">
-          <div><dt>Szukaj</dt><dd><span class="o-kbd">Ctrl</span><span class="o-kbd">K</span></dd></div>
-          <div><dt>Szybkie dodawanie</dt><dd><span class="o-kbd">Ctrl</span><span class="o-kbd">⇧</span><span class="o-kbd">K</span></dd></div>
-          <div><dt>Schowaj pasek boczny</dt><dd><span class="o-kbd">Ctrl</span><span class="o-kbd">\</span></dd></div>
-          <div><dt>Dzień / Tydzień / Miesiąc w kalendarzu</dt><dd><span class="o-kbd">D</span><span class="o-kbd">W</span><span class="o-kbd">M</span></dd></div>
+          <div><dt>Szukaj</dt><dd><span class="o-kbd">Ctrl K</span></dd></div>
+          <div><dt>Szybkie dodawanie</dt><dd><span class="o-kbd">Ctrl ⇧ K</span></dd></div>
+          <div><dt>Schowaj pasek boczny</dt><dd><span class="o-kbd">Ctrl \</span></dd></div>
+          <div><dt>Widok dnia / tygodnia / miesiąca (Kalendarz)</dt><dd><span class="o-kbd">D / W / M</span></dd></div>
           <div><dt>Zmień nazwę strony</dt><dd><span class="o-kbd">F2</span></dd></div>
           <div><dt>Ta lista</dt><dd><span class="o-kbd">?</span></dd></div>
         </dl>
         <div class="o-df"><button type="button" class="o-btn" onClick="{{close}}">Zamknij</button></div>
       </sc-if>
       <sc-if value="{{vNews}}" hint-placeholder-val="{{false}}">
-        <div class="o-dh"><div><h2 id="hd-t">Co nowego</h2><p class="o-sm o-mut">Zmiany w Rhytm z ostatnich tygodni.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-        <ol class="o-tl">
-          <li><span class="o-tl-d o-num">04.12.2026</span><b>Sport tylko jako historia</b><span class="o-sm o-mut">Treningi zapisujesz po fakcie, formularz siłowni wypełnia się z szablonu.</span></li>
-          <li><span class="o-tl-d o-num">24.11.2026</span><b>Subskrypcje z odnowieniami w kalendarzu</b><span class="o-sm o-mut">Przypomnienie dzień przed odnowieniem.</span></li>
-          <li><span class="o-tl-d o-num">22.11.2026</span><b>Tabele 2.0</b><span class="o-sm o-mut">Filtr, sortowanie, karty i podsumowania w każdej tabeli.</span></li>
+        <div class="o-dh"><div><h2 id="hd-t">Co nowego</h2><p class="o-sm o-mut">Zmiany w rhytm z ostatnich tygodni.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <ol class="o-tl" style="max-height: 50vh; overflow: auto">
+          <li><span class="o-tl-d o-num">11.12.2026</span><b>Nowy ekran Dziś</b><span class="o-sm o-mut">Tryby dnia, szybkie dodawanie, przenoszenie bloków i podsumowanie dnia.</span></li>
+          <li><span class="o-tl-d o-num">10.12.2026</span><b>Bez widoku telefonu</b><span class="o-sm o-mut">Rhytm jest teraz dopracowywany na laptopa; telefon wróci osobno.</span></li>
+          <li><span class="o-tl-d o-num">08.12.2026</span><b>Dziś z potwierdzaniem bloków</b><span class="o-sm o-mut">Zakończone bloki czekają na Twoje „zrobione” lub „pominięte”.</span></li>
+          <li><span class="o-tl-d o-num">27.11.2026</span><b>Kosz i nowe Ustawienia</b><span class="o-sm o-mut">Przywracanie usuniętych stron i wierszy, ustawienia sejfu.</span></li>
+          <li><span class="o-tl-d o-num">24.11.2026</span><b>Subskrypcje z odnowieniami w kalendarzu</b><span class="o-sm o-mut">Nowy szablon strony. Przypomnienie dzień przed odnowieniem.</span></li>
+          <li><span class="o-tl-d o-num">22.11.2026</span><b>Strony 2.0</b><span class="o-sm o-mut">Filtr, sortowanie, karty i podsumowania w każdej tabeli.</span></li>
           <li><span class="o-tl-d o-num">16.11.2026</span><b>Hasła w zaszyfrowanym sejfie</b><span class="o-sm o-mut">Szyfrowanie w przeglądarce hasłem głównym.</span></li>
         </ol>
         <div class="o-df"><button type="button" class="o-btn" onClick="{{close}}">Zamknij</button></div>
@@ -208,15 +211,17 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","feedback","shortcuts","news"],"default":"menu"},"onClose":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","feedback","shortcuts","news"],"default":"menu"},"kind":{"editor":"enum","options":["idea","bug","other"],"default":"idea"},"code":{"editor":"text","default":""},"onClose":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
     const v = st.view || this.props.view || 'menu';
-    const kind = st.kind || 'idea';
+    const kind = st.kind || this.props.kind || 'idea';
+    // okno otwarte wprost (np. z ekranu błędu) zamyka się całe, z menu wraca do menu
+    const direct = (this.props.view || 'menu') !== 'menu' && typeof this.props.onClose === 'function', shut = () => direct ? this.props.onClose() : this.setState({ view: 'menu', txt: '' });
     const txt = st.txt || '';
     const LBL = { idea: 'Co by Ci pomogło?', bug: 'Co się stało?', other: 'Wiadomość' };
-    const PH = { idea: 'Np. widok tablicy w Projektach…', bug: 'Co było kliknięte, co miało się stać, a co się stało?', other: 'Napisz, o co chodzi…' };
+    const PH = { idea: 'Np. widok tablicy w Projektach…', bug: 'Co zostało kliknięte, co miało się stać i co się stało?', other: 'Napisz, o co chodzi…' };
     const contact = st.contact ?? true;
     return {
       vMenu: v === 'menu', vNone: v === 'none', vDialog: v !== 'menu' && v !== 'none',
@@ -224,8 +229,8 @@ class Component extends DCLogic {
       hideMenu: () => (typeof this.props.onClose === 'function' && this.props.onClose()), showMenu: () => this.setState({ view: 'menu' }),
       goShortcuts: () => this.setState({ view: 'shortcuts' }), goNews: () => this.setState({ view: 'news' }),
       goIdea: () => this.setState({ view: 'feedback', kind: 'idea' }), goBug: () => this.setState({ view: 'feedback', kind: 'bug' }),
-      close: () => this.setState({ view: 'menu', txt: '' }),
-      esc: (e) => { if (e.key === 'Escape') this.setState({ view: 'menu', txt: '' }); },
+      close: shut, isBug: kind === 'bug', codeT: this.props.code ? ' oraz kod ' + this.props.code : '',
+      esc: (e) => { if (e.key === 'Escape') shut(); },
       navKey: (e) => {
         const k = e.key; if (k === 'Escape') { (typeof this.props.onClose === 'function' && this.props.onClose()); return; }
         if (k !== 'ArrowDown' && k !== 'ArrowUp') return;

@@ -692,7 +692,8 @@ h2.sx-kk{margin:0;font-weight:400}
 .sx-ex .exi{width:30px;height:30px;border-radius:6px;font-family:var(--mono);font-size:11px;font-weight:500}
 .sx-exn{display:flex;flex-direction:column;min-width:0}
 .sx-exl{display:flex;align-items:center;gap:8px}
-.sx-exl b{font-weight:500;white-space:nowrap}
+.sx-exl b{font-weight:500;white-space:nowrap}.sx-exl a{color:inherit;text-decoration:none}.sx-exl a:hover{text-decoration:underline}
+.mcd:disabled{opacity:.45;cursor:default;background:transparent}
 .sx-exn small{font-family:var(--mono);font-size:11.5px;line-height:16px;color:#6b6b73;white-space:nowrap}
 .sx-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;background:#e8f1ea;color:#2f5239;font-family:var(--mono);font-size:11px;letter-spacing:.04em}
 .sx-sets{display:flex;flex-wrap:nowrap;gap:4px}
@@ -709,7 +710,7 @@ h2.sx-kk{margin:0;font-weight:400}
 .sx-tg[aria-expanded="true"] svg{transform:rotate(180deg)}
 .sx-et tr.sx-dt td{height:auto;padding:10px 16px 12px 66px;background:#fafafa;font-family:var(--mono);font-size:12px;color:#52525b}
 .sx-vb{display:flex;flex-direction:column;gap:16px;padding-top:20px;padding-bottom:20px}
-.sx-vr{display:grid;grid-template-columns:180px minmax(0,1fr) 72px;align-items:center;gap:16px}
+.sx-vr{display:grid;grid-template-columns:180px minmax(0,1fr) 88px;align-items:center;gap:16px}
 .sx-vr>span{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-vt{display:flex;flex-direction:column;gap:3px;padding:2px 0}
 .sx-vt i{display:block;height:9px;border-radius:2px;transform-origin:left;animation:hbg .9s cubic-bezier(.16,1,.3,1) both .3s}
@@ -745,7 +746,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .page .sx-kk{line-height:16px}
 .page .sx-ph>.sx-kk:not(.sx-lg),.sx-mh>div>.sx-kk{font-size:13px;line-height:18px}
 .page .sx-tt td{height:48px}
-.sx-mh{position:relative;z-index:41}
+.sx-mh{position:relative;z-index:41}.top .menu{z-index:42}
 .page .sx-roc .sx-kk{letter-spacing:.04em}
 .page .sbt,.page .sx-tt td.r .mut,.page .tcn,.page .pill,.page .cnt,.page .grp-t{font-size:12px}
 .sx-mh>div:first-child{min-width:0}
@@ -819,7 +820,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><a href="CMSport.dc.html" class="cr">Sport</a><span aria-hidden="true">/</span><b>Push · czw. 12.11</b></div>
       <div class="acts"><dc-import name="CMAskSwitch" hint-size="176px,34px"></dc-import><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><span class="anc"><button type="button" class="btn ic" aria-label="Więcej akcji" aria-haspopup="menu" aria-expanded="{{mE}}" onClick="{{togMore}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-  <sc-if value="{{mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 230px"><button type="button" role="menuitem" class="mit sm1" onClick="{{asTpl}}"><span class="mt"><b>Zapisz jako szablon</b><small>ciężary z tego treningu</small></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{dup}}"><span class="mt"><b>Duplikuj na inny dzień</b></span></button><div class="msep"></div><a href="CMSport.dc.html" role="menuitem" class="mit sm1" style="color: #b42318"><span class="mt"><b>Usuń trening</b></span></a></div></sc-if></span>
+  <sc-if value="{{mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 230px"><button type="button" role="menuitem" class="mit sm1" onClick="{{asTpl}}"><span class="mt"><b>Zapisz jako szablon</b><small>ćwiczenia i liczba serii</small></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{dup}}"><span class="mt"><b>Duplikuj na inny dzień</b></span></button><div class="msep"></div><a href="CMSport.dc.html" role="menuitem" class="mit sm1" style="color: #b42318"><span class="mt"><b>Usuń trening</b></span></a></div></sc-if></span>
 <a href="CMGymLog.dc.html" class="btn">Edytuj</a><a href="CMGymLog.dc.html" class="btn p">Zapisz kolejny trening</a></div>
     </header>
     <div class="page">
@@ -831,7 +832,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         </div></sc-if></span>
           <span class="hp"><button type="button" class="btn" aria-haspopup="dialog" aria-expanded="{{hpN}}" onClick="{{hpNGo}}">Następny Push<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{hpNOn}}" hint-placeholder-val="{{false}}"><span class="hp-x" aria-hidden="true" onClick="{{hpX}}"></span><div class="hp-p" role="dialog" aria-label="Następny Push">
           <div class="hp-h"><span class="sx-kk">:: <b>Następny Push</b> · pt. 20.11</span></div>
-          <div class="hp-s"><div class="sx-pb"><span class="sx-kk">Cel · ostatnia seria wyciskania</span><div class="sx-rov" style="margin-top: 6px"><b class="num" style="font-size: 26px; line-height: 30px">72,5 × 6</b><small>+1 powtórzenie</small></div><a href="CMSport.dc.html" class="btn s" style="margin-top: 14px">Zobacz plan tygodnia</a></div></div>
+          <div class="hp-s"><div class="sx-pb"><span class="sx-kk">Cel · ostatnia seria</span><div class="sx-rov" style="margin-top: 6px"><b class="num" style="font-size: 26px; line-height: 30px">72,5 × 5</b><small>+1 powtórzenie</small></div><span style="display: block; margin-top: 6px; font-size: 13px; line-height: 18px; color: #52525b">Wyciskanie na ławce</span><a href="CMSport.dc.html" class="btn s" style="margin-top: 14px">Zobacz plan tygodnia</a></div></div>
         </div></sc-if></span><a href="CMCalendar.dc.html" class="btn" title="W Kalendarzu trening jest tylko do odczytu, zmiany robisz tutaj">W Kalendarzu</a></div>
       </div>
       <section class="sx-pn sx-ro kpi rise" style="animation-delay: 60ms" aria-label="Odczyt treningu">
@@ -848,7 +849,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               <thead><tr><th>Ćwiczenie</th><th>Serie</th><th class="r">Objętość</th><th><span class="sx-sr">Szczegóły</span></th></tr></thead>
               <tbody>
                 <sc-for list="{{ex}}" as="e" hint-placeholder-count="4"><tr>
-                  <td><div class="sx-ex"><span class="exi" style="{{e.icS}}">{{e.ini}}</span><span class="sx-exn"><span class="sx-exl"><b>{{e.n}}</b><sc-if value="{{e.pr}}" hint-placeholder-val="{{false}}"><span class="sx-tag">rekord</span></sc-if></span><small>{{e.plan}}</small></span></div></td>
+                  <td><div class="sx-ex"><span class="exi" style="{{e.icS}}">{{e.ini}}</span><span class="sx-exn"><span class="sx-exl"><b><a href="CMExerciseDetail.dc.html">{{e.n}}</a></b><sc-if value="{{e.pr}}" hint-placeholder-val="{{false}}"><span class="sx-tag">rekord</span></sc-if></span><small>{{e.plan}}</small></span></div></td>
                   <td><div class="sx-sets"><sc-for list="{{e.sets}}" as="s" hint-placeholder-count="4"><span class="{{s.c}}"><small>{{s.l}}</small>{{s.t}}</span></sc-for></div></td>
                   <td class="r sx-vol">{{e.vol}}</td>
                   <td class="r"><button type="button" class="sx-tg" aria-expanded="{{e.exp}}" onClick="{{e.tog}}"><span class="sx-sr">Szczegóły: {{e.n}}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></td>
@@ -858,19 +859,37 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
             <div class="sx-nt"><span class="sx-kk">Notatka</span><p class="sm" style="margin: 0">Nowy rekord w wyciskaniu: <span class="num">72,5 × 5</span>.</p></div>
           </section>
           <section class="sx-pn rise" style="animation-delay: 160ms" aria-labelledby="vc-t">
-            <div class="sx-ph"><h2 class="sx-kk" id="vc-t">:: 03 · <b>Objętość wg ćwiczenia</b> · kg</h2><span class="sx-lg sx-kk"><span><i class="d"></i>dziś</span><span><i class="p"></i>poprzedni Push (5.11)</span></span></div>
+            <div class="sx-ph"><h2 class="sx-kk" id="vc-t">:: 03 · <b>Objętość wg ćwiczenia</b> · kg</h2><span class="sx-lg sx-kk"><span><i class="d"></i>ten trening</span><span><i class="p"></i>poprzedni Push (5.11)</span></span></div>
             <div class="sx-pb sx-vb"><sc-for list="{{vbars}}" as="b" hint-placeholder-count="3"><div class="sx-vr"><span>{{b.n}}</span><div class="sx-vt"><i class="nw" style="{{b.s}}"></i><i class="pv" style="{{b.ps}}"></i></div><b>{{b.v}}</b></div></sc-for></div>
           </section>
       </div>
     </div>
   </main>
 
+  <!-- Duplikuj na inny dzień: Dialog + Popover z Calendar -->
+  <sc-if value="{{dupOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{dupX}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dup-t" onKeyDown="{{escKey}}">
+      <div class="dlg-h"><div><h2 id="dup-t">Duplikuj na inny dzień</h2><p class="sm mut">Ćwiczenia i serie trafią do planu wybranego dnia, bez wartości.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{dupX}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b"><button type="button" class="sel-t pk" style="align-self: flex-start" aria-label="Data: {{dupT}}" aria-haspopup="dialog" aria-expanded="{{dupE}}" onClick="{{togDup}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b class="num">{{dupT}}</b></button></div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{dupX}}">Anuluj</button><button type="button" class="btn p" onClick="{{dupGo}}">Duplikuj</button></div>
+      <sc-if value="{{dupC}}" hint-placeholder-val="{{false}}">
+        <div class="sel-x" onClick="{{dupCx}}"></div>
+        <div class="sel-p selfl mcal" role="dialog" aria-label="Wybierz datę" style="left: 20px; top: 130px">
+          <div class="mc-h"><b>Listopad 2026</b></div>
+          <div class="mc-g"><span>pn</span><span>wt</span><span>śr</span><span>cz</span><span>pt</span><span>sb</span><span>nd</span><sc-for list="{{dupDs}}" as="d" hint-placeholder-count="36"><button type="button" class="{{d.cls}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" disabled="{{d.off}}" onClick="{{d.pick}}">{{d.n}}</button></sc-for></div>
+          <div class="mc-f"><button type="button" class="btn s" onClick="{{dupToday}}">Dziś</button><button type="button" class="btn s" onClick="{{dupTom}}">Jutro</button></div>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
     <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1140}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","dup"],"default":""},"$preview":{"width":1440,"height":1140}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -925,13 +944,17 @@ class Component extends DCLogic {
     const anim = P.anim !== false && P.anim !== 'false';
     const set = (o) => this.setState(o);
     const EX = [
-      ['Wyciskanie na ławce', 'WŁ', ['#fff1e8', '#9a3412'], 'plan 4 × 5–6 · 72,5 kg', true, [['R', '40 × 10', 'wu'], ['1', '70 × 6', ''], ['2', '72,5 × 5', 'pr'], ['3', '72,5 × 4', '']], 1472.5, 1410, 'szac. 1RM 84,6 kg · przerwy 2:30'],
-      ['Wyciskanie hantli skos', 'WH', ['#fff1e8', '#9a3412'], 'plan 3 × 8–10 · 26 kg', true, [['1', '26 × 10', 'pr'], ['2', '26 × 9', ''], ['3', '24 × 10', '']], 734, 690, 'szac. 1RM 34,5 kg · przerwy 2:00'],
-      ['Pompki na poręczach', 'PP', ['#fff1e8', '#9a3412'], 'plan 3 × 10–12 · masa ciała', true, [['1', 'mc × 10', 'pr'], ['2', 'mc × 9', ''], ['3', 'mc × 8', '']], 0, 0, '27 powtórzeń · o 1 więcej niż poprzednio'],
-      ['Wznosy bokiem', 'WB', ['#eef2fd', '#1d3b8f'], 'plan 3 × 12–15 · 10 kg', false, [['1', '10 × 15', ''], ['2', '10 × 14', ''], ['D', '6 × 20', 'dr']], 410, 380, 'drop set na koniec · przerwy 1:30']
+      ['Wyciskanie na ławce', 'WŁ', ['#fff1e8', '#9a3412'], 'plan 4 × 5–6', true, [['R', '40 × 10', 'wu'], ['1', '70 × 6', ''], ['2', '72,5 × 5', 'pr'], ['3', '72,5 × 4', '']], 1072.5, 1010, 'szac. 1RM 84,5 kg · przerwy 2:30'],
+      ['Wyciskanie hantli skos', 'WH', ['#fff1e8', '#9a3412'], 'plan 3 × 8–10', true, [['1', '26 × 10', 'pr'], ['2', '26 × 9', ''], ['3', '24 × 10', '']], 734, 690, 'szac. 1RM 34,5 kg · przerwy 2:00'],
+      ['Pompki na poręczach', 'PP', ['#fff1e8', '#9a3412'], 'plan 3 × 10–12', true, [['1', 'mc × 10', 'pr'], ['2', 'mc × 9', ''], ['3', 'mc × 8', '']], 1944, 1872, '27 powtórzeń · o 1 więcej niż poprzednio · przerwy 2:00'],
+      ['Wznosy bokiem', 'WB', ['#eef2fd', '#1d3b8f'], 'plan 3 × 12–15', false, [['1', '10 × 15', ''], ['2', '10 × 14', ''], ['D', '6 × 20', 'dr']], 410, 380, 'szac. 1RM 15 kg · przerwy 1:30']
     ];
+    const kgT = (v) => String(v).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    // „Duplikuj na inny dzień”: domyślnie jutro
+    const DN = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'], dT = (d) => DN[new Date(Date.UTC(2026, 10, d)).getUTCDay()] + ' ' + d + '.11';
+    const dupOn = st.dupOn === undefined ? P.open === 'dup' : st.dupOn, dupD = st.dupD || 18;
     const open = st.open || {};
-    const mx = 1600;
+    const mx = 1944;
     return {
       animC: anim ? '' : 'noanim',
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne
@@ -939,20 +962,24 @@ class Component extends DCLogic {
       ...Object.fromEntries(['R', 'N'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),
       stats: [
         ['Czas treningu', '1 h 02 min', 'od 16:00 do 17:02, ≈ 370 kcal'],
-        ['Objętość treningu', '4 322,5 kg', 'poprzedni Push 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'],
-        ['Nowe rekordy', '3', 'ławka, hantle skos, poręcze'],
-        ['Trudność', '8 z 10', 'ciężko, ale czysto technicznie']
+        ['Objętość treningu', '4 160,5 kg', 'poprzedni Push 3 952 kg', 'up', '+5% więcej niż poprzedni Push', 'Poprzedni Push: 3 952 kg, ten trening: 4 160,5 kg.'],
+        ['Nowe rekordy', '3', 'Wyciskanie na ławce, Wyciskanie hantli skos, Pompki na poręczach'],
+        ['Trudność', '8 z 10', 'ciężko']
       ].map((s) => ({ k: s[0], v: s[1], d: s[2], vC: 'kpi-v cu', tri: !!s[3], triC: 'cmp-tri' + (s[3] === 'dn' ? ' dn' : s[3] === 'eq' ? ' eq' : ''), triH: s[4] || '', triD: s[5] || '' })),
       ex: EX.map((e, i) => ({ n: e[0], ini: e[1], icS: 'background:' + e[2][0] + ';color:' + e[2][1], plan: e[3], pr: e[4],
-        sets: e[5].map((s) => ({ l: s[0], t: s[1], c: s[2] })), vol: e[6] ? String(e[6]).replace('.', ',') + ' kg' : 'masa ciała',
+        sets: e[5].map((s) => ({ l: s[0], t: s[1], c: s[2] })), vol: e[6] ? kgT(e[6]) + ' kg' : 'masa ciała',
         open: !!open[i], exp: open[i] ? 'true' : 'false', tog: () => set({ open: Object.assign({}, open, { [i]: !open[i] }) }), detail: e[8] })),
-      vbars: EX.filter((e) => e[6]).map((e) => ({ n: e[0], v: Math.round(e[6]) + ' kg', s: 'width:' + (e[6] / mx * 100) + '%', ps: 'width:' + (e[7] / mx * 100) + '%' })),
-      prs: [['Wyciskanie na ławce', '72,5 kg × 5 · szac. 1RM 84,6 kg', '+0,6 kg'], ['Wyciskanie hantli skos', '26 kg × 10 · szac. 1RM 34,5 kg', '+2,5 kg'], ['Pompki na poręczach', 'mc × 10 · najwięcej powtórzeń', '+1 powt.']].map((r) => ({ n: r[0], v: r[1], d: r[2] })),
+      vbars: EX.filter((e) => e[6]).map((e) => ({ n: e[0], v: kgT(e[6]) + ' kg', s: 'width:' + (e[6] / mx * 100) + '%', ps: 'width:' + (e[7] / mx * 100) + '%' })),
+      prs: [['Wyciskanie na ławce', '72,5 kg × 5 · szac. 1RM 84,5 kg', '+0,5 kg'], ['Wyciskanie hantli skos', '26 kg × 10 · szac. 1RM 34,5 kg', '+2,5 kg'], ['Pompki na poręczach', 'mc × 10 · najwięcej powtórzeń', '+1 powt.']].map((r) => ({ n: r[0], v: r[1], d: r[2] })),
       mOn: st.pop === 'm', mE: st.pop === 'm' ? 'true' : 'false', togMore: () => set({ pop: st.pop === 'm' ? null : 'm' }),
       asTpl: () => set({ pop: null, toast: 'Zapisano szablon „Push (12.11)”', canUndo: true }),
-      dup: () => set({ pop: null, toast: 'Skopiowano trening — wybierz dzień w oknie planowania', canUndo: false }),
+      dup: () => set({ pop: null, dupOn: true, dupC: false, toast: null }),
+      dupOn, dupX: () => set({ dupOn: false, dupC: false }), dupT: dT(dupD), dupC: !!st.dupC, dupE: st.dupC ? 'true' : 'false', togDup: () => set({ dupC: !st.dupC }), dupCx: () => set({ dupC: false }),
+      dupDs: Array.from({ length: 36 }, (_, i) => i - 5).map((d) => ({ n: d < 1 ? '' : String(d), off: d < 17, cls: 'mcd' + (d < 17 ? ' pst' : '') + (d === 17 ? ' td' : ''), on: d === dupD ? 'true' : 'false', aria: d < 1 ? '' : d + ' listopada', pick: () => set({ dupD: d, dupC: false }) })),
+      dupToday: () => set({ dupD: 17, dupC: false }), dupTom: () => set({ dupD: 18, dupC: false }),
+      dupGo: () => set({ dupOn: false, dupC: false, toast: 'Zaplanowano „Push” · ' + dT(dupD), canUndo: true }),
       popOn: !!st.pop, closePop: () => set({ pop: null }),
-      escKey: (e) => { if (e && e.key === 'Escape') set({ pop: null }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set(st.dupC ? { dupC: false } : { pop: null, dupOn: false }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo, undo: () => set({ toast: null })
     };
   }
