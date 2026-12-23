@@ -1,8 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-23 (poprawki po decyzjach o zgodzie i makiety scalone).
+Ostatnia aktualizacja: 2026-12-23 (makiety porównane z aplikacją i poprawione).
 
 ## Następny krok (start w nowym czacie)
+
+**Makiety zgodne z aplikacją, scalone 23.12 (PR 203)**: około 250 poprawek, osiem nowych plansz (razem 232 pliki) i trzy poprawki w aplikacji, bez migracji. Lista i uproszczenia: `makiety-porownanie-2026-12-23.md`.
 
 **Poprawki po decyzjach o zgodzie i makiety, scalone 23.12 (PR 200)**: pamięć asystenta, eksport, rejestracja i czternaście plansz na kanwie; migracja `20270119100000_health_export.sql` na produkcji (`dziennik/2026-12-23.md`).
 
