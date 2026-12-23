@@ -55,8 +55,17 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
    - Wpis `http://localhost:3000/**` przydaje się tylko wtedy, gdy lokalna aplikacja łączy się z produkcyjnym Supabase. Jeśli pracujesz wyłącznie na lokalnym Supabase (krok 1), możesz go usunąć: linki z produkcyjnych maili nie będą wtedy mogły prowadzić na localhost.
 6. Potwierdzanie e-maili: **Authentication** → **Sign In / Providers** (albo **Providers**) → **Email** → upewnij się, że **Enable Email provider**, **Confirm email**, **Secure email change** i **Require current password when updating** są włączone → **Save**.
 7. Szablony maili: **Authentication** → **Emails** → zakładka **Templates**:
-   - **Confirm sign up**: w polu _Subject_ wpisz `Potwierdź swój e-mail w rhytm`, a w polu _Message body_ skasuj całą treść i wklej zawartość pliku `supabase/templates/confirmation.html` z projektu. Kliknij **Save**.
-   - **Reset Password**: _Subject_ `Ustaw nowe hasło w rhytm`, treść z pliku `supabase/templates/recovery.html`. **Save**.
+   - W każdym szablonie wpisz temat w polu _Subject_, a w polu _Message body_ skasuj całą treść i wklej zawartość pliku z `supabase/templates/`. Kliknij **Save**.
+
+     | Szablon w Supabase | Subject | Plik |
+     | --- | --- | --- |
+     | Confirm sign up | `Potwierdź swój adres e-mail w Rhytm` | `confirmation.html` |
+     | Reset password | `Ustaw nowe hasło w Rhytm` | `recovery.html` |
+     | Change email address | `Potwierdź zmianę adresu e-mail w Rhytm` | `email_change.html` |
+     | Password changed (włącz) | `Hasło do Rhytm zostało zmienione` | `password_changed_notification.html` |
+     | Email address changed (włącz) | `Adres konta w Rhytm został zmieniony` | `email_changed_notification.html` |
+
+   - Nagłówek maili to obrazek `public/landscape/mail.png` z adresu aplikacji, więc szablony wklej dopiero po wdrożeniu kodu.
    - Linki w szablonach używają `{{ .SiteURL }}`, czyli adresu z punktu 5. Dlatego Site URL musi być ustawiony wcześniej.
 8. Limity wysyłki maili: `email_sent = 100` w `supabase/config.toml` działa **tylko lokalnie** (testy e2e wysyłają dużo maili). Limity produkcji ustawiasz w Supabase → **Authentication** → **Rate Limits** (np. _Rate limit for sending emails_); plik `config.toml` ich nie zmienia.
 
@@ -209,10 +218,10 @@ Otwórz `https://<projekt>.vercel.app` w oknie incognito.
 
 - [ ] Strona główna przenosi Cię na **/logowanie** (ekran „Zaloguj się do rhytm”).
 - [ ] **Rejestracja**: /rejestracja → imię, e-mail (ten, na który masz konto Resend, patrz krok 5), hasło min. 10 znaków z literami i cyframi, zgoda na regulamin → „Utwórz konto” → ekran **„Sprawdź skrzynkę”**.
-- [ ] W skrzynce jest mail „Potwierdź swój e-mail w rhytm”. Przycisk w mailu prowadzi na **„E-mail potwierdzony”**, a „Dalej” na tymczasowy ekran onboardingu, potem na **/dzis** z sidebarem (komputer) albo dolnym paskiem (telefon).
+- [ ] W skrzynce jest mail „Potwierdź swój adres e-mail w Rhytm”. Przycisk w mailu prowadzi na **„E-mail potwierdzony”**, a „Dalej” na tymczasowy ekran onboardingu, potem na **/dzis** z sidebarem (komputer) albo dolnym paskiem (telefon).
 - [ ] **Wylogowanie**: u dołu sidebara kliknij swoje imię → „Wyloguj się” → wracasz na /logowanie.
 - [ ] **Google**: na /logowanie „Zaloguj się przez Google” → wybór konta (musi być na liście Test users, krok 3.7) → lądujesz w aplikacji.
-- [ ] **Reset hasła**: /logowanie → „Nie pamiętasz hasła?” → e-mail → „Sprawdź skrzynkę” → mail „Ustaw nowe hasło w rhytm” → link → „Ustaw nowe hasło” → „Zapisz i zaloguj się” → /dzis.
+- [ ] **Reset hasła**: /logowanie → „Nie pamiętasz hasła?” → e-mail → „Sprawdź skrzynkę” → mail „Ustaw nowe hasło w Rhytm” → link → „Ustaw nowe hasło” → „Zapisz i zaloguj się” → /dzis.
 - [ ] Ten sam link z maila kliknięty drugi raz pokazuje **„Link wygasł”** i przycisk „Wyślij nowy link”.
 - [ ] Zły adres, np. `/xyz`, pokazuje **„Tej strony nie ma”**.
 - [ ] **/regulamin** i **/prywatnosc** otwierają się bez logowania (na razie z napisem „[TREŚĆ DO UZUPEŁNIENIA]”).

@@ -259,15 +259,15 @@ otp_expiry = 3600
 
 # Szablony maili po polsku; linki prowadzą na /auth/confirm (token_hash + type)
 [auth.email.template.confirmation]
-subject = "Potwierdź swój e-mail w rhytm"
+subject = "Potwierdź swój adres e-mail w Rhytm"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]
-subject = "Ustaw nowe hasło w rhytm"
+subject = "Ustaw nowe hasło w Rhytm"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Potwierdź nowy adres e-mail w rhytm"
+subject = "Potwierdź zmianę adresu e-mail w Rhytm"
 content_path = "./supabase/templates/email_change.html"
 
 # Uncomment to customize email template
@@ -275,11 +275,16 @@ content_path = "./supabase/templates/email_change.html"
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
-# Uncomment to customize notification email template
-# [auth.email.notification.password_changed]
-# enabled = true
-# subject = "Your password has been changed"
-# content_path = "./supabase/templates/password_changed_notification.html"
+# Powiadomienia o bezpieczeństwie konta
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Hasło do Rhytm zostało zmienione"
+content_path = "./supabase/templates/password_changed_notification.html"
+
+[auth.email.notification.email_changed]
+enabled = true
+subject = "Adres konta w Rhytm został zmieniony"
+content_path = "./supabase/templates/email_changed_notification.html"
 
 [auth.sms]
 # Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.

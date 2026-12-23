@@ -1,14 +1,47 @@
 <!doctype html>
 <html lang="pl">
-  <body style="margin:0;padding:24px;background:#fafafa;font-family:Arial,Helvetica,sans-serif;color:#171717">
-    <div style="max-width:420px;margin:0 auto;background:#ffffff;border:1px solid #eaeaea;border-radius:12px;padding:28px">
-      <p style="margin:0 0 16px;font-size:17px;font-weight:600">rhytm</p>
-      <h1 style="margin:0 0 8px;font-size:20px;font-weight:600">Ustaw nowe hasło</h1>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#666666">Kliknij przycisk, żeby ustawić nowe hasło do konta. Link jest jednorazowy i ma ograniczony czas ważności.</p>
-      <p style="margin:0 0 20px">
-        <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery" style="display:inline-block;background:#171717;color:#ffffff;text-decoration:none;border-radius:6px;padding:10px 16px;font-size:14px;font-weight:500">Ustaw nowe hasło</a>
-      </p>
-      <p style="margin:0;font-size:12px;line-height:1.5;color:#6b6b6b">Jeśli to nie Ty prosisz o zmianę hasła, zignoruj tę wiadomość. Hasło pozostanie bez zmian.</p>
-    </div>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
+    <title>Ustaw nowe hasło</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f4f4f5">
+    <div style="display:none;max-height:0;overflow:hidden">Link działa przez godzinę i tylko raz.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f4f5" style="font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+      <tr>
+        <td align="center" style="padding:32px 12px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:560px;border:1px solid #e4e4e7;border-radius:12px;overflow:hidden">
+            <tr>
+              <td bgcolor="#f3f6f1" style="border-radius:11px 11px 0 0;font-size:24px;font-weight:600;color:#101411" align="center">
+                <img src="{{ .SiteURL }}/landscape/mail.png" width="560" alt="Rhytm" style="display:block;width:100%;height:auto;border:0;border-radius:11px 11px 0 0">
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:36px 32px 32px">
+              <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;font-weight:600;letter-spacing:-0.4px;color:#18181b">Ustaw nowe hasło</h1>
+              <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#3f3f46">Dostaliśmy prośbę o nowe hasło do konta {{ .Email }}. Kliknij przycisk i wpisz nowe.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+                <tr>
+                  <td bgcolor="#18181b" style="border-radius:8px">
+                    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;padding:14px 24px;font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Ustaw nowe hasło</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#6b6b73">Link działa przez godzinę i tylko raz.</p>
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#6b6b73">Przycisk nie działa? Skopiuj ten adres do przeglądarki:<br><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=recovery" style="color:#6b6b73;word-break:break-all">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=recovery</a></p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:20px 32px 24px;border-top:1px solid #e4e4e7">
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#6b6b73">To nie Ty? Zignoruj tę wiadomość. Hasło zostanie bez zmian.</p>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#6b6b73">Rhytm · <a href="mailto:kontakt@rhytm.pl" style="color:#6b6b73">kontakt@rhytm.pl</a></p>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>
