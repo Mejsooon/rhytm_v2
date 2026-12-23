@@ -341,6 +341,7 @@ async function Notifications() {
       devicesLoadError={!!devicesRes.error}
       habits={habits}
       timeZone={timeZone}
+      desktop={isDesktopApp((await headers()).get("user-agent"))}
     />
   );
 }

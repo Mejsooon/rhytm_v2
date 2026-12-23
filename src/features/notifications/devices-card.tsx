@@ -23,11 +23,13 @@ export function DevicesCard({
   currentEndpoint,
   loadError,
   timeZone,
+  desktop = false,
 }: {
   devices: Omit<DeviceItem, "createdAt">[];
   currentEndpoint: string | null;
   loadError: boolean;
   timeZone: string;
+  desktop?: boolean;
 }) {
   // Toggles from this visit, until the server refreshes the list
   const [changes, setChanges] = React.useState<Record<string, boolean>>({});
@@ -76,11 +78,15 @@ export function DevicesCard({
     <p className={cn("m-0 border-t border-black/[.07] px-6 py-4 text-[13px] text-muted-foreground", isError && "text-[#b42318]")}>{text}</p>
   );
   return (
-    <Section testId="devices-card" nr="05" title="Urządzenia" description="Push trafia na urządzenia, na których zezwolisz w przeglądarce albo aplikacji.">
+    <Section testId="devices-card" nr="05" title="Urządzenia" description={
+        desktop
+          ? "Push w przeglądarkach. Wyłącz go w przeglądarce na tym komputerze, żeby nie dostawać powiadomień podwójnie."
+          : "Push trafia na urządzenia, na których zezwolisz w przeglądarce albo aplikacji."
+      }>
       {loadError
         ? emptyState("Nie udało się wczytać urządzeń.", true)
         : devices.length === 0
-          ? emptyState("Brak urządzeń. Włącz push na tym urządzeniu w sekcji Kanały.")
+          ? emptyState(desktop ? "Brak urządzeń. Push włączysz w rhytm otwartym w przeglądarce." : "Brak urządzeń. Włącz push na tym urządzeniu w sekcji Kanały.")
           : devices.map((device) => {
               const enabled = changes[device.id] ?? device.enabled;
               const isCurrent = currentEndpoint !== null && device.endpoint === currentEndpoint;

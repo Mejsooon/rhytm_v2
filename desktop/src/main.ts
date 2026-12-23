@@ -23,6 +23,9 @@ const STALE_MS = 12 * 60 * 60 * 1000;
 const COMMAND_LIMIT_MS = 30 * 1000;
 // A page that crashes again so soon is loaded only when the person opens the window
 const CRASH_LOOP_MS = 60 * 1000;
+// At 100% too little of the page fits on a laptop
+const ZOOM = 0.8;
+const NOTIFICATION_CHECK_MS = 60 * 1000;
 // The same check as in src/components/shell/desktop-commands.tsx
 const OPEN_DIALOG = "[...document.querySelectorAll('[role=dialog]:not(form), [role=alertdialog]')].some((dialog) => dialog.checkVisibility())";
 // Tests bring their own profile; they must not take over rhytm:// from the installed program
@@ -38,9 +41,12 @@ let hiddenAt: number | null = null;
 // The page is being refreshed after a long time: with unsaved changes it stays as it is, without a question
 let refreshing = false;
 let crashedAt = 0;
+let zoom = ZOOM;
 let readyForCommands = false;
 let waitingCommand: { command: Command; at: number } | null = null;
 const secret = createSecretClipboard(clipboard);
+// A notification that nothing refers to would no longer react to a click
+const notifications: Notification[] = [];
 
 type Command = "add-block" | "log-run";
 
@@ -49,10 +55,42 @@ function openOutside(url: string) {
   if (target && !isSignInUrl(target)) void shell.openExternal(target);
 }
 
+const zoomFile = () => path.join(app.getPath("userData"), "zoom");
+
+function readZoom() {
+  try {
+    const saved = Number(readFileSync(zoomFile(), "utf8"));
+    return saved >= 0.5 && saved <= 2 ? saved : ZOOM;
+  } catch {
+    return ZOOM;
+  }
+}
+
+function setZoom(contents: WebContents, factor: number) {
+  zoom = Math.min(2, Math.max(0.5, Math.round(factor * 10) / 10));
+  contents.zoomFactor = zoom;
+  writeFileSync(zoomFile(), String(zoom));
+}
+
 // A failed load is handled by `did-fail-load`
 function load(contents: WebContents, url: string) {
   contents.loadURL(url).catch(() => {});
 }
+
+// A page loaded in a hidden window never finishes: React shows streamed content in an animation frame, and those stop. A
+// new window that was not shown yet still gets them, as after a start with the system
+function replaceHiddenWindow(window: BrowserWindow) {
+  const url = failedUrl ?? window.webContents.getURL();
+  failedUrl = null;
+  readyForCommands = false;
+  refreshing = false;
+  // The name of the window must be free before the new one takes it
+  window.destroy();
+  createWindow(isAppUrl(url, APP_ORIGIN) ? url : APP_ORIGIN, true);
+}
+
+// A minimized window stays on the taskbar, so it is not replaced
+const isHidden = (window: BrowserWindow) => !window.isVisible() && !window.isMinimized();
 
 function reload(contents: WebContents) {
   if (failedUrl) load(contents, failedUrl);
@@ -126,7 +164,12 @@ function recoverFromCrash(window: BrowserWindow) {
     refreshing = false;
     const again = Date.now() - crashedAt < CRASH_LOOP_MS;
     crashedAt = Date.now();
-    if (!again) setImmediate(() => !window.isDestroyed() && reload(window.webContents));
+    if (again) return;
+    setImmediate(() => {
+      if (window.isDestroyed()) return;
+      if (isHidden(window)) replaceHiddenWindow(window);
+      else reload(window.webContents);
+    });
   });
 }
 
@@ -145,6 +188,40 @@ function deliverCommand() {
 
 const lockVault = () => mainWindow?.webContents.send("command", "lock-vault");
 
+function showNotification(title: string, body: string, onClick: () => void) {
+  const notification = new Notification({ title, body });
+  notification.on("click", onClick);
+  notifications.push(notification);
+  if (notifications.length > 50) notifications.shift();
+  notification.show();
+}
+
+async function openFromNotification(url: string) {
+  const contents = mainWindow?.webContents;
+  if (!contents) return;
+  // The entry is also under the bell, so a form that is being filled in and a page that works without the network stay
+  const busy = !net.isOnline() || (await contents.executeJavaScript(OPEN_DIALOG).catch(() => false));
+  if (contents.isDestroyed()) return;
+  // The new page is fresh anyway
+  if (!busy) hiddenAt = null;
+  showWindow();
+  if (!busy) load(contents, url);
+}
+
+// The setting belongs to this computer. On unless the file exists
+const notificationsOff = () => path.join(app.getPath("userData"), "notifications-off");
+const notificationsOn = () => !existsSync(notificationsOff());
+
+// The timers of a hidden page are not reliable, so the program tells it when to look for new notifications
+function checkNotifications() {
+  const window = mainWindow;
+  if (!window) return;
+  // Started with the system before the network was ready: without this there would be no notifications until the window
+  // is opened
+  if (failedUrl && isHidden(window) && net.isOnline()) replaceHiddenWindow(window);
+  else if (notificationsOn()) window.webContents.send("command", "check-notifications");
+}
+
 function hideWindow(window: BrowserWindow) {
   window.hide();
   hiddenAt ??= Date.now();
@@ -152,12 +229,11 @@ function hideWindow(window: BrowserWindow) {
   const hintShown = path.join(app.getPath("userData"), "tray-hint-shown");
   if (existsSync(hintShown)) return;
   writeFileSync(hintShown, "");
-  const hint = new Notification({
-    title: "Rhytm działa dalej przy zegarze",
-    body: "Kliknij ikonę, żeby wrócić. Może być schowana pod strzałką. Żeby zamknąć program, wybierz z jej menu „Zakończ”.",
-  });
-  hint.on("click", showWindow);
-  hint.show();
+  showNotification(
+    "Rhytm działa dalej przy zegarze",
+    "Kliknij ikonę, żeby wrócić. Może być schowana pod strzałką. Żeby zamknąć program, wybierz z jej menu „Zakończ”.",
+    showWindow,
+  );
 }
 
 function createTray() {
@@ -188,11 +264,25 @@ function answerPage() {
     });
   // Also false when the person turned it off in the Windows settings
   const startsWithSystem = () => app.getLoginItemSettings(LOGIN_ITEM).executableWillLaunchAtLogin;
-  handle("get-info", () => ({ version: app.getVersion(), startWithSystem: startsWithSystem() }));
+  handle("get-info", () => ({ version: app.getVersion(), startWithSystem: startsWithSystem(), notifications: notificationsOn() }));
   handle("set-start-with-system", (on) => {
     if (typeof on !== "boolean") throw new Error("Not a boolean");
     app.setLoginItemSettings({ ...LOGIN_ITEM, openAtLogin: on });
     return startsWithSystem();
+  });
+  handle("set-notifications", (on) => {
+    if (typeof on !== "boolean") throw new Error("Not a boolean");
+    if (on) rmSync(notificationsOff(), { force: true });
+    else writeFileSync(notificationsOff(), "");
+    // The page remembers what is already there, so that only later entries are shown
+    if (on) checkNotifications();
+  });
+  handle("notify", (value) => {
+    const { title, body, url } = Object(value) as Record<string, unknown>;
+    if (typeof title !== "string" || typeof body !== "string" || typeof url !== "string") throw new Error("Not a notification");
+    if (!notificationsOn()) return;
+    const target = URL.parse(url, APP_ORIGIN)?.href ?? APP_ORIGIN;
+    showNotification(title, body, () => void openFromNotification(isAppUrl(target, APP_ORIGIN) ? target : APP_ORIGIN));
   });
   handle("secret-copied", () => secret.copied());
   handle("clear-secret", () => secret.clear());
@@ -231,6 +321,8 @@ function showOfflineScreen(contents: WebContents) {
     void contents.loadFile(OFFLINE_PAGE);
   });
   contents.on("did-navigate", (_event, url) => {
+    // Every new page starts with the size from `webPreferences`
+    contents.zoomFactor = zoom;
     if (isAppUrl(url, APP_ORIGIN)) failedUrl = null;
     // A new page has no listeners yet, and it no longer remembers to clear the clipboard
     refreshing = false;
@@ -279,17 +371,18 @@ function createMenu(window: BrowserWindow) {
       label: "Rhytm",
       submenu: [
         { label: "Odśwież", accelerator: "CmdOrCtrl+R", click: () => reload(window.webContents) },
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomIn", accelerator: "CmdOrCtrl+=" },
-        { role: "zoomOut" },
+        { label: "Zwykły rozmiar", accelerator: "CmdOrCtrl+0", click: () => setZoom(window.webContents, ZOOM) },
+        { label: "Powiększ", accelerator: "CmdOrCtrl+Plus", click: () => setZoom(window.webContents, zoom + 0.1) },
+        { label: "Powiększ", accelerator: "CmdOrCtrl+=", click: () => setZoom(window.webContents, zoom + 0.1) },
+        { label: "Pomniejsz", accelerator: "CmdOrCtrl+-", click: () => setZoom(window.webContents, zoom - 0.1) },
         { role: "togglefullscreen" },
       ],
     },
   ]);
 }
 
-function createWindow() {
+function createWindow(url: string, hidden: boolean) {
+  zoom = readZoom();
   const window = new BrowserWindow({
     name: "main",
     windowStatePersistence: true,
@@ -310,10 +403,13 @@ function createWindow() {
       // No suggestions without a context menu, so only the red lines would be left
       spellcheck: false,
       devTools: !app.isPackaged,
+      zoomFactor: zoom,
     },
   });
   mainWindow = window;
-  window.on("closed", () => (mainWindow = null));
+  window.on("closed", () => {
+    if (mainWindow === window) mainWindow = null;
+  });
   window.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
@@ -326,8 +422,8 @@ function createWindow() {
   recoverFromCrash(window);
   window.setMenu(createMenu(window));
   window.setMenuBarVisibility(false);
-  load(window.webContents, takeSignInReturn(process.argv) ?? APP_ORIGIN);
-  if (process.argv.includes(HIDDEN)) hiddenAt = Date.now();
+  load(window.webContents, url);
+  if (hidden) hiddenAt = Date.now();
   else window.show();
 }
 
@@ -351,7 +447,10 @@ if (app.requestSingleInstanceLock()) {
     if (signInReturn) load(mainWindow.webContents, signInReturn);
   });
   app.on("before-quit", () => (quitting = true));
-  app.on("window-all-closed", () => app.quit());
+  // Closing only hides the window. Without this the program would end while a hidden window is being replaced
+  app.on("window-all-closed", () => {
+    if (quitting) app.quit();
+  });
   app.on("will-quit", (event) => {
     if (!secret.waiting()) return;
     event.preventDefault();
@@ -361,10 +460,11 @@ if (app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     restrictPermissions();
     answerPage();
-    createWindow();
+    createWindow(takeSignInReturn(process.argv) ?? APP_ORIGIN, process.argv.includes(HIDDEN));
     createTray();
     powerMonitor.on("lock-screen", lockVault);
     powerMonitor.on("suspend", lockVault);
+    setInterval(checkNotifications, NOTIFICATION_CHECK_MS);
   });
 } else {
   app.quit();
