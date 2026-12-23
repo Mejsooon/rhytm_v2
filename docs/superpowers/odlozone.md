@@ -270,4 +270,4 @@ Reszta:
 
 ## Aplikacja na komputer, pakiet 3 (23.12, `feat/desktop-zegar`)
 
-- Skróty litera po literze na ekranie Sport nie działają, gdy w dokumencie jest ukryty formularz sejfu z `role="dialog"` (`sport-view.tsx`, warunek na otwarte okna). Znalezione w kodzie, nieodtworzone; w aplikacji sprawdzamy już tylko widoczne okna.
+- Skrót P na ekranie Sport nie działa, gdy w dokumencie jest ukryty formularz sejfu z `role="dialog"` (`sport-view.tsx`, warunek na otwarte okna). Znalezione w kodzie, nieodtworzone; w aplikacji sprawdzamy już tylko widoczne okna.
