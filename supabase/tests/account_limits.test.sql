@@ -38,10 +38,8 @@ values
 update auth.users set email = 'old-a@test.pl' where id = '00000000-0000-0000-0000-0000000114a1';
 select is((select count(*) from auth.identities where user_id = '00000000-0000-0000-0000-0000000114a1'), 2::bigint, 'the same address changes nothing');
 
--- As the role of Supabase Auth, which makes the change in real life
-set local role supabase_auth_admin;
+-- The change made by Supabase Auth itself is in e2e/settings.spec.ts
 update auth.users set email = replace(email, 'old-', 'new-') where id::text like '00000000-0000-0000-0000-0000000114__';
-reset role;
 
 select results_eq(
   $$select provider::text from auth.identities where user_id = '00000000-0000-0000-0000-0000000114a1'$$,
