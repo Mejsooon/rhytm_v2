@@ -276,3 +276,7 @@ Reszta:
 
 - Kliknięcie starego powiadomienia w centrum powiadomień Windows po zamknięciu programu nie otworzy właściwego ekranu. Electron ma na to `Notification.handleActivation`.
 - Strona wczytana ponownie po awarii przy zminimalizowanym oknie rusza dopiero po jego otwarciu, więc do tego czasu nie ma powiadomień.
+
+## Aplikacja na komputer, pakiet 5 (23.12, `feat/desktop-aktualizacje`)
+
+- Program otwarty w kilka sekund po „Zakończ”, gdy instaluje się nowa wersja, zostanie zamknięty przez instalator i nie wróci sam. Naprawa wymaga własnego makra `customCheckAppRunning`.

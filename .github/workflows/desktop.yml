@@ -1,7 +1,10 @@
 name: Desktop
 
+# A tag like v0.5.0 also makes a release, which installed programs download by themselves
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
     paths: ["desktop/**", ".github/workflows/desktop.yml"]
 
 permissions:
@@ -15,6 +18,10 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+      - name: Check that the tag is the version of the program
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: desktop/package.json
@@ -30,6 +37,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rhytm-windows
-          path: desktop/release/Rhytm-Setup-*.exe
+          path: |
+            desktop/release/Rhytm-Setup-*.exe
+            desktop/release/Rhytm-Setup-*.exe.blockmap
+            desktop/release/latest.yml
           if-no-files-found: error
           retention-days: 14
+
+  # Apart from the build, so that no installed package can write to the repository
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rhytm-windows
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Rhytm ${GITHUB_REF_NAME#v}" --notes "Rhytm na Windows. Pobierz plik .exe i uruchom go." Rhytm-Setup-*.exe Rhytm-Setup-*.exe.blockmap latest.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

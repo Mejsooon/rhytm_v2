@@ -7,6 +7,7 @@ import { APP_ORIGIN } from "./config.js";
 import { externalUrl, isAppUrl, isSignInUrl, signInReturnPath } from "./navigation.js";
 import { mayUse } from "./permissions.js";
 import { createSecretClipboard } from "./secret-clipboard.js";
+import { installUpdate, watchForUpdates } from "./updates.js";
 
 const OFFLINE_PAGE = path.join(import.meta.dirname, "../assets/offline.html");
 // The link on the offline screen, which has no scripts. It never loads: `will-navigate` catches it
@@ -37,6 +38,8 @@ let failedUrl: string | null = null;
 // Without a reference the icon would disappear
 let tray: Tray | null = null;
 let quitting = false;
+let updateReady = false;
+let restartAfterUpdate = false;
 let hiddenAt: number | null = null;
 // The page is being refreshed after a long time: with unsaved changes it stays as it is, without a question
 let refreshing = false;
@@ -141,10 +144,17 @@ function showWindow() {
   if (stale) void refresh(window.webContents);
 }
 
+// A page that hangs or has crashed never answers
+function hasOpenDialog(contents: WebContents): Promise<boolean> {
+  if (contents.isCrashed()) return Promise.resolve(false);
+  const answer = contents.executeJavaScript(OPEN_DIALOG).catch(() => false) as Promise<boolean>;
+  return Promise.race([answer, new Promise<boolean>((resolve) => setTimeout(resolve, 2000, false))]);
+}
+
 // A form left open in a dialog counts as unsaved too
 async function refresh(contents: WebContents) {
   refreshing = true;
-  const busy = await contents.executeJavaScript(OPEN_DIALOG).catch(() => false);
+  const busy = await hasOpenDialog(contents);
   if (contents.isDestroyed()) return;
   if (busy) keepPage();
   else reload(contents);
@@ -200,7 +210,7 @@ async function openFromNotification(url: string) {
   const contents = mainWindow?.webContents;
   if (!contents) return;
   // The entry is also under the bell, so a form that is being filled in and a page that works without the network stay
-  const busy = !net.isOnline() || (await contents.executeJavaScript(OPEN_DIALOG).catch(() => false));
+  const busy = !net.isOnline() || (await hasOpenDialog(contents));
   if (contents.isDestroyed()) return;
   // The new page is fresh anyway
   if (!busy) hiddenAt = null;
@@ -236,20 +246,42 @@ function hideWindow(window: BrowserWindow) {
   );
 }
 
+async function restartToUpdate() {
+  const window = mainWindow;
+  // A form in a dialog does not ask about unsaved changes itself
+  const busy = window && (await hasOpenDialog(window.webContents));
+  if (busy && !window.isDestroyed() && !mayLeave(window)) return;
+  restartAfterUpdate = true;
+  app.quit();
+}
+
+// People who only switch the computer off never choose "Zakończ", so without the notification they would stay with the
+// old version
+function announceUpdate() {
+  updateReady = true;
+  showTrayMenu();
+  if (notificationsOn()) showNotification("Nowa wersja rhytm jest gotowa", "Kliknij, żeby uruchomić program ponownie. Możesz też poczekać: zainstaluje się, gdy go zakończysz.", () => void restartToUpdate());
+}
+
 function createTray() {
   tray = new Tray(TRAY_ICON);
   tray.setToolTip("Rhytm");
-  tray.setContextMenu(
+  tray.on("click", showWindow);
+  showTrayMenu();
+}
+
+function showTrayMenu() {
+  tray?.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Otwórz rhytm", click: showWindow },
       { type: "separator" },
       { label: "Dodaj blok", click: () => sendCommand("add-block") },
       { label: "Zapisz bieg", click: () => sendCommand("log-run") },
       { type: "separator" },
+      ...(updateReady ? [{ label: "Uruchom ponownie i zaktualizuj", click: () => void restartToUpdate() }] : []),
       { label: "Zakończ", click: () => app.quit() },
     ]),
   );
-  tray.on("click", showWindow);
 }
 
 // Only the page of rhytm itself, never a frame inside it
@@ -331,24 +363,31 @@ function showOfflineScreen(contents: WebContents) {
   });
 }
 
+function mayLeave(window: BrowserWindow) {
+  // "Zakończ" may come from the icon while the window is hidden
+  showWindow();
+  const choice = dialog.showMessageBoxSync(window, {
+    type: "question",
+    title: "Rhytm",
+    message: "Zmiany mogły się jeszcze nie zapisać.",
+    detail: "Zostań na chwilę, żeby się zapisały, albo wyjdź bez czekania.",
+    buttons: ["Zostań", "Wyjdź"],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  return choice === 1;
+}
+
 // Without this Electron silently refuses to close a page with unsaved changes
 function askBeforeLosingChanges(window: BrowserWindow) {
   window.webContents.on("will-prevent-unload", (event) => {
     if (refreshing && !quitting) return keepPage();
-    // "Zakończ" may come from the icon while the window is hidden
-    showWindow();
-    const choice = dialog.showMessageBoxSync(window, {
-      type: "question",
-      title: "Rhytm",
-      message: "Zmiany mogły się jeszcze nie zapisać.",
-      detail: "Zostań na chwilę, żeby się zapisały, albo wyjdź bez czekania.",
-      buttons: ["Zostań", "Wyjdź"],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-    });
-    if (choice === 1) event.preventDefault();
-    else quitting = false;
+    if (mayLeave(window)) event.preventDefault();
+    else {
+      quitting = false;
+      restartAfterUpdate = false;
+    }
   });
 }
 
@@ -456,6 +495,9 @@ if (app.requestSingleInstanceLock()) {
     event.preventDefault();
     void secret.clear().finally(() => app.quit());
   });
+  app.on("quit", (_event, exitCode) => {
+    if (updateReady && exitCode === 0) installUpdate(restartAfterUpdate);
+  });
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     restrictPermissions();
@@ -465,6 +507,7 @@ if (app.requestSingleInstanceLock()) {
     powerMonitor.on("lock-screen", lockVault);
     powerMonitor.on("suspend", lockVault);
     setInterval(checkNotifications, NOTIFICATION_CHECK_MS);
+    watchForUpdates(announceUpdate);
   });
 } else {
   app.quit();

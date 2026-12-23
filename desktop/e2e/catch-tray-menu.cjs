@@ -2,7 +2,7 @@
 // gives to the icon and the window, and what it does every minute
 // Electron loads it with -r, before the program
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { BrowserWindow, Tray } = require("electron");
+const { app, BrowserWindow, Tray } = require("electron");
 
 const setContextMenu = Tray.prototype.setContextMenu;
 Tray.prototype.setContextMenu = function (menu) {
@@ -21,3 +21,10 @@ globalThis.setInterval = (callback, delay, ...rest) => {
   if (delay === 60_000) globalThis.everyMinute = callback;
   return startInterval(callback, delay, ...rest);
 };
+
+// The same updater as in the program. A test must not run an installer
+globalThis.installs = [];
+app.once("ready", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require("electron-updater").autoUpdater.install = (...options) => globalThis.installs.push(options);
+});
