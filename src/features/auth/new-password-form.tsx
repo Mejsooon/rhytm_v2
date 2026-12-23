@@ -35,7 +35,7 @@ export function NewPasswordForm({ email }: { email: string }) {
     <div className="flex flex-col gap-4">
       <ResetProgress step={3} />
       <Head name="reset hasła" meta="krok 3 z 3" title="Ustaw nowe hasło">
-        Po zmianie wylogujemy Cię z pozostałych urządzeń.
+        Konto <b className="break-all">{email}</b>. Po zmianie wylogujemy Cię z pozostałych urządzeń.
       </Head>
       <form action={formAction} noValidate onSubmit={submit} className="flex flex-col gap-4">
         <PasswordInput

@@ -125,7 +125,7 @@ describe("account dialogs", () => {
 
   it("the confirmed address message does not return after a refresh: the marker leaves the address", () => {
     window.history.replaceState(null, "", "/ustawienia/konto?email=potwierdzono");
-    render(<AccountCard email="a@test.pl" newEmail={null} hasPassword emailConfirmed />);
+    render(<AccountCard email="a@test.pl" newEmail={null} hasPassword hasGoogle={false} emailConfirmed />);
     expect(screen.getByText("Link potwierdzony.")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

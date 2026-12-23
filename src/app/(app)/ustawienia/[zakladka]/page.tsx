@@ -196,6 +196,7 @@ async function Account({
         email={user.email ?? ""}
         newEmail={user.new_email ?? null}
         hasPassword={hasPassword}
+        hasGoogle={(user.identities ?? []).some((identity) => identity.provider === "google")}
         emailConfirmed={emailConfirmed}
       />
       <PasswordCard hasPassword={hasPassword} email={user.email ?? ""} />

@@ -28,6 +28,8 @@ vi.mock("@/lib/supabase/server", () => ({
     rpc,
   }),
 }));
+const { takeEmailChange } = vi.hoisted(() => ({ takeEmailChange: vi.fn(async () => true) }));
+vi.mock("@/lib/auth/attempt-limit", () => ({ takeEmailChange }));
 vi.mock("@/lib/auth/hibp", () => ({ isPasswordPwned }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ host: "localhost:3000" }),
@@ -88,6 +90,15 @@ describe("requestEmailChange", () => {
       message: "Ten adres jest już zajęty.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("over the daily limit of changes nothing is sent", async () => {
+    takeEmailChange.mockResolvedValueOnce(false);
+    expect(await requestEmailChange("nowy@example.com")).toEqual({
+      ok: false,
+      message: "Za dużo zmian adresu w ciągu doby. Spróbuj jutro.",
+    });
+    expect(updateUser).not.toHaveBeenCalled();
   });
 
   it("sending limit", async () => {
@@ -272,6 +283,7 @@ describe("changePassword", () => {
     expect(await changePassword(GOOD)).toEqual({ ok: true });
     expect(updateUser).toHaveBeenCalledWith({
       password: "Nowe-Haslo-456",
+      current_password: "Stare-Haslo-123",
       data: { password_changed_at: expect.any(String) },
     });
     const data = updateUser.mock.calls[0][0].data.password_changed_at;

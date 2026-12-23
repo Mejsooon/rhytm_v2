@@ -24,7 +24,7 @@ export function RegisterForm() {
 
 // Leaving the code screen clears the registration (Next keeps the hidden route with its state). The form itself stays
 // filled in, so that reading the terms does not erase anything.
-function CodeScreen({ email, onBack, onLeave }: { email: string; onBack: () => void; onLeave: () => void }) {
+function CodeScreen({ email, password, onBack, onLeave }: { email: string; password: string; onBack: () => void; onLeave: () => void }) {
   const goingBack = useRef(false);
   const leave = useRef(onLeave);
   useLayoutEffect(
@@ -36,6 +36,7 @@ function CodeScreen({ email, onBack, onLeave }: { email: string; onBack: () => v
   return (
     <CodeStep
       email={email}
+      password={password}
       onBack={() => {
         goingBack.current = true;
         onBack();
@@ -62,7 +63,7 @@ function AccountFields({ onLeaveCode }: { onLeaveCode: () => void }) {
   const passwordOk = rules.minLength && rules.lettersAndDigits && withoutName;
 
   if (state.status === "success" && returnedFrom !== state) {
-    return <CodeScreen email={state.email ?? address} onBack={() => setReturnedFrom(state)} onLeave={onLeaveCode} />;
+    return <CodeScreen email={state.email ?? address} password={password} onBack={() => setReturnedFrom(state)} onLeave={onLeaveCode} />;
   }
 
   function submit(e: FormEvent<HTMLFormElement>) {

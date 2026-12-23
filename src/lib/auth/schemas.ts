@@ -19,6 +19,8 @@ const newPassword = z
     "Hasło musi zawierać litery i cyfry",
   );
 
+export const accountPasswordSchema = newPassword;
+
 export const signInSchema = z.object({
   email,
   password: z.string().min(1, "Podaj hasło"),

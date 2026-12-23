@@ -125,6 +125,7 @@ test.describe("general settings", () => {
     const oldLink = await latestLinkFor(oldEmail);
     const newLink = await latestLinkFor(newEmail);
     await page.goto(oldLink);
+    await page.getByRole("button", { name: "Potwierdź zmianę" }).click();
     // The card removes `?email=potwierdzono` from the address right after loading
     await expect(page).toHaveURL(/\/ustawienia\/konto(\?email=potwierdzono)?$/);
     await expect(
@@ -135,6 +136,7 @@ test.describe("general settings", () => {
         ),
     ).toBeVisible();
     await page.goto(newLink);
+    await page.getByRole("button", { name: "Potwierdź zmianę" }).click();
     await expect(page).toHaveURL(/\/ustawienia\/konto(\?email=potwierdzono)?$/);
     await expect(
       page.getByTestId("email-card").filter({ visible: true }).getByText(newEmail.toLowerCase()),

@@ -3,11 +3,14 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { takeVerification } from "@/lib/auth/attempt-limit";
 import { isPasswordPwned } from "@/lib/auth/hibp";
+import { findLinkType, isSignupLink } from "@/lib/auth/link-types";
 import { addAttempt, ATTEMPTS_COOKIE, ATTEMPTS_TTL_S, lockSeconds, MAX_ATTEMPTS, readAttempts } from "@/lib/auth/login-attempts";
 import { pathAfterLogin } from "@/lib/auth/next-path";
-import { RECOVERY_COOKIE, resetMarkerMatches } from "@/lib/auth/recovery";
+import { createResetMarker, RECOVERY_COOKIE, RECOVERY_TTL_S, resetMarkerMatches } from "@/lib/auth/recovery";
 import {
+  accountPasswordSchema,
   newPasswordSchema,
   resetRequestSchema,
   signInSchema,
@@ -215,24 +218,84 @@ export async function signUp(
   return { status: "success", email: parsed.data.email };
 }
 
+const TOO_MANY: AuthFormState = { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
+const PWNED = "To hasło wystąpiło w wyciekach danych. Wybierz inne.";
+
+// Supabase keeps the password of the first registration of an address, so the account gets the one from the person who
+// has just confirmed the mailbox. Other sessions end with the change.
+async function setConfirmedPassword(supabase: Awaited<ReturnType<typeof createClient>>, password: string): Promise<AuthFormState | null> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (!error || error.code === "same_password") return null;
+  await supabase.auth.signOut({ scope: "global" });
+  return {
+    status: "error",
+    message: "E-mail jest potwierdzony, ale nie udało się zapisać hasła. Na ekranie logowania ustaw nowe przez reset hasła.",
+  };
+}
+
 // The code from the confirmation e-mail: starts a session and leads to "E-mail potwierdzony". Supabase answers the same
 // for a wrong code, an expired one and an address without an account, so there is one message.
-export async function verifySignupCode(email: string, code: string): Promise<AuthFormState> {
+export async function verifySignupCode(email: string, code: string, password: string): Promise<AuthFormState> {
   const parsed = signupCodeSchema.safeParse({ email, code });
   if (!parsed.success) return { status: "error", message: "Wpisz wszystkie 6 cyfr." };
+  const parsedPassword = accountPasswordSchema.safeParse(password);
+  if (!parsedPassword.success) return { status: "error", message: "Wróć i wpisz hasło jeszcze raz." };
+  if (!(await takeVerification())) return TOO_MANY;
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({
     email: parsed.data.email,
     token: parsed.data.code,
     type: "signup",
   });
-  if (error?.code === "over_request_rate_limit" || error?.status === 429) {
-    return { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
-  }
+  if (error?.code === "over_request_rate_limit" || error?.status === 429) return TOO_MANY;
   if (error || !data.user) {
     return { status: "error", message: "Ten kod się nie zgadza. Sprawdź najnowszą wiadomość." };
   }
+  const passwordError = await setConfirmedPassword(supabase, parsedPassword.data);
+  if (passwordError) return passwordError;
   redirect("/potwierdzono");
+}
+
+// The button on /potwierdz: only here the token from an e-mail link is used
+export async function confirmLink(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const tokenHash = formData.get("token_hash");
+  const type = findLinkType(formData.get("type"));
+  const expired = `/link-wygasl?type=${type === "recovery" ? "recovery" : "signup"}`;
+  if (typeof tokenHash !== "string" || !tokenHash || !type) redirect(expired);
+
+  // A bad password must not use up the link
+  let password: string | null = null;
+  if (isSignupLink(type)) {
+    const parsed = accountPasswordSchema.safeParse(formData.get("password"));
+    if (!parsed.success) return { status: "error", fieldErrors: { password: parsed.error.issues[0]?.message ?? "Podaj hasło" } };
+    if (await isPasswordPwned(parsed.data)) return { status: "error", message: PWNED };
+    password = parsed.data;
+  }
+
+  if (!(await takeVerification())) return TOO_MANY;
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (error?.code === "over_request_rate_limit" || error?.status === 429) return TOO_MANY;
+  if (error) redirect(expired);
+
+  if (password !== null) {
+    const passwordError = await setConfirmedPassword(supabase, password);
+    if (passwordError) return passwordError;
+    redirect("/potwierdzono");
+  }
+  if (type === "email_change") redirect("/ustawienia/konto?email=potwierdzono");
+
+  // Recovery: a signed marker (HMAC, tied to the user id, valid for 15 minutes). Only with it /nowe-haslo lets the user
+  // change the password without the old one; an ordinary signed-in session is not enough.
+  if (!data.user) redirect(expired);
+  (await cookies()).set(RECOVERY_COOKIE, createResetMarker(data.user.id), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: RECOVERY_TTL_S,
+    path: "/",
+  });
+  redirect("/nowe-haslo");
 }
 
 // The shared e-mail check before sending a link again. Returns an error to show or the normalized e-mail.
@@ -300,7 +363,7 @@ export async function requestPasswordReset(
 }
 
 // The new password after the link from the e-mail. Needs a session AND the signed rhytm_recovery cookie (set only by
-// /auth/confirm after a successful recovery; HMAC, the same user, at most 15 minutes): being signed in alone does not
+// confirmLink after a successful recovery; HMAC, the same user, at most 15 minutes): being signed in alone does not
 // allow changing the password without the old one. After the change other devices are signed out and this one goes to
 // the app.
 export async function updatePassword(

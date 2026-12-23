@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { matchesWord } from "@/components/controls/match-word";
+import { takeEmailChange } from "@/lib/auth/attempt-limit";
 import { isPasswordPwned } from "@/lib/auth/hibp";
 import { newPasswordSchema } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -32,6 +33,10 @@ export async function requestEmailChange(
     return { ok: false, message: "To nie wygląda na adres e-mail." };
   if (parsed.data === (user.email ?? "").toLowerCase())
     return { ok: false, message: "To już jest Twój adres." };
+
+  // Each change sends two messages from the pool shared by all accounts
+  if (!(await takeEmailChange(user.id)))
+    return { ok: false, message: "Za dużo zmian adresu w ciągu doby. Spróbuj jutro." };
 
   const { error } = await supabase.auth.updateUser({ email: parsed.data });
   if (error) {
@@ -129,6 +134,8 @@ export async function changePassword(input: {
   // 5. The new password + the change date (the caption "zmienione DD.MM.RRRR" in the general settings)
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
+    // Supabase checks it again when "Require current password" is on
+    current_password: current,
     data: { password_changed_at: new Date().toISOString() },
   });
   if (error)
