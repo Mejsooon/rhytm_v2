@@ -50,6 +50,7 @@ Logowanie przez Google nie działa lokalnie, dopóki nie zrobisz kroku 3 (to nor
    - **Redirect URLs** → **Add URL**, po jednym adresie (każdy dodaj osobno):
      - `https://<projekt>.vercel.app/auth/callback`
      - `https://<projekt>.vercel.app/auth/confirm`
+     - `https://<projekt>.vercel.app/auth/desktop` (logowanie Google w aplikacji na komputer)
      - `http://localhost:3000/**`
    - Kliknij **Save changes**.
    - Wpis `http://localhost:3000/**` przydaje się tylko wtedy, gdy lokalna aplikacja łączy się z produkcyjnym Supabase. Jeśli pracujesz wyłącznie na lokalnym Supabase (krok 1), możesz go usunąć: linki z produkcyjnych maili nie będą wtedy mogły prowadzić na localhost.

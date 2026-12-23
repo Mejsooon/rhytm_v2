@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   signInWithPassword,
+  signInWithOAuth,
+  userAgent,
   signUpMock,
   resendMock,
   resetForEmail,
@@ -20,6 +22,8 @@ const {
   takeVerification: vi.fn(async () => true),
   pushDelete: vi.fn(),
   signInWithPassword: vi.fn(),
+  signInWithOAuth: vi.fn(),
+  userAgent: { value: "Chrome/156.0.0.0" },
   signUpMock: vi.fn(),
   resendMock: vi.fn(),
   resetForEmail: vi.fn(),
@@ -38,6 +42,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
       signInWithPassword,
+      signInWithOAuth,
       signUp: signUpMock,
       resend: resendMock,
       resetPasswordForEmail: resetForEmail,
@@ -63,6 +68,7 @@ vi.mock("next/headers", () => ({
     new Headers({
       "x-forwarded-for": "1.2.3.4, 5.6.7.8",
       host: "localhost:3000",
+      "user-agent": userAgent.value,
     }),
   cookies: async () => ({ get: cookieGet, getAll: () => [{ name: "sb-x-auth-token.0" }, { name: "inne" }], set: cookieSet, delete: cookieDelete }),
 }));
@@ -82,6 +88,7 @@ import {
   resendConfirmation,
   resendLink,
   signIn,
+  signInWithGoogle,
   signOut,
   signUp,
   updatePassword,
@@ -490,6 +497,18 @@ describe("resendConfirmation", () => {
     expect((await resendConfirmation("ala@przyklad.pl", "tok")).status).toBe(
       "success",
     );
+  });
+});
+
+describe("signInWithGoogle", () => {
+  it.each([
+    ["Chrome/156.0.0.0", "/auth/callback"],
+    ["Chrome/156.0.0.0 RhytmDesktop/0.2.0", "/auth/desktop"],
+  ])("%s returns to %s", async (agent, returnPath) => {
+    userAgent.value = agent;
+    signInWithOAuth.mockResolvedValue({ data: { url: "https://x.supabase.co/auth/v1/authorize" }, error: null });
+    await expect(signInWithGoogle(form({ remember: "on" }))).rejects.toThrow("REDIRECT:https://x.supabase.co/auth/v1/authorize");
+    expect(signInWithOAuth).toHaveBeenLastCalledWith({ provider: "google", options: { redirectTo: `http://localhost:3000${returnPath}` } });
   });
 });
 

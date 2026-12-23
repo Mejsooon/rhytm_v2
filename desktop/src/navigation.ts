@@ -27,3 +27,10 @@ export function isSignInUrl(url: string): boolean {
   const parsed = parse(url);
   return parsed !== null && parsed.hostname.endsWith(".supabase.co") && parsed.pathname === "/auth/v1/authorize";
 }
+
+// The address of the sign-in code brought back from the browser, or null. Any page or program can call rhytm://, so
+// only this one shape is accepted and the page address is built here
+export function signInReturnPath(link: string): string | null {
+  const code = /^rhytm:\/\/auth\/callback\?code=([\w-]{1,128})$/.exec(link)?.[1];
+  return code ? `/auth/callback?code=${code}` : null;
+}

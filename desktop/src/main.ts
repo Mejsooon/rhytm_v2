@@ -3,17 +3,22 @@ import path from "node:path";
 import { app, BrowserWindow, dialog, Menu, session, shell, type WebContents } from "electron";
 
 import { APP_ORIGIN } from "./config.js";
-import { externalUrl, isAppUrl, isSignInUrl } from "./navigation.js";
+import { externalUrl, isAppUrl, isSignInUrl, signInReturnPath } from "./navigation.js";
 import { mayUse } from "./permissions.js";
 
 const OFFLINE_PAGE = path.join(import.meta.dirname, "../assets/offline.html");
 // The link on the offline screen, which has no scripts. It never loads: `will-navigate` catches it
 const RETRY_URL = "https://retry.invalid/";
 const ERR_ABORTED = -3;
+const SIGN_IN_LIMIT_MS = 10 * 60 * 1000;
+// Tests bring their own profile; they must not take over rhytm:// from the installed program
+const OWN_PROFILE = app.commandLine.hasSwitch("user-data-dir");
 
 let mainWindow: BrowserWindow | null = null;
 // The address that did not load, while the offline screen is shown
 let failedUrl: string | null = null;
+// Kept in memory only: after a restart the person starts signing in again
+let signInStartedAt = 0;
 
 function openOutside(url: string) {
   const target = externalUrl(url);
@@ -32,19 +37,21 @@ function reload(contents: WebContents) {
   else contents.reload();
 }
 
-// Next.js waits for the page to unload after a redirect to another site, so a cancelled one would leave the password
-// form dead: the page has to load again
-async function refuseGoogleSignIn(contents: WebContents) {
-  if (mainWindow) {
-    await dialog.showMessageBox(mainWindow, {
-      type: "info",
-      title: "Rhytm",
-      message: "Logowanie przez Google w aplikacji będzie dostępne wkrótce.",
-      detail: "Na razie zaloguj się e-mailem i hasłem.",
-      buttons: ["OK"],
-    });
-  }
-  if (!contents.isDestroyed()) reload(contents);
+// Google does not allow sign-in inside app windows, so it goes to the browser, which comes back through rhytm://.
+// Next.js waits for the page to unload after a redirect to another site, so without a reload the cancelled one would
+// leave the password form dead
+function startGoogleSignIn(contents: WebContents, url: string) {
+  signInStartedAt = Date.now();
+  void shell.openExternal(url);
+  reload(contents);
+}
+
+// A link nobody asked for only shows the window: another site could send one to move the person off their page
+function finishGoogleSignIn(contents: WebContents, commandLine: string[]) {
+  const returnPath = commandLine.map(signInReturnPath).find((found) => found !== null);
+  if (!returnPath || Date.now() - signInStartedAt > SIGN_IN_LIMIT_MS) return;
+  signInStartedAt = 0;
+  load(contents, APP_ORIGIN + returnPath);
 }
 
 function guardNavigation(contents: WebContents) {
@@ -52,13 +59,13 @@ function guardNavigation(contents: WebContents) {
     if (isAppUrl(event.url, APP_ORIGIN)) return;
     event.preventDefault();
     if (event.url === RETRY_URL) reload(contents);
-    else if (isSignInUrl(event.url)) void refuseGoogleSignIn(contents);
+    else if (isSignInUrl(event.url)) startGoogleSignIn(contents, event.url);
     else openOutside(event.url);
   });
   contents.on("will-redirect", (event) => {
     if (!event.isMainFrame || isAppUrl(event.url, APP_ORIGIN)) return;
     event.preventDefault();
-    if (isSignInUrl(event.url)) void refuseGoogleSignIn(contents);
+    if (isSignInUrl(event.url)) startGoogleSignIn(contents, event.url);
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
   contents.setWindowOpenHandler(({ url }) => {
@@ -157,13 +164,18 @@ function createWindow() {
 }
 
 // A development run must not share the profile and the lock with the installed program
-if (!app.isPackaged && !app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", `${app.getPath("userData")}-dev`);
+if (!app.isPackaged && !OWN_PROFILE) app.setPath("userData", `${app.getPath("userData")}-dev`);
+
+// The web recognizes the app by this (src/lib/user-agent.ts)
+app.userAgentFallback += ` RhytmDesktop/${app.getVersion()}`;
 
 if (app.requestSingleInstanceLock()) {
-  app.on("second-instance", () => {
+  if (app.isPackaged && !OWN_PROFILE) app.setAsDefaultProtocolClient("rhytm");
+  app.on("second-instance", (_event, commandLine) => {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
+    finishGoogleSignIn(mainWindow.webContents, commandLine);
   });
   app.on("window-all-closed", () => app.quit());
   void app.whenReady().then(() => {

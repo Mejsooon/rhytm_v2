@@ -144,6 +144,20 @@ export const restoredScene = (): AuthScene => ({
   landscape: { progress: 1, pose: "watch", jump: 2 },
 });
 
+// The browser tab after signing in with Google in the desktop app
+export const desktopScene = (ok: boolean): AuthScene =>
+  ok
+    ? {
+        title: "Już prawie",
+        text: "Twój dzień czeka w aplikacji.",
+        landscape: { progress: 0.84, pose: "wave" },
+      }
+    : {
+        title: "Spróbujmy jeszcze raz",
+        text: "Twoje dane są na miejscu, nic się nie zmieniło.",
+        landscape: { progress: 0.3, pose: "sad" },
+      };
+
 // Scene before the page reports its form state; the server HTML has the same text
 export function defaultScene(path: string): AuthScene {
   switch (path) {
@@ -157,6 +171,8 @@ export function defaultScene(path: string): AuthScene {
       return linkScene();
     case "/potwierdzono":
       return confirmedScene();
+    case "/auth/desktop":
+      return desktopScene(true);
     case "/zanim-zaczniesz":
       return startScene();
     case "/link-wygasl":

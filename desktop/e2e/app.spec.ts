@@ -31,9 +31,16 @@ document.getElementById("export").onclick = () => {
 class Site {
   server: Server | null = null;
   port = 0;
+  callbacks: string[] = [];
+  userAgent = "";
 
   async start() {
     this.server = createServer((request, response) => {
+      this.userAgent = request.headers["user-agent"] ?? "";
+      if (request.url?.startsWith("/auth/callback")) {
+        this.callbacks.push(request.url);
+        return response.writeHead(200, { "content-type": "text/html" }).end("<title>Signed in</title>");
+      }
       if (request.url === "/redirect") return response.writeHead(302, { location: LINKS.external }).end();
       if (request.url === "/file") return response.writeHead(200, { "content-disposition": "attachment; filename=data.csv" }).end("a,b");
       response.writeHead(200, { "content-type": "text/html" }).end(request.url === "/second" ? "<title>Second</title>" : HOME);
@@ -119,19 +126,39 @@ test("does not open scripts, files, other programs or the Google sign-in", async
   expect(app.windows()).toHaveLength(1);
 });
 
-// Next.js waits for the page to unload after such a redirect, so without a reload the password form would stay dead
-test("explains that Google sign-in is missing and brings the page back to life", async ({ app, page }) => {
+// Windows starts the program again with the link
+async function startAgain(userData: string, site: Site, ...links: string[]) {
+  await _electron
+    .launch({ args: [path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`, ...links], env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${site.port}` } as Record<string, string>, timeout: 5000 })
+    .then((second) => second.waitForEvent("close"))
+    .catch(() => {});
+}
+
+test("signs in with Google in the browser and comes back once", async ({ app, page, userData, site }) => {
   await expect(page).toHaveTitle("Home");
-  await app.evaluate(({ dialog }) => {
-    const messages: string[] = [];
-    Object.assign(globalThis, { messages });
-    dialog.showMessageBox = (async (_window: unknown, options: { message: string }) => (messages.push(options.message), { response: 0, checkboxChecked: false })) as typeof dialog.showMessageBox;
-  });
   await page.evaluate(() => Object.assign(window, { stale: true }));
   await clickBlocked(app, ["sign-in"]);
+  expect(await opened(app)).toEqual([LINKS["sign-in"]]);
+  // Next.js waits for the page to unload after such a redirect, so without a reload the password form would stay dead
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("window.stale === undefined && document.title === 'Home'") as Promise<boolean>)).toBe(true);
-  expect(await app.evaluate(() => (globalThis as unknown as { messages: string[] }).messages)).toHaveLength(1);
-  expect(await opened(app)).toEqual([]);
+
+  await startAgain(userData, site, "rhytm://auth/callback?code=abc-1");
+  await expect.poll(() => site.callbacks).toEqual(["/auth/callback?code=abc-1"]);
+  await expect.poll(() => title(app)).toBe("Signed in");
+  await startAgain(userData, site, "rhytm://auth/callback?code=abc-2");
+  expect(site.callbacks).toHaveLength(1);
+});
+
+test("ignores a sign-in link nobody asked for", async ({ app, page, userData, site }) => {
+  await expect(page).toHaveTitle("Home");
+  await startAgain(userData, site, "rhytm://auth/callback?code=abc");
+  expect(site.callbacks).toEqual([]);
+  expect(await title(app)).toBe("Home");
+});
+
+test("tells the server it is the desktop app", async ({ page, site }) => {
+  await expect(page).toHaveTitle("Home");
+  expect(site.userAgent).toMatch(/ RhytmDesktop\/\d+\.\d+\.\d+$/);
 });
 
 test("does not follow a redirect to another site", async ({ app, page }) => {
@@ -193,10 +220,7 @@ test("asks before closing a page with unsaved changes", async ({ app, page }) =>
 test("a second start shows the open window", async ({ app, page, userData, site }) => {
   await expect(page).toHaveTitle("Home");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize());
-  await _electron
-    .launch({ args: [path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`], env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${site.port}` } as Record<string, string>, timeout: 5000 })
-    .then((second) => second.waitForEvent("close"))
-    .catch(() => {});
+  await startAgain(userData, site);
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isMinimized()))).toEqual([false]);
 });
 

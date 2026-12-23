@@ -14,6 +14,7 @@ win:
 nsis:
   artifactName: Rhytm-Setup-${version}.${ext}
   installerLanguages: [pl_PL]
+  include: build/installer.nsh
 electronFuses:
   runAsNode: false
   enableCookieEncryption: true
