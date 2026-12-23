@@ -158,6 +158,12 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .dot{width:7px;height:7px;border-radius:50%;flex:none}
 
 .popv{position:absolute;z-index:30;width:300px;padding:14px;border-radius:12px;background:#fff;border:1px solid #e4e4e7;box-shadow:0 16px 40px rgba(16,24,40,.16);animation:pop .25s cubic-bezier(.16,1,.3,1) both;cursor:default}
+/* „Nowy wpis” po kliknięciu wolnej godziny */
+.en-g{position:absolute;box-sizing:border-box;padding:4px 8px;border:1px dashed rgba(0,0,0,.45);border-radius:6px;background:rgba(0,0,0,.04);font-size:12px;line-height:16px;font-weight:500;color:rgba(24,24,27,.8);font-variant-numeric:tabular-nums;pointer-events:none}
+.popv.en-p{display:flex;flex-direction:column;gap:1px;width:270px;box-sizing:border-box;padding:4px;border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.en-h{display:flex;align-items:center;gap:8px;padding:4px 4px 8px 8px;font-size:14px;line-height:20px}.en-h b{font-weight:600}.en-h span{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}.en-h button{display:grid;place-items:center;width:24px;height:24px;margin-left:auto;padding:0;border:0;border-radius:6px;background:none;color:#18181b;cursor:pointer}
+.en-o{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:44px;padding:0 8px;border:0;border-radius:4px;background:none;font:inherit;font-size:14px;line-height:20px;color:#18181b;text-align:left;text-decoration:none;cursor:pointer}.en-o b{display:block;font-weight:500}.en-o small{display:block;font-size:12px;line-height:16px;color:#6b6b73}
+.en-o:hover,.en-o:focus-visible,.en-h button:hover{background:rgba(0,0,0,.04);color:#18181b;outline:none}.en-i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px}
 .popv h3{margin:6px 0 2px;font-size:16px;line-height:22px;font-weight:500}
 .tks{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .tks li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:6px;font-size:13px}
@@ -551,7 +557,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="#" class="sb-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj<span class="kbd">Ctrl K</span></a>
     <a href="CMTodayFlow.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dziś</a>
     <a href="CMCalendar.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
-    <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
+    <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}"><span class="sb-c">2</span></sc-if></a>
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">{{habN}}/5</span></a>
     <a href="CMChat.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Rozmowy</a>
     <dc-import name="CMPins" on-count="{{onHab}}" hint-size="100%,120px"></dc-import>
@@ -625,6 +631,14 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
               </div></sc-for>
             </div>
 
+            <sc-if value="{{enOn}}" hint-placeholder-val="{{false}}">
+              <div class="en-g" style="{{EN.gs}}" aria-hidden="true">{{EN.g}}</div>
+              <div class="popv en-p" role="dialog" aria-label="Nowy wpis" style="{{EN.pos}}">
+                <div class="en-h"><b>Nowy wpis</b><span>{{EN.when}}</span><button type="button" aria-label="Zamknij" onClick="{{EN.x}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+                <button type="button" class="en-o" onClick="{{EN.blk}}"><span class="en-i" style="background:#ecfdf3;color:#15803d" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg></span><span><b>Blok</b><small>czas na zadania, z kategorią</small></span></button>
+                <sc-if value="{{hcYes}}" hint-placeholder-val="{{true}}"><a href="CMRunDialog.dc.html" class="en-o"><span class="en-i" style="background:rgba(245,158,11,.1);color:#92400e" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span><b>Bieg</b><small>dystans, czas, tempo</small></span></a><a href="CMGymLog.dc.html" class="en-o"><span class="en-i" style="background:rgba(0,0,0,.05);color:rgba(24,24,27,.8)" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 11v2M22 11v2"/></svg></span><span><b>Siłownia</b><small>trening siłowy</small></span></a></sc-if>
+              </div>
+            </sc-if>
             <sc-if value="{{popOn}}" hint-placeholder-val="{{false}}">
               <div class="popv" role="dialog" aria-label="{{O.t}}" style="{{O.pos}}">
                 <button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closePop}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
@@ -887,7 +901,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 <dc-import name="CMAsk" on="{{akOn}}" limit="{{akLim}}" demo="{{akDemo}}" act="{{akAct}}" on-act="{{akDo}}" on-toggle="{{akTog}}" hint-size="0,0"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","newblock","scope","category","renewal","delete","project","trip","tasks"],"default":""},"ask":{"editor":"enum","options":["","on","act"],"default":""},"askAt":{"editor":"string","default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"only":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["week","day","month","agenda"],"default":"week"},"open":{"editor":"select","options":["","entry","newblock","scope","category","renewal","delete","project","trip","tasks"],"default":""},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","act"],"default":""},"askAt":{"editor":"string","default":""},"demo":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -936,6 +950,7 @@ class Component extends DCLogic {
     const P = this.props || {};
     const st0 = this.state || {};
     const anim = (P.anim ?? true) !== false && P.anim !== 'false';
+    const NH = P.nohealth === true || P.nohealth === 'true';
     const demo = P.demo !== false && P.demo !== 'false';
     const NEWB = { mode: 'new', dom: 19, s: 18.5, e: 20, t: 'Angielski — słówka', c: 'Studia', note: '', remind: false, rep: 'weekly', wd: { 3: true } };
     // projekty w toku i planowane: [id, nazwa, kolor, stan, strona]
@@ -945,6 +960,7 @@ class Component extends DCLogic {
     // „Zaplanuj blok” na stronie projektu: CMCalendar#projekt=v3
     const toPr = prOf(((typeof location !== 'undefined' && /^#projekt=(\w+)$/.exec(location.hash)) || [])[1] || (P.open === 'project' ? 'v3' : ''));
     const INIT = {
+      entry: { en: { d: 3, h: 17 } },
       newblock: { bd: P.only ? { mode: 'new', dom: 17, s: 17, e: 18, t: '', c: 'Studia', note: '', remind: false, rep: 'none', wd: { 1: true } } : NEWB },
       scope: { sc: { mode: 'edit', id: 'b2', patch: { s: 11, e: 13.5 }, choice: 'one' } },
       category: { bd: NEWB, cd: { name: 'Angielski', color: '#be185d', fromBd: true } },
@@ -956,7 +972,7 @@ class Component extends DCLogic {
     const I = st0.inited ? {} : (INIT[P.open] || (toPr ? { bd: { mode: 'new', dom: 18, s: 17, e: 18, t: toPr[1], c: 'Projekty', pr: toPr[0], note: '', remind: false, rep: 'none', wd: { 2: true } } } : {}));
     const st = Object.assign({}, I, st0);
     // only: samo okno „Nowy blok” nad ekranem nowego konta; zamknięcie i zapis oddajemy temu ekranowi
-    const set = (o) => P.only && o.bd === null ? (o.toast ? P.onDone(o.toast, { blocks: (o.added || []).map((b) => Object.assign({ col: CAT[b.c].dot }, b)) }) : P.onClose()) : this.setState(Object.assign({}, st0.inited ? {} : I, o, { inited: true }));
+    const set = (o) => P.only && o.bd === null ? (o.toast ? P.onDone(o.toast, { blocks: (o.added || []).map((b) => Object.assign({ col: CAT[b.c].dot }, b)) }) : P.onClose()) : this.setState(Object.assign({}, st0.inited ? {} : I, { en: null }, o, { inited: true }));
 
     const view = st.view || P.view || 'week';
     const wo = st.wo !== false, re = st.re !== false, ps = st.ps !== false;
@@ -1008,7 +1024,7 @@ class Component extends DCLogic {
       { id: 'w3', d: 4, s: 17, e: 18.5, t: 'Siłownia — klatka', c: 'Sport', st: 'plan', wo: true, tasks: [] },
       { id: 'w4', d: 5, s: 9, e: 10.5, t: 'Długi bieg 14 km', c: 'Sport', st: 'plan', wo: true, tasks: [] }
     ];
-    const WO = TW ? WO0.map((b) => Object.assign({}, b, { st: 'plan' })) : WO0;
+    const WO = NH ? [] : TW ? WO0.map((b) => Object.assign({}, b, { st: 'plan' })) : WO0;
     // terminy kursów z Nauki: na górze dnia, bez czasu w planie
     const TERMS = TW ? [] : [{ n: 'Test modułu 7', crs: 'Sieci komputerowe — CCNA 1', h: '17:00', d: 3, dom: 19 }];
     // daty ze Stron: tylko kolumny z włączonym „Pokaż w Kalendarzu”
@@ -1056,6 +1072,7 @@ class Component extends DCLogic {
     const PTA = Object.keys(PTK).reduce((a, p) => a.concat(PTK[p].map(([id, t, m, due]) => ({ id, t, m, due, pr: p }))), []);
     // zadanie jest jedno, blok tylko na nie wskazuje: { zadanie: blok }; ptd = odhaczone (tu i w projekcie), adt = zwykłe zadania dopisane w bloku
     const pin = TW ? {} : Object.assign({ t7: 'c2', t8: 'e1', t15: 'b2', f1: 'c4', f2: 'c4' }, st.pin || {}), ptd = st.ptd || {}, adt = st.adt || {};
+    if (NH && !TW) SRC.forEach((b) => { if (b.id === 'b4') { b.t = 'Spacer po mieście'; b.tasks = [{ id: 0, t: 'Oddać książki do biblioteki', d: true }, { id: 1, t: 'Kupić chleb', d: false }, { id: 2, t: 'Odebrać paczkę', d: false }]; } if (b.id === 'd1') b.t = 'Spacer'; });
     const own = SRC.concat(added.filter((b) => (b.tw || 0) === TW)).filter((b) => !del[b.id]).map((b) => Object.assign({}, b, ed[b.id] || {}, mv[b.id] || {}))
       .map((b) => Object.assign({}, b, { tasks: b.tasks.concat(adt[b.id] || [], PTA.filter((x) => pin[x.id] === b.id && x.pr === b.pr).map((x) => ({ id: x.id, t: x.t, d: !!ptd[x.id], pt: true, m: x.m }))) }));
     // po bloku niezrobione zadanie jest znów do zaplanowania
@@ -1141,7 +1158,7 @@ class Component extends DCLogic {
         const key = d + '-' + h;
         cells.push({
           cls: 'cell' + (over === key ? ' ov' : ''), akn: TW || d < TODAY || (d === TODAY && h < NOW) ? '' : 'Wolne · ' + WD[d] + ' ' + DN[d] + '.11, ' + h + ':00',
-          click: () => openNew(DN[d], h, h + 1),
+          click: () => set({ en: st.en && st.en.d === d && st.en.h === h ? null : { d, h }, open: null, rn: null, toast: null }),
           over: (e) => { if (e && e.preventDefault) e.preventDefault(); if (st.over !== key) set({ over: key }); },
           leave: () => {},
           drop: (e) => {
@@ -1191,6 +1208,16 @@ class Component extends DCLogic {
       };
     });
 
+    let EN = {}, enOn = false;
+    if (st.en && dayIdx.indexOf(st.en.d) >= 0) {
+      const { d, h } = st.en, n = dayIdx.length, ci = dayIdx.indexOf(d), colW = 'calc((100% - 64px) / ' + n + ')', x = (i, px) => 'calc(64px + ' + colW + ' * ' + i + (px < 0 ? ' - ' + -px : ' + ' + px) + 'px)', top = (h - H0) * RH + 1;
+      enOn = true;
+      EN = {
+        g: '+ ' + fmt(h) + '–' + fmt(h + 1), gs: 'top:' + top + 'px;height:' + (RH - 3) + 'px;left:' + x(ci, 4) + ';width:calc(' + colW + ' - 8px)',
+        when: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'][d] + ' ' + DN[d] + '.' + MM + ' · ' + fmt(h), x: () => set({}), blk: () => openNew(DN[d], h, h + 1),
+        pos: 'top:' + Math.min(top, (H1 - H0) * RH - (NH ? 90 : 184)) + 'px;left:' + (n === 1 ? 'calc(100% - 282px)' : ci < n - 2 ? x(ci + 1, 6) : x(ci, -276))
+      };
+    }
     let O = {}, popOn = false;
     if (open && (view === 'week' || view === 'day' || view === 'agenda')) {
       const b = all.concat(BARS).find((x) => x.id === open);
@@ -1527,7 +1554,7 @@ class Component extends DCLogic {
       lw: wo ? 'true' : 'false', lr: re ? 'true' : 'false', lp: ps ? 'true' : 'false',
       togWo: () => set({ wo: !wo, open: null }), togRe: () => set({ re: !re, rn: null }), togPs: () => set({ ps: !ps, rn: null }),
       dragEnd: () => set({ drag: null, over: null }),
-      popOn, O, closePop: () => set({ open: null, pkt: null, adV: '' }), closeMo: () => set({ mo: null }),
+      enOn, EN, hcYes: !NH, popOn, O, closePop: () => set({ open: null, pkt: null, adV: '' }), closeMo: () => set({ mo: null }),
       rnWeek, RN, closeRn: () => set({ rn: null }),
       newBlock: () => openNew(TW ? DN[0] : 17, 20, 21),
       bdOn: !!bd, BD, closeBd: () => set({ bd: null, pk: null }), escAll: (e) => { if (e && e.key === 'Escape') closeAll(); },

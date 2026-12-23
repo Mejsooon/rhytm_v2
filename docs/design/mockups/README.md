@@ -1,6 +1,6 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Web Design”** (dawniej „Rhytm Data Design”, artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 220 plików z ekranami na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Web Design”** (dawniej „Rhytm Data Design”, artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 224 plików z ekranami na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
@@ -11,8 +11,8 @@
 
 ## Ekrany według sekcji kanwy
 
-- **Dziś** (24): `CMTodayFlow`, `CMEmptyToday`, `CMTodayEnded`, `CMDaySummary`, `CMMoveBlock`, `CMTodayFree`, `CMTodayPole`, `CMTodayTripSoon`, `CMTodayTripFly`, `CMTodayTrip`, `CMNotifications`, `CMNotificationsEmpty`, `CMHelp`, `CMQuickAdd`, `CMCommandK`, `CMFeedback`, `CMServerError`, `CMPanelNotif`, `CMPanelHelp`, `CMPanelQuick`, `CMPanelCmd`, `CMTodayNoHealth`, `CMQuickAddNoHealth`, `CMCommandKNoHealth`
-- **Kalendarz** (11): `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMBlockDialog`, `CMBlockProject`, `CMBlockTasks`, `CMScopeDialog`, `CMCategoryDialog`, `CMCalendarRenewal`, `CMCalendarTrip`, `CMDeleteBlockDialog`
+- **Dziś** (26): `CMTodayFlow`, `CMEmptyToday`, `CMTodayEnded`, `CMDaySummary`, `CMMoveBlock`, `CMTodayFree`, `CMTodayPole`, `CMTodayTripSoon`, `CMTodayTripFly`, `CMTodayTrip`, `CMNotifications`, `CMNotificationsEmpty`, `CMHelp`, `CMQuickAdd`, `CMCommandK`, `CMFeedback`, `CMServerError`, `CMPanelNotif`, `CMPanelHelp`, `CMPanelQuick`, `CMPanelCmd`, `CMTodayNoHealth`, `CMQuickAddNoHealth`, `CMCommandKNoHealth`, `CMTodayAdd`, `CMTodayAddNoHealth`
+- **Kalendarz** (13): `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMBlockDialog`, `CMBlockProject`, `CMBlockTasks`, `CMScopeDialog`, `CMCategoryDialog`, `CMCalendarRenewal`, `CMCalendarTrip`, `CMDeleteBlockDialog`, `CMCalendarEntry`, `CMCalendarEntryNoHealth`
 - **Sport** (25): `CMSport`, `CMSportClosed`, `CMSportCalendar`, `CMRunDialog`, `CMRunWhen`, `CMRunHow`, `CMGymLog`, `CMExerciseDetail`, `CMWorkoutTemplates`, `CMActivityDialog`, `CMActivityWhen`, `CMActivityHow`, `CMGymSummary`, `CMSportEmpty`, `CMGymPlan`, `CMGymPlanWhat`, `CMGymPlanRun`, `CMGymPlanWhen`, `CMGymPlanEdit`, `CMSportPole`, `CMRunResult`, `CMRunResultHow`, `CMRunStats`, `CMExercises`, `CMExerciseNew`
 - **Nawyki i sen** (9): `CMHabits`, `CMHabitsClosed`, `CMHabitDetail`, `CMHabitDialog`, `CMHabitReading`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`, `CMHabitsEmptyNoHealth`
 - **Pieniądze** (9): `CMMoney`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneySubsAdd`, `CMMoneySubsCards`, `CMMoneyAccount`, `CMMoneyTransfer`, `CMMoneyCategory`, `CMMoneyPrev`
@@ -33,4 +33,4 @@ Wieczorem 21.12 w 33 makietach stare logo zastąpiło nowe (pikselowe słońce z
 
 Tego samego dnia „Zapytaj” i nowy pasek boczny trafiły do pozostałych modułów (29 plansz). Wspólne komponenty: `CMPins` (przypięte nawyki w pasku) i `CMAskSwitch` (przełącznik w górnym pasku).
 
-23.12 zgoda na dane o zdrowiu: ekran „Zanim zaczniesz” (`CMStartBoard`, `CMStartBoardExisting`), karta w Ustawieniach → Konto ze zgodą i bez, zamknięte części Sportu, Nawyków i Odżywiania (`…Closed`) oraz pamięć asystenta bez zgody (`CMSettingsAssistantNoHealth`). Pozostałe ekrany bez zgody mają plansze `…NoHealth` (Dziś, szybkie dodawanie, wyszukiwarka, Ustawienia ogólne i powiadomienia, onboarding, pusty stan nawyków). Menu „Więcej sposobów dodawania” i okienko „Nowy wpis” w kalendarzu nie mają jeszcze żadnej planszy. Rejestracja: „Akceptuję regulamin” i osobne zdanie z linkiem do polityki prywatności.
+23.12 zgoda na dane o zdrowiu: ekran „Zanim zaczniesz” (`CMStartBoard`, `CMStartBoardExisting`), karta w Ustawieniach → Konto ze zgodą i bez, zamknięte części Sportu, Nawyków i Odżywiania (`…Closed`) oraz pamięć asystenta bez zgody (`CMSettingsAssistantNoHealth`). Pozostałe ekrany bez zgody mają plansze `…NoHealth` (Dziś, szybkie dodawanie, wyszukiwarka, Ustawienia ogólne i powiadomienia, onboarding, pusty stan nawyków). Menu przy „Dodaj blok” na Dziś i okienko „Nowy wpis” w Kalendarzu mają plansze ze zgodą i bez (`CMTodayAdd`, `CMCalendarEntry` i ich `…NoHealth`). Rejestracja: „Akceptuję regulamin” i osobne zdanie z linkiem do polityki prywatności.
