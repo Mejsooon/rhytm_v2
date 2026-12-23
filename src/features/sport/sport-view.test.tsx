@@ -544,12 +544,12 @@ describe("plan and result dialogs", () => {
     expect(screen.getByRole("dialog", { name: "Jaki wynik?" })).toHaveTextContent("oznacz jako zrobiony · krok 1 z 2");
   });
 
-  it("\"Zapisz wynik\" of a future run opens the dialog with today's date, and an edit keeps the plan day", async () => {
+  it("\"Zapisz wynik\" of a future run opens the result dialog with today's date", async () => {
     renderView();
     await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
     await userEvent.click(screen.getByRole("button", { name: /^Długi bieg, 21 listopada/ }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Długi bieg" })).getByRole("button", { name: "Zapisz wynik" }));
-    expect(within(screen.getByRole("dialog", { name: "Edytuj bieg" })).getByRole("button", { name: "Data: wt. 17.11" })).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog", { name: "Jaki wynik?" })).getByRole("button", { name: "Data: wt. 17.11" })).toBeInTheDocument();
   });
 
   it("\"Zapisz wynik\" of a future other sport has today's date", async () => {

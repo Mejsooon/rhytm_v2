@@ -1352,11 +1352,12 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <span style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; cursor: pointer" onClick="{{LG.togD}}"><button type="button" class="cbx" role="checkbox" aria-checked="{{LG.ownD}}" aria-label="Z dystansem"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>Z dystansem</span>
         </sc-if>
         <sc-if value="{{LG.res}}" hint-placeholder-val="{{false}}">
+        <sc-if value="{{RS.early}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 10px; margin-bottom: 4px"><div class="fld"><span class="lbl">Data</span><button type="button" class="sel-t pk" aria-haspopup="dialog" aria-expanded="{{RS.dateE}}" onClick="{{RS.togDate}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><b class="num">{{RS.dateL}}</b></button></div><label class="fld" style="width: 116px"><span class="lbl">Start</span><input class="inp num" value="{{RS.start}}" aria-invalid="{{RS.stInv}}" onInput="{{RS.onStart}}" onChange="{{RS.onStart}}" placeholder="gg:mm"></label></div></sc-if>
         <div class="cmp" role="table" aria-label="Plan i wynik">
           <div class="cmp-r cmp-h" role="row"><span role="columnheader"></span><span role="columnheader">Plan</span><span role="columnheader">Wynik</span></div>
-          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Dystans</span><span class="num mut">10,0 km</span><span class="inp-u"><input class="inp num" inputMode="decimal" aria-label="Dystans w kilometrach" value="{{RS.km}}" aria-invalid="{{RS.kmInv}}" onInput="{{RS.onKm}}" onChange="{{RS.onKm}}"><i>km</i></span></div>
-          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Czas</span><span class="num mut">55:00</span><input class="inp num" aria-label="Czas biegu" placeholder="mm:ss" value="{{RS.time}}" aria-invalid="{{RS.timeInv}}" onInput="{{RS.onTime}}" onChange="{{RS.onTime}}"></div>
-          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Tempo</span><span class="num mut">5:30 /km</span><span class="cmp-v"><b class="num">{{RS.pace}}</b><span class="{{RS.dC}}">{{RS.delta}}</span></span></div>
+          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Dystans</span><span class="num mut">{{RS.pKm}}</span><span class="inp-u"><input class="inp num" inputMode="decimal" aria-label="Dystans w kilometrach" value="{{RS.km}}" aria-invalid="{{RS.kmInv}}" onInput="{{RS.onKm}}" onChange="{{RS.onKm}}"><i>km</i></span></div>
+          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Czas</span><span class="num mut">{{RS.pTime}}</span><input class="inp num" aria-label="Czas biegu" placeholder="mm:ss" value="{{RS.time}}" aria-invalid="{{RS.timeInv}}" onInput="{{RS.onTime}}" onChange="{{RS.onTime}}"></div>
+          <div class="cmp-r" role="row"><span role="rowheader" class="lbl">Tempo</span><span class="num mut">{{RS.pPace}}</span><span class="cmp-v"><b class="num">{{RS.pace}}</b><span class="{{RS.dC}}">{{RS.delta}}</span></span></div>
         </div>
         <sc-if value="{{RS.hasErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{RS.err}}</span></sc-if>
         <div class="chips"><button type="button" class="chipb" onClick="{{RS.asPlan}}">Zgodnie z planem</button><button type="button" class="chipb" onClick="{{RS.short}}">Krótsza trasa</button></div>
@@ -1614,7 +1615,7 @@ class Component extends DCLogic {
     const pole = P.pole === true || P.pole === 'true';
     const isEmpty = P.empty === true || P.empty === 'true';
     // plansze kroków planowania: 'plan' = krok 1, 'plan2' i 'planRun' = krok 2, 'plan3' = krok 3
-    const poI = st.dlg === undefined ? P.open || '' : '', dlg = st.dlg !== undefined ? st.dlg : /^plan(2|3|Run)$/.test(poI) ? 'plan' : ({ run2: 'run', run3: 'run', act2: 'activity', act3: 'activity', result2: 'result' })[poI] || P.open || null;
+    const poI = st.dlg === undefined ? P.open || '' : '', dlg = st.dlg !== undefined ? st.dlg : /^plan(2|3|Run)$/.test(poI) ? 'plan' : ({ run2: 'run', run3: 'run', act2: 'activity', act3: 'activity', result2: 'result', resultEarly: 'result' })[poI] || P.open || null;
     // only: samo okno nad innym ekranem (statystyki biegu); zamknięcie i zapis oddajemy temu ekranowi
     const set = (o) => P.only && o.dlg === null ? (o.toast ? P.onDone(o.toast, (o.add || []).slice(-1)[0]) : P.onClose()) : this.setState(o);
     const DOW = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
@@ -1704,7 +1705,7 @@ class Component extends DCLogic {
     // ---------- okna: Nowy bieg / Inny sport / Zaplanuj trening ----------
     const WDS = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
     const dTxt = (d) => WDS[new Date(Date.UTC(2026, 10, d)).getUTCDay()] + ' ' + d + '.11';
-    const openDlg = (k, extra) => (e) => { if (e && e.preventDefault) e.preventDefault(); set(Object.assign({ dlg: k, pe: null, pop: null, dp: null, rf: null, af: null, pfm: null, ps: null, pmx: null, ptm: null, ls: null, lmx: null, lTry: null }, extra || {})); };
+    const openDlg = (k, extra) => (e) => { if (e && e.preventDefault) e.preventDefault(); set(Object.assign({ dlg: k, pe: null, pop: null, dp: null, rf: null, af: null, pfm: null, ps: null, pmx: null, ptm: null, ls: null, lmx: null, lTry: null, rs: null, rsDone: false }, extra || {})); };
     const closeDlg = () => set({ dlg: null, dp: null });
     // okno „… — niezrobiony?” jak na Dziś: zostaw z powodem albo przenieś na inny dzień tygodnia
     const NZS = st.nz || null;
@@ -1734,9 +1735,13 @@ class Component extends DCLogic {
       };
     }
     const dp = st.dp;
-    // zapisany trening i wynik zaplanowanego innego sportu otwierają się w jednym oknie, bieg jeszcze niezapisany w krokach
+    // zapisany trening i wynik zaplanowanego innego sportu otwierają się w jednym oknie, zaplanowany bieg w oknie wyniku
     const openLog = (x, extra) => {
       const done = x[7] === 'done', at = (x[12] || [])[0], tmd = String(x[5] || '').split(':');
+      if (x[1] === 'run' && !done) return (e) => {
+        const [a, b] = tOf(x), min = (h) => +h.split(':')[0] * 60 + +h.split(':')[1], sec = (min(b) - min(a)) * 60;
+        return openDlg('result', Object.assign({ rs: { it: { d: x[0], n: x[2], km: x[3], s: sec, at: a }, km: num(x[3]), time: hms(sec), day: Math.min(17, x[0]), start: a } }, extra || {}))(e);
+      };
       return x[1] === 'run'
         ? openDlg(done ? 'runEdit' : 'run', Object.assign({ rf: { eid: done ? x[13] : '', day: Math.min(17, x[0]), kind: /Długi/.test(x[2]) ? 'Długi' : /Interwał/.test(x[2]) ? 'Interwały' : /Tempo|tempowy/.test(x[2]) ? 'Tempo' : 'Spokojny', start: at || '07:30', km: num(x[3] || 8), time: x[5] || '', diff: x[6] || 0, note: x[11] || '' } }, extra || {}))
         : openDlg('activityEdit', Object.assign({ af: { eid: x[13], fresh: !done, type: x[2], day: Math.min(17, x[0]), start: at || '18:00', time: tmd.length === 3 ? tmd[0] + ':' + tmd[1] : '1:00', km: x[3] ? num(x[3]) : '', diff: x[6] || 0, note: x[11] || '' } }, extra || {}));
@@ -1753,6 +1758,7 @@ class Component extends DCLogic {
     };
     const parseT = (s) => { const p = String(s || '').trim().split(':'); if (!/^\d{1,2}(:\d{2}){1,2}$/.test(String(s || '').trim())) return 0; return p.map(Number).reduce((a, v) => a * 60 + v, 0); };
     const mmss = (sec) => Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0');
+    const hms = (sec) => sec < 3600 ? mmss(sec) : Math.floor(sec / 3600) + ':' + mmss(sec % 3600).padStart(5, '0');
     const dots10 = (cur, pick) => Array.from({ length: 10 }, (_, i) => ({ n: String(i + 1), on: cur === i + 1 ? 'true' : 'false', cls: 'r10' + (i + 1 >= 8 ? ' hi' : i + 1 >= 5 ? ' md' : ' lo'), pick: () => pick(i + 1) }));
     const diffT = (d) => !d ? 'wybierz' : d <= 3 ? 'lekko' : d <= 6 ? 'umiarkowanie' : d <= 8 ? 'ciężko' : 'maksymalnie';
 
@@ -1943,32 +1949,35 @@ class Component extends DCLogic {
     };
 
     // Zapisz wynik biegu (plan → faktyczny wynik)
-    const rs = Object.assign({ km: '10', time: '55:00', diff: 0, feel: '', note: '', touched: false }, st.rs || {});
+    const rs = Object.assign({ it: { d: 17, n: 'Bieg 10 km', km: 10, s: 3300, at: '16:00' }, day: 17, start: '16:00', km: '10', time: '55:00', diff: 0, feel: '', note: '', touched: false }, poI === 'resultEarly' ? { it: { d: 21, n: 'Długi bieg', km: 14, s: 5100, at: '07:30' }, start: '07:30', km: '14', time: '1:25:00' } : {}, st.rs || {});
+    const rIt = rs.it, rPlP = rIt.s / rIt.km, rTm = hms(rIt.s), rStBad = !/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(rs.start).trim());
     const setRs = (o) => set({ rs: Object.assign({}, rs, o, { touched: true }) });
     const sKm = parseFloat(String(rs.km).replace(',', '.'));
     const sSec = parseT(rs.time);
     const sKmBad = !(sKm > 0 && sKm <= 100), sTimeBad = !sSec;
     const sPace = !sKmBad && !sTimeBad ? sSec / sKm : 0;
-    const dP = sPace ? Math.round(sPace - 330) : 0;
+    const dP = sPace ? Math.round(sPace - rPlP) : 0;
     const RS = {
-      title: st.rsDone ? 'Oznacz jako zrobiony: Bieg 10 km' : 'Zapisz wynik: Bieg 10 km', saveT: st.rsDone ? 'Oznacz jako zrobiony' : 'Zapisz wynik',
+      title: st.rsDone ? 'Oznacz jako zrobiony: ' + rIt.n : 'Zapisz wynik: ' + rIt.n, saveT: st.rsDone ? 'Oznacz jako zrobiony' : 'Zapisz wynik',
       hint: rs.touched ? 'Tempo i kcal liczymy z Twoich wartości.' : 'Wpisaliśmy wartości z planu. Zmień to, co było inaczej — tempo przeliczy się samo.',
       km: rs.km, onKm: (e) => setRs({ km: e.target.value }), kmInv: sKmBad ? 'true' : 'false',
       time: rs.time, onTime: (e) => setRs({ time: e.target.value }), timeInv: sTimeBad && String(rs.time).trim() ? 'true' : 'false',
-      hasErr: sKmBad || sTimeBad, err: sKmBad ? 'Dystans musi być między 0,1 a 100 km.' : 'Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20.',
+      hasErr: sKmBad || sTimeBad || rStBad, err: sKmBad ? 'Dystans musi być między 0,1 a 100 km.' : sTimeBad ? 'Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20.' : 'Godzina startu jako gg:mm, np. 07:30.',
+      // plan na późniejszy dzień: bieg zrobiony wcześniej, więc można wybrać dzień i start (domyślnie dziś)
+      early: rIt.d > 17, dateL: dTxt(rs.day), dateE: dp ? 'true' : 'false', togDate: togDp('rs'), start: rs.start, stInv: rStBad ? 'true' : 'false', onStart: (e) => setRs({ start: e.target.value }), pKm: num(rIt.km.toFixed(1)) + ' km', pTime: rTm, pPace: mmss(rPlP) + ' /km',
       pace: sPace ? mmss(sPace) + ' /km' : '—',
       delta: !sPace ? '' : dP === 0 ? 'jak w planie' : dP < 0 ? 'szybciej o ' + (-dP) + ' s' : 'wolniej o ' + dP + ' s',
       dC: !sPace || dP === 0 ? 'd eq' : dP < 0 ? 'd up' : 'd dn',
-      asPlan: () => set({ rs: Object.assign({}, rs, { km: '10', time: '55:00' }) }),
-      short: () => setRs({ km: '8', time: rs.time === '55:00' ? '45:10' : rs.time }),
+      asPlan: () => set({ rs: Object.assign({}, rs, { km: num(rIt.km), time: rTm }) }),
+      short: () => setRs({ km: num(Math.round(rIt.km * 80) / 100), time: rs.time === rTm ? hms(Math.round(rIt.s * .8)) : rs.time }),
       dots: dots10(rs.diff, (n) => setRs({ diff: n })), diffT: diffT(rs.diff),
       feel: ['Świetnie', 'Dobrze', 'Ciężko', 'Coś bolało'].map((f) => ({ t: f, on: rs.feel === f ? 'true' : 'false', pick: () => setRs({ feel: rs.feel === f ? '' : f }) })),
       note: rs.note, onNote: (e) => set({ rs: Object.assign({}, rs, { note: e.target.value }) }),
       foot: sPace ? '≈ ' + kcRun(sKm) + ' kcal · tydzień: ' + num(Math.round((wkKm + sKm) * 10) / 10) + ' / 25 km' : '',
       save: () => {
-        if (sKmBad || sTimeBad) return;
+        if (sKmBad || sTimeBad || rStBad) return;
         const note = [rs.feel, rs.note.trim()].filter(Boolean).join(' · ');
-        set({ dlg: null, stx: Object.assign({}, STX, { '17Bieg 10 km': 'done' }), res: Object.assign({}, st.res || {}, { '17Bieg 10 km': { 3: sKm, 4: mmss(sPace), 5: rs.time, 6: rs.diff || 0, 11: note } }), rs: null, rsDone: false, toast: (st.rsDone ? 'Zrobione: Bieg 10 km · ' : 'Zapisano bieg · ') + num(sKm) + ' km · ' + mmss(sPace) + ' /km', canUndo: true, last: snap });
+        set({ dlg: null, stx: Object.assign({}, STX, { [rIt.d + rIt.n]: 'done' }), res: Object.assign({}, st.res || {}, { [rIt.d + rIt.n]: { 0: rs.day, 3: sKm, 4: mmss(sPace), 5: rs.time, 6: rs.diff || 0, 11: note } }), rs: null, rsDone: false, toast: (st.rsDone ? 'Zrobione: ' + rIt.n + ' · ' : 'Zapisano bieg · ') + num(sKm) + ' km · ' + mmss(sPace) + ' /km', canUndo: true, last: snap });
       }
     };
 
@@ -1978,13 +1987,13 @@ class Component extends DCLogic {
     const goL = (n, o) => { set(Object.assign({ ls: n, lmx: Math.max(st.lmx || 0, ls, n), lsAt: Date.now(), dp: null }, o || {})); setTimeout(() => { const e = document.querySelector('.pw [aria-checked="true"], .pw-b button, .pw-b input'); if (e) e.focus(); }, 60); };
     const how = ls === lN && (isR || isA || dlg === 'result'), whT = dTxt(LF.day) + ', ' + LF.start, durT = (m) => (m >= 60 ? Math.floor(m / 60) + ' h' : '') + (m >= 60 && m % 60 ? ' ' : '') + (m % 60 ? m % 60 + ' min' : '');
     const lErr = ls === 2 && !how ? (!stOk ? 'Godzina startu jako gg:mm, np. 07:30.' : isA && !aMin ? 'Czas trwania jako g:mm, np. 1:15.' : '') : '';
-    const lOk = dlg === 'result' ? !sKmBad && !sTimeBad : ls === 1 ? (isR ? rOk : !!AT) : ls === 2 ? stOk && (isR || aMin > 0) : true;
+    const lOk = dlg === 'result' ? !sKmBad && !sTimeBad && !rStBad : ls === 1 ? (isR ? rOk : !!AT) : ls === 2 ? stOk && (isR || aMin > 0) : true;
     const wk0 = isR ? rWeek : wkKm + (sKmBad ? 0 : sKm);
     const rated = (isR ? rf.diff : isA ? af.diff : rs.diff) > 0;
     const LG = {
       c: 'dlg pw' + (st.lsAt && Date.now() - st.lsAt < 400 ? ' mv' : ''), kick: isR ? 'zapisz bieg' : isA ? 'zapisz inny sport' : st.rsDone ? 'oznacz jako zrobiony' : 'zapisz wynik', stepT: 'krok ' + ls + ' z ' + lN, bars: Array.from({ length: lN }, (_, i) => ({ c: i < ls ? 'on' : '' })),
       title: how ? 'Jak było?' : dlg === 'result' ? 'Jaki wynik?' : ls === 1 ? (isR ? 'Jaki bieg?' : af.ownM ? 'Własny sport' : af.colM ? 'Kolory sportów' : 'Jaki sport?') : isR ? 'Kiedy?' : 'Kiedy i jak długo?',
-      sub: dlg === 'result' && ls === 1 ? 'Bieg 10 km · plan: wt. 17.11, 16:00, tempo 5:30' : '',
+      sub: dlg === 'result' && ls === 1 ? rIt.n + ' · plan: ' + dTxt(rIt.d) + ', ' + rIt.at + ', tempo ' + mmss(rPlP) : '',
       crumbs: (ls === 1 ? [] : dlg === 'result' ? [[num(rs.km) + ' km · ' + rs.time, 1]] : isR ? [[rf.kind + ', ' + num(rf.km) + ' km · ' + rf.time, 1]] : [[af.type, 1]]).concat(ls === 3 ? [[whT + (isA ? ' · ' + durT(aMin) : ''), 2]] : []).map(([a, n]) => ({ t: a, a: 'Zmień: ' + a, go: () => goL(n) })), hasCr: ls > 1,
       run: isR && ls === 1, spo: isA && ls === 1 && !af.ownM, own: isA && ls === 1 && !!af.ownM, res: dlg === 'result' && ls === 1, when: ls === 2 && (isR || isA), how, noT: isR && ls === 1 && rNoT,
       planIt: () => set({ dlg: 'plan', ps: 2, pmx: 2, rf: null, pfm: { kind: 'run', km: rf.km, rk: rf.kind === 'Tempo' ? 'Tempowy' : rf.kind === 'Zawody' ? 'Spokojny' : rf.kind } }),
@@ -2006,13 +2015,13 @@ class Component extends DCLogic {
     };
 
     // kalendarzyk w oknach
-    const dpSel = dp ? (dp.k === 'rf' ? rf.day : dp.k === 'af' ? af.day : pDay) : 0;
-    const pickDay = (d) => dp.k === 'rf' ? set({ rf: Object.assign({}, rf, { day: d }), dp: null }) : dp.k === 'af' ? set({ af: Object.assign({}, af, { day: d }), dp: null }) : set({ pfm: Object.assign({}, pfm, { day: d === 17 ? 'today' : d === 18 ? 'tomorrow' : 'other', date: d }), dp: null });
+    const dpSel = dp ? (dp.k === 'rs' ? rs.day : dp.k === 'rf' ? rf.day : dp.k === 'af' ? af.day : pDay) : 0;
+    const pickDay = (d) => dp.k === 'rs' ? set({ rs: Object.assign({}, rs, { day: d }), dp: null }) : dp.k === 'rf' ? set({ rf: Object.assign({}, rf, { day: d }), dp: null }) : dp.k === 'af' ? set({ af: Object.assign({}, af, { day: d }), dp: null }) : set({ pfm: Object.assign({}, pfm, { day: d === 17 ? 'today' : d === 18 ? 'tomorrow' : 'other', date: d }), dp: null });
     const dpDays = [];
     if (dp) for (let i = 0; i < 35; i++) {
       const dt = new Date(Date.UTC(2026, 9, 26 + i)); const d = dt.getUTCDate(), inM = dt.getUTCMonth() === 10;
       const future = inM && d > 17;
-      const dis = !inM || (dp.k === 'rf' && future) || (dp.k === 'af' && future) || (dp.k === 'pf' && d < 17);
+      const dis = !inM || ((dp.k === 'rf' || dp.k === 'rs') && future) || (dp.k === 'af' && future) || (dp.k === 'pf' && d < 17);
       dpDays.push({ n: String(d), on: inM && d === dpSel ? 'true' : 'false', aria: d + (inM ? ' listopada' : ' października'), cls: 'mcd' + (inM ? '' : ' out') + (inM && d === 17 ? ' td' : '') + (dis && inM ? ' pst' : ''), pick: dis ? () => {} : () => pickDay(d) });
     }
 

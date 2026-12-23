@@ -1629,7 +1629,7 @@ class Component extends DCLogic {
       goalS: slView === 'dur' ? 'bottom:' + (480 / 600 * 100) + '%' : 'top:' + ((1380 - 1260) / 720 * 100) + '%', goalT: slView === 'dur' ? 'cel 8 h' : 'plan: zasypiam 23:00',
       slTipOn: sh !== undefined && sh !== null && sh < slN, slOff: () => set({ sh: null }),
       slTip: sh !== undefined && sh !== null && sh < slN ? { a: 'Noc na ' + nl(sh), b: ns[sh] ? hm(ns[sh]) + ' h snu' : 'brak wpisu', c: ns[sh] ? clk(beds[sh]) + ' – ' + clk(beds[sh] + ns[sh]) : '', pos: 'left:clamp(95px,' + ((sh + 0.5) / slN * 100) + '%,calc(100% - 95px))' } : {},
-      slFrom: nl(0), slNote: slView === 'dur' ? 'Żółte słupki: noce krótsze niż 7,5 h. Ciemny: ostatnia noc.' : 'Słupek pokazuje, od której do której spałeś (21:00 u góry, 9:00 na dole).',
+      slFrom: nl(0), slNote: slView === 'dur' ? 'Żółte słupki: noce krótsze niż 7,5 h. Ciemny: ostatnia noc.' : 'Słupek pokazuje sen od zaśnięcia do pobudki (21:00 u góry, 9:00 na dole).',
       archN: String(archN),
       wnOpen: !!st.wnOpen, wnOpenA: st.wnOpen ? 'true' : 'false', wnWhy: () => set({ wnOpen: !st.wnOpen }),
       hpW: st.hp === 'W' ? 'true' : 'false', hpWOn: st.hp === 'W', hpWGo: () => set({ hp: st.hp === 'W' ? null : 'W', wnOpen: false }), hpX: () => set({ hp: null }),

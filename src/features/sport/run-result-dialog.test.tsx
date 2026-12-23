@@ -42,6 +42,29 @@ beforeEach(() => {
 });
 
 describe("RunResultDialog", () => {
+  it("a result before the planned day is saved today, at the start typed in, and \"Cofnij\" gives the plan back", async () => {
+    render(
+      <RunResultDialog
+        item={run("b1", "2026-11-21", { ...PLAN, startLocal: "2026-11-21T16:00:00", endLocal: "2026-11-21T16:55:00" })}
+        mode="save"
+        data={sportData()}
+        onClose={vi.fn()}
+      />,
+    );
+    const start = screen.getByRole("textbox", { name: "Start" });
+    await userEvent.clear(start);
+    await userEvent.type(start, "7");
+    await next();
+    expect(screen.getByRole("alert")).toHaveTextContent("Godzina startu jako gg:mm");
+    await userEvent.type(start, ":30");
+    await next();
+    await userEvent.click(screen.getByRole("radio", { name: "6" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
+    expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-17", start: "07:30", durationS: 3300 }));
+    await act(() => m.toast.mock.calls.at(-1)![1].action.onClick());
+    expect(m.saveRun).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-11-21", start: "16:00", durationS: null }));
+  });
+
   it("a result of 57:20 over 10 km with a plan of 55:00 shows slower and saves the feeling", async () => {
     const { onClose } = renderDialog();
     expect(durationField()).toHaveValue("55:00");

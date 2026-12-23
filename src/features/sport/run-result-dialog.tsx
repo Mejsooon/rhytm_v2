@@ -6,6 +6,7 @@ import { StepDialog } from "@/components/step-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { addDays } from "@/features/calendar/view-range";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/lib/action-result";
@@ -21,6 +22,7 @@ import {
   hhmm,
   isRunKm,
   parseDuration,
+  parseHour,
   parseKm,
   weekStats,
   type Feeling,
@@ -28,7 +30,7 @@ import {
 } from "./model";
 import { weekStartOf } from "./overview-model";
 import { undoSession } from "./session-actions";
-import { FERR, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import { HowFields, INPUT_UNIT, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 
@@ -84,6 +86,12 @@ export function RunResultDialog({
   const planS = item.endLocal !== null ? item.durationMin * 60 : null;
   const planPace = planKm && planS ? planS / planKm : null;
 
+  // A result before the planned day is a run done on another day, by default today
+  const isEarly = item.date > data.today;
+  const [day, setDay] = useState(isEarly ? data.today : item.date);
+  const [start, setStart] = useState(hhmm(item.startMin));
+  const startMin = parseHour(start);
+
   const [step, setStep] = useState(1);
   const [distance, setDistance] = useState(planKm !== null ? toText(planKm) : "");
   const [duration, setDuration] = useState(planS !== null ? formatDuration(planS) : "");
@@ -101,13 +109,13 @@ export function RunResultDialog({
   const validKm = isRunKm(km) || (km !== null && km === planKm) ? km : null;
   const badDistance = validKm === null && distance.trim() !== "";
   const badDuration = !seconds && duration.trim() !== "";
-  const fieldsError = badDistance ? DISTANCE_ERROR : badDuration ? "Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20." : "";
+  const fieldsError = badDistance ? DISTANCE_ERROR : badDuration ? "Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20." : startMin === null ? "Godzina startu jako gg:mm, np. 07:30." : "";
   const runResult = validKm && seconds ? { km: validKm, s: seconds, pace: seconds / validKm } : null;
   const difference = runResult && planPace !== null ? Math.round(runResult.pace - planPace) : null;
 
   const kcal = runResult && runKcal(runResult.km, profile.weightKg);
   const thisWeek = weekStartOf(data.today, profile.weekStart);
-  const weekKm = weekStartOf(item.date, profile.weekStart) === thisWeek ? weekStats(data.items, thisWeek).km + (runResult?.km ?? 0) : null;
+  const weekKm = weekStartOf(day, profile.weekStart) === thisWeek ? weekStats(data.items, thisWeek).km + (runResult?.km ?? 0) : null;
 
   function shorten() {
     const fullKm = planKm ?? km;
@@ -117,17 +125,19 @@ export function RunResultDialog({
     if (planS !== null && seconds === planS) setDuration(formatDuration(Math.round(planS * 0.8)));
   }
 
+  const canContinue = runResult !== null && startMin !== null;
+
   async function save() {
     setTried(true);
     const id = item.sessionId;
-    if (!runResult || !id || difficulty === null) return;
+    if (!runResult || startMin === null || !id || difficulty === null) return;
     setError("");
     const result = await send(() =>
       saveRun({
         id,
         kind: item.runKind ?? "easy",
-        date: item.date,
-        start: hhmm(item.startMin),
+        date: day,
+        start: hhmm(startMin),
         distanceKm: runResult.km,
         durationS: runResult.s,
         difficulty,
@@ -164,7 +174,7 @@ export function RunResultDialog({
       onClose={onClose}
       actions={
         step === 1 ? (
-          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={!runResult} onClick={() => runResult && setStep(2)}>
+          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={!canContinue} onClick={() => canContinue && setStep(2)}>
             Dalej
           </Button>
         ) : (
@@ -176,6 +186,28 @@ export function RunResultDialog({
     >
       {step === 1 ? (
         <>
+          {isEarly && (
+            <div className="flex flex-none gap-2.5">
+              <div className={FLD}>
+                <span className={LBL}>Data</span>
+                <DateField
+                  value={day}
+                  onChange={setDay}
+                  today={data.today}
+                  weekStart={profile.weekStart}
+                  max={data.today}
+                  shortcuts={[
+                    { label: "Dziś", date: data.today },
+                    { label: "Wczoraj", date: addDays(data.today, -1) },
+                  ]}
+                />
+              </div>
+              <label className={cn(FLD, "w-[116px]")}>
+                <span className={LBL}>Start</span>
+                <Input className={INPUT} placeholder="gg:mm" autoComplete="off" value={start} aria-invalid={startMin === null} onChange={(e) => setStart(e.target.value)} />
+              </label>
+            </div>
+          )}
           <div role="table" aria-label="Plan i wynik" className="flex flex-none flex-col overflow-hidden rounded-[12px] border border-[#f0f0f2]">
             <div role="row" className={cn(ROW, "bg-[#fafafa] text-xs leading-4 font-medium text-muted-foreground")}>
               <span role="columnheader" />

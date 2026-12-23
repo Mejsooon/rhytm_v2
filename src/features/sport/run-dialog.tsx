@@ -65,7 +65,6 @@ export function PaceBadge({ paceS, avgPaceS }: { paceS: number; avgPaceS: number
 
 export function RunDialog({
   item,
-  result = false,
   date,
   start,
   today,
@@ -77,8 +76,6 @@ export function RunDialog({
   onClose,
 }: {
   item: SportItem;
-  // Result of a plan with a future date: the duration is required, because an empty one would move the plan to today
-  result?: boolean;
   date: IsoDate;
   start: string;
   today: IsoDate;
@@ -106,7 +103,7 @@ export function RunDialog({
   const { pending, save: send } = useSave(flush);
   const undoToast = useUndoToast();
 
-  const noDuration = duration.trim() === "" && !result;
+  const noDuration = duration.trim() === "";
   const km = parseKm(distance);
   // The block length of a plan changes together with the distance (like "Wydłuż"), so the planned pace stays
   const planMin =
@@ -129,7 +126,6 @@ export function RunDialog({
   });
   const errors: Partial<Record<keyof RunInput, string>> = form.ok ? {} : { ...form.errors };
   if (!tried && distance.trim() === "") delete errors.distanceKm;
-  if (tried && result && duration.trim() === "") errors.durationS = "Wpisz czas biegu.";
   // The plan is becoming a completed run, which cannot be saved without a rating
   const noRating = item.planned && !noDuration && difficulty === null;
   const showNoRating = tried && noRating && form.ok && form.input.durationS !== null;
@@ -160,7 +156,7 @@ export function RunDialog({
 
   async function save() {
     setTried(true);
-    if (!form.ok || (!noDuration && day > today) || (result && !runResult) || noRating) return;
+    if (!form.ok || (!noDuration && day > today) || noRating) return;
     setServerError(null);
     const response = await send(() => saveRun(form.input));
     if (!response) return;

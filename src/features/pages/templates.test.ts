@@ -138,7 +138,7 @@ describe("TEMPLATES and PENDING_TO_TEMPLATE", () => {
   it("module descriptions", () => {
     expect(TEMPLATES.books.desc).toBe("Twoje książki: czytane, przeczytane i na później.");
     expect(TEMPLATES.projects.desc).toBe("Projekty na studia, własne i dla klientów.");
-    expect(TEMPLATES.websites.desc).toBe("Strony, które zbudowałeś albo budujesz dla klientów.");
+    expect(TEMPLATES.websites.desc).toBe("Gotowe i budowane strony dla klientów.");
   });
 
   it("maps the names from onboarding", () => {

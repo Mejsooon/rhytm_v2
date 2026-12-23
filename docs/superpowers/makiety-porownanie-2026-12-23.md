@@ -2,7 +2,7 @@
 
 Porównane 224 pliki z `docs/design/mockups` z kodem `main` (`1e9a8a72`). Makiety czytane razem ze skryptem, aplikacja tylko z kodu: kolory, odstępy i ucinanie tekstu nie są sprawdzone. Numery linii bywają przybliżone, przed poprawką szukaj po cytacie.
 
-**Stan po poprawkach (23.12):** makiety i kanwa poprawione według tej listy, z siedmioma nowymi planszami. Trzy decyzje poniżej przyjęte według rekomendacji: makiety pokazują stan dzisiejszy (plansze planów Pro i Ultra z dopiskiem „stan po uruchomieniu płatności”), zdanie o kontakcie jest też w aplikacji, „zaktualizuj szablon” domyślnie wyłączony. Trzy pozycje „Do poprawy w aplikacji” czekają.
+**Stan po poprawkach (23.12):** makiety i kanwa poprawione według tej listy, z siedmioma nowymi planszami. Trzy decyzje poniżej przyjęte według rekomendacji: makiety pokazują stan dzisiejszy (plansze planów Pro i Ultra z dopiskiem „stan po uruchomieniu płatności”), zdanie o kontakcie jest też w aplikacji, „zaktualizuj szablon” domyślnie wyłączony. Trzy pozycje „Do poprawy w aplikacji” też są poprawione.
 
 **Świadome uproszczenia makiet:**
 - Sport: strzałki miesięcy w historii nic nie robią, a poprawiony bieg w statystykach nie zmienia tabeli.
@@ -27,7 +27,7 @@ Porównane 224 pliki z `docs/design/mockups` z kodem `main` (`1e9a8a72`). Makiet
 - Zdanie „Odpowiadamy z kontakt@rhytm.pl” w oknie opinii: aplikacja go nie ma, bo skrzynki wtedy nie było.
 - Domyślny stan „zaktualizuj szablon” po treningu: makieta włączony, aplikacja wyłączony.
 
-**Do poprawy w aplikacji:**
+**Do poprawy w aplikacji (zrobione 23.12):**
 - Wynik biegu z przyszłą datą otwiera okno „Edytuj bieg” zamiast okna wyniku (`sport-view.tsx`, `run-dialog.tsx`).
 - Przy limicie modułów Free okno radzi „ukończ, zarchiwizuj albo usuń”, a moduł można tylko usunąć z konta (`limit-dialog.tsx`).
 - Formy męskie: „zapisałeś”, „zdążyłeś” (`server-error.tsx:115`), „Nie dostałeś” (`resend-form.tsx:59`).

@@ -1846,7 +1846,7 @@ const akOn = st.ak !== undefined ? !!st.ak : !!P.ask;
       sortK: () => set({ sort: 'kond' }), sortTm: () => set({ sort: 'term' }),
       sortKA: sort === 'kond' ? 'ascending' : 'none', sortTA: sort === 'term' ? 'ascending' : 'none', sortKP: sort === 'kond' ? 'true' : 'false', sortTP: sort === 'term' ? 'true' : 'false',
       hasRows: vis.length > 0, rows: vis.map(card), noHit: !vis.length,
-      noHitT: q ? 'Brak projektów pasujących do „' + st.q.trim() + '”.' : tab === 'plan' ? 'Nie masz planowanych projektów.' : tab === 'hold' ? 'Nic nie jest wstrzymane.' : tab === 'done' ? 'Jeszcze nic nie oddałeś.' : 'Nie masz projektów w toku.',
+      noHitT: q ? 'Brak projektów pasujących do „' + st.q.trim() + '”.' : tab === 'plan' ? 'Nie masz planowanych projektów.' : tab === 'hold' ? 'Nic nie jest wstrzymane.' : tab === 'done' ? 'Nie masz jeszcze zrobionych projektów.' : 'Nie masz projektów w toku.',
       listFt: view === 'board' ? inArea.filter(hit).length + ' z ' + L.length + ' projektów · przeciągnij kartę, żeby zmienić stan' + (q ? ' · szukasz „' + st.q.trim() + '”' : '') : vis.length + ' z ' + L.length + ' projektów · ' + TABS.find((t) => t[0] === tab)[1].toLowerCase() + (q ? ' · szukasz „' + st.q.trim() + '”' : '') + ' · klik w nazwę otwiera stronę projektu',
       cols, dragEnd: () => this.setState({ drag: null, over: null }),
       months, todayS, gantt, noG: !gantt.length,
