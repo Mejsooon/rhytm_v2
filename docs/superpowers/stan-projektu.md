@@ -13,7 +13,6 @@ Ostatnia aktualizacja: 2026-12-23 (porządki po webie). Skrócony 23.12: pełna 
 
 ## W toku
 
-- `feat/porzadki`: zmiana szablonu treningu z ułożonego planu, stabilny test okien i skrócone listy. Bez migracji.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
