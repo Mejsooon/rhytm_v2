@@ -440,7 +440,8 @@ test("hands over a command to the refreshed page, waits for the network and reco
   await closeWindow(app);
   await app.evaluate(({ net }) => void (net.isOnline = () => true));
   await chooseInTray(app, "Zapisz bieg");
-  await expect.poll(same).toBe(false);
+  // Asked in the middle of the refresh, the page gives an error instead of an answer
+  await expect.poll(() => same().catch(() => true)).toBe(false);
   await listen(page);
   await expect.poll(() => commands(page)).toEqual(["log-run"]);
 
