@@ -271,3 +271,8 @@ Reszta:
 ## Aplikacja na komputer, pakiet 3 (23.12, `feat/desktop-zegar`)
 
 - Skrót P na ekranie Sport nie działa, gdy w dokumencie jest ukryty formularz sejfu z `role="dialog"` (`sport-view.tsx`, warunek na otwarte okna). Znalezione w kodzie, nieodtworzone; w aplikacji sprawdzamy już tylko widoczne okna.
+
+## Aplikacja na komputer, pakiet 4 (23.12, `feat/desktop-powiadomienia`)
+
+- Kliknięcie starego powiadomienia w centrum powiadomień Windows po zamknięciu programu nie otworzy właściwego ekranu. Electron ma na to `Notification.handleActivation`.
+- Strona wczytana ponownie po awarii przy zminimalizowanym oknie rusza dopiero po jego otwarciu, więc do tego czasu nie ma powiadomień.

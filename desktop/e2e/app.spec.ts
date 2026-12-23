@@ -106,7 +106,9 @@ const closeWindow = (app: ElectronApplication) => app.evaluate(({ BrowserWindow 
 const visible = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
 
 type Bridge = {
-  getInfo(): Promise<{ version: string; startWithSystem: boolean }>;
+  getInfo(): Promise<{ version: string; startWithSystem: boolean; notifications: boolean }>;
+  setNotifications(on: unknown): Promise<void>;
+  notify(notification: unknown): Promise<void>;
   setStartWithSystem(on: unknown): Promise<boolean>;
   secretCopied(): Promise<void>;
   clearSecret(): Promise<boolean>;
@@ -125,7 +127,15 @@ const commands = (page: Page) => page.evaluate(() => (window as unknown as AppWi
 const chooseInTray = (app: ElectronApplication, label: string) =>
   app.evaluate((_electron, label) => (globalThis as unknown as { trayMenu: Electron.Menu }).trayMenu.items.find((item) => item.label === label)!.click(), label);
 
-const title = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("document.title") as Promise<string>);
+const minutePasses = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { everyMinute(): void }).everyMinute());
+
+async function exit(app: ElectronApplication) {
+  const ended = once(app.process(), "exit");
+  await app.evaluate(({ app }) => app.exit()).catch(() => {});
+  await ended;
+}
+
+const title = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("document.title").catch(() => "") as Promise<string>);
 
 // Playwright waits forever for a navigation that the program has cancelled, so these clicks go around it
 async function clickBlocked(app: ElectronApplication, ids: string[]) {
@@ -438,6 +448,120 @@ test("hands over a command to the refreshed page, waits for the network and reco
   await chooseInTray(app, "Otwórz rhytm");
   await expect.poll(crashed).toBe(false);
   await expect.poll(() => title(app)).toBe("Home");
+});
+
+test("shows a notification that opens its page, only inside rhytm", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await app.evaluate(({ Notification }) => {
+    const shown: Electron.Notification[] = [];
+    Object.assign(globalThis, { shown });
+    Notification.prototype.show = function () {
+      shown.push(this);
+    };
+  });
+  const shown = () => app.evaluate(() => (globalThis as unknown as { shown: Electron.Notification[] }).shown.map(({ title, body }) => ({ title, body })));
+  const click = (index: number) => app.evaluate((_electron, index) => void (globalThis as unknown as { shown: Electron.Notification[] }).shown[index].emit("click"), index);
+  const notify = (url: unknown) => page.evaluate((url) => (window as unknown as AppWindow).rhytmDesktop.notify({ title: "Run", body: "in 5 min", url }).catch(() => "refused"), url);
+
+  await notify("/second");
+  await notify("https://example.com/");
+  expect(await notify(1)).toBe("refused");
+  expect(await shown()).toEqual([{ title: "Run", body: "in 5 min" }, { title: "Run", body: "in 5 min" }]);
+
+  await closeWindow(app);
+  await click(0);
+  await expect(page).toHaveTitle("Second");
+  expect(await visible(app)).toBe(true);
+  await click(1);
+  await expect(page).toHaveTitle("Home");
+
+  // A form that is being filled in stays, and so does the page without the network
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<div role=dialog>form</div>"));
+  await closeWindow(app);
+  await click(0);
+  await expect.poll(() => visible(app)).toBe(true);
+  await page.evaluate(() => document.querySelector("[role=dialog]")!.remove());
+  await app.evaluate(({ net }) => void (net.isOnline = () => false));
+  await closeWindow(app);
+  await click(0);
+  await expect.poll(() => visible(app)).toBe(true);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+  await expect(page).toHaveTitle("Home");
+  expect(await opened(app)).toEqual([]);
+});
+
+test("asks for new notifications every minute until they are turned off", async ({ app, page, site, userData }) => {
+  await expect(page).toHaveTitle("Home");
+  await listen(page);
+  await minutePasses(app);
+  await expect.poll(() => commands(page)).toEqual(["check-notifications"]);
+
+  const set = (on: unknown) => page.evaluate((on) => (window as unknown as AppWindow).rhytmDesktop.setNotifications(on).catch(() => "refused"), on);
+  expect(await set("no")).toBe("refused");
+  await set(false);
+  await minutePasses(app);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(await commands(page)).toEqual(["check-notifications"]);
+
+  await exit(app);
+  const again = await launch(userData, site);
+  const nextPage = await again.firstWindow();
+  await expect(nextPage).toHaveTitle("Home");
+  const isOn = () => nextPage.evaluate(async () => (await (window as unknown as AppWindow).rhytmDesktop.getInfo()).notifications);
+  expect(await isOn()).toBe(false);
+  await listen(nextPage);
+  await nextPage.evaluate(() => (window as unknown as AppWindow).rhytmDesktop.setNotifications(true));
+  await expect.poll(() => commands(nextPage)).toEqual(["check-notifications"]);
+  expect(await isOn()).toBe(true);
+  await exit(again);
+});
+
+test("shows the page at 80% and remembers another size", async ({ app, page, site, userData }) => {
+  await expect(page).toHaveTitle("Home");
+  const zoom = (of: ElectronApplication) => of.evaluate(({ BrowserWindow }) => Math.round(BrowserWindow.getAllWindows()[0].webContents.zoomFactor * 100));
+  expect(await zoom(app)).toBe(80);
+  // The menu belongs to the window and is never shown
+  await app.evaluate(() => {
+    const { items } = (globalThis as unknown as { windowMenu: Electron.Menu }).windowMenu.items[0].submenu!;
+    const enlarge = items.find((item) => item.label === "Powiększ")!;
+    enlarge.click();
+    enlarge.click();
+  });
+  expect(await zoom(app)).toBe(100);
+  await page.reload();
+  await expect(page).toHaveTitle("Home");
+  expect(await zoom(app)).toBe(100);
+  await exit(app);
+
+  const again = await launch(userData, site);
+  await expect(await again.firstWindow()).toHaveTitle("Home");
+  expect(await zoom(again)).toBe(100);
+  await exit(again);
+});
+
+test.describe("started with the system before the network", () => {
+  test.use({ online: false });
+  test("loads the page while still hidden", async ({ app, page, site }) => {
+    await expect(page).toHaveTitle("Rhytm");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide());
+    await site.start();
+    await minutePasses(app);
+    await expect.poll(() => title(app)).toBe("Home");
+    expect(await visible(app)).toBe(false);
+  });
+});
+
+test("replaces a hidden window that crashed, without ending the program", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await closeWindow(app);
+  const id = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((window) => window.id).join());
+  const before = await id();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer());
+  await expect.poll(id).not.toBe(before);
+  await expect.poll(() => title(app)).toBe("Home");
+  expect(await visible(app)).toBe(false);
+  await chooseInTray(app, "Otwórz rhytm");
+  expect(await visible(app)).toBe(true);
 });
 
 test("turns the start with the system on and off", async ({ app, page }) => {

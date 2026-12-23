@@ -11,6 +11,7 @@ import { useHealthConsent } from "@/features/health/health-gate";
 import { plPlural } from "@/features/sport/model";
 import { describeUserAgent } from "@/lib/user-agent";
 import { saveNotificationSettings, sendTestPush } from "./actions";
+import { DesktopChannels } from "./desktop-channels";
 import { DevicesCard, type DeviceItem } from "./devices-card";
 import { HabitRemindersCard, type HabitReminderItem } from "./habit-reminders-card";
 import { KIND_GROUPS, type KindKey } from "./kinds";
@@ -30,12 +31,14 @@ export function NotificationsTab({
   devicesLoadError,
   habits,
   timeZone,
+  desktop = false,
 }: {
   settings: NotificationSettings;
   devices: DeviceItem[];
   devicesLoadError: boolean;
   habits: HabitReminderItem[];
   timeZone: string;
+  desktop?: boolean;
 }) {
   const push = usePushDevice();
   const { value, set, error } = useAutosave(settings, ({ quiet, quietFrom, quietTo, habits, block, renewals, ...rest }) =>
@@ -64,12 +67,20 @@ export function NotificationsTab({
 
   return (
     <>
-      <Channels push={push} value={value} set={set} devices={devices} timeZone={timeZone} />
+      {desktop ? (
+        <DesktopChannels>
+          <QuietHours value={value} set={set} without="powiadomień" />
+        </DesktopChannels>
+      ) : (
+        <Channels push={push} devices={devices} timeZone={timeZone}>
+          <QuietHours value={value} set={set} without="pusha" />
+        </Channels>
+      )}
       <Section
         testId="notification-kinds-card"
         nr="03"
         title="Rodzaje"
-        description="Wybierz, o czym chcesz wiedzieć. Bez pusha wybrane powiadomienia i tak znajdziesz pod dzwonkiem."
+        description={`Wybierz, o czym chcesz wiedzieć. ${desktop ? "Wybrane powiadomienia znajdziesz też pod dzwonkiem." : "Bez pusha wybrane powiadomienia i tak znajdziesz pod dzwonkiem."}`}
         meta={`${countEnabled(kinds)} z ${kinds.length} wł.`}
       >
         <RowError>{error}</RowError>
@@ -92,7 +103,7 @@ export function NotificationsTab({
         ))}
       </Section>
       <HabitRemindersCard habits={habits} disabled={!value.habits} />
-      <DevicesCard devices={devices} currentEndpoint={push.endpoint} loadError={devicesLoadError} timeZone={timeZone} />
+      <DevicesCard devices={devices} currentEndpoint={push.endpoint} loadError={devicesLoadError} timeZone={timeZone} desktop={desktop} />
     </>
   );
 }
@@ -108,22 +119,19 @@ const CAPTIONS: Record<Exclude<PushStatus, "on">, string> = {
 
 function Channels({
   push,
-  value,
-  set,
   devices,
   timeZone,
+  children,
 }: {
   push: ReturnType<typeof usePushDevice>;
-  value: NotificationSettings;
-  set: (patch: Partial<NotificationSettings>) => void;
   devices: DeviceItem[];
   timeZone: string;
+  children: React.ReactNode;
 }) {
   const [test, setTest] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [sending, setSending] = React.useState(false);
   const isOn = push.status === "on";
   const canTest = isOn && devices.some((d) => d.enabled);
-  const equalHours = value.quietFrom === value.quietTo;
 
   // A device enabled a moment ago may not be in the server list yet
   let caption = push.status === "on" ? "" : CAPTIONS[push.status];
@@ -132,13 +140,6 @@ function Channels({
     const enabledOn = new Intl.DateTimeFormat("pl-PL", { timeZone, day: "2-digit", month: "2-digit", year: "numeric" }).format(current ? new Date(current.createdAt) : new Date());
     caption = `${current?.label ?? describeUserAgent(typeof navigator === "undefined" ? null : navigator.userAgent).label} · włączone ${enabledOn}`;
   }
-
-  // The database rejects equal hours, so the other one moves by an hour
-  const change = (field: "quietFrom" | "quietTo", v: string) => {
-    const other = field === "quietFrom" ? "quietTo" : "quietFrom";
-    const shifted = `${String((Number(v.slice(0, 2)) + (field === "quietFrom" ? 1 : 23)) % 24).padStart(2, "0")}:${v.slice(3)}`;
-    set(v === value[other] ? { [field]: v, [other]: shifted } : { quietFrom: value.quietFrom, quietTo: value.quietTo, [field]: v });
-  };
 
   async function sendTest() {
     setSending(true);
@@ -162,38 +163,7 @@ function Channels({
         />
       </Row>
       <RowError>{push.error}</RowError>
-      <Row
-        label="Cicha noc"
-        title="Cicha noc"
-        description={
-          value.quiet && !equalHours
-            ? `Od ${value.quietFrom} do ${value.quietTo} bez pusha. Wylot i pora snu przychodzą zawsze`
-            : "Wyłączona. Powiadomienia przychodzą o każdej porze"
-        }
-      >
-        <Toggle label="Cicha noc" checked={value.quiet} onChange={(quiet) => set({ quiet })} />
-        <Pick
-          label="Cicha noc od"
-          mono
-          width={92}
-          disabled={!value.quiet}
-          value={value.quietFrom}
-          onChange={(v) => change("quietFrom", v)}
-          options={hourOptions(20 * 60, 26 * 60, 30, value.quietFrom)}
-        />
-        <span aria-hidden="true" className="font-mono text-muted-foreground">
-          –
-        </span>
-        <Pick
-          label="Cicha noc do"
-          mono
-          width={92}
-          disabled={!value.quiet}
-          value={value.quietTo}
-          onChange={(v) => change("quietTo", v)}
-          options={hourOptions(5 * 60, 10 * 60, 30, value.quietTo)}
-        />
-      </Row>
+      {children}
       <Foot
         text={test?.text ?? (canTest ? "sprawdź, czy powiadomienia docierają" : "włącz push, żeby wysłać test")}
         tone={test ? (test.ok ? "ok" : "bad") : undefined}
@@ -203,5 +173,58 @@ function Channels({
         </Button>
       </Foot>
     </Section>
+  );
+}
+
+function QuietHours({
+  value,
+  set,
+  without,
+}: {
+  value: NotificationSettings;
+  set: (patch: Partial<NotificationSettings>) => void;
+  without: string;
+}) {
+  const equalHours = value.quietFrom === value.quietTo;
+  // The database rejects equal hours, so the other one moves by an hour
+  const change = (field: "quietFrom" | "quietTo", v: string) => {
+    const other = field === "quietFrom" ? "quietTo" : "quietFrom";
+    const shifted = `${String((Number(v.slice(0, 2)) + (field === "quietFrom" ? 1 : 23)) % 24).padStart(2, "0")}:${v.slice(3)}`;
+    set(v === value[other] ? { [field]: v, [other]: shifted } : { quietFrom: value.quietFrom, quietTo: value.quietTo, [field]: v });
+  };
+
+  return (
+    <Row
+      label="Cicha noc"
+      title="Cicha noc"
+      description={
+        value.quiet && !equalHours
+          ? `Od ${value.quietFrom} do ${value.quietTo} bez ${without}. Wylot i pora snu przychodzą zawsze`
+          : "Wyłączona. Powiadomienia przychodzą o każdej porze"
+      }
+    >
+      <Toggle label="Cicha noc" checked={value.quiet} onChange={(quiet) => set({ quiet })} />
+      <Pick
+        label="Cicha noc od"
+        mono
+        width={92}
+        disabled={!value.quiet}
+        value={value.quietFrom}
+        onChange={(v) => change("quietFrom", v)}
+        options={hourOptions(20 * 60, 26 * 60, 30, value.quietFrom)}
+      />
+      <span aria-hidden="true" className="font-mono text-muted-foreground">
+        –
+      </span>
+      <Pick
+        label="Cicha noc do"
+        mono
+        width={92}
+        disabled={!value.quiet}
+        value={value.quietTo}
+        onChange={(v) => change("quietTo", v)}
+        options={hourOptions(5 * 60, 10 * 60, 30, value.quietTo)}
+      />
+    </Row>
   );
 }
