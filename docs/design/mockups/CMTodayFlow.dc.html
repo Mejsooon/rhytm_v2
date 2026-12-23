@@ -454,6 +454,12 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .lg-menu small{font-size:11.5px;color:#6b6b73}
 .lg-menu .dg{color:#b42318}
 .lg-sep{height:1px;margin:4px -4px;background:var(--bd)}
+/* „Dodaj blok” ze strzałką i menu, nad przyciskami nagłówka (.mh) */
+.ad-sp{position:relative;display:flex}.ad-sp .btn.p{border-radius:6px 0 0 6px}.ad-sp .btn.ad-v{width:32px;padding:0;justify-content:center;border-radius:0 6px 6px 0;border-left-color:rgba(255,255,255,.2)}
+.ad-m{position:absolute;top:calc(100% + 6px);right:0;z-index:38;width:240px;box-sizing:border-box;padding:4px;border:1px solid var(--bd);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.ad-sp .lg-scrim{z-index:37}.ad-m .kbd{display:inline-flex;align-items:center;height:20px;box-sizing:border-box;border-radius:5px;font-family:inherit;font-size:12px;font-weight:500}
+.ad-m a,.ad-m button{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:32px;padding:0 8px;border:0;border-radius:4px;background:none;font:inherit;font-size:14px;color:#18181b;text-align:left;text-decoration:none;cursor:pointer}
+.ad-m a:hover,.ad-m button:hover,.ad-m a:focus-visible,.ad-m button:focus-visible{background:rgba(0,0,0,.04);outline:none}
 .lg-slots{width:288px;padding:12px;gap:6px}
 .lg-slots .kk{padding:0 4px 4px}
 .lg-slot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:1px solid var(--bd);border-radius:6px;background:#fff;font:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
@@ -840,7 +846,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <span class="sm mut num" style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>{{clk}} · {{tzT}}</span>
         <button type="button" class="btn ic g" aria-label="{{bellLbl}}" aria-haspopup="dialog" aria-expanded="{{notifE}}" onClick="{{openNotif}}" style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><sc-if value="{{bellDot}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #c2410c; box-shadow: 0 0 0 2px #fff"></span></sc-if></button>
         <a href="{{calH}}" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>{{wkB}}</a>
-        <button type="button" class="btn p" aria-haspopup="dialog" onClick="{{openQuick}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj blok</button>
+        <div class="ad-sp"><a href="CMBlockDialog.dc.html" class="btn p"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj blok</a><button type="button" class="btn p ad-v" aria-label="Więcej sposobów dodawania" aria-haspopup="menu" aria-expanded="{{addE}}" onClick="{{addT}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{addOn}}" hint-placeholder-val="{{false}}"><div class="lg-scrim" onClick="{{addX}}"></div><div class="ad-m" role="menu" aria-label="Więcej sposobów dodawania"><button type="button" role="menuitem" onClick="{{addQ}}">Szybko dodaj…<span class="kbd">Ctrl⇧K</span></button><sc-if value="{{nhOff}}" hint-placeholder-val="{{true}}"><a href="CMRunDialog.dc.html" role="menuitem">Zapisz bieg</a><a href="CMGymLog.dc.html" role="menuitem">Rozpocznij trening</a><a href="CMActivityDialog.dc.html" role="menuitem">Dodaj aktywność</a><a href="CMSleepDialog.dc.html" role="menuitem">Zapisz sen</a></sc-if><a href="CMHabitDialog.dc.html" role="menuitem">Nowy nawyk</a></div></sc-if></div>
       </div>
     </header>
 
@@ -914,7 +920,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           </div>
           <sc-if value="{{banOn}}" hint-placeholder-val="{{false}}"><div class="{{banC}}"><sc-if value="{{banSky}}" hint-placeholder-val="{{false}}"><div class="{{banSky}}" aria-hidden="true"></div></sc-if>
             <div class="ban-h"><div class="ban-t"><span class="kk">{{banK}}</span><b>{{banH}}</b><p>{{banP}}</p></div>
-              <div class="ban-a"><sc-if value="{{banSum}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{toastSum}}">Podsumuj dzień</button></sc-if><sc-if value="{{banFree}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{openQuick}}">Dodaj blok</button><button type="button" class="btn" onClick="{{tpl}}">Z szablonu dnia</button></sc-if></div></div>
+              <div class="ban-a"><sc-if value="{{banSum}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{toastSum}}">Podsumuj dzień</button></sc-if><sc-if value="{{banFree}}" hint-placeholder-val="{{false}}"><a href="CMBlockDialog.dc.html" class="btn p">Dodaj blok</a><button type="button" class="btn" onClick="{{tpl}}">Z szablonu dnia</button></sc-if></div></div>
             <sc-if value="{{banFree}}" hint-placeholder-val="{{false}}"><span class="kk ban-k">Podpowiedzi na dziś</span><ul class="ban-l"><sc-for list="{{freeS}}" as="f" hint-placeholder-count="3"><li class="{{f.c}}"><i style="{{f.dot}}"></i><b>{{f.t}}</b><span class="mono">{{f.m}}</span><button type="button" class="btn s" aria-pressed="{{f.p}}" onClick="{{f.go}}">{{f.bt}}</button></li></sc-for></ul></sc-if>
           </div></sc-if>
           <sc-if value="{{popAny}}" hint-placeholder-val="{{false}}"><span class="lg-scrim" aria-hidden="true" onClick="{{closePops}}"></span></sc-if>
@@ -1054,7 +1060,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 <dc-import name="CMAsk" on="{{akOn}}" limit="{{akLim}}" demo="{{akDemo}}" act="{{akAct}}" on-act="{{akDo}}" on-toggle="{{akTog}}" hint-size="0,0"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move"],"default":""},"pole":{"editor":"boolean","default":false},"trip":{"editor":"enum","options":["","soon","fly","on"],"default":""},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","limit","card","act"],"default":""},"askAt":{"editor":"string","default":""},"$preview":{"width":1440,"height":2020}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move","add"],"default":""},"pole":{"editor":"boolean","default":false},"trip":{"editor":"enum","options":["","soon","fly","on"],"default":""},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"nohealth":{"editor":"boolean","default":false},"ask":{"editor":"enum","options":["","on","limit","card","act"],"default":""},"askAt":{"editor":"string","default":""},"$preview":{"width":1440,"height":2020}}'>
 
 class Component extends DCLogic {
   componentDidMount() { this.start(); }
@@ -1069,7 +1075,7 @@ class Component extends DCLogic {
       if (s.toast) { if (s.toastKey !== s.toast) { o.toastKey = s.toast; o.toastAt = Date.now(); } else if (Date.now() - s.toastAt > 6000) { o.toast = ''; o.undo = null; } }
       this.setState(o);
     }, 1000);
-    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null, pinO: false, ov: null, hp: null, sumO: false, mvD: null }); };
+    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null, pinO: false, ov: null, hp: null, sumO: false, mvD: null, adM: false }); };
     window.addEventListener('keydown', this.kd);
   }
   componentWillUnmount() { clearInterval(this.iv); window.removeEventListener('keydown', this.kd); }
@@ -1177,6 +1183,7 @@ class Component extends DCLogic {
     const PR = this.props || {};
     const yes = (v) => v === true || v === 'true';
     const ov = st.ov !== undefined ? st.ov : (PR.ov || null);
+    const addOn = st.adM !== undefined ? st.adM : PR.open === 'add';
     const nRead = st.nRead || {}, nNew = yes(PR.quietBell) ? 0 : ['a', 'b', 'c'].filter((k) => !nRead[k]).length;
     // kursor trafia do okna na tej planszy; na kanwie obok stoją plansze z tymi samymi oknami
     const fOv = (ev, s) => { const r = ev && ev.currentTarget && ev.currentTarget.closest ? ev.currentTarget.closest('.cm') : null; setTimeout(() => { const e = (r && r.isConnected ? r : document).querySelector(s); if (e) { e.focus({ preventScroll: true }); if (e.select) e.select(); } }, 60); };
@@ -1187,6 +1194,7 @@ class Component extends DCLogic {
       notifE: ov === 'notif' ? 'true' : 'false', nRead, readN: (r) => set({ nRead: r }),
       openHelp: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: ov === 'help' ? null : 'help' }); fOv(e, '.o-hm [role=menuitem]'); },
       helpE: ov === 'help' ? 'true' : 'false',
+      addOn, addE: addOn ? 'true' : 'false', addT: () => set({ adM: !addOn }), addX: () => set({ adM: false }), addQ: (e) => { set({ adM: false, ov: 'quick' }); fOv(e, '.o-qa-in input'); },
       openQuick: (e) => { set({ ov: 'quick' }); fOv(e, '.o-qa-in input'); },
       openCmd: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: 'cmd' }); fOv(e, '.o-cmd-in input'); },
       closeOv: () => set({ ov: null }),
