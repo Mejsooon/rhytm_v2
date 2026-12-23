@@ -123,7 +123,9 @@ const tripColumns = (t: Omit<NewTripInput, "oneOff">) => ({
 });
 // "Tatry, Polska": the country tells places of one name apart; when it does not fit the destination, the name alone
 // counts
-async function findDestination(title: string, country: string) {
+async function findDestination(userId: string, title: string, country: string) {
+  // As when the map does not answer
+  if (tooOften(userId)) return undefined;
   const city = country ? await findCity(`${title}, ${country}`) : null;
   return city === null ? findCity(title) : city;
 }
@@ -142,7 +144,7 @@ export async function createTrip(input: NewTripInput): Promise<TripResult> {
     // Accounts and the travel category have to exist before the first payment
     const moneySetup = await supabase.rpc("ensure_money", { p_month: `${today.slice(0, 7)}-01` });
     if (moneySetup.error) return fromDbError(moneySetup.error);
-    const city = await findDestination(t.title, t.country);
+    const city = await findDestination(userId, t.title, t.country);
     const { data, error } = await supabase.rpc("create_trip", {
       p: {
         ...tripColumns(t),
@@ -176,16 +178,16 @@ export async function undoCreateTrip(undo: Json): Promise<ActionResult> {
 // A new destination or stay address is looked up again. When the map does not answer, the old position stays; when it
 // does not know the place, the old one goes only if the name really differs (not just the country or an added word).
 export async function updateTrip(tripId: string, input: EditTripInput): Promise<TripResult> {
-  return changeTrip(tripId, editTripSchema, input, async ({ supabase, data: t, state }) => {
+  return changeTrip(tripId, editTripSchema, input, async ({ supabase, userId, data: t, state }) => {
     const previous = state.trip;
     const sameDestination = samePlaceName(t.title, previous.title);
     const destinationChanged = t.title !== previous.title || t.country !== previous.country || previous.at === null;
-    const city = destinationChanged ? await findDestination(t.title, t.country) : undefined;
+    const city = destinationChanged ? await findDestination(userId, t.title, t.country) : undefined;
     const newDestination = city || (city === null && !sameDestination) ? { at: city, tz: city?.tz ?? null } : null;
     const at: LatLon | null = newDestination ? newDestination.at : previous.at;
 
     const stayChanged = t.stayAddress !== "" && (t.stayAddress !== previous.stayAddress || t.title !== previous.title || previous.stayAt === null);
-    const address = stayChanged ? await findAddress(`${t.stayAddress}, ${t.title}`, at) : undefined;
+    const address = stayChanged && !tooOften(userId) ? await findAddress(`${t.stayAddress}, ${t.title}`, at) : undefined;
     const replaceStay = t.stayAddress === "" || address || (address === null && !(sameDestination && samePlaceName(t.stayAddress, previous.stayAddress)));
     const stayAt = replaceStay ? (address ?? null) : previous.stayAt;
     // A route we filled in follows the new destination, one changed by hand stays. "Lizbona z Olą" is still LIS, not

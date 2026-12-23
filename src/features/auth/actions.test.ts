@@ -55,6 +55,7 @@ vi.mock("@/lib/supabase/server", () => ({
     }),
   }),
 }));
+vi.mock("@/lib/auth/even-answer", () => ({ evenAnswer: (work: Promise<unknown>) => work }));
 vi.mock("@/lib/auth/hibp", () => ({ isPasswordPwned }));
 vi.mock("@/lib/auth/attempt-limit", () => ({ takeVerification }));
 vi.mock("next/headers", () => ({
@@ -63,7 +64,7 @@ vi.mock("next/headers", () => ({
       "x-forwarded-for": "1.2.3.4, 5.6.7.8",
       host: "localhost:3000",
     }),
-  cookies: async () => ({ get: cookieGet, set: cookieSet, delete: cookieDelete }),
+  cookies: async () => ({ get: cookieGet, getAll: () => [{ name: "sb-x-auth-token.0" }, { name: "inne" }], set: cookieSet, delete: cookieDelete }),
 }));
 // In Next, redirect throws; the mock does the same so that the target can be checked
 vi.mock("next/navigation", () => ({
@@ -321,6 +322,11 @@ describe("signUp", () => {
     });
     const result = await signUp({ status: "idle" }, form(registration));
     expect(result).toEqual({ status: "success", email: "ala@przyklad.pl" });
+  });
+
+  it("the limit of e-mails to one address gives the same success state", async () => {
+    signUpMock.mockResolvedValue({ data: { user: null }, error: { code: "over_email_send_rate_limit", status: 429, message: "x" } });
+    expect(await signUp({ status: "idle" }, form(registration))).toEqual({ status: "success", email: "ala@przyklad.pl" });
   });
 
   it("another Supabase error gives a general message", async () => {
@@ -598,6 +604,14 @@ describe("updatePassword", () => {
     expect(cookieDelete).toHaveBeenCalledWith("rhytm_recovery");
   });
 
+  it("says so when the other devices stayed signed in", async () => {
+    signOutMock.mockResolvedValue({ error: { status: 500, message: "x" } });
+    const result = await updatePassword({ status: "idle" }, form(data));
+    expect(result.message).toMatch(/^Hasło zmienione, ale/);
+    // Without the marker the page would show "Link wygasł" instead of the message
+    expect(cookieDelete).not.toHaveBeenCalled();
+  });
+
   it("without the cookie: \"Link wygasł\", no HIBP and no change", async () => {
     cookieGet.mockReturnValue(undefined);
     expect(await updatePassword({ status: "idle" }, form(data))).toEqual(
@@ -744,6 +758,13 @@ describe("signOut", () => {
     await expect(signOut(new FormData())).rejects.toThrow("REDIRECT:/logowanie");
     expect(pushDelete).not.toHaveBeenCalled();
     expect(signOutMock).toHaveBeenCalled();
+  });
+
+  it("when Supabase does not answer, the session cookies go anyway", async () => {
+    signOutMock.mockResolvedValue({ error: { status: 500, message: "x" } });
+    await expect(signOut()).rejects.toThrow("REDIRECT:/logowanie");
+    expect(cookieDelete).toHaveBeenCalledWith("sb-x-auth-token.0");
+    expect(cookieDelete).not.toHaveBeenCalledWith("inne");
   });
 
   it("a failed removal does not block signing out", async () => {

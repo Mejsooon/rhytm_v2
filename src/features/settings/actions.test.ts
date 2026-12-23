@@ -173,6 +173,7 @@ describe("settings: actions", () => {
     const select = vi.fn();
     const selectEq = vi.fn();
     const maybeSingle = vi.fn();
+    const PHOTO = "u1/3f0c1b52-7d1e-4b7e-9a51-0c6a1f7a2b11.png";
 
     beforeEach(() => {
       // from("profiles"): select("avatar_path").eq().maybeSingle() and update().eq()
@@ -190,7 +191,7 @@ describe("settings: actions", () => {
       const bad = [
         "u2/avatar.png",
         "u1/../u2/avatar.png",
-        "u1/avatar.gif",
+        "u1/3f0c1b52-7d1e-4b7e-9a51-0c6a1f7a2b11.gif",
         "u1/x/avatar.png",
         "../u1/avatar.png",
       ];
@@ -206,37 +207,37 @@ describe("settings: actions", () => {
     });
 
     it("saveAvatar: a valid path updates avatar_path and refreshes the layout", async () => {
-      const result = await saveAvatar("u1/avatar.png");
+      const result = await saveAvatar(PHOTO);
       expect(result).toEqual({ ok: true });
-      expect(update).toHaveBeenCalledWith({ avatar_path: "u1/avatar.png" });
+      expect(update).toHaveBeenCalledWith({ avatar_path: PHOTO });
       expect(eq).toHaveBeenCalledWith("user_id", "u1");
       expect(remove).not.toHaveBeenCalled();
       expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
     });
 
-    it("saveAvatar: the same extension as before keeps the file", async () => {
+    it("saveAvatar: the same path as before keeps the file", async () => {
       maybeSingle.mockResolvedValue({
-        data: { avatar_path: "u1/avatar.png" },
+        data: { avatar_path: PHOTO },
         error: null,
       });
-      await saveAvatar("u1/avatar.png");
+      await saveAvatar(PHOTO);
       expect(remove).not.toHaveBeenCalled();
     });
 
-    it("saveAvatar: another extension than before removes the old file", async () => {
+    it("saveAvatar: a new photo removes the old file", async () => {
       maybeSingle.mockResolvedValue({
         data: { avatar_path: "u1/avatar.png" },
         error: null,
       });
-      const result = await saveAvatar("u1/avatar.jpg");
+      const result = await saveAvatar(PHOTO);
       expect(result).toEqual({ ok: true });
       expect(remove).toHaveBeenCalledWith(["u1/avatar.png"]);
-      expect(update).toHaveBeenCalledWith({ avatar_path: "u1/avatar.jpg" });
+      expect(update).toHaveBeenCalledWith({ avatar_path: PHOTO });
     });
 
     it("saveAvatar: a database error gives ok: false, no refresh", async () => {
       eq.mockResolvedValue({ error: { message: "x" } });
-      const result = await saveAvatar("u1/avatar.png");
+      const result = await saveAvatar(PHOTO);
       expect(result).toEqual({
         ok: false,
         error: "Nie udało się wgrać zdjęcia.",
@@ -246,7 +247,7 @@ describe("settings: actions", () => {
 
     it("saveAvatar without a session redirects to sign-in", async () => {
       getUser.mockResolvedValue({ data: { user: null } });
-      await expect(saveAvatar("u1/avatar.png")).rejects.toThrow(
+      await expect(saveAvatar(PHOTO)).rejects.toThrow(
         "REDIRECT:/logowanie",
       );
     });

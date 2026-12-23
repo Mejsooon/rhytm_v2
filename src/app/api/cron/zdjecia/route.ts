@@ -43,5 +43,23 @@ export async function POST(request: Request) {
     // Nothing was removed: the next batch would be the same one
     if (!deleted.length || paths.length < BATCH_SIZE) break;
   }
+
+  // Avatars and icons: replaced photos and files of accounts that no longer exist
+  const { data: orphans, error: orphansError } = await supabase.rpc("stale_account_files", { p_limit: 1000 });
+  // An old database does not have the function yet
+  if (orphansError && orphansError.code !== "PGRST202") {
+    console.error(`Nie udało się odczytać plików po kontach: ${orphansError.code ?? "błąd"}`);
+    return Response.json({ error: "database", removed }, { status: 500 });
+  }
+  for (const bucket of ["avatars", "page-icons"]) {
+    const paths = (orphans ?? []).filter((o) => o.bucket === bucket).map((o) => o.path);
+    if (paths.length === 0) continue;
+    const { data: deleted, error: filesError } = await supabase.storage.from(bucket).remove(paths);
+    if (filesError) {
+      console.error(`Nie udało się usunąć plików po kontach: ${filesError.name}`);
+      return Response.json({ error: "storage", removed }, { status: 500 });
+    }
+    removed += deleted.length;
+  }
   return Response.json({ removed });
 }

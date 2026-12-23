@@ -66,8 +66,8 @@ async function findBlock(env: Env, ref: string, day: string | null | undefined, 
   const on = block.recurrence === null ? first : day;
   // An occurrence can be pointed at by its original day, which wins, or by the day to which it was moved
   const moves = exceptions.flatMap((e) => (e.new_start_local ? [{ date: e.occurrence_date, to: e.new_start_local.slice(0, 10) }] : []));
-  const range = on ? [on, ...moves.filter((m) => m.to === on || m.date === on).flatMap((m) => [m.date, m.to])].sort() : [first, addDays(first, 366)];
-  const all = expandOccurrences([block], exceptions, range[0], range.at(-1)!);
+  const days = on ? [...new Set([on, ...moves.filter((m) => m.to === on || m.date === on).flatMap((m) => [m.date, m.to])])] : [];
+  const all = on ? days.flatMap((d) => expandOccurrences([block], exceptions, d, d)) : expandOccurrences([block], exceptions, first, addDays(first, 366));
   const occurrence = on ? (all.find((o) => o.key === `${block.id}:${on}`) ?? all.find((o) => o.date === on)) : all[0];
   if (!occurrence) throw new Refusal(`Bloku ${quoted(block.title)} nie ma ${on ? `w dniu ${on}` : "w kalendarzu"}. Dni są w wyniku read.`);
   return { block, exceptions, occurrence, date: occurrence.key.slice(-10) };
@@ -674,7 +674,9 @@ export const calendar: AppModule = {
   async list(env, { from, to, name }) {
     const { today } = env.clock;
     const first = from ?? (to ? addDays(to, -61) : addDays(today, name ? -180 : -3));
-    const last = to ?? (from ? addDays(from, 61) : addDays(today, name ? 60 : 14));
+    const wanted = to ?? (from ? addDays(from, 61) : addDays(today, name ? 60 : 14));
+    const longest = addDays(first, name ? 366 : 61);
+    const last = wanted < longest ? wanted : longest;
     const [data, links] = await Promise.all([
       loadCalendar(env.supabase, env.userId, { from: first, to: last }, undefined, today, { withStatuses: true }),
       env.supabase.from("project_blocks").select("block_id").eq("user_id", env.userId),

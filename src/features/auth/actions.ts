@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { takeVerification } from "@/lib/auth/attempt-limit";
+import { evenAnswer } from "@/lib/auth/even-answer";
 import { isPasswordPwned } from "@/lib/auth/hibp";
 import { findLinkType, isSignupLink } from "@/lib/auth/link-types";
 import { addAttempt, ATTEMPTS_COOKIE, ATTEMPTS_TTL_S, lockSeconds, MAX_ATTEMPTS, readAttempts } from "@/lib/auth/login-attempts";
@@ -18,7 +19,7 @@ import {
   signupCodeSchema,
 } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { SHORT_SESSION_COOKIE } from "@/lib/supabase/session-cookie";
+import { dropSessionCookies, SHORT_SESSION_COOKIE } from "@/lib/supabase/session-cookie";
 
 export type AuthFormState = {
   status: "idle" | "error" | "success";
@@ -86,8 +87,9 @@ export async function signIn(
     return { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
   }
   if (error || !data.user) {
-    // A server failure or an unconfirmed e-mail is not a wrong attempt
-    const countsAsAttempt = error?.code === "invalid_credentials";
+    // A server failure is not a wrong attempt. An unconfirmed e-mail counts, because Supabase says that only after the
+    // right password, and a different answer would give it away.
+    const countsAsAttempt = error?.code === "invalid_credentials" || error?.code === "email_not_confirmed";
     const updated = countsAsAttempt ? addAttempt(attempts) : null;
     if (updated?.value) {
       cookieStore.set(ATTEMPTS_COOKIE, updated.value, { httpOnly: true, path: "/", sameSite: "lax", secure: production, maxAge: ATTEMPTS_TTL_S });
@@ -197,17 +199,21 @@ export async function signUp(
   // 3. The account in Supabase; the e-mail has a code and a link that returns to /auth/confirm
   const origin = await siteOrigin();
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      emailRedirectTo: `${origin}/auth/confirm`,
-      captchaToken: tokenFromForm(formData),
-    },
-  });
+  const { error } = await evenAnswer(
+    supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      options: {
+        emailRedirectTo: `${origin}/auth/confirm`,
+        captchaToken: tokenFromForm(formData),
+      },
+    }),
+  );
   if (error?.code === "captcha_failed") return BOT_ERROR;
   const alreadyExists =
     error?.code === "user_already_exists" ||
+    // A taken address never reaches this limit, so an error here would give away the free ones
+    error?.code === "over_email_send_rate_limit" ||
     /already registered/i.test(error?.message ?? "");
   if (error && !alreadyExists) {
     return {
@@ -323,14 +329,16 @@ export async function resendConfirmation(
 
   const origin = await siteOrigin();
   const supabase = await createClient();
-  const { error } = await supabase.auth.resend({
-    type: "signup",
-    email: checked.email,
-    options: {
-      emailRedirectTo: `${origin}/auth/confirm`,
-      captchaToken: turnstileToken ?? undefined,
-    },
-  });
+  const { error } = await evenAnswer(
+    supabase.auth.resend({
+      type: "signup",
+      email: checked.email,
+      options: {
+        emailRedirectTo: `${origin}/auth/confirm`,
+        captchaToken: turnstileToken ?? undefined,
+      },
+    }),
+  );
   if (error?.code === "captcha_failed") return BOT_ERROR;
   return { status: "success", email: checked.email };
 }
@@ -354,10 +362,12 @@ export async function requestPasswordReset(
   // The Supabase error (such as no account or a limit) is ignored on purpose: the user always gets the same answer
   const origin = await siteOrigin();
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${origin}/auth/confirm`,
-    captchaToken: tokenFromForm(formData),
-  });
+  const { error } = await evenAnswer(
+    supabase.auth.resetPasswordForEmail(parsed.data.email, {
+      redirectTo: `${origin}/auth/confirm`,
+      captchaToken: tokenFromForm(formData),
+    }),
+  );
   if (error?.code === "captcha_failed") return BOT_ERROR;
   return { status: "success", email: parsed.data.email };
 }
@@ -412,7 +422,14 @@ export async function updatePassword(
       message: "Nie udało się zmienić hasła. Spróbuj ponownie.",
     };
   }
-  await supabase.auth.signOut({ scope: "others" });
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
+  if (signOutError) {
+    // The marker stays: deleting it would render the "Link wygasł" screen in place of this message
+    return {
+      status: "error",
+      message: "Hasło zmienione, ale nie udało się wylogować innych urządzeń. Zrób to w Ustawieniach, w zakładce Konto.",
+    };
+  }
   // The marker works once
   cookieStore.delete(RECOVERY_COOKIE);
 
@@ -434,10 +451,12 @@ export async function resendLink(
 
   const origin = await siteOrigin();
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(checked.email, {
-    redirectTo: `${origin}/auth/confirm`,
-    captchaToken: turnstileToken ?? undefined,
-  });
+  const { error } = await evenAnswer(
+    supabase.auth.resetPasswordForEmail(checked.email, {
+      redirectTo: `${origin}/auth/confirm`,
+      captchaToken: turnstileToken ?? undefined,
+    }),
+  );
   if (error?.code === "captcha_failed") return BOT_ERROR;
   return { status: "success", email: checked.email };
 }
@@ -455,7 +474,10 @@ export async function signOut(formData?: FormData): Promise<never> {
       // an old database or a network error: sign out anyway
     }
   }
-  await supabase.auth.signOut();
-  (await cookies()).delete(SHORT_SESSION_COOKIE);
+  const { error } = await supabase.auth.signOut();
+  const cookieStore = await cookies();
+  // Supabase keeps the session in this browser when its server does not answer
+  if (error) dropSessionCookies(cookieStore);
+  cookieStore.delete(SHORT_SESSION_COOKIE);
   redirect("/logowanie");
 }

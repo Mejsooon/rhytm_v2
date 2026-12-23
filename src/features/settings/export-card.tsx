@@ -9,15 +9,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BTN_S, Row, RowError, Section } from "./section";
 
-const STORAGE_KEY = "rhytm-ostatni-eksport";
-
 type Status =
   | { kind: "idle" }
   | { kind: "working" }
   | { kind: "done"; name: string; size: string }
+  | { kind: "limit" }
   | { kind: "error" };
 
-export function ExportCard() {
+export function ExportCard({ userId }: { userId: string }) {
+  const storageKey = `rhytm-ostatni-eksport:${userId}`;
   const [status, setStatus] = React.useState<Status>({ kind: "idle" });
   // The last export record from localStorage: useSyncExternalStore gives null on the server and at hydration (no HTML
   // mismatch and no setState in an effect), then the browser's value
@@ -28,7 +28,7 @@ export function ExportCard() {
     },
     () => {
       try {
-        return localStorage.getItem(STORAGE_KEY);
+        return localStorage.getItem(storageKey);
       } catch {
         return null;
       }
@@ -55,6 +55,10 @@ export function ExportCard() {
     setStatus({ kind: "working" });
     try {
       const response = await fetch("/api/eksport", { cache: "no-store" });
+      if (response.status === 429) {
+        setStatus({ kind: "limit" });
+        return;
+      }
       if (!response.ok) throw new Error(`eksport ${response.status}`);
       const file = await response.blob();
 
@@ -82,7 +86,7 @@ export function ExportCard() {
 
       try {
         localStorage.setItem(
-          STORAGE_KEY,
+          storageKey,
           JSON.stringify({
             name,
             size,
@@ -115,7 +119,8 @@ export function ExportCard() {
           {status.kind === "done" ? "Pobierz ponownie" : "Pobierz .json"}
         </Button>
       </Row>
-      <RowError>{status.kind === "error" && "Nie udało się przygotować eksportu. Spróbuj ponownie."}</RowError>
+      <RowError>{status.kind === "error" && "Nie udało się przygotować eksportu. Spróbuj ponownie."}
+        {status.kind === "limit" && "Za dużo eksportów w ciągu godziny. Spróbuj później."}</RowError>
     </Section>
   );
 }

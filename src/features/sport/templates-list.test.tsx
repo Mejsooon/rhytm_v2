@@ -21,6 +21,7 @@ vi.mock("@/features/plan/limits", () => ({ showLimit: m.showLimit }));
 vi.mock("./gym-actions", () => ({ openGymLog: m.openGymLog }));
 vi.mock("./actions", () => ({ saveTemplate: m.saveTemplate, deleteTemplate: m.deleteTemplate }));
 
+import { askSport } from "./link-request";
 import type { TemplatesData } from "./load-sport";
 import { sportData, TEMPLATE_PUSH } from "./sport-test-data";
 import { TemplatesList } from "./templates-list";
@@ -108,6 +109,7 @@ describe("TemplatesList", () => {
   });
 
   it("`?usun=` hides the template, clears the address once and \"Cofnij\" restores it", async () => {
+    askSport(`usun:${TEMPLATE_PUSH}`);
     const { rerender } = render(<TemplatesList data={templatesData()} deleteId={TEMPLATE_PUSH} />);
     await waitFor(() => expect(m.toast).toHaveBeenCalledTimes(1));
     expect(m.toast.mock.calls[0][0]).toBe("Usunięto szablon „Push”");

@@ -180,7 +180,7 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
   useLayoutEffect(() => {
     ACTIONS.set(editor, {
       menu: (id) => {
-        const r = container.current?.querySelector(`[data-id="${id}"] .bn-block-content`)?.getBoundingClientRect();
+        const r = container.current?.querySelector(`[data-id="${CSS.escape(id)}"] .bn-block-content`)?.getBoundingClientRect();
         if (r) openMenu(id, r.left - 50, Math.min(r.bottom, r.top + 30));
       },
       duplicate: (id) => void duplicate(editor, hostWithDatabases, [id]),
@@ -322,16 +322,16 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
           addImages(files, editor.getTextCursorPosition().block.id, "after");
         }}
       >
-        {/* Green background of the block with an open menu, without the blocks nested below it; cleanDoc checked the id */}
+        {/* Green background of the block with an open menu, without the blocks nested below it. A pasted block keeps its id, so it is escaped */}
         {/* The background of a selected block reaches beyond the content: 14 px around a database, 5 px around others; it replaces the one from editor.css */}
         {selection.roots.length > 0 && (
-          <style>{`:is(${selection.roots.map((id) => `.dx [data-id="${id}"]`).join()}){
+          <style>{`:is(${selection.roots.map((id) => `.dx [data-id="${CSS.escape(id)}"]`).join()}){
             .bn-block-content,.bn-toggle-frame{border-radius:3px;background-image:linear-gradient(rgba(63,115,80,.13),rgba(63,115,80,.13))!important}
             .bn-toggle-frame .bn-block-content{background-image:none!important}
             [data-content-type="image"],[data-content-type="bookmark"]{box-shadow:0 0 0 3px rgba(63,115,80,.25)}}`}</style>
         )}
         {menu && !several && (
-          <style>{`.dx [data-id="${menu.id}"] .bn-block-content:not([data-id="${menu.id}"] .bn-block-group *){
+          <style>{`.dx [data-id="${CSS.escape(menu.id)}"] .bn-block-content:not([data-id="${CSS.escape(menu.id)}"] .bn-block-group *){
             ${selected?.type === "database" ? "border-radius:2px;box-shadow:0 0 0 14px rgba(63,115,80,.1)" : "border-radius:3px;box-shadow:0 0 0 5px rgba(63,115,80,.1)"};
             background:rgba(63,115,80,.1)!important;&::after{content:none!important}}`}</style>
         )}

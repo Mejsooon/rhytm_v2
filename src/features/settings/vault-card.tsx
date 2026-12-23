@@ -123,7 +123,12 @@ function LockSettings() {
           label="Automatyczna blokada"
           width={150}
           value={String(settings.lockMin)}
-          onChange={(v) => void save({ lockMin: Number(v) as VaultSettings["lockMin"] })}
+          // A longer time needs an unlocked vault, and the password when "Pytaj o hasło przy podglądzie" is on
+          onChange={async (v) => {
+            const lockMin = Number(v) as VaultSettings["lockMin"];
+            if (lockMin > settings.lockMin && status !== "unlocked") setError("Odblokuj sejf, żeby wydłużyć czas.");
+            else if (lockMin <= settings.lockMin || (await confirmReveal())) void save({ lockMin });
+          }}
           options={lockTimes.map((m) => ({ value: String(m), label: `Po ${lockTimeLabel(m)}` }))}
         />
       </Row>

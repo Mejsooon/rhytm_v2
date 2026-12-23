@@ -30,6 +30,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 const { takeEmailChange } = vi.hoisted(() => ({ takeEmailChange: vi.fn(async () => true) }));
 vi.mock("@/lib/auth/attempt-limit", () => ({ takeEmailChange }));
+vi.mock("@/lib/auth/even-answer", () => ({ evenAnswer: (work: Promise<unknown>) => work }));
 vi.mock("@/lib/auth/hibp", () => ({ isPasswordPwned }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ host: "localhost:3000" }),
@@ -81,15 +82,11 @@ describe("requestEmailChange", () => {
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("an address that is taken", async () => {
+  it("a taken address gives the same answer as a sent link", async () => {
     updateUser.mockResolvedValue({
       error: { code: "email_exists", status: 422, message: "x" },
     });
-    expect(await requestEmailChange("zajety@example.com")).toEqual({
-      ok: false,
-      message: "Ten adres jest już zajęty.",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(await requestEmailChange("zajety@example.com")).toEqual({ ok: true });
   });
 
   it("over the daily limit of changes nothing is sent", async () => {

@@ -22,6 +22,12 @@ export function SignOutForm({
       action={async (formData: FormData) => {
         lockVaultTabs();
         try {
+          // Unsaved entries of this account, such as a workout in progress
+          sessionStorage.clear();
+        } catch {
+          // storage blocked: nothing was kept there
+        }
+        try {
           const subscription = await Promise.race([
             (async () => {
               if (typeof navigator === "undefined" || !("serviceWorker" in navigator))

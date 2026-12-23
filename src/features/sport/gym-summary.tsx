@@ -23,6 +23,7 @@ import { ExerciseIcon } from "./gym-dialogs";
 import { historyWithWorkout } from "./gym-log";
 import { gymMet, metKcal } from "./kcal";
 import { exerciseCatalog } from "./library";
+import { askSport } from "./link-request";
 import type { WorkoutData } from "./load-sport";
 import {
   effectiveKg,
@@ -283,7 +284,10 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                   <b className="text-[13px] leading-5 font-medium">Duplikuj na inny dzień</b>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
-                <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:bg-[#fdecec] focus:text-[#b42318]")} onSelect={() => router.push(`${backHref}&usun=s:${session.id}`)}>
+                <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:bg-[#fdecec] focus:text-[#b42318]")} onSelect={() => {
+                  askSport(`usun:s:${session.id}`);
+                  router.push(`${backHref}&usun=s:${session.id}`);
+                }}>
                   <b className="text-[13px] leading-5 font-medium">Usuń trening</b>
                 </DropdownMenuItem>
               </DropdownMenuContent>

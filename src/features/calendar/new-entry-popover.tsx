@@ -11,6 +11,7 @@ import {
   PopoverContent,
 } from "@/components/ui/popover";
 import { formatClockTime } from "@/lib/time/timezones";
+import { askSport } from "@/features/sport/link-request";
 import { weekdayOf } from "./view-range";
 
 const WEEKDAYS_SHORT = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
@@ -135,7 +136,7 @@ export function NewEntryPopover({
           </Link>
         </Button>
         <Button variant="ghost" asChild className={OPTION}>
-          <Link href={`/sport?nowy=silownia&${params}`}>
+          <Link href={`/sport?nowy=silownia&${params}`} onClick={() => askSport("silownia")}>
             <span
               aria-hidden="true"
               className={`${TILE} bg-black/5 text-soft-foreground`}

@@ -19,6 +19,7 @@ import { saveTemplate } from "./actions";
 import { ExerciseDialog } from "./exercise-dialog";
 import { ExerciseIcon, NewExerciseRow } from "./gym-dialogs";
 import { catalogMeta, EXERCISE_LIBRARY, exerciseCatalog, type CatalogItem } from "./library";
+import { askSport } from "./link-request";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
 import { DEFAULT_REST_S, estimateMinutes, EXERCISE_KINDS, formatRest, parseRest, type ExerciseRow } from "./model";
 import { SAVE_ERROR } from "./sport-dialog";
@@ -257,7 +258,10 @@ export function TemplateEditor({
         <div className="pb-4">
           <PageHeading label="01 · Sport · szablony · edycja" title={template ? `Edytuj: ${trimmedName}` : "Nowy szablon"} spaceBelow>
             {template && (
-              <Button variant="ghost" className="text-[#b42318] hover:bg-[#fdecec] hover:text-[#b42318]" disabled={saving} onClick={() => router.push(`/sport/szablony?usun=${template.id}`)}>
+              <Button variant="ghost" className="text-[#b42318] hover:bg-[#fdecec] hover:text-[#b42318]" disabled={saving} onClick={() => {
+                askSport(`usun:${template.id}`);
+                router.push(`/sport/szablony?usun=${template.id}`);
+              }}>
                 Usuń szablon
               </Button>
             )}

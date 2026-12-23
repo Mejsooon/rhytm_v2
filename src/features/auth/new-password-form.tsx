@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import { useActionState, useState, type FormEvent } from "react";
 
 import { useAuthScene } from "@/components/auth/auth-frame";
+import { FreshOnReturn } from "@/components/auth/fresh-on-return";
 import { Alert, Head, ResetProgress, StrengthBar, Submit } from "@/components/auth/parts";
 import { PasswordInput } from "@/components/auth/password-input";
 import { newPasswordScene } from "@/components/auth/scenes";
@@ -14,6 +15,10 @@ import { updatePassword, type AuthFormState } from "./actions";
 const INITIAL: AuthFormState = { status: "idle" };
 
 export function NewPasswordForm({ email }: { email: string }) {
+  return <FreshOnReturn>{() => <NewPasswordFields email={email} />}</FreshOnReturn>;
+}
+
+function NewPasswordFields({ email }: { email: string }) {
   const [state, formAction, pending] = useActionState(updatePassword, INITIAL);
   const [password, setPassword] = useState("");
   const [repeated, setRepeated] = useState("");

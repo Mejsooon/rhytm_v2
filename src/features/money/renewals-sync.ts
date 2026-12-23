@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { addDays } from "@/features/calendar/view-range";
 import type { Database } from "@/types/database";
 import { loadSubscriptions, renewalsBetween, type SubscriptionsData } from "./subscriptions";
 
@@ -26,7 +27,9 @@ export async function syncRenewals(
   if (loaded === null) return { ok: true };
   const { default_account_id: defaultAccountId, renewals_from: renewalsFrom } = settings.data;
 
-  const renewals = renewalsBetween(loaded.subs, renewalsFrom, today);
+  // The user can write any date there
+  const oldest = addDays(today, -5 * 366);
+  const renewals = renewalsBetween(loaded.subs, renewalsFrom > oldest ? renewalsFrom : oldest, today);
   if (renewals.length > 0) {
     const [accounts, fixedCategory] = await Promise.all([
       supabase.from("money_accounts").select("id").eq("user_id", userId).is("archived_at", null).is("deleted_at", null),

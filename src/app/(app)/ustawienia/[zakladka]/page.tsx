@@ -207,7 +207,7 @@ async function Account({
         currentMobile={currentDevice.mobile}
         timeZone={safeTimezone(profile?.timezone)}
       />
-      <ExportCard />
+      <ExportCard userId={user.id} />
       <DeleteAccountCard />
     </>
   );
@@ -413,27 +413,14 @@ async function Calendar() {
   const [{ data }, settings] = await Promise.all([
     supabase
       .from("categories")
-      .select("id, name, color, position, is_system, hidden")
+      .select("id, name, color, position, is_system, hidden, blocks(count)")
       .eq("user_id", user.id)
       .order("position", { ascending: true }),
     loadCalendarSettings(supabase, user.id),
   ]);
-  // One "head" query with a count per category, in parallel: no rows are fetched, so PostgREST's 1000-row limit does
-  // not lower the number
-  const categories = data ?? [];
-  const counts = await Promise.all(
-    categories.map((c) =>
-      supabase
-        .from("blocks")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id)
-        .eq("category_id", c.id),
-    ),
-  );
-  const blockCounts: Record<string, number> = {};
-  categories.forEach((c, i) => {
-    blockCounts[c.id] = counts[i].count ?? 0;
-  });
+  // The database counts the blocks, so PostgREST's 1000-row limit does not lower the number
+  const categories = (data ?? []).map(({ blocks, ...category }) => ({ ...category, count: blocks[0]?.count ?? 0 }));
+  const blockCounts = Object.fromEntries(categories.map((c) => [c.id, c.count]));
   return (
     <>
       <CalendarSettingsCard settings={settings} />

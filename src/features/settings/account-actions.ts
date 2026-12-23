@@ -2,15 +2,17 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { matchesWord } from "@/components/controls/match-word";
 import { takeEmailChange } from "@/lib/auth/attempt-limit";
+import { evenAnswer } from "@/lib/auth/even-answer";
 import { isPasswordPwned } from "@/lib/auth/hibp";
 import { newPasswordSchema } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
+import { dropSessionCookies } from "@/lib/supabase/session-cookie";
 
 export type AccountResult = { ok: true } | { ok: false; message: string };
 
@@ -38,11 +40,10 @@ export async function requestEmailChange(
   if (!(await takeEmailChange(user.id)))
     return { ok: false, message: "Za dużo zmian adresu w ciągu doby. Spróbuj jutro." };
 
-  const { error } = await supabase.auth.updateUser({ email: parsed.data });
-  if (error) {
+  const { error } = await evenAnswer(supabase.auth.updateUser({ email: parsed.data }));
+  // A taken address looks like a sent link, so that it does not reveal who has an account
+  if (error && error.code !== "email_exists") {
     const code = error.code ?? "";
-    if (code === "email_exists")
-      return { ok: false, message: "Ten adres jest już zajęty." };
     if (error.status === 429 || code.includes("rate_limit"))
       return { ok: false, message: "Za dużo prób. Spróbuj za chwilę." };
     return {
@@ -288,7 +289,8 @@ export async function requestAccountDeletion(
   }
 
   // Signs out on all devices
-  await supabase.auth.signOut({ scope: "global" });
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
+  if (signOutError) dropSessionCookies(await cookies());
   redirect("/logowanie?konto=usuniete");
 }
 

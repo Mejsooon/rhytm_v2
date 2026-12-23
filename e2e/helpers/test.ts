@@ -27,7 +27,18 @@ export function settleNavigations(context: BrowserContext): void {
 export const test = base.extend({
   context: async ({ context }, provide) => {
     settleNavigations(context);
+    // Every test also checks that the Content-Security-Policy (next.config.ts) blocks nothing the app needs
+    const blocked: string[] = [];
+    context.on("console", (message) => {
+      if (message.text().startsWith("CSP blocked")) blocked.push(message.text());
+    });
+    await context.addInitScript(() => {
+      // Only our page: the Turnstile frame has its own policy
+      if (window.top !== window) return;
+      document.addEventListener("securitypolicyviolation", (e) => console.error(`CSP blocked ${e.effectiveDirective} ${e.blockedURI}`));
+    });
     await provide(context);
+    expect(blocked).toEqual([]);
   },
 });
 

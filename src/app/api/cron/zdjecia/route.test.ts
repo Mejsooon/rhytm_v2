@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const { rpc, remove, createClient } = vi.hoisted(() => {
   const rpc = vi.fn();
   const remove = vi.fn();
-  return { rpc, remove, createClient: vi.fn(() => ({ rpc, storage: { from: () => ({ remove }) } })) };
+  return { rpc, remove, createClient: vi.fn(() => ({ rpc, storage: { from: (bucket: string) => ({ remove: (paths: string[]) => remove(paths, bucket) }) } })) };
 });
 vi.mock("@supabase/supabase-js", () => ({ createClient }));
 
@@ -14,6 +14,7 @@ const batch = (n: number) => Array.from({ length: n }, (_, i) => `u/${i}.png`);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rpc.mockReset();
   vi.stubEnv("CRON_SECRET", "sekret");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co");
   vi.stubEnv("SUPABASE_SECRET_KEY", "tajny");
@@ -40,16 +41,23 @@ it("without the Supabase key ends with 503 and a single log without secrets", as
 });
 
 it("deletes in batches until the list ends", async () => {
-  rpc.mockResolvedValueOnce({ data: batch(100), error: null }).mockResolvedValueOnce({ data: batch(3), error: null });
+  rpc.mockResolvedValueOnce({ data: batch(100), error: null }).mockResolvedValueOnce({ data: batch(3), error: null }).mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
   expect(await (await call()).json()).toEqual({ removed: 103 });
-  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(rpc).toHaveBeenCalledTimes(3);
 });
 
 it("does not loop forever when nothing is removed or Storage returns an error", async () => {
-  rpc.mockResolvedValue({ data: batch(100), error: null });
+  rpc.mockImplementation(async (name: string) => ({ data: name === "stale_page_images" ? batch(100) : [], error: null }));
   remove.mockResolvedValueOnce({ data: [], error: null });
   expect(await (await call()).json()).toEqual({ removed: 0 });
   remove.mockResolvedValueOnce({ data: null, error: { name: "StorageApiError" } });
   expect((await call()).status).toBe(500);
-  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(rpc).toHaveBeenCalledTimes(3);
+});
+
+it("removes files of deleted accounts from their own buckets", async () => {
+  const orphans = [{ bucket: "avatars", path: "x/1.png" }, { bucket: "page-icons", path: "x/2.png" }];
+  rpc.mockImplementation(async (name: string) => ({ data: name === "stale_page_images" ? [] : orphans, error: null }));
+  expect(await (await call()).json()).toEqual({ removed: 2 });
+  expect(remove.mock.calls).toEqual([[["x/1.png"], "avatars"], [["x/2.png"], "page-icons"]]);
 });

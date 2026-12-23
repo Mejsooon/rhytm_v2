@@ -3584,6 +3584,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: { id: string; title: string | null; page_title: string; deleted_at: string; children: number; module: string | null }[];
       };
+      stale_account_files: {
+        Args: { p_limit: number };
+        Returns: { bucket: string; path: string }[];
+      };
       stale_page_images: {
         Args: { p_limit: number };
         Returns: string[];

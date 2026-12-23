@@ -132,15 +132,15 @@ export async function saveAvatar(path: string): Promise<AvatarResult> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // Only the user's own file `<uid>/avatar.<ext>` (user.id is a UUID, so no special characters in the regex)
+  // Only the user's own file `<uid>/<random>.<ext>` (user.id is a UUID, so no special characters in the regex)
   if (
     typeof path !== "string" ||
-    !new RegExp(`^${user.id}/avatar\\.(png|jpg|jpeg|webp)$`).test(path)
+    !new RegExp(`^${user.id}/[0-9a-f-]{36}\\.(png|jpg|webp)$`).test(path)
   ) {
     return failure;
   }
 
-  // The previous path, to clean up when the extension changed (such as png → jpg)
+  // The previous path, to clean up
   const { data: previous } = await supabase
     .from("profiles")
     .select("avatar_path")
@@ -151,7 +151,10 @@ export async function saveAvatar(path: string): Promise<AvatarResult> {
     .from("profiles")
     .update({ avatar_path: path })
     .eq("user_id", user.id);
-  if (error) return failure;
+  if (error) {
+    await supabase.storage.from("avatars").remove([path]);
+    return failure;
+  }
 
   // A cleanup error is skipped: the new photo is already saved
   if (previous?.avatar_path && previous.avatar_path !== path) {

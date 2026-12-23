@@ -51,8 +51,9 @@ import {
   storedSettingsSchema,
 } from "./schemas";
 import { linkTitles } from "./link-titles";
+import { takeLinkTitles } from "@/lib/auth/attempt-limit";
 import { docRefs, eachBlock, rowDoc, type DocBlock } from "./doc-model";
-import { fieldFromDraft, planColumnChange, readSettings, settingsAfterChange, storedSettings, type ColumnDraft, type StoredSettings } from "./page-model";
+import { fieldFromDraft, linkName, planColumnChange, readSettings, settingsAfterChange, storedSettings, type ColumnDraft, type StoredSettings } from "./page-model";
 import type { TableRow } from "./table-model";
 import { z } from "zod";
 import { limitResult, type LimitKind } from "@/features/plan/limits";
@@ -831,13 +832,14 @@ export async function importCsvRows(
         if (
           (field.type === "select" || field.type === "status") &&
           defaultOption !== undefined &&
+          defaultOption.length <= 64 &&
           (field.config.options ?? []).some((o) => o.id === defaultOption)
         ) {
           v = defaultOption;
         }
         if (field.type === "checkbox" && field.config.default_checked === true) v = true;
       }
-      if (field.isTitle && v === null) v = field.config.empty_label ?? UNTITLED;
+      if (field.isTitle && v === null) v = field.config.empty_label?.slice(0, 60) ?? UNTITLED;
       if (v !== null) cells[field.id] = v;
     }
     toInsert.push({ block_id: blockId, user_id: user.id, values: cells as Json, position: firstPosition + r });
@@ -931,10 +933,11 @@ function checkValues(fields: PageField[], values: Record<string, unknown>): Reco
 
 // Page names in the order of the addresses (Link block); on failure the name is the domain without its suffix
 export async function fetchLinkTitles(urls: string[]): Promise<{ ok: true; titles: string[] } | Failure> {
-  await signedIn();
+  const { user } = await signedIn();
   const parsedUrls = linksSchema.safeParse(urls);
   if (!parsedUrls.success) return { ok: false, message: parsedUrls.error.issues[0].message };
-  return { ok: true, titles: await linkTitles(parsedUrls.data) };
+  const mayFetch = await takeLinkTitles(user.id);
+  return { ok: true, titles: mayFetch ? await linkTitles(parsedUrls.data) : parsedUrls.data.map(linkName) };
 }
 
 // Cells of many rows at once ({row id: {field id: value | null}}); the other cells stay

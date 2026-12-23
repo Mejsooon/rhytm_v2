@@ -1,5 +1,28 @@
 import type { NextConfig } from "next";
 
+const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+
+// Which addresses the browser may load from and send to. Scripts stay with 'unsafe-inline': a nonce needs every page
+// rendered per request, which cacheComponents does not do (docs: guides/content-security-policy).
+const csp = [
+  "default-src 'self'",
+  // Turnstile on the sign-in screens
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "frame-src https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${supabase}`,
+  "font-src 'self' data:",
+  "media-src 'self' blob:",
+  // Map tiles in the travel section
+  `connect-src 'self' blob: ${supabase} https://tiles.openfreemap.org`,
+  "worker-src 'self' blob:",
+  // Google sign-in goes from our form through Supabase to Google
+  `form-action 'self' ${supabase} https://accounts.google.com`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -14,9 +37,19 @@ const nextConfig: NextConfig = {
       { source: "/strony/nowa", destination: "/wiecej", permanent: true },
     ];
   },
-  // Push notification service worker: always fresh (no cache), so fixes arrive at once
   async headers() {
     return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Content-Security-Policy", value: csp },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // The microphone is for voice notes
+          { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)" },
+        ],
+      },
+      // Push notification service worker: always fresh (no cache), so fixes arrive at once
       {
         source: "/sw.js",
         headers: [

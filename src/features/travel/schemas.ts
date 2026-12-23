@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
 import { MAX_NIGHTS, nights, rangeText, TRIP_COLORS, type PayForm, type Trip, type TripBooking, type TripPoint } from "./model";
 import { PACK_GROUPS } from "./packing";
 import { TRAVELS } from "./routes";
@@ -23,7 +24,7 @@ const latLonSchema = z.object({ lat: z.number().min(-90).max(90), lon: z.number(
 const tripShape = {
   title: z.string().trim().min(1, "Wpisz, dokąd jedziesz.").max(60, "Nazwa może mieć maksymalnie 60 znaków."),
   country: textSchema(60),
-  start: isoDateSchema.refine((d) => d >= "2000-01-01", "Nieprawidłowa data."),
+  start: isoDateSchema.refine((d) => d >= FIRST_DAY && d <= LAST_DAY, "Nieprawidłowa data."),
   end: isoDateSchema,
   people: z.number().int().min(1).max(20, "Wyjazd może mieć najwyżej 20 osób."),
   budget: z.number(BAD_BUDGET).int(BAD_BUDGET).min(100, BAD_BUDGET).max(10_000_000, BAD_BUDGET),
@@ -132,7 +133,7 @@ export const expenseSchema = z.object({
   description: z.string().trim().min(1, BAD_EXPENSE).max(200, "Opis może mieć maksymalnie 200 znaków."),
   amount: z.number(BAD_EXPENSE).int(BAD_EXPENSE).min(1, BAD_EXPENSE).max(MAX_AMOUNT, "Za duża kwota."),
   accountId: idSchema.optional(),
-  date: isoDateSchema.refine((d) => d >= "2000-01-01", "Nieprawidłowa data.").optional(),
+  date: isoDateSchema.refine((d) => d >= FIRST_DAY && d <= LAST_DAY, "Nieprawidłowa data.").optional(),
 }) satisfies z.ZodType<ExpenseInput>;
 
 export const itemSchema = z.object({ id: idSchema, grp: z.enum(PACK_GROUPS), title: z.string().trim().min(1, "Wpisz nazwę rzeczy.").max(80, "Nazwa może mieć maksymalnie 80 znaków.") });
