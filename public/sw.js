@@ -26,11 +26,12 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  // Tylko adresy z tej samej domeny: obcy adres w treści powiadomienia (open redirect) → /dzis
+  // Tylko adresy z tej samej domeny: obcy adres w treści powiadomienia (open redirect) → /dzis.
+  // Otwieramy pełny, sprawdzony adres: sama ścieżka „//host” zostałaby odczytana jako inny serwer
   let url = "/dzis";
   try {
     const u = new URL(event.notification.data?.url ?? "/dzis", self.location.origin);
-    if (u.origin === self.location.origin) url = u.pathname + u.search + u.hash;
+    if (u.origin === self.location.origin) url = u.href;
   } catch {}
   event.waitUntil(
     self.clients
