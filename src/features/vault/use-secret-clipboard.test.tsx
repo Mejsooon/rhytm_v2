@@ -57,6 +57,30 @@ describe("useSecretClipboard", () => {
     expect(toast).toHaveBeenLastCalledWith("Schowek wyczyszczony");
   });
 
+  it("in the desktop app the program clears only the secret, also without focus", async () => {
+    const writeText = clipboard(false);
+    const clearSecret = vi.fn(async () => true);
+    const secretCopied = vi.fn(async () => {});
+    vi.stubGlobal("rhytmDesktop", { secretCopied, clearSecret });
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(() => useSecretClipboard(toast));
+    await act(async () => void (await result.current(readPassword, "hasło")));
+    expect(secretCopied).toHaveBeenCalledOnce();
+    await act(async () => vi.advanceTimersByTime(30_000));
+    expect(clearSecret).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenLastCalledWith("Schowek wyczyszczony");
+
+    // Something else was copied in the meantime: no message
+    clearSecret.mockResolvedValue(false);
+    await act(async () => void (await result.current(readPassword, "hasło")));
+    toast.mockClear();
+    lock(rerender);
+    await act(async () => {});
+    expect(clearSecret).toHaveBeenCalledTimes(2);
+    expect(toast).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalledWith("");
+  });
+
   it("clearing turned off: the message does not promise it, and the clipboard stays also after a lock", async () => {
     vault.settings = { clearClipboard: false };
     const writeText = clipboard();

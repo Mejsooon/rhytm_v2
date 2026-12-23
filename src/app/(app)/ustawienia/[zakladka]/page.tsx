@@ -20,6 +20,7 @@ import { AccountCard } from "@/features/settings/account-card";
 import { loadCalendarSettings } from "@/features/calendar/settings";
 import { CalendarSettingsCard } from "@/features/settings/calendar-card";
 import { CategoriesCard } from "@/features/settings/categories-card";
+import { DesktopCard } from "@/features/settings/desktop-card";
 import { DeleteAccountCard } from "@/features/settings/delete-account-card";
 import { DEFAULT_KCAL, type GoalKind } from "@/features/food/goals";
 import { ExportCard } from "@/features/settings/export-card";
@@ -49,7 +50,7 @@ import { mapHabits } from "@/features/habits/load-habits";
 import { scheduleOn, archivedSince } from "@/features/habits/model";
 import { describeSchedule } from "@/features/habits/text";
 import { NotificationsTab } from "@/features/notifications/notifications-card";
-import { describeUserAgent } from "@/lib/user-agent";
+import { describeUserAgent, isDesktopApp } from "@/lib/user-agent";
 import { safeTimezone, timezoneOptions } from "@/lib/time/timezones";
 import { createClient } from "@/lib/supabase/server";
 import { loadAssistantEnabled, loadPlan, loadUsage } from "@/features/plan/load-plan";
@@ -91,6 +92,9 @@ async function General() {
 
   const avatarUrl = await getAvatarUrl(supabase, profile?.avatar_path);
   const timeZone = safeTimezone(profile?.timezone);
+  // Numbers of the last cards: sport is hidden without the health consent, "Aplikacja" is only in the desktop app
+  const desktop = isDesktopApp((await headers()).get("user-agent"));
+  const next = profile?.health_consent !== false ? 6 : 5;
   const clock = profile?.clock === "12" ? "12" : "24";
   const trash = await loadTrash();
   const trashed = trash.ok ? trashItems(trash, { symbol: "", clock }) : [];
@@ -137,7 +141,8 @@ async function General() {
         />
       )}
       <AppearanceCard clock={clock} currency={currency === "EUR" || currency === "USD" || currency === "GBP" ? currency : "PLN"} />
-      <Section testId="trash-card" nr={profile?.health_consent !== false ? "06" : "05"} title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
+      {desktop && <DesktopCard nr={`0${next}`} />}
+      <Section testId="trash-card" nr={`0${desktop ? next + 1 : next}`} title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
         <Row
           title={!trash.ok ? "Nie udało się wczytać kosza" : trashed.length === 0 ? "Kosz jest pusty" : `${plPlural(trashed.length, "element", "elementy", "elementów")} w koszu`}
           description={trashed.length > 0 && `Najbliższy zniknie ${leftLabel(daysLeft(trashed[0].deletedAt, new Date().getTime()))}`}

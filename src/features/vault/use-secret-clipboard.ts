@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { desktopBridge } from "@/lib/desktop";
 import { CLIPBOARD_MS } from "./clipboard-timeout";
 import { useVault } from "./vault-provider";
 
@@ -34,7 +35,8 @@ export function useSecretClipboard(announce: (text: string) => void): (read: () 
 
   // The clipboard can be written only with focus, so without it the clearing waits once for the return to the tab. What
   // is in it is not checked (readText needs a permission), so it is overwritten unconditionally. false = the vault
-  // locked or the screen disappeared during the write (cleared at once).
+  // locked or the screen disappeared during the write (cleared at once). The desktop app needs no focus and clears only
+  // the secret itself.
   function scheduleClear(): boolean {
     if (cleanupRef.current) clearTimeout(cleanupRef.current.timer);
     // "Czyść schowek" turned off: nothing is planned (after a lock during copying it is cleared anyway)
@@ -42,11 +44,20 @@ export function useSecretClipboard(announce: (text: string) => void): (read: () 
       cleanupRef.current = null;
       return true;
     }
+    const desktop = desktopBridge();
+    void desktop?.secretCopied().catch(() => {});
     const plan = {
       timer: setTimeout(() => plan.clear(true), CLIPBOARD_MS),
       clear: (afterTimeout = false) => {
         clearTimeout(plan.timer);
         if (cleanupRef.current === plan) cleanupRef.current = null;
+        if (desktop) {
+          void desktop.clearSecret().then(
+            (cleared) => cleared && afterTimeout && toast("Schowek wyczyszczony"),
+            () => {},
+          );
+          return;
+        }
         const writeEmpty = async () => {
           try {
             await navigator.clipboard.writeText("");

@@ -44,6 +44,7 @@ vi.mock("./sidebar-state", () => ({
     children,
 }));
 vi.mock("@/features/search/command-menu", () => ({ CommandMenu: () => null }));
+vi.mock("./desktop-commands", () => ({ DesktopCommands: () => null }));
 vi.mock("./quick-add-host", () => ({ QuickAddHost: () => null }));
 vi.mock("./new-page-host", () => ({ NewPageHost: () => null }));
 vi.mock("@/features/plan/limit-dialog", () => ({ LimitDialog: () => null }));

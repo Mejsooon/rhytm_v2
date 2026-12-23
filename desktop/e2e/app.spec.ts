@@ -61,7 +61,7 @@ class Site {
 
 const launch = (userData: string, site: Site, ...args: string[]) =>
   _electron.launch({
-    args: [path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`, ...args],
+    args: ["-r", path.join(import.meta.dirname, "catch-tray-menu.cjs"), path.join(import.meta.dirname, ".."), `--user-data-dir=${userData}`, ...args],
     env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${site.port}` } as Record<string, string>,
     timeout: 10_000,
   });
@@ -101,6 +101,29 @@ const test = base.extend<Fixtures>({
 });
 
 const opened = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+
+const closeWindow = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+const visible = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+
+type Bridge = {
+  getInfo(): Promise<{ version: string; startWithSystem: boolean }>;
+  setStartWithSystem(on: unknown): Promise<boolean>;
+  secretCopied(): Promise<void>;
+  clearSecret(): Promise<boolean>;
+  onCommand(listener: (command: string) => void): () => void;
+};
+type AppWindow = Window & { rhytmDesktop: Bridge; commands: string[] };
+
+const listen = (page: Page) =>
+  page.evaluate(() => {
+    const win = window as unknown as AppWindow;
+    win.commands = [];
+    win.rhytmDesktop.onCommand((command) => win.commands.push(command));
+  });
+const commands = (page: Page) => page.evaluate(() => (window as unknown as AppWindow).commands);
+
+const chooseInTray = (app: ElectronApplication, label: string) =>
+  app.evaluate((_electron, label) => (globalThis as unknown as { trayMenu: Electron.Menu }).trayMenu.items.find((item) => item.label === label)!.click(), label);
 
 const title = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("document.title") as Promise<string>);
 
@@ -145,7 +168,7 @@ for (const id of ["sign-in", "sign-in-form"]) test(`signs in with Google in the 
   await expect(page).toHaveTitle("Home");
   await page.evaluate(() => Object.assign(window, { stale: true }));
   await clickBlocked(app, [id]);
-  expect(await opened(app)).toEqual([LINKS["sign-in"]]);
+  await expect.poll(() => opened(app)).toEqual([LINKS["sign-in"]]);
   // Next.js waits for the page to unload after such a redirect, so without a reload the password form would stay dead
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.executeJavaScript("window.stale === undefined && document.title === 'Home'") as Promise<boolean>)).toBe(true);
 
@@ -159,7 +182,7 @@ for (const id of ["sign-in", "sign-in-form"]) test(`signs in with Google in the 
 test("finishes the sign-in after the app was closed", async ({ app, page, userData, site }) => {
   await expect(page).toHaveTitle("Home");
   await clickBlocked(app, ["sign-in"]);
-  expect(await opened(app)).toHaveLength(1);
+  await expect.poll(() => opened(app)).toHaveLength(1);
   const program = app.process();
   const ended = once(program, "exit");
   await app.evaluate(({ app }) => app.quit()).catch(() => {});
@@ -240,10 +263,13 @@ test("asks before closing a page with unsaved changes", async ({ app, page }) =>
   // Chromium asks only after the person has touched the page
   await page.click("h1");
   await page.evaluate(() => Object.assign(window, { unsaved: true }));
-  const close = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  const close = () => app.evaluate(({ app }) => app.quit());
   await close();
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as { answers: number[] }).answers.length)).toBe(1);
   await expect(page).toHaveTitle("Home");
+  // Staying also takes back "Zakończ": closing the window hides it again
+  await closeWindow(app);
+  expect(await visible(app)).toBe(false);
   const closed = app.waitForEvent("close");
   await close();
   await closed;
@@ -284,4 +310,199 @@ test("goes back to the page that did not load", async ({ app, page, site }) => {
   const retry = page.getByRole("link", { name: "Spróbuj ponownie" });
   if (await retry.isVisible()) await retry.click();
   await expect(page).toHaveTitle("Home");
+});
+
+test("closing the window hides it, says so once and locks the vault", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await app.evaluate(({ Notification }) => {
+    const shown: string[] = [];
+    Object.assign(globalThis, { shown });
+    Notification.prototype.show = function () { shown.push(this.title); };
+  });
+  await listen(page);
+  await closeWindow(app);
+  expect(await visible(app)).toBe(false);
+  await expect.poll(() => commands(page)).toEqual(["lock-vault"]);
+
+  await app.evaluate(({ app }) => app.emit("second-instance", {}, [], "", null));
+  expect(await visible(app)).toBe(true);
+  await closeWindow(app);
+  expect(await app.evaluate(() => (globalThis as unknown as { shown: string[] }).shown)).toEqual(["Rhytm działa dalej przy zegarze"]);
+});
+
+for (const event of ["lock-screen", "suspend"] as const) test(`locks the vault on ${event}`, async ({ app, page }) => {
+  await listen(page);
+  await app.evaluate(({ powerMonitor }, event) => void powerMonitor.emit(event), event);
+  await expect.poll(() => commands(page)).toEqual(["lock-vault"]);
+});
+
+test("the icon opens the window and hands over its command, also to a page that is still loading", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await listen(page);
+  await closeWindow(app);
+  await chooseInTray(app, "Dodaj blok");
+  expect(await visible(app)).toBe(true);
+  await expect.poll(() => commands(page)).toEqual(["lock-vault", "add-block"]);
+
+  await page.reload();
+  await chooseInTray(app, "Zapisz bieg");
+  await listen(page);
+  await expect.poll(() => commands(page)).toEqual(["log-run"]);
+});
+
+test("starts hidden with the system and opens from the icon", async ({ site }) => {
+  const own = mkdtempSync(path.join(tmpdir(), "rhytm-desktop-"));
+  const app = await launch(own, site, "--hidden");
+  const page = await app.firstWindow();
+  await expect(page).toHaveTitle("Home");
+  expect(await visible(app)).toBe(false);
+  // A second start by Windows must not open the window, a start by the person must
+  await startAgain(own, site, "--hidden");
+  expect(await visible(app)).toBe(false);
+  await startAgain(own, site);
+  await expect.poll(() => visible(app)).toBe(true);
+  const ended = once(app.process(), "exit");
+  await app.evaluate(({ app }) => app.exit()).catch(() => {});
+  await ended;
+  rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+test("refreshes the page after 12 hours, but not over unsaved changes or an open dialog", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await page.click("h1");
+  await app.evaluate(({ dialog }) => {
+    const real = Date.now;
+    const clock = { ahead: 0, asked: 0 };
+    Object.assign(globalThis, { clock });
+    Date.now = () => real() + clock.ahead;
+    dialog.showMessageBoxSync = () => { clock.asked += 1; return 1; };
+  });
+  const returnAfter = async (hours: number) => {
+    await closeWindow(app);
+    await app.evaluate(({ app }, hours) => {
+      (globalThis as unknown as { clock: { ahead: number } }).clock.ahead += hours * 60 * 60 * 1000;
+      app.emit("second-instance", {}, [], "", null);
+    }, hours);
+    await page.waitForTimeout(500);
+  };
+  const same = () => page.evaluate(() => "mark" in window);
+
+  await page.evaluate(() => Object.assign(window, { mark: 1, unsaved: true }));
+  await returnAfter(13);
+  expect(await same()).toBe(true);
+  await page.evaluate(() => { Object.assign(window, { unsaved: false }); document.querySelector("h1")!.setAttribute("role", "dialog"); });
+  await returnAfter(13);
+  expect(await same()).toBe(true);
+  await page.evaluate(() => document.querySelector("h1")!.removeAttribute("role"));
+  await returnAfter(11);
+  expect(await same()).toBe(true);
+  await returnAfter(13);
+  expect(await same()).toBe(false);
+  expect(await app.evaluate(() => (globalThis as unknown as { clock: { asked: number } }).clock.asked)).toBe(0);
+});
+
+test("hands over a command to the refreshed page, waits for the network and recovers from a crash", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  await app.evaluate(({ net }) => {
+    const real = Date.now;
+    const clock = { ahead: 0 };
+    Object.assign(globalThis, { clock });
+    Date.now = () => real() + clock.ahead;
+    net.isOnline = () => false;
+  });
+  const sleep = () => app.evaluate(() => void ((globalThis as unknown as { clock: { ahead: number } }).clock.ahead += 13 * 60 * 60 * 1000));
+  const same = () => page.evaluate(() => "mark" in window);
+  await page.evaluate(() => Object.assign(window, { mark: 1 }));
+  await listen(page);
+
+  await closeWindow(app);
+  await sleep();
+  await chooseInTray(app, "Dodaj blok");
+  await expect.poll(() => commands(page)).toEqual(["lock-vault", "add-block"]);
+  expect(await same()).toBe(true);
+
+  await closeWindow(app);
+  await app.evaluate(({ net }) => void (net.isOnline = () => true));
+  await chooseInTray(app, "Zapisz bieg");
+  await expect.poll(same).toBe(false);
+  await listen(page);
+  await expect.poll(() => commands(page)).toEqual(["log-run"]);
+
+  const crashed = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.isCrashed());
+  const crash = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer());
+  await crash();
+  await expect.poll(crashed).toBe(false);
+  await expect.poll(() => title(app)).toBe("Home");
+  await crash();
+  await expect.poll(crashed).toBe(true);
+  await chooseInTray(app, "Otwórz rhytm");
+  await expect.poll(crashed).toBe(false);
+  await expect.poll(() => title(app)).toBe("Home");
+});
+
+test("turns the start with the system on and off", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  // A test must not change what starts on this computer
+  await app.evaluate(({ app }) => {
+    let on = false;
+    app.getLoginItemSettings = (options) => ({ executableWillLaunchAtLogin: on && options?.args?.[0] === "--hidden" }) as Electron.LoginItemSettings;
+    app.setLoginItemSettings = (settings) => void (on = settings.openAtLogin === true && settings.args?.[0] === "--hidden");
+  });
+  const answers = await page.evaluate(async () => {
+    const { rhytmDesktop } = window as unknown as AppWindow;
+    return [
+      (await rhytmDesktop.getInfo()).startWithSystem,
+      await rhytmDesktop.setStartWithSystem(true),
+      (await rhytmDesktop.getInfo()).startWithSystem,
+      await rhytmDesktop.setStartWithSystem("no").catch(() => "refused"),
+      await rhytmDesktop.setStartWithSystem(false),
+    ];
+  });
+  expect(answers).toEqual([false, true, true, "refused", false]);
+});
+
+test("clears a copied secret, also when the page goes away, and leaves other text", async ({ app, page }) => {
+  await expect(page).toHaveTitle("Home");
+  // Not the real clipboard, which belongs to the person at this computer
+  await app.evaluate(({ clipboard }) => {
+    const board = { text: "secret" };
+    Object.assign(globalThis, { board });
+    clipboard.readText = async () => board.text;
+    clipboard.clear = () => void (board.text = "");
+  });
+  const text = (value?: string) =>
+    app.evaluate((_electron, value) => {
+      const { board } = globalThis as unknown as { board: { text: string } };
+      if (value !== undefined) board.text = value;
+      return board.text;
+    }, value);
+  const run = (action: "secretCopied" | "clearSecret") => page.evaluate((action) => (window as unknown as AppWindow).rhytmDesktop[action](), action);
+
+  await run("secretCopied");
+  expect(await run("clearSecret")).toBe(true);
+  expect(await text()).toBe("");
+
+  await text("secret");
+  await run("secretCopied");
+  await text("my note");
+  expect(await run("clearSecret")).toBe(false);
+  expect(await text()).toBe("my note");
+
+  await run("secretCopied");
+  await page.reload();
+  await expect.poll(() => text()).toBe("");
+});
+
+test("gives the bridge only to the main page of rhytm", async ({ app, page, site }) => {
+  await expect(page).toHaveTitle("Home");
+  await page.evaluate(() => void document.body.append(Object.assign(document.createElement("iframe"), { src: "/second" })));
+  const frame = await page.waitForSelector("iframe").then((element) => element.contentFrame());
+  await frame!.waitForLoadState();
+  expect(await frame!.evaluate(() => "rhytmDesktop" in window)).toBe(false);
+  expect(await page.evaluate(() => "rhytmDesktop" in window)).toBe(true);
+  await site.stop();
+  await page.click("#own-new");
+  await expect(page.getByRole("heading", { name: "Nie ma internetu" })).toBeVisible();
+  expect(await page.evaluate(() => "rhytmDesktop" in window)).toBe(false);
+  expect(app.windows()).toHaveLength(1);
 });

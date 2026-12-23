@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { desktopBridge } from "@/lib/desktop";
 import { createVault, resetVault, rewrapVault as rewrapVaultAction, saveVaultSettings } from "./actions";
 import { addFailure, clearAttempts, MAX_TRIES, readAttempts, type Attempts } from "./attempts";
 import { VAULT_CHANNEL } from "./channel";
@@ -249,6 +250,14 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       if (e.persisted) lockAndReload();
     };
     window.addEventListener("pagehide", onPageHide);
+    const desktop = desktopBridge();
+    // The desktop app hid its window, or the computer was locked or put to sleep
+    const stopCommands = desktop?.onCommand((command) => command === "lock-vault" && lockAndReload());
+    // The desktop app refreshes the page after a long time; an unsaved password is only in memory
+    const keepDraft = (e: BeforeUnloadEvent) => {
+      if (draft.current) e.preventDefault();
+    };
+    if (desktop) window.addEventListener("beforeunload", keepDraft);
     const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(VAULT_CHANNEL);
     channelRef.current = channel;
     if (channel)
@@ -263,6 +272,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       };
     return () => {
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", keepDraft);
+      stopCommands?.();
       channelRef.current = null;
       channel?.close();
     };
