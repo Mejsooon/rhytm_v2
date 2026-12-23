@@ -12,6 +12,7 @@ const client = (health_consent: boolean | null) => {
       consent_version: CONSENT_VERSION,
       read_modules: ["calendar", "projects", "sport", "habits", "food"],
       change_modules: ["calendar", "sport", "habits", "food"],
+      memory_on: true,
     },
   };
   return {
@@ -19,11 +20,13 @@ const client = (health_consent: boolean | null) => {
   } as unknown as SupabaseClient<Database>;
 };
 
-it("without the consent to health data the assistant loses sport, sleep and food", async () => {
+it("without the consent to health data the assistant loses sport, sleep, food and memory", async () => {
   const closed = await loadAccess(client(false), "u1");
   expect(closed.sources).toEqual(["calendar", "projects", "habits"]);
   expect(closed.changeModules).toEqual(["calendar", "habits"]);
+  expect(closed.memoryOn).toBe(false);
   const open = await loadAccess(client(true), "u1");
   expect(open.sources).toEqual(["calendar", "projects", "sport", "sleep", "habits", "food"]);
   expect(open.changeModules).toEqual(["calendar", "sport", "habits", "food"]);
+  expect(open.memoryOn).toBe(true);
 });

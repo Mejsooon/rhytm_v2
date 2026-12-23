@@ -70,7 +70,8 @@ export async function loadAccess(supabase: SupabaseClient<Database>, userId: str
     addressForm: form === "m" || form === "f" ? form : "neutral",
     returnsOn: isCurrent && settings.data?.returns_on === true,
     habitReviewOn: isCurrent && settings.data?.habit_review_on === true,
-    memoryOn: isCurrent && settings.data?.memory_on === true,
+    // Memory holds a person's own words, health included, and cannot be split, so it rests without that consent
+    memoryOn: isCurrent && settings.data?.memory_on === true && health_consent !== false,
     lastCardOn: settings.data?.last_card_on ?? null,
   };
 }

@@ -59,7 +59,7 @@ export function HealthCard({
     >
       <p className="m-0 border-t border-black/[.07] px-6 py-4 text-[13.5px] leading-5 text-[#3f3f46]">{CONSENT_TEXT}</p>
       {!consent && waiting && deletion !== null && (
-        <Row title={`Wcześniejsze zapisy skasujemy ${day(deletion)}`} description="Włącz zgodę przed tym dniem, a wrócą na swoje miejsce" />
+        <Row title={`Wcześniejsze zapisy skasujemy ${day(deletion)}`} description="Włącz zgodę przed tym dniem, a wrócą na swoje miejsce. Są też w eksporcie danych." />
       )}
       <Foot text={decidedAt && !Number.isNaN(Date.parse(decidedAt)) ? `${consent ? "zgoda" : "wyłączone"} od ${day(Date.parse(decidedAt))}` : ""}>
         {consent ? (
@@ -84,7 +84,7 @@ export function HealthCard({
         open={confirming}
         onOpenChange={setConfirming}
         title="Cofnąć zgodę na dane o zdrowiu?"
-        description="Sport, sen, Odżywianie, waga i wzrost znikną od razu, a po 30 dniach skasujemy je na stałe. Do tego czasu możesz włączyć zgodę i dane wrócą. Rozmowy z asystentem i jego pamięć zostają, usuniesz je osobno. Chcesz mieć kopię? Najpierw pobierz eksport danych."
+        description="Sport, sen, Odżywianie, waga i wzrost znikną od razu, a po 30 dniach skasujemy je na stałe. Do tego czasu możesz je pobrać w eksporcie danych albo włączyć zgodę i wrócą. Asystent przestanie korzystać z pamięci. Rozmowy z nim zostają, usuniesz je osobno."
         error={error}
         pending={pending}
         confirmLabel="Cofnij zgodę"

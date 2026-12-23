@@ -25,12 +25,14 @@ const { getUser, state } = vi.hoisted(() => ({
       table: string,
       start: number,
     ) => { data: unknown[] | null; error: { message: string } | null },
+    rpc: vi.fn(),
   },
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser },
+    rpc: state.rpc,
     from: (table: string) => ({
       select: (columns: string) => {
         const call: Call = {
@@ -227,6 +229,27 @@ describe("GET /api/eksport", () => {
       state.calls.filter((call) => call.table === "pages").map((call) => call.start),
     ).toEqual([0, 1000]);
     expect(json.tabele.pages).toEqual([{ id: "p0" }]);
+  });
+
+  it("after a withdrawn consent health data still comes, and a failed read is reported instead of empty tables", async () => {
+    state.respond = (table, start) =>
+      table === "profiles" && start === 0 ? { data: [{ user_id: "u1", health_consent: false }], error: null } : { data: [], error: null };
+    const health = ["sleep_logs", "workout_templates", "workout_template_items", "template_skips", "sport_sessions", "runs", "activities", "gym_sets", "food_goals", "food_entries"];
+    state.rpc.mockResolvedValue({ data: Object.fromEntries(health.map((t) => [t, [{ id: t }]])), error: null });
+    const json = JSON.parse(await (await GET()).text());
+    expect(state.rpc).toHaveBeenCalledWith("export_health_data");
+    for (const table of health) expect(json.tabele[table]).toEqual([{ id: table }]);
+    expect(json.pominiete).toEqual([]);
+
+    state.rpc.mockResolvedValue({ data: null, error: { message: "x" } });
+    const failed = JSON.parse(await (await GET()).text());
+    expect(failed.pominiete).toEqual(health);
+    expect(failed.tabele.sleep_logs).toBeUndefined();
+  });
+
+  it("with the consent the tables are read as usual", async () => {
+    await GET();
+    expect(state.rpc).not.toHaveBeenCalled();
   });
 
   it("a composite key is sorted by all its columns", async () => {

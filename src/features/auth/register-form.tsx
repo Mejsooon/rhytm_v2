@@ -133,15 +133,18 @@ function AccountFields({ onLeaveCode }: { onLeaveCode: () => void }) {
               Akceptuję{" "}
               <Link href="/regulamin" className="text-[#2f5239] underline">
                 regulamin
-              </Link>{" "}
-              i{" "}
-              <Link href="/prywatnosc" className="text-[#2f5239] underline">
-                politykę prywatności
               </Link>
             </label>
             {terms && <input type="hidden" name="tos" value="on" />}
           </div>
           {tried && !terms && <FieldError id={`${termsId}-error`}>Zaakceptuj regulamin, żeby założyć konto.</FieldError>}
+          <p className="m-0 text-[12.5px] leading-[17px] text-[#52525b]">
+            Co robimy z danymi, opisuje{" "}
+            <Link href="/prywatnosc" className="text-[#2f5239] underline">
+              polityka prywatności
+            </Link>
+            .
+          </p>
         </div>
         <TurnstileWidget status resetKey={state} />
         {state.status === "error" && state.message && <Alert tone="bad">{state.message}</Alert>}

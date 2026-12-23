@@ -149,11 +149,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"$preview":{"width":1440,"height":760}}'>
+<script type="text/x-dc" data-dc-script data-props='{"nohealth":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"$preview":{"width":1440,"height":760}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
-    const q = st.q || '';
+    const q = st.q || '', nh = this.props.nohealth === true || this.props.nohealth === 'true';
     const ql = q.trim().toLowerCase();
     const scope = st.scope || 'all';
     const I = (c, bg) => 'background:' + bg + ';color:' + c;
@@ -175,8 +175,8 @@ class Component extends DCLogic {
       ['Moduły', 'mod', 'Subskrypcje', '6 aktywnych · 128,96 zł / mies.', '$', MOD, ''],
       ['Moduły', 'mod', 'Książki', '11 pozycji · czytam: 2', 'K', MOD, ''],
       ['Moduły', 'mod', 'Netflix', 'Subskrypcje · 43,00 zł · odnowienie jutro', '$', MOD, '']
-    ];
-    const SC = [['all', 'Wszystko'], ['cal', 'Kalendarz'], ['sport', 'Sport'], ['hab', 'Nawyki'], ['mod', 'Moduły']];
+    ].filter((d) => !nh || (d[1] !== 'sport' && ['Zapisz bieg', 'Zapisz trening na siłowni', 'Zapisz sen'].indexOf(d[2]) < 0));
+    const SC = [['all', 'Wszystko'], ['cal', 'Kalendarz'], ['sport', 'Sport'], ['hab', 'Nawyki'], ['mod', 'Moduły']].filter((x) => !nh || x[0] !== 'sport');
     const match = (d) => (scope === 'all' || d[1] === scope || d[1] === 'act') && (!ql || (d[2] + ' ' + d[3]).toLowerCase().indexOf(ql) >= 0);
     const vis = DATA.filter(match);
     const sel = Math.min(st.sel || 0, Math.max(0, vis.length - 1));

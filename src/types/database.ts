@@ -3528,6 +3528,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      export_health_data: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       insert_page_rows: {
         Args: { p_block_id: string; p_rows: Json };
         Returns: undefined;

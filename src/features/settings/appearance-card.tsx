@@ -2,6 +2,7 @@
 
 // The time format and currency work. Theme, language and date format wait for their stages (Mejson's decision of 16.12:
 // the rows are visible, disabled and marked "wkrótce").
+import { useHealthConsent } from "@/features/health/health-gate";
 import { saveClock, saveGoals } from "./actions";
 import { useAutosave } from "./autosave";
 import { Pick, Pill, Row, RowError, Section, Seg } from "./section";
@@ -22,10 +23,12 @@ export function AppearanceCard({ clock, currency }: { clock: "24" | "12"; curren
     }
     return p.currency === undefined ? { ok: true } : saveGoals({ currency: p.currency });
   });
+  // "Twój sport" (04) is hidden without the consent
+  const health = useHealthConsent();
   const soon = <Pill tone="gray">wkrótce</Pill>;
 
   return (
-    <Section testId="appearance-card" nr="05" title="Wygląd i region" description="Zmiany działają od razu na tym koncie.">
+    <Section testId="appearance-card" nr={health ? "05" : "04"} title="Wygląd i region" description="Zmiany działają od razu na tym koncie.">
       <Row title="Motyw" description="Na razie tylko jasny" muted>
         {soon}
         <Seg

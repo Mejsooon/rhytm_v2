@@ -221,6 +221,7 @@ html,body{margin:0;min-height:100%}
           <button type="button" class="mc-b" role="checkbox" aria-checked="{{m.on}}" aria-label="{{m.t}}" onClick="{{m.tog}}"><span class="mc-i"><i class="ico" style="{{m.ic}}" data-s="16"></i></span><span class="mc-m"><b class="mc-t">{{m.t}}</b><span class="mc-d">{{m.d}}</span></span><span class="cbx2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></button>
           <sc-if value="{{m.sp}}" hint-placeholder-val="{{false}}"><div class="sp-r"><span class="kk">Co trenujesz?</span><div class="chips" role="group" aria-label="Sporty"><sc-for list="{{sports}}" as="s" hint-placeholder-count="7"><button type="button" class="chipb" aria-pressed="{{s.on}}" onClick="{{s.tog}}">{{s.t}}</button></sc-for></div></div></sc-if>
         </div></sc-for></div>
+        <sc-if value="{{nh}}" hint-placeholder-val="{{false}}"><p class="hintb">Trening, sen i odżywianie dołożysz po włączeniu danych o zdrowiu w Ustawieniach, w zakładce Konto.</p></sc-if>
         <sc-if value="{{many}}" hint-placeholder-val="{{false}}"><p class="hintb" role="status">To sporo na start. Nic nie szkodzi, ale łatwiej zacząć od trzech.</p></sc-if>
         <sc-if value="{{goalErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wybierz co najmniej jedną rzecz.</span></sc-if>
       </div></sc-if>
@@ -289,7 +290,7 @@ html,body{margin:0;min-height:100%}
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="toast" role="status">{{toast}}</div></sc-if>
 </div></sc-if>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"step":{"editor":"select","options":["1","2","3","4"],"default":"1"},"late":{"editor":"boolean","default":false},"demo":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"step":{"editor":"select","options":["1","2","3","4"],"default":"1"},"late":{"editor":"boolean","default":false},"nohealth":{"editor":"boolean","default":false},"demo":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
 // oś dnia: od 7 do 23, 32 px na godzinę; „teraz” na makiecie to 8:12
 const H0 = 7, H1 = 23, PX = 32, NOW = 8.2;
 const COL = { sport: '#c2410c', nauka: '#0e7490', proj: '#7c5cb8', dom: '#b98a1f', pr: '#2f5fd0', zdr: '#3f7350', ext: '#8a8a86' };
@@ -302,7 +303,7 @@ class Component extends DCLogic {
   componentDidMount() { this._k = (e) => { if (e.key === 'Enter' && e.target === document.body && this._next) this._next(); }; document.addEventListener('keydown', this._k); }
   componentWillUnmount() { clearTimeout(this.tT); document.removeEventListener('keydown', this._k); if (this._off) this._off(); }
   renderVals() {
-    const st = this.state || {}, P = this.props || {}, set = (o) => this.setState(o), late = P.late === true || P.late === 'true', demo = P.demo === true || P.demo === 'true';
+    const st = this.state || {}, P = this.props || {}, set = (o) => this.setState(o), late = P.late === true || P.late === 'true', demo = P.demo === true || P.demo === 'true', nh = P.nohealth === true || P.nohealth === 'true';
     const say = (t) => { set({ toast: t }); clearTimeout(this.tT); this.tT = setTimeout(() => this.setState({ toast: null }), 2600); };
     const s0 = Math.max(1, Math.min(4, parseInt(P.step, 10) || 1)), step = st.step || s0, seeded = s0 > 1, name = st.name !== undefined ? st.name : 'Mejson';
     const IC = {
@@ -316,7 +317,7 @@ class Component extends DCLogic {
     };
     const ico = (d) => '--i:url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>') + '")';
     Object.keys(IC).forEach((k) => { IC[k] = ico(IC[k]); });
-    const GO = [['train', 'Regularnie trenować', 'Sport', 'M22 12h-4l-3 9L9 3l-3 9H2'], ['sleep', 'Lepiej spać', 'Nawyki i sen', 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z'], ['learn', 'Uczyć się i więcej czytać', 'Nauka', 'grad'], ['proj', 'Kończyć swoje projekty', 'Projekty', 'folder'], ['money', 'Pilnować wydatków', 'Pieniądze', 'wallet'], ['food', 'Jeść lepiej', 'Odżywianie', 'apple'], ['travel', 'Planować wyjazdy', 'Podróże', 'plane'], ['pass', 'Uporządkować hasła', 'Hasła', 'lock']].map((g) => [g[0], g[1], g[2], IC[g[3]] || ico(g[3])]);
+    const GO = [['train', 'Regularnie trenować', 'Sport', 'M22 12h-4l-3 9L9 3l-3 9H2'], ['sleep', 'Lepiej spać', 'Nawyki i sen', 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z'], ['learn', 'Uczyć się i więcej czytać', 'Nauka', 'grad'], ['proj', 'Kończyć swoje projekty', 'Projekty', 'folder'], ['money', 'Pilnować wydatków', 'Pieniądze', 'wallet'], ['food', 'Jeść lepiej', 'Odżywianie', 'apple'], ['travel', 'Planować wyjazdy', 'Podróże', 'plane'], ['pass', 'Uporządkować hasła', 'Hasła', 'lock']].filter((g) => !nh || ['train', 'sleep', 'food'].indexOf(g[0]) < 0).map((g) => [g[0], g[1], g[2], IC[g[3]] || ico(g[3])]);
     const goals = st.goals || (seeded ? { train: true, learn: true, proj: true } : {}), gOn = GO.filter((g) => goals[g[0]]), MOD = gOn.filter((g) => g[0] !== 'train' && g[0] !== 'sleep');
     const SPORTS = ['Bieganie', 'Siłownia', 'Rower', 'Pływanie', 'Joga', 'Pole dance', 'Wspinaczka'], sports = st.sports || (seeded ? { 'Siłownia': true } : {}), spOn = goals.train ? SPORTS.filter((s) => sports[s]) : [];
 
@@ -359,7 +360,7 @@ class Component extends DCLogic {
     const ro = [['blk', 'Bloki', String(rows.length), late ? 'jutro' : 'dziś', Math.min(100, rows.length * 25), rows.length ? 'pierwszy o ' + hm(rows[0].s) : 'pusty dzień'], ['hab', 'Nawyki', '0', '/ ' + (habOk ? 1 : 0), 0, habOk ? 'do odhaczenia' : 'w kroku 3']].concat(goals.train ? [['sport', 'Sport', String(spOn.length), pl(spOn.length, 'sport', 'sporty', 'sportów'), Math.min(100, spOn.length * 25), spOn.slice(0, 2).join(', ') || 'wybierz sporty']] : [], goals.learn ? [['learn', 'Nauka', '0', 'h', 0, 'ten tydzień']] : []);
     return {
       no: false, animC: P.anim === false || P.anim === 'false' ? 'noanim' : '', fin: step === 4, run: step < 4, seed,
-      s1: step === 1, s2: step === 2, s3: step === 3, steps: ['Cele', late ? 'Twoje jutro' : 'Twój dzień', 'Nawyk'].map((t, i) => ({ t, c: step === i + 1 ? 'on' : step > i + 1 ? 'dn' : '', cur: step === i + 1 ? 'step' : null })),
+      nh, s1: step === 1, s2: step === 2, s3: step === 3, steps: ['Cele', late ? 'Twoje jutro' : 'Twój dzień', 'Nawyk'].map((t, i) => ({ t, c: step === i + 1 ? 'on' : step > i + 1 ? 'dn' : '', cur: step === i + 1 ? 'step' : null })),
       canBack: step > 1, back: () => go(step - 1), canSkip: step > 1, skip: () => { if (step === 3) set({ noHab: true }); go(step + 1); }, next, nextT: step === 3 ? 'Zacznij dzień' : 'Dalej', nextOff: ok ? 'false' : 'true',
       needOn: (step === 2 && needN > 0) || (step === 3 && !habOk && !!st.tried), needC: 'need' + (st.tried ? ' er' : ''), needT: step === 2 ? (needN === 2 ? 'Ułóż 2 bloki' : 'Jeszcze 1 blok') : !hab ? 'Wybierz nawyk' : 'Wybierz, kiedy',
       enterK: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); next(); } },

@@ -137,7 +137,7 @@ async function General() {
         />
       )}
       <AppearanceCard clock={clock} currency={currency === "EUR" || currency === "USD" || currency === "GBP" ? currency : "PLN"} />
-      <Section testId="trash-card" nr="06" title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
+      <Section testId="trash-card" nr={profile?.health_consent !== false ? "06" : "05"} title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
         <Row
           title={!trash.ok ? "Nie udało się wczytać kosza" : trashed.length === 0 ? "Kosz jest pusty" : `${plPlural(trashed.length, "element", "elementy", "elementów")} w koszu`}
           description={trashed.length > 0 && `Najbliższy zniknie ${leftLabel(daysLeft(trashed[0].deletedAt, new Date().getTime()))}`}
