@@ -993,7 +993,7 @@ describe("planGymSession: change of workout", () => {
     tables.sport_sessions = fakeTable({
       single: { template_id: TEMPLATE, template_date: "2026-11-19", started_at: null, completed: false },
     });
-    tables.gym_sets = fakeTable({ data: [{ weight_kg: 60, reps: null, done: false }] });
+    tables.gym_sets = fakeTable({ data: [{ weight_kg: 60, reps: 5, done: false }] });
     const result = await planGymSession({ ...plan, newTemplateId: null });
     expect(result.ok).toBe(false);
     expect((tables.gym_sets as Fake).delete).not.toHaveBeenCalled();
@@ -1012,12 +1012,15 @@ describe("planGymSession: change of workout", () => {
     expect(t.is).not.toHaveBeenCalled();
   });
 
-  it("to an empty one: skips the former occurrence, deletes empty sets and saves the new schedule", async () => {
+  it.each([
+    ["empty sets", null],
+    ["weights of a made plan", 60],
+  ])("to an empty one: skips the former occurrence, deletes %s and saves the new schedule", async (_n, weight_kg) => {
     tables.sport_sessions = fakeTable({
       data: [{ id: SESSION }],
       single: { template_id: TEMPLATE, template_date: "2026-11-19", started_at: null, completed: false },
     });
-    tables.gym_sets = fakeTable({ data: [{ weight_kg: null, reps: null, done: false }] });
+    tables.gym_sets = fakeTable({ data: [{ weight_kg, reps: null, done: false }] });
     expect(await planGymSession({ ...plan, newTemplateId: null })).toMatchObject({ ok: true, id: SESSION });
     expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
       { template_id: TEMPLATE, user_id: "u1", date: "2026-11-19", trip_id: null },

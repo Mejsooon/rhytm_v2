@@ -306,7 +306,7 @@ async function changeWorkout(
   if (!session || session.completed) return "Tego treningu nie można już zmienić.";
   if (session.template_id === templateId) return null;
 
-  const filled = await sessionsWithValues(supabase, userId, [sessionId]);
+  const filled = await sessionsWithValues(supabase, userId, [sessionId], false);
   if (!filled) return SAVE_ERROR;
   if (filled.size > 0) {
     return "Trening ma już wpisane serie. Zmień sam termin albo usuń go i zaplanuj nowy.";
