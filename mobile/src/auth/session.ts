@@ -1,0 +1,156 @@
+import { GoTrueClient, isAuthRetryableFetchError } from "@supabase/auth-js";
+import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+
+import type { AccountStage, PhoneFunctions, PhoneSession } from "@/features/phone/contract";
+
+import { AGENT, call, type CallResult } from "~/api/call";
+
+import { storage } from "./storage";
+
+// Public by design, the web sends the same key to every browser. RLS guards the data.
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "https://yazntcoocfxfxqqevxoh.supabase.co";
+const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? "sb_publishable_ACO0yl-Qu_-C-s5HKTPX2Q_TUEVNIHK";
+const SESSION = "session";
+const ACCOUNT = "account";
+
+type Known = { email: string; stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
+// Shown once before the app opens
+export type Greeting = "today" | "noHealth" | "restored";
+export type Account =
+  | { status: "loading" }
+  | { status: "out" }
+  // Signed in, but the server has not yet said how far the account is
+  | { status: "unknown" }
+  | ({ status: "in"; greeting: Greeting | null } & Known);
+
+// Only refreshes the session and ends it. Signing in goes through the rhytm server.
+const auth = new GoTrueClient({
+  url: `${SUPABASE_URL}/auth/v1`,
+  headers: { apikey: SUPABASE_KEY, "User-Agent": AGENT },
+  storage,
+  storageKey: SESSION,
+  detectSessionInUrl: false,
+});
+
+let account: Account = { status: "loading" };
+// Grows when a session begins or ends, so that a late answer of the previous one changes nothing
+let generation = 0;
+const listeners = new Set<() => void>();
+
+function set(next: Account) {
+  account = next;
+  listeners.forEach((listener) => listener());
+}
+
+export const currentAccount = () => account;
+
+export const useAccount = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    currentAccount,
+    currentAccount,
+  );
+
+// Also without the internet: the session leaves this phone at once
+export async function signOut() {
+  generation += 1;
+  set({ status: "out" });
+  await auth.signOut({ scope: "local" }).catch(() => {});
+  await Promise.all([storage.removeItem(SESSION), storage.removeItem(ACCOUNT)]);
+}
+
+// "offline": the session may be good, it just cannot be refreshed now
+async function getToken(): Promise<{ token: string } | "none" | "offline"> {
+  // A keychain that does not open now says nothing about the session
+  const found = await auth.getSession().catch(() => null);
+  if (!found) return "offline";
+  const { data, error } = found;
+  if (data.session) return { token: data.session.access_token };
+  return error && isAuthRetryableFetchError(error) ? "offline" : "none";
+}
+
+export async function getAccessToken(): Promise<string | null> {
+  const found = await getToken();
+  return typeof found === "string" ? null : found.token;
+}
+
+// Calls the server as the signed-in user. A session that has really ended signs the phone out; an outage does not.
+export async function run<Name extends keyof PhoneFunctions>(name: Name, ...args: Parameters<PhoneFunctions[Name]>): Promise<CallResult<ReturnType<PhoneFunctions[Name]>>> {
+  const current = generation;
+  const end = async () => {
+    if (current === generation) await signOut();
+  };
+  const found = await getToken();
+  if (found === "offline") return { ok: false, code: "offline" };
+  if (found === "none") {
+    await end();
+    return { ok: false, code: "session" };
+  }
+  let answer = await call(found.token, name, ...args);
+  if (!answer.ok && answer.code === "session") {
+    const { data, error } = await auth.refreshSession();
+    if (error && isAuthRetryableFetchError(error)) return { ok: false, code: "offline" };
+    if (data.session) answer = await call(data.session.access_token, name, ...args);
+    if (!answer.ok && answer.code === "session") await end();
+  }
+  // The account changed on another device
+  if (!answer.ok && (answer.code === "start" || answer.code === "onboarding" || answer.code === "deleting")) void refreshAccount();
+  return answer;
+}
+
+// Asks the server how far the account is. Without an answer the last known state stays.
+export async function refreshAccount(greeting: Greeting | null = null): Promise<void> {
+  const current = generation;
+  const answer = await run("accountState");
+  if (current !== generation) return;
+  if (!answer.ok || !("result" in answer)) {
+    if (account.status !== "out" && account.status !== "in") set({ status: "unknown" });
+    return;
+  }
+  const { data } = await auth.getSession();
+  const known: Known = { ...answer.result, email: data.session?.user.email ?? "" };
+  if (current !== generation) return;
+  await storage.setItem(ACCOUNT, JSON.stringify(known)).catch(() => {});
+  if (current !== generation) return storage.removeItem(ACCOUNT);
+  const shown = account.status === "in" ? account.greeting : null;
+  set({ status: "in", ...known, greeting: known.stage === "active" ? (greeting ?? shown) : null });
+}
+
+// Returns false when the session did not open
+export async function openSession({ accessToken, refreshToken }: PhoneSession): Promise<boolean> {
+  const { error } = await auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+  if (error) return false;
+  generation += 1;
+  set({ status: "unknown" });
+  await refreshAccount("today");
+  return true;
+}
+
+export function finishGreeting() {
+  if (account.status === "in") set({ ...account, greeting: null });
+}
+
+// The last known account opens the app at once, also without the internet, and the server corrects it
+export async function startSession(): Promise<void> {
+  // A phone that cannot open its keychain right now has not lost the session
+  const read = await Promise.all([storage.getItem(SESSION), storage.getItem(ACCOUNT)]).catch(() => null);
+  if (!read) return set({ status: "unknown" });
+  const [session, saved] = read;
+  if (!session) return set({ status: "out" });
+  if (saved) set({ status: "in", greeting: null, ...(JSON.parse(saved) as Known) });
+  await refreshAccount();
+}
+
+// Timers stop in the background, so the session is refreshed on return
+export function watchApp() {
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state !== "active") return void auth.stopAutoRefresh();
+    void auth.startAutoRefresh();
+    if (account.status === "in" || account.status === "unknown") void refreshAccount();
+  });
+  return () => subscription.remove();
+}
