@@ -16,6 +16,7 @@ type Current = { id: number; message: string; undo?: () => void };
 const ToastContext = createContext<Show>(() => {});
 export const useToast = () => useContext(ToastContext);
 
+// shortcut: hidden under an open Sheet and, on iOS, under the assistant; before the first undo there, draw it above them
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState<Current | null>(null);

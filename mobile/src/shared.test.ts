@@ -1,20 +1,24 @@
 import fs from "node:fs";
+import { builtinModules } from "node:module";
 import path from "node:path";
 
 import { sampleWeek } from "~/utils/sample-week";
 
 const WEB = path.resolve(__dirname, "../../src");
 const FORBIDDEN = /^(next|react|react-dom|server-only|client-only|lucide-react)(\/|$)|^node:/;
+const isForbidden = (name: string) => FORBIDDEN.test(name) || builtinModules.includes(name);
 
 // Runtime imports only: types disappear in the build
 function imports(file: string): string[] {
   const source = fs.readFileSync(file, "utf8");
-  return [...source.matchAll(/^\s*(?:import|export)\s+(?!type\b)(?:([^;]*?)\s+from\s+)?["']([^"']+)["']/gm)]
+  const calls = [...source.matchAll(/\b(?:import|require)\(\s*["']([^"']+)["']/g)].map((match) => match[1]);
+  const statements = [...source.matchAll(/^\s*(?:import|export)\s+(?!type\b)(?:([^;]*?)\s+from\s+)?["']([^"']+)["']/gm)]
     .filter(([, names]) => {
       const inBraces = names?.match(/^\{([\s\S]*)\}$/)?.[1];
       return !inBraces || inBraces.split(",").some((name) => name.trim() && !name.trim().startsWith("type "));
     })
     .map((match) => match[2]);
+  return [...statements, ...calls];
 }
 
 function resolve(from: string, name: string): string | null {
@@ -40,8 +44,9 @@ test("the phone repeats blocks like the web: weekdays without a cancelled Wednes
 test("files shared with the web do not pull in Next.js, React or Node", () => {
   const queue = sources(__dirname).flatMap((file) =>
     imports(file)
-      .filter((name) => name.startsWith("@/"))
-      .map((name) => resolve(file, name)!),
+      .filter((name) => name.startsWith("@/") || name.startsWith("."))
+      .map((name) => resolve(file, name)!)
+      .filter((found) => found.startsWith(WEB + path.sep)),
   );
   expect(queue.length).toBeGreaterThan(0);
 
@@ -53,7 +58,7 @@ test("files shared with the web do not pull in Next.js, React or Node", () => {
     seen.add(file);
     if (/^\s*["']use (client|server)["']/.test(fs.readFileSync(file, "utf8"))) problems.push(`${file}: "use client" or "use server"`);
     for (const name of imports(file)) {
-      if (FORBIDDEN.test(name)) problems.push(`${file}: ${name}`);
+      if (isForbidden(name)) problems.push(`${file}: ${name}`);
       const next = resolve(file, name);
       if (next) queue.push(next);
     }

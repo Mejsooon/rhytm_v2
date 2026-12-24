@@ -15,7 +15,7 @@ export default function TabsLayout() {
             const route = state.routes.find((r) => r.name === name);
             if (route) navigateToTab(route.key);
           }}
-          onAssistant={() => router.push("/asystent")}
+          onAssistant={() => router.navigate("/asystent")}
         />
       )}
     >
