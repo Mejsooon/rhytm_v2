@@ -9,6 +9,7 @@ import { KpiRow } from "@/components/kpi-row";
 import { PageHeading } from "@/components/page-heading";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
+import { showLimit } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
@@ -113,7 +114,7 @@ export function useCourseActions(data: LearnData) {
       return { ...s, wanted, saved: { ...s.saved, [c.id]: updated && { ...updated, updatedAt: result.updatedAt ?? updated.updatedAt } } };
     });
     if (!result?.ok) {
-      toast.error(result?.message ?? SAVE_ERROR);
+      if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
       // The server refused, so the screen may be showing a stale course
       if (result) router.refresh();
       return result ?? { ok: false, message: SAVE_ERROR };

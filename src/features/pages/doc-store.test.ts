@@ -130,6 +130,25 @@ describe("createDocStore", () => {
     expect(s.get().status).toBe("saved");
   });
 
+  it("the plan limit opens the dialog once, later edits only show a toast until a save succeeds", async () => {
+    const limit = { ok: false, message: "Masz już 3 z 3 baz danych", limit: "pages" };
+    const opened = () => vi.mocked(window.dispatchEvent).mock.calls.filter(([e]) => e.type === "rhytm:limit").length;
+    savePageBody.mockResolvedValueOnce(limit).mockResolvedValueOnce(limit);
+    const s = createDocStore(data(doc("x")), async () => {});
+    s.setDoc(doc("a"));
+    await vi.advanceTimersByTimeAsync(600);
+    expect([opened(), toastError.mock.calls.length]).toEqual([1, 0]);
+    s.setDoc(doc("ab"));
+    await vi.advanceTimersByTimeAsync(600);
+    expect([opened(), toastError.mock.calls.length]).toEqual([1, 1]);
+    s.setDoc(doc("abc"));
+    await vi.advanceTimersByTimeAsync(600);
+    savePageBody.mockResolvedValueOnce(limit);
+    s.setDoc(doc("abcd"));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(opened()).toBe(2);
+  });
+
   it("new content from the server recreates the editor, our own saved content and a late response do not", async () => {
     const s = createDocStore(data(doc("x")), async () => {});
     s.setDoc(doc("moje"));

@@ -4,6 +4,7 @@ import { startTransition, useOptimistic, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { showLimit } from "@/features/plan/limits";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import {
   addItem,
@@ -98,7 +99,9 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
       const result = await request;
       if (lastAction.current === actionKey) lastAction.current = "";
       settle(result?.ok === true);
-      if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
+      if (!result?.ok) {
+        if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
+      }
       // When the next save has already started, it shows the toast
       else if (message !== null && isLastTripToast(toastId)) {
         const { undo } = result;

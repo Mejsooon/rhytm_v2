@@ -5,6 +5,8 @@
 // only its own change, and new server data does not lose unsaved ones.
 import { toast } from "sonner";
 
+import { showLimit } from "@/features/plan/limits";
+
 import {
   addColumn,
   addOption,
@@ -236,6 +238,7 @@ export function createDatabaseStore(data: LoadedDatabase, today: string, refresh
 
   let queue: Promise<unknown> = ready;
   let queuedCount = 0;
+  let bodyLimitShown = false;
   // Something was saved that other screens do not know about: they refresh after leaving. `urgent` = at once (page
   // name, mismatch with the database).
   let dirty = false;
@@ -317,6 +320,7 @@ export function createDatabaseStore(data: LoadedDatabase, today: string, refresh
       if (result?.ok) {
         const succeeded = result as W & { ok: true };
         confirm(o.onSaved?.(succeeded) ?? o.change);
+        if (o.kind === "body") bodyLimitShown = false;
         urgent ||= o.urgent === true;
         // When the next action has already started, it shows its own notice
         if (notice && activeToast === notice) {
@@ -336,7 +340,9 @@ export function createDatabaseStore(data: LoadedDatabase, today: string, refresh
         const uncertain = error.message === SAVE_ERROR;
         urgent ||= uncertain || error.code === "stale";
         o.onFailed?.(error, uncertain);
-        toast.error(error.message, { id: "pages-error" });
+        // A row body retries on every edit, so its dialog opens once and must not interrupt typing again
+        if ((o.kind === "body" && bodyLimitShown) || !showLimit(result)) toast.error(error.message, { id: "pages-error" });
+        else if (o.kind === "body") bodyLimitShown = true;
       }
       recompute();
       if (queuedCount === 0 && urgent) refreshData();
