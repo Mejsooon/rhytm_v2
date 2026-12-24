@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AssistantFace } from "~/components/assistant-face";
 import { Glass } from "~/components/glass";
+import { useCountedSheet } from "~/components/open-sheets";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
 import { colors, GUTTER, topEdge } from "~/theme";
@@ -12,6 +13,8 @@ import { colors, GUTTER, topEdge } from "~/theme";
 export default function AssistantScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Covers the rest of the app like a sheet does, also our banner of a notification
+  useCountedSheet(true);
   return (
     <View style={[styles.screen, { paddingTop: topEdge(insets.top) }]}>
       <Press onPress={() => (router.canGoBack() ? router.back() : router.replace("/dzis"))} accessibilityLabel="Zamknij" containerStyle={styles.closeCell}>

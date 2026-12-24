@@ -507,7 +507,7 @@ as $$
   ),
   noc as (
     -- After the quiet night: one push instead of all it held back. Not on the list in the app, which has every entry.
-    -- The newest 15 minutes are left out, because those still go out on their own (zdarzenia and the reminder windows).
+    -- The newest ones are left out, because those still go out on their own: a block for 5 minutes, the rest for 15.
     select
       u.user_id,
       'night'::text as kind,
@@ -529,7 +529,7 @@ as $$
         where nt.user_id = u.user_id
           and nt.read_at is null
           and nt.created_at >= (u.local_ts::date - case when u.quiet_from > u.quiet_to then 1 else 0 end + u.quiet_from) at time zone u.timezone
-          and nt.created_at < p_now - interval '15 minutes'
+          and nt.created_at < p_now - case when nt.kind = 'block' then interval '5 minutes' else interval '15 minutes' end
           and not exists (
             select 1 from public.push_log as pl
             where pl.kind = nt.kind and pl.ref = nt.ref and pl.for_date = nt.for_date)

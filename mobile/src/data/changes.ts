@@ -86,17 +86,20 @@ export function record({ title, unit, from, to, ...thing }: NewChange): () => vo
   return () => void record({ title, unit, from: to, to: from, ...thing } as NewChange);
 }
 
-// For a button of a notification, when the app may be closed and nobody has opened the queue
-export async function recordAndSend(change: NewChange): Promise<void> {
+// For a button of a notification, when the app may be closed and nobody has opened the queue. False when
+// the change could not be kept on this phone.
+export async function recordAndSend(change: NewChange): Promise<boolean> {
   const stop = watchChanges();
   if (owner && !isLoaded) await open(owner);
-  if (owner) {
+  const isKept = owner !== null && isLoaded;
+  if (isKept) {
     record(change);
-    await sendChanges();
-    // The system may stop the app right after
+    // The system may stop the app during the sending
     await save();
+    await sendChanges();
   }
   stop();
+  return isKept;
 }
 
 // The user picks a version after a conflict

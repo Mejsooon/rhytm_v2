@@ -91,6 +91,11 @@ describe("habits", () => {
     expect(actions.setHabitProgress).toHaveBeenLastCalledWith(ID, date, 6);
   });
 
+  it("checking off without knowing the progress is no conflict", async () => {
+    expect(await saveChange(rows([8, "szkl."], null, 3), habit(open, { done: true, amount: null }))).toEqual({ outcome: "saved" });
+    expect(actions.setHabitCheck).toHaveBeenCalledOnce();
+  });
+
   it("different progress on both sides is a conflict", async () => {
     expect(await saveChange(rows([8, "szkl."], null, 7), habit({ done: false, amount: 5 }, { done: false, amount: 6 }))).toEqual({ outcome: "conflict", current: { done: false, amount: 7 } });
   });

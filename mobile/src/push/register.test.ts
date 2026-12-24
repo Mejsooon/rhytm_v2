@@ -12,6 +12,7 @@ jest.mock("expo-notifications", () => ({
   setNotificationCategoryAsync: jest.fn(async () => null),
   getPermissionsAsync: jest.fn(async () => allowed),
   getExpoPushTokenAsync: jest.fn(async () => ({ data: "ExponentPushToken[a]" })),
+  setAutoServerRegistrationEnabledAsync: jest.fn(async () => {}),
   unregisterForNotificationsAsync: jest.fn(async () => {}),
   cancelAllScheduledNotificationsAsync: jest.fn(async () => {}),
   dismissAllNotificationsAsync: jest.fn(async () => {}),
@@ -48,6 +49,7 @@ test("the phone is saved once per account, and signing out cuts it off", async (
 
   setAccount({ status: "out" });
   await flush();
+  expect(Notifications.setAutoServerRegistrationEnabledAsync).toHaveBeenCalledWith(false);
   expect(Notifications.unregisterForNotificationsAsync).toHaveBeenCalledTimes(1);
   expect(Notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalledTimes(1);
   expect(Notifications.dismissAllNotificationsAsync).toHaveBeenCalledTimes(1);
@@ -59,4 +61,21 @@ test("the phone is saved once per account, and signing out cuts it off", async (
   await flush();
   expect(run).toHaveBeenCalledTimes(3);
   stop();
+});
+
+test("a token that never comes does not hold up signing out", async () => {
+  jest.useFakeTimers();
+  jest.mocked(Notifications.unregisterForNotificationsAsync).mockClear();
+  jest.mocked(Notifications.getExpoPushTokenAsync).mockReturnValueOnce(new Promise(() => {}));
+  const stop = watchPush();
+  setAccount({ status: "in", stage: "active", userId: "u3" });
+  await flush();
+  setAccount({ status: "out" });
+  await flush();
+  expect(Notifications.unregisterForNotificationsAsync).not.toHaveBeenCalled();
+  jest.advanceTimersByTime(15_000);
+  await flush();
+  expect(Notifications.unregisterForNotificationsAsync).toHaveBeenCalledTimes(1);
+  stop();
+  jest.useRealTimers();
 });

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishGreeting } from "~/auth/session";
 import { Button } from "~/components/button";
 import { BannerContent } from "~/push/banner";
-import { askForPush } from "~/push/register";
+import { askPermission } from "~/push/register";
 import { bottomEdge, colors, GUTTER, topEdge } from "~/theme";
 
 import { Figure } from "./landscape";
@@ -21,8 +21,8 @@ export function Notify() {
 
   async function turnOn() {
     setBusy(true);
-    // Whatever the answer, the app opens. Without the internet the phone is saved when it comes back.
-    await askForPush();
+    // Whatever the answer, the app opens, and push/register.ts saves the phone when it can
+    await askPermission();
     finishGreeting();
   }
 

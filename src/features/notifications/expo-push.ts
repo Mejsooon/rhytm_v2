@@ -48,26 +48,45 @@ const messageOf = (push: PhonePush) => ({
 });
 
 type Ticket = { status?: string; details?: { error?: string } };
+type Answer = { data?: Ticket[]; errors?: { code?: string; details?: Record<string, string[]> }[] };
+
+// Owner and slug from mobile/app.json
+const EXPERIENCE = "@rhytm/rhytm";
+
+async function post(batch: PhonePush[]): Promise<{ tickets: Ticket[]; foreign: string[] }> {
+  try {
+    const response = await fetch(SEND_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(batch.map(messageOf)),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const answer = (await response.json()) as Answer;
+    if (response.ok && Array.isArray(answer.data)) return { tickets: answer.data, foreign: [] };
+    const mixed = answer.errors?.find(({ code }) => code === "PUSH_TOO_MANY_EXPERIENCE_IDS")?.details;
+    // Without our own name in the answer nobody can tell whose tokens are foreign
+    if (mixed?.[EXPERIENCE]) return { tickets: [], foreign: Object.entries(mixed).flatMap(([name, tokens]) => (name === EXPERIENCE ? [] : tokens)) };
+    console.error(`Expo push failed: status ${response.status}`);
+  } catch {
+    console.error("Expo push failed: connection");
+  }
+  return { tickets: [], foreign: [] };
+}
 
 // shortcut: delivery receipts are not read, so a removed app is noticed only when Expo refuses its token in a ticket;
 // read them once many phones are uninstalled at a time
 export async function sendToPhones(pushes: PhonePush[]): Promise<{ sent: number; failed: number; expired: string[] }> {
   const result = { sent: 0, failed: 0, expired: [] as string[] };
   for (let start = 0; start < pushes.length; start += MOST) {
-    const batch = pushes.slice(start, start + MOST);
-    let tickets: Ticket[] = [];
-    try {
-      const response = await fetch(SEND_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(batch.map(messageOf)),
-        signal: AbortSignal.timeout(10_000),
-      });
-      const answer = (await response.json()) as { data?: Ticket[] };
-      if (response.ok && Array.isArray(answer.data)) tickets = answer.data;
-      else console.error(`Expo push failed: status ${response.status}`);
-    } catch {
-      console.error("Expo push failed: connection");
+    let batch = pushes.slice(start, start + MOST);
+    let { tickets, foreign } = await post(batch);
+    if (foreign.length > 0) {
+      // Anyone can save a token of another app, and Expo then refuses the whole request, also for everyone else
+      const isForeign = ({ endpoint }: PhonePush) => foreign.includes(endpoint);
+      result.failed += batch.filter(isForeign).length;
+      result.expired.push(...batch.filter(isForeign).map(({ endpoint }) => endpoint));
+      batch = batch.filter((push) => !isForeign(push));
+      ({ tickets, foreign } = await post(batch));
     }
     batch.forEach(({ endpoint }, i) => {
       if (tickets[i]?.status === "ok") return void (result.sent += 1);

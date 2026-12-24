@@ -26,6 +26,21 @@ function phoneName(): string {
   return Model.toLowerCase().startsWith(Brand.toLowerCase()) ? Model : `${Brand} ${Model}`;
 }
 
+// Without the internet iOS never answers, and everything after it would wait forever
+const TOKEN_MS = 15_000;
+async function getToken(): Promise<string> {
+  const asked = Notifications.getExpoPushTokenAsync({ projectId: Constants.expoConfig?.extra?.eas?.projectId });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("no push token"));
+      // It turns the phone on again, perhaps after the account left
+      asked.then(() => (isActive() ? undefined : forgetPhone())).catch(() => {});
+    }, TOKEN_MS);
+  });
+  return Promise.race([asked.then(({ data }) => data), late]).finally(() => clearTimeout(timer));
+}
+
 // The account that this phone already gets notifications for
 let savedFor: string | null = null;
 // Signing out and in again may not overtake each other
@@ -48,7 +63,7 @@ const registerPhone = () =>
     await Promise.all(
       Object.entries(CATEGORIES).map(([name, actions]) => Notifications.setNotificationCategoryAsync(name, actions.map(({ id, label }) => ({ identifier: id, buttonTitle: label, options: { opensAppToForeground: false } })))),
     );
-    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: Constants.expoConfig?.extra?.eas?.projectId });
+    const token = await getToken();
     const answer = await run("savePhoneDevice", { token, label: phoneName() });
     if (!answer.ok || !("result" in answer) || !answer.result.ok) return false;
     if (accountOwner(currentAccount()) === owner) savedFor = owner;
@@ -61,7 +76,7 @@ const isActive = () => {
 };
 
 // "blocked": only the system settings can turn them on
-export async function askForPush(): Promise<"on" | "refused" | "blocked" | "failed"> {
+export async function askPermission(): Promise<"allowed" | "refused" | "blocked" | "failed"> {
   if (!isPossible) return "failed";
   try {
     await Notifications.setNotificationChannelAsync(CHANNEL, { name: "Przypomnienia", importance: AndroidImportance.HIGH });
@@ -73,6 +88,12 @@ export async function askForPush(): Promise<"on" | "refused" | "blocked" | "fail
   } catch {
     return "failed";
   }
+  return "allowed";
+}
+
+export async function askForPush(): Promise<"on" | "refused" | "blocked" | "failed"> {
+  const answer = await askPermission();
+  if (answer !== "allowed") return answer;
   return (await registerPhone()) ? "on" : "failed";
 }
 
@@ -81,6 +102,8 @@ const forgetPhone = () =>
   inTurn(async () => {
     savedFor = null;
     if (!isPossible) return;
+    // Otherwise the library registers this phone again at the next start of the app
+    await Notifications.setAutoServerRegistrationEnabledAsync(false).catch(() => {});
     await Promise.allSettled([Notifications.unregisterForNotificationsAsync(), Notifications.cancelAllScheduledNotificationsAsync(), Notifications.dismissAllNotificationsAsync()]);
   });
 

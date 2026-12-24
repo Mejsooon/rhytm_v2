@@ -31,7 +31,8 @@ select results_eq(
 
 -- The quiet night, 23:00–07:00 in Warsaw (winter, UTC+1) --------------------------------------------------------------------
 
-update public.profiles as p set timezone = 'Europe/Warsaw' where p.user_id = '00000000-0000-0000-0000-0000000120b1';
+-- Without these modules a trigger skips their notifications
+update public.profiles as p set timezone = 'Europe/Warsaw', modules = array['pieniadze', 'projekty', 'podroze'] where p.user_id = '00000000-0000-0000-0000-0000000120b1';
 insert into public.notification_settings (user_id, habits_enabled, quiet_enabled, quiet_from, quiet_to)
 values ('00000000-0000-0000-0000-0000000120b1', true, true, '23:00', '07:00')
 on conflict (user_id) do update set habits_enabled = true, quiet_enabled = true, quiet_from = '23:00', quiet_to = '07:00';
@@ -43,6 +44,9 @@ values
   ('00000000-0000-0000-0000-0000000120b1', 'risk', 'n3', '2026-12-03', 'Projekt zagrożony: P', 'b', '/projekty', '2026-12-03 02:00+00', null),
   ('00000000-0000-0000-0000-0000000120b1', 'limit', 'n4', '2026-12-03', 'Limit przekroczony: L', 'b', '/pieniadze', '2026-12-03 03:00+00', null),
   ('00000000-0000-0000-0000-0000000120b1', 'flight', 'n5', '2026-12-03', 'Wylot', 'b', '/podroze', '2026-12-03 01:00+00', null);
+-- Held back shortly before the end of the night, too late to still go out on its own
+insert into public.notifications (user_id, kind, ref, for_date, title, body, url, created_at)
+values ('00000000-0000-0000-0000-0000000120b1', 'block', 'n6', '2026-12-03', 'Za 5 min: Trening', 'b', '/kalendarz', '2026-12-03 05:50+00');
 -- The flight went out at night
 insert into public.push_log (user_id, kind, ref, for_date) values ('00000000-0000-0000-0000-0000000120b1', 'flight', 'n5', '2026-12-03');
 
@@ -50,7 +54,7 @@ select is((select count(*) from public.claim_due_notifications('2026-12-03 05:59
 create temp table morning as select * from public.claim_due_notifications('2026-12-03 06:00+00');
 select results_eq(
   $$select m.endpoint, m.title, m.body from morning as m where m.kind = 'night'$$,
-  $$values ('ExponentPushToken[abcdefghij0123456789AB]'::text, 'Z nocy: 3 powiadomienia'::text, 'Limit przekroczony: L, Projekt zagrożony: P i jeszcze 1'::text)$$,
+  $$values ('ExponentPushToken[abcdefghij0123456789AB]'::text, 'Z nocy: 4 powiadomienia'::text, 'Za 5 min: Trening, Limit przekroczony: L i jeszcze 2'::text)$$,
   'one summary of what waited, without what was read, sent or came before the night');
 select is((select count(*) from public.claim_due_notifications('2026-12-03 06:01+00') as c where c.kind = 'night'), 0::bigint, 'only once');
 select is((select count(*) from public.notifications as n where n.kind = 'night'), 0::bigint, 'it is not on the list in the app');
