@@ -5,12 +5,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendarProfile, minutesNow } from "@/features/calendar/load-calendar";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
-import { isoDateSchema } from "@/features/calendar/schemas";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
@@ -18,7 +17,9 @@ import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { loadProjects } from "./load-projects";
 import { DAYS, dm, milestoneLabel, type Project } from "./model";
-import { idSchema } from "./schemas";
+import { blockTasksSchema, blockTasksUndoSchema, idSchema, type BlockTasksUndo } from "./schemas";
+
+export type { BlockTasksUndo } from "./schemas";
 
 const LIST_ERROR = "Nie udało się wczytać zadań projektu.";
 const BLOCK_OVER = "Ten blok już się skończył.";
@@ -26,23 +27,6 @@ const BLOCK_OVER = "Ten blok już się skończył.";
 // `sub`: "do 18.11 · teraz pt. 20.11"; moves = the task is in another upcoming block
 export type BlockTaskOption = { id: string; title: string; milestone: string; sub: string; moves: boolean };
 type OccurrenceRef = { blockId: string; date: IsoDate };
-
-const rowSchema = z.object({ id: idSchema, block_id: idSchema, occurrence_date: isoDateSchema, due_date: isoDateSchema.nullable() });
-const undoSchema = z.object({
-  inserted: z.array(idSchema).max(500),
-  moved: z.array(rowSchema).max(500),
-  deleted: z.array(rowSchema.extend({ title: z.string().min(1).max(200), position: z.number().int(), project_task_id: idSchema })).max(500),
-});
-export type BlockTasksUndo = z.infer<typeof undoSchema>;
-
-const saveSchema = z.object({
-  blockId: idSchema,
-  // The ORIGINAL date of the occurrence
-  date: isoDateSchema,
-  taskIds: z.array(idSchema).max(200),
-  // add: pins to the list; set: the project's list is to be exactly this, and other projects' tasks leave the block
-  mode: z.enum(["add", "set"]),
-});
 
 async function authenticate() {
   const supabase = await createClient();
@@ -139,10 +123,10 @@ export async function loadBlockTaskOptions(
 }
 
 export async function setBlockTasks(
-  input: z.input<typeof saveSchema>,
+  input: z.input<typeof blockTasksSchema>,
 ): Promise<{ ok: true; added: number; moved: number; undo: BlockTasksUndo } | { ok: false; message: string }> {
   const { supabase, userId } = await authenticate();
-  const parsed = saveSchema.safeParse(input);
+  const parsed = blockTasksSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const { blockId, date, mode } = parsed.data;
   const chosen = new Set(parsed.data.taskIds);
@@ -188,12 +172,12 @@ export async function setBlockTasks(
       if (error) return { ok: false, message: SAVE_ERROR };
       const { error: moveError } = await supabase.from("tasks").update({ block_id: blockId, occurrence_date: date, due_date: o.date }).in("id", ids);
       if (moveError) return { ok: false, message: SAVE_ERROR };
-      undo.moved = z.array(rowSchema).parse(rowsBefore.filter((row) => ids.includes(row.id)));
+      undo.moved = blockTasksUndoSchema.shape.moved.parse(rowsBefore.filter((row) => ids.includes(row.id)));
       movedCount = ids.length;
       if (surplus.length > 0) {
         const { error: deleteError } = await supabase.from("tasks").delete().in("id", surplus);
         if (deleteError) return rollBack(supabase, userId, undo);
-        undo.deleted = undoSchema.shape.deleted.parse(rowsBefore.filter((row) => surplus.includes(row.id)));
+        undo.deleted = blockTasksUndoSchema.shape.deleted.parse(rowsBefore.filter((row) => surplus.includes(row.id)));
       }
     }
 
@@ -220,7 +204,7 @@ export async function setBlockTasks(
     if (redundant.length > 0) {
       const { error } = await supabase.from("tasks").delete().in("id", redundant.map((row) => row.id));
       if (error) return rollBack(supabase, userId, undo);
-      undo.deleted.push(...undoSchema.shape.deleted.parse(redundant));
+      undo.deleted.push(...blockTasksUndoSchema.shape.deleted.parse(redundant));
     }
   }
 
@@ -246,7 +230,7 @@ async function restoreRows(supabase: SupabaseClient<Database>, userId: string, u
 
 export async function undoBlockTasks(undo: BlockTasksUndo): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
-  const parsed = undoSchema.safeParse(undo);
+  const parsed = blockTasksUndoSchema.safeParse(undo);
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const ok = await restoreRows(supabase, userId, parsed.data);
   refresh();

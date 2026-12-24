@@ -1,17 +1,24 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
 import type { changeOccurrence, createBlock } from "@/features/calendar/actions";
+import type { BlockProject, CalendarData, CalendarProfile, PageDate, RenewalItem, TermItem } from "@/features/calendar/load-calendar";
+import type { Occurrence } from "@/features/calendar/occurrences";
+import type { CalendarSettings } from "@/features/calendar/settings";
 import type { changeEntries } from "@/features/food/entry-actions";
 import type { MealToConfirm } from "@/features/food/load-food";
 import type { createHabit, deleteSleepLog, discardHabit, saveSleepLog } from "@/features/habits/actions";
+import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import type { planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
 import type { deleteItems, undoSession } from "@/features/sport/session-actions";
+import type { SportItem } from "@/features/sport/model";
+import type { addTask, deleteTask } from "@/features/tasks/actions";
 import type { Busy } from "@/features/today/slots-model";
 import type { TodayData } from "@/features/today/load-today";
 import type { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
-import type { addTripExpense, deleteTripExpense, payBooking, toggleItem, undoTrip } from "@/features/travel/actions";
+import type { addTripExpense, deleteTripExpense, movePoint, payBooking, restoreSkipped, setBookingCalendar, setPointCalendar, toggleItem, undoTrip } from "@/features/travel/actions";
+import type { SkipItem, TripContext, TripData } from "@/features/travel/model";
 import type { ActionResult } from "@/lib/action-result";
 import type { ChangeResult, PhoneChange } from "./changes";
 
@@ -54,6 +61,33 @@ export type PhoneToday = Pick<
   kinds?: ActivityKindRow[];
 };
 
+export type CalendarLayers = Pick<CalendarSettings, "showSport" | "showRenewals" | "showPages">;
+
+// Everything between two days. The phone counts it into days, a month and a list by itself.
+export type PhoneCalendar = Pick<CalendarData, "categories" | "statuses" | "statusSince" | "tasks"> & {
+  profile: CalendarProfile & Pick<CalendarSettings, "autoRoutines">;
+  layers: CalendarLayers;
+  hasHealth: boolean;
+  // Whether the account has any block at all, not only in this range
+  hasBlocks: boolean;
+  range: { from: string; to: string };
+  today: string;
+  occurrences: Occurrence[];
+  taskProjects: Record<string, string>;
+  blockProjects: Record<string, BlockProject>;
+  habits: PhoneToday["habits"];
+  checks: PhoneToday["checks"];
+  progress: PhoneToday["progress"];
+  sport: SportItem[];
+  renewals: RenewalItem[];
+  terms: TermItem[];
+  pageDates: PageDate[];
+  // null: without trips, also when they could not be read
+  trips: { context: TripContext; trips: TripData[]; skips: (SkipItem & { tripId: string; categoryId: string | null })[] } | null;
+  // What is taken from today to a week ahead, whatever the range
+  busy: Busy[];
+};
+
 // The same arguments and answers as in the web's action
 type Web<Action extends (...args: never[]) => Promise<unknown>> = (...args: Parameters<Action>) => Awaited<ReturnType<Action>>;
 
@@ -64,6 +98,17 @@ export type PhoneFunctions = {
   // The only way the phone checks things off, also with the internet
   saveChange: (change: PhoneChange) => ChangeResult;
   today: () => PhoneToday;
+  calendar: (range: PhoneCalendar["range"]) => PhoneCalendar;
+  saveCalendarLayers: (layers: Partial<CalendarLayers>) => ActionResult;
+  addTask: Web<typeof addTask>;
+  deleteTask: Web<typeof deleteTask>;
+  loadBlockTaskOptions: Web<typeof loadBlockTaskOptions>;
+  setBlockTasks: Web<typeof setBlockTasks>;
+  undoBlockTasks: Web<typeof undoBlockTasks>;
+  movePoint: Web<typeof movePoint>;
+  setPointCalendar: Web<typeof setPointCalendar>;
+  setBookingCalendar: Web<typeof setBookingCalendar>;
+  restoreSkipped: Web<typeof restoreSkipped>;
   finishBlock: Web<typeof finishBlock>;
   undoFinishBlock: Web<typeof undoFinishBlock>;
   extendOccurrence: Web<typeof extendOccurrence>;

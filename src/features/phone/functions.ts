@@ -3,22 +3,28 @@ import "server-only";
 import { z } from "zod";
 
 import { changeOccurrence, createBlock } from "@/features/calendar/actions";
-import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
+import { saveCalendarSettings } from "@/features/calendar/settings-actions";
+import { addDays, FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
 import { changeEntries } from "@/features/food/entry-actions";
 import { opsSchema } from "@/features/food/schemas";
 import { createHabit, deleteSleepLog, discardHabit, saveSleepLog } from "@/features/habits/actions";
 import { habitInputSchema, sleepInputSchema } from "@/features/habits/schemas";
 import { confirmStart } from "@/features/health/actions";
 import { restoreAccount } from "@/features/settings/account-actions";
+import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
+import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
 import { planGymSession, saveRun } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
 import { activityInputSchema, deleteItemsSchema, gymPlanSchema, runInputSchema, sessionBeforeSchema } from "@/features/sport/schemas";
 import { deleteItems, undoSession } from "@/features/sport/session-actions";
+import { addTask, deleteTask } from "@/features/tasks/actions";
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
 import { finishBlockSchema, moveOccurrenceSchema, occurrenceKeySchema, restoreSchema, saveDaySummarySchema, templateSchema, undoFinishSchema, undoMovedRestSchema } from "@/features/today/status-schemas";
-import { addTripExpense, deleteTripExpense, payBooking, toggleItem, undoTrip } from "@/features/travel/actions";
-import { expenseSchema } from "@/features/travel/schemas";
+import { addTripExpense, deleteTripExpense, movePoint, payBooking, restoreSkipped, setBookingCalendar, setPointCalendar, toggleItem, undoTrip } from "@/features/travel/actions";
+import { expenseSchema, moveSchema, skipKeySchema } from "@/features/travel/schemas";
+import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
 import { changeSchema, saveChange } from "./save-change";
@@ -35,6 +41,12 @@ type PhoneList = { [Name in keyof PhoneFunctions]: PhoneFunction<Parameters<Phon
 
 // The action parses its input again, and its schema turns an empty note into null, which it does not take
 const withNote = <Input extends { note: string | null }>(input: Input) => ({ ...input, note: input.note ?? "" });
+// A month with its margins, or a list opened a few weeks further
+const MOST_DAYS = 150;
+const rangeSchema = z
+  .strictObject({ from: isoDateSchema, to: isoDateSchema })
+  .refine(({ from, to }) => from >= FIRST_DAY && to <= LAST_DAY && from <= to && to <= addDays(from, MOST_DAYS));
+const layersSchema = z.strictObject({ showSport: z.boolean(), showRenewals: z.boolean(), showPages: z.boolean() }).partial();
 const newBlockSchema = createBlockSchema.transform(withNote);
 
 // The only functions that the phone can call. A new one needs a schema for its arguments and an entry in contract.ts.
@@ -60,6 +72,17 @@ export const PHONE_FUNCTIONS: PhoneList = {
     run: ([change], { supabase }) => saveChange(supabase, change),
   },
   today: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneToday(supabase, userId) },
+  calendar: { stages: ["active"], args: z.tuple([rangeSchema]), run: ([range], { supabase, userId }) => loadPhoneCalendar(supabase, userId, range) },
+  saveCalendarLayers: { stages: ["active"], args: z.tuple([layersSchema]), run: ([layers]) => saveCalendarSettings(layers) },
+  addTask: { stages: ["active"], args: z.tuple([z.strictObject({ blockId: idSchema, date: isoDateSchema, title: taskTitleSchema })]), run: ([input]) => addTask(input) },
+  deleteTask: { stages: ["active"], args: z.tuple([z.strictObject({ id: idSchema })]), run: ([input]) => deleteTask(input) },
+  loadBlockTaskOptions: { stages: ["active"], args: z.tuple([idSchema, z.strictObject({ blockId: idSchema, date: isoDateSchema })]), run: ([projectId, block]) => loadBlockTaskOptions(projectId, block) },
+  setBlockTasks: { stages: ["active"], args: z.tuple([blockTasksSchema]), run: ([input]) => setBlockTasks(input) },
+  undoBlockTasks: { stages: ["active"], args: z.tuple([blockTasksUndoSchema]), run: ([undo]) => undoBlockTasks(undo) },
+  movePoint: { stages: ["active"], args: z.tuple([idSchema, idSchema, moveSchema]), run: ([tripId, pointId, to]) => movePoint(tripId, pointId, to) },
+  setPointCalendar: { stages: ["active"], args: z.tuple([idSchema, idSchema, z.boolean()]), run: ([tripId, pointId, on]) => setPointCalendar(tripId, pointId, on) },
+  setBookingCalendar: { stages: ["active"], args: z.tuple([idSchema, idSchema, z.boolean()]), run: ([tripId, bookingId, on]) => setBookingCalendar(tripId, bookingId, on) },
+  restoreSkipped: { stages: ["active"], args: z.tuple([idSchema, skipKeySchema]), run: ([tripId, key]) => restoreSkipped(tripId, key) },
   finishBlock: { stages: ["active"], args: z.tuple([finishBlockSchema]), run: ([input]) => finishBlock(input) },
   undoFinishBlock: { stages: ["active"], args: z.tuple([undoFinishSchema]), run: ([input]) => undoFinishBlock(input) },
   extendOccurrence: { stages: ["active"], args: z.tuple([occurrenceKeySchema]), run: ([input]) => extendOccurrence(input) },

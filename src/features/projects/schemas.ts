@@ -119,3 +119,20 @@ export const areaUndoSchema = z.looseObject({
   to: idSchema,
   projects: z.array(z.looseObject({ id: idSchema, old_at: timestamp, new_at: timestamp })),
 });
+
+const placedTaskSchema = z.object({ id: idSchema, block_id: idSchema, occurrence_date: isoDateSchema, due_date: isoDateSchema.nullable() });
+export const blockTasksUndoSchema = z.object({
+  inserted: z.array(idSchema).max(500),
+  moved: z.array(placedTaskSchema).max(500),
+  deleted: z.array(placedTaskSchema.extend({ title: z.string().min(1).max(200), position: z.number().int(), project_task_id: idSchema })).max(500),
+});
+export type BlockTasksUndo = z.infer<typeof blockTasksUndoSchema>;
+
+export const blockTasksSchema = z.object({
+  blockId: idSchema,
+  // The ORIGINAL date of the occurrence
+  date: isoDateSchema,
+  taskIds: z.array(idSchema).max(200),
+  // add: pins to the list; set: the project's list is to be exactly this, and other projects' tasks leave the block
+  mode: z.enum(["add", "set"]),
+});
