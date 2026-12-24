@@ -27,6 +27,8 @@
       "expo-font",
       ["expo-splash-screen", { "backgroundColor": "#f4f4f3", "image": "./assets/splash.png", "imageWidth": 120 }]
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": { "typedRoutes": true },
+    "owner": "rhytm",
+    "extra": { "eas": { "projectId": "9d59c1b3-7d54-43e4-8bc3-709ce4500bf6" } }
   }
 }

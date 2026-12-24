@@ -204,7 +204,7 @@ pnpm dlx eas-cli login      # raz, hasło wpisujesz sam
 pnpm start                  # iPhone: ta sama sieć Wi-Fi, kod QR otwiera aparat
 ```
 
-Plik APK na Androida: pierwszy raz `pnpm dlx eas-cli init`, potem `pnpm dlx eas-cli build -p android --profile preview`. Expo zapyta o klucz podpisu, wybierz utworzenie nowego. Po budowie pokaże link do pobrania na telefonie.
+Plik APK na Androida (też w folderze `mobile`, bo w głównym Expo próbuje budować web): `pnpm dlx eas-cli build -p android --profile preview`. Po budowie pokaże link do pobrania na telefonie.
 
 ## 7. Przekazanie dostępu Claude'owi: co wolno wkleić, czego nie
 
