@@ -1,0 +1,185 @@
+import { useRouter } from "expo-router";
+import { createContext, useContext, useMemo, useState } from "react";
+import { StyleSheet } from "react-native";
+
+import type { IsoDate } from "@/components/controls/calendar-math";
+import type { HabitPreset } from "@/features/habits/presets";
+import type { Habit } from "@/features/habits/model";
+
+import { run } from "~/auth/session";
+import { Button } from "~/components/button";
+import { Card } from "~/components/card";
+import { Place } from "~/components/place";
+import { Sheet, type SheetParts } from "~/components/sheet";
+import { Txt } from "~/components/text";
+import { useToast } from "~/components/toast";
+import { useEntries } from "~/data/changes";
+import { useScreen } from "~/data/screens";
+import { useDeferred } from "~/data/use-deferred";
+import { withChanges } from "~/screens/today/day";
+import { colors } from "~/theme";
+import { useNow } from "~/utils/use-now";
+
+import { amountParts } from "./amount-sheet";
+import { deleteParts, limitParts } from "./delete-sheet";
+import { draftOf, newDraft } from "./form-model";
+import { formParts } from "./habit-form";
+import { type Habits, type LoadedHabits, readHabits } from "./model";
+import { type HabitActions, useHabitActions } from "./use-habit-actions";
+
+type NewSheet = { name: "form"; habit: Habit | null; preset?: HabitPreset } | { name: "amount"; habit: Habit; day: IsoDate } | { name: "delete"; habit: Habit; isForever: boolean } | { name: "limit" };
+
+type Value = {
+  data: LoadedHabits;
+  habits: Habits;
+  actions: HabitActions;
+  addHabit: (preset?: HabitPreset) => void;
+  editHabit: (habit: Habit) => void;
+  askAmount: (habit: Habit, day: IsoDate) => void;
+  askDelete: (habit: Habit, isForever: boolean) => void;
+  archive: (habit: Habit) => void;
+  restore: (habit: Habit) => void;
+  goToList: () => void;
+};
+const HabitsContext = createContext<Value | null>(null);
+export function useHabits(): Value {
+  const value = useContext(HabitsContext);
+  if (!value) throw new Error("Outside of HabitsProvider");
+  return value;
+}
+
+const send = (id: string) => run("deleteHabit", id);
+const keyOf = (id: string) => id;
+let nextId = 1;
+
+// One copy of the data for the list, the details and the archive: a change made on one is seen on the others at once
+export function HabitsProvider({ children }: { children: React.ReactNode }) {
+  const now = useNow();
+  const { data: loaded, loadedAt, hasFailed, refresh } = useScreen("habits");
+  const entries = useEntries();
+  const deletes = useDeferred(send, keyOf, refresh);
+  const hidden = deletes.hiding(loadedAt).join();
+  const data = useMemo<LoadedHabits | null>(() => {
+    if (!loaded) return null;
+    const deleted = new Set(hidden.split(","));
+    return withChanges({ ...loaded, habits: loaded.habits.filter(({ id }) => !deleted.has(id)), tasks: [], statuses: [] }, entries.values(), loadedAt);
+  }, [loaded, loadedAt, entries, hidden]);
+
+  if (!data) {
+    return (
+      <Place title="Nawyki">
+        {hasFailed ? (
+          <Card style={styles.failed}>
+            <Txt color={colors.secondary}>Nie udało się wczytać nawyków. Sprawdź internet i spróbuj ponownie.</Txt>
+            <Button label="Spróbuj ponownie" onPress={() => void refresh()} />
+          </Card>
+        ) : (
+          <Txt color={colors.secondary}>Wczytuję nawyki.</Txt>
+        )}
+      </Place>
+    );
+  }
+  return (
+    <Content data={data} now={now} refresh={refresh} onDelete={(habit) => deletes.remove(habit.id, `Przeniesiono do Kosza: ${habit.name}`)}>
+      {children}
+    </Content>
+  );
+}
+
+function Content({ data, now, refresh, onDelete, children }: { data: LoadedHabits; now: Date; refresh: () => Promise<void>; onDelete: (habit: Habit) => boolean; children: React.ReactNode }) {
+  const router = useRouter();
+  const toast = useToast();
+  const habits = useMemo(() => readHabits(data, now), [data, now]);
+  const { today } = habits;
+
+  const [sheet, setSheet] = useState<(NewSheet & { id: number }) | null>(null);
+  const [openId, setOpenId] = useState(0);
+  const show = (next: NewSheet) => {
+    const id = nextId++;
+    setSheet({ ...next, id });
+    setOpenId(id);
+  };
+  // The one that was open when this was made: a late answer must not close a form opened since
+  const close = () => setOpenId((id) => (id === sheet?.id ? 0 : id));
+
+  const actions = useHabitActions(data, today, refresh, () => show({ name: "limit" }));
+  const goToList = () => router.dismissTo("/nawyki");
+  // Free ends at 10 active habits. The server guards it too, but the form should not be filled in for nothing.
+  const withRoom = (act: () => void) => (habits.isFull ? show({ name: "limit" }) : act());
+  const leave = () => {
+    close();
+    goToList();
+  };
+
+  const value: Value = {
+    data,
+    habits,
+    actions,
+    goToList,
+    addHabit: (preset) => withRoom(() => show({ name: "form", habit: null, preset })),
+    editHabit: (habit) => show({ name: "form", habit }),
+    askAmount: (habit, day) => show({ name: "amount", habit, day }),
+    askDelete: (habit, isForever) => show({ name: "delete", habit, isForever }),
+    archive: (habit) => void actions.archive(habit, leave),
+    restore: (habit) => withRoom(() => void actions.restore(habit)),
+  };
+
+  const partsOf = (current: NewSheet & { id: number }): SheetParts => {
+    if (current.name === "limit")
+      return limitParts(() => {
+        close();
+        toast("Plany: jeszcze nie działają w tej wersji aplikacji.");
+      }, close);
+    const { habit } = current;
+    if (current.name === "form") {
+      const others = habits.active.filter((other) => other.showOnToday && other.id !== habit?.id).length;
+      return formParts(current.id, {
+        habit,
+        draft: habit ? draftOf(habit, data.series, today) : newDraft(others, current.preset),
+        othersOnToday: others,
+        data,
+        habits,
+        onRestore: (archived) => withRoom(() => void actions.restore(archived, close)),
+        onSave: (draft) => void (habit ? actions.changeHabit(habit, draft, close) : actions.addHabit(draft, close)),
+      });
+    }
+    if (current.name === "amount") {
+      return amountParts(current.id, {
+        habit: current.habit,
+        day: current.day,
+        data,
+        today,
+        onSave: (amount) => {
+          close();
+          actions.setAmount(current.habit, current.day, amount);
+        },
+      });
+    }
+    const { isForever } = current;
+    return deleteParts(current.id, {
+      habit: current.habit,
+      isForever,
+      data,
+      today,
+      onArchive: () => void actions.archive(current.habit, leave),
+      onDelete: () => {
+        if (isForever) void actions.wipe(current.habit, close);
+        else if (onDelete(current.habit)) leave();
+      },
+    });
+  };
+  const parts = sheet && partsOf(sheet);
+
+  return (
+    <HabitsContext value={value}>
+      {children}
+      {parts && (
+        <Sheet open={sheet !== null && openId === sheet.id} onClose={close} title={parts.title} subtitle={parts.subtitle} isTall={parts.isTall}>
+          {parts.body}
+        </Sheet>
+      )}
+    </HabitsContext>
+  );
+}
+
+const styles = StyleSheet.create({ failed: { padding: 20, gap: 14 } });

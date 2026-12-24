@@ -5,13 +5,18 @@ import { colors, fonts } from "~/theme";
 import { Press } from "./press";
 import { Txt } from "./text";
 
-export function SectionHead({ title, count, link, onLink, linkLabel }: { title: string; count?: string; link?: string; onLink?: () => void; linkLabel?: string }) {
+export function SectionHead({ title, count, note, link, onLink, linkLabel }: { title: string; count?: string; note?: string; link?: string; onLink?: () => void; linkLabel?: string }) {
   return (
     <View style={styles.head}>
       <Txt variant="heading" accessibilityRole="header" style={styles.title}>
         {title}
         {count && <Txt variant="heading" color={colors.titleMuted} style={styles.count}>{` ${count}`}</Txt>}
       </Txt>
+      {note && (
+        <Txt variant="secondary" color={colors.secondary}>
+          {note}
+        </Txt>
+      )}
       {link && onLink && (
         <Press onPress={onLink} accessibilityLabel={linkLabel} style={styles.link}>
           <Txt color={colors.link} style={styles.linkText}>

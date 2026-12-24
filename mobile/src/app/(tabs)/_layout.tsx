@@ -15,6 +15,8 @@ export default function TabsLayout() {
         <TabBar
           active={state.routes[state.index].name}
           onSelect={(name) => {
+            // The open tab again: back to its first screen
+            if (name === "nawyki" && state.routes[state.index].name === name) return router.dismissTo("/nawyki");
             const route = state.routes.find((r) => r.name === name);
             if (route) navigateToTab(route.key);
           }}

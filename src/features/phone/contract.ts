@@ -7,7 +7,10 @@ import type { Occurrence } from "@/features/calendar/occurrences";
 import type { CalendarSettings } from "@/features/calendar/settings";
 import type { changeEntries } from "@/features/food/entry-actions";
 import type { MealToConfirm } from "@/features/food/load-food";
-import type { createHabit, deleteSleepLog, discardHabit, saveSleepLog } from "@/features/habits/actions";
+import type { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
+import type { BlockSeries } from "@/features/habits/block-items";
+import type { HabitNoteRow } from "@/features/habits/load-habits";
+import type { Plan } from "@/features/plan/limits";
 import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import type { planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
@@ -94,6 +97,21 @@ export type PhoneCalendar = Pick<CalendarData, "categories" | "statuses" | "stat
   busy: Busy[];
 };
 
+// All habits, archived ones too, with their whole history. The phone counts days, streaks and the map by itself.
+export type PhoneHabits = {
+  profile: Pick<PhoneToday["profile"], "timezone" | "weekStart" | "clock">;
+  today: string;
+  habits: PhoneToday["habits"];
+  checks: PhoneToday["checks"];
+  progress: PhoneToday["progress"];
+  // Newest first
+  notes: HabitNoteRow[];
+  // Recurring blocks a habit can be a task in
+  series: BlockSeries[];
+  // null: could not be read; the server still guards the limit
+  plan: Plan | null;
+};
+
 // The same arguments and answers as in the web's action
 type Web<Action extends (...args: never[]) => Promise<unknown>> = (...args: Parameters<Action>) => Awaited<ReturnType<Action>>;
 
@@ -131,6 +149,14 @@ export type PhoneFunctions = {
   undoTrip: Web<typeof undoTrip>;
   createHabit: Web<typeof createHabit>;
   discardHabit: Web<typeof discardHabit>;
+  habits: () => PhoneHabits;
+  updateHabit: Web<typeof updateHabit>;
+  undoHabitEdit: Web<typeof undoHabitEdit>;
+  deleteHabit: Web<typeof deleteHabit>;
+  setHabitArchived: Web<typeof setHabitArchived>;
+  undoHabitArchive: Web<typeof undoHabitArchive>;
+  addHabitNote: Web<typeof addHabitNote>;
+  deleteHabitNote: Web<typeof deleteHabitNote>;
   saveSleepLog: Web<typeof saveSleepLog>;
   deleteSleepLog: Web<typeof deleteSleepLog>;
   saveRun: Web<typeof saveRun>;

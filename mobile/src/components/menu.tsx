@@ -11,13 +11,13 @@ import { Glass } from "./glass";
 import { Press } from "./press";
 import { Txt } from "./text";
 
-export type MenuItem = { label: string; Icon: LucideIcon; onPress: () => void };
+export type MenuItem = { label: string; Icon: LucideIcon; isDanger?: boolean; onPress: () => void };
 
 // Drops from the round buttons at the top. Drawn on the screen, not in a window of its own: iOS would not open a sheet
 // while that window is still closing.
-export function Menu({ label, items, onClose }: { label: string; items: MenuItem[]; onClose: () => void }) {
+export function Menu({ label, width, items, onClose }: { label: string; width?: number; items: MenuItem[]; onClose: () => void }) {
   return (
-    <MenuFrame label={label} onClose={onClose}>
+    <MenuFrame label={label} width={width} onClose={onClose}>
       {items.map((item) => (
         <MenuRow
           key={item.label}
@@ -32,10 +32,12 @@ export function Menu({ label, items, onClose }: { label: string; items: MenuItem
   );
 }
 
-export const MenuRow = ({ label, Icon, onPress }: MenuItem) => (
+export const MenuRow = ({ label, Icon, isDanger, onPress }: MenuItem) => (
   <Press accessibilityRole="menuitem" onPress={onPress} style={styles.item}>
-    <Txt style={styles.label}>{label}</Txt>
-    <Icon size={20} color={colors.text} />
+    <Txt color={isDanger ? colors.danger : colors.text} style={styles.label}>
+      {label}
+    </Txt>
+    <Icon size={20} color={isDanger ? colors.danger : colors.text} />
   </Press>
 );
 

@@ -9,8 +9,8 @@ import { addDays, FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
 import { createCategory } from "@/features/categories/actions";
 import { changeEntries } from "@/features/food/entry-actions";
 import { opsSchema } from "@/features/food/schemas";
-import { createHabit, deleteSleepLog, discardHabit, saveSleepLog } from "@/features/habits/actions";
-import { habitInputSchema, sleepInputSchema } from "@/features/habits/schemas";
+import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
+import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema } from "@/features/habits/schemas";
 import { confirmStart } from "@/features/health/actions";
 import { restoreAccount } from "@/features/settings/account-actions";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
@@ -28,6 +28,7 @@ import { expenseSchema, moveSchema, skipKeySchema } from "@/features/travel/sche
 import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
+import { loadPhoneHabits } from "./habits";
 import { changeSchema, saveChange } from "./save-change";
 import { loadPhoneToday } from "./today";
 
@@ -104,6 +105,14 @@ export const PHONE_FUNCTIONS: PhoneList = {
   toggleItem: { stages: ["active"], args: z.tuple([idSchema, idSchema, z.boolean()]), run: ([tripId, itemId, done]) => toggleItem(tripId, itemId, done) },
   createHabit: { stages: ["active"], args: z.tuple([habitInputSchema, z.strictObject({ fitToday: z.boolean().optional() })]), run: ([input, options]) => createHabit(input, options) },
   discardHabit: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => discardHabit(id) },
+  habits: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneHabits(supabase, userId) },
+  updateHabit: { stages: ["active"], args: z.tuple([idSchema, habitInputSchema]), run: ([id, input]) => updateHabit(id, input) },
+  undoHabitEdit: { stages: ["active"], args: z.tuple([idSchema, habitUndoSchema]), run: ([id, undo]) => undoHabitEdit(id, undo) },
+  deleteHabit: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteHabit(id) },
+  setHabitArchived: { stages: ["active"], args: z.tuple([idSchema, z.boolean(), z.strictObject({ fitToday: z.boolean().optional() })]), run: ([id, isArchived, options]) => setHabitArchived(id, isArchived, options) },
+  undoHabitArchive: { stages: ["active"], args: z.tuple([idSchema, habitArchiveUndoSchema]), run: ([id, undo]) => undoHabitArchive(id, undo) },
+  addHabitNote: { stages: ["active"], args: z.tuple([idSchema, isoDateSchema, noteTextSchema]), run: ([id, date, text]) => addHabitNote(id, date, text) },
+  deleteHabitNote: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteHabitNote(id) },
   saveSleepLog: { stages: ["active"], args: z.tuple([sleepInputSchema]), run: ([input]) => saveSleepLog(input) },
   deleteSleepLog: { stages: ["active"], args: z.tuple([isoDateSchema]), run: ([date]) => deleteSleepLog(date) },
   saveRun: { stages: ["active"], args: z.tuple([runInputSchema.transform(withNote)]), run: ([input]) => saveRun(input) },

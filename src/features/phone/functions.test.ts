@@ -16,6 +16,7 @@ vi.mock("@/features/travel/actions", () => ({}));
 vi.mock("@/features/calendar/settings-actions", () => ({}));
 vi.mock("@/features/projects/block-tasks", () => ({}));
 vi.mock("./calendar", () => ({}));
+vi.mock("./habits", () => ({}));
 vi.mock("./today", () => ({}));
 
 import { PHONE_ACCOUNT_FUNCTIONS } from "./account-functions";
@@ -187,6 +188,46 @@ it("keeps the agreement with installed apps", () => {
       ],
       [
         "discardHabit",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "habits",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "updateHabit",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"goal":{"anyOf":[{"type":"object","properties":{"qty":{"type":"number","exclusiveMinimum":0,"maximum":100000},"unit":{"type":"string","minLength":1,"maxLength":12}},"required":["qty","unit"]},{"type":"null"}]},"countsReading":{"type":"boolean"},"name":{"type":"string","minLength":1,"maxLength":80},"schedule":{"type":"object","properties":{"type":{"type":"string","enum":["daily","weekdays","times_per_week"]},"weekdays":{"type":"array","items":{"type":"integer","minimum":1,"maximum":7}},"timesPerWeek":{"anyOf":[{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},{"type":"null"}]}},"required":["type","weekdays","timesPerWeek"]},"remindAt":{"anyOf":[{"type":"string","pattern":"^([01]\\\\d|2[0-3]):[0-5]\\\\d$"},{"type":"null"}]},"showOnToday":{"type":"boolean"},"icon":{"type":"string","enum":["act","water","book","pill","phone","cookie","moon","leaf","pen","sun"]},"color":{"type":"string","enum":["szalwia","oliwka","piasek","grafit","lupek"]},"blockId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]}},"required":["name","schedule","remindAt","showOnToday"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "undoHabitEdit",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"input":{"type":"object","properties":{"goal":{"anyOf":[{"type":"object","properties":{"qty":{"type":"number","exclusiveMinimum":0,"maximum":100000},"unit":{"type":"string","minLength":1,"maxLength":12}},"required":["qty","unit"]},{"type":"null"}]},"countsReading":{"type":"boolean"},"name":{"type":"string","minLength":1,"maxLength":80},"schedule":{"type":"object","properties":{"type":{"type":"string","enum":["daily","weekdays","times_per_week"]},"weekdays":{"type":"array","items":{"type":"integer","minimum":1,"maximum":7}},"timesPerWeek":{"anyOf":[{"type":"integer","minimum":-9007199254740991,"maximum":9007199254740991},{"type":"null"}]}},"required":["type","weekdays","timesPerWeek"]},"remindAt":{"anyOf":[{"type":"string","pattern":"^([01]\\\\d|2[0-3]):[0-5]\\\\d$"},{"type":"null"}]},"showOnToday":{"type":"boolean"},"icon":{"type":"string","enum":["act","water","book","pill","phone","cookie","moon","leaf","pen","sun"]},"color":{"type":"string","enum":["szalwia","oliwka","piasek","grafit","lupek"]},"blockId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]}},"required":["name","schedule","remindAt","showOnToday"]},"links":{"maxItems":200,"type":"array","items":{"type":"object","properties":{"blockId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"from":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"to":{"anyOf":[{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},{"type":"null"}]}},"required":["blockId","from","to"]}}},"required":["input"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "deleteHabit",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "setHabitArchived",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"boolean"},{"type":"object","properties":{"fitToday":{"type":"boolean"}},"additionalProperties":false}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "undoHabitArchive",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"day":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"schedules":{"maxItems":50,"type":"array","items":{"type":"object","properties":{"validFrom":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"type":{"type":"string","enum":["daily","weekdays","times_per_week","paused"]},"weekdays":{"maxItems":7,"type":"array","items":{"type":"integer","minimum":1,"maximum":7}},"timesPerWeek":{"anyOf":[{"type":"integer","minimum":1,"maximum":7},{"type":"null"}]}},"required":["validFrom","type","weekdays","timesPerWeek"]}},"showOnToday":{"type":"boolean"}},"required":["day","schedules","showOnToday"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "addHabitNote",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},{"type":"string","minLength":1,"maxLength":500}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "deleteHabitNote",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
       ],
