@@ -33,9 +33,8 @@ const whenText = (item: SportItem, { clock, details }: Sport) => `${capital(dayW
 export const addParts = (id: number): SheetParts => ({ title: "Dodaj trening", body: <Add key={id} /> });
 
 function Add() {
-  const { data, sport, openRun, openActivity, openPlan, notYet } = useSport();
+  const { data, sport, openRun, openActivity, openPlan, openPast, startGym } = useSport();
   const { own } = sport;
-  const gym = () => notYet("Trening na siłowni");
   const row = (kind: "gym" | "run" | "other", title: string, onPress: () => void) => <Row key={kind} title={title} leading={<KindTile item={{ kind }} />} trailing={<Go />} onPress={onPress} />;
   return (
     <>
@@ -44,7 +43,7 @@ function Add() {
           <Label>Zacznij teraz na siłowni</Label>
           <View style={styles.templates}>
             {[...data.templates.filter(({ items }) => items.length > 0).map(({ id, name, items }) => ({ id, name, detail: plPlural(items.reduce((sum, { sets_count }) => sum + sets_count, 0), "seria", "serie", "serii") })), { id: "", name: "Bez szablonu", detail: "pusty" }].map(({ id, name, detail }) => (
-              <Press key={id} onPress={gym} containerStyle={styles.template}>
+              <Press key={id} onPress={() => startGym({ template: data.templates.find((one) => one.id === id) ?? null })} containerStyle={styles.template}>
                 <Card style={styles.templateCard}>
                   <Txt style={styles.templateName}>{name}</Txt>
                   <Txt variant="secondary" color={colors.secondary}>
@@ -59,7 +58,7 @@ function Add() {
       <View style={styles.after}>
         <Label>Już po treningu</Label>
         <CardList inset={66}>
-          {!own && row("gym", "Zapisz siłownię", gym)}
+          {!own && row("gym", "Zapisz siłownię", openPast)}
           {!own && row("run", "Zapisz bieg", () => openRun(null))}
           {row("other", own ? `Zapisz: ${own.name}` : "Zapisz inny sport", () => openActivity(null))}
         </CardList>
@@ -83,7 +82,7 @@ function Add() {
 export const plannedParts = (id: number, item: SportItem, sport: Sport): SheetParts => ({ title: item.title, subtitle: whenText(item, sport), body: <Planned key={id} item={item} /> });
 
 function Planned({ item }: { item: SportItem }) {
-  const { data, sport, actions, close, openResult, openNext, openChange, remove, notYet } = useSport();
+  const { data, sport, actions, close, openResult, openNext, openChange, remove, startGym } = useSport();
   const isGym = item.kind === "gym";
   const template = isGym ? data.templates.find(({ id }) => id === item.templateId) : null;
   const pace = plannedPace(item);
@@ -107,7 +106,7 @@ function Planned({ item }: { item: SportItem }) {
           ))}
         </CardList>
       )}
-      <Button label={isGym ? "Zacznij teraz" : "Zapisz wynik"} onPress={() => (isGym ? notYet("Trening na siłowni") : openResult(item))} />
+      <Button label={isGym ? "Zacznij teraz" : "Zapisz wynik"} onPress={() => (isGym ? startGym({ item }) : openResult(item))} />
       <CardList inset={48}>
         {isGym && <LinkRow key="after" label="Zapisz po treningu" isAction leading={icon(Check)} onPress={() => openResult(item)} />}
         <LinkRow key="move" label="Przenieś na inny dzień" isAction leading={icon(ArrowRight)} onPress={() => openNext(item, true)} />

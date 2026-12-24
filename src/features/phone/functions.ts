@@ -35,7 +35,8 @@ import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
 import { copyWorkout, planGymSession, saveRun } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
-import { activityInputSchema, deleteItemsSchema, gymPlanSchema, moveSchema as sessionMoveSchema, runDistanceSchema, runInputSchema, sessionBeforeSchema, skipReasonSchema, sportTargetSchema } from "@/features/sport/schemas";
+import { saveExercise } from "@/features/sport/exercise-actions";
+import { activityInputSchema, deleteItemsSchema, exerciseInputSchema, gymPlanSchema, moveSchema as sessionMoveSchema, runDistanceSchema, runInputSchema, sessionBeforeSchema, skipReasonSchema, sportTargetSchema } from "@/features/sport/schemas";
 import { deleteItems, extendRun, markMissed, moveSession, restoreToPlan, undoSession } from "@/features/sport/session-actions";
 import { addTask, deleteTask } from "@/features/tasks/actions";
 import { setFirstStepsHidden } from "@/features/today/actions";
@@ -54,6 +55,7 @@ import { loadPhoneSettings } from "./settings";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
 import { loadPhoneSport } from "./sport";
+import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
 import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
 
@@ -166,6 +168,8 @@ export const PHONE_FUNCTIONS: PhoneList = {
   planGymSession: { stages: ["active"], args: z.tuple([gymPlanSchema]), run: ([input]) => planGymSession(input) },
   copyWorkout: { stages: ["active"], args: z.tuple([idSchema, isoDateSchema]), run: ([sessionId, date]) => copyWorkout(sessionId, date) },
   sport: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneSport(supabase, userId) },
+  saveWorkout: { stages: ["active"], args: z.tuple([workoutSchema]), run: ([workout], { supabase, userId }) => savePhoneWorkout(supabase, userId, workout) },
+  saveExercise: { stages: ["active"], args: z.tuple([exerciseInputSchema.omit({ targets: true })]), run: ([exercise]) => saveExercise(exercise) },
   markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },
   restoreToPlan: { stages: ["active"], args: z.tuple([idSchema]), run: ([sessionId]) => restoreToPlan(sessionId) },
   extendRun: { stages: ["active"], args: z.tuple([idSchema, runDistanceSchema]), run: ([sessionId, km]) => extendRun(sessionId, km) },

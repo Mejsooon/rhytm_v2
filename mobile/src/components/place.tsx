@@ -2,7 +2,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { Image, type ImageSourcePropType, ScrollView, StyleSheet, View } from "react-native";
+import { Image, type ImageSourcePropType, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -34,12 +34,16 @@ type Props = {
   onTitleLongPress?: () => void;
   // Above everything on the screen, such as an open menu
   overlay?: React.ReactNode;
+  // For a screen that scrolls by itself: its view, and a word about where it stands
+  scroll?: { view: React.RefObject<ScrollViewInstance | null>; onMove: (y: number) => void };
+  // Under the content, instead of the place for the tab bar
+  bottomSpace?: number;
   children?: React.ReactNode;
 };
 
 // Background of a tab: content scrolls under a faded top and under the tab bar. The title stands under the row
 // of round buttons.
-export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, left, right, onTitleLongPress, overlay, children }: Props) {
+export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, left, right, onTitleLongPress, overlay, scroll, bottomSpace, children }: Props) {
   const insets = useSafeAreaInsets();
   const top = topEdge(insets.top);
   const bottom = bottomEdge(insets.bottom);
@@ -50,10 +54,17 @@ export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, l
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hasPicture ? 0 : top + (large || !title ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }}
+        ref={scroll?.view}
+        automaticallyAdjustKeyboardInsets={scroll !== undefined}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hasPicture ? 0 : top + (large || !title ? 56 : 62) + barSpace, paddingBottom: bottomSpace ?? bottom + TAB_BAR_HEIGHT + 40 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > (cover ? 290 : hero ? 190 : 46))}
+        onScroll={(e) => {
+          const { y } = e.nativeEvent.contentOffset;
+          scroll?.onMove(y);
+          setScrolled(y > (cover ? 290 : hero ? 190 : 46));
+        }}
       >
         {cover && <View style={styles.cover}>{cover}</View>}
         {hero && (

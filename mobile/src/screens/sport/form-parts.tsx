@@ -19,7 +19,7 @@ import { colors } from "~/theme";
 
 import { type SportChoice, sportsFor } from "./form-model";
 import { EffortSlider, Label, Note } from "./look";
-import { dayWord } from "./model";
+import { dayWord, lengthText } from "./model";
 import { useSport } from "./provider";
 import { clashText, useBusy } from "./use-busy";
 
@@ -69,12 +69,13 @@ export function usePickers() {
   };
 }
 
-type WhenProps = { draft: { item: SportItem | null; day: IsoDate; startMin: number }; minutes: number; onChange: (next: { day?: IsoDate; startMin?: number }) => void };
+// `onLength`: the length is chosen here too
+type WhenProps = { onLength?: (minutes: number) => void; draft: { item: Pick<SportItem, "key"> | null; day: IsoDate; startMin: number }; minutes: number; onChange: (next: { day?: IsoDate; startMin?: number }) => void };
 
 // The day and the start of something already done
-export function WhenDone({ draft: { item, day, startMin }, minutes, onChange }: WhenProps) {
+export function WhenDone({ draft: { item, day, startMin }, minutes, onLength, onChange }: WhenProps) {
   const { sport, data } = useSport();
-  const { pickDay, pickTime } = usePickers();
+  const { pickDay, pickTime, pickLength } = usePickers();
   const { today } = sport.clock;
   const { busy } = useBusy(item?.key ?? null, day);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, -i));
@@ -93,6 +94,7 @@ export function WhenDone({ draft: { item, day, startMin }, minutes, onChange }: 
       </View>
       <CardList>
         <ValueRow label="Start" value={clockText(startMin, data.profile.clock)} isOpen={false} onPress={() => pickTime(startMin, (min) => onChange({ startMin: min }))} />
+        {onLength && <ValueRow label="Czas trwania" value={lengthText(minutes * 60)} isOpen={false} onPress={() => pickLength(minutes, onLength)} />}
       </CardList>
       {clash && <Note isWarning>{clash}</Note>}
     </>

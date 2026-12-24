@@ -18,7 +18,7 @@ let mockFocused = true;
 jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused }), useRouter: () => ({ push: mockGo, back: () => mockGo("back"), dismissTo: mockGo, canGoBack: () => true }), usePathname: () => "/moduly/sport", useLocalSearchParams: () => mockParams }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
-jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));
+jest.mock("~/data/network", () => ({ isOnline: () => true, onNetwork: () => () => {}, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 const BEFORE = { startLocal: "2026-11-17T16:00:00" };

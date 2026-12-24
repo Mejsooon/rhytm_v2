@@ -1,4 +1,4 @@
-import { Tabs, useIsFocused, useRouter } from "expo-router";
+import { Tabs, useIsFocused, usePathname, useRouter } from "expo-router";
 
 import { TabBar, TABS } from "~/components/tab-bar";
 import { ConflictSheet } from "~/screens/changes/conflict-sheet";
@@ -6,12 +6,13 @@ import { ConflictSheet } from "~/screens/changes/conflict-sheet";
 export default function TabsLayout() {
   const router = useRouter();
   const isInFront = useIsFocused();
+  const isTraining = usePathname() === "/moduly/sport/trwa";
   return (
     <>
     <Tabs
       backBehavior="firstRoute"
       screenOptions={{ headerShown: false, animation: "none" }}
-      tabBar={({ state, navigateToTab }) => (
+      tabBar={({ state, navigateToTab }) => !isTraining && (
         <TabBar
           active={state.routes[state.index].name}
           onSelect={(name) => {

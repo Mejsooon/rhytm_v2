@@ -15,10 +15,12 @@ type Props = Omit<TextInputProps, "style" | "value" | "onChange" | "onChangeText
   // With a unit the label is visible and the value stands at the right, before it
   unit?: string;
   canClear?: boolean;
+  // The name of the thing being made
+  isTitle?: boolean;
 };
 
 // A card with one text field
-export function Field({ label, value, onChange, unit, canClear, ...input }: Props) {
+export function Field({ label, value, onChange, unit, canClear, isTitle, ...input }: Props) {
   const [isFocused, setFocused] = useState(false);
   return (
     <Card style={[styles.card, isFocused && styles.focused]}>
@@ -36,7 +38,7 @@ export function Field({ label, value, onChange, unit, canClear, ...input }: Prop
         onChangeText={onChange}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.input, unit !== undefined && styles.number]}
+        style={[styles.input, unit !== undefined && styles.number, isTitle && styles.name]}
       />
       {unit && (
         <Txt variant="secondary" color={colors.secondary}>
@@ -56,6 +58,7 @@ const styles = StyleSheet.create({
   card: { minHeight: 56, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", gap: 12 },
   focused: { boxShadow: "0 0 0 1.5px #3f7350" },
   input: { flex: 1, minWidth: 0, minHeight: 56, padding: 0, fontFamily: fonts.regular, fontSize: 17, color: colors.text, outlineWidth: 0 },
+  name: { fontFamily: fonts.semibold, fontSize: 18 },
   number: { textAlign: "right" },
   clear: { width: 44, height: 44, marginRight: -12, alignItems: "center", justifyContent: "center" },
 });
