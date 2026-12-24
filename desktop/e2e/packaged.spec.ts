@@ -14,6 +14,8 @@ const PROGRAMS = (MAC ? ["mac-arm64/Rhytm.app/Contents/MacOS/Rhytm", "mac/Rhytm.
 // Needs `pnpm dist` first. The packaged program refuses the Node inspector, so it is driven through Chromium's own port.
 // It starts with no network, and an address from the environment that would work if it were (wrongly) accepted
 for (const file of PROGRAMS) test(`${path.relative(path.join(import.meta.dirname, "../release"), file)} shows the offline screen and ignores another address`, async () => {
+  // The first start through Rosetta translates the whole program
+  test.setTimeout(120_000);
   const other = createServer((_request, response) => response.end("<title>Other</title>")).listen(0, "127.0.0.1");
   await once(other, "listening");
   const userData = mkdtempSync(path.join(tmpdir(), "rhytm-packaged-"));
@@ -24,13 +26,17 @@ for (const file of PROGRAMS) test(`${path.relative(path.join(import.meta.dirname
     { env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${(other.address() as { port: number }).port}` } },
   );
   const ended = once(program, "exit");
+  let output = "";
+  program.stderr.on("data", (text) => (output += text));
   try {
     await expect(async () => {
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
       const page = browser.contexts()[0].pages()[0];
       await expect(page.getByRole("heading", { name: "Nie ma internetu" })).toBeVisible({ timeout: 2000 });
       expect(await page.evaluate(() => document.querySelector("img")!.naturalWidth)).toBeGreaterThan(0);
-    }).toPass({ timeout: 20_000 });
+    }).toPass({ timeout: 90_000 });
+  } catch (error) {
+    throw new Error(`Exit code ${program.exitCode}, signal ${program.signalCode}, output: ${output.slice(-3000)}`, { cause: error });
   } finally {
     program.kill();
     await ended;
