@@ -1,36 +1,28 @@
 import Wifi from "lucide-react-native/icons/wifi";
 import WifiOff from "lucide-react-native/icons/wifi-off";
-import { useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useOnline } from "~/data/network";
+import { useNetworkNotice } from "~/data/network";
 import { colors, fonts, GUTTER, topEdge } from "~/theme";
 
 import { Txt } from "./text";
 
-const BACK_MS = 4000;
+// Screens move their content down by this much
+export const NETWORK_BAR_SPACE = 64;
 
 // Under the row of round buttons, over the content
 export function NetworkBar() {
   const insets = useSafeAreaInsets();
-  const online = useOnline();
-  const [wasOffline, setWasOffline] = useState(!online);
-  if (!online && !wasOffline) setWasOffline(true);
-
-  useEffect(() => {
-    if (!online || !wasOffline) return;
-    const timer = setTimeout(() => setWasOffline(false), BACK_MS);
-    return () => clearTimeout(timer);
-  }, [online, wasOffline]);
-
-  if (online && !wasOffline) return null;
+  const notice = useNetworkNotice();
+  if (!notice) return null;
+  const online = notice === "back";
   const Icon = online ? Wifi : WifiOff;
   const [background, color] = online ? [colors.good, colors.greenDark] : [colors.warning, colors.warningText];
   return (
     <Animated.View
-      key={String(online)}
+      key={notice}
       entering={FadeInDown.duration(300)}
       exiting={FadeOut.duration(150)}
       accessibilityRole="alert"
