@@ -1,14 +1,10 @@
-import { File } from "expo-file-system";
-import * as Sharing from "expo-sharing";
 import { useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { CONSENT_TEXT } from "@/features/health/consent";
 import { deletionDate } from "@/features/settings/deletion-date";
 
-import { APP_HEADERS, ORIGIN } from "~/api/call";
-import { type Account, finishGreeting, getAccessToken, type Greeting, refreshAccount, run } from "~/auth/session";
-import { exportFile, removeExport } from "~/auth/storage";
+import { type Account, finishGreeting, type Greeting, refreshAccount, run } from "~/auth/session";
 import { Card } from "~/components/card";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
@@ -18,6 +14,7 @@ import { useSignOut } from "~/screens/changes/sign-out";
 import { StartScreen } from "~/screens/start";
 import { colors } from "~/theme";
 
+import { prepareExport, shareExport } from "./export";
 import { AccountFrame, useScene } from "./frame";
 import { Notify } from "./notify";
 import { BigButton, CheckMark, ErrorLine, Head, PrivacyNote, Strong, TextButton } from "./parts";
@@ -150,24 +147,6 @@ function Start({ isOnboarded }: { isOnboarded: boolean }) {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-// The export the web gives, handed to the system: save it to Files or send it on
-async function shareExport(): Promise<boolean> {
-  const token = await getAccessToken();
-  if (!token) return false;
-  const target = exportFile();
-  try {
-    removeExport();
-    await File.downloadFileAsync(`${ORIGIN}/api/eksport`, target, { headers: { ...APP_HEADERS, Authorization: `Bearer ${token}` } });
-    await Sharing.shareAsync(target.uri, { mimeType: "application/json", UTI: "public.json" });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    // On Android the other app may still be reading it. It goes at the next start or sign-out.
-    if (Platform.OS !== "android") removeExport();
-  }
-}
-
 function Deleting({ email, requestedAt }: { email: string; requestedAt: string }) {
   const toast = useToast();
   const [isBusy, during] = useBusy();
@@ -215,7 +194,7 @@ function Deleting({ email, requestedAt }: { email: string; requestedAt: string }
         disabled={isBusy}
         onPress={() =>
           during(async () => {
-            if (!(await shareExport())) toast("Nie udało się pobrać danych. Spróbuj ponownie.");
+            if ((await prepareExport()) === null || !(await shareExport())) toast("Nie udało się pobrać danych. Spróbuj ponownie.");
           })
         }
         style={styles.export}

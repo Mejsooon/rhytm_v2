@@ -58,8 +58,7 @@ export function NotificationsScreen() {
     : [];
   const unread = items.filter(({ isNew }) => isNew);
   const shown = tab === "all" ? items : unread;
-  const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
-  const openSettings = () => notYet("Ustawienia powiadomień");
+  const openSettings = () => router.navigate("/moduly/ustawienia/powiadomienia");
 
   async function markRead(ids: string[]): Promise<boolean> {
     const added = ids.filter((id) => !readHere.has(id));

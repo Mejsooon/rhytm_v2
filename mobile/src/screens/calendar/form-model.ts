@@ -48,8 +48,8 @@ export type Draft = {
 // The edited block as it was when the form opened
 export type Original = { occurrence: Occurrence; date: IsoDate; project: BlockProject | null; isFirst: boolean };
 
-export function newDraft(start: Pick<Draft, "date" | "startMin"> & Partial<Draft>): Draft {
-  return { title: "", categoryId: null, project: null, endMin: Math.min(DAY_MIN, start.startMin + HOUR), repeat: "none", weekdays: [], until: null, note: "", remind: true, tasks: null, ...start };
+export function newDraft(start: Pick<Draft, "date" | "startMin"> & Partial<Draft>, lengthMin = HOUR): Draft {
+  return { title: "", categoryId: null, project: null, endMin: Math.min(DAY_MIN, start.startMin + lengthMin), repeat: "none", weekdays: [], until: null, note: "", remind: true, tasks: null, ...start };
 }
 
 export function originalOf(data: Pick<LoadedCalendar, "blockProjects" | "seriesStarts">, occurrence: Occurrence): Original {

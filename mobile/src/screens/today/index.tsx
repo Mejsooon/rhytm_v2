@@ -96,7 +96,7 @@ export function Today() {
       titleEnd={titleEnd}
       lead={lead}
       hero={hero}
-      left={<AccountButton name={name} onPress={() => notYet("Konto i ustawienia")} />}
+      left={<AccountButton name={name} onPress={() => router.navigate("/moduly/ustawienia")} />}
       right={
         <RoundButtons
           actions={[

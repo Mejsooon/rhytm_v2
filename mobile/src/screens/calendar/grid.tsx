@@ -53,6 +53,8 @@ type GridProps = {
   onLift: (lift: Lift | null) => void;
   // Let go in another place, or with `item: null` on a free one
   onDrop: (lift: Lift) => void;
+  // How long a new block is
+  newMin: number;
 };
 
 // Position on a strip of days or weeks: the finger moves it, and a new day slides in

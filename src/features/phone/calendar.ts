@@ -70,6 +70,8 @@ export async function loadPhoneCalendar(supabase: SupabaseClient<Database>, user
   return {
     profile: { ...profile, autoRoutines: settings.autoRoutines },
     layers: { showSport: settings.showSport, showRenewals: settings.showRenewals, showPages: settings.showPages },
+    blockMin: settings.blockMin,
+    weekNumbers: settings.weekNumbers,
     hasHealth,
     // An error here must not show the first steps to someone who has blocks
     hasBlocks: anyBlock.error !== null || anyBlock.data.length > 0,

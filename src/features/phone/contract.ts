@@ -109,6 +109,9 @@ export type PhoneCalendar = Pick<CalendarData, "categories" | "statuses" | "stat
   seriesStarts?: Record<string, string>;
   // null: without trips, also when they could not be read
   trips: { context: TripContext; trips: TripData[]; skips: (SkipItem & { tripId: string; categoryId: string | null })[] } | null;
+  // Missing in a copy saved by an older app
+  blockMin?: CalendarSettings["blockMin"];
+  weekNumbers?: boolean;
   // What is taken from today to a week ahead, whatever the range
   busy: Busy[];
 };
@@ -265,7 +268,7 @@ export type PhoneFunctions = {
   saveNotificationSettings: Web<typeof saveNotificationSettings>;
   setDeviceEnabled: Web<typeof setDeviceEnabled>;
   sendTestPush: Web<typeof sendTestPush>;
-  // A JPEG in base64
+  // A JPEG or a PNG in base64
   savePhoto: (base64: string) => ActionResult;
   removePhoto: () => ActionResult;
   changeEmail: Web<typeof requestEmailChange>;
