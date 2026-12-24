@@ -1,6 +1,6 @@
 import X from "lucide-react-native/icons/x";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CAPTCHA_PATH, type CaptchaMessage } from "@/features/phone/contract";
@@ -58,6 +58,8 @@ export function useCaptcha(): { ask: () => Promise<string | null>; view: React.R
     if (message.type === "error") finish(null);
     if (message.type === "question") {
       clearTimeout(timer.current);
+      // It would cover the question
+      Keyboard.dismiss();
       setRequest((now) => now && { ...now, isQuestion: true });
     }
   }
