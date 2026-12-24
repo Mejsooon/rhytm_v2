@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { readAllPages } from "@/lib/read-all-pages";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import type { BlockRow, ExceptionRow, Recurrence } from "./occurrences";
@@ -193,14 +194,14 @@ export async function loadCalendar(
 
   const [
     blocksResult,
-    exceptionsResult,
-    tasksResult,
+    exceptionRows,
+    taskRows,
     categoriesResult,
     sessionsResult,
     templatesResult,
     templateItemsResult,
     skipsResult,
-    statusesResult,
+    ownStatusRows,
     statusSinceResult,
     loadedProfile,
   ] = await Promise.all([
@@ -212,21 +213,30 @@ export async function loadCalendar(
       // One-off blocks only from the start of the range; a series can start at any earlier time
       .or(`recurrence.not.is.null,start_local.gte.${from}T00:00:00`),
     // Exceptions with the original date in the range AND those that move an occurrence into it from outside
-    supabase
-      .from("block_exceptions")
-      .select("*")
-      .eq("user_id", userId)
-      .or(
-        `and(occurrence_date.gte.${from},occurrence_date.lte.${to}),and(new_start_local.gte.${from}T00:00:00,new_start_local.lt.${nextDay}T00:00:00)`,
-      ),
-    supabase
-      .from("tasks")
-      .select("*")
-      .eq("user_id", userId)
-      .or(
-        `and(due_date.gte.${from},due_date.lte.${to}),and(occurrence_date.gte.${from},occurrence_date.lte.${to})`,
-      )
-      .order("position", { ascending: true }),
+    readAllPages((first, last) =>
+      supabase
+        .from("block_exceptions")
+        .select("*")
+        .eq("user_id", userId)
+        .or(
+          `and(occurrence_date.gte.${from},occurrence_date.lte.${to}),and(new_start_local.gte.${from}T00:00:00,new_start_local.lt.${nextDay}T00:00:00)`,
+        )
+        .order("block_id", { ascending: true })
+        .order("occurrence_date", { ascending: true })
+        .range(first, last),
+    ),
+    readAllPages((first, last) =>
+      supabase
+        .from("tasks")
+        .select("*")
+        .eq("user_id", userId)
+        .or(
+          `and(due_date.gte.${from},due_date.lte.${to}),and(occurrence_date.gte.${from},occurrence_date.lte.${to})`,
+        )
+        .order("position", { ascending: true })
+        .order("id", { ascending: true })
+        .range(first, last),
+    ),
     supabase
       .from("categories")
       .select("*")
@@ -252,13 +262,18 @@ export async function loadCalendar(
       .gte("date", from)
       .lte("date", to),
     options.withStatuses
-      ? supabase
-          .from("block_statuses")
-          .select("block_id, occurrence_date, status, reason, moves, moved_at, decided_at")
-          .eq("user_id", userId)
-          .gte("occurrence_date", from)
-          .lte("occurrence_date", to)
-      : Promise.resolve({ data: [], error: null }),
+      ? readAllPages((first, last) =>
+          supabase
+            .from("block_statuses")
+            .select("block_id, occurrence_date, status, reason, moves, moved_at, decided_at")
+            .eq("user_id", userId)
+            .gte("occurrence_date", from)
+            .lte("occurrence_date", to)
+            .order("block_id", { ascending: true })
+            .order("occurrence_date", { ascending: true })
+            .range(first, last),
+        )
+      : [],
     options.withStatuses
       ? supabase
           .from("profiles")
@@ -272,20 +287,17 @@ export async function loadCalendar(
   // A query error must reach the route's error boundary instead of showing an empty calendar
   for (const result of [
     blocksResult,
-    exceptionsResult,
-    tasksResult,
     categoriesResult,
     sessionsResult,
     templatesResult,
     templateItemsResult,
     skipsResult,
-    statusesResult,
     statusSinceResult,
   ]) {
     if (result.error) throw new Error(result.error.message);
   }
 
-  const exceptions = (exceptionsResult.data ?? []) as ExceptionRow[];
+  const exceptions = exceptionRows as ExceptionRow[];
   const blocks = pickBlocksForRange(
     (blocksResult.data ?? []) as BlockRow[],
     from,
@@ -311,7 +323,7 @@ export async function loadCalendar(
 
   // Tasks of occurrences moved into the range from a day outside it. New moves change the due_date of tasks, but older
   // data keeps the original day, so they are loaded by the (block, original date) pair.
-  const tasks = (tasksResult.data ?? []) as TaskRow[];
+  const tasks = taskRows as TaskRow[];
   const movedIn = exceptions.filter(
     (e) =>
       e.kind === "modified" &&
@@ -340,7 +352,7 @@ export async function loadCalendar(
   }
 
   // The status of a moved occurrence is under its original date, so it is loaded by the same pair as the tasks above
-  const statusRows = [...(statusesResult.data ?? [])];
+  const statusRows = [...ownStatusRows];
   if (options.withStatuses && movedIn.length > 0) {
     const { data, error } = await supabase
       .from("block_statuses")

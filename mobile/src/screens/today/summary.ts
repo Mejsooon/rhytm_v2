@@ -49,7 +49,7 @@ export function busyFor(b: TodayBlock, steps: Step[], choices: Choices, day: Day
   return [...busyWithout(day.busy, b), ...taken];
 }
 
-export function proposalsFor(b: TodayBlock, busy: Busy[], day: Day, clock: Clock) {
+export function proposalsFor(b: TodayBlock, busy: Busy[], day: Pick<Day, "today" | "nowMin" | "best">, clock: Clock) {
   const { today, nowMin, best } = day;
   return moveProposals({ durationMin: b.durationMin, sameStartMin: b.startMin, busy, today, nowMin, clock, best }).filter((p) => p.date !== b.day || p.startMin !== b.startMin);
 }

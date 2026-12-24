@@ -12,14 +12,15 @@ import { Button } from "~/components/button";
 import { Card, CardList, Dot, Row } from "~/components/card";
 import { CheckMark, RadioMark, Segments } from "~/components/choices";
 import { Press } from "~/components/press";
-import { Sheet } from "~/components/sheet";
+import { Sheet, type SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { colors, fonts } from "~/theme";
 
-import { busyWithout, colorOf, type Day, type LoadedDay } from "./day";
+import { type BlockData, type BlockDay, busyWithout, colorOf, type Day, type LoadedDay } from "./day";
 import { insightTitle } from "./sections";
 import { Label, MovePanel, ReasonPanel } from "./term";
-import type { Actions, RestChoice } from "./use-actions";
+import type { Actions } from "./use-actions";
+import type { BlockActions, RestChoice } from "./use-block-actions";
 import { blocksText, capital, categoryName, clockText, dayText, itemsOf, joined, lastWeekday, spanText, weekdayName } from "./words";
 
 export type SheetName = "block" | "finish" | "move" | "insight" | "template";
@@ -54,29 +55,33 @@ export function TodaySheet({ sheet, isOpen, onClose, ...props }: Props & { sheet
     );
   }
   if (!block) return null;
-  if (sheet.name === "finish") {
-    const open = itemsOf(data, day, block).filter((item) => !item.isDone);
-    const isTasks = block.tasksTotal > block.tasksDone;
-    const n = isTasks ? block.tasksTotal - block.tasksDone : open.length;
+  if (sheet.name === "finish" || sheet.name === "move") {
+    const { body, ...head } = endParts(sheet.name, sheet.id, { ...props, block });
     return (
-      <Sheet {...frame} title={leftTitle(n, isTasks)} subtitle={open.map((item) => item.title).join(", ")}>
-        <FinishBody {...props} key={sheet.id} block={block} hasOpenTasks={isTasks} />
+      <Sheet {...frame} {...head}>
+        {body}
       </Sheet>
     );
   }
   const span = spanText(block.startMin, block.durationMin, clock);
-  if (sheet.name === "move") {
-    return (
-      <Sheet {...frame} title={block.title} subtitle={joined(`${capital(block.day === day.today ? "dziś" : dayText(block.day, day.today))} ${span}`, categoryName(data, block.categoryId))}>
-        <MoveBody {...props} key={sheet.id} block={block} />
-      </Sheet>
-    );
-  }
   return (
     <Sheet {...frame} title={block.title} subtitle={joined(span, categoryName(data, block.categoryId))}>
       <BlockBody {...props} block={block} />
     </Sheet>
   );
+}
+
+// The end of a block: "finish" asks about its open tasks, "move" about another time. Shared with the calendar.
+export function endParts(name: "finish" | "move", id: number, props: BodyProps): SheetParts {
+  const { data, day, block } = props;
+  if (name === "finish") {
+    const left = itemsOf(data, day, block).filter((item) => !item.isDone);
+    const isTasks = block.tasksTotal > block.tasksDone;
+    const n = isTasks ? block.tasksTotal - block.tasksDone : left.length;
+    return { title: leftTitle(n, isTasks), subtitle: left.map((item) => item.title).join(", "), body: <FinishBody {...props} key={id} hasOpenTasks={isTasks} /> };
+  }
+  const span = spanText(block.startMin, block.durationMin, data.profile.clock);
+  return { title: block.title, subtitle: joined(`${capital(dayText(block.day, day.today))} ${span}`, categoryName(data, block.categoryId)), body: <MoveBody {...props} key={id} /> };
 }
 
 function leftTitle(n: number, isTasks: boolean) {
@@ -157,7 +162,9 @@ const RESULTS = [
   { value: "missed", label: "Niezrobiony" },
 ] as const;
 
-function FinishBody({ data, day, actions, block, hasOpenTasks }: BlockProps & { hasOpenTasks: boolean }) {
+type BodyProps = { data: BlockData; day: BlockDay; actions: BlockActions; block: TodayBlock };
+
+function FinishBody({ data, day, actions, block, hasOpenTasks }: BodyProps & { hasOpenTasks: boolean }) {
   const { today, nowMin } = day;
   const { clock } = data.profile;
   const targets = finishTargets({ occurrences: data.occurrences, current: block, today, nowMin });
@@ -199,7 +206,7 @@ function FinishBody({ data, day, actions, block, hasOpenTasks }: BlockProps & { 
 }
 
 // "Przenieś albo zostaw"
-function MoveBody({ data, day, actions, block }: BlockProps) {
+function MoveBody({ data, day, actions, block }: BodyProps) {
   const canLeave = block.status !== "planned";
   const [answer, setAnswer] = useState<"move" | "leave">("move");
   const isLeaving = answer === "leave" && canLeave;

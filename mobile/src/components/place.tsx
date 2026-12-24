@@ -14,7 +14,8 @@ const CLEAR = "rgba(244,244,243,0)";
 const HERO_HEIGHT = 240;
 
 type Props = {
-  title: string;
+  // Without one the content draws its own
+  title?: string;
   // The quieter end of the title, such as the date
   titleEnd?: string;
   lead?: string;
@@ -44,7 +45,7 @@ export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, ri
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hero ? 0 : top + (large ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hero ? 0 : top + (large || !title ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > (hero ? 190 : 46))}
@@ -54,17 +55,19 @@ export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, ri
             <Landscape source={hero} ratio={402 / 240} />
           </View>
         )}
-        <View style={[styles.header, hero !== undefined && styles.underHero]}>
-          <Txt variant={large ? "title" : "screenTitle"} accessibilityRole="header" onLongPress={onTitleLongPress}>
-            {title}
-            {titleEnd && <Txt variant={large ? "title" : "screenTitle"} color={colors.titleMuted}>{` ${titleEnd}`}</Txt>}
-          </Txt>
-          {lead && (
-            <Txt color={colors.secondary} style={styles.lead}>
-              {lead}
+        {title && (
+          <View style={[styles.header, hero !== undefined && styles.underHero]}>
+            <Txt variant={large ? "title" : "screenTitle"} accessibilityRole="header" onLongPress={onTitleLongPress}>
+              {title}
+              {titleEnd && <Txt variant={large ? "title" : "screenTitle"} color={colors.titleMuted}>{` ${titleEnd}`}</Txt>}
             </Txt>
-          )}
-        </View>
+            {lead && (
+              <Txt color={colors.secondary} style={styles.lead}>
+                {lead}
+              </Txt>
+            )}
+          </View>
+        )}
         {children}
       </ScrollView>
       {edge && (

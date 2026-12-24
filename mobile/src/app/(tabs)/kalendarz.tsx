@@ -1,5 +1,3 @@
-import { Place } from "~/components/place";
+import { CalendarScreen } from "~/screens/calendar";
 
-export default function CalendarScreen() {
-  return <Place title="Kalendarz" />;
-}
+export default CalendarScreen;

@@ -8,8 +8,7 @@ import Moon from "lucide-react-native/icons/moon";
 import Plus from "lucide-react-native/icons/plus";
 import Zap from "lucide-react-native/icons/zap";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AppState } from "react-native";
+import { useCallback, useMemo, useState } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { TodayBlock } from "@/features/today/status-model";
@@ -25,6 +24,7 @@ import { useToast } from "~/components/toast";
 import { useEntries } from "~/data/changes";
 import { useScreen } from "~/data/screens";
 import { colors } from "~/theme";
+import { useNow } from "~/utils/use-now";
 
 import { type AddStart, AddSheet } from "./add-sheet";
 import { type Day, type LoadedDay, MEALS_LATER, readDay, withChanges } from "./day";
@@ -50,26 +50,6 @@ const ADDING: { label: string; Icon: typeof Plus; start: AddStart }[] = [
   { label: "Dodaj aktywność", Icon: Bike, start: "other" },
   { label: "Zapisz sen", Icon: Moon, start: "sleep" },
 ];
-
-// Exact to the minute, also right after coming back to the app
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const wait = () => {
-      clearTimeout(timer);
-      setNow(new Date());
-      timer = setTimeout(wait, 60_000 - (Date.now() % 60_000) + 50);
-    };
-    timer = setTimeout(wait, 60_000 - (Date.now() % 60_000) + 50);
-    const app = AppState.addEventListener("change", (state) => state === "active" && wait());
-    return () => {
-      clearTimeout(timer);
-      app.remove();
-    };
-  }, []);
-  return now;
-}
 
 export function Today() {
   const router = useRouter();

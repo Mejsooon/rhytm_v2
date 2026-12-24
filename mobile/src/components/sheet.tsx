@@ -17,6 +17,9 @@ import { ToastBar } from "./toast";
 
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1);
 
+// For screens with several sheets: they fill one, because iOS opens no window while another one closes
+export type SheetParts = { title: string; subtitle?: string; body: React.ReactNode };
+
 // `full`: up to the top of the screen and without the header, which its content draws
 type Props = { open: boolean; onClose: () => void; title?: string; subtitle?: string; full?: boolean; children: React.ReactNode };
 
