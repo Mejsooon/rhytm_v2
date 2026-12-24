@@ -1,29 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import { loadToday } from "@/features/today/load-today";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
-
-const feedbackSchema = z.object({
-  kind: z.enum(["idea", "bug", "other"]),
-  message: z.string().trim().min(1).max(4000),
-  contact: z.boolean(),
-  // Sent only with a bug report
-  context: z
-    .object({
-      screen: z.string().max(200),
-      browser: z.string().max(100),
-      version: z.string().max(20),
-      code: z.string().max(100),
-    })
-    .partial()
-    .strict(),
-});
-
-export type FeedbackInput = z.infer<typeof feedbackSchema>;
+import { feedbackSchema, type FeedbackInput } from "./feedback-schema";
 
 export async function sendFeedback(input: FeedbackInput): Promise<ActionResult> {
   const parsed = feedbackSchema.safeParse(input);

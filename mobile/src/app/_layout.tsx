@@ -24,12 +24,14 @@ import { removeOldScreens } from "~/data/screens";
 import { InAppNotifications } from "~/push/in-app";
 import { watchPush } from "~/push/register";
 import { Losses } from "~/screens/changes/losses";
+import { ErrorScreen } from "~/screens/help/error";
 import { Update } from "~/screens/update";
 import { colors } from "~/theme";
 
 SplashScreen.preventAutoHideAsync();
 
-export const unstable_settings = { anchor: "(tabs)" };
+// The bar at the bottom stays, so one can go to another tab
+export const unstable_settings = { anchor: "(tabs)", screenErrorBoundary: ErrorScreen };
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, GeistMono_400Regular, GeistMono_600SemiBold });

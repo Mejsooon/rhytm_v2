@@ -293,8 +293,8 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
         <CardList inset={48}>
           {data.conversations && <More label="Rozmowy" Icon={MessageCircle} note={data.conversations.hasNew ? "nowa odpowiedź" : ""} onPress={() => notYet("Rozmowy")} />}
           <More label="Ustawienia" Icon={SlidersVertical} onPress={() => router.navigate("/moduly/ustawienia")} />
-          <More label="Kosz" Icon={Trash2} note={data.trash ? String(data.trash) : ""} onPress={() => notYet("Kosz")} />
-          <More label="Pomoc i opinie" Icon={CircleQuestionMark} onPress={() => notYet("Pomoc i opinie")} />
+          <More label="Kosz" Icon={Trash2} note={data.trash ? String(data.trash) : ""} onPress={() => router.navigate("/moduly/kosz")} />
+          <More label="Pomoc i opinie" Icon={CircleQuestionMark} onPress={() => router.navigate("/moduly/pomoc")} />
         </CardList>
       </Place>
       <Sheet open={isOpen} onClose={() => setOpen(false)} title={parts.title} subtitle={parts.subtitle}>

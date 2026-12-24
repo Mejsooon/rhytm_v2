@@ -19,9 +19,32 @@ export const TRASH_MODULES = {
 } as const;
 export type TrashModule = keyof typeof TRASH_MODULES;
 
-export type TrashKind =
-  | "page" | "database" | "row" | "password" | "subscription" | "book" | "course" | "project" | "task"
-  | "trip" | "point" | "booking" | "recipe" | "product" | "habit" | "block" | "transaction";
+export const TRASH_KINDS = [
+  "page", "database", "row", "password", "subscription", "book", "course", "project", "task",
+  "trip", "point", "booking", "recipe", "product", "habit", "block", "transaction",
+] as const;
+export type TrashKind = (typeof TRASH_KINDS)[number];
+
+// The end of "Zniknie ze wszystkich urządzeń…" before something is deleted for good
+export const TRASH_EFFECTS: Record<TrashKind, string> = {
+  page: "razem z podstronami, bazami danych i ich wierszami",
+  database: "razem ze wszystkimi wierszami i ich treścią",
+  row: "razem z podwierszami i treścią",
+  password: "razem z hasłem i notatką",
+  subscription: "a zapisane płatności zostaną",
+  book: "",
+  course: "razem z lekcjami i terminami, a czas nauki zostanie",
+  project: "razem z kamieniami, zadaniami i dziennikiem, a jego bloki zostaną w Kalendarzu",
+  task: "",
+  trip: "razem z planem dni, rezerwacjami i listą do spakowania. Zapłaty, które zostały w Pieniądzach, zostaną",
+  point: "",
+  booking: "razem z kodem",
+  recipe: "a zjedzone posiłki zostaną",
+  product: "a zjedzone posiłki zostaną",
+  habit: "razem z odhaczeniami i notatkami",
+  block: "razem z zadaniami",
+  transaction: "",
+};
 
 export type TrashItem = {
   id: string;

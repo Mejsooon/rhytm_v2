@@ -331,3 +331,8 @@ Reszta:
 
 - Serwer nie czyta potwierdzeń dostarczenia z Expo. Telefon z usuniętą aplikacją znika z listy dopiero, gdy Expo odrzuci jego adres przy wysyłce.
 - „Zapytaj za godzinę” i „Przypomnij za 30 minut” wracają także wtedy, gdy w międzyczasie odhaczysz blok albo nawyk w aplikacji.
+
+## Telefon, pakiet 15 (24.12)
+
+- Kod błędu z telefonu pozwala połączyć zgłoszenia tego samego błędu, ale nie prowadzi do żadnego dziennika na serwerze, bo telefon nie wysyła błędów sam.
+- Błąd samego szkieletu aplikacji (poza ekranami) nadal ją zamyka, bez ekranu z kodem.

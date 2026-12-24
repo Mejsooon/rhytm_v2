@@ -32,6 +32,9 @@ vi.mock("@/features/notifications/actions", () => ({}));
 vi.mock("@/features/pages/doc-actions", () => ({}));
 vi.mock("@/features/modules/actions", () => ({}));
 vi.mock("./today", () => ({}));
+vi.mock("./trash", () => ({}));
+vi.mock("@/features/settings/trash-actions", () => ({}));
+vi.mock("@/features/help/actions", () => ({}));
 
 import { PHONE_ACCOUNT_FUNCTIONS } from "./account-functions";
 import { PHONE_FUNCTIONS } from "./functions";
@@ -474,6 +477,36 @@ it("keeps the agreement with installed apps", () => {
         "deleteAccount",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","maxLength":100}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "trash",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "restoreFromTrash",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","enum":["page","database","row","password","subscription","book","course","project","task","trip","point","booking","recipe","product","habit","block","transaction"]},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string"}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "undoRestore",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","enum":["page","database","row","password","subscription","book","course","project","task","trip","point","booking","recipe","product","habit","block","transaction"]},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "removeForever",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","enum":["page","database","row","password","subscription","book","course","project","task","trip","point","booking","recipe","product","habit","block","transaction"]},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "emptyTrash",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","maxLength":40}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "sendFeedback",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"kind":{"type":"string","enum":["idea","bug","other"]},"message":{"type":"string","minLength":1,"maxLength":4000},"contact":{"type":"boolean"},"context":{"type":"object","properties":{"screen":{"type":"string","maxLength":200},"browser":{"type":"string","maxLength":100},"version":{"type":"string","maxLength":20},"code":{"type":"string","maxLength":100}},"additionalProperties":false}},"required":["kind","message","contact","context"]}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "undoTrip",

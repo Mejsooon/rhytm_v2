@@ -72,10 +72,19 @@ const STEPS: Record<FirstStepKey, { title: string; detail: string }> = {
   push: { title: "Włącz przypomnienia", detail: "5 minut przed blokiem i nawykiem" },
 };
 
+export function firstStepsOf({ firstSteps: { done }, hasHealth }: Pick<LoadedDay, "firstSteps" | "hasHealth">) {
+  const steps = (Object.keys(STEPS) as FirstStepKey[]).filter((key) => key in done && (hasHealth || key !== "sen"));
+  return { steps, doneCount: steps.filter((key) => done[key]).length };
+}
+
 export function FirstSteps({ data, day, actions, onStep }: Props & { onStep: (step: FirstStepKey) => void }) {
-  const [isHidden, setHidden] = useState(data.firstSteps.hidden);
-  const steps = (Object.keys(STEPS) as FirstStepKey[]).filter((key) => key in day.steps && (data.hasHealth || key !== "sen"));
-  const doneCount = steps.filter((key) => day.steps[key]).length;
+  // Changed here at once, until the data says something new: "Pomoc i opinie" can also bring the list back
+  const { hidden } = data.firstSteps;
+  const [shown, setShown] = useState({ from: hidden, isHidden: hidden });
+  if (shown.from !== hidden) setShown({ from: hidden, isHidden: hidden });
+  const { isHidden } = shown;
+  const setHidden = (next: boolean) => setShown({ from: hidden, isHidden: next });
+  const { steps, doneCount } = firstStepsOf(data);
   if (isHidden) {
     return (
       <Card style={styles.hidden}>

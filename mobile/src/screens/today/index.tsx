@@ -149,7 +149,7 @@ function Content({ data, day, mode, isFresh, refresh, notYet, postpone, adding, 
   const onTab = (name: "kalendarz" | "nawyki" | "moduly") => router.navigate(`/${name}`);
   const parts = { data, day, actions, onOpen: open, onTab };
   const isOrdinary = mode === null && !day.onTrip;
-  const hasSteps = mode === "new" || (day.hasSteps && !data.hasStats && !day.trip);
+  const hasSteps = mode === "new" || (day.hasSteps && !day.trip);
 
   return (
     <>
