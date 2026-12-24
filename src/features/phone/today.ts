@@ -43,5 +43,8 @@ export async function loadPhoneToday(supabase: SupabaseClient<Database>, userId:
       .map((item) => ({ day: item.date, startMin: item.startMin, endMin: item.startMin + item.durationMin })),
     renewals: data.renewals?.due ?? [],
     meals: data.meals.length,
+    mealList: data.meals,
+    templates: data.templates,
+    kinds: data.activityKinds,
   };
 }

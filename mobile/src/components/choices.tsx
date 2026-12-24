@@ -72,7 +72,9 @@ export function TimeWheel({ value, onChange }: { value: number; onChange: (value
 
 function Column({ label, values, value, onChange }: { label: string; values: number[]; value: number; onChange: (value: number) => void }) {
   const list = useRef<ScrollViewInstance>(null);
-  const [start] = useState(values.indexOf(value) * ROW);
+  // A time from a sentence can fall between the steps ("7:12"): the wheel stands at the one before
+  const current = values.findLast((item) => item <= value) ?? values[0];
+  const [start] = useState(values.indexOf(current) * ROW);
   // Not every platform takes the first position from contentOffset
   useEffect(() => {
     const timer = setTimeout(() => list.current?.scrollTo({ y: start, animated: false }), 0);
@@ -80,10 +82,10 @@ function Column({ label, values, value, onChange }: { label: string; values: num
   }, [start]);
   const follow = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = values[Math.min(values.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.y / ROW)))];
-    if (next !== value) onChange(next);
+    if (next !== current) onChange(next);
   };
   const step = (by: number) => {
-    const next = values[values.indexOf(value) + by];
+    const next = values[values.indexOf(current) + by];
     if (next !== undefined) list.current?.scrollTo({ y: values.indexOf(next) * ROW, animated: true });
   };
   return (
@@ -107,7 +109,7 @@ function Column({ label, values, value, onChange }: { label: string; values: num
     >
       {values.map((item, i) => (
         <Pressable key={item} onPress={() => list.current?.scrollTo({ y: i * ROW, animated: true })} style={styles.item}>
-          <Txt color={item === value ? colors.text : "#6b6b73"} style={[styles.itemText, item === value && styles.strong]}>
+          <Txt color={item === current ? colors.text : "#6b6b73"} style={[styles.itemText, item === current && styles.strong]}>
             {pad(item)}
           </Txt>
         </Pressable>
@@ -124,7 +126,7 @@ const styles = StyleSheet.create({
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.75, borderColor: colors.outline },
   radioOn: { borderWidth: 7.5, borderColor: colors.text },
   segments: { height: 46, flexDirection: "row", backgroundColor: "#e9e9e8", borderRadius: 23, paddingHorizontal: 3, alignItems: "center" },
-  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   segmentOn: { backgroundColor: "#ffffff", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" },
   segmentText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   strong: { fontFamily: fonts.semibold },

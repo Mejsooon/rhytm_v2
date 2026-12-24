@@ -15,7 +15,9 @@ import { useToast } from "~/components/toast";
 import { areSent, record } from "~/data/changes";
 import { isOnline } from "~/data/network";
 
-import { busyWithout, type Day, type LoadedDay } from "./day";
+import { busyWithout, type Day, type LoadedDay, previousStatus } from "./day";
+import { type Call, type Draft, saveCall, savedText, undoCall } from "./draft";
+import { type BlockStep, type Choices, itemsToSave, mealsToSave, type Slot, type Step } from "./summary";
 import { blocksText, clockText, dayText, spanText, tasksText } from "./words";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -24,9 +26,12 @@ const LOST_ANSWER = "Nie wiemy, czy się zapisało. Sprawdź plan dnia.";
 // `waits`: goes after the running save; the others are dropped then, as a second tap on the same button
 type Sending = { once?: boolean; waits?: boolean };
 type Status = "done" | "partial" | "missed" | null;
-type Slot = { date: IsoDate; startMin: number };
 export type RestChoice = "tomorrow" | "next" | "drop";
 type Reply = { ok: true } | { ok: false; message: string };
+// What the functions that add something answer with, next to `ok`
+type Added = { ok: true; id?: string; before?: unknown; hiddenFromToday?: boolean } | { ok: false; message: string };
+const runCall = (call: Call) => (run as (...args: Call) => Promise<CallResult<Added>>)(...call);
+const isSaved = (answer: CallResult<Reply>) => answer.ok && "result" in answer && answer.result.ok;
 
 // Check-offs go through the queue and work without the internet; everything else is saved at once or not at all.
 export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<void>, closeSheet: () => void) {
@@ -57,18 +62,15 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
 
   const undoing = <Result extends Reply>(ask: () => Promise<CallResult<Result>>, onUndone?: () => void) => void send(ask, onUndone, { waits: true });
 
+  const tasksOf = (b: TodayBlock) => data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
   // The server takes the open tasks from the database: a check-off still in the queue would be moved or deleted
-  async function afterCheckOffs<Result>(b: TodayBlock, ask: () => Promise<CallResult<Result>>): Promise<CallResult<Result>> {
-    const tasks = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
-    const isReady = await areSent([{ kind: "block", blockId: b.blockId, date: b.origDate }, ...tasks.map(({ id }) => ({ kind: "task", id }) as const)]);
+  async function afterCheckOffs<Result>(blocks: TodayBlock[], ask: () => Promise<CallResult<Result>>): Promise<CallResult<Result>> {
+    const things = blocks.flatMap((b) => [{ kind: "block", blockId: b.blockId, date: b.origDate } as const, ...tasksOf(b).map(({ id }) => ({ kind: "task", id }) as const)]);
+    const isReady = await areSent(things);
     return isReady ? ask() : { ok: false, code: "server" };
   }
 
   const statusRow = (b: TodayBlock) => data.statuses.find((row) => row.blockId === b.blockId && row.date === b.origDate);
-  function previousStatus(b: TodayBlock) {
-    const row = statusRow(b);
-    return row ? { status: row.status, reason: row.reason, decidedAt: row.decidedAt, moves: row.moves, movedAt: row.movedAt } : null;
-  }
   const isSeries = (b: TodayBlock) => data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
 
   function setStatus(b: TodayBlock, status: Status, reason: MissReason | null = null): () => void {
@@ -133,10 +135,10 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
     followRoutine(day.blocks.find((b) => b.key === key), isDone ? -1 : 1);
   }
 
+  // A series occurrence keeps its key, a one-off block gets the new date
+  const wayBack = (b: TodayBlock, movedTo: IsoDate) => ({ blockId: b.blockId, date: isSeries(b) ? b.origDate : movedTo, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(data, b) });
   function restore(b: TodayBlock, movedTo: IsoDate) {
-    // A series occurrence keeps its key, a one-off block gets the new date
-    const date = isSeries(b) ? b.origDate : movedTo;
-    const input = { blockId: b.blockId, date, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(b) };
+    const input = wayBack(b, movedTo);
     return () => undoing(() => run("restoreOccurrence", input));
   }
 
@@ -166,7 +168,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
       const key = { blockId: b.blockId, date: b.origDate };
       const name = { partial: "częściowo", done: "zrobione", missed: "niezrobione" }[status];
       return send(
-        () => afterCheckOffs(b, () => run("finishBlock", { ...key, status, rest })),
+        () => afterCheckOffs([b], () => run("finishBlock", { ...key, status, rest })),
         ({ undo, moved }) => {
           closeSheet();
           toast(`${b.title}: ${name}${target && moved ? `. ${tasksText(moved)} na ${dayText(target.day, today)}` : ""}`, () => undoing(() => run("undoFinishBlock", { ...key, undo })));
@@ -190,7 +192,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
     move(b: TodayBlock, to: Slot, scope: "all" | "rest") {
       const openCount = b.tasksTotal - b.tasksDone;
       return send(
-        () => afterCheckOffs(b, () => run("moveOccurrence", { blockId: b.blockId, date: b.origDate, to, scope })),
+        () => afterCheckOffs([b], () => run("moveOccurrence", { blockId: b.blockId, date: b.origDate, to, scope })),
         () => {
           closeSheet();
           const text = `Przeniesione na ${dayText(to.date, today)}, ${clockText(to.startMin, clock)}`;
@@ -211,7 +213,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
       const b = day.blocks.find((block) => block.key === s.key);
       if (s.block && b) {
         const date = isSeries(b) ? s.block.date : today;
-        const back = { blockId: b.blockId, date, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(b) };
+        const back = { blockId: b.blockId, date, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(data, b) };
         const { block } = s;
         return send(
           () => run("moveOccurrence", { ...block, to: { date: today, startMin: s.startMin }, scope: "all" }),
@@ -250,6 +252,61 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
         },
         { once: true },
       );
+    },
+
+    // `expenseId` stays the same as long as the sheet is open, so a second try does not add the expense twice
+    add(d: Draft, expenseId: string, onSaved: () => void) {
+      const call = saveCall(d, data, day, expenseId, new Date());
+      return send(
+        () => runCall(call),
+        (saved) => {
+          onSaved();
+          const undo = undoCall(d, data, day, saved, expenseId);
+          toast(savedText(d, data, day, saved.hiddenFromToday ?? false), undo ? () => undoing(() => runCall(undo)) : undefined);
+        },
+        // These two do not repeat themselves
+        { once: d.kind !== "sleep" && d.kind !== "expense" },
+      );
+    },
+
+    // `onSaved` gets the way back. The server does nothing twice here, so both can be sent again after a lost answer.
+    saveSummary(steps: Step[], choices: Choices, onSaved: (undo: (onUndone: () => void) => void) => void) {
+      const blocks = steps.filter((step): step is BlockStep => "block" in step);
+      const items = itemsToSave(steps, choices);
+      const meals = mealsToSave(steps, choices);
+
+      const ask = async (): Promise<CallResult<Reply>> => {
+        if (items.length) {
+          const answer = await afterCheckOffs(blocks.map(({ block }) => block), () => run("saveDaySummary", { items }));
+          if (!isSaved(answer)) return answer;
+        }
+        return meals.length ? run("changeEntries", meals) : { ok: true, result: { ok: true } };
+      };
+
+      const askBack = async (): Promise<CallResult<Reply>> => {
+        for (const { key, block: b, before, newId } of blocks) {
+          const choice = choices[key];
+          const occurrenceKey = { blockId: b.blockId, date: b.origDate };
+          const answer: CallResult<Reply> =
+            choice.answer !== "move"
+              ? await run("undoFinishBlock", { ...occurrenceKey, undo: { status: before, movedIds: [], dueDate: b.day, deleted: [] } })
+              : choice.scope === "rest"
+                ? await run("undoMovedRest", { ...occurrenceKey, newId, dueDate: b.day, status: before })
+                : await run("restoreOccurrence", { ...wayBack(b, choice.to.date), status: before });
+          if (!isSaved(answer)) return answer;
+        }
+        return meals.length ? run("changeEntries", meals.map((meal) => ({ ...meal, status: "plan" as const }))) : { ok: true, result: { ok: true } };
+      };
+
+      return send(ask, () => {
+        const undoHabits = blocks.map(({ key, block }) => (choices[key].answer === "done" ? checkOwnHabit(block) : null));
+        onSaved((onUndone) =>
+          undoing(askBack, () => {
+            undoHabits.forEach((undo) => undo?.());
+            onUndone();
+          }),
+        );
+      });
     },
 
     hideSteps: (hidden: boolean, onSaved: () => void) => send(() => run("setFirstStepsHidden", hidden), onSaved),

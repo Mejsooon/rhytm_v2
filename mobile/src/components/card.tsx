@@ -35,15 +35,17 @@ type RowProps = Pick<PressableProps, "accessibilityLabel" | "accessibilityRole" 
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   isDimmed?: boolean;
+  // A label and its value: a lighter and lower row
+  isPlain?: boolean;
   onPress?: () => void;
 };
 
-export function Row({ title, detail, detailColor = colors.secondary, dot, note, leading, trailing, isDimmed, onPress, ...props }: RowProps) {
+export function Row({ title, detail, detailColor = colors.secondary, dot, note, leading, trailing, isDimmed, isPlain, onPress, ...props }: RowProps) {
   const content = (
     <>
       {leading}
       <View style={styles.text}>
-        <Txt variant="bodyStrong">{title}</Txt>
+        <Txt variant={isPlain ? "body" : "bodyStrong"}>{title}</Txt>
         {detail && (
           <View style={styles.detail}>
             {dot && <Dot color={dot} />}
@@ -62,11 +64,11 @@ export function Row({ title, detail, detailColor = colors.secondary, dot, note, 
     </>
   );
   return onPress ? (
-    <Press {...props} onPress={onPress} style={styles.row}>
+    <Press {...props} onPress={onPress} style={[styles.row, isPlain && styles.plain]}>
       {content}
     </Press>
   ) : (
-    <View style={[styles.row, isDimmed && styles.dimmed]}>{content}</View>
+    <View style={[styles.row, isPlain && styles.plain, isDimmed && styles.dimmed]}>{content}</View>
   );
 }
 
@@ -79,6 +81,7 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 3 },
   card: { backgroundColor: colors.card, borderRadius: radius.card, boxShadow: shadow.card },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 9 },
+  plain: { minHeight: 50 },
   text: { flex: 1, minWidth: 0 },
   line: { position: "absolute", top: 0, right: 16, height: StyleSheet.hairlineWidth, backgroundColor: colors.line, zIndex: 1 },
 });

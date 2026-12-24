@@ -27,12 +27,14 @@ type Props = {
   left?: React.ReactNode;
   right?: React.ReactNode;
   onTitleLongPress?: () => void;
+  // Above everything on the screen, such as an open menu
+  overlay?: React.ReactNode;
   children?: React.ReactNode;
 };
 
 // Background of a tab: content scrolls under a faded top and under the tab bar. The title stands under the row
 // of round buttons.
-export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, right, onTitleLongPress, children }: Props) {
+export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, right, onTitleLongPress, overlay, children }: Props) {
   const insets = useSafeAreaInsets();
   const top = topEdge(insets.top);
   const bottom = bottomEdge(insets.bottom);
@@ -88,6 +90,7 @@ export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, ri
         {left ?? <View />}
         {right}
       </View>
+      {overlay}
     </View>
   );
 }

@@ -25,6 +25,7 @@ import {
   setBlockStatusSchema,
   templateSchema,
   undoFinishSchema,
+  undoMovedRestSchema,
   type FinishUndo,
 } from "./status-schemas";
 
@@ -104,6 +105,8 @@ export async function moveOccurrence(input: {
   date: IsoDate;
   to: { date: IsoDate; startMin: number };
   scope: "all" | "rest";
+  // Id for the new block of the open tasks: sending the same move again then makes no second one
+  newId?: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -199,6 +202,11 @@ export async function moveOccurrence(input: {
     .eq("occurrence_date", data.date);
   if (tasksError || !tasks) return { ok: false, message: SAVE_ERROR };
   const openIds = tasks.filter((t) => !t.done).map((t) => t.id);
+  if (data.newId) {
+    const { data: earlier, error: earlierError } = await supabase.from("blocks").select("id").eq("id", data.newId).maybeSingle();
+    if (earlierError) return { ok: false, message: SAVE_ERROR };
+    if (earlier) return { ok: true, id: earlier.id };
+  }
   if (openIds.length === 0 || openIds.length === tasks.length) {
     return { ok: false, message: SAVE_ERROR };
   }
@@ -219,6 +227,7 @@ export async function moveOccurrence(input: {
   const { data: newBlock, error: blockError } = await supabase
     .from("blocks")
     .insert({
+      ...(data.newId && { id: data.newId }),
       user_id: user.id,
       title: occurrence.title,
       category_id: occurrence.categoryId,
@@ -281,7 +290,36 @@ export async function moveOccurrence(input: {
   return { ok: true, id: newBlock.id };
 }
 
-// Saves the day summary: statuses in one upsert, then moves of whole blocks one by one.
+// Undo of a move of the open tasks: they go back to the occurrence and the new block disappears. All of them, also ones
+// the client did not know about, because deleting the block deletes its tasks. Safe to send again.
+export async function undoMovedRest(input: { blockId: string; date: IsoDate; newId: string; dueDate: IsoDate; status: PrevStatus | null }): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = undoMovedRestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const { blockId, date, newId, dueDate, status } = parsed.data;
+
+  const { data: tasks, error } = await supabase.from("tasks").select("id").eq("block_id", newId);
+  if (error || !tasks) return { ok: false, message: SAVE_ERROR };
+  const back = await undoFinishBlock({ blockId, date, undo: { status, movedIds: tasks.map((t) => t.id), dueDate, deleted: [] } });
+  if (!back.ok) return back;
+  const { error: blockError } = await supabase.from("blocks").delete().eq("id", newId);
+  if (blockError) return { ok: false, message: SAVE_ERROR };
+  // The counter is secondary, so its error is ignored
+  await supabase
+    .from("block_statuses")
+    .update({ moves: status?.moves ?? 0, moved_at: status?.movedAt ?? null })
+    .eq("block_id", blockId)
+    .eq("occurrence_date", date);
+  return { ok: true };
+}
+
+// Saves the day summary: statuses in one upsert, then the moves one by one. Safe to send again after an error halfway or
+// a lost answer, as long as a move of the open tasks has its `newId`.
 export async function saveDaySummary(input: {
   items: {
     blockId: string;
@@ -289,6 +327,8 @@ export async function saveDaySummary(input: {
     status: "done" | "missed" | "move";
     reason?: MissReason | null;
     to?: { date: IsoDate; startMin: number };
+    scope?: "all" | "rest";
+    newId?: string;
   }[];
 }): Promise<ActionResult> {
   const supabase = await createClient();
@@ -324,7 +364,7 @@ export async function saveDaySummary(input: {
   let savedCount = statuses.length;
   for (const p of items) {
     if (p.status !== "move" || !p.to) continue;
-    const result = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: "all" });
+    const result = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: p.scope ?? "all", newId: p.newId });
     if (!result.ok) {
       return { ok: false, message: `Zapisano ${savedCount} z ${items.length}. Spróbuj ponownie.` };
     }
@@ -339,7 +379,6 @@ export async function saveDaySummary(input: {
   revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
-
 
 // The block_statuses row from before the change (for undo); null = there was no row
 export type PrevStatus = {
@@ -580,7 +619,12 @@ export async function restoreOccurrence(input: {
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const data = parsed.data;
 
-  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  let loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  if (!loaded) {
+    // A one-off block that is back already (the answer to the first try was lost) has the old date in its key again
+    const back = await loadOccurrence(supabase, data.blockId, data.to.date);
+    if (back && !back.occurrence.recurring && back.occurrence.startMin === data.to.startMin) loaded = back;
+  }
   if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
   const { occurrence } = loaded;
 

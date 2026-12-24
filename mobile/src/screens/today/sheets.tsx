@@ -3,18 +3,14 @@ import MessageCircle from "lucide-react-native/icons/message-circle";
 import SkipForward from "lucide-react-native/icons/skip-forward";
 import Timer from "lucide-react-native/icons/timer";
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import type { IsoDate } from "@/components/controls/calendar-math";
 import { finishTargets, type FinishTarget, templateBlocks } from "@/features/today/flow-model";
-import { MISS_REASONS, type MissReason } from "@/features/today/miss-reasons";
-import { dayChoices, moveProposals } from "@/features/today/slots-model";
 import type { TodayBlock } from "@/features/today/status-model";
-import { hoursText } from "@/features/travel/model";
 
 import { Button } from "~/components/button";
 import { Card, CardList, Dot, Row } from "~/components/card";
-import { CheckMark, Chip, RadioMark, Segments, TimeWheel } from "~/components/choices";
+import { CheckMark, RadioMark, Segments } from "~/components/choices";
 import { Press } from "~/components/press";
 import { Sheet } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -22,6 +18,7 @@ import { colors, fonts } from "~/theme";
 
 import { busyWithout, colorOf, type Day, type LoadedDay } from "./day";
 import { insightTitle } from "./sections";
+import { Label, MovePanel, ReasonPanel } from "./term";
 import type { Actions, RestChoice } from "./use-actions";
 import { blocksText, capital, categoryName, clockText, dayText, itemsOf, joined, lastWeekday, spanText, weekdayName } from "./words";
 
@@ -201,34 +198,11 @@ function FinishBody({ data, day, actions, block, hasOpenTasks }: BlockProps & { 
   );
 }
 
-const Label = ({ children }: { children: string }) => (
-  <Txt variant="secondary" color={colors.secondary} style={styles.label}>
-    {children}
-  </Txt>
-);
-
-// "Przenieś albo zostaw". Also used for the blocks in "Podsumuj dzień".
+// "Przenieś albo zostaw"
 function MoveBody({ data, day, actions, block }: BlockProps) {
-  const { today, nowMin } = day;
-  const { clock } = data.profile;
-  const openCount = block.tasksTotal - block.tasksDone;
-  const isPartly = block.tasksDone > 0 && openCount > 0;
   const canLeave = block.status !== "planned";
   const [answer, setAnswer] = useState<"move" | "leave">("move");
-  const [scope, setScope] = useState<"all" | "rest">(isPartly ? "rest" : "all");
-  const [reason, setReason] = useState<MissReason | null>(null);
-  const busy = busyWithout(day.busy, block);
-  const { durationMin } = block;
-  // Counted once: a minute later they would change under the finger
-  const [proposals] = useState(() => moveProposals({ durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock, best: day.best }).filter((p) => p.date !== block.day || p.startMin !== block.startMin));
-  const [chosen, setChosen] = useState(proposals.length ? 0 : -1);
-  const [own, setOwn] = useState({ date: dayChoices(today)[1].date, startMin: Math.floor(block.startMin / 5) * 5 });
-  const isOwn = chosen < 0;
-  const slot = isOwn ? own : proposals[chosen];
-  const end = slot.startMin + durationMin;
-  const error = slot.date === today && slot.startMin < nowMin ? "Ta godzina już minęła." : end > 1440 ? "Blok skończy się po północy. Wybierz wcześniejszą godzinę." : null;
   const isLeaving = answer === "leave" && canLeave;
-
   return (
     <>
       {canLeave && (
@@ -243,95 +217,11 @@ function MoveBody({ data, day, actions, block }: BlockProps) {
         />
       )}
       {isLeaving ? (
-        <View>
-          <Label>Co stanęło na drodze? Możesz pominąć.</Label>
-          <View style={styles.chips}>
-            {(Object.keys(MISS_REASONS) as MissReason[]).map((key) => (
-              <Chip key={key} label={MISS_REASONS[key]} isOn={reason === key} onPress={() => setReason(reason === key ? null : key)} />
-            ))}
-          </View>
-        </View>
+        <ReasonPanel label="Zostaw jako niezrobiony" onSave={(reason) => actions.leave(block, reason)} />
       ) : (
-        <>
-          {isPartly && (
-            <View>
-              <Label>Co przenieść?</Label>
-              <Segments
-                label="Co przenieść?"
-                options={[
-                  { value: "rest", label: `Niezrobione zadania (${openCount})` },
-                  { value: "all", label: "Cały blok" },
-                ]}
-                value={scope}
-                onChange={setScope}
-              />
-            </View>
-          )}
-          {isOwn ? (
-            <OwnTerm
-              value={own}
-              onChange={setOwn}
-              today={today}
-              onBack={proposals.length ? () => setChosen(0) : undefined}
-              note={error ?? `do ${clockText(end, clock)}, ${hoursText(durationMin)}, tyle co blok`}
-              isWrong={error !== null}
-            />
-          ) : (
-            <View accessibilityRole="radiogroup" accessibilityLabel="Termin">
-              <CardList>
-                {proposals.map(({ date, startMin, why }, i) => (
-                  <Row
-                    key={`${date} ${startMin}`}
-                    title={`${proposalDay(date, today)}, ${spanText(startMin, durationMin, clock)}`}
-                    detail={why}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: chosen === i }}
-                    onPress={() => setChosen(i)}
-                    trailing={<RadioMark isOn={chosen === i} />}
-                  />
-                ))}
-                <Row key="own" title="Wybierz inny termin" detail="dzień i godzina" accessibilityRole="radio" accessibilityState={{ checked: false }} onPress={() => setChosen(-1)} trailing={<RadioMark isOn={false} />} />
-              </CardList>
-            </View>
-          )}
-        </>
-      )}
-      {isLeaving ? (
-        <Button label="Zostaw jako niezrobiony" onPress={() => actions.leave(block, reason)} />
-      ) : (
-        <Button label={`Przenieś na ${dayText(slot.date, today)}, ${clockText(slot.startMin, clock)}`} disabled={error !== null} onPress={() => void actions.move(block, { date: slot.date, startMin: slot.startMin }, scope)} />
+        <MovePanel block={block} busy={busyWithout(day.busy, block)} day={day} clock={data.profile.clock} onMove={(to, scope) => void actions.move(block, to, scope)} />
       )}
     </>
-  );
-}
-
-// All proposals are within a week, so the name of the day is enough
-const proposalDay = (date: IsoDate, today: IsoDate) => (dayText(date, today).includes(" ") ? weekdayName(date) : capital(dayText(date, today)));
-
-type Term = { date: IsoDate; startMin: number };
-
-function OwnTerm({ value, onChange, today, onBack, note, isWrong }: { value: Term; onChange: (value: Term) => void; today: IsoDate; onBack?: () => void; note: string; isWrong: boolean }) {
-  return (
-    <Card style={styles.own}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayChips} accessibilityRole="radiogroup" accessibilityLabel="Dzień">
-        {dayChoices(today).map(({ date }) => (
-          <Chip key={date} role="radio" label={dayText(date, today)} isOn={date === value.date} onPress={() => onChange({ ...value, date })} />
-        ))}
-      </ScrollView>
-      <TimeWheel value={value.startMin} onChange={(startMin) => onChange({ ...value, startMin })} />
-      <Txt variant="secondary" color={isWrong ? colors.danger : colors.secondary} accessibilityLiveRegion="polite" style={styles.ownNote}>
-        {note}
-      </Txt>
-      {onBack ? (
-        <Press onPress={onBack} style={styles.textButton}>
-          <Txt color={colors.link} style={styles.textButtonLabel}>
-            Wróć do propozycji
-          </Txt>
-        </Press>
-      ) : (
-        <View style={styles.ownEnd} />
-      )}
-    </Card>
   );
 }
 
@@ -404,14 +294,6 @@ const styles = StyleSheet.create({
   noteText: { fontSize: 15, lineHeight: 21 },
   noteLink: { minHeight: 44, justifyContent: "center" },
   noteLinkText: { fontFamily: fonts.semibold, fontSize: 15 },
-  label: { paddingTop: 2, paddingHorizontal: 4, paddingBottom: 8 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  own: { paddingTop: 14, overflow: "hidden" },
-  dayChips: { gap: 8, paddingHorizontal: 16 },
-  ownNote: { paddingTop: 8, paddingHorizontal: 18, textAlign: "center" },
-  ownEnd: { height: 16 },
-  textButton: { height: 44, alignItems: "center", justifyContent: "center" },
-  textButtonLabel: { fontFamily: fonts.medium, fontSize: 15 },
   insight: { paddingVertical: 18, paddingHorizontal: 20, gap: 16 },
   insightNote: { paddingHorizontal: 4 },
   rateHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },

@@ -34,6 +34,7 @@ import {
   saveDaySummary,
   setBlockStatus,
   undoFinishBlock,
+  undoMovedRest,
 } from "./status-actions";
 
 const B1 = "b1000000-0000-4000-8000-000000000001";
@@ -468,6 +469,14 @@ describe("saveDaySummary", () => {
     expect(result).toEqual({ ok: false, message: "Zapisano 2 z 3. Spróbuj ponownie." });
   });
 
+  it("moving only the open tasks again with the same id → no second block", async () => {
+    tables.tasks = fakeTable({ data: [{ id: "t1", done: true }] });
+    tables.blocks = fakeTable({ single: { id: NEW_BLOCK } });
+    const rest = { blockId: B1, date: "2026-12-08", status: "move" as const, scope: "rest" as const, newId: NEW_BLOCK, to: { date: "2026-12-09", startMin: 600 } };
+    expect(await saveDaySummary({ items: [rest] })).toEqual({ ok: true });
+    expect(tables.blocks.insert).not.toHaveBeenCalled();
+  });
+
   it("a move without a slot → rejected, nothing saved", async () => {
     const result = await saveDaySummary({
       items: [{ blockId: B1, date: "2026-12-08", status: "move" }],
@@ -717,11 +726,37 @@ describe("restoreOccurrence", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("a one-off block that is back already (second try) → only the status", async () => {
+    loadOccurrence.mockImplementation(async (_s: unknown, _id: string, date: string) => (date === "2026-12-07" ? occurrence("2026-12-07", 480, false) : null));
+    const result = await restoreOccurrence({ blockId: B1, date: "2026-12-09", to: { date: "2026-12-07", startMin: 480, durationMin: 60 }, status: null });
+    expect(result).toEqual({ ok: true });
+    expect(changeOccurrence).not.toHaveBeenCalled();
+    expect(tables.block_statuses.upsert).toHaveBeenCalledWith(expect.objectContaining({ occurrence_date: "2026-12-07" }), expect.anything());
+  });
+
   it("the same slot, no status → changes nothing", async () => {
     const result = await restoreOccurrence({ blockId: B1, date: "2026-12-08", to: { date: "2026-12-08", startMin: 480, durationMin: 60 } });
     expect(result).toEqual({ ok: true });
     expect(changeOccurrence).not.toHaveBeenCalled();
     expect(tables.block_statuses.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("undoMovedRest", () => {
+  const input = { blockId: B1, date: "2026-12-08", newId: NEW_BLOCK, dueDate: "2026-12-08", status: null };
+
+  it("takes every task of the new block back, then deletes the block", async () => {
+    tables.tasks = fakeTable({ data: [{ id: T1 }, { id: T2 }] });
+    expect(await undoMovedRest(input)).toEqual({ ok: true });
+    expect(tables.tasks.update).toHaveBeenCalledWith({ block_id: B1, occurrence_date: "2026-12-08", due_date: "2026-12-08" });
+    expect(tables.tasks.in).toHaveBeenCalledWith("id", [T1, T2]);
+    expect(tables.blocks.delete).toHaveBeenCalled();
+  });
+
+  it("the tasks could not be read → the block stays, because deleting it would delete them", async () => {
+    tables.tasks = fakeTable({ error: { message: "x" } });
+    expect((await undoMovedRest(input)).ok).toBe(false);
+    expect(tables.blocks.delete).not.toHaveBeenCalled();
   });
 });
 

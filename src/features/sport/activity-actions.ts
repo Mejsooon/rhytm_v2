@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { isFutureDay } from "@/features/today/away-clock";
 import type { ActionResult } from "@/lib/action-result";
@@ -14,32 +14,9 @@ import { metKcal } from "./kcal";
 import { loadSportAll } from "./load-sport";
 import { FUTURE_ERROR, formatDuration } from "./model";
 import { runRecords } from "./overview-model";
-import { idSchema, isoDateSchema } from "./schemas";
+import { activityColorSchema, activityInputSchema } from "./schemas";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
-
-const colorSchema = z.object({
-  kind: z.string().trim().min(1, "Wybierz rodzaj aktywności.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
-  color: z.string().regex(/^#[0-9a-f]{6}$/),
-});
-
-const schema = colorSchema
-  .extend({
-    id: idSchema.optional(),
-    hasDistance: z.boolean(),
-    done: z.boolean(),
-    date: isoDateSchema,
-    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj godzinę w formacie GG:MM."),
-    durationS: z.number().int().min(60, "Podaj czas trwania.").max(86400, "Czas musi być krótszy niż 24 h.").nullable(),
-    distanceKm: z.number().positive("Dystans musi być większy od 0.").max(1000, "Za duży dystans.").nullable(),
-    difficulty: z.number().int().min(1).max(10).nullable(),
-    note: z
-      .string()
-      .max(1000, "Notatka może mieć maksymalnie 1000 znaków.")
-      .transform((n) => (n.trim() === "" ? null : n)),
-    showInCalendar: z.boolean(),
-  })
-  .refine((a) => !a.done || a.durationS !== null, { message: "Podaj czas trwania.", path: ["durationS"] });
 
 // Saves a kind without saving a workout. `hasDistance` only when adding; without it an unknown kind is an error
 export async function saveKindColor(kind: string, color: string, hasDistance?: boolean): Promise<ActionResult> {
@@ -49,7 +26,7 @@ export async function saveKindColor(kind: string, color: string, hasDistance?: b
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = colorSchema.safeParse({ kind, color });
+  const parsed = activityColorSchema.safeParse({ kind, color });
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const own = await supabase.from("activity_kinds").select("id, name, color, has_distance").eq("user_id", user.id);
   const known = activityKinds(own.data ?? []).find((k) => k.name.toLowerCase() === parsed.data.kind.toLowerCase());
@@ -67,7 +44,7 @@ export async function saveKindColor(kind: string, color: string, hasDistance?: b
   return { ok: true };
 }
 
-export type ActivityInput = z.input<typeof schema>;
+export type ActivityInput = z.input<typeof activityInputSchema>;
 
 // `field` points at the dialog field that shows the error
 export async function saveActivity(input: ActivityInput): Promise<ActionResult & { field?: "date" }> {
@@ -77,7 +54,7 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult &
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = schema.safeParse(input);
+  const parsed = activityInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const a = parsed.data;
 

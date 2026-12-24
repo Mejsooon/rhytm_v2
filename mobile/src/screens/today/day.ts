@@ -16,6 +16,9 @@ import type { Entry } from "~/data/changes";
 
 export type LoadedDay = Omit<PhoneToday, "checks"> & { checks: Checks };
 
+// Among the postponed: the summary left the meals for tomorrow, so the evening does not ask about them again
+export const MEALS_LATER = "meals";
+
 // The newest a copy may be to still say something about today: the loader takes 7 days ahead at least
 const MOST_DAYS_OLD = 6;
 
@@ -61,7 +64,7 @@ export function readDay(data: LoadedDay, now: Date, postponed: readonly string[]
   const steps = data.firstSteps.done;
   const hasSteps = !data.firstSteps.hidden && !Object.values(steps).every(Boolean);
   // Meals were loaded for another day when the copy is from yesterday
-  const meals = data.today === today ? data.meals : 0;
+  const meals = data.today === today && !postponed.includes(MEALS_LATER) && data.mealList ? data.meals : 0;
   const flow = flowMode({ ...profile, blocks, today, nowMin, isNew: hasSteps && !data.hasStats, meals, onTrip });
   const endedKey = flow.endedKey && !postponed.includes(flow.endedKey) ? flow.endedKey : null;
   const rows = flowRows({
@@ -86,7 +89,7 @@ export function readDay(data: LoadedDay, now: Date, postponed: readonly string[]
   const next = todayBlocks.find((b) => b.status === "planned") ?? null;
   // "Do tej pory" belongs to an ordinary day: a trip shows everything, a free day only what is ahead
   const past = onTrip ? [] : pastRows(rows, nowMin);
-  const isUnfolded = (row: FlowRow) => !row.yesterday && row.kind !== "trip" && (!live || flow.mode === "evening" || row.block?.key !== live.key) && row.state !== "ask" && row.state !== "pending" && !past.includes(row);
+  const isUnfolded = (row: FlowRow) => !row.yesterday && row.kind !== "trip" && (!live || flow.mode === "evening" || row.block?.key !== live.key) && row.state !== "ask" && (row.state !== "pending" || flow.mode === "evening") && !past.includes(row);
 
   const busy: Busy[] = [
     ...occurrences.map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
@@ -137,6 +140,12 @@ export function readDay(data: LoadedDay, now: Date, postponed: readonly string[]
 }
 
 export type Day = NonNullable<ReturnType<typeof readDay>>;
+
+// For an undo: the row from before the change, null when there was none
+export function previousStatus(data: Pick<PhoneToday, "statuses">, b: TodayBlock) {
+  const row = data.statuses.find((status) => status.blockId === b.blockId && status.date === b.origDate);
+  return row ? { status: row.status, reason: row.reason, decidedAt: row.decidedAt, moves: row.moves, movedAt: row.movedAt } : null;
+}
 
 // The slot a block leaves is free for it
 export const busyWithout = (busy: Busy[], block: TodayBlock) => busy.filter((slot) => slot.day !== block.day || slot.startMin !== block.startMin);

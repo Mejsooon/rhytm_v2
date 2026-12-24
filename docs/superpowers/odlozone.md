@@ -284,7 +284,6 @@ Reszta:
 ## Telefon, szkielet (24.12.2026)
 
 - Pasek „Cofnij” na iPhonie nie jest widoczny nad asystentem. Naprawić przed pierwszym „Cofnij” w tym miejscu.
-- Arkusz nie odsuwa się od klawiatury. Dodać z pierwszym formularzem i sprawdzić na obu telefonach.
 - Pierwszy wspólny plik z paczką, np. `zod`, wymaga wpisu w `paths` w `mobile/tsconfig.json`, inaczej typy nie przejdą w CI.
 
 ## Telefon, serwer (24.12.2026)
@@ -310,5 +309,9 @@ Reszta:
 
 ## Telefon, pakiet 5 (24.12)
 
-- Wieczorem ekran „Dziś” pokazuje „Do potwierdzenia”, a plansza 11 nie. Lista znika razem z podsumowaniem dnia (pakiet 6), bo do tego czasu to jedyne miejsce na decyzję.
 - Kropka przy dzwonku na planszach „Dziś” czeka na powiadomienia (pakiet 12).
+
+## Telefon, pakiet 6 (24.12)
+
+- „Cofnij” po zapisaniu snu przywraca noc znaną telefonowi. Noc zapisana chwilę wcześniej na komputerze przepadnie. `saveSleepLog` mógłby zwracać poprzedni wpis.
+- Odłożone posiłki w podsumowaniu dnia pamięta tylko otwarta aplikacja: po jej zamknięciu i otwarciu tego samego wieczoru pytanie wraca.

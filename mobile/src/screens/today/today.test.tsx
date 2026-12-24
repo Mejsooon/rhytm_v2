@@ -14,7 +14,8 @@ const mockUndo = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 let mockData: PhoneToday;
 let mockOnline = true;
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
+jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: mockLoadedAt, hasFailed: false, refresh: mockRefresh }) }));
@@ -161,4 +162,69 @@ test("a free day from the old copy gives way to the blocks of the new one", asyn
   mockData = sampleDay();
   await act(async () => screen.rerender(app()));
   expect(screen.queryByText("Wolny wtorek")).toBeNull();
+});
+
+test("a sentence becomes a block, and the undo takes it away without a trace", async () => {
+  await show("16:34");
+  await press("Dodaj");
+  await tap(screen.getByRole("menuitem", { name: "Szybko dodaj" }));
+  await fireEvent.changeText(screen.getByLabelText("Co chcesz dodać?"), "blok nauka matma jutro 8–10");
+  mockRun.mockResolvedValue(saved({ id: "b1" }));
+  await press("Dodaj blok");
+  expect(mockRun).toHaveBeenCalledWith("createBlock", expect.objectContaining({ date: "2026-11-18", startMin: 480, durationMin: 120 }));
+  await press("Cofnij");
+  expect(mockRun).toHaveBeenLastCalledWith("changeOccurrence", { blockId: "b1", date: "2026-11-18", scope: "this", delete: true, discard: true });
+});
+
+test("a form without a name says what is missing and saves nothing", async () => {
+  await show("16:34");
+  await press("Dodaj");
+  await tap(screen.getByRole("menuitem", { name: "Nowy nawyk" }));
+  await press("Dodaj nawyk");
+  expect(screen.getByText("Wpisz nazwę.")).toBeOnTheScreen();
+  expect(mockRun).not.toHaveBeenCalled();
+});
+
+test("without the health consent only a block and a habit can be added", async () => {
+  await show("16:34", { hasHealth: false });
+  await press("Dodaj");
+  expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+  await tap(screen.getByRole("menuitem", { name: "Szybko dodaj" }));
+  await fireEvent.changeText(screen.getByLabelText("Co chcesz dodać?"), "bieg 10 km jutro 18:00");
+  expect(screen.getByRole("button", { name: "Zapisz bieg" })).toBeDisabled();
+});
+
+test("the summary saves the decisions at once, and its undo brings every block back", async () => {
+  await show("22:10", { meals: 0, tasks: [] });
+  await press("Podsumuj dzień");
+  await press("Zrobione");
+  await press("Niezrobione");
+  await press("Zapisz jako niezrobione");
+  await press("Przenieś");
+  mockRun.mockResolvedValue(saved());
+  await press(/^Przenieś na/);
+  await press("Resztę zapisz tak, jak podpowiadamy");
+  const [, { items }] = mockRun.mock.calls[0] as [string, { items: { blockId: string; status: string }[] }];
+  expect(items.map(({ blockId, status }) => [blockId, status])).toEqual([["lecture", "done"], ["run", "missed"], ["exam", "move"], ["reading", expect.any(String)]]);
+  expect(screen.getByText("Gotowe")).toBeOnTheScreen();
+  mockRun.mockClear();
+  await press("Cofnij podsumowanie");
+  expect(mockRun.mock.calls.map(([name, input]) => [name, input.blockId])).toEqual([["undoFinishBlock", "lecture"], ["undoFinishBlock", "run"], ["restoreOccurrence", "exam"], [expect.any(String), "reading"]]);
+  expect(screen.getByText("1 z 4")).toBeOnTheScreen();
+});
+
+test("a lost answer to the summary can be sent again, exactly the same, and the undo still knows the first state", async () => {
+  await show("22:10", { meals: 0 });
+  await press("Podsumuj dzień");
+  mockRun.mockResolvedValue({ ok: false, code: "offline" });
+  await press("Resztę zapisz tak, jak podpowiadamy");
+  // The first try was saved after all, so the screen shows other statuses
+  mockData = { ...mockData, statuses: mockData.occurrences.map((o) => ({ blockId: o.blockId, date: o.date, status: "done", reason: null, moves: 0, movedAt: null, decidedAt: null })) as never };
+  mockRun.mockResolvedValue(saved());
+  await press("Ponów");
+  expect(mockRun.mock.calls[1]).toEqual(mockRun.mock.calls[0]);
+  mockRun.mockClear();
+  await press("Cofnij podsumowanie");
+  const statuses = mockRun.mock.calls.map(([, input]) => (input.undo ?? input).status?.status ?? null);
+  expect(statuses).not.toContain("done");
 });

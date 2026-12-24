@@ -10,6 +10,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { useTooOld } from "~/api/call";
@@ -53,27 +54,29 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
-        <ToastProvider>
-          {tooOld ? (
-            <Update />
-          ) : (
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-              <Stack.Protected guard={isOpen}>
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="asystent" options={{ presentation: "fullScreenModal" }} />
-              </Stack.Protected>
-              <Stack.Protected guard={!isOpen}>
-                <Stack.Screen name="konto" options={{ animation: "fade" }} />
-              </Stack.Protected>
-              <Stack.Protected guard={__DEV__}>
-                <Stack.Screen name="podglad" />
-              </Stack.Protected>
-            </Stack>
-          )}
-          {isOpen && !tooOld && <NetworkBar />}
-          <Losses />
-        </ToastProvider>
+        <KeyboardProvider>
+          <StatusBar style="dark" />
+          <ToastProvider>
+            {tooOld ? (
+              <Update />
+            ) : (
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+                <Stack.Protected guard={isOpen}>
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="asystent" options={{ presentation: "fullScreenModal" }} />
+                </Stack.Protected>
+                <Stack.Protected guard={!isOpen}>
+                  <Stack.Screen name="konto" options={{ animation: "fade" }} />
+                </Stack.Protected>
+                <Stack.Protected guard={__DEV__}>
+                  <Stack.Screen name="podglad" />
+                </Stack.Protected>
+              </Stack>
+            )}
+            {isOpen && !tooOld && <NetworkBar />}
+            <Losses />
+          </ToastProvider>
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
