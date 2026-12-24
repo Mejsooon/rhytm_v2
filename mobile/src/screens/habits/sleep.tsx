@@ -336,7 +336,7 @@ function Consent() {
       </Txt>
       <Txt color={colors.closeIcon} style={styles.consentText}>{`To dane o zdrowiu. Dotykając „Włącz”, potwierdzasz: ${CONSENT_TEXT} Zgodę cofniesz w Ustawieniach, w zakładce Konto.`}</Txt>
       <Button kind="green" label="Włącz" onPress={() => void actions.allowHealth()} />
-      <Button kind="quiet" label="Wróć do Dziś" onPress={() => router.navigate("/dzis")} containerStyle={styles.back} />
+      <Button kind="quiet" label="Wróć do Dziś" onPress={() => router.dismissTo("/dzis")} containerStyle={styles.back} />
     </Card>
   );
 }

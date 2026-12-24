@@ -12,6 +12,7 @@ import type { SleepLog } from "@/features/habits/sleep";
 import type { setHealthConsent } from "@/features/health/actions";
 import type { BlockSeries } from "@/features/habits/block-items";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
+import type { markRead } from "@/features/notifications/inbox-actions";
 import type { saveOnboardingStep } from "@/features/onboarding/actions";
 import type { OnboardingDraft, Step } from "@/features/onboarding/model";
 import type { Plan } from "@/features/plan/limits";
@@ -121,6 +122,13 @@ export type PhoneHabits = {
 // The last 60 nights, oldest first; none without the consent to health data
 export type PhoneSleep = { hasHealth: boolean; logs: SleepLog[]; goalMin: number; bedtime: string; isPushOn: boolean };
 
+export type PhoneNotifications = {
+  timezone: string;
+  clock: "24" | "12";
+  // `kind`: a newer server may know more of them. `block`: only a question "Jak poszło?" has one.
+  items: { id: string; kind: string; title: string; body: string; url: string; createdAt: string; isRead: boolean; block: { blockId: string; date: string } | null }[];
+};
+
 // Where a new account stopped in the first setup. `savedDay`: of the blocks already saved.
 export type PhoneOnboarding = { reached: Step; draft: OnboardingDraft; savedDay: string | null; hasHealth: boolean; isFree: boolean };
 
@@ -186,6 +194,8 @@ export type PhoneFunctions = {
   saveDaySummary: Web<typeof saveDaySummary>;
   changeEntries: Web<typeof changeEntries>;
   undoMovedRest: Web<typeof undoMovedRest>;
+  notifications: () => PhoneNotifications;
+  markNotificationsRead: Web<typeof markRead>;
 };
 
 export type PhoneSession = { ok: true; accessToken: string; refreshToken: string };

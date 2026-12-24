@@ -16,7 +16,7 @@ const mockRefresh = jest.fn(async () => {});
 const mockUseScreen = jest.fn();
 let mockLoads: (range: { from: string; to: string }) => { data: PhoneCalendar | null; hasFailed: boolean; loadedAt?: number };
 jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => ({}), useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({

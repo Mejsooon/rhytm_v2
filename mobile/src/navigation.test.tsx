@@ -1,3 +1,4 @@
+import { router as expoRouter } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { BackHandler } from "react-native";
 
@@ -71,4 +72,28 @@ test("signing out closes the app, and a signed-out phone sees only the account",
 test.each(["start", "onboarding", "deleting"])("an account at %s does not enter the app", async (stage) => {
   await act(async () => setAccount({ ...ACTIVE, stage, deletionRequestedAt: "2026-12-24T10:00:00Z" }));
   expect(router.getPathname()).toBe("/konto");
+});
+
+test("places opened from the notifications go back to one copy of themselves", async () => {
+  const stackOf = (name: string) => {
+    const tabs = router.getRouterState()?.routes[0].state?.routes.find((route) => route.name === "(tabs)") ?? router.getRouterState()?.routes[0];
+    const find = (routes: { name: string; state?: { routes: object[] } }[] = []): { name: string }[] | undefined => {
+      for (const route of routes) {
+        if (route.name === name) return route.state?.routes as { name: string }[];
+        const inner = find(route.state?.routes as never);
+        if (inner) return inner;
+      }
+    };
+    return find([tabs] as never)?.map((route) => route.name);
+  };
+  await act(async () => expoRouter.navigate("/dzis/powiadomienia"));
+  await act(async () => expoRouter.navigate("/dzis/powiadomienia"));
+  expect(stackOf("dzis")).toEqual(["index", "powiadomienia"]);
+  await act(async () => expoRouter.navigate({ pathname: "/nawyki/[id]", params: { id: "h1" } }));
+  await act(async () => expoRouter.dismissTo("/nawyki"));
+  expect(router.getPathname()).toBe("/nawyki");
+  expect(stackOf("nawyki")).toEqual(["index"]);
+  await act(async () => expoRouter.dismissTo("/dzis"));
+  expect(router.getPathname()).toBe("/dzis");
+  expect(stackOf("dzis")).toEqual(["index"]);
 });

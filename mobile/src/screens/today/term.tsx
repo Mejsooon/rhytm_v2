@@ -108,7 +108,7 @@ export function ReasonPanel({ label, onSave }: { label: string; onSave: (reason:
 }
 
 // All proposals are within a week, so the name of the day is enough
-const proposalDay = (date: IsoDate, today: IsoDate) => (dayText(date, today).includes(" ") ? weekdayName(date) : capital(dayText(date, today)));
+export const proposalDay = (date: IsoDate, today: IsoDate) => (dayText(date, today).includes(" ") ? weekdayName(date) : capital(dayText(date, today)));
 
 function OwnTerm({ value, onChange, today, onBack, note, isWrong }: { value: Slot; onChange: (value: Slot) => void; today: IsoDate; onBack?: () => void; note: string; isWrong: boolean }) {
   return (

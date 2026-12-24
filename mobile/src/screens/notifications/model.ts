@@ -1,0 +1,86 @@
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { addDays } from "@/features/calendar/view-range";
+import type { PhoneCalendar, PhoneNotifications } from "@/features/phone/contract";
+import type { TodayBlock } from "@/features/today/status-model";
+import { dm, localClock } from "@/features/travel/model";
+
+import { type Clock, clockText, dayText, joined, tasksDone, weekdayShort } from "~/screens/today/words";
+
+export type Notification = PhoneNotifications["items"][number];
+
+const monthOf = (day: IsoDate) => `${day.slice(0, 8)}01`;
+// The questions of the last 30 days and a week ahead for moving a block. Whole months, so that the copy kept for offline
+// is not for another range every day.
+export const rangeOf = (today: IsoDate) => ({ from: monthOf(addDays(today, -30)), to: addDays(monthOf(addDays(monthOf(addDays(today, 8)), 31)), -1) });
+
+export function groupsOf<Entry extends Pick<Notification, "createdAt">>(items: Entry[], timezone: string, today: IsoDate) {
+  const yesterday = addDays(today, -1);
+  const nameOf = ({ createdAt }: Entry) => {
+    const day = localClock(timezone, new Date(createdAt)).today;
+    return day >= today ? "Dziś" : day === yesterday ? "Wczoraj" : "Wcześniej";
+  };
+  return ["Dziś", "Wczoraj", "Wcześniej"].map((name) => ({ name, items: items.filter((item) => nameOf(item) === name) })).filter((group) => group.items.length > 0);
+}
+
+export function whenText(createdAt: string, { timezone, clock }: Pick<PhoneNotifications, "timezone" | "clock">, today: IsoDate): string {
+  const at = localClock(timezone, new Date(createdAt));
+  if (at.today >= addDays(today, -1)) return clockText(at.nowMin, clock);
+  return at.today > addDays(today, -7) ? `${weekdayShort(at.today)}.` : dm(at.today);
+}
+
+type Blocks = { blocks: TodayBlock[]; occurrences: PhoneCalendar["occurrences"] };
+
+// The block a question is about. A one-off block that was moved has another date than in the question.
+export function blockOf({ block: asked }: Notification, { blocks, occurrences }: Blocks): TodayBlock | null {
+  if (!asked) return null;
+  const moved = occurrences.find(({ blockId, recurring }) => blockId === asked.blockId && !recurring)?.key;
+  return blocks.find(({ key }) => key === `${asked.blockId}:${asked.date}`) ?? blocks.find(({ key }) => key === moved) ?? null;
+}
+
+const ANSWERS: Partial<Record<TodayBlock["status"], string>> = { done: "zrobiony", partial: "zrobiony częściowo", missed: "niezrobiony" };
+
+// What the row says, and whether it still asks
+export function rowOf(item: Notification, block: TodayBlock | null, today: IsoDate, clock: Clock): { title: string; text: string; isAsking: boolean } {
+  // The icon already says which module it comes from
+  const text = item.body.replace(/^(Kalendarz|Sport) · /, "").replace(" · potwierdź na Dziś", "").replaceAll(" · ", ", ");
+  if (!block) return { title: item.title, text, isAsking: false };
+  const answer = block.status === "planned" ? `przeniesiony na ${dayText(block.day, today)}, ${clockText(block.startMin, clock)}` : ANSWERS[block.status];
+  if (answer) return { title: block.title, text: answer, isAsking: false };
+  return { title: item.title, text: joined(text, tasksDone(block)), isAsking: block.status === "pending" };
+}
+
+// Every notification as a row of the list, the newest first
+export function rowsOf(items: Notification[], blocks: Blocks | null, isRead: (item: Notification) => boolean, today: IsoDate, clock: Clock) {
+  const asked = new Set<string>();
+  return items.map((item) => {
+    const block = blocks && blockOf(item, blocks);
+    const row = rowOf(item, block, today, clock);
+    // A block that was moved is asked about again: only the newest question can be answered
+    const isAsking = row.isAsking && !!block && !asked.has(block.key);
+    if (block) asked.add(block.key);
+    const isAnswered = !!block && block.status !== "pending" && block.status !== "running";
+    return { ...item, ...row, isAsking, block, isNew: !isRead(item) && !isAnswered };
+  });
+}
+export type NotificationRow = ReturnType<typeof rowsOf>[number];
+
+const LATER: [string, string][] = [
+  ["/sport", "Sport"],
+  ["/pieniadze", "Pieniądze"],
+  ["/strony", "Strony"],
+  ["/projekty", "Projekty"],
+  ["/odzywianie", "Odżywianie"],
+  ["/podroze", "Podróże"],
+];
+
+// Where a notification leads: a screen of the phone, or the name of one that is not here yet
+export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { path: "/dzis" | "/nawyki" } | { later: string } {
+  if (block) return { day: block.day };
+  const day = url.match(/^\/kalendarz\?(?:.*&)?data=(\d{4}-\d{2}-\d{2})/)?.[1];
+  if (day) return { day };
+  const habitId = url.match(/^\/nawyki\/([0-9a-f-]{36})$/)?.[1];
+  if (habitId) return { habitId };
+  if (url.startsWith("/nawyki")) return { path: "/nawyki" };
+  const later = LATER.find(([path]) => url.startsWith(path));
+  return later ? { later: later[1] } : { path: "/dzis" };
+}

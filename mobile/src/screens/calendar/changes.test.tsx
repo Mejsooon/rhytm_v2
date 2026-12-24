@@ -18,7 +18,7 @@ const mockPush = jest.fn();
 jest.mock("react-native-worklets", () => ({ ...jest.requireActual("react-native-worklets"), scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => run(...args) }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
 jest.mock("expo-haptics", () => ({ impactAsync: async () => {}, ImpactFeedbackStyle: { Light: "light" } }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ push: mockPush, navigate: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush, navigate: jest.fn() }) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));
 let mockLoads: (range: { from: string; to: string }) => PhoneCalendar;
