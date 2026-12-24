@@ -280,3 +280,10 @@ Reszta:
 ## Aplikacja na komputer, pakiet 5 (23.12, `feat/desktop-aktualizacje`)
 
 - Program otwarty w kilka sekund po „Zakończ”, gdy instaluje się nowa wersja, zostanie zamknięty przez instalator i nie wróci sam. Naprawa wymaga własnego makra `customCheckAppRunning`.
+
+## Telefon, szkielet (24.12.2026)
+
+- Pasek „Cofnij” nie jest widoczny nad otwartym arkuszem, a na iPhonie także nad asystentem. Naprawić przed pierwszym „Cofnij” w tych miejscach.
+- Arkusz nie odsuwa się od klawiatury. Dodać z pierwszym formularzem i sprawdzić na obu telefonach.
+- Gdy ekran nie pozwoli zamknąć arkusza po przeciągnięciu (np. „Odrzucić zmiany?”), arkusz zostaje przesunięty. Naprawić z pierwszym takim ekranem.
+- Pierwszy wspólny plik z paczką, np. `zod`, wymaga wpisu w `paths` w `mobile/tsconfig.json`, inaczej typy nie przejdą w CI.

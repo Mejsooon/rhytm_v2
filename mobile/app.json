@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Rhytm",
+    "slug": "rhytm",
+    "scheme": "pl.rhytm.app",
+    "version": "0.1.0",
+    "platforms": ["ios", "android", "web"],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f4f4f3",
+    "ios": {
+      "bundleIdentifier": "pl.rhytm.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "pl.rhytm.app",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-foreground.png",
+        "backgroundImage": "./assets/android-background.png",
+        "monochromeImage": "./assets/android-monochrome.png"
+      }
+    },
+    "plugins": [
+      ["expo-router", { "sitemap": false }],
+      "expo-font",
+      ["expo-splash-screen", { "backgroundColor": "#f4f4f3", "image": "./assets/splash.png", "imageWidth": 120 }]
+    ],
+    "experiments": { "typedRoutes": true },
+    "owner": "rhytm",
+    "extra": { "eas": { "projectId": "9d59c1b3-7d54-43e4-8bc3-709ce4500bf6" } }
+  }
+}

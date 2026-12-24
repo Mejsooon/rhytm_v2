@@ -193,6 +193,19 @@ Migracja `20261119120000_sport.sql` dodaje tabele `sport_sessions`, `runs`, `exe
 
 ---
 
+### Aplikacja na telefon (Expo)
+
+Kod jest w `mobile/` i ma własne zależności. Potrzebne jest konto na expo.dev i zalogowanie na nie aplikacji Expo Go.
+
+```bash
+cd mobile
+pnpm install
+pnpm dlx eas-cli login      # raz, hasło wpisujesz sam
+pnpm start                  # iPhone: ta sama sieć Wi-Fi, kod QR otwiera aparat
+```
+
+Plik APK na Androida (też w folderze `mobile`, bo w głównym Expo próbuje budować web): `pnpm dlx eas-cli build -p android --profile preview`. Po budowie pokaże link do pobrania na telefonie.
+
 ## 7. Przekazanie dostępu Claude'owi: co wolno wkleić, czego nie
 
 **Możesz wkleić w czacie** (są publiczne albo bezpieczne):

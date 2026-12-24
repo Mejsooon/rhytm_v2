@@ -3,6 +3,7 @@
     "desktop",
     "e2e",
     "eslint.config.mjs",
+    "mobile",
     "next.config.ts",
     "playwright.config.ts",
     "scripts/english",
