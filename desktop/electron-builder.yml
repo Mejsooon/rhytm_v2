@@ -18,9 +18,7 @@ win:
 # "-" is a signature without a certificate: enough to start the program on the computer that built it. It does not work
 # with the hardened runtime, so both change once there is an Apple Developer account
 mac:
-  target:
-    - target: dmg
-      arch: [arm64, x64]
+  target: dmg
   artifactName: Rhytm-${version}-${arch}.${ext}
   icon: build/icon.icns
   category: public.app-category.productivity

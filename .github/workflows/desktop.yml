@@ -47,7 +47,12 @@ jobs:
   # Not a part of the release until the program is signed: macOS would block it
   macos:
     if: github.ref_type != 'tag'
-    runs-on: macos-latest
+    # Each builds and tests the program for its own processor: the one for Intel does not start through Rosetta here
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: desktop
@@ -67,7 +72,7 @@ jobs:
       - run: pnpm test:packaged
       - uses: actions/upload-artifact@v4
         with:
-          name: rhytm-macos
+          name: rhytm-macos-${{ runner.arch }}
           path: desktop/release/Rhytm-*.dmg
           if-no-files-found: error
           retention-days: 14
