@@ -23,11 +23,11 @@ Miejsca, których jeszcze nie ma (Kalendarz, szczegóły wyjazdu, asystent o blo
 
 ## Kroki
 
-- [ ] Serwer: `today` i funkcje bloku na liście telefonu, z testami kształtu.
-- [ ] Wspólny kod: `flow-model.ts` bez ikon webu, CI telefonu.
-- [ ] Telefon: dane dnia z kolejką (`screens/today/day.ts`) z testami.
-- [ ] Ekran: Teraz, pytanie po bloku, liczby, do potwierdzenia, przebieg, nawyki, tydzień, warto wiedzieć; wolny dzień, nowe konto, wczytywanie.
-- [ ] Arkusze: szczegóły, zakończenie, przeniesienie, wniosek, szablon.
-- [ ] Wyjazd: trzy stany karty.
-- [ ] „Cofnij” i „Ponów” w pasku, także przy otwartym arkuszu.
-- [ ] Porównanie z planszami, przegląd całej gałęzi, e2e.
+- [x] Serwer: `today` i funkcje bloku na liście telefonu, z testami kształtu.
+- [x] Wspólny kod: `flow-model.ts` bez ikon webu, CI telefonu.
+- [x] Telefon: dane dnia z kolejką (`screens/today/day.ts`) z testami.
+- [x] Ekran: Teraz, pytanie po bloku, liczby, do potwierdzenia, przebieg, nawyki, tydzień, warto wiedzieć; wolny dzień, nowe konto, wczytywanie.
+- [x] Arkusze: szczegóły, zakończenie, przeniesienie, wniosek, szablon.
+- [x] Wyjazd: trzy stany karty.
+- [x] „Cofnij” i „Ponów” w pasku, także przy otwartym arkuszu.
+- [x] Porównanie z planszami, przegląd całej gałęzi, e2e.
