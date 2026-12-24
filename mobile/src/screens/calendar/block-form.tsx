@@ -1,5 +1,5 @@
 import Plus from "lucide-react-native/icons/plus";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { CATEGORY_COLORS } from "@/features/categories/colors";
@@ -12,7 +12,8 @@ import { PASTEL } from "@/features/today/today-stats";
 import { run } from "~/auth/session";
 import { Button } from "~/components/button";
 import { Card, CardList, Dot } from "~/components/card";
-import { CheckMark, RadioMark, TimeWheel } from "~/components/choices";
+import { CheckMark, TimeWheel } from "~/components/choices";
+import { Expandable, Option, ValueRow } from "~/components/form-rows";
 import { Press } from "~/components/press";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -279,41 +280,6 @@ function NewCategory({ taken, onAdd }: { taken: { name: string; color: string }[
   );
 }
 
-function ValueRow({ label, value, isOpen, isInner, onPress }: { label: string; value: string; isOpen: boolean; isInner?: boolean; onPress: () => void }) {
-  return (
-    <Press accessibilityLabel={`${label}: ${value}`} accessibilityState={{ expanded: isOpen }} onPress={onPress} style={[styles.row, isInner && styles.inner]}>
-      <Txt>{label}</Txt>
-      <View style={[styles.value, isOpen && styles.chipOn]}>
-        <Txt color={isOpen ? "#ffffff" : colors.text} numberOfLines={1} style={styles.valueText}>
-          {value}
-        </Txt>
-      </View>
-    </Press>
-  );
-}
-
-function Expandable({ children, onToggle, ...row }: { label: string; value: string; isOpen: boolean; onToggle: () => void; children: ReactNode }) {
-  return (
-    <>
-      <ValueRow {...row} onPress={onToggle} />
-      {row.isOpen && children}
-    </>
-  );
-}
-
-function Option({ label, dot, isOn, isFirst, onPress }: { label: string; dot?: string; isOn: boolean; isFirst: boolean; onPress: () => void }) {
-  return (
-    <View>
-      {!isFirst && <View style={styles.line} />}
-      <Press accessibilityRole="radio" accessibilityState={{ checked: isOn }} onPress={onPress} style={styles.option}>
-        {dot && <Dot color={dot} />}
-        <Txt style={styles.grow}>{label}</Txt>
-        <RadioMark isOn={isOn} />
-      </Press>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   body: { paddingHorizontal: GUTTER, paddingBottom: 24, gap: 16 },
@@ -331,10 +297,6 @@ const styles = StyleSheet.create({
   swatchPlace: { height: 44, alignItems: "center", justifyContent: "center" },
   swatch: { width: 32, height: 32, borderRadius: 16 },
   swatchOn: { boxShadow: "0 0 0 2.5px #fafaf9, 0 0 0 5px #18181b" },
-  row: { minHeight: 54, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
-  inner: { minHeight: 48, paddingLeft: 28, paddingVertical: 6, marginTop: 6 },
-  value: { minHeight: 36, borderRadius: 12, paddingHorizontal: 12, justifyContent: "center", backgroundColor: colors.quiet, flexShrink: 1 },
-  valueText: { fontSize: 16, lineHeight: 22, fontVariant: ["tabular-nums"] },
   error: { paddingHorizontal: 4 },
   hint: { borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16 },
   late: { backgroundColor: colors.warning, paddingBottom: 4 },
@@ -344,7 +306,6 @@ const styles = StyleSheet.create({
   fixText: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
   repeat: { paddingBottom: 10 },
   options: { paddingBottom: 8 },
-  option: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 28, paddingRight: 16 },
   line: { position: "absolute", top: 0, left: 16, right: 16, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   weekdays: { flexDirection: "row", gap: 4, paddingHorizontal: 10, paddingTop: 8 },
   weekday: { height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },

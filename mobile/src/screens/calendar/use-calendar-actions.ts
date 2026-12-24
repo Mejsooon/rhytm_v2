@@ -1,5 +1,3 @@
-import { useRef } from "react";
-
 import { normalizeSeriesStart } from "@/features/calendar/series-start";
 import type { BlockPatch, Scope } from "@/features/calendar/scope";
 import type { PhoneFunctions } from "@/features/phone/contract";
@@ -8,7 +6,8 @@ import { dm, tripDays, type TripEvent } from "@/features/travel/model";
 
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
-import { isSaved, useBlockActions } from "~/screens/today/use-block-actions";
+import { isSaved } from "~/data/use-send";
+import { useBlockActions } from "~/screens/today/use-block-actions";
 import { clockText, dayRange, dayText, tasksText } from "~/screens/today/words";
 
 import { canUndo, type Draft, type Original, type Project, recurrenceOf, undoPatchOf } from "./form-model";
@@ -21,21 +20,10 @@ const TASKS_FAILED = "Blok zapisany, ale zadania z projektu nie.";
 export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, refresh: () => Promise<void>, closeSheet: () => void) {
   const toast = useToast();
   const blockActions = useBlockActions(data, calendar, refresh, closeSheet);
-  const { send, undoing, afterCheckOffs } = blockActions;
+  const { send, submit, undoing, afterCheckOffs } = blockActions;
   const { clock } = data.profile;
 
   const undoTrip = (undo?: Parameters<PhoneFunctions["undoTrip"]>[0]) => (undo === undefined ? undefined : () => undoing(() => run("undoTrip", undo)));
-
-  const isSubmitting = useRef(false);
-  // A second tap on the same button is dropped, and any other change waits for the one being saved
-  const submit: typeof send = async (ask, onSaved, how) => {
-    if (isSubmitting.current) return;
-    isSubmitting.current = true;
-    const free = () => {
-      isSubmitting.current = false;
-    };
-    await send(() => ask().finally(free), onSaved, { ...how, waits: true }).finally(free);
-  };
 
   // `undo`: null when the list did not change
   async function saveTasks(blockId: string, date: string, taskIds: string[] | null): Promise<{ hasFailed: boolean; undo: TasksUndo | null }> {

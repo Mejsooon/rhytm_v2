@@ -10,50 +10,24 @@ import type { CallResult } from "~/api/call";
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
 import { areSent, record } from "~/data/changes";
-import { isOnline } from "~/data/network";
+import { useSend } from "~/data/use-send";
 
 import { type BlockData, type BlockDay, previousStatus } from "./day";
 import type { Slot } from "./summary";
 import { clockText, dayText, tasksText } from "./words";
 
-export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const LOST_ANSWER = "Nie wiemy, czy się zapisało. Sprawdź plan dnia.";
-// `once`: saving it twice would do it twice, so a lost answer gives no "Ponów"
-// `waits`: goes after the running save; the others are dropped then, as a second tap on the same button
-type Sending = { once?: boolean; waits?: boolean };
 type Status = "done" | "partial" | "missed" | null;
 export type RestChoice = "tomorrow" | "next" | "drop";
-export type Reply = { ok: true } | { ok: false; message: string };
-export const isSaved = (answer: CallResult<Reply>) => answer.ok && "result" in answer && answer.result.ok;
 
 // What one can do with a block on Today and in the calendar. Check-offs go through the queue and work without the internet; everything else is saved at once or not at all.
 export function useBlockActions(data: BlockData, day: BlockDay, refresh: () => Promise<void>, closeSheet: () => void) {
   const toast = useToast();
   const { today, nowMin, blockHabits } = day;
   const { clock } = data.profile;
-  const saving = useRef<Promise<unknown> | null>(null);
+  const { send, submit, undoing } = useSend(refresh, LOST_ANSWER);
   // Routines marked by themselves in this session: unchecking an item takes the mark back
   const autoMarked = useRef(new Set<string>());
-
-  // Calls the server now. A failure changes nothing and leaves "Ponów".
-  async function send<Result extends Reply>(ask: () => Promise<CallResult<Result>>, onSaved?: (result: Extract<Result, { ok: true }>) => void, how: Sending = {}) {
-    const before = saving.current;
-    if (before && !how.waits) return;
-    if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
-    const own = before ? before.catch(() => {}).then(ask) : ask();
-    saving.current = own;
-    const answer = await own.finally(() => {
-      if (saving.current === own) saving.current = null;
-    });
-    const result = answer.ok && "result" in answer ? answer.result : null;
-    if (result?.ok) onSaved?.(result as Extract<Result, { ok: true }>);
-    else if (how.once && !answer.ok && answer.code === "offline") toast(LOST_ANSWER);
-    else toast(result && !result.ok ? result.message : SAVE_ERROR, () => void send(ask, onSaved, how), "Ponów");
-    // Also after a failure: a lost answer may have been saved
-    return refresh();
-  }
-
-  const undoing = <Result extends Reply>(ask: () => Promise<CallResult<Result>>, onUndone?: () => void) => void send(ask, onUndone, { waits: true });
 
   const tasksOf = (b: TodayBlock) => data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
   // The server takes the open tasks from the database: a check-off still in the queue would be moved or deleted
@@ -137,6 +111,7 @@ export function useBlockActions(data: BlockData, day: BlockDay, refresh: () => P
 
   return {
     send,
+    submit,
     undoing,
     afterCheckOffs,
     isSeries,

@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 
 import { colors } from "~/theme";
@@ -7,11 +7,18 @@ import { motion } from "~/utils/motion";
 import { Press } from "./press";
 import { Txt } from "./text";
 
-// The same on both phones: the system switch of Android looks different
-export function Toggle({ label, isOn, onChange }: { label: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
+// The same on both phones: the system switch of Android looks different. `inCard`: as high as the rows of a card, not of a menu.
+export function Toggle({ label, detail, isOn, disabled, inCard, onChange }: { label: string; detail?: string; isOn: boolean; disabled?: boolean; inCard?: boolean; onChange: (isOn: boolean) => void }) {
   return (
-    <Press accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: isOn }} onPress={() => onChange(!isOn)} style={styles.row}>
-      <Txt style={styles.label}>{label}</Txt>
+    <Press accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: isOn, disabled }} disabled={disabled} onPress={() => onChange(!isOn)} style={[styles.row, inCard && styles.card]}>
+      <View style={styles.label}>
+        <Txt>{label}</Txt>
+        {detail && (
+          <Txt variant="secondary" color={colors.secondary}>
+            {detail}
+          </Txt>
+        )}
+      </View>
       <Animated.View style={[styles.track, fade, { backgroundColor: isOn ? colors.green : "#d4d4d6" }]}>
         <Animated.View style={[styles.thumb, slide, { transform: [{ translateX: isOn ? 20 : 0 }] }]} />
       </Animated.View>
@@ -24,6 +31,7 @@ const slide = motion({ transitionProperty: ["transform"], transitionDuration: "2
 
 const styles = StyleSheet.create({
   row: { minHeight: 46, paddingHorizontal: 18, flexDirection: "row", alignItems: "center", gap: 12 },
+  card: { minHeight: 54, paddingHorizontal: 16, paddingVertical: 8 },
   label: { flex: 1 },
   track: { width: 51, height: 31, borderRadius: 16, padding: 2 },
   thumb: { width: 27, height: 27, borderRadius: 13.5, backgroundColor: "#ffffff", boxShadow: "0 2px 5px rgba(0,0,0,0.18)" },

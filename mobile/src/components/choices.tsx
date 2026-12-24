@@ -12,7 +12,7 @@ import { Txt } from "./text";
 // The round mark of something done; the row around it is what one presses
 export function CheckMark({ isOn, size = 26 }: { isOn: boolean; size?: number }) {
   return (
-    <Animated.View style={[styles.mark, change, { width: size, height: size }, isOn && styles.markOn]}>{isOn && <Check size={size - 10} color="#ffffff" strokeWidth={3} />}</Animated.View>
+    <Animated.View style={[styles.mark, change, { width: size, height: size, borderRadius: size / 2 }, isOn && styles.markOn]}>{isOn && <Check size={size - 10} color="#ffffff" strokeWidth={3} />}</Animated.View>
   );
 }
 
@@ -124,7 +124,7 @@ function Column({ label, values, value, onChange }: { label: string; values: num
 const change = { transitionProperty: ["backgroundColor", "borderColor"], transitionDuration: "180ms" } satisfies CSSTransitionProperties<ViewStyle>;
 
 const styles = StyleSheet.create({
-  mark: { borderRadius: 13, borderWidth: 1.75, borderColor: colors.outline, backgroundColor: "rgba(63,115,80,0)", alignItems: "center", justifyContent: "center" },
+  mark: { borderWidth: 1.75, borderColor: colors.outline, backgroundColor: "rgba(63,115,80,0)", alignItems: "center", justifyContent: "center" },
   markOn: { backgroundColor: colors.green, borderColor: colors.green },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.75, borderColor: colors.outline },
   radioOn: { borderWidth: 7.5, borderColor: colors.text },

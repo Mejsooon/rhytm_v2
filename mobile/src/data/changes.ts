@@ -168,6 +168,9 @@ export async function areSent(things: Thing[]): Promise<boolean> {
   return !isLeft();
 }
 
+// The same for every waiting day of a habit
+export const isHabitSent = (habitId: string) => areSent([...entries.values()].flatMap(({ thing }) => (thing.kind === "habit" && thing.habitId === habitId ? [thing] : [])));
+
 export function onLoss(listener: (losses: Loss[]) => void): () => void {
   lossListeners.add(listener);
   return () => void lossListeners.delete(listener);

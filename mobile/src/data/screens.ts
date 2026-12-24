@@ -9,6 +9,7 @@ import { accountOwner, currentAccount, run, useAccount } from "~/auth/session";
 import { storage } from "~/auth/storage";
 
 import { onStale } from "./changes";
+import { isOutdated } from "./freshness";
 import { onNetwork, isOnline } from "./network";
 
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
@@ -68,7 +69,7 @@ export function useScreen<Name extends keyof PhoneFunctions>(name: Name, ...args
   // Only the screen in front asks
   useFocusEffect(
     useCallback(() => {
-      if (Date.now() - askedAt.current > FRESH_MS) void refresh();
+      if (Date.now() - askedAt.current > FRESH_MS || isOutdated(askedAt.current)) void refresh();
       const stops = [onNetwork(() => void (isOnline() && refresh())), onStale(() => void refresh())];
       const app = AppState.addEventListener("change", (state) => void (state === "active" && refresh()));
       return () => {

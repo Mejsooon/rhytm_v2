@@ -1,34 +1,15 @@
 "use client";
 
-import type { ComponentProps } from "react";
 import { Bell, Check, Moon, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useHealthConsent } from "@/features/health/health-gate";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import type { HabitDialog } from "./habit-dialog";
 import { HABIT_ICONS } from "./habit-icon";
+import { type HabitPreset, PRESETS } from "./presets";
 import { goalLabel } from "./text";
 
-export type HabitPreset = NonNullable<ComponentProps<typeof HabitDialog>["preset"]>;
-
-// A reading habit: this preset and the button in Learn (`/nawyki?nowy=czytanie`)
-export const READING: HabitPreset = {
-  name: "Czytanie 20 min",
-  icon: "book",
-  color: "szalwia",
-  goal: { qty: 20, unit: "min" },
-  countsReading: true,
-  remindAt: "21:30",
-};
-const PRESETS: HabitPreset[] = [
-  { name: "Woda 2 l", icon: "water", color: "lupek" },
-  READING,
-  { name: "Rozciąganie", icon: "act", color: "oliwka" },
-  { name: "Bez telefonu po 23:00", icon: "phone", color: "grafit" },
-  { name: "Medytacja 10 min", icon: "leaf", color: "szalwia" },
-];
 const CARD = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const PREVIEW = "mb-3 h-[76px] rounded-[10px] border border-[#f0f0f2] bg-[#fafafa] p-2.5";
 const BAR = "absolute bottom-0 w-[22px] origin-bottom rounded-t-[6px] rounded-b-[3px] [animation:rh-grow_.9s_cubic-bezier(.16,1,.3,1)_both]";
