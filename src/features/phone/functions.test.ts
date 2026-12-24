@@ -9,7 +9,8 @@ import { PHONE_FUNCTIONS } from "./functions";
 // changes this snapshot give the function a new name.
 it("keeps the agreement with installed apps", () => {
   const list = Object.entries(PHONE_FUNCTIONS).map(([name, { stages, args }]) => {
-    const { $schema: _, ...schema } = z.toJSONSchema(args as z.ZodType, { io: "input" });
+    const schema = z.toJSONSchema(args as z.ZodType, { io: "input" });
+    delete schema.$schema;
     return [name, stages.join(" "), JSON.stringify(schema)];
   });
   expect(list).toMatchInlineSnapshot(`
