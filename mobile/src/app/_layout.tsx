@@ -55,27 +55,27 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <KeyboardProvider>
-        <StatusBar style="dark" />
-        <ToastProvider>
-          {tooOld ? (
-            <Update />
-          ) : (
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-              <Stack.Protected guard={isOpen}>
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="asystent" options={{ presentation: "fullScreenModal" }} />
-              </Stack.Protected>
-              <Stack.Protected guard={!isOpen}>
-                <Stack.Screen name="konto" options={{ animation: "fade" }} />
-              </Stack.Protected>
-              <Stack.Protected guard={__DEV__}>
-                <Stack.Screen name="podglad" />
-              </Stack.Protected>
-            </Stack>
-          )}
-          {isOpen && !tooOld && <NetworkBar />}
-          <Losses />
-        </ToastProvider>
+          <StatusBar style="dark" />
+          <ToastProvider>
+            {tooOld ? (
+              <Update />
+            ) : (
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+                <Stack.Protected guard={isOpen}>
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="asystent" options={{ presentation: "fullScreenModal" }} />
+                </Stack.Protected>
+                <Stack.Protected guard={!isOpen}>
+                  <Stack.Screen name="konto" options={{ animation: "fade" }} />
+                </Stack.Protected>
+                <Stack.Protected guard={__DEV__}>
+                  <Stack.Screen name="podglad" />
+                </Stack.Protected>
+              </Stack>
+            )}
+            {isOpen && !tooOld && <NetworkBar />}
+            <Losses />
+          </ToastProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

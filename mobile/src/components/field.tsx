@@ -8,7 +8,7 @@ import { Card } from "./card";
 import { Press } from "./press";
 import { Txt } from "./text";
 
-type Props = Omit<TextInputProps, "style" | "value" | "onChangeText"> & {
+type Props = Omit<TextInputProps, "style" | "value" | "onChange" | "onChangeText"> & {
   label: string;
   value: string;
   onChange: (value: string) => void;

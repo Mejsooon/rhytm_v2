@@ -80,36 +80,38 @@ export function Sheet({ open, onClose, title, subtitle, full, children }: Props)
           <Pressable style={styles.fill} onPress={close} accessibilityRole="button" accessibilityLabel="Zamknij tło" />
         </Animated.View>
         <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.frame}>
-        <Animated.View
-          onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-          style={[styles.sheet, full ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
-        >
-          <GestureDetector gesture={drag}>
-            <View style={full && styles.fullGrab}>
-              <View style={styles.grabArea}>
-                <View style={styles.grabber} />
-              </View>
-              {!full && <View style={styles.header}>
-                <View style={styles.title}>
-                  <Txt variant="sheetTitle" accessibilityRole="header">
-                    {title}
-                  </Txt>
-                  {subtitle && (
-                    <Txt variant="secondary" color={colors.secondary} style={styles.subtitle}>
-                      {subtitle}
-                    </Txt>
-                  )}
+          <Animated.View
+            onLayout={(e) => height.set(e.nativeEvent.layout.height)}
+            style={[styles.sheet, full ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
+          >
+            <GestureDetector gesture={drag}>
+              <View style={full && styles.fullGrab}>
+                <View style={styles.grabArea}>
+                  <View style={styles.grabber} />
                 </View>
-                <Press onPress={close} accessibilityLabel="Zamknij" style={styles.close}>
-                  <X size={20} color={colors.closeIcon} />
-                </Press>
-              </View>}
-            </View>
-          </GestureDetector>
-          <ScrollView style={full ? styles.fill : styles.scroll} contentContainerStyle={full ? styles.fullBody : styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
-        </Animated.View>
+                {!full && (
+                  <View style={styles.header}>
+                    <View style={styles.title}>
+                      <Txt variant="sheetTitle" accessibilityRole="header">
+                        {title}
+                      </Txt>
+                      {subtitle && (
+                        <Txt variant="secondary" color={colors.secondary} style={styles.subtitle}>
+                          {subtitle}
+                        </Txt>
+                      )}
+                    </View>
+                    <Press onPress={close} accessibilityLabel="Zamknij" style={styles.close}>
+                      <X size={20} color={colors.closeIcon} />
+                    </Press>
+                  </View>
+                )}
+              </View>
+            </GestureDetector>
+            <ScrollView style={full ? styles.fill : styles.scroll} contentContainerStyle={full ? styles.fullBody : styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+          </Animated.View>
         </KeyboardAvoidingView>
         {open && <ToastBar style={{ top: topEdge(insets.top) }} />}
       </GestureHandlerRootView>

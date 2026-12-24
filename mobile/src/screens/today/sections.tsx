@@ -84,8 +84,8 @@ const STATE_WORDS = { done: "zrobiony", partial: "częściowo", missed: "niezrob
 const blocksToday = (day: Day) => day.blocks.filter((b) => b.day === day.today).map((b) => `${b.title} ${STATE_WORDS[b.status]}`).join(", ");
 
 export function ToConfirm({ data, day, actions, onOpen }: Props) {
-  // The evening card asks about them already, but one by one is still possible here
-  if (day.toConfirm.length === 0) return null;
+  // In the evening "Podsumowanie dnia" asks about them
+  if (day.toConfirm.length === 0 || day.mode === "evening") return null;
   return (
     <>
       <SectionHead title="Do potwierdzenia" />

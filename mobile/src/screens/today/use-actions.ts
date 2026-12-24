@@ -1,9 +1,12 @@
-import { useRef } from "react";
+import { randomUUID } from "expo-crypto";
+import { useEffect, useRef } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { PhoneFunctions } from "@/features/phone/contract";
 import type { DaySuggestion } from "@/features/today/slots-model";
+import type { MovedRest } from "@/features/today/status-actions";
+import type { EntriesUndo } from "@/features/food/schemas";
 import { finishTargets } from "@/features/today/flow-model";
 import { MISS_REASONS, type MissReason } from "@/features/today/miss-reasons";
 import { isHabitBlock, type TodayBlock } from "@/features/today/status-model";
@@ -16,6 +19,8 @@ import { areSent, record } from "~/data/changes";
 import { isOnline } from "~/data/network";
 
 import { busyWithout, type Day, type LoadedDay } from "./day";
+import { type Call, type Draft, saveCall, savedText, undoCall } from "./draft";
+import { type Choices, itemsToSave, mealsToSave, type Slot, type Step } from "./summary";
 import { blocksText, clockText, dayText, spanText, tasksText } from "./words";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -24,9 +29,12 @@ const LOST_ANSWER = "Nie wiemy, czy się zapisało. Sprawdź plan dnia.";
 // `waits`: goes after the running save; the others are dropped then, as a second tap on the same button
 type Sending = { once?: boolean; waits?: boolean };
 type Status = "done" | "partial" | "missed" | null;
-type Slot = { date: IsoDate; startMin: number };
 export type RestChoice = "tomorrow" | "next" | "drop";
 type Reply = { ok: true } | { ok: false; message: string };
+// What the functions that add something answer with, next to `ok`
+type Added = { ok: true; id?: string; before?: unknown; hidden?: boolean } | { ok: false; message: string };
+const runCall = (call: Call) => (run as (...args: Call) => Promise<CallResult<Added>>)(...call);
+const isSaved = (answer: CallResult<Reply>) => answer.ok && "result" in answer && answer.result.ok;
 
 // Check-offs go through the queue and work without the internet; everything else is saved at once or not at all.
 export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<void>, closeSheet: () => void) {
@@ -36,6 +44,12 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
   const saving = useRef<Promise<unknown> | null>(null);
   // Routines marked by themselves in this session: unchecking an item takes the mark back
   const autoMarked = useRef(new Set<string>());
+
+  // A second try has to know what the first one managed to save
+  const latest = useRef(day);
+  useEffect(() => {
+    latest.current = day;
+  }, [day]);
 
   // Calls the server now. A failure changes nothing and leaves "Ponów".
   async function send<Result extends Reply>(ask: () => Promise<CallResult<Result>>, onSaved?: (result: Extract<Result, { ok: true }>) => void, how: Sending = {}) {
@@ -57,10 +71,11 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
 
   const undoing = <Result extends Reply>(ask: () => Promise<CallResult<Result>>, onUndone?: () => void) => void send(ask, onUndone, { waits: true });
 
+  const tasksOf = (b: TodayBlock) => data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
   // The server takes the open tasks from the database: a check-off still in the queue would be moved or deleted
-  async function afterCheckOffs<Result>(b: TodayBlock, ask: () => Promise<CallResult<Result>>): Promise<CallResult<Result>> {
-    const tasks = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
-    const isReady = await areSent([{ kind: "block", blockId: b.blockId, date: b.origDate }, ...tasks.map(({ id }) => ({ kind: "task", id }) as const)]);
+  async function afterCheckOffs<Result>(blocks: TodayBlock[], ask: () => Promise<CallResult<Result>>): Promise<CallResult<Result>> {
+    const things = blocks.flatMap((b) => [{ kind: "block", blockId: b.blockId, date: b.origDate } as const, ...tasksOf(b).map(({ id }) => ({ kind: "task", id }) as const)]);
+    const isReady = await areSent(things);
     return isReady ? ask() : { ok: false, code: "server" };
   }
 
@@ -133,10 +148,10 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
     followRoutine(day.blocks.find((b) => b.key === key), isDone ? -1 : 1);
   }
 
+  // A series occurrence keeps its key, a one-off block gets the new date
+  const wayBack = (b: TodayBlock, movedTo: IsoDate) => ({ blockId: b.blockId, date: isSeries(b) ? b.origDate : movedTo, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(b) });
   function restore(b: TodayBlock, movedTo: IsoDate) {
-    // A series occurrence keeps its key, a one-off block gets the new date
-    const date = isSeries(b) ? b.origDate : movedTo;
-    const input = { blockId: b.blockId, date, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(b) };
+    const input = wayBack(b, movedTo);
     return () => undoing(() => run("restoreOccurrence", input));
   }
 
@@ -166,7 +181,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
       const key = { blockId: b.blockId, date: b.origDate };
       const name = { partial: "częściowo", done: "zrobione", missed: "niezrobione" }[status];
       return send(
-        () => afterCheckOffs(b, () => run("finishBlock", { ...key, status, rest })),
+        () => afterCheckOffs([b], () => run("finishBlock", { ...key, status, rest })),
         ({ undo, moved }) => {
           closeSheet();
           toast(`${b.title}: ${name}${target && moved ? `. ${tasksText(moved)} na ${dayText(target.day, today)}` : ""}`, () => undoing(() => run("undoFinishBlock", { ...key, undo })));
@@ -190,7 +205,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
     move(b: TodayBlock, to: Slot, scope: "all" | "rest") {
       const openCount = b.tasksTotal - b.tasksDone;
       return send(
-        () => afterCheckOffs(b, () => run("moveOccurrence", { blockId: b.blockId, date: b.origDate, to, scope })),
+        () => afterCheckOffs([b], () => run("moveOccurrence", { blockId: b.blockId, date: b.origDate, to, scope })),
         () => {
           closeSheet();
           const text = `Przeniesione na ${dayText(to.date, today)}, ${clockText(to.startMin, clock)}`;
@@ -247,6 +262,81 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
               void refresh();
             })();
           });
+        },
+        { once: true },
+      );
+    },
+
+    add(d: Draft) {
+      const expenseId = randomUUID();
+      const call = saveCall(d, data, day, expenseId, new Date());
+      return send(
+        () => runCall(call),
+        (saved) => {
+          closeSheet();
+          const undo = undoCall(d, data, day, saved, expenseId);
+          toast(savedText(d, data, day, saved.hidden ?? false), undo ? () => undoing(() => runCall(undo)) : undefined);
+        },
+        // These two do not repeat themselves
+        { once: d.kind !== "sleep" && d.kind !== "expense" },
+      );
+    },
+
+    // `onSaved` gets the way back
+    saveSummary(steps: Step[], choices: Choices, onSaved: (undo: (onUndone: () => void) => void) => void) {
+      const blocks = steps.flatMap((step) => ("block" in step ? [step.block] : []));
+      const ways = blocks.map((b) => ({ b, choice: choices[b.key], status: previousStatus(b), openIds: tasksOf(b).flatMap((task) => (task.done ? [] : [task.id])) }));
+      const meals = mealsToSave(steps, choices);
+      const moved: MovedRest[] = [];
+      let mealsUndo: EntriesUndo | null = null;
+
+      const ask = async (): Promise<CallResult<Reply>> => {
+        const isLeft = (step: Step) => "block" in step && latest.current.blocks.find((b) => b.key === step.key)?.status === "pending";
+        const items = itemsToSave(steps.filter(isLeft), choices);
+        if (items.length) {
+          const answer = await afterCheckOffs(blocks, () => run("saveDaySummary", { items }));
+          if (answer.ok && "result" in answer) moved.push(...(answer.result.moved ?? []));
+          if (!isSaved(answer)) return answer;
+        }
+        if (meals.length && !mealsUndo) {
+          const answer = await run("changeEntries", meals);
+          if (!answer.ok || !("result" in answer) || !answer.result.ok) return answer;
+          mealsUndo = answer.result.undo;
+        }
+        return { ok: true, result: { ok: true } };
+      };
+
+      const undone = new Set<string>();
+      const askBack = async (): Promise<CallResult<Reply>> => {
+        for (const { b, choice, status, openIds } of ways) {
+          if (undone.has(b.key) || !choice) continue;
+          const key = { blockId: b.blockId, date: b.origDate };
+          const isMove = choice.answer === "move";
+          const rest = moved.find((row) => row.blockId === b.blockId && row.date === b.origDate);
+          const answer: CallResult<Reply> = isMove && !rest
+            ? await run("restoreOccurrence", { ...wayBack(b, choice.to.date), status })
+            : await run("undoFinishBlock", { ...key, undo: { status, movedIds: rest ? openIds : [], dueDate: b.day, deleted: [] } });
+          if (!isSaved(answer)) return answer;
+          if (isMove && rest) {
+            const discarded = await run("changeOccurrence", { blockId: rest.newId, date: choice.to.date, scope: "this", delete: true, discard: true });
+            if (!isSaved(discarded)) return discarded;
+          }
+          undone.add(b.key);
+        }
+        if (mealsUndo) return run("undoEntries", mealsUndo);
+        return { ok: true, result: { ok: true } };
+      };
+
+      return send(
+        ask,
+        () => {
+          const undoHabits = ways.map(({ b, choice }) => (choice?.answer === "done" ? checkOwnHabit(b) : null));
+          onSaved((onUndone) =>
+            undoing(askBack, () => {
+              undoHabits.forEach((undo) => undo?.());
+              onUndone();
+            }),
+          );
         },
         { once: true },
       );

@@ -226,7 +226,8 @@ export function withStart(d: Draft, startMin: number): Draft {
   return { ...d, startMin, endMin: Math.min(LAST_MIN, startMin + Math.max(15, d.endMin - d.startMin)) };
 }
 
-export const formDays = (today: IsoDate) => Array.from({ length: 7 }, (_, i) => addDays(today, i));
+// A week ahead, and the day of the sentence when it is further
+export const formDays = (chosen: IsoDate, today: IsoDate) => [...new Set([...Array.from({ length: 7 }, (_, i) => addDays(today, i)), chosen])].sort();
 export const lengthText = (d: Draft) => {
   const min = d.kind === "sleep" ? sleepMin(d) : (d.endMin ?? 0) - (d.startMin ?? 0);
   return min > 0 ? hoursText(min) : "";

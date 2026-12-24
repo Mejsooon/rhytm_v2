@@ -29,7 +29,7 @@ export function Menu({ label, items, onClose }: { label: string; items: MenuItem
     <View style={StyleSheet.absoluteFill}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Zamknij menu" />
       <Animated.View style={[styles.place, { top: topEdge(insets.top) + 52 }, !reduced && pop]} accessibilityRole="menu" accessibilityLabel={label}>
-        <Glass radius={28} style={styles.list}>
+        <Glass radius={28} isDense style={styles.list}>
           {items.map((item) => (
             <Press
               key={item.label}

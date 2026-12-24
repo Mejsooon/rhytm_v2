@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.75, borderColor: colors.outline },
   radioOn: { borderWidth: 7.5, borderColor: colors.text },
   segments: { height: 46, flexDirection: "row", backgroundColor: "#e9e9e8", borderRadius: 23, paddingHorizontal: 3, alignItems: "center" },
-  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   segmentOn: { backgroundColor: "#ffffff", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" },
   segmentText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   strong: { fontFamily: fonts.semibold },
