@@ -27,7 +27,7 @@ Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seria
 
 ## Czeka na Mejsona
 
-- Ręczna instalacja aplikacji 0.5.0 i logowanie dwuetapowe na GitHubie. Potem wydanie 0.5.1 i próba, czy program sam na nie przejdzie.
+- Zgoda na wydanie aplikacji 0.5.1 i próba, czy zainstalowana 0.5.0 sama na nią przejdzie. Logowanie dwuetapowe na GitHubie: niepotwierdzone.
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
 - „Require current password when updating” w Supabase (`docs/setup.md`, krok 2.6): niepotwierdzone, czy włączone.
 - Polityka prywatności i regulamin w aplikacji to zaślepki. Ich treść i treść zgody na dane o zdrowiu sprawdza prawnik.
