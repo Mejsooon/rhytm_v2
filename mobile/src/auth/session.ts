@@ -16,7 +16,7 @@ const ACCOUNT = "account";
 
 type Known = { userId: string; email: string; stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
 // Shown once before the app opens
-export type Greeting = "today" | "noHealth" | "restored";
+export type Greeting = "today" | "noHealth" | "restored" | "notify";
 export type Account =
   | { status: "loading" }
   | { status: "out" }
@@ -158,8 +158,8 @@ export async function openSession({ accessToken, refreshToken }: PhoneSession): 
   return true;
 }
 
-export function finishGreeting() {
-  if (account.status === "in") set({ ...account, greeting: null });
+export function finishGreeting(next: Greeting | null = null) {
+  if (account.status === "in") set({ ...account, greeting: next });
 }
 
 // The last known account opens the app at once, also without the internet, and the server corrects it

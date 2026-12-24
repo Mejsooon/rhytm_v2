@@ -1476,7 +1476,7 @@ class Component extends DCLogic {
       kindsD: dk ? 'Wybrane powiadomienia znajdziesz też pod dzwonkiem.' : 'Bez pusha wybrane powiadomienia i tak znajdziesz pod dzwonkiem.',
       devsD: dk ? 'Push w przeglądarkach. Wyłącz go w przeglądarce na tym komputerze, żeby nie dostawać powiadomień podwójnie.' : 'Push trafia na urządzenia, na których zezwolisz w przeglądarce albo aplikacji.',
       pushSub: v.push && dk ? 'Przychodzą także przy schowanym oknie, dopóki rhytm działa przy zegarze' : v.push ? 'Chrome · Parrot OS · włączone 17.11.2026' : 'Wyłączone. Przypomnienia zobaczysz tylko pod dzwonkiem',
-      quietSub: v.quiet ? 'Od ' + v.qf + ' do ' + v.qt + ' bez ' + (dk ? 'powiadomień' : 'pusha') + '. Wylot i pora snu przychodzą zawsze' : 'Wyłączona. Powiadomienia przychodzą o każdej porze',
+      quietSub: v.quiet ? 'Od ' + v.qf + ' do ' + v.qt + ' bez ' + (dk ? 'powiadomień' : 'pusha') + '. Nawyki z godziną, wylot i pora snu przychodzą zawsze' + (dk ? '' : ', a reszta rano w jednym powiadomieniu') : 'Wyłączona. Powiadomienia przychodzą o każdej porze',
       testMsg: st.tested && dk ? 'wysłano. Nie widać go? Zezwól na powiadomienia rhytm w ustawieniach systemu' : st.tested ? 'wysłano na 2 urządzenia' : 'sprawdź, czy powiadomienia docierają', testSend: () => set({ tested: true, toast: 'Rhytm: to jest powiadomienie testowe' }),
       kindsK: kN + ' z ' + kAll + ' wł.',
       kinds: KG.map(([g, items]) => ({ t: g, n: items.filter((x) => kOn[x[0]]).length + '/' + items.length,

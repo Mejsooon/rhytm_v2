@@ -74,6 +74,28 @@ describe("POST /api/cron/powiadomienia", () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
+  it("sends to phones through Expo, without amounts, and removes a phone that is gone", async () => {
+    const phone = { ...runBlock, p256dh: "-", auth: "-" };
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ data: [{ status: "ok", id: "1" }, { status: "error", details: { error: "DeviceNotRegistered" } }] }));
+    vi.stubGlobal("fetch", fetch);
+    const res = await POST(
+      makeRequest({
+        notifications: [
+          waterHabit,
+          { ...phone, endpoint: "ExponentPushToken[aaaaaaaaaaaa]", kind: "renewal", title: "Jutro odnowienie", body: "Netflix · 43,00 zł" },
+          { ...phone, endpoint: "ExponentPushToken[bbbbbbbbbbbb]", kind: "limit", title: "Limit przekroczony: Rozrywka", body: "166 z 150 zł w tym miesiącu" },
+        ],
+      }),
+    );
+    vi.unstubAllGlobals();
+    expect(await res.json()).toEqual({ sent: 2, failed: 1, removed: 1 });
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    const sent = String(fetch.mock.calls[0][1].body);
+    expect(JSON.parse(sent)[0]).toMatchObject({ to: "ExponentPushToken[aaaaaaaaaaaa]", title: "Jutro odnowienie", body: "Netflix. Możesz jeszcze zrezygnować." });
+    expect(sent).not.toMatch(/zł/);
+    expect(rpc).toHaveBeenCalledWith("remove_push_subscriptions", { p_secret: "sekret", p_endpoints: ["ExponentPushToken[bbbbbbbbbbbb]"] });
+  });
+
   it("returns 401 for a wrong token of the same length", async () => {
     const res = await POST(makeRequest({ notifications: [waterHabit] }, "sekreT"));
     expect(res.status).toBe(401);

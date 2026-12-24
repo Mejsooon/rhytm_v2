@@ -83,7 +83,9 @@ export async function saveChange(supabase: Client, input: PhoneChange): Promise<
   if (typeof found === "string") return { outcome: found };
   const { current } = found;
   if (isSameState(current, input.target)) return { outcome: "saved" };
-  const isKnown = input.seen.some((state) => covers(state, current) || covers(current, state));
+  // The button of a notification does not know the progress, and checking off holds whatever it was
+  const isCheckOff = input.kind === "habit" && input.target.done && "done" in current && !current.done && input.seen.some(({ done, amount }) => !done && amount === null);
+  const isKnown = isCheckOff || input.seen.some((state) => covers(state, current) || covers(current, state));
   // Both sides may have decided the same, and one of them also gave an amount or a reason
   if (!isKnown && !covers(input.target, current)) return covers(current, input.target) ? { outcome: "saved" } : { outcome: "conflict", current };
   const result = await write(input);

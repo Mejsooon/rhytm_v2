@@ -1,7 +1,7 @@
 begin;
 select plan(9);
 
--- Centrum powiadomień: wpis na listę powstaje także bez urządzeń i w cichej nocy; push bez zmian.
+-- Centrum powiadomień: wpis na listę powstaje także bez urządzeń i w cichej nocy.
 -- A bez urządzeń, B z urządzeniem i cichą nocą 19:30–06:00.
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-0000000007a1', 'a71@test.pl', '{"display_name":"A"}'),
@@ -28,7 +28,8 @@ select h.id, h.user_id, '2026-11-01', 'daily', '{}', null from public.habits as 
 create temp table w as select * from public.claim_due_notifications('2026-12-02 19:00:00+00');
 create temp table w2 as select * from public.claim_due_notifications('2026-12-02 19:01:00+00');
 
-select is((select count(*) from w), 0::bigint, 'bez urządzenia i w cichej nocy push nie wychodzi');
+select results_eq('select w.endpoint, w.kind from w', $$values ('https://fcm.googleapis.com/fcm/send/b71'::text, 'habit'::text)$$,
+  'no push without a device; a habit with its own hour comes during the quiet night');
 select results_eq(
   $$select n.title, n.body, n.url from public.notifications as n where n.user_id = '00000000-0000-0000-0000-0000000007a1'$$,
   $$values ('Pora na: Woda', 'Przypomnienie nawyku', '/nawyki/71000000-0000-0000-0000-00000000000a')$$,
@@ -36,8 +37,8 @@ select results_eq(
 );
 select is((select count(*) from public.notifications as n where n.user_id = '00000000-0000-0000-0000-0000000007b1'),
   1::bigint, 'cicha noc: wpis na liście jest');
-select is((select count(*) from public.push_log as pl where pl.ref like '71000000-%'), 0::bigint,
-  'nic nie trafia do push_log');
+select is((select count(*) from public.push_log as pl where pl.ref like '71000000-%'), 1::bigint,
+  'only the sent one is marked');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000007a1","role":"authenticated"}', true);

@@ -1,5 +1,6 @@
 import { router as expoRouter } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import * as Notifications from "expo-notifications";
 import { BackHandler } from "react-native";
 
 jest.mock("expo-font", () => ({ ...jest.requireActual("expo-font"), useFonts: () => [true, null] }));
@@ -96,4 +97,16 @@ test("places opened from the notifications go back to one copy of themselves", a
   await act(async () => expoRouter.dismissTo("/dzis"));
   expect(router.getPathname()).toBe("/dzis");
   expect(stackOf("dzis")).toEqual(["index"]);
+});
+
+test("a tapped notification opens its day under the assistant, in the same copy of the app", async () => {
+  await fireEvent.press(screen.getByLabelText("Zapytaj asystenta"));
+  const response = { actionIdentifier: "tap", notification: { request: { identifier: "n1", content: { data: { url: "/kalendarz?widok=dzien&data=2026-12-02" } } } } };
+  jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue(response as never);
+  await act(async () => setAccount({ ...ACTIVE }));
+  jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue(null);
+  expect(router.getPathname()).toBe("/kalendarz");
+  expect(router.getSearchParams()).toMatchObject({ data: "2026-12-02" });
+  expect(router.getRouterState()?.routes).toHaveLength(1);
+  expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
 });
