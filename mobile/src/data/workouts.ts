@@ -5,14 +5,16 @@ import type { PhoneWorkout } from "@/features/phone/workout";
 
 import { accountOwner, currentAccount, onAccount, run } from "~/auth/session";
 import { storage } from "~/auth/storage";
-import type { Gym } from "~/screens/sport/gym-model";
+import { type Gym, hasContent } from "~/screens/sport/gym-model";
 
 import { tellStale } from "./changes";
 import { isOnline, onNetwork } from "./network";
 
 // The gym workout that is open on this phone, and the finished ones on their way to the server
 // `heldUntil`: "Cofnij" is still on the screen
-type Finished = { workout: PhoneWorkout; savedAt: number | null; heldUntil?: number };
+// `isTried`: sent without a sure answer, so the server may have it
+// `isRefused`: the server surely does not have it, and `gym` can be opened to correct it
+type Finished = { workout: PhoneWorkout; savedAt: number | null; heldUntil?: number; gym?: Gym | null; isTried?: boolean; isRefused?: boolean };
 type State = { gym: Gym | null; finished: Finished[] };
 
 const RETRY_MS = 60_000;
@@ -66,15 +68,34 @@ export function setGym(gym: Gym | null) {
 // The open workout ends and starts waiting in one step, so a closed app loses neither. The answer takes it back.
 export function finishGym(workout: PhoneWorkout): () => boolean {
   const { gym } = state;
-  set({ gym: null, finished: [...state.finished.filter((one) => one.workout.id !== workout.id), { workout, savedAt: null, heldUntil: Date.now() + HELD_MS }] });
+  set({ gym: null, finished: [...state.finished.filter((one) => one.workout.id !== workout.id), { workout, savedAt: null, heldUntil: Date.now() + HELD_MS, gym }] });
   void save();
   setTimeout(() => void sendWorkouts(), HELD_MS + 10);
   return () => {
-    if (state.gym || sendingId === workout.id || !isWorkoutWaiting(workout.id)) return false;
+    if (state.gym || !canDropWorkout(workout.id)) return false;
     set({ gym, finished: state.finished.filter((one) => one.workout.id !== workout.id) });
     void save();
     return true;
   };
+}
+
+const find = (id: string) => state.finished.find((one) => one.workout.id === id);
+const change = (id: string, next: Partial<Finished>) => {
+  set({ ...state, finished: state.finished.map((one) => (one.workout.id === id ? { ...one, ...next } : one)) });
+  void save();
+};
+export function canDropWorkout(id: string): boolean {
+  const one = find(id);
+  return one !== undefined && isWaiting(one) && !one.isTried;
+}
+
+// The server did not take it: opened again to be corrected
+export function reopenWorkout(id: string): boolean {
+  const one = find(id);
+  if (!one?.isRefused || !one.gym || !canDropWorkout(id) || state.gym) return false;
+  set({ gym: { ...one.gym, mode: "later", minutes: one.workout.log.durationMin, rest: null, stopwatch: null }, finished: state.finished.filter((other) => other !== one) });
+  void save();
+  return true;
 }
 
 // Deleted before it reached the server. The answer brings it back.
@@ -97,7 +118,6 @@ export function showSaved(workout: PhoneWorkout) {
 
 const isWaiting = ({ savedAt }: Finished) => savedAt === null;
 let sending: Promise<void> | null = null;
-let sendingId: string | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
 export function sendWorkouts(): Promise<void> {
@@ -109,6 +129,8 @@ export function sendWorkouts(): Promise<void> {
   return sending;
 }
 
+const tell = (message: string) => problemListeners.forEach((listener) => listener(message));
+
 async function send() {
   const sender = owner;
   const failed = new Set<string>();
@@ -116,19 +138,23 @@ async function send() {
     const next = state.finished.find((one) => isWaiting(one) && (one.heldUntil ?? 0) <= Date.now() && !failed.has(one.workout.id));
     if (!next) return;
     const { workout } = next;
-    sendingId = workout.id;
+    change(workout.id, { isTried: true });
     const answer = await run("saveWorkout", workout);
-    sendingId = null;
     if (sender !== owner) return;
     // Nothing is dropped after a refusal: what somebody lifted is only here
     const result = answer.ok && "result" in answer ? answer.result : null;
-    if (result && !result.ok) problemListeners.forEach((listener) => listener(result.saved ? result.message : `${workout.title}: ${result.message}`));
-    if (!result || (!result.ok && !result.saved)) {
+    const refusal = result ? (result.ok || result.saved ? null : result.message) : !answer.ok && answer.code === "arguments" ? "serwer nie przyjął treningu. Otwórz go i popraw serie." : null;
+    if (result && !result.ok && result.saved) tell(result.message);
+    if (refusal !== null) {
+      // Said once, not every minute
+      if (!next.isRefused) tell(`${workout.title}: ${refusal}`);
+      change(workout.id, { isTried: false, isRefused: true });
+    }
+    if (!result || refusal !== null) {
       failed.add(workout.id);
       continue;
     }
-    set({ ...state, finished: state.finished.map((one) => (one.workout.id === workout.id ? { ...one, savedAt: Date.now() } : one)) });
-    void save();
+    change(workout.id, { savedAt: Date.now(), gym: null });
     tellStale();
   }
 }
@@ -187,7 +213,7 @@ export const useGym = () => useSyncExternalStore(subscribe, gymNow, gymNow);
 export const useFinished = () => useSyncExternalStore(subscribe, finishedNow, finishedNow);
 export const useUnsentWorkouts = () => {
   const gym = useGym();
-  const isOpen = gym !== null && gym.exercises.some(({ sets }) => sets.some(({ isDone }) => isDone));
+  const isOpen = gym !== null && hasContent(gym);
   return useFinished().filter(isWaiting).length + (isOpen ? 1 : 0);
 };
 export const isWorkoutsLoaded = () => isLoaded;

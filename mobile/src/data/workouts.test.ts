@@ -40,7 +40,7 @@ async function openApp(): Promise<Store> {
   return store;
 }
 const gym = { id: "w1", exercises: [] } as unknown as Gym;
-const workout = { id: "w1", title: "Push" } as PhoneWorkout;
+const workout = { id: "w1", title: "Push", log: { durationMin: 45 } } as PhoneWorkout;
 const pass = async (ms: number) => {
   jest.advanceTimersByTime(ms);
   await settle();
@@ -107,6 +107,31 @@ it("never drops a refused workout, says why and tries again", async () => {
   expect(store.isWorkoutWaiting("w1")).toBe(true);
   await pass(61_000);
   expect(store.isWorkoutWaiting("w1")).toBe(false);
+});
+
+it("opens a workout the server does not understand, to correct it", async () => {
+  mockRun.mockResolvedValue({ ok: false, code: "arguments" });
+  const store = await openApp();
+  const problem = jest.fn();
+  store.onProblem(problem);
+  store.setGym(gym);
+  store.finishGym(workout);
+  await pass(7000);
+  await pass(61_000);
+  expect(problem).toHaveBeenCalledTimes(1);
+  expect(store.reopenWorkout("w1")).toBe(true);
+  expect(store.currentGym()).toMatchObject({ id: "w1", mode: "later", minutes: 45 });
+  expect(store.isWorkoutWaiting("w1")).toBe(false);
+});
+
+it("does not let a workout go whose answer was lost, as the server may have it", async () => {
+  mockRun.mockResolvedValue({ ok: false, code: "offline" });
+  const store = await openApp();
+  store.finishGym(workout);
+  expect(store.canDropWorkout("w1")).toBe(true);
+  await pass(7000);
+  expect(store.canDropWorkout("w1")).toBe(false);
+  expect(store.reopenWorkout("w1")).toBe(false);
 });
 
 it("does not show the workout of another account", async () => {

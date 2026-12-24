@@ -28,8 +28,8 @@ export type Gym = {
   exercises: GymExercise[];
   rest: { endsAt: number; length: number } | null;
   stopwatch: { exercise: number; set: number; startedAt: number } | null;
-  // What was there before an edit
-  initial?: string;
+  // What it began with: anything else is worth a question before it is lost
+  initial: string;
   effort: number | null;
   note: string;
 };
@@ -98,7 +98,7 @@ export function newGym({ id, now, clock, data, template: chosen, item, later }: 
         return from ? [exerciseOf(data, id, from, one.sets_count, planOf(one.exercise_id))] : [];
       });
   const plan = item ? (item.sessionId ? { sessionId: item.sessionId } : { templateId: item.templateId!, date: item.key.slice(-10) }) : null;
-  return {
+  const gym: Omit<Gym, "initial"> = {
     id,
     mode: later ? "later" : "live",
     title: item?.title ?? template?.name ?? EMPTY_TITLE,
@@ -114,6 +114,7 @@ export function newGym({ id, now, clock, data, template: chosen, item, later }: 
     effort: null,
     note: item?.note ?? "",
   };
+  return { ...gym, initial: contentOf(gym) };
 }
 
 // The exercises of a saved workout in their order
@@ -122,11 +123,11 @@ function rowsOf(data: PhoneSport, sessionId: string | null): [string, GymSetRow[
   return [...new Set(rows.map(({ exercise_id }) => exercise_id))].map((id) => [id, rows.filter(({ exercise_id }) => exercise_id === id)]);
 }
 
-const contentOf = ({ exercises, day, startMin, minutes }: Gym) => JSON.stringify([day, startMin, minutes, exercises.map(({ name, note, sets }) => [name, note, sets.map(({ type, load, result, isDone }) => [type, load, result, isDone])])]);
+const contentOf = ({ exercises, day, startMin, minutes }: Omit<Gym, "initial">) => JSON.stringify([day, startMin, minutes, exercises.map(({ name, note, sets }) => [name, note, sets.map(({ type, load, result, isDone }) => [type, load, result, isDone])])]);
 
 export function editGym(item: SportItem, data: PhoneSport, now: number): Gym {
   const catalog = new Map(exerciseCatalog(data.exercises).map((exercise) => [exercise.id, exercise]));
-  const gym: Gym = {
+  const gym: Omit<Gym, "initial"> = {
     id: item.sessionId!,
     mode: "edit",
     title: item.title,
@@ -152,7 +153,7 @@ export function editGym(item: SportItem, data: PhoneSport, now: number): Gym {
 }
 
 // Something would be lost by leaving it
-export const hasContent = (gym: Gym) => (gym.initial === undefined ? gym.exercises.some(({ note, savedNote, sets }) => note !== savedNote || sets.some(({ isDone, load, result }) => isDone || load !== "" || result !== "")) : contentOf(gym) !== gym.initial);
+export const hasContent = (gym: Gym) => gym.stopwatch !== null || contentOf(gym) !== gym.initial;
 export const setsOf = ({ exercises }: Gym) => exercises.flatMap(({ sets }) => sets);
 export const doneCount = (gym: Gym) => setsOf(gym).filter(({ isDone }) => isDone).length;
 
@@ -194,13 +195,20 @@ export const addSet = (gym: Gym, index: number): Gym => {
   const result = readResult(kind, last.result) || last.previous?.result;
   return changeExercise(gym, index, { sets: [...sets, { type: "N", load: "", result: "", isDone: false, previous: result ? { load: last.load === "" ? (last.previous?.load ?? null) : numberFrom(last.load), result } : null }] });
 };
-export const removeSet = (gym: Gym, at: Place): Gym => ({ ...gym, exercises: gym.exercises.map((exercise, i) => (i === at.exercise ? { ...exercise, sets: exercise.sets.filter((_, j) => j !== at.set) } : exercise)).filter(({ sets }) => sets.length > 0) });
+// The stopwatch stays with its set when others go, and stops when that set goes
+function withExercises(gym: Gym, exercises: GymExercise[]): Gym {
+  const { stopwatch } = gym;
+  const timed = stopwatch && gym.exercises[stopwatch.exercise].sets[stopwatch.set];
+  const exercise = timed ? exercises.findIndex(({ sets }) => sets.includes(timed)) : -1;
+  return { ...gym, exercises, stopwatch: stopwatch && timed && exercise >= 0 ? { ...stopwatch, exercise, set: exercises[exercise].sets.indexOf(timed) } : null };
+}
+export const removeSet = (gym: Gym, at: Place): Gym => withExercises(gym, gym.exercises.map((exercise, i) => (i === at.exercise ? { ...exercise, sets: exercise.sets.filter((_, j) => j !== at.set) } : exercise)).filter(({ sets }) => sets.length > 0));
 
 const isSame = (a: { id: string | null; name: string }, b: { id: string | null; name: string }) => (a.id !== null && a.id === b.id) || a.name.toLowerCase() === b.name.toLowerCase();
 export const isInGym = (gym: Gym, exercise: CatalogItem) => gym.exercises.some((one) => isSame(one, exercise));
 // One with a finished set stays
 export function toggleExercise(gym: Gym, exercise: CatalogItem, data: PhoneSport): Gym {
-  if (isInGym(gym, exercise)) return { ...gym, exercises: gym.exercises.filter((one) => !isSame(one, exercise) || one.sets.some(({ isDone }) => isDone)) };
+  if (isInGym(gym, exercise)) return withExercises(gym, gym.exercises.filter((one) => !isSame(one, exercise) || one.sets.some(({ isDone }) => isDone)));
   return { ...gym, exercises: [...gym.exercises, exerciseOf(data, gym.id, exercise, exercise.kind === "dist" ? 1 : 3)] };
 }
 
@@ -237,10 +245,15 @@ export function typed(text: string, key: Key, isDigitsOnly: boolean, isTime: boo
   return (now === "0" ? "" : now) + key;
 }
 
+const MOST_KM = 300;
 export function press(gym: Gym, at: Place & { field: Field }, key: Key, isFresh: boolean): Gym {
   const { kind } = gym.exercises[at.exercise];
   const isResult = at.field === "result";
-  return mapSet(gym, at, (set) => ({ ...set, [at.field]: typed(set[at.field], key, isResult, isResult && isTimed(kind), isFresh) }));
+  return mapSet(gym, at, (set) => {
+    const text = typed(set[at.field], key, isResult, isResult && isTimed(kind), isFresh);
+    // Meters typed as kilometers: the server takes no such distance
+    return !isResult && kind === "dist" && numberFrom(text) > MOST_KM ? set : { ...set, [at.field]: text };
+  });
 }
 
 export const stepOf = (kind: ExerciseKind, field: Field) => (field === "load" ? (kind === "dist" ? 0.1 : 2.5) : isTimed(kind) ? 5 : 1);
@@ -248,7 +261,7 @@ export function bump(gym: Gym, at: Place & { field: Field }, direction: 1 | -1):
   const { kind } = gym.exercises[at.exercise];
   const by = stepOf(kind, at.field) * direction;
   return mapSet(gym, at, (set) => {
-    if (at.field === "load") return { ...set, load: loadText(Math.min(kind === "dist" ? 300 : 999, Math.max(0, (set.load === "" ? (set.previous?.load ?? 0) : numberFrom(set.load)) + by))) };
+    if (at.field === "load") return { ...set, load: loadText(Math.min(kind === "dist" ? MOST_KM : 999, Math.max(0, (set.load === "" ? (set.previous?.load ?? 0) : numberFrom(set.load)) + by))) };
     return { ...set, result: resultText(kind, Math.min(isTimed(kind) ? 5999 : 999, Math.max(isTimed(kind) ? 1 : 0, (readResult(kind, set.result) || (set.previous?.result ?? 0)) + by))) };
   });
 }
@@ -261,6 +274,9 @@ export const tidy = (gym: Gym, at: Place): Gym => {
     return { ...set, load, result: result ? resultText(kind, result) : "", isDone: set.isDone && result > 0 && (kind !== "dist" || numberFrom(load) > 0) };
   });
 };
+
+// A closed app leaves a field in the middle of typing
+export const tidyAll = (gym: Gym): Gym => gym.exercises.reduce((all, { sets }, exercise) => sets.reduce((next, _, set) => tidy(next, { exercise, set }), all), gym);
 
 // ——— Numbers ———
 const rowOf = (gym: Gym, exercise: GymExercise, set: GymSet, position: number, index: number): GymSetRow => {

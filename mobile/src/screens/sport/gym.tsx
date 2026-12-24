@@ -16,13 +16,13 @@ import { Place } from "~/components/place";
 import { Press } from "~/components/press";
 import { RoundButtons } from "~/components/round-buttons";
 import { Txt } from "~/components/text";
-import { changeGym, setGym, useGym } from "~/data/workouts";
+import { changeGym, currentGym, setGym, useGym } from "~/data/workouts";
 import { useGymInFront } from "~/push/rest-alert";
 import { capital, clockText, joined } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
 import { useSeconds } from "./gym-bar";
-import { addSet, amountOf, changeExercise, copyPrevious, describeSet, doneCount, type Field, type Gym, hasContent, hasLoad, isTimed, loadText, nextType, type Place as At, recordAt, removeSet, resultText, setsOf, startStopwatch, tick, tidy, timer } from "./gym-model";
+import { addSet, amountOf, changeExercise, copyPrevious, describeSet, doneCount, type Field, type Gym, hasContent, hasLoad, isTimed, loadText, nextType, type Place as At, recordAt, removeSet, resultText, setsOf, startStopwatch, tick, tidy, tidyAll, timer } from "./gym-model";
 import { type Cursor, Pad, PAD_SPACE, RestBar, Stopwatch, STOPWATCH_SPACE } from "./gym-pad";
 import { dayWord, lengthText } from "./model";
 import { useSport } from "./provider";
@@ -60,6 +60,8 @@ function Workout({ gym }: { gym: Gym }) {
   const amount = amountOf(gym, data);
   useGymInFront();
 
+  useEffect(() => changeGym(tidyAll), []);
+
   const move = (next: Cursor | null) => {
     if (cursor && (!next || keyOf(next) !== keyOf(cursor) || next.field !== cursor.field)) changeGym((open) => tidy(open, cursor));
     setCursor(next);
@@ -96,7 +98,7 @@ function Workout({ gym }: { gym: Gym }) {
 
   const check = (at: At) => {
     const next = tick(cursor ? tidy(gym, cursor) : gym, at, Date.now());
-    if (typeof next === "string") return move({ ...at, field: next, isFresh: true });
+    if (typeof next === "string") return stopwatch ? undefined : move({ ...at, field: next, isFresh: true });
     setCursor(null);
     setGym(next);
   };
@@ -128,7 +130,8 @@ function Workout({ gym }: { gym: Gym }) {
           disabled={done === 0 || stopwatch !== null}
           onPress={() => {
             move(null);
-            openFinish();
+            // The field just left may have been the only result
+            if (doneCount(currentGym() ?? gym) > 0) openFinish();
           }}
           style={styles.finish}
         >

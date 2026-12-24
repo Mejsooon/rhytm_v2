@@ -15,7 +15,7 @@ import { useToast } from "~/components/toast";
 import { useScreen } from "~/data/screens";
 import { isOnline } from "~/data/network";
 import { useDeferred } from "~/data/use-deferred";
-import { currentGym, dropWorkout, isWorkoutWaiting, onProblem, setGym, useFinished } from "~/data/workouts";
+import { canDropWorkout, currentGym, dropWorkout, isWorkoutWaiting, onProblem, reopenWorkout, setGym, useFinished } from "~/data/workouts";
 import { Failed } from "~/screens/habits/provider";
 import { Consent } from "~/screens/modules/consent";
 import { colors } from "~/theme";
@@ -99,6 +99,11 @@ export function SportProvider({ children }: { children: React.ReactNode }) {
       toast("Zaznacz osobno treningi, które czekają na internet.");
       return false;
     }
+    // On its way, or sent without an answer: the server may have it already
+    if (!waiting.every(({ sessionId }) => canDropWorkout(sessionId!))) {
+      toast("Ten trening jeszcze się zapisuje. Usuń go za chwilę.");
+      return false;
+    }
     const undos = waiting.map(({ sessionId }) => dropWorkout(sessionId!));
     toast(message, () => undos.forEach((undo) => undo()));
     return true;
@@ -135,8 +140,10 @@ function Content({ data, now, refresh, retry, remove, children }: { data: PhoneS
     const open = currentGym();
     close();
     // One workout does not wipe out another
-    if (open && (open.mode === "edit" ? hasContent(open) : doneCount(open) > 0)) toast("Najpierw zakończ trwający trening");
-    else setGym(make());
+    if (!open || !hasContent(open)) setGym(make());
+    // Without a finished set there is nothing to end, only to throw away
+    else if (open.mode === "edit" || doneCount(open) > 0) toast("Najpierw zakończ trwający trening");
+    else show({ name: "discard", gym: open });
     router.navigate("/moduly/sport/trwa");
   };
   const startGym = ({ template, item, later }: GymStart) =>
@@ -173,6 +180,7 @@ function Content({ data, now, refresh, retry, remove, children }: { data: PhoneS
     startGym,
     openEdit(item) {
       if (item.kind !== "gym") return show({ name: item.kind === "run" ? "run" : "activity", item });
+      if (item.sessionId && reopenWorkout(item.sessionId)) return router.navigate("/moduly/sport/trwa");
       if (item.sessionId && isWorkoutWaiting(item.sessionId)) return toast("Ten trening czeka jeszcze na internet.");
       if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
       openGym(() => editGym(item, data, Date.now()));

@@ -49,6 +49,7 @@ function Finish() {
   const { mode, title, effort, note, templateId } = gym;
   const template = data.templates.find(({ id }) => id === templateId);
   const empty = setsOf(gym).length - doneCount(gym);
+  const hasLostNote = gym.exercises.some((exercise) => exercise.note !== exercise.savedNote && !exercise.sets.some(({ isDone }) => isDone));
   const key = keyOfPlan(gym);
   const change = (next: Partial<Gym>) => changeGym((open) => ({ ...open, ...next }));
 
@@ -60,6 +61,10 @@ function Finish() {
       const item = data.items.find(({ sessionId }) => sessionId === gym.id);
       const old = item && editGym(item, data, 0);
       const before = old && workoutOf(old, 0, { effort: old.effort, note: old.note, isTemplate: false });
+      // A note is sent only when changed, so the undo has to send the old one
+      before?.exercises.forEach((exercise) => {
+        if (workout.exercises.some(({ id, note }) => id === exercise.id && note !== undefined)) exercise.note = old!.exercises.find(({ id }) => id === exercise.id)!.savedNote;
+      });
       return void submit(
         () => run("saveWorkout", workout),
         () => {
@@ -81,7 +86,7 @@ function Finish() {
   return (
     <>
       {mode !== "live" && <WhenDone draft={{ item: key ? { key } : null, day: gym.day, startMin: gym.startMin }} minutes={gym.minutes} onLength={(minutes) => change({ minutes })} onChange={change} />}
-      {empty > 0 && <Note>{`Pustych serii: ${empty}. Nie zapiszemy ich.`}</Note>}
+      {empty > 0 && <Note>{`Pustych serii: ${empty}. Nie zapiszemy ich.${hasLostNote ? " Notatki do ćwiczenia bez zrobionej serii też nie." : ""}`}</Note>}
       <Rating draft={{ effort, note }} onChange={change} />
       {mode !== "edit" && (
         <Card>
@@ -105,7 +110,7 @@ function Finish() {
 
 export const discardParts = (id: number, gym: Gym): SheetParts => ({
   title: gym.mode === "edit" ? "Odrzucić zmiany?" : "Odrzucić trening?",
-  subtitle: gym.mode === "edit" ? "Trening zostanie taki jak przed edycją." : `Wpisane serie (${doneCount(gym)}) nie zostaną zapisane.${gym.plan ? " Trening zostanie w planie." : ""}`,
+  subtitle: gym.mode === "edit" ? "Trening zostanie taki jak przed edycją." : `${doneCount(gym) > 0 ? `Wpisane serie (${doneCount(gym)})` : "Wpisane liczby i notatki"} nie zostaną zapisane.${gym.plan ? " Trening zostanie w planie." : ""}`,
   body: <Discard key={id} isEdit={gym.mode === "edit"} />,
 });
 
@@ -248,7 +253,7 @@ function NewExercise({ name, group }: { name: string; group: string }) {
     );
   return (
     <>
-      <Field isTitle label="Nazwa ćwiczenia" placeholder="Nazwa, np. Face pull" maxLength={80} value={draft.name} onChange={(next) => change({ name: next })} />
+      <Field isTitle label="Nazwa ćwiczenia" placeholder="Nazwa, np. Face pull" maxLength={60} value={draft.name} onChange={(next) => change({ name: next })} />
       {isTaken && <Note isError>Takie ćwiczenie już jest.</Note>}
       <View>
         <Label>Partia</Label>

@@ -1,6 +1,6 @@
 import type { PhoneSport } from "@/features/phone/contract";
 
-import { addSet, amountOf, bestSeconds, bump, copyPrevious, doneCount, editGym, type Gym, hasContent, newGym, nextType, press, recordAt, removeSet, startStopwatch, stopStopwatch, tick, tidy, toggleExercise, typed, withWorkouts, workoutOf } from "./gym-model";
+import { addSet, amountOf, bestSeconds, bump, copyPrevious, doneCount, editGym, type Gym, hasContent, newGym, nextType, press, recordAt, removeSet, startStopwatch, stopStopwatch, tick, tidy, tidyAll, toggleExercise, typed, withWorkouts, workoutOf } from "./gym-model";
 import { sport, workout } from "./sample-sport";
 
 const row = (id: string, over: object) => ({ id, user_id: "", session_id: "old", exercise_id: "bench", exercise_position: 1, set_no: 1, set_type: "N", done: true, weight_kg: null, reps: null, duration_s: null, distance_km: null, ...over });
@@ -125,4 +125,31 @@ it("shows a waiting workout in place of its plan", () => {
   expect(merged.items.map(({ key, planned }) => [key, planned])).toEqual([["s:old", false], ["s:new", false]]);
   expect(merged.setsHistory.at(-1)).toMatchObject({ sessionId: "new", completed: true, sets: [{ exercise_id: "bench", weight_kg: 70, reps: 6 }] });
   expect(withWorkouts(merged, [sent]).items).toHaveLength(2);
+});
+
+it("keeps the stopwatch with its set when others are removed, and stops it with its own", () => {
+  const plank = { id: "plank", name: "Deska", group: "Brzuch", equipment: "", kind: "dur", own: true, hidden: false, restS: 60, note: "" } as const;
+  const bench = { ...plank, id: "bench", name: "Wyciskanie na ławce", kind: "wr" } as const;
+  const timed = startStopwatch(toggleExercise(start(), plank, data), { exercise: 1, set: 1 }, now);
+  expect(toggleExercise(timed, bench, data).stopwatch).toMatchObject({ exercise: 0, set: 1 });
+  expect(removeSet(timed, { exercise: 1, set: 0 }).stopwatch).toMatchObject({ exercise: 1, set: 0 });
+  expect(removeSet(timed, { exercise: 1, set: 1 }).stopwatch).toBeNull();
+  expect(toggleExercise(timed, plank, data).stopwatch).toBeNull();
+});
+
+it("takes no distance the server would refuse", () => {
+  const rower = toggleExercise(start({ template: null }), { id: "row", name: "Wioślarz", group: "Inne", equipment: "", kind: "dist", own: true, hidden: false, restS: null, note: "" }, data);
+  const typedIn = [..."500"].reduce((gym, key, i) => press(gym, { ...first, field: "load" }, key as "5", i === 0), rower);
+  expect(typedIn.exercises[0].sets[0].load).toBe("50");
+});
+
+it("unticks a set left without a result by a closed app", () => {
+  const cleared = press(ticked(start()), { ...first, field: "result" }, "<", true);
+  expect(doneCount(cleared)).toBe(1);
+  expect(doneCount(tidyAll(cleared))).toBe(0);
+});
+
+it("asks before losing typed numbers, but not an untouched workout", () => {
+  expect(hasContent(start())).toBe(false);
+  expect(hasContent(press(start(), { ...first, field: "load" }, "8", true))).toBe(true);
 });
