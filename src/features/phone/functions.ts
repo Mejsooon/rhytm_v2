@@ -12,6 +12,7 @@ import { opsSchema } from "@/features/food/schemas";
 import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
+import { markRead } from "@/features/notifications/inbox-actions";
 import { saveOnboardingStep } from "@/features/onboarding/actions";
 import { loadOnboarding } from "@/features/onboarding/load-onboarding";
 import { restoreAccount } from "@/features/settings/account-actions";
@@ -31,6 +32,7 @@ import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
 import { loadPhoneHabits } from "./habits";
+import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
 import { loadPhoneToday } from "./today";
 
@@ -145,5 +147,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   saveDaySummary: { stages: ["active"], args: z.tuple([saveDaySummarySchema]), run: ([input]) => saveDaySummary(input) },
   changeEntries: { stages: ["active"], args: z.tuple([opsSchema]), run: ([ops]) => changeEntries(ops) },
   undoMovedRest: { stages: ["active"], args: z.tuple([undoMovedRestSchema]), run: ([input]) => undoMovedRest(input) },
+  notifications: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneNotifications(supabase, userId) },
+  markNotificationsRead: { stages: ["active"], args: z.tuple([z.array(idSchema).min(1).max(100)]), run: ([ids]) => markRead(ids) },
   undoTrip: { stages: ["active"], args: z.tuple([z.json()]), run: ([snapshot]) => undoTrip(snapshot) },
 };

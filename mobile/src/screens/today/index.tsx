@@ -90,7 +90,7 @@ export function Today() {
       right={
         <RoundButtons
           actions={[
-            { Icon: Bell, label: "Powiadomienia", onPress: () => notYet("Powiadomienia") },
+            { Icon: Bell, label: "Powiadomienia", onPress: () => router.navigate("/dzis/powiadomienia") },
             { Icon: Plus, label: "Dodaj", onPress: () => (data && day ? setMenuOpen(true) : toast("Dzień jeszcze się nie wczytał.")) },
           ]}
         />

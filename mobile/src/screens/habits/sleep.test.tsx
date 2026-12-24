@@ -16,7 +16,7 @@ const mockRefresh = jest.fn(async () => {});
 const mockGo = jest.fn();
 let mockData: unknown;
 let mockFailed = false;
-jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: mockGo }), usePathname: () => "/nawyki", useIsFocused: () => true }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: mockGo, dismissTo: mockGo }), usePathname: () => "/nawyki", useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));

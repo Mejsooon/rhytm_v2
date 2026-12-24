@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react-native";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import { StyleSheet, View } from "react-native";
 
 import { colors } from "~/theme";
@@ -22,6 +23,18 @@ export function RoundButtons({ actions }: { actions: RoundAction[] }) {
   );
 }
 
+// Back to the screen under this one, by its name
+export function BackPill({ label, accessibilityLabel, onPress }: { label: string; accessibilityLabel: string; onPress: () => void }) {
+  return (
+    <Press accessibilityLabel={accessibilityLabel} onPress={onPress}>
+      <Glass radius={22} style={styles.back}>
+        <ChevronLeft size={22} color={colors.text} strokeWidth={2.25} />
+        <Txt variant="bodyStrong">{label}</Txt>
+      </Glass>
+    </Press>
+  );
+}
+
 export function AccountButton({ name, onPress }: { name: string; onPress: () => void }) {
   return (
     <Press accessibilityLabel="Konto i ustawienia" onPress={onPress}>
@@ -37,6 +50,7 @@ export function AccountButton({ name, onPress }: { name: string; onPress: () => 
 }
 
 const styles = StyleSheet.create({
+  back: { height: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 18 },
   group: { flexDirection: "row" },
   joined: { paddingHorizontal: 2 },
   button: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

@@ -3,7 +3,7 @@ import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import Plus from "lucide-react-native/icons/plus";
 import SearchIcon from "lucide-react-native/icons/search";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { BackHandler, StyleSheet, View } from "react-native";
@@ -98,6 +98,16 @@ export function CalendarScreen() {
   const [layers, setLayers] = useState<LayerTaps>({});
   const [timezone, setTimezone] = useState<string | null>(null);
   const today = timezone ? localClock(timezone, now).today : deviceToday;
+  // Opened from a notification: `link` makes the same day work twice
+  const { data: linkedDay, link: linkId } = useLocalSearchParams<{ data?: string; link?: string }>();
+  const [usedLink, setUsedLink] = useState<string>();
+  if (linkId !== usedLink) {
+    setUsedLink(linkId);
+    if (linkedDay) {
+      setView("day");
+      setChosen(linkedDay === today ? null : clampDay(linkedDay));
+    }
+  }
   const date = chosen ?? today;
 
   const range = rangeOf(view === "list" ? today : date, view === "list" ? Math.floor((weeks - 1) / 4) : 0);
@@ -151,6 +161,8 @@ export function CalendarScreen() {
   }
   return (
     <Content
+      // A linked day must not open under the search or a sheet
+      key={usedLink}
       data={data}
       calendar={calendar}
       view={view}

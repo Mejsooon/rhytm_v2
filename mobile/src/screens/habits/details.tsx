@@ -1,5 +1,4 @@
 import Archive from "lucide-react-native/icons/archive";
-import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import Trash2 from "lucide-react-native/icons/trash-2";
@@ -20,6 +19,7 @@ import { Menu } from "~/components/menu";
 import { Place } from "~/components/place";
 import { Press } from "~/components/press";
 import { SectionHead } from "~/components/section-head";
+import { BackPill } from "~/components/round-buttons";
 import { Txt } from "~/components/text";
 import { capital, clockText, decimal, joined } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
@@ -36,16 +36,7 @@ const RANGES: { value: StatsRange; label: string }[] = [
   { value: "all", label: "Od początku" },
 ];
 
-export function BackButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Press accessibilityLabel="Wróć do nawyków" onPress={onPress}>
-      <Glass radius={22} style={styles.back}>
-        <ChevronLeft size={22} color={colors.text} strokeWidth={2.25} />
-        <Txt variant="bodyStrong">Nawyki</Txt>
-      </Glass>
-    </Press>
-  );
-}
+export const BackButton = ({ onPress }: { onPress: () => void }) => <BackPill label="Nawyki" accessibilityLabel="Wróć do nawyków" onPress={onPress} />;
 
 export function HabitScreen({ id }: { id: string }) {
   const { habits, leavingId, goToList } = useHabits();
@@ -258,7 +249,6 @@ function DayCard({ habit, day }: { habit: Habit; day: IsoDate }) {
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },
-  back: { height: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 18 },
   actions: { flexDirection: "row", paddingHorizontal: 2 },
   edit: { height: 44, justifyContent: "center", paddingLeft: 16, paddingRight: 6 },
   more: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

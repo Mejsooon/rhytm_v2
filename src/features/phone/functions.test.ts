@@ -8,6 +8,7 @@ vi.mock("@/features/food/entry-actions", () => ({}));
 vi.mock("@/features/sport/actions", () => ({ saveRun: vi.fn() }));
 vi.mock("@/features/sport/activity-actions", () => ({}));
 vi.mock("@/features/sport/session-actions", () => ({}));
+vi.mock("@/features/notifications/inbox-actions", () => ({}));
 vi.mock("@/features/tasks/actions", () => ({ toggleTask: vi.fn() }));
 vi.mock("@/features/calendar/actions", () => ({}));
 vi.mock("@/features/today/actions", () => ({}));
@@ -17,6 +18,7 @@ vi.mock("@/features/calendar/settings-actions", () => ({}));
 vi.mock("@/features/projects/block-tasks", () => ({}));
 vi.mock("./calendar", () => ({}));
 vi.mock("./habits", () => ({}));
+vi.mock("./notifications", () => ({}));
 vi.mock("./today", () => ({}));
 
 import { PHONE_ACCOUNT_FUNCTIONS } from "./account-functions";
@@ -310,6 +312,16 @@ it("keeps the agreement with installed apps", () => {
         "undoMovedRest",
         "active",
         "{"type":"array","prefixItems":[{"type":"object","properties":{"blockId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"newId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"dueDate":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"status":{"anyOf":[{"type":"object","properties":{"status":{"anyOf":[{"type":"string","enum":["done","partial","missed"]},{"type":"null"}]},"reason":{"anyOf":[{"type":"string","enum":["no_time","tired","unexpected","forgot"]},{"type":"null"}]},"decidedAt":{"anyOf":[{"type":"string","maxLength":40},{"type":"null"}]},"moves":{"type":"integer","minimum":0,"maximum":999},"movedAt":{"anyOf":[{"type":"string","maxLength":40},{"type":"null"}]}},"required":["status","decidedAt","moves","movedAt"]},{"type":"null"}]}},"required":["blockId","date","newId","dueDate","status"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "notifications",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "markNotificationsRead",
+        "active",
+        "{"type":"array","prefixItems":[{"minItems":1,"maxItems":100,"type":"array","items":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "undoTrip",
