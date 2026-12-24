@@ -121,6 +121,8 @@ Każdy pakiet to osobna gałąź i pull request. Zmiany widoczne na ekranie traf
 5. **Wydania i aktualizacje na Windows.** Wersja z tagu, GitHub Releases, aktualizacja w tle.
    - **Gotowe, gdy** wersja 0.1.0 sama przechodzi na 0.1.1.
 6. **macOS.** Budowanie i testy na Macu w GitHub Actions, menu i ⌘, `dmg` i `zip` dla Apple Silicon i Intela. Potem podpis, notaryzacja i aktualizacje.
+   - Zrobione 24.12 bez konta Apple: program, menu, `dmg` i testy w CI, podpis tymczasowy, bez publicznego wydania.
+   - Po założeniu konta Apple: certyfikat w miejsce `identity: "-"`, `hardenedRuntime` z uprawnieniem do mikrofonu (`com.apple.security.device.audio-input`), notaryzacja, `zip` i `latest-mac.yml` w wydaniu, włączenie aktualizacji w `updates.ts`.
    - Do podpisu potrzebne jest konto Apple. Przed betą ktoś z Makiem robi godzinny test według listy.
 
 **Testy:** logika bez Electrona (dozwolone adresy, `rhytm://`, cicha noc, wybór nowych wpisów) w Vitest. W CI na Windows i macOS krótki test Playwrighta uruchamia zbudowaną aplikację na stronie testowej: otwiera się okno, obcy adres nie wchodzi, a mostek ma tylko dozwolone funkcje.
