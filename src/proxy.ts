@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { checkPhone, refuse } from "@/features/phone/check-phone";
-import { PHONE_PATH, VERSION_HEADER } from "@/features/phone/contract";
+import { PHONE_ACCOUNT_PATH, PHONE_PATH, VERSION_HEADER } from "@/features/phone/contract";
 import { isTooOld } from "@/features/phone/version";
 import { readAccountState } from "@/lib/auth/account-state";
 import { bearerToken } from "@/lib/auth/bearer";
@@ -39,6 +39,8 @@ export async function proxy(request: NextRequest) {
   if (bearerToken(request.headers.get("authorization"))) return phoneProxy(request);
   // A cookie is not enough here, so no other site can call it from the user's browser
   if (request.nextUrl.pathname === PHONE_PATH) return refuse("session");
+  // Signing in on the phone. The cookies of a browser have no meaning there, so they are not refreshed.
+  if (request.nextUrl.pathname === PHONE_ACCOUNT_PATH) return isTooOld(request.headers.get(VERSION_HEADER)) ? refuse("version") : NextResponse.next();
 
   const { response, user, supabase } = await updateSession(request);
 

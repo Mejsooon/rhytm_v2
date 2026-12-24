@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { adminClient, createConfirmedUser, randomPassword, uniqueEmail } from "./helpers/account";
+import { latestCodeFor } from "./helpers/mailpit";
 import { expect, test } from "./helpers/test";
 
 // The phone app without the app: a real token against the real server and database
@@ -21,10 +22,10 @@ test.describe("API of the phone app", () => {
       return [response.status(), await response.json()];
     };
 
-    expect(await call("accountState")).toEqual([200, { result: { stage: "start", deletionRequestedAt: null } }]);
+    expect(await call("accountState")).toEqual([200, { result: { stage: "start", deletionRequestedAt: null, isOnboarded: true } }]);
     expect((await request.get("/api/powiadomienia", { headers })).status()).toBe(403);
     expect(await call("confirmStart", [{ isOldEnough: true, healthConsent: false }])).toEqual([200, { redirect: "/dzis" }]);
-    expect(await call("accountState")).toEqual([200, { result: { stage: "active", deletionRequestedAt: null } }]);
+    expect(await call("accountState")).toEqual([200, { result: { stage: "active", deletionRequestedAt: null, isOnboarded: true } }]);
     const profile = await adminClient().from("profiles").select("age_confirmed_at, health_consent").eq("user_id", userId).single();
     expect(profile.data).toMatchObject({ age_confirmed_at: expect.any(String), health_consent: false });
 
@@ -38,5 +39,40 @@ test.describe("API of the phone app", () => {
     const bypass = await request.post("/icons/x", { headers, data: {} });
     expect([bypass.status(), await bypass.json()]).toEqual([404, { code: "missing" }]);
     expect((await request.post("/api/telefon", { data: { name: "accountState", args: [] } })).status()).toBe(401);
+  });
+
+  test("an account is created and signed in from the phone, with the page of Turnstile", async ({ request, page }, info) => {
+    const email = uniqueEmail(info.project.name).toLowerCase();
+    const password = randomPassword();
+    const account = async (name: string, input: object) => {
+      const response = await request.post("/api/telefon/konto", { headers: { "x-rhytm-version": "99.0.0", "user-agent": "RhytmPhone/0.1.0 (iPhone)" }, data: { name, args: [input] } });
+      expect(response.headers()["set-cookie"]).toBeUndefined();
+      return [response.status(), await response.json()];
+    };
+
+    // The page talks to the web view of the app
+    await page.addInitScript(() => {
+      const messages: string[] = [];
+      Object.assign(window, { messages, ReactNativeWebView: { postMessage: (message: string) => messages.push(message) } });
+    });
+    await page.goto("/telefon/sprawdzenie");
+    const token = () => page.evaluate(() => (window as unknown as { messages: string[] }).messages.map((m) => JSON.parse(m)).find((m) => m.type === "token")?.token ?? null);
+    await expect.poll(token, { timeout: 20_000 }).toEqual(expect.any(String));
+    const captcha = await token();
+
+    expect(await account("signUp", { email, password, terms: true, captcha })).toEqual([200, { result: { ok: true } }]);
+    expect(await account("signIn", { email, password, captcha })).toEqual([200, { result: { ok: false, reason: "password" } }]);
+    const code = await latestCodeFor(email);
+    expect(await account("confirmCode", { email, code: code === "000000" ? "000001" : "000000", password })).toEqual([200, { result: { ok: false, reason: "code" } }]);
+    const tokens = { ok: true, accessToken: expect.any(String), refreshToken: expect.any(String) };
+    expect(await account("confirmCode", { email, code, password })).toEqual([200, { result: tokens }]);
+    const [status, body] = await account("signIn", { email, password, captcha });
+    expect([status, body]).toEqual([200, { result: tokens }]);
+
+    const state = await request.post("/api/telefon", {
+      headers: { authorization: `Bearer ${body.result.accessToken}`, "x-rhytm-version": "99.0.0" },
+      data: { name: "accountState", args: [] },
+    });
+    expect(await state.json()).toEqual({ result: { stage: "start", deletionRequestedAt: null, isOnboarded: false } });
   });
 });
