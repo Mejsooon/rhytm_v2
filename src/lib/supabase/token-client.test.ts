@@ -41,8 +41,28 @@ it("an outage is not a missing user", async () => {
   await expect(auth.getUser()).rejects.toThrow(SupabaseUnavailableError);
 });
 
-it("cannot change the password or sign out without a full session", async () => {
-  const { auth } = createTokenClient("token-1", null);
-  expect((await auth.updateUser({ password: "x" })).error?.name).toBe("AuthSessionMissingError");
-  expect((await auth.signOut({ scope: "others" })).error?.name).toBe("AuthSessionMissingError");
+const jwt = (exp: number) => ["{}", JSON.stringify({ sub: "u1", exp }), "sign"].map((part) => Buffer.from(part).toString("base64url")).join(".");
+
+it("signs out other sessions and changes the account as the owner of the token", async () => {
+  const token = jwt(Date.now() / 1000 + 3600);
+  const { auth } = createTokenClient(token, null);
+  expect((await auth.signOut({ scope: "others" })).error).toBeNull();
+  expect(sent().url).toContain("/logout?scope=others");
+  expect(sent().headers.get("authorization")).toBe(`Bearer ${token}`);
+
+  fetchMock.mockImplementation(async () => Response.json({ id: "u1" }));
+  expect((await auth.updateUser({ password: "x" })).error).toBeNull();
+  const [url, init] = fetchMock.mock.lastCall as [string, RequestInit];
+  expect([String(url).split("/").at(-1), init.method, new Headers(init.headers).get("authorization")]).toEqual(["user", "PUT", `Bearer ${token}`]);
+});
+
+it("a failed sign-out is not a success", async () => {
+  fetchMock.mockImplementation(async () => Response.json({}, { status: 500 }));
+  expect((await createTokenClient("token-1", null).auth.signOut({ scope: "global" })).error).not.toBeNull();
+});
+
+it("an expired token changes nothing", async () => {
+  fetchMock.mockImplementation(async () => Response.json({ code: "refresh_token_not_found" }, { status: 400 }));
+  expect((await createTokenClient(jwt(1), null).auth.updateUser({ password: "x" })).error).not.toBeNull();
+  expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit).method === "PUT")).toBe(false);
 });

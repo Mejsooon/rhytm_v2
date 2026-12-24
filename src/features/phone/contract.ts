@@ -1,11 +1,13 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
 import type { changeOccurrence, createBlock } from "@/features/calendar/actions";
-import type { createCategory } from "@/features/categories/actions";
+import type { createCategory, deleteCategory, moveCategory, setCategoryHidden, updateCategory } from "@/features/categories/actions";
 import type { BlockProject, CalendarData, CalendarProfile, PageDate, RenewalItem, TermItem } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import type { CalendarSettings } from "@/features/calendar/settings";
+import type { saveCalendarSettings } from "@/features/calendar/settings-actions";
 import type { changeEntries } from "@/features/food/entry-actions";
+import type { saveFoodGoal } from "@/features/food/goal-actions";
 import type { MealToConfirm } from "@/features/food/load-food";
 import type { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import type { SleepLog } from "@/features/habits/sleep";
@@ -17,11 +19,15 @@ import type { AccountModule, TileKey } from "@/features/modules/model";
 import type { createNamedPage } from "@/features/pages/doc-actions";
 import type { SearchGroup, SearchItem } from "@/features/search/actions";
 import type { markRead } from "@/features/notifications/inbox-actions";
-import type { savePhoneDevice } from "@/features/notifications/push-actions";
+import type { saveNotificationSettings, sendTestPush } from "@/features/notifications/actions";
+import type { savePhoneDevice, setDeviceEnabled } from "@/features/notifications/push-actions";
 import type { saveOnboardingStep } from "@/features/onboarding/actions";
 import type { OnboardingDraft, Step } from "@/features/onboarding/model";
 import type { Plan } from "@/features/plan/limits";
 import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
+import type { changePassword, requestEmailChange, revokeSession } from "@/features/settings/account-actions";
+import type { saveClock, saveGoals, saveTrackedSports } from "@/features/settings/actions";
+import type { loadAccountSettings, loadCategorySettings, loadGeneralSettings, loadNotificationSettings } from "@/features/settings/load-settings";
 import type { planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
@@ -244,7 +250,48 @@ export type PhoneFunctions = {
   setModuleOrder: Web<typeof setModuleOrder>;
   createPage: Web<typeof createNamedPage>;
   search: (query: string) => PhoneSearch;
+  settings: () => PhoneSettings;
+  accountSettings: () => PhoneAccountSettings;
+  saveProfile: (patch: { display_name?: string; timezone?: string; weight_kg?: string; height_cm?: string }) => ActionResult;
+  saveGoals: Web<typeof saveGoals>;
+  saveClock: Web<typeof saveClock>;
+  saveTrackedSports: Web<typeof saveTrackedSports>;
+  saveFoodGoal: Web<typeof saveFoodGoal>;
+  saveCalendarSettings: Web<typeof saveCalendarSettings>;
+  updateCategory: Web<typeof updateCategory>;
+  setCategoryHidden: Web<typeof setCategoryHidden>;
+  moveCategory: Web<typeof moveCategory>;
+  deleteCategory: Web<typeof deleteCategory>;
+  saveNotificationSettings: Web<typeof saveNotificationSettings>;
+  setDeviceEnabled: Web<typeof setDeviceEnabled>;
+  sendTestPush: Web<typeof sendTestPush>;
+  // A JPEG in base64
+  savePhoto: (base64: string) => ActionResult;
+  removePhoto: () => ActionResult;
+  changeEmail: Web<typeof requestEmailChange>;
+  changePassword: Web<typeof changePassword>;
+  signOutOthers: () => ActionResult;
+  revokeSession: Web<typeof revokeSession>;
+  // Answers with a redirect to /logowanie once the account is switched off
+  deleteAccount: (word: string) => ActionResult;
 };
+
+export type PhoneSettings = Awaited<ReturnType<typeof loadGeneralSettings>> & {
+  timezones: { value: string; city: string; offset: string }[];
+  calendar: CalendarSettings;
+  categories: Awaited<ReturnType<typeof loadCategorySettings>>;
+  // Devices are null when they could not be read
+  notifications: Pick<NotificationSettings, "settings" | "habits"> & { devices: NotificationSettings["devices"] | null };
+  modules: AccountModule[];
+  plan: Plan | null;
+  // Names of the modules at the limit of Free
+  fullLimits: string[];
+  trash: number | null;
+  // null: not on this account
+  assistant: { hasConsent: boolean } | null;
+};
+type NotificationSettings = Awaited<ReturnType<typeof loadNotificationSettings>>;
+export type PhoneAccountSettings = Awaited<ReturnType<typeof loadAccountSettings>>;
 
 export type PhoneSession = { ok: true; accessToken: string; refreshToken: string };
 type Refused<Reason extends string> = { ok: false; reason: Reason };
