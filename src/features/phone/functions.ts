@@ -13,6 +13,7 @@ import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
 import { markRead } from "@/features/notifications/inbox-actions";
+import { savePhoneDevice } from "@/features/notifications/push-actions";
 import { saveOnboardingStep } from "@/features/onboarding/actions";
 import { loadOnboarding } from "@/features/onboarding/load-onboarding";
 import { restoreAccount } from "@/features/settings/account-actions";
@@ -149,5 +150,6 @@ export const PHONE_FUNCTIONS: PhoneList = {
   undoMovedRest: { stages: ["active"], args: z.tuple([undoMovedRestSchema]), run: ([input]) => undoMovedRest(input) },
   notifications: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneNotifications(supabase, userId) },
   markNotificationsRead: { stages: ["active"], args: z.tuple([z.array(idSchema).min(1).max(100)]), run: ([ids]) => markRead(ids) },
+  savePhoneDevice: { stages: ["active"], args: z.tuple([z.strictObject({ token: z.string().max(300), label: z.string().max(80) })]), run: ([input]) => savePhoneDevice(input) },
   undoTrip: { stages: ["active"], args: z.tuple([z.json()]), run: ([snapshot]) => undoTrip(snapshot) },
 };

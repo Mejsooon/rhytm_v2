@@ -13,11 +13,13 @@ import { Card } from "~/components/card";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
+import { canAskForPush } from "~/push/register";
 import { useSignOut } from "~/screens/changes/sign-out";
 import { StartScreen } from "~/screens/start";
 import { colors } from "~/theme";
 
 import { AccountFrame, useScene } from "./frame";
+import { Notify } from "./notify";
 import { BigButton, CheckMark, ErrorLine, Head, PrivacyNote, Strong, TextButton } from "./parts";
 
 const NO_ANSWER = "Nie udało się zapisać. Sprawdź internet i spróbuj ponownie.";
@@ -29,13 +31,14 @@ export function SignedIn({ account }: { account: Extract<Account, { status: "in"
   const { signOut, question } = useSignOut();
   const [isSettingUp, setSettingUp] = useState(false);
   if (name === "onboarding" && isSettingUp) return <StartScreen />;
+  if (name === "notify") return <Notify />;
   // The account works: nothing to run away from
   const isWelcome = account.status === "in" && (account.greeting !== null || account.stage === "onboarding");
   return (
     <AccountFrame name={name} top={isTall ? 206 : 226} onSignOut={isWelcome ? undefined : signOut} isJoyful={isWelcome}>
       {account.status === "unknown" ? (
         <NoAnswer />
-      ) : account.greeting ? (
+      ) : account.greeting && account.greeting !== "notify" ? (
         <Welcomed greeting={account.greeting} />
       ) : account.stage === "start" ? (
         <Start isOnboarded={account.isOnboarded} />
@@ -72,20 +75,20 @@ function NoAnswer() {
   );
 }
 
-const GREETINGS: Record<Greeting, { title: string; text: string }> = {
+const GREETINGS: Record<Exclude<Greeting, "notify">, { title: string; text: string }> = {
   today: { title: "Dzień dobry", text: "Twój dzień już czeka. Plan, trening i sen są tam, gdzie były." },
   noHealth: { title: "Dzień dobry", text: "Twój dzień już czeka. Sport, sen i Odżywianie włączysz w Ustawieniach, w zakładce Konto." },
   restored: { title: "Konto przywrócone", text: "Usunięcie anulowane. Strony, treningi, nawyki i sejf są na miejscu." },
 };
 
-function Welcomed({ greeting }: { greeting: Greeting }) {
+function Welcomed({ greeting }: { greeting: keyof typeof GREETINGS }) {
   const { title, text } = GREETINGS[greeting];
   useScene(1, "wave");
   return (
     <>
       <Head title={title}>{text}</Head>
       <View style={styles.space} />
-      <BigButton label="Przejdź do Dziś" onPress={finishGreeting} style={styles.last} />
+      <BigButton label="Przejdź do Dziś" onPress={async () => finishGreeting((await canAskForPush()) ? "notify" : null)} style={styles.last} />
     </>
   );
 }

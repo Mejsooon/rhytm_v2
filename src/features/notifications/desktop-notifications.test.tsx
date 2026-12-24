@@ -69,15 +69,15 @@ it("starts over for another account and after turning on", async () => {
 });
 
 it.each([
-  ["23:30", ["flight", "bedtime"]],
-  ["06:59", ["flight", "bedtime"]],
-  ["07:00", ["block", "flight", "bedtime"]],
-  ["22:59", ["block", "flight", "bedtime"]],
-])("keeps the quiet hours at %s, except for the flight and bedtime", async (time, expected) => {
+  ["23:30", ["habit", "flight", "bedtime"]],
+  ["06:59", ["habit", "flight", "bedtime"]],
+  ["07:00", ["block", "habit", "flight", "bedtime"]],
+  ["22:59", ["block", "habit", "flight", "bedtime"]],
+])("keeps the quiet hours at %s, except for habits, the flight and bedtime", async (time, expected) => {
   await check();
   vi.setSystemTime(new Date(`2027-01-15T${time}:00+01:00`));
   db.settings = { quiet_enabled: true, quiet_from: "23:00:00", quiet_to: "07:00:00" };
-  db.entries = ["block", "flight", "bedtime"].map((kind) => entry(kind, { kind }));
+  db.entries = ["block", "habit", "flight", "bedtime"].map((kind) => entry(kind, { kind }));
   await check();
   expect(titles()).toEqual(expected);
 });
@@ -86,14 +86,14 @@ it("shows a reminder from the end of the quiet hours when they are over, while i
   await check();
   db.settings = { quiet_enabled: true, quiet_from: "23:00:00", quiet_to: "07:00:00" };
   const created_at = "2027-01-15T05:52:00Z";
-  db.entries = [entry("habit", { kind: "habit", created_at }), entry("block", { created_at })];
+  db.entries = [entry("ask", { kind: "ask", created_at }), entry("block", { created_at })];
   vi.setSystemTime(new Date("2027-01-15T06:52:30+01:00"));
   await check();
   expect(notify).not.toHaveBeenCalled();
   vi.setSystemTime(new Date("2027-01-15T07:00:00+01:00"));
   await check();
   await check();
-  expect(titles()).toEqual(["habit"]);
+  expect(titles()).toEqual(["ask"]);
 });
 
 it("leaves an older entry from the quiet hours under the bell after they end", async () => {

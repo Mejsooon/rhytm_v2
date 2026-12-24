@@ -16,6 +16,8 @@ export function useCountedSheet(isMounted: boolean) {
   }, [isMounted]);
 }
 
+export const isAnySheet = () => mountedSheets > 0;
+
 // iOS shows only one sheet at a time, so one that opens by itself has to wait
 export const useAnySheet = () =>
   useSyncExternalStore(
@@ -23,6 +25,6 @@ export const useAnySheet = () =>
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => mountedSheets > 0,
+    isAnySheet,
     () => false,
   );

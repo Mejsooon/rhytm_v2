@@ -69,11 +69,11 @@ export function NotificationsTab({
     <>
       {desktop ? (
         <DesktopChannels>
-          <QuietHours value={value} set={set} without="powiadomień" />
+          <QuietHours value={value} set={set} without="powiadomień" later="" />
         </DesktopChannels>
       ) : (
         <Channels push={push} devices={devices} timeZone={timeZone}>
-          <QuietHours value={value} set={set} without="pusha" />
+          <QuietHours value={value} set={set} without="pusha" later=", a reszta rano w jednym powiadomieniu" />
         </Channels>
       )}
       <Section
@@ -180,10 +180,12 @@ function QuietHours({
   value,
   set,
   without,
+  later,
 }: {
   value: NotificationSettings;
   set: (patch: Partial<NotificationSettings>) => void;
   without: string;
+  later: string;
 }) {
   const equalHours = value.quietFrom === value.quietTo;
   // The database rejects equal hours, so the other one moves by an hour
@@ -199,7 +201,7 @@ function QuietHours({
       title="Cicha noc"
       description={
         value.quiet && !equalHours
-          ? `Od ${value.quietFrom} do ${value.quietTo} bez ${without}. Wylot i pora snu przychodzą zawsze`
+          ? `Od ${value.quietFrom} do ${value.quietTo} bez ${without}. Nawyki z godziną, wylot i pora snu przychodzą zawsze${later}`
           : "Wyłączona. Powiadomienia przychodzą o każdej porze"
       }
     >

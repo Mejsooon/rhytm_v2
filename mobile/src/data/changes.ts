@@ -86,6 +86,19 @@ export function record({ title, unit, from, to, ...thing }: NewChange): () => vo
   return () => void record({ title, unit, from: to, to: from, ...thing } as NewChange);
 }
 
+// For a button of a notification, when the app may be closed and nobody has opened the queue
+export async function recordAndSend(change: NewChange): Promise<void> {
+  const stop = watchChanges();
+  if (owner && !isLoaded) await open(owner);
+  if (owner) {
+    record(change);
+    await sendChanges();
+    // The system may stop the app right after
+    await save();
+  }
+  stop();
+}
+
 // The user picks a version after a conflict
 export function resolve(key: string, isMine: boolean) {
   const entry = entries.get(key);

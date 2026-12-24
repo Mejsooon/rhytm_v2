@@ -20,6 +20,8 @@ import { ToastProvider } from "~/components/toast";
 import { watchChanges } from "~/data/changes";
 import { watchNetwork } from "~/data/network";
 import { removeOldScreens } from "~/data/screens";
+import { InAppNotifications } from "~/push/in-app";
+import { watchPush } from "~/push/register";
 import { Losses } from "~/screens/changes/losses";
 import { Update } from "~/screens/update";
 import { colors } from "~/theme";
@@ -42,7 +44,7 @@ export default function RootLayout() {
   useEffect(() => {
     void startSession();
     void removeOldScreens();
-    const stops = [watchNetwork(), watchChanges(), watchApp()];
+    const stops = [watchNetwork(), watchChanges(), watchApp(), watchPush()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -74,6 +76,7 @@ export default function RootLayout() {
               </Stack>
             )}
             {isOpen && !tooOld && <NetworkBar />}
+            {isOpen && !tooOld && <InAppNotifications />}
             <Losses />
           </ToastProvider>
         </KeyboardProvider>

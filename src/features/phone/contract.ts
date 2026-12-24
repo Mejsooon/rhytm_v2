@@ -13,6 +13,7 @@ import type { setHealthConsent } from "@/features/health/actions";
 import type { BlockSeries } from "@/features/habits/block-items";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
 import type { markRead } from "@/features/notifications/inbox-actions";
+import type { savePhoneDevice } from "@/features/notifications/push-actions";
 import type { saveOnboardingStep } from "@/features/onboarding/actions";
 import type { OnboardingDraft, Step } from "@/features/onboarding/model";
 import type { Plan } from "@/features/plan/limits";
@@ -196,6 +197,7 @@ export type PhoneFunctions = {
   undoMovedRest: Web<typeof undoMovedRest>;
   notifications: () => PhoneNotifications;
   markNotificationsRead: Web<typeof markRead>;
+  savePhoneDevice: Web<typeof savePhoneDevice>;
 };
 
 export type PhoneSession = { ok: true; accessToken: string; refreshToken: string };

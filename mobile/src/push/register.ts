@@ -1,0 +1,104 @@
+import Constants from "expo-constants";
+import { isRunningInExpoGo } from "expo";
+import * as Notifications from "expo-notifications";
+import { AndroidImportance, IosAuthorizationStatus } from "expo-notifications";
+import { AppState, Platform } from "react-native";
+
+import { accountOwner, currentAccount, onAccount, run } from "~/auth/session";
+
+import { CATEGORIES } from "./actions";
+import { CHANNEL } from "./respond";
+
+// Expo Go on Android cannot receive them, and asking there throws
+const isPossible = Platform.OS !== "web" && !(Platform.OS === "android" && isRunningInExpoGo());
+
+const isAllowed = ({ granted, ios }: Notifications.NotificationPermissionsStatus) => granted || ios?.status === IosAuthorizationStatus.PROVISIONAL;
+
+export async function canAskForPush(): Promise<boolean> {
+  if (!isPossible) return false;
+  const status = await Notifications.getPermissionsAsync().catch(() => null);
+  return status !== null && !isAllowed(status) && status.canAskAgain;
+}
+
+function phoneName(): string {
+  if (Platform.OS !== "android") return "iPhone";
+  const { Brand, Model } = Platform.constants;
+  return Model.toLowerCase().startsWith(Brand.toLowerCase()) ? Model : `${Brand} ${Model}`;
+}
+
+// The account that this phone already gets notifications for
+let savedFor: string | null = null;
+// Signing out and in again may not overtake each other
+let last: Promise<unknown> = Promise.resolve();
+function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+  const turn = last.then(work, work);
+  last = turn.catch(() => {});
+  return turn;
+}
+
+// Tells the server where to send, if the user agreed. False: tried again when the app comes back.
+const registerPhone = () =>
+  inTurn(async () => {
+    const owner = accountOwner(currentAccount());
+    if (!isPossible || !owner || !isActive()) return false;
+    if (savedFor === owner) return true;
+    // Android shows no question before the first channel exists
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: "Przypomnienia", importance: AndroidImportance.HIGH });
+    if (!isAllowed(await Notifications.getPermissionsAsync())) return false;
+    await Promise.all(
+      Object.entries(CATEGORIES).map(([name, actions]) => Notifications.setNotificationCategoryAsync(name, actions.map(({ id, label }) => ({ identifier: id, buttonTitle: label, options: { opensAppToForeground: false } })))),
+    );
+    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: Constants.expoConfig?.extra?.eas?.projectId });
+    const answer = await run("savePhoneDevice", { token, label: phoneName() });
+    if (!answer.ok || !("result" in answer) || !answer.result.ok) return false;
+    if (accountOwner(currentAccount()) === owner) savedFor = owner;
+    return true;
+  }).catch(() => false);
+
+const isActive = () => {
+  const account = currentAccount();
+  return account.status === "in" && account.stage === "active";
+};
+
+// "blocked": only the system settings can turn them on
+export async function askForPush(): Promise<"on" | "refused" | "blocked" | "failed"> {
+  if (!isPossible) return "failed";
+  try {
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: "Przypomnienia", importance: AndroidImportance.HIGH });
+    const before = await Notifications.getPermissionsAsync();
+    if (!isAllowed(before)) {
+      if (!before.canAskAgain) return "blocked";
+      if (!isAllowed(await Notifications.requestPermissionsAsync())) return "refused";
+    }
+  } catch {
+    return "failed";
+  }
+  return (await registerPhone()) ? "on" : "failed";
+}
+
+// Nothing of the account that left may show up on this phone, also when the server does not know yet
+const forgetPhone = () =>
+  inTurn(async () => {
+    savedFor = null;
+    if (!isPossible) return;
+    await Promise.allSettled([Notifications.unregisterForNotificationsAsync(), Notifications.cancelAllScheduledNotificationsAsync(), Notifications.dismissAllNotificationsAsync()]);
+  });
+
+export function watchPush(): () => void {
+  let wasIn = false;
+  const follow = () => {
+    const { status } = currentAccount();
+    if (status === "out" && wasIn) void forgetPhone();
+    if (status !== "loading") wasIn = status !== "out";
+    if (isActive()) void registerPhone();
+  };
+  follow();
+  const stop = onAccount(follow);
+  const app = AppState.addEventListener("change", (state) => {
+    if (state === "active") follow();
+  });
+  return () => {
+    stop();
+    app.remove();
+  };
+}
