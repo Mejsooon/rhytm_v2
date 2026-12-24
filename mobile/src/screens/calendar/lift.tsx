@@ -137,6 +137,8 @@ export function useLift({ calendar, date, span, width, axis, lift, onLift, onDro
     follow();
   }, false);
 
+  // The callbacks run when the screen is touched, never while it renders
+  /* eslint-disable react-hooks/refs */
   const gesture = Gesture.Pan()
     .withTestId("lift")
     .activateAfterLongPress(HOLD_MS)
@@ -159,6 +161,7 @@ export function useLift({ calendar, date, span, width, axis, lift, onLift, onDro
       y.set(withTiming(((now.startMin - first.startMin) / 60) * HOUR, { duration: 200 }));
       scheduleOnRN(letGo, isFinished);
     });
+  /* eslint-enable react-hooks/refs */
 
   const ghost = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }] }));
   return { gesture, ghost };
