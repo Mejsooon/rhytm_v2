@@ -73,4 +73,4 @@ Wykonanie: jedna sesja i jeden przegląd całej gałęzi na końcu (zasada z `CL
 
 - [x] `mobile.yml` przy zmianach w `mobile/**`, `src/**` i samym pliku: instalacja, typy, lint, testy, `expo export` na oba systemy.
 - [x] Zrzut 402 × 874 z wersji webowej (tylko do porównań, nie do publikacji) obok planszy `MToday`.
-- [ ] Mejson: `eas login`, potem APK i Expo Go.
+- [x] Mejson: `eas login`, potem APK i Expo Go.
