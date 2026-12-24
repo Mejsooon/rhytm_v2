@@ -12,6 +12,10 @@ import type { SleepLog } from "@/features/habits/sleep";
 import type { setHealthConsent } from "@/features/health/actions";
 import type { BlockSeries } from "@/features/habits/block-items";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
+import type { setModule, setModuleOrder } from "@/features/modules/actions";
+import type { AccountModule, TileKey } from "@/features/modules/model";
+import type { createNamedPage } from "@/features/pages/doc-actions";
+import type { SearchGroup, SearchItem } from "@/features/search/actions";
 import type { markRead } from "@/features/notifications/inbox-actions";
 import type { saveOnboardingStep } from "@/features/onboarding/actions";
 import type { OnboardingDraft, Step } from "@/features/onboarding/model";
@@ -129,6 +133,43 @@ export type PhoneNotifications = {
   items: { id: string; kind: string; title: string; body: string; url: string; createdAt: string; isRead: boolean; block: { blockId: string; date: string } | null }[];
 };
 
+// What a tile counts its one number from. null: not on the account, without the consent or could not be read.
+// `isEmpty`: nothing was ever added there.
+export type ModuleTiles = {
+  // The workouts of the week that starts at `from`
+  sport: { isEmpty: boolean; from: string; items: (Pick<SportItem, "title" | "date" | "startMin" | "durationMin" | "planned"> & { skippedAt: string | null })[] } | null;
+  // Cents of this month; `limits` together, null without any
+  pieniadze: { isEmpty: boolean; currency: string; left: number; income: number; spent: number; limits: { spent: number; sum: number } | null } | null;
+  // The last 7 days
+  nauka: { isEmpty: boolean; minutes: number; goalHours: number } | null;
+  // In progress, those at risk first
+  projekty: { isEmpty: boolean; active: { done: number; total: number; isAtRisk: boolean }[] } | null;
+  podroze: { isEmpty: boolean; next: { title: string; start: string; end: string } | null } | null;
+  // kcal of `date`
+  odzywianie: { isEmpty: boolean; date: string; eaten: number; planned: number; target: number } | null;
+};
+
+export type PhoneModules = {
+  timezone: string;
+  clock: "24" | "12";
+  // null: could not be read; the server still guards the limit
+  plan: Plan | null;
+  modules: AccountModule[];
+  // The user's own order; tiles that are not in it come after
+  order: TileKey[];
+  hasHealth: boolean;
+  tiles: ModuleTiles;
+  vault: { isSet: boolean; entries: number } | null;
+  // An empty title: "Nowa strona". `color`: of a drawn icon.
+  pages: { id: string; title: string; rows: number; emoji: string | null; color: string | null }[];
+  trash: number | null;
+  // null: an account without the assistant
+  conversations: { hasNew: boolean } | null;
+};
+
+export type PhoneSearchGroup = { title: SearchGroup["title"] | "Pieniądze"; items: SearchItem[] };
+export type PhoneSearch = { ok: true; groups: PhoneSearchGroup[] } | { ok: false; message: string };
+
 // Where a new account stopped in the first setup. `savedDay`: of the blocks already saved.
 export type PhoneOnboarding = { reached: Step; draft: OnboardingDraft; savedDay: string | null; hasHealth: boolean; isFree: boolean };
 
@@ -196,6 +237,11 @@ export type PhoneFunctions = {
   undoMovedRest: Web<typeof undoMovedRest>;
   notifications: () => PhoneNotifications;
   markNotificationsRead: Web<typeof markRead>;
+  modules: () => PhoneModules;
+  setModule: Web<typeof setModule>;
+  setModuleOrder: Web<typeof setModuleOrder>;
+  createPage: Web<typeof createNamedPage>;
+  search: (query: string) => PhoneSearch;
 };
 
 export type PhoneSession = { ok: true; accessToken: string; refreshToken: string };

@@ -12,7 +12,7 @@ import { normalizeValue } from "./fields";
 import type { CellValue, PageField } from "./fields";
 import { loadRowContent, type LoadedDatabase } from "./load-page";
 import { SAVE_ERROR, PAGE_CHANGED, PAGE_GONE, ROW_GONE } from "./messages";
-import type { StoredSettings } from "./page-model";
+import { newView, type StoredSettings } from "./page-model";
 import { databasePatchSchema, databaseStartSchema, idSchema, pageBodySchema, pageIconSchema, pagePatchSchema, refsSchema } from "./schemas";
 
 // conflict = the same content changed in another tab; stale = the page or row no longer exists
@@ -29,7 +29,10 @@ async function signedIn() {
 }
 
 
-async function insertPage(parent: { pageId: string; rowId: string | null } | null): Promise<{ ok: true; id: string } | Failure> {
+type PageStart = { title: string; icon: string; body: DocBlock[] };
+const EMPTY_PAGE: PageStart = { title: "", icon: "", body: [] };
+
+async function insertPage(parent: { pageId: string; rowId: string | null } | null, start = EMPTY_PAGE): Promise<{ ok: true; id: string } | Failure> {
   const { supabase, user } = await signedIn();
   const { data: last, error: positionError } = await supabase
     .from("pages")
@@ -42,7 +45,7 @@ async function insertPage(parent: { pageId: string; rowId: string | null } | nul
   if (positionError) return NOT_SAVED;
   const { data, error } = await supabase
     .from("pages")
-    .insert({ title: "", icon: "", body: [], position: (last?.position ?? -1) + 1, parent_id: parent?.pageId ?? null, row_id: parent?.rowId ?? null })
+    .insert({ ...start, body: start.body as unknown as Json, position: (last?.position ?? -1) + 1, parent_id: parent?.pageId ?? null, row_id: parent?.rowId ?? null })
     .select("id")
     .single();
   return error ? NOT_SAVED : { ok: true, id: data.id };
@@ -52,6 +55,30 @@ export async function createBlankPage(): Promise<{ ok: true; id: string } | Fail
   const result = await insertPage(null);
   if (result.ok) revalidatePath("/", "layout");
   return result;
+}
+
+const pageStartSchema = z.object({ title: pagePatchSchema.shape.title.unwrap().min(1), icon: pageIconSchema, kind: z.enum(["blank", "tasks", "database"]) });
+export type PageKind = z.infer<typeof pageStartSchema>["kind"];
+
+// The phone names a page and chooses what it starts with before there is one
+export async function createNamedPage(input: { title: string; icon: string; kind: PageKind }): Promise<{ ok: true; id: string } | Failure> {
+  const parsed = pageStartSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { title, icon, kind } = parsed.data;
+  const { supabase, user } = await signedIn();
+  const page = await insertPage(null, { title, icon, body: kind === "tasks" ? [{ id: crypto.randomUUID(), type: "checkListItem", props: { checked: false } }] : [] });
+  if (!page.ok) return page;
+  if (kind === "database") {
+    const view = newView("table");
+    const added = await createDatabase({ id: crypto.randomUUID(), pageId: page.id, rowId: null, fieldId: crypto.randomUUID(), settings: { version: 2, views: [view], active_view_id: view.id, column_widths: {} } });
+    if (!added.ok) {
+      // Over the limit of databases: without one it is not the page the user asked for
+      await supabase.from("pages").delete().eq("id", page.id).eq("user_id", user.id);
+      return added;
+    }
+  }
+  revalidatePath("/", "layout");
+  return page;
 }
 
 // The editor adds the block with its id. No refresh: the screen already knows it.

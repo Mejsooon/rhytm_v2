@@ -7,7 +7,7 @@ import ListChecks from "lucide-react-native/icons/list-checks";
 import Moon from "lucide-react-native/icons/moon";
 import Plus from "lucide-react-native/icons/plus";
 import Zap from "lucide-react-native/icons/zap";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -66,6 +66,14 @@ export function Today() {
   useFocusEffect(useCallback(() => closeMenu, [closeMenu]));
   const [adding, setAdding] = useState<Adding | null>(null);
   const add = (start: AddStart) => setAdding((last) => ({ start, isOpen: true, id: (last?.id ?? 0) + 1 }));
+  // Opened from another tab: `link` makes the same form work twice. It waits for the day.
+  const { dodaj, link } = useLocalSearchParams<{ dodaj?: string; link?: string }>();
+  const [usedLink, setUsedLink] = useState<string>();
+  if (link !== usedLink && data) {
+    setUsedLink(link);
+    const linked = ADDING.find((item) => item.start === dodaj)?.start;
+    if (linked && (linked === "quick" || !isClosed(linked, data))) add(linked);
+  }
 
   // A day that began free or with the first steps stays so: what is added there must not take the list away at once
   const [begun, setBegun] = useState<{ day: IsoDate; mode: Start } | null>(null);

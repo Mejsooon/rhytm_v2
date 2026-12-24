@@ -12,6 +12,9 @@ import { opsSchema } from "@/features/food/schemas";
 import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
+import { setModule, setModuleOrder } from "@/features/modules/actions";
+import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
+import { createNamedPage } from "@/features/pages/doc-actions";
 import { markRead } from "@/features/notifications/inbox-actions";
 import { saveOnboardingStep } from "@/features/onboarding/actions";
 import { loadOnboarding } from "@/features/onboarding/load-onboarding";
@@ -32,6 +35,8 @@ import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
 import { loadPhoneHabits } from "./habits";
+import { loadPhoneModules } from "./modules";
+import { searchPhone } from "./search";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
 import { loadPhoneToday } from "./today";
@@ -149,5 +154,10 @@ export const PHONE_FUNCTIONS: PhoneList = {
   undoMovedRest: { stages: ["active"], args: z.tuple([undoMovedRestSchema]), run: ([input]) => undoMovedRest(input) },
   notifications: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneNotifications(supabase, userId) },
   markNotificationsRead: { stages: ["active"], args: z.tuple([z.array(idSchema).min(1).max(100)]), run: ([ids]) => markRead(ids) },
+  modules: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneModules(supabase, userId) },
+  setModule: { stages: ["active"], args: z.tuple([z.enum(MODULE_KEYS), z.boolean()]), run: ([key, on]) => setModule(key, on) },
+  setModuleOrder: { stages: ["active"], args: z.tuple([z.array(z.enum(TILE_KEYS)).max(TILE_KEYS.length)]), run: ([order]) => setModuleOrder(order) },
+  createPage: { stages: ["active"], args: z.tuple([z.object({ title: z.string().max(200), icon: z.string().max(40), kind: z.enum(["blank", "tasks", "database"]) })]), run: ([page]) => createNamedPage(page) },
+  search: { stages: ["active"], args: z.tuple([z.string().max(100)]), run: ([query], { supabase, userId }) => searchPhone(supabase, userId, query) },
   undoTrip: { stages: ["active"], args: z.tuple([z.json()]), run: ([snapshot]) => undoTrip(snapshot) },
 };

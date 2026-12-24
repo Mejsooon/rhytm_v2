@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { limitResult } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
-import { MODULE_KEYS, type AccountModule } from "./model";
+import { MODULE_KEYS, TILE_KEYS, type AccountModule, type TileKey } from "./model";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
@@ -31,4 +31,16 @@ export async function setModule(key: AccountModule, on: boolean): Promise<Action
   // The module appears or disappears on many screens at once
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+// Only the phone shows the modules in an own order, so nothing in the web needs a refresh
+export async function setModuleOrder(order: TileKey[]): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+  if (!Array.isArray(order) || new Set(order).size !== order.length || !order.every((key) => TILE_KEYS.includes(key))) return { ok: false, message: SAVE_ERROR };
+  const { data, error } = await supabase.from("profiles").update({ module_order: order }).eq("user_id", user.id).select("user_id").maybeSingle();
+  return error || !data ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }

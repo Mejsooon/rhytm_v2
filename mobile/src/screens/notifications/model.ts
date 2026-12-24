@@ -71,6 +71,9 @@ const LATER: [string, string][] = [
   ["/projekty", "Projekty"],
   ["/odzywianie", "Odżywianie"],
   ["/podroze", "Podróże"],
+  ["/nauka", "Nauka"],
+  ["/hasla", "Hasła"],
+  ["/rozmowy", "Rozmowy"],
 ];
 
 // Where a notification leads: a screen of the phone, or the name of one that is not here yet

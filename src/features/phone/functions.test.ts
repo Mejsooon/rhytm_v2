@@ -19,6 +19,10 @@ vi.mock("@/features/projects/block-tasks", () => ({}));
 vi.mock("./calendar", () => ({}));
 vi.mock("./habits", () => ({}));
 vi.mock("./notifications", () => ({}));
+vi.mock("./modules", () => ({}));
+vi.mock("./search", () => ({}));
+vi.mock("@/features/pages/doc-actions", () => ({}));
+vi.mock("@/features/modules/actions", () => ({}));
 vi.mock("./today", () => ({}));
 
 import { PHONE_ACCOUNT_FUNCTIONS } from "./account-functions";
@@ -322,6 +326,31 @@ it("keeps the agreement with installed apps", () => {
         "markNotificationsRead",
         "active",
         "{"type":"array","prefixItems":[{"minItems":1,"maxItems":100,"type":"array","items":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "modules",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "setModule",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","enum":["pieniadze","nauka","projekty","podroze","odzywianie"]},{"type":"boolean"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "setModuleOrder",
+        "active",
+        "{"type":"array","prefixItems":[{"maxItems":6,"type":"array","items":{"type":"string","enum":["sport","pieniadze","nauka","projekty","podroze","odzywianie"]}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "createPage",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"title":{"type":"string","maxLength":200},"icon":{"type":"string","maxLength":40},"kind":{"type":"string","enum":["blank","tasks","database"]}},"required":["title","icon","kind"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "search",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","maxLength":100}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "undoTrip",
