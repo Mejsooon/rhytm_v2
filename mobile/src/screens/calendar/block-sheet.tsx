@@ -17,6 +17,7 @@ import type { BlockTaskOption } from "@/features/projects/block-tasks";
 import { PROJECT_COLORS } from "@/features/projects/model";
 import { repeatsText } from "@/features/calendar/recurrence-text";
 import { formatDuration, type SportItem } from "@/features/sport/model";
+import type { Occurrence } from "@/features/calendar/occurrences";
 import type { TodayBlock } from "@/features/today/status-model";
 import { dm, hoursText, type TripEvent } from "@/features/travel/model";
 
@@ -27,6 +28,8 @@ import { CheckMark } from "~/components/choices";
 import { Press } from "~/components/press";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
+import { busyWithout } from "~/screens/today/day";
+import { MovePanel } from "~/screens/today/term";
 import { capital, dayText, decimal, itemsOf, joined, tasksText } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
@@ -37,8 +40,8 @@ import type { CalendarActions } from "./use-calendar-actions";
 const QUARTER = 15;
 const DAY_MIN = 1440;
 
-export type SheetProps = { data: LoadedCalendar; calendar: Calendar; actions: CalendarActions; notYet: (what: string) => void };
-type Props = SheetProps & { item: Item; onEnd: (name: "finish" | "move", block: TodayBlock) => void; onPick: (block: TodayBlock) => void };
+export type SheetProps = { data: LoadedCalendar; calendar: Calendar; actions: CalendarActions; onEdit: (occurrence: Occurrence) => void; onDelete: (occurrence: Occurrence) => void; notYet: (what: string) => void };
+type Props = SheetProps & { item: Item; onEnd: (name: "finish" | "move", block: TodayBlock) => void; onMoveWorkout: (item: Item) => void; onPick: (block: TodayBlock) => void };
 
 export function entryParts(id: number, { item, ...props }: Props): SheetParts {
   const { data, calendar } = props;
@@ -51,7 +54,7 @@ export function entryParts(id: number, { item, ...props }: Props): SheetParts {
   const subtitle = `${joined(when, what, repeats)}${isAnswered ? `. ${capital(STATUS_TEXT[status])}.` : ""}`;
   const body = (
     <Fragment key={id}>
-      {source.kind === "block" && <BlockBody {...props} block={source.block} note={occurrence?.note ?? null} />}
+      {source.kind === "block" && <BlockBody {...props} block={source.block} occurrence={occurrence} />}
       {source.kind === "sport" && <SportBody {...props} item={item} sport={source.sport} />}
       {source.kind === "trip" && <TripBody {...props} event={source.event} />}
       {source.kind === "skipped" && (
@@ -69,8 +72,9 @@ export function entryParts(id: number, { item, ...props }: Props): SheetParts {
 
 type BodyProps = Omit<Props, "item">;
 
-function BlockBody({ data, calendar, actions, block, note, onEnd, onPick, notYet }: BodyProps & { block: TodayBlock; note: string | null }) {
+function BlockBody({ data, calendar, actions, block, occurrence, onEnd, onPick, onEdit, onDelete, notYet }: BodyProps & { block: TodayBlock; occurrence: Occurrence | undefined }) {
   const { status } = block;
+  const note = occurrence?.note;
   const project = data.blockProjects[block.blockId];
   const isAhead = status === "planned" || status === "running";
   const canPick = isAhead && project !== undefined && (project.status === "wip" || project.status === "plan");
@@ -95,15 +99,15 @@ function BlockBody({ data, calendar, actions, block, note, onEnd, onPick, notYet
       <CardList inset={48}>
         {project && <Row key="project" isPlain title={project.title} leading={<View style={[styles.project, { backgroundColor: projectColor(project) }]} />} trailing={<Go text="projekt" />} onPress={() => notYet("Projekty")} />}
         {canPick && <ActionRow key="pick" label="Dodaj zadania z projektu" Icon={ListPlus} onPress={() => onPick(block)} />}
-        <ActionRow key="edit" label="Edytuj" Icon={Pencil} onPress={() => notYet("Edycja bloku")} />
+        <ActionRow key="edit" label="Edytuj" Icon={Pencil} onPress={() => occurrence && onEdit(occurrence)} />
         {status !== "done" && <ActionRow key="move" label="Przenieś na inny termin" Icon={CalendarClock} onPress={() => onEnd("move", block)} />}
-        <ActionRow key="delete" label="Usuń" Icon={Trash2} color={colors.danger} onPress={() => notYet("Usuwanie bloku")} />
+        <ActionRow key="delete" label="Usuń" Icon={Trash2} color={colors.danger} onPress={() => occurrence && onDelete(occurrence)} />
       </CardList>
     </>
   );
 }
 
-const projectColor = (project: { status: string; color: number }) => (project.status === "wip" ? (PROJECT_COLORS[project.color]?.col ?? "#a1a1aa") : "#a1a1aa");
+export const projectColor = (project: { status: string; color: number }) => (project.status === "wip" ? (PROJECT_COLORS[project.color]?.col ?? "#a1a1aa") : "#a1a1aa");
 
 function Tasks({ data, calendar, actions, block, isAhead }: Pick<BodyProps, "data" | "calendar" | "actions"> & { block: TodayBlock; isAhead: boolean }) {
   const [title, setTitle] = useState("");
@@ -157,7 +161,7 @@ function Tasks({ data, calendar, actions, block, isAhead }: Pick<BodyProps, "dat
 
 const SPORT_KIND = { run: "Bieg", gym: "Siłownia", other: "Inna aktywność" };
 
-function SportBody({ item, sport, notYet }: BodyProps & { item: Item; sport: SportItem }) {
+function SportBody({ item, sport, onMoveWorkout, notYet }: BodyProps & { item: Item; sport: SportItem }) {
   const isDone = item.status === "done";
   const time = isDone && sport.durationS !== null ? formatDuration(sport.durationS) : hoursText(sport.durationMin);
   return (
@@ -172,7 +176,7 @@ function SportBody({ item, sport, notYet }: BodyProps & { item: Item; sport: Spo
       <Footnote>Szczegóły treningu są w module Sport.</Footnote>
       <CardList inset={48}>
         <ActionRow key="workout" label="Przejdź do treningu" Icon={Dumbbell} hasMore onPress={() => notYet("Sport")} />
-        {!isDone && <ActionRow key="move" label="Przenieś na inny termin" Icon={CalendarClock} onPress={() => notYet("Przenoszenie treningu")} />}
+        {!isDone && <ActionRow key="move" label="Przenieś na inny termin" Icon={CalendarClock} onPress={() => onMoveWorkout(item)} />}
       </CardList>
     </>
   );
@@ -216,6 +220,16 @@ function TripBody({ actions, event, notYet }: BodyProps & { event: TripEvent }) 
       </CardList>
     </>
   );
+}
+
+export function workoutParts(id: number, { item, data, calendar, actions }: Pick<SheetProps, "data" | "calendar" | "actions"> & { item: Item }): SheetParts {
+  const { clock } = data.profile;
+  const block = { day: item.day, startMin: item.startMin, durationMin: item.durationMin, tasksDone: 0, tasksTotal: 0 };
+  return {
+    title: item.title,
+    subtitle: joined(capital(dayText(item.day, calendar.today)), timesOf(item, clock)),
+    body: <MovePanel key={id} block={block} busy={busyWithout(calendar.busy, block)} day={calendar} clock={clock} onMove={(to) => void actions.moveWorkout(item, to)} />,
+  };
 }
 
 type PickProps = Pick<SheetProps, "actions"> & { block: TodayBlock; projectId: string; onSaved: () => void };

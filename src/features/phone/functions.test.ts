@@ -83,7 +83,7 @@ it("keeps the agreement with installed apps", () => {
       [
         "loadBlockTaskOptions",
         "active",
-        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"blockId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"}},"required":["blockId","date"],"additionalProperties":false}],"items":false,"minItems":2,"maxItems":2}",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"anyOf":[{"type":"object","properties":{"blockId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"}},"required":["blockId","date"],"additionalProperties":false},{"type":"null"}]}],"items":false,"minItems":2,"maxItems":2}",
       ],
       [
         "setBlockTasks",
@@ -154,6 +154,16 @@ it("keeps the agreement with installed apps", () => {
         "changeOccurrence",
         "active",
         "{"type":"array","prefixItems":[{"type":"object","properties":{"blockId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"scope":{"type":"string","enum":["this","following","all"]},"patch":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":120},"categoryId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"note":{"anyOf":[{"type":"string","maxLength":2000},{"type":"null"}]},"remind":{"type":"boolean"},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"startMin":{"type":"integer","minimum":0,"maximum":1439},"durationMin":{"type":"integer","minimum":15,"maximum":1440},"recurrence":{"anyOf":[{"type":"object","properties":{"freq":{"type":"string","enum":["daily","weekdays","weekly","custom"]},"byWeekday":{"type":"array","items":{"type":"integer","minimum":1,"maximum":7}},"until":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"}},"required":["freq"]},{"type":"null"}]},"project":{"anyOf":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"origin":{"type":"string","enum":["series","project","calendar"]}},"required":["id","origin"]},{"type":"null"}]}}},"delete":{"type":"boolean"},"undo":{"type":"boolean"},"discard":{"type":"boolean"}},"required":["blockId","date","scope"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "createCategory",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"name":{"type":"string"},"color":{"type":"string"}},"required":["name","color"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "moveSession",
+        "active",
+        "{"type":"array","prefixItems":[{"anyOf":[{"type":"object","properties":{"sessionId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["sessionId"]},{"type":"object","properties":{"templateId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"}},"required":["templateId","date"]}]},{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},{"type":"string","pattern":"^([01]\\\\d|2[0-3]):[0-5]\\\\d$"},{"type":"string","pattern":"^([01]\\\\d|2[0-3]):[0-5]\\\\d$"}],"items":false,"minItems":2,"maxItems":4}",
       ],
       [
         "setFirstStepsHidden",

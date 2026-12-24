@@ -6,6 +6,7 @@ import { changeOccurrence, createBlock } from "@/features/calendar/actions";
 import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
 import { addDays, FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
+import { createCategory } from "@/features/categories/actions";
 import { changeEntries } from "@/features/food/entry-actions";
 import { opsSchema } from "@/features/food/schemas";
 import { createHabit, deleteSleepLog, discardHabit, saveSleepLog } from "@/features/habits/actions";
@@ -16,8 +17,8 @@ import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
 import { planGymSession, saveRun } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
-import { activityInputSchema, deleteItemsSchema, gymPlanSchema, runInputSchema, sessionBeforeSchema } from "@/features/sport/schemas";
-import { deleteItems, undoSession } from "@/features/sport/session-actions";
+import { activityInputSchema, deleteItemsSchema, gymPlanSchema, moveSchema as sessionMoveSchema, runInputSchema, sessionBeforeSchema, sportTargetSchema } from "@/features/sport/schemas";
+import { deleteItems, moveSession, undoSession } from "@/features/sport/session-actions";
 import { addTask, deleteTask } from "@/features/tasks/actions";
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
@@ -76,7 +77,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   saveCalendarLayers: { stages: ["active"], args: z.tuple([layersSchema]), run: ([layers]) => saveCalendarSettings(layers) },
   addTask: { stages: ["active"], args: z.tuple([z.strictObject({ blockId: idSchema, date: isoDateSchema, title: taskTitleSchema })]), run: ([input]) => addTask(input) },
   deleteTask: { stages: ["active"], args: z.tuple([z.strictObject({ id: idSchema })]), run: ([input]) => deleteTask(input) },
-  loadBlockTaskOptions: { stages: ["active"], args: z.tuple([idSchema, z.strictObject({ blockId: idSchema, date: isoDateSchema })]), run: ([projectId, block]) => loadBlockTaskOptions(projectId, block) },
+  loadBlockTaskOptions: { stages: ["active"], args: z.tuple([idSchema, z.strictObject({ blockId: idSchema, date: isoDateSchema }).nullable()]), run: ([projectId, block]) => loadBlockTaskOptions(projectId, block) },
   setBlockTasks: { stages: ["active"], args: z.tuple([blockTasksSchema]), run: ([input]) => setBlockTasks(input) },
   undoBlockTasks: { stages: ["active"], args: z.tuple([blockTasksUndoSchema]), run: ([undo]) => undoBlockTasks(undo) },
   movePoint: { stages: ["active"], args: z.tuple([idSchema, idSchema, moveSchema]), run: ([tripId, pointId, to]) => movePoint(tripId, pointId, to) },
@@ -91,6 +92,13 @@ export const PHONE_FUNCTIONS: PhoneList = {
   insertFromTemplate: { stages: ["active"], args: z.tuple([templateSchema]), run: ([input]) => insertFromTemplate(input) },
   createBlock: { stages: ["active"], args: z.tuple([newBlockSchema]), run: ([input]) => createBlock(input) },
   changeOccurrence: { stages: ["active"], args: z.tuple([changeOccurrenceSchema]), run: ([input]) => changeOccurrence(input) },
+  // The action checks the name and the color
+  createCategory: { stages: ["active"], args: z.tuple([z.strictObject({ name: z.string(), color: z.string() })]), run: ([input]) => createCategory(input) },
+  moveSession: {
+    stages: ["active"],
+    args: z.tuple([sportTargetSchema, isoDateSchema, sessionMoveSchema.shape.start, sessionMoveSchema.shape.end]),
+    run: ([target, date, start, end]) => moveSession(target, date, start, end),
+  },
   setFirstStepsHidden: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([hidden]) => setFirstStepsHidden(hidden) },
   payBooking: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, bookingId]) => payBooking(tripId, bookingId) },
   toggleItem: { stages: ["active"], args: z.tuple([idSchema, idSchema, z.boolean()]), run: ([tripId, itemId, done]) => toggleItem(tripId, itemId, done) },

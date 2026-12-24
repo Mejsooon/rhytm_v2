@@ -25,7 +25,9 @@ export const Label = ({ children }: { children: string }) => (
   </Txt>
 );
 
-type MoveProps = { block: TodayBlock; busy: Busy[]; day: BlockDay; clock: Clock; onMove: (to: Slot, scope: Scope) => void };
+// Also a workout, which has no tasks
+export type Movable = Pick<TodayBlock, "day" | "startMin" | "durationMin" | "tasksDone" | "tasksTotal">;
+type MoveProps = { block: Movable; busy: Busy[]; day: BlockDay; clock: Clock; onMove: (to: Slot, scope: Scope) => void };
 
 export function MovePanel({ block, busy, day, clock, onMove }: MoveProps) {
   const { today, nowMin } = day;

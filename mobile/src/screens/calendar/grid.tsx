@@ -1,9 +1,9 @@
 import Check from "lucide-react-native/icons/check";
 import Minus from "lucide-react-native/icons/minus";
 import { memo, useEffect, useRef, useState } from "react";
-import { ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { cubicBezier, Easing, type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { type AnimatedRef, cubicBezier, Easing, type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -16,10 +16,10 @@ import { type Clock, blocksText, clockText, joined, weekdayName } from "~/screen
 import { colors, fonts } from "~/theme";
 import { motion } from "~/utils/motion";
 
+import { Ghost, HOUR, type Lift, useLift } from "./lift";
 import { backgroundOf, BLACK, hourText, infoColors, isCrossed, labelOf, letters, longDay, mix, timesOf, WHITE } from "./look";
 import { type Calendar, type CalendarDay, dayBars, dayIndex, daySummary, type Info, isDone, type Placed, weekOf } from "./model";
 
-const HOUR = 64;
 const AXIS_LEFT = 48;
 const AXIS_RIGHT = 8;
 const AXIS_TOP = 14;
@@ -48,7 +48,11 @@ type GridProps = {
   onDate: (date: IsoDate) => void;
   onItem: (item: Placed) => void;
   onInfo: (info: Info) => void;
-  axis: React.RefObject<ScrollViewInstance | null>;
+  axis: AnimatedRef<Animated.ScrollView>;
+  lift: Lift | null;
+  onLift: (lift: Lift | null) => void;
+  // Let go in another place, or with `item: null` on a free one
+  onDrop: (lift: Lift) => void;
 };
 
 // Position on a strip of days or weeks: the finger moves it, and a new day slides in
@@ -107,6 +111,7 @@ export function Grid(props: GridProps) {
   const headWidth = span === 1 ? screen : width;
   const strip = useStrip(index, span);
   const swipe = useSwipe(strip, index, [room(date, -1, span), room(date, 1, span)], width, (by) => onDate(addDays(date, by)));
+  const { gesture: lifting, ghost } = useLift({ ...props, width });
   const track = useTrack(strip.position, width);
   const headTrack = useTrack(strip.position, headWidth);
 
@@ -139,7 +144,7 @@ export function Grid(props: GridProps) {
             </Animated.View>
           </View>
           <Animated.View style={[styles.sheet, slide, { top: headHeight }]}>
-            <ScrollView ref={axis} contentOffset={{ x: 0, y: startY }} contentContainerStyle={styles.axis} showsVerticalScrollIndicator={false}>
+            <Animated.ScrollView ref={axis} contentOffset={{ x: 0, y: startY }} contentContainerStyle={styles.axis} showsVerticalScrollIndicator={false}>
               {HOURS.map((hour) => (
                 <View key={hour} style={[styles.line, { top: AXIS_TOP + hour * HOUR }]}>
                   {/* The time of now stands in the same place */}
@@ -150,18 +155,21 @@ export function Grid(props: GridProps) {
                   )}
                 </View>
               ))}
-              <View style={styles.window}>
+              <GestureDetector gesture={lifting}>
+              <View style={styles.window} collapsable={false}>
                 <Animated.View style={[StyleSheet.absoluteFill, track]}>
                   {shown.map((day, i) => (
                     <View key={day.date} style={[styles.column, { left: (index + i - span) * width, width }]} importantForAccessibility={visible.includes(day) ? "auto" : "no-hide-descendants"} accessibilityElementsHidden={!visible.includes(day)}>
                       {day.date === today && span === 3 && <View style={[styles.nowLine, { top: (nowMin / 60) * HOUR - 1 }]} />}
                       {day.items.map((item) => (
-                        <Block key={item.key} item={item} clock={clock} isNarrow={span === 3} nowMin={nowMin} onItem={props.onItem} />
+                        <Block key={item.key} item={item} clock={clock} isNarrow={span === 3} nowMin={nowMin} isLifted={props.lift?.item?.key === item.key} onItem={props.onItem} />
                       ))}
                     </View>
                   ))}
+                  {props.lift && <Ghost lift={props.lift} clock={clock} left={dayIndex(props.lift.from.date, origin) * width} target={dayIndex(props.lift.to.date, origin) * width} width={width} style={ghost} />}
                 </Animated.View>
               </View>
+              </GestureDetector>
               {hasToday && span === 3 && (
                 <View style={[styles.now, { top: AXIS_TOP + (nowMin / 60) * HOUR - 10 }]} pointerEvents="none">
                   <Txt color="#ffffff" numberOfLines={1} adjustsFontSizeToFit style={styles.nowText}>
@@ -169,7 +177,7 @@ export function Grid(props: GridProps) {
                   </Txt>
                 </View>
               )}
-            </ScrollView>
+            </Animated.ScrollView>
           </Animated.View>
         </View>
       </GestureDetector>
@@ -235,9 +243,9 @@ function NarrowHead({ day, missing, isToday, onInfo }: { day: CalendarDay; missi
 }
 
 const SMALL = 42;
-type BlockProps = { item: Placed; clock: Clock; isNarrow: boolean; nowMin: number; onItem: (item: Placed) => void };
+type BlockProps = { item: Placed; clock: Clock; isNarrow: boolean; nowMin: number; isLifted: boolean; onItem: (item: Placed) => void };
 
-const Block = memo(function Block({ item, clock, isNarrow, nowMin, onItem }: BlockProps) {
+const Block = memo(function Block({ item, clock, isNarrow, nowMin, isLifted, onItem }: BlockProps) {
   // At least one line of text also for a point of a few minutes
   const height = Math.max((item.durationMin / 60) * HOUR - 3, 18);
   const isSmall = height < SMALL;
@@ -248,10 +256,12 @@ const Block = memo(function Block({ item, clock, isNarrow, nowMin, onItem }: Blo
   const lines = Math.max(1, Math.floor((height - (height > 62 ? 26 : 10)) / 15));
   const place = { top: (item.startMin / 60) * HOUR + 1.5, height, left: `${(100 * item.col) / item.cols}%`, width: `${100 / item.cols}%` } as const;
   return (
-    <View style={[styles.place, place]}>
+    <View style={[styles.place, place, isLifted && styles.lifted]}>
       <Press
         accessibilityLabel={labelOf(item, clock)}
         onPress={() => onItem(item)}
+        // Without it a block held for long would open when it is let go
+        onLongPress={() => {}}
         containerStyle={styles.grow}
         style={[styles.block, isNarrow && styles.narrowBlock, isSmall && (isNarrow ? styles.smallNarrow : styles.small), { backgroundColor: backgroundOf(item) }, isOff && styles.off]}
       >
@@ -385,6 +395,7 @@ const styles = StyleSheet.create({
   nowText: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"] },
   nowLine: { position: "absolute", left: 0, right: 0, height: 2, borderRadius: 1, backgroundColor: colors.now, zIndex: 1 },
   place: { position: "absolute", paddingHorizontal: 2 },
+  lifted: { opacity: 0.35 },
   block: { flex: 1, borderRadius: 12, paddingTop: 7, paddingRight: 10, paddingBottom: 6, paddingLeft: 12, overflow: "hidden" },
   small: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 0, paddingBottom: 0 },
   narrowBlock: { borderRadius: 9, paddingTop: 5, paddingRight: 5, paddingBottom: 4, paddingLeft: 7 },

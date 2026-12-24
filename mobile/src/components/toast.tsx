@@ -9,7 +9,7 @@ import { useAnySheet } from "./open-sheets";
 import { Press } from "./press";
 import { Txt } from "./text";
 
-const VISIBLE_MS = 6000;
+export const VISIBLE_MS = 6000;
 
 // `action` is an undo, or "Ponów" for a save that failed
 type Show = (message: string, action?: () => void, label?: string) => void;

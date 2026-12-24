@@ -53,17 +53,20 @@ export function Chip({ label, isOn = false, role, onPress, accessibilityLabel }:
 const ROW = 44;
 const pad = (n: number) => String(n).padStart(2, "0");
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const HOURS_WITH_END = [...HOURS, 24];
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+const QUARTERS = [0, 15, 30, 45];
 
-// Minutes from midnight, in steps of 5
-export function TimeWheel({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+// Minutes from midnight, in steps of 5 or in quarters. `hasEnd`: also 24:00, for the end of something.
+export function TimeWheel({ value, onChange, inQuarters, hasEnd }: { value: number; onChange: (value: number) => void; inQuarters?: boolean; hasEnd?: boolean }) {
   const hour = Math.floor(value / 60);
   const minute = value % 60;
+  const isEnd = hour === 24;
   return (
     <View style={styles.wheel}>
       <View style={styles.band} />
-      <Column label="Godzina" values={HOURS} value={hour} onChange={(next) => onChange(next * 60 + minute)} />
-      <Column label="Minuty" values={MINUTES} value={minute} onChange={(next) => onChange(hour * 60 + next)} />
+      <Column label="Godzina" values={hasEnd ? HOURS_WITH_END : HOURS} value={hour} onChange={(next) => onChange(next === 24 ? 1440 : next * 60 + minute)} />
+      <Column key={isEnd ? "end" : "minutes"} label="Minuty" values={isEnd ? [0] : inQuarters ? QUARTERS : MINUTES} value={minute} onChange={(next) => onChange(hour * 60 + next)} />
       <LinearGradient pointerEvents="none" colors={[colors.card, "rgba(255,255,255,0)"]} style={[styles.shade, { top: 0 }]} />
       <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0)", colors.card]} style={[styles.shade, { bottom: 0 }]} />
     </View>

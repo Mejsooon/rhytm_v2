@@ -42,6 +42,22 @@ export type ScopePlan =
   // An impossible change (for example another day for a daily series): the action returns the message
   | { kind: "reject"; message: string };
 
+// A delete that still waits for a possible undo
+export type DeleteJob = {
+  id: string;
+  blockId: string;
+  // The original date of the occurrence (from the key), where the scope starts
+  date: IsoDate;
+  scope: Scope;
+};
+
+export function isHiddenByJob(o: Pick<Occurrence, "blockId" | "key">, j: DeleteJob): boolean {
+  if (o.blockId !== j.blockId) return false;
+  const originalDate = o.key.slice(o.blockId.length + 1);
+  if (j.scope === "all") return true;
+  return j.scope === "following" ? originalDate >= j.date : originalDate === j.date;
+}
+
 // The scope dialog shows the same hints
 export const DAY_CHANGE_WEEKLY_ONLY =
   "Zmiana dnia działa dla tego wystąpienia albo dla całej serii tygodniowej.";

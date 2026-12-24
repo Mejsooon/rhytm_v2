@@ -3,14 +3,19 @@ import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import Plus from "lucide-react-native/icons/plus";
 import SearchIcon from "lucide-react-native/icons/search";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { BackHandler, type ScrollViewInstance, StyleSheet, View } from "react-native";
+import { BackHandler, StyleSheet, View } from "react-native";
+import { useAnimatedRef } from "react-native-reanimated";
+import type AnimatedType from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import type { StartInsight } from "@/features/today/insight-model";
 import { addDays, clampDay } from "@/features/calendar/view-range";
+import type { Occurrence } from "@/features/calendar/occurrences";
+import type { BlockPatch, Scope } from "@/features/calendar/scope";
 import type { CalendarLayers, PhoneCalendar } from "@/features/phone/contract";
 import { localClock } from "@/features/travel/model";
 
@@ -32,19 +37,25 @@ import { useNetworkNotice } from "~/data/network";
 import { useScreen } from "~/data/screens";
 import { withChanges } from "~/screens/today/day";
 import { endParts } from "~/screens/today/sheets";
+import { clockText, dayText } from "~/screens/today/words";
 import { bottomEdge, colors, fonts, GUTTER, TAB_BAR_HEIGHT, topEdge } from "~/theme";
 import { useNow } from "~/utils/use-now";
 
-import { entryParts, pickParts, type SheetProps } from "./block-sheet";
+import { type Form, formParts, type OnSave } from "./block-form";
+import { entryParts, pickParts, type SheetProps, workoutParts } from "./block-sheet";
+import { newDraft, draftOf, originalOf, patchOf, tasksToSet } from "./form-model";
 import { Grid } from "./grid";
 import { infoParts } from "./info-sheet";
+import { BlockMenu, HOUR, type Lift } from "./lift";
 import { List, MOST_WEEKS } from "./list";
 import { monthName } from "./look";
 import { type Info, type Item, type LoadedCalendar, rangeOf, readCalendar } from "./model";
 import { Month } from "./month";
 import { MISSING } from "./rows";
+import { type Question, scopeParts } from "./scope-sheet";
 import { Search } from "./search";
-import { useCalendarActions } from "./use-calendar-actions";
+import { scopeText, useCalendarActions } from "./use-calendar-actions";
+import { type Deletes, useDeletes } from "./use-deletes";
 
 const VIEWS = [
   { value: "day", label: "Dzień" },
@@ -53,6 +64,7 @@ const VIEWS = [
   { value: "list", label: "Lista" },
 ] as const;
 type CalendarView = (typeof VIEWS)[number]["value"];
+const isGridView = (view: CalendarView) => view === "day" || view === "three";
 
 const LAYERS: { key: keyof CalendarLayers; label: string }[] = [
   { key: "showSport", label: "Treningi" },
@@ -72,7 +84,7 @@ function withTaps(layers: CalendarLayers, taps: LayerTaps, loadedAt: number): Ca
   return shown;
 }
 
-type OpenSheet = { id: number } & ({ name: "item"; item: Item } | { name: "info"; info: Info } | { name: "finish" | "move" | "pick"; key: string });
+type OpenSheet = { id: number } & ({ name: "item"; item: Item } | { name: "workout"; item: Item } | { name: "form"; form: Form } | { name: "scope"; question: Question } | { name: "info"; info: Info } | { name: "finish" | "move" | "pick"; key: string });
 type NewSheet = OpenSheet extends infer Sheet ? (Sheet extends unknown ? Omit<Sheet, "id"> : never) : never;
 
 export function CalendarScreen() {
@@ -100,8 +112,10 @@ export function CalendarScreen() {
   const source = kept;
 
   const entries = useEntries();
+  const deletes = useDeletes(refresh);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
-  const data = useMemo<LoadedCalendar | null>(() => source && withChanges({ ...source.data, layers: withTaps(source.data.layers, layers, source.loadedAt) }, entries.values(), source.loadedAt), [source?.data, source?.loadedAt, entries, layers]); // eslint-disable-line react-hooks/exhaustive-deps
+  const occurrences = source && deletes.without(source.data, source.loadedAt);
+  const data = useMemo<LoadedCalendar | null>(() => source && occurrences && withChanges({ ...source.data, occurrences, layers: withTaps(source.data.layers, layers, source.loadedAt) }, entries.values(), source.loadedAt), [source?.data, source?.loadedAt, occurrences, entries, layers]); // eslint-disable-line react-hooks/exhaustive-deps
   const calendar = useMemo(() => data && readCalendar(data, now, unfolded), [data, now, unfolded]);
 
   const saveLayer = (key: keyof CalendarLayers, isOn: boolean, onSaved?: () => void) => {
@@ -145,6 +159,7 @@ export function CalendarScreen() {
       missing={hasFailed ? MISSING.failed : MISSING.waiting}
       unfolded={unfolded}
       refresh={refresh}
+      deletes={deletes}
       onView={setView}
       onDate={(day) => setChosen(day === today ? null : clampDay(day))}
       onMore={() => setWeeks((count) => Math.min(MOST_WEEKS, count + 1))}
@@ -169,6 +184,7 @@ type ContentProps = {
   missing: string;
   unfolded: ReadonlySet<string>;
   refresh: () => Promise<void>;
+  deletes: Deletes;
   onView: (view: CalendarView) => void;
   onDate: (date: IsoDate) => void;
   onMore: () => void;
@@ -176,14 +192,21 @@ type ContentProps = {
   onUnfold: (tripId: string) => void;
 };
 
-function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh, onView, onDate, onMore, onLayer, onUnfold }: ContentProps) {
+function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh, deletes, onView, onDate, onMore, onLayer, onUnfold }: ContentProps) {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [panel, setPanel] = useState<"menu" | "search" | null>(null);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
-  const [isOpen, setOpen] = useState(false);
+  const [openId, setOpenId] = useState(0);
+  const isOpen = sheet !== null && openId === sheet.id;
+  const nextId = useRef(1);
+  const [lift, setLift] = useState<Lift | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
-  useFocusEffect(useCallback(() => () => setPanel((open) => (open === "menu" ? null : open)), []));
+  const leave = useCallback(() => {
+    setPanel((open) => (open === "menu" ? null : open));
+    setLift(null);
+  }, []);
+  useFocusEffect(useCallback(() => leave, [leave]));
   useFocusEffect(
     useCallback(() => {
       if (panel !== "search") return;
@@ -195,28 +218,95 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
     }, [panel, closePanel]),
   );
 
-  const closeSheet = () => setOpen(false);
+  // The one that was open when this was made: a late answer must not close a form opened since
+  const closeSheet = () => setOpenId((id) => (id === sheet?.id ? 0 : id));
   const show = useCallback((next: NewSheet) => {
-    setSheet((last) => ({ ...next, id: (last?.id ?? 0) + 1 }) as OpenSheet);
-    setOpen(true);
+    const id = nextId.current++;
+    setSheet({ ...next, id });
+    setOpenId(id);
   }, []);
+  const router = useRouter();
+  // A month without the last weeks cannot count it, so the last known one stays
+  const [insight, setInsight] = useState(calendar.insight);
+  if (calendar.insight && calendar.insight !== insight) setInsight(calendar.insight);
   const actions = useCalendarActions(data, calendar, refresh, closeSheet);
   const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
-  const addBlock = () => notYet("Dodawanie bloku z kalendarza");
+  const { clock, weekStart } = data.profile;
+  const { today } = calendar;
+
+  // Closed by the person: a question goes back to its form, and a dragged block to its place
+  const dismiss = () => {
+    if (sheet?.name === "scope" && sheet.question.draft) return show({ name: "form", form: { original: sheet.question.original, draft: sheet.question.draft } });
+    closeSheet();
+    // Other sheets can be open while a dragged block is still being saved
+    if (sheet?.name === "scope") setLift(null);
+  };
+  const addBlock = (title = "") => {
+    const isLater = isGridView(view) && date > today;
+    show({ name: "form", form: { original: null, draft: newDraft({ date: isLater ? date : today, startMin: isLater ? 600 : 1020, title }) } });
+  };
+  const editBlock = (occurrence: Occurrence) => {
+    const original = originalOf(data, occurrence);
+    show({ name: "form", form: { original, draft: draftOf(original) } });
+  };
+  const remove = (question: Pick<Question, "original">, scope: Scope) => {
+    const { occurrence, date: day } = question.original;
+    const { blockId, title, recurring } = occurrence;
+    const hasProjectTasks = data.tasks.some((task) => task.block_id === blockId && task.occurrence_date === day && task.project_task_id !== null && !task.done);
+    closeSheet();
+    deletes.remove({ blockId, date: day, scope }, `${title}: usunięte${recurring ? `, ${scopeText(scope, occurrence.date, today)}` : ""}${hasProjectTasks ? ", zadania projektu zostają w projekcie" : ""}`);
+  };
+  const deleteBlock = (occurrence: Occurrence) => {
+    const original = originalOf(data, occurrence);
+    if (occurrence.recurring) show({ name: "scope", question: { intent: "delete", original, patch: {}, tasks: null } });
+    else remove({ original }, "all");
+  };
+  const pickScope = async ({ intent, original, patch, tasks }: Question, scope: Scope) => {
+    if (intent === "delete") return remove({ original }, scope);
+    const { title, date: day } = original.occurrence;
+    await actions.changeBlock(original, patch, scope, { taskIds: tasks, message: `${title}: ${intent === "move" ? "przeniesione" : "zmienione"}, ${scopeText(scope, day, today)}`, onSaved: () => intent === "edit" && patch.date && scope === "this" && onDate(patch.date) });
+    setLift(null);
+  };
+  const saveForm = ({ original }: Form): OnSave => (draft, project, list) => {
+    if (!original) return void actions.addBlock(draft, project, tasksToSet(null, draft, {}, list), (at) => goTo(at.date, at.startMin - 150));
+    const patch = patchOf(original, draft, project);
+    const tasks = tasksToSet(original, draft, patch, list);
+    const isChanged = Object.keys(patch).length > 0;
+    if (!isChanged && !tasks) return closeSheet();
+    if (isChanged && original.occurrence.recurring) return show({ name: "scope", question: { intent: "edit", original, patch, tasks, draft } });
+    void actions.changeBlock(original, patch, original.occurrence.recurring ? "this" : "all", { taskIds: tasks, message: `Zapisano: ${draft.title.trim()}`, onSaved: () => patch.date && onDate(patch.date) });
+  };
+
+  const drop = async ({ item, from, to, durationMin }: Lift) => {
+    if (!item) {
+      setLift(null);
+      return show({ name: "form", form: { original: null, draft: newDraft({ date: to.date, startMin: to.startMin, endMin: to.startMin + durationMin }) } });
+    }
+    const { source } = item;
+    if (source.kind === "block") {
+      const occurrence = data.occurrences.find(({ key }) => key === item.key);
+      if (!occurrence) return setLift(null);
+      const original = originalOf(data, occurrence);
+      const patch: BlockPatch = { ...(to.date !== from.date && { date: to.date }), ...(to.startMin !== from.startMin && { startMin: to.startMin }) };
+      if (occurrence.recurring) return show({ name: "scope", question: { intent: "move", original, patch, tasks: null } });
+      await actions.changeBlock(original, patch, "all", { isDropped: true, message: `${item.title}: ${dayText(to.date, today)}, ${clockText(to.startMin, clock)}` });
+    } else if (source.kind === "sport") await actions.moveWorkout(item, to, true);
+    else if (source.kind === "trip") await actions.movePoint(source.event, to);
+    setLift(null);
+  };
   const open = useMemo(() => ({ onItem: (item: Item) => show({ name: "item", item }), onInfo: (info: Info) => show({ name: "info", info }) }), [show]);
 
-  const axis = useRef<ScrollViewInstance>(null);
+  const axis = useAnimatedRef<AnimatedType.ScrollView>();
   const [origin] = useState(date);
   const [startMin] = useState(() => (data.hasBlocks ? Math.min(720, Math.max(0, calendar.nowMin - 180)) : 420));
-  const { clock, weekStart } = data.profile;
-  const isGrid = view === "day" || view === "three";
+  const isGrid = isGridView(view);
   const top = topEdge(insets.top) + (useNetworkNotice() ? NETWORK_BAR_SPACE : 0);
-  const { today } = calendar;
   const seesToday = date === today || (view === "three" && today > date && today <= addDays(date, 2));
-  const goToday = () => {
-    onDate(today);
-    if (isGrid) axis.current?.scrollTo({ y: Math.max(0, ((calendar.nowMin - 180) / 60) * 64), animated: true });
+  const goTo = (day: IsoDate, min: number) => {
+    onDate(day);
+    if (isGrid) axis.current?.scrollTo({ y: Math.max(0, (min / 60) * HOUR), animated: true });
   };
+  const goToday = () => goTo(today, calendar.nowMin - 180);
 
   const left = isGrid ? (
     <Press accessibilityLabel={`Miesiąc: ${monthName(date)}`} onPress={() => onView("month")}>
@@ -242,7 +332,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
       actions={[
         { Icon: SlidersHorizontal, label: "Widok i warstwy", onPress: () => setPanel("menu") },
         { Icon: SearchIcon, label: "Szukaj w kalendarzu", onPress: () => setPanel("search") },
-        { Icon: Plus, label: "Dodaj blok", onPress: addBlock },
+        { Icon: Plus, label: "Dodaj blok", onPress: () => addBlock() },
       ]}
     />
   );
@@ -250,6 +340,15 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
     <>
       {panel === "menu" && <ViewMenu view={view} layers={data.layers} hasHealth={data.hasHealth} onView={onView} onLayer={onLayer} onClose={closePanel} />}
       {panel === "search" && <Search calendar={calendar} clock={clock} hasHealth={data.hasHealth} {...open} onAdd={addBlock} onClose={closePanel} />}
+      {lift?.item && !lift.hasMoved && (
+        <BlockMenu
+          lift={lift}
+          onClose={() => setLift(null)}
+          onAsk={() => router.push("/asystent")}
+          onMove={(item) => (item.source.kind === "sport" ? show({ name: "workout", item }) : show({ name: "move", key: item.key }))}
+          onDetails={(item) => show({ name: "item", item })}
+        />
+      )}
     </>
   );
 
@@ -257,12 +356,12 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
     <>
       {isGrid ? (
         <View style={styles.screen}>
-          <Grid key={view} calendar={calendar} clock={clock} weekStart={weekStart} date={date} span={view === "day" ? 1 : 3} origin={origin} top={top + 53} startMin={startMin} missing={missing} onDate={onDate} {...open} axis={axis} />
+          <Grid key={view} calendar={calendar} clock={clock} weekStart={weekStart} date={date} span={view === "day" ? 1 : 3} origin={origin} top={top + 53} startMin={startMin} missing={missing} onDate={onDate} {...open} axis={axis} lift={lift} onLift={setLift} onDrop={(dropped) => void drop(dropped)} />
           {!data.hasBlocks && (
             <Card style={[styles.first, { top: top + 314 }]}>
               <Txt variant="sheetTitle">Zaplanuj pierwszą rzecz</Txt>
               <Txt color={colors.secondary}>Przytrzymaj wolne miejsce na osi albo zacznij od przycisku.</Txt>
-              <Button label="Dodaj blok" onPress={addBlock} containerStyle={styles.firstButton} />
+              <Button label="Dodaj blok" onPress={() => addBlock()} containerStyle={styles.firstButton} />
               <Txt variant="secondary" color={colors.secondary} style={styles.center}>
                 Import z Google i Outlook: wkrótce
               </Txt>
@@ -285,7 +384,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
       ) : (
         <Place key={view} left={left} right={right} overlay={overlays} shortTitle={view === "month" ? monthName(date) : "Lista"}>
           {view === "month" ? (
-            <Month calendar={calendar} clock={clock} weekStart={weekStart} date={date} missing={missing} onDate={onDate} onDay={() => onView("day")} onAdd={addBlock} {...open} />
+            <Month calendar={calendar} clock={clock} weekStart={weekStart} date={date} missing={missing} onDate={onDate} onDay={() => onView("day")} onAdd={() => addBlock()} {...open} />
           ) : (
             <List calendar={calendar} clock={clock} missing={missing} weeks={weeks} onMore={onMore} {...open} />
           )}
@@ -295,8 +394,13 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
         <EntrySheet
           sheet={sheet}
           isOpen={isOpen}
-          onClose={closeSheet}
+          onClose={dismiss}
           onShow={show}
+          onEdit={editBlock}
+          onDelete={deleteBlock}
+          onScope={(question, scope) => void pickScope(question, scope)}
+          onSave={saveForm}
+          insight={insight}
           data={data}
           calendar={calendar}
           actions={actions}
@@ -321,6 +425,9 @@ type EntryProps = SheetProps & {
   isOpen: boolean;
   onClose: () => void;
   onShow: (next: NewSheet) => void;
+  onScope: (question: Question, scope: Scope) => void;
+  onSave: (form: Form) => OnSave;
+  insight: StartInsight | null;
   unfolded: ReadonlySet<string>;
   onUnfold: (tripId: string) => void;
   onHide: (layer: keyof CalendarLayers) => void;
@@ -348,15 +455,23 @@ function EntrySheet(props: EntryProps) {
 const itemIn = (calendar: SheetProps["calendar"], item: Item) => (calendar.has(item.day) ? calendar.dayOf(item.day).items.find((other) => other.key === item.key) : undefined);
 
 function knows(sheet: OpenSheet, calendar: SheetProps["calendar"]): boolean {
-  if (sheet.name === "item") return itemIn(calendar, sheet.item) !== undefined;
+  // These hold everything themselves
+  if (sheet.name === "form" || sheet.name === "scope") return true;
+  if (sheet.name === "item" || sheet.name === "workout") return itemIn(calendar, sheet.item) !== undefined;
   if (sheet.name === "info") return calendar.has(sheet.info.day) && calendar.dayOf(sheet.info.day).infos.some((info) => info.key === sheet.info.key);
   return calendar.blocks.some((block) => block.key === sheet.key);
 }
 
-function partsOf({ sheet, onClose, onShow, unfolded, onUnfold, onHide, ...props }: EntryProps): SheetParts | null {
+function partsOf({ sheet, onClose, onShow, onScope, onSave, insight, unfolded, onUnfold, onHide, ...props }: EntryProps): SheetParts | null {
   const { data, calendar, actions } = props;
+  const { today } = calendar;
+  if (sheet.name === "form") {
+    return formParts(sheet.id, { form: sheet.form, data, today, insight, onCategory: (...category) => void actions.addCategory(...category), onSave: onSave(sheet.form) });
+  }
+  if (sheet.name === "scope") return scopeParts(sheet.id, { question: sheet.question, data, today, clock: data.profile.clock, onPick: (scope) => onScope(sheet.question, scope) });
+  if (sheet.name === "workout") return workoutParts(sheet.id, { item: itemIn(calendar, sheet.item) ?? sheet.item, data, calendar, actions });
   if (sheet.name === "item") {
-    return entryParts(sheet.id, { ...props, item: itemIn(calendar, sheet.item) ?? sheet.item, onEnd: (name, { key }) => onShow({ name, key }), onPick: ({ key }) => onShow({ name: "pick", key }) });
+    return entryParts(sheet.id, { ...props, item: itemIn(calendar, sheet.item) ?? sheet.item, onEnd: (name, { key }) => onShow({ name, key }), onPick: ({ key }) => onShow({ name: "pick", key }), onMoveWorkout: (item) => onShow({ name: "workout", item }) });
   }
   if (sheet.name === "info") {
     const { info } = sheet;
