@@ -468,6 +468,16 @@ describe("saveDaySummary", () => {
     expect(result).toEqual({ ok: false, message: "Zapisano 2 z 3. Spróbuj ponownie." });
   });
 
+  it("moving only the open tasks → the new block's id for the undo, also when a later move fails", async () => {
+    tables.tasks = fakeTable({ data: [{ id: "t1", done: true }, { id: "t2", done: false }] });
+    tables.blocks = fakeTable({ single: { id: NEW_BLOCK } });
+    changeOccurrence.mockResolvedValue({ ok: false, message: "x" });
+    const rest = { blockId: B1, date: "2026-12-08", status: "move" as const, scope: "rest" as const, to: { date: "2026-12-09", startMin: 600 } };
+    const moved = [{ blockId: B1, date: "2026-12-08", newId: NEW_BLOCK }];
+    expect(await saveDaySummary({ items: [rest] })).toEqual({ ok: true, moved });
+    expect(await saveDaySummary({ items: [rest, { ...rest, scope: "all" }] })).toEqual({ ok: false, message: "Zapisano 1 z 2. Spróbuj ponownie.", moved });
+  });
+
   it("a move without a slot → rejected, nothing saved", async () => {
     const result = await saveDaySummary({
       items: [{ blockId: B1, date: "2026-12-08", status: "move" }],

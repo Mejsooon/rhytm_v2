@@ -36,6 +36,8 @@ export const saveDaySummarySchema = z.object({
           status: z.enum(["done", "missed", "move"]),
           reason: reasonSchema,
           to: slotSchema.optional(),
+          // "rest" moves only the open tasks; missing = the whole block
+          scope: z.enum(["all", "rest"]).optional(),
         })
         .refine((p) => (!p.reason || p.status === "missed") && (p.status !== "move" || p.to !== undefined), {
           message: SAVE_ERROR,

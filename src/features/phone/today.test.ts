@@ -34,6 +34,7 @@ it("answers with data that survives JSON and without what the phone does not sho
     busy: [{ day: "2026-12-25", startMin: 1020, endMin: 1080 }],
     renewals: [{ id: "s1" }],
     meals: 2,
+    mealList: [{ id: "m1" }, { id: "m2" }],
     hasHealth: true,
   });
   expect(day.profile).not.toHaveProperty("weightKg");

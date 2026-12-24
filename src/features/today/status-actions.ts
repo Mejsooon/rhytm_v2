@@ -281,7 +281,8 @@ export async function moveOccurrence(input: {
   return { ok: true, id: newBlock.id };
 }
 
-// Saves the day summary: statuses in one upsert, then moves of whole blocks one by one.
+// Saves the day summary: statuses in one upsert, then the moves one by one. `moved`: the new blocks with the open tasks
+// (scope "rest"), also after an error halfway, because an undo has to delete them.
 export async function saveDaySummary(input: {
   items: {
     blockId: string;
@@ -289,8 +290,9 @@ export async function saveDaySummary(input: {
     status: "done" | "missed" | "move";
     reason?: MissReason | null;
     to?: { date: IsoDate; startMin: number };
+    scope?: "all" | "rest";
   }[];
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { moved?: MovedRest[] }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -322,12 +324,14 @@ export async function saveDaySummary(input: {
   }
 
   let savedCount = statuses.length;
+  const moved: MovedRest[] = [];
   for (const p of items) {
     if (p.status !== "move" || !p.to) continue;
-    const result = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: "all" });
+    const result = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: p.scope ?? "all" });
     if (!result.ok) {
-      return { ok: false, message: `Zapisano ${savedCount} z ${items.length}. Spróbuj ponownie.` };
+      return { ok: false, message: `Zapisano ${savedCount} z ${items.length}. Spróbuj ponownie.`, ...(moved.length > 0 && { moved }) };
     }
+    if (p.scope === "rest" && result.id) moved.push({ blockId: p.blockId, date: p.date, newId: result.id });
     savedCount++;
   }
 
@@ -337,9 +341,10 @@ export async function saveDaySummary(input: {
   revalidatePath("/nauka/kursy");
   revalidatePath("/projekty");
   revalidatePath("/projekty/[id]", "page");
-  return { ok: true };
+  return { ok: true, ...(moved.length > 0 && { moved }) };
 }
 
+export type MovedRest = { blockId: string; date: IsoDate; newId: string };
 
 // The block_statuses row from before the change (for undo); null = there was no row
 export type PrevStatus = {
