@@ -138,8 +138,8 @@ it("keeps the stopwatch with its set when others are removed, and stops it with 
 });
 
 it("takes no distance the server would refuse", () => {
-  const rower = toggleExercise(start({ template: null }), { id: "row", name: "Wioślarz", group: "Inne", equipment: "", kind: "dist", own: true, hidden: false, restS: null, note: "" }, data);
-  const typedIn = [..."500"].reduce((gym, key, i) => press(gym, { ...first, field: "load" }, key as "5", i === 0), rower);
+  const rowing = toggleExercise(start({ template: null }), { id: "row", name: "Wioślarz", group: "Inne", equipment: "", kind: "dist", own: true, hidden: false, restS: null, note: "" }, data);
+  const typedIn = [..."500"].reduce((gym, key, i) => press(gym, { ...first, field: "load" }, key as "5", i === 0), rowing);
   expect(typedIn.exercises[0].sets[0].load).toBe("50");
 });
 
