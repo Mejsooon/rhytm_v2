@@ -48,6 +48,13 @@ $$;
 revoke execute on function public.save_phone_device(text, text) from public, anon, service_role;
 grant execute on function public.save_phone_device(text, text) to authenticated;
 
+alter table public.push_log
+  drop constraint push_log_kind_check,
+  add constraint push_log_kind_check check (kind in (
+    'habit', 'block', 'renewal', 'sport', 'renewed', 'record', 'streak',
+    'today', 'summary', 'ask', 'week', 'limit', 'risk', 'meal', 'flight', 'checkin', 'payment', 'bedtime', 'night'
+  ));
+
 -- 2. claim_due_notifications: body from 20270112100000_notification_limits.sql. A habit with its own hour also comes
 -- during the quiet night, and the night ends with one summary.
 create or replace function public.claim_due_notifications(p_now timestamptz, p_push boolean default true, p_user uuid default null)
