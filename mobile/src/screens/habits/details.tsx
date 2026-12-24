@@ -26,7 +26,7 @@ import { colors, fonts } from "~/theme";
 
 import { Numbers } from "./index";
 import { HabitTile } from "./look";
-import { amountOn, amountText, dayName, isDone, minutesOf, readNumbers, readPlan, scheduleText, type StatsRange, statusOn } from "./model";
+import { amountOn, amountText, dayName, firstDayOf, isDone, minutesOf, readNumbers, readPlan, scheduleText, type StatsRange, statusOn } from "./model";
 import { MonthCard } from "./month";
 import { useHabits } from "./provider";
 
@@ -48,12 +48,12 @@ export function BackButton({ onPress }: { onPress: () => void }) {
 }
 
 export function HabitScreen({ id }: { id: string }) {
-  const { habits, goToList } = useHabits();
+  const { habits, leavingId, goToList } = useHabits();
   const habit = habits.active.find((other) => other.id === id);
-  // Deleted or archived, also on another device. It stays while the screen slides away.
+  // Deleted or archived here: it stays while the screen slides away. On another device: nothing works on it any more.
   const [last, setLast] = useState(habit);
   if (habit && habit !== last) setLast(habit);
-  if (!last) {
+  if (!last || (!habit && leavingId !== id)) {
     return (
       <Place title="Nawyk" left={<BackButton onPress={goToList} />}>
         <Txt color={colors.secondary}>Tego nawyku nie ma już na liście. Zarchiwizowane znajdziesz w Archiwum.</Txt>
@@ -239,7 +239,7 @@ function DayCard({ habit, day }: { habit: Habit; day: IsoDate }) {
           </View>
         ))}
       </Card>
-      {notes.length === 0 && day <= today && (
+      {notes.length === 0 && day <= today && day >= firstDayOf(habit, today) && (
         <Card style={styles.newNote}>
           <TextInput value={text} onChangeText={setText} onSubmitEditing={add} accessibilityLabel="Notatka do dnia" placeholder="Notatka do tego dnia" placeholderTextColor="#75757c" maxLength={500} returnKeyType="done" style={styles.input} />
           {text.trim() !== "" && (

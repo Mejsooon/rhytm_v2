@@ -1,27 +1,36 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
-import type { Habit } from "@/features/habits/model";
+import { canCheck, type Habit } from "@/features/habits/model";
 import { restoredNote } from "@/features/habits/text";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
 import type { HabitState } from "@/features/phone/changes";
 import { dm } from "@/features/travel/model";
 
+import type { CallResult } from "~/api/call";
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
-import { record } from "~/data/changes";
+import { isHabitSent, record } from "~/data/changes";
 import { useSend } from "~/data/use-send";
 import { dayText, joined } from "~/screens/today/words";
 
 import { blockOf, type Draft, inputOf } from "./form-model";
 import { type Amount, amountText, dayName, isDone, type LoadedHabits, savedAmount, stateFor } from "./model";
 
-export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () => Promise<void>, onLimit: () => void) {
+// A check-off that comes after archiving or deleting would be refused
+export const afterCheckOffs = async <Result>(habitId: string, ask: () => Promise<CallResult<Result>>): Promise<CallResult<Result>> => ((await isHabitSent(habitId)) ? ask() : { ok: false, code: "server" });
+
+export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () => Promise<void>, flushDeletes: () => Promise<void>, onLimit: () => boolean) {
   const toast = useToast();
   const { send, submit, undoing } = useSend(refresh, "Nie wiemy, czy się zapisało. Sprawdź listę nawyków.", (result) => {
     if (!("limit" in result) || result.limit !== "habits") return false;
-    onLimit();
-    return true;
+    return onLimit();
   });
+  // A deleted habit still takes its place until the server hears about it
+  const withRoom = async <Result>(ask: () => Promise<Result>) => {
+    await flushDeletes();
+    return ask();
+  };
+  const undoOf = (habit: Habit, day: IsoDate, undo: () => void) => (canCheck(habit, day, today) ? undo : undefined);
 
   // Goes through the queue, so it works without the internet
   function setDay(habit: Habit, day: IsoDate, to: HabitState): () => void {
@@ -34,12 +43,12 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
     toggle(habit: Habit, day: IsoDate) {
       const done = !isDone(data, habit, day);
       const undo = setDay(habit, day, { done, amount: null });
-      toast(joined(`${done ? "Odhaczono" : "Cofnięto odhaczenie"}: ${habit.name}`, day !== today && (day === addDays(today, -1) ? "wczoraj" : dayText(day, today))), undo);
+      toast(joined(`${done ? "Odhaczono" : "Cofnięto odhaczenie"}: ${habit.name}`, day !== today && (day === addDays(today, -1) ? "wczoraj" : dayText(day, today))), undoOf(habit, day, undo));
     },
     setDone(habit: Habit, day: IsoDate, done: boolean) {
       if (done === isDone(data, habit, day)) return;
       const undo = setDay(habit, day, { done, amount: null });
-      toast(`${dayName(day, today)} ${dm(day)}: ${done ? "zrobione" : "niezrobione"}`, undo);
+      toast(`${dayName(day, today)} ${dm(day)}: ${done ? "zrobione" : "niezrobione"}`, undoOf(habit, day, undo));
     },
     setAmount(habit: Habit, day: IsoDate, amount: Amount) {
       const to = stateFor(habit, amount.qty);
@@ -48,24 +57,28 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
     },
     addHabit: (draft: Draft, onSaved: () => void) =>
       submit(
-        () => run("createHabit", inputOf(draft, null, null), {}),
+        () => withRoom(() => run("createHabit", inputOf(draft, null, null), {})),
         ({ id }) => {
           onSaved();
           toast(`Dodano: ${draft.name.trim()}`, id ? () => undoing(() => run("discardHabit", id)) : undefined);
         },
         { once: true },
       ),
-    changeHabit: (habit: Habit, draft: Draft, onSaved: () => void) =>
-      submit(
-        () => run("updateHabit", habit.id, inputOf(draft, habit, blockOf(habit, data.series, today))),
+    // Closes after the new copy is here: a form opened earlier would start from the old one and bring it back
+    async changeHabit(habit: Habit, draft: Draft, onSaved: () => void) {
+      let isSaved = false;
+      await submit(
+        () => withRoom(() => afterCheckOffs(habit.id, () => run("updateHabit", habit.id, inputOf(draft, habit, blockOf(habit, data.series, today))))),
         ({ undo }) => {
-          onSaved();
+          isSaved = true;
           toast(`Zapisano: ${draft.name.trim()}`, undo ? () => undoing(() => run("undoHabitEdit", habit.id, undo)) : undefined);
         },
-      ),
+      );
+      if (isSaved) onSaved();
+    },
     archive: (habit: Habit, onSaved: () => void) =>
       submit(
-        () => run("setHabitArchived", habit.id, true, {}),
+        () => afterCheckOffs(habit.id, () => run("setHabitArchived", habit.id, true, {})),
         ({ undo }) => {
           onSaved();
           toast(`Zarchiwizowano: ${habit.name}`, undo ? () => undoing(() => run("undoHabitArchive", habit.id, undo)) : undefined);
@@ -73,10 +86,11 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
       ),
     restore: (habit: Habit, onSaved?: () => void) =>
       submit(
-        () => run("setHabitArchived", habit.id, false, { fitToday: true }),
+        () => withRoom(() => run("setHabitArchived", habit.id, false, { fitToday: true })),
         ({ undo, hiddenFromToday }) => {
           onSaved?.();
-          toast(`Przywrócono: ${habit.name}${restoredNote(hiddenFromToday) || ". Seria liczy się dalej."}`, undo ? () => undoing(() => run("undoHabitArchive", habit.id, undo)) : undefined);
+          // None: a second tap, already restored
+          if (undo) toast(`Przywrócono: ${habit.name}${restoredNote(hiddenFromToday) || ". Seria liczy się dalej."}`, () => undoing(() => run("undoHabitArchive", habit.id, undo)));
         },
       ),
     // From the archive, together with the history: no way back
@@ -97,7 +111,7 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
         },
         { once: true },
       ),
-    deleteNote: ({ id, habitId, date, text }: HabitNoteRow) => send(() => run("deleteHabitNote", id), () => toast("Usunięto notatkę", () => undoing(() => addNote(habitId, date, text)))),
+    deleteNote: ({ id, habitId, date, text }: HabitNoteRow) => send(() => run("deleteHabitNote", id), () => toast("Usunięto notatkę", () => void send(() => addNote(habitId, date, text), undefined, { waits: true, once: true }))),
   };
 }
 export type HabitActions = ReturnType<typeof useHabitActions>;

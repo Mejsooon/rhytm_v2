@@ -4,6 +4,7 @@ import { AppState } from "react-native";
 import type { CallResult } from "~/api/call";
 import { useToast, VISIBLE_MS } from "~/components/toast";
 
+import { markChanged } from "./freshness";
 import { isOnline } from "./network";
 import { isSaved, type Reply, SAVE_ERROR } from "./use-send";
 
@@ -16,6 +17,7 @@ export function useDeferred<Job>(send: (job: Job) => Promise<CallResult<Reply>>,
   const toast = useToast();
   const [hidden, setHidden] = useState<Hidden<Job>[]>([]);
   const waiting = useRef(new Map<string, { job: Job; timer: ReturnType<typeof setTimeout> }>());
+  const sending = useRef(new Set<Promise<unknown>>());
   const nextId = useRef(0);
 
   const show = useCallback((id: string) => setHidden((jobs) => jobs.filter((job) => job.id !== id)), []);
@@ -28,7 +30,10 @@ export function useDeferred<Job>(send: (job: Job) => Promise<CallResult<Reply>>,
   const commit = async (id: string) => {
     const job = take(id);
     if (!job) return;
-    const answer = await send(job);
+    const own = send(job);
+    sending.current.add(own);
+    const answer = await own.finally(() => sending.current.delete(own));
+    if (isSaved(answer)) markChanged();
     if (isSaved(answer)) setHidden((jobs) => jobs.map((other) => (other.id === id ? { ...other, savedAt: Date.now() } : other)));
     else {
       show(id);
@@ -51,6 +56,11 @@ export function useDeferred<Job>(send: (job: Job) => Promise<CallResult<Reply>>,
   }, []);
 
   return {
+    // For a save that counts on these things being gone
+    async flush() {
+      [...waiting.current.keys()].forEach((id) => void latest.current(id));
+      await Promise.allSettled(sending.current);
+    },
     hiding: (loadedAt: number) => hidden.filter(({ savedAt }) => savedAt === null || loadedAt < savedAt).map(({ job }) => job),
     // True when it is gone from the screen
     remove(job: Job, message: string): boolean {

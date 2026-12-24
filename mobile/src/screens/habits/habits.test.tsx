@@ -17,25 +17,27 @@ const mockRefresh = jest.fn(async () => {});
 const mockGo = jest.fn();
 let mockData: unknown;
 let mockIsOnline = true;
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo }) }));
+let mockPath = "/nawyki";
+let mockIsSent = true;
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo }), usePathname: () => mockPath }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockIsOnline, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 jest.mock("~/data/changes", () => {
   const entries = new Map();
-  return { useEntries: () => entries, record: (change: unknown) => mockRecord(change) };
+  return { useEntries: () => entries, isHabitSent: async () => mockIsSent, record: (change: unknown) => mockRecord(change) };
 });
 
 const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
-const show = (body: React.ReactNode) =>
-  render(
-    <GestureHandlerRootView>
-      <ToastProvider>
-        <HabitsProvider>{body}</HabitsProvider>
-      </ToastProvider>
-    </GestureHandlerRootView>,
-  );
+const tree = (body: React.ReactNode) => (
+  <GestureHandlerRootView>
+    <ToastProvider>
+      <HabitsProvider>{body}</HabitsProvider>
+    </ToastProvider>
+  </GestureHandlerRootView>
+);
+const show = (body: React.ReactNode) => render(tree(body));
 const press = async (name: string | RegExp) => fireEvent.press(await screen.findByRole("button", { name }));
 const settle = () => act(async () => {});
 
@@ -43,6 +45,8 @@ beforeEach(() => {
   jest.useFakeTimers({ now: at("16:20") });
   jest.clearAllMocks();
   mockIsOnline = true;
+  mockIsSent = true;
+  mockPath = "/nawyki";
   mockData = sampleHabits();
   mockRun.mockResolvedValue(saved({ id: "new" }));
   mockRecord.mockReturnValue(jest.fn());
@@ -97,6 +101,7 @@ it("asks for room before the form, and after the server refuses", async () => {
 });
 
 it("deletes only when the undo is gone", async () => {
+  mockPath = "/nawyki/stretching";
   await show(<HabitScreen id="stretching" />);
   await press("Więcej");
   await fireEvent.press(screen.getByRole("menuitem", { name: "Usuń nawyk" }));
@@ -169,4 +174,57 @@ it("walks the half-year map day by day with a screen reader", async () => {
   expect(screen.getByText("poniedziałek 16.11")).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole("radio", { name: "Woda 2 l" }));
   expect(screen.getByText("dni z odhaczonym nawykiem")).toBeOnTheScreen();
+});
+
+it("sends a waiting delete before it adds the next habit", async () => {
+  await show(
+    <>
+      <HabitsScreen />
+      <HabitScreen id="water" />
+    </>,
+  );
+  await press("Więcej");
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Usuń nawyk" }));
+  await press("Usuń nawyk");
+  await press("Dodaj nawyk");
+  await press("Czytanie 20 min");
+  await fireEvent.press((await screen.findAllByRole("button", { name: "Dodaj nawyk" })).at(-1)!);
+  await settle();
+  expect(mockRun.mock.calls.map(([name]) => name)).toEqual(["deleteHabit", "createHabit"]);
+});
+
+it("keeps the form when the server finds no room", async () => {
+  mockRun.mockResolvedValue({ ok: true, result: { ok: false, message: "W planie Free masz 10 nawyków.", limit: "habits" } });
+  await show(<HabitsScreen />);
+  await press("Dodaj nawyk");
+  await fireEvent.changeText(await screen.findByLabelText("Nazwa"), "Spacer");
+  await fireEvent.press((await screen.findAllByRole("button", { name: "Dodaj nawyk" })).at(-1)!);
+  await settle();
+  expect(screen.getByLabelText("Nazwa").props.value).toBe("Spacer");
+  expect(screen.getByText("W planie Free masz 10 nawyków.")).toBeOnTheScreen();
+});
+
+it("archives after the check-offs, and stays where the user went meanwhile", async () => {
+  mockIsSent = false;
+  mockPath = "/nawyki/water";
+  await show(<HabitScreen id="stretching" />);
+  const archive = async () => {
+    await press("Więcej");
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Archiwizuj" }));
+    await settle();
+  };
+  await archive();
+  expect(mockRun).not.toHaveBeenCalled();
+  mockIsSent = true;
+  await archive();
+  expect(mockRun).toHaveBeenCalledWith("setHabitArchived", "stretching", true, {});
+  expect(mockGo).not.toHaveBeenCalled();
+});
+
+it("offers nothing on a habit removed on another device", async () => {
+  const view = await show(<HabitScreen id="stretching" />);
+  mockData = { ...sampleHabits(), habits: sampleHabits().habits.filter(({ id }) => id !== "stretching") };
+  await view.rerender(tree(<HabitScreen id="stretching" />));
+  expect(screen.getByText(/nie ma już na liście/)).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Edytuj" })).toBeNull();
 });

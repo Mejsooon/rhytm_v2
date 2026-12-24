@@ -1,5 +1,5 @@
 import Search from "lucide-react-native/icons/search";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -61,7 +61,8 @@ export function ArchiveScreen() {
 function Archived({ habit, since }: { habit: Habit; since: IsoDate }) {
   const { data, habits, restore, askDelete } = useHabits();
   const { today } = habits;
-  const best = longestStreak(habit, data.checks, today, data.profile.weekStart).value;
+  const { weekStart } = data.profile;
+  const best = useMemo(() => longestStreak(habit, data.checks, today, weekStart).value, [habit, data.checks, today, weekStart]);
   return (
     <Card style={styles.card}>
       <View style={styles.head}>

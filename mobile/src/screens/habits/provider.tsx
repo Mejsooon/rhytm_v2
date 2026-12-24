@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { createContext, useContext, useMemo, useState } from "react";
+import { usePathname, useRouter } from "expo-router";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet } from "react-native";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -25,7 +25,7 @@ import { deleteParts, limitParts } from "./delete-sheet";
 import { draftOf, newDraft } from "./form-model";
 import { formParts } from "./habit-form";
 import { type Habits, type LoadedHabits, readHabits } from "./model";
-import { type HabitActions, useHabitActions } from "./use-habit-actions";
+import { afterCheckOffs, type HabitActions, useHabitActions } from "./use-habit-actions";
 
 type NewSheet = { name: "form"; habit: Habit | null; preset?: HabitPreset } | { name: "amount"; habit: Habit; day: IsoDate } | { name: "delete"; habit: Habit; isForever: boolean } | { name: "limit" };
 
@@ -40,6 +40,8 @@ type Value = {
   archive: (habit: Habit) => void;
   restore: (habit: Habit) => void;
   goToList: () => void;
+  // Deleted or archived here: its details are closing
+  leavingId: string | null;
 };
 const HabitsContext = createContext<Value | null>(null);
 export function useHabits(): Value {
@@ -48,9 +50,11 @@ export function useHabits(): Value {
   return value;
 }
 
-const send = (id: string) => run("deleteHabit", id);
+const send = (id: string) => afterCheckOffs(id, () => run("deleteHabit", id));
 const keyOf = (id: string) => id;
 let nextId = 1;
+// For answers that come after the user has moved on
+let openPath = "";
 
 // One copy of the data for the list, the details and the archive: a change made on one is seen on the others at once
 export function HabitsProvider({ children }: { children: React.ReactNode }) {
@@ -80,13 +84,13 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <Content data={data} now={now} refresh={refresh} onDelete={(habit) => deletes.remove(habit.id, `Przeniesiono do Kosza: ${habit.name}`)}>
+    <Content data={data} now={now} refresh={refresh} flushDeletes={deletes.flush} onDelete={(habit) => deletes.remove(habit.id, `Przeniesiono do Kosza: ${habit.name}`)}>
       {children}
     </Content>
   );
 }
 
-function Content({ data, now, refresh, onDelete, children }: { data: LoadedHabits; now: Date; refresh: () => Promise<void>; onDelete: (habit: Habit) => boolean; children: React.ReactNode }) {
+function Content({ data, now, refresh, flushDeletes, onDelete, children }: { data: LoadedHabits; now: Date; refresh: () => Promise<void>; flushDeletes: () => Promise<void>; onDelete: (habit: Habit) => boolean; children: React.ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const habits = useMemo(() => readHabits(data, now), [data, now]);
@@ -102,13 +106,25 @@ function Content({ data, now, refresh, onDelete, children }: { data: LoadedHabit
   // The one that was open when this was made: a late answer must not close a form opened since
   const close = () => setOpenId((id) => (id === sheet?.id ? 0 : id));
 
-  const actions = useHabitActions(data, today, refresh, () => show({ name: "limit" }));
+  const actions = useHabitActions(data, today, refresh, flushDeletes, () => {
+    // The form keeps what was typed: there the message is enough
+    if (sheet?.name === "form" && openId === sheet.id) return false;
+    show({ name: "limit" });
+    return true;
+  });
   const goToList = () => router.dismissTo("/nawyki");
   // Free ends at 10 active habits. The server guards it too, but the form should not be filled in for nothing.
   const withRoom = (act: () => void) => (habits.isFull ? show({ name: "limit" }) : act());
-  const leave = () => {
+  const path = usePathname();
+  useEffect(() => {
+    openPath = path;
+  }, [path]);
+  const [leavingId, setLeavingId] = useState<string | null>(null);
+  // A late answer must not take the user away from where they are now
+  const leave = (id: string) => {
     close();
-    goToList();
+    setLeavingId(id);
+    if (openPath === `/nawyki/${id}`) goToList();
   };
 
   const value: Value = {
@@ -116,11 +132,12 @@ function Content({ data, now, refresh, onDelete, children }: { data: LoadedHabit
     habits,
     actions,
     goToList,
+    leavingId,
     addHabit: (preset) => withRoom(() => show({ name: "form", habit: null, preset })),
     editHabit: (habit) => show({ name: "form", habit }),
     askAmount: (habit, day) => show({ name: "amount", habit, day }),
     askDelete: (habit, isForever) => show({ name: "delete", habit, isForever }),
-    archive: (habit) => void actions.archive(habit, leave),
+    archive: (habit) => void actions.archive(habit, () => leave(habit.id)),
     restore: (habit) => withRoom(() => void actions.restore(habit)),
   };
 
@@ -161,10 +178,10 @@ function Content({ data, now, refresh, onDelete, children }: { data: LoadedHabit
       isForever,
       data,
       today,
-      onArchive: () => void actions.archive(current.habit, leave),
+      onArchive: () => void actions.archive(current.habit, () => leave(current.habit.id)),
       onDelete: () => {
         if (isForever) void actions.wipe(current.habit, close);
-        else if (onDelete(current.habit)) leave();
+        else if (onDelete(current.habit)) leave(current.habit.id);
       },
     });
   };

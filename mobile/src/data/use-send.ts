@@ -3,6 +3,7 @@ import { useRef } from "react";
 import type { CallResult } from "~/api/call";
 import { useToast } from "~/components/toast";
 
+import { markChanged } from "./freshness";
 import { isOnline } from "./network";
 
 export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -29,6 +30,7 @@ export function useSend(refresh: () => Promise<void>, lostAnswer: string, onRefu
       if (saving.current === own) saving.current = null;
     });
     const result = answer.ok && "result" in answer ? answer.result : null;
+    if (result?.ok) markChanged();
     if (result?.ok) onSaved?.(result as Extract<Result, { ok: true }>);
     else if (how.once && !answer.ok && answer.code === "offline") toast(lostAnswer);
     else if (!result || !onRefused?.(result)) toast(result && !result.ok ? result.message : SAVE_ERROR, () => void send(ask, onSaved, how), "Ponów");

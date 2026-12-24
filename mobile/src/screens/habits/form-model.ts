@@ -73,7 +73,9 @@ export function draftOf(habit: Habit, series: BlockSeries[], today: IsoDate): Dr
 }
 
 const qtyOf = (draft: Draft) => Number(draft.qty.trim().replace(",", "."));
-const hasGoodAmount = (draft: Draft) => !draft.hasAmount || (qtyOf(draft) > 0 && draft.unit.trim() !== "");
+// The same as on the server
+const MAX_QTY = 100_000;
+const hasGoodAmount = (draft: Draft) => !draft.hasAmount || (qtyOf(draft) > 0 && qtyOf(draft) <= MAX_QTY && draft.unit.trim() !== "");
 export const countsMinutes = (draft: Draft) => draft.hasAmount && isMinutes(draft.unit);
 const hasDays = (draft: Draft) => draft.schedule !== "weekdays" || draft.weekdays.length > 0;
 export const canSave = (draft: Draft) => draft.name.trim() !== "" && hasGoodAmount(draft) && hasDays(draft);
@@ -97,6 +99,7 @@ export function inputOf(draft: Draft, original: Habit | null, originalBlockId: s
 
 export function amountHint(draft: Draft): string {
   const qty = qtyOf(draft);
+  if (qty > MAX_QTY) return "Za duża ilość.";
   return `Możesz odhaczać częściowo${qty > 0 && draft.unit.trim() ? `, np. ${decimal(qty / 2)} z ${decimal(qty)} ${draft.unit.trim()}` : ""}. Dzień liczy się po osiągnięciu celu.`;
 }
 

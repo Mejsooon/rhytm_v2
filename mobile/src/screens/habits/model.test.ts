@@ -58,6 +58,18 @@ it("counts the numbers of one habit", () => {
   expect(readNumbers(data, fresh, "30", TUESDAY)).toMatchObject([{ value: "0 dni" }, { value: "0%", note: "z 1 dnia z planu" }, { value: "0 razy", note: "od dziś" }, { note: "po pierwszym odhaczeniu" }]);
 });
 
+it("compares a habit only with a whole earlier period, and no drop before the day is over", () => {
+  const data = load();
+  const water = habitOf(data, "water");
+  const note = (habit: typeof water, checks = data.checks) => readNumbers({ ...data, checks }, habit, "7", TUESDAY)[1].note;
+  const days = Array.from({ length: 14 }, (_, i) => new Date(Date.UTC(2026, 10, 17 - i)).toISOString().slice(0, 10));
+  const checks = (from: number) => new Map([["water", new Set(days.slice(from))]]);
+  expect(note(water, checks(1))).toBe("z 7 dni z planu");
+  expect(note(water, checks(0))).toContain("wcześniej");
+  const young = { ...water, schedules: [{ ...water.schedules[0], validFrom: "2026-11-05" }] };
+  expect(note(young, checks(0))).toBe("z 7 dni z planu");
+});
+
 it("describes days and the plan", () => {
   const data = load();
   const stretching = habitOf(data, "stretching");
@@ -94,6 +106,7 @@ it("checks the form and explains it", () => {
   expect(canSave({ ...draft, name: " " })).toBe(false);
   expect(canSave({ ...draft, hasAmount: true, qty: "0" })).toBe(false);
   expect(canSave({ ...draft, hasAmount: true, qty: "2,5", unit: "km" })).toBe(true);
+  expect(canSave({ ...draft, hasAmount: true, qty: "100001" })).toBe(false);
   const weekdays = { ...draft, schedule: "weekdays" as const, weekdays: [3] };
   expect(scheduleHint(weekdays, false, TUESDAY)).toBe("Seria liczy tylko zaznaczone dni. Pierwszy raz: środa 18.11.");
   expect(canSave({ ...weekdays, weekdays: [] })).toBe(false);

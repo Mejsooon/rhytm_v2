@@ -189,14 +189,17 @@ export function readNumbers(data: LoadedHabits, habit: Habit, range: StatsRange,
   const rate = successRate(habit, checks, today, days ?? "all");
   const counts = days && successCounts(habit, checks, today, days);
   const before = days && successCounts(habit, checks, addDays(today, -days), days);
-  const beforeRate = before ? Math.min(100, Math.round((before.done / before.expected) * 100)) : null;
+  // As on the web: only a whole earlier period, and no drop while today can still be checked off
+  const isWhole = days !== null && start <= addDays(today, 1 - 2 * days);
+  const isOpen = isPlanned(habit, today) && !isDone(data, habit, today);
+  const beforeRate = before && isWhole ? Math.min(100, Math.round((before.done / before.expected) * 100)) : null;
   const expected = counts ? Math.round(counts.expected) : 0;
   const isWeekly = activeVersion(habit, today)?.type === "times_per_week";
   const expectedText = isWeekly ? plPlural(expected, "odhaczenia", "odhaczeń", "odhaczeń") : plPlural(expected, "dnia", "dni", "dni");
   const total = totalChecks(habit.id, checks);
   return [
     { label: "Obecna seria", value: countText(habit, current.value, today), note: "z rzędu" },
-    { label: "Skuteczność", value: rate === null ? "–" : `${rate}%`, note: days === null ? since : counts ? joined(`z ${expectedText} z planu`, rate !== null && beforeRate !== null && differenceText(rate - beforeRate, "wcześniej")) : "nic nie było w planie" },
+    { label: "Skuteczność", value: rate === null ? "–" : `${rate}%`, note: days === null ? since : counts ? joined(`z ${expectedText} z planu`, rate !== null && beforeRate !== null && (rate >= beforeRate || !isOpen) && differenceText(rate - beforeRate, "wcześniej")) : "nic nie było w planie" },
     { label: "Odhaczone", value: plPlural(total, "raz", "razy", "razy"), note: since },
     { label: "Najdłuższa seria", value: countText(habit, record.value, today), note: record.value === 0 ? "po pierwszym odhaczeniu" : record.value === current.value ? "trwa teraz" : rangeText(record.from, record.to) },
   ];
