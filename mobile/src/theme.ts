@@ -39,6 +39,7 @@ export const fonts = {
   semibold: "Inter_600SemiBold",
   bold: "Inter_700Bold",
   mono: "GeistMono_400Regular",
+  monoStrong: "GeistMono_600SemiBold",
 } as const;
 
 export const TAB_BAR_HEIGHT = 64;

@@ -3,12 +3,31 @@ import { BackHandler } from "react-native";
 
 jest.mock("expo-font", () => ({ ...jest.requireActual("expo-font"), useFonts: () => [true, null] }));
 
+jest.mock("~/auth/captcha-frame", () => ({ CaptchaFrame: () => null }));
+jest.mock("~/auth/session", () => {
+  const { useSyncExternalStore } = jest.requireActual("react");
+  let account: object = {};
+  const listeners = new Set<() => void>();
+  return {
+    startSession: jest.fn(),
+    watchApp: () => () => {},
+    setAccount: (next: object) => {
+      account = next;
+      listeners.forEach((listener) => listener());
+    },
+    useAccount: () => useSyncExternalStore((listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)), () => account),
+  };
+});
+const { setAccount } = jest.requireMock("~/auth/session") as { setAccount: (account: object) => void };
+const ACTIVE = { status: "in", email: "", stage: "active", greeting: null, isOnboarded: true, deletionRequestedAt: null };
+
 let router: Awaited<ReturnType<typeof renderRouter>>;
 
 const listeners = jest.spyOn(BackHandler, "addEventListener");
 
 beforeEach(async () => {
   listeners.mockClear();
+  setAccount(ACTIVE);
   router = await renderRouter("./src/app", { initialUrl: "/" });
 });
 
@@ -35,4 +54,17 @@ test("Android's back returns to today from another place", async () => {
   // As in the system: the newest listener first, until one handles it
   await act(async () => void listeners.mock.calls.map(([, handler]) => handler).reverse().some((handler) => handler({} as never)));
   expect(router.getPathname()).toBe("/dzis");
+});
+
+test("signing out closes the app, and a signed-out phone sees only the account", async () => {
+  await fireEvent.press(screen.getByRole("tab", { name: "Nawyki" }));
+  await act(async () => setAccount({ status: "out" }));
+  expect(router.getPathname()).toBe("/konto");
+  expect(screen.getByRole("button", { name: "Załóż konto e-mailem" })).toBeOnTheScreen();
+  expect(screen.queryByRole("tab", { name: "Nawyki" })).toBeNull();
+});
+
+test.each(["start", "onboarding", "deleting"])("an account at %s does not enter the app", async (stage) => {
+  await act(async () => setAccount({ ...ACTIVE, stage, deletionRequestedAt: "2026-12-24T10:00:00Z" }));
+  expect(router.getPathname()).toBe("/konto");
 });

@@ -24,7 +24,7 @@ const STATUS: Record<RefusalCode, number> = {
 export const NO_STORE = { "Cache-Control": "no-store" };
 export const refuse = (code: RefusalCode) => NextResponse.json({ code }, { status: STATUS[code], headers: NO_STORE });
 
-export type PhoneAccount = { supabase: SupabaseClient<Database>; userId: string; stage: AccountStage; deletionRequestedAt: string | null };
+export type PhoneAccount = { supabase: SupabaseClient<Database>; userId: string; stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
 
 export async function checkPhone(headers: Headers): Promise<PhoneAccount | RefusalCode> {
   const token = bearerToken(headers.get("authorization"));
@@ -41,5 +41,5 @@ export async function checkPhone(headers: Headers): Promise<PhoneAccount | Refus
   const state = await readAccountState(supabase, user.id);
   if (state.isOnboarded === null) return "unavailable";
   const stage = state.deletionRequestedAt ? "deleting" : state.needsStart ? "start" : state.isOnboarded ? "active" : "onboarding";
-  return { supabase, userId: user.id, stage, deletionRequestedAt: state.deletionRequestedAt };
+  return { supabase, userId: user.id, stage, deletionRequestedAt: state.deletionRequestedAt, isOnboarded: state.isOnboarded };
 }

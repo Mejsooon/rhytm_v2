@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { confirmStart } from "@/features/health/actions";
+import { restoreAccount } from "@/features/settings/account-actions";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
 
@@ -20,11 +21,16 @@ export const PHONE_FUNCTIONS: PhoneList = {
   accountState: {
     stages: ["start", "onboarding", "deleting", "active"],
     args: z.tuple([]),
-    run: async (_args, { stage, deletionRequestedAt }) => ({ stage, deletionRequestedAt }),
+    run: async (_args, { stage, deletionRequestedAt, isOnboarded }) => ({ stage, deletionRequestedAt, isOnboarded }),
   },
   confirmStart: {
     stages: ["start"],
     args: z.tuple([z.strictObject({ isOldEnough: z.boolean(), healthConsent: z.boolean() })]),
     run: ([input]) => confirmStart(input),
+  },
+  restoreAccount: {
+    stages: ["deleting"],
+    args: z.tuple([]),
+    run: () => restoreAccount(),
   },
 };

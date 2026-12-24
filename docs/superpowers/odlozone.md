@@ -294,3 +294,10 @@ Reszta:
 - `own-icons.ts` i `row-images.ts` czytają `getSession()`, które z tokenem jest puste. Dostosować, zanim ich funkcje trafią na listę telefonu.
 - Odpowiedź asystenta zapisuje się tokenem z pytania. Telefon ma odświeżyć sesję przed pytaniem, gdy zostało jej mniej niż 3 minuty, inaczej gotowa odpowiedź przepadnie.
 - Na `main` strona 404 pod `/icons/…`, `/landscape/…` i `/api/cron/…` przyjmuje Server Actions z ciasteczkiem bez bramek wieku i usuwania konta. Dotyczy tylko własnego konta. Dla tokenu zamknięte.
+
+## Telefon, logowanie (24.12.2026)
+
+- „Kontynuuj z Apple” i „Kontynuuj z Google” pokazują na razie komunikat, że to jeszcze nie działa. Podłączyć w pakiecie 30, przed sklepami.
+- Link do nowego hasła otwiera się w przeglądarce, więc „Sprawdź skrzynkę” ma inne zakończenie niż plansza. Po pakiecie 30 (linki otwierają aplikację) przywrócić tekst z planszy.
+- „Dokończ start w przeglądarce” (plansza 33) znika razem z pakietem 11, gdy start powstanie w telefonie.
+- Plansza 28 (konto z planem Pro) czeka na płatności.

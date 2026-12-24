@@ -205,6 +205,12 @@ describe("proxy for the phone app", () => {
     expect(await send("/api/telefon", { authorization: "", cookie: "sb-token=x" })).toEqual([401, "session"]);
   });
 
+  it("signing in needs no token and ignores the cookies of a browser", async () => {
+    expect(await send("/api/telefon/konto", { authorization: "", cookie: "sb-token=x" })).toBe("passed");
+    expect(updateSession).not.toHaveBeenCalled();
+    expect(await send("/api/telefon/konto", { authorization: "", "x-rhytm-version": "" })).toEqual([426, "version"]);
+  });
+
   it("pages, and the Server Actions on them, are closed for a token", async () => {
     expect(await send("/dzis")).toEqual([404, "missing"]);
     for (const path of ["/regulamin", "/icons/x", "/api/nie-ma", "/api/rozmowy/a/b", "/api/cron/x"]) expect(await send(path)).toEqual([404, "missing"]);

@@ -8,6 +8,8 @@ const PUBLIC_PATHS = [
   "/link-wygasl",
   "/regulamin",
   "/prywatnosc",
+  // Turnstile for the phone app
+  "/telefon/sprawdzenie",
 ];
 // /api/cron/: pg_net from Supabase calls it without a session; the route checks the secret itself (Authorization:
 // Bearer)
