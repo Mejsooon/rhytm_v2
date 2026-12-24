@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   plus: { width: 26, alignItems: "center" },
   input: { flex: 1, minWidth: 0, minHeight: 42, padding: 0, fontFamily: fonts.regular, fontSize: 16, color: colors.text, outlineWidth: 0 },
   add: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
-  hours: { flexDirection: "row", alignItems: "center", minHeight: 60, paddingLeft: 16, paddingRight: 6 },
+  hours: { flexDirection: "row", alignItems: "center", minHeight: 54, paddingLeft: 16, paddingRight: 6 },
   failed: { padding: 20, gap: 14 },
   group: { paddingTop: 2, paddingHorizontal: 4, paddingBottom: 8 },
   fact: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, paddingHorizontal: 16, paddingVertical: 9 },

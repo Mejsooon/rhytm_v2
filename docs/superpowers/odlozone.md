@@ -315,3 +315,9 @@ Reszta:
 
 - „Cofnij” po zapisaniu snu przywraca noc znaną telefonowi. Noc zapisana chwilę wcześniej na komputerze przepadnie. `saveSleepLog` mógłby zwracać poprzedni wpis.
 - Odłożone posiłki w podsumowaniu dnia pamięta tylko otwarta aplikacja: po jej zamknięciu i otwarciu tego samego wieczoru pytanie wraca.
+
+## Telefon, pakiet 7 (24.12)
+
+- Lista w Kalendarzu kończy się po 16 tygodniach.
+- Bez internetu widać tylko miesiące, które były już otwarte na tym telefonie.
+- Wyszukiwarka szuka w pobranym zakresie (około trzech miesięcy) i mówi, w jakim.
