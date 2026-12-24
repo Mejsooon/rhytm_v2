@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-24 (telefon: logowanie). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
+Ostatnia aktualizacja: 2026-12-24 (telefon: dodawanie i podsumowanie dnia). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
 
 ## Gdzie jesteśmy
 
@@ -21,7 +21,7 @@ Ostatnia aktualizacja: 2026-12-24 (telefon: logowanie). Skrócony 23.12: pełna 
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
 1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Wersja na macOS jest na `main`, budowana i testowana w CI, bez publicznego wydania i bez próby na prawdziwym Macu. Dalej druga część pakietu 6: podpis, notaryzacja i aktualizacje na macOS, gdy będzie konto Apple.
-2. **Telefon** (iOS i Android, Expo): projekt w `specs/2026-12-24-aplikacja-mobilna-design.md`, zatwierdzony 24.12 razem z makietami. Pakiet 1 z 33 (szkielet) jest w `main` (PR 213 i 215), działa na iPhonie w Expo Go i na Androidzie z pliku APK. Pakiet 2 (połączenie z serwerem) jest w `main` (PR 216). Pakiet 3 (logowanie, rejestracja, wiek i zgoda, konto do usunięcia) jest w `main` (PR 218), jeszcze bez próby na telefonach. Pakiet 4 (pamięć ekranów, kolejka odhaczeń, wybór wersji) jest w `main` (PR 219). Pakiet 5 (ekran Dziś z arkuszami bloku) jest na gałęzi `feat/mobile-dzis`. Następny: pakiet 6 (dodawanie i podsumowanie dnia).
+2. **Telefon** (iOS i Android, Expo): projekt w `specs/2026-12-24-aplikacja-mobilna-design.md`, zatwierdzony 24.12 razem z makietami. Pakiet 1 z 33 (szkielet) jest w `main` (PR 213 i 215), działa na iPhonie w Expo Go i na Androidzie z pliku APK. Pakiet 2 (połączenie z serwerem) jest w `main` (PR 216). Pakiet 3 (logowanie, rejestracja, wiek i zgoda, konto do usunięcia) jest w `main` (PR 218). Pakiet 4 (dane bez internetu) i 5 (ekran „Dziś”) są w `main` (PR 219 i 220). Pakiet 6 (dodawanie i podsumowanie dnia) jest na gałęzi `feat/mobile-dzis-dodawanie`, jeszcze bez próby na telefonach. Następny: pakiet 7 (kalendarz).
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 
