@@ -1,6 +1,6 @@
 # Aplikacja na iOS i Androida (Expo)
 
-**Stan:** projekt z 24.12.2026, czeka na zatwierdzenie przez Mejsona. Kod zaczyna się dopiero, gdy Mejson obejrzy makiety i napisze, że są gotowe.
+**Stan:** zatwierdzony przez Mejsona 24.12.2026 razem z makietami telefonu. Rekomendacje z „Do decyzji” obowiązują, dopóki Mejson nie zdecyduje inaczej.
 
 ## Po co
 
@@ -41,19 +41,17 @@ Osobne repo odpadło, bo wspólne pliki trzeba by kopiować. Przebudowa repo na 
 
 ## Stan makiet
 
-Artefakt ma 17 stron i 370 plansz (bez 18 plansz ze źródłami komponentów). Wszystkie zaplanowane ekrany są narysowane, nie ma tam żadnych komentarzy. Potwierdzone przez Mejsona są tylko pojedyncze rzeczy, reszta czeka na jego ocenę.
+Artefakt ma 17 stron i 499 plansz w wersji z 24.12, po porównaniu z webem (opis: `makiety-telefon-porownanie-2026-12-24.md` na gałęzi `docs/makiety-dzis-2212`). Mejson przejrzał je tego samego dnia. Doszły m.in. „Zanim zaczniesz”, ekrany bez zgody na dane o zdrowiu, wczytywanie, brak internetu i nieudany zapis.
 
 ### Czego brakuje
 
-Te stany są potrzebne w aplikacji, a nie mają planszy. Najlepiej dorysować je, zanim Mejson napisze „gotowe”:
+Te stany nie mają jeszcze planszy. Dorysowuje je pakiet, który ich potrzebuje:
 
-1. „Zanim zaczniesz”: wiek 16+ i zgoda na dane o zdrowiu (web ma to od 23.12) oraz ekrany Dziś, Sport, Nawyki, Odżywianie i Asystent bez tej zgody.
-2. Brak sieci na zwykłym ekranie: znak, że dane są z telefonu, przyciski, które czekają na internet, i zmiana, której nie udało się wysłać.
-3. „Zaktualizuj aplikację”, gdy wersja jest za stara.
-4. Sprawdzenie, czy nie jesteś robotem (Turnstile), przy logowaniu, rejestracji i resecie hasła.
-5. Odmowa mikrofonu przy głosówce.
-6. Zakup w Google Play (jest tylko App Store) i odcisk palca zamiast Face ID.
-7. Ładowanie i błąd odczytu zwykłego ekranu.
+1. „Zaktualizuj aplikację”, gdy wersja jest za stara (pakiet 2).
+2. Sprawdzenie, czy nie jesteś robotem, czyli Turnstile (pakiet 3).
+3. Wybór wersji, gdy ta sama rzecz zmieniła się na telefonie i na komputerze (pakiet 4).
+4. Odmowa mikrofonu przy głosówce (pakiet 29).
+5. Odcisk palca zamiast Face ID (pakiet 31) i zakup w Google Play (pakiet 32).
 
 ### Różnice względem działającego webu
 
@@ -66,7 +64,6 @@ Te stany są potrzebne w aplikacji, a nie mają planszy. Najlepiej dorysować je
 | Rekord na wioślarzu, cofnięcie dzisiejszego odhaczenia | nieco inne zasady | wspólna funkcja, web też się zmienia |
 | Kamień ma tylko datę końca | web ma początek i koniec | telefon liczy początek z poprzedniego kamienia |
 | Własna kolejność modułów | brak: baza przy każdym zapisie układa `profiles.modules` w stałej kolejności i zna tylko pięć modułów | nowe pole w bazie, migracja |
-| „Połącz Kalendarz Google” | tylko w makietach, kodu nie ma | **do decyzji** (niżej) |
 | Asystent przez własne konto ChatGPT albo Claude | „wkrótce” | na telefonie też „wkrótce” |
 | Zakup planu | web nie ma płatności | osobny pakiet po projekcie płatności |
 | Brak importu wyciągu z banku | web ma | zostaje tylko w webie |
@@ -124,7 +121,7 @@ Linki z e-maili i powiadomień używają zwykłych adresów rhytm (Universal Lin
 
 ### Bez internetu
 
-**Podgląd.** Ostatnio pobrane ekrany leżą w bazie SQLite w pamięci aplikacji. Sejfu w niej nie ma. Wylogowanie i zmiana konta ją czyszczą, a kopie zapasowe systemu ją pomijają.
+**Podgląd.** Ostatnio pobrane ekrany leżą w bazie SQLite w pamięci aplikacji. Sejf leży tam tylko zaszyfrowany: bez internetu hasła można czytać i kopiować po odblokowaniu, ale nie zmieniać (plansze `MVltOffline`). Wylogowanie i zmiana konta ją czyszczą, a kopie zapasowe systemu ją pomijają.
 
 **Kolejka.** Bez sieci działają tylko: odhaczenie nawyku i jego postęp, odhaczenie zadania, status bloku oraz trening. Pozostałe przyciski mówią, że potrzebują internetu.
 
@@ -160,7 +157,7 @@ Linki z e-maili i powiadomień używają zwykłych adresów rhytm (Universal Lin
 - Ten sam algorytm co w webie: PBKDF2-SHA-256, 600 000 powtórzeń, AES-GCM-256. Kod webu używa WebCrypto, którego telefon nie ma, a `expo-crypto` nie opisuje PBKDF2. Potrzebna jest [`react-native-quick-crypto`](https://github.com/margelo/react-native-quick-crypto), więc Haseł nie da się sprawdzić w Expo Go.
 - Pakiet zaczyna się od próby na danych testowych: sejf z webu otwiera się na telefonie i odwrotnie. Bez tego nie powstają ekrany.
 - Hasło główne nie jest nigdzie zapisywane. Po jego wpisaniu klucz danych trafia do pęku kluczy, dostępny tylko po Face ID albo odcisku palca, najwyżej 14 dni. Znika po resecie sejfu, zmianie hasła głównego, wylogowaniu i zmianie odcisków lub twarzy w telefonie.
-- Sejf blokuje się w tle, podgląd na liście aplikacji jest zasłonięty, a schowek czyści się jak w webie. Hasła nigdy nie trafiają do pamięci podręcznej, logów ani asystenta.
+- Sejf blokuje się w tle, podgląd na liście aplikacji jest zasłonięty, a schowek czyści się jak w webie. Odszyfrowane hasła nigdy nie trafiają na dysk, do logów ani do asystenta.
 - Szyfrowanie spoza systemu oznacza [deklarację we Francji](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption), jeśli aplikacja będzie tam dostępna. Na start sklepy tylko w Polsce.
 
 ### Edytor Stron
@@ -208,10 +205,10 @@ Każdy ma własną gałąź `feat/mobile-…`, pull request i sprawdzenie na tel
 
 | Nr | Pakiet | Co powstaje | Wymaga |
 |---|---|---|---|
-| 1 | `szkielet` | folder, nawigacja, kolory, pasek na dole, wspólny kod, CI, APK i Expo Go | „gotowe” od Mejsona |
+| 1 | `szkielet` | folder, nawigacja, kolory, pasek na dole, wspólny kod, CI, APK i Expo Go | — |
 | 2 | `serwer` | token, bramki po nazwie funkcji, `/api/telefon`, wersje; bez zmian dla webu | 1 |
-| 3 | `logowanie` | publiczne wejście, e-mail, kod, reset, Turnstile, wiek i zgoda, konto do usunięcia | 2; plansze 1 i 4 z listy braków |
-| 4 | `dane` | pamięć ekranów, kolejka, konflikty, znak braku sieci | 3; plansza 2 i decyzja 4 |
+| 3 | `logowanie` | publiczne wejście, e-mail, kod, reset, Turnstile, wiek i zgoda, konto do usunięcia | 2; plansza Turnstile |
+| 4 | `dane` | pamięć ekranów, kolejka, konflikty, znak braku sieci | 3; plansza konfliktu |
 | 5 | `dzis` | ekran Dziś i arkusze bloku | 4 |
 | 6 | `dzis-dodawanie` | szybkie dodawanie, podsumowanie dnia | 5 |
 | 7 | `kalendarz` | Dzień, 3 dni, Miesiąc, Lista, szczegóły | 4 |
@@ -254,7 +251,7 @@ Od pakietu 5 Mejson ma aplikację, której może używać codziennie, a po każd
 
 1. **Projekt.** `mobile/` z Expo Router i TypeScriptem, własny plik blokady. Web, jego testy i Vercel działają bez zmian; sprawdza to CI i podgląd na Vercelu.
 2. **Wygląd.** Kolory, odstępy, promienie, cienie i czcionki odczytane z `MToday`. Obsługa zmniejszonego ruchu i powiększonego tekstu.
-3. **Nawigacja.** Dolny pasek z makiety: Dziś, Kalendarz, Nawyki, Moduły i osobno buźka asystenta. Pasek jest własny, nie systemowy, bo ma wyglądać tak samo na obu systemach. Każde miejsce ma tytuł i pusty ekran. Przycisk wstecz na Androidzie działa.
+3. **Nawigacja.** Dolny pasek z makiety: Dziś, Kalendarz, Nawyki, Moduły i osobno buźka asystenta. Pasek jest własny, nie systemowy, bo ma wyglądać tak samo na obu systemach. Każde miejsce ma tytuł i pusty ekran. Przycisk wstecz na Androidzie działa. Asystent otwiera się nad ekranem, bez dolnego paska, jak w `MAssist`.
 4. **Części wspólne.** Przycisk, karta, wiersz, arkusz i pasek „Cofnij”. Arkusz idzie za palcem i zamyka się przeciągnięciem, X albo dotknięciem tła, jak w skrypcie `MToday`. Podgląd na ekranie widocznym tylko w wersji deweloperskiej.
 5. **Dowód wspólnego kodu.** Ekran deweloperski liczy powtarzające się bloki przez `expandOccurrences` z `src/features/calendar/occurrences.ts` na danych przykładowych. Test sprawdza ten sam wynik co w webie i pilnuje listy zakazanych importów.
 6. **CI.** `mobile.yml`: typy, lint, testy i pakowanie na oba systemy. `english.test.mjs` obejmuje `mobile/`.
@@ -268,13 +265,11 @@ Od pakietu 5 Mejson ma aplikację, której może używać codziennie, a po każd
 
 ## Do decyzji
 
-Pierwsza opcja to rekomendacja. Pakiet 1 wymaga tylko odpowiedzi 2. Pakiety 3 i 4 czekają na 1, a pakiet 4 także na 4.
+Zatwierdzone razem z projektem. Punkty 7 i 9 wracają przed sprzedażą i premierą. Punkty 1 i 3 zamknęły nowe makiety.
 
 | Pytanie | Rekomendacja | Koszt pomyłki |
 |---|---|---|
-| 1. Kto dorysuje siedem brakujących stanów? | rozmowa od makiet telefonu, zanim napiszesz „gotowe” | średni: ekran wejścia i brak sieci dotyczą całej aplikacji |
 | 2. Identyfikator `pl.rhytm.app` | tak | duży po publikacji: zmiana to nowa aplikacja w sklepie |
-| 3. „Połącz Kalendarz Google” | usunąć z makiet telefonu do czasu, aż powstanie w webie | mały: przycisk można przywrócić |
 | 4. Konflikt po powrocie sieci | zostaje wersja z serwera, a telefon pyta | średni: inna zasada zmienia kolejkę |
 | 5. Edytor Stron | najpierw próba BlockNote w widoku sieciowym | duży: edytor natywny to najdroższy ekran |
 | 6. Sprzedaż planów na telefonie | zakup w sklepach obsługiwany przez RevenueCat ([darmowy do 2500 USD miesięcznie](https://www.revenuecat.com/pricing)), te same ceny co w webie | średni: około 15% z każdej sprzedaży |
@@ -286,8 +281,8 @@ Pierwsza opcja to rekomendacja. Pakiet 1 wymaga tylko odpowiedzi 2. Pakiety 3 i 
 
 | Kiedy | Co | Koszt |
 |---|---|---|
-| Teraz | obejrzeć makiety i napisać, że gotowe; odpowiedzieć na „Do decyzji” | 0 |
-| Przed pakietem 1 | konto na expo.dev z logowaniem dwuetapowym; Expo Go na iPhonie; zgoda na instalowanie plików na Androidzie | 0 |
+| Zrobione 24.12 | makiety, konto na expo.dev, Expo Go | 0 |
+| Pakiet 1 | zalogować się do Expo w terminalu; zgoda na instalowanie plików na Androidzie | 0 |
 | Za 2–3 tygodnie | konto Apple Developer, to samo dla programu na macOS | 99 USD rocznie |
 | Pakiet 3 | dopisać adresy powrotu w Supabase, według instrukcji z pakietu | 0 |
 | Pakiet 12 | projekt Firebase do powiadomień na Androidzie; migracja na produkcję | 0 |
@@ -296,14 +291,6 @@ Pierwsza opcja to rekomendacja. Pakiet 1 wymaga tylko odpowiedzi 2. Pakiety 3 i 
 | Przed sprzedażą | doradca: działalność nierejestrowana a sprzedaż w sklepach, publiczny adres; prawnik: polityka z Expo, Apple i Google | wycena |
 
 Kluczy i certyfikatów nie wpisujemy w czacie ani do repo. Trafiają do Expo, Supabase i Vercela.
-
-## Proponowana zmiana w `CLAUDE.md`
-
-Dopiero po słowie „gotowe”. Punkt 3 „Kierunku” i akapit pod nim:
-
-> 3. **Telefon w Expo (iOS i Android)**, od decyzji Mejsona z 24.12.2026: osobna aplikacja w `mobile/` według artefaktu „Rhytm Mobile Design”. Spec: `docs/superpowers/specs/2026-12-24-aplikacja-mobilna-design.md`.
->
-> Web zostaje tylko na laptopa: widoków poniżej 800 px, makiet telefonu w `docs/design/mockups` i przebiegu `mobile` w e2e nadal nie ma.
 
 ## Zostaje dla wykonawcy
 
