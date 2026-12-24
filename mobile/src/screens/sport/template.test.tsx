@@ -14,9 +14,15 @@ const mockRun = jest.fn();
 const mockGo = jest.fn();
 const mockParams = { id: "" };
 let mockData: unknown;
+let mockPrevented: ((event: { data: { action: { target?: string } }; repeat: () => void }) => void) | null = null;
 jest.mock("expo-router", () => ({
-  useNavigation: () => ({ isFocused: () => true, setOptions: () => {} }),
-  useRouter: () => ({ push: mockGo, back: () => mockGo("back"), dismissTo: mockGo, canGoBack: () => true, setParams: ({ id }: { id: string }) => (mockParams.id = id) }),
+  useNavigation: () => ({ isFocused: () => true, setParams: ({ id }: { id: string }) => (mockParams.id = id) }),
+  useNavigationContainerRef: () => ({ dispatch: mockGo }),
+  usePreventRemove(isOn: boolean, onPrevented: typeof mockPrevented) {
+    mockPrevented = isOn ? onPrevented : null;
+    return () => (mockPrevented = null);
+  },
+  useRouter: () => ({ push: mockGo, back: () => (mockPrevented ? mockPrevented({ data: { action: {} }, repeat: () => mockGo("back") }) : mockGo("back")), dismissTo: mockGo, canGoBack: () => true }),
   usePathname: () => "/moduly/sport/szablony",
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void) => jest.requireActual<typeof import("react")>("react").useEffect(effect, [effect]),
@@ -106,6 +112,64 @@ it("makes one template from a new draft with a new exercise", async () => {
   await press("Gotowe");
   expect(calls("saveTemplate")).toMatchObject([[{ name: "Góra", items: [{ exerciseName: "Pompki diamentowe" }] }]]);
   expect(calls("saveTemplate")[0][0]).not.toHaveProperty("id");
+});
+
+it("keeps the changes open when they were not saved on the way out", async () => {
+  mockRun.mockResolvedValue({ ok: false, code: "server" });
+  await show(<TemplateScreen />, "legs");
+  await press("Edytuj");
+  await fireEvent.changeText(screen.getByLabelText("Nazwa szablonu"), "Dół");
+  await press("Wróć: Szablony");
+  expect(mockGo).not.toHaveBeenCalled();
+  expect(screen.getByDisplayValue("Dół")).toBeOnTheScreen();
+  mockRun.mockResolvedValue({ ok: true, result: { ok: true, id: "legs" } });
+  await press("Wróć: Szablony");
+  expect(mockGo).toHaveBeenLastCalledWith("back");
+});
+
+it("saves the changes also when the tab bar leaves the module", async () => {
+  await show(<TemplateScreen />, "legs");
+  await press("Edytuj");
+  await fireEvent.changeText(screen.getByLabelText("Nazwa szablonu"), "Dół");
+  const action = { type: "POP_TO", target: "modules" };
+  await act(async () => mockPrevented!({ data: { action }, repeat: () => {} }));
+  expect(calls("saveTemplate")).toMatchObject([[{ name: "Dół" }]]);
+  expect(mockGo).toHaveBeenLastCalledWith(action);
+});
+
+it("does not make a new template twice after a failure", async () => {
+  await show(
+    <>
+      <TemplatesScreen />
+      <TemplateScreen />
+    </>,
+    "nowy",
+  );
+  await press("Nowy szablon");
+  await fireEvent.changeText(screen.getByLabelText("Nazwa szablonu"), "Góra");
+  await press("Dodaj ćwiczenie");
+  await press(/^Wyciskanie na ławce/, "checkbox");
+  await press("Gotowe");
+  await act(async () => jest.advanceTimersByTime(1000));
+  mockRun.mockResolvedValueOnce({ ok: false, code: "server" });
+  await press("Gotowe");
+  await press("Ponów");
+  expect(calls("saveTemplate")).toHaveLength(2);
+  expect(calls("saveTemplate")[1][0]).not.toHaveProperty("id");
+});
+
+it("does not take back an exercise that is already saved without it", async () => {
+  await show(<TemplateScreen />, "legs");
+  await press("Edytuj");
+  await press("Dodaj ćwiczenie");
+  await press(/^Wyciskanie na ławce/, "checkbox");
+  await press("Gotowe");
+  await act(async () => jest.advanceTimersByTime(1000));
+  await press("Usuń z szablonu: Przysiad ze sztangą");
+  await press("Gotowe");
+  expect(calls("saveTemplate")).toMatchObject([[{ items: [{ exerciseName: "Wyciskanie na ławce" }] }]]);
+  await press("Cofnij");
+  expect(screen.getByText("Tego już nie można cofnąć.")).toBeOnTheScreen();
 });
 
 it("deletes a template only after the time for taking it back", async () => {

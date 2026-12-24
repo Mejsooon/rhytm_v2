@@ -16,6 +16,7 @@ import { dayWord, type Sport } from "./model";
 
 export const TEMPLATE_LIMIT = LIMIT_INFO.templates.limit;
 export const MOST_SETS = 10;
+const MOST_EXERCISES = 50;
 const START = 1020;
 
 export type TemplateExercise = { key: string; id: string | null; name: string; kind: ExerciseKind; setsCount: number; repsText: string; restS: number };
@@ -44,14 +45,15 @@ export const templateDraft = ({ id, name, weekdays, start_time, items }: Templat
 const contentOf = ({ name, weekdays, startMin, exercises }: TemplateDraft) => JSON.stringify([name.trim(), weekdays, startMin, exercises.map(({ name: exercise, setsCount, repsText, restS }) => [exercise, setsCount, repsText, restS])]);
 export const isSameTemplate = (a: TemplateDraft, b: TemplateDraft) => contentOf(a) === contentOf(b);
 // What is missing before it can be saved
-export const missingIn = ({ name, exercises }: TemplateDraft) => (name.trim() === "" ? "Wpisz nazwę szablonu." : exercises.length === 0 ? "Dodaj przynajmniej jedno ćwiczenie." : null);
+export const missingIn = ({ name, exercises }: TemplateDraft) => (name.trim() === "" ? "Wpisz nazwę szablonu." : exercises.length === 0 ? "Dodaj przynajmniej jedno ćwiczenie." : exercises.length > MOST_EXERCISES ? `Szablon mieści ${MOST_EXERCISES} ćwiczeń.` : null);
 
-export const templateInput = ({ id, name, weekdays, startMin, exercises }: TemplateDraft): Parameters<PhoneFunctions["saveTemplate"]>[0] => ({
+// The server finds exercises by name, so one renamed since goes under its new name
+export const templateInput = ({ id, name, weekdays, startMin, exercises }: TemplateDraft, data: PhoneSport): Parameters<PhoneFunctions["saveTemplate"]>[0] => ({
   ...(id && { id }),
   name: name.trim(),
   weekdays,
   startTime: hhmm(startMin),
-  items: exercises.map(({ name: exerciseName, setsCount, repsText, restS }) => ({ exerciseName, setsCount, repsText: repsText.trim(), restS })),
+  items: exercises.map(({ id: exerciseId, name: exerciseName, setsCount, repsText, restS }) => ({ exerciseName: data.exercises.find((one) => one.id === exerciseId)?.name ?? exerciseName, setsCount, repsText: repsText.trim(), restS })),
 });
 export const copyOf = (template: TemplateDraft): TemplateDraft => ({ ...template, id: null, name: `${template.name.slice(0, 52)} (kopia)`, weekdays: [] });
 

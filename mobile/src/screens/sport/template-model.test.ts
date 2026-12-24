@@ -41,10 +41,15 @@ it("edits a draft and says what it still needs", () => {
 });
 
 it("copies a template without its id and days, within the longest name", () => {
-  const copy = templateInput(copyOf({ ...templateDraft(legs, data), name: "x".repeat(60) }));
+  const copy = templateInput(copyOf({ ...templateDraft(legs, data), name: "x".repeat(60) }), data);
   expect(copy).toMatchObject({ weekdays: [], startTime: "18:30" });
   expect(copy).not.toHaveProperty("id");
   expect(copy.name).toHaveLength(60);
+});
+
+it("sends an exercise renamed since under its new name", () => {
+  const draft = toggleInTemplate(newTemplate(), { ...findExercise(data, "bench")!, name: "Stara nazwa" });
+  expect(templateInput(draft, data).items[0].exerciseName).toBe("Wyciskanie na ławce");
 });
 
 it("finds templates by name or exercise, without Polish letters", () => {

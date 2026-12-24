@@ -1,9 +1,9 @@
 import Minus from "lucide-react-native/icons/minus";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash-2";
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useEffect, useEffectEvent, useRef } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useNavigation, useNavigationContainerRef, usePreventRemove, useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { WEEKDAYS } from "@/features/calendar/pl";
 import type { TemplateWithItems } from "@/features/sport/load-sport";
@@ -39,69 +39,80 @@ export function TemplateScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, template: draft, setTemplate, templates, removeTemplate, openDrop, openLimit } = useSport();
   const router = useRouter();
-  const navigation = useNavigation();
+  const root = useNavigationContainerRef();
+  const navigation = useNavigation<{ setParams: (params: { id: string }) => void }>();
   const toast = useToast();
   const saved = data.templates.find((template) => template.id === id);
   const edited = draft && (draft.id ?? NEW) === id ? draft : null;
 
-  const leave = () => (router.canGoBack() ? router.back() : router.dismissTo("/moduly/sport/szablony"));
-  const drop = () => {
-    setTemplate(null);
-    leave();
-  };
   const sent = useRef<TemplateDraft | null>(null);
-  const send = (draft: TemplateDraft, onSaved: (id: string) => void, onFresh: () => void) => {
+  const latest = useRef(edited);
+  useEffect(() => {
+    latest.current = edited;
+  });
+  // `onDone`: where the screen was going when the changes were still to be saved
+  const send = (draft: TemplateDraft, onDone?: () => void) => {
+    const isStill = (now: TemplateDraft | null) => now?.key === draft.key && isSameTemplate(now, draft);
     sent.current = draft;
-    void templates.save(draft, onSaved, onFresh).finally(() => {
-      sent.current = null;
-    });
+    void templates
+      .save(
+        draft,
+        (newId) => {
+          sent.current = null;
+          if (onDone && isStill(latest.current)) return onDone();
+          if (draft.id) return;
+          setTemplate((now) => (now?.key === draft.key ? { ...now, id: newId } : now));
+          navigation.setParams({ id: newId });
+        },
+        // Changed again in the meantime, it stays open
+        () => setTemplate((now) => (isStill(now) ? null : now)),
+      )
+      .finally(() => {
+        sent.current = null;
+      });
+  };
+  const isSaving = () => {
+    if (sent.current) toast("Poczekaj, szablon się zapisuje.");
+    return sent.current !== null;
   };
   const save = () => {
-    if (!edited || sent.current) return;
+    if (!edited || isSaving()) return;
     const missing = missingIn(edited);
     if (missing) return toast(missing);
     if (saved && isSameTemplate(edited, templateDraft(saved, data))) return setTemplate(null);
     if (!edited.id && isFull(data)) return openLimit();
-    send(
-      edited,
-      (newId) => {
-        if (edited.id) return;
-        setTemplate((now) => (now?.key === edited.key ? { ...now, id: newId } : now));
-        if (navigation.isFocused()) router.setParams({ id: newId });
-      },
-      // Changed again in the meantime, it stays open
-      () => setTemplate((now) => (now?.key === edited.key && isSameTemplate(now, edited) ? null : now)),
-    );
+    send(edited);
   };
-  const goBack = () => {
-    if (!edited) return leave();
-    if (sent.current) return isSameTemplate(sent.current, edited) ? drop() : toast("Poczekaj, szablon się zapisuje.");
+  // The screen can go only after the editing has ended
+  const next = useRef<(() => void) | null>(null);
+  const closeAnd = (go: () => void) => {
+    next.current = go;
+    setTemplate(null);
+  };
+  useEffect(() => {
+    if (edited) return;
+    next.current?.();
+    next.current = null;
+  }, [edited]);
+  // Every way out of here, also the tab bar and a swipe: the changes are saved first, and a failure keeps them open
+  usePreventRemove(edited !== null, ({ data: { action }, repeat }) => {
+    if (!edited || isSaving()) return;
+    // `repeat` does nothing for an action of a navigator above this one (expo/expo issue 55712)
+    const drop = () => closeAnd(action.target ? () => root.dispatch(action) : repeat);
     const isUntouched = saved ? isSameTemplate(edited, templateDraft(saved, data)) : edited.name.trim() === "" && edited.exercises.length === 0;
     if (isUntouched) return drop();
     const missing = missingIn(edited) ?? (isOnline() ? null : "Do tego potrzebujesz internetu.");
     if (missing) return openDrop(edited.id, missing, drop);
     if (!edited.id && isFull(data)) return openLimit();
-    send(edited, () => {}, () => {});
-    drop();
-  };
-  const isEditing = edited !== null;
-  const onHardwareBack = useEffectEvent(() => {
-    if (!isEditing || !navigation.isFocused()) return false;
-    goBack();
-    return true;
+    send(edited, drop);
   });
-  useEffect(() => {
-    const back = BackHandler.addEventListener("hardwareBackPress", () => onHardwareBack());
-    return () => back.remove();
-  }, []);
-  // A swipe back would leave without saving
-  useEffect(() => navigation.setOptions({ gestureEnabled: !isEditing }), [navigation, isEditing]);
 
-  const back = <BackPill label="Szablony" accessibilityLabel="Wróć: Szablony" onPress={goBack} />;
+  const leave = () => (router.canGoBack() ? router.back() : router.dismissTo("/moduly/sport/szablony"));
+  const back = <BackPill label="Szablony" accessibilityLabel="Wróć: Szablony" onPress={leave} />;
   if (edited) {
     const remove = () => {
-      if (!saved) drop();
-      else if (removeTemplate(saved)) drop();
+      if (isSaving() || (saved && !removeTemplate(saved))) return;
+      closeAnd(leave);
     };
     return (
       <Place title="Szablon" left={back} right={<Actions label="Gotowe" onPress={save} onRemove={remove} />}>
@@ -154,16 +165,26 @@ function Overview({ template }: { template: TemplateWithItems }) {
 }
 
 function Edit({ draft }: { draft: TemplateDraft }) {
-  const { data, changeTemplate, setTemplate, openTarget, openExercises } = useSport();
+  const { data, changeTemplate, openTarget, openExercises } = useSport();
   const toast = useToast();
   const { pickTime } = usePickers();
   const { name, weekdays, startMin, exercises } = draft;
+  const latest = useRef<TemplateDraft | null>(null);
+  useEffect(() => {
+    latest.current = draft;
+    return () => {
+      latest.current = null;
+    };
+  }, [draft]);
   const byKey = (key: string) => exercises.find((one) => one.key === key)!;
   const remove = (key: string) => {
     const index = exercises.findIndex((one) => one.key === key);
     const removed = exercises[index];
     changeTemplate((now) => ({ ...now, exercises: now.exercises.filter((one) => one.key !== key) }));
-    toast(`Usunięto z szablonu: ${removed.name}`, () => setTemplate((now) => (now?.key === draft.key ? { ...now, exercises: now.exercises.toSpliced(index, 0, removed) } : now)));
+    toast(`Usunięto z szablonu: ${removed.name}`, () => {
+      if (!latest.current) return toast("Tego już nie można cofnąć.");
+      changeTemplate((now) => (now.exercises.some(({ name: other }) => other === removed.name) ? now : { ...now, exercises: now.exercises.toSpliced(index, 0, removed) }));
+    });
   };
   return (
     <>

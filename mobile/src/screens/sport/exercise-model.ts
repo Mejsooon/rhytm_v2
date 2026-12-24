@@ -152,7 +152,7 @@ export function chartOf({ sessions, measures }: ExerciseStats, chosen: MeasureKe
     const difference = last!.value - first.value;
     const size = Math.abs(difference);
     const amount = measure.key === "longest" || measure.key === "total" ? (size >= 60 ? timer(size) : `${Math.round(size)} s`) : measure.format(size);
-    change = size === 0 ? "bez zmian" : measure.isLessBetter ? `o ${Math.round(size)} s ${difference > 0 ? "wolniej" : "szybciej"}` : `${difference < 0 ? "−" : "+"}${amount} od ${shortDay(first.day, today)}`;
+    change = (measure.isLessBetter ? Math.round(size) === 0 : measure.format(size) === measure.format(0)) ? "bez zmian" : measure.isLessBetter ? `o ${Math.round(size)} s ${difference > 0 ? "wolniej" : "szybciej"}` : `${difference < 0 ? "−" : "+"}${amount} od ${shortDay(first.day, today)}`;
   }
   return { measure, points, change, shown: new Set(shown.map(({ id }) => id)) };
 }

@@ -111,7 +111,7 @@ export const AddRow = ({ text, onPress }: { text: string; onPress: () => void })
 
 export const exerciseParts = (id: number, form: ExerciseForm): SheetParts => ({
   title: !form.item ? "Nowe ćwiczenie" : form.item.own ? "Edytuj ćwiczenie" : form.item.name,
-  body: <Form key={id} {...form} />,
+  body: <Form key={id} sheetId={id} {...form} />,
 });
 
 const LEAST_REST_S = 15;
@@ -126,8 +126,8 @@ export const RestRow = ({ value, onChange }: { value: number; onChange: (restS: 
   </CardList>
 );
 
-function Form({ into, name, group, equipment = "", item }: ExerciseForm) {
-  const { data, refresh, close, openExercises, openExercise, changeTemplate } = useSport();
+function Form({ sheetId, into, name, group, equipment = "", item }: ExerciseForm & { sheetId: number }) {
+  const { data, refresh, flush, close, openExercises, openExercise, changeTemplate } = useSport();
   const toast = useToast();
   const { submit, undoing } = useSend(refresh, "Nie wiadomo, czy ćwiczenie się zapisało. Poszukaj go na liście.");
   const [draft, setDraft] = useState({ name: capital(name), group: group as Group, equipment: equipment as Equipment, kind: item?.kind ?? ("wr" as ExerciseKind), restS: item ? item.restS : DEFAULT_REST_S, note: item?.note ?? "" });
@@ -139,7 +139,11 @@ function Form({ into, name, group, equipment = "", item }: ExerciseForm) {
   const save = () => {
     const saved = { ...draft, name: draft.name.trim() };
     void submit(
-      () => run("saveExercise", { ...(item?.id && { id: item.id }), ...saved }),
+      async () => {
+        // One deleted a moment ago still has its name
+        if (!item) await flush();
+        return run("saveExercise", { ...(item?.id && { id: item.id }), ...saved });
+      },
       ({ id, targets }) => {
         if (item) {
           close();
@@ -150,7 +154,7 @@ function Form({ into, name, group, equipment = "", item }: ExerciseForm) {
         const open = currentGym();
         if (into === "gym" && open) setGym(toggleExercise(open, made, data));
         if (into === "template") changeTemplate((template) => toggleInTemplate(template, made));
-        if (into) openExercises(into);
+        if (into) openExercises(into, sheetId);
         else close();
         toast(`Dodano ćwiczenie: ${saved.name}`, into ? undefined : () => undoing(() => run("deleteExercise", id)));
       },

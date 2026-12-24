@@ -1,6 +1,6 @@
 import { randomUUID } from "expo-crypto";
 import { useRouter } from "expo-router";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import type { PhoneSport } from "@/features/phone/contract";
@@ -60,7 +60,10 @@ type Value = {
   openPast: () => void;
   openFinish: () => void;
   openDiscard: () => void;
-  openExercises: (into: Exclude<Into, null>) => void;
+  // `instead`: only when that sheet is still open
+  openExercises: (into: Exclude<Into, null>, instead?: number) => void;
+  // Deletes that still can be undone go to the server now
+  flush: () => Promise<void>;
   openExercise: (form: ExerciseForm) => void;
   // The template being changed, saved all at once
   template: TemplateDraft | null;
@@ -153,6 +156,10 @@ function Content({ data, now, refresh, retry, flush, deletions, children }: Cont
 
   const [sheet, setSheet] = useState<(NewSheet & { id: number }) | null>(null);
   const [openId, setOpenId] = useState(0);
+  const shownId = useRef(openId);
+  useEffect(() => {
+    shownId.current = openId;
+  }, [openId]);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [template, setTemplate] = useState<TemplateDraft | null>(null);
   const show = (next: NewSheet) => {
@@ -218,7 +225,8 @@ function Content({ data, now, refresh, retry, flush, deletions, children }: Cont
     openPast: () => show({ name: "past" }),
     openFinish: () => withGym((gym) => show({ name: "finish", gym })),
     openDiscard: () => withGym((gym) => show({ name: "discard", gym })),
-    openExercises: (into) => show({ name: "exercises", into }),
+    openExercises: (into, instead) => (instead === undefined || instead === shownId.current) && show({ name: "exercises", into }),
+    flush,
     openExercise: (form) => show({ name: "exercise", form }),
     template,
     setTemplate,
