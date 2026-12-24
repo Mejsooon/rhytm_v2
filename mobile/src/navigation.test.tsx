@@ -11,6 +11,9 @@ jest.mock("~/auth/session", () => {
   return {
     startSession: jest.fn(),
     watchApp: () => () => {},
+    accountOwner: () => null,
+    onAccount: () => () => {},
+    currentAccount: () => ({ status: "loading" }),
     setAccount: (next: object) => {
       account = next;
       listeners.forEach((listener) => listener());

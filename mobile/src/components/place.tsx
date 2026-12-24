@@ -2,8 +2,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useNetworkNotice } from "~/data/network";
 import { bottomEdge, colors, GUTTER, TAB_BAR_HEIGHT, topEdge } from "~/theme";
 
+import { NETWORK_BAR_SPACE } from "./network-bar";
 import { Txt } from "./text";
 
 const CLEAR = "rgba(244,244,243,0)";
@@ -16,9 +18,10 @@ export function Place({ title, large, onTitleLongPress, children }: Props) {
   const insets = useSafeAreaInsets();
   const top = topEdge(insets.top);
   const bottom = bottomEdge(insets.bottom);
+  const barSpace = useNetworkNotice() ? NETWORK_BAR_SPACE : 0;
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: top + (large ? 56 : 62), paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: top + (large ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }} showsVerticalScrollIndicator={false}>
         <Txt variant={large ? "title" : "screenTitle"} accessibilityRole="header" onLongPress={onTitleLongPress} style={styles.title}>
           {title}
         </Txt>

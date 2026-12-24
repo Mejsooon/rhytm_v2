@@ -1,6 +1,7 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
 import type { ActionResult } from "@/lib/action-result";
+import type { ChangeResult, PhoneChange } from "./changes";
 
 export const PHONE_PATH = "/api/telefon";
 // Before there is a session: no token and no cookies
@@ -19,6 +20,8 @@ export type PhoneFunctions = {
   accountState: () => { stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
   confirmStart: (input: { isOldEnough: boolean; healthConsent: boolean }) => ActionResult;
   restoreAccount: () => ActionResult;
+  // The only way the phone checks things off, also with the internet
+  saveChange: (change: PhoneChange) => ChangeResult;
 };
 
 export type PhoneSession = { ok: true; accessToken: string; refreshToken: string };

@@ -164,6 +164,15 @@ describe("setBlockStatus", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/projekty/[id]", "page");
   });
 
+  it("keeps the moment of a decision sent later, but never one from the future", async () => {
+    const upserted = () => tables.block_statuses.upsert.mock.lastCall![0].decided_at;
+    const earlier = new Date(Date.now() - 3_600_000).toISOString();
+    await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done", at: earlier });
+    expect(upserted()).toBe(earlier);
+    await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done", at: new Date(Date.now() + 3_600_000).toISOString() });
+    expect(Date.parse(upserted())).toBeLessThanOrEqual(Date.now());
+  });
+
   it("null → clears the status, reason and decision date", async () => {
     await setBlockStatus({ blockId: B1, date: "2026-12-08", status: null });
     expect(tables.block_statuses.upsert).toHaveBeenCalledWith(
@@ -176,6 +185,12 @@ describe("setBlockStatus", () => {
     loadOccurrence.mockResolvedValue(null);
     const result = await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" });
     expect(result.ok).toBe(false);
+  });
+
+  it("a failed reading is not a refusal, so the phone sends it again", async () => {
+    loadOccurrence.mockRejectedValue(new Error("timeout"));
+    const message = "Nie udało się zapisać. Spróbuj ponownie.";
+    expect(await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" })).toEqual({ ok: false, message });
   });
 
   it("partial → saves partial", async () => {

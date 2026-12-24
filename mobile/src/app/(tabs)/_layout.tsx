@@ -1,10 +1,13 @@
-import { Tabs, useRouter } from "expo-router";
+import { Tabs, useIsFocused, useRouter } from "expo-router";
 
 import { TabBar, TABS } from "~/components/tab-bar";
+import { ConflictSheet } from "~/screens/changes/conflict-sheet";
 
 export default function TabsLayout() {
   const router = useRouter();
+  const isInFront = useIsFocused();
   return (
+    <>
     <Tabs
       backBehavior="firstRoute"
       screenOptions={{ headerShown: false, animation: "none" }}
@@ -23,5 +26,7 @@ export default function TabsLayout() {
         <Tabs.Screen key={name} name={name} options={{ title: label }} />
       ))}
     </Tabs>
+    <ConflictSheet isAllowed={isInFront} />
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from "expo-crypto";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 
 // Values too long for the keychain lie encrypted in files; the keychain holds only their key, which never leaves this
@@ -38,6 +38,8 @@ function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
   return turn;
 }
 
+export type StoredFile = { name: string; lastModified: number };
+
 export const storage = {
   getItem: (name: string) =>
     inTurn(async () => {
@@ -65,6 +67,12 @@ export const storage = {
   removeItem: (name: string) =>
     inTurn(async () => {
       for (const file of [draftFor(name), fileFor(name)]) if (file.exists) file.delete();
+    }),
+  removeAll: (prefix: string, isKept: (file: StoredFile) => boolean = () => false) =>
+    inTurn(async () => {
+      for (const file of new Directory(Paths.document).list()) {
+        if (file instanceof File && file.name.startsWith(prefix) && !isKept({ name: file.name.replace(/\.(bin|tmp)$/, ""), lastModified: file.lastModified ?? 0 })) file.delete();
+      }
     }),
 };
 
