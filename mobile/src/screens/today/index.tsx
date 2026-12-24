@@ -9,6 +9,7 @@ import Plus from "lucide-react-native/icons/plus";
 import Zap from "lucide-react-native/icons/zap";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
+import { Linking } from "react-native";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { TodayBlock } from "@/features/today/status-model";
@@ -23,6 +24,7 @@ import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
 import { useEntries } from "~/data/changes";
 import { useScreen } from "~/data/screens";
+import { askForPush } from "~/push/register";
 import { colors } from "~/theme";
 import { useNow } from "~/utils/use-now";
 
@@ -138,6 +140,12 @@ function Content({ data, day, mode, isFresh, refresh, notYet, postpone, adding, 
     setSheet((now) => ({ name, key: block?.key ?? null, id: (now?.id ?? 0) + 1 }));
     setOpen(true);
   };
+  async function turnOnPush() {
+    const answer = await askForPush();
+    if (answer === "blocked") return void Linking.openSettings();
+    if (answer === "on") void refresh();
+    if (answer !== "refused") toast(answer === "on" ? "Przypomnienia włączone" : "Nie udało się włączyć przypomnień. Spróbuj ponownie.");
+  }
   const onTab = (name: "kalendarz" | "nawyki" | "moduly") => router.navigate(`/${name}`);
   const parts = { data, day, actions, onOpen: open, onTab };
   const isOrdinary = mode === null && !day.onTrip;
@@ -146,7 +154,7 @@ function Content({ data, day, mode, isFresh, refresh, notYet, postpone, adding, 
   return (
     <>
       {mode === "free" && <FreeDay key={`${day.today}:${isFresh}`} data={data} day={day} actions={actions} onTemplate={() => open("template")} />}
-      {hasSteps && <FirstSteps data={data} day={day} actions={actions} onStep={(step) => (step === "push" ? notYet("Powiadomienia") : onAdd(STEP_FORMS[step]))} />}
+      {hasSteps && <FirstSteps data={data} day={day} actions={actions} onStep={(step) => (step === "push" ? void turnOnPush() : onAdd(STEP_FORMS[step]))} />}
       <NowCard
         {...parts}
         onLater={(b) => {

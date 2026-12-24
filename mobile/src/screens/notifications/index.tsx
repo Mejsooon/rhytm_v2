@@ -27,15 +27,15 @@ import { useNow } from "~/utils/use-now";
 
 import { kindLook } from "./look";
 import { MissedSheet } from "./missed-sheet";
-import { groupsOf, type NotificationRow, rangeOf, rowsOf, targetOf, whenText } from "./model";
+import { groupsOf, type NotificationRow, rangeOf, rowsOf, whenText } from "./model";
+import { useOpenTarget } from "./use-open-target";
 
 type Loaded = { data: LoadedCalendar; calendar: Calendar; refresh: () => Promise<void> };
-
-const calendarAt = (day: string) => ({ pathname: "/kalendarz", params: { data: day, link: String(Date.now()) } }) as const;
 
 export function NotificationsScreen() {
   const router = useRouter();
   const toast = useToast();
+  const openTarget = useOpenTarget();
   const now = useNow();
   const { data: inbox, hasFailed, refresh } = useScreen("notifications");
   const today = localClock(inbox?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, now).today;
@@ -78,11 +78,7 @@ export function NotificationsScreen() {
 
   function open(item: NotificationRow) {
     markOne(item);
-    const target = targetOf(item, item.block);
-    if ("later" in target) return notYet(target.later);
-    if ("day" in target) return router.navigate(calendarAt(target.day));
-    if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
-    router.dismissTo(target.path);
+    openTarget(item, item.block);
   }
 
   return (

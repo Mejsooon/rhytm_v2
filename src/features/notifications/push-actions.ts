@@ -45,6 +45,13 @@ export async function savePushDevice(input: {
   return { ok: true, id: data };
 }
 
+// save_phone_device checks the token
+export async function savePhoneDevice(input: { token: string; label: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_phone_device", { p_token: input.token, p_label: input.label });
+  return error ? { ok: false, message: "Nie udało się zapisać urządzenia." } : { ok: true };
+}
+
 export async function removePushDevice(
   endpoint: string,
 ): Promise<{ ok: boolean }> {

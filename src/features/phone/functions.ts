@@ -16,6 +16,7 @@ import { setModule, setModuleOrder } from "@/features/modules/actions";
 import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
 import { createNamedPage } from "@/features/pages/doc-actions";
 import { markRead } from "@/features/notifications/inbox-actions";
+import { savePhoneDevice } from "@/features/notifications/push-actions";
 import { saveOnboardingStep } from "@/features/onboarding/actions";
 import { loadOnboarding } from "@/features/onboarding/load-onboarding";
 import { restoreAccount } from "@/features/settings/account-actions";
@@ -154,6 +155,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   undoMovedRest: { stages: ["active"], args: z.tuple([undoMovedRestSchema]), run: ([input]) => undoMovedRest(input) },
   notifications: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneNotifications(supabase, userId) },
   markNotificationsRead: { stages: ["active"], args: z.tuple([z.array(idSchema).min(1).max(100)]), run: ([ids]) => markRead(ids) },
+  savePhoneDevice: { stages: ["active"], args: z.tuple([z.strictObject({ token: z.string().max(300), label: z.string().max(80) })]), run: ([input]) => savePhoneDevice(input) },
   modules: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneModules(supabase, userId) },
   setModule: { stages: ["active"], args: z.tuple([z.enum(MODULE_KEYS), z.boolean()]), run: ([key, on]) => setModule(key, on) },
   setModuleOrder: { stages: ["active"], args: z.tuple([z.array(z.enum(TILE_KEYS)).max(TILE_KEYS.length)]), run: ([order]) => setModuleOrder(order) },

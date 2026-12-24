@@ -326,3 +326,8 @@ Reszta:
 
 - Początek punktu wyjazdu da się w Kalendarzu zmienić tylko przeciągnięciem, więc z czytnikiem ekranu wcale. Zwykła edycja punktu przyjdzie z Podróżami (pakiet 25).
 - Bloku i treningu nie da się przeciągnąć na dzień spoza widoku 3 dni. Do tego jest „Przenieś na inny termin”.
+
+## Telefon, pakiet 12 (24.12)
+
+- Serwer nie czyta potwierdzeń dostarczenia z Expo. Telefon z usuniętą aplikacją znika z listy dopiero, gdy Expo odrzuci jego adres przy wysyłce.
+- „Zapytaj za godzinę” i „Przypomnij za 30 minut” wracają także wtedy, gdy w międzyczasie odhaczysz blok albo nawyk w aplikacji.

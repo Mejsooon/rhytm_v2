@@ -3864,6 +3864,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      save_phone_device: {
+        Args: { p_label: string; p_token: string };
+        Returns: string;
+      };
       save_push_subscription: {
         Args: {
           p_auth: string;

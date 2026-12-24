@@ -204,12 +204,12 @@ select is((select count(*) from w1 as w where w.tag = 'habit-61000000-0000-0000-
   'habits_enabled = false → nic');
 select is((select count(*) from w1 as w where w.tag = 'habit-61000000-0000-0000-0000-000000000009'), 0::bigint,
   'tylko wyłączone urządzenie → nic');
-select is((select count(*) from w1 as w where w.tag = 'habit-61000000-0000-0000-0000-00000000000a'), 0::bigint,
-  'cicha noc przez północ (19:30–06:00) → nic');
+select is((select count(*) from w1 as w where w.tag = 'habit-61000000-0000-0000-0000-00000000000a'), 1::bigint,
+  'a habit with its own hour also comes during the quiet night (19:30–06:00)');
 select is(
   (select count(*) from public.push_log as pl where pl.ref = '61000000-0000-0000-0000-00000000000a'),
-  0::bigint,
-  'cicha noc nie wpisuje do push_log'
+  1::bigint,
+  'and is marked as sent'
 );
 select is((select count(*) from w1 as w where w.tag = 'habit-61000000-0000-0000-0000-00000000000b'), 0::bigint,
   'konto oznaczone do usunięcia → nic');

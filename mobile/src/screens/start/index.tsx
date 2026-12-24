@@ -20,6 +20,7 @@ import { RoundButtons } from "~/components/round-buttons";
 import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
 import { SAVE_ERROR } from "~/data/use-send";
+import { canAskForPush } from "~/push/register";
 import { useSignOut } from "~/screens/changes/sign-out";
 import { colors, fonts, GUTTER, topEdge } from "~/theme";
 import { motion } from "~/utils/motion";
@@ -127,7 +128,7 @@ function Setup({ start, onSignOut }: { start: PhoneOnboarding; onSignOut: () => 
     setSaving(true);
     const answer = await run("saveOnboardingStep", step, payloadOf(step, draft, day, isSkipped));
     // The setup is over, here or on the computer: the app opens
-    if (answer.ok && "redirect" in answer) await refreshAccount();
+    if (answer.ok && "redirect" in answer) await refreshAccount((await canAskForPush()) ? "notify" : null);
     else if (answer.ok && answer.result.ok) {
       savedAt.current = Date.now();
       goTo((step + 1) as Step);

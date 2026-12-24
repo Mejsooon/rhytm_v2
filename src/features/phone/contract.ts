@@ -17,6 +17,7 @@ import type { AccountModule, TileKey } from "@/features/modules/model";
 import type { createNamedPage } from "@/features/pages/doc-actions";
 import type { SearchGroup, SearchItem } from "@/features/search/actions";
 import type { markRead } from "@/features/notifications/inbox-actions";
+import type { savePhoneDevice } from "@/features/notifications/push-actions";
 import type { saveOnboardingStep } from "@/features/onboarding/actions";
 import type { OnboardingDraft, Step } from "@/features/onboarding/model";
 import type { Plan } from "@/features/plan/limits";
@@ -237,6 +238,7 @@ export type PhoneFunctions = {
   undoMovedRest: Web<typeof undoMovedRest>;
   notifications: () => PhoneNotifications;
   markNotificationsRead: Web<typeof markRead>;
+  savePhoneDevice: Web<typeof savePhoneDevice>;
   modules: () => PhoneModules;
   setModule: Web<typeof setModule>;
   setModuleOrder: Web<typeof setModuleOrder>;

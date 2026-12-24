@@ -9,6 +9,7 @@ vi.mock("@/features/sport/actions", () => ({ saveRun: vi.fn() }));
 vi.mock("@/features/sport/activity-actions", () => ({}));
 vi.mock("@/features/sport/session-actions", () => ({}));
 vi.mock("@/features/notifications/inbox-actions", () => ({}));
+vi.mock("@/features/notifications/push-actions", () => ({}));
 vi.mock("@/features/tasks/actions", () => ({ toggleTask: vi.fn() }));
 vi.mock("@/features/calendar/actions", () => ({}));
 vi.mock("@/features/today/actions", () => ({}));
@@ -326,6 +327,11 @@ it("keeps the agreement with installed apps", () => {
         "markNotificationsRead",
         "active",
         "{"type":"array","prefixItems":[{"minItems":1,"maxItems":100,"type":"array","items":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "savePhoneDevice",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"token":{"type":"string","maxLength":300},"label":{"type":"string","maxLength":80}},"required":["token","label"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "modules",
