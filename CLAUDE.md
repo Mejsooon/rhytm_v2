@@ -22,9 +22,9 @@ Każda rozmowa zaczyna się od przeczytania dwóch plików:
 
 1. **Pełny redesign webu od A do Z** według makiet z kanwy, sekcja po sekcji, tylko układ na laptopa.
 2. **Potem aplikacja desktopowa w Electronie** (Windows i macOS), zbudowana z tego webu.
-3. **Telefon dopiero na końcu**, gdy wersja na laptopa będzie dopracowana i przetestowana przez Mejsona: wtedy osobny projekt wyglądu i wdrożenia mobilnego.
+3. **Telefon w Expo (iOS i Android)**, od decyzji Mejsona z 2026-12-24: osobna aplikacja w `mobile/` według artefaktu „Rhytm Mobile Design” (`3b7353cd-09e7-4264-94fd-95dd64c9899a`), który jest dla telefonu wiążący tak jak kanwa webu dla webu. Projekt i pakiety: `docs/superpowers/specs/2026-12-24-aplikacja-mobilna-design.md`.
 
-Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki poniżej 800 px, makiety telefonu w repo i przebieg `mobile` w e2e są usuwane. Makiety telefonu zostają tylko na starej kanwie „Rhytm — Web Design” (strona „Mobile Design”), na później.
+Web zostaje tylko na laptopa: widoków poniżej 800 px, makiet telefonu w `docs/design/mockups` i przebiegu `mobile` w e2e nadal nie ma.
 
 ## Stałe zasady
 
