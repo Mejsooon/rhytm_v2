@@ -1,7 +1,8 @@
 // Database rules of Pages: values, children, filters, views, columns, import and board. Pure functions without a
 // database or screen; the server uses them too.
 import { csvToValues, parseDate, parseNumber, toCsv, type CsvMapping } from "./csv";
-import { FIELD_TYPE_META, formatMoney, isRecurringValue, normalizeValue, optionColor, OPTION_TONES } from "./fields";
+import { FIELD_TYPE_META } from "./field-type-meta";
+import { formatMoney, isRecurringValue, normalizeValue, optionColor, OPTION_TONES } from "./fields";
 import type { CellValue, FieldConfig, FieldOption, FieldType, NumberFormat, OptionRole, PageField } from "./fields";
 import { parseIcon } from "./icons";
 import { rowsForm, rowsLabel } from "./rows-label";

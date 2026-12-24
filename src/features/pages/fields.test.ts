@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  FIELD_TYPE_META,
   addCycle,
   formatMoney,
   isRecurringValue,
@@ -14,6 +13,7 @@ import {
   type FieldType,
   type PageField,
 } from "./fields";
+import { FIELD_TYPE_META } from "./field-type-meta";
 
 function field(type: FieldType, config: FieldConfig = {}): PageField {
   return { id: "f1", name: "Pole", type, config, position: 0, isTitle: false };

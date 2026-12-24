@@ -35,7 +35,8 @@ import {
   type TripPayment,
   type TripPoint,
 } from "./model";
-import { savedRouteSchema, type Travel } from "./routes";
+import type { Travel } from "./routes";
+import { savedRouteSchema } from "./schemas";
 
 type Db = SupabaseClient<Database>;
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
