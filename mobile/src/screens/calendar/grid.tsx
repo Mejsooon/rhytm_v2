@@ -7,7 +7,7 @@ import Animated, { cubicBezier, Easing, type SharedValue, useAnimatedStyle, useR
 import { scheduleOnRN } from "react-native-worklets";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { addDays } from "@/features/calendar/view-range";
+import { addDays, clampDay } from "@/features/calendar/view-range";
 import { dm } from "@/features/travel/model";
 
 import { Press } from "~/components/press";
@@ -65,7 +65,14 @@ function useStrip(index: number, step: number) {
   return { position, onSettled: (next: number) => (target.current = next) };
 }
 
-function useSwipe({ position, onSettled }: ReturnType<typeof useStrip>, index: number, step: number, width: number, onMove: (by: number) => void) {
+// How many of `most` steps still lead to a day of the calendar
+function room(date: IsoDate, days: number, most: number) {
+  let steps = most;
+  while (steps > 0 && clampDay(addDays(date, days * steps)) !== addDays(date, days * steps)) steps--;
+  return steps;
+}
+
+function useSwipe({ position, onSettled }: ReturnType<typeof useStrip>, index: number, [back, forth]: [number, number], width: number, onMove: (by: number) => void) {
   const start = useSharedValue(0);
   const settle = (by: number) => {
     if (!by) return;
@@ -83,7 +90,7 @@ function useSwipe({ position, onSettled }: ReturnType<typeof useStrip>, index: n
     })
     .onEnd((e) => {
       const landing = position.get() - (e.velocityX * FLING) / width;
-      const by = Math.max(-step, Math.min(step, Math.round(landing - index)));
+      const by = Math.max(-back, Math.min(forth, Math.round(landing - index)));
       position.set(withTiming(index + by, CURVE));
       scheduleOnRN(settle, by);
     });
@@ -99,13 +106,14 @@ export function Grid(props: GridProps) {
   const width = (screen - AXIS_LEFT - AXIS_RIGHT) / span;
   const headWidth = span === 1 ? screen : width;
   const strip = useStrip(index, span);
-  const swipe = useSwipe(strip, index, span, width, (by) => onDate(addDays(date, by)));
+  const swipe = useSwipe(strip, index, [room(date, -1, span), room(date, 1, span)], width, (by) => onDate(addDays(date, by)));
   const track = useTrack(strip.position, width);
   const headTrack = useTrack(strip.position, headWidth);
 
   const shown = Array.from({ length: span * 3 }, (_, i) => calendar.dayOf(addDays(date, i - span)));
   const visible = shown.slice(span, span * 2);
-  const mostInfos = Math.max(...visible.map((day) => day.infos.length));
+  // In narrow columns the words about a day without data take the place of one
+  const mostInfos = Math.max(...visible.map((day) => (span === 3 && !calendar.has(day.date) ? 1 : day.infos.length)));
   const headHeight = span === 1 ? 40 + (mostInfos ? 54 : 0) : 30 + (mostInfos ? mostInfos * 32 + 6 : 0);
   const hasToday = visible.some((day) => day.date === today);
 
@@ -125,7 +133,7 @@ export function Grid(props: GridProps) {
             <Animated.View style={[StyleSheet.absoluteFill, headTrack]}>
               {shown.map((day, i) => (
                 <View key={day.date} style={[styles.head, { left: (index + i - span) * headWidth, width: headWidth }, span === 1 && styles.headWide]} importantForAccessibility={visible.includes(day) ? "auto" : "no-hide-descendants"} accessibilityElementsHidden={!visible.includes(day)}>
-                  {span === 1 ? <DayHead day={day} {...props} /> : <NarrowHead day={day} isToday={day.date === today} onInfo={props.onInfo} />}
+                  {span === 1 ? <DayHead day={day} {...props} /> : <NarrowHead day={day} missing={calendar.has(day.date) ? null : props.missing} isToday={day.date === today} onInfo={props.onInfo} />}
                 </View>
               ))}
             </Animated.View>
@@ -199,13 +207,18 @@ function DayHead({ day, calendar, missing, onInfo }: GridProps & { day: Calendar
   );
 }
 
-function NarrowHead({ day, isToday, onInfo }: { day: CalendarDay; isToday: boolean; onInfo: (info: Info) => void }) {
+function NarrowHead({ day, missing, isToday, onInfo }: { day: CalendarDay; missing: string | null; isToday: boolean; onInfo: (info: Info) => void }) {
   return (
     <>
       <Txt color={isToday ? colors.now : colors.tabLabel} accessibilityRole="header" accessibilityLabel={longDay(day.date)} style={styles.narrowTitle}>
         {`${letters(day.date)} ${Number(day.date.slice(8))}`}
       </Txt>
       <View style={styles.narrowInfos}>
+        {missing && (
+          <Txt color={colors.secondary} numberOfLines={2} style={styles.narrowMissing}>
+            {missing}
+          </Txt>
+        )}
         {day.infos.map((info) => {
           const [background, color] = infoColors(info);
           return (
@@ -276,13 +289,13 @@ function Badge({ status }: { status: Placed["status"] }) {
 }
 
 // Seven days with the hours of each category under them; a swipe moves by a week
-function WeekStrip({ calendar, date, origin, weekStart, top, onDate, selected }: GridProps & { selected: IsoDate[] }) {
+function WeekStrip({ calendar, missing, date, origin, weekStart, top, onDate, selected }: GridProps & { selected: IsoDate[] }) {
   const { width: screen } = useWindowDimensions();
   const width = screen - 2 * STRIP_MARGIN;
   const firstWeek = weekOf(origin, weekStart)[0];
   const index = dayIndex(weekOf(date, weekStart)[0], firstWeek) / 7;
   const strip = useStrip(index, 1);
-  const swipe = useSwipe(strip, index, 1, width, (by) => onDate(addDays(date, by * 7)));
+  const swipe = useSwipe(strip, index, [room(date, -7, 1), room(date, 7, 1)], width, (by) => onDate(addDays(date, by * 7)));
   const track = useTrack(strip.position, width);
   return (
     <GestureDetector gesture={swipe}>
@@ -293,7 +306,7 @@ function WeekStrip({ calendar, date, origin, weekStart, top, onDate, selected }:
             return (
               <View key={days[0]} style={[styles.week, { left: (index + shift) * width, width }]} importantForAccessibility={shift ? "no-hide-descendants" : "auto"} accessibilityElementsHidden={shift !== 0}>
                 {days.map((day) => (
-                  <DayCell key={day} day={calendar.dayOf(day)} today={calendar.today} isSelected={selected.includes(day)} letter={letters(day)} onPress={() => onDate(day)} />
+                  <DayCell key={day} day={calendar.dayOf(day)} missing={calendar.has(day) ? undefined : missing} today={calendar.today} isSelected={selected.includes(day)} letter={letters(day)} onPress={() => onDate(day)} />
                 ))}
               </View>
             );
@@ -304,13 +317,13 @@ function WeekStrip({ calendar, date, origin, weekStart, top, onDate, selected }:
   );
 }
 
-type CellProps = { day: CalendarDay; today: IsoDate; isSelected: boolean; letter?: string; isOutside?: boolean; label?: string; onPress: () => void };
+type CellProps = { day: CalendarDay; missing?: string; today: IsoDate; isSelected: boolean; letter?: string; isOutside?: boolean; label?: string; onPress: () => void };
 
-export function DayCell({ day, today, isSelected, letter, isOutside, label, onPress }: CellProps) {
+export function DayCell({ day, missing, today, isSelected, letter, isOutside, label, onPress }: CellProps) {
   const isToday = day.date === today;
   const color = isSelected ? "#ffffff" : isToday ? colors.now : isOutside ? "#a0a0a6" : colors.text;
   return (
-    <Press accessibilityLabel={`${joined(longDay(day.date), blocksText(day.items.length))}${label ? `. ${label}` : ""}`} accessibilityState={{ selected: isSelected }} onPress={onPress} containerStyle={styles.grow} style={letter ? styles.stripCell : styles.monthCell}>
+    <Press accessibilityLabel={`${joined(longDay(day.date), missing ?? blocksText(day.items.length))}${label ? `. ${label}` : ""}`} accessibilityState={{ selected: isSelected }} onPress={onPress} containerStyle={styles.grow} style={letter ? styles.stripCell : styles.monthCell}>
       {letter && (
         <Txt variant="caption" color={colors.secondary}>
           {letter}
@@ -360,6 +373,7 @@ const styles = StyleSheet.create({
   narrowTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, height: 26, paddingLeft: 8 },
   narrowInfos: { gap: 4, paddingHorizontal: 2 },
   narrowInfo: { height: 28, borderRadius: 9, paddingHorizontal: 8, justifyContent: "center" },
+  narrowMissing: { height: 28, paddingHorizontal: 6, fontSize: 12, lineHeight: 14 },
   narrowInfoText: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" },
   axis: { height: AXIS_TOP + AXIS_HEIGHT + 120 },

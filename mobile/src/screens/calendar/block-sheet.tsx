@@ -10,7 +10,7 @@ import Plus from "lucide-react-native/icons/plus";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import X from "lucide-react-native/icons/x";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import type { BlockTaskOption } from "@/features/projects/block-tasks";
@@ -25,7 +25,7 @@ import { Button } from "~/components/button";
 import { Card, CardList, Row } from "~/components/card";
 import { CheckMark } from "~/components/choices";
 import { Press } from "~/components/press";
-import { Sheet } from "~/components/sheet";
+import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { capital, dayText, decimal, itemsOf, joined, tasksText } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
@@ -38,9 +38,9 @@ const QUARTER = 15;
 const DAY_MIN = 1440;
 
 export type SheetProps = { data: LoadedCalendar; calendar: Calendar; actions: CalendarActions; notYet: (what: string) => void };
-type Props = SheetProps & { open: boolean; onClose: () => void; item: Item; onEnd: (name: "finish" | "move", block: TodayBlock) => void; onPick: (block: TodayBlock) => void };
+type Props = SheetProps & { item: Item; onEnd: (name: "finish" | "move", block: TodayBlock) => void; onPick: (block: TodayBlock) => void };
 
-export function BlockSheet({ open, onClose, item, ...props }: Props) {
+export function entryParts(id: number, { item, ...props }: Props): SheetParts {
   const { data, calendar } = props;
   const { source, status } = item;
   const when = joined(capital(dayText(item.day, calendar.today)), timesOf(item, data.profile.clock));
@@ -49,8 +49,8 @@ export function BlockSheet({ open, onClose, item, ...props }: Props) {
   const isAnswered = status === "done" || status === "partial" || status === "missed";
   const what = source.kind === "sport" ? "trening" : source.kind === "trip" ? "" : item.category || "bez kategorii";
   const subtitle = `${joined(when, what, repeats)}${isAnswered ? `. ${capital(STATUS_TEXT[status])}.` : ""}`;
-  return (
-    <Sheet open={open} onClose={onClose} title={item.title} subtitle={subtitle}>
+  const body = (
+    <Fragment key={id}>
       {source.kind === "block" && <BlockBody {...props} block={source.block} note={occurrence?.note ?? null} />}
       {source.kind === "sport" && <SportBody {...props} item={item} sport={source.sport} />}
       {source.kind === "trip" && <TripBody {...props} event={source.event} />}
@@ -62,11 +62,12 @@ export function BlockSheet({ open, onClose, item, ...props }: Props) {
           </Card>
         </>
       )}
-    </Sheet>
+    </Fragment>
   );
+  return { title: item.title, subtitle, body };
 }
 
-type BodyProps = Omit<Props, "open" | "onClose" | "item">;
+type BodyProps = Omit<Props, "item">;
 
 function BlockBody({ data, calendar, actions, block, note, onEnd, onPick, notYet }: BodyProps & { block: TodayBlock; note: string | null }) {
   const { status } = block;
@@ -158,7 +159,7 @@ const SPORT_KIND = { run: "Bieg", gym: "Siłownia", other: "Inna aktywność" };
 
 function SportBody({ item, sport, notYet }: BodyProps & { item: Item; sport: SportItem }) {
   const isDone = item.status === "done";
-  const time = isDone && sport.durationS !== null ? formatDuration(sport.durationS) : hoursText(item.durationMin);
+  const time = isDone && sport.durationS !== null ? formatDuration(sport.durationS) : hoursText(sport.durationMin);
   return (
     <>
       <Facts
@@ -179,6 +180,13 @@ function SportBody({ item, sport, notYet }: BodyProps & { item: Item; sport: Spo
 
 function TripBody({ actions, event, notYet }: BodyProps & { event: TripEvent }) {
   const { startMin, endMin } = event;
+  // Until the new time comes back: the next step counts from it
+  const [isSaving, setSaving] = useState(false);
+  const resize = async (to: number) => {
+    setSaving(true);
+    await actions.resizePoint(event, to);
+    setSaving(false);
+  };
   const length = (endMin ?? 0) - (startMin ?? 0);
   const canChange = event.kind === "point" && startMin !== null && endMin !== null;
   const footnote = !canChange ? "Z rezerwacji w Podróżach. Godziny zmienisz w rezerwacji." : `Z planu wyjazdu. Zmiana tutaj zmienia też plan.${event.guessedEnd ? ` Bez „do” przyjęliśmy ${length === 60 ? "godzinę" : hoursText(length)}.` : ""}`;
@@ -193,10 +201,10 @@ function TripBody({ actions, event, notYet }: BodyProps & { event: TripEvent }) 
               {joined(event.time, hoursText(length))}
             </Txt>
           </View>
-          <Press accessibilityLabel="Skróć o 15 minut" disabled={length <= QUARTER} onPress={() => void actions.resizePoint(event, Math.max(startMin + QUARTER, endMin - QUARTER))} style={styles.icon}>
+          <Press accessibilityLabel="Skróć o 15 minut" disabled={isSaving || length <= QUARTER} onPress={() => void resize(Math.max(startMin + QUARTER, endMin - QUARTER))} style={styles.icon}>
             <Minus size={20} color={colors.text} />
           </Press>
-          <Press accessibilityLabel="Wydłuż o 15 minut" disabled={endMin >= DAY_MIN} onPress={() => void actions.resizePoint(event, Math.min(DAY_MIN, endMin + QUARTER))} style={styles.icon}>
+          <Press accessibilityLabel="Wydłuż o 15 minut" disabled={isSaving || endMin >= DAY_MIN} onPress={() => void resize(Math.min(DAY_MIN, endMin + QUARTER))} style={styles.icon}>
             <Plus size={20} color={colors.text} />
           </Press>
         </Card>
@@ -210,17 +218,21 @@ function TripBody({ actions, event, notYet }: BodyProps & { event: TripEvent }) 
   );
 }
 
-// "Zadania z projektu"
-export function PickSheet({ open, onClose, block, data, actions }: Pick<SheetProps, "data" | "actions"> & { open: boolean; onClose: () => void; block: TodayBlock }) {
-  const project = data.blockProjects[block.blockId];
+type PickProps = Pick<SheetProps, "actions"> & { block: TodayBlock; projectId: string; onSaved: () => void };
+
+export function pickParts(id: number, data: LoadedCalendar, props: Omit<PickProps, "projectId">): SheetParts | null {
+  const project = data.blockProjects[props.block.blockId];
+  return project ? { title: "Zadania z projektu", subtitle: project.title, body: <PickBody {...props} key={id} projectId={project.id} /> } : null;
+}
+
+function PickBody({ block, projectId, actions, onSaved }: PickProps) {
   const [options, setOptions] = useState<BlockTaskOption[] | "failed" | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);
   const { blockId, origDate } = block;
   useEffect(() => {
-    if (!project) return;
     let isCurrent = true;
-    void run("loadBlockTaskOptions", project.id, { blockId, date: origDate }).then((answer) => {
+    void run("loadBlockTaskOptions", projectId, { blockId, date: origDate }).then((answer) => {
       if (!isCurrent) return;
       const result = answer.ok && "result" in answer && answer.result.ok ? answer.result : null;
       setOptions(result ? result.options.filter((option) => !result.pinned.includes(option.id)) : "failed");
@@ -228,11 +240,10 @@ export function PickSheet({ open, onClose, block, data, actions }: Pick<SheetPro
     return () => {
       isCurrent = false;
     };
-  }, [project, blockId, origDate, attempt]);
-  if (!project) return null;
+  }, [projectId, blockId, origDate, attempt]);
   const groups = Array.isArray(options) ? [...new Set(options.map((option) => option.milestone))] : [];
   return (
-    <Sheet open={open} onClose={onClose} title="Zadania z projektu" subtitle={project.title}>
+    <>
       {options === "failed" ? (
         <Card style={styles.failed}>
           <Txt color={colors.secondary}>Nie udało się wczytać zadań. Sprawdź internet i spróbuj ponownie.</Txt>
@@ -274,10 +285,10 @@ export function PickSheet({ open, onClose, block, data, actions }: Pick<SheetPro
                 </CardList>
               </View>
             ))}
-          <Button label={chosen.length ? `Dodaj ${tasksText(chosen.length)}` : "Wybierz zadania"} disabled={chosen.length === 0} onPress={() => void actions.pinTasks(block, chosen, onClose)} />
+          <Button label={chosen.length ? `Dodaj ${tasksText(chosen.length)}` : "Wybierz zadania"} disabled={chosen.length === 0} onPress={() => void actions.pinTasks(block, chosen, onSaved)} />
         </>
       )}
-    </Sheet>
+    </>
   );
 }
 

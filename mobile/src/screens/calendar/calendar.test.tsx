@@ -14,7 +14,7 @@ const mockRun = jest.fn();
 const mockRecord = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 const mockUseScreen = jest.fn();
-let mockLoads: (range: { from: string; to: string }) => { data: PhoneCalendar | null; hasFailed: boolean };
+let mockLoads: (range: { from: string; to: string }) => { data: PhoneCalendar | null; hasFailed: boolean; loadedAt?: number };
 jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
 jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
@@ -22,7 +22,7 @@ jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () 
 jest.mock("~/data/screens", () => ({
   useScreen: (name: string, range: { from: string; to: string }) => {
     mockUseScreen(name, range);
-    return { ...mockLoads(range), loadedAt: 1, refresh: mockRefresh };
+    return { loadedAt: 1, ...mockLoads(range), refresh: mockRefresh };
   },
 }));
 const mockEntries = new Map();
@@ -153,4 +153,54 @@ test("a block skipped by a trip is shown on request and goes back to the plan", 
   await press("Przywróć ten blok");
   expect(mockRun).toHaveBeenCalledWith("restoreSkipped", "lis", "b:c2:2027-02-12");
   expect(screen.getByText("rhytm — kod wraca do planu")).toBeOnTheScreen();
+});
+
+test("a trip that is gone from the new data does not break the calendar after its sheet", async () => {
+  await show({ trips: sampleTrip() }, new Date("2027-02-12T09:00:00Z"));
+  await press("Lizbona");
+  mockLoads = (range) => ({ data: answer, hasFailed: false, loadedAt: range ? 2 : 0 });
+  const answer = sampleCalendar({ range: { from: "2027-01-04", to: "2027-03-28" }, trips: null });
+  // Also with the sheet still open
+  await act(async () => jest.advanceTimersByTime(60_000));
+  expect(screen.getByRole("button", { name: "Otwórz wyjazd" })).toBeOnTheScreen();
+  await press("Zamknij");
+  expect(screen.queryByRole("button", { name: "Lizbona" })).toBeNull();
+});
+
+test("days that did not load do not look free in three columns", async () => {
+  await show();
+  const load = mockLoads;
+  mockLoads = (range) => (range.from > "2026-10-05" ? { data: null, hasFailed: true } : load(range));
+  await press("Miesiąc: Listopad");
+  await press("Następny miesiąc");
+  await press("Następny miesiąc");
+  await press("Widok i warstwy");
+  await tap(screen.getByRole("radio", { name: "3 dni" }));
+  expect(screen.getAllByText("Nie udało się wczytać")).toHaveLength(3);
+});
+
+test("a saved layer gives way to what the server says later", async () => {
+  await show();
+  await press(/^środa 18\.11/);
+  mockRun.mockResolvedValue(saved());
+  await press("Widok i warstwy");
+  await tap(screen.getByRole("switch", { name: "Treningi" }));
+  expect(screen.getByRole("switch", { name: "Treningi" })).not.toBeChecked();
+  // Turned on again on the web
+  const answer = sampleCalendar();
+  mockLoads = () => ({ data: answer, hasFailed: false, loadedAt: Date.now() + 1000 });
+  await act(async () => jest.advanceTimersByTime(60_000));
+  expect(screen.getByRole("switch", { name: "Treningi" })).toBeChecked();
+});
+
+test("an older copy of the next month does not take back what the newer one already knows", async () => {
+  const now = at("16:20");
+  await show({}, now);
+  const [newer, older] = [sampleCalendar(), sampleCalendar({ range: { from: "2026-11-03", to: "2027-01-28" }, occurrences: [], sport: [] })];
+  mockLoads = (range) => (range.from > "2026-10-05" ? { data: older, hasFailed: false, loadedAt: 5 } : { data: newer, hasFailed: false, loadedAt: 9 });
+  await press("Miesiąc: Listopad");
+  await press(/^poniedziałek 30\.11/);
+  await press("Otwórz dzień");
+  await press(/^wtorek 1\.12|^wtorek 01\.12/);
+  expect(screen.getByRole("button", { name: /^Czytanie, wtorek/ })).toBeOnTheScreen();
 });

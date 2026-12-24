@@ -1,8 +1,9 @@
+import { addDays } from "@/features/calendar/view-range";
 import type { PhoneCalendar } from "@/features/phone/contract";
 
 import { at, occurrence } from "~/screens/today/sample-day";
 
-import { addMonths, dayBars, daySummary, doneText, listDays, monthDays, rangeOf, readCalendar, search } from "./model";
+import { addMonths, dayBars, dayIndex, daySummary, doneText, listDays, monthDays, rangeOf, readCalendar, search } from "./model";
 import { MONDAY, sampleCalendar, sampleTrip, TODAY } from "./sample-calendar";
 
 const read = (change: Partial<PhoneCalendar> = {}, time = "16:20", unfolded: string[] = []) => {
@@ -76,6 +77,15 @@ test("the range covers the grid of the month and does not leave the calendar", (
   expect(rangeOf(TODAY)).toEqual({ from: "2026-10-04", to: "2026-12-28" });
   expect(rangeOf("2099-12-31").to).toBe("2099-12-31");
   expect(read().has("2026-12-29")).toBe(false);
+});
+
+test("the longest list fits in one question to the server and is covered by its answer", () => {
+  for (let month = "2026-01-31"; month < "2029-01"; month = addDays(addMonths(month, 2), -1)) {
+    const { from, to } = rangeOf(month, 3);
+    // MOST_DAYS in functions.ts of the server
+    expect(dayIndex(to, from)).toBeLessThanOrEqual(171);
+    expect(dayIndex(to, month)).toBeGreaterThanOrEqual(16 * 7 - 1);
+  }
 });
 
 test("search does not mind Polish letters and gives the coming days first", () => {

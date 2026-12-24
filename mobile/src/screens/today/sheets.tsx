@@ -12,7 +12,7 @@ import { Button } from "~/components/button";
 import { Card, CardList, Dot, Row } from "~/components/card";
 import { CheckMark, RadioMark, Segments } from "~/components/choices";
 import { Press } from "~/components/press";
-import { Sheet } from "~/components/sheet";
+import { Sheet, type SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { colors, fonts } from "~/theme";
 
@@ -55,7 +55,14 @@ export function TodaySheet({ sheet, isOpen, onClose, ...props }: Props & { sheet
     );
   }
   if (!block) return null;
-  if (sheet.name === "finish" || sheet.name === "move") return <EndSheet {...props} {...frame} key={sheet.id} name={sheet.name} block={block} />;
+  if (sheet.name === "finish" || sheet.name === "move") {
+    const { body, ...head } = endParts(sheet.name, sheet.id, { ...props, block });
+    return (
+      <Sheet {...frame} {...head}>
+        {body}
+      </Sheet>
+    );
+  }
   const span = spanText(block.startMin, block.durationMin, clock);
   return (
     <Sheet {...frame} title={block.title} subtitle={joined(span, categoryName(data, block.categoryId))}>
@@ -65,24 +72,16 @@ export function TodaySheet({ sheet, isOpen, onClose, ...props }: Props & { sheet
 }
 
 // The end of a block: "finish" asks about its open tasks, "move" about another time. Shared with the calendar.
-export function EndSheet({ name, open, onClose, ...props }: BodyProps & { name: "finish" | "move"; open: boolean; onClose: () => void }) {
+export function endParts(name: "finish" | "move", id: number, props: BodyProps): SheetParts {
   const { data, day, block } = props;
   if (name === "finish") {
     const left = itemsOf(data, day, block).filter((item) => !item.isDone);
     const isTasks = block.tasksTotal > block.tasksDone;
     const n = isTasks ? block.tasksTotal - block.tasksDone : left.length;
-    return (
-      <Sheet open={open} onClose={onClose} title={leftTitle(n, isTasks)} subtitle={left.map((item) => item.title).join(", ")}>
-        <FinishBody {...props} hasOpenTasks={isTasks} />
-      </Sheet>
-    );
+    return { title: leftTitle(n, isTasks), subtitle: left.map((item) => item.title).join(", "), body: <FinishBody {...props} key={id} hasOpenTasks={isTasks} /> };
   }
   const span = spanText(block.startMin, block.durationMin, data.profile.clock);
-  return (
-    <Sheet open={open} onClose={onClose} title={block.title} subtitle={joined(`${capital(dayText(block.day, day.today))} ${span}`, categoryName(data, block.categoryId))}>
-      <MoveBody {...props} />
-    </Sheet>
-  );
+  return { title: block.title, subtitle: joined(`${capital(dayText(block.day, day.today))} ${span}`, categoryName(data, block.categoryId)), body: <MoveBody {...props} key={id} /> };
 }
 
 function leftTitle(n: number, isTasks: boolean) {

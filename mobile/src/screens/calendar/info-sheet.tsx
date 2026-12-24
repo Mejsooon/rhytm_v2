@@ -4,8 +4,10 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import type { CalendarLayers } from "@/features/phone/contract";
 import { calendarCount, dm, nights, rangeText, tzShift } from "@/features/travel/model";
 
+import { Fragment } from "react";
+
 import { CardList } from "~/components/card";
-import { Sheet } from "~/components/sheet";
+import type { SheetParts } from "~/components/sheet";
 import { blocksText, capital, clockText, dayText, joined } from "~/screens/today/words";
 
 import { ActionRow, Facts, Footnote, type SheetProps } from "./block-sheet";
@@ -13,8 +15,6 @@ import { longDay } from "./look";
 import { type Info, renewalAmount } from "./model";
 
 type Props = Pick<SheetProps, "data" | "calendar" | "notYet"> & {
-  open: boolean;
-  onClose: () => void;
   info: Info;
   isUnfolded: boolean;
   onUnfold: (tripId: string) => void;
@@ -22,21 +22,22 @@ type Props = Pick<SheetProps, "data" | "calendar" | "notYet"> & {
 };
 type Parts = { title?: string; subtitle: string; rows: { k: string; v: string }[]; footnote: string; go: [label: string, module: string]; more?: [label: string, onPress: () => void] };
 
-export function InfoSheet({ open, onClose, info, notYet, ...props }: Props) {
+export function infoParts(id: number, { info, notYet, ...props }: Props): SheetParts {
   const { title, subtitle, rows, footnote, go, more } = partsOf({ info, ...props });
-  return (
-    <Sheet open={open} onClose={onClose} title={title ?? info.short} subtitle={subtitle}>
+  const body = (
+    <Fragment key={id}>
       <Facts rows={rows} minHeight={50} />
       <Footnote>{footnote}</Footnote>
       <CardList inset={48}>
         <ActionRow key="go" label={go[0]} Icon={ExternalLink} hasMore onPress={() => notYet(go[1])} />
         {more && <ActionRow key="more" label={more[0]} Icon={EyeOff} onPress={more[1]} />}
       </CardList>
-    </Sheet>
+    </Fragment>
   );
+  return { title: title ?? info.short, subtitle, body };
 }
 
-function partsOf({ info, data, calendar, isUnfolded, onUnfold, onHide }: Omit<Props, "open" | "onClose" | "notYet">): Parts {
+function partsOf({ info, data, calendar, isUnfolded, onUnfold, onHide }: Omit<Props, "notYet">): Parts {
   const { source, day } = info;
   const { clock, currency } = data.profile;
   const near = dayText(day, calendar.today);

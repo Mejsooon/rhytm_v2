@@ -5,7 +5,7 @@ import SearchIcon from "lucide-react-native/icons/search";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { BackHandler, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,6 +20,7 @@ import { Card } from "~/components/card";
 import { Glass } from "~/components/glass";
 import { MenuFrame } from "~/components/menu";
 import { NETWORK_BAR_SPACE } from "~/components/network-bar";
+import { Sheet, type SheetParts } from "~/components/sheet";
 import { Place } from "~/components/place";
 import { Press } from "~/components/press";
 import { RoundButtons } from "~/components/round-buttons";
@@ -30,13 +31,13 @@ import { useEntries } from "~/data/changes";
 import { useNetworkNotice } from "~/data/network";
 import { useScreen } from "~/data/screens";
 import { withChanges } from "~/screens/today/day";
-import { EndSheet } from "~/screens/today/sheets";
+import { endParts } from "~/screens/today/sheets";
 import { bottomEdge, colors, fonts, GUTTER, TAB_BAR_HEIGHT, topEdge } from "~/theme";
 import { useNow } from "~/utils/use-now";
 
-import { BlockSheet, PickSheet } from "./block-sheet";
+import { entryParts, pickParts, type SheetProps } from "./block-sheet";
 import { Grid } from "./grid";
-import { InfoSheet } from "./info-sheet";
+import { infoParts } from "./info-sheet";
 import { List, MOST_WEEKS } from "./list";
 import { monthName } from "./look";
 import { type Info, type Item, type LoadedCalendar, rangeOf, readCalendar } from "./model";
@@ -59,6 +60,18 @@ const LAYERS: { key: keyof CalendarLayers; label: string }[] = [
   { key: "showPages", label: "Daty ze Stron" },
 ];
 
+// `savedAt`: data asked for later already know it. null: still being saved.
+type LayerTaps = Partial<Record<keyof CalendarLayers, { isOn: boolean; savedAt: number | null }>>;
+
+function withTaps(layers: CalendarLayers, taps: LayerTaps, loadedAt: number): CalendarLayers {
+  const shown = { ...layers };
+  for (const { key } of LAYERS) {
+    const tap = taps[key];
+    if (tap && (tap.savedAt === null || loadedAt < tap.savedAt)) shown[key] = tap.isOn;
+  }
+  return shown;
+}
+
 type OpenSheet = { id: number } & ({ name: "item"; item: Item } | { name: "info"; info: Info } | { name: "finish" | "move" | "pick"; key: string });
 type NewSheet = OpenSheet extends infer Sheet ? (Sheet extends unknown ? Omit<Sheet, "id"> : never) : never;
 
@@ -70,32 +83,40 @@ export function CalendarScreen() {
   // null: today, also after midnight
   const [chosen, setChosen] = useState<IsoDate | null>(null);
   const [weeks, setWeeks] = useState(1);
-  const [layers, setLayers] = useState<Partial<CalendarLayers>>({});
+  const [layers, setLayers] = useState<LayerTaps>({});
   const [timezone, setTimezone] = useState<string | null>(null);
   const today = timezone ? localClock(timezone, now).today : deviceToday;
   const date = chosen ?? today;
 
   const range = rangeOf(view === "list" ? today : date, view === "list" ? Math.floor((weeks - 1) / 4) : 0);
   const { data: loaded, loadedAt, hasFailed, refresh } = useScreen("calendar", range);
-  // Until another month comes, the last one still knows the days next to it
+  // Until another month comes, the last one still knows the days next to it. It also stays when the other one is only an
+  // older copy: that would take back what was just changed.
   const [kept, setKept] = useState<{ data: PhoneCalendar; loadedAt: number } | null>(null);
-  if (loaded && loaded !== kept?.data) setKept({ data: loaded, loadedAt });
+  const near = view === "day" || view === "three" ? { from: addDays(date, -3), to: addDays(date, 5) } : range;
+  const isNewer = kept !== null && kept.loadedAt > loadedAt && kept.data.range.from <= near.from && near.to <= kept.data.range.to;
+  if (loaded && loaded !== kept?.data && !isNewer) setKept({ data: loaded, loadedAt });
   if (loaded && loaded.profile.timezone !== timezone) setTimezone(loaded.profile.timezone);
-  const source = loaded ? { data: loaded, loadedAt } : kept;
+  const source = kept;
 
   const entries = useEntries();
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
-  const data = useMemo<LoadedCalendar | null>(() => source && withChanges({ ...source.data, layers: { ...source.data.layers, ...layers } }, entries.values(), source.loadedAt), [source?.data, source?.loadedAt, entries, layers]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo<LoadedCalendar | null>(() => source && withChanges({ ...source.data, layers: withTaps(source.data.layers, layers, source.loadedAt) }, entries.values(), source.loadedAt), [source?.data, source?.loadedAt, entries, layers]); // eslint-disable-line react-hooks/exhaustive-deps
   const calendar = useMemo(() => data && readCalendar(data, now, unfolded), [data, now, unfolded]);
 
   const saveLayer = (key: keyof CalendarLayers, isOn: boolean, onSaved?: () => void) => {
-    setLayers((shown) => ({ ...shown, [key]: isOn }));
+    const tap = { isOn, savedAt: null };
+    const before = layers[key];
+    // Only while nobody tapped it again
+    const settle = (next: LayerTaps[keyof CalendarLayers]) => setLayers((taps) => (taps[key] === tap ? { ...taps, [key]: next } : taps));
+    setLayers((taps) => ({ ...taps, [key]: tap }));
     void run("saveCalendarLayers", { [key]: isOn }).then((answer) => {
       if (answer.ok && "result" in answer && answer.result.ok) {
+        settle({ isOn, savedAt: Date.now() });
         onSaved?.();
         return refresh();
       }
-      setLayers((shown) => ({ ...shown, [key]: !isOn }));
+      settle(before);
       toast("Nie udało się zapisać. Spróbuj ponownie.");
     });
   };
@@ -163,24 +184,26 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
   const [isOpen, setOpen] = useState(false);
   const closePanel = useCallback(() => setPanel(null), []);
   useFocusEffect(useCallback(() => () => setPanel((open) => (open === "menu" ? null : open)), []));
-  useEffect(() => {
-    if (panel !== "search") return;
-    const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      closePanel();
-      return true;
-    });
-    return () => back.remove();
-  }, [panel, closePanel]);
+  useFocusEffect(
+    useCallback(() => {
+      if (panel !== "search") return;
+      const back = BackHandler.addEventListener("hardwareBackPress", () => {
+        closePanel();
+        return true;
+      });
+      return () => back.remove();
+    }, [panel, closePanel]),
+  );
 
   const closeSheet = () => setOpen(false);
-  const show = (next: NewSheet) => {
+  const show = useCallback((next: NewSheet) => {
     setSheet((last) => ({ ...next, id: (last?.id ?? 0) + 1 }) as OpenSheet);
     setOpen(true);
-  };
+  }, []);
   const actions = useCalendarActions(data, calendar, refresh, closeSheet);
   const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
   const addBlock = () => notYet("Dodawanie bloku z kalendarza");
-  const open = { onItem: (item: Item) => show({ name: "item", item }), onInfo: (info: Info) => show({ name: "info", info }) };
+  const open = useMemo(() => ({ onItem: (item: Item) => show({ name: "item", item }), onInfo: (info: Info) => show({ name: "info", info }) }), [show]);
 
   const axis = useRef<ScrollViewInstance>(null);
   const [origin] = useState(date);
@@ -230,7 +253,6 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
     </>
   );
 
-  const block = sheet && "key" in sheet ? calendar.blocks.find((b) => b.key === sheet.key) : undefined;
   return (
     <>
       {isGrid ? (
@@ -269,17 +291,17 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
           )}
         </Place>
       )}
-      {sheet?.name === "item" && <ShownItem key={sheet.id} open={isOpen} onClose={closeSheet} item={sheet.item} data={data} calendar={calendar} actions={actions} notYet={notYet} onEnd={(name, { key }) => show({ name, key })} onPick={({ key }) => show({ name: "pick", key })} />}
-      {sheet?.name === "info" && (
-        <InfoSheet
-          key={sheet.id}
-          open={isOpen}
+      {sheet && (
+        <EntrySheet
+          sheet={sheet}
+          isOpen={isOpen}
           onClose={closeSheet}
-          info={sheet.info}
+          onShow={show}
           data={data}
           calendar={calendar}
+          actions={actions}
           notYet={notYet}
-          isUnfolded={sheet.info.source.kind === "trip" && unfolded.has(sheet.info.source.event.tripId)}
+          unfolded={unfolded}
           onUnfold={(tripId) => {
             onUnfold(tripId);
             closeSheet();
@@ -290,19 +312,59 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
           }}
         />
       )}
-      {(sheet?.name === "finish" || sheet?.name === "move") && block && <EndSheet key={sheet.id} name={sheet.name} open={isOpen} onClose={closeSheet} data={data} day={calendar} actions={actions} block={block} />}
-      {sheet?.name === "pick" && block && <PickSheet key={sheet.id} open={isOpen} onClose={closeSheet} block={block} data={data} actions={actions} />}
     </>
   );
 }
 
-// The entry changes while its sheet is open. One that is gone stays as it was until the sheet slides away.
-function ShownItem({ item, ...props }: Parameters<typeof BlockSheet>[0]) {
-  const { calendar } = props;
-  const found = calendar.has(item.day) ? calendar.dayOf(item.day).items.find((other) => other.key === item.key) : undefined;
-  const [last, setLast] = useState(item);
-  if (found && found !== last) setLast(found);
-  return <BlockSheet {...props} item={found ?? last} />;
+type EntryProps = SheetProps & {
+  sheet: OpenSheet;
+  isOpen: boolean;
+  onClose: () => void;
+  onShow: (next: NewSheet) => void;
+  unfolded: ReadonlySet<string>;
+  onUnfold: (tripId: string) => void;
+  onHide: (layer: keyof CalendarLayers) => void;
+};
+
+// The entry changes while its sheet is open. One that is gone (deleted, or in a month that is no longer shown) stays as
+// it was until the sheet slides away.
+function EntrySheet(props: EntryProps) {
+  const { sheet, isOpen, onClose, data, calendar } = props;
+  const now = { id: sheet.id, sheet, data, calendar };
+  const [last, setLast] = useState(now);
+  const isKnown = knows(sheet, calendar);
+  if (isKnown && (last.id !== sheet.id || last.data !== data || last.calendar !== calendar)) setLast(now);
+  const seen = isKnown || last.id !== sheet.id ? now : last;
+  const parts = partsOf({ ...props, data: seen.data, calendar: seen.calendar });
+  if (!parts) return null;
+  const { body, ...head } = parts;
+  return (
+    <Sheet open={isOpen} onClose={onClose} {...head}>
+      {body}
+    </Sheet>
+  );
+}
+
+const itemIn = (calendar: SheetProps["calendar"], item: Item) => (calendar.has(item.day) ? calendar.dayOf(item.day).items.find((other) => other.key === item.key) : undefined);
+
+function knows(sheet: OpenSheet, calendar: SheetProps["calendar"]): boolean {
+  if (sheet.name === "item") return itemIn(calendar, sheet.item) !== undefined;
+  if (sheet.name === "info") return calendar.has(sheet.info.day) && calendar.dayOf(sheet.info.day).infos.some((info) => info.key === sheet.info.key);
+  return calendar.blocks.some((block) => block.key === sheet.key);
+}
+
+function partsOf({ sheet, onClose, onShow, unfolded, onUnfold, onHide, ...props }: EntryProps): SheetParts | null {
+  const { data, calendar, actions } = props;
+  if (sheet.name === "item") {
+    return entryParts(sheet.id, { ...props, item: itemIn(calendar, sheet.item) ?? sheet.item, onEnd: (name, { key }) => onShow({ name, key }), onPick: ({ key }) => onShow({ name: "pick", key }) });
+  }
+  if (sheet.name === "info") {
+    const { info } = sheet;
+    return infoParts(sheet.id, { ...props, info, isUnfolded: info.source.kind === "trip" && unfolded.has(info.source.event.tripId), onUnfold, onHide });
+  }
+  const block = calendar.blocks.find((other) => other.key === sheet.key);
+  if (!block) return null;
+  return sheet.name === "pick" ? pickParts(sheet.id, data, { actions, block, onSaved: onClose }) : endParts(sheet.name, sheet.id, { data, day: calendar, actions, block });
 }
 
 function ViewMenu({ view, layers, hasHealth, onView, onLayer, onClose }: { view: CalendarView; layers: CalendarLayers; hasHealth: boolean; onView: (view: CalendarView) => void; onLayer: (key: keyof CalendarLayers, isOn: boolean) => void; onClose: () => void }) {

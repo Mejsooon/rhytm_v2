@@ -50,7 +50,7 @@ export function useBlockActions(data: BlockData, day: BlockDay, refresh: () => P
     else if (how.once && !answer.ok && answer.code === "offline") toast(LOST_ANSWER);
     else toast(result && !result.ok ? result.message : SAVE_ERROR, () => void send(ask, onSaved, how), "Ponów");
     // Also after a failure: a lost answer may have been saved
-    void refresh();
+    return refresh();
   }
 
   const undoing = <Result extends Reply>(ask: () => Promise<CallResult<Result>>, onUndone?: () => void) => void send(ask, onUndone, { waits: true });

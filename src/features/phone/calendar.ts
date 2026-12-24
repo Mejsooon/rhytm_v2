@@ -92,7 +92,7 @@ export async function loadPhoneCalendar(supabase: SupabaseClient<Database>, user
     trips: trips && {
       context: trips.context,
       trips: trips.trips,
-      skips: Object.entries(trips.skips).flatMap(([tripId, items]) => items.map((item) => ({ ...item, tripId, categoryId: categoryOf.get(item.key.split(":")[1]) ?? null }))),
+      skips: Object.entries(trips.skips).flatMap(([tripId, items]) => items.filter((item) => hasHealth || !item.key.startsWith("t:")).map((item) => ({ ...item, tripId, categoryId: categoryOf.get(item.key.split(":")[1]) ?? null }))),
     },
     busy,
   };

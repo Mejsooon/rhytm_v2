@@ -42,7 +42,7 @@ type PhoneList = { [Name in keyof PhoneFunctions]: PhoneFunction<Parameters<Phon
 // The action parses its input again, and its schema turns an empty note into null, which it does not take
 const withNote = <Input extends { note: string | null }>(input: Input) => ({ ...input, note: input.note ?? "" });
 // A month with its margins, or a list opened a few weeks further
-const MOST_DAYS = 150;
+const MOST_DAYS = 171;
 const rangeSchema = z
   .strictObject({ from: isoDateSchema, to: isoDateSchema })
   .refine(({ from, to }) => from >= FIRST_DAY && to <= LAST_DAY && from <= to && to <= addDays(from, MOST_DAYS));

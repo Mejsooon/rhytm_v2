@@ -44,7 +44,7 @@ beforeEach(() => {
   loaders.modules.mockResolvedValue(["pieniadze", "nauka", "podroze"]);
   loaders.renewals.mockResolvedValue({ items: [{ rowId: "r1", fieldId: "shown" }, { rowId: "r2", fieldId: "hidden" }], sources: [{ fieldId: "shown", shown: true }, { fieldId: "hidden", shown: false }] });
   loaders.terms.mockResolvedValue([]);
-  loaders.trips.mockResolvedValue({ context: {}, trips: [], events: [{ date: "2026-12-27", startMin: 600, endMin: 660 }, { date: "2026-12-27", startMin: null, endMin: null }], skips: { t1: [{ key: "b:b1:2026-12-25" }] } });
+  loaders.trips.mockResolvedValue({ context: {}, trips: [], events: [{ date: "2026-12-27", startMin: 600, endMin: 660 }, { date: "2026-12-27", startMin: null, endMin: null }], skips: { t1: [{ key: "b:b1:2026-12-25" }, { key: "t:w1:2026-12-26" }] } });
 });
 
 it("answers with data that survives JSON", async () => {
@@ -56,7 +56,7 @@ it("answers with data that survives JSON", async () => {
     taskProjects: { pt1: "rhytm v3" },
     blockProjects: { b1: { id: "p1" } },
     renewals: [{ rowId: "r1" }],
-    trips: { skips: [{ key: "b:b1:2026-12-25", tripId: "t1", categoryId: "c1" }] },
+    trips: { skips: [{ key: "b:b1:2026-12-25", tripId: "t1", categoryId: "c1" }, { key: "t:w1:2026-12-26" }] },
     busy: [
       { day: "2026-12-25", startMin: 600, endMin: 660 },
       { day: "2026-12-26", startMin: 1020, endMin: 1080 },
@@ -83,6 +83,6 @@ it("does not read modules that are off and does not fall with trips", async () =
 });
 
 it("sends no training without the health consent and does not guess the consent", async () => {
-  await expect(loadPhoneCalendar(client({ consent: false }), "u1", DECEMBER, NOW)).resolves.toMatchObject({ hasHealth: false, sport: [] });
+  await expect(loadPhoneCalendar(client({ consent: false }), "u1", DECEMBER, NOW)).resolves.toMatchObject({ hasHealth: false, sport: [], trips: { skips: [{ key: "b:b1:2026-12-25" }] } });
   await expect(loadPhoneCalendar(client({ error: { message: "timeout" } }), "u1", DECEMBER, NOW)).rejects.toThrow("timeout");
 });

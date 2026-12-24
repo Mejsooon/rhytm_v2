@@ -55,7 +55,7 @@ export function Month({ calendar, clock, weekStart, date, missing, onDate, onDay
         <View key={cells[week * 7].date} style={styles.week}>
           {cells.slice(week * 7, week * 7 + 7).map((cell) => {
             const cellDay = calendar.dayOf(cell.date);
-            return <DayCell key={cell.date} day={cellDay} today={today} isSelected={cell.date === date} isOutside={cell.isOutside} label={doneText(cellDay, today)} onPress={() => onDate(cell.date)} />;
+            return <DayCell key={cell.date} day={cellDay} missing={calendar.has(cell.date) ? undefined : missing} today={today} isSelected={cell.date === date} isOutside={cell.isOutside} label={doneText(cellDay, today)} onPress={() => onDate(cell.date)} />;
           })}
         </View>
       ))}
