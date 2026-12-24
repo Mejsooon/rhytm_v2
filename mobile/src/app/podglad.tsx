@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 
+import { requireUpdate } from "~/api/call";
 import { Button } from "~/components/button";
 import { CardList, Row } from "~/components/card";
 import { Place } from "~/components/place";
@@ -26,6 +27,7 @@ export default function PreviewScreen() {
         </CardList>
         <Button label="Otwórz arkusz" onPress={() => setOpen(true)} />
         <Button label="Pokaż „Cofnij”" kind="quiet" onPress={() => toast("Blok przeniesiony", () => toast("Cofnięto"))} />
+        <Button label="Za stara wersja" kind="quiet" onPress={requireUpdate} />
         <Button label="Nieaktywny" disabled onPress={() => {}} />
       </View>
       <Sheet open={open} onClose={() => setOpen(false)} title="Bieg 10 km">

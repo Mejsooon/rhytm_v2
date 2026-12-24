@@ -287,3 +287,10 @@ Reszta:
 - Arkusz nie odsuwa się od klawiatury. Dodać z pierwszym formularzem i sprawdzić na obu telefonach.
 - Gdy ekran nie pozwoli zamknąć arkusza po przeciągnięciu (np. „Odrzucić zmiany?”), arkusz zostaje przesunięty. Naprawić z pierwszym takim ekranem.
 - Pierwszy wspólny plik z paczką, np. `zod`, wymaga wpisu w `paths` w `mobile/tsconfig.json`, inaczej typy nie przejdą w CI.
+
+## Telefon, serwer (24.12.2026)
+
+- Przycisk „Zaktualizuj” na iPhonie otwiera sam App Store. Po założeniu aplikacji w sklepie wpisać jej adres w `mobile/src/screens/update.tsx`, przed pierwszym podniesieniem najniższej wersji.
+- `own-icons.ts` i `row-images.ts` czytają `getSession()`, które z tokenem jest puste. Dostosować, zanim ich funkcje trafią na listę telefonu.
+- Odpowiedź asystenta zapisuje się tokenem z pytania. Telefon ma odświeżyć sesję przed pytaniem, gdy zostało jej mniej niż 3 minuty, inaczej gotowa odpowiedź przepadnie.
+- Na `main` strona 404 pod `/icons/…`, `/landscape/…` i `/api/cron/…` przyjmuje Server Actions z ciasteczkiem bez bramek wieku i usuwania konta. Dotyczy tylko własnego konta. Dla tokenu zamknięte.
