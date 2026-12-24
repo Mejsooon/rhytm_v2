@@ -1,6 +1,6 @@
 // Changes that the phone may save later, shared by the server and mobile/. A change says what should be true ("done"),
 // not "toggle", so sending it twice is harmless.
-import type { MissReason } from "@/features/today/status-model";
+import type { MissReason } from "@/features/today/miss-reasons";
 
 // `amount`: progress towards a goal, or the minutes saved with the check
 export type HabitState = { done: boolean; amount: number | null };

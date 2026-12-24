@@ -1,4 +1,4 @@
-import { MISS_REASONS } from "@/features/today/status-model";
+import { MISS_REASONS } from "@/features/today/miss-reasons";
 
 import type { Entry, Loss } from "~/data/changes";
 
