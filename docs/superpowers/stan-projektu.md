@@ -14,14 +14,13 @@ Ostatnia aktualizacja: 2026-12-24 (aplikacja na macOS, część bez konta Apple)
 
 ## W toku
 
-- `feat/desktop-macos`: pakiet 6, pierwsza część: aplikacja na macOS budowana i testowana w CI, bez publicznego wydania. Bez migracji.
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
 ## Dalej
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
-1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Dalej druga część pakietu 6: podpis, notaryzacja i aktualizacje na macOS, gdy będzie konto Apple.
+1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Wersja na macOS jest na `main`, budowana i testowana w CI, bez publicznego wydania i bez próby na prawdziwym Macu. Dalej druga część pakietu 6: podpis, notaryzacja i aktualizacje na macOS, gdy będzie konto Apple.
 2. **Telefon**, osobny projekt wyglądu i wdrożenia.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
