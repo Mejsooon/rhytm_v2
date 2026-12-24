@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
+import { pastMoment } from "@/lib/time/past-moment";
 import { safeTimezone } from "@/lib/time/timezones";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence } from "@/features/calendar/actions";
@@ -29,6 +30,7 @@ const setBlockStatusSchema = z
     date: isoDateSchema,
     status: z.enum(["done", "partial", "missed"]).nullable(),
     reason: reasonSchema,
+    at: z.iso.datetime().optional(),
   })
   .refine((s) => !s.reason || s.status === "missed", { message: SAVE_ERROR });
 
@@ -59,12 +61,14 @@ const saveDaySummarySchema = z.object({
 });
 
 // Sets or clears (null) the status of an occurrence that has already started. Leaves the move counter alone. On an old
-// database (a check without 'partial', error 23514) "partial" is saved as "done" with the `fallback` flag.
+// database (a check without 'partial', error 23514) "partial" is saved as "done" with the `fallback` flag. `at`: when
+// the user decided, if the phone sends it later.
 export async function setBlockStatus(input: {
   blockId: string;
   date: IsoDate;
   status: "done" | "partial" | "missed" | null;
   reason?: MissReason | null;
+  at?: string;
 }): Promise<ActionResult & { fallback?: true }> {
   const supabase = await createClient();
   const {
@@ -100,7 +104,7 @@ export async function setBlockStatus(input: {
     occurrence_date: data.date,
     status: data.status,
     reason: data.status === "missed" ? (data.reason ?? null) : null,
-    decided_at: data.status === null ? null : new Date().toISOString(),
+    decided_at: data.status === null ? null : pastMoment(data.at),
   };
   let { error } = await supabase.from("block_statuses").upsert(row, ON_OCCURRENCE);
   const fallback = error?.code === "23514" && data.status === "partial";

@@ -6,6 +6,7 @@ import { confirmStart } from "@/features/health/actions";
 import { restoreAccount } from "@/features/settings/account-actions";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
+import { changeSchema, saveChange } from "./save-change";
 
 export type PhoneFunction<Args extends unknown[] = unknown[], Result = unknown> = {
   // Account stages in which the function may run
@@ -32,5 +33,10 @@ export const PHONE_FUNCTIONS: PhoneList = {
     stages: ["deleting"],
     args: z.tuple([]),
     run: () => restoreAccount(),
+  },
+  saveChange: {
+    stages: ["active"],
+    args: z.tuple([changeSchema]),
+    run: ([change], { supabase }) => saveChange(supabase, change),
   },
 };
