@@ -9,6 +9,8 @@ let installer = "";
 
 // Looks for a newer version on GitHub Releases and downloads it in the background
 export function watchForUpdates(onReady: () => void) {
+  // macOS installs updates only for a signed program, and there is no release for it yet
+  if (process.platform !== "win32") return;
   const updater = electronUpdater.autoUpdater;
   // Only for tests; an installed program must not take updates from an address in the environment
   if (!app.isPackaged) {

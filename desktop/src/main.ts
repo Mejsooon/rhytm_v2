@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, Notification, powerMonitor, session, shell, Tray, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, Notification, powerMonitor, session, shell, Tray, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type WebContents } from "electron";
 
 import { APP_ORIGIN } from "./config.js";
 import { externalUrl, isAppUrl, isSignInUrl, signInReturnPath } from "./navigation.js";
@@ -14,8 +14,10 @@ const OFFLINE_PAGE = path.join(import.meta.dirname, "../assets/offline.html");
 const RETRY_URL = "https://retry.invalid/";
 const ERR_ABORTED = -3;
 const SIGN_IN_LIMIT_MS = 10 * 60 * 1000;
-const TRAY_ICON = path.join(import.meta.dirname, "../assets/tray.ico");
-// Started by Windows: only the icon by the clock, without the window
+const MAC = process.platform === "darwin";
+// macOS colours an image whose name ends with "Template" to match the menu bar
+const TRAY_ICON = path.join(import.meta.dirname, "../assets", MAC ? "trayTemplate.png" : "tray.ico");
+// Started with Windows (macOS says it in the login item settings): only the icon by the clock, without the window
 const HIDDEN = "--hidden";
 const LOGIN_ITEM = { args: [HIDDEN] };
 // A window hidden for longer may hold an old version of the page
@@ -37,10 +39,13 @@ let mainWindow: BrowserWindow | null = null;
 let failedUrl: string | null = null;
 // Without a reference the icon would disappear
 let tray: Tray | null = null;
+// The link that started the program on macOS, which does not pass it on the command line
+let openedWith: string[] = [];
 let quitting = false;
 let updateReady = false;
 let restartAfterUpdate = false;
 let hiddenAt: number | null = null;
+let hideAfterFullScreen: (() => void) | null = null;
 // The page is being refreshed after a long time: with unsaved changes it stays as it is, without a question
 let refreshing = false;
 let crashedAt = 0;
@@ -92,8 +97,8 @@ function replaceHiddenWindow(window: BrowserWindow) {
   createWindow(isAppUrl(url, APP_ORIGIN) ? url : APP_ORIGIN, true);
 }
 
-// A minimized window stays on the taskbar, so it is not replaced
-const isHidden = (window: BrowserWindow) => !window.isVisible() && !window.isMinimized();
+// A minimized window stays on the taskbar, and ⌘H hides the whole program for a moment, so these are not replaced
+const isHidden = (window: BrowserWindow) => !window.isVisible() && !window.isMinimized() && !(MAC && app.isHidden());
 
 function reload(contents: WebContents) {
   if (failedUrl) load(contents, failedUrl);
@@ -133,6 +138,9 @@ function takeSignInReturn(commandLine: string[]): string | null {
 function showWindow() {
   const window = mainWindow;
   if (!window) return;
+  // Opened again before it managed to hide
+  if (hideAfterFullScreen) window.removeListener("leave-full-screen", hideAfterFullScreen);
+  hideAfterFullScreen = null;
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
@@ -233,7 +241,12 @@ function checkNotifications() {
 }
 
 function hideWindow(window: BrowserWindow) {
-  window.hide();
+  // On macOS a hidden full-screen window leaves an empty black screen behind
+  if (MAC && window.isFullScreen()) {
+    hideAfterFullScreen = () => window.hide();
+    window.once("leave-full-screen", hideAfterFullScreen);
+    window.setFullScreen(false);
+  } else window.hide();
   hiddenAt ??= Date.now();
   lockVault();
   const hintShown = path.join(app.getPath("userData"), "tray-hint-shown");
@@ -241,7 +254,9 @@ function hideWindow(window: BrowserWindow) {
   writeFileSync(hintShown, "");
   showNotification(
     "Rhytm działa dalej przy zegarze",
-    "Kliknij ikonę, żeby wrócić. Może być schowana pod strzałką. Żeby zamknąć program, wybierz z jej menu „Zakończ”.",
+    MAC
+      ? "Wrócisz z Docka albo z menu ikony na górze ekranu. Żeby zamknąć program, wybierz z tego menu „Zakończ”."
+      : "Kliknij ikonę, żeby wrócić. Może być schowana pod strzałką. Żeby zamknąć program, wybierz z jej menu „Zakończ”.",
     showWindow,
   );
 }
@@ -266,7 +281,8 @@ function announceUpdate() {
 function createTray() {
   tray = new Tray(TRAY_ICON);
   tray.setToolTip("Rhytm");
-  tray.on("click", showWindow);
+  // On macOS a click opens the menu
+  if (!MAC) tray.on("click", showWindow);
   showTrayMenu();
 }
 
@@ -294,8 +310,11 @@ function answerPage() {
       if (!fromApp(event)) throw new Error("Not allowed");
       return answer(value);
     });
-  // Also false when the person turned it off in the Windows settings
-  const startsWithSystem = () => app.getLoginItemSettings(LOGIN_ITEM).executableWillLaunchAtLogin;
+  // Also false when the person turned it off in the system settings
+  const startsWithSystem = () => {
+    const settings = app.getLoginItemSettings(LOGIN_ITEM);
+    return MAC ? settings.openAtLogin : settings.executableWillLaunchAtLogin;
+  };
   handle("get-info", () => ({ version: app.getVersion(), startWithSystem: startsWithSystem(), notifications: notificationsOn() }));
   handle("set-start-with-system", (on) => {
     if (typeof on !== "boolean") throw new Error("Not a boolean");
@@ -402,23 +421,63 @@ function restrictPermissions() {
   session.defaultSession.setDevicePermissionHandler(() => false);
 }
 
-// The menu is never shown on Windows, it only carries the shortcuts. The default one would take Ctrl+Shift+R, which is
-// kept for a run
-function createMenu(window: BrowserWindow) {
-  return Menu.buildFromTemplate([
+// The default menu would take Ctrl+Shift+R, which is kept for a run
+function viewMenu(): MenuItemConstructorOptions {
+  const onPage = (action: (contents: WebContents) => void) => () => {
+    // On macOS the menu also works while the window is hidden, where a refreshed page would never finish
+    if (mainWindow && !isHidden(mainWindow)) action(mainWindow.webContents);
+  };
+  return {
+    label: "Widok",
+    submenu: [
+      { label: "Odśwież", accelerator: "CmdOrCtrl+R", click: onPage(reload) },
+      { label: "Zwykły rozmiar", accelerator: "CmdOrCtrl+0", click: onPage((contents) => setZoom(contents, ZOOM)) },
+      { label: "Powiększ", accelerator: "CmdOrCtrl+Plus", click: onPage((contents) => setZoom(contents, zoom + 0.1)) },
+      // The same without Shift. Hidden shortcuts work only on macOS, and only there is this menu visible
+      { label: "Powiększ", accelerator: "CmdOrCtrl+=", visible: !MAC, click: onPage((contents) => setZoom(contents, zoom + 0.1)) },
+      { label: "Pomniejsz", accelerator: "CmdOrCtrl+-", click: onPage((contents) => setZoom(contents, zoom - 0.1)) },
+      { role: "togglefullscreen", label: "Pełny ekran" },
+    ],
+  };
+}
+
+// On macOS copying, pasting and ⌘Q work only through this menu
+const macMenu = () =>
+  Menu.buildFromTemplate([
     {
       label: "Rhytm",
       submenu: [
-        { label: "Odśwież", accelerator: "CmdOrCtrl+R", click: () => reload(window.webContents) },
-        { label: "Zwykły rozmiar", accelerator: "CmdOrCtrl+0", click: () => setZoom(window.webContents, ZOOM) },
-        { label: "Powiększ", accelerator: "CmdOrCtrl+Plus", click: () => setZoom(window.webContents, zoom + 0.1) },
-        { label: "Powiększ", accelerator: "CmdOrCtrl+=", click: () => setZoom(window.webContents, zoom + 0.1) },
-        { label: "Pomniejsz", accelerator: "CmdOrCtrl+-", click: () => setZoom(window.webContents, zoom - 0.1) },
-        { role: "togglefullscreen" },
+        { role: "about", label: "O programie Rhytm" },
+        { type: "separator" },
+        { role: "hide", label: "Ukryj Rhytm" },
+        { role: "hideOthers", label: "Ukryj pozostałe" },
+        { role: "unhide", label: "Pokaż wszystkie" },
+        { type: "separator" },
+        { role: "quit", label: "Zakończ Rhytm" },
+      ],
+    },
+    {
+      label: "Edycja",
+      submenu: [
+        { role: "undo", label: "Cofnij" },
+        { role: "redo", label: "Przywróć" },
+        { type: "separator" },
+        { role: "cut", label: "Wytnij" },
+        { role: "copy", label: "Kopiuj" },
+        { role: "paste", label: "Wklej" },
+        { role: "pasteAndMatchStyle", label: "Wklej w stylu otoczenia" },
+        { role: "selectAll", label: "Zaznacz wszystko" },
+      ],
+    },
+    viewMenu(),
+    {
+      label: "Okno",
+      submenu: [
+        { role: "minimize", label: "Minimalizuj" },
+        { role: "close", label: "Zamknij okno" },
       ],
     },
   ]);
-}
 
 function createWindow(url: string, hidden: boolean) {
   zoom = readZoom();
@@ -459,8 +518,11 @@ function createWindow(url: string, hidden: boolean) {
   showOfflineScreen(window.webContents);
   askBeforeLosingChanges(window);
   recoverFromCrash(window);
-  window.setMenu(createMenu(window));
-  window.setMenuBarVisibility(false);
+  if (!MAC) {
+    // Never shown, it only carries the shortcuts
+    window.setMenu(Menu.buildFromTemplate([viewMenu()]));
+    window.setMenuBarVisibility(false);
+  }
   load(window.webContents, url);
   if (hidden) hiddenAt = Date.now();
   else window.show();
@@ -473,17 +535,27 @@ if (!app.isPackaged && !OWN_PROFILE) app.setPath("userData", `${app.getPath("use
 app.userAgentFallback += ` RhytmDesktop/${app.getVersion()}`;
 
 // Windows shows notifications only for a program that it knows from the Start menu, where the installer uses this id
-if (app.isPackaged) app.setAppUserModelId("pl.rhytm.desktop");
+if (app.isPackaged && !MAC) app.setAppUserModelId("pl.rhytm.desktop");
 
 if (app.requestSingleInstanceLock()) {
   if (app.isPackaged && !OWN_PROFILE) app.setAsDefaultProtocolClient("rhytm");
-  app.on("second-instance", (_event, commandLine) => {
+  const openAgain = (commandLine: string[]) => {
     if (!mainWindow || commandLine.includes(HIDDEN)) return;
     const signInReturn = takeSignInReturn(commandLine);
     // The new page is fresh anyway
     if (signInReturn) hiddenAt = null;
     showWindow();
     if (signInReturn) load(mainWindow.webContents, signInReturn);
+  };
+  app.on("second-instance", (_event, commandLine) => openAgain(commandLine));
+  // Only macOS: a rhytm:// link, also before the window exists, and a click on the icon in the Dock
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    if (mainWindow) openAgain([url]);
+    else openedWith = [url];
+  });
+  app.on("activate", () => {
+    if (!mainWindow?.isVisible()) showWindow();
   });
   app.on("before-quit", () => (quitting = true));
   // Closing only hides the window. Without this the program would end while a hidden window is being replaced
@@ -499,10 +571,12 @@ if (app.requestSingleInstanceLock()) {
     if (updateReady && exitCode === 0) installUpdate(restartAfterUpdate);
   });
   void app.whenReady().then(() => {
-    Menu.setApplicationMenu(null);
+    Menu.setApplicationMenu(MAC ? macMenu() : null);
     restrictPermissions();
     answerPage();
-    createWindow(takeSignInReturn(process.argv) ?? APP_ORIGIN, process.argv.includes(HIDDEN));
+    const signInReturn = takeSignInReturn([...process.argv, ...openedWith]);
+    const startedBySystem = process.argv.includes(HIDDEN) || (MAC && app.getLoginItemSettings().wasOpenedAtLogin);
+    createWindow(signInReturn ?? APP_ORIGIN, startedBySystem && !signInReturn);
     createTray();
     powerMonitor.on("lock-screen", lockVault);
     powerMonitor.on("suspend", lockVault);

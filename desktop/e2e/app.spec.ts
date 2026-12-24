@@ -212,6 +212,52 @@ test("finishes the sign-in after the app was closed", async ({ app, page, userDa
   await endedAgain;
 });
 
+test("finishes the sign-in and opens the window the way macOS asks for it", async ({ app, page, site }) => {
+  await expect(page).toHaveTitle("Home");
+  await clickBlocked(app, ["sign-in"]);
+  await expect.poll(() => opened(app)).toHaveLength(1);
+  await closeWindow(app);
+  await app.evaluate(({ app }) => app.emit("open-url", { preventDefault() {} }, "rhytm://auth/callback?code=abc"));
+  await expect.poll(() => title(app)).toBe("Signed in");
+  expect(await visible(app)).toBe(true);
+  expect(site.callbacks).toEqual(["/auth/callback?code=abc"]);
+
+  await closeWindow(app);
+  await app.evaluate(({ app }) => app.emit("activate", {}, true));
+  expect(await visible(app)).toBe(true);
+});
+
+test("leaves full screen before it hides on macOS, unless it was opened again", async ({ app, page }) => {
+  test.skip(process.platform !== "darwin", "Windows hides it at once");
+  await expect(page).toHaveTitle("Home");
+  const fullScreen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+  const enter = async () => {
+    await app.evaluate(({ BrowserWindow }) => new Promise<void>((resolve) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      window.once("enter-full-screen", () => resolve());
+      window.setFullScreen(true);
+    }));
+  };
+  await enter();
+  await closeWindow(app);
+  await expect.poll(() => visible(app)).toBe(false);
+  expect(await fullScreen()).toBe(false);
+
+  await chooseInTray(app, "Otwórz rhytm");
+  await enter();
+  await closeWindow(app);
+  await chooseInTray(app, "Otwórz rhytm");
+  await expect.poll(fullScreen).toBe(false);
+  await page.waitForTimeout(500);
+  expect(await visible(app)).toBe(true);
+});
+
+test("copies and pastes on macOS through the menu", async ({ app }) => {
+  test.skip(process.platform !== "darwin", "Windows needs no menu for that");
+  const roles = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.flatMap((item) => item.submenu!.items.map(({ role }) => role?.toLowerCase())));
+  expect(roles).toEqual(expect.arrayContaining(["undo", "cut", "copy", "paste", "selectall", "close", "quit"]));
+});
+
 test("says that a late sign-in did not work", async ({ app, page, userData, site }) => {
   await expect(page).toHaveTitle("Home");
   writeFileSync(path.join(userData, "sign-in-started"), String(Date.now() - 11 * 60 * 1000));
@@ -527,9 +573,9 @@ test("shows the page at 80% and remembers another size", async ({ app, page, sit
   await expect(page).toHaveTitle("Home");
   const zoom = (of: ElectronApplication) => of.evaluate(({ BrowserWindow }) => Math.round(BrowserWindow.getAllWindows()[0].webContents.zoomFactor * 100));
   expect(await zoom(app)).toBe(80);
-  // The menu belongs to the window and is never shown
+  // On Windows the menu belongs to the window and is never shown
   await app.evaluate(() => {
-    const { items } = (globalThis as unknown as { windowMenu: Electron.Menu }).windowMenu.items[0].submenu!;
+    const items = (globalThis as unknown as { windowMenu: Electron.Menu }).windowMenu.items.flatMap((item) => item.submenu!.items);
     const enlarge = items.find((item) => item.label === "Powiększ")!;
     enlarge.click();
     enlarge.click();
@@ -572,6 +618,7 @@ test("replaces a hidden window that crashed, without ending the program", async 
 });
 
 test.describe("with a newer version", () => {
+  test.skip(process.platform !== "win32", "macOS has no releases yet");
   const updated = test.extend<{ version: string }>({
     version: ["99.0.0", { option: true }],
     app: async ({ site, userData, version }, provide) => {
@@ -669,7 +716,7 @@ test("turns the start with the system on and off", async ({ app, page }) => {
   // A test must not change what starts on this computer
   await app.evaluate(({ app }) => {
     let on = false;
-    app.getLoginItemSettings = (options) => ({ executableWillLaunchAtLogin: on && options?.args?.[0] === "--hidden" }) as Electron.LoginItemSettings;
+    app.getLoginItemSettings = (options) => ({ openAtLogin: on, executableWillLaunchAtLogin: on && options?.args?.[0] === "--hidden" }) as Electron.LoginItemSettings;
     app.setLoginItemSettings = (settings) => void (on = settings.openAtLogin === true && settings.args?.[0] === "--hidden");
   });
   const answers = await page.evaluate(async () => {

@@ -15,6 +15,20 @@ electronLanguages: [pl, en-US]
 win:
   target: nsis
   icon: build/icon.ico
+# "-" is a signature without a certificate: enough to start the program on the computer that built it. It does not work
+# with the hardened runtime, so both change once there is an Apple Developer account
+mac:
+  target: dmg
+  artifactName: Rhytm-${version}-${arch}.${ext}
+  icon: build/icon.icns
+  category: public.app-category.productivity
+  identity: "-"
+  hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: Rhytm nagrywa głosówki tylko wtedy, gdy klikniesz mikrofon.
+  protocols:
+    name: Rhytm
+    schemes: [rhytm]
 nsis:
   artifactName: Rhytm-Setup-${version}.${ext}
   installerLanguages: [pl_PL]

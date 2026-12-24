@@ -2,7 +2,7 @@
 // gives to the icon and the window, and what it does every minute
 // Electron loads it with -r, before the program
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { app, BrowserWindow, Tray } = require("electron");
+const { app, BrowserWindow, Menu, Tray } = require("electron");
 
 const setContextMenu = Tray.prototype.setContextMenu;
 Tray.prototype.setContextMenu = function (menu) {
@@ -14,6 +14,13 @@ const setMenu = BrowserWindow.prototype.setMenu;
 BrowserWindow.prototype.setMenu = function (menu) {
   globalThis.windowMenu = menu;
   setMenu.call(this, menu);
+};
+
+// macOS has one menu for the whole program
+const setApplicationMenu = Menu.setApplicationMenu;
+Menu.setApplicationMenu = (menu) => {
+  if (menu) globalThis.windowMenu = menu;
+  setApplicationMenu.call(Menu, menu);
 };
 
 const startInterval = globalThis.setInterval;
