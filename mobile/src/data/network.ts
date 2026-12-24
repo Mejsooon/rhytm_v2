@@ -1,5 +1,6 @@
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from "expo-network";
 import { useSyncExternalStore } from "react";
+import { AppState } from "react-native";
 
 import { useToast } from "~/components/toast";
 
@@ -12,9 +13,9 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const noticeListeners = new Set<() => void>();
 
-function update({ isInternetReachable }: NetworkState) {
-  // Unknown counts as online: a failed call will tell
-  const next = isInternetReachable !== false;
+function update({ isConnected, isInternetReachable }: NetworkState) {
+  // Android calls a VPN or a filtered network unreachable, though it works. In doubt online: a failed call will tell.
+  const next = isConnected !== false || isInternetReachable === true;
   if (next === online) return;
   online = next;
   notice = online ? "back" : "offline";
@@ -45,9 +46,22 @@ const currentNotice = () => notice;
 export const useNetworkNotice = () => useSyncExternalStore(onNotice, currentNotice, currentNotice);
 
 export function watchNetwork(): () => void {
-  getNetworkStateAsync().then(update, () => {});
-  const subscription = addNetworkStateListener(update);
-  return () => subscription.remove();
+  let heard = 0;
+  const ask = () => {
+    const before = heard;
+    // A slow answer is older than what the listener said in the meantime
+    getNetworkStateAsync().then((state) => before === heard && update(state), () => {});
+  };
+  ask();
+  const subscription = addNetworkStateListener((state) => {
+    heard += 1;
+    update(state);
+  });
+  const app = AppState.addEventListener("change", (state) => state === "active" && ask());
+  return () => {
+    subscription.remove();
+    app.remove();
+  };
 }
 
 // For every button whose change does not wait in the queue

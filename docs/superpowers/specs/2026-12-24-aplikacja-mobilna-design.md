@@ -121,7 +121,7 @@ Linki z e-maili i powiadomień używają zwykłych adresów rhytm (Universal Lin
 
 ### Bez internetu
 
-**Podgląd.** Ostatnio pobrane ekrany leżą w bazie SQLite w pamięci aplikacji. Sejf leży tam tylko zaszyfrowany: bez internetu hasła można czytać i kopiować po odblokowaniu, ale nie zmieniać (plansze `MVltOffline`). Wylogowanie i zmiana konta ją czyszczą, a kopie zapasowe systemu ją pomijają.
+**Podgląd.** Ostatnio pobrane ekrany leżą w zaszyfrowanych plikach w pamięci aplikacji (w pakiecie 4 zastąpiły planowaną bazę SQLite). Sejf ma tam także własne szyfrowanie: bez internetu hasła można czytać i kopiować po odblokowaniu, ale nie zmieniać (plansze `MVltOffline`). Wylogowanie i zmiana konta ją czyszczą, a kopie zapasowe systemu ją pomijają.
 
 **Kolejka.** Bez sieci działają tylko: odhaczenie nawyku i jego postęp, odhaczenie zadania, status bloku oraz trening. Pozostałe przyciski mówią, że potrzebują internetu.
 

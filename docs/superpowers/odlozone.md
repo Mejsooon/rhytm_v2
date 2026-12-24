@@ -301,3 +301,10 @@ Reszta:
 - Link do nowego hasła otwiera się w przeglądarce, więc „Sprawdź skrzynkę” ma inne zakończenie niż plansza. Po pakiecie 30 (linki otwierają aplikację) przywrócić tekst z planszy.
 - „Dokończ start w przeglądarce” (plansza 33) znika razem z pakietem 11, gdy start powstanie w telefonie.
 - Plansza 28 (konto z planem Pro) czeka na płatności.
+
+## Telefon, dane (24.12.2026)
+
+- Zmiana zrobiona na innym urządzeniu w tych samych milisekundach co wysyłka z telefonu zostanie nadpisana (`save-change.ts`). Porównywać w bazie, gdyby to się zdarzało.
+- Serwer porównuje stan, a nie wersję: gdy na komputerze ktoś odhaczył i cofnął to samo, telefon uzna, że nic się nie zmieniło, i zapisze swoje. Pełna ochrona wymaga daty zmiany w bazie (migracja).
+- Każdy przycisk „Wyloguj” w telefonie ma iść przez `useSignOut()`, także ten w Ustawieniach (pakiet 14).
+- Ekran z arkuszem musi zamykać arkusz przed pytaniem o wersję; pytanie czeka, aż żaden arkusz nie jest otwarty.

@@ -135,7 +135,10 @@ export async function refreshAccount(greeting: Greeting | null = null): Promise<
     return;
   }
   const { data } = await auth.getSession();
-  const known: Known = { ...answer.result, userId: data.session?.user.id ?? "", email: data.session?.user.email ?? "" };
+  const user = data.session?.user;
+  // The token may have expired in between, and the owner of the unsent changes must not be forgotten
+  const before = account.status === "in" ? account : null;
+  const known: Known = { ...answer.result, userId: user?.id ?? before?.userId ?? "", email: user?.email ?? before?.email ?? "" };
   if (current !== generation) return;
   await storage.setItem(ACCOUNT, JSON.stringify(known)).catch(() => {});
   if (current !== generation) return storage.removeItem(ACCOUNT);

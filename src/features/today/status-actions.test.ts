@@ -187,6 +187,12 @@ describe("setBlockStatus", () => {
     expect(result.ok).toBe(false);
   });
 
+  it("a failed reading is not a refusal, so the phone sends it again", async () => {
+    loadOccurrence.mockRejectedValue(new Error("timeout"));
+    const message = "Nie udało się zapisać. Spróbuj ponownie.";
+    expect(await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" })).toEqual({ ok: false, message });
+  });
+
   it("partial → saves partial", async () => {
     const result = await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "partial" });
     expect(result).toEqual({ ok: true });

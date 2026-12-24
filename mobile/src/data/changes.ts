@@ -44,9 +44,10 @@ let owner: string | null = null;
 let isLoaded = false;
 let entries: Entries = new Map();
 const listeners = new Set<() => void>();
-// A change that will never be saved
-type Loss = { title: string; reason: string | null };
-const lossListeners = new Set<(loss: Loss) => void>();
+// Changes that will never be saved
+export type Loss = { title: string; reason: string | null };
+const lossListeners = new Set<(losses: Loss[]) => void>();
+const staleListeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -80,6 +81,7 @@ export function record({ title, unit, from, to, ...thing }: NewChange): () => vo
   const seen = waiting?.seen ?? [from];
   const isBack = seen.length === 1 && !waiting?.conflict && isSameState(seen[0], to);
   void put(key, { thing: thing as Thing, title, unit, seen, target: to, at: new Date().toISOString(), savedAt: isBack ? Date.now() : null, conflict: waiting?.conflict ?? null });
+  if (owner && !isLoaded) void open(owner);
   void sendChanges();
   return () => void record({ title, unit, from: to, to: from, ...thing } as NewChange);
 }
@@ -88,7 +90,9 @@ export function record({ title, unit, from, to, ...thing }: NewChange): () => vo
 export function resolve(key: string, isMine: boolean) {
   const entry = entries.get(key);
   if (!entry?.conflict) return;
-  void put(key, isMine ? { ...entry, seen: [entry.conflict], conflict: null } : { ...entry, target: entry.conflict, savedAt: Date.now(), conflict: null });
+  // The other version may have changed again since, so the screens ask for it
+  void put(key, isMine ? { ...entry, seen: [entry.conflict], conflict: null } : null);
+  if (!isMine) staleListeners.forEach((listener) => listener());
   void sendChanges();
 }
 
@@ -113,6 +117,14 @@ export function sendChanges(): Promise<void> {
 }
 
 async function send() {
+  const losses: Loss[] = [];
+  await sendAll(losses);
+  if (losses.length === 0) return;
+  lossListeners.forEach((listener) => listener(losses));
+  staleListeners.forEach((listener) => listener());
+}
+
+async function sendAll(losses: Loss[]) {
   const sender = owner;
   const failed = new Set<string>();
   while (sender && isLoaded && sender === owner && isOnline()) {
@@ -129,35 +141,36 @@ async function send() {
     if (sender !== owner) return;
     const now = entries.get(key);
     if (!now) continue;
-    if (!answer.ok && answer.code === "arguments") {
-      await lose(key, now, null);
-      continue;
-    }
-    if (!answer.ok && answer.code !== "server") return;
+    // "arguments": a server older than this app may be back to normal later
+    if (!answer.ok && answer.code !== "server" && answer.code !== "arguments") return;
     if (!answer.ok || !("result" in answer) || answer.result.outcome === "failed") {
       failed.add(key);
       continue;
     }
     const { result } = answer;
-    if (result.outcome === "gone") await lose(key, now, null);
-    else if (result.outcome === "refused") await lose(key, now, result.message);
-    else if (result.outcome === "conflict") await put(key, { ...now, conflict: result.current });
+    if (result.outcome === "gone" || result.outcome === "refused") {
+      losses.push({ title: now.title, reason: result.outcome === "refused" ? result.message : null });
+      await put(key, null);
+    } else if (result.outcome === "conflict") await put(key, { ...now, conflict: result.current });
     // Changed again while it was being sent: what is on the server now is known
     else if (now === sent || isSameState(now.target, sent.target)) await put(key, { ...now, seen: [now.target], savedAt: Date.now() });
     else await put(key, { ...now, seen: [sent.target] });
   }
 }
 
-async function lose(key: string, { title }: Entry, reason: string | null) {
-  await put(key, null);
-  lossListeners.forEach((listener) => listener({ title, reason }));
-}
-
-// Screens ask the server again, and the user learns what is gone
-export function onLoss(listener: (loss: Loss) => void): () => void {
+export function onLoss(listener: (losses: Loss[]) => void): () => void {
   lossListeners.add(listener);
   return () => void lossListeners.delete(listener);
 }
+
+// The server knows something newer than the screens
+export function onStale(listener: () => void): () => void {
+  staleListeners.add(listener);
+  return () => void staleListeners.delete(listener);
+}
+
+// Until then nobody knows whether something waits on the disk
+export const isQueueLoaded = () => isLoaded;
 
 async function open(userId: string) {
   let saved: string | null;
@@ -172,9 +185,15 @@ async function open(userId: string) {
   if (owner !== userId || isLoaded) return;
   const old = Date.now() - KEPT_MS;
   const loaded = saved ? (JSON.parse(saved) as [string, Entry][]).filter(([, { savedAt }]) => savedAt === null || savedAt > old) : [];
+  const all = new Map(loaded);
+  for (const [key, entry] of entries) {
+    const waiting = all.get(key);
+    all.set(key, waiting && isWaiting(waiting) ? { ...entry, seen: [...waiting.seen, ...entry.seen].slice(-MOST_SEEN), savedAt: null, conflict: waiting.conflict } : entry);
+  }
+  const hasNew = entries.size > 0;
   isLoaded = true;
-  set(new Map([...loaded, ...entries]));
-  if (loaded.length < entries.size) await save();
+  set(all);
+  if (hasNew) await save();
   void sendChanges();
 }
 

@@ -11,7 +11,7 @@ jest.mock("expo-crypto", () => ({ CryptoDigestAlgorithm: { SHA256: "SHA-256" }, 
 jest.mock("expo-router", () => ({ useFocusEffect: (effect: () => void) => jest.requireActual("react").useEffect(effect, [effect]) }));
 jest.mock("~/auth/storage", () => ({ storage: { getItem: async (name: string) => mockFiles.get(name) ?? null, setItem: async (name: string, value: string) => void mockFiles.set(name, value) } }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args), useAccount: () => mockOwner, currentAccount: () => mockOwner, accountOwner: (owner: string) => owner }));
-jest.mock("./changes", () => ({ onLoss: () => () => {} }));
+jest.mock("./changes", () => ({ onStale: () => () => {} }));
 
 function Screen() {
   const { data, hasFailed } = useScreen("accountState");

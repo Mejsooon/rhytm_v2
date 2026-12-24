@@ -8,7 +8,7 @@ import type { PhoneFunctions } from "@/features/phone/contract";
 import { accountOwner, currentAccount, run, useAccount } from "~/auth/session";
 import { storage } from "~/auth/storage";
 
-import { onLoss } from "./changes";
+import { onStale } from "./changes";
 import { onNetwork, isOnline } from "./network";
 
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
@@ -46,7 +46,10 @@ export function useScreen<Name extends keyof PhoneFunctions>(name: Name, ...args
     const loadedAt = Date.now();
     askedAt.current = loadedAt;
     const answer = await run(call[0], ...call[1]);
-    if (!answer.ok || !("result" in answer)) return show(key, () => ({ hasFailed: true }));
+    if (!answer.ok || !("result" in answer)) {
+      if (wanted.current === key) askedAt.current = 0;
+      return show(key, () => ({ hasFailed: true }));
+    }
     const copy = { data: answer.result, loadedAt };
     show(key, (now) => (now.copy && now.copy.loadedAt > loadedAt ? {} : { copy, hasFailed: false }));
     const file = await fileOf(key);
@@ -66,7 +69,7 @@ export function useScreen<Name extends keyof PhoneFunctions>(name: Name, ...args
   useFocusEffect(
     useCallback(() => {
       if (Date.now() - askedAt.current > FRESH_MS) void refresh();
-      const stops = [onNetwork(() => void (isOnline() && refresh())), onLoss(() => void refresh())];
+      const stops = [onNetwork(() => void (isOnline() && refresh())), onStale(() => void refresh())];
       const app = AppState.addEventListener("change", (state) => void (state === "active" && refresh()));
       return () => {
         stops.forEach((stop) => stop());

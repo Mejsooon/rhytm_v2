@@ -82,15 +82,18 @@ export async function setBlockStatus(input: {
   }
   const data = parsed.data;
 
-  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  // The phone drops a change after any other message than SAVE_ERROR, so a failed query must not look like a refusal
+  const loaded = await loadOccurrence(supabase, data.blockId, data.date, { strict: true }).catch(() => "failed" as const);
+  if (loaded === "failed") return { ok: false, message: SAVE_ERROR };
   if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
   const { occurrence } = loaded;
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", user.id)
     .maybeSingle();
+  if (profileError) return { ok: false, message: SAVE_ERROR };
   const timezone = safeTimezone(profile?.timezone);
   // The day and start of the occurrence after a possible move; during a trip the destination time also decides
   const notStarted = (clock: { today: IsoDate; nowMin: number }) => occurrence.date > clock.today || (occurrence.date === clock.today && clock.nowMin < occurrence.startMin);

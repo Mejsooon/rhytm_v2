@@ -1,6 +1,6 @@
 import { MISS_REASONS } from "@/features/today/status-model";
 
-import type { Entry } from "~/data/changes";
+import type { Entry, Loss } from "~/data/changes";
 
 const STATUS = { done: "Zrobiony", partial: "Częściowo", missed: "Niezrobiony" };
 
@@ -21,6 +21,12 @@ export function describeMoment(at: string, now = new Date()): string {
   const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
   const day = days === 0 ? "dziś" : days === 1 ? "wczoraj" : `${pad(date.getDate())}.${pad(date.getMonth() + 1)}`;
   return `${day}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function describeLosses(losses: Loss[]): string {
+  const [{ title, reason }] = losses;
+  if (losses.length > 1) return `Nie udało się zapisać: ${losses.map((loss) => loss.title).join(", ")}.`;
+  return `${title}: ${reason ?? "nie ma już tej pozycji, więc zmiana przepadła."}`;
 }
 
 export function describeUnsent(count: number): string {

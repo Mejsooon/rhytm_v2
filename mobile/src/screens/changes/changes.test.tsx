@@ -9,9 +9,10 @@ import { Button } from "~/components/button";
 
 const mockSignOut = jest.fn();
 let mockUnsent = 0;
+let mockLoaded = true;
 let mockConflicts: unknown[] = [];
-jest.mock("~/auth/session", () => ({ signOut: () => mockSignOut() }));
-jest.mock("~/data/changes", () => ({ resolve: jest.fn(), useConflicts: () => mockConflicts, useUnsent: () => mockUnsent }));
+jest.mock("~/auth/session", () => ({ signOut: (options?: object) => mockSignOut(options) }));
+jest.mock("~/data/changes", () => ({ resolve: jest.fn(), isQueueLoaded: () => mockLoaded, useConflicts: () => mockConflicts, useUnsent: () => mockUnsent }));
 
 const entry = { thing: { kind: "block", blockId: "b1", date: "2026-12-24" }, title: "Bieg 10 km", target: { status: "done", reason: null }, conflict: { status: "missed", reason: "tired" }, at: new Date().toISOString(), seen: [], savedAt: null } as const;
 
@@ -49,6 +50,15 @@ test("signing out with unsent changes asks first", async () => {
   expect(mockSignOut).toHaveBeenCalledTimes(1);
   await press("Wyloguj mimo to");
   expect(mockSignOut).toHaveBeenCalledTimes(2);
+});
+
+test("signing out before the queue is read keeps what may wait in it", async () => {
+  mockUnsent = 0;
+  mockLoaded = false;
+  await render(<SignOut />);
+  await press("Wyloguj");
+  expect(mockSignOut).toHaveBeenCalledWith({ keepChanges: true });
+  mockLoaded = true;
 });
 
 test("names states, moments and numbers", () => {

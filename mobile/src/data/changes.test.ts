@@ -134,7 +134,7 @@ test("a change made during sending goes after it, based on what was sent", async
 
 test("a conflict waits for the user, who can keep either version", async () => {
   mockRun.mockResolvedValueOnce(answer({ outcome: "conflict", current: partial }));
-  const { record, resolve, sendChanges } = await openApp();
+  const { record, resolve, sendChanges, onStale } = await openApp();
   record(block(no, done));
   await settle();
   await sendChanges();
@@ -147,10 +147,13 @@ test("a conflict waits for the user, who can keep either version", async () => {
   record(block(done, no));
   await settle();
   mockRun.mockClear();
+  const stale = jest.fn();
+  onStale(stale);
   resolve("block:b1:2026-12-24", false);
   await settle();
   expect(mockRun).not.toHaveBeenCalled();
-  expect(saved()).toEqual([expect.objectContaining({ target: partial, savedAt: expect.any(Number), conflict: null })]);
+  expect(stale).toHaveBeenCalledTimes(1);
+  expect(saved()).toEqual([]);
 });
 
 test("a thing that is gone leaves the queue and says so, the rest goes on", async () => {
@@ -162,7 +165,7 @@ test("a thing that is gone leaves the queue and says so, the rest goes on", asyn
   record({ kind: "task", id: "t1", title: "Buty", from: { done: false }, to: { done: true } });
   mockRun.mockResolvedValueOnce(answer({ outcome: "gone" }));
   await goOnline(true);
-  expect(lost).toHaveBeenCalledWith({ title: "Bieg", reason: null });
+  expect(lost).toHaveBeenCalledWith([{ title: "Bieg", reason: null }]);
   expect(mockRun).toHaveBeenCalledTimes(2);
   expect(saved()).toHaveLength(1);
 });
@@ -198,4 +201,9 @@ test("a keychain that does not open now does not cost the waiting changes", asyn
   record({ kind: "task", id: "t1", title: "Buty", from: { done: false }, to: { done: true } });
   await settle();
   expect(saved()).toEqual([expect.objectContaining({ target: done })]);
+  record(block(done, partial));
+  mockLocked = false;
+  record({ kind: "task", id: "t2", title: "Klucze", from: { done: false }, to: { done: true } });
+  await settle();
+  expect(saved()).toEqual([expect.objectContaining({ target: partial, seen: [no, done], savedAt: null }), expect.anything(), expect.anything()]);
 });
