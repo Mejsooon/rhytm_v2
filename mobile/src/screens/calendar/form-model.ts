@@ -104,7 +104,10 @@ export function errorOf({ startMin, endMin }: Pick<Draft, "startMin" | "endMin">
   if (endMin <= startMin) return "Koniec musi być później niż początek.";
   return endMin - startMin < SHORTEST ? "Koniec musi być co najmniej 15 minut po początku." : null;
 }
-export const canSave = (draft: Draft) => draft.title.trim() !== "" && errorOf(draft) === null && !(draft.repeat === "custom" && draft.weekdays.length === 0);
+// A day moved past the end of its series earlier can still be edited
+export const hasEarlyEnd = ({ date, until }: Pick<Draft, "date" | "until">, original: Original | null) =>
+  until !== null && until < date && !(original?.occurrence.date === date && original.occurrence.recurrence?.until === until);
+export const canSave = (draft: Draft, original: Original | null = null) => draft.title.trim() !== "" && errorOf(draft) === null && !hasEarlyEnd(draft, original) && !(draft.repeat === "custom" && draft.weekdays.length === 0);
 
 const sameRepeat = (a: Recurrence | null, b: Recurrence | null) =>
   a?.freq === b?.freq && a?.until === b?.until && (a?.freq !== "custom" || sorted(a.byWeekday ?? []).join() === sorted(b?.byWeekday ?? []).join());
@@ -192,9 +195,12 @@ export function repeatText({ repeat, weekdays, until }: Pick<Draft, "repeat" | "
 }
 
 export const withRepeat = (draft: Draft, repeat: Repeat): Draft => ({ ...draft, repeat, until: repeat === "none" ? null : draft.until, weekdays: repeat === "custom" && draft.weekdays.length === 0 ? [weekdayOf(draft.date)] : draft.weekdays });
-export const withDate = (draft: Draft, date: IsoDate): Draft => ({ ...draft, date, until: draft.until && draft.until < date ? null : draft.until });
-// Another start keeps the length
-export const withStart = (draft: Draft, startMin: number): Draft => ({ ...draft, startMin, endMin: Math.min(DAY_MIN, startMin + Math.max(SHORTEST, draft.endMin - draft.startMin)) });
+// Another start keeps the length. The wheel reports every hour it passes, so the length is the one from before it moved.
+export const withStart = (draft: Draft, startMin: number, lengthMin: number): Draft => ({ ...draft, startMin, endMin: Math.min(DAY_MIN, startMin + Math.max(SHORTEST, lengthMin)) });
+
+// Another day or repetition deletes the lists of days that fall out, so the tasks have to be known first
+export const needsTasks = (original: Original | null, patch: BlockPatch, project: Project | null) =>
+  original?.project != null && project?.id === original.project.id && ("recurrence" in patch || (original.occurrence.recurring && "date" in patch));
 
 export type Hint = { text: string; fix: { startMin: number; endMin: number } | null };
 export function hintOf(insight: StartInsight | null, { startMin, endMin }: Pick<Draft, "startMin" | "endMin">): Hint | null {

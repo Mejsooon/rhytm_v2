@@ -85,6 +85,8 @@ export function Sheet({ open, onClose, title, subtitle, full, isTall, children }
         </Animated.View>
         <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.frame}>
           <Animated.View
+            // A second tap while it slides away would do the same again
+            pointerEvents={open ? "auto" : "none"}
             onLayout={(e) => height.set(e.nativeEvent.layout.height)}
             style={[styles.sheet, full || isTall ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
           >

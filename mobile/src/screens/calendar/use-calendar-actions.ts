@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import { normalizeSeriesStart } from "@/features/calendar/series-start";
 import type { BlockPatch, Scope } from "@/features/calendar/scope";
 import type { PhoneFunctions } from "@/features/phone/contract";
@@ -24,6 +26,17 @@ export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, ref
 
   const undoTrip = (undo?: Parameters<PhoneFunctions["undoTrip"]>[0]) => (undo === undefined ? undefined : () => undoing(() => run("undoTrip", undo)));
 
+  const isSubmitting = useRef(false);
+  // A second tap on the same button is dropped, and any other change waits for the one being saved
+  const submit: typeof send = async (ask, onSaved, how) => {
+    if (isSubmitting.current) return;
+    isSubmitting.current = true;
+    const free = () => {
+      isSubmitting.current = false;
+    };
+    await send(() => ask().finally(free), onSaved, { ...how, waits: true }).finally(free);
+  };
+
   // `undo`: null when the list did not change
   async function saveTasks(blockId: string, date: string, taskIds: string[] | null): Promise<{ hasFailed: boolean; undo: TasksUndo | null }> {
     if (!taskIds) return { hasFailed: false, undo: null };
@@ -32,10 +45,19 @@ export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, ref
     return { hasFailed: undo === null, undo };
   }
 
+  // null: nothing to undo or done. Rows that came back would clash with a second try.
+  async function undoTasks(pins: { undo: TasksUndo | null }) {
+    if (!pins.undo) return null;
+    const answer = await run("undoBlockTasks", pins.undo);
+    if (!isSaved(answer)) return answer;
+    pins.undo = null;
+    return null;
+  }
+
   return {
     ...blockActions,
 
-    addCategory: (name: string, color: string, onSaved: (id: string) => void) => send(() => run("createCategory", { name, color }), ({ id }) => id && onSaved(id), { once: true }),
+    addCategory: (name: string, color: string, onSaved: (id: string) => void) => submit(() => run("createCategory", { name, color }), ({ id }) => id && onSaved(id), { once: true }),
 
     addBlock(draft: Draft, project: Project | null, taskIds: string[] | null, onSaved: (at: Slot) => void) {
       const { title, categoryId, date, startMin, endMin, note, remind } = draft;
@@ -43,7 +65,7 @@ export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, ref
       // A series starts on the first day that belongs to it
       const start = normalizeSeriesStart(date, recurrence);
       let pins: Awaited<ReturnType<typeof saveTasks>>;
-      return send(
+      return submit(
         async () => {
           const answer = await run("createBlock", { title: title.trim(), categoryId, date, startMin, durationMin: endMin - startMin, recurrence, note, remind, project: project && { id: project.id, origin: "calendar" } });
           if (answer.ok && "result" in answer && answer.result.ok && answer.result.id) pins = await saveTasks(answer.result.id, start, taskIds);
@@ -54,8 +76,7 @@ export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, ref
           onSaved({ date: start, startMin });
           const undo = async () => {
             // Moved tasks go back to their blocks before this one disappears with its list
-            const tasks = pins.undo && (await run("undoBlockTasks", pins.undo));
-            return tasks && !isSaved(tasks) ? tasks : run("changeOccurrence", { blockId: id!, date: start, scope: "all", delete: true, discard: true });
+            return (await undoTasks(pins)) ?? run("changeOccurrence", { blockId: id!, date: start, scope: "all", delete: true, discard: true });
           };
           toast(pins?.hasFailed ? TASKS_FAILED : `Dodano: ${title.trim()}, ${dayText(start, calendar.today)} ${clockText(startMin, clock)}`, id ? () => undoing(undo) : undefined);
         },
@@ -64,7 +85,7 @@ export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, ref
     },
 
     // An edited or dragged block. `taskIds`: the new list of its project's tasks.
-    changeBlock(original: Original, patch: BlockPatch, scope: Scope, { taskIds = null, message, onSaved }: { taskIds?: string[] | null; message: string; onSaved?: () => void }) {
+    changeBlock(original: Original, patch: BlockPatch, scope: Scope, { taskIds = null, isDropped, message, onSaved }: { taskIds?: string[] | null; isDropped?: boolean; message: string; onSaved?: () => void }) {
       const { occurrence, date } = original;
       const { blockId, recurring } = occurrence;
       const isChanged = Object.keys(patch).length > 0;
@@ -78,34 +99,35 @@ export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, ref
         pins = await saveTasks(now.id ?? blockId, now.date ?? date, taskIds);
         return answer ?? ({ ok: true, result: { ok: !pins.hasFailed, message: TASKS_FAILED } } as { ok: true; result: { ok: true } | { ok: false; message: string } });
       };
-      return send(
+      return (isDropped ? send : submit)(
         () => (block ? afterCheckOffs([block], save) : save()),
         () => {
           closeSheet();
           onSaved?.();
           const undo = async () => {
             // Tasks first: their rows remember the date the block is on now
-            const tasks = pins.undo && (await run("undoBlockTasks", pins.undo));
-            if ((tasks && !isSaved(tasks)) || !isChanged) return tasks!;
+            const failure = await undoTasks(pins);
+            if (failure || !isChanged) return failure ?? { ok: true as const, result: { ok: true as const } };
             return run("changeOccurrence", { blockId, date: recurring ? date : (patch.date ?? occurrence.date), scope: recurring ? "this" : "all", patch: undoPatchOf(original, patch), undo: true });
           };
           toast(pins.hasFailed ? TASKS_FAILED : message, canUndo(original, patch, scope) && (isChanged || pins.undo) ? () => undoing(undo) : undefined);
         },
-        // Splitting a series twice would split it again
-        { once: scope === "following" },
+        // Done twice, it would split the series again or move its days once more
+        { once: scope === "following" || (recurring && scope === "all" && "date" in patch), waits: true },
       );
     },
 
-    moveWorkout(item: Item, to: Slot) {
+    moveWorkout(item: Item, to: Slot, isDropped = false) {
       if (item.source.kind !== "sport") return;
       const { sessionId, templateId, key } = item.source.sport;
       const target = sessionId ? { sessionId } : { templateId: templateId ?? "", date: key.slice(-10) };
-      return send(
+      return (isDropped ? send : submit)(
         () => run("moveSession", target, to.date, timeOf(to.startMin)),
         ({ id, before }) => {
           closeSheet();
           toast(`${item.title}: ${dayText(to.date, calendar.today)}, ${clockText(to.startMin, clock)}`, () => undoing(() => run("undoSession", id, before)));
         },
+        { waits: true },
       );
     },
 
@@ -120,6 +142,7 @@ export function useCalendarActions(data: LoadedCalendar, calendar: Calendar, ref
       return send(
         () => run("movePoint", tripId, pointId, { day, startMin: to.startMin, endMin }),
         ({ undo }) => toast(`${event.title}: ${dayText(to.date, calendar.today)}, ${clockText(to.startMin, clock)}`, undoTrip(undo)),
+        { waits: true },
       );
     },
 

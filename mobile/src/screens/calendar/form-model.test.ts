@@ -1,6 +1,6 @@
 import type { Occurrence } from "@/features/calendar/occurrences";
 
-import { canSave, canUndo, changesText, draftOf, errorOf, hasProjectField, hintOf, limitsOf, newDraft, type Original, originalOf, patchOf, recurrenceOf, repeatText, tasksToSet, undoPatchOf, withDate, withRepeat, withStart } from "./form-model";
+import { canSave, canUndo, changesText, draftOf, errorOf, hasProjectField, hasEarlyEnd, hintOf, limitsOf, needsTasks, newDraft, type Original, originalOf, patchOf, recurrenceOf, repeatText, tasksToSet, undoPatchOf, withRepeat, withStart } from "./form-model";
 
 const occurrence = (change: Partial<Occurrence> = {}): Occurrence => ({ key: "b2:2026-11-17", blockId: "b2", date: "2026-11-17", startMin: 600, durationMin: 150, title: "rhytm — kod", categoryId: "projects", note: null, remind: true, recurring: true, recurrence: { freq: "weekly" }, modified: false, ...change });
 const project = { id: "p3", title: "rhytm v3", status: "wip" as const, color: 0, origin: "project" as const };
@@ -47,12 +47,25 @@ test("the changes are named in one sentence", () => {
   expect(changesText(original(), { categoryId: "s", project: null, recurrence: { freq: "weekdays" } }, { category: "Studia" }, "2026-11-17", "24")).toBe("kategoria Studia, bez projektu, powtarzanie: w dni robocze");
 });
 
-test("another start keeps the length until midnight, and another day drops an earlier end of the repetition", () => {
+test("another start keeps the length until midnight, and the hours a wheel passes do not shorten it", () => {
   const draft = newDraft({ date: "2026-11-18", startMin: 1080 });
-  expect(withStart({ ...draft, endMin: 1170 }, 600)).toMatchObject({ startMin: 600, endMin: 690 });
-  expect(withStart(draft, 1425).endMin).toBe(1440);
-  expect(withDate({ ...draft, until: "2026-11-20" }, "2026-11-21").until).toBeNull();
-  expect(withDate({ ...draft, until: "2026-11-21" }, "2026-11-21").until).toBe("2026-11-21");
+  expect(withStart({ ...draft, endMin: 1440, startMin: 1380 }, 600, 90)).toMatchObject({ startMin: 600, endMin: 690 });
+  expect(withStart(draft, 1425, 60).endMin).toBe(1440);
+});
+
+test("a day after the end of the series cannot be saved, unless it was there already", () => {
+  const until = "2026-11-20";
+  const block = original({ date: "2026-11-21", recurrence: { freq: "weekly", until } });
+  expect(hasEarlyEnd({ date: "2026-11-21", until }, null)).toBe(true);
+  expect(hasEarlyEnd({ date: "2026-11-20", until }, null)).toBe(false);
+  expect(hasEarlyEnd(draftOf(block), block)).toBe(false);
+  expect(canSave({ ...draftOf(block), date: "2026-11-22" }, block)).toBe(false);
+});
+
+test("a series with a project needs its tasks before its days change", () => {
+  expect(needsTasks(original(), { date: "2026-11-18" }, project)).toBe(true);
+  expect(needsTasks(original(), { startMin: 60 }, project)).toBe(false);
+  expect(needsTasks(original(), { date: "2026-11-18" }, null)).toBe(false);
 });
 
 test("chosen days start from the day of the block and at least one has to stay", () => {

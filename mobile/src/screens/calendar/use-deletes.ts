@@ -5,6 +5,7 @@ import { type DeleteJob, isHiddenByJob } from "@/features/calendar/scope";
 
 import { run } from "~/auth/session";
 import { useToast, VISIBLE_MS } from "~/components/toast";
+import { isOnline } from "~/data/network";
 import { isSaved, SAVE_ERROR } from "~/screens/today/use-block-actions";
 
 import type { LoadedCalendar } from "./model";
@@ -59,6 +60,8 @@ export function useDeletes(refresh: () => Promise<void>) {
       return hiding.length ? data.occurrences.filter((o) => !hiding.some((job) => isHiddenByJob(o, job))) : data.occurrences;
     },
     remove(job: Omit<DeleteJob, "id">, message: string) {
+      if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
+      if ([...waiting.current.values()].some(({ job: other }) => other.blockId === job.blockId && other.date === job.date && other.scope === job.scope)) return;
       const id = String(nextId.current++);
       const entry = { ...job, id };
       waiting.current.set(id, { job: entry, timer: setTimeout(() => void latest.current(id), VISIBLE_MS) });

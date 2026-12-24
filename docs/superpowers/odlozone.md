@@ -321,3 +321,8 @@ Reszta:
 - Lista w Kalendarzu kończy się po 16 tygodniach.
 - Bez internetu widać tylko miesiące, które były już otwarte na tym telefonie.
 - Wyszukiwarka szuka w pobranym zakresie (około trzech miesięcy) i mówi, w jakim.
+
+## Telefon, pakiet 8 (24.12)
+
+- Początek punktu wyjazdu da się w Kalendarzu zmienić tylko przeciągnięciem, więc z czytnikiem ekranu wcale. Zwykła edycja punktu przyjdzie z Podróżami (pakiet 25).
+- Bloku i treningu nie da się przeciągnąć na dzień spoza widoku 3 dni. Do tego jest „Przenieś na inny termin”.

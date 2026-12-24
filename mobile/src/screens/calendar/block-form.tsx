@@ -23,7 +23,7 @@ import { bottomEdge, colors, fonts, GUTTER, shadow } from "~/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Footnote, projectColor } from "./block-sheet";
-import { canSave, type Draft, endText, errorOf, hasProjectField, hintOf, type Original, type Project, projectChoices, REPEATS, repeatText, type TaskList, withDate, withRepeat, withStart } from "./form-model";
+import { canSave, type Draft, endText, errorOf, hasEarlyEnd, hasProjectField, hintOf, needsTasks, type Original, patchOf, type Project, projectChoices, REPEATS, repeatText, type TaskList, withRepeat, withStart } from "./form-model";
 import type { LoadedCalendar } from "./model";
 import { MonthPicker } from "./month-picker";
 
@@ -50,7 +50,11 @@ function FormBody({ form: { original, draft: first }, data, today, insight, onCa
   const [open, setOpen] = useState<Field>(null);
   const [added, setAdded] = useState<{ id: string; name: string; color: string }[]>([]);
   const change = (next: Partial<Draft>) => setDraft((now) => ({ ...now, ...next }));
-  const toggle = (field: Field) => setOpen(open === field ? (field === "until" ? "repeat" : null) : field);
+  const [lengthMin, setLength] = useState(first.endMin - first.startMin);
+  const toggle = (field: Field) => {
+    if (field === "from") setLength(draft.endMin - draft.startMin);
+    setOpen(open === field ? (field === "until" ? "repeat" : null) : field);
+  };
 
   const categories = [...data.categories.filter((category) => !category.is_system), ...added.filter(({ id }) => !data.categories.some((category) => category.id === id))];
   const hasProject = hasProjectField(data, original, draft.categoryId);
@@ -63,6 +67,8 @@ function FormBody({ form: { original, draft: first }, data, today, insight, onCa
 
   const { startMin, endMin } = draft;
   const error = errorOf(draft);
+  const isEndEarly = hasEarlyEnd(draft, original);
+  const isMissingTasks = !loaded && original !== null && needsTasks(original, patchOf(original, draft, project), project);
   const hint = hintOf(insight, draft);
   const day = dayText(draft.date, today);
   return (
@@ -102,10 +108,10 @@ function FormBody({ form: { original, draft: first }, data, today, insight, onCa
         )}
         <CardList>
           <Expandable key="day" label="Dzień" value={capital(day.includes(" ") ? day : `${day}, ${weekdayShort(draft.date)} ${dm(draft.date)}`)} isOpen={open === "day"} onToggle={() => toggle("day")}>
-            <MonthPicker value={draft.date} today={today} weekStart={weekStart} onChange={(date) => { setDraft(withDate(draft, date)); setOpen(null); }} />
+            <MonthPicker value={draft.date} today={today} weekStart={weekStart} onChange={(date) => { change({ date }); setOpen(null); }} />
           </Expandable>
           <Expandable key="from" label="Od" value={clockText(startMin, clock)} isOpen={open === "from"} onToggle={() => toggle("from")}>
-            <TimeWheel inQuarters value={startMin} onChange={(min) => setDraft((now) => withStart(now, min))} />
+            <TimeWheel inQuarters value={startMin} onChange={(min) => setDraft((now) => withStart(now, min, lengthMin))} />
           </Expandable>
           <Expandable key="to" label="Do" value={error ? endText(endMin, clock) : `${endText(endMin, clock)}, ${hoursText(endMin - startMin)}`} isOpen={open === "to"} onToggle={() => toggle("to")}>
             <TimeWheel inQuarters hasEnd value={endMin} onChange={(min) => change({ endMin: min })} />
@@ -203,6 +209,11 @@ function FormBody({ form: { original, draft: first }, data, today, insight, onCa
             <Toggle label="Przypomnij 5 min wcześniej" isOn={draft.remind} onChange={(remind) => change({ remind })} />
           </View>
         </CardList>
+        {isEndEarly && (
+          <Txt accessibilityRole="alert" variant="secondary" color={colors.danger} style={styles.error}>
+            Koniec powtarzania nie może być przed początkiem.
+          </Txt>
+        )}
         {project && names.length > 0 && draft.repeat !== "none" && <Footnote>Zadania trafią do pierwszego terminu, nie do każdego powtórzenia.</Footnote>}
         {project && <Footnote>Po oznaczeniu „Zrobione” czas bloku doliczy się do projektu.</Footnote>}
         <Card style={styles.noteCard}>
@@ -210,7 +221,7 @@ function FormBody({ form: { original, draft: first }, data, today, insight, onCa
         </Card>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: bottomEdge(insets.bottom, 30) }]}>
-        <Button isLarge label={original ? "Zapisz" : "Dodaj blok"} disabled={!canSave(draft)} onPress={() => onSave(draft, project, loaded?.list ?? null)} />
+        <Button isLarge label={original ? "Zapisz" : "Dodaj blok"} disabled={!canSave(draft, original) || isMissingTasks} onPress={() => onSave(draft, project, loaded?.list ?? null)} />
       </View>
     </>
   );

@@ -227,3 +227,51 @@ test("a flight stays where the booking has it", async () => {
   expect(screen.getByText("Godziny lotu zmienisz w rezerwacji.")).toBeOnTheScreen();
   expect(mockRun).not.toHaveBeenCalled();
 });
+
+test("a late answer to a dragged block does not close a form opened since", async () => {
+  await show();
+  await press(/^środa 18\.11/);
+  let answer = (_: object) => {};
+  mockRun.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await drag(9.5, 64);
+  await press("Dodaj blok");
+  await fireEvent.changeText(screen.getByLabelText("Tytuł"), "Angielski");
+  await act(async () => answer(saved()));
+  await wait(500);
+  expect(screen.getByLabelText("Tytuł")).toHaveDisplayValue("Angielski");
+});
+
+test("a second tap on the delete does not make a second one", async () => {
+  await show();
+  await press(/^środa 18\.11/);
+  await press(/^rhytm — kod, środa/);
+  const button = screen.getByRole("button", { name: "Usuń" });
+  await fireEvent.press(button);
+  await fireEvent.press(button);
+  await wait(500);
+  await press("Cofnij");
+  await wait(10_000);
+  expect(callsOf("changeOccurrence")).toEqual([]);
+});
+
+test("a second try of an undo does not bring the tasks back again", async () => {
+  await show();
+  await press(/^środa 18\.11/);
+  await press(/^rhytm — kod, środa/);
+  const undo = { inserted: [], moved: [], deleted: [{ id: "t11" }] };
+  mockRun.mockImplementation(async (name: string) => (name === "loadBlockTaskOptions" ? saved({ options: [{ id: "x", title: "Kosz", sub: "" }], pinned: ["x"], today: TODAY, nowMin: 980 }) : saved({ undo })));
+  await press("Edytuj");
+  await press("Dom");
+  await press("Zapisz");
+  mockRun.mockImplementation(async (name: string) => (name === "undoBlockTasks" ? saved() : { ok: false, code: "server" }));
+  await press("Cofnij");
+  await press("Ponów");
+  expect(callsOf("undoBlockTasks")).toEqual([undo]);
+});
+
+test("a done block has no move in its menu", async () => {
+  await show();
+  await drag(11, 0);
+  expect(screen.getByRole("menuitem", { name: "Szczegóły" })).toBeOnTheScreen();
+  expect(screen.queryByRole("menuitem", { name: "Przenieś na inny termin" })).toBeNull();
+});

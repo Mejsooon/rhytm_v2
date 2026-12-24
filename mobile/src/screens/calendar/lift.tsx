@@ -32,6 +32,7 @@ const HALF_HOUR = 30;
 // So close to the edges of the hours the finger scrolls them
 const EDGE_TOP = 60;
 const EDGE_BOTTOM = 150;
+const PULL = 8;
 const MOST_SPEED = 9;
 const FRAME_MS = 1000 / 60;
 
@@ -58,6 +59,8 @@ export function useLift({ calendar, date, span, width, axis, lift, onLift, onDro
   // On the UI thread, or the block would lag behind the finger
   const isDown = useSharedValue(false);
   const isLifted = useSharedValue(false);
+  // A finger held still near an edge wants the menu, not another hour
+  const hasPulled = useSharedValue(false);
   const finger = useSharedValue({ x: 0, y: 0 });
   const start = useSharedValue({ x: 0, y: 0, scroll: 0 });
   const origin = useSharedValue({ column: 0, startMin: 0, durationMin: 0 });
@@ -115,7 +118,7 @@ export function useLift({ calendar, date, span, width, axis, lift, onLift, onDro
     const dx = finger.get().x - start.get().x;
     const dy = finger.get().y - start.get().y + scroll.get() - start.get().scroll;
     x.set(span === 1 ? 0 : dx);
-    y.set(dy);
+    y.set(Math.max((-startMin / 60) * HOUR, Math.min(((DAY_MIN - durationMin - startMin) / 60) * HOUR, dy)));
     // A block at an odd time keeps it until the finger really moves
     const nextMin = Math.abs(dy) < 4 ? startMin : Math.max(0, Math.min(DAY_MIN - durationMin, Math.round((startMin + (dy / HOUR) * 60) / STEP) * STEP));
     const nextColumn = span === 1 ? column : Math.max(0, Math.min(span - 1, column + Math.round(dx / width)));
@@ -126,7 +129,7 @@ export function useLift({ calendar, date, span, width, axis, lift, onLift, onDro
   };
 
   const edge = useFrameCallback(({ timeSincePreviousFrame }) => {
-    if (!isLifted.get()) return;
+    if (!isLifted.get() || !hasPulled.get()) return;
     const box = measure(axis);
     if (!box) return;
     const at = finger.get().y - box.pageY;
@@ -144,12 +147,14 @@ export function useLift({ calendar, date, span, width, axis, lift, onLift, onDro
     .activateAfterLongPress(HOLD_MS)
     .onStart((e) => {
       isDown.set(true);
+      hasPulled.set(false);
       finger.set({ x: e.absoluteX, y: e.absoluteY });
       start.set({ x: e.absoluteX, y: e.absoluteY, scroll: scroll.get() });
       scheduleOnRN(grab, e.x, e.y, e.absoluteY);
     })
     .onUpdate((e) => {
       finger.set({ x: e.absoluteX, y: e.absoluteY });
+      if (Math.hypot(e.absoluteX - start.get().x, e.absoluteY - start.get().y) >= PULL) hasPulled.set(true);
       if (isLifted.get()) follow();
     })
     .onFinalize((_e, isFinished) => {
@@ -203,7 +208,8 @@ export function BlockMenu({ lift, onClose, onAsk, onMove, onDetails }: MenuProps
     onClose();
     go();
   };
-  const canMove = item.source.kind !== "trip";
+  // Another time would take the mark of a done block back
+  const canMove = item.source.kind !== "trip" && item.status !== "done";
   return (
     <MenuFrame label="Blok" width={268} place={place} onClose={onClose}>
       <MenuRow label="Zapytaj o ten blok" Icon={MessageCircle} onPress={pick(onAsk)} />

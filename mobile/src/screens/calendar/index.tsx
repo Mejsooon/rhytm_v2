@@ -5,7 +5,7 @@ import SearchIcon from "lucide-react-native/icons/search";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { BackHandler, StyleSheet, View } from "react-native";
 import { useAnimatedRef } from "react-native-reanimated";
 import type AnimatedType from "react-native-reanimated";
@@ -197,9 +197,16 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
   const toast = useToast();
   const [panel, setPanel] = useState<"menu" | "search" | null>(null);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
-  const [isOpen, setOpen] = useState(false);
+  const [openId, setOpenId] = useState(0);
+  const isOpen = sheet !== null && openId === sheet.id;
+  const nextId = useRef(1);
+  const [lift, setLift] = useState<Lift | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
-  useFocusEffect(useCallback(() => () => setPanel((open) => (open === "menu" ? null : open)), []));
+  const leave = useCallback(() => {
+    setPanel((open) => (open === "menu" ? null : open));
+    setLift(null);
+  }, []);
+  useFocusEffect(useCallback(() => leave, [leave]));
   useFocusEffect(
     useCallback(() => {
       if (panel !== "search") return;
@@ -211,10 +218,12 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
     }, [panel, closePanel]),
   );
 
-  const closeSheet = () => setOpen(false);
+  // The one that was open when this was made: a late answer must not close a form opened since
+  const closeSheet = () => setOpenId((id) => (id === sheet?.id ? 0 : id));
   const show = useCallback((next: NewSheet) => {
-    setSheet((last) => ({ ...next, id: (last?.id ?? 0) + 1 }) as OpenSheet);
-    setOpen(true);
+    const id = nextId.current++;
+    setSheet({ ...next, id });
+    setOpenId(id);
   }, []);
   const router = useRouter();
   // A month without the last weeks cannot count it, so the last known one stays
@@ -225,12 +234,12 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
   const { clock, weekStart } = data.profile;
   const { today } = calendar;
 
-  const [lift, setLift] = useState<Lift | null>(null);
   // Closed by the person: a question goes back to its form, and a dragged block to its place
   const dismiss = () => {
     if (sheet?.name === "scope" && sheet.question.draft) return show({ name: "form", form: { original: sheet.question.original, draft: sheet.question.draft } });
     closeSheet();
-    setLift(null);
+    // Other sheets can be open while a dragged block is still being saved
+    if (sheet?.name === "scope") setLift(null);
   };
   const addBlock = (title = "") => {
     const isLater = isGridView(view) && date > today;
@@ -280,8 +289,8 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
       const original = originalOf(data, occurrence);
       const patch: BlockPatch = { ...(to.date !== from.date && { date: to.date }), ...(to.startMin !== from.startMin && { startMin: to.startMin }) };
       if (occurrence.recurring) return show({ name: "scope", question: { intent: "move", original, patch, tasks: null } });
-      await actions.changeBlock(original, patch, "all", { message: `${item.title}: ${dayText(to.date, today)}, ${clockText(to.startMin, clock)}` });
-    } else if (source.kind === "sport") await actions.moveWorkout(item, to);
+      await actions.changeBlock(original, patch, "all", { isDropped: true, message: `${item.title}: ${dayText(to.date, today)}, ${clockText(to.startMin, clock)}` });
+    } else if (source.kind === "sport") await actions.moveWorkout(item, to, true);
     else if (source.kind === "trip") await actions.movePoint(source.event, to);
     setLift(null);
   };
