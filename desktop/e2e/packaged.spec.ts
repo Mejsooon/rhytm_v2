@@ -8,17 +8,18 @@ import path from "node:path";
 import { chromium, expect, test } from "@playwright/test";
 
 const MAC = process.platform === "darwin";
-const PROGRAM = path.join(import.meta.dirname, "../release", MAC ? "mac-arm64/Rhytm.app/Contents/MacOS/Rhytm" : "win-unpacked/Rhytm.exe");
+// The one for Intel runs on Apple Silicon through Rosetta
+const PROGRAMS = (MAC ? ["mac-arm64/Rhytm.app/Contents/MacOS/Rhytm", "mac/Rhytm.app/Contents/MacOS/Rhytm"] : ["win-unpacked/Rhytm.exe"]).map((file) => path.join(import.meta.dirname, "../release", file));
 
 // Needs `pnpm dist` first. The packaged program refuses the Node inspector, so it is driven through Chromium's own port.
 // It starts with no network, and an address from the environment that would work if it were (wrongly) accepted
-test("the packaged program shows the offline screen and ignores another address", async () => {
+for (const file of PROGRAMS) test(`${path.relative(path.join(import.meta.dirname, "../release"), file)} shows the offline screen and ignores another address`, async () => {
   const other = createServer((_request, response) => response.end("<title>Other</title>")).listen(0, "127.0.0.1");
   await once(other, "listening");
   const userData = mkdtempSync(path.join(tmpdir(), "rhytm-packaged-"));
   const port = 9377;
   const program = spawn(
-    PROGRAM,
+    file,
     [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--use-mock-keychain"],
     { env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${(other.address() as { port: number }).port}` } },
   );
@@ -42,7 +43,7 @@ test("the packaged program shows the offline screen and ignores another address"
 test("the packaged program registers rhytm://", async () => {
   test.skip(MAC, "macOS reads it from the program itself");
   test.skip(!process.env.CI, "would take over rhytm:// from the installed program");
-  const program = spawn(PROGRAM);
+  const program = spawn(PROGRAMS[0]);
   const ended = once(program, "exit");
   try {
     await expect.poll(() => {
@@ -51,7 +52,7 @@ test("the packaged program registers rhytm://", async () => {
       } catch {
         return "";
       }
-    }, { timeout: 20_000 }).toContain(`"${PROGRAM}" "%1"`);
+    }, { timeout: 20_000 }).toContain(`"${PROGRAMS[0]}" "%1"`);
   } finally {
     program.kill();
     await ended;

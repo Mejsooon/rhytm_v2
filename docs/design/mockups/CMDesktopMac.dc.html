@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Aplikacja na komputer: macOS</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%}
+.mc{position:relative;box-sizing:border-box;height:100vh;min-height:900px;overflow:hidden;background:#dfe7ee;font-family:-apple-system,'SF Pro Text','Inter',system-ui,sans-serif;font-size:13px;line-height:18px;color:#1b1b1b}
+.mc *{box-sizing:border-box}
+.mc-bar{display:flex;align-items:center;gap:20px;height:28px;padding:0 16px;background:#f1f4f7;border-bottom:1px solid #cfd6dc}
+.mc-bar b{font-weight:700}
+.mc-bar img{display:block;width:16px;height:16px}
+.mc-ic{display:grid;place-items:center;width:32px;height:22px;margin-left:auto;border-radius:4px;background:#d3dbe2}
+.mc-menu{padding:5px;border:1px solid #c5ccd2;border-radius:8px;background:#f6f7f8;box-shadow:0 8px 20px rgba(0,0,0,.16)}
+.mc-menu [role=menuitem]{display:flex;justify-content:space-between;gap:24px;padding:3px 10px;border-radius:4px}
+.mc-menu [role=menuitem]:hover{background:#dde5ec}
+.mc-menu hr{margin:5px 10px;border:0;border-top:1px solid #dcdfe2}
+.mc-menu kbd{font:inherit;color:#6b6b6b}
+.mc-tray{position:absolute;right:16px;top:32px;width:180px}
+.mc-note{position:absolute;right:212px;top:40px;display:flex;gap:12px;width:364px;padding:12px 14px;border:1px solid #cdd3d8;border-radius:16px;background:#f6f7f8;box-shadow:0 8px 20px rgba(0,0,0,.14)}
+.mc-note img{flex:none;width:36px;height:36px}
+.mc-note b{display:block;font-weight:600}
+.mc-note p{margin:1px 0 0}
+.mc-all{position:absolute;left:16px;right:16px;top:330px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:24px}
+.mc-all h2{margin:0 0 6px 11px;font-size:13px;line-height:18px;font-weight:600}
+</style>
+</helmet>
+<main class="mc">
+  <div class="mc-bar"><b>Rhytm</b><span>Edycja</span><span>Widok</span><span>Okno</span><span class="mc-ic"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAATElEQVR42mNgGAW4wX8q46HjALJdTC1zB8wBtLKYaHtGHTDqgEHvAEIFC7EFz6gDRh0wdB0wWg6MOmD4O2C0TTjaL6BVVAxdB4wMAABXot8hFGq3ogAAAABJRU5ErkJggg==" alt="Rhytm"></span><span>czw. 24 gru 20:15</span></div>
+  <div class="mc-note" role="status"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABtklEQVR4AeyVsUsDMRTGv4uju4uri4sguIgO18lFEURw6d9Qp869A51FEAdBOzh0cHARrDr0Bp3qroJYEUXE/8GYL3fpxRtqtfHOoaG/y8tL+74vL6UVyIxyveOX64+tBKlmN+x3grIiI4euASMMeC0APmLU5OglvBoU6kDqcB3W14W1AYojFcYfDyXudU1oA4Byh7xHrCka7bdgaWrUV8DmYnMeLrFrJ7HfaL/7SQfyPn2sNzKCmlCjFi/jZ2VtGuTl5h4uYU0Sq6TPQjsgJdIroDtiTp16dBNdn52AUIOYqoV2gCaGBvruwPjkBGzYPht7j7G91yvu20CvIoPsDQ2IlbE7kEHa+JvPUpMMr6D4Dmw/N0C+u0fzH2Hm7PtN3szZ/eyamqT4DmSd5b3+Px2oHi6D8HecvD7dwiUzC4sg1CCm0+xAZBZFzDTwRZfuCN26hDWJLSY/ZCgkvNBO5h2L6uxOdNx8IFBzF2Nk6/wAZP1oAz9hda8CYurYtZM4qs7tBvoKPE/m3gWjqQ1cBs1IJUrKbR5fSK1FTaUHbYABE1fhaUlKGRLmXJDU4MG0MDWoleTxCQAA//+EIZjCAAAABklEQVQDAIuVmbwVtu67AAAAAElFTkSuQmCC" alt=""><div><b>Rhytm działa dalej przy zegarze</b><p>Wrócisz z Docka albo z menu ikony na górze ekranu. Żeby zamknąć program, wybierz z tego menu „Zakończ”.</p></div></div>
+  <div class="mc-menu mc-tray" role="menu" aria-label="Rhytm"><div role="menuitem">Otwórz rhytm</div><hr><div role="menuitem">Dodaj blok</div><div role="menuitem">Zapisz bieg</div><hr><div role="menuitem">Zakończ</div></div>
+  <div class="mc-all"><section><h2>Rhytm</h2><div class="mc-menu" role="menu" aria-label="Rhytm" style="display:block"><div role="menuitem">O programie Rhytm</div><hr><div role="menuitem"><span>Ukryj Rhytm</span><kbd>⌘H</kbd></div><div role="menuitem"><span>Ukryj pozostałe</span><kbd>⌥⌘H</kbd></div><div role="menuitem">Pokaż wszystkie</div><hr><div role="menuitem"><span>Zakończ Rhytm</span><kbd>⌘Q</kbd></div></div></section><section><h2>Edycja</h2><div class="mc-menu" role="menu" aria-label="Edycja" style="display:block"><div role="menuitem"><span>Cofnij</span><kbd>⌘Z</kbd></div><div role="menuitem"><span>Przywróć</span><kbd>⇧⌘Z</kbd></div><hr><div role="menuitem"><span>Wytnij</span><kbd>⌘X</kbd></div><div role="menuitem"><span>Kopiuj</span><kbd>⌘C</kbd></div><div role="menuitem"><span>Wklej</span><kbd>⌘V</kbd></div><div role="menuitem"><span>Wklej w stylu otoczenia</span><kbd>⌥⇧⌘V</kbd></div><div role="menuitem"><span>Zaznacz wszystko</span><kbd>⌘A</kbd></div></div></section><section><h2>Widok</h2><div class="mc-menu" role="menu" aria-label="Widok" style="display:block"><div role="menuitem"><span>Odśwież</span><kbd>⌘R</kbd></div><div role="menuitem"><span>Zwykły rozmiar</span><kbd>⌘0</kbd></div><div role="menuitem"><span>Powiększ</span><kbd>⌘+</kbd></div><div role="menuitem"><span>Pomniejsz</span><kbd>⌘−</kbd></div><div role="menuitem"><span>Pełny ekran</span><kbd>⌃⌘F</kbd></div></div></section><section><h2>Okno</h2><div class="mc-menu" role="menu" aria-label="Okno" style="display:block"><div role="menuitem"><span>Minimalizuj</span><kbd>⌘M</kbd></div><div role="menuitem"><span>Zamknij okno</span><kbd>⌘W</kbd></div></div></section></div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

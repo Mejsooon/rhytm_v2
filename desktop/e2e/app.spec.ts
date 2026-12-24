@@ -223,7 +223,32 @@ test("finishes the sign-in and opens the window the way macOS asks for it", asyn
   expect(site.callbacks).toEqual(["/auth/callback?code=abc"]);
 
   await closeWindow(app);
-  await app.evaluate(({ app }) => app.emit("activate", {}, false));
+  await app.evaluate(({ app }) => app.emit("activate", {}, true));
+  expect(await visible(app)).toBe(true);
+});
+
+test("leaves full screen before it hides on macOS, unless it was opened again", async ({ app, page }) => {
+  test.skip(process.platform !== "darwin", "Windows hides it at once");
+  await expect(page).toHaveTitle("Home");
+  const fullScreen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+  const enter = async () => {
+    await app.evaluate(({ BrowserWindow }) => new Promise<void>((resolve) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      window.once("enter-full-screen", () => resolve());
+      window.setFullScreen(true);
+    }));
+  };
+  await enter();
+  await closeWindow(app);
+  await expect.poll(() => visible(app)).toBe(false);
+  expect(await fullScreen()).toBe(false);
+
+  await chooseInTray(app, "Otwórz rhytm");
+  await enter();
+  await closeWindow(app);
+  await chooseInTray(app, "Otwórz rhytm");
+  await expect.poll(fullScreen).toBe(false);
+  await page.waitForTimeout(500);
   expect(await visible(app)).toBe(true);
 });
 

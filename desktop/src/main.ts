@@ -45,6 +45,7 @@ let quitting = false;
 let updateReady = false;
 let restartAfterUpdate = false;
 let hiddenAt: number | null = null;
+let hideAfterFullScreen: (() => void) | null = null;
 // The page is being refreshed after a long time: with unsaved changes it stays as it is, without a question
 let refreshing = false;
 let crashedAt = 0;
@@ -96,8 +97,8 @@ function replaceHiddenWindow(window: BrowserWindow) {
   createWindow(isAppUrl(url, APP_ORIGIN) ? url : APP_ORIGIN, true);
 }
 
-// A minimized window stays on the taskbar, so it is not replaced
-const isHidden = (window: BrowserWindow) => !window.isVisible() && !window.isMinimized();
+// A minimized window stays on the taskbar, and ⌘H hides the whole program for a moment, so these are not replaced
+const isHidden = (window: BrowserWindow) => !window.isVisible() && !window.isMinimized() && !(MAC && app.isHidden());
 
 function reload(contents: WebContents) {
   if (failedUrl) load(contents, failedUrl);
@@ -137,6 +138,9 @@ function takeSignInReturn(commandLine: string[]): string | null {
 function showWindow() {
   const window = mainWindow;
   if (!window) return;
+  // Opened again before it managed to hide
+  if (hideAfterFullScreen) window.removeListener("leave-full-screen", hideAfterFullScreen);
+  hideAfterFullScreen = null;
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
@@ -239,7 +243,8 @@ function checkNotifications() {
 function hideWindow(window: BrowserWindow) {
   // On macOS a hidden full-screen window leaves an empty black screen behind
   if (MAC && window.isFullScreen()) {
-    window.once("leave-full-screen", () => window.hide());
+    hideAfterFullScreen = () => window.hide();
+    window.once("leave-full-screen", hideAfterFullScreen);
     window.setFullScreen(false);
   } else window.hide();
   hiddenAt ??= Date.now();
@@ -419,7 +424,8 @@ function restrictPermissions() {
 // The default menu would take Ctrl+Shift+R, which is kept for a run
 function viewMenu(): MenuItemConstructorOptions {
   const onPage = (action: (contents: WebContents) => void) => () => {
-    if (mainWindow) action(mainWindow.webContents);
+    // On macOS the menu also works while the window is hidden, where a refreshed page would never finish
+    if (mainWindow && !isHidden(mainWindow)) action(mainWindow.webContents);
   };
   return {
     label: "Widok",
@@ -548,8 +554,8 @@ if (app.requestSingleInstanceLock()) {
     if (mainWindow) openAgain([url]);
     else openedWith = [url];
   });
-  app.on("activate", (_event, hasVisibleWindows) => {
-    if (!hasVisibleWindows) showWindow();
+  app.on("activate", () => {
+    if (!mainWindow?.isVisible()) showWindow();
   });
   app.on("before-quit", () => (quitting = true));
   // Closing only hides the window. Without this the program would end while a hidden window is being replaced
