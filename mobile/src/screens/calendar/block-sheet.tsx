@@ -41,7 +41,7 @@ const QUARTER = 15;
 const DAY_MIN = 1440;
 
 export type SheetProps = { data: LoadedCalendar; calendar: Calendar; actions: CalendarActions; onEdit: (occurrence: Occurrence) => void; onDelete: (occurrence: Occurrence) => void; notYet: (what: string) => void };
-type Props = SheetProps & { item: Item; onEnd: (name: "finish" | "move", block: TodayBlock) => void; onMoveWorkout: (item: Item) => void; onPick: (block: TodayBlock) => void };
+type Props = SheetProps & { item: Item; onEnd: (name: "finish" | "move", block: TodayBlock) => void; onMoveWorkout: (item: Item) => void; onWorkout: (key: string) => void; onPick: (block: TodayBlock) => void };
 
 export function entryParts(id: number, { item, ...props }: Props): SheetParts {
   const { data, calendar } = props;
@@ -161,7 +161,7 @@ function Tasks({ data, calendar, actions, block, isAhead }: Pick<BodyProps, "dat
 
 const SPORT_KIND = { run: "Bieg", gym: "Siłownia", other: "Inna aktywność" };
 
-function SportBody({ item, sport, onMoveWorkout, notYet }: BodyProps & { item: Item; sport: SportItem }) {
+function SportBody({ item, sport, onMoveWorkout, onWorkout }: BodyProps & { item: Item; sport: SportItem }) {
   const isDone = item.status === "done";
   const time = isDone && sport.durationS !== null ? formatDuration(sport.durationS) : hoursText(sport.durationMin);
   return (
@@ -175,7 +175,7 @@ function SportBody({ item, sport, onMoveWorkout, notYet }: BodyProps & { item: I
       />
       <Footnote>Szczegóły treningu są w module Sport.</Footnote>
       <CardList inset={48}>
-        <ActionRow key="workout" label="Przejdź do treningu" Icon={Dumbbell} hasMore onPress={() => notYet("Sport")} />
+        <ActionRow key="workout" label="Przejdź do treningu" Icon={Dumbbell} hasMore onPress={() => onWorkout(sport.key)} />
         {!isDone && <ActionRow key="move" label="Przenieś na inny termin" Icon={CalendarClock} onPress={() => onMoveWorkout(item)} />}
       </CardList>
     </>

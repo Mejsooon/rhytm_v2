@@ -41,10 +41,10 @@ export function Segments<Value extends string>({ options, value, onChange, label
 
 // `role`: one of a group, or a button that stays pressed
 // `isWhite`: on the gray of a sheet, not on a card; `isGray`: on the background of a screen
-export function Chip({ label, isOn = false, isWhite, isGray, isSmall, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
+export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isGreen?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
   return (
-    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isWhite && styles.chipWhite, isGray && styles.chipGray, isSmall && styles.chipSmall, isOn && styles.chipOn]}>
-      <Txt color={isOn ? "#ffffff" : colors.text} style={[styles.chipText, isSmall && styles.smallText]}>
+    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isGreen && styles.chipGreen, isWhite && styles.chipWhite, isGray && styles.chipGray, isSmall && styles.chipSmall, isOn && styles.chipOn]}>
+      <Txt color={isOn ? "#ffffff" : isGreen ? colors.greenDark : colors.text} style={[styles.chipText, isSmall && styles.smallText]}>
         {label}
       </Txt>
     </Press>
@@ -57,9 +57,11 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HOURS_WITH_END = [...HOURS, 24];
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 const QUARTERS = [0, 15, 30, 45];
+const EVERY_MINUTE = Array.from({ length: 60 }, (_, i) => i);
 
 // Minutes from midnight, in steps of 5 or in quarters. `hasEnd`: also 24:00, for the end of something.
-export function TimeWheel({ value, onChange, inQuarters, hasEnd }: { value: number; onChange: (value: number) => void; inQuarters?: boolean; hasEnd?: boolean }) {
+// `byMinute`: every minute, for a length.
+export function TimeWheel({ value, onChange, inQuarters, hasEnd, byMinute }: { value: number; onChange: (value: number) => void; inQuarters?: boolean; hasEnd?: boolean; byMinute?: boolean }) {
   const hour = Math.floor(value / 60);
   const minute = value % 60;
   const isEnd = hour === 24;
@@ -67,7 +69,7 @@ export function TimeWheel({ value, onChange, inQuarters, hasEnd }: { value: numb
     <View style={styles.wheel}>
       <View style={styles.band} />
       <Column label="Godzina" values={hasEnd ? HOURS_WITH_END : HOURS} value={hour} onChange={(next) => onChange(next === 24 ? 1440 : next * 60 + minute)} />
-      <Column key={isEnd ? "end" : "minutes"} label="Minuty" values={isEnd ? [0] : inQuarters ? QUARTERS : MINUTES} value={minute} onChange={(next) => onChange(hour * 60 + next)} />
+      <Column key={isEnd ? "end" : "minutes"} label="Minuty" values={isEnd ? [0] : inQuarters ? QUARTERS : byMinute ? EVERY_MINUTE : MINUTES} value={minute} onChange={(next) => onChange(hour * 60 + next)} />
       <LinearGradient pointerEvents="none" colors={[colors.card, "rgba(255,255,255,0)"]} style={[styles.shade, { top: 0 }]} />
       <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0)", colors.card]} style={[styles.shade, { bottom: 0 }]} />
     </View>
@@ -135,6 +137,7 @@ const styles = StyleSheet.create({
   segmentText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   strong: { fontFamily: fonts.semibold },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },
+  chipGreen: { backgroundColor: "#e4efe6" },
   chipWhite: { backgroundColor: "#ffffff" },
   chipGray: { backgroundColor: "#e9e9e8" },
   chipOn: { backgroundColor: colors.text },

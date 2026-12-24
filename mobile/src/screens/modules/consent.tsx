@@ -1,5 +1,5 @@
 import HeartPulse from "lucide-react-native/icons/heart-pulse";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { CONSENT_TEXT } from "@/features/health/consent";
@@ -17,9 +17,13 @@ import { labelOf } from "./model";
 
 const settled = async () => {};
 
+// Sport asks in its own place
 export function ConsentScreen() {
-  const { modul } = useLocalSearchParams<{ modul?: string }>();
-  const label = labelOf(modul === "odzywianie" ? "odzywianie" : "sport");
+  const router = useRouter();
+  return <Consent label={labelOf("odzywianie")} onAllowed={() => router.dismissTo("/moduly")} />;
+}
+
+export function Consent({ label, onAllowed }: { label: string; onAllowed: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const { submit } = useSend(settled, "Nie wiadomo, czy zgoda się zapisała. Sprawdź w Modułach.");
@@ -28,7 +32,7 @@ export function ConsentScreen() {
       () => run("setHealthConsent", true),
       () => {
         toast("Dane o zdrowiu włączone");
-        router.dismissTo("/moduly");
+        onAllowed();
       },
     );
   return (

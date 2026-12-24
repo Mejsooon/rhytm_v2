@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { changeOccurrence, createBlock } from "@/features/calendar/actions";
+import { changeOccurrence, createBlock, loadMoveBusy } from "@/features/calendar/actions";
 import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
 import { calendarPatchSchema } from "@/features/calendar/settings-schema";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
@@ -33,10 +33,10 @@ import { emptyTrash } from "@/features/settings/trash-actions";
 import { TRASH_KINDS } from "@/features/settings/trash-model";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
-import { planGymSession, saveRun } from "@/features/sport/actions";
+import { copyWorkout, planGymSession, saveRun } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
-import { activityInputSchema, deleteItemsSchema, gymPlanSchema, moveSchema as sessionMoveSchema, runInputSchema, sessionBeforeSchema, sportTargetSchema } from "@/features/sport/schemas";
-import { deleteItems, moveSession, undoSession } from "@/features/sport/session-actions";
+import { activityInputSchema, deleteItemsSchema, gymPlanSchema, moveSchema as sessionMoveSchema, runDistanceSchema, runInputSchema, sessionBeforeSchema, skipReasonSchema, sportTargetSchema } from "@/features/sport/schemas";
+import { deleteItems, extendRun, markMissed, moveSession, restoreToPlan, undoSession } from "@/features/sport/session-actions";
 import { addTask, deleteTask } from "@/features/tasks/actions";
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
@@ -53,6 +53,7 @@ import { searchPhone } from "./search";
 import { loadPhoneSettings } from "./settings";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
+import { loadPhoneSport } from "./sport";
 import { loadPhoneToday } from "./today";
 import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
 
@@ -141,8 +142,8 @@ export const PHONE_FUNCTIONS: PhoneList = {
   createCategory: { stages: ["active"], args: z.tuple([z.strictObject({ name: z.string(), color: z.string() })]), run: ([input]) => createCategory(input) },
   moveSession: {
     stages: ["active"],
-    args: z.tuple([sportTargetSchema, isoDateSchema, sessionMoveSchema.shape.start, sessionMoveSchema.shape.end]),
-    run: ([target, date, start, end]) => moveSession(target, date, start, end),
+    args: z.tuple([sportTargetSchema, isoDateSchema, sessionMoveSchema.shape.start, sessionMoveSchema.shape.end, sessionMoveSchema.pick({ endDate: true }).optional()]),
+    run: ([target, date, start, end, options]) => moveSession(target, date, start, end, options),
   },
   setFirstStepsHidden: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([hidden]) => setFirstStepsHidden(hidden) },
   payBooking: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, bookingId]) => payBooking(tripId, bookingId) },
@@ -163,6 +164,13 @@ export const PHONE_FUNCTIONS: PhoneList = {
   setHealthConsent: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setHealthConsent(on) },
   saveRun: { stages: ["active"], args: z.tuple([runInputSchema.transform(withNote)]), run: ([input]) => saveRun(input) },
   planGymSession: { stages: ["active"], args: z.tuple([gymPlanSchema]), run: ([input]) => planGymSession(input) },
+  copyWorkout: { stages: ["active"], args: z.tuple([idSchema, isoDateSchema]), run: ([sessionId, date]) => copyWorkout(sessionId, date) },
+  sport: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneSport(supabase, userId) },
+  markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },
+  restoreToPlan: { stages: ["active"], args: z.tuple([idSchema]), run: ([sessionId]) => restoreToPlan(sessionId) },
+  extendRun: { stages: ["active"], args: z.tuple([idSchema, runDistanceSchema]), run: ([sessionId, km]) => extendRun(sessionId, km) },
+  // `excludeKey`: the workout being moved, "s:{id}" or "t:{template}:{day}"
+  dayBusy: { stages: ["active"], args: z.tuple([z.string().max(100).nullable(), isoDateSchema]), run: ([excludeKey, day]) => loadMoveBusy(excludeKey, day) },
   saveActivity: { stages: ["active"], args: z.tuple([activityInputSchema.transform(withNote)]), run: ([input]) => saveActivity(input) },
   undoSession: { stages: ["active"], args: z.tuple([idSchema, sessionBeforeSchema]), run: ([id, before]) => undoSession(id, before) },
   deleteItems: { stages: ["active"], args: z.tuple([deleteItemsSchema]), run: ([input]) => deleteItems(input) },
