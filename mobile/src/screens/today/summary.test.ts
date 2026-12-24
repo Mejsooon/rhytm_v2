@@ -2,6 +2,8 @@ import { readDay, withChanges } from "./day";
 import { at, LOADED_AT, occurrence, sampleDay, TUESDAY } from "./sample-day";
 import { type Choices, itemsToSave, mealsToSave, resultRows, summarySteps, withSuggestions } from "./summary";
 
+jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
+
 const YESTERDAY = "2026-11-16";
 const MEAL = { id: "m1", meal: "Kolacja", name: "Sałatka", kcal: 378 };
 const sample = sampleDay();

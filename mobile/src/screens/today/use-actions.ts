@@ -1,12 +1,9 @@
-import { randomUUID } from "expo-crypto";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { PhoneFunctions } from "@/features/phone/contract";
 import type { DaySuggestion } from "@/features/today/slots-model";
-import type { MovedRest } from "@/features/today/status-actions";
-import type { EntriesUndo } from "@/features/food/schemas";
 import { finishTargets } from "@/features/today/flow-model";
 import { MISS_REASONS, type MissReason } from "@/features/today/miss-reasons";
 import { isHabitBlock, type TodayBlock } from "@/features/today/status-model";
@@ -18,9 +15,9 @@ import { useToast } from "~/components/toast";
 import { areSent, record } from "~/data/changes";
 import { isOnline } from "~/data/network";
 
-import { busyWithout, type Day, type LoadedDay } from "./day";
+import { busyWithout, type Day, type LoadedDay, previousStatus } from "./day";
 import { type Call, type Draft, saveCall, savedText, undoCall } from "./draft";
-import { type Choices, itemsToSave, mealsToSave, type Slot, type Step } from "./summary";
+import { type BlockStep, type Choices, itemsToSave, mealsToSave, type Slot, type Step } from "./summary";
 import { blocksText, clockText, dayText, spanText, tasksText } from "./words";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -32,7 +29,7 @@ type Status = "done" | "partial" | "missed" | null;
 export type RestChoice = "tomorrow" | "next" | "drop";
 type Reply = { ok: true } | { ok: false; message: string };
 // What the functions that add something answer with, next to `ok`
-type Added = { ok: true; id?: string; before?: unknown; hidden?: boolean } | { ok: false; message: string };
+type Added = { ok: true; id?: string; before?: unknown; hiddenFromToday?: boolean } | { ok: false; message: string };
 const runCall = (call: Call) => (run as (...args: Call) => Promise<CallResult<Added>>)(...call);
 const isSaved = (answer: CallResult<Reply>) => answer.ok && "result" in answer && answer.result.ok;
 
@@ -44,12 +41,6 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
   const saving = useRef<Promise<unknown> | null>(null);
   // Routines marked by themselves in this session: unchecking an item takes the mark back
   const autoMarked = useRef(new Set<string>());
-
-  // A second try has to know what the first one managed to save
-  const latest = useRef(day);
-  useEffect(() => {
-    latest.current = day;
-  }, [day]);
 
   // Calls the server now. A failure changes nothing and leaves "Ponów".
   async function send<Result extends Reply>(ask: () => Promise<CallResult<Result>>, onSaved?: (result: Extract<Result, { ok: true }>) => void, how: Sending = {}) {
@@ -80,10 +71,6 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
   }
 
   const statusRow = (b: TodayBlock) => data.statuses.find((row) => row.blockId === b.blockId && row.date === b.origDate);
-  function previousStatus(b: TodayBlock) {
-    const row = statusRow(b);
-    return row ? { status: row.status, reason: row.reason, decidedAt: row.decidedAt, moves: row.moves, movedAt: row.movedAt } : null;
-  }
   const isSeries = (b: TodayBlock) => data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
 
   function setStatus(b: TodayBlock, status: Status, reason: MissReason | null = null): () => void {
@@ -149,7 +136,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
   }
 
   // A series occurrence keeps its key, a one-off block gets the new date
-  const wayBack = (b: TodayBlock, movedTo: IsoDate) => ({ blockId: b.blockId, date: isSeries(b) ? b.origDate : movedTo, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(b) });
+  const wayBack = (b: TodayBlock, movedTo: IsoDate) => ({ blockId: b.blockId, date: isSeries(b) ? b.origDate : movedTo, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(data, b) });
   function restore(b: TodayBlock, movedTo: IsoDate) {
     const input = wayBack(b, movedTo);
     return () => undoing(() => run("restoreOccurrence", input));
@@ -226,7 +213,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
       const b = day.blocks.find((block) => block.key === s.key);
       if (s.block && b) {
         const date = isSeries(b) ? s.block.date : today;
-        const back = { blockId: b.blockId, date, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(b) };
+        const back = { blockId: b.blockId, date, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(data, b) };
         const { block } = s;
         return send(
           () => run("moveOccurrence", { ...block, to: { date: today, startMin: s.startMin }, scope: "all" }),
@@ -267,79 +254,59 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
       );
     },
 
-    add(d: Draft) {
-      const expenseId = randomUUID();
+    // `expenseId` stays the same as long as the sheet is open, so a second try does not add the expense twice
+    add(d: Draft, expenseId: string, onSaved: () => void) {
       const call = saveCall(d, data, day, expenseId, new Date());
       return send(
         () => runCall(call),
         (saved) => {
-          closeSheet();
+          onSaved();
           const undo = undoCall(d, data, day, saved, expenseId);
-          toast(savedText(d, data, day, saved.hidden ?? false), undo ? () => undoing(() => runCall(undo)) : undefined);
+          toast(savedText(d, data, day, saved.hiddenFromToday ?? false), undo ? () => undoing(() => runCall(undo)) : undefined);
         },
         // These two do not repeat themselves
         { once: d.kind !== "sleep" && d.kind !== "expense" },
       );
     },
 
-    // `onSaved` gets the way back
+    // `onSaved` gets the way back. The server does nothing twice here, so both can be sent again after a lost answer.
     saveSummary(steps: Step[], choices: Choices, onSaved: (undo: (onUndone: () => void) => void) => void) {
-      const blocks = steps.flatMap((step) => ("block" in step ? [step.block] : []));
-      const ways = blocks.map((b) => ({ b, choice: choices[b.key], status: previousStatus(b), openIds: tasksOf(b).flatMap((task) => (task.done ? [] : [task.id])) }));
+      const blocks = steps.filter((step): step is BlockStep => "block" in step);
+      const items = itemsToSave(steps, choices);
       const meals = mealsToSave(steps, choices);
-      const moved: MovedRest[] = [];
-      let mealsUndo: EntriesUndo | null = null;
 
       const ask = async (): Promise<CallResult<Reply>> => {
-        const isLeft = (step: Step) => "block" in step && latest.current.blocks.find((b) => b.key === step.key)?.status === "pending";
-        const items = itemsToSave(steps.filter(isLeft), choices);
         if (items.length) {
-          const answer = await afterCheckOffs(blocks, () => run("saveDaySummary", { items }));
-          if (answer.ok && "result" in answer) moved.push(...(answer.result.moved ?? []));
+          const answer = await afterCheckOffs(blocks.map(({ block }) => block), () => run("saveDaySummary", { items }));
           if (!isSaved(answer)) return answer;
         }
-        if (meals.length && !mealsUndo) {
-          const answer = await run("changeEntries", meals);
-          if (!answer.ok || !("result" in answer) || !answer.result.ok) return answer;
-          mealsUndo = answer.result.undo;
-        }
-        return { ok: true, result: { ok: true } };
+        return meals.length ? run("changeEntries", meals) : { ok: true, result: { ok: true } };
       };
 
-      const undone = new Set<string>();
       const askBack = async (): Promise<CallResult<Reply>> => {
-        for (const { b, choice, status, openIds } of ways) {
-          if (undone.has(b.key) || !choice) continue;
-          const key = { blockId: b.blockId, date: b.origDate };
-          const isMove = choice.answer === "move";
-          const rest = moved.find((row) => row.blockId === b.blockId && row.date === b.origDate);
-          const answer: CallResult<Reply> = isMove && !rest
-            ? await run("restoreOccurrence", { ...wayBack(b, choice.to.date), status })
-            : await run("undoFinishBlock", { ...key, undo: { status, movedIds: rest ? openIds : [], dueDate: b.day, deleted: [] } });
+        for (const { key, block: b, before, newId } of blocks) {
+          const choice = choices[key];
+          const occurrenceKey = { blockId: b.blockId, date: b.origDate };
+          const answer: CallResult<Reply> =
+            choice.answer !== "move"
+              ? await run("undoFinishBlock", { ...occurrenceKey, undo: { status: before, movedIds: [], dueDate: b.day, deleted: [] } })
+              : choice.scope === "rest"
+                ? await run("undoMovedRest", { ...occurrenceKey, newId, dueDate: b.day, status: before })
+                : await run("restoreOccurrence", { ...wayBack(b, choice.to.date), status: before });
           if (!isSaved(answer)) return answer;
-          if (isMove && rest) {
-            const discarded = await run("changeOccurrence", { blockId: rest.newId, date: choice.to.date, scope: "this", delete: true, discard: true });
-            if (!isSaved(discarded)) return discarded;
-          }
-          undone.add(b.key);
         }
-        if (mealsUndo) return run("undoEntries", mealsUndo);
-        return { ok: true, result: { ok: true } };
+        return meals.length ? run("changeEntries", meals.map((meal) => ({ ...meal, status: "plan" as const }))) : { ok: true, result: { ok: true } };
       };
 
-      return send(
-        ask,
-        () => {
-          const undoHabits = ways.map(({ b, choice }) => (choice?.answer === "done" ? checkOwnHabit(b) : null));
-          onSaved((onUndone) =>
-            undoing(askBack, () => {
-              undoHabits.forEach((undo) => undo?.());
-              onUndone();
-            }),
-          );
-        },
-        { once: true },
-      );
+      return send(ask, () => {
+        const undoHabits = blocks.map(({ key, block }) => (choices[key].answer === "done" ? checkOwnHabit(block) : null));
+        onSaved((onUndone) =>
+          undoing(askBack, () => {
+            undoHabits.forEach((undo) => undo?.());
+            onUndone();
+          }),
+        );
+      });
     },
 
     hideSteps: (hidden: boolean, onSaved: () => void) => send(() => run("setFirstStepsHidden", hidden), onSaved),

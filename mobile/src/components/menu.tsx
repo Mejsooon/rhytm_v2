@@ -26,7 +26,7 @@ export function Menu({ label, items, onClose }: { label: string; items: MenuItem
     return () => back.remove();
   }, [onClose]);
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Zamknij menu" />
       <Animated.View style={[styles.place, { top: topEdge(insets.top) + 52 }, !reduced && pop]} accessibilityRole="menu" accessibilityLabel={label}>
         <Glass radius={28} isDense style={styles.list}>

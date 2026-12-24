@@ -212,3 +212,19 @@ test("the summary saves the decisions at once, and its undo brings every block b
   expect(mockRun.mock.calls.map(([name, input]) => [name, input.blockId])).toEqual([["undoFinishBlock", "lecture"], ["undoFinishBlock", "run"], ["restoreOccurrence", "exam"], [expect.any(String), "reading"]]);
   expect(screen.getByText("1 z 4")).toBeOnTheScreen();
 });
+
+test("a lost answer to the summary can be sent again, exactly the same, and the undo still knows the first state", async () => {
+  await show("22:10", { meals: 0 });
+  await press("Podsumuj dzień");
+  mockRun.mockResolvedValue({ ok: false, code: "offline" });
+  await press("Resztę zapisz tak, jak podpowiadamy");
+  // The first try was saved after all, so the screen shows other statuses
+  mockData = { ...mockData, statuses: mockData.occurrences.map((o) => ({ blockId: o.blockId, date: o.date, status: "done", reason: null, moves: 0, movedAt: null, decidedAt: null })) as never };
+  mockRun.mockResolvedValue(saved());
+  await press("Ponów");
+  expect(mockRun.mock.calls[1]).toEqual(mockRun.mock.calls[0]);
+  mockRun.mockClear();
+  await press("Cofnij podsumowanie");
+  const statuses = mockRun.mock.calls.map(([, input]) => (input.undo ?? input).status?.status ?? null);
+  expect(statuses).not.toContain("done");
+});

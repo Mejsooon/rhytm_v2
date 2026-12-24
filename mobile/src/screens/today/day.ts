@@ -64,7 +64,7 @@ export function readDay(data: LoadedDay, now: Date, postponed: readonly string[]
   const steps = data.firstSteps.done;
   const hasSteps = !data.firstSteps.hidden && !Object.values(steps).every(Boolean);
   // Meals were loaded for another day when the copy is from yesterday
-  const meals = data.today === today && !postponed.includes(MEALS_LATER) ? data.meals : 0;
+  const meals = data.today === today && !postponed.includes(MEALS_LATER) && data.mealList ? data.meals : 0;
   const flow = flowMode({ ...profile, blocks, today, nowMin, isNew: hasSteps && !data.hasStats, meals, onTrip });
   const endedKey = flow.endedKey && !postponed.includes(flow.endedKey) ? flow.endedKey : null;
   const rows = flowRows({
@@ -140,6 +140,12 @@ export function readDay(data: LoadedDay, now: Date, postponed: readonly string[]
 }
 
 export type Day = NonNullable<ReturnType<typeof readDay>>;
+
+// For an undo: the row from before the change, null when there was none
+export function previousStatus(data: Pick<PhoneToday, "statuses">, b: TodayBlock) {
+  const row = data.statuses.find((status) => status.blockId === b.blockId && status.date === b.origDate);
+  return row ? { status: row.status, reason: row.reason, decidedAt: row.decidedAt, moves: row.moves, movedAt: row.movedAt } : null;
+}
 
 // The slot a block leaves is free for it
 export const busyWithout = (busy: Busy[], block: TodayBlock) => busy.filter((slot) => slot.day !== block.day || slot.startMin !== block.startMin);

@@ -313,4 +313,5 @@ Reszta:
 
 ## Telefon, pakiet 6 (24.12)
 
+- „Cofnij” po zapisaniu snu przywraca noc znaną telefonowi. Noc zapisana chwilę wcześniej na komputerze przepadnie. `saveSleepLog` mógłby zwracać poprzedni wpis.
 - Odłożone posiłki w podsumowaniu dnia pamięta tylko otwarta aplikacja: po jej zamknięciu i otwarciu tego samego wieczoru pytanie wraca.

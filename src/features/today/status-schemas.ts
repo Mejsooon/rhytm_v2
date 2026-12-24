@@ -24,6 +24,7 @@ export const moveOccurrenceSchema = z.object({
   date: isoDateSchema,
   to: slotSchema,
   scope: z.enum(["all", "rest"]),
+  newId: idSchema.optional(),
 });
 
 export const saveDaySummarySchema = z.object({
@@ -38,6 +39,7 @@ export const saveDaySummarySchema = z.object({
           to: slotSchema.optional(),
           // "rest" moves only the open tasks; missing = the whole block
           scope: z.enum(["all", "rest"]).optional(),
+          newId: idSchema.optional(),
         })
         .refine((p) => (!p.reason || p.status === "missed") && (p.status !== "move" || p.to !== undefined), {
           message: SAVE_ERROR,
@@ -100,5 +102,7 @@ export const restoreSchema = occurrenceKeySchema.extend({
   // undefined = the status is left alone
   status: prevStatusSchema.optional(),
 });
+
+export const undoMovedRestSchema = occurrenceKeySchema.extend({ newId: idSchema, dueDate: isoDateSchema, status: prevStatusSchema });
 
 export const templateSchema = z.object({ items: z.array(occurrenceKeySchema).min(1).max(50) });

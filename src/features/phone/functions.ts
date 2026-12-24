@@ -4,8 +4,8 @@ import { z } from "zod";
 
 import { changeOccurrence, createBlock } from "@/features/calendar/actions";
 import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema } from "@/features/calendar/schemas";
-import { changeEntries, undoEntries } from "@/features/food/entry-actions";
-import { entriesUndoSchema, opsSchema } from "@/features/food/schemas";
+import { changeEntries } from "@/features/food/entry-actions";
+import { opsSchema } from "@/features/food/schemas";
 import { createHabit, deleteSleepLog, discardHabit, saveSleepLog } from "@/features/habits/actions";
 import { habitInputSchema, sleepInputSchema } from "@/features/habits/schemas";
 import { confirmStart } from "@/features/health/actions";
@@ -15,8 +15,8 @@ import { saveActivity } from "@/features/sport/activity-actions";
 import { activityInputSchema, deleteItemsSchema, gymPlanSchema, runInputSchema, sessionBeforeSchema } from "@/features/sport/schemas";
 import { deleteItems, undoSession } from "@/features/sport/session-actions";
 import { setFirstStepsHidden } from "@/features/today/actions";
-import { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock } from "@/features/today/status-actions";
-import { finishBlockSchema, moveOccurrenceSchema, occurrenceKeySchema, restoreSchema, saveDaySummarySchema, templateSchema, undoFinishSchema } from "@/features/today/status-schemas";
+import { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
+import { finishBlockSchema, moveOccurrenceSchema, occurrenceKeySchema, restoreSchema, saveDaySummarySchema, templateSchema, undoFinishSchema, undoMovedRestSchema } from "@/features/today/status-schemas";
 import { addTripExpense, deleteTripExpense, payBooking, toggleItem, undoTrip } from "@/features/travel/actions";
 import { expenseSchema } from "@/features/travel/schemas";
 import type { PhoneAccount } from "./check-phone";
@@ -84,6 +84,6 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteTripExpense: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, paymentId]) => deleteTripExpense(tripId, paymentId) },
   saveDaySummary: { stages: ["active"], args: z.tuple([saveDaySummarySchema]), run: ([input]) => saveDaySummary(input) },
   changeEntries: { stages: ["active"], args: z.tuple([opsSchema]), run: ([ops]) => changeEntries(ops) },
-  undoEntries: { stages: ["active"], args: z.tuple([entriesUndoSchema]), run: ([undo]) => undoEntries(undo) },
+  undoMovedRest: { stages: ["active"], args: z.tuple([undoMovedRestSchema]), run: ([input]) => undoMovedRest(input) },
   undoTrip: { stages: ["active"], args: z.tuple([z.json()]), run: ([snapshot]) => undoTrip(snapshot) },
 };

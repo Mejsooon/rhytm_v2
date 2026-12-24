@@ -1,4 +1,6 @@
 // "Podsumowanie dnia": one decision at a time, with a suggestion for each
+import { randomUUID } from "expo-crypto";
+
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { MealToConfirm } from "@/features/food/load-food";
 import type { PhoneFunctions } from "@/features/phone/contract";
@@ -6,18 +8,20 @@ import type { MissReason } from "@/features/today/miss-reasons";
 import { type Busy, moveProposals } from "@/features/today/slots-model";
 import { isHabitBlock, suggestion, type TodayBlock } from "@/features/today/status-model";
 
-import { busyWithout, type Day, type LoadedDay } from "./day";
+import { busyWithout, type Day, type LoadedDay, previousStatus } from "./day";
 import type { Clock } from "./words";
 
 export type Slot = { date: IsoDate; startMin: number };
 export type Scope = "all" | "rest";
 export type Choice = { answer: "done" } | { answer: "missed"; reason: MissReason | null } | { answer: "move"; to: Slot; scope: Scope } | { answer: "eaten" | "skipped" | "later" };
 export type Choices = Record<string, Choice>;
-export type Step = { key: string; block: TodayBlock; text: string } | { key: string; meal: MealToConfirm };
+// `before` and `newId` (for a new block of the open tasks) stay the same in a second try, which so changes nothing twice
+export type BlockStep = { key: string; block: TodayBlock; text: string; before: ReturnType<typeof previousStatus>; newId: string };
+export type Step = BlockStep | { key: string; meal: MealToConfirm };
 
 export function summarySteps(data: LoadedDay, day: Day): Step[] {
   // The day can wait for blocks of yesterday too, and those come first
-  const blocks = day.toConfirm.map((block) => ({ key: block.key, block, text: textOf(block, day) }));
+  const blocks = day.toConfirm.map((block) => ({ key: block.key, block, text: textOf(block, day), before: previousStatus(data, block), newId: randomUUID() }));
   return [...blocks, ...(day.meals ? (data.mealList ?? []) : []).map((meal) => ({ key: meal.id, meal }))];
 }
 
@@ -72,7 +76,7 @@ export function itemsToSave(steps: Step[], choices: Choices): SummaryItems {
     const key = { blockId: step.block.blockId, date: step.block.origDate };
     if (choice.answer === "done") return [{ ...key, status: "done" }];
     if (choice.answer === "missed") return [{ ...key, status: "missed", reason: choice.reason }];
-    return choice.answer === "move" ? [{ ...key, status: "move", to: choice.to, scope: choice.scope }] : [];
+    return choice.answer === "move" ? [{ ...key, status: "move", to: choice.to, ...(choice.scope === "rest" && { scope: "rest", newId: step.newId }) }] : [];
   });
 }
 

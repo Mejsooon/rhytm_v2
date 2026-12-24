@@ -54,3 +54,21 @@ test("names, distances and hours are checked before saving", () => {
   expect(missingIn({ ...newDraft("run", data, day), amount: "dużo" })?.message).toMatch(/dystans/);
   expect(missingIn({ ...newDraft("expense", data, day), title: "Obiad", amount: "24,505" })?.message).toMatch(/kwotę/);
 });
+
+test("a past hour in a sentence is a plan, not a made-up result", () => {
+  expect(call(read("bieg 21 km 9:00"))).toEqual(["saveRun", expect.objectContaining({ durationS: null, plannedMin: 60 })]);
+  expect(call(read("bieg 21 km 9:00–11:00"))).toEqual(["saveRun", expect.objectContaining({ durationS: 7200, plannedMin: null })]);
+});
+
+test("what the server would refuse is said before saving", () => {
+  expect(missingIn(read("blok telefon 23:45"))?.message).toMatch(/15 minut/);
+  expect(missingIn({ ...newDraft("habit", data, day), title: "a".repeat(81) })?.message).toMatch(/80 znaków/);
+  expect(missingIn({ ...newDraft("run", data, day), amount: "301" })?.message).toMatch(/300 km/);
+  expect(missingIn({ ...newDraft("expense", data, day), title: "Dom", amount: "9999999,99" })).toBeNull();
+  expect(missingIn({ ...newDraft("expense", data, day), title: "Dom", amount: "10000000" })?.message).toMatch(/za duża/);
+});
+
+test("late in the evening the form starts from an hour that is still ahead", () => {
+  const late = readDay(data, at("22:10"))!;
+  expect(newDraft("block", data, late)).toMatchObject({ startMin: 1380, endMin: 1435 });
+});

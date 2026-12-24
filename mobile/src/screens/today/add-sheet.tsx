@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { type ReactNode, useState } from "react";
 import { Keyboard, ScrollView, StyleSheet, View } from "react-native";
 
@@ -14,7 +15,7 @@ import { Txt } from "~/components/text";
 import { colors, fonts } from "~/theme";
 
 import type { Day, LoadedDay } from "./day";
-import { completed, type Draft, formDays, isClosed, type Kind, KINDS, lengthText, missingIn, newDraft, noteOf, previewOf, readSentence, REPEATS, withStart } from "./draft";
+import { completed, type Draft, formDays, isClosed, type Kind, KINDS, lengthText, missingIn, NAME_LIMIT, newDraft, noteOf, previewOf, readSentence, REPEATS, withStart } from "./draft";
 import { Label } from "./term";
 import type { Actions } from "./use-actions";
 import { clockText, dayText, joined } from "./words";
@@ -30,12 +31,14 @@ export function AddSheet({ start, isOpen, onClose, data, day, actions }: Props) 
   const [text, setText] = useState("");
   const [form, setForm] = useState(() => (start === "quick" ? null : newDraft(start, data, day)));
   const [wheel, setWheel] = useState<Wheel>(null);
+  const [expenseId] = useState(randomUUID);
   const frame = { open: isOpen, onClose };
+  const save = (draft: Draft) => void actions.add(draft, expenseId, onClose);
 
   if (form) {
     return (
       <Sheet {...frame} title={KINDS[form.kind].title}>
-        <Form draft={form} onChange={setForm} wheel={wheel} onWheel={setWheel} data={data} day={day} onSave={() => void actions.add(form)} />
+        <Form draft={form} onChange={setForm} wheel={wheel} onWheel={setWheel} data={data} day={day} onSave={() => save(form)} />
       </Sheet>
     );
   }
@@ -46,7 +49,7 @@ export function AddSheet({ start, isOpen, onClose, data, day, actions }: Props) 
   };
   return (
     <Sheet {...frame} title="Dodaj" subtitle="Dzień i godzinę rozpoznamy z tekstu">
-      <Quick text={text} onChange={setText} data={data} day={day} onSave={(draft) => void actions.add(draft)} onForm={openForm} />
+      <Quick text={text} onChange={setText} data={data} day={day} onSave={save} onForm={openForm} />
     </Sheet>
   );
 }
@@ -167,7 +170,7 @@ function Form({ draft, onChange, wheel, onWheel, data, day, onSave }: FormProps)
   return (
     <>
       {(kind === "block" || kind === "habit" || kind === "expense") && (
-        <Field label="Nazwa" value={draft.title} onChange={(title) => change({ title })} placeholder={{ block: "Nazwa bloku", habit: "Nazwa, np. Woda 2 l", expense: "Na co, np. obiad" }[kind]} maxLength={kind === "habit" ? 100 : 200} />
+        <Field label="Nazwa" value={draft.title} onChange={(title) => change({ title })} placeholder={{ block: "Nazwa bloku", habit: "Nazwa, np. Woda 2 l", expense: "Na co, np. obiad" }[kind]} maxLength={NAME_LIMIT[kind]} />
       )}
       {(hasDistance || kind === "expense") && (
         <Field label={kind === "expense" ? "Kwota" : "Dystans"} value={draft.amount} onChange={(amount) => change({ amount })} unit={kind === "expense" ? (data.trip?.context.currency ?? "zł") : "km"} placeholder={kind === "expense" ? "24,50" : kind === "run" ? "10" : "20"} keyboardType="decimal-pad" maxLength={10} />
@@ -175,7 +178,7 @@ function Form({ draft, onChange, wheel, onWheel, data, day, onSave }: FormProps)
       {kind === "block" && <Choice label="Kategoria" options={[...data.categories.map(({ id, name }) => ({ value: id as string | null, label: name })), { value: null, label: "Bez kategorii" }]} value={draft.choice} onChange={(choice) => change({ choice })} />}
       {kind === "run" && <Choice label="Rodzaj" options={(Object.keys(RUN_KIND_LABEL) as RunKind[]).map((value) => ({ value, label: RUN_KIND_LABEL[value] }))} value={draft.runKind} onChange={(runKind) => change({ runKind })} />}
       {kind === "gym" && <Choice label="Szablon" options={[...(data.templates ?? []).map(({ id, name }) => ({ value: id as string | null, label: name })), { value: null, label: "Bez szablonu" }]} value={draft.choice} onChange={(choice) => change({ choice })} />}
-      {kind === "other" && <Choice label="Sport" options={activity.map(({ name }) => ({ value: name, label: name }))} value={draft.choice ?? ""} onChange={(choice) => change({ choice })} />}
+      {kind === "other" && <Choice label="Sport" options={activity.map(({ name }) => ({ value: name, label: name }))} value={draft.choice ?? ""} onChange={(choice) => change({ choice, ...(!activity.find((item) => item.name === choice)?.hasDistance && { amount: "" }) })} />}
       {kind === "habit" && <Choice label="Powtarzanie" options={REPEATS} value={draft.choice ?? "daily"} onChange={(choice) => change({ choice })} />}
       {kind !== "sleep" && kind !== "habit" && kind !== "expense" && (
         <View>

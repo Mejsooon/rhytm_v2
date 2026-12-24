@@ -21,7 +21,7 @@ import type { Actions } from "./use-actions";
 import { capital, categoryName, clockText, dayText, joined, spanText } from "./words";
 
 type Props = { isOpen: boolean; onClose: () => void; data: LoadedDay; day: Day; actions: Actions; onMealsLater: (isLater: boolean) => void };
-type Saved = { choices: Choices; doneBefore: number; undo: (onUndone: () => void) => void };
+type Saved = { choices: Choices; undo: (onUndone: () => void) => void };
 
 const BLOCK_ANSWERS = [
   { answer: "done", label: "Zrobione" },
@@ -37,6 +37,7 @@ const MEAL_ANSWERS = [
 export function SummarySheet({ isOpen, onClose, data, day, actions, onMealsLater }: Props) {
   // The list from the moment of opening: a block that ends in the meantime waits for the next time
   const [steps] = useState(() => summarySteps(data, day));
+  const [doneBefore] = useState(day.counts.done);
   const [choices, setChoices] = useState<Choices>({});
   const [index, setIndex] = useState(0);
   const [panel, setPanel] = useState<"move" | "why" | null>(null);
@@ -48,10 +49,9 @@ export function SummarySheet({ isOpen, onClose, data, day, actions, onMealsLater
 
   const save = (made: Choices) => {
     const all = withSuggestions(steps, made, day, clock);
-    const doneBefore = day.counts.done;
     void actions.saveSummary(steps, all, (undo) => {
       onMealsLater(steps.some((step) => all[step.key].answer === "later"));
-      setSaved({ choices: all, doneBefore, undo });
+      setSaved({ choices: all, undo });
     });
   };
   const choose = (choice: Choice) => {
@@ -75,7 +75,7 @@ export function SummarySheet({ isOpen, onClose, data, day, actions, onMealsLater
           <Txt color={LEAD} style={styles.lead}>{`Dobranoc.${tomorrow ? ` Jutro o ${clockText(tomorrow.startMin, clock)}: ${tomorrow.title}.` : ""}`}</Txt>
           <View style={styles.results}>
             <CardList>
-              {resultRows(steps, saved.choices, saved.doneBefore).map(([label, n]) => (
+              {resultRows(steps, saved.choices, doneBefore).map(([label, n]) => (
                 <Row key={label} isPlain title={label} trailing={<Txt variant="bodyStrong">{n}</Txt>} />
               ))}
             </CardList>

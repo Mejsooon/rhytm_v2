@@ -122,7 +122,7 @@ export function Today() {
       onTitleLongPress={__DEV__ ? () => router.push("/podglad") : undefined}
     >
       {data && day ? (
-        <Content data={data} day={day} mode={mode} isFresh={isFresh} refresh={refresh} notYet={notYet} postpone={(key, isLater) => setPostponed((keys) => (isLater ? [...keys, key] : keys.filter((other) => other !== key)))} adding={adding} onAdd={add} onAddClose={() => setAdding((last) => last && { ...last, isOpen: false })} />
+        <Content data={data} day={day} mode={mode} isFresh={isFresh} refresh={refresh} notYet={notYet} postpone={(key, isLater) => setPostponed((keys) => (isLater ? [...keys, key] : keys.filter((other) => other !== key)))} adding={adding} onAdd={add} onAddClose={(id) => setAdding((last) => (last?.id === id ? { ...last, isOpen: false } : last))} />
       ) : hasFailed || isOld ? (
         <Card style={{ padding: 20, gap: 14 }}>
           <Txt color={colors.secondary}>{isOld ? "Ten dzień nie jest jeszcze zapisany w telefonie. Połącz się z internetem, żeby go wczytać." : "Nie udało się wczytać dnia. Sprawdź internet i spróbuj ponownie."}</Txt>
@@ -137,7 +137,7 @@ export function Today() {
 
 type Start = "free" | "new" | null;
 type Adding = { start: AddStart; isOpen: boolean; id: number };
-type ContentProps = { data: LoadedDay; day: Day; mode: Start; isFresh: boolean; refresh: () => Promise<void>; notYet: (what: string) => void; postpone: (key: string, isLater: boolean) => void; adding: Adding | null; onAdd: (start: AddStart) => void; onAddClose: () => void };
+type ContentProps = { data: LoadedDay; day: Day; mode: Start; isFresh: boolean; refresh: () => Promise<void>; notYet: (what: string) => void; postpone: (key: string, isLater: boolean) => void; adding: Adding | null; onAdd: (start: AddStart) => void; onAddClose: (id: number) => void };
 
 function Content({ data, day, mode, isFresh, refresh, notYet, postpone, adding, onAdd, onAddClose }: ContentProps) {
   const router = useRouter();
@@ -145,10 +145,7 @@ function Content({ data, day, mode, isFresh, refresh, notYet, postpone, adding, 
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const [isOpen, setOpen] = useState(false);
   const [summary, setSummary] = useState({ id: 0, isOpen: false });
-  const actions = useActions(data, day, refresh, () => {
-    setOpen(false);
-    onAddClose();
-  });
+  const actions = useActions(data, day, refresh, () => setOpen(false));
   const open = (name: SheetName, block?: TodayBlock) => {
     setSheet((now) => ({ name, key: block?.key ?? null, id: (now?.id ?? 0) + 1 }));
     setOpen(true);
@@ -181,7 +178,7 @@ function Content({ data, day, mode, isFresh, refresh, notYet, postpone, adding, 
           <WorthKnowing {...parts} onMoney={() => onTab("moduly")} />
         </>
       )}
-      {adding && <AddSheet key={`add ${adding.id}`} start={adding.start} isOpen={adding.isOpen} onClose={onAddClose} data={data} day={day} actions={actions} />}
+      {adding && <AddSheet key={`add ${adding.id}`} start={adding.start} isOpen={adding.isOpen} onClose={() => onAddClose(adding.id)} data={data} day={day} actions={actions} />}
       {summary.id > 0 && <SummarySheet key={`summary ${summary.id}`} isOpen={summary.isOpen} onClose={() => setSummary({ ...summary, isOpen: false })} data={data} day={day} actions={actions} onMealsLater={(isLater) => postpone(MEALS_LATER, isLater)} />}
       {sheet && <TodaySheet sheet={sheet} isOpen={isOpen} onClose={() => setOpen(false)} data={data} day={day} actions={actions} onOpen={open} onAsk={() => { setOpen(false); router.push("/asystent"); }} />}
     </>

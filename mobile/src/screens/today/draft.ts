@@ -20,7 +20,7 @@ export type Draft = {
   date: IsoDate;
   startMin: number | null;
   endMin: number | null;
-  // The sentence said both hours
+  // Of a sentence: did it say both hours. Missing in the form, where both can be seen.
   isRange?: boolean;
   // Kilometers or money, as typed
   amount: string;
@@ -63,7 +63,7 @@ export function newDraft(kind: Kind, data: LoadedDay, day: Day): Draft {
     const startMin = parseTime(night?.sleptAt ?? data.profile.sleepBedtime);
     return { ...draft, startMin, endMin: night ? parseTime(night.wokeAt) : (startMin + data.profile.sleepGoalMin) % 1440 };
   }
-  const startMin = Math.min((Math.floor(day.nowMin / 60) + 1) * 60, 1320);
+  const startMin = Math.min((Math.floor(day.nowMin / 60) + 1) * 60, 1380);
   return {
     ...draft,
     startMin,
@@ -91,30 +91,43 @@ export function readSentence(text: string, data: LoadedDay, day: Day): Draft {
 
 // The sentence in the full form: what it did not say takes the usual values
 export function completed(draft: Draft, data: LoadedDay, day: Day): Draft {
-  if (draft.kind === "habit" || (draft.startMin !== null && draft.endMin !== null)) return draft;
+  const seen = { ...draft, isRange: undefined };
+  if (draft.kind === "habit" || (draft.startMin !== null && draft.endMin !== null)) return seen;
   const { startMin, endMin } = newDraft(draft.kind, data, day);
-  return { ...draft, startMin: draft.startMin ?? startMin, endMin };
+  return { ...seen, startMin: draft.startMin ?? startMin, endMin };
 }
 
 const kilometers = (text: string) => (/^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(",", ".")) : null);
+
+// The limits of the schemas on the server, which refuses without saying why
+export const NAME_LIMIT = { block: 120, habit: 80, expense: 200 };
+// In cents
+const AMOUNT_LIMIT = 999_999_999;
+const FURTHEST = { run: 300, other: 1000 };
 
 export type Missing = { message: string; field?: "start" | "end" };
 
 export function missingIn(d: Draft): Missing | null {
   if (d.kind === "expense") {
     if (!d.title.trim()) return { message: "Wpisz, na co poszło." };
-    return (parseAmount(d.amount) ?? 0) > 0 ? null : { message: "Wpisz kwotę, np. 24,50." };
+    const amount = parseAmount(d.amount) ?? 0;
+    if (amount > AMOUNT_LIMIT) return { message: "Ta kwota jest za duża." };
+    return amount > 0 ? null : { message: "Wpisz kwotę, np. 24,50." };
   }
   if ((d.kind === "block" || d.kind === "habit") && !d.title.trim()) return { message: "Wpisz nazwę." };
+  if ((d.kind === "block" || d.kind === "habit") && d.title.trim().length > NAME_LIMIT[d.kind]) return { message: `Nazwa może mieć najwyżej ${NAME_LIMIT[d.kind]} znaków.` };
   if (d.kind === "habit") return null;
   if (d.kind === "run" && !((kilometers(d.amount) ?? 0) > 0)) return { message: "Wpisz dystans w kilometrach, np. 10." };
   if (d.kind === "other" && d.amount.trim() && !((kilometers(d.amount) ?? 0) > 0)) return { message: "Wpisz dystans w kilometrach, np. 20, albo zostaw puste." };
+  if ((d.kind === "run" || d.kind === "other") && (kilometers(d.amount) ?? 0) > FURTHEST[d.kind]) return { message: `Dystans może mieć najwyżej ${FURTHEST[d.kind]} km.` };
   if (d.startMin === null || d.endMin === null) return { message: "Wybierz godzinę.", field: "start" };
   if (d.kind === "sleep") return d.startMin === d.endMin ? { message: "Zaśnięcie i pobudka mają tę samą godzinę.", field: "end" } : null;
-  return d.endMin <= d.startMin ? { message: "Koniec musi być później niż początek.", field: "end" } : null;
+  if (d.endMin <= d.startMin) return { message: "Koniec musi być później niż początek.", field: "end" };
+  return d.kind === "block" && d.endMin - d.startMin < 15 ? { message: "Blok musi trwać co najmniej 15 minut.", field: "end" } : null;
 }
 
-const isOver = (d: Draft, day: Day) => d.date === day.today && d.endMin !== null && d.endMin <= day.nowMin;
+// A sentence with one hour does not say how long it took, so it is a plan, as on the web
+const isOver = (d: Draft, day: Day) => d.isRange !== false && d.date === day.today && d.endMin !== null && d.endMin <= day.nowMin;
 
 export function noteOf(d: Draft, data: LoadedDay, day: Day): string {
   if (d.kind === "expense") return data.trip?.trip.data.trip.inMoney ? "Trafi do budżetu wyjazdu i do Pieniędzy, kategoria Podróże." : "Trafi do budżetu wyjazdu.";
