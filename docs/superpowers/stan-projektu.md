@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-24 (szkielet aplikacji na telefon). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
+Ostatnia aktualizacja: 2026-12-24 (telefon: połączenie z serwerem). Skrócony 23.12: pełna historia etapów jest w dziennikach i w gicie (`git show 8658ab86:docs/superpowers/stan-projektu.md`).
 
 ## Gdzie jesteśmy
 
@@ -21,7 +21,7 @@ Ostatnia aktualizacja: 2026-12-24 (szkielet aplikacji na telefon). Skrócony 23.
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
 1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Wersja na macOS jest na `main`, budowana i testowana w CI, bez publicznego wydania i bez próby na prawdziwym Macu. Dalej druga część pakietu 6: podpis, notaryzacja i aktualizacje na macOS, gdy będzie konto Apple.
-2. **Telefon** (iOS i Android, Expo): projekt w `specs/2026-12-24-aplikacja-mobilna-design.md`, zatwierdzony 24.12 razem z makietami. Pakiet 1 z 33 (szkielet) jest w `main` (PR 213 i 215), działa na iPhonie w Expo Go i na Androidzie z pliku APK. Następny: pakiet 2, połączenie z serwerem.
+2. **Telefon** (iOS i Android, Expo): projekt w `specs/2026-12-24-aplikacja-mobilna-design.md`, zatwierdzony 24.12 razem z makietami. Pakiet 1 z 33 (szkielet) jest w `main` (PR 213 i 215), działa na iPhonie w Expo Go i na Androidzie z pliku APK. Pakiet 2 (połączenie z serwerem) czeka na scalenie na `feat/mobile-serwer`. Następny: pakiet 3, logowanie.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 

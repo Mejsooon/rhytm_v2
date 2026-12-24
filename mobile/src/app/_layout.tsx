@@ -11,7 +11,9 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { useTooOld } from "~/api/call";
 import { ToastProvider } from "~/components/toast";
+import { Update } from "~/screens/update";
 import { colors } from "~/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -23,6 +25,8 @@ export default function RootLayout() {
   // Without the fonts the app still works, with the system ones
   const ready = loaded || error !== null;
 
+  const tooOld = useTooOld();
+
   useEffect(() => {
     if (ready) SplashScreen.hide();
   }, [ready]);
@@ -33,13 +37,17 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StatusBar style="dark" />
         <ToastProvider>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="asystent" options={{ presentation: "fullScreenModal" }} />
-            <Stack.Protected guard={__DEV__}>
-              <Stack.Screen name="podglad" />
-            </Stack.Protected>
-          </Stack>
+          {tooOld ? (
+            <Update />
+          ) : (
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="asystent" options={{ presentation: "fullScreenModal" }} />
+              <Stack.Protected guard={__DEV__}>
+                <Stack.Screen name="podglad" />
+              </Stack.Protected>
+            </Stack>
+          )}
         </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
