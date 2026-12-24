@@ -32,6 +32,7 @@ type Value = {
   data: PhoneSport;
   sport: Sport;
   actions: SportActions;
+  refresh: () => Promise<void>;
   close: () => void;
   // Something chosen on top of a form, which waits behind it
   pick: (picker: Picker) => void;
@@ -105,6 +106,7 @@ function Content({ data, now, refresh, retry, remove, children }: { data: PhoneS
     data,
     sport,
     actions,
+    refresh,
     close,
     pick: setPicker,
     closePick: () => setPicker(null),

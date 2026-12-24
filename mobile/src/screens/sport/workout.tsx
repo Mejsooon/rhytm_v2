@@ -1,12 +1,11 @@
 import Trash2 from "lucide-react-native/icons/trash-2";
 import Trophy from "lucide-react-native/icons/trophy";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { formatDuration, formatPace, formatSet, formatVolume, kindOf, plPlural, SET_TYPES, sessionVolume, type SportItem, sportStatus } from "@/features/sport/model";
+import { formatDuration, formatKm, formatPace, formatSet, formatVolume, kindOf, plPlural, SET_TYPES, sessionVolume, type SportItem, sportStatus } from "@/features/sport/model";
 import { sessionBurn } from "@/features/sport/kcal";
 import { runContext } from "@/features/sport/overview-model";
-import { formatNumber } from "@/features/sport/week-model";
 
 import { Card, CardList, Row } from "~/components/card";
 import { Glass } from "~/components/glass";
@@ -39,7 +38,9 @@ function Details({ item, back, isMissed }: { item: SportItem; back: React.ReactN
   const router = useRouter();
   const { today } = sport.clock;
   const { clock } = data.profile;
-  const leave = () => router.back();
+  const navigation = useNavigation();
+  // A late answer must not close the screen after this one
+  const leave = () => navigation.isFocused() && router.back();
   const edit = () => (item.kind === "gym" ? notYet("Edycja serii") : item.kind === "run" ? openRun(item) : openActivity(item));
   const record = isMissed ? undefined : sport.records.find(({ itemKey }) => itemKey === item.key);
   const next = isMissed ? undefined : sport.visible.find((other) => other.title === item.title && other.date >= today && sportStatus(other, sport.clock) === "planned");
@@ -135,7 +136,7 @@ function Result({ item }: { item: SportItem }) {
       const { avgPaceS } = runContext(sport.visible, data.profile, sport.clock.today, item.key);
       const faster = pace === null || avgPaceS === null ? 0 : Math.round(avgPaceS - pace);
       return [
-        { label: "Dystans", value: item.distanceKm === null ? "–" : `${formatNumber(item.distanceKm)} km`, note: "" },
+        { label: "Dystans", value: item.distanceKm === null ? "–" : `${formatKm(item.distanceKm)} km`, note: "" },
         { label: "Czas", value: item.durationS === null ? "–" : formatDuration(item.durationS), note: "" },
         { label: "Tempo", value: pace === null ? "–" : `${formatPace(pace)} /km`, note: pace === null || avgPaceS === null ? "" : faster === 0 ? "jak średnio" : `${Math.abs(faster)} s ${faster > 0 ? "szybciej" : "wolniej"} niż średnio` },
         burn,
@@ -150,7 +151,7 @@ function Result({ item }: { item: SportItem }) {
         burn,
       ];
     }
-    return [{ label: "Czas", value: lengthText(secondsOf(item)), note: "" }, burn, ...(item.distanceKm === null ? [] : [{ label: "Dystans", value: `${formatNumber(item.distanceKm)} km`, note: "" }])];
+    return [{ label: "Czas", value: lengthText(secondsOf(item)), note: "" }, burn, ...(item.distanceKm === null ? [] : [{ label: "Dystans", value: `${formatKm(item.distanceKm)} km`, note: "" }])];
   };
   const most = Math.max(volume, previous?.volume ?? 0);
   return (

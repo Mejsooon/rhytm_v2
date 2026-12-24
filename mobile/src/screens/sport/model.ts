@@ -44,8 +44,8 @@ export const lengthText = (seconds: number) => durationLabel(Math.max(1, Math.ro
 export const hoursOf = (minutes: number) => `${formatKm(minutes / 60)} h`;
 export const kmText = (km: number) => `${formatNumber(km)} km`;
 export const paceOf = (item: Pick<SportItem, "distanceKm" | "durationS">) => (item.distanceKm && item.durationS ? item.durationS / item.distanceKm : null);
-// The pace of a plan comes from its distance and length
-export const plannedPace = (item: SportItem) => (item.kind === "run" && item.distanceKm ? (item.durationMin * 60) / item.distanceKm : null);
+// The pace of a plan comes from its distance and length. Without an end the length is only a placeholder.
+export const plannedPace = (item: SportItem) => (item.kind === "run" && item.distanceKm && item.endLocal !== null ? (item.durationMin * 60) / item.distanceKm : null);
 
 export function rowText({ item, status }: Entry, today: IsoDate, clock: Clock): string {
   const day = dayWord(item.date, today);

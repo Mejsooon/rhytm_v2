@@ -138,19 +138,23 @@ export const beforeOf = (item: SportItem): Before => ({
 // `item`: the plan being changed; `copyOf`: a finished workout to do again. `startMin` null: the best free time.
 export type PlanDraft = SportChoice & { item: SportItem | null; copyOf: SportItem | null; step: 1 | 2; kind: Kind; templateId: string | null; runKind: RunKind; km: string; pace: string; minutes: number | null; day: IsoDate; startMin: number | null; isOwnTime: boolean };
 const PACE = 345;
+// A finished workout took odd minutes, a new plan is in fives
+const minutesOf = (source: SportItem) => (source.planned ? source.durationMin : Math.max(5, Math.round(secondsOf(source) / 300) * 5));
+const runTexts = (source: SportItem | null) => ({
+  km: numberText(source?.kind === "run" ? source.distanceKm : 8),
+  pace: formatPace((source && (source.planned ? plannedPace(source) : paceOf(source))) ?? PACE),
+});
 export const DEFAULT_START = 18 * 60;
 
 export function planDraft(sport: Sport, from: { item?: SportItem; copyOf?: SportItem; day?: IsoDate } = {}): PlanDraft {
   const { clock, own, details } = sport;
   const source = from.item ?? from.copyOf ?? null;
-  const pace = source && (source.planned ? plannedPace(source) : paceOf(source));
   const base = {
     ...sportChoice(sport, source), item: from.item ?? null, copyOf: from.copyOf ?? null, kind: source?.kind ?? (own ? "other" : "gym"), templateId: source ? source.templateId : (details.templates.find(({ items }) => items.length > 0)?.id ?? null),
-    runKind: source?.runKind ?? "easy", km: numberText(source?.distanceKm ?? 8), pace: formatPace(pace ?? PACE),
+    runKind: source?.runKind ?? "easy", ...runTexts(source),
   } as const;
   const isRun = source?.kind === "run";
-  // A finished workout took odd minutes, the plan is in fives
-  const minutes = !source || isRun ? null : source.planned ? source.durationMin : Math.max(5, Math.round(secondsOf(source) / 300) * 5);
+  const minutes = !source || isRun ? null : minutesOf(source);
   return { ...base, step: from.copyOf || (own && !from.item) ? 2 : 1, minutes, day: from.item?.date ?? from.day ?? addDays(clock.today, 1), startMin: from.item?.startMin ?? null, isOwnTime: from.item !== undefined };
 }
 
@@ -159,11 +163,18 @@ export function readPlan(draft: PlanDraft, data: PhoneSport) {
   const template = data.templates.find(({ id }) => id === draft.templateId) ?? null;
   const km = parseKm(draft.km);
   const pace = parseDuration(draft.pace);
-  const isKmBad = !isRunKm(km);
+  const source = draft.item ?? draft.copyOf;
+  const saved = source?.kind === "run" ? source : null;
+  // A run saved without a distance may stay without one
+  const hasNoKm = saved?.distanceKm === null && draft.km.trim() === "";
+  const isKmBad = !hasNoKm && !isRunKm(km);
   const isPaceBad = pace === null || pace < 120 || pace > 1200;
   const sport = chosenSport(draft, all);
   const isRun = draft.kind === "run";
-  const runMinutes = isKmBad || isPaceBad ? 60 : Math.min(1440, Math.max(5, Math.ceil((km * pace) / 300) * 5));
+  // The shown pace is rounded: counting an untouched plan again would change its length
+  const initial = runTexts(saved);
+  const isSame = saved?.planned && draft.km === initial.km && draft.pace === initial.pace;
+  const runMinutes = saved && (hasNoKm || isSame) ? minutesOf(saved) : km === null || isKmBad || isPaceBad ? 60 : Math.min(1440, Math.max(5, Math.ceil((km * pace) / 300) * 5));
   const minutes = isRun ? runMinutes : (draft.minutes ?? (draft.kind === "gym" && template?.items.length ? estimateMinutes(template.items) : 60));
   const runLabel = RUN_KINDS.find(([kind]) => kind === draft.runKind)![1];
   const name = draft.kind === "gym" ? (draft.copyOf?.title ?? template?.name ?? (draft.item?.templateId === null ? draft.item.title : "Siłownia")) : isRun ? (draft.runKind === "long" ? "Długi bieg" : runLabel) : (sport?.name ?? "");

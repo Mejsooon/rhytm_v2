@@ -7,7 +7,7 @@ import Minus from "lucide-react-native/icons/minus";
 import Plus from "lucide-react-native/icons/plus";
 import Trophy from "lucide-react-native/icons/trophy";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useEffectEvent, useId } from "react";
+import { useEffect, useEffectEvent, useRef, useId } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
@@ -23,7 +23,6 @@ import { BackPill, RoundButtons } from "~/components/round-buttons";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
 import { useSend } from "~/data/use-send";
-import { useScreen } from "~/data/screens";
 import { Numbers } from "~/screens/habits";
 import { StepRow } from "~/screens/settings/rows";
 import { dayRange, joined } from "~/screens/today/words";
@@ -46,13 +45,17 @@ export function SportScreen() {
 
   // From another module: a planned workout opens over its week
   const { workout, link } = useLocalSearchParams<{ workout?: string; link?: string }>();
+  const opened = useRef<string>(undefined);
   const openLinked = useEffectEvent(() => {
     const item = data.items.find(({ key }) => key === workout);
-    if (item) openEntry({ item, status: sportStatus(item, clock) });
+    if (!item || opened.current === link) return;
+    opened.current = link;
+    openEntry({ item, status: sportStatus(item, clock) });
   });
+  // The saved copy may be older than the workout, so it waits for the new one
   useEffect(() => {
     if (link) openLinked();
-  }, [link]);
+  }, [link, data.items]);
 
   return (
     <Place
@@ -131,7 +134,8 @@ function Now({ entry }: { entry: Entry }) {
   const { sport, openResult, openNext } = useSport();
   const { item, status } = entry;
   const { clock, details } = sport;
-  const left = item.startMin + item.durationMin - clock.nowMin;
+  // A workout from yesterday evening may still go on
+  const left = item.startMin + item.durationMin - clock.nowMin - (item.date < clock.today ? 1440 : 0);
   const pace = plannedPace(item);
   const plan = joined(item.distanceKm !== null && `plan ${kmText(item.distanceKm)}`, pace ? `${formatPace(pace)} /km` : false) || `plan ${lengthText(item.durationMin * 60)}`;
   return (
@@ -276,8 +280,7 @@ function Records() {
 }
 
 function Empty() {
-  const { data, openAdd, openRun, openActivity } = useSport();
-  const { refresh } = useScreen("sport");
+  const { data, refresh, openAdd, openRun, openActivity } = useSport();
   const { submit } = useSend(refresh, "Nie wiadomo, czy cel się zapisał. Sprawdź w Celach.");
   const { kmGoalOn, weeklyKmGoal: km, workoutsGoalOn, weeklyWorkoutsGoal: workouts } = data.profile;
   const save = (patch: Parameters<typeof goalCall>[0]) => void submit(() => goalCall(patch));

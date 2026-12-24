@@ -86,7 +86,7 @@ function Planned({ item }: { item: SportItem }) {
   const { data, sport, actions, close, openResult, openNext, openChange, remove, notYet } = useSport();
   const isGym = item.kind === "gym";
   const template = isGym ? data.templates.find(({ id }) => id === item.templateId) : null;
-  const pace = item.endLocal === null ? null : plannedPace(item);
+  const pace = plannedPace(item);
   const facts: [string, string][] = template
     ? template.items.map(({ exerciseName, sets_count, reps_text }) => [exerciseName, `${sets_count} × ${reps_text || "8–10"}`])
     : item.kind === "run"

@@ -102,7 +102,7 @@ export function WhenDone({ draft: { item, day, startMin }, minutes, onChange }: 
 export const Rating = ({ draft, onChange }: { draft: { effort: number | null; note: string }; onChange: (next: { effort?: number; note?: string }) => void }) => (
   <>
     <EffortSlider value={draft.effort} onChange={(effort) => onChange({ effort })} />
-    <Field label="Notatka" placeholder="Notatka" value={draft.note} onChange={(note) => onChange({ note })} maxLength={500} />
+    <Field label="Notatka" placeholder="Notatka" value={draft.note} onChange={(note) => onChange({ note })} maxLength={1000} />
   </>
 );
 

@@ -66,8 +66,22 @@ it("counts the length of a plan", () => {
 
 it("changes a plan from its own time, and repeats a workout from the best free one", () => {
   expect(planDraft(sport, { item: early })).toMatchObject({ step: 1, km: "14", day: "2026-11-21", startMin: 450, isOwnTime: true });
-  expect(readPlan(planDraft(sport, { item: early }), data).minutes).toBe(85);
+  expect(readPlan(planDraft(sport, { item: early }), data).minutes).toBe(early.durationMin);
   expect(planDraft(sport, { copyOf: itemOf("s:gym-2026-11-16") })).toMatchObject({ step: 2, minutes: 90, startMin: null, day: "2026-11-18" });
+});
+
+it("does not change what was not touched in a planned run", () => {
+  const short = { ...early, distanceKm: 7, durationMin: 46 };
+  const draft = planDraft(sport, { item: short });
+  expect(readPlan(draft, data).minutes).toBe(46);
+  expect(readPlan({ ...draft, km: "8" }, data).minutes).toBe(55);
+  const noKm = planDraft(sport, { item: { ...early, distanceKm: null, durationMin: 40 } });
+  expect(noKm.km).toBe("");
+  expect(readPlan(noKm, data)).toMatchObject({ km: null, canGoOn: true, minutes: 40 });
+  expect(readPlan({ ...noKm, km: "x" }, data).canGoOn).toBe(false);
+  const open = planDraft(sport, { item: { ...early, distanceKm: 2, endLocal: null, durationMin: 60 } });
+  expect(open.pace).toBe("5:45");
+  expect(readPlan(open, data).canGoOn).toBe(true);
 });
 
 it("ends a late workout on the next day", () => {

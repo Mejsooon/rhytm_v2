@@ -19,7 +19,7 @@ import { Txt } from "~/components/text";
 import { clockText, joined, spanText } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
-import { DEFAULT_START, PLAN_RUN_KINDS, type PlanDraft, readPlan, stepKm, stepPace } from "./form-model";
+import { DEFAULT_START, PLAN_RUN_KINDS, type PlanDraft, readPlan, RUN_KINDS, stepKm, stepPace } from "./form-model";
 import { Chips, SportPicker, usePickers } from "./form-parts";
 import { Label, Note } from "./look";
 import { colorsOf, dayWord, isAhead, type Kind, lengthText, letterOf } from "./model";
@@ -76,7 +76,7 @@ function What({ draft, change }: PlanProps) {
       {draft.kind === "run" && (
         <>
           <Chips label="Rodzaj biegu">
-            {PLAN_RUN_KINDS.map(([kind, label]) => (
+            {[...PLAN_RUN_KINDS, ...RUN_KINDS.filter(([kind]) => kind === "race" && (draft.item ?? draft.copyOf)?.runKind === kind)].map(([kind, label]) => (
               <Chip key={kind} role="radio" isWhite label={label} isOn={kind === draft.runKind} onPress={() => change({ runKind: kind })} />
             ))}
           </Chips>

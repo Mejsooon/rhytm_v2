@@ -14,7 +14,8 @@ const mockRefresh = jest.fn(async () => {});
 const mockGo = jest.fn();
 let mockData: unknown;
 let mockParams: object = {};
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, back: () => mockGo("back"), dismissTo: mockGo, canGoBack: () => true }), usePathname: () => "/moduly/sport", useLocalSearchParams: () => mockParams }));
+let mockFocused = true;
+jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused }), useRouter: () => ({ push: mockGo, back: () => mockGo("back"), dismissTo: mockGo, canGoBack: () => true }), usePathname: () => "/moduly/sport", useLocalSearchParams: () => mockParams }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));
@@ -24,14 +25,15 @@ const BEFORE = { startLocal: "2026-11-17T16:00:00" };
 let answers: Record<string, object>;
 const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
 const settle = () => act(async () => {});
+const app = (body: React.ReactNode) => (
+  <GestureHandlerRootView>
+    <ToastProvider>
+      <SportProvider>{body}</SportProvider>
+    </ToastProvider>
+  </GestureHandlerRootView>
+);
 async function show(body: React.ReactNode) {
-  await render(
-    <GestureHandlerRootView>
-      <ToastProvider>
-        <SportProvider>{body}</SportProvider>
-      </ToastProvider>
-    </GestureHandlerRootView>,
-  );
+  await render(app(body));
   await settle();
 }
 const last = async (role: "button" | "radio" | "checkbox", name: string | RegExp) => (await screen.findAllByRole(role, { name })).at(-1)!;
@@ -47,6 +49,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockData = sport;
   mockParams = {};
+  mockFocused = true;
   answers = { dayBusy: saved({ busy: [] }) };
   mockRun.mockImplementation(async (name: string) => answers[name] ?? saved({ id: "new", before: BEFORE }));
 });
@@ -166,4 +169,27 @@ it("asks for the consent in place of the module", async () => {
   await press("Włącz");
   expect(calls("setHealthConsent")).toEqual([[true]]);
   expect(mockRefresh).toHaveBeenCalled();
+});
+
+it("opens a linked workout once it arrives", async () => {
+  const key = "s:run-2026-11-21";
+  mockParams = { workout: key, link: "1" };
+  mockData = { ...sport, items: sport.items.filter((item) => item.key !== key) };
+  await show(<SportScreen />);
+  expect(screen.queryByText("Zmień trening")).toBeNull();
+  mockData = sport;
+  await screen.rerender(app(<SportScreen />));
+  await settle();
+  expect(screen.getByText("Zmień trening")).toBeOnTheScreen();
+});
+
+it("does not close another screen after a late answer", async () => {
+  const key = "s:run-2026-11-21";
+  mockParams = { id: key };
+  mockData = { ...sport, items: sport.items.map((item) => (item.key === key ? { ...item, skippedAt: "2026-11-17T10:00:00Z" } : item)) };
+  await show(<WorkoutScreen />);
+  mockFocused = false;
+  await press("Przywróć do planu");
+  expect(mockRun).toHaveBeenCalled();
+  expect(mockGo).not.toHaveBeenCalled();
 });
