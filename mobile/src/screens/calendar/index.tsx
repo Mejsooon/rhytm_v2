@@ -421,7 +421,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
             onUnfold(tripId);
             closeSheet();
           }}
-          onHide={(layer) => {
+          onWorkout={(workout) => { closeSheet(); router.navigate({ pathname: "/moduly/sport", params: { workout, link: String(Date.now()) } }); }} onHide={(layer) => {
             closeSheet();
             onLayer(layer, false, () => toast(layer === "showPages" ? "Ukryto daty ze Stron" : "Ukryto odnowienia", () => onLayer(layer, true)));
           }}
@@ -442,6 +442,7 @@ type EntryProps = SheetProps & {
   unfolded: ReadonlySet<string>;
   onUnfold: (tripId: string) => void;
   onHide: (layer: keyof CalendarLayers) => void;
+  onWorkout: (key: string) => void;
 };
 
 // The entry changes while its sheet is open. One that is gone (deleted, or in a month that is no longer shown) stays as
@@ -473,7 +474,7 @@ function knows(sheet: OpenSheet, calendar: SheetProps["calendar"]): boolean {
   return calendar.blocks.some((block) => block.key === sheet.key);
 }
 
-function partsOf({ sheet, onClose, onShow, onScope, onSave, insight, unfolded, onUnfold, onHide, ...props }: EntryProps): SheetParts | null {
+function partsOf({ sheet, onClose, onShow, onScope, onSave, insight, unfolded, onUnfold, onHide, onWorkout, ...props }: EntryProps): SheetParts | null {
   const { data, calendar, actions } = props;
   const { today } = calendar;
   if (sheet.name === "form") {
@@ -482,7 +483,7 @@ function partsOf({ sheet, onClose, onShow, onScope, onSave, insight, unfolded, o
   if (sheet.name === "scope") return scopeParts(sheet.id, { question: sheet.question, data, today, clock: data.profile.clock, onPick: (scope) => onScope(sheet.question, scope) });
   if (sheet.name === "workout") return workoutParts(sheet.id, { item: itemIn(calendar, sheet.item) ?? sheet.item, data, calendar, actions });
   if (sheet.name === "item") {
-    return entryParts(sheet.id, { ...props, item: itemIn(calendar, sheet.item) ?? sheet.item, onEnd: (name, { key }) => onShow({ name, key }), onPick: ({ key }) => onShow({ name: "pick", key }), onMoveWorkout: (item) => onShow({ name: "workout", item }) });
+    return entryParts(sheet.id, { ...props, item: itemIn(calendar, sheet.item) ?? sheet.item, onEnd: (name, { key }) => onShow({ name, key }), onPick: ({ key }) => onShow({ name: "pick", key }), onMoveWorkout: (item) => onShow({ name: "workout", item }), onWorkout });
   }
   if (sheet.name === "info") {
     const { info } = sheet;

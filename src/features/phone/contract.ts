@@ -28,7 +28,7 @@ import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/feat
 import type { changePassword, requestEmailChange, revokeSession } from "@/features/settings/account-actions";
 import type { saveClock, saveGoals, saveTrackedSports } from "@/features/settings/actions";
 import type { loadAccountSettings, loadCategorySettings, loadGeneralSettings, loadNotificationSettings } from "@/features/settings/load-settings";
-import type { planGymSession, saveRun } from "@/features/sport/actions";
+import type { copyWorkout, planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
 import type { SportData } from "@/features/sport/load-sport";
@@ -248,6 +248,7 @@ export type PhoneFunctions = {
   saveActivity: Web<typeof saveActivity>;
   undoSession: Web<typeof undoSession>;
   deleteItems: Web<typeof deleteItems>;
+  copyWorkout: Web<typeof copyWorkout>;
   sport: () => PhoneSport;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;

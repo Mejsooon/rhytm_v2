@@ -12,10 +12,10 @@ import { colors, fonts } from "~/theme";
 import { letters, longDay, monthName } from "./look";
 import { addMonths, monthDays } from "./model";
 
-type Props = { value: IsoDate; today: IsoDate; weekStart: "mon" | "sun"; from?: IsoDate; onChange: (day: IsoDate) => void };
+type Props = { value: IsoDate; today: IsoDate; weekStart: "mon" | "sun"; from?: IsoDate; to?: IsoDate; onChange: (day: IsoDate) => void };
 
-// One day in a form. `from`: earlier ones cannot be chosen.
-export function MonthPicker({ value, today, weekStart, from, onChange }: Props) {
+// One day in a form. `from`, `to`: the first and the last one that can be chosen.
+export function MonthPicker({ value, today, weekStart, from, to, onChange }: Props) {
   const [month, setMonth] = useState(value);
   const cells = monthDays(month, weekStart);
   return (
@@ -43,7 +43,7 @@ export function MonthPicker({ value, today, weekStart, from, onChange }: Props) 
           {cells.slice(week * 7, week * 7 + 7).map(({ date, isOutside }) => {
             const isChosen = date === value;
             const isToday = date === today;
-            const isOff = from !== undefined && date < from;
+            const isOff = (from !== undefined && date < from) || (to !== undefined && date > to);
             return (
               <Press key={date} accessibilityLabel={longDay(date)} accessibilityState={{ selected: isChosen, disabled: isOff }} disabled={isOff} onPress={() => onChange(date)} containerStyle={styles.grow} style={styles.cell}>
                 <View style={[styles.circle, isChosen && { backgroundColor: isToday ? colors.now : colors.text }]}>

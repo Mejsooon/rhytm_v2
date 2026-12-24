@@ -18,7 +18,7 @@ let mockData: PhoneModules;
 let mockIsOnline = true;
 jest.mock("expo-router", () => ({
   useRouter: () => ({ navigate: mockGo, dismissTo: mockGo }),
-  useLocalSearchParams: () => ({ modul: "sport" }),
+  useLocalSearchParams: () => ({}),
   useFocusEffect: () => {},
   useIsFocused: () => true,
 }));
@@ -172,11 +172,11 @@ it("says that the search failed and tries again", async () => {
   expect(mockRun).toHaveBeenCalledTimes(2);
 });
 
-it("asks for the consent before it opens Sport", async () => {
+it("opens Sport, which asks for the consent itself", async () => {
   mockData = sampleModules({ hasHealth: false });
   await show();
   await press(/^Sport: Bez zgody/);
-  expect(mockGo).toHaveBeenCalledWith({ pathname: "/moduly/zgoda", params: { modul: "sport" } });
+  expect(mockGo).toHaveBeenCalledWith("/moduly/sport");
 });
 
 it("records the consent only on the button", async () => {

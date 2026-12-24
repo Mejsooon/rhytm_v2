@@ -35,11 +35,11 @@ export function matchesTabAndQuery(i: SportItem, f: Pick<HistoryFilter, "tab" | 
   return (f.tab === "all" || (f.tab.startsWith("own:") ? isOwn(i, f.tab.slice(4)) : i.kind === f.tab)) && (!q || plainText(i.title).includes(q) || plainText(i.note ?? "").includes(q));
 }
 
-// One month, and the whole history while searching; without planned ones
-export function historyRows(items: SportItem[], f: HistoryFilter, month: string, recordKeys: Set<string>, c: SportClock): SportItem[] {
+// One month (null = all of them), and the whole history while searching; without planned ones
+export function historyRows(items: SportItem[], f: HistoryFilter, month: string | null, recordKeys: Set<string>, c: SportClock): SportItem[] {
   const everywhere = f.query.trim() !== "";
   const list = items.filter((i) => {
-    if (!everywhere && i.date.slice(0, 7) !== month) return false;
+    if (!everywhere && month !== null && i.date.slice(0, 7) !== month) return false;
     const s = sportStatus(i, c);
     if (s === "planned" || !matchesTabAndQuery(i, f)) return false;
     // "Zrobione" covers live ones
