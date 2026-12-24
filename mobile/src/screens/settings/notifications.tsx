@@ -25,13 +25,12 @@ export function NotificationSettingsScreen() {
   const { data, now, set, send, refresh } = useSettings();
   const { show, close, sheet } = useSheet();
   const { settings, habits, devices } = data.notifications;
-  const { status, device: own, check } = useThisPhone(devices);
+  const { status, device: own, check } = useThisPhone(devices, refresh);
   const kinds = kindGroups(data).flatMap((group) => group.kinds);
   const others = devices?.filter(({ id }) => id !== own?.id) ?? [];
 
   async function setHere(isOn: boolean) {
     if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
-    if (!isOn && !own) return toast("Na tym telefonie wyłączysz je w ustawieniach telefonu.", openPhoneSettings, "Otwórz");
     if (own && own.enabled !== isOn) await send(() => run("setDeviceEnabled", own.id, isOn), undefined, { waits: true });
     if (!isOn) return;
     const answer = await askForPush();

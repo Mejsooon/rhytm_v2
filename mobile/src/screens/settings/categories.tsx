@@ -95,7 +95,7 @@ function CategoryForm({ category, onSave, onMove, onRemove }: FormProps) {
     hidden: category?.hidden ?? false,
   }));
   const name = draft.name.trim();
-  const isTaken = others.some((other) => other.name.toLowerCase() === name.toLowerCase());
+  const isTaken = name !== category?.name && others.some((other) => other.name.toLowerCase() === name.toLowerCase());
   // The list itself moves under the sheet, so the place comes from the saved one
   const place = category ? inOrder(data.categories).findIndex(({ id }) => id === category.id) + 1 : 0;
   return (

@@ -90,12 +90,10 @@ const registerPhone = () =>
       Object.entries(CATEGORIES).map(([name, actions]) => Notifications.setNotificationCategoryAsync(name, actions.map(({ id, label }) => ({ identifier: id, buttonTitle: label, options: { opensAppToForeground: false } })))),
     );
     const token = await getToken();
+    if (accountOwner(currentAccount()) === owner) setPhoneToken(token);
     const answer = await run("savePhoneDevice", { token, label: phoneName() });
     if (!answer.ok || !("result" in answer) || !answer.result.ok) return false;
-    if (accountOwner(currentAccount()) === owner) {
-      savedFor = owner;
-      setPhoneToken(token);
-    }
+    if (accountOwner(currentAccount()) === owner) savedFor = owner;
     return true;
   }).catch(() => false);
 

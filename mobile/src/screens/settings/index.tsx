@@ -39,10 +39,10 @@ export function SettingsScreen() {
   const router = useRouter();
   const toast = useToast();
   const account = useAccount();
-  const { data } = useSettings();
+  const { data, refresh } = useSettings();
   const { signOut, question, hasUnsent } = useSignOut();
   const { show, close, sheet } = useSheet();
-  const { status } = useThisPhone(data.notifications.devices);
+  const { status } = useThisPhone(data.notifications.devices, refresh);
   const { name } = data.profile;
   const email = account.status === "in" ? account.email : "";
   const full = data.fullLimits.length > 0 ? `${data.fullLimits.slice(0, 2).join(" i ")}${data.fullLimits.length > 2 ? ` i ${data.fullLimits.length - 2} inne` : ""} na limicie` : undefined;

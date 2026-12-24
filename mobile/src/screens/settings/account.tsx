@@ -1,6 +1,6 @@
 import Monitor from "lucide-react-native/icons/monitor";
 import Smartphone from "lucide-react-native/icons/smartphone";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { CONSENT_TEXT } from "@/features/health/consent";
@@ -9,6 +9,7 @@ import { deletionDate } from "@/features/settings/deletion-date";
 import { PASSWORD_MIN_LENGTH, passwordStrength } from "@/lib/auth/password-rules";
 
 import { run, signOut } from "~/auth/session";
+import { removeExport } from "~/auth/storage";
 import { Button } from "~/components/button";
 import { Card, CardList } from "~/components/card";
 import { Field } from "~/components/field";
@@ -45,23 +46,36 @@ function useExport() {
   const needsInternet = useNeedsInternet();
   const [state, setState] = useState<"none" | "working" | number>("none");
   const isReady = typeof state === "number";
-  const onPress = needsInternet(async () => {
+  // Everything the account holds, in plain text: it must not stay behind when nobody took it
+  const isLeft = useRef(false);
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+      if (isLeft.current) removeExport();
+    };
+  }, []);
+  const next = async () => {
     if (state === "working") return;
     if (isReady) {
       // The file is gone after it was handed over
+      isLeft.current = false;
       if (!(await shareExport())) toast("Nie udało się otworzyć pliku. Przygotuj go jeszcze raz.");
       return setState("none");
     }
     setState("working");
     const size = await prepareExport();
+    if (!isHere.current) return removeExport();
+    isLeft.current = size !== null;
     setState(size ?? "none");
     if (size === null) toast("Nie udało się przygotować eksportu. Spróbuj ponownie.");
-  });
+  };
   return {
     detail: isReady ? `gotowy, ${sizeText(state)}` : state === "working" ? "przygotowuję" : null,
     action: isReady ? "Pobierz" : "Przygotuj",
     isWorking: state === "working",
-    onPress,
+    onPress: () => needsInternet(next)(),
   };
 }
 
@@ -102,7 +116,8 @@ function Account({ account, refresh }: { account: PhoneAccountSettings; refresh:
       body: <PasswordForm email={account.email} onSave={async (input) => {
         // The sheet stays open after a wrong password, so nothing has to be typed again
         const answer = await run("changePassword", input).catch(() => null);
-        if (!answer?.ok || !("result" in answer)) return SAVE_ERROR;
+        if (!answer || (!answer.ok && answer.code === "offline")) return LOST;
+        if (!answer.ok || !("result" in answer)) return SAVE_ERROR;
         if (!answer.result.ok) return answer.result.message;
         close();
         toast("Hasło zmienione, inne urządzenia wylogowane");
@@ -130,7 +145,8 @@ function Account({ account, refresh }: { account: PhoneAccountSettings; refresh:
     const answer = await run("deleteAccount", "USUŃ").catch(() => null);
     if (answer?.ok && "redirect" in answer) {
       toast("Konto wyłączone, masz 30 dni na powrót");
-      return void signOut();
+      // The account may come back, and with it the changes that were not sent yet
+      return void signOut({ keepChanges: true });
     }
     toast(answer?.ok && !answer.result.ok ? answer.result.message : LOST);
     void refresh();

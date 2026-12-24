@@ -21,7 +21,7 @@ const decimalText = (value: number | null | undefined) => (value != null ? Strin
 
 // Profile, goals, sport and appearance. Read by the settings of the web and of the phone.
 export async function loadGeneralSettings(supabase: Db, userId: string) {
-  const [{ data: profile }, { data: kinds }, { data: foodGoal, error: goalError }] = await Promise.all([
+  const [{ data: profile, error: profileError }, { data: kinds, error: kindsError }, { data: foodGoal, error: goalError }] = await Promise.all([
     supabase
       .from("profiles")
       .select(
@@ -31,11 +31,12 @@ export async function loadGeneralSettings(supabase: Db, userId: string) {
       .maybeSingle(),
     // The user's own activity kinds; the sport card adds them to the built-in ones
     supabase.from("activity_kinds").select("name, color, has_distance").eq("user_id", userId).order("name"),
-    // The current food goal is the last saved one. An error goes to the error boundary, so the default never shows
-    // instead of the user's own.
+    // The current food goal is the last saved one. An error here or above goes to the error boundary: defaults shown instead
+    // of the user's own values could be saved over them.
     supabase.from("food_goals").select("base_kcal, goal, own, protein_g, fat_g").eq("user_id", userId).order("valid_from", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (goalError) throw new Error(goalError.message);
+  const failed = profileError ?? kindsError ?? goalError;
+  if (failed) throw new Error(failed.message);
   return {
     hasHealth: profile?.health_consent !== false,
     clock: profile?.clock === "12" ? ("12" as const) : ("24" as const),
@@ -67,9 +68,10 @@ export async function loadGeneralSettings(supabase: Db, userId: string) {
 }
 
 export async function loadCategorySettings(supabase: Db, userId: string) {
-  const { data } = await supabase.from("categories").select("id, name, color, position, is_system, hidden, blocks(count)").eq("user_id", userId).order("position", { ascending: true });
+  const { data, error } = await supabase.from("categories").select("id, name, color, position, is_system, hidden, blocks(count)").eq("user_id", userId).order("position", { ascending: true });
+  if (error) throw new Error(error.message);
   // The database counts the blocks, so PostgREST's 1000-row limit does not lower the number
-  return (data ?? []).map(({ blocks, ...category }) => ({ ...category, count: blocks[0]?.count ?? 0 }));
+  return data.map(({ blocks, ...category }) => ({ ...category, count: blocks[0]?.count ?? 0 }));
 }
 
 export async function loadNotificationSettings(supabase: Db, userId: string) {

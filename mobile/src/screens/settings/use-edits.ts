@@ -88,7 +88,8 @@ function createQueue() {
       const refused = answer.ok && "result" in answer && !answer.result.ok ? answer.result.message : null;
       screen?.toast(refused ?? SAVE_ERROR, () => set(group, failed), "Ponów");
     }
-    await screen?.refresh();
+    // Not waited for: the next group would be sent only after a slow reload
+    void screen?.refresh();
   }
   const flush = () => {
     clearTimeout(timer);

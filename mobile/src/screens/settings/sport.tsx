@@ -12,6 +12,7 @@ import { Button } from "~/components/button";
 import { Field } from "~/components/field";
 import { Toggle } from "~/components/toggle";
 import { useToast } from "~/components/toast";
+import { isOnline } from "~/data/network";
 
 import { sessionsText, stepGoal, stepRun } from "./model";
 import { Page, useSettings } from "./provider";
@@ -56,7 +57,7 @@ export function SportScreen() {
     const typed = name.trim().toLowerCase();
     const key = OWN_KEYS.get(typed) ?? typed;
     update(key, { on: true });
-    toast(`Dodano: ${nameOf(key)}`);
+    if (isOnline()) toast(`Dodano: ${nameOf(key)}`);
   };
   const addOther = () =>
     show({

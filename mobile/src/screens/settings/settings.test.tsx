@@ -22,6 +22,8 @@ const mockSignOut = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 const mockPermission = jest.fn();
 const mockPrepare = jest.fn();
+const mockRemoveExport = jest.fn();
+let mockToken: string | null = null;
 const mockShare = jest.fn(async () => true);
 let mockData: PhoneSettings;
 let mockAccount: PhoneAccountSettings;
@@ -32,12 +34,12 @@ jest.mock("expo-router", () => {
 });
 jest.mock("expo-crypto", () => ({}));
 jest.mock("expo-image-picker", () => ({}));
-jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args), signOut: () => mockSignOut(), useAccount: () => ({ status: "in", email: "a@example.com" }) }));
-jest.mock("~/auth/storage", () => ({ storage: {} }));
+jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args), signOut: (how: object) => mockSignOut(how), useAccount: () => ({ status: "in", email: "a@example.com" }) }));
+jest.mock("~/auth/storage", () => ({ storage: {}, removeExport: () => mockRemoveExport() }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockIsOnline, useNetworkNotice: () => null, useNeedsInternet: () => (action: () => void) => action }));
 jest.mock("~/data/screens", () => ({ useScreen: (name: string) => ({ data: name === "settings" ? mockData : mockAccount, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 jest.mock("~/data/changes", () => ({ useUnsent: () => 0, isQueueLoaded: () => true }));
-jest.mock("~/push/register", () => ({ usePhoneToken: () => null, pushPermission: () => mockPermission(), askForPush: jest.fn() }));
+jest.mock("~/push/register", () => ({ usePhoneToken: () => mockToken, pushPermission: () => mockPermission(), askForPush: jest.fn() }));
 jest.mock("~/screens/account/export", () => ({ prepareExport: () => mockPrepare(), shareExport: () => mockShare() }));
 
 const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
@@ -62,6 +64,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: at("16:20") });
   jest.clearAllMocks();
   mockIsOnline = true;
+  mockToken = null;
   mockData = sampleSettings();
   mockAccount = sampleAccount();
   mockRun.mockResolvedValue(saved());
@@ -192,6 +195,17 @@ it("blocked notifications lead to the settings of the phone", async () => {
   expect(screen.queryByRole("switch", { name: "Na tym telefonie" })).toBeNull();
 });
 
+it("says that notifications are on only when the account has this phone and has them on", async () => {
+  await show(<NotificationSettingsScreen />);
+  expect(screen.getByRole("switch", { name: "Na tym telefonie" })).not.toBeChecked();
+  await screen.unmount();
+  mockToken = mockData.notifications.devices![0].endpoint;
+  await show(<NotificationSettingsScreen />);
+  expect(screen.getByRole("switch", { name: "Na tym telefonie" })).toBeChecked();
+  await flip("Na tym telefonie");
+  expect(mockRun).toHaveBeenCalledWith("setDeviceEnabled", "laptop", false);
+});
+
 it("asks before signing out", async () => {
   await show(<SettingsScreen />);
   await press("Wyloguj");
@@ -210,7 +224,7 @@ describe("account", () => {
     await press("Usuń konto");
     await settle();
     expect(mockRun).toHaveBeenCalledWith("deleteAccount", "USUŃ");
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).toHaveBeenCalledWith({ keepChanges: true });
   });
 
   it("a refused deletion keeps the person signed in", async () => {
@@ -252,6 +266,14 @@ describe("account", () => {
     expect(mockShare).not.toHaveBeenCalled();
     await press("Pobierz: Eksport");
     expect(mockShare).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes an export that nobody took", async () => {
+    const view = await show(<AccountSettingsScreen />);
+    await press("Przygotuj: Eksport");
+    await act(async () => {});
+    await view.unmount();
+    expect(mockRemoveExport).toHaveBeenCalledTimes(1);
   });
 
   it("asks before taking the health consent back", async () => {
