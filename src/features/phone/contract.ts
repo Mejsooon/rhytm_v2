@@ -38,9 +38,13 @@ import type { Busy } from "@/features/today/slots-model";
 import type { TodayData } from "@/features/today/load-today";
 import type { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
 import type { addTripExpense, deleteTripExpense, movePoint, payBooking, restoreSkipped, setBookingCalendar, setPointCalendar, toggleItem, undoTrip } from "@/features/travel/actions";
+import type { sendFeedback } from "@/features/help/actions";
+import type { emptyTrash } from "@/features/settings/trash-actions";
+import type { TrashItem } from "@/features/settings/trash-model";
 import type { SkipItem, TripContext, TripData } from "@/features/travel/model";
 import type { ActionResult } from "@/lib/action-result";
 import type { ChangeResult, PhoneChange } from "./changes";
+import type { removeForever, restoreFromTrash, undoRestore } from "./trash";
 
 export const PHONE_PATH = "/api/telefon";
 // Before there is a session: no token and no cookies
@@ -255,6 +259,12 @@ export type PhoneFunctions = {
   search: (query: string) => PhoneSearch;
   settings: () => PhoneSettings;
   accountSettings: () => PhoneAccountSettings;
+  trash: () => PhoneTrash;
+  restoreFromTrash: Web<typeof restoreFromTrash>;
+  undoRestore: Web<typeof undoRestore>;
+  removeForever: Web<typeof removeForever>;
+  emptyTrash: Web<typeof emptyTrash>;
+  sendFeedback: Web<typeof sendFeedback>;
   saveProfile: (patch: { display_name?: string; timezone?: string; weight_kg?: string; height_cm?: string }) => ActionResult;
   saveGoals: Web<typeof saveGoals>;
   saveClock: Web<typeof saveClock>;
@@ -295,6 +305,9 @@ export type PhoneSettings = Awaited<ReturnType<typeof loadGeneralSettings>> & {
 };
 type NotificationSettings = Awaited<ReturnType<typeof loadNotificationSettings>>;
 export type PhoneAccountSettings = Awaited<ReturnType<typeof loadAccountSettings>>;
+
+// loadedAt: what emptying covers, so that something deleted later stays
+export type PhoneTrash = { loadedAt: string; timeZone: string; items: TrashItem[] };
 
 export type PhoneSession = { ok: true; accessToken: string; refreshToken: string };
 type Refused<Reason extends string> = { ok: false; reason: Reason };

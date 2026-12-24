@@ -50,10 +50,10 @@ export function Group({ title, note, inset, isTight, children }: { title?: strin
   );
 }
 
-type RowProps = { title: string; titleColor?: string; detail?: string; error?: string; value?: string; isWrong?: boolean; label?: string; leading?: React.ReactNode; trailing?: React.ReactNode; onPress?: () => void };
+type RowProps = { title: string; titleColor?: string; detail?: string; error?: string; value?: string; isWrong?: boolean; isUrgent?: boolean; label?: string; leading?: React.ReactNode; trailing?: React.ReactNode; onPress?: () => void };
 
 // Goes somewhere when it can be pressed, otherwise only says something
-export function SettingRow({ title, titleColor, detail, error, value, isWrong, label, leading, trailing, onPress }: RowProps) {
+export function SettingRow({ title, titleColor, detail, error, value, isWrong, isUrgent, label, leading, trailing, onPress }: RowProps) {
   const content = (
     <>
       {leading}
@@ -71,7 +71,7 @@ export function SettingRow({ title, titleColor, detail, error, value, isWrong, l
         )}
       </View>
       {value && (
-        <Txt color={isWrong ? colors.danger : colors.secondary} numberOfLines={1} style={styles.value}>
+        <Txt color={isWrong || isUrgent ? colors.danger : colors.secondary} numberOfLines={1} style={[styles.value, isUrgent && styles.urgent]}>
           {value}
         </Txt>
       )}
@@ -180,6 +180,7 @@ const styles = StyleSheet.create({
   withControl: { minHeight: 60, paddingRight: 8 },
   text: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, fontVariant: ["tabular-nums"] },
+  urgent: { fontFamily: fonts.semibold },
   action: { fontFamily: fonts.medium },
   textAction: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, justifyContent: "center", alignItems: "flex-end" },
   steps: { flexDirection: "row", alignItems: "center", gap: 4 },

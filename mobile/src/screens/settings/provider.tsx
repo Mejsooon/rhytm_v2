@@ -48,6 +48,7 @@ type PageProps = { title: string; shortTitle?: string; lead?: string; back?: key
 const PLACES = {
   settings: { label: "Ustawienia", path: "/moduly/ustawienia" },
   calendar: { label: "Kalendarz", path: "/moduly/ustawienia/kalendarz" },
+  help: { label: "Pomoc", path: "/moduly/pomoc" },
   notifications: { label: "Powiadomienia", path: "/moduly/ustawienia/powiadomienia" },
 } as const;
 

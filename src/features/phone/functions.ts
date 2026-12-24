@@ -14,6 +14,8 @@ import { goalInputSchema, opsSchema } from "@/features/food/schemas";
 import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
+import { sendFeedback } from "@/features/help/actions";
+import { feedbackSchema } from "@/features/help/feedback-schema";
 import { setModule, setModuleOrder } from "@/features/modules/actions";
 import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
 import { createNamedPage } from "@/features/pages/doc-actions";
@@ -27,6 +29,8 @@ import { changePassword, requestAccountDeletion, requestEmailChange, restoreAcco
 import { removeAvatar, saveClock, saveGoals, saveProfile, saveTrackedSports, type AvatarResult } from "@/features/settings/actions";
 import { savePhotoBytes } from "@/features/settings/avatar-bytes";
 import { loadAccountSettings } from "@/features/settings/load-settings";
+import { emptyTrash } from "@/features/settings/trash-actions";
+import { TRASH_KINDS } from "@/features/settings/trash-model";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
 import { planGymSession, saveRun } from "@/features/sport/actions";
@@ -50,6 +54,7 @@ import { loadPhoneSettings } from "./settings";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
 import { loadPhoneToday } from "./today";
+import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
 
 export type PhoneFunction<Args extends unknown[] = unknown[], Result = unknown> = {
   // Account stages in which the function may run
@@ -71,6 +76,7 @@ const shortText = z.string().max(100);
 const password = z.string().max(1000);
 const withMessage = (result: AvatarResult): ActionResult => (result.ok ? result : { ok: false, message: result.error });
 const layersSchema = z.strictObject({ showSport: z.boolean(), showRenewals: z.boolean(), showPages: z.boolean() }).partial();
+const trashKindSchema = z.enum(TRASH_KINDS);
 const newBlockSchema = createBlockSchema.transform(withNote);
 
 // The only functions that the phone can call. A new one needs a schema for its arguments and an entry in contract.ts.
@@ -201,5 +207,11 @@ export const PHONE_FUNCTIONS: PhoneList = {
   signOutOthers: { stages: ["active"], args: z.tuple([]), run: async () => ((await signOutOtherSessions()).ok ? { ok: true } : { ok: false, message: "Nie udało się wylogować innych urządzeń. Spróbuj ponownie." }) },
   revokeSession: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => revokeSession(id) },
   deleteAccount: { stages: ["active"], args: z.tuple([shortText]), run: ([word]) => requestAccountDeletion(word) },
+  trash: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneTrash(supabase, userId) },
+  restoreFromTrash: { stages: ["active"], args: z.tuple([trashKindSchema, idSchema, z.string().max(1000)]), run: ([kind, id, title]) => restoreFromTrash(kind, id, title) },
+  undoRestore: { stages: ["active"], args: z.tuple([trashKindSchema, idSchema, idSchema.nullable()]), run: ([kind, id, logId]) => undoRestore(kind, id, logId) },
+  removeForever: { stages: ["active"], args: z.tuple([trashKindSchema, idSchema]), run: ([kind, id]) => removeForever(kind, id) },
+  emptyTrash: { stages: ["active"], args: z.tuple([z.string().max(40)]), run: ([before]) => emptyTrash(before) },
+  sendFeedback: { stages: ["active"], args: z.tuple([feedbackSchema]), run: ([feedback]) => sendFeedback(feedback) },
   undoTrip: { stages: ["active"], args: z.tuple([z.json()]), run: ([snapshot]) => undoTrip(snapshot) },
 };

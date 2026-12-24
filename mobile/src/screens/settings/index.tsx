@@ -91,9 +91,9 @@ export function SettingsScreen() {
         </Group>
         <Group inset={INSET}>
           {row("Konto i bezpieczeństwo", UserRound, "green", "/moduly/ustawienia/konto")}
-          {row("Kosz", Trash2, "gray", notYet("Kosz"), { value: data.trash ? String(data.trash) : undefined })}
+          {row("Kosz", Trash2, "gray", "/moduly/kosz", { value: data.trash ? String(data.trash) : undefined })}
         </Group>
-        <Group inset={INSET}>{row("Pomoc i opinie", CircleQuestionMark, "gray", notYet("Pomoc i opinie"))}</Group>
+        <Group inset={INSET}>{row("Pomoc i opinie", CircleQuestionMark, "gray", "/moduly/pomoc")}</Group>
         <Group>
           <ButtonRow isDanger label="Wyloguj" onPress={askSignOut} />
         </Group>

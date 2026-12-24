@@ -35,73 +35,34 @@ import { PageHeading } from "@/components/page-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { deleteProduct, deleteProductForever, restoreProduct } from "@/features/food/product-actions";
-import { deleteRecipe, deleteRecipeForever, restoreRecipe } from "@/features/food/recipe-actions";
-import { deleteHabit } from "@/features/habits/actions";
-import { deleteBook, deleteBookForever, restoreBook } from "@/features/learn/book-actions";
-import { changeCourse, deleteCourseForever, restoreCourse } from "@/features/learn/course-actions";
-import { deleteTransactions, restoreTransactions } from "@/features/money/actions";
-import { deletePage, deletePageForever, deleteRow, deleteRowForever, restorePage, restoreRow } from "@/features/pages/actions";
-import { deleteDatabaseForever, restoreDatabase } from "@/features/pages/doc-actions";
 import { SAVE_ERROR } from "@/features/pages/messages";
 import { showLimit } from "@/features/plan/limits";
-import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
-import { deleteTask, deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
 import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, LBL, INPUT, SportDialog } from "@/features/sport/sport-dialog";
-import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBooking, restorePoint, restoreTrip } from "@/features/travel/actions";
 import { cn } from "@/lib/utils";
 import { BTN_S } from "./section";
-import { deleteTransactionForever, deleteTrashItem, emptyTrash, forgetRestore, noteRestore, restoreTrashItem, trashBlock } from "./trash-actions";
-import { daysLeft, DAYS_IN_TRASH, filterTrash, leftLabel, TRASH_MODULES, trashTabs, type TrashFilter, type TrashItem, type TrashKind } from "./trash-model";
+import { emptyTrash, forgetRestore, noteRestore } from "./trash-actions";
+import { TRASH_ACTIONS, type TrashAction } from "./trash-kinds";
+import { daysLeft, DAYS_IN_TRASH, filterTrash, leftLabel, TRASH_EFFECTS, TRASH_MODULES, trashTabs, type TrashFilter, type TrashItem, type TrashKind } from "./trash-model";
 
-type Outcome = { ok: boolean; message?: string };
-type Action = (id: string) => Promise<Outcome>;
-
-// undo: deleting again right after a restore (the 30 days then count from the start). Missing where deleting in the
-// module asks for something more (trip: payments, project: blocks). effect: the rest of the sentence "… zniknie ze
-// wszystkich urządzeń".
-const ACTIONS: Record<TrashKind, { ItemIcon: LucideIcon; restore: Action; revert?: Action; remove: Action; effect: string }> = {
-  page: {
-    ItemIcon: FileText,
-    restore: (id) => restorePage(id, true),
-    revert: deletePage,
-    remove: deletePageForever,
-    effect: "razem z podstronami, bazami danych i ich wierszami",
-  },
-  database: { ItemIcon: Database, restore: restoreDatabase, remove: deleteDatabaseForever, effect: "razem ze wszystkimi wierszami i ich treścią" },
-  row: { ItemIcon: Rows3, restore: (id) => restoreRow(id), revert: (id) => deleteRow(id), remove: deleteRowForever, effect: "razem z podwierszami i treścią" },
-  password: { ItemIcon: KeyRound, restore: (id) => restoreRow(id), revert: (id) => deleteRow(id), remove: deleteRowForever, effect: "razem z hasłem i notatką" },
-  subscription: { ItemIcon: Repeat, restore: (id) => restoreRow(id), revert: (id) => deleteRow(id), remove: deleteRowForever, effect: "a zapisane płatności zostaną" },
-  book: { ItemIcon: BookOpen, restore: restoreBook, revert: deleteBook, remove: deleteBookForever, effect: "" },
-  course: {
-    ItemIcon: GraduationCap,
-    restore: restoreCourse,
-    revert: (id) => changeCourse(id, { kind: "delete" }),
-    remove: deleteCourseForever,
-    effect: "razem z lekcjami i terminami, a czas nauki zostanie",
-  },
-  project: { ItemIcon: Folder, restore: restoreProject, remove: deleteProjectForever, effect: "razem z kamieniami, zadaniami i dziennikiem, a jego bloki zostaną w Kalendarzu" },
-  task: { ItemIcon: SquareCheck, restore: restoreTask, revert: deleteTask, remove: deleteTaskForever, effect: "" },
-  trip: {
-    ItemIcon: Plane,
-    restore: restoreTrip,
-    remove: deleteTripForever,
-    effect: "razem z planem dni, rezerwacjami i listą do spakowania. Zapłaty, które zostały w Pieniądzach, zostaną",
-  },
-  point: { ItemIcon: MapPin, restore: restorePoint, remove: deletePointForever, effect: "" },
-  booking: { ItemIcon: Ticket, restore: restoreBooking, remove: deleteBookingForever, effect: "razem z kodem" },
-  recipe: { ItemIcon: Utensils, restore: restoreRecipe, revert: deleteRecipe, remove: deleteRecipeForever, effect: "a zjedzone posiłki zostaną" },
-  product: { ItemIcon: Wheat, restore: restoreProduct, revert: deleteProduct, remove: deleteProductForever, effect: "a zjedzone posiłki zostaną" },
-  habit: { ItemIcon: ListChecks, restore: restoreTrashItem, revert: deleteHabit, remove: deleteTrashItem, effect: "razem z odhaczeniami i notatkami" },
-  block: { ItemIcon: CalendarDays, restore: restoreTrashItem, revert: trashBlock, remove: deleteTrashItem, effect: "razem z zadaniami" },
-  transaction: {
-    ItemIcon: CreditCard,
-    restore: (id) => restoreTransactions([id]),
-    revert: (id) => deleteTransactions([id]),
-    remove: deleteTransactionForever,
-    effect: "",
-  },
+const ICONS: Record<TrashKind, LucideIcon> = {
+  page: FileText,
+  database: Database,
+  row: Rows3,
+  password: KeyRound,
+  subscription: Repeat,
+  book: BookOpen,
+  course: GraduationCap,
+  project: Folder,
+  task: SquareCheck,
+  trip: Plane,
+  point: MapPin,
+  booking: Ticket,
+  recipe: Utensils,
+  product: Wheat,
+  habit: ListChecks,
+  block: CalendarDays,
+  transaction: CreditCard,
 };
 
 const itemCount = (n: number) => plPlural(n, "element", "elementy", "elementów");
@@ -109,7 +70,7 @@ const daysValue = (n: number) => (n === 0 ? "dziś w nocy" : plPlural(n, "dzień
 
 function ItemIcon({ item, className }: { item: TrashItem; className?: string }) {
   const { color, background } = TRASH_MODULES[item.module];
-  const KindIcon = ACTIONS[item.kind].ItemIcon;
+  const KindIcon = ICONS[item.kind];
   return (
     <span aria-hidden="true" style={{ color, background }} className={cn("grid size-7 flex-none place-items-center rounded-[6px]", className)}>
       <KindIcon className="size-3.5" />
@@ -163,7 +124,7 @@ export function TrashView({
   const daysOf = (i: TrashItem) => daysLeft(i.deletedAt, nowMs);
   const formatDate = (iso: string) => new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(new Date(iso));
 
-  async function run(i: TrashItem, action: Action) {
+  async function run(i: TrashItem, action: TrashAction) {
     setHidden((prev) => new Set(prev).add(i.id));
     const result = await action(i.id).catch(() => null);
     if (result?.ok) return true;
@@ -174,7 +135,7 @@ export function TrashView({
   }
 
   async function restore(i: TrashItem) {
-    const { restore: action, revert } = ACTIONS[i.kind];
+    const { restore: action, revert } = TRASH_ACTIONS[i.kind];
     if (!(await run(i, action))) return;
     const logEntry = noteRestore(i.title).catch(() => ({ id: null }));
     toast.success(
@@ -419,7 +380,7 @@ export function TrashView({
           alert
           kk=":: kosz · usuń na zawsze"
           title="Usunąć na zawsze?"
-          description={`„${deleting.title}” zniknie ze wszystkich urządzeń${ACTIONS[deleting.kind].effect ? `, ${ACTIONS[deleting.kind].effect}` : ""}. Tego nie da się cofnąć.`}
+          description={`„${deleting.title}” zniknie ze wszystkich urządzeń${TRASH_EFFECTS[deleting.kind] ? `, ${TRASH_EFFECTS[deleting.kind]}` : ""}. Tego nie da się cofnąć.`}
           pending={false}
           onClose={() => setDeleting(null)}
           actions={
@@ -429,7 +390,7 @@ export function TrashView({
               onClick={() => {
                 const i = deleting;
                 setDeleting(null);
-                void run(i, ACTIONS[i.kind].remove).then((ok) => ok && toast.success(`Usunięto na zawsze: „${i.title}”`));
+                void run(i, TRASH_ACTIONS[i.kind].remove).then((ok) => ok && toast.success(`Usunięto na zawsze: „${i.title}”`));
               }}
             >
               Usuń na zawsze
