@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const { getUser, maybeSingle, createTokenClient } = vi.hoisted(() => ({ getUser: vi.fn(), maybeSingle: vi.fn(), createTokenClient: vi.fn() }));
-vi.mock("@/lib/supabase/token-client", () => ({ createTokenClient }));
+vi.mock("@/lib/supabase/token-client", async (original) => ({ ...(await original<object>()), createTokenClient }));
 
+import { SupabaseUnavailableError } from "@/lib/supabase/token-client";
 import { handlePhone } from "./handle";
 
 const run = vi.fn();
@@ -42,14 +43,13 @@ describe("/api/telefon", () => {
     expect(createTokenClient).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [{ status: 403, code: "bad_jwt" }, 401, "session"],
-    [{ status: 429 }, 503, "unavailable"],
-    [{ status: 502 }, 503, "unavailable"],
-    [{ name: "AuthRetryableFetchError", status: 0 }, 503, "unavailable"],
-  ])("only a clear refusal of the token ends the session: %j → %s", async (error, status, code) => {
-    getUser.mockResolvedValue({ data: { user: null }, error });
-    expect(await send(save)).toEqual({ status, body: { code } });
+  it("a refused token ends the session, an outage does not, also in the middle of a function", async () => {
+    getUser.mockResolvedValueOnce({ data: { user: null } });
+    expect(await send(save)).toEqual({ status: 401, body: { code: "session" } });
+    getUser.mockRejectedValueOnce(new SupabaseUnavailableError());
+    expect(await send(save)).toEqual({ status: 503, body: { code: "unavailable" } });
+    run.mockRejectedValue(new SupabaseUnavailableError());
+    expect(await send(save)).toEqual({ status: 503, body: { code: "unavailable" } });
   });
 
   it("an unknown state of the account opens nothing", async () => {

@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { SupabaseUnavailableError } from "@/lib/supabase/token-client";
 import { checkPhone, NO_STORE, refuse } from "./check-phone";
 import type { PhoneFunction } from "./functions";
 
@@ -29,6 +30,7 @@ export async function handlePhone(request: Request, functions: Record<string, Ph
   try {
     return Response.json({ result: await run(parsed.data, account) }, { headers: NO_STORE });
   } catch (error) {
+    if (error instanceof SupabaseUnavailableError) return refuse("unavailable");
     const target = redirectTarget(error);
     if (target?.split("?")[0] === "/logowanie") return refuse("session");
     if (target) return Response.json({ redirect: target }, { headers: NO_STORE });

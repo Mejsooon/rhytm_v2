@@ -292,3 +292,5 @@ Reszta:
 
 - Przycisk „Zaktualizuj” na iPhonie otwiera sam App Store. Po założeniu aplikacji w sklepie wpisać jej adres w `mobile/src/screens/update.tsx`, przed pierwszym podniesieniem najniższej wersji.
 - `own-icons.ts` i `row-images.ts` czytają `getSession()`, które z tokenem jest puste. Dostosować, zanim ich funkcje trafią na listę telefonu.
+- Odpowiedź asystenta zapisuje się tokenem z pytania. Telefon ma odświeżyć sesję przed pytaniem, gdy zostało jej mniej niż 3 minuty, inaczej gotowa odpowiedź przepadnie.
+- Na `main` strona 404 pod `/icons/…`, `/landscape/…` i `/api/cron/…` przyjmuje Server Actions z ciasteczkiem bez bramek wieku i usuwania konta. Dotyczy tylko własnego konta. Dla tokenu zamknięte.

@@ -8,14 +8,17 @@ import { bearerToken } from "@/lib/auth/bearer";
 import { resolveRoute } from "@/lib/auth/route-guard";
 import { updateSession } from "@/lib/supabase/proxy-session";
 
-// Requests of the phone app, signed with a token. JSON instead of redirects, and only /api: pages also take Server
-// Actions, which would run without a check of the function's name.
+// Existing routes that a token opens. Anything else would reach a page, also the one for a missing address, and pages
+// run Server Actions without a check of the function's name.
+const PHONE_ROUTES = /^\/api\/(eksport|powiadomienia|sejf|rozmowy(\/[^/]+)?)$/;
+
+// Requests of the phone app, signed with a token: JSON instead of redirects
 async function phoneProxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   if (isTooOld(request.headers.get(VERSION_HEADER))) return refuse("version");
   // It checks the account itself, by the name of the function
   if (pathname === PHONE_PATH) return NextResponse.next();
-  if (!pathname.startsWith("/api/")) return refuse("missing");
+  if (!PHONE_ROUTES.test(pathname)) return refuse("missing");
 
   const account = await checkPhone(request.headers);
   if (typeof account === "string") return refuse(account);
@@ -74,5 +77,7 @@ export const config = {
     // Skips static files, image optimization, favicon, icons, the manifest, the service worker and cron routes
     // (/api/cron/* called without a session by pg_net; the route itself checks the secret)
     "/((?!_next/static|_next/image|favicon.ico|icons/|landscape/|manifest.webmanifest|sw.js|api/cron/).*)",
+    // With a token also the addresses skipped above, except the cron routes, which have their own secret
+    { source: "/((?!api/cron/(?:powiadomienia|zdjecia)$).*)", has: [{ type: "header", key: "authorization" }] },
   ],
 };

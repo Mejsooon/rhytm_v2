@@ -34,6 +34,9 @@ test.describe("API of the phone app", () => {
     expect(await call("accountState", [], { "x-rhytm-version": "0.0.1" })).toEqual([426, { code: "version" }]);
     expect(await call("accountState", [], { authorization: "Bearer not-a-token" })).toEqual([401, { code: "session" }]);
     expect((await request.get("/dzis", { headers, maxRedirects: 0 })).status()).toBe(404);
+    // Past the usual matcher, where the page for a missing address would run Server Actions
+    const bypass = await request.post("/icons/x", { headers, data: {} });
+    expect([bypass.status(), await bypass.json()]).toEqual([404, { code: "missing" }]);
     expect((await request.post("/api/telefon", { data: { name: "accountState", args: [] } })).status()).toBe(401);
   });
 });

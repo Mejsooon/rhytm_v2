@@ -1,11 +1,11 @@
 // Who sends a request with a token, and how far that account is. Used by the proxy (existing /api routes) and by
 // /api/telefon.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 import { readAccountState } from "@/lib/auth/account-state";
 import { bearerToken } from "@/lib/auth/bearer";
-import { createTokenClient } from "@/lib/supabase/token-client";
+import { createTokenClient, SupabaseUnavailableError } from "@/lib/supabase/token-client";
 import type { Database } from "@/types/database";
 import type { AccountStage, RefusalCode } from "./contract";
 
@@ -30,14 +30,16 @@ export async function checkPhone(headers: Headers): Promise<PhoneAccount | Refus
   const token = bearerToken(headers.get("authorization"));
   if (!token) return "session";
   const supabase = createTokenClient(token, headers.get("user-agent"));
-  const { data, error } = await supabase.auth.getUser();
-  if (!data.user) {
-    // Only a clear answer that the token is bad may sign the phone out, not an outage or a rate limit
-    const status = error?.status ?? 0;
-    return status >= 400 && status < 500 && status !== 429 ? "session" : "unavailable";
+  let user: User | null;
+  try {
+    user = (await supabase.auth.getUser()).data.user;
+  } catch (error) {
+    if (error instanceof SupabaseUnavailableError) return "unavailable";
+    throw error;
   }
-  const state = await readAccountState(supabase, data.user.id);
+  if (!user) return "session";
+  const state = await readAccountState(supabase, user.id);
   if (state.isOnboarded === null) return "unavailable";
   const stage = state.deletionRequestedAt ? "deleting" : state.needsStart ? "start" : state.isOnboarded ? "active" : "onboarding";
-  return { supabase, userId: data.user.id, stage, deletionRequestedAt: state.deletionRequestedAt };
+  return { supabase, userId: user.id, stage, deletionRequestedAt: state.deletionRequestedAt };
 }

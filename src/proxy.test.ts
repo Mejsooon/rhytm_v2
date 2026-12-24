@@ -1,3 +1,4 @@
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -161,6 +162,17 @@ describe("config.matcher", () => {
     expect(pattern.test("/dzis")).toBe(true);
     expect(pattern.test("/api/eksport")).toBe(true);
   });
+
+  it("a token gets no way around the proxy, the cron secret does", () => {
+    const matches = (url: string, headers = {}) => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url, headers });
+    const authorization = "Bearer token";
+    for (const url of ["/icons/x", "/landscape/x", "/api/cron/x", "/sw.js"]) {
+      expect(matches(url)).toBe(false);
+      expect(matches(url, { authorization })).toBe(true);
+    }
+    for (const url of ["/api/cron/powiadomienia", "/api/cron/zdjecia"]) expect(matches(url, { authorization })).toBe(false);
+    expect(matches("/dzis")).toBe(true);
+  });
 });
 
 describe("proxy for the phone app", () => {
@@ -195,7 +207,8 @@ describe("proxy for the phone app", () => {
 
   it("pages, and the Server Actions on them, are closed for a token", async () => {
     expect(await send("/dzis")).toEqual([404, "missing"]);
-    expect(await send("/regulamin")).toEqual([404, "missing"]);
+    for (const path of ["/regulamin", "/icons/x", "/api/nie-ma", "/api/rozmowy/a/b", "/api/cron/x"]) expect(await send(path)).toEqual([404, "missing"]);
+    for (const path of ["/api/rozmowy", "/api/rozmowy/a", "/api/eksport"]) expect(await send(path)).toBe("passed");
   });
 
   it.each(["session", "unavailable"] as const)("passes on the refusal %s", async (code) => {

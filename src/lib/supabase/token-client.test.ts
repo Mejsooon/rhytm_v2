@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { createTokenClient } from "./token-client";
+import { createTokenClient, SupabaseUnavailableError } from "./token-client";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -26,7 +26,23 @@ it("queries and the user check go out as the owner of the token", async () => {
   expect(sent().headers.get("authorization")).toBe("Bearer token-1");
 });
 
-it("cannot change the password without a full session", async () => {
-  const { error } = await createTokenClient("token-1", null).auth.updateUser({ password: "x" });
-  expect(error?.name).toBe("AuthSessionMissingError");
+it.each([401, 403])("a refused token (%i) is a missing user", async (status) => {
+  fetchMock.mockImplementation(async () => Response.json({ code: "bad_jwt", msg: "invalid JWT" }, { status }));
+  expect((await createTokenClient("token-1", null).auth.getUser()).data.user).toBeNull();
+});
+
+it("an outage is not a missing user", async () => {
+  const { auth } = createTokenClient("token-1", null);
+  for (const status of [429, 500, 502]) {
+    fetchMock.mockImplementation(async () => Response.json({}, { status }));
+    await expect(auth.getUser()).rejects.toThrow(SupabaseUnavailableError);
+  }
+  fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+  await expect(auth.getUser()).rejects.toThrow(SupabaseUnavailableError);
+});
+
+it("cannot change the password or sign out without a full session", async () => {
+  const { auth } = createTokenClient("token-1", null);
+  expect((await auth.updateUser({ password: "x" })).error?.name).toBe("AuthSessionMissingError");
+  expect((await auth.signOut({ scope: "others" })).error?.name).toBe("AuthSessionMissingError");
 });
