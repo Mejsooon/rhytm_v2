@@ -16,6 +16,10 @@ import type { Entry } from "~/data/changes";
 
 export type LoadedDay = Omit<PhoneToday, "checks"> & { checks: Checks };
 
+// What the sheets and actions of one block need; the calendar has it too
+export type BlockData = Pick<LoadedDay, "tasks" | "statuses" | "progress" | "checks" | "habits" | "occurrences" | "categories" | "taskProjects"> & { profile: Pick<LoadedDay["profile"], "clock" | "autoRoutines"> };
+export type BlockDay = Pick<Day, "today" | "nowMin" | "blocks" | "blockHabits" | "busy" | "best">;
+
 // Among the postponed: the summary left the meals for tomorrow, so the evening does not ask about them again
 export const MEALS_LATER = "meals";
 
@@ -23,7 +27,7 @@ export const MEALS_LATER = "meals";
 const MOST_DAYS_OLD = 6;
 
 // The screen as it will be once everything from the queue is saved
-export function withChanges(data: PhoneToday, entries: Iterable<Entry>, loadedAt: number): LoadedDay {
+export function withChanges<Data extends Pick<PhoneToday, "tasks" | "statuses" | "progress" | "checks">>(data: Data, entries: Iterable<Entry>, loadedAt: number): Omit<Data, "checks"> & { checks: Checks } {
   const day = { ...data, tasks: [...data.tasks], statuses: [...data.statuses], progress: [...data.progress], checks: new Map(data.checks.map(([id, dates]) => [id, new Set(dates)])) as Checks };
   for (const { thing, target, at, savedAt } of entries) {
     if (savedAt !== null && savedAt < loadedAt) continue;

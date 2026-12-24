@@ -15,7 +15,7 @@ import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
 import { colors, fonts } from "~/theme";
 
-import type { Day } from "./day";
+import type { BlockDay } from "./day";
 import { isPartly, proposalsFor, type Scope, type Slot } from "./summary";
 import { capital, type Clock, clockText, dayText, spanText, weekdayName } from "./words";
 
@@ -25,7 +25,7 @@ export const Label = ({ children }: { children: string }) => (
   </Txt>
 );
 
-type MoveProps = { block: TodayBlock; busy: Busy[]; day: Day; clock: Clock; onMove: (to: Slot, scope: Scope) => void };
+type MoveProps = { block: TodayBlock; busy: Busy[]; day: BlockDay; clock: Clock; onMove: (to: Slot, scope: Scope) => void };
 
 export function MovePanel({ block, busy, day, clock, onMove }: MoveProps) {
   const { today, nowMin } = day;

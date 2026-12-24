@@ -124,7 +124,7 @@ const placedTaskSchema = z.object({ id: idSchema, block_id: idSchema, occurrence
 export const blockTasksUndoSchema = z.object({
   inserted: z.array(idSchema).max(500),
   moved: z.array(placedTaskSchema).max(500),
-  deleted: z.array(placedTaskSchema.extend({ title: z.string().min(1).max(200), position: z.number().int(), project_task_id: idSchema })).max(500),
+  deleted: z.array(placedTaskSchema.extend({ title: z.string().min(1).max(200), position: z.number().int(), project_task_id: idSchema.nullable(), done: z.boolean().optional(), done_at: timestamp.nullable().optional() })).max(500),
 });
 export type BlockTasksUndo = z.infer<typeof blockTasksUndoSchema>;
 

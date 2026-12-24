@@ -7,8 +7,8 @@ import { type TodayBlock, isHabitBlock } from "@/features/today/status-model";
 import { plPlural } from "@/features/sport/model";
 import { dm, hoursText, localClock, timeText } from "@/features/travel/model";
 
-import type { Day, LoadedDay } from "./day";
-import type { Actions } from "./use-actions";
+import type { BlockData, BlockDay, Day } from "./day";
+import type { BlockActions } from "./use-block-actions";
 
 export type Clock = "12" | "24";
 
@@ -67,12 +67,12 @@ export function rowText(row: FlowRow, day: Day, goalMin: number, clock: Clock): 
   return joined(name, state !== "missed" && tasksDone(b));
 }
 
-export const categoryName = (data: LoadedDay, id: string | null) => data.categories.find((category) => category.id === id)?.name ?? "";
+export const categoryName = (data: Pick<BlockData, "categories">, id: string | null) => data.categories.find((category) => category.id === id)?.name ?? "";
 
-export type BlockItem = { key: string; title: string; isDone: boolean; canToggle: boolean; project: string | null; toggle: (actions: Pick<Actions, "checkTask" | "checkHabit">) => void };
+export type BlockItem = { key: string; title: string; isDone: boolean; canToggle: boolean; project: string | null; toggle: (actions: Pick<BlockActions, "checkTask" | "checkHabit">) => void };
 
 // Tasks and habits of one block as one list
-export function itemsOf(data: LoadedDay, day: Day, b: TodayBlock): BlockItem[] {
+export function itemsOf(data: Pick<BlockData, "tasks" | "taskProjects">, day: Pick<BlockDay, "blockHabits">, b: TodayBlock): BlockItem[] {
   const tasks = data.tasks.filter((task) => task.block_id === b.blockId && task.occurrence_date === b.origDate);
   return [
     ...tasks.map((task) => ({
@@ -81,7 +81,7 @@ export function itemsOf(data: LoadedDay, day: Day, b: TodayBlock): BlockItem[] {
       isDone: task.done,
       canToggle: true,
       project: (task.project_task_id && data.taskProjects[task.project_task_id]) || null,
-      toggle: (actions: Pick<Actions, "checkTask">) => actions.checkTask(task.id),
+      toggle: (actions: Pick<BlockActions, "checkTask">) => actions.checkTask(task.id),
     })),
     ...(day.blockHabits.get(b.key) ?? []).map(({ habit, date, done, canToggle }) => ({
       key: habit.id,
@@ -89,7 +89,7 @@ export function itemsOf(data: LoadedDay, day: Day, b: TodayBlock): BlockItem[] {
       isDone: done,
       canToggle,
       project: null,
-      toggle: (actions: Pick<Actions, "checkHabit">) => actions.checkHabit(habit.id, date),
+      toggle: (actions: Pick<BlockActions, "checkHabit">) => actions.checkHabit(habit.id, date),
     })),
   ];
 }
