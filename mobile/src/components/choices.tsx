@@ -1,8 +1,8 @@
 import Check from "lucide-react-native/icons/check";
 import { useEffect, useRef, useState } from "react";
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated from "react-native-reanimated";
+import Animated, { type CSSTransitionProperties } from "react-native-reanimated";
 
 import { colors, fonts } from "~/theme";
 
@@ -72,7 +72,9 @@ export function TimeWheel({ value, onChange }: { value: number; onChange: (value
 
 function Column({ label, values, value, onChange }: { label: string; values: number[]; value: number; onChange: (value: number) => void }) {
   const list = useRef<ScrollViewInstance>(null);
-  const [start] = useState(values.indexOf(value) * ROW);
+  // A time from a sentence can fall between the steps ("7:12"): the wheel stands at the one before
+  const current = values.findLast((item) => item <= value) ?? values[0];
+  const [start] = useState(values.indexOf(current) * ROW);
   // Not every platform takes the first position from contentOffset
   useEffect(() => {
     const timer = setTimeout(() => list.current?.scrollTo({ y: start, animated: false }), 0);
@@ -80,10 +82,10 @@ function Column({ label, values, value, onChange }: { label: string; values: num
   }, [start]);
   const follow = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = values[Math.min(values.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.y / ROW)))];
-    if (next !== value) onChange(next);
+    if (next !== current) onChange(next);
   };
   const step = (by: number) => {
-    const next = values[values.indexOf(value) + by];
+    const next = values[values.indexOf(current) + by];
     if (next !== undefined) list.current?.scrollTo({ y: values.indexOf(next) * ROW, animated: true });
   };
   return (
@@ -107,7 +109,7 @@ function Column({ label, values, value, onChange }: { label: string; values: num
     >
       {values.map((item, i) => (
         <Pressable key={item} onPress={() => list.current?.scrollTo({ y: i * ROW, animated: true })} style={styles.item}>
-          <Txt color={item === value ? colors.text : "#6b6b73"} style={[styles.itemText, item === value && styles.strong]}>
+          <Txt color={item === current ? colors.text : "#6b6b73"} style={[styles.itemText, item === current && styles.strong]}>
             {pad(item)}
           </Txt>
         </Pressable>
@@ -116,7 +118,7 @@ function Column({ label, values, value, onChange }: { label: string; values: num
   );
 }
 
-const change = { transitionProperty: ["backgroundColor", "borderColor"] as ("backgroundColor" | "borderColor")[], transitionDuration: "180ms" };
+const change = { transitionProperty: ["backgroundColor", "borderColor"], transitionDuration: "180ms" } satisfies CSSTransitionProperties<ViewStyle>;
 
 const styles = StyleSheet.create({
   mark: { borderRadius: 13, borderWidth: 1.75, borderColor: colors.outline, backgroundColor: "rgba(63,115,80,0)", alignItems: "center", justifyContent: "center" },

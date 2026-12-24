@@ -2,6 +2,7 @@ import X from "lucide-react-native/icons/x";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
@@ -16,9 +17,10 @@ import { ToastBar } from "./toast";
 
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1);
 
-type Props = { open: boolean; onClose: () => void; title: string; subtitle?: string; children: React.ReactNode };
+// `full`: up to the top of the screen and without the header, which its content draws
+type Props = { open: boolean; onClose: () => void; title?: string; subtitle?: string; full?: boolean; children: React.ReactNode };
 
-export function Sheet({ open, onClose, title, subtitle, children }: Props) {
+export function Sheet({ open, onClose, title, subtitle, full, children }: Props) {
   const { height: screen } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(open);
@@ -77,16 +79,17 @@ export function Sheet({ open, onClose, title, subtitle, children }: Props) {
         <Animated.View style={[StyleSheet.absoluteFill, styles.shade, shadeStyle]}>
           <Pressable style={styles.fill} onPress={close} accessibilityRole="button" accessibilityLabel="Zamknij tło" />
         </Animated.View>
+        <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.frame}>
         <Animated.View
           onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-          style={[styles.sheet, { bottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
+          style={[styles.sheet, full ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
         >
           <GestureDetector gesture={drag}>
-            <View>
+            <View style={full && styles.fullGrab}>
               <View style={styles.grabArea}>
                 <View style={styles.grabber} />
               </View>
-              <View style={styles.header}>
+              {!full && <View style={styles.header}>
                 <View style={styles.title}>
                   <Txt variant="sheetTitle" accessibilityRole="header">
                     {title}
@@ -100,13 +103,14 @@ export function Sheet({ open, onClose, title, subtitle, children }: Props) {
                 <Press onPress={close} accessibilityLabel="Zamknij" style={styles.close}>
                   <X size={20} color={colors.closeIcon} />
                 </Press>
-              </View>
+              </View>}
             </View>
           </GestureDetector>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView style={full ? styles.fill : styles.scroll} contentContainerStyle={full ? styles.fullBody : styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
         </Animated.View>
+        </KeyboardAvoidingView>
         {open && <ToastBar style={{ top: topEdge(insets.top) }} />}
       </GestureHandlerRootView>
     </Modal>
@@ -116,13 +120,17 @@ export function Sheet({ open, onClose, title, subtitle, children }: Props) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   shade: { backgroundColor: colors.shade },
-  sheet: { position: "absolute", left: 8, right: 8, backgroundColor: colors.sheet, borderRadius: radius.sheet, boxShadow: shadow.sheet, overflow: "hidden" },
+  frame: { ...StyleSheet.absoluteFill, justifyContent: "flex-end" },
+  full: { marginHorizontal: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: colors.background },
+  fullGrab: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
+  fullBody: { flexGrow: 1 },
+  sheet: { flexShrink: 1, marginHorizontal: 8, backgroundColor: colors.sheet, borderRadius: radius.sheet, boxShadow: shadow.sheet, overflow: "hidden" },
   grabArea: { height: 22, alignItems: "center", justifyContent: "center" },
   grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.grabber },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingTop: 2, paddingRight: 12, paddingBottom: 14, paddingLeft: 20 },
   title: { flex: 1, paddingTop: 6 },
   subtitle: { fontSize: 15, lineHeight: 20, paddingTop: 2 },
   close: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.close, alignItems: "center", justifyContent: "center" },
-  scroll: { flexGrow: 0 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   body: { paddingHorizontal: 16, paddingBottom: 20, gap: 14 },
 });
