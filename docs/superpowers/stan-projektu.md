@@ -15,14 +15,13 @@ Ostatnia aktualizacja: 2026-12-24 (telefon: logowanie). Skrócony 23.12: pełna 
 ## W toku
 
 - `docs/strona-asystent-plany` (PR 144): dzienniki strony, filmów i rolek z innych rozmów. Nie zamykać ani nie usuwać, bo tych wpisów nie ma w `main`. Scalenie wymaga połączenia dzienników z 19 i 21–23.12.
-- `feat/mobile-logowanie`: telefon, pakiet 3, logowanie. Bez migracji.
 - `docs/makiety-dzis-2212`: makiety telefonu i ich dziennik, osobna rozmowa.
 
 ## Dalej
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
 1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Wersja na macOS jest na `main`, budowana i testowana w CI, bez publicznego wydania i bez próby na prawdziwym Macu. Dalej druga część pakietu 6: podpis, notaryzacja i aktualizacje na macOS, gdy będzie konto Apple.
-2. **Telefon** (iOS i Android, Expo): projekt w `specs/2026-12-24-aplikacja-mobilna-design.md`, zatwierdzony 24.12 razem z makietami. Pakiet 1 z 33 (szkielet) jest w `main` (PR 213 i 215), działa na iPhonie w Expo Go i na Androidzie z pliku APK. Pakiet 2 (połączenie z serwerem) jest w `main` (PR 216). Pakiet 3 (logowanie, rejestracja, wiek i zgoda, konto do usunięcia) jest na gałęzi `feat/mobile-logowanie` i czeka na scalenie. Potem pakiet 4 według projektu.
+2. **Telefon** (iOS i Android, Expo): projekt w `specs/2026-12-24-aplikacja-mobilna-design.md`, zatwierdzony 24.12 razem z makietami. Pakiet 1 z 33 (szkielet) jest w `main` (PR 213 i 215), działa na iPhonie w Expo Go i na Androidzie z pliku APK. Pakiet 2 (połączenie z serwerem) jest w `main` (PR 216). Pakiet 3 (logowanie, rejestracja, wiek i zgoda, konto do usunięcia) jest w `main` (PR 218), jeszcze bez próby na telefonach. Następny: pakiet 4 według projektu.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 
