@@ -1,13 +1,14 @@
-import { File, Paths } from "expo-file-system";
+import { File } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 
 import { CONSENT_TEXT } from "@/features/health/consent";
 import { deletionDate } from "@/features/settings/deletion-date";
 
 import { APP_HEADERS, ORIGIN } from "~/api/call";
 import { type Account, finishGreeting, getAccessToken, type Greeting, refreshAccount, run, signOut } from "~/auth/session";
+import { exportFile, removeExport } from "~/auth/storage";
 import { Card } from "~/components/card";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
@@ -142,16 +143,17 @@ const pad = (n: number) => String(n).padStart(2, "0");
 async function shareExport(): Promise<boolean> {
   const token = await getAccessToken();
   if (!token) return false;
-  const target = new File(Paths.cache, "rhytm-export.json");
+  const target = exportFile();
   try {
-    if (target.exists) target.delete();
+    removeExport();
     await File.downloadFileAsync(`${ORIGIN}/api/eksport`, target, { headers: { ...APP_HEADERS, Authorization: `Bearer ${token}` } });
     await Sharing.shareAsync(target.uri, { mimeType: "application/json", UTI: "public.json" });
     return true;
   } catch {
     return false;
   } finally {
-    if (target.exists) target.delete();
+    // On Android the other app may still be reading it. It goes at the next start or sign-out.
+    if (Platform.OS !== "android") removeExport();
   }
 }
 

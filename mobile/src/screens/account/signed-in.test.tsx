@@ -6,6 +6,7 @@ import { ToastProvider } from "~/components/toast";
 import { SignedIn } from "./signed-in";
 
 jest.mock("~/api/call", () => ({ ORIGIN: "https://rhytm.test", APP_HEADERS: {} }));
+jest.mock("~/auth/storage", () => ({ exportFile: jest.fn(), removeExport: jest.fn() }));
 jest.mock("~/auth/session", () => ({ run: jest.fn(), refreshAccount: jest.fn(), signOut: jest.fn(), finishGreeting: jest.fn(), getAccessToken: jest.fn() }));
 const server = run as unknown as jest.Mock;
 const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));

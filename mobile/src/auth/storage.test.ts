@@ -1,5 +1,6 @@
 const mockKeychain = new Map<string, string>();
 const mockFiles = new Map<string, Uint8Array>();
+let mockKilled = false;
 const mockGetKey = jest.fn(async (name: string) => mockKeychain.get(name) ?? null);
 
 jest.mock("expo-secure-store", () => ({
@@ -17,7 +18,14 @@ jest.mock("expo-file-system", () => ({
     get exists() {
       return mockFiles.has(this.name);
     }
-    create() {}
+    create() {
+      mockFiles.set(this.name, new Uint8Array());
+    }
+    move = async (to: { name: string }) => {
+      if (mockKilled) throw new Error("killed");
+      mockFiles.set(to.name, mockFiles.get(this.name)!);
+      mockFiles.delete(this.name);
+    };
     write = async (bytes: Uint8Array) => void mockFiles.set(this.name, bytes);
     bytes = async () => mockFiles.get(this.name)!;
     delete = () => void mockFiles.delete(this.name);
@@ -69,4 +77,22 @@ test("a file from another phone reads as nothing", async () => {
   await load().setItem("session", "secret");
   mockKeychain.clear();
   expect(await load().getItem("session")).toBeNull();
+});
+
+test("a reading during a save gets a whole value", async () => {
+  const storage = load();
+  await storage.setItem("session", "old");
+  const save = storage.setItem("session", "new");
+  expect(await storage.getItem("session")).toBe("new");
+  await save;
+});
+
+test("an app killed during a save keeps a session", async () => {
+  await load().setItem("session", "old");
+  mockFiles.set("session.tmp", new Uint8Array());
+  expect(await load().getItem("session")).toBe("old");
+  mockKilled = true;
+  await load().setItem("session", "new").catch(() => {});
+  mockKilled = false;
+  expect(await load().getItem("session")).toBe("new");
 });

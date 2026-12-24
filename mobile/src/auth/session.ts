@@ -6,7 +6,7 @@ import type { AccountStage, PhoneFunctions, PhoneSession } from "@/features/phon
 
 import { AGENT, call, type CallResult } from "~/api/call";
 
-import { storage } from "./storage";
+import { removeExport, storage } from "./storage";
 
 // Public by design, the web sends the same key to every browser. RLS guards the data.
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "https://yazntcoocfxfxqqevxoh.supabase.co";
@@ -24,6 +24,12 @@ export type Account =
   | { status: "unknown" }
   | ({ status: "in"; greeting: Greeting | null } & Known);
 
+// The library ends the session at a 429 of a refresh, though many phones share one address. As a 503 it tries later.
+const patientFetch: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init);
+  return response.status === 429 ? new Response("{}", { status: 503 }) : response;
+};
+
 // Only refreshes the session and ends it. Signing in goes through the rhytm server.
 const auth = new GoTrueClient({
   url: `${SUPABASE_URL}/auth/v1`,
@@ -31,6 +37,7 @@ const auth = new GoTrueClient({
   storage,
   storageKey: SESSION,
   detectSessionInUrl: false,
+  fetch: patientFetch,
 });
 
 let account: Account = { status: "loading" };
@@ -55,12 +62,22 @@ export const useAccount = () =>
     currentAccount,
   );
 
+let leaving: Promise<void> = Promise.resolve();
+
+async function forget() {
+  const saved = await storage.getItem(SESSION).catch(() => null);
+  removeExport();
+  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT)]);
+  // The server hears about it when it can. Nobody waits for that.
+  if (saved) void auth.admin.signOut((JSON.parse(saved) as { access_token: string }).access_token, "local").catch(() => {});
+}
+
 // Also without the internet: the session leaves this phone at once
-export async function signOut() {
+export function signOut(): Promise<void> {
   generation += 1;
   set({ status: "out" });
-  await auth.signOut({ scope: "local" }).catch(() => {});
-  await Promise.all([storage.removeItem(SESSION), storage.removeItem(ACCOUNT)]);
+  leaving = forget();
+  return leaving;
 }
 
 // "offline": the session may be good, it just cannot be refreshed now
@@ -91,8 +108,13 @@ export async function run<Name extends keyof PhoneFunctions>(name: Name, ...args
     return { ok: false, code: "session" };
   }
   let answer = await call(found.token, name, ...args);
+  if (current !== generation) return { ok: false, code: "session" };
   if (!answer.ok && answer.code === "session") {
-    const { data, error } = await auth.refreshSession();
+    const refreshed = await auth.refreshSession().catch(() => null);
+    // Never repeated as the next account
+    if (current !== generation) return { ok: false, code: "session" };
+    if (!refreshed) return { ok: false, code: "offline" };
+    const { data, error } = refreshed;
     if (error && isAuthRetryableFetchError(error)) return { ok: false, code: "offline" };
     if (data.session) answer = await call(data.session.access_token, name, ...args);
     if (!answer.ok && answer.code === "session") await end();
@@ -122,8 +144,10 @@ export async function refreshAccount(greeting: Greeting | null = null): Promise<
 
 // Returns false when the session did not open
 export async function openSession({ accessToken, refreshToken }: PhoneSession): Promise<boolean> {
-  const { error } = await auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-  if (error) return false;
+  // The previous account clears the same files
+  await leaving;
+  const opened = await auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).catch(() => null);
+  if (!opened || opened.error) return false;
   generation += 1;
   set({ status: "unknown" });
   await refreshAccount("today");
@@ -136,6 +160,7 @@ export function finishGreeting() {
 
 // The last known account opens the app at once, also without the internet, and the server corrects it
 export async function startSession(): Promise<void> {
+  removeExport();
   // A phone that cannot open its keychain right now has not lost the session
   const read = await Promise.all([storage.getItem(SESSION), storage.getItem(ACCOUNT)]).catch(() => null);
   if (!read) return set({ status: "unknown" });

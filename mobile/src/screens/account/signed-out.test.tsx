@@ -10,7 +10,7 @@ import { SignedOut } from "./signed-out";
 jest.mock("~/api/call", () => ({ ORIGIN: "https://rhytm.test", callAccount: jest.fn() }));
 jest.mock("~/auth/session", () => ({ openSession: jest.fn(async () => true) }));
 const mockAsk = jest.fn(async (): Promise<string | null> => "captcha");
-jest.mock("~/auth/captcha", () => ({ useCaptcha: () => ({ ask: mockAsk, view: null }) }));
+jest.mock("~/auth/captcha", () => ({ useCaptcha: () => ({ ask: mockAsk, cancel: jest.fn(), view: null }) }));
 const server = jest.mocked(callAccount) as unknown as jest.Mock;
 
 const answer = (result: object) => server.mockResolvedValueOnce({ ok: true, result });
@@ -111,4 +111,31 @@ test("a new code waits a minute", async () => {
   await press("Wyślij ponownie");
   await waitFor(() => screen.getByText("Wysłaliśmy nowy kod"));
   clock.mockRestore();
+});
+
+test("leaving registration while it waits does not bring the code screen back", async () => {
+  await press("Załóż konto e-mailem");
+  await write("E-mail", "ty@przyklad.pl");
+  await write("Hasło", "dobre-haslo-77");
+  await fireEvent.press(screen.getByRole("checkbox", { name: "Akceptuję regulamin" }));
+  let finish = (_: object) => {};
+  server.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  // Pressing waits for the whole sign-up, so the step changes in the meantime
+  const waiting = press("Załóż konto");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  void press("Zaloguj się");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  finish({ ok: true, result: { ok: true } });
+  await waiting;
+  await waitFor(() => screen.getByText("Wróć do swojego planu tygodnia."));
+  expect(screen.queryByText("Wpisz kod z e-maila")).toBeNull();
+});
+
+test("an address the server refuses is not called a lost connection", async () => {
+  await press("Zaloguj się");
+  await write("E-mail", "a..b@przyklad.pl");
+  await write("Hasło", "x");
+  server.mockResolvedValueOnce({ ok: false, code: "arguments" });
+  await press("Zaloguj się");
+  await waitFor(() => screen.getByText("To nie wygląda na adres e-mail."));
 });

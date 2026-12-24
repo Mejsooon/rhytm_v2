@@ -27,28 +27,55 @@ function getKey() {
 }
 
 const fileFor = (name: string) => new File(Paths.document, `${name}.bin`);
+// Written first, then put in place of the old one, so that a killed app never leaves half a file
+const draftFor = (name: string) => new File(Paths.document, `${name}.tmp`);
+
+// One at a time: a reading in the middle of a save would find no session
+let last: Promise<unknown> = Promise.resolve();
+function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+  const turn = last.then(work, work);
+  last = turn.catch(() => {});
+  return turn;
+}
 
 export const storage = {
-  async getItem(name: string): Promise<string | null> {
-    const file = fileFor(name);
-    if (!file.exists) return null;
-    const secret = await getKey();
-    try {
-      return new TextDecoder().decode(await aesDecryptAsync(AESSealedData.fromCombined(await file.bytes()), secret));
-    } catch {
-      // A damaged file, or one from a phone whose key did not come along
+  getItem: (name: string) =>
+    inTurn(async () => {
+      // A whole draft is newer than the file it did not replace in time
+      for (const file of [draftFor(name), fileFor(name)]) {
+        if (!file.exists) continue;
+        const secret = await getKey();
+        try {
+          return new TextDecoder().decode(await aesDecryptAsync(AESSealedData.fromCombined(await file.bytes()), secret));
+        } catch {
+          // Damaged, or from a phone whose key did not come along
+        }
+      }
       return null;
-    }
-  },
-  async setItem(name: string, value: string): Promise<void> {
-    const sealed = await aesEncryptAsync(new TextEncoder().encode(value), await getKey());
-    const bytes = await sealed.combined();
-    const file = fileFor(name);
-    file.create({ overwrite: true });
-    await file.write(bytes);
-  },
-  async removeItem(name: string): Promise<void> {
-    const file = fileFor(name);
-    if (file.exists) file.delete();
-  },
+    }),
+  setItem: (name: string, value: string) =>
+    inTurn(async () => {
+      const sealed = await aesEncryptAsync(new TextEncoder().encode(value), await getKey());
+      const bytes = await sealed.combined();
+      const draft = draftFor(name);
+      draft.create({ overwrite: true });
+      await draft.write(bytes);
+      await draft.move(fileFor(name), { overwrite: true });
+    }),
+  removeItem: (name: string) =>
+    inTurn(async () => {
+      for (const file of [draftFor(name), fileFor(name)]) if (file.exists) file.delete();
+    }),
 };
+
+export const exportFile = () => new File(Paths.cache, "rhytm-export.json");
+
+// The export holds everything, unencrypted
+export function removeExport() {
+  try {
+    const file = exportFile();
+    if (file.exists) file.delete();
+  } catch {
+    // Tried again at the next start
+  }
+}

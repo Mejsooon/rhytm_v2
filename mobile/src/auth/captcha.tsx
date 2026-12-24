@@ -1,6 +1,6 @@
 import X from "lucide-react-native/icons/x";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, StyleSheet, View } from "react-native";
+import { BackHandler, Keyboard, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CAPTCHA_PATH, type CaptchaMessage } from "@/features/phone/contract";
@@ -16,7 +16,7 @@ const TIMEOUT_MS = 20_000;
 
 // ask() gets a token of Turnstile from a small page of rhytm. The page stays invisible unless Cloudflare wants an
 // answer. Null = no token: no connection, a refusal or a closed question. Render `view` last, above everything.
-export function useCaptcha(): { ask: () => Promise<string | null>; view: React.ReactNode } {
+export function useCaptcha(): { ask: () => Promise<string | null>; cancel: () => void; view: React.ReactNode } {
   const insets = useSafeAreaInsets();
   const [request, setRequest] = useState<{ id: number; isQuestion: boolean } | null>(null);
   const waiting = useRef<{ id: number; finish: (token: string | null) => void } | null>(null);
@@ -37,6 +37,16 @@ export function useCaptcha(): { ask: () => Promise<string | null>; view: React.R
     },
     [],
   );
+
+  const isQuestion = request?.isQuestion ?? false;
+  useEffect(() => {
+    if (!isQuestion) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      finish(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [isQuestion]);
 
   const ask = () =>
     new Promise<string | null>((resolve) => {
@@ -64,7 +74,6 @@ export function useCaptcha(): { ask: () => Promise<string | null>; view: React.R
     }
   }
 
-  const isQuestion = request?.isQuestion ?? false;
   const view = request && (
     <View key={request.id} style={[StyleSheet.absoluteFill, styles.layer, isQuestion ? styles.shade : styles.hidden]} pointerEvents={isQuestion ? "auto" : "none"} accessibilityElementsHidden={!isQuestion} importantForAccessibility={isQuestion ? "yes" : "no-hide-descendants"}>
       <View style={[styles.sheet, { bottom: bottomEdge(insets.bottom, 8) }]} accessibilityViewIsModal={isQuestion}>
@@ -85,7 +94,7 @@ export function useCaptcha(): { ask: () => Promise<string | null>; view: React.R
       </View>
     </View>
   );
-  return { ask, view };
+  return { ask, cancel: () => finish(null), view };
 }
 
 const styles = StyleSheet.create({

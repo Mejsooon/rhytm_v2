@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import Mail from "lucide-react-native/icons/mail";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { G, Path } from "react-native-svg";
 
@@ -33,7 +33,7 @@ export function Welcome({ onRegister, onLogin }: { onRegister: () => void; onLog
       <View style={[styles.figure, { top }]}>
         <Figure pose="wave" size={1.5} raised={103} />
       </View>
-      <View style={[styles.panel, { top }]}>
+      <ScrollView style={[styles.panel, { top }]} contentContainerStyle={styles.content} alwaysBounceVertical={false}>
         <Txt variant="title" accessibilityRole="header">
           Zacznij nowy dzień
         </Txt>
@@ -48,7 +48,7 @@ export function Welcome({ onRegister, onLogin }: { onRegister: () => void; onLog
         <Txt variant="caption" color={colors.secondary} style={styles.legal}>
           Kontynuując, akceptujesz <LegalLink to="regulamin" />.{"\n"}Co robimy z danymi, opisuje <LegalLink to="prywatnosc" />.
         </Txt>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -58,7 +58,8 @@ const styles = StyleSheet.create({
   shade: { position: "absolute", top: 0, left: 0, right: 0, height: 260 },
   logo: { position: "absolute", alignSelf: "center" },
   figure: { position: "absolute", left: 64 },
-  panel: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 23, paddingHorizontal: 20, backgroundColor: colors.sheet, borderTopLeftRadius: 34, borderTopRightRadius: 34 },
+  panel: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.sheet, borderTopLeftRadius: 34, borderTopRightRadius: 34 },
+  content: { paddingTop: 23, paddingHorizontal: 20, paddingBottom: 16 },
   lead: { paddingTop: 4 },
   buttons: { gap: 10, paddingTop: 20, paddingBottom: 6 },
   legal: { textAlign: "center" },

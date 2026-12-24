@@ -26,11 +26,25 @@ const NO_CAPTCHA = "Nie udało się potwierdzić, że nie jesteś botem. Spróbu
 const NO_CONNECTION = "Nie udało się połączyć z rhytm. Sprawdź internet i spróbuj ponownie.";
 const TOO_MANY = "Za dużo prób, spróbuj za chwilę.";
 const LEAKED = "To hasło wystąpiło w wyciekach danych. Wybierz inne.";
+// A server that does not take the arguments knows better what an address is
+const problemOf = (code: string) => (code === "arguments" ? BAD_EMAIL : NO_CONNECTION);
 const CODE_LIFE_S = 3600;
 const RESEND_S = 60;
 
 type Ask = () => Promise<string | null>;
 type StepProps = { email: string; setEmail: (email: string) => void; go: (step: Step) => void; ask: Ask };
+
+// False once the user has left the step that asked
+function useIsHere() {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  return () => here.current;
+}
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
@@ -58,7 +72,7 @@ export function SignedOut() {
   // Only in memory, for the time between the form and the code
   const [password, setPassword] = useState("");
   const [sentAt, setSentAt] = useState(0);
-  const { ask, view } = useCaptcha();
+  const { ask, cancel, view } = useCaptcha();
 
   useEffect(() => {
     if (step === "welcome") return;
@@ -72,13 +86,14 @@ export function SignedOut() {
   if (step === "welcome") return <Welcome onRegister={() => setStep("register")} onLogin={() => setStep("login")} />;
 
   const go = (next: Step) => {
+    cancel();
     if (next === "code" || next === "sent") setSentAt(Date.now());
     setStep(next);
   };
   const props: StepProps = { email, setEmail, go, ask };
   return (
     <View style={styles.fill}>
-      <AccountFrame name={step} top={step === "register" ? 206 : 226} onBack={() => setStep(BACK[step])}>
+      <AccountFrame name={step} top={step === "register" ? 206 : 226} onBack={() => go(BACK[step])}>
         {step === "login" && <Login {...props} />}
         {step === "register" && <Register {...props} password={password} setPassword={setPassword} />}
         {step === "code" && <Code {...props} password={password} sentAt={sentAt} onSent={() => setSentAt(Date.now())} />}
@@ -121,7 +136,7 @@ function Login({ email, setEmail, go, ask }: StepProps) {
     if (!captcha) fail(NO_CAPTCHA);
     else {
       const answer = await callAccount("signIn", { email: email.trim(), password, captcha });
-      if (!answer.ok) fail(NO_CONNECTION);
+      if (!answer.ok) fail(problemOf(answer.code));
       else if (answer.result.ok) {
         clearAttempts();
         if (!(await openSession(answer.result))) fail(NO_CONNECTION);
@@ -158,8 +173,8 @@ function Login({ email, setEmail, go, ask }: StepProps) {
       ) : (
         <View style={styles.form}>
           <FieldCard isWrong={isWrong}>
-            <EmailField value={email} onChangeText={change(setEmail)} onFocusChange={(on) => setField(on ? "email" : null)} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
-            <PasswordField ref={passwordRef} isNext value={password} onChangeText={change(setPassword)} isShown={isShown} onToggle={() => setShown(!isShown)} onFocusChange={(on) => setField(on ? "password" : null)} returnKeyType="go" onSubmitEditing={submit} />
+            <EmailField editable={!isBusy} value={email} onChangeText={change(setEmail)} onFocusChange={(on) => setField(on ? "email" : null)} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
+            <PasswordField editable={!isBusy} ref={passwordRef} isNext value={password} onChangeText={change(setPassword)} isShown={isShown} onToggle={() => setShown(!isShown)} onFocusChange={(on) => setField(on ? "password" : null)} returnKeyType="go" onSubmitEditing={submit} />
           </FieldCard>
           {error && <ErrorLine>{error.text}</ErrorLine>}
           <BigButton label="Zaloguj się" onPress={submit} disabled={isBusy || !email.trim() || !password} style={styles.submit} />
@@ -180,6 +195,7 @@ function Login({ email, setEmail, go, ask }: StepProps) {
 
 function Register({ email, setEmail, go, ask, password, setPassword }: StepProps & { password: string; setPassword: (password: string) => void }) {
   const [isShown, setShown] = useState(false);
+  const isHere = useIsHere();
   const [terms, setTerms] = useState(false);
   const [field, setField] = useState<"email" | "password" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,8 +219,8 @@ function Register({ email, setEmail, go, ask, password, setPassword }: StepProps
     if (!captcha) setError(NO_CAPTCHA);
     else {
       const answer = await callAccount("signUp", { email: email.trim(), password, terms: true, captcha });
-      if (!answer.ok) setError(NO_CONNECTION);
-      else if (answer.result.ok) return go("code");
+      if (!answer.ok) setError(problemOf(answer.code));
+      else if (answer.result.ok) return isHere() ? go("code") : undefined;
       else setError({ leaked: LEAKED, captcha: NO_CAPTCHA, failed: "Nie udało się założyć konta. Spróbuj ponownie." }[answer.result.reason]);
     }
     setBusy(false);
@@ -215,8 +231,8 @@ function Register({ email, setEmail, go, ask, password, setPassword }: StepProps
       <Head title="Załóż konto">Plan Free, bez karty. Zajmie około 2 minut.</Head>
       <View style={styles.formTight}>
         <FieldCard>
-          <EmailField value={email} onChangeText={change(setEmail)} onFocusChange={(on) => setField(on ? "email" : null)} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
-          <PasswordField ref={passwordRef} isNew isNext value={password} onChangeText={change(setPassword)} isShown={isShown} onToggle={() => setShown(!isShown)} onFocusChange={(on) => setField(on ? "password" : null)} returnKeyType="done" />
+          <EmailField editable={!isBusy} value={email} onChangeText={change(setEmail)} onFocusChange={(on) => setField(on ? "email" : null)} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
+          <PasswordField editable={!isBusy} ref={passwordRef} isNew isNext value={password} onChangeText={change(setPassword)} isShown={isShown} onToggle={() => setShown(!isShown)} onFocusChange={(on) => setField(on ? "password" : null)} returnKeyType="done" />
         </FieldCard>
         {error && <ErrorLine>{error}</ErrorLine>}
         <PasswordRules password={password} email={email} />
@@ -242,7 +258,7 @@ async function sendAgain(name: "sendCode" | "sendReset", email: string, ask: Ask
   const captcha = await ask();
   if (!captcha) return NO_CAPTCHA;
   const answer = await callAccount(name, { email: email.trim(), captcha });
-  return !answer.ok ? NO_CONNECTION : answer.result.ok ? null : NO_CAPTCHA;
+  return !answer.ok ? problemOf(answer.code) : answer.result.ok ? null : NO_CAPTCHA;
 }
 
 function Resend({ seconds, onPress, disabled }: { seconds: number; onPress: () => void; disabled: boolean }) {
@@ -345,6 +361,7 @@ function Code({ email, password, go, ask, sentAt, onSent }: StepProps & { passwo
 function Forgot({ email, setEmail, go, ask }: StepProps) {
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
+  const isHere = useIsHere();
   useScene(isEmail(email) ? 0.5 : 0.3, "watch");
 
   async function submit() {
@@ -352,7 +369,7 @@ function Forgot({ email, setEmail, go, ask }: StepProps) {
     if (!isEmail(email)) return setError(BAD_EMAIL);
     setBusy(true);
     const problem = await sendAgain("sendReset", email, ask);
-    if (!problem) return go("sent");
+    if (!problem) return isHere() ? go("sent") : undefined;
     setError(problem);
     setBusy(false);
   }
@@ -363,6 +380,7 @@ function Forgot({ email, setEmail, go, ask }: StepProps) {
       <View style={styles.form}>
         <FieldCard>
           <EmailField
+            editable={!isBusy}
             value={email}
             onChangeText={(text) => {
               setEmail(text);
