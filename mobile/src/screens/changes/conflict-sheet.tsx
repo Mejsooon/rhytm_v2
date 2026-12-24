@@ -3,7 +3,8 @@ import { AppState } from "react-native";
 
 import { Button } from "~/components/button";
 import { CardList, Row } from "~/components/card";
-import { Sheet, useAnySheet } from "~/components/sheet";
+import { useAnySheet } from "~/components/open-sheets";
+import { Sheet } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { resolve, useConflicts } from "~/data/changes";
 import { colors } from "~/theme";

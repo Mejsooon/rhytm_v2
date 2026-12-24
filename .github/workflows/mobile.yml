@@ -26,8 +26,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: mobile/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
       # The web's packages are not installed here, so this also shows that shared files take theirs from mobile/
       - run: pnpm build:check
+      # Types of shared files come from the server's code, which needs the web's packages. Last, so that the steps above
+      # never see them.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .
+      - run: pnpm typecheck

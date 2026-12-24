@@ -1,0 +1,164 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import type { PhoneToday } from "@/features/phone/contract";
+
+import { ToastProvider } from "~/components/toast";
+
+import { Today } from ".";
+import { at, habit, LOADED_AT, occurrence, sampleDay, TUESDAY } from "./sample-day";
+
+const mockRun = jest.fn();
+const mockRecord = jest.fn();
+const mockUndo = jest.fn();
+const mockRefresh = jest.fn(async () => {});
+let mockData: PhoneToday;
+let mockOnline = true;
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
+jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
+jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, useNetworkNotice: () => null }));
+jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: mockLoadedAt, hasFailed: false, refresh: mockRefresh }) }));
+const mockLoadedAt = LOADED_AT;
+const mockEntries = new Map();
+let mockSent = true;
+jest.mock("~/data/changes", () => ({ areSent: async () => mockSent, record: (change: object) => (mockRecord(change), () => mockUndo(change)), useEntries: () => mockEntries }));
+
+const METRICS = { frame: { x: 0, y: 0, width: 402, height: 874 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } };
+async function show(time: string, change?: Partial<PhoneToday>) {
+  jest.useFakeTimers({ now: at(time) });
+  mockData = sampleDay(change);
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ToastProvider>
+        <Today />
+      </ToastProvider>
+    </SafeAreaProvider>,
+  );
+}
+// The answer of the server comes a moment after the press, and a message after the sheet has closed
+const tap = async (element: ReturnType<typeof screen.getByRole>) => {
+  await fireEvent.press(element);
+  await act(async () => jest.advanceTimersByTime(500));
+};
+const press = (name: string | RegExp) => tap(screen.getByRole("button", { name }));
+const choose = (name: string | RegExp) => fireEvent.press(screen.getByRole("radio", { name }));
+const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockOnline = true;
+  mockSent = true;
+});
+afterEach(() => jest.useRealTimers());
+
+test("finishing with open tasks moves them to the next block, and the undo gets what the server returned", async () => {
+  await show("16:22");
+  await press("Zakończ blok");
+  expect(screen.getByRole("radio", { name: /Przenieś na jutro/ })).toBeDisabled();
+  mockRun.mockResolvedValue(saved({ undo: { previous: null }, moved: 2 }));
+  const buttons = screen.getAllByRole("button", { name: "Zakończ blok" });
+  await tap(buttons[buttons.length - 1]);
+  expect(mockRun).toHaveBeenCalledWith("finishBlock", { blockId: "run", date: TUESDAY, status: "partial", rest: { kind: "move", to: { blockId: "gym", date: "2026-11-19" } } });
+  expect(screen.getByText("Bieg 10 km: częściowo. 2 zadania na czw 19.11")).toBeOnTheScreen();
+  await press("Cofnij");
+  expect(mockRun).toHaveBeenLastCalledWith("undoFinishBlock", { blockId: "run", date: TUESDAY, undo: { previous: null } });
+});
+
+test("a done block of one habit checks the habit too, and one undo takes back both", async () => {
+  const linked = { ...habit("read", "Czytanie 20 min"), links: [{ blockId: "reading", from: "2026-09-01", to: null }] as never };
+  await show("22:10", { profile: { ...sampleDay().profile, eveningSummary: false }, habits: [linked], checks: [], tasks: [] });
+  await press("Zrobiony");
+  expect(mockRecord.mock.calls.map(([change]) => change)).toEqual([
+    expect.objectContaining({ kind: "block", blockId: "reading", to: { status: "done", reason: null } }),
+    expect.objectContaining({ kind: "habit", habitId: "read", to: { done: true, amount: null } }),
+  ]);
+  expect(screen.getByText("Czytanie: zrobione, nawyk też")).toBeOnTheScreen();
+  await press("Cofnij");
+  expect(mockUndo).toHaveBeenCalledTimes(2);
+});
+
+test('a failed move leaves the sheet open with "Ponów", which sends the same again', async () => {
+  await show("16:22");
+  await press("Niezrobiony: Wykład — SO");
+  mockRun.mockResolvedValue({ ok: false, code: "server" });
+  await press(/^Przenieś na jutro/);
+  expect(screen.getByText("Nie udało się zapisać. Spróbuj ponownie.")).toBeOnTheScreen();
+  mockRun.mockResolvedValue(saved());
+  await press("Ponów");
+  expect(mockRun.mock.calls[1]).toEqual(mockRun.mock.calls[0]);
+  expect(screen.getByText(/^Przeniesione na jutro/)).toBeOnTheScreen();
+});
+
+test("without the internet a move is refused, but leaving a block works", async () => {
+  await show("16:22");
+  mockOnline = false;
+  await press("Niezrobiony: Wykład — SO");
+  await press(/^Przenieś na jutro/);
+  expect(mockRun).not.toHaveBeenCalled();
+  await choose("Zostaw");
+  await press("Zmęczenie");
+  await press("Zostaw jako niezrobiony");
+  expect(mockRecord).toHaveBeenCalledWith(expect.objectContaining({ blockId: "lecture", to: { status: "missed", reason: "tired" } }));
+});
+
+test("the last task of a running routine marks it done by itself, only with the setting on", async () => {
+  const routine = { occurrences: [occurrence("r", TUESDAY, 960, 60, "Rutyna", null, true)], statuses: [], tasks: [{ ...sampleDay().tasks[1], block_id: "r" }], habits: [], checks: [] };
+  await show("16:22", routine);
+  await fireEvent.press(screen.getByRole("checkbox", { name: "8 km spokojnie" }));
+  expect(mockRecord).toHaveBeenCalledTimes(2);
+  expect(mockRecord).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "block", blockId: "r", to: { status: "done", reason: null } }));
+  await screen.unmount();
+  mockRecord.mockClear();
+  await show("16:22", { ...routine, profile: { ...sampleDay().profile, autoRoutines: false } });
+  await fireEvent.press(screen.getByRole("checkbox", { name: "8 km spokojnie" }));
+  expect(mockRecord).toHaveBeenCalledTimes(1);
+});
+
+test('"Później" puts the question away until it is asked from the list', async () => {
+  await show("17:10");
+  await press("Później");
+  expect(screen.queryByText("Jak poszło: Bieg 10 km?")).toBeNull();
+  expect(screen.getByRole("button", { name: "Zrobiony: Bieg 10 km" })).toBeOnTheScreen();
+});
+
+test("the day moves on by itself: at the end of the block it asks how it went", async () => {
+  await show("16:59");
+  expect(screen.getByText("Teraz, do 17:00")).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTime(61_000));
+  expect(screen.getByText("Jak poszło: Bieg 10 km?")).toBeOnTheScreen();
+});
+
+test("a block is not finished while a check-off of its task waits in the queue", async () => {
+  mockSent = false;
+  await show("16:22");
+  await press("Zakończ blok");
+  await tap(screen.getAllByRole("button", { name: "Zakończ blok" }).at(-1)!);
+  expect(mockRun).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Ponów" })).toBeOnTheScreen();
+});
+
+test("extending twice after a lost answer is not offered", async () => {
+  await show("16:22");
+  await press("Więcej: Bieg 10 km");
+  mockRun.mockResolvedValue({ ok: false, code: "offline" });
+  await press(/^Przedłuż o 15 minut/);
+  expect(screen.getByText("Nie wiemy, czy się zapisało. Sprawdź plan dnia.")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Ponów" })).toBeNull();
+});
+
+test("a free day from the old copy gives way to the blocks of the new one", async () => {
+  jest.useFakeTimers({ now: at("16:22") });
+  const app = () => (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ToastProvider>
+        <Today />
+      </ToastProvider>
+    </SafeAreaProvider>
+  );
+  mockData = sampleDay({ occurrences: [], statuses: [], tasks: [] });
+  await render(app());
+  expect(screen.getByText("Wolny wtorek")).toBeOnTheScreen();
+  mockData = sampleDay();
+  await act(async () => screen.rerender(app()));
+  expect(screen.queryByText("Wolny wtorek")).toBeNull();
+});

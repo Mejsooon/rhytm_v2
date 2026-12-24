@@ -1,5 +1,10 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
+import type { changeOccurrence, createBlock } from "@/features/calendar/actions";
+import type { Busy } from "@/features/today/slots-model";
+import type { TodayData } from "@/features/today/load-today";
+import type { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, undoFinishBlock } from "@/features/today/status-actions";
+import type { payBooking, toggleItem, undoTrip } from "@/features/travel/actions";
 import type { ActionResult } from "@/lib/action-result";
 import type { ChangeResult, PhoneChange } from "./changes";
 
@@ -16,12 +21,49 @@ export type AccountStage = "start" | "onboarding" | "deleting" | "active";
 
 export type RefusalCode = "session" | "start" | "onboarding" | "deleting" | "missing" | "arguments" | "version" | "unavailable" | "server";
 
+// Everything the Today screen counts with. Maps and sets do not survive JSON.
+export type PhoneToday = Pick<
+  TodayData,
+  "today" | "trip" | "firstSteps" | "hasStats" | "categories" | "tasks" | "occurrences" | "statuses" | "statusSince" | "habits" | "sleepLogs"
+> & {
+  profile: Pick<
+    TodayData["profile"],
+    "timezone" | "weekStart" | "clock" | "currency" | "displayName" | "sleepGoalMin" | "sleepBedtime" | "confirmAsk" | "eveningSummary" | "eveningSummaryMin" | "autoRoutines"
+  >;
+  hasHealth: boolean;
+  checks: [habitId: string, dates: string[]][];
+  progress: NonNullable<TodayData["progress"]>;
+  // The project's title by project_task_id
+  taskProjects: Record<string, string>;
+  // Workouts from today on; blocks and the trip are counted on the phone
+  busy: Busy[];
+  renewals: NonNullable<TodayData["renewals"]>["due"];
+  // How many meals wait for a decision
+  meals: number;
+};
+
+// The same arguments and answers as in the web's action
+type Web<Action extends (...args: never[]) => Promise<unknown>> = (...args: Parameters<Action>) => Awaited<ReturnType<Action>>;
+
 export type PhoneFunctions = {
   accountState: () => { stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
   confirmStart: (input: { isOldEnough: boolean; healthConsent: boolean }) => ActionResult;
   restoreAccount: () => ActionResult;
   // The only way the phone checks things off, also with the internet
   saveChange: (change: PhoneChange) => ChangeResult;
+  today: () => PhoneToday;
+  finishBlock: Web<typeof finishBlock>;
+  undoFinishBlock: Web<typeof undoFinishBlock>;
+  extendOccurrence: Web<typeof extendOccurrence>;
+  moveOccurrence: Web<typeof moveOccurrence>;
+  restoreOccurrence: Web<typeof restoreOccurrence>;
+  insertFromTemplate: Web<typeof insertFromTemplate>;
+  createBlock: Web<typeof createBlock>;
+  changeOccurrence: Web<typeof changeOccurrence>;
+  setFirstStepsHidden: (hidden: boolean) => ActionResult;
+  payBooking: Web<typeof payBooking>;
+  toggleItem: Web<typeof toggleItem>;
+  undoTrip: Web<typeof undoTrip>;
 };
 
 export type PhoneSession = { ok: true; accessToken: string; refreshToken: string };

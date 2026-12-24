@@ -158,6 +158,16 @@ async function sendAll(losses: Loss[]) {
   }
 }
 
+// The server reads some of these things while it saves something else, so they have to be there first
+export async function areSent(things: Thing[]): Promise<boolean> {
+  const isLeft = () => things.some((thing) => {
+    const entry = entries.get(keyOf(thing));
+    return entry !== undefined && isWaiting(entry);
+  });
+  if (isLeft()) await sendChanges();
+  return !isLeft();
+}
+
 export function onLoss(listener: (losses: Loss[]) => void): () => void {
   lossListeners.add(listener);
   return () => void lossListeners.delete(listener);
@@ -218,7 +228,7 @@ export function watchChanges(): () => void {
   };
 }
 
-const useEntries = () =>
+export const useEntries = () =>
   useSyncExternalStore(
     subscribe,
     () => entries,

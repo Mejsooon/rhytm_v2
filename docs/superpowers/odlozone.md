@@ -283,9 +283,8 @@ Reszta:
 
 ## Telefon, szkielet (24.12.2026)
 
-- Pasek „Cofnij” nie jest widoczny nad otwartym arkuszem, a na iPhonie także nad asystentem. Naprawić przed pierwszym „Cofnij” w tych miejscach.
+- Pasek „Cofnij” na iPhonie nie jest widoczny nad asystentem. Naprawić przed pierwszym „Cofnij” w tym miejscu.
 - Arkusz nie odsuwa się od klawiatury. Dodać z pierwszym formularzem i sprawdzić na obu telefonach.
-- Gdy ekran nie pozwoli zamknąć arkusza po przeciągnięciu (np. „Odrzucić zmiany?”), arkusz zostaje przesunięty. Naprawić z pierwszym takim ekranem.
 - Pierwszy wspólny plik z paczką, np. `zod`, wymaga wpisu w `paths` w `mobile/tsconfig.json`, inaczej typy nie przejdą w CI.
 
 ## Telefon, serwer (24.12.2026)
@@ -308,3 +307,8 @@ Reszta:
 - Serwer porównuje stan, a nie wersję: gdy na komputerze ktoś odhaczył i cofnął to samo, telefon uzna, że nic się nie zmieniło, i zapisze swoje. Pełna ochrona wymaga daty zmiany w bazie (migracja).
 - Każdy przycisk „Wyloguj” w telefonie ma iść przez `useSignOut()`, także ten w Ustawieniach (pakiet 14).
 - Ekran z arkuszem musi zamykać arkusz przed pytaniem o wersję; pytanie czeka, aż żaden arkusz nie jest otwarty.
+
+## Telefon, pakiet 5 (24.12)
+
+- Wieczorem ekran „Dziś” pokazuje „Do potwierdzenia”, a plansza 11 nie. Lista znika razem z podsumowaniem dnia (pakiet 6), bo do tego czasu to jedyne miejsce na decyzję.
+- Kropka przy dzwonku na planszach „Dziś” czeka na powiadomienia (pakiet 12).

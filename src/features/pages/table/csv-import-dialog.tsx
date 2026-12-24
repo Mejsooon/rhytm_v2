@@ -7,7 +7,8 @@ import { Button, FIELD, FormDialog, Switch } from "@/components/controls";
 import { cn } from "@/lib/utils";
 import { importCsvRows } from "../actions";
 import { csvToValues, CSV_MAX_BYTES, parseCsv, suggestMapping, type CsvMapping } from "../csv";
-import { FIELD_TYPE_META, type FieldType, type PageField } from "../fields";
+import { FIELD_TYPE_META } from "../field-type-meta";
+import type { FieldType, PageField } from "../fields";
 import { rowsForm, rowsLabel } from "../rows-label";
 import type { TableRow } from "../table-model";
 

@@ -10,6 +10,9 @@ import { TRAVELS } from "./routes";
 
 export { idSchema };
 
+// Here, not in routes.ts, because the phone app runs that file without zod
+export const savedRouteSchema = z.object({ key: z.string().max(100), km: z.number().min(0), min: z.number().min(0), line: z.string().max(190_000) });
+
 const MAX_AMOUNT = 999_999_999;
 const BAD_AMOUNT = "Kwota w złotych, np. 80 albo 79,90.";
 export const BAD_BUDGET = "Budżet od 1 do 100 000 zł, np. 3500 albo 2999,99.";

@@ -4,7 +4,6 @@
 // block_statuses, tasks and block_exceptions).
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
@@ -14,51 +13,22 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence } from "@/features/calendar/actions";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
 import { awayClock } from "./away-clock";
 import type { MissReason } from "./status-model";
+import {
+  finishBlockSchema,
+  moveOccurrenceSchema,
+  occurrenceKeySchema,
+  restoreSchema,
+  SAVE_ERROR,
+  saveDaySummarySchema,
+  setBlockStatusSchema,
+  templateSchema,
+  undoFinishSchema,
+  type FinishUndo,
+} from "./status-schemas";
 
-const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const ON_OCCURRENCE = { onConflict: "block_id,occurrence_date" };
-
-const reasonSchema = z.enum(["no_time", "tired", "unexpected", "forgot"]).nullable().optional();
-const slotSchema = z.object({ date: isoDateSchema, startMin: z.number().int().min(0).max(1439) });
-
-const setBlockStatusSchema = z
-  .object({
-    blockId: idSchema,
-    date: isoDateSchema,
-    status: z.enum(["done", "partial", "missed"]).nullable(),
-    reason: reasonSchema,
-    at: z.iso.datetime().optional(),
-  })
-  .refine((s) => !s.reason || s.status === "missed", { message: SAVE_ERROR });
-
-const moveOccurrenceSchema = z.object({
-  blockId: idSchema,
-  date: isoDateSchema,
-  to: slotSchema,
-  scope: z.enum(["all", "rest"]),
-});
-
-const saveDaySummarySchema = z.object({
-  items: z
-    .array(
-      z
-        .object({
-          blockId: idSchema,
-          date: isoDateSchema,
-          status: z.enum(["done", "missed", "move"]),
-          reason: reasonSchema,
-          to: slotSchema.optional(),
-        })
-        .refine((p) => (!p.reason || p.status === "missed") && (p.status !== "move" || p.to !== undefined), {
-          message: SAVE_ERROR,
-        }),
-    )
-    .min(1)
-    .max(200),
-});
 
 // Sets or clears (null) the status of an occurrence that has already started. Leaves the move counter alone. On an old
 // database (a check without 'partial', error 23514) "partial" is saved as "done" with the `fallback` flag. `at`: when
@@ -95,9 +65,13 @@ export async function setBlockStatus(input: {
     .maybeSingle();
   if (profileError) return { ok: false, message: SAVE_ERROR };
   const timezone = safeTimezone(profile?.timezone);
+  const away = await awayClock(supabase, user.id);
   // The day and start of the occurrence after a possible move; during a trip the destination time also decides
   const notStarted = (clock: { today: IsoDate; nowMin: number }) => occurrence.date > clock.today || (occurrence.date === clock.today && clock.nowMin < occurrence.startMin);
-  if (notStarted({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && notStarted((await awayClock(supabase, user.id)) ?? { today: "", nowMin: 0 })) {
+  // "Pomiń dzisiaj" and its undo: a block of today can be given up before it starts
+  const isSkip = data.status === "missed" || data.status === null;
+  const isToday = [todayIso(timezone), away?.today].includes(occurrence.date);
+  if (!(isSkip && isToday) && notStarted({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && notStarted(away ?? { today: "", nowMin: 0 })) {
     return { ok: false, message: "Ten blok jeszcze się nie zaczął." };
   }
 
@@ -375,62 +349,6 @@ export type PrevStatus = {
   moves: number;
   movedAt: string | null;
 };
-
-const prevStatusSchema = z
-  .object({
-    status: z.enum(["done", "partial", "missed"]).nullable(),
-    reason: reasonSchema,
-    decidedAt: z.string().max(40).nullable(),
-    moves: z.number().int().min(0).max(999),
-    movedAt: z.string().max(40).nullable(),
-  })
-  .nullable();
-
-const occurrenceKeySchema = z.object({ blockId: idSchema, date: isoDateSchema });
-
-const finishBlockSchema = occurrenceKeySchema.extend({
-  status: z.enum(["done", "partial", "missed"]),
-  // Open tasks: move to the occurrence `to` or delete
-  rest: z
-    .discriminatedUnion("kind", [
-      z.object({ kind: z.literal("move"), to: occurrenceKeySchema }),
-      z.object({ kind: z.literal("delete") }),
-    ])
-    .nullable(),
-});
-
-// A task deleted by finishBlock (to be restored with the same id)
-const deletedTaskSchema = z.object({
-  id: idSchema,
-  title: taskTitleSchema,
-  done: z.boolean(),
-  done_at: z.string().max(40).nullable(),
-  position: z.number().int(),
-  due_date: isoDateSchema.nullable(),
-  // Missing in data from a tab opened before the Projects deploy (the same for `pinned`)
-  project_task_id: idSchema.nullish(),
-});
-
-const undoFinishSchema = occurrenceKeySchema.extend({
-  undo: z.object({
-    status: prevStatusSchema,
-    movedIds: z.array(idSchema).max(200),
-    dueDate: isoDateSchema,
-    deleted: z.array(deletedTaskSchema).max(200),
-    // A block without a project that got linked by a moved project task
-    pinned: idSchema.nullish(),
-  }),
-});
-
-export type FinishUndo = z.infer<typeof undoFinishSchema>["undo"];
-
-const restoreSchema = occurrenceKeySchema.extend({
-  to: slotSchema.extend({ durationMin: z.number().int().min(5).max(1440) }),
-  // undefined = the status is left alone
-  status: prevStatusSchema.optional(),
-});
-
-const templateSchema = z.object({ items: z.array(occurrenceKeySchema).min(1).max(50) });
 
 async function previousStatus(
   supabase: Awaited<ReturnType<typeof createClient>>,

@@ -1,5 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { Image, type ImageSourcePropType, ScrollView, StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useNetworkNotice } from "~/data/network";
@@ -9,37 +11,107 @@ import { NETWORK_BAR_SPACE } from "./network-bar";
 import { Txt } from "./text";
 
 const CLEAR = "rgba(244,244,243,0)";
+const HERO_HEIGHT = 240;
 
-type Props = { title: string; large?: boolean; onTitleLongPress?: () => void; children?: React.ReactNode };
+type Props = {
+  title: string;
+  // The quieter end of the title, such as the date
+  titleEnd?: string;
+  lead?: string;
+  large?: boolean;
+  // A landscape across the top, under the round buttons
+  hero?: ImageSourcePropType;
+  // What the top row says after the title has scrolled away; the title itself when left out
+  shortTitle?: string;
+  // The row of round buttons
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  onTitleLongPress?: () => void;
+  children?: React.ReactNode;
+};
 
 // Background of a tab: content scrolls under a faded top and under the tab bar. The title stands under the row
 // of round buttons.
-export function Place({ title, large, onTitleLongPress, children }: Props) {
+export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, right, onTitleLongPress, children }: Props) {
   const insets = useSafeAreaInsets();
   const top = topEdge(insets.top);
   const bottom = bottomEdge(insets.bottom);
   const barSpace = useNetworkNotice() ? NETWORK_BAR_SPACE : 0;
+  const [isScrolled, setScrolled] = useState(false);
+  const edge = !hero || isScrolled;
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: top + (large ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }} showsVerticalScrollIndicator={false}>
-        <Txt variant={large ? "title" : "screenTitle"} accessibilityRole="header" onLongPress={onTitleLongPress} style={styles.title}>
-          {title}
-        </Txt>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hero ? 0 : top + (large ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > (hero ? 190 : 46))}
+      >
+        {hero && (
+          <View style={styles.hero}>
+            <Landscape source={hero} ratio={402 / 240} />
+          </View>
+        )}
+        <View style={[styles.header, hero !== undefined && styles.underHero]}>
+          <Txt variant={large ? "title" : "screenTitle"} accessibilityRole="header" onLongPress={onTitleLongPress}>
+            {title}
+            {titleEnd && <Txt variant={large ? "title" : "screenTitle"} color={colors.titleMuted}>{` ${titleEnd}`}</Txt>}
+          </Txt>
+          {lead && (
+            <Txt color={colors.secondary} style={styles.lead}>
+              {lead}
+            </Txt>
+          )}
+        </View>
         {children}
       </ScrollView>
-      <LinearGradient pointerEvents="none" colors={[colors.background, colors.background, CLEAR]} locations={[0, 0.48, 1]} style={[styles.edge, { top: 0, height: top + 60 }]} />
+      {edge && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[colors.background, colors.background, CLEAR]}
+          locations={[0, isScrolled ? 0.78 : 0.48, 1]}
+          style={[styles.edge, { top: 0, height: top + (isScrolled ? 74 : 60) }]}
+        />
+      )}
       <LinearGradient
         pointerEvents="none"
         colors={[CLEAR, colors.background, colors.background]}
         locations={[0, 0.58, 1]}
         style={[styles.edge, { bottom: 0, height: bottom + TAB_BAR_HEIGHT + 40 }]}
       />
+      <View style={[styles.bar, { top }]} pointerEvents="box-none">
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle, fade, { opacity: isScrolled ? 1 : 0 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Txt variant="bodyStrong" numberOfLines={1}>
+            {shortTitle ?? [title, titleEnd].filter(Boolean).join(" ")}
+          </Txt>
+        </Animated.View>
+        {left ?? <View />}
+        {right}
+      </View>
     </View>
   );
 }
 
+// Pixels of the picture stay at the bottom, as wide as its frame
+export function Landscape({ source, ratio }: { source: ImageSourcePropType; ratio: number }) {
+  return (
+    <View style={[styles.landscape, { aspectRatio: ratio }]}>
+      <Image source={source} accessible={false} style={styles.picture} />
+    </View>
+  );
+}
+
+const fade = { transitionProperty: "opacity", transitionDuration: "200ms" } as const;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  title: { paddingHorizontal: 4, paddingBottom: 14 },
+  hero: { height: HERO_HEIGHT, marginHorizontal: -GUTTER, overflow: "hidden" },
+  landscape: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  picture: { width: "100%", height: "100%" },
+  header: { paddingHorizontal: 4, paddingBottom: 14 },
+  underHero: { paddingTop: 20, paddingBottom: 16 },
+  lead: { paddingTop: 4 },
   edge: { position: "absolute", left: 0, right: 0 },
+  bar: { position: "absolute", left: GUTTER, right: GUTTER, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  middle: { alignItems: "center", justifyContent: "center", paddingHorizontal: 100 },
 });

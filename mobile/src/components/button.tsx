@@ -1,14 +1,19 @@
-import { StyleSheet } from "react-native";
+import type { LucideIcon } from "lucide-react-native";
+import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 
 import { colors, radius } from "~/theme";
 
 import { Press } from "./press";
 import { Txt } from "./text";
 
-export function Button({ label, onPress, kind = "primary", disabled }: { label: string; onPress: () => void; kind?: "primary" | "quiet"; disabled?: boolean }) {
+type Props = { label: string; onPress: () => void; kind?: "primary" | "quiet"; disabled?: boolean; Icon?: LucideIcon; containerStyle?: StyleProp<ViewStyle> };
+
+export function Button({ label, onPress, kind = "primary", disabled, Icon, containerStyle }: Props) {
+  const color = kind === "primary" ? "#ffffff" : colors.text;
   return (
-    <Press onPress={onPress} disabled={disabled} accessibilityState={{ disabled }} style={[styles.button, { backgroundColor: kind === "primary" ? colors.text : colors.quiet }]}>
-      <Txt variant="bodyStrong" color={kind === "primary" ? "#ffffff" : colors.text} style={styles.label}>
+    <Press onPress={onPress} disabled={disabled} containerStyle={containerStyle} accessibilityState={{ disabled }} style={[styles.button, { backgroundColor: kind === "primary" ? colors.text : colors.quiet }, Icon && styles.withIcon]}>
+      {Icon && <Icon size={18} color={color} strokeWidth={2.25} />}
+      <Txt variant="bodyStrong" color={color} style={styles.label}>
         {label}
       </Txt>
     </Press>
@@ -16,6 +21,8 @@ export function Button({ label, onPress, kind = "primary", disabled }: { label: 
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 50, borderRadius: radius.button, paddingHorizontal: 20, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
-  label: { textAlign: "center" },
+  button: { minHeight: 50, borderRadius: radius.button, paddingHorizontal: 20, paddingVertical: 12, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  // Two buttons side by side have to fit an icon and a booking code
+  withIcon: { paddingHorizontal: 10 },
+  label: { textAlign: "center", flexShrink: 1 },
 });

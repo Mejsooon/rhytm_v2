@@ -22,6 +22,15 @@ export const colors = {
   warning: "#fbf1e6",
   warningText: "#7a3a06",
   good: "#e3eee6",
+  link: "#2f5239",
+  done: "#73737b",
+  outline: "#a5a5ab",
+  chevron: "#8b8b92",
+  now: "#b54708",
+  orangeText: "#9a4a08",
+  danger: "#b42318",
+  trip: "#235a61",
+  track: "#ededec",
 } as const;
 
 export const radius = { card: 24, sheet: 38, tabBar: 32, tab: 28, toast: 26, button: 25 } as const;

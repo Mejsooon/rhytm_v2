@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { LatLon } from "./model";
 
 // walk and car follow roads, straight is a straight line (train, metro, ferry)
@@ -7,8 +5,6 @@ export const TRAVELS = ["walk", "car", "straight"] as const;
 export type Travel = (typeof TRAVELS)[number];
 // line: an "encoded polyline" (5 decimal places), over ten times shorter than a list of numbers
 export type SavedRoute = { key: string; km: number; min: number; line: string };
-
-export const savedRouteSchema = z.object({ key: z.string().max(100), km: z.number().min(0), min: z.number().min(0), line: z.string().max(190_000) });
 
 const coords = (p: LatLon) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 // A route fits until the start, the end or the mode changes
