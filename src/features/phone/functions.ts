@@ -9,9 +9,9 @@ import { addDays, FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
 import { createCategory } from "@/features/categories/actions";
 import { changeEntries } from "@/features/food/entry-actions";
 import { opsSchema } from "@/features/food/schemas";
-import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
-import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema } from "@/features/habits/schemas";
-import { confirmStart } from "@/features/health/actions";
+import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
+import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
+import { confirmStart, setHealthConsent } from "@/features/health/actions";
 import { restoreAccount } from "@/features/settings/account-actions";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
@@ -115,6 +115,8 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteHabitNote: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteHabitNote(id) },
   saveSleepLog: { stages: ["active"], args: z.tuple([sleepInputSchema]), run: ([input]) => saveSleepLog(input) },
   deleteSleepLog: { stages: ["active"], args: z.tuple([isoDateSchema]), run: ([date]) => deleteSleepLog(date) },
+  setHabitReminder: { stages: ["active"], args: z.tuple([idSchema, timeSchema.nullable()]), run: ([id, remindAt]) => setHabitReminder(id, remindAt) },
+  setHealthConsent: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setHealthConsent(on) },
   saveRun: { stages: ["active"], args: z.tuple([runInputSchema.transform(withNote)]), run: ([input]) => saveRun(input) },
   planGymSession: { stages: ["active"], args: z.tuple([gymPlanSchema]), run: ([input]) => planGymSession(input) },
   saveActivity: { stages: ["active"], args: z.tuple([activityInputSchema.transform(withNote)]), run: ([input]) => saveActivity(input) },

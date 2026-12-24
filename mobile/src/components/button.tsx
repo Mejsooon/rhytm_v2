@@ -6,15 +6,15 @@ import { colors, radius } from "~/theme";
 import { Press } from "./press";
 import { Txt } from "./text";
 
-type Props = { label: string; onPress: () => void; kind?: "primary" | "quiet"; disabled?: boolean; isDanger?: boolean; Icon?: LucideIcon; isLarge?: boolean; containerStyle?: StyleProp<ViewStyle> };
+type Props = { label: string; onPress: () => void; kind?: "primary" | "quiet" | "green"; disabled?: boolean; isDanger?: boolean; Icon?: LucideIcon; isLarge?: boolean; isNarrow?: boolean; isExpanded?: boolean; containerStyle?: StyleProp<ViewStyle> };
 
-export function Button({ label, onPress, kind = "primary", disabled, isDanger, Icon, isLarge, containerStyle }: Props) {
-  const isFilled = kind === "primary";
+export function Button({ label, onPress, kind = "primary", disabled, isDanger, Icon, isLarge, isNarrow, isExpanded, containerStyle }: Props) {
+  const isFilled = kind !== "quiet";
   const color = isFilled ? "#ffffff" : isDanger ? colors.danger : colors.text;
   return (
-    <Press onPress={onPress} disabled={disabled} containerStyle={containerStyle} accessibilityState={{ disabled }} style={[styles.button, { backgroundColor: !isFilled ? colors.quiet : isDanger ? colors.danger : colors.text }, Icon && styles.withIcon, isLarge && styles.large]}>
+    <Press onPress={onPress} disabled={disabled} containerStyle={containerStyle} accessibilityState={{ disabled, expanded: isExpanded }} style={[styles.button, { backgroundColor: !isFilled ? colors.quiet : isDanger ? colors.danger : kind === "green" ? colors.green : colors.text }, Icon && styles.withIcon, isNarrow && styles.narrow, isLarge && styles.large]}>
       {Icon && <Icon size={18} color={color} strokeWidth={2.25} />}
-      <Txt variant="bodyStrong" color={color} style={styles.label}>
+      <Txt variant="bodyStrong" color={color} style={[styles.label, isNarrow && styles.small]}>
         {label}
       </Txt>
     </Press>
@@ -24,6 +24,9 @@ export function Button({ label, onPress, kind = "primary", disabled, isDanger, I
 const styles = StyleSheet.create({
   button: { minHeight: 50, borderRadius: radius.button, paddingHorizontal: 20, paddingVertical: 12, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
   large: { minHeight: 56, borderRadius: 28 },
+  // Longer labels side by side
+  narrow: { paddingHorizontal: 12 },
+  small: { fontSize: 15 },
   // Two buttons side by side have to fit an icon and a booking code
   withIcon: { paddingHorizontal: 10 },
   label: { textAlign: "center", flexShrink: 1 },

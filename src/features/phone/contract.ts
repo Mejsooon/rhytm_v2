@@ -7,7 +7,9 @@ import type { Occurrence } from "@/features/calendar/occurrences";
 import type { CalendarSettings } from "@/features/calendar/settings";
 import type { changeEntries } from "@/features/food/entry-actions";
 import type { MealToConfirm } from "@/features/food/load-food";
-import type { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
+import type { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
+import type { SleepLog } from "@/features/habits/sleep";
+import type { setHealthConsent } from "@/features/health/actions";
 import type { BlockSeries } from "@/features/habits/block-items";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
 import type { Plan } from "@/features/plan/limits";
@@ -110,7 +112,12 @@ export type PhoneHabits = {
   series: BlockSeries[];
   // null: could not be read; the server still guards the limit
   plan: Plan | null;
+  // Missing in a copy saved by an older app
+  sleep?: PhoneSleep;
 };
+
+// The last 60 nights, oldest first; none without the consent to health data
+export type PhoneSleep = { hasHealth: boolean; logs: SleepLog[]; goalMin: number; bedtime: string; isPushOn: boolean };
 
 // The same arguments and answers as in the web's action
 type Web<Action extends (...args: never[]) => Promise<unknown>> = (...args: Parameters<Action>) => Awaited<ReturnType<Action>>;
@@ -159,6 +166,8 @@ export type PhoneFunctions = {
   deleteHabitNote: Web<typeof deleteHabitNote>;
   saveSleepLog: Web<typeof saveSleepLog>;
   deleteSleepLog: Web<typeof deleteSleepLog>;
+  setHabitReminder: Web<typeof setHabitReminder>;
+  setHealthConsent: Web<typeof setHealthConsent>;
   saveRun: Web<typeof saveRun>;
   planGymSession: Web<typeof planGymSession>;
   saveActivity: Web<typeof saveActivity>;

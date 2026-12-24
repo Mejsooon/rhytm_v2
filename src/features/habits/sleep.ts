@@ -13,6 +13,28 @@ export type SleepLog = {
   wakeups: number | null; // null = not given
 };
 
+export const SLEEP_TAGS = [
+  "Kawa po 16",
+  "Ekran w łóżku",
+  "Trening",
+  "Alkohol",
+  "Stres",
+  "Późny posiłek",
+] as const;
+
+// Labels on the screen; the database keeps the SLEEP_TAGS values
+export const TAG_LABELS: Record<(typeof SLEEP_TAGS)[number], string> = {
+  "Kawa po 16": "Kawa po 16:00",
+  "Ekran w łóżku": "Ekran w łóżku",
+  Trening: "Trening wieczorem",
+  Alkohol: "Alkohol",
+  Stres: "Stres",
+  "Późny posiłek": "Późny posiłek",
+};
+
+// Index = feeling after waking up - 1
+export const FEELINGS = ["Fatalnie", "Słabo", "OK", "Dobrze", "Świetnie"];
+
 // Index 0 = Monday: "z poniedziałku" and "na wtorek"
 const WEEKDAYS_GENITIVE = [
   "poniedziałku",

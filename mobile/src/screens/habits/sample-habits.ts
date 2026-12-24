@@ -1,6 +1,6 @@
 // The habits from the mockup, for tests and for comparing screenshots with it
 import { addDays } from "@/features/calendar/view-range";
-import type { PhoneHabits } from "@/features/phone/contract";
+import type { PhoneHabits, PhoneSleep } from "@/features/phone/contract";
 
 import { TUESDAY } from "../today/sample-day";
 
@@ -81,8 +81,24 @@ export function sampleHabits(change: Partial<PhoneHabits> = {}): PhoneHabits {
       { id: "read", title: "Czytanie", startMin: 1290, durationMin: 30, color: null, weekdays: [1, 2, 3, 4, 5, 6, 7], until: null },
     ],
     plan: "free",
+    sleep: sampleSleep(),
     ...change,
   };
+}
+
+// How long and from when: the last one is the last night
+const NIGHTS: [minutes: number, asleep: string][] = [
+  [462, "23:38"], [505, "23:05"], [470, "23:40"], [488, "23:15"], [441, "00:10"], [497, "23:20"], [512, "22:55"], [476, "23:30"],
+  [490, "23:10"], [455, "23:55"], [515, "22:50"], [482, "23:25"], [468, "23:35"], [500, "23:00"], [472, "23:45"], [493, "23:20"],
+  [458, "23:42"], [436, "00:05"], [502, "23:10"], [509, "23:00"], [480, "23:25"], [428, "00:20"], [471, "23:40"], [442, "23:50"], [449, "23:35"], [445, "23:45"], [460, "23:30"], [433, "00:15"], [462, "23:20"], [460, "23:40"],
+];
+export function sampleSleep(count = NIGHTS.length, change: Partial<PhoneSleep> = {}): PhoneSleep {
+  const logs = NIGHTS.slice(NIGHTS.length - count).map(([minutes, sleptAt], i, all) => {
+    const end = (Number(sleptAt.slice(0, 2)) * 60 + Number(sleptAt.slice(3)) + minutes) % 1440;
+    const isLast = i === all.length - 1;
+    return { date: on(i - all.length + 1), sleptAt, wokeAt: `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`, feeling: isLast ? 4 : 3, tags: isLast ? ["Ekran w łóżku"] : [], note: null, wakeups: isLast ? 1 : null };
+  });
+  return { hasHealth: true, logs, goalMin: 480, bedtime: "23:30", isPushOn: true, ...change };
 }
 
 // Ten active ones: as many as the Free plan holds

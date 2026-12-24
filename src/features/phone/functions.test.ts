@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
-vi.mock("@/features/health/actions", () => ({ confirmStart: vi.fn() }));
+vi.mock("@/features/health/actions", () => ({ confirmStart: vi.fn(), setHealthConsent: vi.fn() }));
 vi.mock("@/features/settings/account-actions", () => ({ restoreAccount: vi.fn() }));
 vi.mock("@/features/habits/actions", () => ({ setHabitCheck: vi.fn(), setHabitProgress: vi.fn() }));
 vi.mock("@/features/food/entry-actions", () => ({}));
@@ -240,6 +240,16 @@ it("keeps the agreement with installed apps", () => {
         "deleteSleepLog",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "setHabitReminder",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"anyOf":[{"type":"string","pattern":"^([01]\\\\d|2[0-3]):[0-5]\\\\d$"},{"type":"null"}]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "setHealthConsent",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"boolean"}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "saveRun",
