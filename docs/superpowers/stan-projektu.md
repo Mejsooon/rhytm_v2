@@ -20,14 +20,14 @@ Ostatnia aktualizacja: 2026-12-24 (wydanie aplikacji 0.5.0). Skrócony 23.12: pe
 ## Dalej
 
 Kolejność z decyzji Mejsona (`CLAUDE.md`, „Kierunek”):
-1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Dalej wydanie 0.5.1 jako próba aktualizacji, potem pakiet 6: macOS.
+1. **Aplikacja na Windows i macOS** w Electronie, zbudowana z tego webu. Dalej próba aktualizacji z 0.5.0 na 0.5.1, potem pakiet 6: macOS.
 2. **Telefon**, osobny projekt wyglądu i wdrożenia.
 
 Nie zaczęte: płatności, dostęp do danych przez MCP i moduł „Filmy i seriale” (makiety na gałęzi `feat/northwind-etap-8-filmy`; rusza tylko na sygnał Mejsona).
 
 ## Czeka na Mejsona
 
-- Zgoda na wydanie aplikacji 0.5.1 i próba, czy zainstalowana 0.5.0 sama na nią przejdzie. Logowanie dwuetapowe na GitHubie: niepotwierdzone.
+- Próba, czy zainstalowana aplikacja 0.5.0 sama przejdzie na wydaną 0.5.1. Logowanie dwuetapowe na GitHubie: niepotwierdzone.
 - „Do decyzji” z nowych układów w dziennikach 21 i 22.12. Koszt pomyłki jest prawie wszędzie mały. Dwa punkty wymagają wyboru: wybór istniejącego bloku w oknie zadania (Projekty) i liczba pytań w opisie planu Ultra.
 - „Require current password when updating” w Supabase (`docs/setup.md`, krok 2.6): niepotwierdzone, czy włączone.
 - Polityka prywatności i regulamin w aplikacji to zaślepki. Ich treść i treść zgody na dane o zdrowiu sprawdza prawnik.
