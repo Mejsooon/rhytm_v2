@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react-native";
 import { useEffect } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import { BackHandler, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,24 +19,28 @@ export function Menu({ label, items, onClose }: { label: string; items: MenuItem
   return (
     <MenuFrame label={label} onClose={onClose}>
       {items.map((item) => (
-        <Press
+        <MenuRow
           key={item.label}
-          accessibilityRole="menuitem"
+          {...item}
           onPress={() => {
             onClose();
             item.onPress();
           }}
-          style={styles.item}
-        >
-          <Txt style={styles.label}>{item.label}</Txt>
-          <item.Icon size={20} color={colors.text} />
-        </Press>
+        />
       ))}
     </MenuFrame>
   );
 }
 
-export function MenuFrame({ label, width = 250, onClose, children }: { label: string; width?: number; onClose: () => void; children: React.ReactNode }) {
+export const MenuRow = ({ label, Icon, onPress }: MenuItem) => (
+  <Press accessibilityRole="menuitem" onPress={onPress} style={styles.item}>
+    <Txt style={styles.label}>{label}</Txt>
+    <Icon size={20} color={colors.text} />
+  </Press>
+);
+
+// `place`: elsewhere than under the round buttons
+export function MenuFrame({ label, width = 250, place, onClose, children }: { label: string; width?: number; place?: ViewStyle; onClose: () => void; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   useEffect(() => {
@@ -49,7 +53,7 @@ export function MenuFrame({ label, width = 250, onClose, children }: { label: st
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Zamknij menu" />
-      <Animated.View style={[styles.place, { top: topEdge(insets.top) + 52, width }, !reduced && pop]} accessibilityRole="menu" accessibilityLabel={label}>
+      <Animated.View style={[styles.place, { top: topEdge(insets.top) + 52, width }, place, !reduced && pop]} accessibilityRole="menu" accessibilityLabel={label}>
         <Glass radius={28} isDense style={styles.list}>
           {children}
         </Glass>

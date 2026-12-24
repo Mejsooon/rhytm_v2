@@ -152,7 +152,7 @@ export function previousStatus(data: Pick<PhoneToday, "statuses">, b: TodayBlock
 }
 
 // The slot a block leaves is free for it
-export const busyWithout = (busy: Busy[], block: TodayBlock) => busy.filter((slot) => slot.day !== block.day || slot.startMin !== block.startMin);
+export const busyWithout = (busy: Busy[], block: Pick<TodayBlock, "day" | "startMin">) => busy.filter((slot) => slot.day !== block.day || slot.startMin !== block.startMin);
 
 export const HABIT_COLOR = "#3f7350";
 const NO_CATEGORY = "#a5a5ab";

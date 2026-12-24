@@ -5,27 +5,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import type { IsoDate } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
-import type { Occurrence } from "./occurrences";
-import type { Scope } from "./scope";
-
-export type DeleteJob = {
-  id: string;
-  blockId: string;
-  // The original date of the occurrence (from the key), where the scope starts
-  date: IsoDate;
-  scope: Scope;
-};
+import type { DeleteJob } from "./scope";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
-
-export function isHiddenByJob(o: Occurrence, j: DeleteJob): boolean {
-  if (o.blockId !== j.blockId) return false;
-  const originalDate = o.key.slice(o.blockId.length + 1);
-  if (j.scope === "all") return true;
-  return j.scope === "following" ? originalDate >= j.date : originalDate === j.date;
-}
 
 // A job is any object with an `id` (Calendar: DeleteJob, Sport: workouts and the entry draft)
 export function useDeferredDelete<J extends { id: string } = DeleteJob>({

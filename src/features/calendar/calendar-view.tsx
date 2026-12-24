@@ -62,6 +62,7 @@ import { withoutSecondPart, longDateRange, tripBars, tripBlocks, type SkippedIte
 import { TripPopover } from "./trip-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
+  isHiddenByJob,
   planScopeChange,
   DAY_CHANGE_NOT_FOLLOWING,
   DAY_CHANGE_WEEKLY_ONLY,
@@ -70,7 +71,7 @@ import {
 } from "./scope";
 import { TimeGrid } from "./time-grid";
 import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
-import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
+import { useDeferredDelete } from "./use-deferred-delete";
 import { viewRange, weekdayOf, type CalendarView } from "./view-range";
 
 const WEEKDAYS_SHORT = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];

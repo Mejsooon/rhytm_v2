@@ -1,6 +1,7 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
 import type { changeOccurrence, createBlock } from "@/features/calendar/actions";
+import type { createCategory } from "@/features/categories/actions";
 import type { BlockProject, CalendarData, CalendarProfile, PageDate, RenewalItem, TermItem } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import type { CalendarSettings } from "@/features/calendar/settings";
@@ -11,7 +12,7 @@ import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/feat
 import type { planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
-import type { deleteItems, undoSession } from "@/features/sport/session-actions";
+import type { deleteItems, moveSession, undoSession } from "@/features/sport/session-actions";
 import type { SportItem } from "@/features/sport/model";
 import type { addTask, deleteTask } from "@/features/tasks/actions";
 import type { Busy } from "@/features/today/slots-model";
@@ -82,6 +83,11 @@ export type PhoneCalendar = Pick<CalendarData, "categories" | "statuses" | "stat
   renewals: RenewalItem[];
   terms: TermItem[];
   pageDates: PageDate[];
+  // For the form of a block; missing in a copy saved by an older app
+  projects?: CalendarData["projects"];
+  projectCategoryId?: string | null;
+  // The first day of every series: "following" from there means the whole of it
+  seriesStarts?: Record<string, string>;
   // null: without trips, also when they could not be read
   trips: { context: TripContext; trips: TripData[]; skips: (SkipItem & { tripId: string; categoryId: string | null })[] } | null;
   // What is taken from today to a week ahead, whatever the range
@@ -117,6 +123,8 @@ export type PhoneFunctions = {
   insertFromTemplate: Web<typeof insertFromTemplate>;
   createBlock: Web<typeof createBlock>;
   changeOccurrence: Web<typeof changeOccurrence>;
+  createCategory: Web<typeof createCategory>;
+  moveSession: Web<typeof moveSession>;
   setFirstStepsHidden: (hidden: boolean) => ActionResult;
   payBooking: Web<typeof payBooking>;
   toggleItem: Web<typeof toggleItem>;

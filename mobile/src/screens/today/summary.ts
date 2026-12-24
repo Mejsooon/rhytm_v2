@@ -38,7 +38,7 @@ function textOf(b: TodayBlock, day: Day): string {
   return `Odhaczone ${b.tasksDone} z ${b.tasksTotal} ${b.tasksTotal === 1 ? "zadania" : "zadań"}. ${advice}`;
 }
 
-export const isPartly = (b: TodayBlock) => b.tasksDone > 0 && b.tasksDone < b.tasksTotal;
+export const isPartly = (b: Pick<TodayBlock, "tasksDone" | "tasksTotal">) => b.tasksDone > 0 && b.tasksDone < b.tasksTotal;
 
 // Free for this block: what the others in this summary were moved to is taken
 export function busyFor(b: TodayBlock, steps: Step[], choices: Choices, day: Day): Busy[] {
@@ -49,7 +49,7 @@ export function busyFor(b: TodayBlock, steps: Step[], choices: Choices, day: Day
   return [...busyWithout(day.busy, b), ...taken];
 }
 
-export function proposalsFor(b: TodayBlock, busy: Busy[], day: Pick<Day, "today" | "nowMin" | "best">, clock: Clock) {
+export function proposalsFor(b: Pick<TodayBlock, "day" | "startMin" | "durationMin">, busy: Busy[], day: Pick<Day, "today" | "nowMin" | "best">, clock: Clock) {
   const { today, nowMin, best } = day;
   return moveProposals({ durationMin: b.durationMin, sameStartMin: b.startMin, busy, today, nowMin, clock, best }).filter((p) => p.date !== b.day || p.startMin !== b.startMin);
 }

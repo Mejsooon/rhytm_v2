@@ -39,7 +39,7 @@ export type Placed = Item & { col: number; cols: number };
 export type CalendarDay = { date: IsoDate; items: Placed[]; infos: Info[]; done: number; total: number; plannedMin: number };
 
 const TRIP_COLOR = "#8fbcc4";
-const NO_CATEGORY = "#c4c4ca";
+export const NO_CATEGORY = "#c4c4ca";
 const TRIP_CATEGORY = "Podróże";
 const SPORT_CATEGORY = "Sport";
 const DAY_MIN = 1440;
@@ -141,7 +141,7 @@ export function readCalendar(data: LoadedCalendar, now: Date, unfolded: Readonly
 
   // Only with all days it counts, so that it says the same as on Today
   const insight = range.from <= addDays(today, -INSIGHT_DAYS) && range.to >= today ? startInsight(blocks, today) : null;
-  return { today, nowMin, range, blocks, blockHabits, busy: data.busy, best: insight?.ready ? insight.best : null, dayOf, has: (date: IsoDate) => date >= range.from && date <= range.to };
+  return { today, nowMin, range, blocks, blockHabits, busy: data.busy, insight, best: insight?.ready ? insight.best : null, dayOf, has: (date: IsoDate) => date >= range.from && date <= range.to };
 }
 export type Calendar = ReturnType<typeof readCalendar>;
 

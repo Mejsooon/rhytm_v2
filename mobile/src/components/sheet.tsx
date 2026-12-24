@@ -18,12 +18,13 @@ import { ToastBar } from "./toast";
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1);
 
 // For screens with several sheets: they fill one, because iOS opens no window while another one closes
-export type SheetParts = { title: string; subtitle?: string; body: React.ReactNode };
+export type SheetParts = { title: string; subtitle?: string; isTall?: boolean; body: React.ReactNode };
 
-// `full`: up to the top of the screen and without the header, which its content draws
-type Props = { open: boolean; onClose: () => void; title?: string; subtitle?: string; full?: boolean; children: React.ReactNode };
+// `full`: up to the top of the screen and without the header, which its content draws. `isTall`: as high, with the
+// header; the content scrolls by itself, so that it can keep a button at the bottom.
+type Props = { open: boolean; onClose: () => void; title?: string; subtitle?: string; full?: boolean; isTall?: boolean; children: React.ReactNode };
 
-export function Sheet({ open, onClose, title, subtitle, full, children }: Props) {
+export function Sheet({ open, onClose, title, subtitle, full, isTall, children }: Props) {
   const { height: screen } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(open);
@@ -85,7 +86,7 @@ export function Sheet({ open, onClose, title, subtitle, full, children }: Props)
         <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={styles.frame}>
           <Animated.View
             onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-            style={[styles.sheet, full ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
+            style={[styles.sheet, full || isTall ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
           >
             <GestureDetector gesture={drag}>
               <View style={full && styles.fullGrab}>
@@ -111,9 +112,13 @@ export function Sheet({ open, onClose, title, subtitle, full, children }: Props)
                 )}
               </View>
             </GestureDetector>
-            <ScrollView style={full ? styles.fill : styles.scroll} contentContainerStyle={full ? styles.fullBody : styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              {children}
-            </ScrollView>
+            {isTall ? (
+              <View style={styles.fill}>{children}</View>
+            ) : (
+              <ScrollView style={full ? styles.fill : styles.scroll} contentContainerStyle={full ? styles.fullBody : styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                {children}
+              </ScrollView>
+            )}
           </Animated.View>
         </KeyboardAvoidingView>
         {open && <ToastBar style={{ top: topEdge(insets.top) }} />}
