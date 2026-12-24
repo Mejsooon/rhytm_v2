@@ -42,7 +42,7 @@
   ],
   "keep": {
     "mobile/src/screens/modules": ["dodaj", "nauka", "odzywianie", "pieniadze", "podroze", "projekty"],
-    "mobile/src/screens/money": ["studia"],
+    "mobile/src/screens/money": ["Studia"],
     "mobile/src/screens/notifications": ["cwiczenia", "szablony"],
     "mobile/src/screens/sport": ["tenis"],
     "mobile/src/screens/trash": ["hasla", "kalendarz", "nauka", "nawyki", "odzywianie", "pieniadze", "podroze", "projekty", "strony"],
