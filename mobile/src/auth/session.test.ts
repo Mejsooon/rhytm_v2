@@ -11,6 +11,7 @@ jest.mock("./storage", () => ({
     },
     setItem: async (name: string, value: string) => void mockValues.set(name, value),
     removeItem: async (name: string) => void mockValues.delete(name),
+    removeAll: async (prefix: string) => [...mockValues.keys()].filter((name) => name.startsWith(prefix)).forEach((name) => mockValues.delete(name)),
   },
 }));
 
@@ -126,7 +127,7 @@ test("signing in saves the session and greets, signing out leaves nothing, also 
   const { openSession, currentAccount, finishGreeting, signOut, refreshAccount } = load();
   const session: PhoneSession = { ok: true, accessToken: FRESH, refreshToken: "r1" };
   expect(await openSession(session)).toBe(true);
-  expect(currentAccount()).toEqual({ status: "in", email: user.email, ...active, greeting: "today" });
+  expect(currentAccount()).toEqual({ status: "in", userId: user.id, email: user.email, ...active, greeting: "today" });
   finishGreeting();
   expect(currentAccount()).toMatchObject({ greeting: null });
   const late = refreshAccount();
@@ -179,4 +180,25 @@ test("a call of the previous account is never repeated as the next one", async (
   answerLate();
   expect(await late).toEqual({ ok: false, code: "session" });
   expect(calls).toHaveLength(before);
+});
+
+test("a session that ended by itself keeps unsent changes, signing out does not", async () => {
+  const files = () => [...mockValues.keys()].filter((name) => /^(changes|screen)-/.test(name));
+  const open = async () => {
+    saveSession(token("old", 3600));
+    mockValues.set("changes-u1", "[]");
+    mockValues.set("screen-1", "{}");
+    const session = load();
+    await session.startSession();
+    return session;
+  };
+  replies.server = [[401, { code: "session" }]];
+  replies.refresh = [400, { error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" }];
+  await open();
+  expect(files()).toEqual(["changes-u1"]);
+
+  replies.server = [[200, { result: active }]];
+  const session = await open();
+  await session.signOut();
+  expect(files()).toEqual([]);
 });

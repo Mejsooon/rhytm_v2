@@ -13,7 +13,7 @@ const press = (name: string) => fireEvent.press(screen.getByRole("button", { nam
 const show = (more: object) =>
   render(
     <ToastProvider>
-      <SignedIn account={{ status: "in", email: "ty@przyklad.pl", stage: "start", deletionRequestedAt: null, isOnboarded: false, greeting: null, ...more }} />
+      <SignedIn account={{ status: "in", userId: "u1", email: "ty@przyklad.pl", stage: "start", deletionRequestedAt: null, isOnboarded: false, greeting: null, ...more }} />
     </ToastProvider>,
   );
 

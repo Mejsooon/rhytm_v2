@@ -14,7 +14,12 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { useTooOld } from "~/api/call";
 import { startSession, useAccount, watchApp } from "~/auth/session";
+import { NetworkBar } from "~/components/network-bar";
 import { ToastProvider } from "~/components/toast";
+import { watchChanges } from "~/data/changes";
+import { watchNetwork } from "~/data/network";
+import { removeOldScreens } from "~/data/screens";
+import { Losses } from "~/screens/changes/losses";
 import { Update } from "~/screens/update";
 import { colors } from "~/theme";
 
@@ -35,7 +40,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     void startSession();
-    return watchApp();
+    void removeOldScreens();
+    const stops = [watchNetwork(), watchChanges(), watchApp()];
+    return () => stops.forEach((stop) => stop());
   }, []);
 
   useEffect(() => {
@@ -64,6 +71,8 @@ export default function RootLayout() {
               </Stack.Protected>
             </Stack>
           )}
+          {isOpen && !tooOld && <NetworkBar />}
+          <Losses />
         </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

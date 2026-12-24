@@ -1,5 +1,5 @@
 import X from "lucide-react-native/icons/x";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -14,6 +14,24 @@ import { Txt } from "./text";
 
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1);
 
+let mountedSheets = 0;
+const listeners = new Set<() => void>();
+function countSheet(change: 1 | -1) {
+  mountedSheets += change;
+  listeners.forEach((listener) => listener());
+}
+
+// iOS shows only one sheet at a time, so one that opens by itself has to wait
+export const useAnySheet = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => mountedSheets > 0,
+    () => false,
+  );
+
 type Props = { open: boolean; onClose: () => void; title: string; children: React.ReactNode };
 
 export function Sheet({ open, onClose, title, children }: Props) {
@@ -21,6 +39,12 @@ export function Sheet({ open, onClose, title, children }: Props) {
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
+
+  useEffect(() => {
+    if (!mounted) return;
+    countSheet(1);
+    return () => countSheet(-1);
+  }, [mounted]);
 
   const offset = useSharedValue(screen);
   const height = useSharedValue(screen);

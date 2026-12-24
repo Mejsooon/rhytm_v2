@@ -7,12 +7,13 @@ import { CONSENT_TEXT } from "@/features/health/consent";
 import { deletionDate } from "@/features/settings/deletion-date";
 
 import { APP_HEADERS, ORIGIN } from "~/api/call";
-import { type Account, finishGreeting, getAccessToken, type Greeting, refreshAccount, run, signOut } from "~/auth/session";
+import { type Account, finishGreeting, getAccessToken, type Greeting, refreshAccount, run } from "~/auth/session";
 import { exportFile, removeExport } from "~/auth/storage";
 import { Card } from "~/components/card";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
+import { useSignOut } from "~/screens/changes/sign-out";
 import { colors } from "~/theme";
 
 import { AccountFrame, useScene } from "./frame";
@@ -24,6 +25,7 @@ const NO_ANSWER = "Nie udało się zapisać. Sprawdź internet i spróbuj ponown
 export function SignedIn({ account }: { account: Extract<Account, { status: "in" | "unknown" }> }) {
   const name = account.status === "unknown" ? "unknown" : (account.greeting ?? account.stage);
   const isTall = name === "start" || name === "deleting";
+  const { signOut, question } = useSignOut();
   return (
     <AccountFrame name={name} top={isTall ? 206 : 226} onSignOut={account.status === "in" && account.greeting ? undefined : signOut} isJoyful={account.status === "in" && account.greeting !== null}>
       {account.status === "unknown" ? (
@@ -37,6 +39,7 @@ export function SignedIn({ account }: { account: Extract<Account, { status: "in"
       ) : (
         <FinishOnTheWeb />
       )}
+      {question}
     </AccountFrame>
   );
 }

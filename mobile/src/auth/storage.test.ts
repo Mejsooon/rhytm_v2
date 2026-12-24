@@ -8,9 +8,9 @@ jest.mock("expo-secure-store", () => ({
   getItemAsync: (name: string) => mockGetKey(name),
   setItemAsync: async (name: string, value: string) => void mockKeychain.set(name, value),
 }));
-jest.mock("expo-file-system", () => ({
-  Paths: { document: "doc" },
-  File: class {
+jest.mock("expo-file-system", () => {
+  class File {
+    lastModified = 5;
     name: string;
     constructor(_: string, name: string) {
       this.name = name;
@@ -29,8 +29,12 @@ jest.mock("expo-file-system", () => ({
     write = async (bytes: Uint8Array) => void mockFiles.set(this.name, bytes);
     bytes = async () => mockFiles.get(this.name)!;
     delete = () => void mockFiles.delete(this.name);
-  },
-}));
+  }
+  class Directory {
+    list = () => [...mockFiles.keys()].map((name) => new File("doc", name));
+  }
+  return { Paths: { document: "doc" }, File, Directory };
+});
 // Stands in for AES: the key is a number added to every byte, with a check at the end
 let mockMade = 0;
 jest.mock("expo-crypto", () => ({
@@ -95,4 +99,11 @@ test("an app killed during a save keeps a session", async () => {
   await load().setItem("session", "new").catch(() => {});
   mockKilled = false;
   expect(await load().getItem("session")).toBe("new");
+});
+
+test("removes a group of files, except the kept ones", async () => {
+  const storage = load();
+  for (const name of ["session", "changes-u1", "changes-u2"]) await storage.setItem(name, "x");
+  await storage.removeAll("changes-", ({ name, lastModified }) => name === "changes-u1" && lastModified === 5);
+  expect([...mockFiles.keys()]).toEqual(["session.bin", "changes-u1.bin"]);
 });

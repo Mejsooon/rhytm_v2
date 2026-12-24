@@ -19,6 +19,9 @@ export const colors = {
   shade: "rgba(24,24,27,0.32)",
   toast: "rgba(24,24,27,0.9)",
   tabActive: "rgba(24,24,27,0.075)",
+  warning: "#fbf1e6",
+  warningText: "#7a3a06",
+  good: "#e3eee6",
 } as const;
 
 export const radius = { card: 24, sheet: 38, tabBar: 32, tab: 28, toast: 26, button: 25 } as const;

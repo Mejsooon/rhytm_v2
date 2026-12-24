@@ -14,7 +14,7 @@ const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? "sb_publishable_ACO
 const SESSION = "session";
 const ACCOUNT = "account";
 
-type Known = { email: string; stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
+type Known = { userId: string; email: string; stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
 // Shown once before the app opens
 export type Greeting = "today" | "noHealth" | "restored";
 export type Account =
@@ -52,31 +52,32 @@ function set(next: Account) {
 
 export const currentAccount = () => account;
 
-export const useAccount = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    currentAccount,
-    currentAccount,
-  );
+// Empty until the server or the saved account says whose phone this is
+export const accountOwner = (of: Account) => (of.status === "in" && of.userId ? of.userId : null);
+
+export function onAccount(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export const useAccount = () => useSyncExternalStore(onAccount, currentAccount, currentAccount);
 
 let leaving: Promise<void> = Promise.resolve();
 
-async function forget() {
+async function forget(keepChanges: boolean) {
   const saved = await storage.getItem(SESSION).catch(() => null);
   removeExport();
-  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT)]);
+  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeAll("screen-"), ...(keepChanges ? [] : [storage.removeAll("changes-")])]);
   // The server hears about it when it can. Nobody waits for that.
   if (saved) void auth.admin.signOut((JSON.parse(saved) as { access_token: string }).access_token, "local").catch(() => {});
 }
 
-// Also without the internet: the session leaves this phone at once
-export function signOut(): Promise<void> {
+// Also without the internet: the session leaves this phone at once. `keepChanges`: the session ended by itself, so
+// nobody was warned about unsent changes. They wait for the same account (data/changes.ts).
+export function signOut({ keepChanges = false } = {}): Promise<void> {
   generation += 1;
   set({ status: "out" });
-  leaving = forget();
+  leaving = forget(keepChanges);
   return leaving;
 }
 
@@ -99,7 +100,7 @@ export async function getAccessToken(): Promise<string | null> {
 export async function run<Name extends keyof PhoneFunctions>(name: Name, ...args: Parameters<PhoneFunctions[Name]>): Promise<CallResult<ReturnType<PhoneFunctions[Name]>>> {
   const current = generation;
   const end = async () => {
-    if (current === generation) await signOut();
+    if (current === generation) await signOut({ keepChanges: true });
   };
   const found = await getToken();
   if (found === "offline") return { ok: false, code: "offline" };
@@ -134,7 +135,7 @@ export async function refreshAccount(greeting: Greeting | null = null): Promise<
     return;
   }
   const { data } = await auth.getSession();
-  const known: Known = { ...answer.result, email: data.session?.user.email ?? "" };
+  const known: Known = { ...answer.result, userId: data.session?.user.id ?? "", email: data.session?.user.email ?? "" };
   if (current !== generation) return;
   await storage.setItem(ACCOUNT, JSON.stringify(known)).catch(() => {});
   if (current !== generation) return storage.removeItem(ACCOUNT);
