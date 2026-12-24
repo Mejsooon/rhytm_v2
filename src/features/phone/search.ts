@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isHealthHref } from "@/features/health/consent";
 import { loadModules } from "@/features/modules/load-modules";
 import { formatMoney } from "@/features/pages/fields";
 import { CURRENCY_SYMBOLS } from "@/features/money/model";
@@ -34,8 +35,11 @@ async function searchTransactions(supabase: SupabaseClient<Database>, userId: st
 
 // The search of the web and transactions, which it does not look through. Subscriptions are rows of a page there.
 export async function searchPhone(supabase: SupabaseClient<Database>, userId: string, query: string): Promise<PhoneSearch> {
-  const [result, modules] = await Promise.all([searchAll(query), loadModules(supabase, userId)]);
-  if (!result.ok) return result;
+  const [found, modules, profile] = await Promise.all([searchAll(query), loadModules(supabase, userId), supabase.from("profiles").select("health_consent").eq("user_id", userId).single()]);
+  if (!found.ok) return found;
+  // Recipes and exercises are readable without the consent; the web hides them on the page
+  const isHidden = profile.error !== null || profile.data.health_consent === false;
+  const result = { ok: true as const, groups: found.groups.map((group) => ({ ...group, items: group.items.filter(({ href }) => !isHidden || !isHealthHref(href)) })).filter(({ items }) => items.length > 0) };
   if (!modules.includes("pieniadze") || query.replace(/\*/g, "").trim().length < 2) return result;
   const transactions = await searchTransactions(supabase, userId, query).catch((error) => {
     console.error("Phone search: transactions", error);

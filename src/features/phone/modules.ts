@@ -47,12 +47,12 @@ async function sportTile(supabase: Db, userId: string, profile: Profile, today: 
 async function moneyTile(supabase: Db, userId: string): Promise<ModuleTiles["pieniadze"]> {
   const data = await loadMoney(supabase, userId);
   const { left, income, spent, paced, limitSum } = monthStats(data);
-  return { isEmpty: data.totals.length === 0 && data.txs.length === 0, currency: data.currency, left, income, spent, limits: limitSum > 0 ? { spent: paced, sum: limitSum } : null };
+  return { isEmpty: data.totals.length === 0 && data.txs.length === 0, month: data.today.slice(0, 7), currency: data.currency, left, income, spent, limits: limitSum > 0 ? { spent: paced, sum: limitSum } : null };
 }
 
 async function learnTile(supabase: Db, userId: string): Promise<ModuleTiles["nauka"]> {
-  const { week, goalHours, books, courses } = await loadLearn(supabase, userId);
-  return { isEmpty: books.length === 0 && courses.length === 0, minutes: week.reduce((sum, day) => sum + day.courses + day.reading, 0), goalHours };
+  const { week, goalHours, books, courses, today } = await loadLearn(supabase, userId);
+  return { isEmpty: books.length === 0 && courses.length === 0, date: today, minutes: week.reduce((sum, day) => sum + day.courses + day.reading, 0), goalHours };
 }
 
 async function projectsTile(supabase: Db, userId: string): Promise<ModuleTiles["projekty"]> {
@@ -75,9 +75,11 @@ async function travelTile(supabase: Db, userId: string, today: IsoDate): Promise
 }
 
 async function foodTile(supabase: Db, userId: string): Promise<ModuleTiles["odzywianie"]> {
-  const data = await loadFood(supabase, userId);
+  // Meals older than the loaded weeks count too
+  const [data, any] = await Promise.all([loadFood(supabase, userId), supabase.from("food_entries").select("id").eq("user_id", userId).limit(1)]);
+  if (any.error) throw new Error(any.error.message);
   const { eaten, plan } = dayTotals(data.entries, data.today, data.today, foodIndex(data));
-  return { isEmpty: data.entries.length === 0, date: data.today, eaten: Math.round(eaten.kcal), planned: Math.round(plan.kcal), target: Math.round(dayTarget(data, data.today).kcal) };
+  return { isEmpty: any.data.length === 0, date: data.today, eaten: Math.round(eaten.kcal), planned: Math.round(plan.kcal), target: Math.round(dayTarget(data, data.today).kcal) };
 }
 
 async function countTrash(profile: Profile): Promise<number> {

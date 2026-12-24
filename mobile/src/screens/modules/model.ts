@@ -88,17 +88,19 @@ function sport({ isEmpty, items, from }: Data<"sport">, now: Now, clock: "24" | 
   return known.length > 0 ? { value: `${done} z ${known.length}`, detail: "treningi w tym tygodniu", days } : { value: "0 treningów", detail: "w tym tygodniu", days };
 }
 
-function money({ isEmpty, currency, left, income, spent, limits }: Data<"pieniadze">): Tile {
+function money({ isEmpty, month, currency, left, income, spent, limits }: Data<"pieniadze">, { today }: Now): Tile {
   if (isEmpty) return empty("pieniadze", `0 ${currency}`);
+  if (month !== today.slice(0, 7)) return OLD;
   const [used, all] = limits ? [limits.spent, limits.sum] : [spent, income];
   const isOver = left < 0;
   return { value: formatMoney(Math.abs(left), currency, 0), detail: isOver ? "wydane ponad przychód" : "zostało do wydania", ...(isOver && { tone: "risk" }), bars: [filled([{ part: all > 0 ? used / all : used > 0 ? 1 : 0, shade: "main" }], "light")] };
 }
 
 const MOST_HOURS = 10;
-function learn({ isEmpty, minutes, goalHours }: Data<"nauka">): Tile {
+function learn({ isEmpty, date, minutes, goalHours }: Data<"nauka">, { today }: Now): Tile {
   const goal = `${decimal(goalHours)} h`;
   if (isEmpty) return empty("nauka", `0 z ${goal}`);
+  if (date !== today) return OLD;
   const count = Number.isInteger(goalHours) && goalHours <= MOST_HOURS ? Math.max(1, goalHours) : 1;
   const step = 100 / count;
   const share = Math.min(1, minutes / (goalHours * 60)) * count;
@@ -148,9 +150,9 @@ export function tileOf(key: TileKey, { tiles, hasHealth, timezone, clock }: Pick
     case "sport":
       return tiles.sport ? sport(tiles.sport, now, clock) : UNKNOWN;
     case "pieniadze":
-      return tiles.pieniadze ? money(tiles.pieniadze) : UNKNOWN;
+      return tiles.pieniadze ? money(tiles.pieniadze, now) : UNKNOWN;
     case "nauka":
-      return tiles.nauka ? learn(tiles.nauka) : UNKNOWN;
+      return tiles.nauka ? learn(tiles.nauka, now) : UNKNOWN;
     case "projekty":
       return tiles.projekty ? projects(tiles.projekty) : UNKNOWN;
     case "podroze":

@@ -3,7 +3,7 @@ import Plus from "lucide-react-native/icons/plus";
 import SearchIcon from "lucide-react-native/icons/search";
 import X from "lucide-react-native/icons/x";
 import { useEffect, useState } from "react";
-import { BackHandler, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { PhoneModules, PhoneSearchGroup } from "@/features/phone/contract";
@@ -73,7 +73,13 @@ export function SearchEverywhere({ account, onAction, onOpen, onClose }: Props) 
   const opened = stillOpen(recent, account);
   const isNothing = isAsked && isCurrent && !hasFailed && groups.length === 0 && actions.length === 0;
 
+  // A message shows at the bottom, where the keyboard is
+  function act(action: QuickAction) {
+    Keyboard.dismiss();
+    onAction(action);
+  }
   function open(item: Found) {
+    Keyboard.dismiss();
     const next = withRecent(recent, item);
     setRecent(next);
     void storage.setItem(RECENT, JSON.stringify(next)).catch(() => {});
@@ -121,7 +127,7 @@ export function SearchEverywhere({ account, onAction, onOpen, onClose }: Props) 
             <SectionHead title="Szybkie akcje" />
             <Strip>
               {actions.map((action) => (
-                <Press key={action.label} onPress={() => onAction(action)} style={styles.chip}>
+                <Press key={action.label} onPress={() => act(action)} style={styles.chip}>
                   <Plus size={16} color={colors.text} strokeWidth={2.25} />
                   <Txt style={styles.chipText}>{action.label}</Txt>
                 </Press>

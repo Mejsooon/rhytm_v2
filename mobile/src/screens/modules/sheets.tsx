@@ -20,8 +20,8 @@ import { ModuleIcon } from "./tile";
 
 type Plan = Parameters<typeof isFull>[0];
 
-type EditProps = Plan & { keys: TileKey[]; onMove: (key: TileKey, to: number) => void; onRemove: (key: TileKey) => void; onAdd: (key: AccountModule) => void };
-export function editParts({ keys, onMove, onRemove, onAdd, ...account }: EditProps): SheetParts {
+type EditProps = Plan & { keys: TileKey[]; refusals: number; onMove: (key: TileKey, to: number) => void; onRemove: (key: TileKey) => void; onAdd: (key: AccountModule) => void };
+export function editParts({ keys, refusals, onMove, onRemove, onAdd, ...account }: EditProps): SheetParts {
   const { plan, modules } = account;
   const isLimited = plan === "free";
   const missing = missingFrom(modules);
@@ -30,7 +30,7 @@ export function editParts({ keys, onMove, onRemove, onAdd, ...account }: EditPro
     subtitle: !isLimited ? undefined : modules.length > LIMIT ? `Plan Free mieści ${LIMIT}. Twoje ${modules.length} zostaje, nowych nie dodasz.` : `Plan Free, ${modules.length} z ${LIMIT}`,
     body: (
       <View>
-        <OrderList keys={keys} onMove={onMove} onRemove={onRemove} />
+        <OrderList keys={keys} refusals={refusals} onMove={onMove} onRemove={onRemove} />
         <Note>Sport i Hasła masz na każdym koncie.</Note>
         {missing.length > 0 && (
           <>

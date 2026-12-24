@@ -11,8 +11,8 @@ export const sampleModules = (changes: Partial<PhoneModules> = {}): PhoneModules
   hasHealth: true,
   tiles: {
     sport: { isEmpty: false, from: "2026-11-16", items: [{ title: "Bieg 10 km", date: TUESDAY, startMin: 960, durationMin: 60, planned: true, skippedAt: null }] },
-    pieniadze: { isEmpty: false, currency: "zł", left: 88313, income: 378000, spent: 289700, limits: { spent: 57000, sum: 100000 } },
-    nauka: { isEmpty: false, minutes: 200, goalHours: 5 },
+    pieniadze: { isEmpty: false, month: "2026-11", currency: "zł", left: 88313, income: 378000, spent: 289700, limits: { spent: 57000, sum: 100000 } },
+    nauka: { isEmpty: false, date: TUESDAY, minutes: 200, goalHours: 5 },
     projekty: { isEmpty: false, active: [{ done: 6, total: 10, isAtRisk: true }] },
     podroze: null,
     odzywianie: null,

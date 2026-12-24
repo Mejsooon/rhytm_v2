@@ -20,11 +20,12 @@ it("says what is on now, and what is next", () => {
 it("does not show a day or a week that is over as the current one", () => {
   const food = { isEmpty: false, date: "2026-11-16", eaten: 900, planned: 0, target: 2000 };
   expect(tileOf("odzywianie", { ...data, tiles: { ...data.tiles, odzywianie: food } }, at("12:00")).detail).toBe("brak danych z dziś");
-  expect(tileOf("sport", data, new Date("2026-11-23T12:00:00+01:00")).detail).toBe("brak danych z dziś");
+  for (const key of ["sport", "nauka"] as const) expect(tileOf(key, data, new Date("2026-11-23T12:00:00+01:00")).detail).toBe("brak danych z dziś");
+  expect(tileOf("pieniadze", data, new Date("2026-12-01T12:00:00+01:00")).detail).toBe("brak danych z dziś");
 });
 
 it("keeps every bar inside the tile", () => {
-  const tiles = { ...data.tiles, odzywianie: { isEmpty: false, date: "2026-11-17", eaten: 3000, planned: 500, target: 2000 }, pieniadze: { isEmpty: false, currency: "zł", left: -5000, income: 0, spent: 5000, limits: null } };
+  const tiles = { ...data.tiles, odzywianie: { isEmpty: false, date: "2026-11-17", eaten: 3000, planned: 500, target: 2000 }, pieniadze: { isEmpty: false, month: "2026-11", currency: "zł", left: -5000, income: 0, spent: 5000, limits: null } };
   for (const key of ["odzywianie", "pieniadze", "nauka", "projekty"] as const) {
     for (const { from, width } of tileOf(key, { ...data, tiles }, at("12:00")).bars!.flat()) {
       expect(width).toBeGreaterThan(0);

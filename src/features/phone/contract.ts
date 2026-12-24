@@ -138,10 +138,10 @@ export type PhoneNotifications = {
 export type ModuleTiles = {
   // The workouts of the week that starts at `from`
   sport: { isEmpty: boolean; from: string; items: (Pick<SportItem, "title" | "date" | "startMin" | "durationMin" | "planned"> & { skippedAt: string | null })[] } | null;
-  // Cents of this month; `limits` together, null without any
-  pieniadze: { isEmpty: boolean; currency: string; left: number; income: number; spent: number; limits: { spent: number; sum: number } | null } | null;
-  // The last 7 days
-  nauka: { isEmpty: boolean; minutes: number; goalHours: number } | null;
+  // Cents of `month` (2026-11); `limits` together, null without any
+  pieniadze: { isEmpty: boolean; month: string; currency: string; left: number; income: number; spent: number; limits: { spent: number; sum: number } | null } | null;
+  // The 7 days up to `date`
+  nauka: { isEmpty: boolean; date: string; minutes: number; goalHours: number } | null;
   // In progress, those at risk first
   projekty: { isEmpty: boolean; active: { done: number; total: number; isAtRisk: boolean }[] } | null;
   podroze: { isEmpty: boolean; next: { title: string; start: string; end: string } | null } | null;

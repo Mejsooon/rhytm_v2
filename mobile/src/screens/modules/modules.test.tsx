@@ -15,6 +15,7 @@ const mockRefresh = jest.fn(async () => {});
 const mockGo = jest.fn();
 const mockStore = new Map<string, string>();
 let mockData: PhoneModules;
+let mockIsOnline = true;
 jest.mock("expo-router", () => ({
   useRouter: () => ({ navigate: mockGo, dismissTo: mockGo }),
   useLocalSearchParams: () => ({ modul: "sport" }),
@@ -24,7 +25,7 @@ jest.mock("expo-router", () => ({
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/auth/storage", () => ({ storage: { getItem: async (key: string) => mockStore.get(key) ?? null, setItem: async (key: string, value: string) => void mockStore.set(key, value) } }));
-jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));
+jest.mock("~/data/network", () => ({ isOnline: () => mockIsOnline, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 jest.mock("~/data/changes", () => ({}));
 
@@ -45,6 +46,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: at("16:20") });
   jest.clearAllMocks();
   mockStore.clear();
+  mockIsOnline = true;
   mockData = sampleModules();
   mockRun.mockResolvedValue(saved());
 });
@@ -88,6 +90,27 @@ it("saves a new order from the screen reader too", async () => {
   await fireEvent(screen.getByLabelText("Przesuń: Nauka"), "accessibilityAction", { nativeEvent: { actionName: "increment" } });
   await settle();
   expect(mockRun).toHaveBeenLastCalledWith("setModuleOrder", ["nauka", "sport", "pieniadze", "projekty"]);
+});
+
+it("keeps a saved removal on the screen when the new copy does not come", async () => {
+  await show();
+  await press("Edytuj");
+  await press("Usuń z konta: Projekty");
+  await press("Usuń z konta");
+  await settle();
+  expect(mockRefresh).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /^Projekty:/ })).toBeNull();
+});
+
+it("changes nothing without the internet", async () => {
+  mockIsOnline = false;
+  await show();
+  await press("Edytuj");
+  await fireEvent(screen.getByLabelText("Przesuń: Nauka"), "accessibilityAction", { nativeEvent: { actionName: "increment" } });
+  await settle();
+  expect(mockRun).not.toHaveBeenCalled();
+  expect(screen.getByText("Do tego potrzebujesz internetu.")).toBeOnTheScreen();
+  expect(screen.getByLabelText("Przesuń: Nauka").props.accessibilityValue).toEqual({ text: "pozycja 2 z 4" });
 });
 
 it("adds the chosen modules one after another and stops at the first refusal", async () => {

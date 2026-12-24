@@ -33,6 +33,7 @@ import { SectionHead } from "~/components/section-head";
 import { Sheet, type SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
+import { isOnline } from "~/data/network";
 import { useScreen } from "~/data/screens";
 import { type Reply, useSend } from "~/data/use-send";
 import { targetOf } from "~/screens/notifications/model";
@@ -53,6 +54,9 @@ const SKIPPED = "screen-modules-skipped";
 const LOADING: Tile = { value: "…", detail: "wczytuję", bars: [[{ from: 0, width: 100, shade: "none" }]] };
 
 type Changes = Partial<Pick<PhoneModules, "modules" | "order">>;
+// `base`: the copy a saved change was made on. Until another one comes, the screen shows the change.
+type Local = { waiting: number; changes: Changes; base: PhoneModules | null };
+const pending = ({ waiting, changes, base }: Local, loaded: PhoneModules) => (waiting > 0 || base === loaded ? changes : {});
 type OpenSheet = { name: "edit" | "limit" | "page" } | { name: "remove"; key: AccountModule; isFromEdit: boolean };
 
 export function ModulesScreen() {
@@ -79,8 +83,9 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
   const toast = useToast();
   const now = useNow();
   // Changes on their way to the server, until a new copy comes
-  const [local, setLocal] = useState<{ waiting: number; changes: Changes }>({ waiting: 0, changes: {} });
-  const data = { ...loaded, ...local.changes };
+  const [local, setLocal] = useState<Local>({ waiting: 0, changes: {}, base: null });
+  const [refusals, setRefusals] = useState(0);
+  const data = { ...loaded, ...pending(local, loaded) };
   const keys = tilesOf(data);
 
   const [view, setView] = useState<OpenSheet>({ name: "edit" });
@@ -117,8 +122,17 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
   const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
 
   async function change(next: Changes, ask: () => Promise<CallResult<Reply>>, onSaved?: () => void) {
-    setLocal(({ waiting, changes }) => ({ waiting: waiting + 1, changes: { ...changes, ...next } }));
-    await send(ask, onSaved, { waits: true }).finally(() => setLocal(({ waiting, changes }) => ({ waiting: waiting - 1, changes: waiting === 1 ? {} : changes })));
+    if (!isOnline()) {
+      setRefusals((count) => count + 1);
+      return send(ask);
+    }
+    let isSaved = false;
+    const saved = () => {
+      isSaved = true;
+      onSaved?.();
+    };
+    setLocal((last) => ({ ...last, waiting: last.waiting + 1, changes: { ...pending(last, loaded), ...next } }));
+    await send(ask, saved, { waits: true }).finally(() => setLocal((last) => ({ ...last, waiting: last.waiting - 1, base: isSaved ? loaded : null })));
   }
   const saveOrder = (order: TileKey[]) => void change({ order }, () => run("setModuleOrder", order));
   const add = (key: AccountModule) => {
@@ -164,7 +178,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
         ? removeParts({ ...data, tileKey: view.key, onRemove: () => remove(view.key), onKeep: () => (view.isFromEdit ? show({ name: "edit" }) : setOpen(false)) })
         : view.name === "page"
           ? { title: "Nowa strona", body: <PageForm key={formId} onCreate={(page) => void submit(() => run("createPage", page), () => { setOpen(false); toast(`Utworzono stronę: ${page.title}`); }, { once: true })} /> }
-          : editParts({ ...data, keys, onMove: (key, to) => saveOrder(moved(keys, key, to)), onRemove: (key) => key !== "sport" && show({ name: "remove", key, isFromEdit: true }), onAdd: add });
+          : editParts({ ...data, keys, refusals, onMove: (key, to) => saveOrder(moved(keys, key, to)), onRemove: (key) => key !== "sport" && show({ name: "remove", key, isFromEdit: true }), onAdd: add });
 
   return (
     <>

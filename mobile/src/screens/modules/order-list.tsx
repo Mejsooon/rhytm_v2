@@ -24,18 +24,19 @@ const NONE = -1;
 
 const tick = () => void impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
 
-type Props = { keys: TileKey[]; onMove: (key: TileKey, to: number) => void; onRemove: (key: TileKey) => void };
+// `refusals` grows when a move was not even tried, so the order stays as it was
+type Props = { keys: TileKey[]; refusals: number; onMove: (key: TileKey, to: number) => void; onRemove: (key: TileKey) => void };
 
 // A row held by its handle follows the finger, and the others make place for it
-export function OrderList({ keys, onMove, onRemove }: Props) {
+export function OrderList({ keys, refusals, onMove, onRemove }: Props) {
   const from = useSharedValue(NONE);
   const offset = useSharedValue(0);
   const list = keys.join();
-  // The moved row now stands in its new place, so nothing is shifted any more
+  // The moved row now stands in its new place, or goes back, so nothing is shifted any more
   useLayoutEffect(() => {
     from.set(NONE);
     offset.set(0);
-  }, [list, from, offset]);
+  }, [list, refusals, from, offset]);
   return (
     <Card>
       {keys.map((key, index) => (
@@ -45,7 +46,7 @@ export function OrderList({ keys, onMove, onRemove }: Props) {
   );
 }
 
-type RowProps = Omit<Props, "keys"> & { tileKey: TileKey; index: number; count: number; from: SharedValue<number>; offset: SharedValue<number> };
+type RowProps = Omit<Props, "keys" | "refusals"> & { tileKey: TileKey; index: number; count: number; from: SharedValue<number>; offset: SharedValue<number> };
 
 function OrderRow({ tileKey, index, count, from, offset, onMove, onRemove }: RowProps) {
   const placeOf = (y: number) => {
