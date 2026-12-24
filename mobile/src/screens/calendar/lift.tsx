@@ -27,7 +27,6 @@ import { type Calendar, NO_CATEGORY, type Placed } from "./model";
 const HOLD_MS = 330;
 export const HOUR = 64;
 const DAY_MIN = 1440;
-const NEW_MIN = 60;
 const HALF_HOUR = 30;
 // So close to the edges of the hours the finger scrolls them
 const EDGE_TOP = 60;
@@ -40,7 +39,7 @@ type Place = { date: IsoDate; startMin: number };
 // `item`: null for a new block. `top`: where it was on the screen, for the menu.
 export type Lift = { item: Placed | null; durationMin: number; from: Place; to: Place; hasMoved: boolean; top: number };
 
-type Props = { calendar: Calendar; date: IsoDate; span: 1 | 3; width: number; axis: AnimatedRef<Animated.ScrollView>; lift: Lift | null; onLift: (lift: Lift | null) => void; onDrop: (lift: Lift) => void };
+type Props = { calendar: Calendar; date: IsoDate; span: 1 | 3; width: number; axis: AnimatedRef<Animated.ScrollView>; lift: Lift | null; newMin: number; onLift: (lift: Lift | null) => void; onDrop: (lift: Lift) => void };
 
 // Why this one cannot be moved
 function refusal({ source, status }: Placed): string | null {
@@ -53,7 +52,7 @@ function refusal({ source, status }: Placed): string | null {
 export const itemAt = (items: Placed[], x: number, min: number) =>
   items.findLast((item) => min >= item.startMin && min < item.startMin + Math.max(item.durationMin, 18) && x >= item.col / item.cols && x < (item.col + 1) / item.cols) ?? null;
 
-export function useLift({ calendar, date, span, width, axis, lift, onLift, onDrop }: Props) {
+export function useLift({ calendar, date, span, width, axis, lift, newMin, onLift, onDrop }: Props) {
   const toast = useToast();
   const scroll = useScrollOffset(axis);
   // On the UI thread, or the block would lag behind the finger
@@ -88,8 +87,8 @@ export function useLift({ calendar, date, span, width, axis, lift, onLift, onDro
     const item = itemAt(calendar.dayOf(day).items, pressX / width - column, min);
     const refused = item && refusal(item);
     if (refused) return toast(refused);
-    const durationMin = item?.durationMin ?? NEW_MIN;
-    const startMin = item?.startMin ?? Math.max(0, Math.min(DAY_MIN - NEW_MIN, Math.floor(min / HALF_HOUR) * HALF_HOUR));
+    const durationMin = item?.durationMin ?? newMin;
+    const startMin = item?.startMin ?? Math.max(0, Math.min(DAY_MIN - newMin, Math.floor(min / HALF_HOUR) * HALF_HOUR));
     const from = { date: day, startMin };
     origin.set({ column, startMin, durationMin });
     place.set({ column, startMin });

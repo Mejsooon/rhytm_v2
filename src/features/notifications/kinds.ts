@@ -59,5 +59,7 @@ export const KIND_GROUPS = [
 
 export type KindKey = (typeof KIND_GROUPS)[number]["kinds"][number]["key"];
 export const KIND_KEYS: KindKey[] = KIND_GROUPS.flatMap((g) => g.kinds.map((k) => k.key));
+// Hidden without the consent to health data
+export const HEALTH_KINDS: readonly KindKey[] = ["sport", "week", "records", "bedtime", "meal"];
 export const FLAG_KEYS = ["today", "summary", "ask", "sport", "week", "records", "streaks", "bedtime", "renewed", "limit", "risk", "meal", "flight", "checkin", "payment"] as const;
 export type FlagColumn = `${(typeof FLAG_KEYS)[number]}_enabled`;

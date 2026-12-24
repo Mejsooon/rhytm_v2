@@ -14,6 +14,7 @@ export function useSignOut() {
   const unsent = useUnsent();
   const [isAsking, setAsking] = useState(false);
   return {
+    hasUnsent: unsent > 0,
     // Without a warning nothing may be lost: it waits for the same account
     signOut: () => (unsent > 0 ? setAsking(true) : void signOut({ keepChanges: !isQueueLoaded() })),
     question: (

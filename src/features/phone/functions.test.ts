@@ -22,6 +22,13 @@ vi.mock("./habits", () => ({}));
 vi.mock("./notifications", () => ({}));
 vi.mock("./modules", () => ({}));
 vi.mock("./search", () => ({}));
+vi.mock("./settings", () => ({}));
+vi.mock("@/features/settings/load-settings", () => ({}));
+vi.mock("@/features/settings/actions", () => ({}));
+vi.mock("@/features/settings/avatar-bytes", () => ({}));
+vi.mock("@/features/categories/actions", () => ({}));
+vi.mock("@/features/food/goal-actions", () => ({}));
+vi.mock("@/features/notifications/actions", () => ({}));
 vi.mock("@/features/pages/doc-actions", () => ({}));
 vi.mock("@/features/modules/actions", () => ({}));
 vi.mock("./today", () => ({}));
@@ -355,6 +362,116 @@ it("keeps the agreement with installed apps", () => {
       ],
       [
         "search",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","maxLength":100}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "settings",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "accountSettings",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "saveProfile",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"display_name":{"type":"string","maxLength":100},"timezone":{"type":"string","maxLength":100},"weight_kg":{"type":"string","maxLength":100},"height_cm":{"type":"string","maxLength":100}},"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveGoals",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","propertyNames":{"type":"string","maxLength":100},"additionalProperties":{"anyOf":[{"type":"boolean"},{"type":"number"},{"type":"string","maxLength":100}]}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveClock",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","enum":["12","24"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveTrackedSports",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","propertyNames":{"type":"string","maxLength":100},"additionalProperties":{"type":"object","properties":{"on":{"type":"boolean"},"goal":{"type":["number","null"]}},"required":["on","goal"],"additionalProperties":false}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveFoodGoal",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"baseKcal":{"type":"integer","minimum":1200,"maximum":5000},"goal":{"type":"string","enum":["cut","keep","bulk"]},"own":{"type":"boolean"},"proteinG":{"type":"integer","minimum":0,"maximum":600},"fatG":{"type":"integer","minimum":0,"maximum":400}},"required":["baseKcal","goal","own","proteinG","fatG"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveCalendarSettings",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"view":{"type":"string","enum":["dzien","tydzien","miesiac"]},"blockMin":{"anyOf":[{"type":"number","const":30},{"type":"number","const":45},{"type":"number","const":60},{"type":"number","const":90}]},"weekNumbers":{"type":"boolean"},"showSport":{"type":"boolean"},"showRenewals":{"type":"boolean"},"showPages":{"type":"boolean"},"confirmAsk":{"type":"boolean"},"eveningSummary":{"type":"boolean"},"eveningSummaryMin":{"type":"integer","minimum":1140,"maximum":1380,"multipleOf":30},"autoRoutines":{"type":"boolean"}}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "updateCategory",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string","maxLength":100},"color":{"type":"string","maxLength":100}},"required":["id"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "setCategoryHidden",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"hidden":{"type":"boolean"}},"required":["id","hidden"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "moveCategory",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"dir":{"type":"number","enum":[-1,1]}},"required":["id","dir"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "deleteCategory",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["id"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveNotificationSettings",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","propertyNames":{"type":"string","maxLength":100},"additionalProperties":{"anyOf":[{"type":"boolean"},{"type":"string","maxLength":100},{"type":"number","const":5},{"type":"null"}]}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "setDeviceEnabled",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"boolean"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "sendTestPush",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "savePhoto",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","maxLength":2900000}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "removePhoto",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "changeEmail",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","maxLength":254}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "changePassword",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"current":{"type":"string","maxLength":1000},"next":{"type":"string","maxLength":1000},"repeat":{"type":"string","maxLength":1000}},"required":["current","next","repeat"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "signOutOthers",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "revokeSession",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "deleteAccount",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","maxLength":100}],"items":false,"minItems":1,"maxItems":1}",
       ],

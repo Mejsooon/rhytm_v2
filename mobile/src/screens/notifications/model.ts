@@ -77,13 +77,14 @@ const LATER: [string, string][] = [
 ];
 
 // Where a notification leads: a screen of the phone, or the name of one that is not here yet
-export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { path: "/dzis" | "/nawyki" } | { later: string } {
+export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { path: "/dzis" | "/nawyki" | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" } | { later: string } {
   if (block) return { day: block.day };
   const day = url.match(/^\/kalendarz\?(?:.*&)?data=(\d{4}-\d{2}-\d{2})/)?.[1];
   if (day) return { day };
   const habitId = url.match(/^\/nawyki\/([0-9a-f-]{36})$/)?.[1];
   if (habitId) return { habitId };
   if (url.startsWith("/nawyki")) return { path: "/nawyki" };
+  if (url.startsWith("/ustawienia")) return { path: url.startsWith("/ustawienia/powiadomienia") ? "/moduly/ustawienia/powiadomienia" : "/moduly/ustawienia" };
   const later = LATER.find(([path]) => url.startsWith(path));
   return later ? { later: later[1] } : { path: "/dzis" };
 }

@@ -91,6 +91,8 @@ describe("/api/telefon", () => {
     expect(await send(save)).toEqual({ status: 401, body: { code: "session" } });
     run.mockImplementation(async () => redirect("/dzis?od=start;1"));
     expect(await send(save)).toEqual({ status: 200, body: { redirect: "/dzis?od=start;1" } });
+    run.mockImplementation(async () => redirect("/logowanie?konto=usuniete"));
+    expect(await send(save)).toEqual({ status: 200, body: { redirect: "/logowanie?konto=usuniete" } });
   });
 
   it("an error of the function does not leak its message", async () => {

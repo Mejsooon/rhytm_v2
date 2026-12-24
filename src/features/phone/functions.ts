@@ -4,11 +4,13 @@ import { z } from "zod";
 
 import { changeOccurrence, createBlock } from "@/features/calendar/actions";
 import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
+import { calendarPatchSchema } from "@/features/calendar/settings-schema";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
 import { addDays, FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
-import { createCategory } from "@/features/categories/actions";
+import { createCategory, deleteCategory, moveCategory, setCategoryHidden, updateCategory } from "@/features/categories/actions";
 import { changeEntries } from "@/features/food/entry-actions";
-import { opsSchema } from "@/features/food/schemas";
+import { saveFoodGoal } from "@/features/food/goal-actions";
+import { goalInputSchema, opsSchema } from "@/features/food/schemas";
 import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
@@ -16,10 +18,15 @@ import { setModule, setModuleOrder } from "@/features/modules/actions";
 import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
 import { createNamedPage } from "@/features/pages/doc-actions";
 import { markRead } from "@/features/notifications/inbox-actions";
-import { savePhoneDevice } from "@/features/notifications/push-actions";
+import { saveNotificationSettings, sendTestPush } from "@/features/notifications/actions";
+import { savePhoneDevice, setDeviceEnabled } from "@/features/notifications/push-actions";
 import { saveOnboardingStep } from "@/features/onboarding/actions";
 import { loadOnboarding } from "@/features/onboarding/load-onboarding";
-import { restoreAccount } from "@/features/settings/account-actions";
+import type { GoalsPatch } from "@/features/profile/schemas";
+import { changePassword, requestAccountDeletion, requestEmailChange, restoreAccount, revokeSession, signOutOtherSessions } from "@/features/settings/account-actions";
+import { removeAvatar, saveClock, saveGoals, saveProfile, saveTrackedSports, type AvatarResult } from "@/features/settings/actions";
+import { savePhotoBytes } from "@/features/settings/avatar-bytes";
+import { loadAccountSettings } from "@/features/settings/load-settings";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
 import { planGymSession, saveRun } from "@/features/sport/actions";
@@ -32,12 +39,14 @@ import { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, rest
 import { finishBlockSchema, moveOccurrenceSchema, occurrenceKeySchema, restoreSchema, saveDaySummarySchema, templateSchema, undoFinishSchema, undoMovedRestSchema } from "@/features/today/status-schemas";
 import { addTripExpense, deleteTripExpense, movePoint, payBooking, restoreSkipped, setBookingCalendar, setPointCalendar, toggleItem, undoTrip } from "@/features/travel/actions";
 import { expenseSchema, moveSchema, skipKeySchema } from "@/features/travel/schemas";
+import type { ActionResult } from "@/lib/action-result";
 import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
 import { loadPhoneHabits } from "./habits";
 import { loadPhoneModules } from "./modules";
 import { searchPhone } from "./search";
+import { loadPhoneSettings } from "./settings";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
 import { loadPhoneToday } from "./today";
@@ -58,6 +67,9 @@ const MOST_DAYS = 171;
 const rangeSchema = z
   .strictObject({ from: isoDateSchema, to: isoDateSchema })
   .refine(({ from, to }) => from >= FIRST_DAY && to <= LAST_DAY && from <= to && to <= addDays(from, MOST_DAYS));
+const shortText = z.string().max(100);
+const password = z.string().max(1000);
+const withMessage = (result: AvatarResult): ActionResult => (result.ok ? result : { ok: false, message: result.error });
 const layersSchema = z.strictObject({ showSport: z.boolean(), showRenewals: z.boolean(), showPages: z.boolean() }).partial();
 const newBlockSchema = createBlockSchema.transform(withNote);
 
@@ -161,5 +173,33 @@ export const PHONE_FUNCTIONS: PhoneList = {
   setModuleOrder: { stages: ["active"], args: z.tuple([z.array(z.enum(TILE_KEYS)).max(TILE_KEYS.length)]), run: ([order]) => setModuleOrder(order) },
   createPage: { stages: ["active"], args: z.tuple([z.object({ title: z.string().max(200), icon: z.string().max(40), kind: z.enum(["blank", "tasks", "database"]) })]), run: ([page]) => createNamedPage(page) },
   search: { stages: ["active"], args: z.tuple([z.string().max(100)]), run: ([query], { supabase, userId }) => searchPhone(supabase, userId, query) },
+  settings: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneSettings(supabase, userId) },
+  accountSettings: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadAccountSettings(supabase, userId) },
+  // From here on the actions check the values, with their messages for the user
+  saveProfile: { stages: ["active"], args: z.tuple([z.strictObject({ display_name: shortText, timezone: shortText, weight_kg: shortText, height_cm: shortText }).partial()]), run: ([patch]) => saveProfile(patch) },
+  saveGoals: { stages: ["active"], args: z.tuple([z.record(shortText, z.union([z.boolean(), z.number(), shortText])) as z.ZodType<GoalsPatch>]), run: ([patch]) => saveGoals(patch) },
+  saveClock: { stages: ["active"], args: z.tuple([z.enum(["24", "12"])]), run: ([clock]) => saveClock(clock) },
+  saveTrackedSports: { stages: ["active"], args: z.tuple([z.record(shortText, z.strictObject({ on: z.boolean(), goal: z.number().nullable() }))]), run: ([sports]) => saveTrackedSports(sports) },
+  saveFoodGoal: { stages: ["active"], args: z.tuple([goalInputSchema]), run: ([goal]) => saveFoodGoal(goal) },
+  saveCalendarSettings: { stages: ["active"], args: z.tuple([calendarPatchSchema]), run: ([patch]) => saveCalendarSettings(patch) },
+  updateCategory: { stages: ["active"], args: z.tuple([z.strictObject({ id: idSchema, name: shortText.optional(), color: shortText.optional() })]), run: ([input]) => updateCategory(input) },
+  setCategoryHidden: { stages: ["active"], args: z.tuple([z.strictObject({ id: idSchema, hidden: z.boolean() })]), run: ([input]) => setCategoryHidden(input) },
+  moveCategory: { stages: ["active"], args: z.tuple([z.strictObject({ id: idSchema, dir: z.literal([-1, 1]) })]), run: ([input]) => moveCategory(input) },
+  deleteCategory: { stages: ["active"], args: z.tuple([z.strictObject({ id: idSchema })]), run: ([input]) => deleteCategory(input) },
+  saveNotificationSettings: {
+    stages: ["active"],
+    args: z.tuple([z.record(shortText, z.union([z.boolean(), shortText, z.literal(5), z.null()])) as z.ZodType<Parameters<typeof saveNotificationSettings>[0]>]),
+    run: ([patch]) => saveNotificationSettings(patch),
+  },
+  setDeviceEnabled: { stages: ["active"], args: z.tuple([idSchema, z.boolean()]), run: ([id, enabled]) => setDeviceEnabled(id, enabled) },
+  sendTestPush: { stages: ["active"], args: z.tuple([]), run: () => sendTestPush() },
+  // 2 MB in base64
+  savePhoto: { stages: ["active"], args: z.tuple([z.string().max(2_900_000)]), run: async ([base64], { supabase, userId }) => withMessage(await savePhotoBytes(supabase, userId, base64)) },
+  removePhoto: { stages: ["active"], args: z.tuple([]), run: async () => withMessage(await removeAvatar()) },
+  changeEmail: { stages: ["active"], args: z.tuple([z.string().max(254)]), run: ([email]) => requestEmailChange(email) },
+  changePassword: { stages: ["active"], args: z.tuple([z.strictObject({ current: password, next: password, repeat: password })]), run: ([input]) => changePassword(input) },
+  signOutOthers: { stages: ["active"], args: z.tuple([]), run: async () => ((await signOutOtherSessions()).ok ? { ok: true } : { ok: false, message: "Nie udało się wylogować innych urządzeń. Spróbuj ponownie." }) },
+  revokeSession: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => revokeSession(id) },
+  deleteAccount: { stages: ["active"], args: z.tuple([shortText]), run: ([word]) => requestAccountDeletion(word) },
   undoTrip: { stages: ["active"], args: z.tuple([z.json()]), run: ([snapshot]) => undoTrip(snapshot) },
 };

@@ -3,6 +3,7 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { StyleSheet, View } from "react-native";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { dm } from "@/features/travel/model";
 
 import { Press } from "~/components/press";
@@ -16,9 +17,12 @@ import { dayTitle, letters, monthName } from "./look";
 import { addMonths, type Calendar, doneText, listDays, monthDays } from "./model";
 import { DayRows, EmptyDay, isEmpty, type OnOpen } from "./rows";
 
-type Props = OnOpen & { calendar: Calendar; clock: Clock; weekStart: "mon" | "sun"; date: IsoDate; missing: string; onDate: (date: IsoDate) => void; onDay: () => void; onAdd: () => void };
+type Props = OnOpen & { calendar: Calendar; clock: Clock; weekStart: "mon" | "sun"; hasNumbers: boolean; date: IsoDate; missing: string; onDate: (date: IsoDate) => void; onDay: () => void; onAdd: () => void };
 
-export function Month({ calendar, clock, weekStart, date, missing, onDate, onDay, onAdd, ...open }: Props) {
+// The Thursday in the middle says which week it is, also when weeks start on Sunday
+const weekNumber = (first: IsoDate) => isoWeekNumber(addDays(first, 3));
+
+export function Month({ calendar, clock, weekStart, hasNumbers, date, missing, onDate, onDay, onAdd, ...open }: Props) {
   const { today } = calendar;
   const cells = monthDays(date, weekStart);
   const [day] = listDays(calendar, date, 1);
@@ -45,6 +49,7 @@ export function Month({ calendar, clock, weekStart, date, missing, onDate, onDay
         </View>
       </View>
       <View style={styles.week} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {hasNumbers && <View style={styles.number} />}
         {cells.slice(0, 7).map((cell) => (
           <Txt key={cell.date} variant="caption" color={colors.secondary} style={styles.letter}>
             {letters(cell.date)}
@@ -53,6 +58,11 @@ export function Month({ calendar, clock, weekStart, date, missing, onDate, onDay
       </View>
       {Array.from({ length: cells.length / 7 }, (_, week) => (
         <View key={cells[week * 7].date} style={styles.week}>
+          {hasNumbers && (
+            <Txt variant="caption" color={colors.secondary} accessibilityLabel={`Tydzień ${weekNumber(cells[week * 7].date)}`} style={[styles.number, styles.numberText]}>
+              {weekNumber(cells[week * 7].date)}
+            </Txt>
+          )}
           {cells.slice(week * 7, week * 7 + 7).map((cell) => {
             const cellDay = calendar.dayOf(cell.date);
             return <DayCell key={cell.date} day={cellDay} missing={calendar.has(cell.date) ? undefined : missing} today={today} isSelected={cell.date === date} isOutside={cell.isOutside} label={doneText(cellDay, today)} onPress={() => onDate(cell.date)} />;
@@ -78,6 +88,8 @@ const styles = StyleSheet.create({
   arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   week: { flexDirection: "row", marginHorizontal: -6 },
   letter: { flex: 1, textAlign: "center", lineHeight: 20 },
+  number: { width: 24, alignSelf: "center" },
+  numberText: { textAlign: "center" },
   day: { marginTop: -10 },
   done: { paddingHorizontal: 4, marginTop: -6, paddingBottom: 8 },
 });

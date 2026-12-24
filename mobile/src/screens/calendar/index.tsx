@@ -34,6 +34,7 @@ import { useToast } from "~/components/toast";
 import { Toggle } from "~/components/toggle";
 import { useEntries } from "~/data/changes";
 import { useNetworkNotice } from "~/data/network";
+import { CALENDAR_VIEWS, type CalendarView, useStartView } from "~/data/start-view";
 import { useScreen } from "~/data/screens";
 import { withChanges } from "~/screens/today/day";
 import { endParts } from "~/screens/today/sheets";
@@ -57,13 +58,7 @@ import { Search } from "./search";
 import { scopeText, useCalendarActions } from "./use-calendar-actions";
 import { type Deletes, useDeletes } from "./use-deletes";
 
-const VIEWS = [
-  { value: "day", label: "Dzień" },
-  { value: "three", label: "3 dni" },
-  { value: "month", label: "Miesiąc" },
-  { value: "list", label: "Lista" },
-] as const;
-type CalendarView = (typeof VIEWS)[number]["value"];
+const NEW_MIN = 60;
 const isGridView = (view: CalendarView) => view === "day" || view === "three";
 
 const LAYERS: { key: keyof CalendarLayers; label: string }[] = [
@@ -91,7 +86,10 @@ export function CalendarScreen() {
   const now = useNow();
   const toast = useToast();
   const deviceToday = localClock(Intl.DateTimeFormat().resolvedOptions().timeZone, now).today;
-  const [view, setView] = useState<CalendarView>("day");
+  const startView = useStartView();
+  // null: the one from the settings
+  const [picked, setView] = useState<CalendarView | null>(null);
+  const view = picked ?? startView;
   // null: today, also after midnight
   const [chosen, setChosen] = useState<IsoDate | null>(null);
   const [weeks, setWeeks] = useState(1);
@@ -245,6 +243,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
   const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
   const { clock, weekStart } = data.profile;
   const { today } = calendar;
+  const newMin = data.blockMin ?? NEW_MIN;
 
   // Closed by the person: a question goes back to its form, and a dragged block to its place
   const dismiss = () => {
@@ -255,7 +254,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
   };
   const addBlock = (title = "") => {
     const isLater = isGridView(view) && date > today;
-    show({ name: "form", form: { original: null, draft: newDraft({ date: isLater ? date : today, startMin: isLater ? 600 : 1020, title }) } });
+    show({ name: "form", form: { original: null, draft: newDraft({ date: isLater ? date : today, startMin: isLater ? 600 : 1020, title }, newMin) } });
   };
   const editBlock = (occurrence: Occurrence) => {
     const original = originalOf(data, occurrence);
@@ -368,7 +367,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
     <>
       {isGrid ? (
         <View style={styles.screen}>
-          <Grid key={view} calendar={calendar} clock={clock} weekStart={weekStart} date={date} span={view === "day" ? 1 : 3} origin={origin} top={top + 53} startMin={startMin} missing={missing} onDate={onDate} {...open} axis={axis} lift={lift} onLift={setLift} onDrop={(dropped) => void drop(dropped)} />
+          <Grid key={view} calendar={calendar} clock={clock} weekStart={weekStart} date={date} span={view === "day" ? 1 : 3} origin={origin} top={top + 53} startMin={startMin} missing={missing} onDate={onDate} {...open} axis={axis} lift={lift} newMin={newMin} onLift={setLift} onDrop={(dropped) => void drop(dropped)} />
           {!data.hasBlocks && (
             <Card style={[styles.first, { top: top + 314 }]}>
               <Txt variant="sheetTitle">Zaplanuj pierwszą rzecz</Txt>
@@ -396,7 +395,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
       ) : (
         <Place key={view} left={left} right={right} overlay={overlays} shortTitle={view === "month" ? monthName(date) : "Lista"}>
           {view === "month" ? (
-            <Month calendar={calendar} clock={clock} weekStart={weekStart} date={date} missing={missing} onDate={onDate} onDay={() => onView("day")} onAdd={() => addBlock()} {...open} />
+            <Month calendar={calendar} clock={clock} weekStart={weekStart} hasNumbers={data.weekNumbers ?? false} date={date} missing={missing} onDate={onDate} onDay={() => onView("day")} onAdd={() => addBlock()} {...open} />
           ) : (
             <List calendar={calendar} clock={clock} missing={missing} weeks={weeks} onMore={onMore} {...open} />
           )}
@@ -497,7 +496,7 @@ function partsOf({ sheet, onClose, onShow, onScope, onSave, insight, unfolded, o
 function ViewMenu({ view, layers, hasHealth, onView, onLayer, onClose }: { view: CalendarView; layers: CalendarLayers; hasHealth: boolean; onView: (view: CalendarView) => void; onLayer: (key: keyof CalendarLayers, isOn: boolean) => void; onClose: () => void }) {
   return (
     <MenuFrame label="Widok i warstwy" width={268} onClose={onClose}>
-      {VIEWS.map(({ value, label }) => (
+      {CALENDAR_VIEWS.map(({ value, label }) => (
         <Press
           key={value}
           accessibilityRole="radio"

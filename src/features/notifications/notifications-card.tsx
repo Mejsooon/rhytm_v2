@@ -14,7 +14,7 @@ import { saveNotificationSettings, sendTestPush } from "./actions";
 import { DesktopChannels } from "./desktop-channels";
 import { DevicesCard, type DeviceItem } from "./devices-card";
 import { HabitRemindersCard, type HabitReminderItem } from "./habit-reminders-card";
-import { KIND_GROUPS, type KindKey } from "./kinds";
+import { HEALTH_KINDS, KIND_GROUPS, type KindKey } from "./kinds";
 import { usePushDevice, type PushStatus } from "./use-push-device";
 
 export type NotificationSettings = Record<KindKey, boolean> & {
@@ -23,7 +23,6 @@ export type NotificationSettings = Record<KindKey, boolean> & {
   quietTo: string; // HH:MM
 };
 
-const HEALTH_KINDS: readonly KindKey[] = ["sport", "week", "records", "bedtime", "meal"];
 
 export function NotificationsTab({
   settings,

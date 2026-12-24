@@ -102,7 +102,7 @@ Istniejące trasy asystenta, głosówek, sejfu, powiadomień i eksportu zaczynaj
 - argumenty sprawdzają te same schematy co w webie; funkcja bez walidacji nie trafia na listę;
 - funkcje webu kończą się czasem `redirect()`. Przekierowanie na `/logowanie` to 401, a każde inne to sukces z adresem, który telefon zamienia na ekran;
 - odczyty idą przez istniejące `load-*.ts`, które przyjmują klienta Supabase jako argument. Trzy z nich (`load-page`, `load-pages`, `load-passwords`) tworzą go same i trzeba je do tego dostosować;
-- zmiana e-maila i hasła oraz wylogowanie w Supabase wymagają pełnej sesji, a sam token nie wystarcza (`updateUser` i `signOut` w `account-actions.ts`). Te funkcje dostają w pakiecie `ustawienia` osobną drogę z tymi samymi sprawdzeniami;
+- zmiana e-maila i hasła oraz wylogowanie w Supabase wymagają pełnej sesji, a sam token nie wystarcza (`updateUser` i `signOut` w `account-actions.ts`). Od pakietu `ustawienia` robi to klient z tokenem telefonu (`token-client.ts`), więc akcje i ich sprawdzenia są te same co w webie;
 - jeden ekran to jedno żądanie. Bez odpytywania w tle, bo Vercel liczy każde wywołanie.
 
 **Stare wersje.** Aplikacji nie da się zaktualizować wszystkim naraz. Dlatego na liście wolno dodawać funkcje i pola nieobowiązkowe, a zmiana łamiąca dostaje nową nazwę. Telefon wysyła swoją wersję w nagłówku. Gdy jest starsza niż ustawione minimum, serwer odpowiada 426 i widać „Zaktualizuj aplikację”. Test zapisuje listę funkcji i kształt argumentów, żeby CI wykryło przypadkową zmianę.
@@ -218,7 +218,7 @@ Każdy ma własną gałąź `feat/mobile-…`, pull request i sprawdzenie na tel
 | 11 | `start` | onboarding: cele, plan dnia, nawyk | 8, 9 |
 | 12 | `powiadomienia` | lista, wysyłka na telefon, odpowiedzi, cicha noc | 5; **migracja**; Firebase dla Androida, konto Apple dla iPhone'a |
 | 13 | `moduly` | kafelki, kolejność, szukanie | 4; **migracja** |
-| 14 | `ustawienia` | ustawienia, konto (osobna droga dla e-maila, hasła i wylogowania), eksport, usunięcie konta | 3 |
+| 14 | `ustawienia` | ustawienia, konto (e-mail, hasło, wylogowanie urządzeń), eksport, usunięcie konta | 3 |
 | 15 | `kosz-pomoc` | Kosz, Pomoc i opinie | 14 |
 | 16 | `sport` | tydzień, historia, plan, bieg i inne sporty | 13 |
 | 17 | `trening` | serie w trakcie, przerwa, stoper, bez sieci | 16; możliwa migracja |

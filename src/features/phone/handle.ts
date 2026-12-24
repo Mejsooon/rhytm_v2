@@ -23,7 +23,8 @@ async function answer(name: string, run: () => Promise<unknown>): Promise<Respon
   } catch (error) {
     if (error instanceof SupabaseUnavailableError) return refuse("unavailable");
     const target = redirectTarget(error);
-    if (target?.split("?")[0] === "/logowanie") return refuse("session");
+    // A deleted account ends here too, and the phone has something to say about it
+    if (target?.split("?")[0] === "/logowanie" && !target.includes("konto=usuniete")) return refuse("session");
     if (target) return Response.json({ redirect: target }, { headers: NO_STORE });
     // Without the message, which can hold the user's data
     console.error("Phone function failed", name, (error as Error)?.name);
