@@ -1,4 +1,5 @@
 import Plus from "lucide-react-native/icons/plus";
+import { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
@@ -18,6 +19,8 @@ export function HabitStep({ draft, onChange, ...footer }: StepProps) {
   const top = useTopSpace();
   const bottom = useBottomSpace();
   const ideas = habitIdeas(draft.goals).slice(0, 5);
+  // Its own text, because on the way it can read the same as an idea
+  const [own, setOwn] = useState(ideas.includes(draft.habit) ? "" : draft.habit);
   const options = whenOptions(draft.blocks);
   const when = options.find(({ key }) => key === draft.when);
   const habit = draft.habit.trim();
@@ -30,8 +33,13 @@ export function HabitStep({ draft, onChange, ...footer }: StepProps) {
         <View style={styles.list}>
           <CardList inset={52}>
             {ideas.map((idea) => (
-              <Press key={idea} accessibilityRole="radio" accessibilityState={{ checked: draft.habit === idea }} onPress={() => onChange({ ...draft, habit: idea })} style={styles.row}>
-                <RadioMark isOn={draft.habit === idea} />
+              <Press key={idea} accessibilityRole="radio" accessibilityState={{ checked: !own && draft.habit === idea }}
+                onPress={() => {
+                  setOwn("");
+                  onChange({ ...draft, habit: idea });
+                }}
+                style={styles.row}>
+                <RadioMark isOn={!own && draft.habit === idea} />
                 <Txt style={styles.grow}>{idea}</Txt>
               </Press>
             ))}
@@ -41,8 +49,11 @@ export function HabitStep({ draft, onChange, ...footer }: StepProps) {
               </View>
               <TextInput
                 accessibilityLabel="Własny nawyk"
-                value={ideas.includes(draft.habit) ? "" : draft.habit}
-                onChangeText={(text) => onChange({ ...draft, habit: text })}
+                value={own}
+                onChangeText={(text) => {
+                  setOwn(text);
+                  onChange({ ...draft, habit: text });
+                }}
                 placeholder="Własny, np. gitara 15 min"
                 placeholderTextColor="#75757c"
                 maxLength={80}

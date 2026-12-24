@@ -49,6 +49,9 @@ export function DayStep({ draft, onChange, isReady, isBusy, onNext, nowMin, isTo
     if (id !== null) return save(blocks.map((b) => (b.id === id ? { ...b, start: at, end: at + duration } : b)));
     if (blocks.length >= MAX_BLOCKS) return toast(ENOUGH);
     add({ title, category, start: at, end: at + duration });
+  }, (id) => {
+    const block = blocks.find((b) => b.id === id);
+    if (block) show({ kind: "block", block });
   });
   const insert = ({ title, category, duration, at }: Suggestion) => {
     if (blocks.length >= MAX_BLOCKS) return toast(ENOUGH);
@@ -64,7 +67,8 @@ export function DayStep({ draft, onChange, isReady, isBusy, onNext, nowMin, isTo
   const { shown } = sheet;
   return (
     <>
-      <View style={[styles.step, { paddingTop: top, paddingBottom: bottom }]}>
+      {/* It scrolls only when large text leaves too little of the axis */}
+      <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.step, { paddingTop: top, paddingBottom: bottom }]}>
         <Heading title={isTomorrow ? "Ułóż swoje jutro" : "Ułóż swój dzień"}>Stuknij albo przeciągnij coś z dołu na oś.</Heading>
         <View style={styles.ways}>
           <Press onPress={() => show({ kind: "own" })} style={styles.way}>
@@ -118,7 +122,7 @@ export function DayStep({ draft, onChange, isReady, isBusy, onNext, nowMin, isTo
           )}
         </ScrollView>
         <Button isLarge label={missing <= 0 ? "Dalej" : missing === 1 ? "Jeszcze 1 blok" : "Ułóż 2 bloki"} disabled={!isReady || isBusy} onPress={onNext} />
-      </View>
+      </ScrollView>
       {dragged && dragged.id === null && dragged.at === null && (
         <Animated.View pointerEvents="none" style={[styles.finger, drag.chip]}>
           <View style={[styles.carried, { backgroundColor: mix(pastelOf(dragged.category), WHITE, 0.55) }]}>
@@ -163,12 +167,12 @@ export function DayStep({ draft, onChange, isReady, isBusy, onNext, nowMin, isTo
 }
 
 const styles = StyleSheet.create({
-  step: { flex: 1, paddingHorizontal: GUTTER },
+  step: { flexGrow: 1, paddingHorizontal: GUTTER },
   ways: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 14, paddingBottom: 12 },
   way: { minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 13, paddingRight: 16, backgroundColor: "#e9e9e8" },
   wayText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   soon: { fontSize: 15, lineHeight: 20 },
-  card: { flex: 1, minHeight: 0, overflow: "hidden" },
+  card: { flex: 1, minHeight: 220, overflow: "hidden" },
   empty: { position: "absolute", left: 74, right: 16, top: "40%", alignItems: "center", gap: 4 },
   shelfTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, paddingTop: 14, paddingHorizontal: 4, paddingBottom: 6 },
   shelf: { flexGrow: 0, marginHorizontal: -GUTTER },

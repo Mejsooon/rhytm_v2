@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
@@ -132,9 +133,43 @@ it("a finger let go outside the axis adds nothing", async () => {
   await open({ reached: 2, draft: { goals: ["learn"] } });
   await act(async () => {
     fireGestureHandler(getByGestureTestId("Czytanie"), [{ state: State.BEGAN }, { state: State.ACTIVE, absoluteX: 10, absoluteY: 10 }, { absoluteX: 10, absoluteY: -40 }, { state: State.END }]);
+    await jest.advanceTimersByTimeAsync(50);
   });
   expect(screen.getByRole("button", { name: "Ułóż 2 bloki" })).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: /^Dodaj: Czytanie/ })).toBeOnTheScreen();
+});
+
+it("holding a block without moving it opens its sheet", async () => {
+  await open({ reached: 2, draft: { blocks: [GYM] } });
+  await act(async () => {
+    fireGestureHandler(getByGestureTestId("s"), [{ state: State.BEGAN }, { state: State.ACTIVE, translationX: 0, translationY: 0 }, { state: State.END, translationX: 0, translationY: 0 }]);
+    await jest.advanceTimersByTimeAsync(50);
+  });
+  expect(screen.getByRole("button", { name: "Zapisz 18:00–19:00" })).toBeOnTheScreen();
+});
+
+it("coming back the next day plans that day", async () => {
+  await open({ reached: 2, draft: { blocks: [WORK, GYM] } });
+  jest.setSystemTime(new Date(2026, 10, 18, 9, 0));
+  await act(async () => jest.mocked(AppState.addEventListener).mock.calls.forEach(([, heard]) => heard("active")));
+  await press("Dalej");
+  expect(saved()[0][1]).toMatchObject({ date: "2026-11-18" });
+});
+
+it("a second quick tap does not skip the next step", async () => {
+  await open({ reached: 2, draft: { blocks: [WORK, GYM] } });
+  await press("Pomiń");
+  await press("Pomiń");
+  expect(saved()).toHaveLength(1);
+  expect(screen.getByText("Wybierz jeden nawyk")).toBeOnTheScreen();
+});
+
+it("an own habit may begin like one of the ideas", async () => {
+  await open({ reached: 3, draft: { blocks: [GYM] } });
+  await fireEvent.changeText(screen.getByLabelText("Własny nawyk"), "Woda 2 l");
+  expect(screen.getByDisplayValue("Woda 2 l")).toBeOnTheScreen();
+  await press("Woda 2 l", "radio");
+  expect(screen.queryByDisplayValue("Woda 2 l")).toBeNull();
 });
 
 it("ends with a habit after a block and opens the app", async () => {

@@ -2,8 +2,8 @@
 import { getCalendars, Weekday } from "expo-localization";
 import { LinearGradient } from "expo-linear-gradient";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
-import { useEffect, useState } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, BackHandler, Keyboard, StyleSheet, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -30,6 +30,8 @@ import { GoalsStep } from "./goals";
 import { HabitStep } from "./habit";
 
 const isoOf = (now: Date) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` as IsoDate;
+
+const plannedDay = (now: Date) => (now.getHours() * 60 + now.getMinutes() >= EVENING ? addDays(isoOf(now), 1) : isoOf(now));
 
 // They can be changed in the settings
 function phoneSettings() {
@@ -88,12 +90,21 @@ function Setup({ start, onSignOut }: { start: PhoneOnboarding; onSignOut: () => 
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const today = isoOf(now);
   // Decided once, so that neither 20:00 nor midnight moves a finished plan
-  const [day] = useState(() => (start.savedDay as IsoDate | null) ?? (nowMin >= EVENING ? addDays(today, 1) : today));
+  const [day, setDay] = useState(() => (start.savedDay as IsoDate | null) ?? plannedDay(now));
+  // But someone who comes back on another day does not plan yesterday
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      const at = new Date();
+      if (state === "active") setDay((before) => (before < isoOf(at) ? plannedDay(at) : before));
+    });
+    return () => subscription.remove();
+  }, []);
   const [step, setStep] = useState<Step>(start.reached);
   const [isBack, setBack] = useState(false);
   const [draft, setDraft] = useState(start.draft);
   const [isSaving, setSaving] = useState(false);
 
+  const savedAt = useRef(0);
   const goTo = (next: Step) => {
     setBack(next < step);
     setStep(next);
@@ -110,26 +121,32 @@ function Setup({ start, onSignOut }: { start: PhoneOnboarding; onSignOut: () => 
   });
 
   async function save(isSkipped = false) {
-    if (isSaving) return;
+    // The second of two quick taps would skip the next step too
+    if (isSaving || Date.now() - savedAt.current < 500) return;
+    Keyboard.dismiss();
     setSaving(true);
     const answer = await run("saveOnboardingStep", step, payloadOf(step, draft, day, isSkipped));
     // The setup is over, here or on the computer: the app opens
     if (answer.ok && "redirect" in answer) await refreshAccount();
-    else if (answer.ok && answer.result.ok) goTo((step + 1) as Step);
-    else toast(answer.ok && !answer.result.ok ? answer.result.message : answer.ok || answer.code !== "offline" ? SAVE_ERROR : "Nie udało się zapisać. Sprawdź internet i spróbuj ponownie.");
+    else if (answer.ok && answer.result.ok) {
+      savedAt.current = Date.now();
+      goTo((step + 1) as Step);
+    }
+    // Signed out meanwhile: nothing to try again
+    else if (answer.ok || answer.code !== "session") toast(answer.ok && !answer.result.ok ? answer.result.message : answer.ok || answer.code !== "offline" ? SAVE_ERROR : "Nie udało się zapisać. Sprawdź internet i spróbuj ponownie.");
     setSaving(false);
   }
 
   const props = { draft, onChange: setDraft, isBusy: isSaving, isReady: canContinue(step, draft), onNext: () => void save() };
   return (
     <>
-      <Animated.View key={step} style={[StyleSheet.absoluteFill, isBack ? enterBack : enter]}>
+      <Animated.View key={step} pointerEvents={isSaving ? "none" : "auto"} style={[StyleSheet.absoluteFill, isBack ? enterBack : enter]}>
         {step === 1 ? <GoalsStep {...props} hasHealth={start.hasHealth} isFree={start.isFree} /> : step === 2 ? <DayStep {...props} nowMin={nowMin} isTomorrow={day > today} /> : <HabitStep {...props} />}
       </Animated.View>
       <Top
         left={back ? <RoundButtons actions={[{ Icon: ChevronLeft, label: "Wstecz", onPress: back }]} /> : <View />}
         step={step}
-        right={step === 1 ? <TopLink label="Wyloguj" onPress={onSignOut} /> : <TopLink label="Pomiń" onPress={() => void save(true)} />}
+        right={step === 1 ? <TopLink label="Wyloguj" onPress={onSignOut} /> : <TopLink label="Pomiń" disabled={isSaving} onPress={() => void save(true)} />}
       />
     </>
   );
@@ -165,8 +182,8 @@ function Top({ left, right, step }: { left: React.ReactNode; right: React.ReactN
   );
 }
 
-const TopLink = ({ label, onPress }: { label: string; onPress: () => void }) => (
-  <Press onPress={onPress} style={styles.link}>
+const TopLink = ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) => (
+  <Press onPress={onPress} disabled={disabled} style={styles.link}>
     <Txt color={colors.greenDark} style={styles.linkText}>
       {label}
     </Txt>

@@ -95,7 +95,7 @@ export function EditBlock({ block, blocks, min, onSave, onRemove }: EditProps) {
     <>
       <Card style={styles.start}>
         <Txt style={styles.grow}>Początek</Txt>
-        <Step Icon={Minus} label="Wcześniej o 15 minut" onPress={() => setStart(Math.max(Math.min(min, start), start - QUARTER))} />
+        <Step Icon={Minus} label="Wcześniej o 15 minut" onPress={() => setStart(Math.max(Math.min(min, block.start), start - QUARTER))} />
         <Txt accessibilityLiveRegion="polite" style={styles.time}>
           {hhmm(start)}
         </Txt>
