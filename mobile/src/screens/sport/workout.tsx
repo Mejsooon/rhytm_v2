@@ -1,5 +1,4 @@
 import Trash2 from "lucide-react-native/icons/trash-2";
-import Trophy from "lucide-react-native/icons/trophy";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
@@ -14,12 +13,15 @@ import { Press } from "~/components/press";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
+import { useToast } from "~/components/toast";
+import { isWorkoutWaiting } from "~/data/workouts";
 import { Numbers } from "~/screens/habits";
 import { clockText, joined, weekdayName } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
+import { exerciseRoute } from "./exercise-model";
 import { EFFORTS, planDraft } from "./form-model";
-import { EffortBars, Go, LinkRow, Note } from "./look";
+import { EffortBars, Go, LinkRow, Note, RecordBadge } from "./look";
 import { dayWord, lengthText, monthGenitive, paceOf, secondsOf, type Sport } from "./model";
 import { useSport } from "./provider";
 
@@ -34,7 +36,8 @@ export function WorkoutScreen() {
 }
 
 function Details({ item, back, isMissed }: { item: SportItem; back: React.ReactNode; isMissed: boolean }) {
-  const { data, sport, actions, remove, openEdit, openResult, openNext, openPlan, openEntry, notYet } = useSport();
+  const { data, sport, actions, remove, openEdit, openResult, openNext, openPlan, openEntry, templates } = useSport();
+  const toast = useToast();
   const router = useRouter();
   const { today } = sport.clock;
   const { clock } = data.profile;
@@ -63,12 +66,7 @@ function Details({ item, back, isMissed }: { item: SportItem; back: React.ReactN
     >
       {record && (
         <View style={styles.record}>
-          <View style={styles.badge}>
-            <Trophy size={13} color="#76510a" />
-            <Txt variant="caption" color="#76510a" style={styles.strong}>
-              rekord
-            </Txt>
-          </View>
+          <RecordBadge />
           <Txt variant="secondary" color={colors.secondary} style={styles.grow}>
             {record.kind === "gym" ? `${record.value}, ${record.label.replace(" · ", ", ")}` : record.label.toLowerCase()}
           </Txt>
@@ -103,7 +101,7 @@ function Details({ item, back, isMissed }: { item: SportItem; back: React.ReactN
           {isMissed && <LinkRow key="move" label="Przenieś na inny dzień" onPress={() => openNext(item, true, leave)} />}
           {isMissed && item.date <= today && <LinkRow key="result" label="Zapisz wynik" onPress={() => openResult(item)} />}
           {!isMissed && <LinkRow key="copy" label="Duplikuj na inny dzień" onPress={() => openPlan(planDraft(sport, { copyOf: item }))} />}
-          {!isMissed && item.kind === "gym" && <LinkRow key="template" label="Zapisz jako szablon" onPress={() => notYet("Szablony")} />}
+          {!isMissed && item.kind === "gym" && <LinkRow key="template" label="Zapisz jako szablon" onPress={() => (item.sessionId && isWorkoutWaiting(item.sessionId) ? toast("Ten trening czeka jeszcze na internet.") : templates.saveFrom(item))} />}
         </CardList>
       </View>
     </Place>
@@ -122,7 +120,8 @@ function previousOf(item: SportItem, sport: Sport) {
 }
 
 function Result({ item }: { item: SportItem }) {
-  const { data, sport, notYet } = useSport();
+  const { data, sport } = useSport();
+  const router = useRouter();
   const sets = data.setsHistory.find(({ sessionId }) => sessionId === item.sessionId)?.sets.toSorted((a, b) => a.exercise_position - b.exercise_position || a.set_no - b.set_no) ?? [];
   const { volume, previous } = previousOf(item, sport);
   const { kcal, missing } = sessionBurn(item, sport.clock, item.weightKg ?? data.profile.weightKg, data.activityKinds);
@@ -167,7 +166,7 @@ function Result({ item }: { item: SportItem }) {
               const exercise = data.exercises.find(({ id }) => id === own[0].exercise_id);
               if (!exercise) return null;
               return (
-                <Press key={position} accessibilityLabel={`Ćwiczenie: ${exercise.name}, ${plPlural(own.length, "seria", "serie", "serii")}`} onPress={() => notYet("Ćwiczenia")} style={styles.exercise}>
+                <Press key={position} accessibilityLabel={`Ćwiczenie: ${exercise.name}, ${plPlural(own.length, "seria", "serie", "serii")}`} onPress={() => router.push(exerciseRoute(exercise, item.title))} style={styles.exercise}>
                   <View style={styles.grow}>
                     <Txt variant="bodyStrong">{exercise.name}</Txt>
                     <View style={styles.sets}>
@@ -241,14 +240,12 @@ const Volume = ({ text, part, color }: { text: string; part: number; color: stri
 
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
-  strong: { fontFamily: fonts.semibold },
   bold: { fontFamily: fonts.bold },
   numeric: { fontVariant: ["tabular-nums"] },
   actions: { flexDirection: "row", gap: 8 },
   pill: { height: 44, justifyContent: "center", paddingHorizontal: 18 },
   clipped: { overflow: "hidden" },
   record: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, paddingBottom: 14 },
-  badge: { height: 22, borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 7, paddingRight: 9, backgroundColor: "#fbf0d3" },
   missed: { paddingVertical: 18, paddingHorizontal: 20, gap: 2 },
   note: { paddingVertical: 14, paddingHorizontal: 16 },
   next: { marginTop: 28 },

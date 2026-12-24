@@ -15,7 +15,7 @@ import { Txt } from "~/components/text";
 import { colors, fonts } from "~/theme";
 
 import { aboutOf, isFull, labelOf, LIMIT, missingFrom, modulesText } from "./model";
-import { OrderList } from "./order-list";
+import { ModuleOrder } from "./order-list";
 import { ModuleIcon } from "./tile";
 
 type Plan = Parameters<typeof isFull>[0];
@@ -30,7 +30,7 @@ export function editParts({ keys, refusals, onMove, onRemove, onAdd, ...account 
     subtitle: !isLimited ? undefined : modules.length > LIMIT ? `Plan Free mieści ${LIMIT}. Twoje ${modules.length} zostaje, nowych nie dodasz.` : `Plan Free, ${modules.length} z ${LIMIT}`,
     body: (
       <View>
-        <OrderList keys={keys} refusals={refusals} onMove={onMove} onRemove={onRemove} />
+        <ModuleOrder keys={keys} refusals={refusals} onMove={onMove} onRemove={onRemove} />
         <Note>Sport i Hasła masz na każdym koncie.</Note>
         {missing.length > 0 && (
           <>

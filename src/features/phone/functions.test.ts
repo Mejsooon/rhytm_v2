@@ -309,7 +309,32 @@ it("keeps the agreement with installed apps", () => {
       [
         "saveExercise",
         "active",
-        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string","minLength":1,"maxLength":60},"kind":{"type":"string","enum":["wr","bw","wbw","dur","dist"]},"group":{"type":"string","enum":["Klatka","Plecy","Barki","Biceps","Triceps","Nogi","Brzuch","Inne"]},"equipment":{"type":"string","enum":["","Sztanga","Hantle","Kettlebell","Wyciąg","Maszyna","Masa ciała","Guma"]},"restS":{"anyOf":[{"type":"integer","minimum":0,"maximum":1800},{"type":"null"}]},"note":{"type":"string","maxLength":500}},"required":["name","kind","group","equipment"]}],"items":false,"minItems":1,"maxItems":1}",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string","minLength":1,"maxLength":60},"kind":{"type":"string","enum":["wr","bw","wbw","dur","dist"]},"group":{"type":"string","enum":["Klatka","Plecy","Barki","Biceps","Triceps","Nogi","Brzuch","Inne"]},"equipment":{"type":"string","enum":["","Sztanga","Hantle","Kettlebell","Wyciąg","Maszyna","Masa ciała","Guma"]},"restS":{"anyOf":[{"type":"integer","minimum":0,"maximum":1800},{"type":"null"}]},"note":{"type":"string","maxLength":500},"targets":{"maxItems":1000,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"repsText":{"type":"string","maxLength":20}},"required":["id","repsText"]}}},"required":["name","kind","group","equipment"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "setExerciseHidden",
+        "active",
+        "{"type":"array","prefixItems":[{"anyOf":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["id"]},{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":60}},"required":["name"]}]},{"type":"boolean"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "deleteExercise",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveTemplate",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string","minLength":1,"maxLength":60},"weekdays":{"type":"array","items":{"type":"integer","minimum":1,"maximum":7}},"startTime":{"type":"string","pattern":"^([01]\\\\d|2[0-3]):[0-5]\\\\d$"},"items":{"minItems":1,"maxItems":50,"type":"array","items":{"type":"object","properties":{"exerciseName":{"type":"string","minLength":1,"maxLength":60},"setsCount":{"type":"integer","minimum":1,"maximum":10},"repsText":{"type":"string","maxLength":20},"restS":{"type":"integer","minimum":0,"maximum":1800}},"required":["exerciseName","setsCount","repsText","restS"]}}},"required":["name","weekdays","startTime","items"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "deleteTemplate",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveSessionAsTemplate",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","minLength":1,"maxLength":60}],"items":false,"minItems":2,"maxItems":2}",
       ],
       [
         "markMissed",

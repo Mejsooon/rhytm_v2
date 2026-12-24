@@ -28,13 +28,13 @@ import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/feat
 import type { changePassword, requestEmailChange, revokeSession } from "@/features/settings/account-actions";
 import type { saveClock, saveGoals, saveTrackedSports } from "@/features/settings/actions";
 import type { loadAccountSettings, loadCategorySettings, loadGeneralSettings, loadNotificationSettings } from "@/features/settings/load-settings";
-import type { copyWorkout, planGymSession, saveRun } from "@/features/sport/actions";
+import type { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
 import type { SportData } from "@/features/sport/load-sport";
 import type { deleteItems, extendRun, markMissed, moveSession, restoreToPlan, undoSession } from "@/features/sport/session-actions";
 import type { SportItem } from "@/features/sport/model";
-import type { saveExercise } from "@/features/sport/exercise-actions";
+import type { deleteExercise, saveExercise, setExerciseHidden } from "@/features/sport/exercise-actions";
 import type { GymSaveResult } from "@/features/sport/gym-actions";
 import type { PhoneWorkout } from "./workout";
 import type { addTask, deleteTask } from "@/features/tasks/actions";
@@ -186,7 +186,7 @@ export type PhoneModules = {
 };
 
 // The whole Sport module; empty without the consent to health data. `lastMonth` (2027-03): how far the plan reaches.
-export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "setsHistory" | "templates" | "activityKinds" | "draft"> & { hasHealth: boolean; lastMonth: string };
+export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "setsHistory" | "templates" | "activityKinds" | "draft"> & { hasHealth: boolean; lastMonth: string; plan: Plan | null };
 
 export type PhoneSearchGroup = { title: SearchGroup["title"] | "Pieniądze"; items: SearchItem[] };
 export type PhoneSearch = { ok: true; groups: PhoneSearchGroup[] } | { ok: false; message: string };
@@ -255,6 +255,11 @@ export type PhoneFunctions = {
   sport: () => PhoneSport;
   saveWorkout: (workout: PhoneWorkout) => GymSaveResult;
   saveExercise: Web<typeof saveExercise>;
+  setExerciseHidden: Web<typeof setExerciseHidden>;
+  deleteExercise: Web<typeof deleteExercise>;
+  saveTemplate: Web<typeof saveTemplate>;
+  deleteTemplate: Web<typeof deleteTemplate>;
+  saveSessionAsTemplate: Web<typeof saveSessionAsTemplate>;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;
   extendRun: Web<typeof extendRun>;

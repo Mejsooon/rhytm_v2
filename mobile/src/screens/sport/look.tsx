@@ -7,7 +7,7 @@ import Svg, { Path } from "react-native-svg";
 
 import type { SportItem } from "@/features/sport/model";
 
-import { Card } from "~/components/card";
+import { Card, CardList, Row } from "~/components/card";
 import { CheckMark } from "~/components/choices";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
@@ -38,6 +38,23 @@ export function KindTile({ item, isLarge, isFaded }: { item: Pick<SportItem, "ki
     </View>
   );
 }
+
+export const RecordBadge = () => (
+  <View style={styles.badge}>
+    <Trophy size={13} color="#76510a" />
+    <Txt variant="caption" color="#76510a" style={styles.strong}>
+      rekord
+    </Txt>
+  </View>
+);
+
+export const RecordRows = ({ records }: { records: { label: string; value: string; day: string }[] }) => (
+  <CardList inset={46}>
+    {records.map(({ label, value, day }) => (
+      <Row key={label} title={value} detail={label} leading={<Trophy size={18} color={GOLD} />} trailing={<Txt variant="secondary" color={colors.secondary}>{day}</Txt>} />
+    ))}
+  </CardList>
+);
 
 export const Go = () => <ChevronRight size={18} color={colors.chevron} />;
 
@@ -159,6 +176,7 @@ const styles = StyleSheet.create({
   tile: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   large: { width: 44, height: 44, borderRadius: 14 },
   faded: { opacity: 0.55 },
+  badge: { height: 22, borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 7, paddingRight: 9, backgroundColor: "#fbf0d3" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 9 },
   link: { minHeight: 52 },
   value: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, fontVariant: ["tabular-nums"] },

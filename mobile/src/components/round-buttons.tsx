@@ -29,7 +29,9 @@ export function BackPill({ label, accessibilityLabel, onPress }: { label: string
     <Press accessibilityLabel={accessibilityLabel} onPress={onPress}>
       <Glass radius={22} style={styles.back}>
         <ChevronLeft size={22} color={colors.text} strokeWidth={2.25} />
-        <Txt variant="bodyStrong">{label}</Txt>
+        <Txt variant="bodyStrong" numberOfLines={1} style={styles.backLabel}>
+          {label}
+        </Txt>
       </Glass>
     </Press>
   );
@@ -50,7 +52,8 @@ export function AccountButton({ name, onPress }: { name: string; onPress: () => 
 }
 
 const styles = StyleSheet.create({
-  back: { height: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 18 },
+  back: { height: 44, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 18, maxWidth: 210 },
+  backLabel: { flexShrink: 1 },
   group: { flexDirection: "row" },
   joined: { paddingHorizontal: 2 },
   button: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

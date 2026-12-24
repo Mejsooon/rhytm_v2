@@ -1,10 +1,9 @@
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Search from "lucide-react-native/icons/search";
 import ListFilter from "lucide-react-native/icons/list-filter";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
@@ -20,6 +19,7 @@ import { Glass } from "~/components/glass";
 import { Place } from "~/components/place";
 import { Press } from "~/components/press";
 import { BackPill } from "~/components/round-buttons";
+import { SearchField } from "~/components/search-field";
 import { SectionHead } from "~/components/section-head";
 import { Sheet } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -135,10 +135,7 @@ function List({ items, filter, onFilter, picked, onPick }: ListProps) {
   };
   return (
     <>
-      <Card style={styles.search}>
-        <Search size={18} color={colors.secondary} />
-        <TextInput accessibilityLabel="Szukaj treningu" placeholder="Nazwa albo notatka" placeholderTextColor="#75757c" autoComplete="off" value={filter.query} onChangeText={(query) => change({ query })} style={styles.input} />
-      </Card>
+      <SearchField label="Szukaj treningu" placeholder="Nazwa albo notatka" value={filter.query} onChange={(query) => change({ query })} style={styles.search} />
       {!own && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityLabel="Rodzaj" style={styles.tabs} contentContainerStyle={styles.tabsBody}>
           {TABS.map(([tab, label]) => (
@@ -323,8 +320,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   actions: { flexDirection: "row", gap: 8 },
   pill: { height: 44, justifyContent: "center", paddingHorizontal: 18 },
-  search: { height: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, marginTop: 12 },
-  input: { flex: 1, height: 46, padding: 0, fontFamily: fonts.regular, fontSize: 17, color: colors.text, outlineWidth: 0 },
+  search: { marginTop: 12 },
   tabs: { marginHorizontal: -16, marginTop: 10, flexGrow: 0 },
   tabsBody: { paddingHorizontal: 16, gap: 8 },
   filters: { marginTop: 10 },
