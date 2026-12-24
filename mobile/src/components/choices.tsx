@@ -1,8 +1,8 @@
 import Check from "lucide-react-native/icons/check";
 import { useEffect, useRef, useState } from "react";
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated from "react-native-reanimated";
+import Animated, { type CSSTransitionProperties } from "react-native-reanimated";
 
 import { colors, fonts } from "~/theme";
 
@@ -116,7 +116,7 @@ function Column({ label, values, value, onChange }: { label: string; values: num
   );
 }
 
-const change = { transitionProperty: ["backgroundColor", "borderColor"] as ("backgroundColor" | "borderColor")[], transitionDuration: "180ms" };
+const change = { transitionProperty: ["backgroundColor", "borderColor"], transitionDuration: "180ms" } satisfies CSSTransitionProperties<ViewStyle>;
 
 const styles = StyleSheet.create({
   mark: { borderRadius: 13, borderWidth: 1.75, borderColor: colors.outline, backgroundColor: "rgba(63,115,80,0)", alignItems: "center", justifyContent: "center" },
