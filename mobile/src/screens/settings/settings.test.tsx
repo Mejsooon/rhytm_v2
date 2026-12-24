@@ -81,7 +81,7 @@ describe("saving by itself", () => {
     expect(mockRun.mock.calls).toEqual([["saveGoals", { sleep_goal_min: 510, learn_goal_hours: 6 }]]);
   });
 
-  it("takes a failed change back and saves it after Ponów", async () => {
+  it("takes a failed change back and saves it on a retry", async () => {
     mockRun.mockResolvedValueOnce({ ok: false, code: "server" });
     await show(<GoalsScreen />);
     await press("Więcej: długość snu");
@@ -163,7 +163,7 @@ it("keeps at least one sport and adds a typed one under its own name", async () 
   await press("Dodaj sport");
   await settle();
   await settle();
-  expect(mockRun).toHaveBeenLastCalledWith("saveTrackedSports", { run: { on: false, goal: null }, gym: { on: true, goal: null }, żagle: { on: true, goal: null } });
+  expect(mockRun).toHaveBeenLastCalledWith("saveTrackedSports", { run: { on: false, goal: null }, gym: { on: true, goal: null }, ["żagle"]: { on: true, goal: null } });
 });
 
 it("a taken category name is refused, a new one is created", async () => {

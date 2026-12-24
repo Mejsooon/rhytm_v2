@@ -44,10 +44,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   return <SettingsContext value={{ data, now, set, send, refresh }}>{children}</SettingsContext>;
 }
 
-type PageProps = { title: string; shortTitle?: string; lead?: string; back?: "Ustawienia" | "Kalendarz" | "Powiadomienia"; right?: React.ReactNode; children: React.ReactNode };
-const PLACES = { Ustawienia: "/moduly/ustawienia", Kalendarz: "/moduly/ustawienia/kalendarz", Powiadomienia: "/moduly/ustawienia/powiadomienia" } as const;
+type PageProps = { title: string; shortTitle?: string; lead?: string; back?: keyof typeof PLACES; right?: React.ReactNode; children: React.ReactNode };
+const PLACES = {
+  settings: { label: "Ustawienia", path: "/moduly/ustawienia" },
+  calendar: { label: "Kalendarz", path: "/moduly/ustawienia/kalendarz" },
+  notifications: { label: "Powiadomienia", path: "/moduly/ustawienia/powiadomienia" },
+} as const;
 
-export function Page({ back = "Ustawienia", ...props }: PageProps) {
+export function Page({ back = "settings", ...props }: PageProps) {
   const router = useRouter();
-  return <Place {...props} left={<BackPill label={back} accessibilityLabel={`Wróć: ${back}`} onPress={() => router.dismissTo(PLACES[back])} />} />;
+  const { label, path } = PLACES[back];
+  return <Place {...props} left={<BackPill label={label} accessibilityLabel={`Wróć: ${label}`} onPress={() => router.dismissTo(path)} />} />;
 }

@@ -37,7 +37,7 @@ export function RemindersScreen() {
     });
   return (
     <>
-      <Page title="Przypomnienia nawyków" back="Powiadomienia" lead="Każdy nawyk ma własną godzinę.">
+      <Page title="Przypomnienia nawyków" back="notifications" lead="Każdy nawyk ma własną godzinę.">
         <Group note={settings.habits ? undefined : "Przypomnienia nawyków są wyłączone w Rodzajach."}>
           {habits.length === 0 ? (
             <SettingRow title="Nie masz jeszcze nawyków" />

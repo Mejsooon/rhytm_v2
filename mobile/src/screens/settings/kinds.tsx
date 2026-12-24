@@ -7,7 +7,7 @@ import { Group } from "./rows";
 export function KindsScreen() {
   const { data, set } = useSettings();
   return (
-    <Page title="Rodzaje powiadomień" back="Powiadomienia" lead="Wybrane znajdziesz też pod dzwonkiem na Dziś.">
+    <Page title="Rodzaje powiadomień" back="notifications" lead="Wybrane znajdziesz też pod dzwonkiem na Dziś.">
       {kindGroups(data).map(({ title, kinds }) => (
         <Group key={title} title={title}>
           {kinds.map(({ key, title: label, detail }) => (

@@ -70,7 +70,7 @@ export function CategoriesScreen() {
     hidden ? "ukryta" : `${count ? plPlural(count, "blok", "bloki", "bloków") : "jeszcze bez bloków"}${is_system ? ", systemowa" : ""}`;
   return (
     <>
-      <Page title="Kategorie" back="Kalendarz" lead="Ukryta kategoria zostaje przy starych blokach." right={<RoundButtons actions={[{ Icon: Plus, label: "Nowa kategoria", onPress: () => open(null) }]} />}>
+      <Page title="Kategorie" back="calendar" lead="Ukryta kategoria zostaje przy starych blokach." right={<RoundButtons actions={[{ Icon: Plus, label: "Nowa kategoria", onPress: () => open(null) }]} />}>
         <Group inset={44}>
           {categories.map((category) => (
             <View key={category.id} style={category.hidden && styles.hidden}>

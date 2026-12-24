@@ -31,6 +31,10 @@ const tileOf = (key: string) => {
   const [Icon, tint] = LOOKS.get(key) ?? [Target, "gray"];
   return <IconTile Icon={Icon} tint={tint} />;
 };
+const OWN_KEYS = new Map([
+  ["bieganie", "run"],
+  ["siłownia", "gym"],
+]);
 const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase("pl") + text.slice(1);
 
 export function SportScreen() {
@@ -50,7 +54,7 @@ export function SportScreen() {
   };
   const add = (name: string) => {
     const typed = name.trim().toLowerCase();
-    const key = { bieganie: "run", siłownia: "gym" }[typed] ?? typed;
+    const key = OWN_KEYS.get(typed) ?? typed;
     update(key, { on: true });
     toast(`Dodano: ${nameOf(key)}`);
   };
