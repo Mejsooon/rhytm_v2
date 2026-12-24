@@ -486,7 +486,7 @@ it("keeps the agreement with installed apps", () => {
       [
         "restoreFromTrash",
         "active",
-        "{"type":"array","prefixItems":[{"type":"string","enum":["page","database","row","password","subscription","book","course","project","task","trip","point","booking","recipe","product","habit","block","transaction"]},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","maxLength":1000}],"items":false,"minItems":3,"maxItems":3}",
+        "{"type":"array","prefixItems":[{"type":"string","enum":["page","database","row","password","subscription","book","course","project","task","trip","point","booking","recipe","product","habit","block","transaction"]},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string"}],"items":false,"minItems":3,"maxItems":3}",
       ],
       [
         "undoRestore",

@@ -208,7 +208,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   revokeSession: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => revokeSession(id) },
   deleteAccount: { stages: ["active"], args: z.tuple([shortText]), run: ([word]) => requestAccountDeletion(word) },
   trash: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneTrash(supabase, userId) },
-  restoreFromTrash: { stages: ["active"], args: z.tuple([trashKindSchema, idSchema, z.string().max(1000)]), run: ([kind, id, title]) => restoreFromTrash(kind, id, title) },
+  restoreFromTrash: { stages: ["active"], args: z.tuple([trashKindSchema, idSchema, z.string().transform((title) => title.slice(0, 300))]), run: ([kind, id, title]) => restoreFromTrash(kind, id, title) },
   undoRestore: { stages: ["active"], args: z.tuple([trashKindSchema, idSchema, idSchema.nullable()]), run: ([kind, id, logId]) => undoRestore(kind, id, logId) },
   removeForever: { stages: ["active"], args: z.tuple([trashKindSchema, idSchema]), run: ([kind, id]) => removeForever(kind, id) },
   emptyTrash: { stages: ["active"], args: z.tuple([z.string().max(40)]), run: ([before]) => emptyTrash(before) },

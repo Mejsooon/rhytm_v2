@@ -23,7 +23,8 @@ export function ErrorScreen({ error, retry }: ErrorBoundaryProps) {
   const router = useRouter();
   const pathname = usePathname();
   const account = useAccount();
-  // Both need an account that is already set up
+  // "Dziś" opens only after the greeting
+  const hasToday = account.status === "in" && account.greeting === null;
   const isIn = account.status === "in" && account.stage === "active";
   const code = codeOf(error);
   const [tried] = useState(() => (tries.code === code && Date.now() - tries.at < SAME_MS ? tries.count : 0));
@@ -42,6 +43,8 @@ export function ErrorScreen({ error, retry }: ErrorBoundaryProps) {
   }, [isChecking, code, tried, retry]);
 
   const goToday = () => {
+    // The assistant lies over the tabs
+    if (pathname.startsWith("/asystent") && router.canGoBack()) router.back();
     router.navigate("/dzis");
     // Otherwise the tab would still show this screen after coming back
     void retry();
@@ -77,7 +80,7 @@ export function ErrorScreen({ error, retry }: ErrorBoundaryProps) {
         )}
         <Button label={isChecking ? "Sprawdzam…" : "Odśwież"} disabled={isChecking} onPress={() => setChecking(true)} containerStyle={styles.refresh} />
         {isIn && <View style={styles.buttons}>
-          <Button kind="quiet" isNarrow label="Wróć do Dziś" onPress={goToday} containerStyle={styles.grow} />
+          {hasToday && <Button kind="quiet" isNarrow label="Wróć do Dziś" onPress={goToday} containerStyle={styles.grow} />}
           <Button kind="quiet" isNarrow label="Zgłoś błąd" onPress={() => write("bug")} containerStyle={styles.grow} />
         </View>}
         <Txt variant="secondary" color={colors.secondary} style={styles.note}>

@@ -47,6 +47,8 @@ const LOOKS: Record<TrashModule, { Icon: LucideIcon; tint: Tint }> = {
 const MODULES = Object.keys(LOOKS) as TrashModule[];
 
 const LOST = "Nie wiadomo, czy się udało. Sprawdź, gdy wróci internet.";
+// Its sheet has already closed, so a change must not get lost behind the one being saved
+const WAITS = { waits: true };
 const things = (count: number) => plPlural(count, "element", "elementy", "elementów");
 const withInside = (count: number) => (count > 0 ? `, razem z ${count} ${count === 1 ? "wpisem" : "wpisami"} w środku` : "");
 const dateOf = (iso: string, timeZone: string) => new Intl.DateTimeFormat("pl-PL", { timeZone, day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
@@ -82,6 +84,7 @@ export function TrashScreen() {
         hide(item.id);
         toast(`Przywrócono: ${item.title}`, canUndo ? () => undoing(() => run("undoRestore", item.kind, item.id, logId), () => toast(`Z powrotem w koszu: ${item.title}`)) : undefined);
       },
+      WAITS,
     );
   }
   function remove(item: TrashItem) {
@@ -89,7 +92,7 @@ export function TrashScreen() {
     void send(() => run("removeForever", item.kind, item.id), () => {
       hide(item.id);
       toast(`Usunięto na zawsze: ${item.title}`);
-    });
+    }, WAITS);
   }
   function empty(before: string) {
     close();
@@ -97,7 +100,7 @@ export function TrashScreen() {
       setQuery("");
       setPicked(null);
       toast("Kosz opróżniony");
-    });
+    }, WAITS);
   }
   const askEmpty = () =>
     show({

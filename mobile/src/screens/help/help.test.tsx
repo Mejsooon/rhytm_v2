@@ -21,7 +21,7 @@ jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/storage", () => ({ storage: { getItem: async () => mockSeen, setItem: async (_: string, value: string) => void (mockSeen = value) } }));
 jest.mock("~/auth/session", () => {
-  const account = () => ({ status: "in", stage: "active", userId: mockUserId, email: "a@example.com" });
+  const account = () => ({ status: "in", stage: "active", greeting: null, userId: mockUserId, email: "a@example.com" });
   return { run: (...args: unknown[]) => mockRun(...args), useAccount: account, currentAccount: account, accountOwner: (of: { userId: string }) => of.userId };
 });
 jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null, useNeedsInternet: () => (action: () => void) => action }));
@@ -83,6 +83,22 @@ describe("feedback", () => {
     mockUserId = "someone else";
     await show(<HelpScreen />);
     expect(screen.queryByRole("button", { name: /masz szkic/ })).toBeNull();
+  });
+
+  it("does not send the same message twice when the screen opens again meanwhile", async () => {
+    let answer = (_: object) => {};
+    mockRun.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const view = await show(<HelpScreen />);
+    await press(/^Zaproponuj zmianę/);
+    await type("Co by Ci pomogło?", "Tablica");
+    await press("Wyślij");
+    await view.unmount();
+    await show(<HelpScreen />);
+    await press(/^Zaproponuj zmianę/);
+    expect(screen.getByRole("button", { name: "Wysyłam…" })).toBeDisabled();
+    await act(async () => answer({ ok: true, result: { ok: true } }));
+    expect(screen.getByLabelText("Co by Ci pomogło?").props.value).toBe("");
+    expect(mockRun).toHaveBeenCalledTimes(1);
   });
 
   it("says why the server refused, and does not send an empty or too long message", async () => {

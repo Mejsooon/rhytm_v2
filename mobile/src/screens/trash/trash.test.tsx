@@ -71,6 +71,18 @@ it("deletes for good only after the second tap", async () => {
   expect(mockRun).toHaveBeenCalledWith("removeForever", "task", "t");
 });
 
+it("does not lose a second change made during the first", async () => {
+  let answer = (_: object) => {};
+  mockRun.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  await show();
+  await press(/^Śniadanie/);
+  await press("Przywróć");
+  await press(/^Migracja/);
+  await press("Przywróć");
+  await act(async () => answer({ ok: true, result: { ok: true, canUndo: true, logId: "log" } }));
+  expect(mockRun.mock.calls.map(([, , id]) => id)).toEqual(["h", "t"]);
+});
+
 it("empties only what was in the copy on the screen, after the typed word", async () => {
   await show();
   await press("Opróżnij kosz");

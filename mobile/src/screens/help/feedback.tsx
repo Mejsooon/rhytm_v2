@@ -1,5 +1,5 @@
 import Check from "lucide-react-native/icons/check";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -32,33 +32,40 @@ const FAILED = "Sprawdź połączenie. Wiadomość została tutaj.";
 type Draft = { kind: Kind; text: string; screen: string; canReply: boolean };
 const EMPTY: Draft = { kind: "idea", text: "", screen: SCREENS[0], canReply: true };
 // Survives closing the window, but not the app, and never goes to another account on this phone
-let kept: { owner: string | null; draft: Draft } = { owner: null, draft: EMPTY };
-const keptDraft = () => (kept.owner === accountOwner(currentAccount()) ? kept.draft : EMPTY);
+type Kept = { owner: string | null; draft: Draft; isSending: boolean };
+let kept: Kept = { owner: null, draft: EMPTY, isSending: false };
+const listeners = new Set<() => void>();
+const keep = (draft: Draft, isSending = false) => {
+  kept = { owner: accountOwner(currentAccount()), draft, isSending };
+  listeners.forEach((listener) => listener());
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const current = () => kept;
 
-type Status = { name: "writing" | "sending" | "sent" } | { name: "failed"; why: string };
+type Status = { name: "writing" | "sent" } | { name: "failed"; why: string };
 
 // `error`: from the screen of an error, which knows where it happened
 export function useFeedback(error?: { code: string; screen: string }) {
   const insets = useSafeAreaInsets();
   const account = useAccount();
   const email = account.status === "in" ? account.email : "";
-  const [draft, setDraft] = useState(keptDraft);
+  const own = useSyncExternalStore(subscribe, current, current);
+  const { draft, isSending } = own.owner === accountOwner(account) ? own : { draft: EMPTY, isSending: false };
   const [isOpen, setOpen] = useState(false);
   const [isPicking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status>({ name: "writing" });
   const { kind, text, screen, canReply } = draft;
 
-  const keep = (next: Draft) => {
-    kept = { owner: accountOwner(currentAccount()), draft: next };
-    setDraft(next);
-  };
   const change = (part: Partial<Draft>) => {
     keep({ ...draft, ...part });
     if (status.name === "failed") setStatus({ name: "writing" });
   };
   const write = (next: Kind) => {
-    if (status.name !== "sending") {
-      keep({ ...keptDraft(), kind: next });
+    if (!isSending) {
+      keep({ ...draft, kind: next });
       setStatus({ name: "writing" });
     }
     setPicking(false);
@@ -66,20 +73,20 @@ export function useFeedback(error?: { code: string; screen: string }) {
   };
 
   async function send() {
-    setStatus({ name: "sending" });
+    const owner = accountOwner(currentAccount());
+    setStatus({ name: "writing" });
+    keep(draft, true);
     const context = kind === "bug" ? { screen: error?.screen ?? screen, browser: phoneModel(), version: APP_VERSION, ...(error && { code: error.code }) } : {};
-    const answer = await run("sendFeedback", { kind, message: text, contact: canReply, context });
+    const answer = await run("sendFeedback", { kind, message: text, contact: canReply, context }).catch(() => ({ ok: false }) as const);
     const result = answer.ok && "result" in answer ? answer.result : null;
-    if (result?.ok) {
-      keep({ ...keptDraft(), text: "" });
-      return setStatus({ name: "sent" });
-    }
+    // Meanwhile another account on this phone can have a draft of its own
+    if (kept.owner === owner) keep(result?.ok ? { ...draft, text: "" } : draft);
+    if (result?.ok) return setStatus({ name: "sent" });
     // Other reasons say only that it failed, as the title does
     setStatus({ name: "failed", why: result && !result.message.startsWith("Nie udało się") ? result.message : FAILED });
   }
 
   const isSent = status.name === "sent";
-  const isSending = status.name === "sending";
   const left = FEEDBACK_MAX - text.length;
   const attached = "model telefonu, wersję systemu i wersję aplikacji.";
   const sheet = (
@@ -154,7 +161,7 @@ export function useFeedback(error?: { code: string; screen: string }) {
             </Card>
           </ScrollView>
           <View style={[styles.footer, { paddingBottom: bottomEdge(insets.bottom, 18) }]}>
-            <Button label={isSending ? "Wysyłam…" : status.name === "failed" ? "Spróbuj ponownie" : "Wyślij"} disabled={isSending || text.trim() === "" || left < 0} onPress={() => void send().catch(() => setStatus({ name: "failed", why: FAILED }))} />
+            <Button label={isSending ? "Wysyłam…" : status.name === "failed" ? "Spróbuj ponownie" : "Wyślij"} disabled={isSending || text.trim() === "" || left < 0} onPress={() => void send()} />
           </View>
         </>
       )}
