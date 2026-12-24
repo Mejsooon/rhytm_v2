@@ -7,6 +7,9 @@ import path from "node:path";
 
 import { chromium, expect, test } from "@playwright/test";
 
+const MAC = process.platform === "darwin";
+const PROGRAM = path.join(import.meta.dirname, "../release", MAC ? "mac-arm64/Rhytm.app/Contents/MacOS/Rhytm" : "win-unpacked/Rhytm.exe");
+
 // Needs `pnpm dist` first. The packaged program refuses the Node inspector, so it is driven through Chromium's own port.
 // It starts with no network, and an address from the environment that would work if it were (wrongly) accepted
 test("the packaged program shows the offline screen and ignores another address", async () => {
@@ -15,8 +18,8 @@ test("the packaged program shows the offline screen and ignores another address"
   const userData = mkdtempSync(path.join(tmpdir(), "rhytm-packaged-"));
   const port = 9377;
   const program = spawn(
-    path.join(import.meta.dirname, "../release/win-unpacked/Rhytm.exe"),
-    [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
+    PROGRAM,
+    [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "--use-mock-keychain"],
     { env: { ...process.env, RHYTM_APP_URL: `http://127.0.0.1:${(other.address() as { port: number }).port}` } },
   );
   const ended = once(program, "exit");
@@ -37,9 +40,9 @@ test("the packaged program shows the offline screen and ignores another address"
 
 // Only in CI: it starts the program with the real profile and registers rhytm:// for the whole Windows account
 test("the packaged program registers rhytm://", async () => {
+  test.skip(MAC, "macOS reads it from the program itself");
   test.skip(!process.env.CI, "would take over rhytm:// from the installed program");
-  const exe = path.join(import.meta.dirname, "../release/win-unpacked/Rhytm.exe");
-  const program = spawn(exe);
+  const program = spawn(PROGRAM);
   const ended = once(program, "exit");
   try {
     await expect.poll(() => {
@@ -48,9 +51,18 @@ test("the packaged program registers rhytm://", async () => {
       } catch {
         return "";
       }
-    }, { timeout: 20_000 }).toContain(`"${exe}" "%1"`);
+    }, { timeout: 20_000 }).toContain(`"${PROGRAM}" "%1"`);
   } finally {
     program.kill();
     await ended;
   }
+});
+
+for (const folder of ["mac-arm64", "mac"]) test(`the program in ${folder} is signed, opens rhytm:// and says why it needs the microphone`, () => {
+  test.skip(!MAC, "only macOS");
+  const program = path.join(import.meta.dirname, "../release", folder, "Rhytm.app");
+  execFileSync("codesign", ["--verify", "--deep", "--strict", program]);
+  const info = JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", path.join(program, "Contents/Info.plist")], { encoding: "utf8" }));
+  expect(info.CFBundleURLTypes[0].CFBundleURLSchemes).toEqual(["rhytm"]);
+  expect(info.NSMicrophoneUsageDescription).toContain("głosówki");
 });
