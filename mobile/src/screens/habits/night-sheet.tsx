@@ -32,7 +32,10 @@ type Props = {
   today: IsoDate;
   goalMin: number;
   clock: Clock;
-  onDate: (date: IsoDate) => void;
+  // What was entered for this night before going to another one
+  draft?: Night;
+  // `entered`: null when nothing was changed
+  onDate: (date: IsoDate, entered: Night | null) => void;
   onSave: (night: Night) => void;
 };
 
@@ -40,14 +43,15 @@ export const nightParts = (id: number, props: Props): SheetParts => ({
   title: props.log ? "Edytuj noc" : "Zapisz noc",
   subtitle: capital(nightTitle(props.date).replace("Noc ", "")),
   isTall: true,
-  body: <NightBody {...props} key={`${id} ${props.date}`} />,
+  body: <NightBody {...props} key={id} />,
 });
 
 const MOST_WAKEUPS = 9;
 
-function NightBody({ date, first, log, today, goalMin, clock, onDate, onSave }: Props) {
+function NightBody({ date, first, log, draft, today, goalMin, clock, onDate, onSave }: Props) {
   const insets = useSafeAreaInsets();
-  const [night, setNight] = useState<Night>(() => log ?? newNight(date));
+  const [start] = useState<Night>(() => draft ?? log ?? newNight(date));
+  const [night, setNight] = useState(start);
   const [open, setOpen] = useState<"from" | "to" | null>(null);
   const change = (next: Partial<Night>) => setNight((now) => ({ ...now, ...next }));
   const toggle = (field: typeof open) => setOpen(open === field ? null : field);
@@ -61,7 +65,7 @@ function NightBody({ date, first, log, today, goalMin, clock, onDate, onSave }: 
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.nights} contentContainerStyle={styles.nightsBody} accessibilityRole="radiogroup" accessibilityLabel="Noc">
           {nights.map((day) => (
-            <Chip isWhite key={day} role="radio" isOn={day === date} onPress={() => onDate(day)} label={recent.includes(day) ? `${day === today ? "dziś, " : ""}${WEEKDAYS_SHORT[weekdayOf(day)]}. ${dm(day)}` : `Noc na ${dm(day)}`} />
+            <Chip isWhite key={day} role="radio" isOn={day === date} onPress={() => day !== date && onDate(day, night === start ? null : night)} label={recent.includes(day) ? `${day === today ? "dziś, " : ""}${WEEKDAYS_SHORT[weekdayOf(day)]}. ${dm(day)}` : `Noc na ${dm(day)}`} />
           ))}
         </ScrollView>
         <Card style={styles.times}>

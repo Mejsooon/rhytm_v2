@@ -26,10 +26,11 @@ import { deleteParts, limitParts } from "./delete-sheet";
 import { draftOf, newDraft } from "./form-model";
 import { formParts } from "./habit-form";
 import { type Habits, type LoadedHabits, readHabits } from "./model";
+import type { Night } from "./night-model";
 import { nightParts } from "./night-sheet";
 import { afterCheckOffs, type HabitActions, useHabitActions } from "./use-habit-actions";
 
-type NewSheet = { name: "form"; habit: Habit | null; preset?: HabitPreset } | { name: "amount"; habit: Habit; day: IsoDate } | { name: "delete"; habit: Habit; isForever: boolean } | { name: "night"; date: IsoDate; first: IsoDate; log: SleepLog | null } | { name: "limit" };
+type NewSheet = { name: "form"; habit: Habit | null; preset?: HabitPreset } | { name: "amount"; habit: Habit; day: IsoDate } | { name: "delete"; habit: Habit; isForever: boolean } | { name: "night"; date: IsoDate; first: IsoDate; log: SleepLog | null; drafts: Partial<Record<IsoDate, Night>> } | { name: "limit" };
 
 type Value = {
   data: LoadedHabits;
@@ -43,6 +44,8 @@ type Value = {
   archive: (habit: Habit) => void;
   restore: (habit: Habit) => void;
   goToList: () => void;
+  // null: the last loading has not failed
+  retry: (() => void) | null;
   // Deleted or archived here: its details are closing
   leavingId: string | null;
 };
@@ -76,10 +79,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     return (
       <Place title="Nawyki">
         {hasFailed ? (
-          <Card style={styles.failed}>
-            <Txt color={colors.secondary}>Nie udało się wczytać nawyków. Sprawdź internet i spróbuj ponownie.</Txt>
-            <Button label="Spróbuj ponownie" onPress={() => void refresh()} />
-          </Card>
+          <Failed what="nawyków" onRetry={() => void refresh()} />
         ) : (
           <Txt color={colors.secondary}>Wczytuję nawyki.</Txt>
         )}
@@ -87,13 +87,22 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <Content data={data} now={now} refresh={refresh} flushDeletes={deletes.flush} onDelete={(habit) => deletes.remove(habit.id, `Przeniesiono do Kosza: ${habit.name}`)}>
+    <Content data={data} now={now} hasFailed={hasFailed} refresh={refresh} flushDeletes={deletes.flush} onDelete={(habit) => deletes.remove(habit.id, `Przeniesiono do Kosza: ${habit.name}`)}>
       {children}
     </Content>
   );
 }
 
-function Content({ data, now, refresh, flushDeletes, onDelete, children }: { data: LoadedHabits; now: Date; refresh: () => Promise<void>; flushDeletes: () => Promise<void>; onDelete: (habit: Habit) => boolean; children: React.ReactNode }) {
+export function Failed({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <Card style={styles.failed}>
+      <Txt color={colors.secondary}>Nie udało się wczytać {what}. Sprawdź internet i spróbuj ponownie.</Txt>
+      <Button label="Spróbuj ponownie" onPress={onRetry} />
+    </Card>
+  );
+}
+
+function Content({ data, now, hasFailed, refresh, flushDeletes, onDelete, children }: { data: LoadedHabits; now: Date; hasFailed: boolean; refresh: () => Promise<void>; flushDeletes: () => Promise<void>; onDelete: (habit: Habit) => boolean; children: React.ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const habits = useMemo(() => readHabits(data, now), [data, now]);
@@ -110,7 +119,7 @@ function Content({ data, now, refresh, flushDeletes, onDelete, children }: { dat
   const close = () => setOpenId((id) => (id === sheet?.id ? 0 : id));
 
   // The entry as it was: after saving the sheet still shows it while it slides away
-  const nightSheet = (date: IsoDate, first: IsoDate) => ({ name: "night" as const, date, first, log: nightLog(data.sleep?.logs ?? [], date) });
+  const nightOf = (date: IsoDate) => nightLog(data.sleep?.logs ?? [], date);
 
   const actions = useHabitActions(data, today, refresh, flushDeletes, () => {
     // The form keeps what was typed: there the message is enough
@@ -138,12 +147,13 @@ function Content({ data, now, refresh, flushDeletes, onDelete, children }: { dat
     habits,
     actions,
     goToList,
+    retry: hasFailed ? () => void refresh() : null,
     leavingId,
     addHabit: (preset) => withRoom(() => show({ name: "form", habit: null, preset })),
     editHabit: (habit) => show({ name: "form", habit }),
     askAmount: (habit, day) => show({ name: "amount", habit, day }),
     askDelete: (habit, isForever) => show({ name: "delete", habit, isForever }),
-    openNight: (date) => show(nightSheet(date, date)),
+    openNight: (date) => show({ name: "night", date, first: date, log: nightOf(date), drafts: {} }),
     archive: (habit) => void actions.archive(habit, () => leave(habit.id)),
     restore: (habit) => withRoom(() => void actions.restore(habit)),
   };
@@ -155,16 +165,23 @@ function Content({ data, now, refresh, flushDeletes, onDelete, children }: { dat
         toast("Plany: jeszcze nie działają w tej wersji aplikacji.");
       }, close);
     if (current.name === "night") {
-      const { id, date, first, log } = current;
-      return nightParts(id, {
+      const { date, first, log, drafts } = current;
+      return nightParts(current.id, {
         date,
         first,
         log,
+        draft: drafts[date],
         today,
         goalMin: data.sleep?.goalMin ?? 480,
         clock: data.profile.clock,
-        onDate: (next) => setSheet({ ...nightSheet(next, first), id }),
-        onSave: (night) => void actions.saveNight(night, log, close),
+        // As on the web: a night entered under the wrong date moves along, unless the other one has something of its own
+        onDate: (next, entered) => {
+          const kept = entered ? { ...drafts, [date]: entered } : drafts;
+          const isMoved = kept[date] && !kept[next] && !nightOf(date) && !nightOf(next);
+          show({ name: "night", date: next, first, log: nightOf(next), drafts: isMoved ? { ...kept, [next]: { ...kept[date]!, date: next } } : kept });
+        },
+        // The newest known entry, not the one from when the sheet was opened
+        onSave: (night) => void actions.saveNight(night, nightOf(date), close),
       });
     }
     const { habit } = current;

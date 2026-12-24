@@ -9,7 +9,8 @@ import { isOnline } from "./network";
 export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 // `once`: saving it twice would do it twice, so a lost answer gives no "Ponów"
 // `waits`: goes after the running save; the others are dropped then, as a second tap on the same button
-type Sending = { once?: boolean; waits?: boolean };
+// `onFresh`: after a save, once the new copy is here. A form closed earlier could be opened again with the old one.
+type Sending = { once?: boolean; waits?: boolean; onFresh?: () => void };
 export type Reply = { ok: true } | { ok: false; message: string };
 export const isSaved = (answer: CallResult<Reply>) => answer.ok && "result" in answer && answer.result.ok;
 
@@ -35,7 +36,8 @@ export function useSend(refresh: () => Promise<void>, lostAnswer: string, onRefu
     else if (how.once && !answer.ok && answer.code === "offline") toast(lostAnswer);
     else if (!result || !onRefused?.(result)) toast(result && !result.ok ? result.message : SAVE_ERROR, () => void send(ask, onSaved, how), "Ponów");
     // Also after a failure: a lost answer may have been saved
-    return refresh();
+    await refresh();
+    if (result?.ok) how.onFresh?.();
   }
 
   const isSubmitting = useRef(false);

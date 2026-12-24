@@ -27,6 +27,8 @@ export function Dial({ times, goalMin, clock, onChange }: { times: Times; goalMi
   const turn = Gesture.Pan()
     .withTestId("dial")
     .minDistance(0)
+    // With two the place would be halfway between the fingers
+    .maxPointers(1)
     .onTouchesDown((e, state) => {
       "worklet";
       const touch = e.allTouches[0];

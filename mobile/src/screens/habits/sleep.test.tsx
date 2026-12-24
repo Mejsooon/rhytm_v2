@@ -15,11 +15,12 @@ const mockRun = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 const mockGo = jest.fn();
 let mockData: unknown;
+let mockFailed = false;
 jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: mockGo }), usePathname: () => "/nawyki", useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));
-jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: mockFailed, refresh: mockRefresh }) }));
 jest.mock("~/data/changes", () => {
   const entries = new Map();
   return { useEntries: () => entries, isHabitSent: async () => true, record: jest.fn() };
@@ -48,6 +49,7 @@ const withoutLast = () => {
 beforeEach(() => {
   jest.useFakeTimers({ now: at("16:20") });
   jest.clearAllMocks();
+  mockFailed = false;
   mockRun.mockResolvedValue({ ok: true, result: { ok: true } });
 });
 
@@ -107,4 +109,41 @@ it("sets the reminder of the habit that helps, and says when notifications are o
 it("waits for sleep that an older copy does not have", async () => {
   await open(undefined);
   expect(screen.getByText("Wczytuję sen.")).toBeOnTheScreen();
+});
+
+it("offers another try when sleep could not be loaded", async () => {
+  mockFailed = true;
+  await open(undefined);
+  await press("Spróbuj ponownie");
+  expect(mockRefresh).toHaveBeenCalled();
+});
+
+it("keeps what was entered for a night, and moves it to another empty one", async () => {
+  const sleep = sampleSleep();
+  await open({ ...sleep, logs: sleep.logs.slice(0, -2) });
+  await press("Zapisz noc");
+  // The older of the two missing nights is offered
+  await fireEvent.press(await screen.findByRole("radio", { name: "4, Dobrze" }));
+  await fireEvent.press(screen.getByRole("radio", { name: "dziś, wt. 17.11" }));
+  expect(screen.getByRole("radio", { name: "4, Dobrze" })).toBeChecked();
+  // This one has its own entry, which stays as it is
+  await fireEvent.press(screen.getByRole("radio", { name: "nd. 15.11" }));
+  expect(screen.getByText("Edytuj noc")).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("radio", { name: "dziś, wt. 17.11" }));
+  await press("Zapisz noc");
+  expect(mockRun).toHaveBeenCalledWith("saveSleepLog", expect.objectContaining({ date: TUESDAY, feeling: 4 }));
+});
+
+it("closes also when only the second try saves the night", async () => {
+  await open(withoutLast());
+  await press("Zapisz noc");
+  mockRun.mockResolvedValueOnce({ ok: false, code: "server" });
+  await press("Zapisz noc");
+  await settle();
+  expect(screen.getByRole("button", { name: /^Zaśnięcie/ })).toBeOnTheScreen();
+  await press("Ponów");
+  await settle();
+  expect(mockRefresh).toHaveBeenCalledTimes(2);
+  await act(async () => void jest.advanceTimersByTime(600));
+  expect(screen.queryByRole("button", { name: /^Zaśnięcie/ })).toBeNull();
 });

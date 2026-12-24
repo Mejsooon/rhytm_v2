@@ -31,19 +31,19 @@ import { colors, fonts, topEdge } from "~/theme";
 
 import { CHART_NIGHTS, goalText, lastNight, NIGHT, nightsIn, readNights, timeMin, type View as ChartView } from "./night-model";
 import { feelingText } from "./night-sheet";
-import { useHabits } from "./provider";
+import { Failed, useHabits } from "./provider";
 import { SleepChart } from "./sleep-chart";
 
 const NIGHT_SKY = require("../../../assets/today/night.png");
 
 export function SleepScreen({ left }: { left: React.ReactNode }) {
-  const { data, habits, openNight } = useHabits();
+  const { data, habits, openNight, retry } = useHabits();
   const { sleep } = data;
   const { today } = habits;
   if (!sleep) {
     return (
       <Place title="Sen" left={left}>
-        <Txt color={colors.secondary}>Wczytuję sen.</Txt>
+        {retry ? <Failed what="snu" onRetry={retry} /> : <Txt color={colors.secondary}>Wczytuję sen.</Txt>}
       </Place>
     );
   }

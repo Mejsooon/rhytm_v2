@@ -66,18 +66,12 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
         },
         { once: true },
       ),
-    // Closes after the new copy is here: a form opened earlier would start from the old one and bring it back
-    async changeHabit(habit: Habit, draft: Draft, onSaved: () => void) {
-      let isSaved = false;
-      await submit(
+    changeHabit: (habit: Habit, draft: Draft, onFresh: () => void) =>
+      submit(
         () => withRoom(() => afterCheckOffs(habit.id, () => run("updateHabit", habit.id, inputOf(draft, habit, blockOf(habit, data.series, today))))),
-        ({ undo }) => {
-          isSaved = true;
-          toast(`Zapisano: ${draft.name.trim()}`, undo ? () => undoing(() => run("undoHabitEdit", habit.id, undo)) : undefined);
-        },
-      );
-      if (isSaved) onSaved();
-    },
+        ({ undo }) => toast(`Zapisano: ${draft.name.trim()}`, undo ? () => undoing(() => run("undoHabitEdit", habit.id, undo)) : undefined),
+        { onFresh },
+      ),
     archive: (habit: Habit, onSaved: () => void) =>
       submit(
         () => afterCheckOffs(habit.id, () => run("setHabitArchived", habit.id, true, {})),
@@ -113,18 +107,12 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
         },
         { once: true },
       ),
-    // Closes after the new copy is here, as in changeHabit
-    async saveNight(night: Night, before: SleepLog | null, onSaved: () => void) {
-      let isSaved = false;
-      await submit(
+    saveNight: (night: Night, before: SleepLog | null, onFresh: () => void) =>
+      submit(
         () => run("saveSleepLog", nightInput(night)),
-        () => {
-          isSaved = true;
-          toast(`Zapisano noc: ${formatDuration(sleepMinutes(night.sleptAt, night.wokeAt) ?? 0)} h`, () => undoing<Reply>(() => (before ? run("saveSleepLog", nightInput(before)) : run("deleteSleepLog", night.date))));
-        },
-      );
-      if (isSaved) onSaved();
-    },
+        () => toast(`Zapisano noc: ${formatDuration(sleepMinutes(night.sleptAt, night.wokeAt) ?? 0)} h`, () => undoing<Reply>(() => (before ? run("saveSleepLog", nightInput(before)) : run("deleteSleepLog", night.date)))),
+        { onFresh },
+      ),
     remind(habit: Habit, { bedtime, isPushOn }: { bedtime: string; isPushOn: boolean }) {
       const remindAt = habit.remindAt === eveningReminder(bedtime) ? null : eveningReminder(bedtime);
       const time = remindAt && clockText(timeMin(remindAt), data.profile.clock);
