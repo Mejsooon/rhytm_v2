@@ -25,7 +25,8 @@
     "plugins": [
       ["expo-router", { "sitemap": false }],
       "expo-font",
-      ["expo-splash-screen", { "backgroundColor": "#f4f4f3", "image": "./assets/splash.png", "imageWidth": 120 }]
+      ["expo-splash-screen", { "backgroundColor": "#f4f4f3", "image": "./assets/splash.png", "imageWidth": 120 }],
+      "expo-localization"
     ],
     "experiments": { "typedRoutes": true },
     "owner": "rhytm",

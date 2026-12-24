@@ -12,6 +12,8 @@ import { opsSchema } from "@/features/food/schemas";
 import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
+import { saveOnboardingStep } from "@/features/onboarding/actions";
+import { loadOnboarding } from "@/features/onboarding/load-onboarding";
 import { restoreAccount } from "@/features/settings/account-actions";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
@@ -67,6 +69,22 @@ export const PHONE_FUNCTIONS: PhoneList = {
     stages: ["deleting"],
     args: z.tuple([]),
     run: () => restoreAccount(),
+  },
+  onboarding: {
+    stages: ["onboarding"],
+    args: z.tuple([]),
+    async run(_args, { supabase, userId }) {
+      const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", userId).single().throwOnError();
+      const { reached, draft, savedDay, hasHealth, isFree } = await loadOnboarding(supabase, profile);
+      return { reached, draft, savedDay, hasHealth, isFree };
+    },
+  },
+  saveOnboardingStep: {
+    // Also "active": a lost answer to the last step is asked for again
+    stages: ["onboarding", "active"],
+    // The action checks the payload of its step
+    args: z.tuple([z.literal([1, 2, 3]), z.unknown()]),
+    run: ([step, payload]) => saveOnboardingStep(step, payload),
   },
   saveChange: {
     stages: ["active"],

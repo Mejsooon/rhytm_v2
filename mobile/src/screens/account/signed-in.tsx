@@ -1,7 +1,7 @@
 import { File } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 import { CONSENT_TEXT } from "@/features/health/consent";
 import { deletionDate } from "@/features/settings/deletion-date";
@@ -14,6 +14,7 @@ import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
 import { useSignOut } from "~/screens/changes/sign-out";
+import { StartScreen } from "~/screens/start";
 import { colors } from "~/theme";
 
 import { AccountFrame, useScene } from "./frame";
@@ -26,8 +27,12 @@ export function SignedIn({ account }: { account: Extract<Account, { status: "in"
   const name = account.status === "unknown" ? "unknown" : (account.greeting ?? account.stage);
   const isTall = name === "start" || name === "deleting";
   const { signOut, question } = useSignOut();
+  const [isSettingUp, setSettingUp] = useState(false);
+  if (name === "onboarding" && isSettingUp) return <StartScreen />;
+  // The account works: nothing to run away from
+  const isWelcome = account.status === "in" && (account.greeting !== null || account.stage === "onboarding");
   return (
-    <AccountFrame name={name} top={isTall ? 206 : 226} onSignOut={account.status === "in" && account.greeting ? undefined : signOut} isJoyful={account.status === "in" && account.greeting !== null}>
+    <AccountFrame name={name} top={isTall ? 206 : 226} onSignOut={isWelcome ? undefined : signOut} isJoyful={isWelcome}>
       {account.status === "unknown" ? (
         <NoAnswer />
       ) : account.greeting ? (
@@ -37,7 +42,7 @@ export function SignedIn({ account }: { account: Extract<Account, { status: "in"
       ) : account.stage === "deleting" ? (
         <Deleting email={account.email} requestedAt={account.deletionRequestedAt ?? ""} />
       ) : (
-        <FinishOnTheWeb />
+        <Ready onNext={() => setSettingUp(true)} />
       )}
       {question}
     </AccountFrame>
@@ -216,17 +221,13 @@ function Deleting({ email, requestedAt }: { email: string; requestedAt: string }
   );
 }
 
-// shortcut: until onboarding is built on the phone (package 11), new accounts finish it on the web
-function FinishOnTheWeb() {
-  const toast = useToast();
-  const [isBusy, during] = useBusy();
+function Ready({ onNext }: { onNext: () => void }) {
   useScene(1, "wave");
   return (
     <>
-      <Head title="Dzień dobry">Konto działa. Zostały 2 minuty: cele, plan dnia i jeden nawyk. Na razie dokończysz to w przeglądarce, a potem wróć tutaj.</Head>
+      <Head title="Dzień dobry">Konto działa. Zostały 2 minuty: cele, plan dnia i jeden nawyk.</Head>
       <View style={styles.space} />
-      <BigButton label="Dokończ w przeglądarce" onPress={() => void Linking.openURL(ORIGIN).catch(() => toast("Nie udało się otworzyć przeglądarki."))} />
-      <TextButton label="Gotowe, sprawdź" disabled={isBusy} onPress={() => during(() => refreshAccount("today"))} style={styles.export} />
+      <BigButton label="Dalej" onPress={onNext} style={styles.last} />
     </>
   );
 }

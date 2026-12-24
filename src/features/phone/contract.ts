@@ -12,6 +12,8 @@ import type { SleepLog } from "@/features/habits/sleep";
 import type { setHealthConsent } from "@/features/health/actions";
 import type { BlockSeries } from "@/features/habits/block-items";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
+import type { saveOnboardingStep } from "@/features/onboarding/actions";
+import type { OnboardingDraft, Step } from "@/features/onboarding/model";
 import type { Plan } from "@/features/plan/limits";
 import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import type { planGymSession, saveRun } from "@/features/sport/actions";
@@ -119,6 +121,9 @@ export type PhoneHabits = {
 // The last 60 nights, oldest first; none without the consent to health data
 export type PhoneSleep = { hasHealth: boolean; logs: SleepLog[]; goalMin: number; bedtime: string; isPushOn: boolean };
 
+// Where a new account stopped in the first setup. `savedDay`: of the blocks already saved.
+export type PhoneOnboarding = { reached: Step; draft: OnboardingDraft; savedDay: string | null; hasHealth: boolean; isFree: boolean };
+
 // The same arguments and answers as in the web's action
 type Web<Action extends (...args: never[]) => Promise<unknown>> = (...args: Parameters<Action>) => Awaited<ReturnType<Action>>;
 
@@ -126,6 +131,9 @@ export type PhoneFunctions = {
   accountState: () => { stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
   confirmStart: (input: { isOldEnough: boolean; healthConsent: boolean }) => ActionResult;
   restoreAccount: () => ActionResult;
+  onboarding: () => PhoneOnboarding;
+  // The last step answers with a redirect to /dzis, like every step after it
+  saveOnboardingStep: Web<typeof saveOnboardingStep>;
   // The only way the phone checks things off, also with the internet
   saveChange: (change: PhoneChange) => ChangeResult;
   today: () => PhoneToday;
