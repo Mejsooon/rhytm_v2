@@ -78,7 +78,7 @@ const LATER: [string, string][] = [
 ];
 
 // Where a notification leads: a screen of the phone, or the name of one that is not here yet
-export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { workout: string } | { path: "/dzis" | "/nawyki" | "/moduly/sport" | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" } | { later: string } {
+export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { workout: string } | { path: "/dzis" | "/nawyki" | "/moduly/sport" | "/moduly/sport/trwa" | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" } | { later: string } {
   if (block) return { day: block.day };
   const day = url.match(/^\/kalendarz\?(?:.*&)?data=(\d{4}-\d{2}-\d{2})/)?.[1];
   if (day) return { day };
@@ -89,6 +89,7 @@ export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock |
   const later = LATER.find(([path]) => url.startsWith(path));
   if (later) return { later: later[1] };
   if (!url.startsWith("/sport")) return { path: "/dzis" };
+  if (url === "/sport/trwa") return { path: "/moduly/sport/trwa" };
   const id = url.match(/(?:\/sport\/trening\/|[?&]bieg=|[?&]wybrany=s:)([0-9a-f-]{36})/)?.[1];
   return id ? { workout: `s:${id}` } : { path: "/moduly/sport" };
 }

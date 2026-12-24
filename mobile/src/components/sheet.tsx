@@ -17,12 +17,15 @@ import { ToastBar } from "./toast";
 
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1);
 
+// "card": as high as it can be, but with a margin around like the short ones
+type Tall = boolean | "card";
+
 // For screens with several sheets: they fill one, because iOS opens no window while another one closes
-export type SheetParts = { title: string; subtitle?: string; isTall?: boolean; body: React.ReactNode };
+export type SheetParts = { title: string; subtitle?: string; isTall?: Tall; body: React.ReactNode };
 
 // `full`: up to the top of the screen and without the header, which its content draws. `isTall`: as high, with the
 // header; the content scrolls by itself, so that it can keep a button at the bottom.
-type Props = { open: boolean; onClose: () => void; title?: string; subtitle?: string; full?: boolean; isTall?: boolean; children: React.ReactNode };
+type Props = { open: boolean; onClose: () => void; title?: string; subtitle?: string; full?: boolean; isTall?: Tall; children: React.ReactNode };
 
 export function Sheet({ open, onClose, title, subtitle, full, isTall, children }: Props) {
   const { height: screen } = useWindowDimensions();
@@ -88,7 +91,7 @@ export function Sheet({ open, onClose, title, subtitle, full, isTall, children }
             // A second tap while it slides away would do the same again
             pointerEvents={open ? "auto" : "none"}
             onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-            style={[styles.sheet, full || isTall ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
+            style={[styles.sheet, full || isTall === true ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { ...(isTall && { height: screen }), marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
           >
             <GestureDetector gesture={drag}>
               <View style={full && styles.fullGrab}>

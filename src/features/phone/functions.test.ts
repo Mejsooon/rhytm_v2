@@ -8,6 +8,8 @@ vi.mock("@/features/food/entry-actions", () => ({}));
 vi.mock("@/features/sport/actions", () => ({ saveRun: vi.fn() }));
 vi.mock("@/features/sport/activity-actions", () => ({}));
 vi.mock("@/features/sport/session-actions", () => ({}));
+vi.mock("@/features/sport/gym-actions", () => ({}));
+vi.mock("@/features/sport/exercise-actions", () => ({}));
 vi.mock("@/features/notifications/inbox-actions", () => ({}));
 vi.mock("@/features/notifications/push-actions", () => ({}));
 vi.mock("@/features/tasks/actions", () => ({ toggleTask: vi.fn() }));
@@ -298,6 +300,16 @@ it("keeps the agreement with installed apps", () => {
         "sport",
         "active",
         "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "saveWorkout",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"isEdit":{"type":"boolean"},"plan":{"anyOf":[{"anyOf":[{"type":"object","properties":{"sessionId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["sessionId"]},{"type":"object","properties":{"templateId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"}},"required":["templateId","date"]}]},{"type":"null"}]},"templateId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"title":{"type":"string","minLength":1,"maxLength":80},"log":{"type":"object","properties":{"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"start":{"type":"string","pattern":"^([01]\\\\d|2[0-3]):[0-5]\\\\d$"},"durationMin":{"type":"integer","minimum":1,"maximum":1440},"difficulty":{"anyOf":[{"type":"integer","minimum":1,"maximum":10},{"type":"null"}]},"note":{"anyOf":[{"type":"string","maxLength":1000},{"type":"null"}]},"updateTemplate":{"type":"boolean"}},"required":["date","start","durationMin","difficulty","note","updateTemplate"]},"newTemplate":{"anyOf":[{"type":"string","minLength":1,"maxLength":60},{"type":"null"}]},"exercises":{"minItems":1,"maxItems":50,"type":"array","items":{"type":"object","properties":{"id":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"name":{"type":"string","minLength":1,"maxLength":60},"restS":{"type":"integer","minimum":0,"maximum":1800},"note":{"type":"string","maxLength":500},"sets":{"minItems":1,"maxItems":100,"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["N","W","D","F"]},"kg":{"anyOf":[{"type":"number","minimum":0,"maximum":1000},{"type":"null"}]},"reps":{"anyOf":[{"type":"integer","minimum":0,"maximum":999},{"type":"null"}]},"seconds":{"anyOf":[{"type":"integer","minimum":1,"maximum":86400},{"type":"null"}]},"km":{"anyOf":[{"type":"number","exclusiveMinimum":0,"maximum":300},{"type":"null"}]}},"required":["type","kg","reps","seconds","km"],"additionalProperties":false}}},"required":["id","name","restS","sets"],"additionalProperties":false}}},"required":["id","isEdit","plan","templateId","title","log","newTemplate","exercises"],"additionalProperties":false}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "saveExercise",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"name":{"type":"string","minLength":1,"maxLength":60},"kind":{"type":"string","enum":["wr","bw","wbw","dur","dist"]},"group":{"type":"string","enum":["Klatka","Plecy","Barki","Biceps","Triceps","Nogi","Brzuch","Inne"]},"equipment":{"type":"string","enum":["","Sztanga","Hantle","Kettlebell","Wyciąg","Maszyna","Masa ciała","Guma"]},"restS":{"anyOf":[{"type":"integer","minimum":0,"maximum":1800},{"type":"null"}]},"note":{"type":"string","maxLength":500}},"required":["name","kind","group","equipment"]}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "markMissed",

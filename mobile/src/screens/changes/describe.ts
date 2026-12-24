@@ -29,8 +29,14 @@ export function describeLosses(losses: Loss[]): string {
   return `${title}: ${reason ?? "nie ma już tej pozycji, więc zmiana przepadła."}`;
 }
 
-export function describeUnsent(count: number): string {
-  if (count === 1) return "1 odhaczenie czeka na internet i przepadnie po wylogowaniu.";
-  const isFew = count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 > 20);
-  return isFew ? `${count} odhaczenia czekają na internet i przepadną po wylogowaniu.` : `${count} odhaczeń czeka na internet i przepadnie po wylogowaniu.`;
+const isFew = (count: number) => count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 > 20);
+
+export function describeUnsent(changes: number, workouts = 0): string {
+  const text = (count: number, one: string, few: string, many: string) => {
+    if (count === 1) return `1 ${one} czeka na internet i przepadnie po wylogowaniu.`;
+    return isFew(count) ? `${count} ${few} czekają na internet i przepadną po wylogowaniu.` : `${count} ${many} czeka na internet i przepadnie po wylogowaniu.`;
+  };
+  // An open workout does not wait for the internet, so the sentence says less
+  const gym = workouts === 1 ? "Trening z tego telefonu nie jest jeszcze zapisany i przepadnie po wylogowaniu." : `Treningi z tego telefonu (${workouts}) nie są jeszcze zapisane i przepadną po wylogowaniu.`;
+  return [workouts > 0 && gym, changes > 0 && text(changes, "odhaczenie", "odhaczenia", "odhaczeń")].filter(Boolean).join(" ");
 }

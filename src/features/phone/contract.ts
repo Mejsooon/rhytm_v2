@@ -34,6 +34,9 @@ import type { saveActivity } from "@/features/sport/activity-actions";
 import type { SportData } from "@/features/sport/load-sport";
 import type { deleteItems, extendRun, markMissed, moveSession, restoreToPlan, undoSession } from "@/features/sport/session-actions";
 import type { SportItem } from "@/features/sport/model";
+import type { saveExercise } from "@/features/sport/exercise-actions";
+import type { GymSaveResult } from "@/features/sport/gym-actions";
+import type { PhoneWorkout } from "./workout";
 import type { addTask, deleteTask } from "@/features/tasks/actions";
 import type { Busy } from "@/features/today/slots-model";
 import type { TodayData } from "@/features/today/load-today";
@@ -250,6 +253,8 @@ export type PhoneFunctions = {
   deleteItems: Web<typeof deleteItems>;
   copyWorkout: Web<typeof copyWorkout>;
   sport: () => PhoneSport;
+  saveWorkout: (workout: PhoneWorkout) => GymSaveResult;
+  saveExercise: Web<typeof saveExercise>;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;
   extendRun: Web<typeof extendRun>;

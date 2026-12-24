@@ -67,7 +67,7 @@ let leaving: Promise<void> = Promise.resolve();
 async function forget(keepChanges: boolean) {
   const saved = await storage.getItem(SESSION).catch(() => null);
   removeExport();
-  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeAll("screen-"), ...(keepChanges ? [] : [storage.removeAll("changes-")])]);
+  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeAll("screen-"), ...(keepChanges ? [] : [storage.removeAll("changes-"), storage.removeAll("workouts-")])]);
   // The server hears about it when it can. Nobody waits for that.
   if (saved) void auth.admin.signOut((JSON.parse(saved) as { access_token: string }).access_token, "local").catch(() => {});
 }

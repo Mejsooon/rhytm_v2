@@ -108,7 +108,7 @@ export function resolve(key: string, isMine: boolean) {
   if (!entry?.conflict) return;
   // The other version may have changed again since, so the screens ask for it
   void put(key, isMine ? { ...entry, seen: [entry.conflict], conflict: null } : null);
-  if (!isMine) staleListeners.forEach((listener) => listener());
+  if (!isMine) tellStale();
   void sendChanges();
 }
 
@@ -137,7 +137,7 @@ async function send() {
   await sendAll(losses);
   if (losses.length === 0) return;
   lossListeners.forEach((listener) => listener(losses));
-  staleListeners.forEach((listener) => listener());
+  tellStale();
 }
 
 async function sendAll(losses: Loss[]) {
@@ -197,6 +197,8 @@ export function onStale(listener: () => void): () => void {
   staleListeners.add(listener);
   return () => void staleListeners.delete(listener);
 }
+
+export const tellStale = () => staleListeners.forEach((listener) => listener());
 
 // Until then nobody knows whether something waits on the disk
 export const isQueueLoaded = () => isLoaded;

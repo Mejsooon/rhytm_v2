@@ -34,14 +34,13 @@ export function WorkoutScreen() {
 }
 
 function Details({ item, back, isMissed }: { item: SportItem; back: React.ReactNode; isMissed: boolean }) {
-  const { data, sport, actions, remove, openRun, openActivity, openResult, openNext, openPlan, openEntry, notYet } = useSport();
+  const { data, sport, actions, remove, openEdit, openResult, openNext, openPlan, openEntry, notYet } = useSport();
   const router = useRouter();
   const { today } = sport.clock;
   const { clock } = data.profile;
   const navigation = useNavigation();
   // A late answer must not close the screen after this one
   const leave = () => navigation.isFocused() && router.back();
-  const edit = () => (item.kind === "gym" ? notYet("Edycja serii") : item.kind === "run" ? openRun(item) : openActivity(item));
   const record = isMissed ? undefined : sport.records.find(({ itemKey }) => itemKey === item.key);
   const next = isMissed ? undefined : sport.visible.find((other) => other.title === item.title && other.date >= today && sportStatus(other, sport.clock) === "planned");
   return (
@@ -53,7 +52,7 @@ function Details({ item, back, isMissed }: { item: SportItem; back: React.ReactN
         <View style={styles.actions}>
           <RoundButtons actions={[{ Icon: Trash2, label: "Usuń", onPress: () => remove([item], `Usunięto trening: ${item.title}`) && leave() }]} />
           {!isMissed && (
-            <Press onPress={edit}>
+            <Press onPress={() => openEdit(item)}>
               <Glass radius={22} style={styles.pill}>
                 <Txt variant="bodyStrong">Edytuj</Txt>
               </Glass>
@@ -85,11 +84,11 @@ function Details({ item, back, isMissed }: { item: SportItem; back: React.ReactN
       ) : (
         <Result item={item} />
       )}
-      {item.note?.trim() && (
+      {Boolean(item.note?.trim()) && (
         <>
           <SectionHead title="Notatka" />
           <Card style={styles.note}>
-            <Txt>{item.note.trim()}</Txt>
+            <Txt>{item.note?.trim()}</Txt>
           </Card>
         </>
       )}

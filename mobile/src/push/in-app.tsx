@@ -10,6 +10,7 @@ import { useOpenTarget } from "~/screens/notifications/use-open-target";
 import type { PushData } from "./actions";
 import { Banner } from "./banner";
 import { isTap, respond } from "./respond";
+import { isGymInFront, REST_ID } from "./rest-alert";
 
 const VISIBLE_MS = 6000;
 
@@ -19,6 +20,8 @@ let show: ((next: Shown) => void) | null = null;
 if (Platform.OS !== "web") {
   Notifications.setNotificationHandler({
     handleNotification: async ({ request: { identifier, content } }) => {
+      // The workout shows its rest itself, so only the sound
+      if (identifier === REST_ID && isGymInFront()) return { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: true, shouldSetBadge: false };
       // A sheet covers our banner, and before signing in there is none
       const isOurs = show !== null && !isAnySheet();
       if (isOurs) show?.({ id: identifier, title: content.title ?? "", body: content.body ?? "", data: (content.data ?? {}) as PushData });

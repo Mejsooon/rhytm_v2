@@ -21,6 +21,7 @@ import { watchChanges } from "~/data/changes";
 import { watchNetwork } from "~/data/network";
 import { watchStartView } from "~/data/start-view";
 import { removeOldScreens } from "~/data/screens";
+import { watchWorkouts } from "~/data/workouts";
 import { InAppNotifications } from "~/push/in-app";
 import { watchPush } from "~/push/register";
 import { Losses } from "~/screens/changes/losses";
@@ -47,7 +48,7 @@ export default function RootLayout() {
   useEffect(() => {
     void startSession();
     void removeOldScreens();
-    const stops = [watchNetwork(), watchChanges(), watchApp(), watchPush(), watchStartView()];
+    const stops = [watchNetwork(), watchChanges(), watchWorkouts(), watchApp(), watchPush(), watchStartView()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
