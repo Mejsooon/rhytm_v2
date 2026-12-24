@@ -1,7 +1,8 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { canCheck, type Habit } from "@/features/habits/model";
-import { restoredNote } from "@/features/habits/text";
+import { eveningReminder, sleepMinutes, type SleepLog } from "@/features/habits/sleep";
+import { formatDuration, restoredNote } from "@/features/habits/text";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
 import type { HabitState } from "@/features/phone/changes";
 import { dm } from "@/features/travel/model";
@@ -10,10 +11,11 @@ import type { CallResult } from "~/api/call";
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
 import { isHabitSent, record } from "~/data/changes";
-import { useSend } from "~/data/use-send";
-import { dayText, joined } from "~/screens/today/words";
+import { type Reply, useSend } from "~/data/use-send";
+import { clockText, dayText, joined } from "~/screens/today/words";
 
 import { blockOf, type Draft, inputOf } from "./form-model";
+import { type Night, nightInput, timeMin } from "./night-model";
 import { type Amount, amountText, dayName, isDone, type LoadedHabits, savedAmount, stateFor } from "./model";
 
 // A check-off that comes after archiving or deleting would be refused
@@ -64,18 +66,12 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
         },
         { once: true },
       ),
-    // Closes after the new copy is here: a form opened earlier would start from the old one and bring it back
-    async changeHabit(habit: Habit, draft: Draft, onSaved: () => void) {
-      let isSaved = false;
-      await submit(
+    changeHabit: (habit: Habit, draft: Draft, onFresh: () => void) =>
+      submit(
         () => withRoom(() => afterCheckOffs(habit.id, () => run("updateHabit", habit.id, inputOf(draft, habit, blockOf(habit, data.series, today))))),
-        ({ undo }) => {
-          isSaved = true;
-          toast(`Zapisano: ${draft.name.trim()}`, undo ? () => undoing(() => run("undoHabitEdit", habit.id, undo)) : undefined);
-        },
-      );
-      if (isSaved) onSaved();
-    },
+        ({ undo }) => toast(`Zapisano: ${draft.name.trim()}`, undo ? () => undoing(() => run("undoHabitEdit", habit.id, undo)) : undefined),
+        { onFresh },
+      ),
     archive: (habit: Habit, onSaved: () => void) =>
       submit(
         () => afterCheckOffs(habit.id, () => run("setHabitArchived", habit.id, true, {})),
@@ -111,6 +107,21 @@ export function useHabitActions(data: LoadedHabits, today: IsoDate, refresh: () 
         },
         { once: true },
       ),
+    saveNight: (night: Night, before: SleepLog | null, onFresh: () => void) =>
+      submit(
+        () => run("saveSleepLog", nightInput(night)),
+        () => toast(`Zapisano noc: ${formatDuration(sleepMinutes(night.sleptAt, night.wokeAt) ?? 0)} h`, () => undoing<Reply>(() => (before ? run("saveSleepLog", nightInput(before)) : run("deleteSleepLog", night.date)))),
+        { onFresh },
+      ),
+    remind(habit: Habit, { bedtime, isPushOn }: { bedtime: string; isPushOn: boolean }) {
+      const remindAt = habit.remindAt === eveningReminder(bedtime) ? null : eveningReminder(bedtime);
+      const time = remindAt && clockText(timeMin(remindAt), data.profile.clock);
+      return submit(
+        () => run("setHabitReminder", habit.id, remindAt),
+        () => toast(!time ? "Wyłączono przypomnienie" : isPushOn ? `Przypomnę o ${time}: ${habit.name}` : `Zapisano na ${time}, ale powiadomienia o nawykach są wyłączone.`, () => undoing(() => run("setHabitReminder", habit.id, habit.remindAt))),
+      );
+    },
+    allowHealth: () => submit(() => run("setHealthConsent", true), () => toast("Dane o zdrowiu włączone")),
     deleteNote: ({ id, habitId, date, text }: HabitNoteRow) => send(() => run("deleteHabitNote", id), () => toast("Usunięto notatkę", () => void send(() => addNote(habitId, date, text), undefined, { waits: true, once: true }))),
   };
 }

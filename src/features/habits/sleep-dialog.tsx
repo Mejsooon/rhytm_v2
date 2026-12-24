@@ -17,11 +17,9 @@ import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { deleteSleepLog, saveSleepLog } from "./actions";
-import { SLEEP_TAGS, TAG_LABELS } from "./schemas";
-import { nightTitle, sleepMinutes, type SleepLog } from "./sleep";
+import { FEELINGS, nightTitle, SLEEP_TAGS, sleepMinutes, type SleepLog, TAG_LABELS } from "./sleep";
 import { formatDuration } from "./text";
 
-export const FEELINGS = ["Fatalnie", "Słabo", "OK", "Dobrze", "Świetnie"];
 // In Habits the design shortens Monday to "pn.", in Sport to "pon."
 const nightShort = (d: IsoDate) => shortDay(d).replace("pon.", "pn.");
 type Entry = Omit<SleepLog, "date">;

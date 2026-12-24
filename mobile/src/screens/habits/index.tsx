@@ -18,7 +18,6 @@ import { Press } from "~/components/press";
 import { RoundButtons } from "~/components/round-buttons";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
-import { useToast } from "~/components/toast";
 import { capital, decimal, weekdayLower } from "~/screens/today/words";
 import { colors, fonts, shadow } from "~/theme";
 
@@ -27,11 +26,12 @@ import { History } from "./history";
 import { DayRing, HabitMark, HabitTile } from "./look";
 import { dayName, type DayRow, readDay, readStats } from "./model";
 import { useHabits } from "./provider";
+import { SleepScreen } from "./sleep";
 
 export function HabitsScreen() {
   const { data, habits, addHabit } = useHabits();
   const router = useRouter();
-  const toast = useToast();
+  const [isSleep, setSleep] = useState(false);
   // null: today, also after midnight
   const [chosen, setChosen] = useState<IsoDate | null>(null);
   const { today, active } = habits;
@@ -41,11 +41,12 @@ export function HabitsScreen() {
   const left = (
     <Glass radius={22} style={styles.tabs}>
       <View style={styles.tabsRow} accessibilityRole="radiogroup" accessibilityLabel="Widok">
-        <Tab label="Nawyki" isOn />
-        <Tab label="Sen" onPress={() => toast("Sen: jeszcze nie działa w tej wersji aplikacji.")} />
+        <Tab label="Nawyki" isOn={!isSleep} onPress={() => setSleep(false)} />
+        <Tab label="Sen" isOn={isSleep} onPress={() => setSleep(true)} />
       </View>
     </Glass>
   );
+  if (isSleep) return <SleepScreen key="sleep" left={left} />;
   const right = (
     <RoundButtons
       actions={[

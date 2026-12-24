@@ -1,4 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
+import { useIsFocused } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { Image, type ImageSourcePropType, ScrollView, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
@@ -22,6 +24,8 @@ type Props = {
   large?: boolean;
   // A landscape across the top, under the round buttons
   hero?: ImageSourcePropType;
+  // The same with own content, on a dark picture
+  cover?: React.ReactNode;
   // What the top row says after the title has scrolled away; the title itself when left out
   shortTitle?: string;
   // The row of round buttons
@@ -35,21 +39,23 @@ type Props = {
 
 // Background of a tab: content scrolls under a faded top and under the tab bar. The title stands under the row
 // of round buttons.
-export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, right, onTitleLongPress, overlay, children }: Props) {
+export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, left, right, onTitleLongPress, overlay, children }: Props) {
   const insets = useSafeAreaInsets();
   const top = topEdge(insets.top);
   const bottom = bottomEdge(insets.bottom);
   const barSpace = useNetworkNotice() ? NETWORK_BAR_SPACE : 0;
   const [isScrolled, setScrolled] = useState(false);
-  const edge = !hero || isScrolled;
+  const hasPicture = hero !== undefined || cover !== undefined;
+  const edge = !hasPicture || isScrolled;
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hero ? 0 : top + (large || !title ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }}
+        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: hasPicture ? 0 : top + (large || !title ? 56 : 62) + barSpace, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > (hero ? 190 : 46))}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > (cover ? 290 : hero ? 190 : 46))}
       >
+        {cover && <View style={styles.cover}>{cover}</View>}
         {hero && (
           <View style={styles.hero}>
             <Landscape source={hero} ratio={402 / 240} />
@@ -93,10 +99,14 @@ export function Place({ title, titleEnd, lead, large, hero, shortTitle, left, ri
         {left ?? <View />}
         {right}
       </View>
+      {cover && !edge && <LightStatusBar />}
       {overlay}
     </View>
   );
 }
+
+// Other tabs stay mounted behind this one
+const LightStatusBar = () => useIsFocused() && <StatusBar style="light" />;
 
 // Pixels of the picture stay at the bottom, as wide as its frame
 export function Landscape({ source, ratio }: { source: ImageSourcePropType; ratio: number }) {
@@ -112,6 +122,7 @@ const fade = { transitionProperty: "opacity", transitionDuration: "200ms" } as c
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   hero: { height: HERO_HEIGHT, marginHorizontal: -GUTTER, overflow: "hidden" },
+  cover: { marginHorizontal: -GUTTER, overflow: "hidden" },
   landscape: { position: "absolute", left: 0, right: 0, bottom: 0 },
   picture: { width: "100%", height: "100%" },
   header: { paddingHorizontal: 4, paddingBottom: 14 },

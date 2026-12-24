@@ -196,7 +196,7 @@
       "Praca",
       "Nauka"
     ],
-    "src/features/habits/schemas.ts": [
+    "src/features/habits/sleep.ts": [
       "Trening",
       "Alkohol",
       "Stres"

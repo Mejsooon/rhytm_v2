@@ -40,9 +40,10 @@ export function Segments<Value extends string>({ options, value, onChange, label
 }
 
 // `role`: one of a group, or a button that stays pressed
-export function Chip({ label, isOn = false, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
+// `isWhite`: on the gray of a sheet, not on a card
+export function Chip({ label, isOn = false, isWhite, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; isWhite?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
   return (
-    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isOn && styles.chipOn]}>
+    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isWhite && styles.chipWhite, isOn && styles.chipOn]}>
       <Txt color={isOn ? "#ffffff" : colors.text} style={styles.chipText}>
         {label}
       </Txt>
@@ -134,6 +135,7 @@ const styles = StyleSheet.create({
   segmentText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   strong: { fontFamily: fonts.semibold },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },
+  chipWhite: { backgroundColor: "#ffffff" },
   chipOn: { backgroundColor: colors.text },
   chipText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   wheel: { height: 176, flexDirection: "row", justifyContent: "center", gap: 6 },

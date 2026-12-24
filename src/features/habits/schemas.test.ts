@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   habitInputSchema,
   sleepInputSchema,
-  SLEEP_TAGS,
-  TAG_LABELS,
 } from "./schemas";
+import { SLEEP_TAGS, TAG_LABELS } from "./sleep";
 
 const habit = {
   name: "Czytanie",
