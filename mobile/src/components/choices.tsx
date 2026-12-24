@@ -40,11 +40,11 @@ export function Segments<Value extends string>({ options, value, onChange, label
 }
 
 // `role`: one of a group, or a button that stays pressed
-// `isWhite`: on the gray of a sheet, not on a card
-export function Chip({ label, isOn = false, isWhite, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; isWhite?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
+// `isWhite`: on the gray of a sheet, not on a card; `isGray`: on the background of a screen
+export function Chip({ label, isOn = false, isWhite, isGray, isSmall, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
   return (
-    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isWhite && styles.chipWhite, isOn && styles.chipOn]}>
-      <Txt color={isOn ? "#ffffff" : colors.text} style={styles.chipText}>
+    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isWhite && styles.chipWhite, isGray && styles.chipGray, isSmall && styles.chipSmall, isOn && styles.chipOn]}>
+      <Txt color={isOn ? "#ffffff" : colors.text} style={[styles.chipText, isSmall && styles.smallText]}>
         {label}
       </Txt>
     </Press>
@@ -136,7 +136,10 @@ const styles = StyleSheet.create({
   strong: { fontFamily: fonts.semibold },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },
   chipWhite: { backgroundColor: "#ffffff" },
+  chipGray: { backgroundColor: "#e9e9e8" },
   chipOn: { backgroundColor: colors.text },
+  chipSmall: { paddingHorizontal: 13 },
+  smallText: { fontSize: 14 },
   chipText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   wheel: { height: 176, flexDirection: "row", justifyContent: "center", gap: 6 },
   band: { position: "absolute", left: 14, right: 14, top: 68, height: 40, borderRadius: 12, backgroundColor: colors.quiet },
