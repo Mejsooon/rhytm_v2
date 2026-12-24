@@ -133,6 +133,14 @@ describe("setBlockStatus", () => {
     );
   });
 
+  it("a block of today can be skipped before it starts, a block of tomorrow cannot", async () => {
+    loadOccurrence.mockResolvedValue(occurrence("2026-12-08", 840));
+    expect((await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "missed" })).ok).toBe(true);
+    expect((await setBlockStatus({ blockId: B1, date: "2026-12-08", status: null })).ok).toBe(true);
+    loadOccurrence.mockResolvedValue(occurrence("2026-12-09", 840));
+    expect((await setBlockStatus({ blockId: B1, date: "2026-12-09", status: "missed" })).ok).toBe(false);
+  });
+
   it("the block starts in an hour → ok: false, nothing saved", async () => {
     loadOccurrence.mockResolvedValue(occurrence("2026-12-08", 840));
     const result = await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" });

@@ -218,7 +218,7 @@ export function watchChanges(): () => void {
   };
 }
 
-const useEntries = () =>
+export const useEntries = () =>
   useSyncExternalStore(
     subscribe,
     () => entries,

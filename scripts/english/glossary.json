@@ -41,6 +41,7 @@
     "vitest.setup.ts"
   ],
   "keep": {
+    "mobile/src/screens/today": ["blok", "nawyk", "sen", "trening"],
     "src/features/assistant/ask/pick-place.ts": [
       "dzis",
       "kalendarz",

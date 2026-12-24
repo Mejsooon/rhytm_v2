@@ -1,0 +1,141 @@
+import Check from "lucide-react-native/icons/check";
+import { useEffect, useRef, useState } from "react";
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated from "react-native-reanimated";
+
+import { colors, fonts } from "~/theme";
+
+import { Press } from "./press";
+import { Txt } from "./text";
+
+// The round mark of something done; the row around it is what one presses
+export function CheckMark({ isOn, size = 26 }: { isOn: boolean; size?: number }) {
+  return (
+    <Animated.View style={[styles.mark, change, { width: size, height: size }, isOn && styles.markOn]}>{isOn && <Check size={size - 10} color="#ffffff" strokeWidth={3} />}</Animated.View>
+  );
+}
+
+export function RadioMark({ isOn }: { isOn: boolean }) {
+  return <View style={[styles.radio, isOn && styles.radioOn]} />;
+}
+
+type Option<Value> = { value: Value; label: string };
+
+export function Segments<Value extends string>({ options, value, onChange, label }: { options: Option<Value>[]; value: Value; onChange: (value: Value) => void; label: string }) {
+  return (
+    <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map((option) => {
+        const isOn = option.value === value;
+        return (
+          <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: isOn }} onPress={() => onChange(option.value)} style={[styles.segment, isOn && styles.segmentOn]}>
+            <Txt color={isOn ? colors.text : colors.closeIcon} numberOfLines={1} adjustsFontSizeToFit style={[styles.segmentText, isOn && styles.strong]}>
+              {option.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// `role`: one of a group, or a button that stays pressed
+export function Chip({ label, isOn = false, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
+  return (
+    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isOn && styles.chipOn]}>
+      <Txt color={isOn ? "#ffffff" : colors.text} style={styles.chipText}>
+        {label}
+      </Txt>
+    </Press>
+  );
+}
+
+const ROW = 44;
+const pad = (n: number) => String(n).padStart(2, "0");
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+
+// Minutes from midnight, in steps of 5
+export function TimeWheel({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const hour = Math.floor(value / 60);
+  const minute = value % 60;
+  return (
+    <View style={styles.wheel}>
+      <View style={styles.band} />
+      <Column label="Godzina" values={HOURS} value={hour} onChange={(next) => onChange(next * 60 + minute)} />
+      <Column label="Minuty" values={MINUTES} value={minute} onChange={(next) => onChange(hour * 60 + next)} />
+      <LinearGradient pointerEvents="none" colors={[colors.card, "rgba(255,255,255,0)"]} style={[styles.shade, { top: 0 }]} />
+      <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0)", colors.card]} style={[styles.shade, { bottom: 0 }]} />
+    </View>
+  );
+}
+
+function Column({ label, values, value, onChange }: { label: string; values: number[]; value: number; onChange: (value: number) => void }) {
+  const list = useRef<ScrollViewInstance>(null);
+  const [start] = useState(values.indexOf(value) * ROW);
+  // Not every platform takes the first position from contentOffset
+  useEffect(() => {
+    const timer = setTimeout(() => list.current?.scrollTo({ y: start, animated: false }), 0);
+    return () => clearTimeout(timer);
+  }, [start]);
+  const follow = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const next = values[Math.min(values.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.y / ROW)))];
+    if (next !== value) onChange(next);
+  };
+  const step = (by: number) => {
+    const next = values[values.indexOf(value) + by];
+    if (next !== undefined) list.current?.scrollTo({ y: values.indexOf(next) * ROW, animated: true });
+  };
+  return (
+    <ScrollView
+      ref={list}
+      nestedScrollEnabled
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityValue={{ text: pad(value) }}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? 1 : -1)}
+      showsVerticalScrollIndicator={false}
+      snapToInterval={ROW}
+      decelerationRate="fast"
+      contentOffset={{ x: 0, y: start }}
+      scrollEventThrottle={16}
+      onScroll={follow}
+      style={styles.column}
+      contentContainerStyle={styles.columnBody}
+    >
+      {values.map((item, i) => (
+        <Pressable key={item} onPress={() => list.current?.scrollTo({ y: i * ROW, animated: true })} style={styles.item}>
+          <Txt color={item === value ? colors.text : "#6b6b73"} style={[styles.itemText, item === value && styles.strong]}>
+            {pad(item)}
+          </Txt>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+const change = { transitionProperty: ["backgroundColor", "borderColor"] as string[], transitionDuration: "180ms" };
+
+const styles = StyleSheet.create({
+  mark: { borderRadius: 13, borderWidth: 1.75, borderColor: colors.outline, backgroundColor: "rgba(63,115,80,0)", alignItems: "center", justifyContent: "center" },
+  markOn: { backgroundColor: colors.green, borderColor: colors.green },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.75, borderColor: colors.outline },
+  radioOn: { borderWidth: 7.5, borderColor: colors.text },
+  segments: { height: 46, flexDirection: "row", backgroundColor: "#e9e9e8", borderRadius: 23, paddingHorizontal: 3, alignItems: "center" },
+  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  segmentOn: { backgroundColor: "#ffffff", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" },
+  segmentText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  strong: { fontFamily: fonts.semibold },
+  chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },
+  chipOn: { backgroundColor: colors.text },
+  chipText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  wheel: { height: 176, flexDirection: "row", justifyContent: "center", gap: 6 },
+  band: { position: "absolute", left: 14, right: 14, top: 68, height: 40, borderRadius: 12, backgroundColor: colors.quiet },
+  column: { width: 84, flexGrow: 0 },
+  columnBody: { paddingVertical: 66 },
+  item: { height: ROW, alignItems: "center", justifyContent: "center" },
+  itemText: { fontSize: 21, lineHeight: 26, fontVariant: ["tabular-nums"] },
+  shade: { position: "absolute", left: 0, right: 0, height: 60 },
+});

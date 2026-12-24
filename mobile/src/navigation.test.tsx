@@ -10,6 +10,7 @@ jest.mock("~/auth/session", () => {
   const listeners = new Set<() => void>();
   return {
     startSession: jest.fn(),
+    run: async () => ({ ok: false, code: "offline" }),
     watchApp: () => () => {},
     accountOwner: () => null,
     onAccount: () => () => {},

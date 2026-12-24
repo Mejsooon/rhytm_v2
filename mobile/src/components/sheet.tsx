@@ -1,5 +1,5 @@
 import X from "lucide-react-native/icons/x";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -9,42 +9,22 @@ import { scheduleOnRN } from "react-native-worklets";
 import { bottomEdge, colors, radius, shadow, topEdge } from "~/theme";
 import { dragOffset, shouldDismiss } from "~/utils/sheet-physics";
 
+import { useCountedSheet } from "./open-sheets";
 import { Press } from "./press";
 import { Txt } from "./text";
+import { ToastBar } from "./toast";
 
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1);
 
-let mountedSheets = 0;
-const listeners = new Set<() => void>();
-function countSheet(change: 1 | -1) {
-  mountedSheets += change;
-  listeners.forEach((listener) => listener());
-}
+type Props = { open: boolean; onClose: () => void; title: string; subtitle?: string; children: React.ReactNode };
 
-// iOS shows only one sheet at a time, so one that opens by itself has to wait
-export const useAnySheet = () =>
-  useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => mountedSheets > 0,
-    () => false,
-  );
-
-type Props = { open: boolean; onClose: () => void; title: string; children: React.ReactNode };
-
-export function Sheet({ open, onClose, title, children }: Props) {
+export function Sheet({ open, onClose, title, subtitle, children }: Props) {
   const { height: screen } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
 
-  useEffect(() => {
-    if (!mounted) return;
-    countSheet(1);
-    return () => countSheet(-1);
-  }, [mounted]);
+  useCountedSheet(mounted);
 
   const offset = useSharedValue(screen);
   const height = useSharedValue(screen);
@@ -67,6 +47,12 @@ export function Sheet({ open, onClose, title, children }: Props) {
     if (open) onClose();
   };
 
+  // The screen may refuse to close, so the sheet goes back unless `open` changes
+  const closeDragged = () => {
+    offset.set(withTiming(0, { duration: 400, easing: CURVE }));
+    close();
+  };
+
   // Catching a sheet that is closing would stop its animation, and it would stay on the screen for good
   const drag = Gesture.Pan()
     .enabled(open)
@@ -77,7 +63,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
       offset.set(dragOffset(start.get() + e.translationY, height.get()));
     })
     .onEnd((e) => {
-      if (shouldDismiss(offset.get(), e.velocityY, height.get())) scheduleOnRN(close);
+      if (shouldDismiss(offset.get(), e.velocityY, height.get())) scheduleOnRN(closeDragged);
       else offset.set(withTiming(0, { duration: 400, easing: CURVE }));
     });
 
@@ -92,7 +78,6 @@ export function Sheet({ open, onClose, title, children }: Props) {
           <Pressable style={styles.fill} onPress={close} accessibilityRole="button" accessibilityLabel="Zamknij tło" />
         </Animated.View>
         <Animated.View
-          accessibilityViewIsModal
           onLayout={(e) => height.set(e.nativeEvent.layout.height)}
           style={[styles.sheet, { bottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
         >
@@ -102,9 +87,16 @@ export function Sheet({ open, onClose, title, children }: Props) {
                 <View style={styles.grabber} />
               </View>
               <View style={styles.header}>
-                <Txt variant="sheetTitle" style={styles.title} accessibilityRole="header">
-                  {title}
-                </Txt>
+                <View style={styles.title}>
+                  <Txt variant="sheetTitle" accessibilityRole="header">
+                    {title}
+                  </Txt>
+                  {subtitle && (
+                    <Txt variant="secondary" color={colors.secondary} style={styles.subtitle}>
+                      {subtitle}
+                    </Txt>
+                  )}
+                </View>
                 <Press onPress={close} accessibilityLabel="Zamknij" style={styles.close}>
                   <X size={20} color={colors.closeIcon} />
                 </Press>
@@ -115,6 +107,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
             {children}
           </ScrollView>
         </Animated.View>
+        {open && <ToastBar style={{ top: topEdge(insets.top) }} />}
       </GestureHandlerRootView>
     </Modal>
   );
@@ -127,7 +120,8 @@ const styles = StyleSheet.create({
   grabArea: { height: 22, alignItems: "center", justifyContent: "center" },
   grabber: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.grabber },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingTop: 2, paddingRight: 12, paddingBottom: 14, paddingLeft: 20 },
-  title: { flex: 1, paddingTop: 8 },
+  title: { flex: 1, paddingTop: 6 },
+  subtitle: { fontSize: 15, lineHeight: 20, paddingTop: 2 },
   close: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.close, alignItems: "center", justifyContent: "center" },
   scroll: { flexGrow: 0 },
   body: { paddingHorizontal: 16, paddingBottom: 20, gap: 14 },

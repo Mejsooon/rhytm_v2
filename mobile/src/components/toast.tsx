@@ -1,30 +1,34 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { bottomEdge, colors, GUTTER, radius, TAB_BAR_HEIGHT } from "~/theme";
 
+import { useAnySheet } from "./open-sheets";
 import { Press } from "./press";
 import { Txt } from "./text";
 
 const VISIBLE_MS = 6000;
 
-type Show = (message: string, undo?: () => void) => void;
-type Current = { id: number; message: string; undo?: () => void };
+// `action` is an undo, or "Ponów" for a save that failed
+type Show = (message: string, action?: () => void, label?: string) => void;
+type Current = { id: number; message: string; action?: () => void; label: string };
 
 const ToastContext = createContext<Show>(() => {});
+const CurrentContext = createContext<{ current: Current | null; hide: () => void }>({ current: null, hide: () => {} });
 export const useToast = () => useContext(ToastContext);
 
-// shortcut: hidden under an open Sheet and, on iOS, under the assistant; before the first undo there, draw it above them
+// shortcut: on iOS hidden under the assistant; before the first undo there, draw it above
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState<Current | null>(null);
   const nextId = useRef(0);
+  const anySheet = useAnySheet();
 
-  const show = useCallback<Show>((message, undo) => {
+  const show = useCallback<Show>((message, action, label = "Cofnij") => {
     nextId.current += 1;
-    setCurrent({ id: nextId.current, message, undo });
+    setCurrent({ id: nextId.current, message, action, label });
   }, []);
 
   useEffect(() => {
@@ -33,38 +37,40 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [current]);
 
-  const undo = () => {
-    setCurrent(null);
-    current?.undo?.();
-  };
-
+  const shown = useMemo(() => ({ current, hide: () => setCurrent(null) }), [current]);
   return (
     <ToastContext value={show}>
-      {children}
-      {current && (
-        <Animated.View
-          key={current.id}
-          entering={FadeInDown.duration(300)}
-          exiting={FadeOut.duration(150)}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={[styles.toast, { bottom: bottomEdge(insets.bottom) + TAB_BAR_HEIGHT + 12 }]}
-        >
-          <View style={styles.text}>
-            <Txt style={styles.message} color="#ffffff">
-              {current.message}
-            </Txt>
-          </View>
-          {current.undo && (
-            <Press onPress={undo} style={styles.undo}>
-              <Txt variant="bodyStrong" color={colors.greenOnDark}>
-                Cofnij
-              </Txt>
-            </Press>
-          )}
-        </Animated.View>
-      )}
+      <CurrentContext value={shown}>
+        {children}
+        {!anySheet && <ToastBar style={{ bottom: bottomEdge(insets.bottom) + TAB_BAR_HEIGHT + 12 }} />}
+      </CurrentContext>
     </ToastContext>
+  );
+}
+
+// A sheet covers the whole app, so an open one draws the message itself
+export function ToastBar({ style }: { style: StyleProp<ViewStyle> }) {
+  const { current, hide } = useContext(CurrentContext);
+  if (!current) return null;
+  const act = () => {
+    hide();
+    current.action?.();
+  };
+  return (
+    <Animated.View key={current.id} entering={FadeInDown.duration(300)} exiting={FadeOut.duration(150)} accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.toast, style]}>
+      <View style={styles.text}>
+        <Txt style={styles.message} color="#ffffff">
+          {current.message}
+        </Txt>
+      </View>
+      {current.action && (
+        <Press onPress={act} style={styles.action}>
+          <Txt variant="bodyStrong" color={colors.greenOnDark}>
+            {current.label}
+          </Txt>
+        </Press>
+      )}
+    </Animated.View>
   );
 }
 
@@ -85,5 +91,5 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1 },
   message: { fontSize: 15, lineHeight: 20 },
-  undo: { height: 44, paddingHorizontal: 14, justifyContent: "center" },
+  action: { height: 44, paddingHorizontal: 14, justifyContent: "center" },
 });

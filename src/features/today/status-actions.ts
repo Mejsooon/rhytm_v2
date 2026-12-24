@@ -65,9 +65,13 @@ export async function setBlockStatus(input: {
     .maybeSingle();
   if (profileError) return { ok: false, message: SAVE_ERROR };
   const timezone = safeTimezone(profile?.timezone);
+  const away = await awayClock(supabase, user.id);
   // The day and start of the occurrence after a possible move; during a trip the destination time also decides
   const notStarted = (clock: { today: IsoDate; nowMin: number }) => occurrence.date > clock.today || (occurrence.date === clock.today && clock.nowMin < occurrence.startMin);
-  if (notStarted({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && notStarted((await awayClock(supabase, user.id)) ?? { today: "", nowMin: 0 })) {
+  // "Pomiń dzisiaj" and its undo: a block of today can be given up before it starts
+  const isSkip = data.status === "missed" || data.status === null;
+  const isToday = [todayIso(timezone), away?.today].includes(occurrence.date);
+  if (!(isSkip && isToday) && notStarted({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && notStarted(away ?? { today: "", nowMin: 0 })) {
     return { ok: false, message: "Ten blok jeszcze się nie zaczął." };
   }
 
