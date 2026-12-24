@@ -1,6 +1,6 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
-import type { changeOccurrence, createBlock } from "@/features/calendar/actions";
+import type { changeOccurrence, createBlock, loadMoveBusy } from "@/features/calendar/actions";
 import type { createCategory, deleteCategory, moveCategory, setCategoryHidden, updateCategory } from "@/features/categories/actions";
 import type { BlockProject, CalendarData, CalendarProfile, PageDate, RenewalItem, TermItem } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
@@ -31,7 +31,8 @@ import type { loadAccountSettings, loadCategorySettings, loadGeneralSettings, lo
 import type { planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
-import type { deleteItems, moveSession, undoSession } from "@/features/sport/session-actions";
+import type { SportData } from "@/features/sport/load-sport";
+import type { deleteItems, extendRun, markMissed, moveSession, restoreToPlan, undoSession } from "@/features/sport/session-actions";
 import type { SportItem } from "@/features/sport/model";
 import type { addTask, deleteTask } from "@/features/tasks/actions";
 import type { Busy } from "@/features/today/slots-model";
@@ -181,6 +182,9 @@ export type PhoneModules = {
   conversations: { hasNew: boolean } | null;
 };
 
+// The whole Sport module; empty without the consent to health data. `lastMonth` (2027-03): how far the plan reaches.
+export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "setsHistory" | "templates" | "activityKinds" | "draft"> & { hasHealth: boolean; lastMonth: string };
+
 export type PhoneSearchGroup = { title: SearchGroup["title"] | "Pieniądze"; items: SearchItem[] };
 export type PhoneSearch = { ok: true; groups: PhoneSearchGroup[] } | { ok: false; message: string };
 
@@ -244,6 +248,11 @@ export type PhoneFunctions = {
   saveActivity: Web<typeof saveActivity>;
   undoSession: Web<typeof undoSession>;
   deleteItems: Web<typeof deleteItems>;
+  sport: () => PhoneSport;
+  markMissed: Web<typeof markMissed>;
+  restoreToPlan: Web<typeof restoreToPlan>;
+  extendRun: Web<typeof extendRun>;
+  dayBusy: (excludeKey: string | null, day: string) => Awaited<ReturnType<typeof loadMoveBusy>>;
   addTripExpense: Web<typeof addTripExpense>;
   deleteTripExpense: Web<typeof deleteTripExpense>;
   saveDaySummary: Web<typeof saveDaySummary>;
