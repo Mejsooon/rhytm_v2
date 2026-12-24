@@ -1,5 +1,7 @@
 # Makiety telefonu a makiety webowe: porównanie funkcji, 2026-12-24
 
+**Stan (24.12): poprawione w artefakcie.** Wyjątki i decyzje: `dziennik/2026-12-24.md`. Lista poniżej opisuje makiety sprzed poprawek.
+
 Porównane: „Rhytm Mobile Design” (388 plansz) z „Rhytm Web Design” w wersji po PR 203. Porównywaliśmy treść i logikę plików makiet. Nikt ich nie klikał ani nie oglądał na zrzutach. Makiety nie zostały zmienione.
 
 `CM*` to pliki webu, `M*` to pliki telefonu. Część 1 jest sprawdzona drugi raz w plikach. Część 2 to pełne listy z porównania modułów: pozycje, których nie ma w części 1, trzeba potwierdzić przed poprawką. Wagi są oceną, nie decyzją.
