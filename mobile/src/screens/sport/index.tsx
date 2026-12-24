@@ -12,6 +12,7 @@ import { StyleSheet, View } from "react-native";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { exerciseCatalog } from "@/features/sport/library";
 import { formatPace, sportStatus } from "@/features/sport/model";
 
 import { run } from "~/auth/session";
@@ -37,7 +38,7 @@ import { useSport } from "./provider";
 const STATUS_WORD = { done: "zrobiony", live: "trwa", toConfirm: "do potwierdzenia", missed: "niezrobiony", planned: "w planie" };
 
 export function SportScreen() {
-  const { data, sport, openAdd, openEntry, openPlan, notYet } = useSport();
+  const { data, sport, openAdd, openEntry, openPlan } = useSport();
   const router = useRouter();
   const { clock, own, week } = sport;
   const now = current(sport);
@@ -89,9 +90,9 @@ export function SportScreen() {
         <>
           <SectionHead title="Więcej" />
           <CardList inset={48}>
-            <LinkRow key="templates" label="Szablony" value={data.templates.length ? String(data.templates.length) : undefined} leading={<ClipboardList size={20} color={colors.text} />} onPress={() => notYet("Szablony")} />
-            <LinkRow key="exercises" label="Ćwiczenia" value={String(data.exercises.length)} leading={<Dumbbell size={20} color={colors.text} />} onPress={() => notYet("Ćwiczenia")} />
-            {data.items.some(({ kind, planned }) => kind === "run" && !planned) && <LinkRow key="runs" label="Statystyki biegu" leading={<ChartLine size={20} color={colors.text} />} onPress={() => notYet("Statystyki biegu")} />}
+            <LinkRow key="templates" label="Szablony" value={data.templates.length ? String(data.templates.length) : undefined} leading={<ClipboardList size={20} color={colors.text} />} onPress={() => router.push("/moduly/sport/szablony")} />
+            <LinkRow key="exercises" label="Ćwiczenia" value={String(exerciseCatalog(data.exercises).length)} leading={<Dumbbell size={20} color={colors.text} />} onPress={() => router.push("/moduly/sport/cwiczenia")} />
+            {data.items.some(({ kind, planned }) => kind === "run" && !planned) && <LinkRow key="runs" label="Statystyki biegu" leading={<ChartLine size={20} color={colors.text} />} onPress={() => router.push("/moduly/sport/bieg")} />}
           </CardList>
         </>
       )}

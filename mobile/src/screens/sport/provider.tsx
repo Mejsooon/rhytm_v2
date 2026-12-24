@@ -1,9 +1,10 @@
 import { randomUUID } from "expo-crypto";
 import { useRouter } from "expo-router";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import type { PhoneSport } from "@/features/phone/contract";
+import type { CatalogItem } from "@/features/sport/library";
 import type { TemplateWithItems } from "@/features/sport/load-sport";
 import type { SportItem } from "@/features/sport/model";
 
@@ -22,16 +23,20 @@ import { colors } from "~/theme";
 import { useNow } from "~/utils/use-now";
 
 import { activityParts } from "./activity-form";
+import { type ExerciseForm, exerciseParts, exercisesParts, type Into } from "./exercise-sheets";
 import { type PlanDraft, planDraft, readPlan } from "./form-model";
 import { doneCount, editGym, type Gym, hasContent, newGym, withWorkouts } from "./gym-model";
-import { discardParts, exercisesParts, finishParts, newExerciseParts, pastParts } from "./gym-sheets";
+import { discardParts, finishParts, pastParts } from "./gym-sheets";
 import { deletionOf, type Entry, readSport, type Sport } from "./model";
 import { planParts } from "./plan-sheet";
 import { runParts } from "./run-form";
 import { addParts, nextParts, plannedParts } from "./sheets";
+import type { TemplateDraft } from "./template-model";
+import { dropParts, limitParts, targetParts } from "./template-sheets";
 import { type SportActions, useSportActions } from "./use-sport-actions";
+import { type TemplateActions, useTemplateActions } from "./use-template-actions";
 
-type NewSheet = { name: "add" | "past" | "exercises" } | { name: "finish" | "discard"; gym: Gym } | { name: "newExercise"; text: string; group: string } | { name: "run" | "activity"; item: SportItem | null } | { name: "planned"; item: SportItem } | { name: "next"; item: SportItem; onlyMove: boolean; onDone?: () => void } | { name: "plan"; draft: PlanDraft };
+type NewSheet = { name: "add" | "past" | "limit" } | { name: "exercises"; into: Exclude<Into, null> } | { name: "exercise"; form: ExerciseForm } | { name: "target"; key: string } | { name: "drop"; template: string | null; missing: string; onDrop: () => void } | { name: "finish" | "discard"; gym: Gym } | { name: "run" | "activity"; item: SportItem | null } | { name: "planned"; item: SportItem } | { name: "next"; item: SportItem; onlyMove: boolean; onDone?: () => void } | { name: "plan"; draft: PlanDraft };
 type GymStart = { template?: TemplateWithItems | null; item?: SportItem; later?: { day: string; startMin: number; minutes: number } };
 type Picker = { title: string; body: React.ReactNode };
 
@@ -55,13 +60,25 @@ type Value = {
   openPast: () => void;
   openFinish: () => void;
   openDiscard: () => void;
-  openExercises: () => void;
-  openNewExercise: (text: string, group: string) => void;
+  // `instead`: only when that sheet is still open
+  openExercises: (into: Exclude<Into, null>, instead?: number) => void;
+  // Deletes that still can be undone go to the server now
+  flush: () => Promise<void>;
+  openExercise: (form: ExerciseForm) => void;
+  // The template being changed, saved all at once
+  template: TemplateDraft | null;
+  setTemplate: React.Dispatch<React.SetStateAction<TemplateDraft | null>>;
+  changeTemplate: (change: (draft: TemplateDraft) => TemplateDraft) => void;
+  templates: TemplateActions;
+  openLimit: () => void;
+  openTarget: (key: string) => void;
+  openDrop: (template: string | null, missing: string, onDrop: () => void) => void;
   openNext: (item: SportItem, onlyMove: boolean, onDone?: () => void) => void;
   openEntry: (entry: Entry) => void;
   // True when they are gone from the screen
   remove: (items: SportItem[], message: string) => boolean;
-  notYet: (what: string) => void;
+  removeTemplate: (template: { id: string; name: string }) => boolean;
+  removeExercise: (exercise: CatalogItem) => boolean;
   retry: (() => void) | null;
 };
 const SportContext = createContext<Value | null>(null);
@@ -71,8 +88,9 @@ export function useSport(): Value {
   return value;
 }
 
-const send = (items: SportItem[]) => run("deleteItems", deletionOf(items));
-const keyOf = (items: SportItem[]) => items.map(({ key }) => key).join();
+type Deletion = { items: SportItem[] } | { template: string } | { exercise: string };
+const send = (job: Deletion) => ("items" in job ? run("deleteItems", deletionOf(job.items)) : "template" in job ? run("deleteTemplate", job.template) : run("deleteExercise", job.exercise));
+const keyOf = (job: Deletion) => ("items" in job ? job.items.map(({ key }) => key).join() : "template" in job ? `template:${job.template}` : `exercise:${job.exercise}`);
 let nextId = 1;
 
 // One copy of the data for the main screen, the history and the page of a workout
@@ -89,12 +107,19 @@ export function SportProvider({ children }: { children: React.ReactNode }) {
     const all = loaded && newer.length > 0 ? withWorkouts(loaded, newer) : loaded;
     if (!all || !hidden) return all;
     const gone = new Set(hidden.split(","));
-    return { ...all, items: all.items.filter(({ key }) => !gone.has(key)), setsHistory: all.setsHistory.filter(({ sessionId }) => !gone.has(`s:${sessionId}`)) };
+    return {
+      ...all,
+      // A template takes the workouts it only repeats in the plan with it
+      items: all.items.filter(({ key, sessionId, templateId }) => !gone.has(key) && (sessionId !== null || !gone.has(`template:${templateId}`))),
+      setsHistory: all.setsHistory.filter(({ sessionId }) => !gone.has(`s:${sessionId}`)),
+      templates: all.templates.filter(({ id }) => !gone.has(`template:${id}`)),
+      exercises: all.exercises.filter(({ id }) => !gone.has(`exercise:${id}`)),
+    };
   }, [loaded, loadedAt, finished, hidden]);
 
   const remove = (items: SportItem[], message: string) => {
     const waiting = items.filter(({ sessionId }) => sessionId !== null && isWorkoutWaiting(sessionId));
-    if (waiting.length === 0) return deletes.remove(items, message);
+    if (waiting.length === 0) return deletes.remove({ items }, message);
     if (waiting.length < items.length) {
       toast("Zaznacz osobno treningi, które czekają na internet.");
       return false;
@@ -112,13 +137,18 @@ export function SportProvider({ children }: { children: React.ReactNode }) {
   if (!data) return <Place title="Sport">{hasFailed ? <Failed what="treningów" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję treningi.</Txt>}</Place>;
   if (!data.hasHealth) return <Consent label="Sport" onAllowed={() => void refresh()} />;
   return (
-    <Content data={data} now={now} refresh={refresh} retry={hasFailed ? () => void refresh() : null} remove={remove}>
+    <Content data={data} now={now} refresh={refresh} retry={hasFailed ? () => void refresh() : null} flush={deletes.flush} deletions={{
+      remove,
+      removeTemplate: ({ id, name }) => deletes.remove({ template: id }, `Usunięto szablon: ${name}`),
+      removeExercise: ({ id, name }) => id !== null && deletes.remove({ exercise: id }, `Usunięto: ${name}`),
+    }}>
       {children}
     </Content>
   );
 }
 
-function Content({ data, now, refresh, retry, remove, children }: { data: PhoneSport; now: Date; refresh: () => Promise<void>; retry: Value["retry"]; remove: Value["remove"]; children: React.ReactNode }) {
+type ContentProps = Pick<Value, "data" | "refresh" | "retry"> & { now: Date; flush: () => Promise<void>; deletions: Pick<Value, "remove" | "removeTemplate" | "removeExercise">; children: React.ReactNode };
+function Content({ data, now, refresh, retry, flush, deletions, children }: ContentProps) {
   const router = useRouter();
   const toast = useToast();
   const sport = useMemo(() => readSport(data, now), [data, now]);
@@ -126,7 +156,12 @@ function Content({ data, now, refresh, retry, remove, children }: { data: PhoneS
 
   const [sheet, setSheet] = useState<(NewSheet & { id: number }) | null>(null);
   const [openId, setOpenId] = useState(0);
+  const shownId = useRef(openId);
+  useEffect(() => {
+    shownId.current = openId;
+  }, [openId]);
   const [picker, setPicker] = useState<Picker | null>(null);
+  const [template, setTemplate] = useState<TemplateDraft | null>(null);
   const show = (next: NewSheet) => {
     const id = nextId++;
     setPicker(null);
@@ -135,6 +170,8 @@ function Content({ data, now, refresh, retry, remove, children }: { data: PhoneS
   };
   // The one that was open when this was made: a late answer must not close a form opened since
   const close = () => setOpenId((id) => (id === sheet?.id ? 0 : id));
+  const openLimit = () => show({ name: "limit" });
+  const templates = useTemplateActions({ data, refresh, flush, onFull: openLimit });
   const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
   const openGym = (make: () => Gym) => {
     const open = currentGym();
@@ -188,16 +225,23 @@ function Content({ data, now, refresh, retry, remove, children }: { data: PhoneS
     openPast: () => show({ name: "past" }),
     openFinish: () => withGym((gym) => show({ name: "finish", gym })),
     openDiscard: () => withGym((gym) => show({ name: "discard", gym })),
-    openExercises: () => show({ name: "exercises" }),
-    openNewExercise: (text, group) => show({ name: "newExercise", text, group }),
+    openExercises: (into, instead) => (instead === undefined || instead === shownId.current) && show({ name: "exercises", into }),
+    flush,
+    openExercise: (form) => show({ name: "exercise", form }),
+    template,
+    setTemplate,
+    changeTemplate: (change) => setTemplate((draft) => draft && change(draft)),
+    templates,
+    openLimit,
+    openTarget: (key) => show({ name: "target", key }),
+    openDrop: (id, missing, onDrop) => show({ name: "drop", template: id, missing, onDrop }),
     openNext: (item, onlyMove, onDone) => show({ name: "next", item, onlyMove, onDone }),
     openEntry({ item, status }) {
       if (status === "planned") return show({ name: "planned", item });
       if (status === "live" || status === "toConfirm") return openResult(item);
       router.push({ pathname: "/moduly/sport/[id]", params: { id: item.key } });
     },
-    remove,
-    notYet,
+    ...deletions,
     retry,
   };
 
@@ -209,9 +253,21 @@ function Content({ data, now, refresh, retry, remove, children }: { data: PhoneS
       case "past":
         return pastParts(id);
       case "exercises":
-        return exercisesParts(id);
-      case "newExercise":
-        return newExerciseParts(id, current.text, current.group);
+        return exercisesParts(id, current.into);
+      case "exercise":
+        return exerciseParts(id, current.form);
+      case "target":
+        return targetParts(id, current.key, template);
+      case "limit":
+        return limitParts(() => {
+          close();
+          notYet("Porównanie planów");
+        }, close);
+      case "drop":
+        return dropParts(current.template, current.missing, () => {
+          close();
+          current.onDrop();
+        }, close);
       case "finish":
         return finishParts(id, current.gym, data.profile.weightKg);
       case "discard":

@@ -49,6 +49,10 @@ export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, l
   const bottom = bottomEdge(insets.bottom);
   const barSpace = useNetworkNotice() ? NETWORK_BAR_SPACE : 0;
   const [isScrolled, setScrolled] = useState(false);
+  const [sides, setSides] = useState({ left: 0, right: 0 });
+  // In the middle of the screen when it fits there, otherwise in the middle of what the buttons leave
+  const widest = Math.max(sides.left, sides.right);
+  const room = widest > 110 ? { paddingLeft: sides.left + 10, paddingRight: sides.right + 10 } : { paddingHorizontal: widest + 10 };
   const hasPicture = hero !== undefined || cover !== undefined;
   const edge = !hasPicture || isScrolled;
   return (
@@ -102,13 +106,17 @@ export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, l
         style={[styles.edge, { bottom: 0, height: bottom + TAB_BAR_HEIGHT + 40 }]}
       />
       <View style={[styles.bar, { top }]} pointerEvents="box-none">
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle, fade, { opacity: isScrolled ? 1 : 0 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle, fade, room, { opacity: isScrolled ? 1 : 0 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Txt variant="bodyStrong" numberOfLines={1}>
             {shortTitle ?? [title, titleEnd].filter(Boolean).join(" ")}
           </Txt>
         </Animated.View>
-        {left ?? <View />}
-        {right}
+        <View pointerEvents="box-none" onLayout={({ nativeEvent }) => setSides((now) => ({ ...now, left: nativeEvent.layout.width }))}>
+          {left}
+        </View>
+        <View pointerEvents="box-none" onLayout={({ nativeEvent }) => setSides((now) => ({ ...now, right: nativeEvent.layout.width }))}>
+          {right}
+        </View>
       </View>
       {cover && !edge && <LightStatusBar />}
       {overlay}
@@ -141,5 +149,5 @@ const styles = StyleSheet.create({
   lead: { paddingTop: 4 },
   edge: { position: "absolute", left: 0, right: 0 },
   bar: { position: "absolute", left: GUTTER, right: GUTTER, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  middle: { alignItems: "center", justifyContent: "center", paddingHorizontal: 100 },
+  middle: { alignItems: "center", justifyContent: "center" },
 });

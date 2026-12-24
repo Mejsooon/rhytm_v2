@@ -22,7 +22,9 @@ export const blocksText = (n: number) => plPlural(n, "blok", "bloki", "bloków")
 
 const WEEKDAY_SHORT = ["", "pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 export const weekdayName = (day: IsoDate) => WEEKDAYS[weekdayOf(day)];
-export const weekdayShort = (day: IsoDate) => WEEKDAY_SHORT[weekdayOf(day)];
+// 1 is Monday
+export const weekdayShortOf = (weekday: number) => WEEKDAY_SHORT[weekday];
+export const weekdayShort = (day: IsoDate) => weekdayShortOf(weekdayOf(day));
 export const weekdayLower = (day: IsoDate) => weekdayName(day).toLowerCase();
 
 // "dziś", "jutro", "czw 19.11"

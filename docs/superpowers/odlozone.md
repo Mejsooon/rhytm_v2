@@ -336,3 +336,7 @@ Reszta:
 
 - Kod błędu z telefonu pozwala połączyć zgłoszenia tego samego błędu, ale nie prowadzi do żadnego dziennika na serwerze, bo telefon nie wysyła błędów sam.
 - Błąd samego szkieletu aplikacji (poza ekranami) nadal ją zamyka, bez ekranu z kodem.
+
+## Telefon, pakiet 17 (24.12)
+
+- Na Androidzie powiadomienie o końcu przerwy może się spóźnić w głębokim uśpieniu telefonu. Dokładny czas wymaga uprawnienia do dokładnych alarmów w `app.json` i nowego pliku APK.

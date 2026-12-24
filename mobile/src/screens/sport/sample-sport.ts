@@ -19,6 +19,7 @@ const set = (id: string, weight_kg: number, reps: number) => ({ id, exercise_id:
 export const sport = {
   hasHealth: true,
   lastMonth: "2027-02",
+  plan: "free",
   profile: { timezone: "Europe/Warsaw", weekStart: "mon", clock: "24", weightKg: 72, workoutsGoalOn: true, weeklyWorkoutsGoal: 4, kmGoalOn: true, weeklyKmGoal: 25 },
   items: [
     run("2026-10-20", 36.3, { title: "Bieg" }),
@@ -31,7 +32,7 @@ export const sport = {
     workout({ date: "2026-11-18", kind: "gym", title: "Nogi", planned: true, sessionId: null, templateId: "legs", key: "t:legs:2026-11-18", startMin: 1110, durationMin: 60, startLocal: null, endLocal: null }),
     run("2026-11-21", 14, { ...plan, title: "Długi bieg", runKind: "long", startMin: 450, durationMin: 85 }),
   ],
-  exercises: [{ id: "bench", name: "Wyciskanie na ławce", bodyweight: false, kind: "wr" }],
+  exercises: [{ id: "bench", name: "Wyciskanie na ławce", bodyweight: false, kind: "wr", hidden: false }],
   setsHistory: [{ sessionId: "gym-2026-11-16", startLocal: "2026-11-16T17:00:00", title: "Pull", completed: true, sets: [set("1", 72.5, 5), set("2", 60, 8)] }],
   templates: [{ id: "legs", name: "Nogi", start_time: "18:30:00", weekdays: [3], items: [{ exercise_id: "squat", exerciseName: "Przysiad ze sztangą", sets_count: 3, reps_text: "5–6", rest_s: 180, position: 0 }] }],
   activityKinds: [],

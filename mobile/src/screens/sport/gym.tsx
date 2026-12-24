@@ -196,7 +196,7 @@ function Workout({ gym }: { gym: Gym }) {
       <Press
         onPress={() => {
           move(null);
-          openExercises();
+          openExercises("gym");
         }}
         containerStyle={styles.addPlace}
         style={styles.add}
