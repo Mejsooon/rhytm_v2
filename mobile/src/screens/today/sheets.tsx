@@ -23,7 +23,7 @@ import { colors, fonts } from "~/theme";
 import { busyWithout, colorOf, type Day, type LoadedDay } from "./day";
 import { insightTitle } from "./sections";
 import type { Actions, RestChoice } from "./use-actions";
-import { blocksText, capital, categoryName, clockText, dayLong, dayText, itemsOf, joined, lastWeekday, spanText, weekdayName } from "./words";
+import { blocksText, capital, categoryName, clockText, dayText, itemsOf, joined, lastWeekday, spanText, weekdayName } from "./words";
 
 export type SheetName = "block" | "finish" | "move" | "insight" | "template";
 export type OpenSheet = { name: SheetName; key: string | null; id: number };
@@ -102,7 +102,7 @@ function BlockBody({ data, day, actions, onOpen, onAsk, block }: BlockProps) {
           <Txt style={styles.noteText}>{`Po 18:00 kończysz ${day.insight.evening.rate}% bloków, a między ${day.insight.best.from} a ${day.insight.best.to} aż ${day.insight.best.rate}%.`}</Txt>
           <Press onPress={() => actions.move(block, better, "all")} style={styles.noteLink}>
             <Txt color={colors.orangeText} style={styles.noteLinkText}>
-              {`Przenieś na ${dayLong(better.date, day.today)}, ${clockText(better.startMin, clock)}`}
+              {`Przenieś na ${dayText(better.date, day.today)}, ${clockText(better.startMin, clock)}`}
             </Txt>
           </Press>
         </View>
@@ -220,7 +220,7 @@ function MoveBody({ data, day, actions, block }: BlockProps) {
   const busy = busyWithout(day.busy, block);
   const { durationMin } = block;
   // Counted once: a minute later they would change under the finger
-  const [proposals] = useState(() => moveProposals({ durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock, best: day.best }));
+  const [proposals] = useState(() => moveProposals({ durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock, best: day.best }).filter((p) => p.date !== block.day || p.startMin !== block.startMin));
   const [chosen, setChosen] = useState(proposals.length ? 0 : -1);
   const [own, setOwn] = useState({ date: dayChoices(today)[1].date, startMin: Math.floor(block.startMin / 5) * 5 });
   const isOwn = chosen < 0;
@@ -345,9 +345,9 @@ function InsightBody({ data, day, actions, insight }: Props & { insight: NonNull
         <Rate label="Start po 18:00" rate={evening.rate} color="#cf8a2a" track="#f6e8d3" />
       </Card>
       <Txt variant="secondary" color={colors.secondary} style={styles.insightNote}>
-        {`Policzone z ${n} bloków z 4 tygodni: od ${best.from} do ${best.to} zrobione ${best.done} z ${best.n}, wieczorem ${evening.done} z ${evening.n}.`}
+        {`Policzone z ${n} bloków z 4 tygodni: od ${best.from} do ${best.to} zrobione ${best.done} z ${best.n}, wieczorem ${evening.done} z ${evening.n}.${candidate ? ` Dziś o ${clockText(candidate.block.startMin, data.profile.clock)} masz „${candidate.block.title}”.` : ""}`}
       </Txt>
-      {candidate && <Button label={`Przenieś „${candidate.block.title}” na ${dayLong(candidate.slot.date, today)}, ${clockText(candidate.slot.startMin, data.profile.clock)}`} onPress={() => void actions.move(candidate.block, candidate.slot, "all")} />}
+      {candidate && <Button label={`Przenieś na ${dayText(candidate.slot.date, today)}, ${clockText(candidate.slot.startMin, data.profile.clock)}`} onPress={() => void actions.move(candidate.block, candidate.slot, "all")} />}
     </>
   );
 }

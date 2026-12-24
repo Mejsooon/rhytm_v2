@@ -30,10 +30,6 @@ export function dayText(day: IsoDate, today: IsoDate): string {
   return day === addDays(today, 1) ? "jutro" : `${WEEKDAY_SHORT[weekdayOf(day)]} ${dm(day)}`;
 }
 // "czwartek", for the coming week only
-export function dayLong(day: IsoDate, today: IsoDate): string {
-  if (day === today) return "dziś";
-  return day === addDays(today, 1) ? "jutro" : DAYS_ACCUSATIVE[weekdayOf(day) - 1];
-}
 // "zeszły wtorek", "zeszłą środę"
 export const lastWeekday = (day: IsoDate) => `${isFeminine(day) ? "zeszłą" : "zeszły"} ${DAYS_ACCUSATIVE[weekdayOf(day) - 1]}`;
 export const freeDayName = (day: IsoDate) => `${isFeminine(day) ? "Wolna" : "Wolny"} ${weekdayLower(day)}`;

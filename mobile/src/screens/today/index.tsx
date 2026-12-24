@@ -64,8 +64,11 @@ export function Today() {
   // A day that began free or with the first steps stays so: what is added there must not take the list away at once
   const [begun, setBegun] = useState<{ day: IsoDate; mode: Start } | null>(null);
   const start: Start = day?.mode === "free" || day?.mode === "new" ? day.mode : null;
-  if (day && (begun?.day !== day.today || (!begun.mode && start))) setBegun({ day: day.today, mode: start });
-  const mode = day?.trip ? null : (begun?.mode ?? null);
+  // Not decided by the copy from the disk: it may not know today's blocks yet
+  const [openedAt] = useState(() => Date.now());
+  const isFresh = loadedAt >= openedAt;
+  if (day && isFresh && (begun?.day !== day.today || (!begun.mode && start))) setBegun({ day: day.today, mode: start });
+  const mode = day?.trip ? null : begun?.day === day?.today && begun ? begun.mode : start;
 
   const isOld = data !== null && day === null;
   const name = data?.profile.displayName ?? "";
@@ -89,7 +92,7 @@ export function Today() {
       onTitleLongPress={__DEV__ ? () => router.push("/podglad") : undefined}
     >
       {data && day ? (
-        <Content data={data} day={day} mode={mode} refresh={refresh} notYet={notYet} onLater={(b) => setPostponed([...postponed, b.key])} />
+        <Content data={data} day={day} mode={mode} isFresh={isFresh} refresh={refresh} notYet={notYet} onLater={(b) => setPostponed([...postponed, b.key])} />
       ) : hasFailed || isOld ? (
         <Card style={{ padding: 20, gap: 14 }}>
           <Txt color={colors.secondary}>{isOld ? "Ten dzień nie jest jeszcze zapisany w telefonie. Połącz się z internetem, żeby go wczytać." : "Nie udało się wczytać dnia. Sprawdź internet i spróbuj ponownie."}</Txt>
@@ -103,9 +106,9 @@ export function Today() {
 }
 
 type Start = "free" | "new" | null;
-type ContentProps = { data: LoadedDay; day: Day; mode: Start; refresh: () => Promise<void>; notYet: (what: string) => void; onLater: (block: TodayBlock) => void };
+type ContentProps = { data: LoadedDay; day: Day; mode: Start; isFresh: boolean; refresh: () => Promise<void>; notYet: (what: string) => void; onLater: (block: TodayBlock) => void };
 
-function Content({ data, day, mode, refresh, notYet, onLater }: ContentProps) {
+function Content({ data, day, mode, isFresh, refresh, notYet, onLater }: ContentProps) {
   const router = useRouter();
   const toast = useToast();
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
@@ -122,7 +125,7 @@ function Content({ data, day, mode, refresh, notYet, onLater }: ContentProps) {
 
   return (
     <>
-      {mode === "free" && <FreeDay key={day.today} data={data} day={day} actions={actions} onTemplate={() => open("template")} />}
+      {mode === "free" && <FreeDay key={`${day.today}:${isFresh}`} data={data} day={day} actions={actions} onTemplate={() => open("template")} />}
       {hasSteps && <FirstSteps data={data} day={day} actions={actions} onStep={() => notYet("Dodawanie")} />}
       <NowCard
         {...parts}

@@ -86,7 +86,7 @@ export function readDay(data: LoadedDay, now: Date, postponed: readonly string[]
   const next = todayBlocks.find((b) => b.status === "planned") ?? null;
   // "Do tej pory" belongs to an ordinary day: a trip shows everything, a free day only what is ahead
   const past = onTrip ? [] : pastRows(rows, nowMin);
-  const isUnfolded = (row: FlowRow) => !row.yesterday && row.kind !== "trip" && (!live || row.block?.key !== live.key) && row.state !== "ask" && row.state !== "pending" && !past.includes(row);
+  const isUnfolded = (row: FlowRow) => !row.yesterday && row.kind !== "trip" && (!live || flow.mode === "evening" || row.block?.key !== live.key) && row.state !== "ask" && row.state !== "pending" && !past.includes(row);
 
   const busy: Busy[] = [
     ...occurrences.map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),

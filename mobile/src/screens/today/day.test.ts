@@ -58,6 +58,12 @@ test("without the health consent there is no sleep in the day", () => {
   expect(read("16:22", { hasHealth: false }).rows.some((row) => row.kind === "sleep")).toBe(false);
 });
 
+test("in the evening the running block is on the list, because its card is not there", () => {
+  const day = read("21:35");
+  expect(day).toMatchObject({ mode: "evening", live: { title: "Czytanie" } });
+  expect(day.flowList.map((row) => row.title)).toContain("Czytanie");
+});
+
 test("a day without blocks is free, and for an empty account it starts with the first steps", () => {
   const empty = { occurrences: [], statuses: [], tasks: [], meals: 0 };
   expect(read("16:20", empty).mode).toBe("free");

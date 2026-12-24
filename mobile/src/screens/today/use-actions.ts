@@ -12,13 +12,17 @@ import { bookingName, tripMoney, type TripTodo } from "@/features/travel/model";
 import type { CallResult } from "~/api/call";
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
-import { record } from "~/data/changes";
+import { areSent, record } from "~/data/changes";
 import { isOnline } from "~/data/network";
 
 import { busyWithout, type Day, type LoadedDay } from "./day";
 import { blocksText, clockText, dayText, spanText, tasksText } from "./words";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const LOST_ANSWER = "Nie wiemy, czy się zapisało. Sprawdź plan dnia.";
+// `once`: saving it twice would do it twice, so a lost answer gives no "Ponów"
+// `waits`: goes after the running save; the others are dropped then, as a second tap on the same button
+type Sending = { once?: boolean; waits?: boolean };
 type Status = "done" | "partial" | "missed" | null;
 type Slot = { date: IsoDate; startMin: number };
 export type RestChoice = "tomorrow" | "next" | "drop";
@@ -29,21 +33,35 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
   const toast = useToast();
   const { today, nowMin, blockHabits } = day;
   const { clock } = data.profile;
-  const isSaving = useRef(false);
+  const saving = useRef<Promise<unknown> | null>(null);
   // Routines marked by themselves in this session: unchecking an item takes the mark back
   const autoMarked = useRef(new Set<string>());
 
   // Calls the server now. A failure changes nothing and leaves "Ponów".
-  async function send<Result extends Reply>(ask: () => Promise<CallResult<Result>>, onSaved?: (result: Extract<Result, { ok: true }>) => void) {
-    if (isSaving.current) return;
+  async function send<Result extends Reply>(ask: () => Promise<CallResult<Result>>, onSaved?: (result: Extract<Result, { ok: true }>) => void, how: Sending = {}) {
+    const before = saving.current;
+    if (before && !how.waits) return;
     if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
-    isSaving.current = true;
-    const answer = await ask().finally(() => (isSaving.current = false));
+    const own = before ? before.catch(() => {}).then(ask) : ask();
+    saving.current = own;
+    const answer = await own.finally(() => {
+      if (saving.current === own) saving.current = null;
+    });
     const result = answer.ok && "result" in answer ? answer.result : null;
     if (result?.ok) onSaved?.(result as Extract<Result, { ok: true }>);
-    else toast(result && !result.ok ? result.message : SAVE_ERROR, () => void send(ask, onSaved), "Ponów");
+    else if (how.once && !answer.ok && answer.code === "offline") toast(LOST_ANSWER);
+    else toast(result && !result.ok ? result.message : SAVE_ERROR, () => void send(ask, onSaved, how), "Ponów");
     // Also after a failure: a lost answer may have been saved
     void refresh();
+  }
+
+  const undoing = <Result extends Reply>(ask: () => Promise<CallResult<Result>>, onUndone?: () => void) => void send(ask, onUndone, { waits: true });
+
+  // The server takes the open tasks from the database: a check-off still in the queue would be moved or deleted
+  async function afterCheckOffs<Result>(b: TodayBlock, ask: () => Promise<CallResult<Result>>): Promise<CallResult<Result>> {
+    const tasks = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
+    const isReady = await areSent([{ kind: "block", blockId: b.blockId, date: b.origDate }, ...tasks.map(({ id }) => ({ kind: "task", id }) as const)]);
+    return isReady ? ask() : { ok: false, code: "server" };
   }
 
   const statusRow = (b: TodayBlock) => data.statuses.find((row) => row.blockId === b.blockId && row.date === b.origDate);
@@ -119,7 +137,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
     // A series occurrence keeps its key, a one-off block gets the new date
     const date = isSeries(b) ? b.origDate : movedTo;
     const input = { blockId: b.blockId, date, to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin }, status: previousStatus(b) };
-    return () => void send(() => run("restoreOccurrence", input));
+    return () => undoing(() => run("restoreOccurrence", input));
   }
 
   return {
@@ -143,15 +161,17 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
     finish(b: TodayBlock, status: "done" | "partial" | "missed", choice: RestChoice) {
       const target = choice === "drop" ? null : finishTargets({ occurrences: data.occurrences, current: b, today, nowMin })[choice];
       if (choice !== "drop" && !target) return;
-      const rest = target ? ({ kind: "move", to: { blockId: target.blockId, date: target.date } } as const) : ({ kind: "delete" } as const);
+      // Without open tasks on the screen nothing may go: the server can know a newer one
+      const rest = b.tasksTotal === b.tasksDone ? null : target ? ({ kind: "move", to: { blockId: target.blockId, date: target.date } } as const) : ({ kind: "delete" } as const);
       const key = { blockId: b.blockId, date: b.origDate };
       const name = { partial: "częściowo", done: "zrobione", missed: "niezrobione" }[status];
       return send(
-        () => run("finishBlock", { ...key, status, rest }),
+        () => afterCheckOffs(b, () => run("finishBlock", { ...key, status, rest })),
         ({ undo, moved }) => {
           closeSheet();
-          toast(`${b.title}: ${name}${target && moved ? `. ${tasksText(moved)} na ${dayText(target.day, today)}` : ""}`, () => void send(() => run("undoFinishBlock", { ...key, undo })));
+          toast(`${b.title}: ${name}${target && moved ? `. ${tasksText(moved)} na ${dayText(target.day, today)}` : ""}`, () => undoing(() => run("undoFinishBlock", { ...key, undo })));
         },
+        { once: true },
       );
     },
 
@@ -161,15 +181,16 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
         () => run("extendOccurrence", key),
         ({ undo }) => {
           closeSheet();
-          toast(`${b.title} do ${clockText(b.startMin + b.durationMin + 15, clock)}`, () => void send(() => run("restoreOccurrence", { ...key, to: undo })));
+          toast(`${b.title} do ${clockText(b.startMin + b.durationMin + 15, clock)}`, () => undoing(() => run("restoreOccurrence", { ...key, to: undo })));
         },
+        { once: true },
       );
     },
 
     move(b: TodayBlock, to: Slot, scope: "all" | "rest") {
       const openCount = b.tasksTotal - b.tasksDone;
       return send(
-        () => run("moveOccurrence", { blockId: b.blockId, date: b.origDate, to, scope }),
+        () => afterCheckOffs(b, () => run("moveOccurrence", { blockId: b.blockId, date: b.origDate, to, scope })),
         () => {
           closeSheet();
           const text = `Przeniesione na ${dayText(to.date, today)}, ${clockText(to.startMin, clock)}`;
@@ -194,12 +215,18 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
         const { block } = s;
         return send(
           () => run("moveOccurrence", { ...block, to: { date: today, startMin: s.startMin }, scope: "all" }),
-          () => added(() => void send(() => run("restoreOccurrence", back), onUndone)),
+          () => added(() => undoing(() => run("restoreOccurrence", back), onUndone)),
         );
+      }
+      // Its block changed place in the meantime. A new one would be a copy without its tasks.
+      if (s.block) {
+        toast(SAVE_ERROR);
+        return refresh();
       }
       return send(
         () => run("createBlock", { title: s.title, categoryId: null, date: today, startMin: s.startMin, durationMin: s.durationMin, recurrence: null, note: "", remind: true }),
-        ({ id }) => id && added(() => void send(() => run("changeOccurrence", { blockId: id, date: today, scope: "this", delete: true, discard: true }), onUndone)),
+        ({ id }) => id && added(() => undoing(() => run("changeOccurrence", { blockId: id, date: today, scope: "this", delete: true, discard: true }), onUndone)),
+        { once: true },
       );
     },
 
@@ -221,6 +248,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
             })();
           });
         },
+        { once: true },
       );
     },
 
@@ -233,7 +261,7 @@ export function useActions(data: LoadedDay, day: Day, refresh: () => Promise<voi
         todo.kind === "pay"
           ? [() => run("payBooking", tripId, todo.booking.id), `Opłacone: ${bookingName(todo.booking.title)}, ${tripMoney(todo.left, trip.context.currency)}`]
           : [() => run("toggleItem", tripId, todo.item.id, true), `Spakowane: ${todo.item.title}`];
-      return send(ask, ({ undo }) => toast(text, undo === undefined ? undefined : () => void send(() => run("undoTrip", undo))));
+      return send(ask, ({ undo }) => toast(text, undo === undefined ? undefined : () => undoing(() => run("undoTrip", undo))), { waits: true });
     },
 
     busyWithout: (b: TodayBlock) => busyWithout(day.busy, b),

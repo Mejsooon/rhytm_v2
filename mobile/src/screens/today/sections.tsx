@@ -15,6 +15,7 @@ import { flowBar, type FlowRow, pastSummary } from "@/features/today/flow-model"
 import type { TodayBlock } from "@/features/today/status-model";
 import { PASTEL } from "@/features/today/today-stats";
 import { hoursText } from "@/features/travel/model";
+import { addDays } from "@/features/calendar/view-range";
 
 import { Card, CardList, Dot, Row } from "~/components/card";
 import { CheckMark } from "~/components/choices";
@@ -300,7 +301,9 @@ export function Week({ day, onTab }: Pick<Props, "day" | "onTab">) {
 
 export function WorthKnowing({ data, day, onOpen, onMoney }: Props & { onMoney: () => void }) {
   const { insight } = day;
-  if (!insight && data.renewals.length === 0) return null;
+  // An older copy may name days that have passed
+  const renewals = data.renewals.filter(({ next }) => next === day.today || next === addDays(day.today, 1));
+  if (!insight && renewals.length === 0) return null;
   return (
     <>
       <SectionHead title="Warto wiedzieć" />
@@ -315,7 +318,7 @@ export function WorthKnowing({ data, day, onOpen, onMoney }: Props & { onMoney: 
             onPress={() => onOpen("insight")}
           />
         )}
-        {data.renewals.map((renewal) => (
+        {renewals.map((renewal) => (
           <Row
             key={renewal.rowId}
             title={`${renewal.name} odnawia się ${renewal.next === day.today ? "dziś" : "jutro"}`}

@@ -207,3 +207,18 @@ test("a keychain that does not open now does not cost the waiting changes", asyn
   await settle();
   expect(saved()).toEqual([expect.objectContaining({ target: partial, seen: [no, done], savedAt: null }), expect.anything(), expect.anything()]);
 });
+
+test("areSent waits for the queue and says when something is still left", async () => {
+  const { record, areSent } = await openApp();
+  const thing = { kind: "block", blockId: "b1", date: "2026-12-24" } as const;
+  record(block(no, done));
+  const isSent = areSent([thing]);
+  await settle();
+  expect(await isSent).toBe(true);
+  mockRun.mockResolvedValue({ ok: false, code: "offline" });
+  record(block(done, partial));
+  const isLeft = areSent([thing]);
+  await settle();
+  expect(await isLeft).toBe(false);
+  expect(await areSent([{ kind: "task", id: "other" }])).toBe(true);
+});

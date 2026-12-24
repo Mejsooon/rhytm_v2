@@ -20,7 +20,8 @@ jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, useNetworkNotic
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: mockLoadedAt, hasFailed: false, refresh: mockRefresh }) }));
 const mockLoadedAt = LOADED_AT;
 const mockEntries = new Map();
-jest.mock("~/data/changes", () => ({ record: (change: object) => (mockRecord(change), () => mockUndo(change)), useEntries: () => mockEntries }));
+let mockSent = true;
+jest.mock("~/data/changes", () => ({ areSent: async () => mockSent, record: (change: object) => (mockRecord(change), () => mockUndo(change)), useEntries: () => mockEntries }));
 
 const METRICS = { frame: { x: 0, y: 0, width: 402, height: 874 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } };
 async function show(time: string, change?: Partial<PhoneToday>) {
@@ -46,6 +47,7 @@ const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...resul
 beforeEach(() => {
   jest.clearAllMocks();
   mockOnline = true;
+  mockSent = true;
 });
 afterEach(() => jest.useRealTimers());
 
@@ -124,4 +126,39 @@ test("the day moves on by itself: at the end of the block it asks how it went", 
   expect(screen.getByText("Teraz, do 17:00")).toBeOnTheScreen();
   await act(async () => jest.advanceTimersByTime(61_000));
   expect(screen.getByText("Jak poszło: Bieg 10 km?")).toBeOnTheScreen();
+});
+
+test("a block is not finished while a check-off of its task waits in the queue", async () => {
+  mockSent = false;
+  await show("16:22");
+  await press("Zakończ blok");
+  await tap(screen.getAllByRole("button", { name: "Zakończ blok" }).at(-1)!);
+  expect(mockRun).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Ponów" })).toBeOnTheScreen();
+});
+
+test("extending twice after a lost answer is not offered", async () => {
+  await show("16:22");
+  await press("Więcej: Bieg 10 km");
+  mockRun.mockResolvedValue({ ok: false, code: "offline" });
+  await press(/^Przedłuż o 15 minut/);
+  expect(screen.getByText("Nie wiemy, czy się zapisało. Sprawdź plan dnia.")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Ponów" })).toBeNull();
+});
+
+test("a free day from the old copy gives way to the blocks of the new one", async () => {
+  jest.useFakeTimers({ now: at("16:22") });
+  const app = () => (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ToastProvider>
+        <Today />
+      </ToastProvider>
+    </SafeAreaProvider>
+  );
+  mockData = sampleDay({ occurrences: [], statuses: [], tasks: [] });
+  await render(app());
+  expect(screen.getByText("Wolny wtorek")).toBeOnTheScreen();
+  mockData = sampleDay();
+  await act(async () => screen.rerender(app()));
+  expect(screen.queryByText("Wolny wtorek")).toBeNull();
 });
