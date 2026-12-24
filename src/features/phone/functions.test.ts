@@ -34,6 +34,8 @@ vi.mock("@/features/notifications/actions", () => ({}));
 vi.mock("@/features/pages/doc-actions", () => ({}));
 vi.mock("@/features/modules/actions", () => ({}));
 vi.mock("./sport", () => ({}));
+vi.mock("./money", () => ({}));
+vi.mock("@/features/money/actions", () => ({}));
 vi.mock("./today", () => ({}));
 vi.mock("./trash", () => ({}));
 vi.mock("@/features/settings/trash-actions", () => ({}));
@@ -335,6 +337,46 @@ it("keeps the agreement with installed apps", () => {
         "saveSessionAsTemplate",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","minLength":1,"maxLength":60}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "money",
+        "active",
+        "{"type":"array","prefixItems":[{"anyOf":[{"type":"string","pattern":"^[1-9]\\\\d{3}-(0[1-9]|1[0-2])$"},{"type":"null"}]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "searchMoney",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","minLength":2,"maxLength":100}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "addTransaction",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"kind":{"type":"string","enum":["expense","income","transfer"]},"amount":{"type":"integer","minimum":-999999999,"maximum":999999999},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"description":{"type":"string","maxLength":200},"categoryId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"incomeOther":{"type":"boolean"},"accountId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"toAccountId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"tripId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]}},"required":["kind","amount","date","description","categoryId","incomeOther","accountId","toAccountId","tripId"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "updateTransaction",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"kind":{"type":"string","enum":["expense","income","transfer"]},"amount":{"type":"integer","minimum":-999999999,"maximum":999999999},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"description":{"type":"string","maxLength":200},"categoryId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"incomeOther":{"type":"boolean"},"accountId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"toAccountId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"tripId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]}},"required":["kind","amount","date","description","categoryId","incomeOther","accountId","toAccountId","tripId"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "duplicateTransaction",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "deleteTransactions",
+        "active",
+        "{"type":"array","prefixItems":[{"minItems":1,"maxItems":500,"type":"array","items":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "restoreTransactions",
+        "active",
+        "{"type":"array","prefixItems":[{"minItems":1,"maxItems":500,"type":"array","items":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "discardTransaction",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "markMissed",

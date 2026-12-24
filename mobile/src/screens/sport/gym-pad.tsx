@@ -1,5 +1,4 @@
 import ChevronDown from "lucide-react-native/icons/chevron-down";
-import Delete from "lucide-react-native/icons/delete";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { StyleSheet, View } from "react-native";
 import Animated, { cubicBezier, Easing, FadeInDown, SlideInDown } from "react-native-reanimated";
@@ -9,6 +8,7 @@ import type { PhoneSport } from "@/features/phone/contract";
 import { setLabels } from "@/features/sport/model";
 
 import { Button } from "~/components/button";
+import { Keypad } from "~/components/keypad";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
 import { changeGym } from "~/data/workouts";
@@ -16,7 +16,7 @@ import { bottomEdge, colors, fonts, GUTTER } from "~/theme";
 import { motion } from "~/utils/motion";
 
 import { useSeconds } from "./gym-bar";
-import { bestSeconds, bump, type Field, type Gym, hasLoad, isTimed, KEYS, type Key, type Place, press, stepOf, stopStopwatch, timer } from "./gym-model";
+import { bestSeconds, bump, type Field, type Gym, hasLoad, isTimed, type Place, press, stepOf, stopStopwatch, timer } from "./gym-model";
 
 export type Cursor = Place & { field: Field; isFresh: boolean };
 
@@ -45,7 +45,6 @@ export function Pad({ gym, cursor, onMove, onDone, onRemove }: PadProps) {
     changeGym(next);
     if (fresh !== isFresh) onMove({ ...cursor, isFresh: fresh });
   };
-  const faceOf = (key: Key) => (key === "," && field === "result" ? (isTime ? "00" : "") : key);
   const isNext = field === "load" && hasLoad(kind);
   return (
     <Animated.View entering={SlideInDown.duration(340).easing(CURVE)} style={[styles.pad, { paddingBottom: bottomEdge(insets.bottom, 26) }]}>
@@ -65,16 +64,7 @@ export function Pad({ gym, cursor, onMove, onDone, onRemove }: PadProps) {
           <Txt variant="bodyStrong">{`+${stepText}`}</Txt>
         </Press>
       </View>
-      <View style={styles.keys}>
-        {KEYS.map((key) => {
-          const face = faceOf(key);
-          return (
-            <Press key={key} disabled={face === ""} accessibilityElementsHidden={face === ""} accessibilityLabel={key === "<" ? "Usuń cyfrę" : face === "00" ? "Dwa zera" : key === "," ? "Przecinek" : key} onPress={() => change((now) => press(now, cursor, key, isFresh), false)} containerStyle={styles.cell} style={[styles.key, face === "" && styles.noKey]}>
-              {key === "<" ? <Delete size={24} color={colors.text} /> : <Txt style={styles.digit}>{face}</Txt>}
-            </Press>
-          );
-        })}
-      </View>
+      <Keypad comma={field !== "result" ? "," : isTime ? "00" : ""} onKey={(key) => change((now) => press(now, cursor, key, isFresh), false)} />
       <View style={styles.actions}>
         <Press accessibilityLabel="Usuń serię" onPress={onRemove} style={styles.round}>
           <Trash2 size={19} color={colors.danger} />
@@ -165,11 +155,6 @@ const styles = StyleSheet.create({
   step: { height: 44, minWidth: 64, borderRadius: 22, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
   about: { flex: 1, minWidth: 0, alignItems: "center" },
   name: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
-  keys: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingVertical: 8 },
-  cell: { flexGrow: 1, flexBasis: "30%" },
-  key: { height: 50, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, boxShadow: "0 1px 0 rgba(24,24,27,0.14)" },
-  noKey: { opacity: 0 },
-  digit: { fontSize: 23, lineHeight: 28 },
   actions: { flexDirection: "row", alignItems: "center", gap: 8 },
   round: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", backgroundColor: colors.card },
   rest: { position: "absolute", left: GUTTER, right: GUTTER, height: 64, borderRadius: 32, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 22, paddingRight: 8, overflow: "hidden", backgroundColor: "rgba(24,24,27,0.94)" },

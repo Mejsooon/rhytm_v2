@@ -7,7 +7,7 @@ import { exerciseCatalog } from "@/features/sport/library";
 import { plPlural } from "@/features/sport/model";
 
 import { CardList, Row } from "~/components/card";
-import { Chip } from "~/components/choices";
+import { Chip, ChipLine } from "~/components/choices";
 import { Place } from "~/components/place";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
 import { SearchField } from "~/components/search-field";
@@ -17,7 +17,6 @@ import { colors, fonts } from "~/theme";
 
 import { bestSets, EXERCISE_FILTERS, type ExerciseFilter, exerciseMeta, exerciseRoute, findExercises, groupFor } from "./exercise-model";
 import { AddRow } from "./exercise-sheets";
-import { ChipLine } from "./form-parts";
 import { Go } from "./look";
 import { useSport } from "./provider";
 

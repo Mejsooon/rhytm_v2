@@ -5,14 +5,14 @@ import { addDays } from "@/features/calendar/view-range";
 import { type Feeling, FEELINGS, formatDuration, formatPace, type SportItem } from "@/features/sport/model";
 
 import { Button } from "~/components/button";
-import { Chip } from "~/components/choices";
+import { Chip, ChipLine, Chips } from "~/components/choices";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { decimal } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
 import { KM_ERROR, planDraft, readRun, RUN_KINDS, runDraft, TIME_ERROR } from "./form-model";
-import { ChipLine, Chips, Rating, WhenDone } from "./form-parts";
+import { Rating, WhenDone } from "./form-parts";
 import { BigField, Label, Note } from "./look";
 import { kmText } from "./model";
 import { useSport } from "./provider";

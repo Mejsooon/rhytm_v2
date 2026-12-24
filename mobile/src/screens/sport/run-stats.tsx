@@ -11,7 +11,7 @@ import { inMonthOf } from "@/features/sport/stats-model";
 import { formatNumber } from "@/features/sport/week-model";
 
 import { Card, CardList, Row } from "~/components/card";
-import { Chip } from "~/components/choices";
+import { Chip, Chips } from "~/components/choices";
 import { heights, LabeledLine } from "~/components/line-chart";
 import { Place } from "~/components/place";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
@@ -21,7 +21,6 @@ import { Numbers } from "~/screens/habits";
 import { capital, clockText, joined } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
-import { Chips } from "./form-parts";
 import { Go, Note, RecordRows, WorkoutRow } from "./look";
 import { dayWord, kmText, monthTitle } from "./model";
 import { useSport } from "./provider";

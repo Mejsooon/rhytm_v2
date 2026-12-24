@@ -8,7 +8,7 @@ import { isBodyweightKind, plPlural } from "@/features/sport/model";
 
 import { run } from "~/auth/session";
 import { Card, CardList, Row } from "~/components/card";
-import { Chip, Segments } from "~/components/choices";
+import { Chip, Chips, Segments } from "~/components/choices";
 import { Glass } from "~/components/glass";
 import { heights, LineChart } from "~/components/line-chart";
 import { Place } from "~/components/place";
@@ -24,7 +24,6 @@ import { joined } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
 import { chartOf, exerciseMeta, exerciseStats, findExercise, isUsed, type MeasureKey, nextWith, restOf, shortDay } from "./exercise-model";
-import { Chips } from "./form-parts";
 import { loadText, timer } from "./gym-model";
 import { Go, LinkRow, Note, RecordBadge, RecordRows } from "./look";
 import { useSport } from "./provider";

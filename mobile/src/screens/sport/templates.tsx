@@ -6,7 +6,7 @@ import { StyleSheet, View } from "react-native";
 import type { TemplateWithItems } from "@/features/sport/load-sport";
 
 import { Card, CardList, Row } from "~/components/card";
-import { Chip } from "~/components/choices";
+import { Chip, Chips } from "~/components/choices";
 import { Place } from "~/components/place";
 import { Press } from "~/components/press";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
@@ -15,7 +15,6 @@ import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
 import { colors, fonts } from "~/theme";
 
-import { Chips } from "./form-parts";
 import { Go } from "./look";
 import { useSport } from "./provider";
 import { countText, findTemplates, isFull, newTemplate, setsAndTime, type TemplateFilter, weekPlan, whenOf } from "./template-model";

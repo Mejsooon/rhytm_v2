@@ -179,6 +179,13 @@ it("opens Sport, which asks for the consent itself", async () => {
   expect(mockGo).toHaveBeenCalledWith("/moduly/sport");
 });
 
+it("opens a new transaction from the held tile", async () => {
+  await show();
+  await fireEvent(screen.getAllByRole("button", { name: /^Pieniądze/ }).at(-1)!, "longPress");
+  await press("Dodaj transakcję");
+  expect(mockGo).toHaveBeenCalledWith({ pathname: "/moduly/pieniadze", params: { add: "1", link: expect.any(String) } });
+});
+
 it("records the consent only on the button", async () => {
   await show(<ConsentScreen />);
   expect(mockRun).not.toHaveBeenCalled();

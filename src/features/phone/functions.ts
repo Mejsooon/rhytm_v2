@@ -33,6 +33,8 @@ import { emptyTrash } from "@/features/settings/trash-actions";
 import { TRASH_KINDS } from "@/features/settings/trash-model";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
+import { addTransaction, deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions, updateTransaction } from "@/features/money/actions";
+import { rowIdsSchema, txInputSchema } from "@/features/money/schemas";
 import { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
 import { deleteExercise, saveExercise, setExerciseHidden } from "@/features/sport/exercise-actions";
@@ -54,6 +56,7 @@ import { searchPhone } from "./search";
 import { loadPhoneSettings } from "./settings";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
+import { loadPhoneMoney, searchPhoneMoney } from "./money";
 import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
@@ -76,6 +79,7 @@ const rangeSchema = z
   .strictObject({ from: isoDateSchema, to: isoDateSchema })
   .refine(({ from, to }) => from >= FIRST_DAY && to <= LAST_DAY && from <= to && to <= addDays(from, MOST_DAYS));
 const shortText = z.string().max(100);
+const monthSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const password = z.string().max(1000);
 const withMessage = (result: AvatarResult): ActionResult => (result.ok ? result : { ok: false, message: result.error });
 const layersSchema = z.strictObject({ showSport: z.boolean(), showRenewals: z.boolean(), showPages: z.boolean() }).partial();
@@ -175,6 +179,14 @@ export const PHONE_FUNCTIONS: PhoneList = {
   saveTemplate: { stages: ["active"], args: z.tuple([templateInputSchema]), run: ([template]) => saveTemplate(template) },
   deleteTemplate: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteTemplate(id) },
   saveSessionAsTemplate: { stages: ["active"], args: z.tuple([idSchema, templateNameSchema]), run: ([sessionId, name]) => saveSessionAsTemplate(sessionId, name) },
+  money: { stages: ["active"], args: z.tuple([monthSchema.nullable()]), run: ([month], { supabase, userId }) => loadPhoneMoney(supabase, userId, month) },
+  searchMoney: { stages: ["active"], args: z.tuple([z.string().trim().min(2).max(100)]), run: ([query], { supabase, userId }) => searchPhoneMoney(supabase, userId, query) },
+  addTransaction: { stages: ["active"], args: z.tuple([txInputSchema]), run: ([input]) => addTransaction(input) },
+  updateTransaction: { stages: ["active"], args: z.tuple([idSchema, txInputSchema]), run: ([id, input]) => updateTransaction(id, input) },
+  duplicateTransaction: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => duplicateTransaction(id) },
+  deleteTransactions: { stages: ["active"], args: z.tuple([rowIdsSchema]), run: ([ids]) => deleteTransactions(ids) },
+  restoreTransactions: { stages: ["active"], args: z.tuple([rowIdsSchema]), run: ([ids]) => restoreTransactions(ids) },
+  discardTransaction: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => discardTransaction(id) },
   markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },
   restoreToPlan: { stages: ["active"], args: z.tuple([idSchema]), run: ([sessionId]) => restoreToPlan(sessionId) },
   extendRun: { stages: ["active"], args: z.tuple([idSchema, runDistanceSchema]), run: ([sessionId, km]) => extendRun(sessionId, km) },
