@@ -14,8 +14,9 @@ const mockUndo = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 let mockData: PhoneToday;
 let mockOnline = true;
+let mockParams = {};
 jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: mockLoadedAt, hasFailed: false, refresh: mockRefresh }) }));
@@ -48,6 +49,7 @@ const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...resul
 beforeEach(() => {
   jest.clearAllMocks();
   mockOnline = true;
+  mockParams = {};
   mockSent = true;
 });
 afterEach(() => jest.useRealTimers());
@@ -227,4 +229,13 @@ test("a lost answer to the summary can be sent again, exactly the same, and the 
   await press("Cofnij podsumowanie");
   const statuses = mockRun.mock.calls.map(([, input]) => (input.undo ?? input).status?.status ?? null);
   expect(statuses).not.toContain("done");
+});
+
+test("a link from another tab opens its form, but none for health without the consent", async () => {
+  mockParams = { dodaj: "sleep", link: "1" };
+  await show("16:22");
+  expect(screen.getByText("Ostatnia noc")).toBeOnTheScreen();
+  await screen.unmount();
+  await show("16:22", { hasHealth: false });
+  expect(screen.queryByText("Ostatnia noc")).toBeNull();
 });
