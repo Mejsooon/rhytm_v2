@@ -11,7 +11,7 @@ const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
 // The screen before the app: the age is required, the consent is not. The database sets the dates.
 export async function confirmStart(input: { isOldEnough: boolean; healthConsent: boolean }): Promise<ActionResult> {
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const {
     data: { user },
   } = await supabase.auth.getUser();

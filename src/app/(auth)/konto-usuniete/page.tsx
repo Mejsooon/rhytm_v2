@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Konto czeka na usunięcie — rhytm"
 // The proxy lets in only a signed-in user with a deletion request; without one we go back to the app
 async function Screen() {
   await connection();
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Zanim zaczniesz — rhytm" };
 
 async function Screen() {
   await connection();
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const {
     data: { user },
   } = await supabase.auth.getUser();
