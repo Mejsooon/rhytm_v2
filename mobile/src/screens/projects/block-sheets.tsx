@@ -18,7 +18,7 @@ import { dayName } from "~/screens/money/model";
 import { blocksText, capital, clockText } from "~/screens/today/words";
 import { colors } from "~/theme";
 
-import { blockClash, type BlockDraft, blockProblem, MAX_DUE_DAYS, type Slot } from "./form-model";
+import { blockClash, type BlockDraft, blockProblem, MAX_DUE_DAYS, type Slot, takesTasks } from "./form-model";
 import { Label } from "./look";
 import { blockText, slotsOf } from "./model";
 import { useProjects } from "./provider";
@@ -65,7 +65,7 @@ function BlockForm({ draft, project, change, close, onPick }: Props) {
           {hasFailed ? "Nie wiadomo, czy ta godzina jest wolna." : (clash ?? "Ta godzina jest wolna w Kalendarzu.")}
         </Txt>
       )}
-      {!onPick && tasks.length > 0 && (
+      {!onPick && takesTasks(project.status) && tasks.length > 0 && (
         <>
           <Label>Zadania na ten blok</Label>
           <View style={styles.tasks}>
@@ -83,10 +83,10 @@ function BlockForm({ draft, project, change, close, onPick }: Props) {
 
 export const rescueParts = ({ project, today, close }: { project: Project | undefined; today: IsoDate; close: () => void }): SheetParts => ({ title: "Wolne godziny", isTall: "fit", ...(project?.due && { subtitle: `${project.title}, po 2 h przed ${dateText(project.due, today)}` }), body: project ? <Rescue project={project} close={close} /> : <Quiet>Tego projektu już nie ma.</Quiet> });
 function Rescue({ project, close }: { project: Project; close: () => void }) {
-  const { data, busy, actions } = useProjects();
+  const { data, busy, hasBusyFailed, actions } = useProjects();
   const slots = slotsOf(project, busy, data.today);
   return (
-    <Form problem={slots.length ? "" : busy ? "Nie ma wolnych godzin przed terminem" : "Sprawdzam Kalendarz"} label={`Dodaj ${blocksText(slots.length)}`} onSave={() => void actions.planBlocks(project, slots, data.today, close)}>
+    <Form problem={slots.length ? "" : hasBusyFailed ? "Nie udało się sprawdzić Kalendarza" : busy ? "Nie ma wolnych godzin przed terminem" : "Sprawdzam Kalendarz"} label={`Dodaj ${blocksText(slots.length)}`} onSave={() => void actions.planBlocks(project, slots, data.today, close)}>
       {slots.length > 0 && (
         <>
           <CardList inset={70}>

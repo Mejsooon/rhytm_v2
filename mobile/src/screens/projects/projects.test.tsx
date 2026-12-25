@@ -23,7 +23,7 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: m
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, onNetwork: () => () => {}, useNetworkNotice: () => null }));
-jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+jest.mock("~/data/screens", () => ({ useScreen: (name: string) => ({ data: name === "projects" ? mockData : { weeks: [], log: [], logCount: 7 }, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 let answers: Record<string, object>;
 const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
@@ -250,4 +250,77 @@ it("opens a project from the axis", async () => {
   await show(<AxisScreen />);
   await press(/^NetScope, planowany/);
   expect(mockGo).toHaveBeenCalledWith({ pathname: "/moduly/projekty/projekt/[id]", params: { id: "ns", from: "axis" } });
+});
+
+describe("while the answer or the new copy is on its way", () => {
+  const waiting = () => {
+    let finish = () => {};
+    mockRefresh.mockImplementationOnce(() => new Promise<void>((done) => (finish = done)));
+    return () => act(async () => finish());
+  };
+
+  it("adds a task once for two taps", async () => {
+    await page("v3");
+    await press("Dodaj zadanie");
+    await fireEvent.changeText(screen.getByLabelText("Co jest do zrobienia?"), "Opis");
+    const finish = waiting();
+    await press("Dodaj zadanie");
+    await press("Dodaj zadanie");
+    await finish();
+    expect(calls("saveProjectTask")).toHaveLength(1);
+  });
+
+  it("sends two quick check-offs, and one of a task tapped twice", async () => {
+    await show(<ProjectsScreen />);
+    const boxes = (await screen.findAllByRole("checkbox")).slice(0, 2);
+    const finish = waiting();
+    await fireEvent.press(boxes[0]);
+    await fireEvent.press(boxes[0]);
+    await fireEvent.press(boxes[1]);
+    await finish();
+    await settle();
+    expect(new Set(calls("setProjectTaskStatus").map(([id]) => id)).size).toBe(2);
+    expect(calls("setProjectTaskStatus")).toHaveLength(2);
+  });
+
+  it("does not open a form over one opened in the meantime", async () => {
+    await show(<ProjectsScreen />);
+    const finish = waiting();
+    await press("Odhacz: Raport końcowy", "checkbox");
+    await press(/^Zmień zadanie: .*Raport końcowy/);
+    await press("Dodaj");
+    await finish();
+    expect(screen.queryByLabelText("Co jest do zrobienia?")).toBeNull();
+  });
+});
+
+it("deletes a removed block before a new one is planned for its task", async () => {
+  await page("v3");
+  await press(/^rhytm — landing/);
+  await press("Usuń blok");
+  await press("Dodaj zadanie");
+  await fireEvent.changeText(screen.getByLabelText("Co jest do zrobienia?"), "Opis");
+  await press("Dodaj zadanie");
+  const order = mockRun.mock.calls.map(([name]) => name);
+  expect(order.indexOf("changeOccurrence")).toBeGreaterThan(-1);
+  expect(order.indexOf("changeOccurrence")).toBeLessThan(order.indexOf("saveProjectTask"));
+});
+
+it("offers no hours when the calendar cannot be read", async () => {
+  answers.projectBusy = { ok: false, code: "server" };
+  await show(<ProjectsScreen />);
+  expect(screen.queryByRole("button", { name: /^Zaplanuj/ })).toBeNull();
+});
+
+it("closes the form after the question about own tasks", async () => {
+  answers.changeProject = { ok: true, result: { ok: false, message: "Zadania", confirmLost: 2 } };
+  await page("v3");
+  await press("Edytuj");
+  await fireEvent.changeText(screen.getByLabelText("Nazwa projektu"), "Wersja 3.1");
+  await press("Zapisz zmiany");
+  answers.changeProject = saved();
+  await press(/^Zapisz i usuń/);
+  await act(async () => jest.advanceTimersByTime(1000));
+  expect(calls("changeProject").map((call) => call[3])).toEqual([undefined, 2]);
+  expect(screen.queryByLabelText("Nazwa projektu")).toBeNull();
 });

@@ -17,6 +17,7 @@ import { Chip, ChipLine } from "~/components/choices";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
+import { useScreen } from "~/data/screens";
 import { DateTile, Empty, LinkRow } from "~/screens/learn/look";
 import { blocksText, joined } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
@@ -233,13 +234,14 @@ function Blocks({ project }: { project: Project }) {
 function Actions({ project }: { project: Project }) {
   const { openTime, openLog, leave } = useProjects();
   const toast = useToast();
-  const { status, logCount, weeks } = project;
+  const { status } = project;
+  const { data: history } = useScreen("projectHistory", project.id);
   const isActive = status === "wip";
   return (
     <View style={styles.actions}>
       <CardList inset={48}>
-        {(isActive || weeks.some(({ done }) => done > 0)) && <PageRow key="time" Icon={Clock} title="Czas" value={hoursText(doneMinutes(project))} onPress={() => openTime(project)} />}
-        <PageRow key="log" Icon={History} title="Dziennik" value={logCount ? String(logCount) : ""} onPress={() => openLog(project)} />
+        <PageRow key="time" Icon={Clock} title="Czas" value={hoursText(doneMinutes(project))} onPress={() => openTime(project)} />
+        <PageRow key="log" Icon={History} title="Dziennik" value={history?.logCount ? String(history.logCount) : ""} onPress={() => openLog(project)} />
         <PageRow key="ask" isAction Icon={MessageCircle} title="Zapytaj o ten projekt" onPress={() => toast("Asystent: jeszcze nie działa w tej wersji aplikacji.")} />
         {isActive && <PageRow key="hold" isAction Icon={Pause} title="Wstrzymaj" onPress={() => leave(project, "hold")} />}
         {(isActive || status === "hold") && <PageRow key="plan" isAction Icon={CalendarIcon} title="Przenieś do planowanych" onPress={() => leave(project, "plan")} />}

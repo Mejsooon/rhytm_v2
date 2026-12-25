@@ -154,15 +154,18 @@ export function readTask(draft: TaskDraft, p: Project | undefined): Read<TaskInp
   const { edit, projectId, milestoneId, status, priority, due, place, slot } = draft;
   const title = draft.title.trim();
   const block = p?.future.find((b) => keyOf(b) === place);
+  // It started, or was deleted elsewhere
+  const isGone = status !== "done" && place !== "none" && place !== "same" && place !== "new" && !block;
   const seen = edit && { updatedAt: edit.updatedAt, block: edit.block && slotOf(edit.block) };
   return {
-    problem: !title ? "Wpisz nazwę zadania" : !p ? "Wybierz projekt" : "",
+    problem: !title ? "Wpisz nazwę zadania" : !p ? "Wybierz projekt" : isGone ? "Wybierz blok" : "",
     input: {
       id: edit?.id ?? null,
       projectId,
       task: { title, milestoneId, status, priority, due, note: draft.note.trim() },
       seen,
-      place: place === "new" && slot ? { kind: "new", slot } : place === "same" ? { kind: "same" } : block ? { kind: "pin", blockId: block.blockId, date: block.day } : { kind: "none" },
+      // A finished task shows no blocks to choose from
+      place: status === "done" ? { kind: edit?.block ? "same" : "none" } : place === "new" && slot ? { kind: "new", slot } : place === "same" ? { kind: "same" } : block ? { kind: "pin", blockId: block.blockId, date: block.day } : { kind: "none" },
     },
   };
 }
@@ -247,5 +250,7 @@ export function areaProblem({ edit, name }: AreaDraft, areas: Area[]): string {
   return RESERVED.includes(folded) || areas.some((area) => area.id !== edit?.id && foldText(area.name) === folded) ? "Taki obszar już jest" : "";
 }
 
+// The server adds no tasks to the blocks of the others
+export const takesTasks = (status: ProjectStatus) => status === "wip" || status === "plan";
 export const canPlanBlock = (status: ProjectStatus) => status === "wip";
 export const milestoneText = ({ to }: MilestoneRow, today: IsoDate) => `do ${dateText(to, today)}`;
