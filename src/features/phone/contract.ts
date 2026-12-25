@@ -28,8 +28,25 @@ import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/feat
 import type { changePassword, requestEmailChange, revokeSession } from "@/features/settings/account-actions";
 import type { saveClock, saveGoals, saveTrackedSports } from "@/features/settings/actions";
 import type { loadAccountSettings, loadCategorySettings, loadGeneralSettings, loadNotificationSettings } from "@/features/settings/load-settings";
-import type { addTransaction, deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions, updateTransaction } from "@/features/money/actions";
+import type {
+  addTransaction,
+  deleteCategory as deleteMoneyCategory,
+  deleteTransactions,
+  discardTransaction,
+  duplicateTransaction,
+  removeAccount,
+  restoreCategory as restoreMoneyCategory,
+  restoreTransactions,
+  saveAccount,
+  saveCategory as saveMoneyCategory,
+  unarchiveAccount,
+  undoAccount,
+  undoCategory as undoMoneyCategory,
+  updateTransaction,
+} from "@/features/money/actions";
 import type { MoneyData, Tx } from "@/features/money/model";
+import type { restoreRow } from "@/features/pages/actions";
+import type { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import type { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
@@ -276,6 +293,23 @@ export type PhoneFunctions = {
   deleteTransactions: Web<typeof deleteTransactions>;
   restoreTransactions: Web<typeof restoreTransactions>;
   discardTransaction: Web<typeof discardTransaction>;
+  saveAccount: Web<typeof saveAccount>;
+  removeAccount: Web<typeof removeAccount>;
+  unarchiveAccount: Web<typeof unarchiveAccount>;
+  undoAccount: Web<typeof undoAccount>;
+  saveMoneyCategory: Web<typeof saveMoneyCategory>;
+  undoMoneyCategory: Web<typeof undoMoneyCategory>;
+  deleteMoneyCategory: Web<typeof deleteMoneyCategory>;
+  restoreMoneyCategory: Web<typeof restoreMoneyCategory>;
+  addSubscription: Web<typeof addSubscription>;
+  updateSubscription: Web<typeof updateSubscription>;
+  setSubscriptionActive: Web<typeof setSubscriptionActive>;
+  setSubscriptionRemind: Web<typeof setSubscriptionRemind>;
+  undoSubscription: Web<typeof undoSubscription>;
+  undoAddSubscription: Web<typeof undoAddSubscription>;
+  deleteSubscription: Web<typeof deleteSubscription>;
+  restoreSubscription: Web<typeof restoreRow>;
+  showRenewals: (on: boolean) => ActionResult;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;
   extendRun: Web<typeof extendRun>;

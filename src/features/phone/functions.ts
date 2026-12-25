@@ -18,6 +18,7 @@ import { sendFeedback } from "@/features/help/actions";
 import { feedbackSchema } from "@/features/help/feedback-schema";
 import { setModule, setModuleOrder } from "@/features/modules/actions";
 import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
+import { restoreRow } from "@/features/pages/actions";
 import { createNamedPage } from "@/features/pages/doc-actions";
 import { markRead } from "@/features/notifications/inbox-actions";
 import { saveNotificationSettings, sendTestPush } from "@/features/notifications/actions";
@@ -33,8 +34,24 @@ import { emptyTrash } from "@/features/settings/trash-actions";
 import { TRASH_KINDS } from "@/features/settings/trash-model";
 import { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/features/projects/block-tasks";
 import { blockTasksSchema, blockTasksUndoSchema } from "@/features/projects/schemas";
-import { addTransaction, deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions, updateTransaction } from "@/features/money/actions";
-import { rowIdsSchema, txInputSchema } from "@/features/money/schemas";
+import {
+  addTransaction,
+  deleteCategory as deleteMoneyCategory,
+  deleteTransactions,
+  discardTransaction,
+  duplicateTransaction,
+  removeAccount,
+  restoreCategory as restoreMoneyCategory,
+  restoreTransactions,
+  saveAccount,
+  saveCategory as saveMoneyCategory,
+  unarchiveAccount,
+  undoAccount,
+  undoCategory as undoMoneyCategory,
+  updateTransaction,
+} from "@/features/money/actions";
+import { accountInputSchema, categoryInputSchema, rowIdsSchema, subInputSchema, subUndoSchema, txInputSchema } from "@/features/money/schemas";
+import { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
 import { deleteExercise, saveExercise, setExerciseHidden } from "@/features/sport/exercise-actions";
@@ -56,7 +73,7 @@ import { searchPhone } from "./search";
 import { loadPhoneSettings } from "./settings";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
-import { loadMonthTransactions, loadPhoneMoney, searchPhoneMoney } from "./money";
+import { loadMonthTransactions, loadPhoneMoney, searchPhoneMoney, showRenewals } from "./money";
 import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
@@ -188,6 +205,24 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteTransactions: { stages: ["active"], args: z.tuple([rowIdsSchema]), run: ([ids]) => deleteTransactions(ids) },
   restoreTransactions: { stages: ["active"], args: z.tuple([rowIdsSchema]), run: ([ids]) => restoreTransactions(ids) },
   discardTransaction: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => discardTransaction(id) },
+  saveAccount: { stages: ["active"], args: z.tuple([accountInputSchema]), run: ([input]) => saveAccount(input) },
+  removeAccount: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => removeAccount(id) },
+  unarchiveAccount: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => unarchiveAccount(id) },
+  undoAccount: { stages: ["active"], args: z.tuple([z.json()]), run: ([undo]) => undoAccount(undo) },
+  saveMoneyCategory: { stages: ["active"], args: z.tuple([categoryInputSchema]), run: ([input]) => saveMoneyCategory(input) },
+  undoMoneyCategory: { stages: ["active"], args: z.tuple([z.json()]), run: ([undo]) => undoMoneyCategory(undo) },
+  deleteMoneyCategory: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([id, toId]) => deleteMoneyCategory(id, toId) },
+  restoreMoneyCategory: { stages: ["active"], args: z.tuple([idSchema, z.array(idSchema), idSchema]), run: ([id, moved, fromId]) => restoreMoneyCategory(id, moved, fromId) },
+  addSubscription: { stages: ["active"], args: z.tuple([subInputSchema]), run: ([input]) => addSubscription(input) },
+  updateSubscription: { stages: ["active"], args: z.tuple([idSchema, subInputSchema]), run: ([id, input]) => updateSubscription(id, input) },
+  setSubscriptionActive: { stages: ["active"], args: z.tuple([idSchema, z.boolean()]), run: ([id, on]) => setSubscriptionActive(id, on) },
+  setSubscriptionRemind: { stages: ["active"], args: z.tuple([idSchema, z.boolean()]), run: ([id, on]) => setSubscriptionRemind(id, on) },
+  undoSubscription: { stages: ["active"], args: z.tuple([subUndoSchema]), run: ([undo]) => undoSubscription(undo) },
+  undoAddSubscription: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => undoAddSubscription(id) },
+  deleteSubscription: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteSubscription(id) },
+  // Undoes deleteSubscription
+  restoreSubscription: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreRow(id) },
+  showRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on], { supabase, userId }) => showRenewals(supabase, userId, on) },
   markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },
   restoreToPlan: { stages: ["active"], args: z.tuple([idSchema]), run: ([sessionId]) => restoreToPlan(sessionId) },
   extendRun: { stages: ["active"], args: z.tuple([idSchema, runDistanceSchema]), run: ([sessionId, km]) => extendRun(sessionId, km) },
