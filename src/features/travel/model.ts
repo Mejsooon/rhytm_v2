@@ -476,6 +476,44 @@ export function dayPoints(d: TripData, day: number, timezone: string): PlanRow[]
     })),
   ].sort((a, b) => (a.startMin ?? 9999) - (b.startMin ?? 9999));
 }
+// Checking in to a stay and out of it, taken from its booking or from the trip itself
+export type StayRow = {
+  key: string;
+  out: boolean;
+  name: string;
+  startMin: number | null;
+  booking: TripBooking | null;
+  // the stay of the trip, the only one with an address and a place on the map
+  isMain: boolean;
+};
+const isCheckOut = (p: TripPoint) => /wymeldowa|check.?out/i.test(p.title);
+const isCheckIn = (p: TripPoint) => p.kind !== "air" && !isCheckOut(p) && (p.kind === "bed" || /zameldowa|meldunek|check.?in/i.test(p.title));
+const isSameName = (a: string, b: string) => a !== "" && b !== "" && (a.includes(b) || b.includes(a));
+export function stayRows(d: TripData, day: number): StayRow[] {
+  const { trip } = d;
+  const date = addDays(trip.start, day - 1);
+  const points = d.points.filter((p) => p.day === day);
+  const bookings = d.bookings.filter((b) => b.kind === "stay");
+  const stays = bookings.map((b) => {
+    // The web form does not ask for the last day, so the only stay from the first day lasts the whole trip
+    const isWhole = bookings.length === 1 && (b.date === null || b.date === trip.start);
+    const isMain = isWhole || isSameName(nameId(trip.stay), nameId(bookingName(b.title)));
+    return { booking: b as TripBooking | null, isMain, name: (isMain && trip.stay) || bookingName(b.title), from: b.date ?? (isWhole ? trip.start : null), to: b.date2 ?? (isWhole ? trip.end : null) };
+  });
+  if (!stays.length && (trip.stay || trip.stayAddress)) stays.push({ booking: null, isMain: true, name: trip.stay || "Nocleg", from: trip.start, to: trip.end });
+  // A point somebody wrote for the same thing is enough
+  return stays.flatMap(({ booking, from, to, ...stay }): StayRow[] => {
+    const id = booking?.id ?? "trip";
+    if (from === date) return points.some(isCheckIn) ? [] : [{ ...stay, key: `s:${id}:in`, out: false, startMin: booking?.startMin ?? null, booking }];
+    if (to === date && from !== null && to > from) return points.some(isCheckOut) ? [] : [{ ...stay, key: `s:${id}:out`, out: true, startMin: booking?.end2 ?? null, booking }];
+    return [];
+  });
+}
+// Without a time the check-out opens the day and the check-in ends it
+export function withStays(rows: PlanRow[], stays: StayRow[]): (PlanRow | StayRow)[] {
+  const order = (r: PlanRow | StayRow) => r.startMin ?? ("out" in r && r.out ? -1 : 9999);
+  return [...stays.filter((s) => s.out), ...rows, ...stays.filter((s) => !s.out)].sort((a, b) => order(a) - order(b));
+}
 export const emptyDays = (d: TripData, timezone: string) => tripDays(d.trip).filter((x) => !dayPoints(d, x.day, timezone).length);
 
 // null = no address

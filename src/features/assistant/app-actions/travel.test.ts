@@ -93,6 +93,16 @@ describe("travel for the agent", () => {
     expect(await after("edit_trip_point", { id: refOf(POINT), kind: "food", travel: "car" })).toMatch(/jedzenie .*dojazd autem/);
   });
 
+  it("a stay has a check-out, and the card says when its address is missing", async () => {
+    const stay = { trip: ref, kind: "stay", title: "Hostel w Porto", date: "2027-02-14", start: "15:00" };
+    await thereAndBack("save_booking", { ...stay, return_date: "2027-02-16", return_end: "11:00" }, () =>
+      expect(find("trip_bookings", (b) => b.title === "Hostel w Porto")).toMatchObject({ date: "2027-02-14", start_min: 900, date2: "2027-02-16", start2: null, end2: 660 }),
+    );
+    await expect(plan(db, "save_booking", { ...stay, return_end: "11:00" })).rejects.toThrow(/return_date/);
+    await expect(plan(db, "save_booking", { ...stay, return_date: "2027-02-14" })).rejects.toThrow(/Koniec pobytu/);
+    expect((await plan(db, "save_trip", { ...NEW_TRIP, stay: "Casa Alfama" })).card.rows[0][2]).toContain("bez adresu noclegu");
+  });
+
   it("adds, changes, moves and deletes points of the plan", async () => {
     await thereAndBack("add_trip_points", { trip: ref, points: [{ title: "Zamek", date: "2027-02-14", start: "09:00", end: "11:00" }, { title: "Tramwaj 28", date: "2027-02-14", kind: "transit" }] }, () => expect(db.all("trip_points")).toHaveLength(4));
     await thereAndBack("edit_trip_point", { id: refOf(POINT), date: "2027-02-15", start: "12:00", travel: "walk" }, () =>

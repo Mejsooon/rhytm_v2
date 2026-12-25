@@ -352,3 +352,19 @@ it("the last step done on screen does not hide the first steps card, so the page
   renderTrip(lisbon());
   expect(stepsCard()).not.toBeInTheDocument();
 });
+
+it("a stay from a booking is in the plan of the day and leads to the map, the booking and the address", async () => {
+  const d = { ...lisbon(), points: [] };
+  const { user, unmount } = renderTrip(d);
+  const plan = () => within(screen.getByRole("group", { name: /^Dzień 1,/ }));
+  await user.click(plan().getByRole("button", { name: "Zameldowanie: Casa Alfama" }));
+  expect(plan().getByRole("button", { name: "Zameldowanie: Casa Alfama" })).toHaveAttribute("aria-pressed", "true");
+  expect(plan().queryByRole("button", { name: /adres:/ })).not.toBeInTheDocument();
+  await user.click(plan().getByRole("button", { name: "Edytuj rezerwację: Zameldowanie: Casa Alfama" }));
+  expect(dialog().getByDisplayValue("Casa Alfama · 4 noce")).toBeInTheDocument();
+  unmount();
+
+  renderTrip({ ...d, trip: { ...d.trip, stayAddress: "", stayAt: null } });
+  await user.click(plan().getByRole("button", { name: "Dodaj adres: Zameldowanie: Casa Alfama" }));
+  expect(dialog().getByRole("textbox", { name: "Adres noclegu" })).toBeInTheDocument();
+});
