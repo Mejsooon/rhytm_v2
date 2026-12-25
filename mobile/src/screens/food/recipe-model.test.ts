@@ -36,7 +36,7 @@ describe("recipes", () => {
     expect([0, 1, 3, 5, 22].map(deleteNote)).toEqual(["", "Z planu zniknie też 1 posiłek. Zjedzone zostaną.", "Z planu znikną też 3 posiłki. Zjedzone zostaną.", "Z planu zniknie też 5 posiłków. Zjedzone zostaną.", "Z planu znikną też 22 posiłki. Zjedzone zostaną."]);
     expect(deletedText("Omlet", 0)).toBe("W Koszu: Omlet");
     expect(deletedText("Omlet", 1)).toBe("W Koszu: Omlet, z planu zniknął 1 posiłek");
-    expect(waitingFor(food.data, "kur")).toBe(food.data.entries.filter(({ recipeId, status, date }) => recipeId === "kur" && status === "plan" && date >= "2026-11-17").length);
+    expect(waitingFor(food.data, "kur")).toBe(food.data.entries.filter(({ recipeId, status, date }) => recipeId === "kur" && status !== "eaten" && date >= "2026-11-17").length);
   });
 });
 
@@ -57,7 +57,7 @@ describe("recipe form", () => {
     const full = withItem(draft, product("p-jaj"));
     expect(recipeProblem(full, food)).toBe("");
     expect(recipeProblem({ ...full, items: [{ ...full.items[0], text: "40" }] }, food)).toBe("Popraw ilość: Jajko");
-    expect(recipeProblem({ ...full, time: "1,5" }, food)).toBe("Wpisz czas w minutach");
+    expect(recipeProblem({ ...full, time: "1,5" }, food)).toBe("Czas: od 1 do 600 minut");
     expect(recipeProblem({ ...full, items: [...full.items, { productId: "gone", text: "1", inMeasure: false }] }, food)).toBe("Wczytuję składniki");
   });
   it("counts one serving from what is typed well, and keeps the amount in the other unit", () => {

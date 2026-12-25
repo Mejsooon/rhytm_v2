@@ -24,13 +24,13 @@ import { MAX_SERVINGS, recipeView } from "./recipe-model";
 const RECIPES = { label: "Przepisy", path: "/moduly/odzywianie/przepisy" } as const;
 
 export function RecipeScreen() {
-  const { data, openRecipe } = useFood();
+  const { data, hasFailed, openRecipe } = useFood();
   const { id } = useLocalSearchParams<{ id: string }>();
   const recipe = data.recipes.find((one) => one.id === id);
   if (!recipe)
     return (
       <ModulePage title="Przepis" back={RECIPES}>
-        <Empty>Tego przepisu już nie ma.</Empty>
+        <Empty>{hasFailed ? "Nie udało się wczytać przepisu. Sprawdź internet." : "Tego przepisu już nie ma."}</Empty>
       </ModulePage>
     );
   return <Page key={id} recipe={recipe} onEdit={() => openRecipe(recipe)} />;
