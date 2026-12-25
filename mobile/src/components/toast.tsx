@@ -24,7 +24,6 @@ export const useToast = () => useContext(ToastContext);
 // Hides this message, unless another one has taken its place
 export const useHideToast = () => useContext(HideContext);
 
-// shortcut: on iOS hidden under the assistant; before the first undo there, draw it above
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState<Current | null>(null);

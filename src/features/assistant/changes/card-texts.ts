@@ -30,6 +30,26 @@ export function statusOf({ card, kind, state, chosen, isFilled }: ChangeView): [
   }
 }
 
+// "force": undone although something came to it since. A number is the option of a choice.
+export type CardClick = "apply" | "decline" | "redo" | "undo" | "force" | number;
+export const LOST = "Nie udało się połączyć i nie wiadomo, czy się zapisało. Kliknij jeszcze raz.";
+export const STAYS = "Zostaje tak, jak jest.";
+export const CLICK_SAID: Record<Exclude<CardClick, number>, string> = { apply: "Zastosowane", decline: "Nic się nie zmieniło", redo: "Przywrócone", undo: "Cofnięte", force: "Cofnięte" };
+
+// Which buttons a card has now. The cards to fill in and the made plans have their own.
+export function buttonsOf(change: ChangeView): { label: string; kind: CardClick; look?: "quiet" | "main" }[] {
+  const { card, state, canUndo, isExpired } = change;
+  if (isWorking(change) || card.type === "fill") return [];
+  const isOpen = state === "open" && !isExpired;
+  if (card.type === "choice") return isOpen ? card.options.map(({ label }, i) => ({ label, kind: i })) : [];
+  if (canUndo) return [{ label: "Cofnij", kind: "undo" }];
+  const isDelete = isDeletion(change);
+  if (isOpen) return isDelete ? [{ label: "Nie usuwaj", kind: "decline", look: "quiet" }, { label: "Przenieś do Kosza", kind: "apply" }] : [{ label: "Nie teraz", kind: "decline", look: "quiet" }, { label: "Zastosuj", kind: "apply", look: "main" }];
+  if (isExpired) return [];
+  if (state === "declined") return [{ label: isDelete ? "Jednak usuń" : "Jednak zastosuj", kind: "apply" }];
+  return state === "undone" ? [{ label: "Przywróć zmianę", kind: "redo" }] : [];
+}
+
 export function titleOf({ card, state }: ChangeView): string {
   if (card.type !== "change") return card.title;
   if (state === "applied") return card.title;

@@ -11,6 +11,7 @@ import { useAnimatedRef } from "react-native-reanimated";
 import type AnimatedType from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { refOf } from "@/features/assistant/ref";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { StartInsight } from "@/features/today/insight-model";
 import { addDays, clampDay } from "@/features/calendar/view-range";
@@ -41,6 +42,7 @@ import { endParts } from "~/screens/today/sheets";
 import { clockText, dayText } from "~/screens/today/words";
 import { bottomEdge, colors, fonts, GUTTER, TAB_BAR_HEIGHT, topEdge } from "~/theme";
 import { useNow } from "~/utils/use-now";
+import { useAskAssistant } from "~/screens/assistant/places";
 
 import { type Form, formParts, type OnSave } from "./block-form";
 import { entryParts, pickParts, type SheetProps, workoutParts } from "./block-sheet";
@@ -212,6 +214,11 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
   const nextId = useRef(1);
   const [lift, setLift] = useState<Lift | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
+  const ask = useAskAssistant();
+  const askAbout = ({ source, title, day }: Item) => {
+    const about = { kind: "block", label: title, detail: dayText(day, calendar.today) } as const;
+    ask(source.kind === "sport" ? { ...about, module: "sport" } : source.kind === "trip" ? { ...about, module: "travel" } : { ...about, module: "calendar", ref: source.kind === "block" ? refOf(source.block.blockId) : undefined });
+  };
   const leave = useCallback(() => {
     setPanel((open) => (open === "menu" ? null : open));
     setLift(null);
@@ -355,7 +362,7 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
         <BlockMenu
           lift={lift}
           onClose={() => setLift(null)}
-          onAsk={() => router.push("/asystent")}
+          onAsk={(item) => askAbout(item)}
           onMove={(item) => (item.source.kind === "sport" ? show({ name: "workout", item }) : show({ name: "move", key: item.key }))}
           onDetails={(item) => show({ name: "item", item })}
         />

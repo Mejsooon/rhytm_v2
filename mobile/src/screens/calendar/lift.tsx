@@ -194,7 +194,7 @@ export function Ghost({ lift: { item, from, to, durationMin }, clock, left, targ
 }
 
 const MENU_HEIGHT = 172;
-type MenuProps = { lift: Lift; onClose: () => void; onAsk: () => void; onMove: (item: Placed) => void; onDetails: (item: Placed) => void };
+type MenuProps = { lift: Lift; onClose: () => void; onAsk: (item: Placed) => void; onMove: (item: Placed) => void; onDetails: (item: Placed) => void };
 
 export function BlockMenu({ lift, onClose, onAsk, onMove, onDetails }: MenuProps) {
   const { height } = useWindowDimensions();
@@ -211,7 +211,7 @@ export function BlockMenu({ lift, onClose, onAsk, onMove, onDetails }: MenuProps
   const canMove = item.source.kind !== "trip" && item.status !== "done";
   return (
     <MenuFrame label="Blok" width={268} place={place} onClose={onClose}>
-      <MenuRow label="Zapytaj o ten blok" Icon={MessageCircle} onPress={pick(onAsk)} />
+      <MenuRow label="Zapytaj o ten blok" Icon={MessageCircle} onPress={pick(() => onAsk(item))} />
       {canMove && <MenuRow label="Przenieś na inny termin" Icon={Clock3} onPress={pick(() => onMove(item))} />}
       <MenuRow label="Szczegóły" Icon={Info} onPress={pick(() => onDetails(item))} />
     </MenuFrame>

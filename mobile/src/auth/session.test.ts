@@ -202,3 +202,23 @@ test("a session that ended by itself keeps unsent changes, signing out does not"
   await session.signOut();
   expect(files()).toEqual([]);
 });
+
+test("a question refused for its token is asked once more with a new one", async () => {
+  saveSession(token("old", 3600));
+  const { startSession, request } = load();
+  await startSession();
+  calls.length = 0;
+  replies.server = [[401, { code: "session" }], [200, { fine: true }]];
+  const response = await request("/api/rozmowy", { kind: "new" });
+  expect(await response.json()).toEqual({ fine: true });
+  expect(calls.filter(({ path }) => path === "/api/rozmowy").map((made) => made.token)).toEqual([expect.any(String), `Bearer ${FRESH}`]);
+});
+
+test("a question without a connection fails and signs nobody out", async () => {
+  saveSession(token("old", 3600));
+  const { startSession, request, currentAccount } = load();
+  await startSession();
+  replies.server = [OFFLINE];
+  await expect(request("/api/rozmowy")).rejects.toThrow();
+  expect(currentAccount().status).toBe("in");
+});

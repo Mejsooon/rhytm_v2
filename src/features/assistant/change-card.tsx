@@ -6,10 +6,10 @@ import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { isDeletion, isWorking, statusOf, titleOf, withoutNothingYet } from "./changes/card-texts";
+import { buttonsOf, isWorking, statusOf, titleOf, withoutNothingYet } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import type { GapKind } from "./changes/fill";
-import { useChange, type Click } from "./changes/use-change";
+import { useChange } from "./changes/use-change";
 import { CARD_BOX, CARD_FOOT, CARD_LINK, CardHead, type CardProps } from "./draft-card";
 import { FillRows, readDraft, type Draft } from "./fill-rows";
 import { MenuChangeCard } from "./menu-card";
@@ -37,25 +37,7 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
   const source = card.type === "fill" ? GAP_SOURCES[card.gap] : card.modules[0];
 
   const isOpen = state === "open" && !isExpired;
-  const isDelete = isDeletion(change);
-  const buttons: { label: string; kind: Click; variant?: "ghost" | "default" | "outline" }[] =
-    isWorking(change) || problem?.isConflict || card.type === "fill"
-      ? []
-      : card.type === "choice"
-        ? isOpen
-          ? card.options.map(({ label }, i) => ({ label, kind: i }))
-          : []
-        : canUndo
-          ? [{ label: "Cofnij", kind: "undo" }]
-          : isOpen
-            ? isDelete
-              ? [{ label: "Nie usuwaj", kind: "decline", variant: "ghost" }, { label: "Przenieś do Kosza", kind: "apply" }]
-              : [{ label: "Nie teraz", kind: "decline", variant: "ghost" }, { label: "Zastosuj", kind: "apply", variant: "default" }]
-            : state === "declined" && !isExpired
-              ? [{ label: isDelete ? "Jednak usuń" : "Jednak zastosuj", kind: "apply" }]
-              : state === "undone" && !isExpired
-                ? [{ label: "Przywróć zmianę", kind: "redo" }]
-                : [];
+  const buttons = problem?.isConflict ? [] : buttonsOf(change);
   const reason = change.note ?? (state === "open" ? withoutNothingYet(change.text) : null);
   const notes = [
     ...(fill ? [`${card.type === "fill" && card.total > card.rows.length ? `Pokazane ${card.rows.length} z ${card.total}. ` : ""}${isBroken ? "Wpisz obie godziny, np. 23:30 i 7:00, albo wyczyść pole." : "Puste zostaną bez zmian."}`] : []),
@@ -130,8 +112,8 @@ function PlanChangeCard({ change, above, chat, clock }: CardProps) {
               Jednak uzupełnij
             </Button>
           )}
-          {buttons.map(({ label, kind, variant = "outline" }) => (
-            <Button key={label} type="button" size="sm" variant={variant} disabled={pending} onClick={() => void click(kind)} className={cn("h-auto min-h-8 py-1 text-[13.5px] whitespace-normal", variant === "outline" && "bg-white")}>
+          {buttons.map(({ label, kind, look }) => (
+            <Button key={label} type="button" size="sm" variant={look === "quiet" ? "ghost" : look === "main" ? "default" : "outline"} disabled={pending} onClick={() => void click(kind)} className={cn("h-auto min-h-8 py-1 text-[13.5px] whitespace-normal", !look && "bg-white")}>
               {label}
             </Button>
           ))}

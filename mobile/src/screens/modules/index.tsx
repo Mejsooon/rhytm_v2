@@ -173,6 +173,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
     const target = targetOf({ url: item.href }, null);
     if ("later" in target) return notYet(target.later);
     if ("day" in target) return router.navigate({ pathname: "/kalendarz", params: { data: target.day, link: String(Date.now()) } });
+    if ("conversation" in target) return;
     if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
     if ("workout" in target) return router.navigate({ pathname: "/moduly/sport", params: { workout: target.workout, link: String(Date.now()) } });
     if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { ...(target.month && { month: target.month }), link: String(Date.now()) } });
@@ -306,7 +307,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
         )}
         <SectionHead title="Pozostałe" />
         <CardList inset={48}>
-          {data.conversations && <More label="Rozmowy" Icon={MessageCircle} note={data.conversations.hasNew ? "nowa odpowiedź" : ""} onPress={() => notYet("Rozmowy")} />}
+          {data.conversations && <More label="Rozmowy" Icon={MessageCircle} note={data.conversations.hasNew ? "nowa odpowiedź" : ""} onPress={() => router.navigate({ pathname: "/asystent", params: { view: "list" } })} />}
           <More label="Ustawienia" Icon={SlidersVertical} onPress={() => router.navigate("/moduly/ustawienia")} />
           <More label="Kosz" Icon={Trash2} note={data.trash ? String(data.trash) : ""} onPress={() => router.navigate("/moduly/kosz")} />
           <More label="Pomoc i opinie" Icon={CircleQuestionMark} onPress={() => router.navigate("/moduly/pomoc")} />

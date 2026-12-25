@@ -25,5 +25,10 @@ function counter() {
 
 // iOS shows only one sheet at a time, so one that opens by itself has to wait
 export const { isAny: isAnySheet, useCounted: useCountedSheet, useAny: useAnySheet } = counter();
+// ...and opens no other window until it has gone
+export function afterSheets(go: () => void) {
+  if (isAnySheet()) setTimeout(() => afterSheets(go), 50);
+  else go();
+}
 // A bar of its own at the bottom of a screen, in place of the tabs
 export const { useCounted: useBottomBar, useAny: useAnyBottomBar } = counter();

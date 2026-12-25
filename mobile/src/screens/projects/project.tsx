@@ -8,6 +8,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { refOf } from "@/features/assistant/ref";
 import type { Project } from "@/features/projects/model";
 import { hoursText } from "@/features/travel/model";
 
@@ -16,11 +17,11 @@ import { Card, CardList, Row } from "~/components/card";
 import { Chip, ChipLine } from "~/components/choices";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
-import { useToast } from "~/components/toast";
 import { useScreen } from "~/data/screens";
 import { DateTile, Empty, LinkRow } from "~/screens/learn/look";
 import { blocksText, joined } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
+import { useAskAssistant } from "~/screens/assistant/places";
 
 import { Burndown } from "./burndown";
 import { PageRow } from "./index";
@@ -233,7 +234,7 @@ function Blocks({ project }: { project: Project }) {
 
 function Actions({ project }: { project: Project }) {
   const { openTime, openLog, leave } = useProjects();
-  const toast = useToast();
+  const ask = useAskAssistant();
   const { status } = project;
   const { data: history } = useScreen("projectHistory", project.id);
   const isActive = status === "wip";
@@ -242,7 +243,7 @@ function Actions({ project }: { project: Project }) {
       <CardList inset={48}>
         <PageRow key="time" Icon={Clock} title="Czas" value={hoursText(doneMinutes(project))} onPress={() => openTime(project)} />
         <PageRow key="log" Icon={History} title="Dziennik" value={history?.logCount ? String(history.logCount) : ""} onPress={() => openLog(project)} />
-        <PageRow key="ask" isAction Icon={MessageCircle} title="Zapytaj o ten projekt" onPress={() => toast("Asystent: jeszcze nie działa w tej wersji aplikacji.")} />
+        <PageRow key="ask" isAction Icon={MessageCircle} title="Zapytaj o ten projekt" onPress={() => ask({ kind: "project", module: "projects", label: project.title, ref: refOf(project.id) })} />
         {isActive && <PageRow key="hold" isAction Icon={Pause} title="Wstrzymaj" onPress={() => leave(project, "hold")} />}
         {(isActive || status === "hold") && <PageRow key="plan" isAction Icon={CalendarIcon} title="Przenieś do planowanych" onPress={() => leave(project, "plan")} />}
         {status !== "done" && <PageRow key="done" isAction Icon={Flag} title="Zakończ projekt" onPress={() => leave(project, "done")} />}

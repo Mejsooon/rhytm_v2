@@ -26,7 +26,7 @@ import { blocksText, capital, categoryName, clockText, dayText, itemsOf, joined,
 export type SheetName = "block" | "finish" | "move" | "insight" | "template";
 export type OpenSheet = { name: SheetName; key: string | null; id: number };
 
-type Props = { data: LoadedDay; day: Day; actions: Actions; onOpen: (name: SheetName, block?: TodayBlock) => void; onAsk: () => void };
+type Props = { data: LoadedDay; day: Day; actions: Actions; onOpen: (name: SheetName, block?: TodayBlock) => void; onAsk: (block: TodayBlock) => void };
 type BlockProps = Props & { block: TodayBlock };
 
 // The sheet keeps its content while it slides away, so the last block is still needed when `isOpen` is false
@@ -134,7 +134,7 @@ function BlockBody({ data, day, actions, onOpen, onAsk, block }: BlockProps) {
         </CardList>
       )}
       <Card>
-        <Line label="Zapytaj o ten blok" icon={<MessageCircle {...icon} />} onPress={onAsk} />
+        <Line label="Zapytaj o ten blok" icon={<MessageCircle {...icon} />} onPress={() => onAsk(block)} />
       </Card>
     </>
   );

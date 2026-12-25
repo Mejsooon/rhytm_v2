@@ -4,7 +4,7 @@ import { AppState } from "react-native";
 
 import type { AccountStage, PhoneFunctions, PhoneSession } from "@/features/phone/contract";
 
-import { AGENT, call, type CallResult } from "~/api/call";
+import { AGENT, APP_HEADERS, call, type CallResult, ORIGIN, requireUpdate } from "~/api/call";
 
 import { removeSharedFiles, storage } from "./storage";
 
@@ -96,6 +96,47 @@ export async function getAccessToken(): Promise<string | null> {
   return typeof found === "string" ? null : found.token;
 }
 
+// After the server refused the token. "session": the account has changed in the meantime, "none": the session has ended
+async function renew(current: number): Promise<{ token: string } | "session" | "none" | "offline"> {
+  const refreshed = await auth.refreshSession().catch(() => null);
+  if (current !== generation) return "session";
+  if (!refreshed) return "offline";
+  const { data, error } = refreshed;
+  if (error && isAuthRetryableFetchError(error)) return "offline";
+  return data.session ? { token: data.session.access_token } : "none";
+}
+
+const READ_MS = 30_000;
+// The routes of the web that are not a function: the conversations, whose answers come as a stream. Throws when there is
+// no connection. A question has no time limit, because its answer can take minutes.
+export async function request(path: string, question?: object): Promise<Response> {
+  const current = generation;
+  const end = async (reason: string): Promise<never> => {
+    if (reason === "none" && current === generation) await signOut({ keepChanges: true });
+    throw new Error(reason);
+  };
+  const ask = async (token: string) => {
+    const abort = new AbortController();
+    const timer = question ? undefined : setTimeout(() => abort.abort(), READ_MS);
+    const response = await fetch(`${ORIGIN}${path}`, {
+      method: question ? "POST" : "GET",
+      credentials: "omit",
+      headers: { ...APP_HEADERS, Authorization: `Bearer ${token}`, ...(question && { "Content-Type": "application/json" }) },
+      ...(question && { body: JSON.stringify(question) }),
+      signal: abort.signal,
+    }).finally(() => clearTimeout(timer));
+    if (response.status === 426) requireUpdate();
+    if (current !== generation) throw new Error("session");
+    return response;
+  };
+  const found = await getToken();
+  if (typeof found === "string") return end(found);
+  const response = await ask(found.token);
+  if (response.status !== 401) return response;
+  const renewed = await renew(current);
+  return typeof renewed === "string" ? end(renewed) : ask(renewed.token);
+}
+
 // Calls the server as the signed-in user. A session that has really ended signs the phone out; an outage does not.
 export async function run<Name extends keyof PhoneFunctions>(name: Name, ...args: Parameters<PhoneFunctions[Name]>): Promise<CallResult<ReturnType<PhoneFunctions[Name]>>> {
   const current = generation;
@@ -111,13 +152,10 @@ export async function run<Name extends keyof PhoneFunctions>(name: Name, ...args
   let answer = await call(found.token, name, ...args);
   if (current !== generation) return { ok: false, code: "session" };
   if (!answer.ok && answer.code === "session") {
-    const refreshed = await auth.refreshSession().catch(() => null);
+    const renewed = await renew(current);
     // Never repeated as the next account
-    if (current !== generation) return { ok: false, code: "session" };
-    if (!refreshed) return { ok: false, code: "offline" };
-    const { data, error } = refreshed;
-    if (error && isAuthRetryableFetchError(error)) return { ok: false, code: "offline" };
-    if (data.session) answer = await call(data.session.access_token, name, ...args);
+    if (renewed === "session" || renewed === "offline") return { ok: false, code: renewed };
+    if (renewed !== "none") answer = await call(renewed.token, name, ...args);
     if (!answer.ok && answer.code === "session") await end();
   }
   // The account changed on another device
