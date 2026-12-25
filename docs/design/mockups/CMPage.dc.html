@@ -1207,8 +1207,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMSettings.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>Ustawienia</a>
     <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
     <div class="sb-u">
-      <span class="av" aria-hidden="true">M</span>
-      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Pro</span></span>
+      <span class="av" aria-hidden="true">A</span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Adam</b><span class="xs mut">Plan Pro</span></span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
     </div>
   </nav>
@@ -1245,7 +1245,7 @@ const COV = ['linear-gradient(120deg,#2f5239,#6f9a7c)', 'linear-gradient(120deg,
 const t = (h, o) => Object.assign({ t: 'text', h }, o), db = (pg, o) => Object.assign({ t: 'db', pg }, o);
 // przykładowe strony: zwykła treść i baza danych tam, gdzie ktoś wpisał „/”
 const DOCS = {
-  plugins: () => ({ t: 'Pluginy Claude Code', ic: { v: '🧩' }, doc: [t('Pluginy, skille i serwery MCP, których używam albo chcę sprawdzić. <b>Nowy plugin najpierw na osobnym projekcie</b>, dopiero potem w rhytm.', { demo: 46 }), db('plugins'), { t: 'h2', h: 'Do sprawdzenia w tym tygodniu' }, { t: 'todo', h: 'Playwright MCP: przejść logowanie', on: true }, { t: 'todo', h: 'Security Review na gałęzi z sejfem' }, { t: 'todo', h: 'Porównać Task Master z planami w <code>docs/</code>' }] }),
+  plugins: () => ({ t: 'Miejsca w okolicy', ic: { v: '📍' }, doc: [t('Miejsca, w których byłem albo chcę sprawdzić. <b>Nowe miejsce najpierw w tygodniu, bez tłumów</b>, dopiero potem ze znajomymi.', { demo: 46 }), db('plugins'), { t: 'h2', h: 'Do sprawdzenia w tym tygodniu' }, { t: 'todo', h: 'Piekarnia za rogiem: chleb na zakwasie', on: true }, { t: 'todo', h: 'Ścianka wspinaczkowa, wejście próbne' }, { t: 'todo', h: 'Porównać ceny karnetów w <code>Zakupy</code>' }] }),
   sites: () => ({ t: 'Strony internetowe', ic: { v: '🌍' }, doc: [t('Narzędzia i serwisy, do których wracam.'), db('sites')] }),
   films: () => ({ t: 'Filmy i seriale', ic: { v: '🎬' }, doc: [t('Co oglądam, co czeka w kolejce i na którym odcinku skończyłem.'), db('films')] }),
   shop: () => ({ t: 'Zakupy', ic: { v: '🛒' }, doc: [t('Większe wydatki, na które zbieram, z podziałem na części.'), db('shop'), { t: 'call', h: 'Kuchnia dopiero po podłogach, inaczej pomiar trzeba będzie powtórzyć.', ic: { v: '💡' } }] }),

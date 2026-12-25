@@ -11,7 +11,7 @@ export const NO_DAYS = "Wybierz przynajmniej jeden dzień.";
 export const BAD_TIME = "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.";
 export const AREA_TAKEN = "Taki obszar już jest.";
 
-export const BAD_REPO = "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.";
+export const BAD_REPO = "Wpisz np. moj-blog, adam/moj-blog albo przyklad.pl/blog — bez spacji.";
 // Only for a new project; editing just forbids spaces
 export const repoOk = (r: string) => /^[\w.-]+(\/[\w.-]+)?$/.test(r) || /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(r);
 
