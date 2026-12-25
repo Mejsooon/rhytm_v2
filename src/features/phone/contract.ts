@@ -72,11 +72,38 @@ import type { addTask, deleteTask } from "@/features/tasks/actions";
 import type { Busy } from "@/features/today/slots-model";
 import type { TodayData } from "@/features/today/load-today";
 import type { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
-import type { addTripExpense, deleteTripExpense, movePoint, payBooking, restoreSkipped, setBookingCalendar, setPointCalendar, toggleItem, undoTrip } from "@/features/travel/actions";
+import type {
+  addItem,
+  addTripExpense,
+  createTrip,
+  deleteBooking,
+  deleteItem,
+  deletePoint,
+  deleteTrip,
+  deleteTripExpense,
+  findPlaces,
+  loadRoute,
+  lookupCity,
+  movePoint,
+  payBooking,
+  refundBooking,
+  restoreSkipped,
+  restoreTrip,
+  saveBooking,
+  savePoint,
+  setBookingCalendar,
+  setPointCalendar,
+  setTravel,
+  toggleItem,
+  uncheckItems,
+  undoCreateTrip,
+  undoTrip,
+  updateTrip,
+} from "@/features/travel/actions";
 import type { sendFeedback } from "@/features/help/actions";
 import type { emptyTrash } from "@/features/settings/trash-actions";
 import type { TrashItem } from "@/features/settings/trash-model";
-import type { SkipItem, TripContext, TripData } from "@/features/travel/model";
+import type { SkipItem, TravelData, TripContext, TripData } from "@/features/travel/model";
 import type { ActionResult } from "@/lib/action-result";
 import type { ChangeResult, PhoneChange } from "./changes";
 import type { removeForever, restoreFromTrash, undoRestore } from "./trash";
@@ -225,6 +252,9 @@ export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "se
 export type PhoneFood = FoodData & { hasHealth: boolean };
 // An older week, only to look at. `from`: its first day.
 export type FoodWeek = Pick<FoodData, "entries" | "trainings"> & { from: string };
+
+// The whole Travel module. Points have the length and the time of a saved route, but not its line.
+export type PhoneTravel = TravelData & { plan: Plan | null };
 
 // Money of one month; the lists of accounts, categories, limits and month sums are always whole
 export type PhoneMoney = MoneyData & { timezone: string };
@@ -377,6 +407,25 @@ export type PhoneFunctions = {
   undoSaveProduct: Web<typeof undoSaveProduct>;
   deleteProduct: Web<typeof deleteProduct>;
   restoreProduct: Web<typeof restoreProduct>;
+  travel: () => PhoneTravel;
+  createTrip: Web<typeof createTrip>;
+  undoCreateTrip: Web<typeof undoCreateTrip>;
+  updateTrip: Web<typeof updateTrip>;
+  deleteTrip: Web<typeof deleteTrip>;
+  restoreTrip: Web<typeof restoreTrip>;
+  savePoint: Web<typeof savePoint>;
+  deletePoint: Web<typeof deletePoint>;
+  setTravel: Web<typeof setTravel>;
+  saveBooking: Web<typeof saveBooking>;
+  deleteBooking: Web<typeof deleteBooking>;
+  refundBooking: Web<typeof refundBooking>;
+  addItem: Web<typeof addItem>;
+  deleteItem: Web<typeof deleteItem>;
+  uncheckItems: Web<typeof uncheckItems>;
+  findPlaces: Web<typeof findPlaces>;
+  lookupCity: Web<typeof lookupCity>;
+  // Fetches the route that leads to the point and saves it
+  loadRoute: Web<typeof loadRoute>;
   projects: () => ProjectsData;
   // Six weeks of time and the log, newest first
   projectHistory: (id: string) => ProjectHistory;

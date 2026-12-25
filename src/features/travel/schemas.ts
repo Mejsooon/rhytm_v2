@@ -43,13 +43,21 @@ const checkTerm = <T extends { start: IsoDate; end: IsoDate }>(t: T, ctx: z.Refi
 };
 
 export const newTripSchema = z
-  .object({ ...tripShape, oneOff: z.array(z.object({ id: idSchema, action: z.enum(["move", "delete"]) })).max(200) })
+  .object({
+    ...tripShape,
+    oneOff: z.array(z.object({ id: idSchema, action: z.enum(["move", "delete"]) })).max(200),
+    // Only the phone asks for these at once; without a route the code comes from the name
+    route: textSchema(60).optional(),
+    stay: textSchema(120).optional(),
+    stayAddress: textSchema(200).optional(),
+    stayAt: latLonSchema.optional(),
+  })
   .superRefine(checkTerm);
 // oneOff: one-off blocks to move or delete, the others stay
 export type NewTripInput = z.infer<typeof newTripSchema>;
 
-export const editTripSchema = z.object({ ...tripShape, route: textSchema(60), stay: textSchema(120), stayAddress: textSchema(200), dropPoints: z.boolean() }).superRefine(checkTerm);
-// dropPoints: consent to delete the points of the cut days
+export const editTripSchema = z.object({ ...tripShape, route: textSchema(60), stay: textSchema(120), stayAddress: textSchema(200), stayAt: latLonSchema.optional(), dropPoints: z.boolean() }).superRefine(checkTerm);
+// stayAt: the place chosen on the map; without it the address is looked up. dropPoints: consent to delete the points of the cut days
 export type EditTripInput = z.infer<typeof editTripSchema>;
 
 // A new point gets its id in the browser

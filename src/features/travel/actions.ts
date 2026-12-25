@@ -108,7 +108,7 @@ async function check(q: PromiseLike<{ data: unknown[] | null; error: { message: 
   return error ? fromDbError(error) : data?.length ? null : { ok: false, message: missing };
 }
 
-const tripColumns = (t: Omit<NewTripInput, "oneOff">) => ({
+const tripColumns = (t: Omit<NewTripInput, "oneOff" | "route" | "stay" | "stayAddress" | "stayAt">) => ({
   title: t.title,
   country: t.country,
   start_date: t.start,
@@ -145,11 +145,16 @@ export async function createTrip(input: NewTripInput): Promise<TripResult> {
     const moneySetup = await supabase.rpc("ensure_money", { p_month: `${today.slice(0, 7)}-01` });
     if (moneySetup.error) return fromDbError(moneySetup.error);
     const city = await findDestination(userId, t.title, t.country);
+    const stayAt = t.stayAt ?? (t.stayAddress && !tooOften(userId) ? await findAddress(`${t.stayAddress}, ${t.title}`, city ?? null) : null);
     const { data, error } = await supabase.rpc("create_trip", {
       p: {
         ...tripColumns(t),
         country: t.country || (city?.country ?? ""),
-        route: `${HOME.code} → ${cityCode(t.title)}`,
+        route: t.route || `${HOME.code} → ${cityCode(t.title)}`,
+        stay: t.stay ?? "",
+        stay_address: t.stayAddress ?? "",
+        stay_lat: stayAt?.lat ?? null,
+        stay_lon: stayAt?.lon ?? null,
         lat: city?.lat ?? null,
         lon: city?.lon ?? null,
         tz: city?.tz ?? null,
@@ -186,10 +191,10 @@ export async function updateTrip(tripId: string, input: EditTripInput): Promise<
     const newDestination = city || (city === null && !sameDestination) ? { at: city, tz: city?.tz ?? null } : null;
     const at: LatLon | null = newDestination ? newDestination.at : previous.at;
 
-    const stayChanged = t.stayAddress !== "" && (t.stayAddress !== previous.stayAddress || t.title !== previous.title || previous.stayAt === null);
+    const stayChanged = !t.stayAt && t.stayAddress !== "" && (t.stayAddress !== previous.stayAddress || t.title !== previous.title || previous.stayAt === null);
     const address = stayChanged && !tooOften(userId) ? await findAddress(`${t.stayAddress}, ${t.title}`, at) : undefined;
     const replaceStay = t.stayAddress === "" || address || (address === null && !(sameDestination && samePlaceName(t.stayAddress, previous.stayAddress)));
-    const stayAt = replaceStay ? (address ?? null) : previous.stayAt;
+    const stayAt = t.stayAt ?? (replaceStay ? (address ?? null) : previous.stayAt);
     // A route we filled in follows the new destination, one changed by hand stays. "Lizbona z Olą" is still LIS, not
     // LIZ.
     const routeFor = (title: string) => `${tripHome(previous).code} → ${cityCode(title)}`;
@@ -450,7 +455,8 @@ export async function deleteBooking(tripId: string, bookingId: string, keep: boo
 }
 
 // It only adds, and the database counts the rest, so a payment from another tab stays and nothing is paid twice
-export async function payBooking(tripId: string, bookingId: string): Promise<TripResult> {
+// Without an account: the default one
+export async function payBooking(tripId: string, bookingId: string, accountId?: string): Promise<TripResult> {
   return changeTrip(tripId, idSchema, bookingId, async ({ supabase, userId, data, state, getToday }) => {
     const b = state.bookings.find((x) => x.id === data);
     if (!b) return { ok: false, message: NO_BOOKING };
@@ -458,7 +464,9 @@ export async function payBooking(tripId: string, bookingId: string): Promise<Tri
     // Another tab has already paid it
     if (left === 0) return null;
     const today = await getToday();
-    const { account } = await accountAndCategory(supabase, userId, today);
+    const { account: defaultAccount } = await accountAndCategory(supabase, userId, today);
+    if (accountId !== undefined && !(await isActiveAccount(supabase, userId, accountId))) return { ok: false, message: "Wybierz aktywne konto." };
+    const account = accountId ?? defaultAccount;
     if (!account) return { ok: false, message: SAVE_ERROR };
     const rest = { up_to: gross / 100, date: today, account_id: account, description: paidIn ? `${bookingName(b.title)}, reszta` : b.title };
     const { error } = await supabase.rpc("save_trip_booking", { p: { id: data, add: [rest] } });
@@ -520,6 +528,12 @@ export async function addItem(tripId: string, input: z.input<typeof itemSchema>)
     const { error } = await supabase.from("trip_items").insert({ ...data, trip_id: tripId, position: Math.max(0, ...state.items.map((i) => i.position)) + 1 });
     return error && (error.code === "23505" ? { ok: false, message: `„${data.title}” jest już na liście.` } : fromDbError(error));
   });
+}
+
+export async function deleteItem(tripId: string, itemId: string): Promise<TripResult> {
+  return changeTrip(tripId, idSchema, itemId, ({ supabase, data }) =>
+    check(supabase.from("trip_items").delete().eq("id", data).eq("trip_id", tripId).select("id"), "Nie ma już takiej rzeczy na liście."),
+  );
 }
 
 export async function uncheckItems(tripId: string): Promise<TripResult> {

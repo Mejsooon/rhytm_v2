@@ -209,7 +209,7 @@ it("keeps the agreement with installed apps", () => {
       [
         "payBooking",
         "active",
-        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":2,"maxItems":2}",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":2,"maxItems":3}",
       ],
       [
         "toggleItem",
@@ -615,6 +615,96 @@ it("keeps the agreement with installed apps", () => {
         "showRenewals",
         "active",
         "{"type":"array","prefixItems":[{"type":"boolean"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "travel",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "createTrip",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":60},"country":{"type":"string","maxLength":60},"start":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"end":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"people":{"type":"integer","minimum":1,"maximum":20},"budget":{"type":"integer","minimum":100,"maximum":10000000},"template":{"anyOf":[{"type":"string","enum":["city","mountain","beach"]},{"type":"null"}]},"color":{"type":"string","enum":["#c2410c","#3f7350","#2f5fd0","#be185d","#3f3f46"]},"inCalendar":{"type":"boolean"},"inMoney":{"type":"boolean"},"keep":{"maxItems":200,"type":"array","items":{"type":"string","maxLength":200}},"oneOff":{"maxItems":200,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"action":{"type":"string","enum":["move","delete"]}},"required":["id","action"]}},"route":{"type":"string","maxLength":60},"stay":{"type":"string","maxLength":120},"stayAddress":{"type":"string","maxLength":200},"stayAt":{"anyOf":[{"type":"object","properties":{"lat":{"type":"number","minimum":-90,"maximum":90},"lon":{"type":"number","minimum":-180,"maximum":180}},"required":["lat","lon"]},{"type":"null"}]}},"required":["title","country","start","end","people","budget","template","color","inCalendar","inMoney","keep","oneOff"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "undoCreateTrip",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "updateTrip",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":60},"country":{"type":"string","maxLength":60},"start":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"end":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"people":{"type":"integer","minimum":1,"maximum":20},"budget":{"type":"integer","minimum":100,"maximum":10000000},"template":{"anyOf":[{"type":"string","enum":["city","mountain","beach"]},{"type":"null"}]},"color":{"type":"string","enum":["#c2410c","#3f7350","#2f5fd0","#be185d","#3f3f46"]},"inCalendar":{"type":"boolean"},"inMoney":{"type":"boolean"},"keep":{"maxItems":200,"type":"array","items":{"type":"string","maxLength":200}},"route":{"type":"string","maxLength":60},"stay":{"type":"string","maxLength":120},"stayAddress":{"type":"string","maxLength":200},"stayAt":{"anyOf":[{"type":"object","properties":{"lat":{"type":"number","minimum":-90,"maximum":90},"lon":{"type":"number","minimum":-180,"maximum":180}},"required":["lat","lon"]},{"type":"null"}]},"dropPoints":{"type":"boolean"}},"required":["title","country","start","end","people","budget","template","color","inCalendar","inMoney","keep","route","stay","stayAddress","dropPoints"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "deleteTrip",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"anyOf":[{"type":"string","enum":["keep","remove"]},{"type":"null"}]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "restoreTrip",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "savePoint",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"day":{"type":"integer","minimum":1,"maximum":31},"startMin":{"anyOf":[{"type":"integer","minimum":0,"maximum":1439},{"type":"null"}]},"endMin":{"anyOf":[{"type":"integer","minimum":0,"maximum":1440},{"type":"null"}]},"title":{"type":"string","minLength":1,"maxLength":120},"cost":{"type":"integer","minimum":0,"maximum":999999999},"inCalendar":{"type":"boolean"},"place":{"type":"string","maxLength":120},"address":{"type":"string","maxLength":200},"at":{"anyOf":[{"type":"object","properties":{"lat":{"type":"number","minimum":-90,"maximum":90},"lon":{"type":"number","minimum":-180,"maximum":180}},"required":["lat","lon"]},{"type":"null"}]},"kind":{"type":"string","enum":["see","food","transit","air","bed"]},"atStay":{"type":"boolean"}},"required":["id","day","startMin","endMin","title","cost","inCalendar","place","address","at","kind","atStay"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "deletePoint",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "setTravel",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"minItems":1,"maxItems":500,"type":"array","items":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},{"anyOf":[{"type":"string","enum":["walk","car","straight"]},{"type":"null"}]}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "saveBooking",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"kind":{"type":"string","enum":["flight","stay","ticket","other"]},"title":{"type":"string","minLength":1,"maxLength":120},"details":{"type":"string","maxLength":200},"code":{"type":"string","maxLength":60},"price":{"type":"integer","minimum":0,"maximum":999999999},"per":{"type":"string","enum":["person","group"]},"date":{"anyOf":[{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},{"type":"null"}]},"startMin":{"anyOf":[{"type":"integer","minimum":0,"maximum":1439},{"type":"null"}]},"endMin":{"anyOf":[{"type":"integer","minimum":0,"maximum":1440},{"type":"null"}]},"date2":{"anyOf":[{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},{"type":"null"}]},"start2":{"anyOf":[{"type":"integer","minimum":0,"maximum":1439},{"type":"null"}]},"end2":{"anyOf":[{"type":"integer","minimum":0,"maximum":1440},{"type":"null"}]},"inCalendar":{"type":"boolean"},"dueDate":{"anyOf":[{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},{"type":"null"}]},"pay":{"type":"object","properties":{"mode":{"type":"string","enum":["paid","deposit","due"]},"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"accountId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"deposit":{"type":"integer","minimum":0,"maximum":999999999}},"required":["mode","date","accountId","deposit"]}},"required":["id","kind","title","details","code","price","per","date","startMin","endMin","date2","start2","end2","inCalendar","dueDate","pay"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "deleteBooking",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"boolean"}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "refundBooking",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"amount":{"type":"integer","minimum":1,"maximum":999999999},"accountId":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},"required":["id","amount","accountId"]}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "addItem",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"id":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"grp":{"type":"string","enum":["Dokumenty","Ubrania","Elektronika","Sprzęt"]},"title":{"type":"string","minLength":1,"maxLength":80}},"required":["id","grp","title"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "deleteItem",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "uncheckItems",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "findPlaces",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","minLength":2,"maxLength":120},{"anyOf":[{"type":"object","properties":{"lat":{"type":"number","minimum":-90,"maximum":90},"lon":{"type":"number","minimum":-180,"maximum":180}},"required":["lat","lon"]},{"type":"null"}]},{"type":"boolean"}],"items":false,"minItems":2,"maxItems":3}",
+      ],
+      [
+        "lookupCity",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","minLength":2,"maxLength":120}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "loadRoute",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":2,"maxItems":2}",
       ],
       [
         "projects",

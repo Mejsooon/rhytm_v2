@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("./geo", () => ({ findCity, findAddress, findRoute, searchPlaces }));
 
-import { addItem, addTripExpense, createTrip, deleteBooking, deleteTripExpense, deleteTripForever, findPlaces, loadRoute, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
+import { addItem, addTripExpense, createTrip, deleteBooking, deleteItem, deleteTripExpense, deleteTripForever, findPlaces, loadRoute, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
 import type { BookingInput, EditTripInput, NewTripInput, PointInput } from "./schemas";
 
 const uuid = (n: number) => `d1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -80,6 +80,18 @@ describe("trip", () => {
     expect(p.items).toHaveLength(9);
   });
 
+  it("a new trip takes its stay and route, and looks up only an address without a place", async () => {
+    findCity.mockResolvedValue(LISBON);
+    findAddress.mockResolvedValue({ lat: 38.7, lon: -9.1 });
+    await createTrip({ ...newTrip, route: "KRK → LIS", stay: "Casa Alfama", stayAddress: "Rua de São Miguel" });
+    expect(argsOf("create_trip").p).toMatchObject({ route: "KRK → LIS", stay: "Casa Alfama", stay_address: "Rua de São Miguel", stay_lat: 38.7, stay_lon: -9.1 });
+
+    vi.clearAllMocks();
+    await createTrip({ ...newTrip, stay: "Casa Alfama", stayAddress: "", stayAt: { lat: 38.71, lon: -9.13 } });
+    expect(argsOf("create_trip").p).toMatchObject({ stay_lat: 38.71, stay_lon: -9.13 });
+    expect(findAddress).not.toHaveBeenCalled();
+  });
+
   it("a new trip saves when the map does not know the place or does not answer", async () => {
     findCity.mockResolvedValue(null);
     expect((await createTrip({ ...newTrip, title: "Chatka", template: null })).ok).toBe(true);
@@ -108,6 +120,12 @@ describe("trip", () => {
     expect(findAddress).toHaveBeenCalledWith("Rua de São Miguel, Porto", expect.objectContaining({ lat: 41.15 }));
     expect(argsOf("update_trip")).toMatchObject({ p: { lat: 41.15, route: "WAW → OPO", stay_lat: null, stay_lon: null } });
     expect(argsOf("update_trip").p_items).toHaveLength(10);
+  });
+
+  it("a stay chosen on the map wins over its address", async () => {
+    await updateTrip(TRIP, { ...edit, stayAddress: "Rua Nova", stayAt: { lat: 38.75, lon: -9.2 } });
+    expect(argsOf("update_trip").p).toMatchObject({ stay_address: "Rua Nova", stay_lat: 38.75, stay_lon: -9.2 });
+    expect(findAddress).not.toHaveBeenCalled();
   });
 
   it("an edit keeps the place when the map does not answer or does not know the added words", async () => {
@@ -236,6 +254,15 @@ describe("bookings and money", () => {
     expect(argsOf("save_trip_booking")).toBeUndefined();
   });
 
+  it("pays from the chosen account when it is active", async () => {
+    expect((await payBooking(TRIP, STAY, uuid(51))).ok).toBe(true);
+    expect(argsOf("save_trip_booking").p.add[0]).toMatchObject({ account_id: uuid(51) });
+    rpc.mockClear();
+    tables.money_accounts = fakeTable({ data: null });
+    expect(await payBooking(TRIP, STAY, uuid(51))).toEqual({ ok: false, message: "Wybierz aktywne konto." });
+    expect(argsOf("save_trip_booking")).toBeUndefined();
+  });
+
   it("a refund is only added, and the database rejects one that is too big", async () => {
     const refundInput = { id: NEW_ID, amount: 30000, accountId: CARD };
     expect((await refundBooking(TRIP, STAY, refundInput)).ok).toBe(true);
@@ -270,6 +297,14 @@ describe("bookings and money", () => {
 it("a repeated packing item has its own message", async () => {
   tables.trip_items = fakeTable({ error: { code: "23505", message: "duplicate" } });
   expect(await addItem(TRIP, { id: NEW_ID, grp: "Ubrania", title: "Sweter" })).toEqual({ ok: false, message: "„Sweter” jest już na liście." });
+});
+
+it("deletes only an item that is still on the list of this trip", async () => {
+  tables.trip_items = fakeTable({ data: [{ id: NEW_ID }] });
+  expect((await deleteItem(TRIP, NEW_ID)).ok).toBe(true);
+  expect(tables.trip_items.eq.mock.calls).toEqual([["id", NEW_ID], ["trip_id", TRIP]]);
+  tables.trip_items = fakeTable({ data: [] });
+  expect(await deleteItem(TRIP, NEW_ID)).toEqual({ ok: false, message: "Nie ma już takiej rzeczy na liście." });
 });
 
 it("place search takes only short queries", async () => {
