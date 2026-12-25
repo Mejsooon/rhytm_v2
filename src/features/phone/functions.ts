@@ -20,9 +20,10 @@ import { sendFeedback } from "@/features/help/actions";
 import { feedbackSchema } from "@/features/help/feedback-schema";
 import { setModule, setModuleOrder } from "@/features/modules/actions";
 import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
-import { importCsvRows, restoreRow } from "@/features/pages/actions";
+import { addColumn, addOption, copyRows, deleteColumn, deletePage, deletePageRows, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues } from "@/features/pages/actions";
 import { importOptionsSchema, importRowsSchema as csvRowsSchema } from "@/features/pages/schemas";
-import { createNamedPage } from "@/features/pages/doc-actions";
+import { createBlankPage, createDatabase, createNamedPage, createSubpage, duplicatePage, fillDatabase, savePageBody, setDatabase, setRowIcon, updatePage } from "@/features/pages/doc-actions";
+import { rowPath } from "@/features/pages/load-page";
 import { addBook, deleteBook, deleteGenre, finishBook, patchBook, restoreBook, restoreGenre, saveGenre, setBookGoal, undoBook, updateBook } from "@/features/learn/book-actions";
 import { addCourse, deleteTerm, dropLessonTime, loadStudyBusy, restoreTerm, saveTerm, setLearnGoal, setTermDone, undoTerm } from "@/features/learn/course-actions";
 import { loadLearn } from "@/features/learn/load-learn";
@@ -121,6 +122,7 @@ import { loadMonthTransactions, loadPhoneMoney, searchPhoneMoney, showRenewals }
 import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
+import { loadPhonePage, loadPhonePages, loadPhoneRow } from "./pages";
 import { loadPhoneTravel } from "./travel";
 import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
 
@@ -161,6 +163,14 @@ const withMessage = (result: AvatarResult): ActionResult => (result.ok ? result 
 const layersSchema = z.strictObject({ showSport: z.boolean(), showRenewals: z.boolean(), showPages: z.boolean() }).partial();
 const trashKindSchema = z.enum(TRASH_KINDS);
 const newBlockSchema = createBlockSchema.transform(withNote);
+
+// Every action of Pages checks its input by itself, with messages for the user
+const actionInput = z.json();
+const pageAction = <Args extends unknown[], Result>(args: z.ZodType[], action: (...args: Args) => Promise<Result>): PhoneFunction<Args, Result> => ({
+  stages: ["active"],
+  args: z.tuple(args as [z.ZodType, ...z.ZodType[]]) as unknown as z.ZodType<Args>,
+  run: (input) => action(...input),
+});
 
 // The only functions that the phone can call. A new one needs a schema for its arguments and an entry in contract.ts.
 export const PHONE_FUNCTIONS: PhoneList = {
@@ -316,6 +326,39 @@ export const PHONE_FUNCTIONS: PhoneList = {
   restoreGenre: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreGenre(id) },
   showTodayRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setTodayRenewals(on) },
   showRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on], { supabase, userId }) => showRenewals(supabase, userId, on) },
+  pages: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhonePages(supabase, userId) },
+  page: { stages: ["active"], args: z.tuple([idSchema]), run: ([id], { supabase }) => loadPhonePage(supabase, id) },
+  rowContent: { stages: ["active"], args: z.tuple([idSchema]), run: ([rowId], { supabase }) => loadPhoneRow(supabase, rowId) },
+  rowPath: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([pageId, rowId]) => rowPath(pageId, rowId) },
+  addColumn: pageAction([idSchema, idSchema, actionInput, z.number()], addColumn),
+  addOption: pageAction([idSchema, actionInput, actionInput], addOption),
+  copyRows: pageAction([idSchema, actionInput], copyRows),
+  createBlankPage: pageAction([], createBlankPage),
+  createDatabase: pageAction([actionInput], createDatabase),
+  createSubpage: pageAction([idSchema, idSchema.nullable()], createSubpage),
+  deleteColumn: pageAction([idSchema, idSchema], deleteColumn),
+  deletePage: pageAction([idSchema], deletePage),
+  deletePageRows: pageAction([actionInput], deletePageRows),
+  duplicatePage: pageAction([idSchema], duplicatePage),
+  fillDatabase: pageAction([idSchema, actionInput], fillDatabase),
+  importRows: pageAction([idSchema, actionInput], importRows),
+  insertRow: pageAction([idSchema, actionInput], insertRow),
+  movePageRows: pageAction([idSchema, actionInput], movePageRows),
+  purgePageRows: pageAction([idSchema, actionInput, actionInput.optional(), actionInput.optional()], purgePageRows),
+  reorderFields: pageAction([idSchema, actionInput], reorderFields),
+  reorderPages: pageAction([actionInput], reorderPages),
+  restoreColumn: pageAction([idSchema, actionInput], restoreColumn),
+  restorePage: pageAction([idSchema, z.boolean().optional()], restorePage),
+  restorePageRows: pageAction([actionInput], restorePageRows),
+  saveColumn: pageAction([idSchema, idSchema, actionInput], saveColumn),
+  savePageBody: pageAction([idSchema, actionInput, z.number(), actionInput, actionInput], savePageBody),
+  saveRowBody: pageAction([idSchema, actionInput, z.number(), actionInput, actionInput], saveRowBody),
+  saveTableSettings: pageAction([idSchema, actionInput], saveTableSettings),
+  setDatabase: pageAction([idSchema, actionInput], setDatabase),
+  setFavorite: pageAction([idSchema, z.boolean()], setFavorite),
+  setRowIcon: pageAction([idSchema, shortText], setRowIcon),
+  setRowValues: pageAction([idSchema, actionInput], setRowValues),
+  updatePage: pageAction([idSchema, actionInput], updatePage),
   travel: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneTravel(supabase, userId) },
   createTrip: { stages: ["active"], args: z.tuple([newTripSchema]), run: ([input]) => createTrip(input) },
   undoCreateTrip: { stages: ["active"], args: z.tuple([jsonOf(createUndoSchema)]), run: ([undo]) => undoCreateTrip(undo) },

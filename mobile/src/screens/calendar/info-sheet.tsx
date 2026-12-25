@@ -83,7 +83,7 @@ function partsOf({ info, data, calendar, isUnfolded, onUnfold, onHide }: Omit<Pr
         { k: "Kolumna", v: pageDate.fieldName },
       ],
       footnote: "Datę zmienisz w tabeli. Tutaj tylko ją widać i nie zajmuje czasu.",
-      go: ["Otwórz w Stronach", "Strony"],
+      go: ["Otwórz w Stronach", "Strony", `${pageDate.pageId}?row=${pageDate.rowId}`],
       more: ["Ukryj daty ze Stron", () => onHide("showPages")],
     };
   }

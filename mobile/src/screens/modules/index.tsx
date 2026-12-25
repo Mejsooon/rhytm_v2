@@ -165,6 +165,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
   const addProject = () => router.navigate({ pathname: "/moduly/projekty", params: { add: "1", link: String(Date.now()) } });
   const addMeal = () => router.navigate({ pathname: "/moduly/odzywianie", params: { add: "1", link: String(Date.now()) } });
   const addTrip = () => router.navigate({ pathname: "/moduly/podroze", params: { add: "1", link: String(Date.now()) } });
+  const openPage = (page: string) => router.navigate({ pathname: "/moduly/strony/[page]", params: { page } });
   // Sport and Food ask for the consent themselves
   const openTile = (key: TileKey) =>
     key === "sport" ? router.navigate("/moduly/sport") : key === "pieniadze" ? router.navigate("/moduly/pieniadze") : key === "nauka" ? router.navigate("/moduly/nauka") : key === "projekty" ? router.navigate("/moduly/projekty") : key === "odzywianie" ? router.navigate("/moduly/odzywianie") : router.navigate("/moduly/podroze");
@@ -186,7 +187,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
       : view.name === "remove"
         ? removeParts({ ...data, tileKey: view.key, onRemove: () => remove(view.key), onKeep: () => (view.isFromEdit ? show({ name: "edit" }) : setOpen(false)) })
         : view.name === "page"
-          ? { title: "Nowa strona", body: <PageForm key={formId} onCreate={(page) => void submit(() => run("createPage", page), () => { setOpen(false); toast(`Utworzono stronę: ${page.title}`); }, { once: true })} /> }
+          ? { title: "Nowa strona", body: <PageForm key={formId} onCreate={(page) => void submit(() => run("createPage", page), ({ id }) => { setOpen(false); toast(`Utworzono stronę: ${page.title}`); openPage(id); }, { once: true })} /> }
           : editParts({ ...data, keys, refusals, onMove: (key, to) => saveOrder(moved(keys, key, to)), onRemove: (key) => key !== "sport" && show({ name: "remove", key, isFromEdit: true }), onAdd: add });
 
   return (
@@ -294,7 +295,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
                   )
                 }
                 trailing={<Chevron />}
-                onPress={() => notYet("Strony")}
+                onPress={() => openPage(page.id)}
               />
             ))}
           </CardList>

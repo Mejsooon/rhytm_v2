@@ -1,5 +1,6 @@
 import { Tabs, useIsFocused, usePathname, useRouter } from "expo-router";
 
+import { useAnyBottomBar } from "~/components/open-sheets";
 import { TabBar, TABS } from "~/components/tab-bar";
 import { ConflictSheet } from "~/screens/changes/conflict-sheet";
 
@@ -7,12 +8,13 @@ export default function TabsLayout() {
   const router = useRouter();
   const isInFront = useIsFocused();
   const isTraining = usePathname() === "/moduly/sport/trwa";
+  const isCovered = useAnyBottomBar();
   return (
     <>
     <Tabs
       backBehavior="firstRoute"
       screenOptions={{ headerShown: false, animation: "none" }}
-      tabBar={({ state, navigateToTab }) => !isTraining && (
+      tabBar={({ state, navigateToTab }) => !isTraining && !isCovered && (
         <TabBar
           active={state.routes[state.index].name}
           onSelect={(name) => {

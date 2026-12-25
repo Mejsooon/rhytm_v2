@@ -1,8 +1,7 @@
 // Database rules of Pages: values, children, filters, views, columns, import and board. Pure functions without a
 // database or screen; the server uses them too.
 import { csvToValues, parseDate, parseNumber, toCsv, type CsvMapping } from "./csv";
-import { FIELD_TYPE_META } from "./field-type-meta";
-import { formatMoney, isRecurringValue, normalizeValue, optionColor, OPTION_TONES } from "./fields";
+import { FIELD_TYPE_LABELS, formatMoney, isRecurringValue, normalizeValue, optionColor, OPTION_TONES } from "./fields";
 import type { CellValue, FieldConfig, FieldOption, FieldType, NumberFormat, OptionRole, PageField } from "./fields";
 import { parseIcon } from "./icons";
 import { rowsForm, rowsLabel } from "./rows-label";
@@ -41,7 +40,7 @@ export const COLUMN_TYPES: { type: PageFieldType; label: string; desc: string; h
   { type: "checkbox", label: "Checkbox", desc: "Tak / nie, zrobione", hint: "Pole do odhaczania." },
   { type: "rating", label: "Ocena", desc: "Od 1 do 5", hint: "Pięć kwadratów, klik ustawia ocenę." },
 ];
-export const typeLabel = (type: FieldType): string => COLUMN_TYPES.find((t) => t.type === type)?.label ?? FIELD_TYPE_META[type].label;
+export const typeLabel = (type: FieldType): string => COLUMN_TYPES.find((t) => t.type === type)?.label ?? FIELD_TYPE_LABELS[type];
 
 const isPill = (type: FieldType) => type === "select" || type === "status";
 const isCurrency = (format: NumberFormat) => format === "pln" || format === "eur" || format === "usd";
