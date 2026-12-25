@@ -30,14 +30,15 @@ set search_path = ''
 as $$
 declare
   v_method text := current_setting('request.method', true);
-  v_path text := current_setting('request.path', true);
+  -- The gateway cuts /rest/v1 off; a path left with it must not lock anyone out of confirming the age
+  v_path text := regexp_replace(coalesce(current_setting('request.path', true), ''), '^/?(rest/v1/)?', '/');
 begin
   -- PostgREST opens a read-only transaction for these
   if v_method in ('GET', 'HEAD', 'OPTIONS') or auth.uid() is null or public.account_open() then
     return;
   end if;
   if (v_method, v_path) in (
-    -- Confirming the age, restoring the account and forgetting its photo
+    -- Confirming the age, restoring the account and forgetting its photo (columns: guard_closed_profile)
     ('PATCH', '/profiles'),
     -- Signing out
     ('DELETE', '/push_subscriptions'),
@@ -52,6 +53,35 @@ $$;
 -- Every role of the API runs it, or all its requests would fail
 revoke execute on function public.check_request() from public;
 grant execute on function public.check_request() to anon, authenticated, service_role;
+
+-- Only for requests of the API: SQL run by the database itself is not a client
+create function public.guard_closed_profile()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  c_allowed constant text[] := array[
+    'age_confirmed_at', 'health_consent', 'health_consent_version', 'deletion_requested_at', 'avatar_path', 'updated_at'
+  ];
+begin
+  if coalesce(current_setting('request.method', true), '') = '' or auth.uid() is null
+    or (old.deletion_requested_at is null and old.age_confirmed_at is not null) then
+    return new;
+  end if;
+  if (to_jsonb(new) - c_allowed) is distinct from (to_jsonb(old) - c_allowed)
+    or (new.avatar_path is not null and new.avatar_path is distinct from old.avatar_path) then
+    raise sqlstate 'PT403' using message = 'account_closed';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.guard_closed_profile() from public, anon, authenticated;
+-- By name it runs before profiles_health_consent_guard, which moves the weight and the height
+create trigger profiles_closed_guard
+  before update on public.profiles
+  for each row execute function public.guard_closed_profile();
 
 do $$
 begin

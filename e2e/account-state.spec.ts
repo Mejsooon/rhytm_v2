@@ -58,7 +58,7 @@ test.describe("account state on the server", () => {
     const { error } = await client.auth.signInWithPassword({ email: email.toLowerCase(), password, options: { captchaToken: "XXXX.DUMMY.TOKEN.XXXX" } });
     expect(error).toBeNull();
     const add = async () => (await client.from("pages").insert({ user_id: userId, title: "Buty" })).error?.message ?? null;
-    const upload = async () => (await client.storage.from("avatars").upload(`${userId}/${crypto.randomUUID()}.png`, new Blob(["x"], { type: "image/png" }), { contentType: "image/png" })).error;
+    const upload = async () => (await client.storage.from("avatars").upload(`${userId}/photo.png`, new Blob(["x"], { type: "image/png" }), { contentType: "image/png" })).error;
 
     expect(await add()).toBe("account_closed");
     expect((await client.rpc("my_has_password")).error?.message).toBe("account_closed");
@@ -69,6 +69,8 @@ test.describe("account state on the server", () => {
 
     expect((await client.from("profiles").update({ deletion_requested_at: new Date().toISOString() }).eq("user_id", userId)).error).toBeNull();
     expect(await add()).toBe("account_closed");
+    expect((await client.from("profiles").update({ display_name: "Buty" }).eq("user_id", userId)).error?.message).toBe("account_closed");
+    expect((await client.storage.from("avatars").remove([`${userId}/photo.png`])).data).toHaveLength(1);
     expect((await client.from("pages").select("title")).data).toEqual([{ title: "Buty" }]);
     expect((await client.rpc("export_health_data")).error).toBeNull();
     expect((await client.from("push_subscriptions").delete().eq("user_id", userId)).error).toBeNull();

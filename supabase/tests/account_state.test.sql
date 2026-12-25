@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(30);
 
 -- A: open. B: the age not confirmed. C: marked for deletion.
 insert into auth.users (id, email)
@@ -40,8 +40,15 @@ select throws_ok($$select pg_temp.ask('2', 'POST', '/pages')$$, 'PT403', 'accoun
 select throws_ok($$select pg_temp.ask('2', 'POST', '/rpc/create_page')$$, 'PT403', 'account_closed', 'before the age: no functions');
 select throws_ok($$select pg_temp.ask('2', 'POST', '/rpc/graphql')$$, 'PT403', 'account_closed', 'before the age: no GraphQL');
 select lives_ok($$select pg_temp.ask('2', 'PATCH', '/profiles')$$, 'before the age: it can be confirmed');
+select lives_ok($$select pg_temp.ask('2', 'PATCH', '/rest/v1/profiles')$$, 'before the age: also with the prefix of the gateway');
+select throws_ok($$update public.profiles set display_name = 'X' where user_id = '00000000-0000-0000-0000-0000000ac002'$$, 'PT403', 'account_closed', 'before the age: the rest of the profile does not change');
 select lives_ok($$select pg_temp.ask('2', 'GET', '/pages')$$, 'before the age: the export reads');
 select throws_ok($$insert into storage.objects (bucket_id, name) values ('avatars', '00000000-0000-0000-0000-0000000ac002/a.png')$$, '42501', null, 'before the age: no files');
+
+-- With the consent, as the app does it
+select pg_temp.ask('2', 'PATCH', '/profiles');
+select lives_ok($$update public.profiles set age_confirmed_at = now(), health_consent = false, health_consent_version = 1 where user_id = '00000000-0000-0000-0000-0000000ac002'$$, 'the age is confirmed');
+select lives_ok($$update public.profiles set display_name = 'X' where user_id = '00000000-0000-0000-0000-0000000ac002'$$, 'after the age: the profile changes');
 
 select throws_ok($$select pg_temp.ask('3', 'POST', '/pages')$$, 'PT403', 'account_closed', 'marked for deletion: no saving');
 select throws_ok($$select pg_temp.ask('3', 'DELETE', '/pages')$$, 'PT403', 'account_closed', 'marked for deletion: no deleting');
@@ -55,6 +62,8 @@ select is((select count(*)::int from storage.objects as o where o.bucket_id = 'p
 update storage.objects set name = '00000000-0000-0000-0000-0000000ac003/j.png' where bucket_id = 'page-icons';
 select is((select max(o.name) from storage.objects as o where o.bucket_id = 'page-icons'), '00000000-0000-0000-0000-0000000ac003/i.png', 'marked for deletion: files do not change');
 
+select throws_ok($$update public.profiles set avatar_path = '00000000-0000-0000-0000-0000000ac003/a.png' where user_id = '00000000-0000-0000-0000-0000000ac003'$$, 'PT403', 'account_closed', 'marked for deletion: no new photo');
+select lives_ok($$update public.profiles set avatar_path = null where user_id = '00000000-0000-0000-0000-0000000ac003'$$, 'marked for deletion: the photo is forgotten');
 update public.profiles set deletion_requested_at = null where user_id = '00000000-0000-0000-0000-0000000ac003';
 select lives_ok($$select pg_temp.ask('3', 'POST', '/pages')$$, 'a restored account saves again');
 
