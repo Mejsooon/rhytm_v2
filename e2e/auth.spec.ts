@@ -63,7 +63,7 @@ test.describe("account", () => {
     const password = randomPassword();
     await createConfirmedUser(email, password);
 
-    await logInViaForm(page, ` ${email} `, password);
+    await logInViaForm(page, ` ${email} `, password, "real");
     await expect(page).toHaveURL(/\/dzis$/);
     await expectNavigation(page);
   });
@@ -75,7 +75,7 @@ test.describe("account", () => {
     const password = randomPassword();
     await createConfirmedUser(email, password);
 
-    await logInViaForm(page, email, password);
+    await logInViaForm(page, email, password, "real");
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page
@@ -92,7 +92,7 @@ test.describe("account", () => {
     await page.goto("/dzis");
     await expect(page).toHaveURL(/\/logowanie$/);
 
-    await logInViaForm(page, ` ${email} `, password);
+    await logInViaForm(page, ` ${email} `, password, "real");
     await expect(page).toHaveURL(/\/dzis$/);
   });
 
@@ -102,7 +102,7 @@ test.describe("account", () => {
     const email = uniqueEmail(info.project.name);
     await createConfirmedUser(email, randomPassword());
 
-    await logInViaForm(page, email, "to-nie-jest-haslo-123");
+    await logInViaForm(page, email, "to-nie-jest-haslo-123", "real");
     await expect(
       page.getByText("Nieprawidłowy e-mail albo hasło"),
     ).toBeVisible();
@@ -113,7 +113,7 @@ test.describe("account", () => {
     const email = uniqueEmail(info.project.name);
     await createConfirmedUser(email, randomPassword());
 
-    await logInViaForm(page, email, "to-nie-jest-haslo-123");
+    await logInViaForm(page, email, "to-nie-jest-haslo-123", "real");
     for (const text of ["Zostały 4 próby", "Zostały 3 próby", "Zostały 2 próby", "Została 1 próba"]) {
       await expect(page.getByText(text)).toBeVisible();
       // Every attempt needs a fresh Turnstile token
@@ -163,7 +163,7 @@ test.describe("account", () => {
     });
     settleNavigations(context);
     const secondPage = await context.newPage();
-    await logInViaForm(secondPage, email, newPassword);
+    await logInViaForm(secondPage, email, newPassword, "real");
     await expect(secondPage).toHaveURL(/\/dzis$/);
     // An ordinary session (password sign-in, without the reset link) cannot change the password without the old one
     await secondPage.goto("/nowe-haslo");
@@ -204,9 +204,9 @@ test.describe("account", () => {
     const context = await browser.newContext({ baseURL, viewport: page.viewportSize() });
     settleNavigations(context);
     const secondPage = await context.newPage();
-    await logInViaForm(secondPage, email, password);
+    await logInViaForm(secondPage, email, password, "real");
     await expect(secondPage.getByText("Nieprawidłowy e-mail albo hasło")).toBeVisible();
-    await logInViaForm(secondPage, email, ownPassword);
+    await logInViaForm(secondPage, email, ownPassword, "real");
     await expect(secondPage).toHaveURL(/\/zanim-zaczniesz$/);
     await context.close();
 
