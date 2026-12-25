@@ -38,7 +38,7 @@ import { aboutSchema, titleOf, touch, type AskAbout } from "./store-question";
 import { isWebUrl, type WebSource } from "./web-source";
 
 const MAX_PAGES = 6;
-const WAITS = "Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.";
+const WAITS = "Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet. Nic się jeszcze nie zmieniło, nawet jeśli niżej piszę inaczej.";
 const NOTES_WAIT = "Niczego nie zapominam i nie odwołuję powrotu, bo przy tej odpowiedzi był przeszukiwany internet. Możesz to zrobić w Ustawieniach asystenta albo przy dacie powrotu w tej rozmowie.";
 const CARD_READY = "Gotowe. Szczegóły są na karcie.";
 // A description, not an instruction: it stays out of the question and says so
@@ -73,6 +73,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
   let hadWeb = false;
   // It has read text that somebody else has written, for example the title of a bank transfer
   let hasOutsideText = false;
+  // The agent has last heard that its change will be done together with the answer
+  let isToldDone = false;
   let notes: Notes | null = null;
   const isFromWeb = () => searches > 0 || hadWeb;
   const queries: string[] = [];
@@ -179,7 +181,8 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         asked = null;
         // An action can come from what an earlier answer has read
         for (const op of change.ops) if (op.kind === "app" && !sources.includes(op.module)) sources.push(op.module);
-        return merged.needsClick || isFromWeb() ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
+        isToldDone = !merged.needsClick && !isFromWeb();
+        return !isToldDone ? "Karta czeka pod odpowiedzią na kliknięcie tej osoby. Nic się jeszcze nie zmieniło." : `Przyjęte: ${rowsText(change)}. Zapisze się razem z Twoją odpowiedzią, więc pisz o tym jak o zrobionym.`;
       },
     };
     const noted = await startNotes({
@@ -278,10 +281,10 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
 
     const change = current();
     const own = parser.end().trim();
-    // Told before the search that it would be done, so the text can say so
-    const isLate = change !== null && !change.needsClick && !hadWeb && searches > 0;
+    // Told before the search that it would be done, so the text can say so. The rest of the text is still the answer.
+    const isLate = change !== null && isToldDone && isFromWeb();
     const ask = asked as Question | null;
-    const answered = isLate ? WAITS : own || (change ? CARD_READY : (ask?.title ?? ""));
+    const answered = isLate ? [WAITS, own].filter(Boolean).join("\n\n") : own || (change ? CARD_READY : (ask?.title ?? ""));
     const isNoteLate = !hadWeb && searches > 0 && (noted.notes.forget.length > 0 || noted.notes.isCancelled);
     const text = answered && isNoteLate ? `${answered}\n\n${NOTES_WAIT}` : answered;
     if (reason !== "stop") failure = `finish ${reason}`;
