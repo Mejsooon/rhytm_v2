@@ -33,7 +33,8 @@ const COLUMNS: Record<PageTemplateKey, string> = {
 
 // Makes a database at the end of the page. `start`: with these columns and rows. It lives on the screen, so that opening
 // the sheet again does not make a second one while the first is on its way.
-export function useNewDatabase({ pageId, refresh }: { pageId: string; refresh: () => Promise<void> }): Props["add"] {
+// `onMade`: when it stands somewhere else than at the end.
+export function useNewDatabase({ pageId, refresh, onMade }: { pageId: string; refresh: () => Promise<void>; onMade?: (id: string) => void }): Props["add"] {
   const { close } = usePages();
   const toast = useToast();
   const onLimit = useLimit();
@@ -58,7 +59,10 @@ export function useNewDatabase({ pageId, refresh }: { pageId: string; refresh: (
         }
         return start ? run("fillDatabase", id, fillInput(start)) : run("setDatabase", id, { fresh: false });
       },
-      () => toast(start ? start.toast : "Dodano bazę danych"),
+      () => {
+        onMade?.(id);
+        toast(start ? start.toast : "Dodano bazę danych");
+      },
       { once: true },
     );
   };

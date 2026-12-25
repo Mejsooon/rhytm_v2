@@ -10,7 +10,8 @@ import { eachBlock, type DocBlock } from "../doc-model";
 import { overlaps, swallowClick, useMarquee } from "../view/use-marquee";
 import { scrollArea, useDrag } from "../view/use-drag";
 import type { Editor } from "./blocks";
-import { blocksLabel, duplicate, moveBlocks, remove, rootBlocks } from "./commands";
+import { blocksLabel } from "../blocks-label";
+import { duplicate, moveBlocks, remove, rootBlocks } from "./commands";
 import type { EditorHost } from "./host";
 import { isTextBlock } from "./menu";
 

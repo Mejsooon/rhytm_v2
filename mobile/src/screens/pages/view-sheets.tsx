@@ -43,13 +43,13 @@ const HINTS: Record<ViewLayout, string> = {
 const NAME_LENGTH = 40;
 const currentView = ({ settings }: DatabaseStore) => settings.views.find(({ id }) => id === settings.active_view_id)!;
 
-export const viewsSheet = (databaseId: string, pageId: string, files: PhoneFiles): PagesSheet => ({ title: "Widoki", subtitle: "Te same dane, inny układ.", databaseId, body: <Views databaseId={databaseId} pageId={pageId} files={files} /> });
+export const viewsSheet = (databaseId: string, pageId: string, files: PhoneFiles, onPlace: () => void): PagesSheet => ({ title: "Widoki", subtitle: "Te same dane, inny układ.", databaseId, body: <Views databaseId={databaseId} pageId={pageId} files={files} onPlace={onPlace} /> });
 const newViewSheet = (databaseId: string): PagesSheet => ({ title: "Nowy widok", databaseId, isTall: "fit", body: <NewView databaseId={databaseId} /> });
-export const settingsSheet = (databaseId: string, pageId: string): PagesSheet => ({ title: (store) => `Widok: ${currentView(store).name}`, databaseId, body: <Settings databaseId={databaseId} pageId={pageId} /> });
+export const settingsSheet = (databaseId: string, pageId: string, onPlace: () => void): PagesSheet => ({ title: (store) => `Widok: ${currentView(store).name}`, databaseId, body: <Settings databaseId={databaseId} pageId={pageId} onPlace={onPlace} /> });
 const groupsSheet = (databaseId: string): PagesSheet => ({ title: "Grupy", databaseId, body: <Groups databaseId={databaseId} /> });
 const groupSheet = (databaseId: string, groupKey: string, label: string): PagesSheet => ({ title: label, databaseId, body: <OneGroup databaseId={databaseId} groupKey={groupKey} /> });
 
-function Views({ databaseId, pageId, files }: { databaseId: string; pageId: string; files: PhoneFiles }) {
+function Views({ databaseId, pageId, files, onPlace }: { databaseId: string; pageId: string; files: PhoneFiles; onPlace: () => void }) {
   const { open, close } = usePages();
   const store = useDatabase(databaseId);
   if (!store) return null;
@@ -87,7 +87,7 @@ function Views({ databaseId, pageId, files }: { databaseId: string; pageId: stri
       </CardList>
       <CardList>
         {settings.views.length < MAX_VIEWS && <ActionRow key="new" label="Nowy widok" onPress={() => open(newViewSheet(databaseId))} />}
-        <ActionRow key="settings" label="Ustawienia tego widoku" onPress={() => open(settingsSheet(databaseId, pageId))} />
+        <ActionRow key="settings" label="Ustawienia tego widoku" onPress={() => open(settingsSheet(databaseId, pageId, onPlace))} />
       </CardList>
     </>
   );
@@ -143,9 +143,9 @@ function NewView({ databaseId }: { databaseId: string }) {
   );
 }
 
-function Settings({ databaseId, pageId }: { databaseId: string; pageId: string }) {
+function Settings({ databaseId, pageId, onPlace }: { databaseId: string; pageId: string; onPlace: () => void }) {
   const router = useRouter();
-  const { open, close, notYet } = usePages();
+  const { open, close } = usePages();
   const toast = useToast();
   const [look, change] = useLook(databaseId);
   const store = useDatabase(databaseId);
@@ -256,7 +256,7 @@ function Settings({ databaseId, pageId }: { databaseId: string; pageId: string }
             if (!(await shareCsv(store, tree.narrowed ? rowIds(tree.nodes) : null))) toast("Nie udało się zapisać pliku.");
           }}
         />
-        <NavRow key="place" label="Miejsce na stronie" value="kopia, kolejność, usunięcie" onPress={() => notYet("Miejsce na stronie")} />
+        <NavRow key="place" label="Miejsce na stronie" value="kopia, kolejność, usunięcie" onPress={onPlace} />
       </Group>
       <CardList>
         {settings.views.length < MAX_VIEWS && (

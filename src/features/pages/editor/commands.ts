@@ -2,7 +2,7 @@ import type { PartialBlock } from "@blocknote/core";
 import { toast } from "sonner";
 
 import { eachBlock, type DocBlock } from "../doc-model";
-import { rowsForm } from "../rows-label";
+import { blocksLabel } from "../blocks-label";
 import type { Editor } from "./blocks";
 import type { DatabaseView, EditorHost } from "./host";
 import { isTextBlock, itemType } from "./menu";
@@ -79,7 +79,6 @@ export function rootBlocks(ed: Editor, ids: readonly string[]): Block[] {
   const collect = (blocks: Block[]): Block[] => blocks.flatMap((b) => (wanted.has(b.id) ? [b] : collect(b.children)));
   return collect(ed.document);
 }
-export const blocksLabel = (n: number): string => `${n} ${{ one: "blok", few: "bloki", many: "bloków" }[rowsForm(n)]}`;
 
 // The copies stand below the last block; returns their ids
 export function duplicate(ed: Editor, host: EditorHost, ids: readonly string[]): string[] {
@@ -113,10 +112,10 @@ function removedText(blocks: Block[]): string {
   return `Usunięto ${blocksLabel(all.length)}${trash}`;
 }
 
-// Returns the id of the toast with undo
-export function remove(ed: Editor, ids: readonly string[]) {
+// `text`: what to say about it
+export function removeBlocks(ed: Editor, ids: readonly string[]): { text: string; undo: () => void } | null {
   const blocks = rootBlocks(ed, ids);
-  if (!blocks.length) return;
+  if (!blocks.length) return null;
   const removed = new Set(blocks.map((b) => b.id));
   const places = blocks.map((b) => {
     let before = ed.getPrevBlock(b.id);
@@ -141,11 +140,12 @@ export function remove(ed: Editor, ids: readonly string[]) {
     else if (onlyBlock) ed.replaceBlocks([onlyBlock], [replacement]);
     else ed.insertBlocks([replacement], ed.document.at(-1)!, "after");
   };
-  return toast(removedText(blocks), {
-    action: {
-      label: "Cofnij",
-      // From the last one, because a block finds its place by the next one
-      onClick: () => places.toReversed().forEach(restore),
-    },
-  });
+  // From the last one, because a block finds its place by the next one
+  return { text: removedText(blocks), undo: () => places.toReversed().forEach(restore) };
+}
+
+// Returns the id of the toast with undo
+export function remove(ed: Editor, ids: readonly string[]) {
+  const removed = removeBlocks(ed, ids);
+  return removed ? toast(removed.text, { action: { label: "Cofnij", onClick: removed.undo } }) : undefined;
 }

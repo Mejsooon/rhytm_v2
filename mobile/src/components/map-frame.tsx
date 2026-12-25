@@ -1,59 +1,38 @@
 import { useEffect, useRef } from "react";
 import { Linking } from "react-native";
-import { WebView } from "react-native-webview";
 
 import { MAP_PATH } from "@/features/phone/map-scene";
 
-import { ORIGIN } from "~/api/call";
+import { PageFrame, type PageFrameHandle } from "./page-frame";
 
 // `text`: the scene; `onMessage`: what the page says, "ready" included
 export type MapFrameProps = { text: string; onMessage: (text: string) => void; onFail: () => void };
 
-const PAGE = `${ORIGIN}${MAP_PATH}`;
-// Android names the sender of a message by the origin alone, iOS by the whole address
-const isOurs = (url: string) => url === ORIGIN || url.startsWith(`${ORIGIN}/`);
 // Who the map comes from; they open in the browser
 const SOURCES = ["https://openfreemap.org/", "https://www.openmaptiles.org/", "https://www.openstreetmap.org/copyright"];
 
 export function MapFrame({ text, onMessage, onFail }: MapFrameProps) {
-  const view = useRef<WebView<object>>(null);
+  const page = useRef<PageFrameHandle>(null);
   const isReady = useRef(false);
-  const draw = () => view.current?.injectJavaScript(`window.dispatchEvent(new MessageEvent("message", { data: ${JSON.stringify(text)} })); true;`);
   useEffect(() => {
-    if (isReady.current) draw();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new scene is sent again
+    if (isReady.current) page.current?.send(text);
   }, [text]);
   return (
-    <WebView
-      ref={view}
-      source={{ uri: PAGE }}
-      originWhitelist={["*"]}
-      onShouldStartLoadWithRequest={({ url }) => {
-        if (url === PAGE || url.startsWith("about:")) return true;
-        if (SOURCES.some((source) => source === url || source === `${url}/`)) void Linking.openURL(url);
-        return false;
-      }}
-      onMessage={({ nativeEvent }) => {
-        if (!isOurs(nativeEvent.url)) return;
+    <PageFrame
+      ref={page}
+      path={MAP_PATH}
+      onMessage={(message) => {
         // Also after the page was loaded again
-        if (nativeEvent.data === '{"type":"ready"}') {
+        if (message === '{"type":"ready"}') {
           isReady.current = true;
-          draw();
+          page.current?.send(text);
         }
-        onMessage(nativeEvent.data);
+        onMessage(message);
       }}
-      onError={onFail}
-      onHttpError={({ nativeEvent }) => {
-        if (nativeEvent.url === PAGE) onFail();
+      onFail={onFail}
+      onLink={(url) => {
+        if (SOURCES.some((source) => source === url || source === `${url}/`)) void Linking.openURL(url);
       }}
-      // The system can close the page to save memory
-      onContentProcessDidTerminate={() => view.current?.reload()}
-      onRenderProcessGone={onFail}
-      setSupportMultipleWindows={false}
-      scrollEnabled={false}
-      nestedScrollEnabled
-      overScrollMode="never"
-      style={{ backgroundColor: "transparent" }}
     />
   );
 }

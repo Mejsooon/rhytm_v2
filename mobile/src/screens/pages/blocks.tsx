@@ -49,7 +49,7 @@ const HEADINGS = { 1: "h1", 2: "h2", 3: "h3" } as const;
 
 function Body({ block, number, onCheck, fold }: { block: DocBlock; number: number | null; onCheck: OnCheck; fold: Fold | null }) {
   const { type, props = {} } = block;
-  const { files } = useContent();
+  const { files, edit } = useContent();
   const runs = runsOf(block.content);
   const color = textColor(props.textColor);
   const background = backgroundColor(props.backgroundColor);
@@ -63,7 +63,7 @@ function Body({ block, number, onCheck, fold }: { block: DocBlock; number: numbe
         <Press accessibilityRole="checkbox" accessibilityLabel={`${isDone ? "Odznacz" : "Odhacz"}: ${textOf(block)}`} accessibilityState={{ checked: isDone }} onPress={() => onCheck(block.id, !isDone)} style={styles.mark}>
           <View style={[styles.check, isDone && styles.checked]}>{isDone && <Check size={16} color="#ffffff" strokeWidth={3} />}</View>
         </Press>
-        <Runs runs={runs} color={isDone ? "#6b6b73" : color} style={[styles.listText, isDone && styles.done]} />
+        <Runs blockId={block.id} runs={runs} color={isDone ? "#6b6b73" : color} style={[styles.listText, isDone && styles.done]} />
       </View>
     );
   }
@@ -74,7 +74,7 @@ function Body({ block, number, onCheck, fold }: { block: DocBlock; number: numbe
         <Press accessibilityLabel={`${fold.isOpen ? "Zwiń" : "Rozwiń"}: ${textOf(block)}`} accessibilityState={{ expanded: fold.isOpen }} onPress={fold.onPress} style={styles.mark}>
           <Turn isOpen={fold.isOpen} />
         </Press>
-        <Runs runs={runs} color={color} style={[styles.listText, heading]} />
+        <Runs blockId={block.id} runs={runs} color={color} style={[styles.listText, heading]} />
       </View>
     );
   }
@@ -82,7 +82,7 @@ function Body({ block, number, onCheck, fold }: { block: DocBlock; number: numbe
     case "heading":
       return (
         <View style={[box, props.level === 1 || props.level === 2 ? styles.high : styles.low]}>
-          <Runs isHeading runs={runs} color={color} align={align} style={styles[HEADINGS[props.level as 1 | 2 | 3] ?? "h3"]} />
+          <Runs blockId={block.id} isHeading runs={runs} color={color} align={align} style={styles[HEADINGS[props.level as 1 | 2 | 3] ?? "h3"]} />
         </View>
       );
     case "bulletListItem":
@@ -91,26 +91,26 @@ function Body({ block, number, onCheck, fold }: { block: DocBlock; number: numbe
           <View style={styles.bullet}>
             <View style={[styles.dot, { backgroundColor: color ?? colors.text }]} />
           </View>
-          <Runs runs={runs} color={color} style={styles.grow} />
+          <Runs blockId={block.id} runs={runs} color={color} style={styles.grow} />
         </View>
       );
     case "numberedListItem":
       return (
         <View style={[box, styles.item]}>
           <Txt color={color} style={[styles.text, styles.number]}>{`${number ?? 1}.`}</Txt>
-          <Runs runs={runs} color={color} style={styles.grow} />
+          <Runs blockId={block.id} runs={runs} color={color} style={styles.grow} />
         </View>
       );
     case "quote":
       return (
         <View style={[box, styles.quote]}>
-          <Runs runs={runs} color={color} />
+          <Runs blockId={block.id} runs={runs} color={color} />
         </View>
       );
     case "codeBlock":
       return (
         <View style={styles.code}>
-          <Txt selectable style={styles.codeText}>
+          <Txt selectable={!edit} onPress={edit && (() => edit.write(block.id))} style={styles.codeText}>
             {textOf(block)}
           </Txt>
         </View>
@@ -119,7 +119,7 @@ function Body({ block, number, onCheck, fold }: { block: DocBlock; number: numbe
       return (
         <View style={[styles.callout, { backgroundColor: background ?? "#ffffff" }]}>
           <PageIcon icon={typeof props.icon === "string" && props.icon ? props.icon : "emoji:💡"} files={files} size={20} />
-          <Runs runs={runs} color={color} style={styles.grow} />
+          <Runs blockId={block.id} runs={runs} color={color} style={styles.grow} />
         </View>
       );
     case "divider":
@@ -129,7 +129,7 @@ function Body({ block, number, onCheck, fold }: { block: DocBlock; number: numbe
         </View>
       );
     case "image":
-      return <Photo url={String(props.url ?? "")} caption={String(props.caption ?? "")} />;
+      return <Photo blockId={block.id} url={String(props.url ?? "")} caption={String(props.caption ?? "")} />;
     case "bookmark":
       return props.url ? <Bookmark url={String(props.url)} title={String(props.title ?? "")} /> : null;
     case "page":
@@ -139,7 +139,7 @@ function Body({ block, number, onCheck, fold }: { block: DocBlock; number: numbe
     default:
       return (
         <View style={box}>
-          <Runs runs={runs} color={color} align={align} />
+          <Runs blockId={block.id} runs={runs} color={color} align={align} />
         </View>
       );
   }
@@ -151,10 +151,11 @@ export const Turn = ({ isOpen }: { isOpen: boolean }) => (
   </View>
 );
 
-function Runs({ runs, color = colors.text, align, isHeading, style }: { runs: Run[]; color?: string; align?: "center" | "right"; isHeading?: boolean; style?: React.ComponentProps<typeof Txt>["style"] }) {
+function Runs({ blockId, runs, color = colors.text, align, isHeading, style }: { blockId: string; runs: Run[]; color?: string; align?: "center" | "right"; isHeading?: boolean; style?: React.ComponentProps<typeof Txt>["style"] }) {
   const openLink = useOpenLink();
+  const { edit } = useContent();
   return (
-    <Txt selectable accessibilityRole={isHeading ? "header" : undefined} color={color} style={[styles.text, style, align && { textAlign: align }]}>
+    <Txt selectable={!edit} onPress={edit && (() => edit.write(blockId))} accessibilityRole={isHeading ? "header" : undefined} color={color} style={[styles.text, style, align && { textAlign: align }]}>
       {runs.map(({ text, styles: marks, href }, i) => (
         <Text
           key={i}
@@ -175,15 +176,17 @@ function Runs({ runs, color = colors.text, align, isHeading, style }: { runs: Ru
   );
 }
 
-function Photo({ url, caption }: { url: string; caption: string }) {
-  const { files } = useContent();
+function Photo({ blockId, url, caption }: { blockId: string; url: string; caption: string }) {
+  const { files, edit } = useContent();
   const [ratio, setRatio] = useState(1.5);
   if (!url) return null;
   const source = url.startsWith(IMG) ? files[url.slice(IMG.length)] : url;
   return (
     <View style={styles.photo}>
       {source ? (
-        <Image source={{ uri: source }} accessibilityLabel={caption || "Zdjęcie"} onLoad={({ nativeEvent }) => nativeEvent.source?.height > 0 && setRatio(nativeEvent.source.width / nativeEvent.source.height)} style={{ width: "100%", aspectRatio: ratio }} />
+        <Press accessibilityLabel={`Powiększ zdjęcie${caption && `: ${caption}`}`} onPress={() => edit?.showPhoto(blockId)}>
+          <Image source={{ uri: source }} onLoad={({ nativeEvent }) => nativeEvent.source?.height > 0 && setRatio(nativeEvent.source.width / nativeEvent.source.height)} style={{ width: "100%", aspectRatio: ratio }} />
+        </Press>
       ) : (
         <Txt color={colors.secondary} style={styles.missing}>
           Nie udało się wczytać zdjęcia.
@@ -221,6 +224,16 @@ function Subpage({ id }: { id: string }) {
       <IconTile icon={page.icon} color={page.color} files={files} />
       <Txt style={[styles.grow, styles.medium]}>{page.title.trim() || "Nowa strona"}</Txt>
       <Go />
+    </Press>
+  );
+}
+
+// Under the last block, the way to write on
+export function WriteOn({ children }: { children?: string }) {
+  const { edit } = useContent();
+  return (
+    <Press accessibilityLabel={children ?? "Pisz na końcu strony"} onPress={() => edit?.write(null)} style={styles.writeOn}>
+      {children && <Txt color="#8b8b92">{children}</Txt>}
     </Press>
   );
 }
@@ -268,5 +281,6 @@ const styles = StyleSheet.create({
   missing: { padding: 16 },
   card: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 8, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20, backgroundColor: "#ffffff", boxShadow: "0 0 0 0.5px rgba(24,24,27,0.08)" },
   linkTile: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#e6ebf7" },
+  writeOn: { minHeight: 44, paddingVertical: 9, paddingHorizontal: 4 },
   missingCard: { marginVertical: 8, padding: 16 },
 });

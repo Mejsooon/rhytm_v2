@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { AppState, Linking } from "react-native";
 
 import type { DatabaseStore } from "@/features/pages/database-engine";
+import type { DocBlock } from "@/features/pages/doc-model";
 import type { LoadedDatabase, SubpageInfo } from "@/features/pages/load-page";
 import { linkHref } from "@/features/pages/page-model";
 import type { PhoneFiles } from "@/features/phone/contract";
@@ -112,8 +113,10 @@ export function useLoadedDatabases(databases: LoadedDatabase[] = NONE, today: st
   useEffect(() => engines.adopt(databases, loaded), [engines, databases, loaded]);
 }
 
+// How the text around is changed. A block is found by its id, a database by what it shows.
+export type TextEdit = { write: (blockId: string | null) => void; showPhoto: (blockId: string) => void; options: (test: (block: DocBlock) => boolean) => void };
 // Around the content of a page or a row
-type ContentValue = { pageId: string; rowId: string | null; today: string; files: PhoneFiles; subpages: SubpageInfo[] };
+type ContentValue = { pageId: string; rowId: string | null; today: string; files: PhoneFiles; subpages: SubpageInfo[]; edit?: TextEdit };
 export const ContentContext = createContext<ContentValue>({ pageId: "", rowId: null, today: "", files: {}, subpages: [] });
 export const useContent = () => useContext(ContentContext);
 

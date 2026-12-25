@@ -2,10 +2,11 @@ import ArrowDown from "lucide-react-native/icons/chevron-down";
 import ArrowUp from "lucide-react-native/icons/chevron-up";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { docRefs, withOrphans } from "@/features/pages/doc-model";
+import type { DatabaseStore } from "@/features/pages/database-engine";
+import { docRefs, isBlank, stamp, withOrphans } from "@/features/pages/doc-model";
 import { normalizeValue } from "@/features/pages/fields";
 import type { LoadedDatabase } from "@/features/pages/load-page";
 import { cellValue, childrenOf, isSummed, type PageField, type PageRow, rowTitle, titleField, watching } from "@/features/pages/page-model";
@@ -25,9 +26,10 @@ import { useScreen } from "~/data/screens";
 import { Failed } from "~/screens/habits/provider";
 import { colors, fonts } from "~/theme";
 
-import { Blocks, Missing } from "./blocks";
+import { Blocks, Missing, WriteOn } from "./blocks";
 import { withBlock } from "./blocks-model";
 import { Cell, isEmpty, isPill, Square } from "./cell";
+import { useEditor } from "./editor/use-editor";
 import { nameOf } from "./model";
 import { BigTitle } from "./page";
 import { ContentContext, useDatabase, useLoadedDatabases, useLook, usePages } from "./provider";
@@ -92,7 +94,6 @@ function OneRow(where: Where) {
 function Content({ data, databaseId, row, files, backLabel }: Where & { databaseId: string; row: PageRow }) {
   const router = useRouter();
   const { owner } = useLocalSearchParams<{ owner?: string }>();
-  const toast = useToast();
   const back = useBack(data.page.id);
   const { open, looks } = usePages();
   const [look] = useLook(databaseId);
@@ -108,29 +109,27 @@ function Content({ data, databaseId, row, files, backLabel }: Where & { database
   const step = (by: number) => () => router.setParams({ row: order[at + by] });
   const picked = Object.keys(looks).find((id) => id !== databaseId && looks[id].picked);
 
-  const check = (blockId: string, isChecked: boolean) => {
-    if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
-    store.setBody(row.id, withBlock(row.body, blockId, { checked: isChecked }));
-  };
+  const { editor, element: notes } = useNotes({ data, row, files, title, store });
 
   return (
     <Place
       shortTitle={title}
-      left={<BackPill isNarrow label={backLabel} accessibilityLabel={`Wróć: ${backLabel}`} onPress={back} />}
+      left={<BackPill isNarrow label={backLabel} accessibilityLabel={`Wróć: ${backLabel}`} onPress={() => editor.leave(back)} />}
+      instead={editor.element}
       right={
         <RoundButtons
           actions={[
             ...(at >= 0 && order.length > 1
               ? [
-                  { Icon: ArrowUp, label: "Poprzedni wiersz", disabled: at === 0, onPress: step(-1) },
-                  { Icon: ArrowDown, label: "Następny wiersz", disabled: at === order.length - 1, onPress: step(1) },
+                  { Icon: ArrowUp, label: "Poprzedni wiersz", disabled: at === 0, onPress: () => editor.leave(step(-1)) },
+                  { Icon: ArrowDown, label: "Następny wiersz", disabled: at === order.length - 1, onPress: () => editor.leave(step(1)) },
                 ]
               : []),
-            { Icon: Ellipsis, label: "Opcje wiersza", onPress: () => open(rowSheet(databaseId, row.id, title, back)) },
+            { Icon: Ellipsis, label: "Opcje wiersza", onPress: () => editor.leave(() => open(rowSheet(databaseId, row.id, title, back))) },
           ]}
         />
       }
-      overlay={picked && <SelectionBar databaseId={picked} />}
+      overlay={picked && !editor.isWriting && <SelectionBar databaseId={picked} />}
     >
       {parent && (
         <Txt variant="secondary" color={colors.secondary} style={styles.kicker}>
@@ -172,30 +171,89 @@ function Content({ data, databaseId, row, files, backLabel }: Where & { database
         </>
       )}
       <SectionHead isSmall title="Notatki" />
-      <Notes data={data} row={row} files={files} onCheck={check} />
+      {notes}
     </Place>
   );
 }
 
-type NotesProps = { data: PhonePageView; row: PageRow; files: PhoneFiles; onCheck: (blockId: string, isChecked: boolean) => void };
+const NO_DATABASES: LoadedDatabase[] = [];
 // Databases inside the notes come separately, also those the text does not mention: restored from the trash
-function Notes({ data, row, files, onCheck }: NotesProps) {
+function useNotes({ data, row, files, title, store }: { data: PhonePageView; row: PageRow; files: PhoneFiles; title: string; store: DatabaseStore }) {
+  const toast = useToast();
+  const { engines } = usePages();
   const { data: loaded, loadedAt, hasFailed, refresh } = useScreen("rowContent", row.id);
-  useLoadedDatabases(loaded?.databases, data.today, loadedAt, refresh);
-  const content = useMemo(() => ({ pageId: data.page.id, rowId: row.id, today: data.today, files: { ...files, ...loaded?.files }, subpages: data.subpages }), [data, row.id, files, loaded]);
-  const blocks = loaded ? withOrphans(row.body, loaded.databases.map(({ id }) => id), loaded.pages) : row.body;
-  if (loadedAt === 0 && docRefs(row.body).size > 0) return hasFailed ? <Failed what="notatek" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję notatki.</Txt>;
-  if (blocks.length === 0)
-    return (
-      <Txt color="#8b8b92" style={styles.noNotes}>
-        Nic tu jeszcze nie ma.
-      </Txt>
-    );
-  return (
-    <ContentContext value={content}>
-      <Blocks blocks={blocks} onCheck={onCheck} />
+  const databases = loaded?.databases ?? NO_DATABASES;
+  useLoadedDatabases(databases, data.today, loadedAt, refresh);
+  const allFiles = useMemo(() => ({ ...files, ...loaded?.files }), [files, loaded]);
+  const titles = useMemo(() => Object.fromEntries(databases.map(({ id, title }) => [id, title])), [databases]);
+  // Taken out here, but the loaded copy may still have them
+  const [gone, setGone] = useState<string[]>([]);
+  const refs = [...databases.map(({ id }) => id), ...(loaded?.pages ?? [])];
+  // Once it does not, they count again: one may come back from the trash
+  if (gone.some((ref) => !refs.includes(ref))) setGone(gone.filter((ref) => refs.includes(ref)));
+  const isHere = (ref: string) => !gone.includes(ref);
+  const blocks = loaded ? withOrphans(row.body, databases.map(({ id }) => id).filter(isHere), loaded.pages.filter(isHere)) : row.body;
+  // What has been changed since the last drawing
+  const latest = useRef(blocks);
+  // What the editor has
+  const written = useRef(row.body);
+  useEffect(() => {
+    latest.current = blocks;
+  });
+  const editor = useEditor({
+    pageId: data.page.id,
+    rowId: row.id,
+    header: { title, icon: "", canEdit: false },
+    files: allFiles,
+    subpages: data.subpages,
+    databases: titles,
+    current: () => latest.current,
+    change: (doc) => {
+      const now = docRefs(doc);
+      const removed = [...docRefs(latest.current)].filter((ref) => !now.has(ref));
+      if (removed.length) setGone((before) => [...before, ...removed]);
+      latest.current = doc;
+      written.current = doc;
+      store.setBody(row.id, doc);
+    },
+    flush: async () => {
+      store.flushBody();
+      await engines.find(store.id)?.idle();
+    },
+    refresh,
+  });
+  const { isWriting, drop } = editor;
+  useEffect(() => {
+    if (!isWriting) written.current = row.body;
+    else if (row.body !== written.current && stamp(row.body) !== stamp(written.current)) {
+      drop();
+      toast("Ten wiersz zmienił się na innym urządzeniu. Widzisz nowszą wersję.");
+    }
+  }, [isWriting, drop, toast, row.body]);
+  const check = (blockId: string, isChecked: boolean) => {
+    if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
+    store.setBody(row.id, withBlock(row.body, blockId, { checked: isChecked }));
+  };
+  const isWaiting = loadedAt === 0 && docRefs(row.body).size > 0;
+  const element = isWaiting ? (
+    hasFailed ? (
+      <Failed what="notatek" onRetry={() => void refresh()} />
+    ) : (
+      <Txt color={colors.secondary}>Wczytuję notatki.</Txt>
+    )
+  ) : (
+    <ContentContext value={{ pageId: data.page.id, rowId: row.id, today: data.today, files: allFiles, subpages: data.subpages, edit: editor }}>
+      {isBlank(blocks) ? (
+        <WriteOn>Pisz albo dodaj blok plusem</WriteOn>
+      ) : (
+        <>
+          <Blocks blocks={blocks} onCheck={check} />
+          <WriteOn />
+        </>
+      )}
     </ContentContext>
   );
+  return { editor, element };
 }
 
 const SCORES = [1, 2, 3, 4, 5];
@@ -249,5 +307,4 @@ const styles = StyleSheet.create({
   score: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   buttons: { flexDirection: "row", gap: 8, marginTop: 12 },
   child: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
-  noNotes: { paddingHorizontal: 4 },
 });

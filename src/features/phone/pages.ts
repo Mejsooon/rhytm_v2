@@ -9,7 +9,7 @@ import { loadPage, loadRowContent, type LoadedDatabase } from "@/features/pages/
 import { loadPages } from "@/features/pages/load-pages";
 import { loadPlan } from "@/features/plan/load-plan";
 import type { Database } from "@/types/database";
-import type { PhoneFiles, PhonePage, PhonePages, PhonePageView, PhoneRowContent } from "./contract";
+import type { PhotoType, PhoneFiles, PhonePage, PhonePages, PhonePageView, PhoneRowContent } from "./contract";
 
 type Db = SupabaseClient<Database>;
 const BATCH = 1000;
@@ -50,6 +50,20 @@ export async function loadPhoneIcons(supabase: Db, userId: string): Promise<{ pa
   if (error) throw new Error(error.message);
   const signed = await sign(supabase, "page-icons", data.filter(({ name }) => name.endsWith(".png")).map(({ name }) => `${userId}/${name}`));
   return signed.map(([path, url]) => ({ path, url }));
+}
+
+const PHOTO_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" } as const;
+const NO_PHOTO = { ok: false as const, message: "Nie udało się wgrać zdjęcia. Spróbuj ponownie." };
+// A photo is larger than what a function may get, so the phone sends it straight to this address. The storage checks
+// its size and type.
+export async function photoPlace(supabase: Db, userId: string, type: PhotoType): Promise<{ ok: true; path: string; address: string } | { ok: false; message: string }> {
+  const path = `${userId}/${crypto.randomUUID()}.${PHOTO_TYPES[type]}`;
+  const { data, error } = await supabase.storage.from("page-images").createSignedUploadUrl(path);
+  return error ? NO_PHOTO : { ok: true, path, address: data.signedUrl };
+}
+export async function photoUrl(supabase: Db, path: string): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  const [signed] = await sign(supabase, "page-images", [path]);
+  return signed ? { ok: true, url: signed[1] } : NO_PHOTO;
 }
 
 const rowsOf = (databases: LoadedDatabase[]) => databases.flatMap(({ rows }) => rows);

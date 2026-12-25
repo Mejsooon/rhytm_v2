@@ -32,6 +32,8 @@ type Props = {
   left?: React.ReactNode;
   right?: React.ReactNode;
   onTitleLongPress?: () => void;
+  // Over the content, under the row of round buttons
+  instead?: React.ReactNode;
   // Above everything on the screen, such as an open menu
   overlay?: React.ReactNode;
   // For a screen that scrolls by itself: its view, and a word about where it stands
@@ -45,7 +47,7 @@ type Props = {
 
 // Background of a tab: content scrolls under a faded top and under the tab bar. The title stands under the row
 // of round buttons.
-export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, left, right, onTitleLongPress, overlay, scroll, isHeld = false, bottomSpace, children }: Props) {
+export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, left, right, onTitleLongPress, instead, overlay, scroll, isHeld = false, bottomSpace, children }: Props) {
   const insets = useSafeAreaInsets();
   const top = topEdge(insets.top);
   const bottom = bottomEdge(insets.bottom);
@@ -108,6 +110,7 @@ export function Place({ title, titleEnd, lead, large, hero, cover, shortTitle, l
         locations={[0, 0.58, 1]}
         style={[styles.edge, { bottom: 0, height: bottom + TAB_BAR_HEIGHT + 40 }]}
       />
+      {instead}
       <View style={[styles.bar, { top }]} pointerEvents="box-none">
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle, fade, room, { opacity: isScrolled ? 1 : 0 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Txt variant="bodyStrong" numberOfLines={1}>
