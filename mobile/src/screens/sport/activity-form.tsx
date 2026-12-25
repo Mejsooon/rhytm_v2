@@ -4,12 +4,12 @@ import { StyleSheet, View } from "react-native";
 import type { SportItem } from "@/features/sport/model";
 
 import { Button } from "~/components/button";
-import { Chip } from "~/components/choices";
+import { Chip, ChipLine } from "~/components/choices";
 import type { SheetParts } from "~/components/sheet";
 import { decimal } from "~/screens/today/words";
 
 import { activityDraft, DURATIONS, readActivity, sportsFor } from "./form-model";
-import { ChipLine, Rating, SportPicker, usePickers, WhenDone } from "./form-parts";
+import { Rating, SportPicker, usePickers, WhenDone } from "./form-parts";
 import { BigField, Label, Note } from "./look";
 import { lengthText, secondsOf } from "./model";
 import { useSport } from "./provider";

@@ -8,7 +8,7 @@ import { DEFAULT_REST_S, EXERCISE_KINDS, type ExerciseKind } from "@/features/sp
 import { run } from "~/auth/session";
 import { Button } from "~/components/button";
 import { CardList, Row } from "~/components/card";
-import { CheckMark, Chip } from "~/components/choices";
+import { CheckMark, Chip, ChipLine, Chips } from "~/components/choices";
 import { Field } from "~/components/field";
 import { Press } from "~/components/press";
 import { SearchField } from "~/components/search-field";
@@ -22,7 +22,6 @@ import { capital } from "~/screens/today/words";
 import { colors } from "~/theme";
 
 import { EXERCISE_FILTERS, type ExerciseFilter, exerciseMeta, findExercises, groupFor, hasSets, isNameTaken, restOf } from "./exercise-model";
-import { ChipLine, Chips } from "./form-parts";
 import { useLastGym } from "./gym";
 import { isInGym, timer, toggleExercise } from "./gym-model";
 import { Go, Label, Note } from "./look";

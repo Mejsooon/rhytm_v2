@@ -6,6 +6,7 @@ import Animated, { type CSSTransitionProperties } from "react-native-reanimated"
 
 import { colors, fonts } from "~/theme";
 
+import { Dot } from "./card";
 import { Press } from "./press";
 import { Txt } from "./text";
 
@@ -41,15 +42,28 @@ export function Segments<Value extends string>({ options, value, onChange, label
 
 // `role`: one of a group, or a button that stays pressed
 // `isWhite`: on the gray of a sheet, not on a card; `isGray`: on the background of a screen
-export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, role, onPress, accessibilityLabel }: { label: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isGreen?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
+export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, dot, role, onPress, accessibilityLabel }: { label: string; dot?: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isGreen?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
   return (
     <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isGreen && styles.chipGreen, isWhite && styles.chipWhite, isGray && styles.chipGray, isSmall && styles.chipSmall, isOn && styles.chipOn]}>
+      {dot && <Dot color={dot} />}
       <Txt color={isOn ? "#ffffff" : isGreen ? colors.greenDark : colors.text} style={[styles.chipText, isSmall && styles.smallText]}>
         {label}
       </Txt>
     </Press>
   );
 }
+
+export const Chips = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chips}>
+    {children}
+  </View>
+);
+// One line that goes to the edges of the sheet
+export const ChipLine = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityLabel={label} style={styles.chipLine} contentContainerStyle={styles.chipLineBody}>
+    {children}
+  </ScrollView>
+);
 
 const ROW = 44;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -136,7 +150,7 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: "#ffffff", boxShadow: "0 1px 4px rgba(0,0,0,0.12)" },
   segmentText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   strong: { fontFamily: fonts.semibold },
-  chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },
+  chip: { flexDirection: "row", gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },
   chipGreen: { backgroundColor: "#e4efe6" },
   chipWhite: { backgroundColor: "#ffffff" },
   chipGray: { backgroundColor: "#e9e9e8" },
@@ -144,6 +158,9 @@ const styles = StyleSheet.create({
   chipSmall: { paddingHorizontal: 13 },
   smallText: { fontSize: 14 },
   chipText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chipLine: { marginHorizontal: -16, flexGrow: 0 },
+  chipLineBody: { paddingHorizontal: 16, gap: 8 },
   wheel: { height: 176, flexDirection: "row", justifyContent: "center", gap: 6 },
   band: { position: "absolute", left: 14, right: 14, top: 68, height: 40, borderRadius: 12, backgroundColor: colors.quiet },
   column: { width: 84, flexGrow: 0 },

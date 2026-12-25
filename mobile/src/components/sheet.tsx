@@ -18,7 +18,8 @@ import { ToastBar } from "./toast";
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1);
 
 // "card": as high as it can be, but with a margin around like the short ones
-type Tall = boolean | "card";
+// "fit": as high as its content, which has a button under what scrolls
+type Tall = boolean | "card" | "fit";
 
 // For screens with several sheets: they fill one, because iOS opens no window while another one closes
 export type SheetParts = { title: string; subtitle?: string; isTall?: Tall; body: React.ReactNode };
@@ -91,7 +92,7 @@ export function Sheet({ open, onClose, title, subtitle, full, isTall, children }
             // A second tap while it slides away would do the same again
             pointerEvents={open ? "auto" : "none"}
             onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-            style={[styles.sheet, full || isTall === true ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { ...(isTall && { height: screen }), marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
+            style={[styles.sheet, full || isTall === true ? [styles.full, { height: screen - topEdge(insets.top) - 15 }] : { ...(isTall === "card" && { height: screen }), marginBottom: bottomEdge(insets.bottom, 8), maxHeight: screen - topEdge(insets.top) - 20 }, sheetStyle]}
           >
             <GestureDetector gesture={drag}>
               <View style={full && styles.fullGrab}>
@@ -118,7 +119,7 @@ export function Sheet({ open, onClose, title, subtitle, full, isTall, children }
               </View>
             </GestureDetector>
             {isTall ? (
-              <View style={styles.fill}>{children}</View>
+              <View style={isTall === "fit" ? styles.fit : styles.fill}>{children}</View>
             ) : (
               <ScrollView style={full ? styles.fill : styles.scroll} contentContainerStyle={full ? styles.fullBody : styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {children}
@@ -146,6 +147,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, paddingTop: 6 },
   subtitle: { fontSize: 15, lineHeight: 20, paddingTop: 2 },
   close: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.close, alignItems: "center", justifyContent: "center" },
+  fit: { flexShrink: 1, minHeight: 0 },
   scroll: { flexGrow: 0, flexShrink: 1 },
   body: { paddingHorizontal: 16, paddingBottom: 20, gap: 14 },
 });

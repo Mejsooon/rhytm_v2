@@ -14,7 +14,7 @@ import { dm } from "@/features/travel/model";
 
 import { Button } from "~/components/button";
 import { Card, CardList } from "~/components/card";
-import { Chip, Segments } from "~/components/choices";
+import { Chip, Chips, Segments } from "~/components/choices";
 import { Glass } from "~/components/glass";
 import { Place } from "~/components/place";
 import { Press } from "~/components/press";
@@ -29,7 +29,6 @@ import { addMonths, monthDays } from "~/screens/calendar/model";
 import { dayRange, weekdayName } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
-import { Chips } from "./form-parts";
 import { Go, Label, WorkoutRow } from "./look";
 import { colorsOf, type Entry } from "./model";
 import { useSport } from "./provider";

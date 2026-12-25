@@ -160,15 +160,17 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
   };
 
   const addToday = (start: AddStart) => router.navigate({ pathname: "/dzis", params: { dodaj: start, link: String(Date.now()) } });
+  const addTransaction = () => router.navigate({ pathname: "/moduly/pieniadze", params: { add: "1", link: String(Date.now()) } });
   const openTile = (key: TileKey) =>
     // Sport asks for the consent itself
-    key === "sport" ? router.navigate("/moduly/sport") : !data.hasHealth && HEALTH_TILES.includes(key) ? router.navigate("/moduly/zgoda") : notYet(labelOf(key));
+    key === "sport" ? router.navigate("/moduly/sport") : key === "pieniadze" ? router.navigate("/moduly/pieniadze") : !data.hasHealth && HEALTH_TILES.includes(key) ? router.navigate("/moduly/zgoda") : notYet(labelOf(key));
   const openFound = (item: Found) => {
     const target = targetOf({ url: item.href }, null);
     if ("later" in target) return notYet(target.later);
     if ("day" in target) return router.navigate({ pathname: "/kalendarz", params: { data: target.day, link: String(Date.now()) } });
     if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
     if ("workout" in target) return router.navigate({ pathname: "/moduly/sport", params: { workout: target.workout, link: String(Date.now()) } });
+    if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { ...(target.month && { month: target.month }), link: String(Date.now()) } });
     router.navigate(target.path);
   };
   const tile = (key: TileKey) => (key === "sport" || loaded.modules.includes(key) ? tileOf(key, data, now) : LOADING);
@@ -239,6 +241,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
                 onAdd={() => {
                   const { add: start, label } = TILE_ACTIONS[held.key];
                   if (start) addToday(start);
+                  else if (held.key === "pieniadze") addTransaction();
                   else notYet(label);
                 }}
                 onOrder={() => show({ name: "edit" })}

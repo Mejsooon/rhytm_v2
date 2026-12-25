@@ -28,6 +28,8 @@ import type { loadBlockTaskOptions, setBlockTasks, undoBlockTasks } from "@/feat
 import type { changePassword, requestEmailChange, revokeSession } from "@/features/settings/account-actions";
 import type { saveClock, saveGoals, saveTrackedSports } from "@/features/settings/actions";
 import type { loadAccountSettings, loadCategorySettings, loadGeneralSettings, loadNotificationSettings } from "@/features/settings/load-settings";
+import type { addTransaction, deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions, updateTransaction } from "@/features/money/actions";
+import type { MoneyData, Tx } from "@/features/money/model";
 import type { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
@@ -188,6 +190,10 @@ export type PhoneModules = {
 // The whole Sport module; empty without the consent to health data. `lastMonth` (2027-03): how far the plan reaches.
 export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "setsHistory" | "templates" | "activityKinds" | "draft"> & { hasHealth: boolean; lastMonth: string; plan: Plan | null };
 
+// Money of one month; the lists of accounts, categories, limits and month sums are always whole
+export type PhoneMoney = MoneyData & { timezone: string };
+export type PhoneMoneySearch = { txs: Tx[]; isCut: boolean };
+
 export type PhoneSearchGroup = { title: SearchGroup["title"] | "Pieniądze"; items: SearchItem[] };
 export type PhoneSearch = { ok: true; groups: PhoneSearchGroup[] } | { ok: false; message: string };
 
@@ -260,6 +266,16 @@ export type PhoneFunctions = {
   saveTemplate: Web<typeof saveTemplate>;
   deleteTemplate: Web<typeof deleteTemplate>;
   saveSessionAsTemplate: Web<typeof saveSessionAsTemplate>;
+  // null: the current month
+  money: (month: string | null) => PhoneMoney;
+  moneyMonth: (month: string) => Tx[];
+  searchMoney: (query: string) => PhoneMoneySearch;
+  addTransaction: Web<typeof addTransaction>;
+  updateTransaction: Web<typeof updateTransaction>;
+  duplicateTransaction: Web<typeof duplicateTransaction>;
+  deleteTransactions: Web<typeof deleteTransactions>;
+  restoreTransactions: Web<typeof restoreTransactions>;
+  discardTransaction: Web<typeof discardTransaction>;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;
   extendRun: Web<typeof extendRun>;

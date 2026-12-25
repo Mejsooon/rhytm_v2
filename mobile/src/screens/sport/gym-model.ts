@@ -6,6 +6,8 @@ import type { TemplateWithItems } from "@/features/sport/load-sport";
 import { type CatalogItem, exerciseCatalog } from "@/features/sport/library";
 import { DEFAULT_REST_S, type ExerciseKind, type ExerciseRow, formatVolume, type GymSetRow, hhmm, historyOrder, isBodyweightKind, previousSets, recordSetIds, sessionVolume, SET_TYPES, type SetType, type SportClock, type SportItem } from "@/features/sport/model";
 
+import type { Key } from "~/components/keypad";
+
 export const EMPTY_TITLE = "Trening";
 const MOST_MINUTES = 1440;
 
@@ -225,8 +227,6 @@ export function stopStopwatch(gym: Gym, now: number, isSaved: boolean): Gym {
 }
 
 // ——— The keypad ———
-export const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "<"] as const;
-export type Key = (typeof KEYS)[number];
 
 // `isFresh`: the first key replaces what was there. In a time the comma adds two zeros: 1, 05 -> "1:05".
 export function typed(text: string, key: Key, isDigitsOnly: boolean, isTime: boolean, isFresh: boolean): string {

@@ -13,7 +13,7 @@ import { freeTimes } from "@/features/sport/plan-times";
 
 import { Button } from "~/components/button";
 import { Card, CardList, Row } from "~/components/card";
-import { Chip, Segments } from "~/components/choices";
+import { Chip, Chips, Segments } from "~/components/choices";
 import { ValueRow } from "~/components/form-rows";
 import { Press } from "~/components/press";
 import type { SheetParts } from "~/components/sheet";
@@ -21,7 +21,7 @@ import { Txt } from "~/components/text";
 import { capital, spanText } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
-import { Chips, usePickers } from "./form-parts";
+import { usePickers } from "./form-parts";
 import { Go, KindTile, Label, LinkRow, Note } from "./look";
 import { dayWord, isAhead, kmText, plannedPace, type Sport } from "./model";
 import { ChoiceRow } from "./plan-sheet";

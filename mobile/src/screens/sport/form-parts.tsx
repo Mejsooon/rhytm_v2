@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
@@ -8,7 +8,7 @@ import type { SportItem } from "@/features/sport/model";
 
 import { Button } from "~/components/button";
 import { Card, CardList } from "~/components/card";
-import { Chip, TimeWheel } from "~/components/choices";
+import { Chip, ChipLine, Chips, TimeWheel } from "~/components/choices";
 import { Field } from "~/components/field";
 import { ValueRow } from "~/components/form-rows";
 import { Press } from "~/components/press";
@@ -22,18 +22,6 @@ import { EffortSlider, Label, Note } from "./look";
 import { dayWord, lengthText } from "./model";
 import { useSport } from "./provider";
 import { clashText, useBusy } from "./use-busy";
-
-export const Chips = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chips}>
-    {children}
-  </View>
-);
-// One line that goes to the edges of the sheet
-export const ChipLine = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityLabel={label} style={styles.line} contentContainerStyle={styles.lineBody}>
-    {children}
-  </ScrollView>
-);
 
 function DayBody({ value, from, to, onPick }: { value: IsoDate; from?: IsoDate; to?: IsoDate; onPick: (day: IsoDate) => void }) {
   const { data, sport } = useSport();
@@ -146,9 +134,6 @@ export function SportPicker({ choice, item, hasAll, onChange }: { choice: SportC
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  line: { marginHorizontal: -16, flexGrow: 0 },
-  lineBody: { paddingHorizontal: 16, gap: 8 },
   month: { paddingTop: 6 },
   wheel: { paddingBottom: 8 },
   colors: { flexDirection: "row", paddingVertical: 8, paddingHorizontal: 6 },
