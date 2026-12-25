@@ -470,3 +470,29 @@ describe("categories of blocks", () => {
     expect(categoryOf("Dentysta")).toBeNull();
   });
 });
+
+describe("tasks of blocks", () => {
+  const actTool = () => (mocks.doStream.mock.calls.at(-1)![0].tools as { name: string; description?: string }[]).find((t) => t.name === "act")!.description!;
+
+  it("the agent knows its actions before it reads anything, but only those of the modules that it may change", async () => {
+    await ask("Czy możesz dodawać zadania do bloków?", [{ text: "Tak." }]);
+    expect(actTool()).toContain("add_block_tasks");
+    expect(actTool()).toContain("save_project");
+    db.tables.assistant_settings[0].change_modules = ["calendar"];
+    await ask("A teraz?", [{ text: "Tak." }]);
+    expect(actTool()).toContain("add_block_tasks");
+    expect(actTool()).not.toContain("save_project");
+  });
+
+  it("tasks land on several days of a series at once, and can be undone", async () => {
+    const series = db.all("blocks").find((b) => b.recurrence !== null && (b.recurrence as { freq: string }).freq === "daily")!;
+    const tasks = () => db.all("tasks").filter((t) => t.block_id === series.id && t.title === "Umyć zęby").map((t) => t.occurrence_date);
+    const add = (date: string) => ({ action: "add_block_tasks", input: { id: refOf(series.id as string), date, titles: ["Umyć zęby"] } });
+    const { last } = await ask("Dodaj do rutyny zadanie", [READ, { calls: [["act", { actions: [add(WED), add(THU)] }]] }, { text: "Gotowe." }]);
+    const { change } = last as Extract<AnswerEvent, { t: "done" }>;
+    expect(change).toMatchObject({ state: "applied" });
+    expect(tasks()).toEqual([WED, THU]);
+    expect(await undoChange(change!.id)).toMatchObject({ ok: true });
+    expect(tasks()).toEqual([]);
+  });
+});
