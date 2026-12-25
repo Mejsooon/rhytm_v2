@@ -136,7 +136,7 @@ export function SegmentRow<Value extends string>({ title, ...segments }: { title
 }
 
 // Keeps what is typed; only a good value goes further
-export function InputRow({ title, unit, value, check, onChange, ...input }: Omit<TextInputProps, "value" | "onChange" | "style"> & { title: string; unit?: string; value: string; check: (text: string) => string | null; onChange: (text: string) => void }) {
+export function InputRow({ title, unit, isBare, value, check, onChange, ...input }: Omit<TextInputProps, "value" | "onChange" | "style"> & { title: string; unit?: string; isBare?: boolean; value: string; check: (text: string) => string | null; onChange: (text: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? value;
   const error = check(text);
@@ -157,7 +157,7 @@ export function InputRow({ title, unit, value, check, onChange, ...input }: Omit
             }}
             // A wrong value stays with its message; a good one follows what the server says from now on
             onBlur={() => error === null && setDraft(null)}
-            style={[styles.input, unit ? styles.number : styles.words, error !== null && styles.wrong]}
+            style={[styles.input, unit ? styles.number : styles.words, isBare && styles.bare, error !== null && styles.wrong]}
           />
           {unit && (
             <Txt variant="secondary" color={colors.secondary} style={styles.unit}>
@@ -188,6 +188,7 @@ const styles = StyleSheet.create({
   stepValue: { width: 80, textAlign: "center", fontVariant: ["tabular-nums"] },
   segments: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14 },
   segmentsTitle: { paddingBottom: 8 },
+  bare: { paddingHorizontal: 0, backgroundColor: "transparent" },
   input: { height: 44, borderRadius: 12, backgroundColor: colors.quiet, paddingVertical: 0, paddingHorizontal: 12, textAlign: "right", fontFamily: fonts.regular, fontSize: 17, color: colors.text, outlineWidth: 0 },
   number: { width: 72 },
   words: { width: 190 },

@@ -565,7 +565,7 @@ const saveBookingAction = action({
     const isNewPayment = mode !== "due" && (mode === "paid" ? gross : deposit) > (soFar?.paidIn ?? 0);
     const last = isNewPayment ? null : soFar?.last;
     const minute = (value: string | null | undefined, was: number | null | undefined) => (value ? minutesOf(value) : (was ?? null));
-    const back = kind === "flight" ? { date2: input.return_date ?? old?.date2 ?? null, start2: minute(input.return_start, old?.start2), end2: minute(input.return_end, old?.end2) } : { date2: null, start2: null, end2: null };
+    const back = kind === "flight" ? { date2: input.return_date ?? old?.date2 ?? null, start2: minute(input.return_start, old?.start2), end2: minute(input.return_end, old?.end2) } : { date2: kind === "stay" ? (old?.date2 ?? null) : null, start2: null, end2: kind === "stay" ? (old?.end2 ?? null) : null };
     const booking = {
       id: old?.id ?? crypto.randomUUID(),
       kind,

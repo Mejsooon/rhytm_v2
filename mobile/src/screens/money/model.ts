@@ -199,7 +199,7 @@ export function budgetsOf(d: MoneyData, s: MonthStats): { rows: Budget[]; note: 
   };
 }
 
-export type Payment = { id: string; day: IsoDate; name: string; detail: string; amount: number; isSoon: boolean; sub: Subscription | null; isTrip: boolean };
+export type Payment = { id: string; day: IsoDate; name: string; detail: string; amount: number; isSoon: boolean; sub: Subscription | null; tripId: string | null };
 export function paymentsOf(d: MoneyData, s: MonthStats): Payment[] {
   if (s.past) {
     const fixedId = d.categories.find(({ system }) => system === "fixed")?.id;
@@ -207,12 +207,12 @@ export function paymentsOf(d: MoneyData, s: MonthStats): Payment[] {
     return d.txs
       .filter(({ kind, categoryId }) => kind === "expense" && categoryId === fixedId)
       .reverse()
-      .map((tx) => ({ id: tx.id, day: tx.date, name: tx.description, detail: `z konta ${accountOf(tx.accountId)}`, amount: tx.amount, isSoon: false, sub: d.subs.subs.find(({ name }) => name === tx.description) ?? null, isTrip: false }));
+      .map((tx) => ({ id: tx.id, day: tx.date, name: tx.description, detail: `z konta ${accountOf(tx.accountId)}`, amount: tx.amount, isSoon: false, sub: d.subs.subs.find(({ name }) => name === tx.description) ?? null, tripId: null }));
   }
   return upcomingPayments(d)
     // Today's renewal is a transaction already
     .filter(({ sub, days }) => !sub || days > 0)
-    .map(({ id, date, days, name, amount, sub }) => ({ id, day: date, name, detail: joined(inDays(days), !sub ? "podróż" : sub.cycle === "year" ? "rocznie" : "co miesiąc"), amount, isSoon: days <= 1, sub, isTrip: !sub }));
+    .map(({ id, date, days, name, amount, sub, booking }) => ({ id, day: date, name, detail: joined(inDays(days), !sub ? "podróż" : sub.cycle === "year" ? "rocznie" : "co miesiąc"), amount, isSoon: days <= 1, sub, tripId: booking?.tripId ?? null }));
 }
 
 const KINDS: Record<Account["kind"], string> = { own: "Osobiste", card: "Karta", cash: "Gotówka", savings: "Oszczędności" };

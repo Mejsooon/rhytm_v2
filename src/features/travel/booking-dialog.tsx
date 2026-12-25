@@ -108,9 +108,10 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
     date: startDate === undefined || startMin === undefined ? "0000-01-01" : startDate,
     startMin: startMin ?? null,
     endMin: endMin === undefined ? (startMin ?? 0) : endMin,
-    date2: badReturn ? null : returnDate,
+    // The last day of a stay is set in the phone app
+    date2: badReturn ? null : existing?.kind === "stay" && f.kind === "stay" ? existing.date2 : returnDate,
     start2: badReturn ? null : returnStart,
-    end2: badReturn ? 0 : returnEnd === undefined ? returnStart : returnEnd,
+    end2: existing?.kind === "stay" && f.kind === "stay" ? existing.end2 : badReturn ? 0 : returnEnd === undefined ? returnStart : returnEnd,
     inCalendar: f.cal,
     dueDate: dueDate ?? null,
     // At price zero we do not ask about the payment, so earlier ones stay (an overpayment)

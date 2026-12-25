@@ -74,10 +74,9 @@ function Month() {
   const payments = paymentsOf(data, stats);
   const isLong = !hasAll && !stats.past && payments.length > FIRST_PAYMENTS;
   const openCategory = (id: string) => router.push({ pathname: "/moduly/pieniadze/kategoria/[id]", params: { id } });
-  const openPayment = ({ sub, isTrip }: Payment) => {
-    const trip = isTrip && data.categories.find(({ system }) => system === "trip");
+  const openPayment = ({ sub, tripId }: Payment) => {
     if (sub) openSub(sub);
-    else if (trip) openCategory(trip.id);
+    else if (tripId) router.navigate({ pathname: "/moduly/podroze/wyjazd/[id]", params: { id: tripId } });
     else router.push("/moduly/pieniadze/subskrypcje");
   };
   return (

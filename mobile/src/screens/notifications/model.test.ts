@@ -15,6 +15,8 @@ it.each([
   [`/nauka/kursy?kurs=${ID}`, { path: `/moduly/nauka/kurs/${ID}` }],
   ["/odzywianie/przepisy", { path: "/moduly/odzywianie/przepisy" }],
   [`/odzywianie/przepisy?przepis=${ID}`, { path: `/moduly/odzywianie/przepis/${ID}` }],
+  ["/podroze", { path: "/moduly/podroze" }],
+  [`/podroze/${ID}`, { path: `/moduly/podroze/wyjazd/${ID}` }],
   ["/projekty", { path: "/moduly/projekty" }],
   [`/projekty/${ID}`, { path: `/moduly/projekty/projekt/${ID}` }],
 ])("opens %s", (url, target) => {
