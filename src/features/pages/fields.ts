@@ -13,6 +13,20 @@ export type FieldType =
   | "recurring"
   | "renewal";
 
+export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
+  text: "Tekst",
+  number: "Liczba",
+  checkbox: "Checkbox",
+  url: "URL",
+  select: "Select",
+  status: "Status",
+  date: "Data",
+  rating: "Ocena",
+  secret: "Sekret",
+  recurring: "Kwota cykliczna",
+  renewal: "Data odnowienia",
+};
+
 export type Cycle = "month" | "year";
 
 // The amount in zloty and the cycle it is paid in

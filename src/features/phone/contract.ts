@@ -19,7 +19,8 @@ import type { BlockSeries } from "@/features/habits/block-items";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
 import type { setModule, setModuleOrder } from "@/features/modules/actions";
 import type { AccountModule, TileKey } from "@/features/modules/model";
-import type { createNamedPage } from "@/features/pages/doc-actions";
+import type { createBlankPage, createDatabase, createNamedPage, createSubpage, duplicatePage, fillDatabase, savePageBody, setDatabase, setRowIcon, updatePage } from "@/features/pages/doc-actions";
+import type { LoadedDatabase, LoadedPage } from "@/features/pages/load-page";
 import type { SearchGroup, SearchItem } from "@/features/search/actions";
 import type { addBook, deleteBook, deleteGenre, finishBook, patchBook, restoreBook, restoreGenre, saveGenre, setBookGoal, undoBook, updateBook } from "@/features/learn/book-actions";
 import type { addCourse, deleteTerm, dropLessonTime, loadStudyBusy, restoreTerm, saveTerm, setLearnGoal, setTermDone, undoTerm } from "@/features/learn/course-actions";
@@ -56,7 +57,7 @@ import type {
 } from "@/features/money/actions";
 import type { MoneyData, Tx } from "@/features/money/model";
 import type { importStatement, loadKnown, undoImport } from "@/features/money/import-actions";
-import type { importCsvRows, restoreRow } from "@/features/pages/actions";
+import type { addColumn, addOption, copyRows, deleteColumn, deletePage, deletePageRows, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues } from "@/features/pages/actions";
 import type { FieldOption } from "@/features/pages/fields";
 import type { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoImportSubscriptions, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import type { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
@@ -255,6 +256,30 @@ export type PhoneFood = FoodData & { hasHealth: boolean };
 // An older week, only to look at. `from`: its first day.
 export type FoodWeek = Pick<FoodData, "entries" | "trainings"> & { from: string };
 
+// Addresses of private files by their path, valid for an hour
+export type PhoneFiles = Record<string, string>;
+export type PhonePage = {
+  id: string;
+  title: string;
+  icon: string;
+  // Only for icons stored without a color
+  color: string;
+  favorite: boolean;
+  // The others are subpages, which only the search shows
+  isTop: boolean;
+  databases: number;
+  // Without children
+  rows: number;
+  // Not checked off
+  tasks: number;
+  // The beginning of the text and the names of rows, for the search
+  text: string;
+  names: string[];
+};
+export type PhonePages = { pages: PhonePage[]; databases: number; plan: Plan | null; files: PhoneFiles };
+export type PhonePageView = LoadedPage & { files: PhoneFiles };
+export type PhoneRowContent = { databases: LoadedDatabase[]; pages: string[]; files: PhoneFiles };
+
 // The whole Travel module. Points have the length and the time of a saved route, but not its line.
 export type PhoneTravel = TravelData & { plan: Plan | null };
 
@@ -409,6 +434,42 @@ export type PhoneFunctions = {
   undoSaveProduct: Web<typeof undoSaveProduct>;
   deleteProduct: Web<typeof deleteProduct>;
   restoreProduct: Web<typeof restoreProduct>;
+  pages: () => PhonePages;
+  // null: there is no such page any more
+  page: (id: string) => PhonePageView | null;
+  // Databases and subpages in the content of a row
+  rowContent: (rowId: string) => PhoneRowContent | null;
+  // Rows that hold the database of this one, outermost first, and the row itself. Empty: not on this page.
+  rowPath: (pageId: string, rowId: string) => { databaseId: string; rowId: string }[];
+  addColumn: Web<typeof addColumn>;
+  addOption: Web<typeof addOption>;
+  copyRows: Web<typeof copyRows>;
+  createBlankPage: Web<typeof createBlankPage>;
+  createDatabase: Web<typeof createDatabase>;
+  createSubpage: Web<typeof createSubpage>;
+  deleteColumn: Web<typeof deleteColumn>;
+  deletePage: Web<typeof deletePage>;
+  deletePageRows: Web<typeof deletePageRows>;
+  duplicatePage: Web<typeof duplicatePage>;
+  fillDatabase: Web<typeof fillDatabase>;
+  importRows: Web<typeof importRows>;
+  insertRow: Web<typeof insertRow>;
+  movePageRows: Web<typeof movePageRows>;
+  purgePageRows: Web<typeof purgePageRows>;
+  reorderFields: Web<typeof reorderFields>;
+  reorderPages: Web<typeof reorderPages>;
+  restoreColumn: Web<typeof restoreColumn>;
+  restorePage: Web<typeof restorePage>;
+  restorePageRows: Web<typeof restorePageRows>;
+  saveColumn: Web<typeof saveColumn>;
+  savePageBody: Web<typeof savePageBody>;
+  saveRowBody: Web<typeof saveRowBody>;
+  saveTableSettings: Web<typeof saveTableSettings>;
+  setDatabase: Web<typeof setDatabase>;
+  setFavorite: Web<typeof setFavorite>;
+  setRowIcon: Web<typeof setRowIcon>;
+  setRowValues: Web<typeof setRowValues>;
+  updatePage: Web<typeof updatePage>;
   travel: () => PhoneTravel;
   createTrip: Web<typeof createTrip>;
   undoCreateTrip: Web<typeof undoCreateTrip>;

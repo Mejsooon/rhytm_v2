@@ -40,7 +40,10 @@ export function Field({ label, value, onChange, unit, canClear, isTitle, ...inpu
           setFocused(true);
           input.onFocus?.(e);
         }}
-        onBlur={() => setFocused(false)}
+        onBlur={(e) => {
+          setFocused(false);
+          input.onBlur?.(e);
+        }}
         style={[styles.input, unit !== undefined && styles.number, isTitle && styles.name]}
       />
       {unit && (

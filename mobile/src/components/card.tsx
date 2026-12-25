@@ -1,5 +1,5 @@
 import { Children, isValidElement } from "react";
-import { type PressableProps, StyleSheet, View, type ViewProps } from "react-native";
+import { type PressableProps, type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
 
 import { colors, fonts, radius, shadow } from "~/theme";
 
@@ -38,10 +38,11 @@ type RowProps = Pick<PressableProps, "accessibilityLabel" | "accessibilityRole" 
   isDimmed?: boolean;
   // A label and its value: a lighter and lower row
   isPlain?: boolean;
+  style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 };
 
-export function Row({ title, detail, detailColor = colors.secondary, isDetailStrong, dot, note, leading, trailing, isDimmed, isPlain, onPress, ...props }: RowProps) {
+export function Row({ title, detail, detailColor = colors.secondary, isDetailStrong, dot, note, leading, trailing, isDimmed, isPlain, style, onPress, ...props }: RowProps) {
   const content = (
     <>
       {leading}
@@ -65,11 +66,11 @@ export function Row({ title, detail, detailColor = colors.secondary, isDetailStr
     </>
   );
   return onPress ? (
-    <Press {...props} onPress={onPress} style={[styles.row, isPlain && styles.plain]}>
+    <Press {...props} onPress={onPress} style={[styles.row, isPlain && styles.plain, style]}>
       {content}
     </Press>
   ) : (
-    <View style={[styles.row, isPlain && styles.plain, isDimmed && styles.dimmed]}>{content}</View>
+    <View style={[styles.row, isPlain && styles.plain, isDimmed && styles.dimmed, style]}>{content}</View>
   );
 }
 
