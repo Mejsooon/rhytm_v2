@@ -27,7 +27,7 @@ export type AmountDraft = Source & {
 
 const input = (value: number) => dec(value, 2);
 
-export function newAmount(source: Source, product: Product | undefined, date: IsoDate, meal: Meal, newId: string): AmountDraft {
+export function newAmount(source: Source, product: Pick<Product, "measure"> | undefined, date: IsoDate, meal: Meal, newId: string): AmountDraft {
   const inMeasure = !!product?.measure;
   return { ...source, entry: null, newId, from: date, date, meal, text: source.recipeId || inMeasure ? "1" : "100", inMeasure, status: "plan", isCopy: false };
 }

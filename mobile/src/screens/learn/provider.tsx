@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from "expo-router";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 
 import type { Book, Course, Genre, LearnData, Term } from "@/features/learn/model";
 import { LIMIT_INFO, type LimitKind, limitTitle } from "@/features/plan/limits";
@@ -14,6 +14,7 @@ import { useToast } from "~/components/toast";
 import { useScreen } from "~/data/screens";
 import { Failed } from "~/screens/habits/provider";
 import { colors } from "~/theme";
+import { useLatest } from "~/utils/use-latest";
 import { useNow } from "~/utils/use-now";
 
 import { bookParts, finishParts, pageParts } from "./book-sheets";
@@ -97,15 +98,6 @@ export function LearnProvider({ children }: { children: React.ReactNode }) {
       {children}
     </Content>
   );
-}
-
-// For what happens after a wait: a late answer must not close a form opened since
-function useLatest<Value>(value: Value) {
-  const latest = useRef(value);
-  useEffect(() => {
-    latest.current = value;
-  }, [value]);
-  return useCallback(() => latest.current, []);
 }
 
 let nextId = 1;

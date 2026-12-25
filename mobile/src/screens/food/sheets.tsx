@@ -5,9 +5,9 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { type Meal, mealOf, MEALS } from "@/features/food/model";
 import type { ShoppingRow } from "@/features/food/shopping";
 
+import { Button } from "~/components/button";
 import { CardList } from "~/components/card";
 import { Chip, ChipLine, Segments } from "~/components/choices";
-import { Press } from "~/components/press";
 import { SearchField } from "~/components/search-field";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -21,24 +21,26 @@ import { capital } from "~/screens/today/words";
 import { colors } from "~/theme";
 
 import { type AmountDraft, amountLabel, dayChoices, inUnit, isMoved, opsOf, previewOf, problemOf, quickAmounts, savedText, saveLabel, stepServings, subtitleOf } from "./form-model";
-import { ValueCard } from "./look";
-import { buy, type Choice, dayView, type Food, isGone, kcal, productChoices, recipeChoices, sourcesOf } from "./model";
+import { ChoiceRow, ValueCard } from "./look";
+import { buy, dayView, type Food, isGone, kcal, productChoices, recipeChoices, sourcesOf } from "./model";
 import { useFood } from "./provider";
 
 // ---------- what to add ----------
 
 type Picked = { recipeId: string | null; productId: string | null };
-export function addParts({ food, date, meal, onPick }: { food: Food; date: IsoDate; meal: Meal; onPick: (picked: Picked) => void }): SheetParts {
+type PickerProps = { food: Food; onPick: (picked: Picked) => void; onNewRecipe: (name: string) => void; onNewProduct: (name: string) => void };
+export function addParts({ date, meal, ...props }: PickerProps & { date: IsoDate; meal: Meal }): SheetParts {
+  const { food } = props;
   const { today } = food.data;
   const day = dayName(date, today);
   return {
     title: `Dodaj na ${mealOf(meal).acc}`,
     subtitle: date < today ? day : `${day}, wolne ${kcal(Math.max(0, dayView(food, date).left))}`,
-    body: <Picker food={food} onPick={onPick} />,
+    body: <Picker {...props} />,
   };
 }
 
-function Picker({ food, onPick }: { food: Food; onPick: (picked: Picked) => void }) {
+function Picker({ food, onPick, onNewRecipe, onNewProduct }: PickerProps) {
   const { products } = useFood();
   const hasRecipes = food.data.recipes.length > 0;
   const [tab, setTab] = useState<"recipes" | "products">(hasRecipes ? "recipes" : "products");
@@ -65,25 +67,15 @@ function Picker({ food, onPick }: { food: Food; onPick: (picked: Picked) => void
           ))}
         </CardList>
       ) : (
-        <Txt style={styles.empty}>{empty}</Txt>
+        <>
+          <Txt style={styles.empty}>{empty}</Txt>
+          <Button kind="quiet" label={isRecipes ? "Nowy przepis" : `Dodaj „${query.trim()}” do bazy`} onPress={() => (isRecipes ? onNewRecipe : onNewProduct)(query)} />
+        </>
       )}
       {found.note !== "" && <Quiet>{found.note}</Quiet>}
     </>
   );
 }
-const ChoiceRow = ({ choice: { name, detail, value }, onPress }: { choice: Choice; onPress: () => void }) => (
-  <Press accessibilityLabel={`${name}, ${value}, ${detail}`} onPress={onPress} style={styles.choice}>
-    <View style={styles.grow}>
-      <Txt>{name}</Txt>
-      <Txt variant="secondary" color={colors.secondary}>
-        {detail}
-      </Txt>
-    </View>
-    <Txt variant="bodyStrong" style={styles.number}>
-      {value}
-    </Txt>
-  </Press>
-);
 
 // ---------- how much, when and whether it was eaten ----------
 
@@ -220,9 +212,7 @@ function Item({ row, close }: { row: ShoppingRow; close: () => void }) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
-  number: { fontVariant: ["tabular-nums"] },
   empty: { paddingHorizontal: 4 },
-  choice: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
   left: { paddingHorizontal: 4, marginTop: -4 },
   gone: { paddingHorizontal: 16, paddingBottom: 20, gap: 14 },
   source: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },

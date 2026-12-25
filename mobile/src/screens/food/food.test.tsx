@@ -8,7 +8,10 @@ import { ToastProvider } from "~/components/toast";
 
 import { FoodScreen } from "./index";
 import { PlanScreen } from "./plan";
+import { ProductsScreen } from "./products";
 import { FoodProvider } from "./provider";
+import { RecipeScreen } from "./recipe";
+import { RecipesScreen } from "./recipes";
 import { ShoppingScreen } from "./shopping";
 import { useFoodSave } from "./use-food-save";
 
@@ -18,10 +21,12 @@ const mockRun = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 const mockGo = jest.fn();
 let mockData: FoodData & { hasHealth: boolean };
+const mockBack = jest.fn();
+let mockPath = "/moduly/odzywianie";
 let mockParams: object = {};
 let mockIsOnline = true;
 let mockWeek = { from: "2026-10-05", entries: [], trainings: {} };
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo }), useLocalSearchParams: () => mockParams }));
+jest.mock("expo-router", () => ({ usePathname: () => mockPath, useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo, canGoBack: () => true, back: mockBack }), useLocalSearchParams: () => mockParams }));
 jest.mock("expo-crypto", () => {
   let count = 0;
   return { randomUUID: () => `id-${++count}` };
@@ -29,7 +34,14 @@ jest.mock("expo-crypto", () => {
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockIsOnline, onNetwork: () => () => {}, useNetworkNotice: () => null }));
-jest.mock("~/data/screens", () => ({ useScreen: (name: string) => ({ data: name === "food" ? mockData : mockWeek, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+jest.mock("~/data/screens", () => {
+  const { useReducer } = jest.requireActual("react");
+  const useScreen = (name: string) => {
+    const [, again] = useReducer((n: number) => n + 1, 0);
+    return { data: name === "food" ? mockData : mockWeek, loadedAt: 1, hasFailed: false, refresh: () => mockRefresh().then(again) };
+  };
+  return { useScreen };
+});
 
 const saved = { ok: true, result: { ok: true, undo: { upsert: [], remove: ["undo"] } } };
 const settle = () => act(async () => {});
@@ -57,6 +69,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
   mockIsOnline = true;
+  mockPath = "/moduly/odzywianie";
   load();
   mockRun.mockResolvedValue(saved);
 });
@@ -196,4 +209,93 @@ it("asks for the consent before anything about food", async () => {
   await show(<FoodScreen />);
   await press("Włącz");
   expect(mockRun).toHaveBeenCalledWith("setHealthConsent", true);
+});
+
+describe("recipes and products", () => {
+  const type = async (label: string, text: string) => {
+    await fireEvent.changeText((await screen.findAllByLabelText(label)).at(-1)!, text);
+    await settle();
+  };
+  const reply = (result: object) => mockRun.mockResolvedValue({ ok: true, result: { ok: true, undo: { id: "new", before: null }, ...result } });
+  // The button of the form says the same when there is none
+  const openIngredients = async () => {
+    await fireEvent.press(screen.getAllByRole("button", { name: "Dodaj składnik" })[0]);
+    await settle();
+  };
+  const chicken = () => mockData.recipes.find(({ id }) => id === "kur")!;
+
+  it("adds a recipe with an ingredient that was not in the products yet, and opens it", async () => {
+    await show(<RecipesScreen />);
+    await press("Nowy przepis");
+    await type("Nazwa przepisu", "Twaróg z miodem");
+    await openIngredients();
+    await type("Szukaj produktu", "serek babci");
+    await press("Dodaj „serek babci” do bazy");
+    for (const [label, value] of [["Kcal", "133"], ["Białko, g", "18"], ["Tłuszcz, g", "4,7"], ["Węgle, g", "3,7"]]) await type(label, value);
+    // The new copy has it
+    mockRefresh.mockImplementationOnce(async () => void load({ products: [...mockData.products, { ...mockData.products[0], id: "twa", libraryKey: null, name: "Serek babci", measure: null, weight: null }] }));
+    reply({ id: "twa" });
+    await press("Dodaj do składników");
+    expect(calls("saveProduct")).toEqual([[null, { name: "Serek babci", unit: "g", kcal: 133, p: 18, f: 4.7, c: 3.7, measure: null, weight: null, aisle: "nabial" }]]);
+    await type("Ilość: Serek babci", "250");
+    await type("Czas w minutach", "5");
+    reply({ id: "new" });
+    await press("Zapisz przepis");
+    expect(calls("saveRecipe")).toEqual([[null, { name: "Twaróg z miodem", meal: "lu", timeMin: 5, servings: 1, steps: [], items: [{ productId: "twa", qty: 250, inMeasure: false }] }]]);
+    expect(mockGo).toHaveBeenCalledWith({ pathname: "/moduly/odzywianie/przepis/[id]", params: { id: "new" } });
+  });
+
+  it("goes back from the ingredients to the recipe as it was", async () => {
+    await show(<RecipesScreen />);
+    await press("Nowy przepis");
+    await type("Nazwa przepisu", "Kanapka");
+    await openIngredients();
+    await press("Zamknij");
+    expect(screen.getByDisplayValue("Kanapka")).toBeOnTheScreen();
+  });
+
+  it("adds the chosen servings to the meals and marks a favorite", async () => {
+    await show(<RecipeScreen />, { id: "kur" });
+    await press(chicken().favorite ? "Usuń z ulubionych" : "Dodaj do ulubionych");
+    expect(calls("toggleFavorite")).toEqual([["kur", !chicken().favorite]]);
+    await press("Więcej: Porcje");
+    await press("Dodaj do posiłków");
+    await press("Dodaj na obiad");
+    expect(calls("changeEntries")[0][0]).toMatchObject([{ op: "add", date: TODAY, meal: "lu", recipeId: "kur", qty: 2 }]);
+  });
+
+  it("deletes a recipe, leaves its page and brings it back", async () => {
+    mockPath = "/moduly/odzywianie/przepis/kur";
+    await show(<RecipeScreen />, { id: "kur" });
+    await press("Edytuj");
+    reply({ undo: { id: "kur", entries: [{}, {}] } });
+    await press("Usuń przepis");
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(`W Koszu: ${chicken().name}, z planu zniknęły 2 posiłki`)).toBeOnTheScreen();
+    await press("Cofnij");
+    expect(calls("undoDeleteRecipe")).toEqual([[{ id: "kur", entries: [{}, {}] }]]);
+  });
+
+  it("changes a product, and does not offer to delete a used one", async () => {
+    await show(<ProductsScreen />);
+    await type("Szukaj produktu", "jajko");
+    await press(/^Jajko, /);
+    expect(screen.queryByRole("button", { name: "Usuń produkt" })).toBeNull();
+    await type("Kcal", "150");
+    reply({ id: "p-jaj", recipes: 1 });
+    await press("Zapisz zmiany");
+    expect(calls("saveProduct")[0]).toMatchObject(["p-jaj", { kcal: 150, measure: "szt.", weight: 60, aisle: "nabial" }]);
+    expect(await screen.findByText("Zapisano: Jajko, przeliczone 1 przepis")).toBeOnTheScreen();
+  });
+
+  it("keeps the form after a failed save", async () => {
+    await show(<ProductsScreen />);
+    await type("Szukaj produktu", "jajko");
+    await press(/^Jajko, /);
+    await type("Kcal", "150");
+    mockRun.mockResolvedValue({ ok: true, result: { ok: false, message: "Ten produkt już jest w bazie." } });
+    await press("Zapisz zmiany");
+    expect(await screen.findByText("Ten produkt już jest w bazie.")).toBeOnTheScreen();
+    expect(screen.getByDisplayValue("150")).toBeOnTheScreen();
+  });
 });

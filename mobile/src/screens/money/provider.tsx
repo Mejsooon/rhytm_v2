@@ -16,6 +16,7 @@ import { useToast } from "~/components/toast";
 import { useScreen } from "~/data/screens";
 import { Failed } from "~/screens/habits/provider";
 import { colors } from "~/theme";
+import { useLatest } from "~/utils/use-latest";
 import { useNow } from "~/utils/use-now";
 
 import { draftOf, newDraft, type TxDraft } from "./form-model";
@@ -97,15 +98,6 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
       {children}
     </Content>
   );
-}
-
-// For what happens after a wait: a late answer, or a button of a message
-function useLatest<Value>(value: Value) {
-  const latest = useRef(value);
-  useEffect(() => {
-    latest.current = value;
-  }, [value]);
-  return useCallback(() => latest.current, []);
 }
 
 type NewSheet = { name: "tx"; entry: Entry } | { name: "correction"; tx: Tx } | { name: "sub"; sub: Subscription } | { name: "category"; draft: CategoryDraft; entry?: TxDraft } | { name: "account"; draft: AccountDraft } | { name: "statement"; draft: StatementDraft } | { name: "subs"; draft: SubsDraft } | { name: "limit"; entry?: Entry };

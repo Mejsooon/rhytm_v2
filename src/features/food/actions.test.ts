@@ -99,6 +99,17 @@ describe("recipe, product and goals", () => {
     expect(await saveProduct(BANANA, { ...product, name: "Banan" })).toEqual({ ok: false, message: "Tej miary używają przepisy (1). Możesz ją zmienić na inną, ale nie usunąć." });
   });
 
+  it("product: the chosen aisle wins over the guessed one, and the undo brings back the old one", async () => {
+    const row = { id: BANANA, name: "Banan", unit: "g", kcal: 90, protein: 1, fat: 0, carbs: 22, measure: null, measure_weight: null, aisle: "warzywa", library_key: null, created_at: "" };
+    const products = fakeTable({ single: row });
+    from.mockImplementation((name: string) => (name === "food_products" ? products : fakeTable({ data: [] })));
+    await saveProduct(null, product);
+    await saveProduct(null, { ...product, aisle: "inne" });
+    expect(products.insert.mock.calls.map(([saved]: [{ aisle: string }]) => saved.aisle)).toEqual(["nabial", "inne"]);
+    expect(await saveProduct(BANANA, { ...product, name: "Banan", aisle: "inne" })).toMatchObject({ undo: { before: { aisle: "warzywa" } } });
+    expect(products.update).toHaveBeenCalledWith(expect.objectContaining({ aisle: "inne" }));
+  });
+
   it("goals: automatic from weight, own when typed, empty without weight", async () => {
     const upsert = vi.fn(async () => ({ error: null }));
     from.mockReturnValue({ upsert });

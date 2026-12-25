@@ -5,7 +5,7 @@ import Moon from "lucide-react-native/icons/moon";
 import Plus from "lucide-react-native/icons/plus";
 import Sun from "lucide-react-native/icons/sun";
 import type { ComponentProps } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -20,7 +20,7 @@ import { IconTile, type Tint } from "~/screens/settings/rows";
 import { colors, fonts } from "~/theme";
 import { motion } from "~/utils/motion";
 
-import { type EntryRow, type Food, grams, isOpenDay, kcal, MACROS, mealsOf, type MealView, num, type MacroView, type Stack } from "./model";
+import { type Choice, type EntryRow, type Food, grams, isOpenDay, kcal, MACROS, mealsOf, type MealView, num, type MacroView, type Stack } from "./model";
 import { useFood } from "./provider";
 
 export const HOME = { label: "Odżywianie", path: "/moduly/odzywianie" } as const;
@@ -33,6 +33,8 @@ const MEAL_LOOK: Record<Meal, { Icon: LucideIcon; tint: Tint }> = {
   sn: { Icon: Cherry, tint: "purple" },
   di: { Icon: Moon, tint: "sea" },
 };
+
+export const MealTile = ({ meal }: { meal: Meal }) => <IconTile {...MEAL_LOOK[meal]} />;
 
 // Eaten and planned out of what the day needs
 export const StackBar = ({ stack, style }: { stack: Stack; style?: ViewStyle }) => (
@@ -48,6 +50,36 @@ export const MacroBar = ({ macro, isLarge }: { macro: MacroView; isLarge?: boole
   </View>
 );
 
+export const Thirds = ({ value, style }: { value: Macro; style?: StyleProp<ViewStyle> }) => (
+  <View style={[styles.thirds, style]}>
+    {MACROS.map(({ key, label, color }) => (
+      <View key={key} style={styles.grow}>
+        <View style={styles.name}>
+          <Dot color={color} />
+          <Txt variant="secondary" color={colors.secondary}>
+            {label}
+          </Txt>
+        </View>
+        <Txt style={styles.third}>{grams(value[key])}</Txt>
+      </View>
+    ))}
+  </View>
+);
+
+export const ChoiceRow = ({ choice: { name, detail, value }, onPress }: { choice: Choice; onPress: () => void }) => (
+  <Press accessibilityLabel={`${name}, ${value}, ${detail}`} onPress={onPress} style={styles.choice}>
+    <View style={styles.grow}>
+      <Txt>{name}</Txt>
+      <Txt variant="secondary" color={colors.secondary}>
+        {detail}
+      </Txt>
+    </View>
+    <Txt variant="bodyStrong" style={styles.number}>
+      {value}
+    </Txt>
+  </Press>
+);
+
 // Kcal and macro of one item
 export const ValueCard = ({ value }: { value: Macro }) => (
   <Card style={styles.value}>
@@ -56,19 +88,7 @@ export const ValueCard = ({ value }: { value: Macro }) => (
         {`${num(value.kcal)} `}
         <Txt style={styles.unit}>kcal</Txt>
       </Txt>
-      <View style={styles.thirds}>
-        {MACROS.map(({ key, label, color }) => (
-          <View key={key} style={styles.grow}>
-            <View style={styles.name}>
-              <Dot color={color} />
-              <Txt variant="secondary" color={colors.secondary}>
-                {label}
-              </Txt>
-            </View>
-            <Txt style={styles.third}>{grams(value[key])}</Txt>
-          </View>
-        ))}
-      </View>
+      <Thirds value={value} />
     </View>
   </Card>
 );
@@ -78,14 +98,13 @@ export const Meals = ({ food, date }: { food: Food; date: IsoDate }) => mealsOf(
 function MealCard({ date, meal }: { date: IsoDate; meal: MealView }) {
   const { data, change, openAdd, openEntry, sayLocked } = useFood();
   const guarded = (act: () => void) => (isOpenDay(date, data) ? act : sayLocked);
-  const { Icon, tint } = MEAL_LOOK[meal.key];
   const offer = ({ id, name }: Recipe) => change([{ op: "add", date, meal: meal.key, recipeId: id, qty: 1 }], `${name} na ${meal.acc}`);
   return (
     <View style={styles.card}>
       <CardList inset={meal.offers.length > 0 ? 16 : 58}>
         <View>
           <View style={styles.head}>
-            <IconTile Icon={Icon} tint={tint} />
+            <MealTile meal={meal.key} />
             <View style={styles.grow}>
               <Txt variant="bodyStrong" accessibilityRole="header">
                 {meal.label}
@@ -180,6 +199,7 @@ const styles = StyleSheet.create({
   thirds: { flexDirection: "row", gap: 14, paddingTop: 8 },
   name: { flexDirection: "row", alignItems: "center", gap: 6 },
   third: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, letterSpacing: -0.34, fontVariant: ["tabular-nums"] },
+  choice: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
   card: { marginBottom: 12 },
   head: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 6, paddingVertical: 8 },
   sum: { fontFamily: fonts.medium, fontVariant: ["tabular-nums"] },

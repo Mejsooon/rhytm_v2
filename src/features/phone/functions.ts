@@ -10,7 +10,9 @@ import { addDays, FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
 import { createCategory, deleteCategory, moveCategory, setCategoryHidden, updateCategory } from "@/features/categories/actions";
 import { changeEntries, setShopping, undoEntries, undoShopping } from "@/features/food/entry-actions";
 import { saveFoodGoal } from "@/features/food/goal-actions";
-import { entriesUndoSchema, goalInputSchema, opsSchema, productIdSchema, shoppingSchema, shoppingStateSchema } from "@/features/food/schemas";
+import { deleteProduct, restoreProduct, saveProduct, undoSaveProduct } from "@/features/food/product-actions";
+import { deleteRecipe, saveRecipe, toggleFavorite, undoDeleteRecipe, undoSaveRecipe } from "@/features/food/recipe-actions";
+import { entriesUndoSchema, goalInputSchema, opsSchema, productIdSchema, productInputSchema, productUndoSchema, recipeInputSchema, recipeSaveUndoSchema, recipeUndoSchema, shoppingSchema, shoppingStateSchema } from "@/features/food/schemas";
 import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
@@ -315,6 +317,15 @@ export const PHONE_FUNCTIONS: PhoneList = {
   undoEntries: { stages: ["active"], args: z.tuple([entriesUndoSchema]), run: ([undo]) => undoEntries(undo) },
   setShopping: { stages: ["active"], args: z.tuple([productIdSchema, shoppingSchema]), run: ([productId, change]) => setShopping(productId, change) },
   undoShopping: { stages: ["active"], args: z.tuple([shoppingStateSchema]), run: ([state]) => undoShopping(state) },
+  saveRecipe: { stages: ["active"], args: z.tuple([idSchema.nullable(), recipeInputSchema]), run: ([id, input]) => saveRecipe(id, input) },
+  undoSaveRecipe: { stages: ["active"], args: z.tuple([recipeSaveUndoSchema]), run: ([undo]) => undoSaveRecipe(undo) },
+  toggleFavorite: { stages: ["active"], args: z.tuple([idSchema, z.boolean()]), run: ([id, isOn]) => toggleFavorite(id, isOn) },
+  deleteRecipe: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteRecipe(id) },
+  undoDeleteRecipe: { stages: ["active"], args: z.tuple([recipeUndoSchema]), run: ([undo]) => undoDeleteRecipe(undo) },
+  saveProduct: { stages: ["active"], args: z.tuple([productIdSchema.nullable(), productInputSchema]), run: ([id, input]) => saveProduct(id, input) },
+  undoSaveProduct: { stages: ["active"], args: z.tuple([productUndoSchema]), run: ([undo]) => undoSaveProduct(undo) },
+  deleteProduct: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteProduct(id) },
+  restoreProduct: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreProduct(id) },
   undoMovedRest: { stages: ["active"], args: z.tuple([undoMovedRestSchema]), run: ([input]) => undoMovedRest(input) },
   notifications: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneNotifications(supabase, userId) },
   markNotificationsRead: { stages: ["active"], args: z.tuple([z.array(idSchema).min(1).max(100)]), run: ([ids]) => markRead(ids) },

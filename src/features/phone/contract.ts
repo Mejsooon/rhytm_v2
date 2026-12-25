@@ -10,6 +10,8 @@ import type { changeEntries, setShopping, undoEntries, undoShopping } from "@/fe
 import type { saveFoodGoal } from "@/features/food/goal-actions";
 import type { MealToConfirm } from "@/features/food/load-food";
 import type { FoodData } from "@/features/food/model";
+import type { deleteProduct, restoreProduct, saveProduct, undoSaveProduct } from "@/features/food/product-actions";
+import type { deleteRecipe, saveRecipe, toggleFavorite, undoDeleteRecipe, undoSaveRecipe } from "@/features/food/recipe-actions";
 import type { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import type { SleepLog } from "@/features/habits/sleep";
 import type { setHealthConsent } from "@/features/health/actions";
@@ -366,6 +368,15 @@ export type PhoneFunctions = {
   undoEntries: Web<typeof undoEntries>;
   setShopping: Web<typeof setShopping>;
   undoShopping: Web<typeof undoShopping>;
+  saveRecipe: Web<typeof saveRecipe>;
+  undoSaveRecipe: Web<typeof undoSaveRecipe>;
+  toggleFavorite: Web<typeof toggleFavorite>;
+  deleteRecipe: Web<typeof deleteRecipe>;
+  undoDeleteRecipe: Web<typeof undoDeleteRecipe>;
+  saveProduct: Web<typeof saveProduct>;
+  undoSaveProduct: Web<typeof undoSaveProduct>;
+  deleteProduct: Web<typeof deleteProduct>;
+  restoreProduct: Web<typeof restoreProduct>;
   projects: () => ProjectsData;
   // Six weeks of time and the log, newest first
   projectHistory: (id: string) => ProjectHistory;

@@ -13,7 +13,6 @@ import { Place } from "~/components/place";
 import { Press } from "~/components/press";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
 import { Txt } from "~/components/text";
-import { useToast } from "~/components/toast";
 import { Go, LinkRow } from "~/screens/learn/look";
 import { PageRow } from "~/screens/projects";
 import { dayRange, weekdayLower } from "~/screens/today/words";
@@ -24,10 +23,9 @@ import { dayView, fullDays, macrosOf, nextMeal, num, stackOf, todayShopping, typ
 import { useFood } from "./provider";
 
 export function FoodScreen() {
-  const { data, index, openAdd } = useFood();
+  const { data, index, products, openAdd } = useFood();
   const router = useRouter();
-  const toast = useToast();
-  const { today, entries, recipes, products } = data;
+  const { today, entries, recipes } = data;
   const isEmpty = entries.length === 0 && recipes.length === 0;
   const waiting = waitingYesterday({ data, index });
   const add = () => openAdd(today, nextMeal(data));
@@ -40,7 +38,6 @@ export function FoodScreen() {
     if (isAdding) add();
   });
   useEffect(() => openLinked(), [link]);
-  const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
   return (
     <Place
       title="Odżywianie"
@@ -69,8 +66,8 @@ export function FoodScreen() {
         <CardList inset={48}>
           <PageRow Icon={CalendarDays} title="Plan posiłków" value={isEmpty ? "" : fullDays({ data, index })} onPress={() => router.push("/moduly/odzywianie/plan")} />
           <PageRow Icon={ShoppingBasket} title="Zakupy" value={isEmpty ? "" : todayShopping(data)} onPress={() => router.push("/moduly/odzywianie/zakupy")} />
-          <PageRow Icon={ChefHat} title="Przepisy" value={String(recipes.length)} onPress={() => notYet("Przepisy")} />
-          <PageRow Icon={Box} title="Produkty" value={String(products.length)} onPress={() => notYet("Produkty")} />
+          <PageRow Icon={ChefHat} title="Przepisy" value={String(recipes.length)} onPress={() => router.push("/moduly/odzywianie/przepisy")} />
+          <PageRow Icon={Box} title="Produkty" value={num(products.length)} onPress={() => router.push("/moduly/odzywianie/produkty")} />
         </CardList>
       </View>
     </Place>
