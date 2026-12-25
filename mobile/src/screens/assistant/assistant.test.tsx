@@ -11,7 +11,7 @@ import type { PhoneAssistant } from "@/features/phone/contract";
 import { ToastProvider } from "~/components/toast";
 
 import { AssistantScreen } from ".";
-import { forgetChat } from "./chat";
+import { forgetChat, forgetChats } from "./chat";
 
 const C1 = "00000000-0000-4000-8000-000000000001";
 const mockRun = jest.fn();
@@ -21,17 +21,18 @@ let mockParams: object;
 let mockData: PhoneAssistant | null;
 let mockOnline: boolean;
 const mockRefresh = jest.fn(async () => {});
+const mockForgetScreen = jest.fn(async (..._args: unknown[]) => {});
 jest.mock("expo-clipboard", () => ({ setStringAsync: async () => true }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "r1", CryptoDigestAlgorithm: { SHA256: "sha" }, digestStringAsync: async (_: string, text: string) => text }));
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useRouter: () => mockRouter }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args), request: (...args: unknown[]) => mockRequest(...args), currentAccount: () => ({}), accountOwner: () => "u1" }));
 jest.mock("~/auth/storage", () => {
   const values = new Map<string, string>();
-  return { storage: { getItem: async (name: string) => values.get(name) ?? null, setItem: async (name: string, value: string) => void values.set(name, value) } };
+  return { storage: { getItem: async (name: string) => values.get(name) ?? null, setItem: async (name: string, value: string) => void values.set(name, value), removeItem: async (name: string) => void values.delete(name), removeAll: async (prefix: string) => [...values.keys()].forEach((name) => name.startsWith(prefix) && values.delete(name)) } };
 });
 jest.mock("~/data/freshness", () => ({ markChanged: jest.fn() }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, onNetwork: () => () => {}, useNetworkNotice: () => null }));
-jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+jest.mock("~/data/screens", () => ({ forgetScreen: (...args: unknown[]) => mockForgetScreen(...args), useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 const access: PhoneAssistant["access"] = {
   enabled: true,
@@ -186,6 +187,58 @@ test("a conversation read before opens without the internet", async () => {
   mockRequest.mockRejectedValue(new Error("offline"));
   await show({ conversation: C1 });
   expect(screen.getByText("Usuń fryzjera")).toBeOnTheScreen();
+});
+
+test("a deleted history is not on the phone any more", async () => {
+  const { unmount } = await show({ conversation: C1 });
+  await unmount();
+  await act(() => forgetChats());
+  expect(mockForgetScreen).toHaveBeenCalledWith("assistant");
+  mockOnline = false;
+  mockRequest.mockRejectedValue(new Error("offline"));
+  await show({ conversation: C1 });
+  expect(screen.queryByText("Usuń fryzjera")).toBeNull();
+});
+
+test("a first question whose reply was lost is found, not sent again", async () => {
+  await show();
+  const stored = { ...conversation, id: "c9", messages: [{ ...message("m8", "user", "Ile mam wolnego?"), createdAt: new Date().toISOString() }, message("m9", "assistant", "Dwie godziny.")], changes: [] };
+  mockRequest.mockImplementation(async (path: string, question?: unknown) => {
+    if (question) throw new Error("offline");
+    if (path.endsWith("c9")) return reply({ conversation: stored, usage: assistant().usage });
+    return new Response(JSON.stringify({ conversations: [{ ...assistant().conversations[0], id: "c9" }, ...assistant().conversations] }), { headers: { date: new Date().toUTCString() } });
+  });
+  await fireEvent.changeText(screen.getByLabelText("Wiadomość do asystenta"), "Ile mam wolnego?");
+  await press("Wyślij");
+  await settle(5000);
+  expect(screen.getByText("Dwie godziny.")).toBeOnTheScreen();
+  expect(screen.queryByDisplayValue("Ile mam wolnego?")).toBeNull();
+});
+
+test("a text that was not sent waits in its conversation", async () => {
+  const { unmount } = await show({ conversation: C1 });
+  await fireEvent.changeText(screen.getByLabelText("Wiadomość do asystenta"), "A jutro?");
+  await unmount();
+  await show({ kind: "today", about: JSON.stringify({ module: "calendar", label: "Dziś" }) });
+  expect(screen.getByText("Usuń fryzjera")).toBeOnTheScreen();
+  expect(screen.getByDisplayValue("A jutro?")).toBeOnTheScreen();
+});
+
+test("an answer that is being written comes back also from the day", async () => {
+  const { unmount } = await show({ conversation: C1 });
+  mockRequest.mockImplementation((_path: string, question?: unknown) => (question ? new Promise(() => {}) : Promise.resolve(reply({ conversation, usage: assistant().usage }))));
+  await fireEvent.changeText(screen.getByLabelText("Wiadomość do asystenta"), "A jutro?");
+  await press("Wyślij");
+  await unmount();
+  await show({ kind: "today", about: JSON.stringify({ module: "calendar", label: "Dziś" }) });
+  expect(screen.getByRole("button", { name: "Zatrzymaj odpowiedź" })).toBeOnTheScreen();
+});
+
+test("without a consent the old conversations can still be read", async () => {
+  await show({ conversation: C1 }, assistant({ access: { ...access, consentedAt: null, consentVersion: null, sources: [], readModules: [] } }));
+  await press("Na razie tylko czytaj rozmowy");
+  expect(screen.getByText("Usuń fryzjera")).toBeOnTheScreen();
+  expect(screen.queryByLabelText("Wiadomość do asystenta")).toBeNull();
 });
 
 test("nothing is chosen in the consent, and only the chosen is saved", async () => {

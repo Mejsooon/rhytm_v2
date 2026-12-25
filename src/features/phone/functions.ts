@@ -451,7 +451,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   waitForData: pageAction([actionInput], waitForData),
   setReturn: pageAction([actionInput, actionInput], setReturn),
   dropReturn: pageAction([actionInput], dropReturn),
-  saveConsent: pageAction([actionInput, actionInput, actionInput, actionInput, actionInput], saveConsent),
+  saveConsent: pageAction([actionInput, actionInput, actionInput, actionInput.optional(), actionInput.optional()], saveConsent),
   saveAddressForm: pageAction([actionInput], saveAddressForm),
   saveChangeModules: pageAction([actionInput, actionInput], saveChangeModules),
   saveWebSearch: pageAction([actionInput, actionInput], saveWebSearch),

@@ -1,6 +1,7 @@
 // The conversations of the signed-in account. They live outside the screen, because an answer goes on after it is closed.
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
 import { useEffect, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
 
 import type { ChangeResult } from "@/features/assistant/changes/change-actions";
 import { type ChatHost, createChat, type LoadedChat, type LoadedList } from "@/features/assistant/chat-core";
@@ -11,12 +12,14 @@ import { storage } from "~/auth/storage";
 import { useToast } from "~/components/toast";
 import { markChanged } from "~/data/freshness";
 import { isOnline, onNetwork } from "~/data/network";
+import { forgetScreen } from "~/data/screens";
 
 const PATH = "/api/rozmowy";
 const NEEDS_INTERNET = "Do tego potrzebujesz internetu.";
 
 // The name starts like those of the screens, so it is removed with them
-const fileOf = async (owner: string, id: string) => `screen-${await digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([owner, "chat", id]))}`;
+const COPIES = "screen-chat-";
+const fileOf = async (owner: string, id: string) => `${COPIES}${await digestStringAsync(CryptoDigestAlgorithm.SHA256, JSON.stringify([owner, "chat", id]))}`;
 
 type Screen = { toast: (message: string) => void; refresh: () => void };
 
@@ -57,13 +60,22 @@ function open(owner: string, { conversations, usage, clock }: PhoneAssistant, lo
     readList: async () => {
       try {
         const response = await request(PATH);
-        return response.ok ? ((await response.json()) as LoadedList) : null;
+        if (!response.ok) return null;
+        const { conversations } = (await response.json()) as Pick<LoadedList, "conversations">;
+        return { conversations, serverNow: Date.parse(response.headers.get("date") ?? "") || Date.now() };
       } catch {
         return null;
       }
     },
     actions: {
-      deleteConversation: act("deleteConversation"),
+      deleteConversation: async (id) => {
+        const result = await act("deleteConversation")(id);
+        if (result.ok) {
+          await Promise.allSettled([fileOf(owner, id).then(storage.removeItem), forgetScreen("assistant")]);
+          screen.refresh();
+        }
+        return result;
+      },
       openConversation: act("openConversation"),
       rateAnswer: act("rateAnswer"),
       setConversationSources: act("setConversationSources"),
@@ -73,6 +85,7 @@ function open(owner: string, { conversations, usage, clock }: PhoneAssistant, lo
       waitForData: act("waitForData"),
       forgetMemory: act("forgetMemory"),
     },
+    keepsDrafts: true,
     showError: toast,
     showNote: toast,
     refresh: () => {
@@ -85,6 +98,7 @@ function open(owner: string, { conversations, usage, clock }: PhoneAssistant, lo
 
   // A copy of the list asked for before the last change here would take that change back
   let touchedAt = loadedAt;
+  let seenAt = loadedAt;
   let isSyncing = false;
   let last = chat.getState();
   // Another conversation is on the screen. A new one that gets its id is still the same.
@@ -107,7 +121,11 @@ function open(owner: string, { conversations, usage, clock }: PhoneAssistant, lo
       screen = next;
     },
     sync: (data: PhoneAssistant, at: number) => {
-      if (at < touchedAt || last.running) return;
+      const isNew = at > seenAt;
+      seenAt = Math.max(seenAt, at);
+      // The answer refreshes the list when it ends
+      if (last.running) return;
+      if (at < touchedAt) return void (isNew && screen.refresh());
       touchedAt = at;
       isSyncing = true;
       chat.sync(data.conversations, data.usage, chat.getState().openId);
@@ -121,6 +139,12 @@ let session: Session | null = null;
 export const forgetChat = () => {
   session = null;
 };
+
+// With their copies on this phone, after they are deleted on the server
+export async function forgetChats() {
+  forgetChat();
+  await Promise.allSettled([storage.removeAll(COPIES), forgetScreen("assistant")]);
+}
 
 function sessionOf(data: PhoneAssistant, loadedAt: number): Session {
   const owner = accountOwner(currentAccount()) ?? "";
@@ -142,8 +166,10 @@ export function useChat(data: PhoneAssistant, loadedAt: number, refresh: () => P
     chat.setVisible(true);
     chat.refreshOpen();
     const stop = onNetwork(() => void (isOnline() && chat.refreshOpen()));
+    const app = AppState.addEventListener("change", (state) => void (state === "active" && chat.refreshOpen()));
     return () => {
       stop();
+      app.remove();
       chat.setVisible(false);
     };
   }, [chat]);

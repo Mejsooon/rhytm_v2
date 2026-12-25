@@ -147,7 +147,6 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
   const { chat, state, view } = useChat(data, loadedAt, refresh);
   const { show, close: closeSheet, sheet } = useSheet();
   const field = useRef<TextInputInstance>(null);
-  const [about, setAbout] = useState(() => readAbout(params.about));
   const [held, setHeld] = useState<Held | null>(null);
   const [footHeight, setFootHeight] = useState(110);
   const keyboard = useKeyboardHeight();
@@ -162,7 +161,13 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
   const limited = limitReached(access.plan, usage);
   const isAnswering = running !== null && running.conversationId === openId;
   const canAsk = running === null && limited === null;
+  const canRead = isOutdated(access) || entries.length > 0;
   const isFailed = openId !== null && !conversation && state.failedLoads[openId] === true;
+
+  // An answer that is being written comes before a new question, and so does a text that was not sent. A question about
+  // another thing than the day only waits for the answer.
+  const [isReturn] = useState(() => running !== null || ((!params.about || params.kind === "today") && openId !== null && draft.text.trim() !== ""));
+  const [about, setAbout] = useState(() => (isReturn ? null : readAbout(params.about)));
 
   // What it was opened for, once
   const isStarted = useRef(false);
@@ -171,12 +176,11 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
     isStarted.current = true;
     if (params.conversation) chat.show(params.conversation);
     else if (params.view === "list") return;
-    // An answer that is being written comes before a new question
-    else if (running?.conversationId && !params.about) {
-      chat.show(running.conversationId);
+    else if (isReturn) {
+      if (running) chat.show(running.conversationId);
       onFull();
     } else chat.openNew();
-  }, [chat, params, isAsking, running, onFull]);
+  }, [chat, params, isAsking, isReturn, running, onFull]);
 
   useEffect(() => {
     if (state.announcement) AccessibilityInfo.announceForAccessibility(state.announcement);
@@ -212,13 +216,14 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
         <FirstRun
           data={data}
           isRenewed={isOutdated(access)}
+          canRead={canRead}
           onSheet={show}
           onStarted={refresh}
           onLater={() => {
-            if (!isOutdated(access)) return onClose();
+            if (!canRead) return onClose();
             onReading(true);
             onFull();
-            onList(true);
+            onList(!params.conversation);
           }}
         />
         <ToastBar style={{ bottom: bottomEdge(insets.bottom) + 116 }} />
@@ -362,7 +367,7 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
 
       <Foot lift={lift} isRaised={keyboard > 0} isPlain={isHalf} bottom={bottomEdge(insets.bottom)} onHeight={setFootHeight}>
         {!consented ? (
-          <ConsentCard text="Zgoda ma nową treść. Żeby pytać dalej, wybierz jeszcze raz, co asystent może czytać." onPick={() => onReading(false)} />
+          <ConsentCard text={isOutdated(access) ? "Zgoda ma nową treść. Żeby pytać dalej, wybierz jeszcze raz, co asystent może czytać." : "Żeby pytać dalej, wybierz, co asystent może czytać."} onPick={() => onReading(false)} />
         ) : limited ? (
           <LimitCard
             title={limited === "cost" ? "Limit zużycia na ten miesiąc wykorzystany" : "Limit pytań na ten miesiąc wykorzystany"}

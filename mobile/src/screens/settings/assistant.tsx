@@ -22,7 +22,7 @@ import { useToast } from "~/components/toast";
 import { SavedToggle, Toggle } from "~/components/toggle";
 import { useScreen } from "~/data/screens";
 import { useSend } from "~/data/use-send";
-import { forgetChat } from "~/screens/assistant/chat";
+import { forgetChats } from "~/screens/assistant/chat";
 import { lower } from "~/screens/assistant/list";
 import { Bar } from "~/screens/assistant/look";
 import { Failed } from "~/screens/habits/provider";
@@ -122,7 +122,7 @@ function Assistant({ data, refresh }: BodyProps) {
           onConfirm={() => {
             close();
             void send(() => run("deleteAllConversations"), () => {
-              forgetChat();
+              void forgetChats();
               toast("Historia usunięta");
             }, { waits: true });
           }}

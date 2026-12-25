@@ -1219,7 +1219,7 @@ it("keeps the agreement with installed apps", () => {
       [
         "saveConsent",
         "active",
-        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":5,"maxItems":5,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":3,"maxItems":5,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
       ],
       [
         "saveAddressForm",
@@ -1463,4 +1463,11 @@ it("keeps the agreement with installed apps", () => {
       ],
     ]
   `);
+});
+
+// The settings change only the modules; the first consent also gives the two permissions
+it("takes a consent with and without the permissions", () => {
+  const { args } = PHONE_FUNCTIONS.saveConsent;
+  expect(args.safeParse([["calendar"], ["calendar", "money"], 7]).success).toBe(true);
+  expect(args.safeParse([["calendar"], null, 7, true, false]).success).toBe(true);
 });

@@ -34,9 +34,9 @@ const FORMS: { value: AddressForm; label: string }[] = [
   { value: "f", label: "Zrobiłaś" },
 ];
 
-type Props = { data: PhoneAssistant; isRenewed: boolean; onSheet: (parts: SheetParts) => void; onStarted: () => Promise<void>; onLater: () => void };
+type Props = { data: PhoneAssistant; isRenewed: boolean; canRead: boolean; onSheet: (parts: SheetParts) => void; onStarted: () => Promise<void>; onLater: () => void };
 
-export function FirstRun({ data: { access, hasHealth }, isRenewed, onSheet, onStarted, onLater }: Props) {
+export function FirstRun({ data: { access, hasHealth }, isRenewed, canRead, onSheet, onStarted, onLater }: Props) {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [chosen, setChosen] = useState<ReadModule[]>([]);
@@ -120,7 +120,7 @@ export function FirstRun({ data: { access, hasHealth }, isRenewed, onSheet, onSt
       <LinearGradient colors={["rgba(244,244,243,0)", colors.background]} locations={[0, 0.26]} style={[styles.bottom, { paddingBottom: bottomEdge(insets.bottom) }]}>
         <Button label={chosen.length > 0 ? "Zacznij" : "Zacznij bez danych"} disabled={isSaving} onPress={() => void start()} />
         <Press onPress={onLater} style={styles.later}>
-          <Txt style={styles.medium}>{isRenewed ? "Na razie tylko czytaj rozmowy" : "Nie teraz"}</Txt>
+          <Txt style={styles.medium}>{canRead ? "Na razie tylko czytaj rozmowy" : "Nie teraz"}</Txt>
         </Press>
       </LinearGradient>
     </View>

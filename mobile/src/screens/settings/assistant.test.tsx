@@ -13,15 +13,16 @@ import { RecentChangesScreen } from "./assistant-changes";
 import { MemoryScreen } from "./assistant-memory";
 
 const mockRun = jest.fn();
+const mockRemoveAll = jest.fn();
 const mockRefresh = jest.fn(async () => {});
 let mockData: PhoneAssistantSettings;
 let mockIsOnline = true;
 jest.mock("expo-router", () => ({ useRouter: () => ({ navigate: jest.fn(), dismissTo: jest.fn() }), useIsFocused: () => true }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
-jest.mock("~/auth/storage", () => ({ storage: {} }));
+jest.mock("~/auth/storage", () => ({ storage: { removeAll: (...args: unknown[]) => mockRemoveAll(...args) } }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockIsOnline, useNetworkNotice: () => null, onNetwork: () => () => {} }));
-jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+jest.mock("~/data/screens", () => ({ forgetScreen: async () => {}, useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
 const NO_CONSENT = { consentedAt: null, consentVersion: null, readModules: [], changeModules: [], webSearch: false, returnsOn: false, habitReviewOn: false, memoryOn: false };
@@ -127,6 +128,7 @@ describe("the assistant page", () => {
     await press("Usuń historię");
     await settle();
     expect(mockRun.mock.calls).toEqual([["deleteAllConversations"]]);
+    expect(mockRemoveAll).toHaveBeenCalledWith("screen-chat-");
   });
 
   test("without a consent the switches wait for it", async () => {

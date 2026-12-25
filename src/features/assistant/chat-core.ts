@@ -37,6 +37,8 @@ export type ChatHost = {
   readList: () => Promise<LoadedList | null>;
   // They throw when the connection breaks
   actions: Pick<typeof Actions, "deleteConversation" | "openConversation" | "rateAnswer" | "setConversationSources" | "stopAnswer"> & NoteActions;
+  // The typed text of a conversation waits there for the return
+  keepsDrafts?: true;
   showError: (message: string) => void;
   showNote: (message: string) => void;
   // The other screens have to be read again
@@ -309,7 +311,7 @@ export function createChat(initial: Pick<State, "openId" | "entries" | "usage">,
 
   // The address and the list both lead here, so it may be called twice for one click
   function show(id: string | null) {
-    if (id !== state.openId) set({ openId: id, drafts: without(state.drafts, viewKey()) });
+    if (id !== state.openId) set({ openId: id, drafts: host.keepsDrafts ? state.drafts : without(state.drafts, viewKey()) });
     if (id === null) return;
     if (state.entries.some((e) => e.id === id && e.isNew)) markOpened(id);
     if (run?.key === id) return;
