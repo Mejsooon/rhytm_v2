@@ -296,7 +296,7 @@ export async function requestAccountDeletion(
 
 // Restores the account (/konto-usuniete): removes the mark and returns to the app
 export async function restoreAccount(): Promise<{ ok: true } | { ok: false; message: string }> {
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const {
     data: { user },
   } = await supabase.auth.getUser();

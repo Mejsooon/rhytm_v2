@@ -17,7 +17,7 @@ async function Screen({ searchParams }: { searchParams: PageProps<"/potwierdz">[
   await connection();
   const {
     data: { user },
-  } = await (await createClient()).auth.getUser();
+  } = await (await createClient({ anyState: true })).auth.getUser();
   return <ConfirmLinkForm tokenHash={tokenHash} type={type} signedInAs={user?.email ?? null} />;
 }
 

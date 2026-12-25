@@ -17,7 +17,7 @@ async function Screen() {
   // Reading the Supabase session uses Date.now(): wait for the request, so Next does not treat it as a prerender
   await connection();
   const marker = (await cookies()).get(RECOVERY_COOKIE)?.value;
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const {
     data: { user },
   } = marker ? await supabase.auth.getUser() : { data: { user: null } };

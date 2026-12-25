@@ -14,7 +14,7 @@ async function AccountEmail() {
   await connection();
   const {
     data: { user },
-  } = await (await createClient()).auth.getUser();
+  } = await (await createClient({ anyState: true })).auth.getUser();
   return user?.email ? <p className="m-0 text-sm leading-5 break-all text-[#52525b]">Twoje konto: {user.email}</p> : null;
 }
 

@@ -82,7 +82,7 @@ export async function signIn(
   await rememberSession(formData);
 
   // 4. Signing in with the password
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const { data, error } = await supabase.auth.signInWithPassword({
     ...parsed.data,
     options: { captchaToken: tokenFromForm(formData) },
@@ -136,7 +136,7 @@ export async function signInWithGoogle(formData: FormData): Promise<never> {
   const returnPath = isDesktopApp((await headers()).get("user-agent")) ? "/auth/desktop" : "/auth/callback";
 
   await rememberSession(formData);
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: `${origin}${returnPath}` },
@@ -168,7 +168,7 @@ export async function signUp(
   }
 
   // 2. Leaks, then the account in Supabase (which checks Turnstile)
-  const refusal = await registerAccount(await createClient(), parsed.data, tokenFromForm(formData));
+  const refusal = await registerAccount(await createClient({ anyState: true }), parsed.data, tokenFromForm(formData));
   if (refusal === "captcha") return BOT_ERROR;
   if (refusal === "leaked") return { status: "error", message: PWNED };
   if (refusal) return { status: "error", message: "Nie udało się założyć konta. Spróbuj ponownie." };
@@ -181,7 +181,7 @@ export async function verifySignupCode(email: string, code: string, password: st
   if (!parsed.success) return { status: "error", message: "Wpisz wszystkie 6 cyfr." };
   const parsedPassword = accountPasswordSchema.safeParse(password);
   if (!parsedPassword.success) return { status: "error", message: "Wróć i wpisz hasło jeszcze raz." };
-  const refusal = await confirmSignupCode(await createClient(), { ...parsed.data, password: parsedPassword.data });
+  const refusal = await confirmSignupCode(await createClient({ anyState: true }), { ...parsed.data, password: parsedPassword.data });
   if (refusal === "many") return TOO_MANY;
   if (refusal === "code") return { status: "error", message: "Ten kod się nie zgadza. Sprawdź najnowszą wiadomość." };
   if (refusal) return PASSWORD_NOT_SAVED;
@@ -205,7 +205,7 @@ export async function confirmLink(_prev: AuthFormState, formData: FormData): Pro
   }
 
   if (!(await takeVerification())) return TOO_MANY;
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error?.code === "over_request_rate_limit" || error?.status === 429) return TOO_MANY;
   if (error) redirect(expired);
@@ -265,7 +265,7 @@ export async function requestPasswordReset(
       },
     };
   }
-  if (await sendAccountMail(await createClient(), "recovery", parsed.data.email, tokenFromForm(formData))) return BOT_ERROR;
+  if (await sendAccountMail(await createClient({ anyState: true }), "recovery", parsed.data.email, tokenFromForm(formData))) return BOT_ERROR;
   return { status: "success", email: parsed.data.email };
 }
 
@@ -279,7 +279,7 @@ export async function updatePassword(
 ): Promise<AuthFormState> {
   // The session and the marker are checked before any request to HIBP
   const cookieStore = await cookies();
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -339,7 +339,7 @@ export async function resendLink(
 ): Promise<AuthFormState> {
   const checked = checkEmail(email);
   if ("error" in checked) return checked.error;
-  if (await sendAccountMail(await createClient(), type, checked.email, turnstileToken ?? undefined)) return BOT_ERROR;
+  if (await sendAccountMail(await createClient({ anyState: true }), type, checked.email, turnstileToken ?? undefined)) return BOT_ERROR;
   return { status: "success", email: checked.email };
 }
 
@@ -347,7 +347,7 @@ export async function resendLink(
 // browser (the push_endpoint field). Its row is removed before the session is gone, so that a shared device does not
 // get notifications of the signed-out account. An error does not block signing out.
 export async function signOut(formData?: FormData): Promise<never> {
-  const supabase = await createClient();
+  const supabase = await createClient({ anyState: true });
   const endpoint = formData instanceof FormData ? formData.get("push_endpoint") : null;
   if (typeof endpoint === "string" && endpoint.length > 0 && endpoint.length <= 1000) {
     try {

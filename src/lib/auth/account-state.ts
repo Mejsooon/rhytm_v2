@@ -9,6 +9,12 @@ export type AccountState = {
   needsStart: boolean;
 };
 
+// The only screen open to an account marked for deletion or without the age confirmed; null = the app is open
+export function closedAccountPath({ deletionRequestedAt, needsStart }: AccountState): "/konto-usuniete" | "/zanim-zaczniesz" | null {
+  if (deletionRequestedAt) return "/konto-usuniete";
+  return needsStart ? "/zanim-zaczniesz" : null;
+}
+
 export async function readAccountState(supabase: SupabaseClient<Database>, userId: string): Promise<AccountState> {
   const { data, error } = await supabase
     .from("profiles")
