@@ -1448,7 +1448,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           </div>
         </div></sc-if>
       </div>
-      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dodaj projekt</button></sc-if></div>
+      <div class="dlg-f"><sc-if value="{{limT}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert" style="width: 100%">{{limT}}</span></sc-if><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dodaj projekt</button></sc-if></div>
       <sc-if value="{{dpOn}}" hint-placeholder-val="{{false}}">
         <div class="sel-x" onClick="{{DP.close}}"></div>
         <div class="sel-p selfl mcal" role="dialog" aria-label="Wybierz datę" style="{{DP.s}}">
@@ -1459,6 +1459,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     </div>
   </sc-if>
 
+  <sc-if value="{{limOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMLimit" kind="projects" on-close="{{limNo}}" hint-size="0,0"></dc-import></sc-if>
   <!-- Obszary: lista z edycją w wierszu; usunięcie obszaru z projektami pyta, dokąd je przenieść -->
   <sc-if value="{{arOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
@@ -1542,7 +1543,7 @@ class Component extends DCLogic {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const dlg0 = st.inited ? st.dlg : (P.open === 'add' || P.open === 'blocks' ? 'add' : P.open === 'areas' ? 'areas' : null);
+    const dlg0 = st.inited ? st.dlg : (P.open === 'add' || P.open === 'blocks' || P.open === 'limit' ? 'add' : P.open === 'areas' ? 'areas' : null);
     const set = (o) => this.setState(Object.assign({ inited: true, dlg: dlg0 }, o));
     // dziś: wtorek 17.11.2026; tydzień 16–22.11
     const DAY = 86400000, TODAY = Date.UTC(2026, 10, 17);
@@ -1573,7 +1574,7 @@ class Component extends DCLogic {
       { id: 'cl', name: 'Chainlock', area: 'Własne', st: 'wip', done: 1, tot: 6, c14: 1, start: '14.11.2026', due: '10.01.2027', repo: 'chainlock', col: '#0e7490', tint: '#cfe4ea', cur: ['Model zagrożeń', 1, 6, '10.01.2027'] },
       { id: 'v2', name: 'rhytm v2', area: 'Własne', st: 'done', done: 2, tot: 2, start: '01.10.2026', due: '13.11.2026', fin: '13.11.2026', repo: 'rhytm' }
     ];
-    const ed = st.ed || (P.ask === 'act' ? { dr: { due: '27.11.2026' } } : {}), gone = st.gone || {}, pl = st.pl || {}, added = st.added || [];
+    const ed = st.ed || (P.ask === 'act' ? { dr: { due: '27.11.2026' } } : {}), gone = st.gone || {}, pl = st.pl || {}, added = st.added || (P.open === 'limit' ? [{ id: 'n8', name: 'Blog o sieciach', area: 'Własne', st: 'plan', done: 0, tot: 0, start: '07.12.2026', due: '31.01.2027' }] : []);
     const snap = { ed, gone, pl, added, ar: st.ar };
     const L = BASE.concat(added).filter((p) => !gone[p.id]).map((p) => Object.assign({ c14: 0, start: '', due: '', fin: '', repo: '', col: '#71717a', tint: '#e4e4e7', tm: 0, tmPlan: 180, wk: [0, 0], cur: null, ms: [] }, p, ed[p.id] || {}, { short: p.short || p.name }));
 
@@ -1808,6 +1809,7 @@ class Component extends DCLogic {
         pvT: pvOn ? (name || 'Nowy projekt') + ' · ' + sT.slice(0, 5) + ' → ' + dT.slice(0, 5) + ' · ' + dni(Math.round((dV - sV) / DAY) + 1) + (msGood.length ? ' · ' + msGood.length + ' ' + plural(msGood.length, ['kamień', 'kamienie', 'kamieni']) : '') : 'Wpisz start i termin, żeby zobaczyć pasek na osi czasu.',
         save: () => {
           if (!ok || (fx.blk && !blOk(fb, h))) return setF({ tried: true });
+          if (P.open === 'limit') return set({ limX: false });
           const id = 'n' + added.length + '_' + (st.seq || 0);
           const rec = { id, name, area: fx.area || AR[0][0], st: fx.st || 'plan', done: 0, tot: 0, c14: 0, start: sT, due: dT, repo: rT, desc: (fx.desc || '').trim(),
             ms: msGood.map(([n, d]) => [n.trim(), d.trim(), '']), tm: 0, tmPlan: h * 60, bl: fx.blk ? fb : null, wk: [0, 0] };
@@ -1815,7 +1817,7 @@ class Component extends DCLogic {
             toast: 'Dodano „' + name + '”' + (rec.ms.length ? ' · ' + rec.ms.length + ' ' + plural(rec.ms.length, ['kamień', 'kamienie', 'kamieni']) : '') + (fx.blk ? ' · bloki: ' + blT(fb) + (fx.st === 'plan' ? ', od startu' : '') : ''), canUndo: true, last: snap });
         }
       };
-      D.W = this._wz('prj', { start: !st.inited && P.open === 'blocks' ? 3 : 1, c: 'dlg wide pf-dlg', kick: 'nowy projekt', set: setF, save: D.save, steps: [
+      D.W = this._wz('prj', { start: P.open === 'limit' || (!st.inited && P.open === 'blocks') ? 3 : 1, c: 'dlg wide pf-dlg', kick: 'nowy projekt', set: setF, save: D.save, steps: [
         { t: 'Co to za projekt?', ok: () => !!name, sum: name }, { t: 'Od kiedy do kiedy?', ok: () => orderOk && msOk, sum: (sT ? sT.slice(0, 5) : 'bez startu') + (dT ? '–' + dT.slice(0, 5) : ', bez terminu') }, { t: 'Ile czasu w tygodniu?' }] });
     }
 
@@ -1823,6 +1825,8 @@ const akOn = st.ak !== undefined ? !!st.ak : !!P.ask;
     return {
       akOn: akOn, akP: akOn ? 'true' : 'false', akLim: P.ask === 'limit', akAct: P.ask === 'act', akDo: (o) => set({ ed: Object.assign({}, ed, o) }), akDemo: st.akSeen ? '' : (P.askAt || ''), akTog: () => set({ ak: !akOn, akSeen: true }), 
       animC: anim ? '' : 'noanim',
+      // limit planu Free: okno nad formularzem, a powód zostaje przy przyciskach
+      limOn: P.open === 'limit' && !st.limX, limNo: () => set({ limX: true, f: fx }), limT: P.open === 'limit' ? 'Masz już 8 z 8 aktywnych projektów' : '',
       // filtr pokazuje tylko obszary z projektami; od piątego reszta jest pod „Więcej”, wybrany zawsze na wierzchu
       ...(() => { const cnt = (k) => L.filter((p) => p.area === k).length, full = AR.filter((a) => cnt(a[0])), top = full.slice(0, 4), sel = full.find((a) => a[0] === area); if (sel && !top.includes(sel)) top[3] = sel;
         const it = ([k, t]) => ({ t, n: String(k === 'all' ? L.length : cnt(k)), on: area === k ? 'true' : 'false', pick: () => set({ area: k, menu: null }) }), rest = full.filter((a) => !top.includes(a));

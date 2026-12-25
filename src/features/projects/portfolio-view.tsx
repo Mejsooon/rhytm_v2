@@ -17,6 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { weekLabel } from "@/features/learn/model";
+import { showLimit } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
@@ -141,7 +142,7 @@ export function useProjectSave(data: ProjectsData) {
       if (!result?.ok) {
         // A change of the status alone does not touch foreign tasks, so the question about them belongs to the edit
         // dialog
-        onError(result?.confirmLost ? `${result.message} Zmień to w „Edytuj”.` : (result?.message ?? SAVE_ERROR));
+        if (!showLimit(result)) onError(result?.confirmLost ? `${result.message} Zmień to w „Edytuj”.` : (result?.message ?? SAVE_ERROR));
         // The server refused, so the screen may be showing an outdated project
         if (result) router.refresh();
         return;
