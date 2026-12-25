@@ -13,6 +13,8 @@ it.each([
   ["/nauka", { path: "/moduly/nauka" }],
   ["/nauka/kursy", { path: "/moduly/nauka/kursy" }],
   [`/nauka/kursy?kurs=${ID}`, { path: `/moduly/nauka/kurs/${ID}` }],
+  ["/projekty", { path: "/moduly/projekty" }],
+  [`/projekty/${ID}`, { path: `/moduly/projekty/projekt/${ID}` }],
 ])("opens %s", (url, target) => {
   expect(targetOf({ url }, null)).toEqual(target);
 });

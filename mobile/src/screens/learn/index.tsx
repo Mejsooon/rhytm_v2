@@ -19,7 +19,7 @@ import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
 import { colors, fonts, GUTTER } from "~/theme";
 
-import { Bar, BOOKS, CourseTile, Cover, Go, LinkRow, NextLesson } from "./look";
+import { Bar, BOOKS, CourseTile, Cover, DateTile, Go, LinkRow, NextLesson } from "./look";
 import { bookText, certificates, courseText, deadlineRows, isEmpty, weekText, yearOf } from "./model";
 import { useLearn } from "./provider";
 import { Shelf } from "./shelf";
@@ -198,18 +198,6 @@ function ReadingRow({ book, onOpen }: { book: Book; onOpen: () => void }) {
   );
 }
 
-const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
-const DateTile = ({ day, isSoon }: { day: string; isSoon: boolean }) => (
-  <View style={[styles.date, isSoon && styles.soon]}>
-    <Txt color={isSoon ? "#8a3f16" : colors.text} maxFontSizeMultiplier={1.2} style={styles.dateDay}>
-      {Number(day.slice(8))}
-    </Txt>
-    <Txt color={isSoon ? "#8a3f16" : colors.text} maxFontSizeMultiplier={1.2} style={styles.dateMonth}>
-      {MONTHS[Number(day.slice(5, 7)) - 1]}
-    </Txt>
-  </View>
-);
-
 const LibraryRow = ({ Icon, title, count, onPress }: { Icon: typeof Award; title: string; count: number; onPress: () => void }) => (
   <Press accessibilityLabel={`${title}: ${count}`} onPress={onPress} style={styles.library}>
     <Icon size={20} color={colors.text} />
@@ -264,10 +252,6 @@ const styles = StyleSheet.create({
   page: { minHeight: 44, minWidth: 58, borderRadius: 22, marginRight: 12, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.quiet },
   pageNumber: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 17, fontVariant: ["tabular-nums"] },
   pageOf: { lineHeight: 13 },
-  date: { width: 42, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#f2f2f1" },
-  soon: { backgroundColor: "#fbe9df" },
-  dateDay: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 19 },
-  dateMonth: { fontSize: 12, lineHeight: 14 },
   year: { padding: 16 },
   yearHead: { flexDirection: "row", alignItems: "baseline", gap: 8, marginBottom: 12 },
   count: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 36, letterSpacing: -0.84 },

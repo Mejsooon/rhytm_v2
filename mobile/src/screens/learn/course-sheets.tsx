@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 
 import { addDays } from "@/features/calendar/view-range";
@@ -6,40 +5,29 @@ import type { BusySlot } from "@/features/learn/course-model";
 import { type BlockPlan, type LearnData, PLATFORMS } from "@/features/learn/model";
 import { BLOCK_MINUTES } from "@/features/learn/schemas";
 
-import { Card, CardList } from "~/components/card";
+import { CardList } from "~/components/card";
 import { Chip, ChipLine, Segments, TimeWheel } from "~/components/choices";
 import { Field } from "~/components/field";
-import { Expandable } from "~/components/form-rows";
-import { Press } from "~/components/press";
+import { Expandable, useFold } from "~/components/form-rows";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { Toggle } from "~/components/toggle";
+import { useBusy } from "~/data/use-busy";
 import { MonthPicker } from "~/screens/calendar/month-picker";
 import { dayName } from "~/screens/money/model";
 import { BigField } from "~/screens/sport/look";
-import { capital, clockText, weekdayShortOf } from "~/screens/today/words";
+import { capital, clockText } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
 import { type CourseDraft, type ListDraft, listText, MAX_DAYS_AHEAD, planOf, planProblem, readCourse, readList, readTerm, TERM_START, type TermDraft } from "./form-model";
-import { DeleteButton, Form, LinkText, Quiet, TextArea } from "./look";
+import { DeleteButton, Form, LinkText, Quiet, TextArea, Weekdays } from "./look";
 import { clashText, planSpan, platformColor } from "./model";
 import { type BlockDraft, type LessonDraft, useLearn } from "./provider";
-import { useStudyBusy } from "./use-study-busy";
 
 type Props<Draft> = { draft: Draft; change: (next: Partial<Draft>) => void; close: () => void };
 
 const NEW_STATES = [{ value: "plan" as const, label: "Na później" }, { value: "active" as const, label: "Zaczynam teraz" }];
 const STATES = [{ value: "active" as const, label: "W trakcie" }, { value: "plan" as const, label: "Planowany" }, { value: "fin" as const, label: "Ukończony" }];
-
-// Only one row is open, and the keyboard gives way to it
-export function useFold() {
-  const [open, setOpen] = useState<string | null>(null);
-  const toggle = (row: string) => () => {
-    Keyboard.dismiss();
-    setOpen(open === row ? null : row);
-  };
-  return { open, setOpen, toggle };
-}
 
 export const courseParts = (props: Props<CourseDraft> & { onRemoved: () => void }): SheetParts => ({ title: props.draft.edit ? "Zmień kurs" : "Nowy kurs", isTall: "fit", body: <CourseForm {...props} /> });
 
@@ -47,7 +35,7 @@ function CourseForm({ draft, change, close, onRemoved }: Props<CourseDraft> & { 
   const { data, actions } = useLearn();
   const { edit, raw, due, hasPlan } = draft;
   const { open, setOpen, toggle } = useFold();
-  const { busy, hasFailed } = useStudyBusy(null, hasPlan);
+  const { busy, hasFailed } = useBusy("studyBusy", null, hasPlan);
   const plan = planOf(draft.plan, busy, data.today);
   const read = readCourse(draft, plan);
   const save = () => void (edit ? actions.editCourse(draft, read.input, close) : actions.addCourse(read.input, close));
@@ -108,8 +96,6 @@ function CourseForm({ draft, change, close, onRemoved }: Props<CourseDraft> & { 
   );
 }
 
-const DAYS = [1, 2, 3, 4, 5, 6, 7];
-const LETTERS = ["Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd"];
 type PlanProps = { plan: BlockPlan | null; busy: BusySlot[] | null; hasFailed: boolean; data: LearnData; isActive: boolean; isOpen: boolean; onToggle: () => void; onChange: (plan: BlockPlan) => void };
 function PlanFields({ plan, busy, hasFailed, data, isActive, isOpen, onToggle, onChange }: PlanProps) {
   if (!plan) return <Quiet>Sprawdzam, co masz w Kalendarzu.</Quiet>;
@@ -119,18 +105,7 @@ function PlanFields({ plan, busy, hasFailed, data, isActive, isOpen, onToggle, o
   const lengths = [...new Set([...BLOCK_MINUTES, durationMin])].sort((a, b) => a - b);
   return (
     <>
-      <Card style={styles.week}>
-        {DAYS.map((day) => {
-          const isOn = days.includes(day);
-          return (
-            <Press key={day} accessibilityRole="checkbox" accessibilityLabel={weekdayShortOf(day)} accessibilityState={{ checked: isOn }} onPress={() => onChange({ ...plan, days: isOn ? days.filter((one) => one !== day) : [...days, day].sort() })} containerStyle={styles.grow} style={[styles.day, isOn && styles.dayOn]}>
-              <Txt color={isOn ? "#ffffff" : colors.text} style={[styles.dayText, isOn && styles.strong]}>
-                {LETTERS[day - 1]}
-              </Txt>
-            </Press>
-          );
-        })}
-      </Card>
+      <Weekdays days={days} onChange={(next) => onChange({ ...plan, days: next })} />
       <CardList>
         <Expandable label="Godzina" value={clockText(startMin, data.clock)} isOpen={isOpen} onToggle={onToggle}>
           <TimeWheel value={startMin} onChange={(next) => onChange({ ...plan, startMin: next })} />
@@ -157,7 +132,7 @@ export const blockParts = (props: Props<BlockDraft>): SheetParts => ({ title: "B
 function BlockForm({ draft: { course, plan: chosen }, change, close }: Props<BlockDraft>) {
   const { data, actions } = useLearn();
   const { open, toggle } = useFold();
-  const { busy, hasFailed } = useStudyBusy(course.id, true);
+  const { busy, hasFailed } = useBusy("studyBusy", course.id, true);
   const plan = planOf(chosen, busy, data.today);
   return (
     <Form problem={planProblem(plan)} label="Zapisz blok" onSave={() => void actions.savePlan(course, plan, close)}>
@@ -246,10 +221,6 @@ const styles = StyleSheet.create({
   pair: { flexDirection: "row", gap: 10 },
   under: { marginTop: -6 },
   clear: { paddingHorizontal: 12, paddingBottom: 14 },
-  week: { flexDirection: "row", padding: 8 },
-  day: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  dayOn: { backgroundColor: colors.text },
-  dayText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
   summary: { paddingHorizontal: 4, gap: 6 },
   warning: { fontFamily: fonts.semibold, paddingHorizontal: 4 },
 });

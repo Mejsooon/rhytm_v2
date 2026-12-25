@@ -11,6 +11,7 @@ import { Button } from "~/components/button";
 import { Card } from "~/components/card";
 import { Press } from "~/components/press";
 import { Txt } from "~/components/text";
+import { weekdayShortOf } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
 import { bookText, coverOf, RATINGS, tileOf } from "./model";
@@ -178,7 +179,45 @@ export const LinkText = ({ label, onPress }: { label: string; onPress: () => voi
   </Press>
 );
 
+const DAYS = [1, 2, 3, 4, 5, 6, 7];
+const LETTERS = ["Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd"];
+export const Weekdays = ({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) => (
+  <Card style={styles.week}>
+    {DAYS.map((day) => {
+      const isOn = days.includes(day);
+      return (
+        <Press key={day} accessibilityRole="checkbox" accessibilityLabel={weekdayShortOf(day)} accessibilityState={{ checked: isOn }} onPress={() => onChange(isOn ? days.filter((one) => one !== day) : [...days, day].sort())} containerStyle={styles.grow} style={[styles.day, isOn && styles.dayOn]}>
+          <Txt color={isOn ? "#ffffff" : colors.text} style={[styles.dayText, isOn && styles.strong]}>
+            {LETTERS[day - 1]}
+          </Txt>
+        </Press>
+      );
+    })}
+  </Card>
+);
+
+const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+export const DateTile = ({ day, isSoon }: { day: string; isSoon?: boolean }) => (
+  <View style={[styles.date, isSoon && styles.soon]}>
+    <Txt color={isSoon ? "#8a3f16" : colors.text} maxFontSizeMultiplier={1.2} style={styles.dateDay}>
+      {Number(day.slice(8))}
+    </Txt>
+    <Txt color={isSoon ? "#8a3f16" : colors.text} maxFontSizeMultiplier={1.2} style={styles.dateMonth}>
+      {MONTHS[Number(day.slice(5, 7)) - 1]}
+    </Txt>
+  </View>
+);
+
 const styles = StyleSheet.create({
+  strong: { fontFamily: fonts.semibold },
+  week: { flexDirection: "row", padding: 8 },
+  day: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  dayOn: { backgroundColor: colors.text },
+  dayText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  date: { width: 42, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#f2f2f1" },
+  soon: { backgroundColor: "#fbe9df" },
+  dateDay: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 19 },
+  dateMonth: { fontSize: 12, lineHeight: 14 },
   grow: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
   quiet: { paddingHorizontal: 4 },
