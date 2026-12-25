@@ -66,7 +66,11 @@ import type {
 } from "@/features/money/actions";
 import type { MoneyData, Tx } from "@/features/money/model";
 import type { importStatement, loadKnown, undoImport } from "@/features/money/import-actions";
-import type { addColumn, addOption, copyRows, deleteColumn, deletePage, deletePageRows, fetchLinkTitles, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues } from "@/features/pages/actions";
+import type { addColumn, addOption, addRow, copyRows, deleteColumn, deletePage, deletePageRows, deleteRow, fetchLinkTitles, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues, updateRow } from "@/features/pages/actions";
+import type { deleteCategory as deletePasswordCategory, saveCategory as savePasswordCategory, undoDeleteCategory as undoDeletePasswordCategory } from "@/features/passwords/category-actions";
+import type { PasswordsData } from "@/features/passwords/model";
+import type { createVault, resetVault, rewrapVault, saveVaultSettings } from "@/features/vault/actions";
+import type { VaultResponse } from "@/features/vault/get-vault";
 import type { FieldOption } from "@/features/pages/fields";
 import type { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoImportSubscriptions, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import type { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
@@ -305,6 +309,9 @@ export type PhoneSearch = { ok: true; groups: PhoneSearchGroup[] } | { ok: false
 // Where a new account stopped in the first setup. `savedDay`: of the blocks already saved.
 export type PhoneOnboarding = { reached: Step; draft: OnboardingDraft; savedDay: string | null; hasHealth: boolean; isFree: boolean };
 
+// The key and every secret are only encrypted here
+export type PhonePasswords = { vault: VaultResponse; data: PasswordsData; plan: Plan | null };
+
 // The same arguments and answers as in the web's action
 type Web<Action extends (...args: never[]) => Promise<unknown>> = (...args: Parameters<Action>) => Awaited<ReturnType<Action>>;
 
@@ -490,6 +497,20 @@ export type PhoneFunctions = {
   setRowIcon: Web<typeof setRowIcon>;
   setRowValues: Web<typeof setRowValues>;
   updatePage: Web<typeof updatePage>;
+  passwords: () => PhonePasswords;
+  vault: () => VaultResponse;
+  createVault: Web<typeof createVault>;
+  rewrapVault: Web<typeof rewrapVault>;
+  resetVault: Web<typeof resetVault>;
+  saveVaultSettings: Web<typeof saveVaultSettings>;
+  // The server requires `strict` and the version on the screen: a save must not write over another one
+  addPassword: Web<typeof addRow>;
+  updatePassword: Web<typeof updateRow>;
+  deletePassword: Web<typeof deleteRow>;
+  restorePassword: Web<typeof restoreRow>;
+  savePasswordCategory: Web<typeof savePasswordCategory>;
+  deletePasswordCategory: Web<typeof deletePasswordCategory>;
+  undoDeletePasswordCategory: Web<typeof undoDeletePasswordCategory>;
   travel: () => PhoneTravel;
   createTrip: Web<typeof createTrip>;
   undoCreateTrip: Web<typeof undoCreateTrip>;

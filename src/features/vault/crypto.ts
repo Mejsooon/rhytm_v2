@@ -78,8 +78,9 @@ export async function createVaultMaterial(
   };
 }
 
-// Unwraps the data key with the password; null for a wrong password (the GCM tag does not match) or damaged material
-export async function unwrapDataKey(password: string, material: VaultMaterial): Promise<CryptoKey | null> {
+// Unwraps the data key with the password; null for a wrong password (the GCM tag does not match) or damaged material.
+// `extractable`: only for the keychain of the phone app.
+export async function unwrapDataKey(password: string, material: VaultMaterial, extractable = false): Promise<CryptoKey | null> {
   try {
     // The material comes from an untrusted server: its parameters are checked before WebCrypto is used
     if (material.kdf.alg !== "PBKDF2-SHA-256" || material.kdf.iterations !== ITERATIONS) return null;
@@ -107,7 +108,7 @@ export async function unwrapDataKey(password: string, material: VaultMaterial): 
       wrappingKey,
       { name: "AES-GCM", iv: wrapIv },
       { name: "AES-GCM", length: 256 },
-      false,
+      extractable,
       ["encrypt", "decrypt"],
     );
   } catch {
