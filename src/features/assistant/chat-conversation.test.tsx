@@ -30,7 +30,7 @@ import type { AnswerDetails, AssistantUsage, Message } from "./load-conversation
 import type { AnswerEvent } from "./answer-store";
 
 const access: Access = { enabled: true, hasSettings: true, plan: "free", consentedAt: "2026-12-01T00:00:00Z", consentVersion: 7, readModules: [], accountModules: ["projekty"], sources: ["calendar", "projects", "sleep"], changeModules: [], webSearch: false, addressForm: "neutral", returnsOn: true, habitReviewOn: true, memoryOn: true, lastCardOn: null };
-const usage: AssistantUsage = { question: 16, plan: 0, spent: 0, resetsOn: "2026-12-01" };
+const usage: AssistantUsage = { question: 6, plan: 0, spent: 0, resetsOn: "2026-12-01" };
 const message = (id: string, role: Message["role"], text: string, rest: Partial<Message> = {}): Message => ({
   id, role, text, status: "done", sources: [], details: null, rating: null, createdAt: "2026-11-17T15:20:00Z", ...rest,
 });
@@ -166,7 +166,7 @@ describe("the steps of an answer", () => {
     return (...events: AnswerEvent[]) => act(async () => controller.enqueue(new TextEncoder().encode(events.map((e) => `${JSON.stringify(e)}\n`).join(""))));
   }
   const step = (id: string, text: string): AnswerEvent => ({ t: "step", id, text });
-  const started: AnswerEvent = { t: "start", conversationId: "a", title: "Drony", userMessageId: "q3", messageId: "a3", used: 17, max: 30 };
+  const started: AnswerEvent = { t: "start", conversationId: "a", title: "Drony", userMessageId: "q3", messageId: "a3", used: 7, max: 10 };
   const lines = () => within(screen.getByRole("list", { name: "Co robi asystent" })).getAllByRole("listitem").map((li) => li.textContent);
 
   it("come one under another, are told to screen readers once, and fold when the text begins", async () => {
@@ -350,7 +350,7 @@ describe("the field", () => {
 
 describe("limits", () => {
   it("a used up limit turns the field off, and the conversation can still be read", () => {
-    open(TALK, { usage: { ...usage, question: 30 } });
+    open(TALK, { usage: { ...usage, question: 10 } });
     expect(field()).toBeDisabled();
     expect(field()).toHaveAttribute("placeholder", "Kolejne pytania od wtorku 1.12");
     expect(screen.getByText("Limit pytań na ten miesiąc wykorzystany")).toBeInTheDocument();
@@ -378,7 +378,7 @@ describe("deleting", () => {
   });
 
   it("moves the focus to the field, or to a new conversation when the field is off", async () => {
-    open(TALK, { usage: { ...usage, question: 30 } });
+    open(TALK, { usage: { ...usage, question: 10 } });
     await user.click(screen.getByRole("button", { name: "Usuń rozmowę" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń rozmowę" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Nowa rozmowa" })).toHaveFocus());
@@ -411,7 +411,7 @@ describe("a question with answers to click", () => {
   });
 
   it("is gone when nothing more can be sent this month", () => {
-    open([message("q1", "user", "Ułóż tydzień"), asked("a1")], { usage: { ...usage, question: 30 } });
+    open([message("q1", "user", "Ułóż tydzień"), asked("a1")], { usage: { ...usage, question: 10 } });
     expect(screen.queryByRole("group", { name: "Co najważniejsze?" })).toBeNull();
   });
 });

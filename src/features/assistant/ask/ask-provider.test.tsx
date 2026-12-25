@@ -149,7 +149,7 @@ describe("the ask mode", () => {
   });
 
   it("with the limit used up the field is off and the plans are offered", async () => {
-    data = { ...DATA, usage: { ...DATA.usage, question: 30 } };
+    data = { ...DATA, usage: { ...DATA.usage, question: 10 } };
     screenWithAsk();
     await ctrlJ();
     await clickProject();

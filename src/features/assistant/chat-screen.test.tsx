@@ -209,9 +209,9 @@ describe("a consent refused in an open conversation", () => {
 });
 
 it("a used up cost of the month turns the field off, with questions still left, and says when it comes back", () => {
-  const { rerender } = render(<ChatScreen data={data({ usage: { ...data().usage, question: 4, spent: 2.99 } })}>{null}</ChatScreen>);
+  const { rerender } = render(<ChatScreen data={data({ usage: { ...data().usage, question: 4, spent: 0.99 } })}>{null}</ChatScreen>);
   expect(screen.getByRole("textbox", { name: "Wiadomość" })).toBeEnabled();
-  rerender(<ChatScreen data={data({ conversations: [], usage: { ...data().usage, question: 4, spent: 3.01 } })}>{null}</ChatScreen>);
+  rerender(<ChatScreen data={data({ conversations: [], usage: { ...data().usage, question: 4, spent: 1.01 } })}>{null}</ChatScreen>);
   expect(screen.getByRole("textbox", { name: "Wiadomość" })).toBeDisabled();
   expect(screen.getByText("Limit zużycia na ten miesiąc wykorzystany").parentElement).toHaveTextContent("Kolejne pytania od piątku 1.01.");
 });
@@ -258,7 +258,7 @@ describe("a voice message", () => {
     expect(screen.queryByRole("button", { name: "Nagraj głosówkę" })).toBeNull();
     rerender(<ChatScreen data={data({ voiceOn: true })}>{null}</ChatScreen>);
     expect(microphone()).toBeEnabled();
-    rerender(<ChatScreen data={data({ voiceOn: true, usage: { ...data().usage, spent: 3.01 } })}>{null}</ChatScreen>);
+    rerender(<ChatScreen data={data({ voiceOn: true, usage: { ...data().usage, spent: 1.01 } })}>{null}</ChatScreen>);
     expect(microphone()).toBeDisabled();
   });
 
@@ -274,7 +274,7 @@ describe("a voice message", () => {
     await waitFor(() => expect(field()).toHaveValue("Wczoraj plecy. Podciąganie cztery serie."));
     expect(field()).toHaveFocus();
     await user.hover(screen.getByRole("button", { name: /^0 \/ / }));
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("0,50 z 3 USD zużycia");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("0,50 z 1 USD zużycia");
     expect(post).not.toHaveBeenCalled();
   });
 
