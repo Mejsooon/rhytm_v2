@@ -145,7 +145,7 @@ describe("account dialogs", () => {
     const { rerender } = render(<PlanView plan="free" usage={usage} />);
     expect(screen.getByText("Free · 1 z 10 na limicie")).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: /Rocznie/ }));
-    await user.click(screen.getByRole("button", { name: "Przejdź na Pro · 190 zł / rok" }));
+    await user.click(screen.getByRole("button", { name: "Przejdź na Pro · 290 zł / rok" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Płatności będą dostępne wkrótce");
     await user.click(screen.getByRole("button", { name: "Rozumiem" }));
     rerender(<PlanView plan="pro" usage={usage} />);
@@ -176,17 +176,17 @@ describe("account dialogs", () => {
       expect(screen.getByRole("columnheader", { name: "Ultra" })).toBeInTheDocument();
       expect(screen.getByText("Asystent · ułożone plany")).toBeInTheDocument();
       await user.click(screen.getByRole("radio", { name: /Rocznie/ }));
-      await user.click(screen.getByRole("button", { name: "Przejdź na Ultra · 490 zł / rok" }));
+      await user.click(screen.getByRole("button", { name: "Przejdź na Ultra · 590 zł / rok" }));
       expect(screen.getByRole("dialog")).toHaveTextContent("Rhytm Ultra");
-      expect(screen.getByRole("dialog")).toHaveTextContent("490 zł");
+      expect(screen.getByRole("dialog")).toHaveTextContent("590 zł");
       expect(screen.getByRole("dialog")).toHaveTextContent("Płatności będą dostępne wkrótce");
     });
 
     it("a Pro account can open the same dialog from the Ultra row", async () => {
       render(<PlanView plan="pro" usage={usage} assistant />);
-      expect(screen.getByText("Ultra · 49 zł / mies.")).toBeInTheDocument();
+      expect(screen.getByText("Ultra · 59 zł / mies.")).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Przejdź na Ultra" }));
-      expect(screen.getByRole("dialog")).toHaveTextContent("49 zł");
+      expect(screen.getByRole("dialog")).toHaveTextContent("59 zł");
     });
   });
 });

@@ -28,7 +28,7 @@ describe("Free plan limits", () => {
       showLimit(limitResult({ message: "limit_free:pages" }));
     });
     expect(screen.getByRole("dialog", { name: "Masz już 3 z 3 baz danych" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Porównaj plany · 19 zł / mies." }).getAttribute("href")).toBe("/ustawienia/plan");
+    expect(screen.getByRole("link", { name: "Porównaj plany · 29 zł / mies." }).getAttribute("href")).toBe("/ustawienia/plan");
     expect(screen.getByRole("button", { name: "Nie teraz" })).toBeTruthy();
   });
 });

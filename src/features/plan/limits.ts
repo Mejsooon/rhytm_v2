@@ -26,8 +26,8 @@ export const isUnlimited = (plan: string | undefined) => plan === "pro" || plan 
 
 // A year costs as much as 10 months
 export const PRICE = {
-  pro: { month: "19 zł", year: "190 zł" },
-  ultra: { month: "49 zł", year: "490 zł" },
+  pro: { month: "29 zł", year: "290 zł" },
+  ultra: { month: "59 zł", year: "590 zł" },
 } as const;
 
 export const limitTitle = (k: LimitKind) => `Masz już ${LIMIT_INFO[k].limit} z ${LIMIT_INFO[k].limit} ${LIMIT_INFO[k].many}`;

@@ -13,7 +13,7 @@ import { SettingsTabs } from "./settings-tabs";
 type Props = Parameters<typeof AssistantTab>[0];
 const PROPS: Props = {
   plan: "free",
-  usage: { question: 16, plan: 0, spent: 0, resetsOn: "2026-12-01" },
+  usage: { question: 6, plan: 0, spent: 0, resetsOn: "2026-12-01" },
   offered: ["calendar", "sport", "habits", "money"],
   allowed: ["calendar", "money"],
   changes: ["calendar"],
@@ -379,12 +379,12 @@ it("the form of address is saved, and a failed save goes back", async () => {
 
 it("shows the questions and the cost of the month against the limits of the plan", () => {
   const { unmount } = tab({ usage: { ...PROPS.usage, spent: 0.424 } });
-  expect(screen.getByText("/ 30 pytań w tym miesiącu").parentElement).toHaveTextContent("16");
-  expect(screen.getByText("/ 3 USD zużycia w tym miesiącu").parentElement).toHaveTextContent("0,42");
+  expect(screen.getByText("/ 10 pytań w tym miesiącu").parentElement).toHaveTextContent("6");
+  expect(screen.getByText("/ 1 USD zużycia w tym miesiącu").parentElement).toHaveTextContent("0,42");
   unmount();
   tab({ plan: "pro" });
-  expect(screen.getByText("/ 300 pytań w tym miesiącu")).toBeInTheDocument();
-  expect(screen.getByText("/ 10 USD zużycia w tym miesiącu")).toBeInTheDocument();
+  expect(screen.getByText("/ 100 pytań w tym miesiącu")).toBeInTheDocument();
+  expect(screen.getByText("/ 5 USD zużycia w tym miesiącu")).toBeInTheDocument();
 });
 
 it("the tab shows only with the assistant", () => {
