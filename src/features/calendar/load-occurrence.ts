@@ -1,5 +1,6 @@
 // Loads a block and builds the occurrence for its ORIGINAL date (from the occurrence key). It runs in the user's
-// session, so RLS hides other people's blocks (the result is null then).
+// session, so RLS hides other people's blocks (the result is null then). A failed query gives null too, or throws with
+// `strict`, for a caller that would lose something by taking it for a missing block.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Database } from "@/types/database";
@@ -13,19 +14,22 @@ export async function loadOccurrence(
   supabase: SupabaseClient<Database>,
   blockId: string,
   date: IsoDate,
+  { strict = false } = {},
 ): Promise<{ block: BlockRow; occurrence: Occurrence } | null> {
-  const { data: block } = await supabase
+  const { data: block, error: blockError } = await supabase
     .from("blocks")
     .select("*")
     .eq("id", blockId)
     .maybeSingle();
+  if (strict && blockError) throw new Error("blocks not read");
   if (!block) return null;
 
-  const { data: exceptions } = await supabase
+  const { data: exceptions, error: exceptionsError } = await supabase
     .from("block_exceptions")
     .select("*")
     .eq("block_id", blockId)
     .eq("occurrence_date", date);
+  if (strict && exceptionsError) throw new Error("block_exceptions not read");
   const exceptionRows = exceptions ?? [];
 
   // The occurrence may have been moved to another day, so the range covers both days

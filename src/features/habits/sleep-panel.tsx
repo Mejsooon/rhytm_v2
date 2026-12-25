@@ -11,9 +11,9 @@ import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { TAG_LABELS } from "./schemas";
 import {
   bedtimeOffset,
+  FEELINGS,
   nightDates,
   nightLog,
   sleepMinutes,
@@ -21,10 +21,10 @@ import {
   sleepSummary,
   sleepTimeBars,
   sleepWindow,
+  TAG_LABELS,
   type HabitRange,
   type SleepLog,
 } from "./sleep";
-import { FEELINGS } from "./sleep-dialog";
 import { formatDuration, goalLabel, shortDate } from "./text";
 
 const RANGES: HabitRange[] = [7, 14, 30];

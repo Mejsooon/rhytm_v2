@@ -46,7 +46,7 @@ export async function loadProjectOptions(supabase: SupabaseClient<Database>, use
 
 // With projectId one project with its log and 6 weeks, without it all of them with the current week. A missing project
 // gives an empty list, a read error throws.
-export async function loadProjects(supabase: SupabaseClient<Database>, userId: string, projectId?: string): Promise<ProjectsData> {
+export async function loadProjects(supabase: SupabaseClient<Database>, userId: string, projectId?: string, logRowCount = 6): Promise<ProjectsData> {
   if (!(await ensureProjects())) throw new Error("Projekty nie są założone");
 
   const { data: profile, error: profileError } = await supabase
@@ -140,7 +140,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
           .eq("project_id", projectId)
           .order("created_at", { ascending: false })
           .order("id", { ascending: false })
-          .limit(6)
+          .limit(logRowCount)
       : { data: [], count: 0, error: null },
   ]);
   for (const result of [areas, logRows]) {
@@ -267,6 +267,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
       .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin)
       .map((o): BlockItem => ({
         blockId: o.blockId,
+        day: o.key.slice(-10),
         title: o.title,
         taskTitle: (onList.get(o.key) ?? []).flatMap((row) => taskById.get(row.project_task_id ?? "")?.title ?? []).at(0) ?? null,
         date: o.date,

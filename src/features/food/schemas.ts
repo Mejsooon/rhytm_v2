@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 import { MEASURES } from "./measures";
+import { AISLES } from "./shopping";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Zła data.");
 const mealLabel = z.enum(["br", "lu", "sn", "di"], "Wybierz posiłek.");
 export const idSchema = z.uuid();
 // Product id from the database or from the library
-const productIdSchema = z.union([z.uuid(), z.string().regex(/^lib:[a-z0-9-]{1,80}$/)]);
+export const productIdSchema = z.union([z.uuid(), z.string().regex(/^lib:[a-z0-9-]{1,80}$/)]);
 const amount = z.number("Podaj ilość.").finite().min(0).max(2000);
 
 export const opsSchema = z
@@ -38,6 +39,9 @@ export type RecipeUndo = z.infer<typeof recipeUndoSchema>;
 
 export const shoppingSchema = z.object({ atHome: z.boolean().optional(), boughtQty: z.number().finite().min(0).max(1_000_000).optional() });
 
+// What "Cofnij" writes back
+export const shoppingStateSchema = z.object({ productId: idSchema, atHome: z.boolean(), boughtQty: z.number().finite().min(0).max(1_000_000), boughtAt: z.iso.datetime({ offset: true }).nullable() });
+
 export const recipeInputSchema = z.object({
   name: z.string().trim().min(1, "Podaj nazwę przepisu.").max(120, "Nazwa może mieć maksymalnie 120 znaków."),
   meal: mealLabel,
@@ -64,10 +68,15 @@ export const productInputSchema = z
     c: macro,
     measure: z.enum(MEASURES as [string, ...string[]]).nullable(),
     weight: z.number("Podaj wagę miary od 1 do 2000.").min(1, "Podaj wagę miary od 1 do 2000.").max(2000, "Podaj wagę miary od 1 do 2000.").nullable(),
+    // Without it: guessed from the name for a new product, unchanged for a saved one
+    aisle: z.enum(AISLES.map(({ key }) => key)).optional(),
   })
   .refine((p) => p.p + p.f + p.c <= 100.5, `Na 100 g: ${BAD_RANGE}`)
   .refine((p) => (p.measure === null) === (p.weight === null), "Podaj wagę miary od 1 do 2000.");
 export type ProductInput = z.infer<typeof productInputSchema>;
+
+export const productUndoSchema = z.object({ id: z.uuid(), before: productInputSchema.nullable() });
+export const recipeSaveUndoSchema = z.object({ id: z.uuid(), before: recipeInputSchema.nullable() });
 
 export const goalInputSchema = z.object({
   baseKcal: z.number().int().min(1200, "Zapotrzebowanie od 1200 do 5000 kcal.").max(5000, "Zapotrzebowanie od 1200 do 5000 kcal."),

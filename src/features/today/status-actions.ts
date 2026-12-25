@@ -4,67 +4,42 @@
 // block_statuses, tasks and block_exceptions).
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
+import { pastMoment } from "@/lib/time/past-moment";
 import { safeTimezone } from "@/lib/time/timezones";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence } from "@/features/calendar/actions";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
 import { awayClock } from "./away-clock";
 import type { MissReason } from "./status-model";
+import {
+  finishBlockSchema,
+  moveOccurrenceSchema,
+  occurrenceKeySchema,
+  restoreSchema,
+  SAVE_ERROR,
+  saveDaySummarySchema,
+  setBlockStatusSchema,
+  templateSchema,
+  undoFinishSchema,
+  undoMovedRestSchema,
+  type FinishUndo,
+} from "./status-schemas";
 
-const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const ON_OCCURRENCE = { onConflict: "block_id,occurrence_date" };
 
-const reasonSchema = z.enum(["no_time", "tired", "unexpected", "forgot"]).nullable().optional();
-const slotSchema = z.object({ date: isoDateSchema, startMin: z.number().int().min(0).max(1439) });
-
-const setBlockStatusSchema = z
-  .object({
-    blockId: idSchema,
-    date: isoDateSchema,
-    status: z.enum(["done", "partial", "missed"]).nullable(),
-    reason: reasonSchema,
-  })
-  .refine((s) => !s.reason || s.status === "missed", { message: SAVE_ERROR });
-
-const moveOccurrenceSchema = z.object({
-  blockId: idSchema,
-  date: isoDateSchema,
-  to: slotSchema,
-  scope: z.enum(["all", "rest"]),
-});
-
-const saveDaySummarySchema = z.object({
-  items: z
-    .array(
-      z
-        .object({
-          blockId: idSchema,
-          date: isoDateSchema,
-          status: z.enum(["done", "missed", "move"]),
-          reason: reasonSchema,
-          to: slotSchema.optional(),
-        })
-        .refine((p) => (!p.reason || p.status === "missed") && (p.status !== "move" || p.to !== undefined), {
-          message: SAVE_ERROR,
-        }),
-    )
-    .min(1)
-    .max(200),
-});
-
 // Sets or clears (null) the status of an occurrence that has already started. Leaves the move counter alone. On an old
-// database (a check without 'partial', error 23514) "partial" is saved as "done" with the `fallback` flag.
+// database (a check without 'partial', error 23514) "partial" is saved as "done" with the `fallback` flag. `at`: when
+// the user decided, if the phone sends it later.
 export async function setBlockStatus(input: {
   blockId: string;
   date: IsoDate;
   status: "done" | "partial" | "missed" | null;
   reason?: MissReason | null;
+  at?: string;
 }): Promise<ActionResult & { fallback?: true }> {
   const supabase = await createClient();
   const {
@@ -78,19 +53,26 @@ export async function setBlockStatus(input: {
   }
   const data = parsed.data;
 
-  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  // The phone drops a change after any other message than SAVE_ERROR, so a failed query must not look like a refusal
+  const loaded = await loadOccurrence(supabase, data.blockId, data.date, { strict: true }).catch(() => "failed" as const);
+  if (loaded === "failed") return { ok: false, message: SAVE_ERROR };
   if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
   const { occurrence } = loaded;
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", user.id)
     .maybeSingle();
+  if (profileError) return { ok: false, message: SAVE_ERROR };
   const timezone = safeTimezone(profile?.timezone);
+  const away = await awayClock(supabase, user.id);
   // The day and start of the occurrence after a possible move; during a trip the destination time also decides
   const notStarted = (clock: { today: IsoDate; nowMin: number }) => occurrence.date > clock.today || (occurrence.date === clock.today && clock.nowMin < occurrence.startMin);
-  if (notStarted({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && notStarted((await awayClock(supabase, user.id)) ?? { today: "", nowMin: 0 })) {
+  // "Pomiń dzisiaj" and its undo: a block of today can be given up before it starts
+  const isSkip = data.status === "missed" || data.status === null;
+  const isToday = [todayIso(timezone), away?.today].includes(occurrence.date);
+  if (!(isSkip && isToday) && notStarted({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && notStarted(away ?? { today: "", nowMin: 0 })) {
     return { ok: false, message: "Ten blok jeszcze się nie zaczął." };
   }
 
@@ -100,7 +82,7 @@ export async function setBlockStatus(input: {
     occurrence_date: data.date,
     status: data.status,
     reason: data.status === "missed" ? (data.reason ?? null) : null,
-    decided_at: data.status === null ? null : new Date().toISOString(),
+    decided_at: data.status === null ? null : pastMoment(data.at),
   };
   let { error } = await supabase.from("block_statuses").upsert(row, ON_OCCURRENCE);
   const fallback = error?.code === "23514" && data.status === "partial";
@@ -123,6 +105,8 @@ export async function moveOccurrence(input: {
   date: IsoDate;
   to: { date: IsoDate; startMin: number };
   scope: "all" | "rest";
+  // Id for the new block of the open tasks: sending the same move again then makes no second one
+  newId?: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -218,6 +202,11 @@ export async function moveOccurrence(input: {
     .eq("occurrence_date", data.date);
   if (tasksError || !tasks) return { ok: false, message: SAVE_ERROR };
   const openIds = tasks.filter((t) => !t.done).map((t) => t.id);
+  if (data.newId) {
+    const { data: earlier, error: earlierError } = await supabase.from("blocks").select("id").eq("id", data.newId).maybeSingle();
+    if (earlierError) return { ok: false, message: SAVE_ERROR };
+    if (earlier) return { ok: true, id: earlier.id };
+  }
   if (openIds.length === 0 || openIds.length === tasks.length) {
     return { ok: false, message: SAVE_ERROR };
   }
@@ -238,6 +227,7 @@ export async function moveOccurrence(input: {
   const { data: newBlock, error: blockError } = await supabase
     .from("blocks")
     .insert({
+      ...(data.newId && { id: data.newId }),
       user_id: user.id,
       title: occurrence.title,
       category_id: occurrence.categoryId,
@@ -300,7 +290,36 @@ export async function moveOccurrence(input: {
   return { ok: true, id: newBlock.id };
 }
 
-// Saves the day summary: statuses in one upsert, then moves of whole blocks one by one.
+// Undo of a move of the open tasks: they go back to the occurrence and the new block disappears. All of them, also ones
+// the client did not know about, because deleting the block deletes its tasks. Safe to send again.
+export async function undoMovedRest(input: { blockId: string; date: IsoDate; newId: string; dueDate: IsoDate; status: PrevStatus | null }): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = undoMovedRestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const { blockId, date, newId, dueDate, status } = parsed.data;
+
+  const { data: tasks, error } = await supabase.from("tasks").select("id").eq("block_id", newId);
+  if (error || !tasks) return { ok: false, message: SAVE_ERROR };
+  const back = await undoFinishBlock({ blockId, date, undo: { status, movedIds: tasks.map((t) => t.id), dueDate, deleted: [] } });
+  if (!back.ok) return back;
+  const { error: blockError } = await supabase.from("blocks").delete().eq("id", newId);
+  if (blockError) return { ok: false, message: SAVE_ERROR };
+  // The counter is secondary, so its error is ignored
+  await supabase
+    .from("block_statuses")
+    .update({ moves: status?.moves ?? 0, moved_at: status?.movedAt ?? null })
+    .eq("block_id", blockId)
+    .eq("occurrence_date", date);
+  return { ok: true };
+}
+
+// Saves the day summary: statuses in one upsert, then the moves one by one. Safe to send again after an error halfway or
+// a lost answer, as long as a move of the open tasks has its `newId`.
 export async function saveDaySummary(input: {
   items: {
     blockId: string;
@@ -308,6 +327,8 @@ export async function saveDaySummary(input: {
     status: "done" | "missed" | "move";
     reason?: MissReason | null;
     to?: { date: IsoDate; startMin: number };
+    scope?: "all" | "rest";
+    newId?: string;
   }[];
 }): Promise<ActionResult> {
   const supabase = await createClient();
@@ -343,7 +364,7 @@ export async function saveDaySummary(input: {
   let savedCount = statuses.length;
   for (const p of items) {
     if (p.status !== "move" || !p.to) continue;
-    const result = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: "all" });
+    const result = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: p.scope ?? "all", newId: p.newId });
     if (!result.ok) {
       return { ok: false, message: `Zapisano ${savedCount} z ${items.length}. Spróbuj ponownie.` };
     }
@@ -359,7 +380,6 @@ export async function saveDaySummary(input: {
   return { ok: true };
 }
 
-
 // The block_statuses row from before the change (for undo); null = there was no row
 export type PrevStatus = {
   status: "done" | "partial" | "missed" | null;
@@ -368,62 +388,6 @@ export type PrevStatus = {
   moves: number;
   movedAt: string | null;
 };
-
-const prevStatusSchema = z
-  .object({
-    status: z.enum(["done", "partial", "missed"]).nullable(),
-    reason: reasonSchema,
-    decidedAt: z.string().max(40).nullable(),
-    moves: z.number().int().min(0).max(999),
-    movedAt: z.string().max(40).nullable(),
-  })
-  .nullable();
-
-const occurrenceKeySchema = z.object({ blockId: idSchema, date: isoDateSchema });
-
-const finishBlockSchema = occurrenceKeySchema.extend({
-  status: z.enum(["done", "partial", "missed"]),
-  // Open tasks: move to the occurrence `to` or delete
-  rest: z
-    .discriminatedUnion("kind", [
-      z.object({ kind: z.literal("move"), to: occurrenceKeySchema }),
-      z.object({ kind: z.literal("delete") }),
-    ])
-    .nullable(),
-});
-
-// A task deleted by finishBlock (to be restored with the same id)
-const deletedTaskSchema = z.object({
-  id: idSchema,
-  title: taskTitleSchema,
-  done: z.boolean(),
-  done_at: z.string().max(40).nullable(),
-  position: z.number().int(),
-  due_date: isoDateSchema.nullable(),
-  // Missing in data from a tab opened before the Projects deploy (the same for `pinned`)
-  project_task_id: idSchema.nullish(),
-});
-
-const undoFinishSchema = occurrenceKeySchema.extend({
-  undo: z.object({
-    status: prevStatusSchema,
-    movedIds: z.array(idSchema).max(200),
-    dueDate: isoDateSchema,
-    deleted: z.array(deletedTaskSchema).max(200),
-    // A block without a project that got linked by a moved project task
-    pinned: idSchema.nullish(),
-  }),
-});
-
-export type FinishUndo = z.infer<typeof undoFinishSchema>["undo"];
-
-const restoreSchema = occurrenceKeySchema.extend({
-  to: slotSchema.extend({ durationMin: z.number().int().min(5).max(1440) }),
-  // undefined = the status is left alone
-  status: prevStatusSchema.optional(),
-});
-
-const templateSchema = z.object({ items: z.array(occurrenceKeySchema).min(1).max(50) });
 
 async function previousStatus(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -655,7 +619,12 @@ export async function restoreOccurrence(input: {
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const data = parsed.data;
 
-  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  let loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  if (!loaded) {
+    // A one-off block that is back already (the answer to the first try was lost) has the old date in its key again
+    const back = await loadOccurrence(supabase, data.blockId, data.to.date);
+    if (back && !back.occurrence.recurring && back.occurrence.startMin === data.to.startMin) loaded = back;
+  }
   if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
   const { occurrence } = loaded;
 

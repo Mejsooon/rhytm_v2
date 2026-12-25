@@ -11,6 +11,10 @@ export const ACCOUNT_MODULES = [
 export type AccountModule = (typeof ACCOUNT_MODULES)[number]["key"];
 export const MODULE_KEYS: AccountModule[] = ACCOUNT_MODULES.map((m) => m.key);
 
+// The tiles of the phone's "Moduły" screen, in their usual order. Every account has Sport.
+export type TileKey = "sport" | AccountModule;
+export const TILE_KEYS: TileKey[] = ["sport", ...MODULE_KEYS];
+
 // null = the address is outside these modules
 export function moduleOfHref(href: string): AccountModule | null {
   return ACCOUNT_MODULES.find((m) => href === m.href || href.startsWith(`${m.href}/`) || href.startsWith(`${m.href}?`))?.key ?? null;

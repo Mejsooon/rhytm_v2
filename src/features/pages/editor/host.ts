@@ -41,6 +41,8 @@ export type BlockContextValue = {
   grabSelected(e: Pick<PointerEvent, "button" | "clientX" | "clientY">): void;
   // The click after dropping blocks does not open the menu
   justDropped(): boolean;
+  // The phone draws blocks without text, and the icon of a callout, in its own way
+  renderCard?(block: { id: string; type: string; props: Record<string, unknown> }): ReactNode;
 };
 export const BlockContext = createContext<BlockContextValue | null>(null);
 export function useBlockContext(): BlockContextValue {

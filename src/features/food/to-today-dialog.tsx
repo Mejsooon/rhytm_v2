@@ -12,7 +12,8 @@ import { FERR, FLD, LBL, SportDialog } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
-import { AmountField, amountGrams, dec, fmt, MACRO_COLORS, measureHint, parseNumber, portions, startAmount } from "./food-ui";
+import { AmountField } from "./food-ui";
+import { amountGrams, dec, fmt, MACRO_COLORS, measureHint, parseNumber, portions, startAmount } from "./format";
 import { measureText } from "./measures";
 import {
   dayTarget,

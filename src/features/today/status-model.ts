@@ -4,15 +4,9 @@ import type { Occurrence } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
+import type { MissReason } from "./miss-reasons";
 
-export type MissReason = "no_time" | "tired" | "unexpected" | "forgot";
-
-export const MISS_REASONS: Record<MissReason, string> = {
-  no_time: "Brak czasu",
-  tired: "Zmęczenie",
-  unexpected: "Coś wypadło",
-  forgot: "Wyleciało z głowy",
-};
+export { MISS_REASONS, type MissReason } from "./miss-reasons";
 
 // A block_statuses row; date = the ORIGINAL date of the occurrence (a part of the key `${blockId}:${date}`)
 export type BlockStatusRow = {

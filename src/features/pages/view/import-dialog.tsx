@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import { suggestMapping } from "../csv";
 import { importPlan, importPreview, parentColumn, rowsLabel, type CsvMapping } from "../page-model";
 import type { DatabaseStore } from "../database-store";
-import { CsvDrop, type CsvFile } from "./csv-drop";
+import type { CsvFile } from "../read-csv";
+import { CsvDrop } from "./csv-drop";
 
 export function ImportDialog({ store, open, onOpenChange }: { store: DatabaseStore; open: boolean; onOpenChange: (open: boolean) => void }) {
   // <Activity> keeps a left screen: the dialog must not wait for the return

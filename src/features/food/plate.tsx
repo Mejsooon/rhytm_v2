@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { amountText, fmt, mac, MACRO_COLORS, MealTile, portions, ENTRANCE } from "./food-ui";
+import { MealTile, ENTRANCE } from "./food-ui";
+import { amountText, fmt, mac, MACRO_COLORS, portions } from "./format";
 import { entryGrams, entryValue, mealEntries, MEALS, suggestions, type DayTarget, type DayTotals, type Entry, type EntryOp, type FoodData, type FoodIndex, type Meal, type Recipe } from "./model";
 
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-xs font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";

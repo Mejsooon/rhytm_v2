@@ -2,29 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { DB_VIEW, type CalendarSettings } from "./settings";
+import { calendarPatchSchema } from "./settings-schema";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
-
-const schema = z
-  .object({
-    view: z.enum(["dzien", "tydzien", "miesiac"]),
-    blockMin: z.union([z.literal(30), z.literal(45), z.literal(60), z.literal(90)]),
-    weekNumbers: z.boolean(),
-    showSport: z.boolean(),
-    showRenewals: z.boolean(),
-    showPages: z.boolean(),
-    confirmAsk: z.boolean(),
-    eveningSummary: z.boolean(),
-    // 19:00–23:00 every 30 min (like the check in the database)
-    eveningSummaryMin: z.number().int().min(1140).max(1380).multipleOf(30),
-    autoRoutines: z.boolean(),
-  })
-  .partial();
 
 export async function saveCalendarSettings(patch: Partial<CalendarSettings>): Promise<ActionResult> {
   const supabase = await createClient();
@@ -33,7 +17,7 @@ export async function saveCalendarSettings(patch: Partial<CalendarSettings>): Pr
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = schema.safeParse(patch);
+  const parsed = calendarPatchSchema.safeParse(patch);
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const p = parsed.data;
 

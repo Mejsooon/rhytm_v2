@@ -8,7 +8,8 @@ const { toast } = vi.hoisted(() => {
 vi.mock("sonner", () => ({ toast }));
 
 import type { Occurrence } from "./occurrences";
-import { isHiddenByJob, useDeferredDelete, type DeleteJob } from "./use-deferred-delete";
+import { type DeleteJob, isHiddenByJob } from "./scope";
+import { useDeferredDelete } from "./use-deferred-delete";
 
 const job = (id: string, over: Partial<DeleteJob> = {}): DeleteJob => ({
   id,

@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Rhytm",
+    "slug": "rhytm",
+    "scheme": "pl.rhytm.app",
+    "version": "0.1.0",
+    "platforms": ["ios", "android", "web"],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f4f4f3",
+    "ios": {
+      "bundleIdentifier": "pl.rhytm.app",
+      "supportsTablet": false,
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "pl.rhytm.app",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-foreground.png",
+        "backgroundImage": "./assets/android-background.png",
+        "monochromeImage": "./assets/android-monochrome.png"
+      }
+    },
+    "plugins": [
+      ["expo-router", { "sitemap": false }],
+      "expo-font",
+      "expo-web-browser",
+      "expo-apple-authentication",
+      ["expo-splash-screen", { "backgroundColor": "#f4f4f3", "image": "./assets/splash.png", "imageWidth": 120 }],
+      "expo-localization",
+      "react-native-quick-crypto",
+      ["expo-secure-store", { "faceIDPermission": "Odblokujesz nim sejf z hasłami bez wpisywania hasła głównego." }],
+      ["expo-image-picker", { "photosPermission": "Wybierzesz z nich swoje zdjęcie profilowe.", "cameraPermission": false, "microphonePermission": "Nagrasz głosówkę do asystenta, a aplikacja zamieni ją na tekst." }],
+      ["expo-audio", { "microphonePermission": "Nagrasz głosówkę do asystenta, a aplikacja zamieni ją na tekst.", "enableBackgroundPlayback": false }],
+      ["expo-notifications", { "icon": "./assets/android-notification.png", "color": "#3f7350" }]
+    ],
+    "experiments": { "typedRoutes": true },
+    "owner": "rhytm",
+    "extra": { "eas": { "projectId": "9d59c1b3-7d54-43e4-8bc3-709ce4500bf6" } }
+  }
+}

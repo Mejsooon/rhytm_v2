@@ -91,6 +91,12 @@ describe("task actions", () => {
       expect(revalidatePath).toHaveBeenCalledWith(route);
   });
 
+  it("toggleTask keeps the moment of a decision sent later", async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    await toggleTask({ id: "f1000000-0000-4000-8000-000000000001", done: true, at });
+    expect(tables.tasks.update).toHaveBeenLastCalledWith({ done: true, done_at: at });
+  });
+
   it("every task change also refreshes the projects", async () => {
     const id = "f1000000-0000-4000-8000-000000000001";
     for (const action of [

@@ -20,7 +20,7 @@ export async function saveProduct(selected: string | null, input: ProductInput, 
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   if (newId !== undefined && !idSchema.safeParse(newId).success) return { ok: false, message: SAVE_ERROR };
   const p = parsed.data;
-  const row = { name: p.name, unit: p.unit, kcal: p.kcal, protein: p.p, fat: p.f, carbs: p.c, measure: p.measure, measure_weight: p.weight };
+  const row = { name: p.name, unit: p.unit, kcal: p.kcal, protein: p.p, fat: p.f, carbs: p.c, measure: p.measure, measure_weight: p.weight, ...(p.aisle && { aisle: p.aisle }) };
   let id = selected;
   const previousEntries = id?.startsWith("lib:") ? FOOD_LIBRARY.find((l) => `lib:${l.key}` === id) : undefined;
   if (previousEntries) {
@@ -37,7 +37,7 @@ export async function saveProduct(selected: string | null, input: ProductInput, 
     if (FOOD_LIBRARY.some((l) => l.key !== previousEntries?.key && l.name.toLowerCase() === p.name.toLowerCase())) return { ok: false, message: NAME_TAKEN };
     const { data, error } = await supabase
       .from("food_products")
-      .insert({ ...(newId && { id: newId }), ...row, library_key: previousEntries?.key ?? null, aisle: previousEntries?.aisle ?? guessAisle(p.name) })
+      .insert({ ...(newId && { id: newId }), library_key: previousEntries?.key ?? null, aisle: previousEntries?.aisle ?? guessAisle(p.name), ...row })
       .select("id")
       .single();
     if (error?.message.includes("row_limit")) return { ok: false, message: "Możesz mieć najwyżej 2000 własnych produktów." };
@@ -68,7 +68,7 @@ export async function saveProduct(selected: string | null, input: ProductInput, 
     ok: true,
     id,
     recipes: usageRes.data.filter((u) => !u.food_recipes.deleted_at).length,
-    undo: { id, before: { name: previous.name, unit: previous.unit, ...previous.per100, measure: previous.measure, weight: previous.weight } },
+    undo: { id, before: { name: previous.name, unit: previous.unit, ...previous.per100, measure: previous.measure, weight: previous.weight, aisle: previous.aisle } },
   };
 }
 

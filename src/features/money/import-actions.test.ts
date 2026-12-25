@@ -50,16 +50,18 @@ describe("importStatement", () => {
     const result = await importStatement(CARD, [
       row(),
       row({ amount: 90000, description: "Stypendium" }),
+      row({ amount: 4500, description: "Zwrot", incomeOther: true }),
       row({ amount: -30000, description: "Na konto", transferAccountId: PERSONAL }),
       row({ amount: 30000, description: "Z konta", transferAccountId: PERSONAL, categoryId: null }),
     ], IMPORT);
-    expect(result).toEqual({ ok: true, importId: IMPORT, count: 4 });
+    expect(result).toEqual({ ok: true, importId: IMPORT, count: 5 });
     const shared = { user_id: "u1", date: "2026-11-16", income_other: false, import_id: IMPORT };
     expect(tables.money_transactions.insert.mock.calls).toEqual([
       [
         [
           { ...shared, kind: "expense", description: "Lidl", amount: 19.99, category_id: FOOD, account_id: CARD, to_account_id: null, import_key: "2026-11-16|-1999|lidl" },
           { ...shared, kind: "income", description: "Stypendium", amount: 900, category_id: null, account_id: CARD, to_account_id: null, import_key: "2026-11-16|90000|stypendium" },
+          { ...shared, income_other: true, kind: "income", description: "Zwrot", amount: 45, category_id: null, account_id: CARD, to_account_id: null, import_key: "2026-11-16|4500|zwrot" },
           { ...shared, kind: "transfer", description: "Na konto", amount: 300, category_id: null, account_id: CARD, to_account_id: PERSONAL, import_key: "2026-11-16|-30000|na konto" },
           { ...shared, kind: "transfer", description: "Z konta", amount: 300, category_id: null, account_id: PERSONAL, to_account_id: CARD, import_key: "2026-11-16|30000|z konta" },
         ],

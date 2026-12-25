@@ -29,6 +29,8 @@ export type Task = {
 // foreign: the occurrence's list has a task from outside the project
 export type BlockItem = {
   blockId: string;
+  // the ORIGINAL date of the occurrence, also after a move
+  day: IsoDate;
   title: string;
   taskTitle: string | null;
   date: IsoDate;

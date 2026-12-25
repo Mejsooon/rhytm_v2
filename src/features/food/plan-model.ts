@@ -3,7 +3,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { weekdayOf } from "@/features/calendar/view-range";
 import type { Kpi } from "@/components/kpi-row";
 import { plPlural } from "@/features/sport/model";
-import { dec, fmt, MACRO_COLORS } from "./food-ui";
+import { dec, fmt, MACRO_COLORS } from "./format";
 import {
   dayTarget,
   dayTotals,

@@ -4,7 +4,8 @@
 import { HeadingPanel } from "@/components/page-heading";
 import { dm } from "@/features/projects/model";
 import { cn } from "@/lib/utils";
-import { fmt, MealTile } from "./food-ui";
+import { MealTile } from "./food-ui";
+import { fmt } from "./format";
 import { mealOf, type FoodData } from "./model";
 
 const ITEM = "grid min-h-14 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-black/[.07] px-5 py-1.5 first:border-t-0";

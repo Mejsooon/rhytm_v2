@@ -12,7 +12,7 @@ import { StepDialog } from "@/components/step-dialog";
 import { FERR, FLD, INPUT, LBL as LABEL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
-import { dec, fmt, parseNumber } from "./food-ui";
+import { dec, fmt, parseNumber } from "./format";
 import { MEASURES, type Measure } from "./measures";
 import type { FoodData, Product } from "./model";
 import { deleteProduct, restoreProduct, saveProduct, undoSaveProduct } from "./product-actions";

@@ -3,6 +3,7 @@
     "desktop",
     "e2e",
     "eslint.config.mjs",
+    "mobile",
     "next.config.ts",
     "playwright.config.ts",
     "scripts/english",
@@ -40,6 +41,12 @@
     "vitest.setup.ts"
   ],
   "keep": {
+    "mobile/src/screens/modules": ["dodaj", "nauka", "odzywianie", "pieniadze", "podroze", "projekty"],
+    "mobile/src/screens/money": ["Studia", "Inne"],
+    "mobile/src/screens/notifications": ["cwiczenia", "szablony"],
+    "mobile/src/screens/sport": ["tenis"],
+    "mobile/src/screens/trash": ["hasla", "kalendarz", "nauka", "nawyki", "odzywianie", "pieniadze", "podroze", "projekty", "strony"],
+    "mobile/src/screens/today": ["blok", "dodaj", "nawyk", "sen", "trening"],
     "src/features/assistant/ask/pick-place.ts": [
       "dzis",
       "kalendarz",
@@ -194,7 +201,7 @@
       "Praca",
       "Nauka"
     ],
-    "src/features/habits/schemas.ts": [
+    "src/features/habits/sleep.ts": [
       "Trening",
       "Alkohol",
       "Stres"

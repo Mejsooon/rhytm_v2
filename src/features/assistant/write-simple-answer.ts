@@ -175,6 +175,7 @@ export async function writeSimpleAnswer(input: Input): Promise<void> {
         const merged = !before || (is && is === was) ? change : was || is ? null : mergeChanges(before, change);
         if (!merged) return `Tego nie da się dodać do zmiany, która już jest w tej odpowiedzi (${rowsText(before!)}). Ona zostaje. Powiedz, czego brakuje, i zaproponuj to jako następny krok.`;
         made = merged;
+        env.plannedOps = merged.ops;
         asked = null;
         // An action can come from what an earlier answer has read
         for (const op of change.ops) if (op.kind === "app" && !sources.includes(op.module)) sources.push(op.module);

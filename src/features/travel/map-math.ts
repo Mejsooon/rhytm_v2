@@ -5,6 +5,8 @@ import type { LatLon } from "./model";
 export type MapBounds = [[lon: number, lat: number], [lon: number, lat: number]];
 export type MapView = { lat: number; lon: number; zoom: number };
 export type MapSize = { w: number; h: number };
+export type MapPadding = { x: number; top: number; bottom: number };
+export type MapLine = { id: string; coords: [lon: number, lat: number][]; color: string; dashed: boolean; dotted?: boolean; dim?: boolean };
 type XY = { x: number; y: number };
 
 const MAX_LAT = 85;
@@ -30,13 +32,33 @@ export function unproject(view: MapView, { w, h }: MapSize, { x, y }: XY): LatLo
   return fromWorld({ x: c.x + (x - w / 2) / s, y: c.y + (y - h / 2) / s });
 }
 
-export function fitView([[west, south], [east, north]]: MapBounds, { w, h }: MapSize, padding: number): MapView {
+export function fitView([[west, south], [east, north]]: MapBounds, { w, h }: MapSize, padding: number | MapPadding): MapView {
+  const { x, top, bottom } = typeof padding === "number" ? { x: padding, top: padding, bottom: padding } : padding;
   const [a, b] = [toWorld({ lat: north, lon: west }), toWorld({ lat: south, lon: east })];
-  const fitScale = (d: number, px: number) => (d > 0 ? Math.max(1, px - 2 * padding) / d : Infinity);
-  const zoom = Math.log2(Math.min(fitScale(b.x - a.x, w), fitScale(b.y - a.y, h)) / 512);
-  return { ...fromWorld({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), zoom: clampZoom(Math.min(zoom, MAX_FIT_ZOOM)) };
+  const fitScale = (d: number, px: number) => (d > 0 ? Math.max(1, px) / d : Infinity);
+  const zoom = clampZoom(Math.min(Math.log2(Math.min(fitScale(b.x - a.x, w - 2 * x), fitScale(b.y - a.y, h - top - bottom)) / 512), MAX_FIT_ZOOM));
+  return { ...fromWorld({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - (top - bottom) / 2 / worldSize(zoom) }), zoom };
 }
 export const clampZoom = (zoom: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+
+// Markers that would cover each other move apart, in pixels
+export function spreadMarks(marks: XY[], gap: number): XY[] {
+  const moved = marks.map((mark) => ({ ...mark }));
+  for (let round = 0; round < 12; round++)
+    for (let i = 1; i < moved.length; i++)
+      for (let j = 0; j < i; j++) {
+        const [a, b] = [moved[i], moved[j]];
+        const [dx, dy] = [a.x - b.x || 0.1, a.y - b.y];
+        const distance = Math.hypot(dx, dy);
+        if (distance >= gap) continue;
+        const push = (gap - distance) / 2 / distance;
+        a.x += dx * push;
+        a.y += dy * push;
+        b.x -= dx * push;
+        b.y -= dy * push;
+      }
+  return moved;
+}
 
 export const boundsOf = (points: LatLon[]): MapBounds | null =>
   points.length

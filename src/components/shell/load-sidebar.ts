@@ -17,6 +17,7 @@ import { loadProjectCount } from "@/features/projects/load-projects";
 import { sportStatus } from "@/features/sport/model";
 import { weekStart } from "@/features/today/model";
 import { loadTripCount } from "@/features/travel/load-travel";
+import { countPasswords } from "@/features/vault/count-passwords";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 
@@ -56,7 +57,7 @@ export async function loadSidebar(
   const today = todayIso(profile.timezone, now);
   const weekEnd = addDays(weekStart(today, profile.weekStart), 6);
 
-  const [calendar, habitsRes, versionsRes, checksRes, subscriptions, passwordsRes, learnCount, projectCount, recipeCount, tripCount, assistant] = await Promise.all([
+  const [calendar, habitsRes, versionsRes, checksRes, subscriptions, passwordCount, learnCount, projectCount, recipeCount, tripCount, assistant] = await Promise.all([
     loadCalendar(supabase, userId, { from: today, to: weekEnd }, profile, today, { allWorkouts: true }).catch(
       () => null,
     ),
@@ -70,16 +71,7 @@ export async function loadSidebar(
     // checks from the start of the week, for weekly goals; the streak history of pinned habits is read below
     supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", weekStart(today, profile.weekStart)).lte("date", today),
     loadSubscriptions(supabase, userId, today, profile.timezone).catch(() => null),
-    // only the number of entries, without values
-    supabase
-      .from("pages")
-      .select("page_blocks(page_rows(count))")
-      .eq("user_id", userId)
-      .eq("template_key", "passwords")
-      .eq("is_system", true)
-      .is("deleted_at", null)
-      .is("page_blocks.deleted_at", null)
-      .is("page_blocks.page_rows.deleted_at", null),
+    countPasswords(supabase, userId).catch(() => 0),
     loadLearnCount(supabase, userId).catch(() => 0),
     loadProjectCount(supabase, userId).catch((e) => {
       console.error("Pasek: nie udało się policzyć projektów", e);
@@ -172,10 +164,6 @@ export async function loadSidebar(
 
   const activeSubscriptions = subscriptions ? subsTotals(subscriptions.subs).active : 0;
   if (activeSubscriptions > 0) counts.pieniadze = activeSubscriptions;
-  const passwordCount = (passwordsRes.data ?? [])
-    .flatMap((page) => page.page_blocks)
-    .flatMap((block) => block.page_rows)
-    .reduce((sum, row) => sum + row.count, 0);
   if (passwordCount > 0) counts.hasla = passwordCount;
   if (learnCount > 0) counts.nauka = learnCount;
   if (projectCount > 0) counts.projekty = projectCount;

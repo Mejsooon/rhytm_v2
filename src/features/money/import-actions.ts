@@ -84,7 +84,7 @@ export async function loadKnown(from: IsoDate, to: IsoDate): Promise<{ ok: true;
 // All rows in one write. Minus = expense, plus = income, and with a second account a transfer the way of the sign.
 export async function importStatement(
   accountId: string,
-  rows: (ImportRow & { categoryId: string | null; transferAccountId: string | null })[],
+  rows: (ImportRow & { categoryId: string | null; transferAccountId: string | null; incomeOther?: boolean })[],
   // The dialog generates it once per preview: a repeated save after a lost response does not duplicate rows
   importId: string,
 ): Promise<ActionResult & { importId?: string; count?: number }> {
@@ -134,7 +134,7 @@ export async function importStatement(
         description: r.description,
         amount: Math.abs(r.amount) / 100,
         category_id: kind === "expense" ? r.categoryId : null,
-        income_other: false,
+        income_other: kind === "income" && r.incomeOther === true,
         account_id: incoming ? otherAccount : accountId,
         to_account_id: incoming ? accountId : otherAccount,
         import_id: importId,

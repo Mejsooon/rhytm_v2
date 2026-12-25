@@ -241,3 +241,27 @@ export const exerciseMetaSchema = z.object({
   note: z.string().max(500, "Notatka może mieć maksymalnie 500 znaków.").optional(),
   rest_s: z.number().int().min(0).max(1800).optional(),
 });
+
+// Workouts other than running and gym
+export const activityColorSchema = z.object({
+  kind: z.string().trim().min(1, "Wybierz rodzaj aktywności.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
+  color: z.string().regex(/^#[0-9a-f]{6}$/),
+});
+
+export const activityInputSchema = activityColorSchema
+  .extend({
+    id: idSchema.optional(),
+    hasDistance: z.boolean(),
+    done: z.boolean(),
+    date: isoDateSchema,
+    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj godzinę w formacie GG:MM."),
+    durationS: z.number().int().min(60, "Podaj czas trwania.").max(86400, "Czas musi być krótszy niż 24 h.").nullable(),
+    distanceKm: z.number().positive("Dystans musi być większy od 0.").max(1000, "Za duży dystans.").nullable(),
+    difficulty: z.number().int().min(1).max(10).nullable(),
+    note: z
+      .string()
+      .max(1000, "Notatka może mieć maksymalnie 1000 znaków.")
+      .transform((n) => (n.trim() === "" ? null : n)),
+    showInCalendar: z.boolean(),
+  })
+  .refine((a) => !a.done || a.durationS !== null, { message: "Podaj czas trwania.", path: ["durationS"] });

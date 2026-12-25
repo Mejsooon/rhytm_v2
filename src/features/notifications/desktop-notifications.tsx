@@ -15,7 +15,7 @@ const HOUR_MS = 60 * 60 * 1000;
 // The same as in the database (claim_due_notifications)
 // A reminder from the quiet hours still comes after they end while it is this fresh, as in push
 const freshFor = (kind: string) => (kind === "block" ? 5 : 15) * 60 * 1000;
-const ALSO_IN_QUIET_HOURS = ["flight", "bedtime"];
+const ALSO_IN_QUIET_HOURS = ["habit", "flight", "bedtime"];
 
 // Without the list the next check shows nothing and only remembers what is already there
 export function forgetShownNotifications() {

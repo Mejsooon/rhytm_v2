@@ -5,6 +5,8 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 /* Tailwind does not scan docs/: class examples in the plans (such as `bg-[var(...)]`) produced invalid CSS and broke `next dev` */
 @source not "../../docs";
+/* The phone app has its own styles */
+@source not "../../mobile";
 
 /* COSS UI tokens in the Northwind theme (docs/design/mockups/coss/northwind.css), light theme only */
 :root {

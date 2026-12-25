@@ -235,6 +235,26 @@ export async function loadProgress(
   return result;
 }
 
+export type HabitNoteRow = { id: string; habitId: string; date: IsoDate; text: string };
+
+// Notes of all habits, newest first
+export async function loadHabitNotes(supabase: SupabaseClient<Database>, userId: string): Promise<HabitNoteRow[]> {
+  const result: HabitNoteRow[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("habit_notes")
+      .select("id, habit_id, date, text")
+      .eq("user_id", userId)
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    for (const { habit_id, ...note } of data) result.push({ ...note, habitId: habit_id });
+    if (data.length < PAGE_SIZE) return result;
+  }
+}
+
 export type BlockHabits = {
   habits: Habit[];
   checks: Checks;
@@ -298,11 +318,12 @@ export async function loadBlockHabits(
 export async function loadHabitsPage(
   supabase: SupabaseClient<Database>,
   userId: string,
+  // As many days as can be clicked in the table; the phone also shows the amounts of older ones
+  progressFrom?: IsoDate,
 ): Promise<HabitsPageData> {
   const profile = await loadProfile(supabase, userId);
   const sleepFrom = addDays(profile.today, -60);
-  // As many days as can be clicked in the table
-  const weekFrom = addDays(profile.today, -6);
+  const weekFrom = progressFrom ?? addDays(profile.today, -6);
 
   const [
     habitsRes,

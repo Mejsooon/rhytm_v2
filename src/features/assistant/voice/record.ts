@@ -1,7 +1,5 @@
+import type { Recording } from "./voice-core";
 import { encodeWav, SAMPLE_RATE } from "./wav";
-
-// level: how loud it is now, 0 to 1. finish and cancel both turn the microphone off.
-export type Recording = { level(): number; finish(): Promise<Uint8Array<ArrayBuffer>>; cancel(): void };
 
 // Speech rarely gets above a fifth of the full scale
 const LEVEL_GAIN = 5;

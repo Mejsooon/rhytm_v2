@@ -34,7 +34,7 @@ type FillKind = "confirm_block" | "log_sleep";
 type FoodKind = "add_meals" | "set_food_goal";
 
 // What the agent asks for; planChange checks it
-export type Operation = { kind: Kind; date?: string | null; start?: string | null; minutes?: number | null; title?: string | null; km?: number | null; weekdays?: number[] | null; timesPerWeek?: number | null };
+export type Operation = { kind: Kind; date?: string | null; start?: string | null; minutes?: number | null; title?: string | null; category?: string | null; km?: number | null; weekdays?: number[] | null; timesPerWeek?: number | null };
 
 // target: null = the operation adds something and points to nothing
 export const KIND_INFO: Record<Kind | FillKind | FoodKind | RecordKind, { module: ChangeModule; target: TargetType | null }> = {
@@ -72,7 +72,7 @@ export const KIND_INFO: Record<Kind | FillKind | FoodKind | RecordKind, { module
 // ones; `before` and `after` are then the time of the series itself on that first day. series: the block repeats.
 export type ResolvedOp =
   | { kind: "move_block" | "resize_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; series?: true; before: Slot; after: Slot }
-  | { kind: "add_block"; name: string; after: Slot; projectId?: string }
+  | { kind: "add_block"; name: string; after: Slot; projectId?: string; categoryId?: string }
   | { kind: "delete_block"; name: string; blockId: string; date: IsoDate; scope: "this" | "following"; series?: true; before: Slot }
   | { kind: "move_workout"; name: string; target: SportTarget; before: Slot; after: Slot }
   | { kind: "plan_run"; name: string; after: Slot; km: number | null; runKind?: RunKind; note?: string }
