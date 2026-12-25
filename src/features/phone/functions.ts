@@ -22,7 +22,8 @@ import { sendFeedback } from "@/features/help/actions";
 import { feedbackSchema } from "@/features/help/feedback-schema";
 import { setModule, setModuleOrder } from "@/features/modules/actions";
 import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
-import { addColumn, addOption, copyRows, deleteColumn, deletePage, deletePageRows, fetchLinkTitles, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues } from "@/features/pages/actions";
+import { addColumn, addOption, addRow, copyRows, deleteColumn, deletePage, deletePageRows, deleteRow, fetchLinkTitles, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues, updateRow } from "@/features/pages/actions";
+import { deleteCategory as deletePasswordCategory, saveCategory as savePasswordCategory, undoDeleteCategory as undoDeletePasswordCategory } from "@/features/passwords/category-actions";
 import { importOptionsSchema, importRowsSchema as csvRowsSchema } from "@/features/pages/schemas";
 import { cloneDatabase, createBlankPage, createDatabase, createNamedPage, createSubpage, duplicatePage, fillDatabase, savePageBody, setDatabase, setRowIcon, updatePage } from "@/features/pages/doc-actions";
 import { saveIconBytes } from "@/features/pages/icon-bytes";
@@ -108,6 +109,7 @@ import {
   updateTrip,
 } from "@/features/travel/actions";
 import { bookingSchema, createUndoSchema, editTripSchema, expenseSchema, itemSchema, moveSchema, nearSchema, newTripSchema, packTemplateSchema, pointSchema, querySchema, refundSchema, skipKeySchema, travelSchema } from "@/features/travel/schemas";
+import { createVault, resetVault, rewrapVault, saveVaultSettings } from "@/features/vault/actions";
 import type { ActionResult } from "@/lib/action-result";
 import { loadPhoneAssistant, loadPhoneAssistantSettings } from "./assistant";
 import { loadPhoneCalendar } from "./calendar";
@@ -127,6 +129,7 @@ import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
 import { loadPhoneIcons, loadPhonePage, loadPhonePages, loadPhoneRow, photoPlace, photoUrl } from "./pages";
+import { loadPhonePasswords, loadPhoneVault } from "./passwords";
 import { loadPhoneTravel } from "./travel";
 import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
 
@@ -170,6 +173,8 @@ const newBlockSchema = createBlockSchema.transform(withNote);
 
 // Every action of Pages and of the assistant checks its input by itself, with messages for the user
 const actionInput = z.json();
+const versionSchema = z.string().min(1).max(64);
+const rowSchema = z.record(z.string(), actionInput);
 const pageAction = <Args extends unknown[], Result>(args: z.ZodType[], action: (...args: Args) => Promise<Result>): PhoneFunction<Args, Result> => ({
   stages: ["active"],
   args: z.tuple(args as [z.ZodType, ...z.ZodType[]]) as unknown as z.ZodType<Args>,
@@ -370,6 +375,19 @@ export const PHONE_FUNCTIONS: PhoneList = {
   setRowIcon: pageAction([idSchema, shortText], setRowIcon),
   setRowValues: pageAction([idSchema, actionInput], setRowValues),
   updatePage: pageAction([idSchema, actionInput], updatePage),
+  passwords: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhonePasswords(supabase, userId) },
+  vault: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneVault(supabase, userId) },
+  createVault: pageAction([actionInput], createVault),
+  rewrapVault: pageAction([actionInput, versionSchema], rewrapVault),
+  resetVault: { stages: ["active"], args: z.tuple([]), run: () => resetVault() },
+  saveVaultSettings: pageAction([actionInput], saveVaultSettings),
+  addPassword: pageAction([idSchema, rowSchema, z.strictObject({ strict: z.literal(true) })], addRow),
+  updatePassword: pageAction([idSchema, rowSchema, z.strictObject({ expected: versionSchema, strict: z.literal(true) })], updateRow),
+  deletePassword: pageAction([idSchema, versionSchema], deleteRow),
+  restorePassword: pageAction([idSchema, versionSchema], restoreRow),
+  savePasswordCategory: pageAction([actionInput], savePasswordCategory),
+  deletePasswordCategory: pageAction([z.string(), z.string().nullable()], deletePasswordCategory),
+  undoDeletePasswordCategory: pageAction([actionInput], undoDeletePasswordCategory),
   travel: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneTravel(supabase, userId) },
   createTrip: { stages: ["active"], args: z.tuple([newTripSchema]), run: ([input]) => createTrip(input) },
   undoCreateTrip: { stages: ["active"], args: z.tuple([jsonOf(createUndoSchema)]), run: ([undo]) => undoCreateTrip(undo) },

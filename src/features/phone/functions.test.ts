@@ -43,7 +43,10 @@ vi.mock("@/features/money/subscription-actions", () => ({}));
 vi.mock("@/features/money/import-actions", () => ({}));
 vi.mock("@/features/pages/load-page", () => ({}));
 vi.mock("./pages", () => ({}));
-vi.mock("@/features/pages/actions", () => Object.fromEntries(["addColumn", "addOption", "copyRows", "deleteColumn", "deletePage", "deletePageRows", "fetchLinkTitles", "importRows", "insertRow", "movePageRows", "purgePageRows", "reorderFields", "reorderPages", "restoreColumn", "restorePage", "restorePageRows", "saveColumn", "saveRowBody", "saveTableSettings", "setFavorite", "setRowValues"].map((name) => [name, vi.fn()])));
+vi.mock("./passwords", () => ({}));
+vi.mock("@/features/passwords/category-actions", () => ({ deleteCategory: vi.fn(), saveCategory: vi.fn(), undoDeleteCategory: vi.fn() }));
+vi.mock("@/features/vault/actions", () => ({ createVault: vi.fn(), resetVault: vi.fn(), rewrapVault: vi.fn(), saveVaultSettings: vi.fn() }));
+vi.mock("@/features/pages/actions", () => Object.fromEntries(["addColumn", "addOption", "addRow", "copyRows", "deleteColumn", "deletePage", "deletePageRows", "deleteRow", "fetchLinkTitles", "importRows", "insertRow", "movePageRows", "purgePageRows", "reorderFields", "reorderPages", "restoreColumn", "restorePage", "restorePageRows", "restoreRow", "saveColumn", "saveRowBody", "saveTableSettings", "setFavorite", "setRowValues", "updateRow"].map((name) => [name, vi.fn()])));
 vi.mock("./today", () => ({}));
 vi.mock("./trash", () => ({}));
 vi.mock("@/features/settings/trash-actions", () => ({}));
@@ -815,6 +818,71 @@ it("keeps the agreement with installed apps", () => {
         "updatePage",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "passwords",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "vault",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "createVault",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "rewrapVault",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"type":"string","minLength":1,"maxLength":64}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "resetVault",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "saveVaultSettings",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "addPassword",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}},{"type":"object","properties":{"strict":{"type":"boolean","const":true}},"required":["strict"],"additionalProperties":false}],"items":false,"minItems":3,"maxItems":3,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "updatePassword",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}},{"type":"object","properties":{"expected":{"type":"string","minLength":1,"maxLength":64},"strict":{"type":"boolean","const":true}},"required":["expected","strict"],"additionalProperties":false}],"items":false,"minItems":3,"maxItems":3,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "deletePassword",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","minLength":1,"maxLength":64}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "restorePassword",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","minLength":1,"maxLength":64}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "savePasswordCategory",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "deletePasswordCategory",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string"},{"type":["string","null"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "undoDeletePasswordCategory",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
       ],
       [
         "travel",

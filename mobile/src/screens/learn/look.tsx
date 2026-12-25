@@ -2,7 +2,7 @@ import CalendarDays from "lucide-react-native/icons/calendar-days";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Star from "lucide-react-native/icons/star";
 import { type ReactNode, useState } from "react";
-import { ScrollView, type StyleProp, StyleSheet, TextInput, View, type ViewStyle } from "react-native";
+import { ScrollView, type StyleProp, StyleSheet, TextInput, type TextInputProps, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import type { Book, Course } from "@/features/learn/model";
@@ -156,11 +156,11 @@ export const Form = ({ problem, label, isHeld = false, children, onSave }: { pro
 );
 export const DeleteButton = ({ label, onPress }: { label: string; onPress: () => void }) => <Button kind="quiet" isDanger label={label} onPress={onPress} />;
 
-export function TextArea({ label, placeholder, value, rows, maxLength, onChange }: { label: string; placeholder: string; value: string; rows: number; maxLength?: number; onChange: (text: string) => void }) {
+export function TextArea({ label, value, rows, onChange, ...input }: Omit<TextInputProps, "value" | "onChange" | "style"> & { label: string; value: string; rows: number; onChange: (text: string) => void }) {
   const [isFocused, setFocused] = useState(false);
   return (
     <Card style={[styles.area, isFocused && styles.focused]}>
-      <TextInput accessibilityLabel={label} placeholder={placeholder} placeholderTextColor="#75757c" multiline maxLength={maxLength} value={value} onChangeText={onChange} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={[styles.text, { height: 24 * rows + 24 }]} />
+      <TextInput accessibilityLabel={label} placeholderTextColor="#75757c" multiline {...input} value={value} onChangeText={onChange} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={[styles.text, { height: 24 * rows + 24 }]} />
     </Card>
   );
 }
