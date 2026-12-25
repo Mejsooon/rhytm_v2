@@ -19,6 +19,9 @@ const ACTIONS = new Map<string, { own: ChangeModule; action: AnyAction }>(
 );
 export const guideOf = (own: ChangeModule) => Object.values(APP_MODULES[own].actions).map((a) => `- ${a.signature}`);
 
+// Only the names: enough to know what is possible before a module is read
+export const actionNames = (modules: readonly ChangeModule[]) => modules.map((own) => `${own}: ${Object.keys(APP_MODULES[own].actions).join(", ")}`).join("\n");
+
 export type PlannedAction = { op: AppOp; card: ChangeCard; needsClick: boolean };
 
 // Throws Refusal with a reason that the agent can act on

@@ -7,7 +7,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { isoDateSchema } from "@/features/calendar/schemas";
 import type { SportData } from "@/features/sport/load-sport";
 import { goalOn, type FoodData } from "@/features/food/model";
-import { guideOf, planAction, type PlannedAction } from "../app-actions";
+import { actionNames, guideOf, planAction, type PlannedAction } from "../app-actions";
 import type { Env } from "../app-actions/core";
 import { countFoods, foodList, macroText } from "../agent/nutrition";
 import type { ChangeCard } from "../changes/cards";
@@ -74,7 +74,7 @@ export function simpleTools(deps: SimpleDeps) {
     }),
     change: tool({
       description:
-        "Przesuwa, skraca, dodaje, potwierdza i usuwa pojedyncze bloki w kalendarzu i pilnuje, żeby nic się nie nakładało. Tak samo przesuwa treningi, odhacza nawyki oraz dodaje i kończy zadania projektów. Rzecz wskazuje się numerem typu B4, więc najpierw przeczytaj moduł. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu. Wszystko inne robi act.",
+        "Przesuwa, skraca, dodaje, potwierdza i usuwa pojedyncze bloki w kalendarzu i pilnuje, żeby nic się nie nakładało. Tak samo przesuwa treningi, odhacza nawyki oraz dodaje i kończy zadania projektów. Rzecz wskazuje się numerem typu B4, więc najpierw przeczytaj moduł. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu. Wszystko inne, także listę zadań w bloku, robi act.",
       inputSchema: z.object({ changes: changesSchema }),
       execute: async ({ changes }) => {
         if (changes.some((c) => c.id && !seen.has(c.id))) return "Nic się nie zmieniło. Najpierw przeczytaj ten moduł, dopiero potem użyj numerów z wyniku.";
@@ -83,7 +83,7 @@ export function simpleTools(deps: SimpleDeps) {
       },
     }),
     act: tool({
-      description: "Wykonuje dowolną akcję aplikacji: wpisuje wyniki i serie treningu, dodaje, zmienia i usuwa rzeczy w każdym module. Nazwy akcji i ich pola są na końcu wyniku read danego modułu, więc najpierw go przeczytaj. Wszystkie akcje z jednej prośby podaj naraz, w kolejności wykonania.",
+      description: `Wykonuje dowolną akcję aplikacji: wpisuje wyniki i serie treningu, dodaje, zmienia i usuwa rzeczy w każdym module. Pola akcji są na końcu wyniku read danego modułu, więc najpierw go przeczytaj. Wszystkie akcje z jednej prośby podaj naraz, w kolejności wykonania.\nAkcje:\n${actionNames(deps.changeModules)}`,
       inputSchema: z.object({ actions: z.array(z.object({ action: z.string().max(60), input: z.record(z.string(), z.unknown()) })).min(1).max(20) }),
       execute: async ({ actions }) => {
         const own = await deps.env();
