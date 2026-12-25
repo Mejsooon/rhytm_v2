@@ -8,6 +8,8 @@ values
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl', '{"display_name":"B"}'),
   ('00000000-0000-0000-0000-00000000000c', 'c@test.pl', jsonb_build_object('full_name', repeat('x', 60))),
   ('00000000-0000-0000-0000-00000000000d', 'd@test.pl', '{"full_name":"   "}');
+-- Files can be uploaded only after the age is confirmed
+update public.profiles set age_confirmed_at = now();
 
 select is(
   (select onboarding_step from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),

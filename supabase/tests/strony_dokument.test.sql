@@ -8,6 +8,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl'),
   ('00000000-0000-0000-0000-00000000000c', 'c@test.pl');
+-- Files can be uploaded only after the age is confirmed
+update public.profiles set age_confirmed_at = now();
 update public.profiles set plan = 'pro' where user_id <> '00000000-0000-0000-0000-00000000000c';
 
 -- Żywe z podanych stron i baz, np. 'a1 a2 b1'
