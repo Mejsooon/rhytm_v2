@@ -23,7 +23,7 @@ import { monthOf } from "./model";
 import { type AccountDraft, accountDraft, type CategoryDraft, categoryDraft, readCategory } from "./setup-model";
 import { accountParts, categoryParts } from "./setup-sheets";
 import { subParts } from "./sub-form";
-import { newSub, subDraftOf } from "./subs-model";
+import { dueFrom, newSub, subDraftOf } from "./subs-model";
 import { correctionParts, type Entry, entryParts } from "./tx-form";
 import { type MoneyActions, useMoneyActions } from "./use-money-actions";
 
@@ -79,7 +79,7 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   const clock = useNow();
   const loaded = shown?.data;
   const today = loaded && localClock(loaded.timezone, clock).today;
-  const data = useMemo(() => loaded && today && { ...loaded, today }, [loaded, today]);
+  const data = useMemo(() => loaded && today && { ...loaded, today, subs: { ...loaded.subs, subs: loaded.subs.subs.map((sub) => dueFrom(sub, today)) } }, [loaded, today]);
   if (!shown || !data) return <Place title="Pieniądze">{hasFailed ? <Failed what="pieniędzy" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję pieniądze.</Txt>}</Place>;
   const now = monthOf(data.today);
   // The server answers with the current month when the asked one has nothing before it any more
@@ -91,7 +91,16 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-type NewSheet = { name: "tx"; entry: Entry } | { name: "correction"; tx: Tx } | { name: "sub"; sub: Subscription } | { name: "category"; draft: CategoryDraft; entry?: TxDraft } | { name: "account"; draft: AccountDraft } | { name: "limit" };
+// Asked when a late answer comes: is the sheet it was sent from still the open one
+function useIsNow(openId: number) {
+  const latest = useRef(openId);
+  useEffect(() => {
+    latest.current = openId;
+  }, [openId]);
+  return useCallback((id: number) => latest.current === id, []);
+}
+
+type NewSheet = { name: "tx"; entry: Entry } | { name: "correction"; tx: Tx } | { name: "sub"; sub: Subscription } | { name: "category"; draft: CategoryDraft; entry?: TxDraft } | { name: "account"; draft: AccountDraft } | { name: "limit"; entry?: Entry };
 type ContentProps = Pick<Value, "data" | "version" | "month" | "isReady" | "setMonth" | "retry"> & { refresh: () => Promise<void>; children: React.ReactNode };
 let nextId = 1;
 
@@ -114,7 +123,12 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
     setSheet((now) => (now?.id === from ? { ...next, id } : now));
     setOpenId((now) => (now === from ? id : now));
   };
-  const actions = useMoneyActions(data, month, refresh, () => show({ name: "limit" }));
+  const isNow = useIsNow(openId);
+  const actions = useMoneyActions(data, month, refresh, () => {
+    if (!isNow(openId)) return false;
+    show({ name: "limit", entry: openId !== 0 && sheet?.name === "tx" ? sheet.entry : undefined });
+    return true;
+  });
   const value: Value = {
     data,
     stats,
@@ -152,6 +166,7 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
           close,
           onSaved: entry && ((categoryId) => swap(id, { name: "tx", entry: { draft: { ...entry, categoryId }, sub: null } })),
           onRemoved: () => {
+            if (!isNow(id)) return;
             close();
             router.dismissTo("/moduly/pieniadze");
           },
@@ -168,7 +183,7 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
             close();
             toast("Porównanie planów: jeszcze nie działa w tej wersji aplikacji.");
           },
-          onClose: close,
+          onClose: () => (current.entry ? swap(id, { name: "tx", entry: current.entry }) : close()),
         });
     }
   };

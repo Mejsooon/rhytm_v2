@@ -1,7 +1,7 @@
 import { monthStats } from "@/features/money/model";
 
 import { newDraft, draftOf, readDraft, type TxDraft, typeAmount } from "./form-model";
-import { budgetsOf, chartOf, groupByDay, headline, historyOf, paceText, paymentsOf, txRow } from "./model";
+import { budgetsOf, chartOf, compareText, groupByDay, headline, historyOf, monthNumbers, paceText, paymentsOf, txRow } from "./model";
 import { money, tx } from "./sample-money";
 
 // Amounts have non-breaking spaces
@@ -73,6 +73,24 @@ it("keeps trips outside the limit of a day", () => {
   expect(plain(headline(money, stats, 13).note)).toBe("Lidl 142,70 zł. Podróże poza limitem: 1 380,00 zł");
   expect(headline(money, stats, 17)).toMatchObject({ label: "Jutro", value: "przed Tobą" });
   expect(plain(paceText(money, stats).text)).toBe("281 zł mniej, niż zakłada plan");
+});
+
+it("draws a trip over the day and cuts one that is too high", () => {
+  const { days, hasTrips } = chartOf(stats);
+  expect(hasTrips).toBe(true);
+  expect(days[13].isCut).toBe(true);
+  expect(days[13].free + days[13].trips).toBeCloseTo(0.97);
+  expect(chartOf(monthStats({ ...money, txs: money.txs.filter(({ categoryId }) => categoryId !== "trip") })).hasTrips).toBe(false);
+});
+
+it("compares a closed month with the one before", () => {
+  const total = (month: string, kind: "income" | "expense", categoryId: string | null, sum: number) => ({ month, kind, categoryId, total: sum, n: 1 });
+  const october = { ...money, month: "2026-10", totals: [total("2026-09", "income", null, 100_000), total("2026-09", "expense", "food", 20_000), total("2026-09", "expense", "trip", 90_000)], txs: [tx({ id: "a", date: "2026-10-05", kind: "income", amount: 110_000, categoryId: null }), tx({ id: "b", date: "2026-10-04", description: "Lidl", amount: 15_000 }), tx({ id: "c", date: "2026-10-03", amount: 50_000, categoryId: "fixed" })] };
+  expect(compareText({ ...october, txs: october.txs.slice(0, 2) }, monthStats({ ...october, txs: october.txs.slice(0, 2) }))).toBe("Przychody o 10% wyższe, wydatki bez podróży o 25% niższe niż we wrześniu.");
+  expect(compareText({ ...october, totals: [] }, monthStats(october))).toBeNull();
+  expect(compareText(money, stats)).toBeNull();
+  const biggest = monthNumbers(october, monthStats(october))[3];
+  expect([plain(biggest.value), biggest.note]).toEqual(["150,00 zł", "Lidl, 04.10, bez stałych i podróży"]);
 });
 
 it("describes budgets by how much is left", () => {

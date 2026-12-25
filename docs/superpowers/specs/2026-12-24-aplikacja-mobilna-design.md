@@ -66,7 +66,7 @@ Te stany nie mają jeszcze planszy. Dorysowuje je pakiet, który ich potrzebuje:
 | Własna kolejność modułów | brak: baza przy każdym zapisie układa `profiles.modules` w stałej kolejności i zna tylko pięć modułów | nowe pole w bazie, migracja |
 | Asystent przez własne konto ChatGPT albo Claude | „wkrótce” | na telefonie też „wkrótce” |
 | Zakup planu | web nie ma płatności | osobny pakiet po projekcie płatności |
-| Brak importu wyciągu z banku | web ma | zostaje tylko w webie |
+| Import wyciągu z banku i subskrypcji z CSV | web ma | także w telefonie, pakiet 20b (makieta dostała go po napisaniu tego projektu) |
 
 ## Jak to działa
 

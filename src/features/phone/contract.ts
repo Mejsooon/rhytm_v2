@@ -310,6 +310,7 @@ export type PhoneFunctions = {
   deleteSubscription: Web<typeof deleteSubscription>;
   restoreSubscription: Web<typeof restoreRow>;
   showRenewals: (on: boolean) => ActionResult;
+  showTodayRenewals: (on: boolean) => ActionResult;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;
   extendRun: Web<typeof extendRun>;

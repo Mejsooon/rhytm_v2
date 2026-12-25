@@ -114,7 +114,7 @@ function Month() {
           {isLong && <LinkRow label={`Pokaż wszystkie ${payments.length}, razem ${formatMoney(payments.reduce((sum, { amount }) => sum + amount, 0), data.currency)}`} onPress={() => setAll(true)} />}
         </CardList>
       ) : (
-        <Quiet>{stats.past ? "W tym miesiącu nic się nie odnowiło." : "W najbliższych 30 dniach nic się nie odnawia."}</Quiet>
+        <Quiet>{stats.past ? "W tym miesiącu nic się nie odnowiło." : "W najbliższych 30 dniach nie ma odnowień ani płatności za wyjazdy."}</Quiet>
       )}
     </>
   );

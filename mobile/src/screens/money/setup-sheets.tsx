@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 
 import { plPlural } from "@/features/sport/model";
 
@@ -6,14 +7,17 @@ import { Button } from "~/components/button";
 import { Card, CardList, Dot } from "~/components/card";
 import { Chip, ChipLine, RadioMark } from "~/components/choices";
 import { Field } from "~/components/field";
+import { Expandable } from "~/components/form-rows";
 import { Press } from "~/components/press";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { Toggle } from "~/components/toggle";
+import { MonthPicker } from "~/screens/calendar/month-picker";
 import { BigField } from "~/screens/sport/look";
+import { capital } from "~/screens/today/words";
 import { colors } from "~/theme";
 
-import { countText } from "./model";
+import { countText, dayName } from "./model";
 import { useMoney } from "./provider";
 import { ACCOUNT_KINDS, type AccountDraft, type CategoryDraft, moveTargets, otherId, readAccount, readCategory } from "./setup-model";
 
@@ -100,6 +104,11 @@ function AccountForm({ draft, change, close }: Props<AccountDraft>) {
   const { data, actions } = useMoney();
   const { edit, isDefault } = draft;
   const read = readAccount(draft, data);
+  const [isPicking, setPicking] = useState(false);
+  const togglePicking = () => {
+    Keyboard.dismiss();
+    setPicking(!isPicking);
+  };
   return (
     <>
       <Field isTitle label="Nazwa konta" placeholder="Nazwa, np. Gotówka" value={draft.name} onChange={(name) => change({ name })} maxLength={60} returnKeyType="done" />
@@ -110,6 +119,13 @@ function AccountForm({ draft, change, close }: Props<AccountDraft>) {
       </ChipLine>
       {/* The decimal keyboard of the iPhone has no minus, and a card can be below zero */}
       <BigField label={read.label} placeholder="0" value={draft.balance} isWrong={read.isWrong} onChange={(balance) => change({ balance })} keyboardType="numbers-and-punctuation" maxLength={14} />
+      {read.hasDay && (
+        <CardList>
+          <Expandable label="Stan na dzień" value={capital(dayName(draft.day, data.today))} isOpen={isPicking} onToggle={togglePicking}>
+            <MonthPicker value={draft.day} today={data.today} weekStart={data.weekStart} to={data.today} onChange={(day) => change({ day })} />
+          </Expandable>
+        </CardList>
+      )}
       <Txt variant="secondary" color={read.isBad ? colors.danger : colors.secondary} accessibilityLiveRegion="polite" style={[styles.text, styles.hint]}>
         {read.hint}
       </Txt>

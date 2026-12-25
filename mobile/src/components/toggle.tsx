@@ -11,7 +11,7 @@ import { Txt } from "./text";
 // The same on both phones: the system switch of Android looks different. `inCard`: as high as the rows of a card, not of a menu.
 export function Toggle({ label, detail, isOn, disabled, inCard, isStrong, leading, onChange }: { label: string; detail?: string; isOn: boolean; disabled?: boolean; inCard?: boolean; isStrong?: boolean; leading?: React.ReactNode; onChange: (isOn: boolean) => void }) {
   return (
-    <Press accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: isOn, disabled }} disabled={disabled} onPress={() => onChange(!isOn)} style={[styles.row, inCard && styles.card]}>
+    <Press accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={detail} accessibilityState={{ checked: isOn, disabled }} disabled={disabled} onPress={() => onChange(!isOn)} style={[styles.row, inCard && styles.card]}>
       {leading}
       <View style={styles.label}>
         <Txt variant={isStrong ? "bodyStrong" : "body"}>{label}</Txt>

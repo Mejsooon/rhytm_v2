@@ -13,7 +13,7 @@ it("checks the name and the limit of a category", () => {
   const draft = { ...categoryDraft(null, money), name: " Zwierzęta ", limit: "120,40" };
   expect(readCategory(draft, money, NOW)).toMatchObject({ canSave: true, error: null, input: { name: "Zwierzęta", limit: 12_000 } });
   expect(readCategory({ ...draft, limit: "" }, money, NOW)).toMatchObject({ canSave: true, input: { limit: null } });
-  for (const limit of ["9", "abc", "0"]) expect(readCategory({ ...draft, limit }, money, NOW)).toMatchObject({ canSave: false, error: "Limit to co najmniej 10 zł." });
+  for (const limit of ["9", "abc", "0"]) expect(readCategory({ ...draft, limit }, money, NOW)).toMatchObject({ canSave: false, error: "Podaj kwotę od 10 zł albo zostaw puste." });
   expect(readCategory({ ...draft, name: "rozrywka" }, money, NOW)).toMatchObject({ canSave: false, error: "Taka kategoria już jest." });
   expect(readCategory({ ...draft, name: "" }, money, NOW).canSave).toBe(false);
 });
@@ -41,10 +41,11 @@ it("sends a balance only when it changed", () => {
   expect(readAccount({ ...draft, balance: "" }, money)).toMatchObject({ canSave: false, isWrong: true });
 });
 
-it("starts a balance today and lets it wait", () => {
+it("starts a balance on the chosen day and lets it wait", () => {
   const draft = { ...accountDraft(null, money), name: "Gotówka" };
   expect(readAccount(draft, money)).toMatchObject({ canSave: true, canRemove: false, input: { balance: null, startDate: null } });
   expect(readAccount({ ...draft, balance: "150" }, money).input).toMatchObject({ balance: 15_000, startDate: "2026-11-17" });
+  expect(readAccount({ ...draft, balance: "150", day: "2026-11-05" }, money).input.startDate).toBe("2026-11-05");
   expect(readAccount({ ...draft, name: "karta" }, money)).toMatchObject({ canSave: false, hint: "Masz już konto o tej nazwie." });
 });
 

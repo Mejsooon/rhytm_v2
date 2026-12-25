@@ -86,6 +86,8 @@ it("keeps what was typed when an expense becomes a fixed payment, and back", asy
   await fireEvent.changeText(screen.getByLabelText("Opis"), "Notion");
   await press("Stała", "radio");
   await press("Co rok", "radio");
+  await press("Wydatek", "radio");
+  await press("Stała", "radio");
   await press("Dodaj subskrypcję");
   expect(calls("addSubscription")[0][0]).toMatchObject({ name: "Notion", price: 4200, cycle: "year", next: "2026-12-17", remind: true });
   await press("Cofnij");
@@ -100,6 +102,15 @@ it("keeps what was typed when an expense becomes a fixed payment, and back", asy
   expect(calls("addTransaction")[0][0]).toMatchObject({ kind: "expense", amount: 700, description: "Kino" });
 });
 
+it("changes a saved expense into another income", async () => {
+  await show(<MoneyScreen />);
+  await press(/Biedronka/);
+  await press("Przychód", "radio");
+  await press("Inne", "radio");
+  await press("Zapisz zmiany");
+  expect(calls("updateTransaction")[0]).toEqual(["t1", expect.objectContaining({ kind: "income", amount: 8640, incomeOther: true, categoryId: null })]);
+});
+
 it("shows the limit of the plan instead of an error", async () => {
   answers.addSubscription = { ok: true, result: { ok: false, message: "limit", limit: "subscriptions" } };
   await show(<SubscriptionsScreen />);
@@ -108,6 +119,8 @@ it("shows the limit of the plan instead of an error", async () => {
   await fireEvent.changeText(screen.getByLabelText("Nazwa"), "Szesnasta");
   await press("Dodaj subskrypcję");
   expect(screen.getByText("Masz już 15 z 15 subskrypcji")).toBeTruthy();
+  await press("Wróć");
+  expect(screen.getByLabelText("Nazwa").props.value).toBe("Szesnasta");
 });
 
 it("comes back to the entry with the new category", async () => {

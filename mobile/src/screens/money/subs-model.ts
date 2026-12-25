@@ -2,9 +2,11 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { formatAmount, formatMoney, inDays, inMonth, type MoneyData, parseAmount } from "@/features/money/model";
 import type { SubInput } from "@/features/money/subscription-actions";
+import { nextRenewal } from "@/features/pages/fields";
 import { renewalsBetween, SUB_KINDS, type Subscription, subscriptionFields, subsTotals } from "@/features/money/subscriptions";
 import { plPlural } from "@/features/sport/model";
 import { monthBounds } from "@/features/today/model";
+import { nameKey } from "@/features/travel/airports";
 import { dm } from "@/features/travel/model";
 
 import { capital, joined } from "~/screens/today/words";
@@ -15,6 +17,13 @@ import { dayName, monthOf, spentIn } from "./model";
 const KINDS: typeof SUB_KINDS = { ...SUB_KINDS, Rozrywka: { ...SUB_KINDS.Rozrywka, dot: "#e9cf6a" } };
 export const kindLook = (label: string) => KINDS[label] ?? KINDS.Inne;
 export const kindsOf = (d: MoneyData) => subscriptionFields(d.subs.fields).categoryField?.config.options ?? [];
+
+// The server counted these on the day of the saved copy
+export function dueFrom(sub: Subscription, today: IsoDate): Subscription {
+  const next = sub.anchor && nextRenewal(sub.anchor, sub.cycle, today);
+  const days = next ? Math.round((Date.parse(next) - Date.parse(today)) / 86_400_000) : null;
+  return { ...sub, next, days, soon: sub.active && days !== null && days <= 7 };
+}
 
 const perMonth = (sub: Subscription) => subsTotals([{ ...sub, active: true }]).monthly;
 const priced = (sub: Subscription, d: MoneyData) => (sub.price === null ? "bez ceny" : formatMoney(sub.price, d.currency));
@@ -28,8 +37,8 @@ export type SubsPage = {
   clouds: { title: string; text: string; cheapest: Subscription } | null;
 };
 
-// `kind`: only the subscriptions of that kind are on the list. The numbers are always of the current month.
-export function subsPageOf(d: MoneyData, kind: string | null): SubsPage {
+// `kind`, `query`: only those of that kind and with that in the name are on the list. The numbers are always of the current month.
+export function subsPageOf(d: MoneyData, kind: string | null, query = ""): SubsPage {
   const money = (cents: number, decimals?: 0 | 2) => formatMoney(cents, d.currency, decimals);
   const all = d.subs.subs;
   const active = all.filter((sub) => sub.active);
@@ -47,7 +56,8 @@ export function subsPageOf(d: MoneyData, kind: string | null): SubsPage {
     value: priced(sub, d),
     unit: sub.cycle === "year" ? "rocznie" : "co miesiąc",
   });
-  const listed = all.filter((sub) => kind === null || sub.kind.label === kind).sort((a, b) => (a.next ?? "9").localeCompare(b.next ?? "9"));
+  const wanted = nameKey(query);
+  const listed = all.filter((sub) => (kind === null || sub.kind.label === kind) && nameKey(sub.name).includes(wanted)).sort((a, b) => (a.next ?? "9").localeCompare(b.next ?? "9"));
   const clouds = active.filter((sub) => sub.price !== null && sub.kind.label === "Chmura").sort((a, b) => perMonth(a) - perMonth(b));
   const [cheapest] = clouds;
   return {
@@ -69,7 +79,7 @@ export function subsPageOf(d: MoneyData, kind: string | null): SubsPage {
       { title: "Wstrzymane", rows: listed.filter((sub) => !sub.active).map(rowOf) },
     ].filter(({ rows }) => rows.length > 0),
     clouds:
-      kind !== null || clouds.length < 2
+      kind !== null || wanted !== "" || clouds.length < 2
         ? null
         : {
             title: `${clouds.length === 2 ? "Dwie chmury" : plPlural(clouds.length, "chmura", "chmury", "chmur")}, ${money(subsTotals(clouds).monthly)} miesięcznie`,
@@ -85,13 +95,14 @@ export const subFacts = (sub: Subscription, d: MoneyData): [string, string][] =>
   ["Cena", sub.price === null ? "bez ceny" : `${priced(sub, d)} ${sub.cycle === "year" ? "rocznie" : "co miesiąc"}`],
   ...(sub.cycle === "year" && sub.price !== null ? [["Miesięcznie", `≈ ${formatMoney(perMonth(sub), d.currency)}`] as [string, string]] : []),
   [sub.active ? "Następne odnowienie" : "Wstrzymana, odnowienie", sub.next ? capital(dayName(sub.next, d.today)) : "bez daty"],
-  ["Konto", accountName(d, sub.accountId)],
+  // An archived one is not charged, the default one is
+  ["Konto", accountName(d, d.accounts.find(({ id, archived }) => id === sub.accountId && !archived)?.id ?? null)],
 ];
 export const remindText = (sub: Subscription, isOn: boolean, d: MoneyData) =>
-  !sub.active ? "wróci po wznowieniu" : !d.showRenewals ? "odnowienia są teraz ukryte w Kalendarzu" : isOn && sub.next ? `przypomnienie ${dayName(addDays(sub.next, -1), d.today)}` : "tylko na liście subskrypcji";
+  !sub.active ? "wróci po wznowieniu" : !d.showRenewals ? "odnowienia są teraz ukryte w Kalendarzu" : isOn && sub.next ? `${dayYear(sub.next, d.today)}, w dniu płatności` : "tylko na liście subskrypcji";
 
 // `accountId`: null is the default one, also when it changes later
-export type SubDraft = { edit: Subscription | null; amount: string; name: string; cycle: "month" | "year"; kindId: string | null; accountId: string | null; next: IsoDate; remind: boolean };
+export type SubDraft = { edit: Subscription | null; amount: string; name: string; cycle: "month" | "year"; kindId: string | null; accountId: string | null; next: IsoDate | null; remind: boolean };
 
 const DAYS_TO_FIRST = 30;
 export const newSub = (d: MoneyData, over: Partial<SubDraft> = {}): SubDraft => ({
@@ -111,9 +122,9 @@ export const subDraftOf = (sub: Subscription, d: MoneyData): SubDraft => ({
   name: sub.name,
   cycle: sub.cycle,
   kindId: sub.kind.id,
-  // An archived one cannot be chosen again
-  accountId: d.accounts.find(({ id, archived }) => id === sub.accountId && !archived)?.id ?? null,
-  next: sub.next ?? addDays(d.today, DAYS_TO_FIRST),
+  // Also an archived one: it can come back
+  accountId: d.accounts.find(({ id }) => id === sub.accountId)?.id ?? null,
+  next: sub.next,
   remind: sub.remind,
 });
 
@@ -128,7 +139,7 @@ export function readSub(draft: SubDraft, d: MoneyData): { account: string; effec
   return {
     account: accountName(d, draft.accountId),
     effect: cents === 0 ? `Teraz płacisz ${money(now)} miesięcznie` : `Razem ${after} miesięcznie${edit ? "" : `, teraz ${money(now)}`}`,
-    missing: cents === 0 ? "Wpisz kwotę" : name === "" ? "Wpisz nazwę" : null,
-    input: { name, price: cents, cycle, next, kindId: draft.kindId, remind: draft.remind, accountId: draft.accountId },
+    missing: cents === 0 ? "Wpisz kwotę" : name === "" ? "Wpisz nazwę" : next === null ? "Wybierz datę" : null,
+    input: { name, price: cents, cycle, next: next ?? "", kindId: draft.kindId, remind: draft.remind, accountId: draft.accountId },
   };
 }

@@ -2,6 +2,7 @@ import Pause from "lucide-react-native/icons/pause";
 import Pencil from "lucide-react-native/icons/pencil";
 import Play from "lucide-react-native/icons/play";
 import Trash2 from "lucide-react-native/icons/trash-2";
+import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { addDays } from "@/features/calendar/view-range";
@@ -29,7 +30,6 @@ const CYCLES: { value: SubDraft["cycle"]; label: string }[] = [
   { value: "month", label: "Co miesiąc" },
   { value: "year", label: "Co rok" },
 ];
-const LAST_DAY = 366;
 
 export function SubForm({ draft, change, close, pad, kinds }: { draft: SubDraft; change: (next: Partial<SubDraft>) => void; close: () => void; pad: Pad; kinds: React.ReactNode }) {
   const { data, actions } = useMoney();
@@ -49,12 +49,12 @@ export function SubForm({ draft, change, close, pad, kinds }: { draft: SubDraft;
         </ChipLine>
         <CardList>
           <Expandable label="Konto" value={read.account} isOpen={pad.open === "account"} onToggle={pad.toggle("account")}>
-            <AccountChips label="Konto" accounts={data.accounts.filter(({ archived }) => !archived)} value={draft.accountId ?? data.defaultAccountId} onPick={(accountId) => change({ accountId })} />
+            <AccountChips label="Konto" accounts={data.accounts.filter(({ id, archived }) => !archived || id === edit?.accountId)} value={draft.accountId ?? data.defaultAccountId} onPick={(accountId) => change({ accountId })} />
           </Expandable>
-          <Expandable label="Następne odnowienie" value={capital(dayName(next, data.today))} isOpen={pad.open === "day"} onToggle={pad.toggle("day")}>
-            <MonthPicker value={next} today={data.today} weekStart={data.weekStart} from={addDays(data.today, 1)} to={addDays(data.today, LAST_DAY)} onChange={(day) => change({ next: day })} />
+          <Expandable label="Następne odnowienie" value={next ? capital(dayName(next, data.today)) : "wybierz"} isOpen={pad.open === "day"} onToggle={pad.toggle("day")}>
+            <MonthPicker value={next} today={data.today} weekStart={data.weekStart} from={addDays(data.today, 1)} onChange={(day) => change({ next: day })} />
           </Expandable>
-          <Toggle inCard label="Pokaż w Kalendarzu" detail={remind ? `przypomnienie ${dm(addDays(next, -1))}` : "tylko na tej liście"} isOn={remind} onChange={(isOn) => change({ remind: isOn })} />
+          <Toggle inCard label="Pokaż w Kalendarzu" detail={remind ? `${next ? `${dm(next)}, ` : ""}w dniu płatności` : "tylko na tej liście"} isOn={remind} onChange={(isOn) => change({ remind: isOn })} />
         </CardList>
         <Txt variant="secondary" color={colors.secondary} accessibilityLiveRegion="polite" style={formStyles.effect}>
           {read.effect}
@@ -69,6 +69,12 @@ export const subParts = (sub: Subscription, close: () => void): SheetParts => ({
 
 function Details({ sub, close }: { sub: Subscription; close: () => void }) {
   const { data, actions, editSub } = useMoney();
+  // The form would start with the old state of the switch
+  const [isSaving, setSaving] = useState(false);
+  const remind = (isOn: boolean) => {
+    setSaving(true);
+    return actions.remindSub(sub, isOn).finally(() => setSaving(false));
+  };
   return (
     <>
       <CardList>
@@ -80,10 +86,10 @@ function Details({ sub, close }: { sub: Subscription; close: () => void }) {
             </Txt>
           </View>
         ))}
-        <SavedToggle inCard label="Pokaż w Kalendarzu" detail={(isOn) => remindText(sub, isOn, data)} isOn={sub.active && sub.remind} disabled={!sub.active} onSave={(isOn) => actions.remindSub(sub, isOn)} />
+        <SavedToggle inCard label="Pokaż w Kalendarzu" detail={(isOn) => remindText(sub, isOn, data)} isOn={sub.active && sub.remind} disabled={!sub.active} onSave={remind} />
       </CardList>
       <CardList inset={48}>
-        <ActionRow label="Zmień" Icon={Pencil} onPress={() => editSub(sub)} />
+        <ActionRow label="Zmień" Icon={Pencil} disabled={isSaving} onPress={() => editSub(sub)} />
         <ActionRow label={sub.active ? "Wstrzymaj" : "Wznów"} Icon={sub.active ? Pause : Play} onPress={() => void actions.pauseSub(sub, close)} />
         <ActionRow label="Usuń" Icon={Trash2} color={colors.danger} onPress={() => void actions.removeSub(sub, close)} />
       </CardList>

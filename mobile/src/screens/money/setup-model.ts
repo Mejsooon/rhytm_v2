@@ -1,3 +1,4 @@
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { type Account, type Category, formatAmount, limitOn, type MoneyData, parseAmount } from "@/features/money/model";
 
@@ -49,7 +50,7 @@ export function readCategory({ edit, name: typed, color, limit: text }: Category
     hasLimit,
     placeholder: system === "fixed" ? "liczony z odnowień" : "bez limitu",
     isWrong,
-    error: taken ? "Taka kategoria już jest." : isWrong ? "Limit to co najmniej 10 zł." : null,
+    error: taken ? "Taka kategoria już jest." : isWrong ? `Podaj kwotę od 10 ${d.currency} albo zostaw puste.` : null,
     hint:
       system === "trip"
         ? "Tę kategorię zasilają wyjazdy. Każdy ma własny budżet."
@@ -74,18 +75,19 @@ export const ACCOUNT_KINDS: { value: Account["kind"]; label: string }[] = [
   { value: "cash", label: "Gotówka" },
   { value: "savings", label: "Oszczędności" },
 ];
-export type AccountDraft = { edit: Account | null; name: string; kind: Account["kind"]; bank: string; balance: string; isDefault: boolean };
+export type AccountDraft = { edit: Account | null; name: string; kind: Account["kind"]; bank: string; balance: string; day: IsoDate; isDefault: boolean };
 export const accountDraft = (edit: Account | null, d: MoneyData): AccountDraft => ({
   edit,
   name: edit?.name ?? "",
   kind: edit?.kind ?? "own",
   bank: edit?.bank ?? "",
   balance: edit === null || edit.balanceToday === null ? "" : formatAmount(edit.balanceToday),
+  day: d.today,
   isDefault: edit?.id === d.defaultAccountId,
 });
 
 export type ReadAccount = ReturnType<typeof readAccount>;
-export function readAccount({ edit, name: typed, kind, bank, balance: text, isDefault }: AccountDraft, d: MoneyData) {
+export function readAccount({ edit, name: typed, kind, bank, balance: text, day, isDefault }: AccountDraft, d: MoneyData) {
   const name = typed.trim();
   const before = edit?.balanceToday ?? null;
   const isBlank = text.trim() === "";
@@ -95,6 +97,8 @@ export function readAccount({ edit, name: typed, kind, bank, balance: text, isDe
   const difference = before !== null && balance !== null ? balance - before : 0;
   return {
     label: `${before === null ? "Saldo" : "Saldo dziś"}, ${d.currency}`,
+    // The day of the first balance; later ones are corrections of today
+    hasDay: before === null,
     isWrong,
     isBad: taken || isWrong,
     hint: taken
@@ -107,7 +111,7 @@ export function readAccount({ edit, name: typed, kind, bank, balance: text, isDe
             ? "Gdy w banku masz inną kwotę, wpisz ją tutaj. Zapiszemy korektę."
             : isBlank
               ? "Możesz pominąć saldo i ustawić je później."
-              : "Od dziś saldo zmieniają transakcje i przelewy.",
+              : "Od tego dnia saldo zmieniają transakcje, odnowienia i przelewy.",
     canSave: name !== "" && !taken && !isWrong,
     isOwnDefault: edit !== null && edit.id === d.defaultAccountId,
     canRemove: edit !== null && d.accounts.filter(({ archived }) => !archived).length > 1,
@@ -120,7 +124,7 @@ export function readAccount({ edit, name: typed, kind, bank, balance: text, isDe
       isDefault,
       // An unchanged balance stays out: a transaction added in the meantime would make a needless correction
       balance: before !== null && difference === 0 ? null : balance,
-      startDate: before === null && balance !== null ? d.today : null,
+      startDate: before === null && balance !== null ? day : null,
     },
   };
 }

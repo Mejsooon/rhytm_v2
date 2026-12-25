@@ -23,10 +23,12 @@ import { SubForm } from "./sub-form";
 import { newSub, type SubDraft } from "./subs-model";
 
 // `sub`: what is typed is a fixed payment, not an entry
-export type Entry = { draft: TxDraft; sub: SubDraft | null };
+// `lastSub`: the fixed payment it was before another kind was chosen
+export type Entry = { draft: TxDraft; sub: SubDraft | null; lastSub?: SubDraft | null };
 type EntryProps = { entry: Entry; update: (change: (entry: Entry) => Entry) => void; close: () => void };
 
 const NEW: Record<EntryKind, string> = { expense: "Nowy wydatek", income: "Nowy przychód", transfer: "Nowy przelew" };
+const INCOMES = [{ isOther: false, label: "Przychód" }, { isOther: true, label: "Inne" }];
 const SAVE: Record<EntryKind, string> = { expense: "Zapisz wydatek", income: "Zapisz przychód", transfer: "Zapisz przelew" };
 
 export const entryParts = (id: number, props: EntryProps): SheetParts => {
@@ -42,17 +44,19 @@ function EntryForm({ entry: { draft, sub }, update, close }: EntryProps) {
   const kinds: { value: EntryKind | "fixed"; label: string }[] = [
     { value: "expense", label: "Wydatek" },
     { value: "income", label: "Przychód" },
-    ...(accountsFor(draft, data).length > 1 ? [{ value: "transfer" as const, label: "Przelew" }] : []),
-    { value: "fixed", label: "Stała" },
+    ...(isNew && accountsFor(draft, data).length > 1 ? [{ value: "transfer" as const, label: "Przelew" }] : []),
+    ...(isNew ? [{ value: "fixed" as const, label: "Stała" }] : []),
   ];
   // What was typed goes along
   const pickKind = (kind: EntryKind | "fixed") =>
     update((entry) => {
-      if (kind !== "fixed") return { draft: { ...entry.draft, kind, ...(entry.sub && { amount: entry.sub.amount, description: entry.sub.name, accountId: entry.sub.accountId ?? data.defaultAccountId }) }, sub: null };
+      if (kind !== "fixed") return { draft: { ...entry.draft, kind, ...(entry.sub && { amount: entry.sub.amount, description: entry.sub.name, accountId: entry.sub.accountId ?? data.defaultAccountId }) }, sub: null, lastSub: entry.sub ?? entry.lastSub };
       const { amount, description, accountId } = entry.draft;
-      return entry.sub ? entry : { ...entry, sub: newSub(data, { amount, name: description, accountId }) };
+      return entry.sub ? entry : { ...entry, sub: { ...(entry.lastSub ?? newSub(data)), amount, name: description, accountId } };
     });
-  const segments = isNew && <Segments<EntryKind | "fixed"> label="Rodzaj" options={kinds} value={sub ? "fixed" : draft.kind} onChange={pickKind} />;
+  // A saved entry can become only an income or an expense
+  const canSwitch = isNew || (!sub && draft.kind !== "transfer" && !isLocked(draft));
+  const segments = canSwitch && <Segments<EntryKind | "fixed"> label="Rodzaj" options={kinds} value={sub ? "fixed" : draft.kind} onChange={pickKind} />;
   return sub ? (
     <SubForm draft={sub} change={(next) => update((entry) => (entry.sub ? { ...entry, sub: { ...entry.sub, ...next } } : entry))} close={close} pad={pad} kinds={segments} />
   ) : (
@@ -90,6 +94,13 @@ function TxForm({ draft, change, close, pad, kinds }: FormProps) {
                 <Chip key={id} role="radio" isWhite dot={color} label={name} isOn={id === categoryId} onPress={() => change({ categoryId: id })} />
               ))}
             {!locked && <Chip isWhite label="Nowa" accessibilityLabel="Nowa kategoria" onPress={() => openCategory(null, draft)} />}
+          </ChipLine>
+        )}
+        {kind === "income" && (
+          <ChipLine label="Rodzaj przychodu">
+            {INCOMES.map(({ isOther, label }) => (
+              <Chip key={label} role="radio" isWhite label={label} isOn={isOther === draft.incomeOther} onPress={() => change({ incomeOther: isOther })} />
+            ))}
           </ChipLine>
         )}
         {kind === "expense" && isTravel(data, categoryId) && (

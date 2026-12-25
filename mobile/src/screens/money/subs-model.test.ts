@@ -1,7 +1,7 @@
 import type { Subscription } from "@/features/money/subscriptions";
 
 import { money } from "./sample-money";
-import { newSub, readSub, remindText, subDraftOf, subFacts, subsPageOf } from "./subs-model";
+import { dueFrom, newSub, readSub, remindText, subDraftOf, subFacts, subsPageOf } from "./subs-model";
 
 const sub = (over: Partial<Subscription>): Subscription => ({ rowId: "a", name: "A", initials: "A", kind: { id: "fun", label: "Rozrywka" }, price: 4300, cycle: "month", anchor: "2026-08-18", next: "2026-11-18", days: 1, active: true, soon: true, remind: true, accountId: null, createdOn: "2026-08-18", ...over });
 const cloud = { id: "cloud", label: "Chmura" };
@@ -53,11 +53,32 @@ it("does not break on a subscription without a price and a date", () => {
   const bare = sub({ price: null, anchor: null, next: null, days: null, soon: false });
   expect(subFacts(bare, data).map(([, value]) => value)).toEqual(["bez ceny", "bez daty", "Karta"]);
   expect(subsPageOf({ ...data, subs: { ...data.subs, subs: [bare] } }, null)).toMatchObject({ kinds: [], groups: [{ title: "Aktywne" }] });
-  expect(subDraftOf(bare, data)).toMatchObject({ amount: "", next: "2026-12-17" });
+  expect(subDraftOf(bare, data)).toMatchObject({ amount: "", next: null });
+  // An invented date would become real payments
+  expect(readSub({ ...subDraftOf(bare, data), amount: "9" }, data).missing).toBe("Wybierz datę");
+});
+
+it("keeps an archived account but names the one that is charged", () => {
+  const archived = { ...data, accounts: data.accounts.map((account) => (account.id === "own" ? { ...account, archived: true } : account)) };
+  const old = sub({ accountId: "own" });
+  expect(subDraftOf(old, archived).accountId).toBe("own");
+  expect(subFacts(old, archived).at(-1)).toEqual(["Konto", "Karta"]);
+});
+
+it("counts the days again in a copy from another day", () => {
+  expect(dueFrom(list[0], "2026-11-18")).toMatchObject({ next: "2026-11-18", days: 0, soon: true });
+  expect(dueFrom(list[0], "2026-11-19")).toMatchObject({ next: "2026-12-18", days: 29, soon: false });
+});
+
+it("finds subscriptions by a part of the name, without advice", () => {
+  const found = subsPageOf(data, null, "GOO");
+  expect(found.groups.flatMap(({ rows }) => rows.map((row) => row.sub.name))).toEqual(["Google One"]);
+  expect(found.clouds).toBeNull();
+  expect(subsPageOf(data, null, "xyz").groups).toEqual([]);
 });
 
 it("says when the calendar reminds", () => {
-  expect(remindText(list[0], true, data)).toBe("przypomnienie dziś");
+  expect(remindText(list[0], true, data)).toBe("18.11, w dniu płatności");
   expect(remindText(list[0], false, data)).toBe("tylko na liście subskrypcji");
   expect(remindText(list[0], true, { ...data, showRenewals: false })).toBe("odnowienia są teraz ukryte w Kalendarzu");
   expect(remindText(list[4], true, data)).toBe("wróci po wznowieniu");

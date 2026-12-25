@@ -13,14 +13,10 @@ import type { ReadAccount, ReadCategory } from "./setup-model";
 
 const KINDS = { expense: "Wydatek", income: "Przychód", transfer: "Przelew" } as const;
 
-// `month`: the one on the screen
-export function useMoneyActions(data: MoneyData, month: string, refresh: () => Promise<void>, onFull: () => void) {
+// `month`: the one on the screen. `onFull`: the plan has no more places; false when it could not say so.
+export function useMoneyActions(data: MoneyData, month: string, refresh: () => Promise<void>, onFull: () => boolean) {
   const toast = useToast();
-  const { submit, undoing } = useSend(refresh, "Nie wiadomo, czy to się zapisało. Sprawdź na liście.", (result) => {
-    if (!("limit" in result)) return false;
-    onFull();
-    return true;
-  });
+  const { submit, undoing } = useSend(refresh, "Nie wiadomo, czy to się zapisało. Sprawdź na liście.", (result) => "limit" in result && onFull());
   const discard = (id?: string) => (id ? () => undoing(() => run("discardTransaction", id)) : undefined);
 
   const undoer = (name: "undoAccount" | "undoMoneyCategory", undo: Json | undefined) => (undo ? () => undoing(() => run(name, undo)) : undefined);
@@ -49,7 +45,7 @@ export function useMoneyActions(data: MoneyData, month: string, refresh: () => P
       submit(
         () => run("deleteTransactions", [tx.id]),
         () => {
-          toast(tx.kind === "correction" ? "Usunięto korektę" : `Usunięto: ${txRow(tx, data).title}`, () => undoing(() => run("restoreTransactions", [tx.id])));
+          toast(tx.kind === "correction" ? "Usunięto korektę" : `Usunięto: ${txRow(tx, data).title}${tx.bookingId ? ". W wyjeździe znów do opłacenia." : ""}`, () => undoing(() => run("restoreTransactions", [tx.id])));
         },
         { onFresh: onSaved },
       ),
@@ -145,6 +141,7 @@ export function useMoneyActions(data: MoneyData, month: string, refresh: () => P
       ),
     remindSub: ({ rowId }: Subscription, isOn: boolean) => submit(() => run("setSubscriptionRemind", rowId, isOn)),
     showRenewals: (isOn: boolean) => submit(() => run("showRenewals", isOn)),
+    showTodayRenewals: (isOn: boolean) => submit(() => run("showTodayRenewals", isOn)),
   };
 }
 export type MoneyActions = ReturnType<typeof useMoneyActions>;

@@ -51,7 +51,7 @@ import {
   updateTransaction,
 } from "@/features/money/actions";
 import { accountInputSchema, categoryInputSchema, rowIdsSchema, subInputSchema, subUndoSchema, txInputSchema } from "@/features/money/schemas";
-import { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
+import { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, setTodayRenewals, undoAddSubscription, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
 import { deleteExercise, saveExercise, setExerciseHidden } from "@/features/sport/exercise-actions";
@@ -222,6 +222,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteSubscription: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteSubscription(id) },
   // Undoes deleteSubscription
   restoreSubscription: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreRow(id) },
+  showTodayRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setTodayRenewals(on) },
   showRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on], { supabase, userId }) => showRenewals(supabase, userId, on) },
   markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },
   restoreToPlan: { stages: ["active"], args: z.tuple([idSchema]), run: ([sessionId]) => restoreToPlan(sessionId) },

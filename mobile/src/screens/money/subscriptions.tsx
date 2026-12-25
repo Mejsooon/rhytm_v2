@@ -8,6 +8,7 @@ import { Card, CardList, Row } from "~/components/card";
 import { Chip, ChipLine } from "~/components/choices";
 import { Place } from "~/components/place";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
+import { SearchField } from "~/components/search-field";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
 import { SavedToggle } from "~/components/toggle";
@@ -23,10 +24,11 @@ export function SubscriptionsScreen() {
   // The category it was opened from
   const { from } = useLocalSearchParams<{ from?: string }>();
   const [picked, setKind] = useState<string | null>(null);
+  const [text, setText] = useState("");
   const source = data.categories.find(({ id }) => id === from);
   // The last one of the chosen kind can be gone
   const kind = picked !== null && data.subs.subs.some((sub) => sub.active && sub.kind.label === picked) ? picked : null;
-  const { lead, numbers, kinds, groups, clouds } = subsPageOf(data, kind);
+  const { lead, numbers, kinds, groups, clouds } = subsPageOf(data, kind, text.trim());
   const label = source?.name ?? "Pieniądze";
   return (
     <Place
@@ -57,6 +59,14 @@ export function SubscriptionsScreen() {
                 ))}
               </ChipLine>
             </>
+          )}
+          <View style={styles.search}>
+            <SearchField label="Szukaj subskrypcji" placeholder="Szukaj subskrypcji" value={text} onChange={setText} />
+          </View>
+          {groups.length === 0 && (
+            <Txt color={colors.secondary} style={styles.none}>
+              Nic nie pasuje.
+            </Txt>
           )}
           {groups.map(({ title, rows }) => (
             <View key={title}>
@@ -104,9 +114,12 @@ export function SubscriptionsScreen() {
               <Button kind="quiet" label={`Wstrzymaj ${clouds.cheapest.name}`} onPress={() => void actions.pauseSub(clouds.cheapest)} />
             </Card>
           )}
-          <Card style={styles.calendar}>
-            <SavedToggle inCard label="Odnowienia w Kalendarzu" detail={() => "dzień przed płatnością"} isOn={data.showRenewals} onSave={actions.showRenewals} />
-          </Card>
+          <View style={styles.calendar}>
+            <CardList>
+              <SavedToggle inCard label="Odnowienia w Kalendarzu" detail={(isOn) => (isOn ? "w dniu płatności" : "ukryte, lista zostaje tutaj")} isOn={data.showRenewals} onSave={actions.showRenewals} />
+              <SavedToggle inCard label="Odnowienia na ekranie Dziś" detail={() => "dzień przed płatnością i w jej dniu"} isOn={data.todayRenewals} onSave={actions.showTodayRenewals} />
+            </CardList>
+          </View>
         </>
       )}
     </Place>
@@ -126,5 +139,6 @@ const styles = StyleSheet.create({
   numeric: { fontVariant: ["tabular-nums"] },
   clouds: { padding: 16, marginTop: 28 },
   advice: { fontSize: 15, lineHeight: 21, paddingTop: 4, paddingBottom: 14 },
+  search: { marginTop: 12 },
   calendar: { marginTop: 28 },
 });
