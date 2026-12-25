@@ -1414,19 +1414,19 @@ class Component extends DCLogic {
     const UNLOCK = { link: 'Adres z ikoną strony, na kartach także jako okładka.', select: 'Tablica może grupować po tej kolumnie.', status: 'Tablica może grupować po tej kolumnie.', number: 'Kwoty sumują się pod kolumną. Liczbę pokażesz też jako pasek albo pierścień.', date: '', check: 'Pole do odhaczania.', rating: 'Pięć kwadratów, klik ustawia ocenę.', text: 'Zwykła kolumna tekstowa.' };
     const PAL = [['#ecf5ee', '#2f5239', '#3f7350'], ['#fdf4d7', '#7a5a06', '#d4a20c'], ['#f4f4f5', '#52525b', '#a1a1aa'], ['#eef2fd', '#2643a8', '#2643a8'], ['#f4effb', '#5b3b8c', '#7c5cb8'], ['#fff1e8', '#9a3412', '#e07b39'], ['#e6f4f7', '#0e7490', '#0e7490'], ['#fdecec', '#b42318', '#dc2626']];
     const PAGES = {
-      plugins: { t: 'Pluginy', d: 'Pluginy, skille i serwery MCP, których używam albo chcę sprawdzić.', ini: 'PC', col: '#5b3b8c', cw: { name: 197, st: 160, cat: 161, add: 104, rate: 108 },
-        cols: [['name', 'Nazwa', 'text'], ['repo', 'Repozytorium', 'link'], ['st', 'Status', 'status', ['Używam', 'Do sprawdzenia', 'Porzucone']], ['cat', 'Do czego', 'select', ['Workflow', 'Frontend', 'Bezpieczeństwo', 'Dane', 'Design']], ['add', 'Dodano', 'date'], ['rate', 'Ocena', 'rating']],
-        rows: [{ name: 'Superpowers', repo: 'github.com/obra/superpowers', st: 'Używam', cat: 'Workflow', add: '02.11.2026', rate: 5 }, { name: 'Frontend Design', repo: 'github.com/anthropics/skills', st: 'Używam', cat: 'Frontend', add: '05.11.2026', rate: 4 },
-          { name: 'Security Review', repo: 'github.com/anthropics/claude-code', st: 'Do sprawdzenia', cat: 'Bezpieczeństwo', add: '12.11.2026', rate: 0 }, { name: 'Context7', repo: 'context7.com', st: 'Używam', cat: 'Dane', add: '20.10.2026', rate: 4 },
-          { name: 'Playwright MCP', repo: 'github.com/microsoft/playwright-mcp', st: 'Do sprawdzenia', cat: 'Frontend', add: '14.11.2026', rate: 0 }, { name: 'Figma MCP', repo: 'figma.com', st: 'Używam', cat: 'Design', add: '28.10.2026', rate: 3 },
-          { name: 'Task Master', repo: 'github.com/eyaltoledano/claude-task-master', st: 'Porzucone', cat: 'Workflow', add: '01.10.2026', rate: 2 }] },
+      plugins: { t: 'Miejsca', d: 'Miejsca, w których byłem albo chcę sprawdzić.', ini: 'MO', col: '#5b3b8c', cw: { name: 197, st: 160, cat: 161, add: 104, rate: 108 },
+        cols: [['name', 'Nazwa', 'text'], ['repo', 'Strona', 'link'], ['st', 'Status', 'status', ['Lubię', 'Do sprawdzenia', 'Odpuszczone']], ['cat', 'Na co', 'select', ['Spacer', 'Jedzenie', 'Kultura', 'Sport', 'Zakupy']], ['add', 'Dodano', 'date'], ['rate', 'Ocena', 'rating']],
+        rows: [{ name: 'Ogród botaniczny', repo: 'ogrod.example.com', st: 'Lubię', cat: 'Spacer', add: '02.11.2026', rate: 5 }, { name: 'Bar mleczny', repo: 'bar-mleczny.example.com', st: 'Lubię', cat: 'Jedzenie', add: '05.11.2026', rate: 4 },
+          { name: 'Ścianka wspinaczkowa', repo: 'scianka.example.com', st: 'Do sprawdzenia', cat: 'Sport', add: '12.11.2026', rate: 0 }, { name: 'Kino studyjne', repo: 'kino.example.com', st: 'Lubię', cat: 'Kultura', add: '20.10.2026', rate: 4 },
+          { name: 'Piekarnia za rogiem', repo: 'piekarnia.example.com', st: 'Do sprawdzenia', cat: 'Jedzenie', add: '14.11.2026', rate: 0 }, { name: 'Targ staroci', repo: 'targ.example.com', st: 'Lubię', cat: 'Zakupy', add: '28.10.2026', rate: 3 },
+          { name: 'Rejs po rzece', repo: 'rejsy.example.com', st: 'Odpuszczone', cat: 'Spacer', add: '01.10.2026', rate: 2 }] },
       sites: { t: 'Narzędzia i serwisy', d: 'Narzędzia i serwisy, do których wracam.', ini: 'SI', col: '#0e7490', cw: { name: 170, url: 232, cost: 142, note: 168, rate: 108 },
         cols: [['name', 'Nazwa', 'text'], ['url', 'Adres', 'link'], ['cat', 'Kategoria', 'select', ['Bezpieczeństwo', 'Design', 'Narzędzia', 'Nauka']], ['rate', 'Ocena', 'rating'], ['cost', 'Koszt / mies.', 'number', null, { fmt: 'zl' }], ['note', 'Notatka', 'text']],
-        rows: [{ name: 'TryHackMe', url: 'tryhackme.com', cat: 'Bezpieczeństwo', rate: 5, cost: 0, note: 'Pokoje do ścieżki Jr Penetration Tester.' }, { name: 'Mobbin', url: 'mobbin.com', cat: 'Design', rate: 4, cost: 0, note: 'Wzorce ekranów z prawdziwych aplikacji.' },
-          { name: 'Excalidraw', url: 'excalidraw.com', cat: 'Narzędzia', rate: 5, cost: 0, note: 'Szkice i diagramy do notatek.' }, { name: 'shadcn/ui', url: 'ui.shadcn.com', cat: 'Design', rate: 5, cost: 0, note: 'Komponenty do Rhytm.' },
-          { name: 'Hack The Box', url: 'hackthebox.com', cat: 'Bezpieczeństwo', rate: 4, cost: 0, note: 'Maszyny po skończeniu TryHackMe.' }, { name: 'Framer', url: 'framer.com', cat: 'Narzędzia', rate: 4, cost: 60, note: 'Strony dla klientów.' },
-          { name: 'roadmap.sh', url: 'roadmap.sh', cat: 'Nauka', rate: 4, cost: 0, note: 'Ścieżki nauki backendu i cyberbezpieczeństwa.' }, { name: 'LeetCode', url: 'leetcode.com', cat: 'Nauka', rate: 3, cost: 0, note: '' }] },
-      // Filmy i seriale: szablon Strony, nie osobny moduł (decyzja Mejsona)
+        rows: [{ name: 'Duolingo', url: 'duolingo.com', cat: 'Nauka', rate: 5, cost: 0, note: 'Hiszpański, 10 minut dziennie.' }, { name: 'Pinterest', url: 'pinterest.com', cat: 'Design', rate: 4, cost: 0, note: 'Pomysły na zdjęcia i wnętrza.' },
+          { name: 'Excalidraw', url: 'excalidraw.com', cat: 'Narzędzia', rate: 5, cost: 0, note: 'Szkice i diagramy do notatek.' }, { name: 'Canva', url: 'canva.com', cat: 'Design', rate: 5, cost: 0, note: 'Grafiki na bloga.' },
+          { name: 'Coursera', url: 'coursera.org', cat: 'Nauka', rate: 4, cost: 0, note: 'Kurs angielskiego i marketingu.' }, { name: 'Dropbox', url: 'dropbox.com', cat: 'Narzędzia', rate: 4, cost: 60, note: 'Pliki dla klientów.' },
+          { name: 'Khan Academy', url: 'khanacademy.org', cat: 'Nauka', rate: 4, cost: 0, note: 'Powtórka z matematyki i statystyki.' }, { name: 'Lichess', url: 'lichess.org', cat: 'Nauka', rate: 3, cost: 0, note: '' }] },
+      // Filmy i seriale: szablon Strony, nie osobny moduł
       films: { t: 'Do oglądania', d: 'Co oglądam, co czeka w kolejce i na którym odcinku skończyłem.', ini: 'FS', col: '#9a3412', films: true, cw: { name: 220, st: 148, typ: 94, sez: 98, odc: 116, plat: 120, rate: 104, add: 99 },
         cols: [['name', 'Tytuł', 'text'], ['typ', 'Typ', 'select', ['Film', 'Serial']], ['st', 'Status', 'status', ['Oglądam', 'Do obejrzenia', 'Obejrzane', 'Porzucone']], ['sez', 'Sezon', 'number'], ['odc', 'Odcinek', 'number'], ['plat', 'Platforma', 'select', ['Netflix', 'HBO Max', 'Apple TV+', 'Disney+', 'Kino']], ['rate', 'Ocena', 'rating'], ['add', 'Dodano', 'date']],
         rows: [{ name: 'The Last of Us', typ: 'Serial', st: 'Oglądam', sez: 2, odc: 4, plat: 'HBO Max', rate: 5, add: '03.11.2026' }, { name: 'Severance', typ: 'Serial', st: 'Oglądam', sez: 1, odc: 7, plat: 'Apple TV+', rate: 5, add: '20.10.2026' },
@@ -1735,7 +1735,7 @@ class Component extends DCLogic {
     // szablony nowej bazy
     const TPL = [
       ['sites', 'Strony internetowe', 'Nazwa, adres, kategoria, ocena, koszt', 'SI', '#0e7490', PAGES.sites.cols],
-      ['plugins', 'Pluginy Claude Code', 'Nazwa, repozytorium, status, do czego, data', 'PC', '#5b3b8c', PAGES.plugins.cols],
+      ['plugins', 'Pluginy Claude Code', 'Nazwa, repozytorium, status, do czego, data', 'PC', '#5b3b8c', [['name', 'Nazwa', 'text'], ['repo', 'Repozytorium', 'link'], ['st', 'Status', 'status', ['Używam', 'Do sprawdzenia', 'Porzucone']], ['cat', 'Do czego', 'select', ['Workflow', 'Frontend', 'Bezpieczeństwo', 'Dane', 'Design']], ['add', 'Dodano', 'date'], ['rate', 'Ocena', 'rating']]],
       ['films', 'Filmy i seriale', 'Tytuł, typ, status, sezon, odcinek, platforma', 'FS', '#9a3412', PAGES.films.cols],
       ['shop', 'Lista zakupów', 'Rzecz, sklep, kwota, kupione', 'LZ', '#2f5239', [['name', 'Rzecz', 'text'], ['shop', 'Sklep', 'select', ['Biedronka', 'Lidl', 'Online']], ['price', 'Kwota', 'number', null, { fmt: 'zl' }], ['done', 'Kupione', 'check']]],
       ['people', 'Kontakty', 'Osoba, link, firma, ostatni kontakt', 'KO', '#9a3412', [['name', 'Osoba', 'text'], ['in', 'LinkedIn', 'link'], ['co', 'Firma', 'text'], ['last', 'Ostatni kontakt', 'date']]],
@@ -1807,7 +1807,7 @@ class Component extends DCLogic {
     let IM = {};
     if (im && im.f) {
       const nC = cols.find((c) => c[0] === 'name'), pk = cols.filter((c) => c !== nC && /^(status|select|number|link)$/.test(c[2])).slice(0, 2);
-      const nms = ({ shop: ['Lampa biurkowa', 'Dywan', 'Ekspres do kawy'], plugins: ['context7', 'serena', 'playwright'], films: ['Dark', 'Paddington 2', 'The Bear'], sites: ['Regex101', 'Can I use', 'Excalidraw'] }[pg.replace('shopw', 'shop')] || ['Pozycja 1', 'Pozycja 2', 'Pozycja 3']).concat(tops.slice(0, 1).map((r) => r.name));
+      const nms = ({ shop: ['Lampa biurkowa', 'Dywan', 'Ekspres do kawy'], plugins: ['Kino letnie', 'Park linowy', 'Pijalnia czekolady'], films: ['Dark', 'Paddington 2', 'The Bear'], sites: ['Regex101', 'Can I use', 'Excalidraw'] }[pg.replace('shopw', 'shop')] || ['Pozycja 1', 'Pozycja 2', 'Pozycja 3']).concat(tops.slice(0, 1).map((r) => r.name));
       const val = (c, i) => c[2] === 'number' ? [240, 890, 1900, 120][i] : c[2] === 'link' ? nms[i].toLowerCase().replace(/[^a-z0-9]+/g, '') + '.com' : c[3][Math.min(i % 2 ? 1 : 2, c[3].length - 1)];
       const heads = [{ t: nC[1], k: 'name', v: nms }].concat(pk.map((c) => ({ t: c[1], k: c[0], v: nms.map((_, i) => val(c, i)) })), [{ t: 'Uwagi', k: 'new', v: ['do biurka', '160 × 230', 'na później', ''].slice(0, nms.length) }]);
       const mp = heads.map((h, i) => im.map[i] || h.k), twice = mp.find((k, i) => k !== 'new' && k !== 'skip' && mp.indexOf(k) !== i), nI = mp.indexOf('name');

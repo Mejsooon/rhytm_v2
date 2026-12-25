@@ -2254,6 +2254,7 @@ export type Database = {
           tracked_sports: Json;
           display_name: string | null;
           goals: string[] | null;
+          module_order: string[];
           modules: string[];
           height_cm: number | null;
           learn_goal_hours: number;
@@ -2311,6 +2312,7 @@ export type Database = {
           tracked_sports?: Json;
           display_name?: string | null;
           goals?: string[] | null;
+          module_order?: string[];
           modules?: string[];
           height_cm?: number | null;
           learn_goal_hours?: number;
@@ -2368,6 +2370,7 @@ export type Database = {
           tracked_sports?: Json;
           display_name?: string | null;
           goals?: string[] | null;
+          module_order?: string[];
           modules?: string[];
           height_cm?: number | null;
           learn_goal_hours?: number;
@@ -3860,6 +3863,10 @@ export type Database = {
           p_id: string | null;
         };
         Returns: Json;
+      };
+      save_phone_device: {
+        Args: { p_label: string; p_token: string };
+        Returns: string;
       };
       save_push_subscription: {
         Args: {

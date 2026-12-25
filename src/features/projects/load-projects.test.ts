@@ -139,7 +139,7 @@ describe("loadProjects: future blocks", () => {
     seed("block_statuses", decision("s", "2026-11-24"));
     const { future } = await loadProject();
     expect(future.map((b) => b.date)).toEqual([TODAY, "2026-11-26", "2026-12-01", "2026-12-03", "2026-12-08", "2026-12-10", "2026-12-15", "2027-06-01"]);
-    expect(future[0]).toEqual({ blockId: "s", title: "rhytm", taskTitle: null, date: TODAY, startMin: 1140, endMin: 1260, origin: "series", foreign: false });
+    expect(future[0]).toEqual({ blockId: "s", day: TODAY, title: "rhytm", taskTitle: null, date: TODAY, startMin: 1140, endMin: 1260, origin: "series", foreign: false });
   });
 
   it("a project task gives the title, a task from outside the project gives foreign", async () => {

@@ -9,22 +9,14 @@ import { archivedSince } from "@/features/habits/model";
 import { CURRENCY_SYMBOLS } from "@/features/money/model";
 import { sportStatus } from "@/features/sport/model";
 import { buildTodayBlocks } from "@/features/today/status-model";
+import { readAllPages } from "@/lib/read-all-pages";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import type { BusySlot } from "./course-model";
 import { ensureLearn } from "./ensure-learn";
 import { studyWeek, type BlockPlan, type Book, type Course, type LearnData } from "./model";
 
-// PostgREST cuts a response to 1000 rows, so it is read in pages, always in a fixed order
-export async function readAllPages<T>(page: (first: number, last: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
-  const rows: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await page(from, from + 999);
-    if (error) throw new Error(error.message);
-    rows.push(...(data ?? []));
-    if ((data ?? []).length < 1000) return rows;
-  }
-}
+export { readAllPages };
 
 // From yesterday, because a workout may cross midnight
 export async function loadBusy(

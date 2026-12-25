@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { fmt, MACRO_COLORS, MealTile, PANEL, ENTRANCE } from "./food-ui";
+import { MealTile, PANEL, ENTRANCE } from "./food-ui";
+import { fmt, MACRO_COLORS } from "./format";
 import { plain } from "./library";
 import { mealOf, recipeMacro, type FoodIndex, type Macro, type Meal, type Recipe } from "./model";
 

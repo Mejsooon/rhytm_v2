@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import { AnswerBody, AnswerSources } from "./answer-body";
 import { AnswerSteps, LiveSteps } from "./answer-steps";
 import { AskOptions } from "./ask-options";
-import { ChangeCard, textOver } from "./change-card";
+import { ChangeCard } from "./change-card";
+import { textOver } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import type { ChatClock } from "./conversation-groups";
 import { CARD_LINK } from "./draft-card";
@@ -17,7 +18,8 @@ import { MemoryRow } from "./memory/memory-row";
 import { plainAnswer } from "./plain-answer";
 import { repeatsChange } from "./repeats-change";
 import { NeedCard } from "./returns/need-card";
-import type { AssistantChat, ChatConversation, ChatMessage } from "./use-assistant-chat";
+import type { ChatConversation, ChatMessage } from "./chat-core";
+import type { AssistantChat } from "./use-assistant-chat";
 import { citedPages } from "./web-source";
 
 // Inside a .group/message

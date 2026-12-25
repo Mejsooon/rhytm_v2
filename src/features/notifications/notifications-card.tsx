@@ -14,7 +14,7 @@ import { saveNotificationSettings, sendTestPush } from "./actions";
 import { DesktopChannels } from "./desktop-channels";
 import { DevicesCard, type DeviceItem } from "./devices-card";
 import { HabitRemindersCard, type HabitReminderItem } from "./habit-reminders-card";
-import { KIND_GROUPS, type KindKey } from "./kinds";
+import { HEALTH_KINDS, KIND_GROUPS, type KindKey } from "./kinds";
 import { usePushDevice, type PushStatus } from "./use-push-device";
 
 export type NotificationSettings = Record<KindKey, boolean> & {
@@ -23,7 +23,6 @@ export type NotificationSettings = Record<KindKey, boolean> & {
   quietTo: string; // HH:MM
 };
 
-const HEALTH_KINDS: readonly KindKey[] = ["sport", "week", "records", "bedtime", "meal"];
 
 export function NotificationsTab({
   settings,
@@ -69,11 +68,11 @@ export function NotificationsTab({
     <>
       {desktop ? (
         <DesktopChannels>
-          <QuietHours value={value} set={set} without="powiadomień" />
+          <QuietHours value={value} set={set} without="powiadomień" later="" />
         </DesktopChannels>
       ) : (
         <Channels push={push} devices={devices} timeZone={timeZone}>
-          <QuietHours value={value} set={set} without="pusha" />
+          <QuietHours value={value} set={set} without="pusha" later=", a reszta rano w jednym powiadomieniu" />
         </Channels>
       )}
       <Section
@@ -180,10 +179,12 @@ function QuietHours({
   value,
   set,
   without,
+  later,
 }: {
   value: NotificationSettings;
   set: (patch: Partial<NotificationSettings>) => void;
   without: string;
+  later: string;
 }) {
   const equalHours = value.quietFrom === value.quietTo;
   // The database rejects equal hours, so the other one moves by an hour
@@ -199,7 +200,7 @@ function QuietHours({
       title="Cicha noc"
       description={
         value.quiet && !equalHours
-          ? `Od ${value.quietFrom} do ${value.quietTo} bez ${without}. Wylot i pora snu przychodzą zawsze`
+          ? `Od ${value.quietFrom} do ${value.quietTo} bez ${without}. Nawyki z godziną, wylot i pora snu przychodzą zawsze${later}`
           : "Wyłączona. Powiadomienia przychodzą o każdej porze"
       }
     >

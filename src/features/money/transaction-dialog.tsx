@@ -16,7 +16,7 @@ import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { addTransaction, discardTransaction, updateTransaction, type TxInput } from "./actions";
 import { CategoryDialog } from "./category-dialog";
-import { categoryColor, categoryLimit, dayMonth, formatMoney, parseAmount, inMonth, type Account, type Category, type MoneyData, type Tx } from "./model";
+import { categoryColor, categoryLimit, dayMonth, formatMoney, parseAmount, inMonth, movesBalance, tripChoices, type Category, type MoneyData, type Tx } from "./model";
 import { addSubscription, undoAddSubscription } from "./subscription-actions";
 import { subsTotals } from "./subscriptions";
 
@@ -68,11 +68,8 @@ export function TransactionDialog({
   if (pickedCategoryId !== defaultCategoryId && !categories.some((c) => c.id === pickedCategoryId)) setPickedCategoryId(defaultCategoryId);
   const travelId = data.categories.find((c) => c.system === "trip")?.id;
   const isTravel = type === "expense" && pickedCategoryId !== null && pickedCategoryId === travelId;
-  // Upcoming and ongoing from the nearest, then past ones from the last year, newest first; the edited entry keeps its
-  // own
-  const upcomingTrips = data.trips.filter((t) => t.end >= data.today);
-  const trips = [...upcomingTrips, ...data.trips.filter((t) => t.end < data.today && (t.end >= addDays(data.today, -365) || t.id === edit?.tripId)).reverse()];
-  const [tripId, setTripId] = useState(edit && edit.categoryId === travelId ? edit.tripId : (upcomingTrips[0]?.id ?? null));
+  const trips = tripChoices(data, edit?.tripId);
+  const [tripId, setTripId] = useState(edit && edit.categoryId === travelId ? edit.tripId : (trips.find((t) => t.end >= data.today)?.id ?? null));
   const trip = trips.find((t) => t.id === tripId);
   const [otherIncome, setOtherIncome] = useState(edit?.incomeOther ?? false);
   const [accountId, setAccountId] = useState(edit?.accountId ?? data.defaultAccountId);
@@ -125,20 +122,15 @@ export function TransactionDialog({
   const addedFixed = isSub ? (cents ?? 0) / (cycle === "year" ? 12 : 1) : 0;
   const fixedShare = fixedNow + addedFixed > 0 ? (fixedNow / (fixedNow + addedFixed)) * 100 : 0;
 
-  // Today's balances of both transfer accounts: without the edited entry and after saving. An entry before the
-  // account's start day does not move the balance, and on the start day only one added by hand after the balance was
-  // set does, as in money_balances. Moments are compared as texts from the database, because Date loses microseconds.
-  const movesBalance = (a: Account, date: IsoDate) =>
-    a.startDate !== null &&
-    (date > a.startDate || (date === a.startDate && (!edit || (!edit.imported && a.startSetAt !== null && edit.createdAt > a.startSetAt))));
+  // Today's balances of both transfer accounts: without the edited entry and after saving
   const balances = [account, toAccount].map((a, i) => {
     if (!a || a.startDate === null || a.balanceToday === null) return { name: a?.name ?? "—", before: null, after: null };
-    const effect = !edit || !movesBalance(a, edit.date) ? 0 : edit.accountId === a.id ? -edit.amount : edit.toAccountId === a.id ? edit.amount : 0;
+    const effect = !edit || !movesBalance(a, edit.date, edit) ? 0 : edit.accountId === a.id ? -edit.amount : edit.toAccountId === a.id ? edit.amount : 0;
     const before = a.balanceToday - effect;
-    return { name: a.name, before, after: before + (movesBalance(a, day) ? (cents ?? 0) * (i === 0 ? -1 : 1) : 0) };
+    return { name: a.name, before, after: before + (movesBalance(a, day, edit) ? (cents ?? 0) * (i === 0 ? -1 : 1) : 0) };
   });
   const belowZero = balances[0].before !== null && balances[0].after !== null && balances[0].after < 0 && balances[0].after < balances[0].before;
-  const beforeStart = isSub ? [] : [account, isTransfer ? toAccount : undefined].filter((a) => a && a.startDate !== null && !movesBalance(a, day));
+  const beforeStart = isSub ? [] : [account, isTransfer ? toAccount : undefined].filter((a) => a && a.startDate !== null && !movesBalance(a, day, edit));
 
   const shortcuts = isPast
     ? [range.to, range.from].map((date) => ({ label: dayMonth(date), date }))
@@ -315,7 +307,7 @@ export function TransactionDialog({
             id="tx-description"
             autoComplete="off"
             maxLength={200}
-            placeholder={isSub ? "np. Netflix" : type === "expense" ? "np. Biedronka" : "np. Zlecenie Framer"}
+            placeholder={isSub ? "np. Netflix" : type === "expense" ? "np. Biedronka" : "np. Wypłata"}
             value={description}
             aria-invalid={noDescription}
             aria-describedby={noDescription ? "tx-description-error" : undefined}

@@ -1143,7 +1143,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <dc-import name="CMModules" active="CMLearnBooks" hint-size="100%,242px"></dc-import>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbStr}}" aria-controls="sb-str" title="{{sbStrT}}" onClick="{{sbStrGo}}">Strony<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color:#6b6b73"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-l" id="sb-str" data-open="{{sbStr}}"><div>
-    <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%A7%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Pluginy Claude Code</a>
+    <a href="CMPage.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%93%8D%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Miejsca w okolicy</a>
     <a href="CMPageCards.dc.html" class="sb-i"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2212.5%22%20font-size%3D%2220%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22central%22%20font-family%3D%22Segoe%20UI%20Emoji%2C%20Apple%20Color%20Emoji%2C%20Noto%20Color%20Emoji%2C%20sans-serif%22%3E%F0%9F%8C%8D%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" width="16" height="16" style="flex: none">Strony internetowe</a>
     </div></div>
     <div class="sb-sp"></div>
@@ -1151,8 +1151,8 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMSettings.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>Ustawienia</a>
     <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
     <div class="sb-u">
-      <span class="av" aria-hidden="true">M</span>
-      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Pro</span></span>
+      <span class="av" aria-hidden="true">A</span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Adam</b><span class="xs mut">Plan Pro</span></span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
     </div>
   </nav>
@@ -1432,23 +1432,23 @@ class Component extends DCLogic {
     const dlg0 = st.inited ? st.dlg : (P.open === 'add' ? 'add' : P.open === 'finish' ? 'finish' : P.open === 'fill' || P.open === 'genres' ? P.open : null);
     const set = (o) => this.setState(Object.assign({ inited: true, dlg: dlg0 }, o));
     // gatunki użytkownika: [id, nazwa, kolor]; książka bez gatunku ma '' (także po usunięciu jej gatunku)
-    const GS = st.gs || [['Rozwój', '#6b9a78'], ['Bezpieczeństwo', '#2f5239'], ['Finanse', '#e2b53c'], ['Biznes', '#8ea3e0'], ['Fantastyka', '#c9b3e6'], ['Programowanie', '#e9a46b'], ['Historia', '#a8a29e'], ['Kryminał', '#b4534b'], ['Biografia', '#4b86a6'], ['Powieść', '#d58bb0']].map(([n, c]) => [n, n, c]);
+    const GS = st.gs || [['Rozwój', '#6b9a78'], ['Zdrowie', '#2f5239'], ['Finanse', '#e2b53c'], ['Biznes', '#8ea3e0'], ['Fantastyka', '#c9b3e6'], ['Reportaż', '#e9a46b'], ['Historia', '#a8a29e'], ['Kryminał', '#b4534b'], ['Biografia', '#4b86a6'], ['Powieść', '#d58bb0']].map(([n, c]) => [n, n, c]);
     const GPAL = [['#6b9a78', 'Szałwia'], ['#2f5239', 'Las'], ['#7a8f3c', 'Oliwka'], ['#e2b53c', 'Żółty'], ['#e9a46b', 'Pomarańcz'], ['#b4534b', 'Cegła'], ['#d58bb0', 'Róż'], ['#c9b3e6', 'Lawenda'], ['#8ea3e0', 'Niebieski'], ['#4b86a6', 'Morski'], ['#a8a29e', 'Piasek'], ['#52525b', 'Grafit']], GNO = '#d4d4d8';
     const gen = (b) => GS.some((g) => g[0] === b[8]) ? b[8] : '';
     const COV = ['#2f5239', '#1d3b8f', '#9a3412', '#5b3b8c', '#7a5a06', '#0e7490', '#be185d', '#3f3f46', '#4d7c0f', '#b45309', '#1e40af'];
     // [id, tytuł, autor, status, strony, strona, ocena, data, gatunek]
     const BASE = [
       [1, 'Atomic Habits', 'James Clear', 'now', 320, 142, 0, '', 'Rozwój'],
-      [2, 'Hacking: The Art of Exploitation', 'Jon Erickson', 'now', 488, 96, 0, '', 'Bezpieczeństwo'],
+      [2, 'Dlaczego śpimy', 'Matthew Walker', 'now', 488, 96, 0, '', 'Zdrowie'],
       [3, 'Psychologia pieniędzy', 'Morgan Housel', 'read', 256, 256, 5, '02.11.2026', 'Finanse'],
       [4, 'Deep Work', 'Cal Newport', 'read', 296, 296, 4, '12.10.2026', 'Rozwój'],
       [5, 'Zero to One', 'Peter Thiel', 'read', 224, 224, 4, '28.08.2026', 'Biznes'],
       [6, 'Diuna', 'Frank Herbert', 'read', 712, 712, 5, '15.06.2026', 'Fantastyka'],
-      [7, 'The Pragmatic Programmer', 'D. Thomas, A. Hunt', 'read', 352, 352, 3, '20.04.2026', 'Programowanie'],
+      [7, 'Gulasz z turula', 'Krzysztof Varga', 'read', 352, 352, 3, '20.04.2026', 'Reportaż'],
       [8, 'Ostatnie życzenie', 'Andrzej Sapkowski', 'read', 332, 332, 4, '03.02.2026', ''],
       [9, 'Sapiens', 'Yuval Noah Harari', 'read', 544, 544, 4, '11.12.2025', 'Historia'],
-      [10, 'The Web Application Hacker’s Handbook', 'D. Stuttard, M. Pinto', 'want', 912, 0, 0, '', 'Bezpieczeństwo'],
-      [11, 'Clean Code', 'Robert C. Martin', 'want', 464, 0, 0, '', ''],
+      [10, 'Urodzeni biegacze', 'Christopher McDougall', 'want', 912, 0, 0, '', 'Zdrowie'],
+      [11, 'Quo vadis', 'Henryk Sienkiewicz', 'want', 464, 0, 0, '', ''],
       [12, 'Mindset', 'Carol Dweck', 'drop', 320, 88, 0, '', 'Rozwój']
     ];
     const ST = { now: ['Czytam', 'pill info', '#2643a8'], want: ['Do przeczytania', 'pill gr', '#a1a1aa'], read: ['Przeczytane', 'pill ok', '#3f7350'], drop: ['Porzucone', 'pill warn', '#b45309'] };
@@ -1583,7 +1583,7 @@ class Component extends DCLogic {
       { k: 'Nauka w ostatnich 7 dniach', v: hm(learn) + ' h', d: 'cel ' + WEEK_GOAL / 60 + ' h tygodniowo',
         rows: [{ k: 'Kursy', v: hmL(CRS_MIN) }, { k: 'Czytanie', v: hmL(READ_MIN) }, { k: 'Do celu brakuje', v: hmL(WEEK_GOAL - learn) }], note: 'Kursy: pn 1:30, dziś 0:30 (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: nawyk „Czytanie 20 min”, pt–pn po 20 min. Ta sama liczba jest w Kursach.' }
     ].map((r, i) => Object.assign({ rows: [], note: '' }, r, { id: 'ro-' + i, vC: 'kpi-v cu' + (r.bad ? ' dn' : '') }));
-    const CRS = [['TH', '#b91c1c', 'Jr Penetration Tester', 'TryHackMe · lekcja śr. 20:00', 14, 32], ['UD', '#a435f0', 'Python od podstaw', 'Udemy · bez terminu', 41, 64], ['CC', '#0e7490', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · do 20.12', 6, 17]];
+    const CRS = [['CO', '#1d4ed8', 'Business English B2', 'Coursera · lekcja śr. 20:00', 14, 32], ['UD', '#a435f0', 'Hiszpański od podstaw', 'Udemy · bez terminu', 41, 64], ['CO', '#1d4ed8', 'Marketing internetowy', 'Coursera · do 20.12', 6, 17]];
     const recN = Math.min(4, L.filter((b) => b[3] === 'read').length), genC = new Set(read26.map((b) => gen(b)).filter(Boolean)).size;
     return {
       // przyciski obok tytułu; bez danych zostają na miejscu, ale są nieaktywne

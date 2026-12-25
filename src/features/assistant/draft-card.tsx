@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/features/settings/section";
 import { cn } from "@/lib/utils";
-import { isWorking, statusOf, type Tone } from "./changes/card-texts";
+import { isWorking, type Tone } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
+import { draftState, draftStatus, swapPick, togglePick } from "./changes/draft-view";
 import { NO_PICKS, type MenuPicks } from "./changes/menu";
 import { useChange, type Click } from "./changes/use-change";
 import type { ChatClock } from "./conversation-groups";
@@ -46,10 +47,9 @@ export function CardHead({ icon: Icon, color, title, tone, status }: { icon: Luc
 // saved: the picks of the last save
 export function useDraft({ change, chat, isOld = false }: CardProps, saved: MenuPicks | null) {
   const actions = useChange(change, { onResult: chat.putChanges, reload: chat.reloadChanges, say: chat.say });
-  const { state, canUndo, isExpired } = change;
+  const { canUndo } = change;
   const [draft, setPicks] = useState<MenuPicks>(saved ?? NO_PICKS);
   const [isReopened, setIsReopened] = useState(false);
-  const isDraft = !isExpired && !canUndo && !isWorking(change) && (((state === "open" || state === "failed") && !isOld) || isReopened);
   return {
     ...actions,
     // What was saved can come from another window
@@ -63,10 +63,9 @@ export function useDraft({ change, chat, isOld = false }: CardProps, saved: Menu
       setIsReopened(value);
     },
     isBusy: actions.pending || isWorking(change),
-    isDraft,
-    isOff: !isDraft && (isOld || state === "declined" || state === "undone") && !canUndo,
-    toggle: (i: number) => setPicks((p) => ({ ...p, off: p.off.includes(i) ? p.off.filter((x) => x !== i) : [...p.off, i].sort((a, b) => a - b) })),
-    choose: (i: number, option: number) => setPicks((p) => ({ ...p, swaps: { ...p.swaps, [i]: option } })),
+    ...draftState(change, { isOld, isReopened }),
+    toggle: (i: number) => setPicks((p) => togglePick(p, i)),
+    choose: (i: number, option: number) => setPicks((p) => swapPick(p, i, option)),
   };
 }
 type Draft = ReturnType<typeof useDraft>;
@@ -101,7 +100,7 @@ export function DraftCard({
 }) {
   const { boxRef, pending, problem, click, leave, isOld, isReopened, setIsReopened, reopen, isBusy, isDraft, isOff } = draft;
   const { state, canUndo, isExpired } = change;
-  const [status, tone]: [string, Tone] = isBusy ? statusOf({ ...change, state: pending && !isWorking(change) ? "applying" : state }) : canUndo && state === "applied" ? [`dodane: ${added}`, "ok"] : isDraft && state !== "failed" ? ["szkic", "gray"] : isOff && isOld && (state === "open" || state === "failed") ? ["niżej jest nowszy", "gray"] : state === "declined" ? ["nic nie dodane", "gray"] : statusOf(change);
+  const [status, tone] = draftStatus(change, { isDraft, isOff, isOld, pending, added });
   const reason = change.note && !above.includes(change.note) ? change.note : null;
   const text = reason ?? (isDraft ? note : undefined);
 

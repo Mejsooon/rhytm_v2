@@ -5,6 +5,7 @@ import * as webpush from "web-push";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import { isPhoneToken, sendToPhones } from "./expo-push";
 import { FLAG_KEYS, type FlagColumn } from "./kinds";
 
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -156,8 +157,12 @@ export async function sendTestPush(): Promise<
     tag: "test",
     url: "/ustawienia/powiadomienia",
   });
+  const browsers = devices.filter(({ endpoint }) => !isPhoneToken(endpoint));
+  const toPhones = sendToPhones(
+    devices.filter(({ endpoint }) => isPhoneToken(endpoint)).map(({ endpoint }) => ({ endpoint, kind: "test", title: "rhytm", body: "Powiadomienia działają ✓", tag: "test", url: "/ustawienia/powiadomienia" })),
+  );
   const results = await Promise.allSettled(
-    devices.map((device) =>
+    browsers.map((device) =>
       webpush.sendNotification(
         { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
         payload,
@@ -166,8 +171,9 @@ export async function sendTestPush(): Promise<
     ),
   );
 
-  let sent = 0;
-  const expired: string[] = [];
+  const phones = await toPhones;
+  let sent = phones.sent;
+  const expired = phones.expired;
   results.forEach((result, i) => {
     if (result.status === "fulfilled") {
       sent += 1;
@@ -176,7 +182,7 @@ export async function sendTestPush(): Promise<
     // 404/410: the subscription expired or was revoked in the browser
     const statusCode = (result.reason as { statusCode?: number })?.statusCode;
     if (statusCode === 404 || statusCode === 410) {
-      expired.push(devices[i].endpoint);
+      expired.push(browsers[i].endpoint);
     }
   });
 

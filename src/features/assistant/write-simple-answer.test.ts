@@ -19,10 +19,11 @@ vi.mock("./context/load-context", async (original) => ({
 }));
 
 import type { AnswerEvent } from "./answer-store";
-import { undoChange } from "./changes/change-actions";
+import { applyChange, undoChange } from "./changes/change-actions";
 import { seedFood } from "./changes/test-food";
 import { FRI, MON, NOW, planDb, SAT, THU, uid, USER, WED } from "./changes/test-plan";
 import type { ChangeModule, SourceKey } from "./sources";
+import { refOf } from "./ref";
 import { writeSimpleAnswer } from "./write-simple-answer";
 
 const TALK = "c0000000-0000-4000-8000-000000000001";
@@ -104,7 +105,7 @@ it("two calls are one card, and a deletion or a search on the web leaves it wait
   expect((deleted.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
   const web = await ask("Sprawdź godziny i przesuń", [READ, { search: "godziny otwarcia", calls: [move(now, { start: "13:00" })] }, { text: "Przesunięte." }]);
   expect((web.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
-  expect(web.stored.text).toBe("Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.");
+  expect(web.stored.text).toMatch(/Przesunięte\.$/);
   expect(web.stored.details).toMatchObject({ pages: [{ url: "https://a.example/x", title: "Strona" }], steps: expect.arrayContaining([expect.objectContaining({ text: "Szukam: „godziny otwarcia”" })]) });
   // What the page said is still in the conversation
   const after = await ask("To przesuń na 13", [READ, { calls: [move(now, { start: "13:00" })] }, { text: "Karta czeka." }]);
@@ -379,4 +380,136 @@ it("a conversation that the assistant started goes to the model whole, after a m
   const roles = (mocks.doStream.mock.calls.at(-1)![0].prompt as { role: string }[]).map((m) => m.role);
   expect(roles).toEqual(["system", "user", "assistant", "user"]);
   expect(sent()).toContain("Najsłabiej idzie Medytacja.");
+});
+
+describe("categories of blocks", () => {
+  type Done = Extract<AnswerEvent, { t: "done" }>;
+  const category = (name: string, position: number, o: object = {}) => ({ id: uid(name), user_id: USER, name, color: "#15803d", position, is_system: false, hidden: false, created_at: "2026-11-01", ...o });
+  const categoryOf = (title: string) => db.all("blocks").find((b) => b.title === title)?.category_id ?? null;
+  const act = (...actions: [action: string, input: object][]): [string, object] => ["act", { actions: actions.map(([action, input]) => ({ action, input })) }];
+  const assign = (name: string): [string, object] => ["edit_block", { id: refOf(uid("Fryzjer")), category: name }];
+  beforeEach(() => {
+    db.tables.categories = [category("Praca", 0), category("Studia", 1), category("Trening", 2, { is_system: true })];
+  });
+
+  it("the agent sees them in every read of the calendar, also of a day without blocks", async () => {
+    for (const filter of [{}, { from: FRI, to: FRI }, { from: "2027-06-01", to: "2027-06-01" }, { name: "nic takiego" }]) {
+      await ask("Co mam?", [{ calls: [["read", { module: "calendar", ...filter }]] }, { text: "Nic." }]);
+      expect(sent()).toContain("kategoria „Praca”");
+    }
+    await ask("Co mam?", [{ calls: [["read", { module: "calendar", from: FRI, to: FRI }]] }, { text: "Nic." }]);
+    expect(sent()).toMatch(/blok „Fryzjer”[^#]*bez kategorii/);
+  });
+
+  it("a category that exists already stops the whole list, and the agent is told to send the rest again", async () => {
+    const { last } = await ask("Fryzjer ma mieć kategorię Praca", [READ, { calls: [act(["save_block_category", { name: "Praca" }], assign("Praca"))] }, { text: "Nic nie zapisałem." }]);
+    expect(last).not.toHaveProperty("change");
+    expect(sent()).toMatch(/Żadna z 2 akcji.*wyślij wszystkie potrzebne jeszcze raz/);
+    expect(sent()).toMatch(/Kategoria „Praca” już jest.*przypisz/i);
+    const again = await ask("Jeszcze raz", [READ, { calls: [act(assign("Praca"))] }, { text: "Gotowe." }]);
+    expect((again.last as Done).change).toMatchObject({ state: "applied" });
+    expect(categoryOf("Fryzjer")).toBe(uid("Praca"));
+  });
+
+  it("a new category can be given to a block in the same request, in one call or in two, and undone", async () => {
+    const save: [string, object] = ["save_block_category", { name: "Dom" }];
+    for (const calls of [[act(save, assign("dom"))], [act(save), act(assign("Dom"))]]) {
+      const { last } = await ask("Dodaj kategorię Dom i daj ją fryzjerowi", [READ, ...calls.map((call) => ({ calls: [call] })), { text: "Gotowe." }]);
+      const { change } = last as Done;
+      expect(change).toMatchObject({ state: "applied" });
+      const made = db.all("categories").find((c) => c.name === "Dom")!;
+      expect(categoryOf("Fryzjer")).toBe(made.id);
+      expect(await undoChange(change!.id)).toMatchObject({ ok: true });
+      expect(categoryOf("Fryzjer")).toBeNull();
+      expect(db.all("categories").some((c) => c.name === "Dom")).toBe(false);
+    }
+  });
+
+  it("the same new category is not made twice in one answer", async () => {
+    const save = act(["save_block_category", { name: "Dom" }]);
+    await ask("Dodaj Dom", [READ, { calls: [save] }, { calls: [save] }, { text: "Gotowe." }]);
+    expect(db.all("categories").filter((c) => c.name === "Dom")).toHaveLength(1);
+  });
+
+  it("a plain new block and a drafted week take a category by its name", async () => {
+    const add = (category: string): [string, object] => ["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30, category }] }];
+    const { last } = await ask("Dodaj dentystę", [READ, { calls: [add("praca")] }, { text: "Gotowe." }]);
+    expect((last as Done).change).toMatchObject({ card: { rows: [["Dentysta", "", expect.stringContaining("Praca")]] } });
+    expect(categoryOf("Dentysta")).toBe(uid("Praca"));
+    await ask("Dodaj dentystę", [READ, { calls: [add("Zdrowie")] }, { text: "Nie ma takiej." }]);
+    expect(sent()).toMatch(/Nie ma kategorii „Zdrowie”. Są: Praca, Studia/);
+
+    const week: [string, object] = ["plan_week", { from: WED, days: 2, blocks: [{ date: WED, start: "13:00", minutes: 60, title: "Kolokwium", category: "Studia", reason: "nauka" }] }];
+    const usage = vi.spyOn(db.client, "rpc").mockImplementation(async () => ({ data: { question: 1, plan: 0, spent: 0 }, error: null }));
+    const planned = await ask("Ułóż", [READ, { calls: [week] }, { text: "Gotowe." }]);
+    usage.mockRestore();
+    expect(await applyChange((planned.last as Done).change!.id)).toMatchObject({ ok: true });
+    expect(categoryOf("Kolokwium")).toBe(uid("Studia"));
+  });
+
+  // The search makes the card wait for a click
+  const waiting = async (...calls: [string, object][]) => {
+    const { last } = await ask("Zrób to", [{ ...READ, search: "x" }, { calls }, { text: "Karta czeka." }]);
+    return (last as Done).change!.id;
+  };
+
+  it("leaves no new category when a later action of the card fails", async () => {
+    const other = db.all("blocks").find((b) => b.id !== uid("Fryzjer") && b.recurrence === null)!;
+    const id = await waiting(act(["save_block_category", { name: "Dom" }], assign("Dom"), ["edit_block", { id: refOf(other.id as string), category: "Dom" }]));
+    db.tables.blocks = db.all("blocks").filter((b) => b !== other);
+    expect(await applyChange(id)).toMatchObject({ ok: false });
+    expect(categoryOf("Fryzjer")).toBeNull();
+    expect(db.all("categories").some((c) => c.name === "Dom")).toBe(false);
+  });
+
+  it("adds a block without its category when that one was deleted before the click", async () => {
+    const id = await waiting(["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30, category: "Praca" }] }]);
+    db.tables.categories = db.all("categories").filter((c) => c.name !== "Praca");
+    expect(await applyChange(id)).toMatchObject({ ok: true });
+    expect(db.all("blocks").some((b) => b.title === "Dentysta")).toBe(true);
+    expect(categoryOf("Dentysta")).toBeNull();
+  });
+});
+
+describe("tasks of blocks", () => {
+  const actTool = () => (mocks.doStream.mock.calls.at(-1)![0].tools as { name: string; description?: string }[]).find((t) => t.name === "act")!.description!;
+
+  it("the agent knows its actions before it reads anything, but only those of the modules that it may change", async () => {
+    await ask("Czy możesz dodawać zadania do bloków?", [{ text: "Tak." }]);
+    expect(actTool()).toContain("add_block_tasks");
+    expect(actTool()).toContain("save_project");
+    db.tables.assistant_settings[0].change_modules = ["calendar"];
+    await ask("A teraz?", [{ text: "Tak." }]);
+    expect(actTool()).toContain("add_block_tasks");
+    expect(actTool()).not.toContain("save_project");
+  });
+
+  it("tasks land on several days of a series at once, and can be undone", async () => {
+    const series = db.all("blocks").find((b) => b.recurrence !== null && (b.recurrence as { freq: string }).freq === "daily")!;
+    const tasks = () => db.all("tasks").filter((t) => t.block_id === series.id && t.title === "Umyć zęby").map((t) => t.occurrence_date);
+    const add = (date: string) => ({ action: "add_block_tasks", input: { id: refOf(series.id as string), date, titles: ["Umyć zęby"] } });
+    const { last } = await ask("Dodaj do rutyny zadanie", [READ, { calls: [["act", { actions: [add(WED), add(THU)] }]] }, { text: "Gotowe." }]);
+    const { change } = last as Extract<AnswerEvent, { t: "done" }>;
+    expect(change).toMatchObject({ state: "applied" });
+    expect(tasks()).toEqual([WED, THU]);
+    expect(await undoChange(change!.id)).toMatchObject({ ok: true });
+    expect(tasks()).toEqual([]);
+  });
+});
+
+describe("an answer with a search and a change", () => {
+  const add: [string, object] = ["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30 }] }];
+
+  it("keeps the text when the agent knew that the card waits", async () => {
+    const ideas = "Karta czeka na kliknięcie.\n\nMożesz też dodać:\n1. światło dzienne,\n2. krótki spacer.";
+    const { stored, last } = await ask("Dodaj dentystę i poszukaj pomysłów na rano", [{ ...READ, search: "poranna rutyna" }, { calls: [add] }, { text: ideas }]);
+    expect(stored.text).toBe(ideas);
+    expect((last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
+  });
+
+  it("keeps it also when the search came after the change, under a line that nothing is saved yet", async () => {
+    const { stored, last } = await ask("Dodaj dentystę i poszukaj pomysłów na rano", [READ, { calls: [add] }, { search: "poranna rutyna", text: "Dodałem dentystę. Pomysł na rano: spacer." }]);
+    expect(stored.text).toMatch(/^Zmiana czeka na Twoje kliknięcie.*Nic się jeszcze nie zmieniło.*\n\nDodałem dentystę\. Pomysł na rano: spacer\.$/);
+    expect((last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
+  });
 });

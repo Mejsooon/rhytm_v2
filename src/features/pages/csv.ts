@@ -134,6 +134,8 @@ export function csvToValues(
   rows: string[][],
   mapping: CsvMapping,
   fields: PageField[],
+  // The phone has no global crypto
+  newId: () => string = () => crypto.randomUUID(),
 ): { rows: Record<string, unknown>[]; newOptions: Record<string, FieldOption[]> } {
   type Target = { column: number; key: string; field: PageField };
   const targets: Target[] = [];
@@ -193,7 +195,7 @@ export function csvToValues(
         if (found) v = found.id;
         else if (known.length < MAX_OPTIONS) {
           const newOption: FieldOption = {
-            id: crypto.randomUUID(),
+            id: newId(),
             label: raw.slice(0, 60),
             color: PALETTE[known.length % PALETTE.length],
           };

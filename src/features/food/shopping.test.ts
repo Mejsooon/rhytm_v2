@@ -21,9 +21,9 @@ describe("shopping", () => {
     // teriyaki chicken: 1 + 1 + 1.5 + 1.5 + 1 servings of 150 g, two salads of 80 g and 130 g of plain chicken
     expect(chicken.need).toBe(1190);
     expect(chicken.sources).toEqual([
-      { name: "Kurczak teriyaki z ryżem", qty: 6, product: false },
-      { name: "Sałatka z kurczakiem i fetą", qty: 2, product: false },
-      { name: "produkt", qty: 130, product: true },
+      { name: "Kurczak teriyaki z ryżem", qty: 6, product: false, meals: 5 },
+      { name: "Sałatka z kurczakiem i fetą", qty: 2, product: false, meals: 2 },
+      { name: "produkt", qty: 130, product: true, meals: 1 },
     ]);
   });
 

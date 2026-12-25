@@ -140,9 +140,9 @@ export function stamp(x: unknown): string {
 
 // Which databases and subpages left the document or returned to it since opening. Both sets are complete on every save,
 // so a save repeated after a lost response loses nothing.
-export function refTracker(initial: DocBlock[]) {
+// `gone`: shared with the tracker of an older copy, so what was removed from that one can still come back.
+export function refTracker(initial: DocBlock[], gone = new Set<string>()) {
   const seen = docRefs(initial);
-  const gone = new Set<string>();
   return (doc: DocBlock[]): { removed: string[]; restored: string[] } => {
     const now = docRefs(doc);
     for (const id of now) seen.add(id);

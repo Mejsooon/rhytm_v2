@@ -7,7 +7,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { isoDateSchema } from "@/features/calendar/schemas";
 import type { SportData } from "@/features/sport/load-sport";
 import { goalOn, type FoodData } from "@/features/food/model";
-import { guideOf, planAction, type PlannedAction } from "../app-actions";
+import { actionNames, guideOf, planAction, type PlannedAction } from "../app-actions";
 import type { Env } from "../app-actions/core";
 import { countFoods, foodList, macroText } from "../agent/nutrition";
 import type { ChangeCard } from "../changes/cards";
@@ -49,6 +49,8 @@ const isoDate = isoDateSchema.describe("RRRR-MM-DD");
 // The letters of the things to change, by what was read
 const LETTERS: Partial<Record<SourceKey, string>> = { calendar: "BW", sport: "WG", habits: "R", projects: "ZQ" };
 const MAX_CHARS = 12_000;
+// One wrong thing stops the correct ones too, which the agent would otherwise take for done
+const refusedAll = (count: number, what: string, problems: string[]) => `Nic się nie zmieniło. Żadna z ${count} ${what} nie została wykonana, także te poprawne. Gdy niżej jest coś, o co trzeba zapytać, najpierw zapytaj. Resztę popraw i od razu wyślij wszystkie potrzebne jeszcze raz.\n${problems.join("\n")}`;
 const FOOD_OFF = "Odżywianie jest wyłączone w Ustawieniach asystenta.";
 
 export function simpleTools(deps: SimpleDeps) {
@@ -72,31 +74,32 @@ export function simpleTools(deps: SimpleDeps) {
     }),
     change: tool({
       description:
-        "Przesuwa, skraca, dodaje, potwierdza i usuwa pojedyncze bloki w kalendarzu i pilnuje, żeby nic się nie nakładało. Tak samo przesuwa treningi, odhacza nawyki oraz dodaje i kończy zadania projektów. Rzecz wskazuje się numerem typu B4, więc najpierw przeczytaj moduł. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu. Wszystko inne robi act.",
+        "Przesuwa, skraca, dodaje, potwierdza i usuwa pojedyncze bloki w kalendarzu i pilnuje, żeby nic się nie nakładało. Tak samo przesuwa treningi, odhacza nawyki oraz dodaje i kończy zadania projektów. Rzecz wskazuje się numerem typu B4, więc najpierw przeczytaj moduł. Wszystkie zmiany z jednej prośby podaj naraz. Usunięcie i więcej niż 5 zmian czeka na kliknięcie tej osoby, reszta dzieje się od razu. Wszystko inne, także listę zadań w bloku, robi act.",
       inputSchema: z.object({ changes: changesSchema }),
       execute: async ({ changes }) => {
         if (changes.some((c) => c.id && !seen.has(c.id))) return "Nic się nie zmieniło. Najpierw przeczytaj ten moduł, dopiero potem użyj numerów z wyniku.";
         const made = planChanges(changes, await deps.targets(), deps.changeModules);
-        return "problems" in made ? `Nic się nie zmieniło.\n${made.problems.join("\n")}` : deps.apply(made);
+        return "problems" in made ? refusedAll(changes.length, "zmian", made.problems) : deps.apply(made);
       },
     }),
     act: tool({
-      description: "Wykonuje dowolną akcję aplikacji: wpisuje wyniki i serie treningu, dodaje, zmienia i usuwa rzeczy w każdym module. Nazwy akcji i ich pola są na końcu wyniku read danego modułu, więc najpierw go przeczytaj. Wszystkie akcje z jednej prośby podaj naraz, w kolejności wykonania.",
+      description: `Wykonuje dowolną akcję aplikacji: wpisuje wyniki i serie treningu, dodaje, zmienia i usuwa rzeczy w każdym module. Pola akcji są na końcu wyniku read danego modułu, więc najpierw go przeczytaj. Wszystkie akcje z jednej prośby podaj naraz, w kolejności wykonania.\nAkcje:\n${actionNames(deps.changeModules)}`,
       inputSchema: z.object({ actions: z.array(z.object({ action: z.string().max(60), input: z.record(z.string(), z.unknown()) })).min(1).max(20) }),
       execute: async ({ actions }) => {
-        const env = await deps.env();
-        if (!env) return "Nic się nie zmieniło. Akcje są tu niedostępne.";
+        const own = await deps.env();
+        if (!own) return "Nic się nie zmieniło. Akcje są tu niedostępne.";
         const planned: PlannedAction[] = [];
+        const accepted = own.plannedOps ?? [];
         const problems: string[] = [];
         for (const { action, input } of actions) {
           try {
-            planned.push(await planAction(action, input, deps.changeModules, env));
+            planned.push(await planAction(action, input, deps.changeModules, { ...own, plannedOps: [...accepted, ...planned.map((p) => p.op)] }));
           } catch (error) {
             if (!(error instanceof Refusal)) throw error;
             problems.push(`${action}: ${error.text}`);
           }
         }
-        if (problems.length > 0) return `Nic się nie zmieniło.\n${problems.join("\n")}`;
+        if (problems.length > 0) return refusedAll(actions.length, "akcji", problems);
         const joined = joinActions(planned);
         if (!joined) return "Nic się nie zmieniło. Dwie akcje zmieniają tę samą rzecz. Połącz je w jedną.";
         if (!fitsLimit(joined.ops, joined.card)) return "Nic się nie zmieniło. To za dużo naraz. Podziel to na mniejsze części.";

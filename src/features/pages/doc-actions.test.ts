@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 
-import { createBlankPage, createSubpage, duplicatePage, fillDatabase, restoreDatabase, savePageBody, setDatabase, setRowIcon, updatePage } from "./doc-actions";
+import { createBlankPage, createNamedPage, createSubpage, duplicatePage, fillDatabase, restoreDatabase, savePageBody, setDatabase, setRowIcon, updatePage } from "./doc-actions";
 
 const id = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 let tables: Record<string, ReturnType<typeof fakeTable>>;
@@ -39,6 +39,19 @@ it("a blank page goes to the end of the list and refreshes the sidebar; a subpag
   expect(tables.pages.insert).toHaveBeenLastCalledWith(expect.objectContaining({ parent_id: id(1), row_id: id(3) }));
   expect(revalidatePath).toHaveBeenCalledTimes(1);
   expect((await createSubpage("x", null)).ok).toBe(false);
+});
+
+it("a named page starts with a task or a database, and is not left behind when the database is over the limit", async () => {
+  expect(await createNamedPage({ title: " Filmy ", icon: "emoji:🎬", kind: "tasks" })).toEqual({ ok: true, id: id(1) });
+  expect(tables.pages.insert).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Filmy", icon: "emoji:🎬", body: [expect.objectContaining({ type: "checkListItem" })] }));
+  expect(rpc).not.toHaveBeenCalled();
+  expect((await createNamedPage({ title: "Filmy", icon: "", kind: "database" })).ok).toBe(true);
+  expect(rpc).toHaveBeenCalledWith("create_page_database", expect.objectContaining({ p_page_id: id(1) }));
+  expect(tables.pages.delete).not.toHaveBeenCalled();
+  rpc.mockResolvedValue({ data: null, error: { message: "limit_free:pages" } });
+  expect(await createNamedPage({ title: "Filmy", icon: "", kind: "database" })).toMatchObject({ ok: false, limit: "pages" });
+  expect(tables.pages.delete).toHaveBeenCalledTimes(1);
+  expect((await createNamedPage({ title: "  ", icon: "", kind: "blank" })).ok).toBe(false);
 });
 
 it("document: a conflict and a missing page have codes, a plan limit has its kind", async () => {

@@ -145,6 +145,13 @@ describe("plate changes", () => {
     expect(change(d, [{ op: "move", id: oatmeal.id, date: "2026-11-22", meal: "br" }]).ok).toBe(false);
   });
 
+  it("moves within the day, and what was eaten stays eaten", () => {
+    const d = foodData();
+    const shake = d.entries.find((e) => e.date === "2026-11-16" && e.recipeId === "shk")!;
+    expect(expectOk(change(d, [{ op: "move", id: shake.id, date: shake.date, meal: "di" }])).upsert).toEqual([{ ...shake, meal: "di", position: expect.any(Number) }]);
+    expect(expectOk(change(d, [{ op: "move", id: shake.id, date: shake.date, meal: "sn" }])).upsert).toEqual([]);
+  });
+
   it("copies only empty meals from today, without the eaten state", () => {
     const d = foodData({ entries: [...foodData().entries, entry("2026-11-10", "di", "bow", 1, "eaten"), entry("2026-11-15", "lu", "mak", 1, "skipped"), entry("2026-11-10", "br", "jaj", 1, "eaten")] });
     const { ops, meals } = copyGaps(d, weekDays(TODAY, "mon", 0));

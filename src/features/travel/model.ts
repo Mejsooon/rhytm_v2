@@ -9,6 +9,7 @@ import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cityCode, cityOfCode } from "./airports";
 import type { PackGroup, Template } from "./packing";
+import type { MapLine } from "./map-math";
 import { decodeLine, routeKey, type SavedRoute, type Travel } from "./routes";
 
 export type LatLon = { lat: number; lon: number };
@@ -71,7 +72,7 @@ export type TripBooking = {
   date: IsoDate | null;
   startMin: number | null;
   endMin: number | null;
-  // the return flight
+  // the return flight, and for a stay the last day with the check-out time in end2
   date2: IsoDate | null;
   start2: number | null;
   end2: number | null;
@@ -132,6 +133,7 @@ export const TRIP_COLORS = [
   { value: "#3f3f46", label: "Grafit" },
 ] as const;
 export const DAY_COLORS = ["#c2410c", "#2f5fd0", "#3f7350", "#7c5cb8", "#a16207", "#0e7490", "#be185d"];
+export const dayColor = (day: number) => DAY_COLORS[(day - 1) % DAY_COLORS.length];
 const WORKOUT_COLOR = "#c2410c";
 export const MAX_NIGHTS = 30;
 export const WALK_KM = 2;
@@ -478,7 +480,7 @@ export const emptyDays = (d: TripData, timezone: string) => tripDays(d.trip).fil
 
 // null = no address
 export const pointAt = (trip: Pick<Trip, "stayAt">, p: TripPoint): LatLon | null => (p.atStay ? trip.stayAt : p.at);
-const sameSpot = (a: LatLon | null, b: LatLon | null) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
+export const sameSpot = (a: LatLon | null, b: LatLon | null) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
 // Points in the same place share it (selection on the map and in the plan): "bed" = the stay, a point without an
 // address has its own
 export const placeKey = (trip: Pick<Trip, "stayAt">, p: TripPoint): string =>
@@ -551,6 +553,17 @@ export function mapMarks(d: TripData, days: number[]): MapMark[] {
   }
   return result;
 }
+// The same leg there and back is drawn once. A road route starts and ends at the markers, not at the nearest street.
+export function routeLines(d: TripData, days: number[]): MapLine[] {
+  const lines = new Map<string, MapLine>();
+  for (const day of days) {
+    for (const l of dayRoute(d, day).legs) {
+      const id = `${day}:${[l.from, l.to].map((x) => `${x.lat},${x.lon}`).sort().join("|")}:${l.travel}`;
+      lines.set(id, { id, coords: [[l.from.lon, l.from.lat], ...(l.line ?? []), [l.to.lon, l.to.lat]], color: dayColor(day), dashed: l.line === null, dotted: l.line !== null && l.travel === "walk" });
+    }
+  }
+  return [...lines.values()];
+}
 export const hasMap = (d: TripData) => d.trip.stayAt !== null || d.points.some((p) => p.at !== null);
 
 
@@ -606,13 +619,17 @@ export function tripEvents(d: TripData, from: IsoDate, to: IsoDate, c: TripConte
     if (overnight) add({ ...shared, key: `${shared.key}:b`, date: l.endDate, startMin: 0, endMin: end, time: `do ${clockText(end)}`, part: "second" });
   }
   for (const b of d.bookings) {
-    if (b.kind !== "flight" && b.inCalendar && b.date !== null && b.startMin !== null) {
-      const endMin = blockEnd(b.startMin, b.endMin);
+    const isLongStay = b.kind === "stay" && b.date2 !== null;
+    const addBooking = (key: string, title: string, date: IsoDate | null, startMin: number | null, until: number | null) => {
+      if (b.kind === "flight" || !b.inCalendar || date === null || startMin === null) return;
+      const endMin = blockEnd(startMin, until);
       add({
-        key: `booking:${b.id}`, kind: "booking", date: b.date, startMin: b.startMin, endMin, title: b.title, time: `${clockText(b.startMin)}–${clockText(endMin)}`, bookingId: b.id, guessedEnd: b.endMin === null,
+        key, kind: "booking", date, startMin, endMin, title, time: `${clockText(startMin)}–${clockText(endMin)}`, bookingId: b.id, guessedEnd: until === null,
         rows: [...(b.details ? [{ k: "Szczegóły", v: b.details }] : []), ...(b.code ? [{ k: "Kod", v: b.code }] : [])],
       });
-    }
+    };
+    addBooking(`booking:${b.id}`, isLongStay ? `Zameldowanie: ${bookingName(b.title)}` : b.title, b.date, b.startMin, b.endMin);
+    if (isLongStay) addBooking(`booking:${b.id}:out`, `Wymeldowanie: ${bookingName(b.title)}`, b.date2, b.end2 === null ? null : Math.min(1439, b.end2), null);
     const { left } = bookingMoney(b, trip.people, d.payments);
     if (b.dueDate !== null && left > 0) {
       const amount = tripMoney(left, c.currency);

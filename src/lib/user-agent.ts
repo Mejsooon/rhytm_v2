@@ -3,6 +3,9 @@ export function isDesktopApp(ua: string | null): boolean {
   return ua?.includes("RhytmDesktop/") ?? false;
 }
 
+// The phone app sends "RhytmPhone/<version> (iPhone)" or "(Android)" (PHONE_AGENT in features/phone/contract.ts)
+const isPhoneApp = (ua: string) => ua.startsWith("RhytmPhone/");
+
 export function describeUserAgent(ua: string | null): {
   label: string;
   mobile: boolean;
@@ -11,7 +14,7 @@ export function describeUserAgent(ua: string | null): {
 
   // Order matters: Edge and Opera also contain "Chrome/", and Chrome contains "Safari/"
   let browser = "Przeglądarka";
-  if (isDesktopApp(ua)) browser = "rhytm";
+  if (isDesktopApp(ua) || isPhoneApp(text)) browser = "rhytm";
   else if (text.includes("Edg/")) browser = "Edge";
   else if (text.includes("OPR/")) browser = "Opera";
   else if (text.includes("Firefox/") || text.includes("FxiOS"))

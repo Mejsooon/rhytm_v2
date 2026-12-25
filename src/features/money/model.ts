@@ -248,6 +248,18 @@ const soonestRenewal = (d: MoneyData) => {
   return next !== null && next.next !== null && next.days !== null && next.days <= 30 ? { ...next, next: next.next, days: next.days } : null;
 };
 
+// An entry before the account's start day does not move its balance, and on the start day only one added by hand after
+// the balance was set does, as in money_balances. Moments are compared as texts from the database, because Date loses
+// microseconds. `edit`: the entry that already exists.
+export const movesBalance = (a: Account, date: IsoDate, edit?: Tx | null) =>
+  a.startDate !== null && (date > a.startDate || (date === a.startDate && (!edit || (!edit.imported && a.startSetAt !== null && edit.createdAt > a.startSetAt))));
+
+// Upcoming and ongoing from the nearest, then past ones from the last year, newest first; an entry keeps its own trip
+export const tripChoices = (d: MoneyData, tripId?: string | null): MoneyTrip[] => [
+  ...d.trips.filter((t) => t.end >= d.today),
+  ...d.trips.filter((t) => t.end < d.today && (t.end >= addDays(d.today, -365) || t.id === tripId)).reverse(),
+];
+
 export function upcomingPayments(d: MoneyData): { id: string; date: IsoDate; days: number; name: string; amount: number; sub: Subscription | null; booking: DueBooking | null }[] {
   return [
     ...upcomingRenewals(d.subs.subs, d.today).map(({ sub, date, days }) => ({ id: `${sub.rowId} ${date}`, date, days, name: sub.name, amount: sub.price ?? 0, sub, booking: null })),

@@ -1,9 +1,7 @@
 // What was agreed and remembered in the open conversations of the screen: what an answer brings and what a click changes
-import { toast } from "sonner";
-
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
-import { dropReturn, forgetMemory, setReturn, waitForData } from "../actions";
+import type * as Actions from "../actions";
 import type { MemoryView } from "../memory/memory-store";
 import type { StoredNotes } from "../simple/note-tools";
 import { isOpenReturn, returnText } from "./return-dates";
@@ -31,10 +29,12 @@ type Screen = {
   put: (id: string, notes: Partial<ChatNotes>) => void;
   reload: (id: string) => void;
   say: (text: string) => void;
+  showError: (message: string) => void;
 };
+export type NoteActions = Pick<typeof Actions, "dropReturn" | "forgetMemory" | "setReturn" | "waitForData">;
 
 // Shown at once; a failed save brings the old state back
-export function createNoteSaves({ openId, read, put, reload, say }: Screen) {
+export function createNoteSaves({ openId, read, put, reload, say, showError }: Screen, actions: NoteActions) {
   async function saveReturns(change: (returns: ReturnView[], conversationId: string) => ReturnView[], save: (conversationId: string) => Promise<ActionResult>, said: string) {
     const id = openId();
     const before = id && read(id)?.returns;
@@ -44,7 +44,7 @@ export function createNoteSaves({ openId, read, put, reload, say }: Screen) {
     const result = await save(id).catch(() => null);
     const now = read(id);
     if (result?.ok) say(said);
-    else toast.error(result?.message ?? SAVE_ERROR);
+    else showError(result?.message ?? SAVE_ERROR);
     if (!now) return;
     const isShown = now.returns === shown;
     // Also after a success: a load that began before the save must not bring the old day back
@@ -63,12 +63,12 @@ export function createNoteSaves({ openId, read, put, reload, say }: Screen) {
           if (open?.kind === "agreement") return returns.map((r) => (r === open ? { ...r, dueOn: date, state: "waiting" } : r));
           return [...closed(returns), local(id, { kind: "agreement", text: open?.text ?? "", dueOn: date, messageId: null })];
         },
-        (id) => setReturn(id, date),
+        (id) => actions.setReturn(id, date),
         returnText(date),
       ),
-    dropReturn: () => saveReturns((returns) => closed(returns), dropReturn, "Nie będę wracać do tej rozmowy"),
+    dropReturn: () => saveReturns((returns) => closed(returns), (id) => actions.dropReturn(id), "Nie będę wracać do tej rozmowy"),
     waitForData: (messageId: string) =>
-      saveReturns((returns, id) => [...closed(returns), local(id, { kind: "data", text: "", dueOn: null, messageId })], () => waitForData(messageId), "Dam znać, gdy się uzbiera"),
+      saveReturns((returns, id) => [...closed(returns), local(id, { kind: "data", text: "", dueOn: null, messageId })], () => actions.waitForData(messageId), "Dam znać, gdy się uzbiera"),
     async forgetMemory(memoryId: string) {
       const id = openId();
       if (!id) return;
@@ -77,11 +77,11 @@ export function createNoteSaves({ openId, read, put, reload, say }: Screen) {
         if (notes) put(id, { memories: notes.memories.map((m) => (m.id === memoryId ? { ...m, isForgotten } : m)) });
       };
       mark(true);
-      const result = await forgetMemory(memoryId).catch(() => null);
+      const result = await actions.forgetMemory(memoryId).catch(() => null);
       // Also after a success: a load that began before the save must not bring it back
       mark(result?.ok === true);
       if (result?.ok) return say("Zapomniane");
-      toast.error(result?.message ?? SAVE_ERROR);
+      showError(result?.message ?? SAVE_ERROR);
       // No reply does not tell whether it was deleted
       reload(id);
     },

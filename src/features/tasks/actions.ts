@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
+import { pastMoment } from "@/lib/time/past-moment";
 import {
   idSchema,
   isoDateSchema,
@@ -65,9 +66,11 @@ export async function addTask(input: {
   return { ok: true, id: data.id };
 }
 
+// `at`: when the user decided, if the phone sends it later
 export async function toggleTask(input: {
   id: string;
   done: boolean;
+  at?: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -75,14 +78,14 @@ export async function toggleTask(input: {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = z.object({ id: idSchema, done: z.boolean() }).safeParse(input);
+  const parsed = z.object({ id: idSchema, done: z.boolean(), at: z.iso.datetime().optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
   const { data, error } = await supabase
     .from("tasks")
     .update({
       done: parsed.data.done,
-      done_at: parsed.data.done ? new Date().toISOString() : null,
+      done_at: parsed.data.done ? pastMoment(parsed.data.at) : null,
     })
     .eq("id", parsed.data.id)
     .select("id");

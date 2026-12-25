@@ -4,51 +4,27 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { addDays } from "@/features/calendar/view-range";
 import { listChanges } from "@/features/assistant/changes/change-actions";
 import type { ChangeView } from "@/features/assistant/changes/change-store";
-import { isWorking, rowsText, titleOf as cardTitle } from "@/features/assistant/changes/card-texts";
-import { useChange, type Click } from "@/features/assistant/changes/use-change";
-import { localDate } from "@/features/assistant/chat-texts";
+import { isWorking } from "@/features/assistant/changes/card-texts";
+import { buttonOf, detailParts, titleParts } from "@/features/assistant/changes/recent-texts";
+import { useChange } from "@/features/assistant/changes/use-change";
 import type { ChatClock } from "@/features/assistant/conversation-groups";
 import { plPlural } from "@/features/sport/model";
-import { shortDay } from "@/features/sport/week-model";
-import { localClock } from "@/features/travel/model";
-import { formatClockTime } from "@/lib/time/timezones";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BTN_S, Row, Section } from "./section";
 
 type Clock = Pick<ChatClock, "timezone" | "today" | "clock">;
 
-// "Jutro" on an older card is another day than tomorrow
-function titleOf(change: ChangeView, { timezone, today }: Clock): string {
-  const { card, createdAt } = change;
-  if (card.type !== "change") return card.title;
-  const made = localDate(createdAt, timezone);
-  const days = ["wczoraj", "dziś", "jutro"];
-  const dated = (text: string) => (made === today ? text : text.replace(/^(wczoraj|dziś|jutro)(?=\s|$)/, (word) => shortDay(addDays(made, days.indexOf(word) - 1))));
-  // The title first: "Termin zmieniony", because a name and two dates do not say what they are
-  return `${cardTitle(change)} · ${rowsText(card.rows.map(([name, before, after]) => [name, dated(before), dated(after)]))}`;
-}
-
-function detailsOf({ state, kind, appliedAt, createdAt, isFilled }: ChangeView, { timezone, today, clock }: Clock): string {
-  if (state === "undone") return "cofnięte · wróciło jak było";
-  if (state === "applying") return "zapisuję…";
-  if (state === "undoing") return "cofam…";
-  const { today: date, nowMin } = localClock(timezone, new Date(appliedAt ?? createdAt));
-  const when = date >= today ? `dziś, ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}` : shortDay(date);
-  return `${when} · ${state === "failed" ? "nie udało się do końca" : isFilled ? "uzupełnione przez Ciebie" : kind === "proposal" ? "propozycja, zastosowana przez Ciebie" : "na Twoją prośbę"}`;
-}
-
 function ChangeRow({ change, clock, ...callbacks }: { change: ChangeView; clock: Clock } & Parameters<typeof useChange>[1]) {
   const { boxRef, pending, problem, click, leave } = useChange(change, callbacks);
-  const title = titleOf(change, clock);
-  const button: { label: string; kind: Click } | null = isWorking(change) || problem?.isConflict ? null : change.canUndo ? { label: "Cofnij", kind: "undo" } : change.state === "undone" && !change.isExpired ? { label: "Przywróć", kind: "redo" } : null;
+  const title = titleParts(change, clock).join(" · ");
+  const button = problem?.isConflict ? null : buttonOf(change);
   const message = problem?.message ?? change.note;
   return (
     <div ref={boxRef} role="group" aria-label={title} aria-busy={pending || isWorking(change)} tabIndex={-1} className="outline-none focus-visible:shadow-focus-inset">
-      <Row title={<span title={title}>{title}</span>} description={detailsOf(change, clock)}>
+      <Row title={<span title={title}>{title}</span>} description={detailParts(change, clock).join(" · ")}>
         {button && (
           <Button variant="outline" className={BTN_S} aria-label={`${button.label}: ${title}`} disabled={pending} onClick={() => void click(button.kind)}>
             {button.label}

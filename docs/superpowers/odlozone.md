@@ -242,7 +242,6 @@ Reszta:
 ## Rejestracja w trybie deweloperskim, 2026-12-22
 
 - W `next dev` StrictMode uruchamia sprzątanie `CodeScreen` (`features/auth/register-form.tsx`) zaraz po pokazaniu, więc zamiast ekranu kodu wraca pusty formularz. Na produkcji tego nie ma.
-- `sharp` w `devDependencies` nie jest już używany przez żaden skrypt repo (rysował starą ikonę); do usunięcia razem z plikiem blokady.
 
 ## Makiety z 22.12 w aplikacji, 2026-12-22
 
@@ -283,7 +282,69 @@ Reszta:
 
 ## Telefon, szkielet (24.12.2026)
 
-- Pasek „Cofnij” nie jest widoczny nad otwartym arkuszem, a na iPhonie także nad asystentem. Naprawić przed pierwszym „Cofnij” w tych miejscach.
-- Arkusz nie odsuwa się od klawiatury. Dodać z pierwszym formularzem i sprawdzić na obu telefonach.
-- Gdy ekran nie pozwoli zamknąć arkusza po przeciągnięciu (np. „Odrzucić zmiany?”), arkusz zostaje przesunięty. Naprawić z pierwszym takim ekranem.
+- Pasek „Cofnij” na iPhonie nie jest widoczny nad asystentem. Naprawić przed pierwszym „Cofnij” w tym miejscu.
 - Pierwszy wspólny plik z paczką, np. `zod`, wymaga wpisu w `paths` w `mobile/tsconfig.json`, inaczej typy nie przejdą w CI.
+
+## Telefon, serwer (24.12.2026)
+
+- Przycisk „Zaktualizuj” na iPhonie otwiera sam App Store. Po założeniu aplikacji w sklepie wpisać jej adres w `mobile/src/screens/update.tsx`, przed pierwszym podniesieniem najniższej wersji.
+- `own-icons.ts` i `row-images.ts` czytają `getSession()`, które z tokenem jest puste. Dostosować, zanim ich funkcje trafią na listę telefonu.
+- Odpowiedź asystenta zapisuje się tokenem z pytania. Telefon ma odświeżyć sesję przed pytaniem, gdy zostało jej mniej niż 3 minuty, inaczej gotowa odpowiedź przepadnie.
+- Na `main` strona 404 pod `/icons/…`, `/landscape/…` i `/api/cron/…` przyjmuje Server Actions z ciasteczkiem bez bramek wieku i usuwania konta. Dotyczy tylko własnego konta. Dla tokenu zamknięte.
+
+## Telefon, logowanie (24.12.2026)
+
+- „Kontynuuj z Apple” i „Kontynuuj z Google” pokazują na razie komunikat, że to jeszcze nie działa. Podłączyć w pakiecie 30, przed sklepami.
+- Link do nowego hasła otwiera się w przeglądarce, więc „Sprawdź skrzynkę” ma inne zakończenie niż plansza. Po pakiecie 30 (linki otwierają aplikację) przywrócić tekst z planszy.
+- „Dokończ start w przeglądarce” (plansza 33) znika razem z pakietem 11, gdy start powstanie w telefonie.
+- Plansza 28 (konto z planem Pro) czeka na płatności.
+
+## Telefon, dane (24.12.2026)
+
+- Zmiana zrobiona na innym urządzeniu w tych samych milisekundach co wysyłka z telefonu zostanie nadpisana (`save-change.ts`). Porównywać w bazie, gdyby to się zdarzało.
+- Serwer porównuje stan, a nie wersję: gdy na komputerze ktoś odhaczył i cofnął to samo, telefon uzna, że nic się nie zmieniło, i zapisze swoje. Pełna ochrona wymaga daty zmiany w bazie (migracja).
+- Każdy przycisk „Wyloguj” w telefonie ma iść przez `useSignOut()`, także ten w Ustawieniach (pakiet 14).
+- Ekran z arkuszem musi zamykać arkusz przed pytaniem o wersję; pytanie czeka, aż żaden arkusz nie jest otwarty.
+
+## Telefon, pakiet 5 (24.12)
+
+- Kropka przy dzwonku na planszach „Dziś” czeka na powiadomienia (pakiet 12).
+
+## Telefon, pakiet 6 (24.12)
+
+- „Cofnij” po zapisaniu snu przywraca noc znaną telefonowi. Noc zapisana chwilę wcześniej na komputerze przepadnie. `saveSleepLog` mógłby zwracać poprzedni wpis.
+- Odłożone posiłki w podsumowaniu dnia pamięta tylko otwarta aplikacja: po jej zamknięciu i otwarciu tego samego wieczoru pytanie wraca.
+
+## Telefon, pakiet 7 (24.12)
+
+- Lista w Kalendarzu kończy się po 16 tygodniach.
+- Bez internetu widać tylko miesiące, które były już otwarte na tym telefonie.
+- Wyszukiwarka szuka w pobranym zakresie (około trzech miesięcy) i mówi, w jakim.
+
+## Telefon, pakiet 8 (24.12)
+
+- Początek punktu wyjazdu da się w Kalendarzu zmienić tylko przeciągnięciem, więc z czytnikiem ekranu wcale. Zwykła edycja punktu przyjdzie z Podróżami (pakiet 25).
+- Bloku i treningu nie da się przeciągnąć na dzień spoza widoku 3 dni. Do tego jest „Przenieś na inny termin”.
+
+## Telefon, pakiet 12 (24.12)
+
+- Serwer nie czyta potwierdzeń dostarczenia z Expo. Telefon z usuniętą aplikacją znika z listy dopiero, gdy Expo odrzuci jego adres przy wysyłce.
+- „Zapytaj za godzinę” i „Przypomnij za 30 minut” wracają także wtedy, gdy w międzyczasie odhaczysz blok albo nawyk w aplikacji.
+
+## Telefon, pakiet 15 (24.12)
+
+- Kod błędu z telefonu pozwala połączyć zgłoszenia tego samego błędu, ale nie prowadzi do żadnego dziennika na serwerze, bo telefon nie wysyła błędów sam.
+- Błąd samego szkieletu aplikacji (poza ekranami) nadal ją zamyka, bez ekranu z kodem.
+
+## Telefon, pakiet 17 (24.12)
+
+- Na Androidzie powiadomienie o końcu przerwy może się spóźnić w głębokim uśpieniu telefonu. Dokładny czas wymaga uprawnienia do dokładnych alarmów w `app.json` i nowego pliku APK.
+
+## Telefon, pakiet 21 (25.12)
+
+- Gdy ten sam kurs zmieni się w międzyczasie w webie, telefon mówi „Odśwież stronę”, a otwarty formularz trzeba zamknąć i wypełnić od nowa.
+- Gdy zapis się udał, ale pobranie nowej kopii nie, formularz otwiera się ze starą. Tak samo jest w Pieniądzach.
+
+## Telefon, pakiet 25b (25.12)
+
+- Gdy dochodzi trasa po drogach, która wystaje poza widok, mapa sama wraca do całości i gubi przesunięcie palcem. Tak samo jest na webie.

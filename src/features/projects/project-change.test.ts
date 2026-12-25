@@ -227,7 +227,7 @@ describe("editing the series", () => {
   });
 
   it("putting on hold after the due date remembers the plan", () => {
-    const p = active({ due: "2026-11-03", series: { ...SERIES, until: "2026-11-03", ended: true }, future: [{ blockId: "b", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin: "calendar", foreign: false }] });
+    const p = active({ due: "2026-11-03", series: { ...SERIES, until: "2026-11-03", ended: true }, future: [{ blockId: "b", day: "2026-11-20", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin: "calendar", foreign: false }] });
     expect(changeStatus(p, "hold").change.project).toMatchObject({ block_plan: PLAN });
     expect(leaveQuestion(p, "hold")).toMatchObject({ series: false });
   });
@@ -337,7 +337,7 @@ describe("editing the rest", () => {
 });
 
 describe("the question before leaving", () => {
-  const block = (origin: "series" | "project" | "calendar", foreign = false) => ({ blockId: "b", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin, foreign });
+  const block = (origin: "series" | "project" | "calendar", foreign = false) => ({ blockId: "b", day: "2026-11-20", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin, foreign });
 
   it("does not ask when there is nothing to ask about", () => {
     const p = active({ future: [block("series"), block("project")], tasks: makeTasks(2) });

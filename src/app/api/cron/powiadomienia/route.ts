@@ -3,13 +3,15 @@ import { createClient } from "@supabase/supabase-js";
 import * as webpush from "web-push";
 import { z } from "zod";
 
+import { isPhoneToken, sendToPhones } from "@/features/notifications/expo-push";
+
 // No `export const runtime`: with cacheComponents Next uses Node.js by default and rejects this export in a route
 // handler
 
 // Rows from claim_due_notifications (one per reminder and device pair); limits as in the database
 // (push_subscriptions_lengths) with room for the text
 const rowSchema = z.object({
-  endpoint: z.string().min(1).max(1000).startsWith("https://"),
+  endpoint: z.string().min(1).max(1000).refine((endpoint) => endpoint.startsWith("https://") || isPhoneToken(endpoint)),
   p256dh: z.string().min(1).max(1000),
   auth: z.string().min(1).max(1000),
   kind: z.string().min(1).max(50),
@@ -23,7 +25,7 @@ const bodySchema = z.object({ notifications: z.array(z.unknown()) });
 
 const KNOWN_KINDS: string[] = [
   ...["habit", "block", "renewal", "sport", "renewed", "record", "streak"],
-  ...["today", "summary", "ask", "week", "limit", "risk", "meal", "flight", "checkin", "payment", "bedtime"],
+  ...["today", "summary", "ask", "week", "limit", "risk", "meal", "flight", "checkin", "payment", "bedtime", "night"],
 ];
 
 // How many notifications are sent at once (each has its own 10 s timeout)
@@ -87,11 +89,14 @@ export async function POST(request: Request) {
   }
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
+  const browsers = notifications.filter(({ endpoint }) => !isPhoneToken(endpoint));
+  const phones = sendToPhones(notifications.filter(({ endpoint }) => isPhoneToken(endpoint)));
+
   // In batches, so that hundreds at once do not open hundreds of connections
   const results: PromiseSettledResult<unknown>[] = [];
-  for (let start = 0; start < notifications.length; start += BATCH_SIZE) {
+  for (let start = 0; start < browsers.length; start += BATCH_SIZE) {
     const batch = await Promise.allSettled(
-      notifications.slice(start, start + BATCH_SIZE).map((n) =>
+      browsers.slice(start, start + BATCH_SIZE).map((n) =>
         webpush.sendNotification(
           { endpoint: n.endpoint, keys: { p256dh: n.p256dh, auth: n.auth } },
           JSON.stringify({ title: n.title, body: n.body, tag: n.tag, url: n.url }),
@@ -112,7 +117,7 @@ export async function POST(request: Request) {
       return;
     }
     failed += 1;
-    const endpoint = notifications[index].endpoint;
+    const endpoint = browsers[index].endpoint;
     const statusCode = (result.reason as { statusCode?: number })?.statusCode;
     // Logs contain only the status and the push server's origin, without keys, the endpoint path and the text
     let origin = "unknown";
@@ -128,6 +133,11 @@ export async function POST(request: Request) {
       expiredEndpoints.push(endpoint);
     }
   });
+
+  const toPhones = await phones;
+  sent += toPhones.sent;
+  failed += toPhones.failed;
+  expiredEndpoints.push(...toPhones.expired);
 
   let removed = 0;
   if (expiredEndpoints.length > 0) {

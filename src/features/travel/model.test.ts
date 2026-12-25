@@ -377,3 +377,10 @@ it("tripSkips reads only the days that the trip skips", () => {
   const found = tripSkips({ ...s, blocks: [block], exceptions: [skipped("2026-12-01"), skipped("9999-12-31")] } as never, "t1");
   expect(found.map((i) => i.date)).toEqual(["2026-12-01"]);
 });
+
+it("shows the check-in and the check-out of a long stay in the calendar", () => {
+  const data = lisbon();
+  data.bookings = data.bookings.map((one) => (one.kind === "stay" ? { ...one, inCalendar: true, date: "2027-02-12", startMin: 900, date2: "2027-02-16", end2: 660 } : one));
+  const own = tripEvents(data, "2027-02-01", "2027-02-28", travelBase()).filter((event) => "bookingId" in event && event.bookingId === "lis-casa" && /meldowanie/.test(event.title));
+  expect(own.map(({ date, title }) => [date, title])).toEqual([["2027-02-12", expect.stringMatching(/^Zameldowanie: /)], ["2027-02-16", expect.stringMatching(/^Wymeldowanie: /)]]);
+});

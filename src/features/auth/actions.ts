@@ -4,7 +4,6 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { takeVerification } from "@/lib/auth/attempt-limit";
-import { evenAnswer } from "@/lib/auth/even-answer";
 import { isPasswordPwned } from "@/lib/auth/hibp";
 import { findLinkType, isSignupLink } from "@/lib/auth/link-types";
 import { addAttempt, ATTEMPTS_COOKIE, ATTEMPTS_TTL_S, lockSeconds, MAX_ATTEMPTS, readAttempts } from "@/lib/auth/login-attempts";
@@ -21,6 +20,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { dropSessionCookies, SHORT_SESSION_COOKIE } from "@/lib/supabase/session-cookie";
 import { isDesktopApp } from "@/lib/user-agent";
+import { confirmSignupCode, registerAccount, sendAccountMail, setConfirmedPassword, signInRefusal, siteOrigin } from "./account";
 
 export type AuthFormState = {
   status: "idle" | "error" | "success";
@@ -37,9 +37,14 @@ export type AuthFormState = {
 // One message for every sign-in error, so that it does not reveal whether the account exists
 const SIGN_IN_ERROR = "Nieprawidłowy e-mail albo hasło";
 
-// Supabase checks Turnstile (Auth → Attack Protection), so calling the API directly does not get around it. The widget
-// adds the token as the hidden field cf-turnstile-response.
+// The Turnstile widget adds the token as the hidden field cf-turnstile-response
 const BOT_ERROR: AuthFormState = { status: "error", message: "Potwierdź, że nie jesteś botem" };
+const TOO_MANY: AuthFormState = { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
+const PWNED = "To hasło wystąpiło w wyciekach danych. Wybierz inne.";
+const PASSWORD_NOT_SAVED: AuthFormState = {
+  status: "error",
+  message: "E-mail jest potwierdzony, ale nie udało się zapisać hasła. Na ekranie logowania ustaw nowe przez reset hasła.",
+};
 
 function tokenFromForm(formData: FormData): string | undefined {
   const token = formData.get("cf-turnstile-response");
@@ -82,16 +87,12 @@ export async function signIn(
     ...parsed.data,
     options: { captchaToken: tokenFromForm(formData) },
   });
-  if (error?.code === "captcha_failed") return BOT_ERROR;
-  // The Supabase rate limit says nothing about the password, so the message can be direct
-  if (error?.code === "over_request_rate_limit" || error?.status === 429) {
-    return { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
-  }
   if (error || !data.user) {
-    // A server failure is not a wrong attempt. An unconfirmed e-mail counts, because Supabase says that only after the
-    // right password, and a different answer would give it away.
-    const countsAsAttempt = error?.code === "invalid_credentials" || error?.code === "email_not_confirmed";
-    const updated = countsAsAttempt ? addAttempt(attempts) : null;
+    const refusal = signInRefusal(error);
+    if (refusal === "captcha") return BOT_ERROR;
+    // The Supabase rate limit says nothing about the password, so the message can be direct
+    if (refusal === "many") return TOO_MANY;
+    const updated = refusal === "password" ? addAttempt(attempts) : null;
     if (updated?.value) {
       cookieStore.set(ATTEMPTS_COOKIE, updated.value, { httpOnly: true, path: "/", sameSite: "lax", secure: production, maxAge: ATTEMPTS_TTL_S });
       if (updated.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(updated) };
@@ -127,31 +128,6 @@ export async function signIn(
   return { status: "success", next: pathAfterLogin(pathProfile) };
 }
 
-// The app address for return links. It comes from NEXT_PUBLIC_SITE_URL, because an attacker can forge the Host header.
-// The headers are only a fallback in dev and CI when the variable is missing; in production a missing one is a
-// configuration error.
-async function siteOrigin(): Promise<string> {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(
-    /\/+$/,
-    "",
-  );
-  if (configured) return configured;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(
-      "Brak NEXT_PUBLIC_SITE_URL — ustaw adres aplikacji w zmiennych środowiskowych",
-    );
-  }
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ??
-    requestHeaders.get("host") ??
-    "localhost:3000";
-  const proto =
-    requestHeaders.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
-
 // Signing in with Google: redirects to the provider, which returns to /auth/callback. The desktop app opens the
 // provider in the browser, so there the return page hands the code back to the app.
 export async function signInWithGoogle(formData: FormData): Promise<never> {
@@ -171,8 +147,7 @@ export async function signInWithGoogle(formData: FormData): Promise<never> {
   redirect(data.url);
 }
 
-// Registration: zod → HIBP → Supabase (which checks Turnstile). Success and "the user already exists" give THE SAME
-// state, so that it does not reveal whether the e-mail has an account.
+// Registration. Success and "the user already exists" give THE SAME state.
 export async function signUp(
   _prev: AuthFormState,
   formData: FormData,
@@ -192,77 +167,24 @@ export async function signUp(
     return { status: "error", fieldErrors };
   }
 
-  // 2. The password must not be in a known leak (the server always checks, whatever the live rules say)
-  if (await isPasswordPwned(parsed.data.password)) {
-    return {
-      status: "error",
-      message: "To hasło wystąpiło w wyciekach danych. Wybierz inne.",
-    };
-  }
-
-  // 3. The account in Supabase; the e-mail has a code and a link that returns to /auth/confirm
-  const origin = await siteOrigin();
-  const supabase = await createClient();
-  const { error } = await evenAnswer(
-    supabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: {
-        emailRedirectTo: `${origin}/auth/confirm`,
-        captchaToken: tokenFromForm(formData),
-      },
-    }),
-  );
-  if (error?.code === "captcha_failed") return BOT_ERROR;
-  const alreadyExists =
-    error?.code === "user_already_exists" ||
-    // A taken address never reaches this limit, so an error here would give away the free ones
-    error?.code === "over_email_send_rate_limit" ||
-    /already registered/i.test(error?.message ?? "");
-  if (error && !alreadyExists) {
-    return {
-      status: "error",
-      message: "Nie udało się założyć konta. Spróbuj ponownie.",
-    };
-  }
+  // 2. Leaks, then the account in Supabase (which checks Turnstile)
+  const refusal = await registerAccount(await createClient(), parsed.data, tokenFromForm(formData));
+  if (refusal === "captcha") return BOT_ERROR;
+  if (refusal === "leaked") return { status: "error", message: PWNED };
+  if (refusal) return { status: "error", message: "Nie udało się założyć konta. Spróbuj ponownie." };
   return { status: "success", email: parsed.data.email };
 }
 
-const TOO_MANY: AuthFormState = { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
-const PWNED = "To hasło wystąpiło w wyciekach danych. Wybierz inne.";
-
-// Supabase keeps the password of the first registration of an address, so the account gets the one from the person who
-// has just confirmed the mailbox. Other sessions end with the change.
-async function setConfirmedPassword(supabase: Awaited<ReturnType<typeof createClient>>, password: string): Promise<AuthFormState | null> {
-  const { error } = await supabase.auth.updateUser({ password });
-  if (!error || error.code === "same_password") return null;
-  await supabase.auth.signOut({ scope: "global" });
-  return {
-    status: "error",
-    message: "E-mail jest potwierdzony, ale nie udało się zapisać hasła. Na ekranie logowania ustaw nowe przez reset hasła.",
-  };
-}
-
-// The code from the confirmation e-mail: starts a session and leads to "E-mail potwierdzony". Supabase answers the same
-// for a wrong code, an expired one and an address without an account, so there is one message.
+// The code from the confirmation e-mail: starts a session and leads to "E-mail potwierdzony"
 export async function verifySignupCode(email: string, code: string, password: string): Promise<AuthFormState> {
   const parsed = signupCodeSchema.safeParse({ email, code });
   if (!parsed.success) return { status: "error", message: "Wpisz wszystkie 6 cyfr." };
   const parsedPassword = accountPasswordSchema.safeParse(password);
   if (!parsedPassword.success) return { status: "error", message: "Wróć i wpisz hasło jeszcze raz." };
-  if (!(await takeVerification())) return TOO_MANY;
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: parsed.data.email,
-    token: parsed.data.code,
-    type: "signup",
-  });
-  if (error?.code === "over_request_rate_limit" || error?.status === 429) return TOO_MANY;
-  if (error || !data.user) {
-    return { status: "error", message: "Ten kod się nie zgadza. Sprawdź najnowszą wiadomość." };
-  }
-  const passwordError = await setConfirmedPassword(supabase, parsedPassword.data);
-  if (passwordError) return passwordError;
+  const refusal = await confirmSignupCode(await createClient(), { ...parsed.data, password: parsedPassword.data });
+  if (refusal === "many") return TOO_MANY;
+  if (refusal === "code") return { status: "error", message: "Ten kod się nie zgadza. Sprawdź najnowszą wiadomość." };
+  if (refusal) return PASSWORD_NOT_SAVED;
   redirect("/potwierdzono");
 }
 
@@ -289,8 +211,7 @@ export async function confirmLink(_prev: AuthFormState, formData: FormData): Pro
   if (error) redirect(expired);
 
   if (password !== null) {
-    const passwordError = await setConfirmedPassword(supabase, password);
-    if (passwordError) return passwordError;
+    if (!(await setConfirmedPassword(supabase, password))) return PASSWORD_NOT_SAVED;
     redirect("/potwierdzono");
   }
   if (type === "email_change") redirect("/ustawienia/konto?email=potwierdzono");
@@ -322,33 +243,15 @@ function checkEmail(email: string): { error: AuthFormState } | { email: string }
   return { email: parsed.data.email };
 }
 
-// Sends the confirmation link again. Apart from a captcha error it is always "success", so that it does not reveal the
-// account state.
+// Sends the confirmation link again
 export async function resendConfirmation(
   email: string,
   turnstileToken: string | null,
 ): Promise<AuthFormState> {
-  const checked = checkEmail(email);
-  if ("error" in checked) return checked.error;
-
-  const origin = await siteOrigin();
-  const supabase = await createClient();
-  const { error } = await evenAnswer(
-    supabase.auth.resend({
-      type: "signup",
-      email: checked.email,
-      options: {
-        emailRedirectTo: `${origin}/auth/confirm`,
-        captchaToken: turnstileToken ?? undefined,
-      },
-    }),
-  );
-  if (error?.code === "captcha_failed") return BOT_ERROR;
-  return { status: "success", email: checked.email };
+  return resendLink("signup", email, turnstileToken);
 }
 
-// A password reset request: zod → Supabase. Apart from a captcha error it is always the same success, whether or not
-// the account exists.
+// A password reset request. Apart from a captcha error it is always the same success, whether or not the account exists.
 export async function requestPasswordReset(
   _prev: AuthFormState,
   formData: FormData,
@@ -362,17 +265,7 @@ export async function requestPasswordReset(
       },
     };
   }
-
-  // The Supabase error (such as no account or a limit) is ignored on purpose: the user always gets the same answer
-  const origin = await siteOrigin();
-  const supabase = await createClient();
-  const { error } = await evenAnswer(
-    supabase.auth.resetPasswordForEmail(parsed.data.email, {
-      redirectTo: `${origin}/auth/confirm`,
-      captchaToken: tokenFromForm(formData),
-    }),
-  );
-  if (error?.code === "captcha_failed") return BOT_ERROR;
+  if (await sendAccountMail(await createClient(), "recovery", parsed.data.email, tokenFromForm(formData))) return BOT_ERROR;
   return { status: "success", email: parsed.data.email };
 }
 
@@ -411,10 +304,7 @@ export async function updatePassword(
   }
 
   if (await isPasswordPwned(parsed.data.password)) {
-    return {
-      status: "error",
-      message: "To hasło wystąpiło w wyciekach danych. Wybierz inne.",
-    };
+    return { status: "error", message: PWNED };
   }
 
   const { error } = await supabase.auth.updateUser({
@@ -447,21 +337,9 @@ export async function resendLink(
   email: string,
   turnstileToken: string | null,
 ): Promise<AuthFormState> {
-  if (type === "signup") {
-    return resendConfirmation(email, turnstileToken);
-  }
   const checked = checkEmail(email);
   if ("error" in checked) return checked.error;
-
-  const origin = await siteOrigin();
-  const supabase = await createClient();
-  const { error } = await evenAnswer(
-    supabase.auth.resetPasswordForEmail(checked.email, {
-      redirectTo: `${origin}/auth/confirm`,
-      captchaToken: turnstileToken ?? undefined,
-    }),
-  );
-  if (error?.code === "captcha_failed") return BOT_ERROR;
+  if (await sendAccountMail(await createClient(), type, checked.email, turnstileToken ?? undefined)) return BOT_ERROR;
   return { status: "success", email: checked.email };
 }
 

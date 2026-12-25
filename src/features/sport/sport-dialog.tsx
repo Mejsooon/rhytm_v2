@@ -41,7 +41,7 @@ export function useUndoToast() {
       label: "Cofnij",
       onClick: async () => {
         const result = await undo().catch(() => null);
-        if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
+        if (!result?.ok && !showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
         router.refresh();
       },
     };

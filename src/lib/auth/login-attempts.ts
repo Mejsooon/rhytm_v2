@@ -1,15 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { ATTEMPTS_TTL_S, LOCK_S, MAX_ATTEMPTS } from "./attempt-rules";
+
 // Failed logins in this browser, in a cookie signed with HMAC-SHA256 and the server secret. Value:
 // `${count}.${lockedUntil}.${lastAttempt}.${signature}` (times in ms). This is a convenience (the countdown), not a
 // protection: the cookie can be deleted, so Turnstile and the Supabase limits guard against password guessing.
 // Server-only module.
 
 export const ATTEMPTS_COOKIE = "rhytm_proby";
-export const MAX_ATTEMPTS = 5;
-export const LOCK_S = 5 * 60;
-// The counter starts over this many seconds after the last attempt
-export const ATTEMPTS_TTL_S = 15 * 60;
+export { ATTEMPTS_TTL_S, LOCK_S, MAX_ATTEMPTS };
 
 export type Attempts = { count: number; lockedUntil: number };
 const ZERO: Attempts = { count: 0, lockedUntil: 0 };

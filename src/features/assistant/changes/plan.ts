@@ -15,7 +15,7 @@ import type { Slot } from "./targets";
 // slots[0] is the plan, slots[1] another free time
 export type Item = { name: string; detail: string; slots: Slot[] };
 // fixed: minutes taken already, per day
-export type WeekForm = { kind: "week"; days: IsoDate[]; fixed: number[]; items: (Item & { projectId?: string })[] };
+export type WeekForm = { kind: "week"; days: IsoDate[]; fixed: number[]; items: (Item & { projectId?: string; categoryId?: string })[] };
 export type TrainingItem = Item & { week: number; load: number } & ({ run: { km: number; runKind: RunKind } } | { gym: { templateId: string } });
 // weights: templateId → exerciseId → kg of the 4 weeks; fixed: load that is planned already, per week
 export type TrainingForm = { kind: "training"; sport: "run" | "gym"; unit: "km" | "kg" | "sets"; from: IsoDate; fixed: number[]; items: TrainingItem[]; weights?: Record<string, Record<string, number[]>> };
@@ -63,7 +63,7 @@ export function readPlanPicks(form: PlanForm, value: unknown): MenuPicks | null 
 export function fromPlan(form: PlanForm, { off, swaps }: MenuPicks): { ops: ResolvedOp[]; card: ChangeCard } {
   const kept = form.items.flatMap((item, i) => (off.includes(i) ? [] : [{ item, after: item.slots[swaps[i] ?? 0] }]));
   const ops = kept.map(({ item, after }): ResolvedOp => {
-    if (form.kind === "week") return { kind: "add_block", name: item.name, after, ...("projectId" in item && item.projectId && { projectId: item.projectId }) };
+    if (form.kind === "week") return { kind: "add_block", name: item.name, after, ...("projectId" in item && item.projectId && { projectId: item.projectId }), ...("categoryId" in item && item.categoryId && { categoryId: item.categoryId }) };
     const training = item as TrainingItem;
     const { week } = training;
     if ("run" in training) return { kind: "plan_run", name: item.name, after, km: training.run.km, runKind: training.run.runKind, ...(item.detail && { note: item.detail }) };

@@ -62,7 +62,7 @@ export function BookingsPanel({ page, save, onBooking, onRefund, onDelete }: Pic
           <tbody>
             {bookings.map((b) => {
               const m = bookingMoney(b, trip.people, payments);
-              const details = [when(b.date, b.startMin, b.endMin), when(b.date2, b.start2, b.end2), b.details].filter(Boolean).join(" · ") || "bez szczegółów";
+              const details = [when(b.date, b.startMin, b.endMin), b.kind === "stay" ? when(b.date2, b.end2, null) : when(b.date2, b.start2, b.end2), b.details].filter(Boolean).join(" · ") || "bez szczegółów";
               const status =
                 m.left > 0
                   ? `${money(m.left)} ${b.dueDate === null ? "do opłacenia" : `do ${dm(b.dueDate)}`}`

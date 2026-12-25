@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
+import type { SetType } from "./model";
 import { exerciseIdsByName } from "./template-sets";
 
-export type WorkoutExercise = { name: string; sets: { reps: number | null; kg: number | null; seconds: number | null; km: number | null }[] };
+export type WorkoutExercise = { name: string; sets: { reps: number | null; kg: number | null; seconds: number | null; km: number | null; type?: SetType }[] };
 
 // All the sets of a workout at once. New exercises join the library. false = not saved.
 // shortcut: an error between the two writes leaves the workout without sets; the caller puts the old ones back
@@ -19,6 +20,7 @@ export async function replaceWorkoutSets(supabase: SupabaseClient<Database>, use
       exercise_id: ids.get(name.toLowerCase())!,
       exercise_position: position + 1,
       set_no: i + 1,
+      set_type: s.type ?? "N",
       weight_kg: s.kg,
       // A planned set has no result yet
       reps: isDone ? s.reps : null,

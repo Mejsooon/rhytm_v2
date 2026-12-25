@@ -13,7 +13,7 @@ export type ScheduleVersion = {
   timesPerWeek: number | null;
 };
 
-// Keys from the database; drawings and values are in habit-icon.tsx
+// Keys from the database; drawings are in icons.ts, web colors in habit-icon.tsx
 export type HabitIconKey =
   | "act"
   | "water"

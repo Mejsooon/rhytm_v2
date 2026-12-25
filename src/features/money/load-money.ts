@@ -10,6 +10,50 @@ import { CURRENCY_SYMBOLS, toCents, type Account, type Category, type MoneyData,
 import { syncRenewals } from "./renewals-sync";
 import { ensureSubscriptionsPage, loadSubscriptions, subscriptionFields } from "./subscriptions";
 
+// PostgREST cuts a response at 1000 rows: longer lists are read in pages, always in a fixed order
+async function readAllPages<T>(fetchPage: (first: number, last: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await fetchPage(offset, offset + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) return rows;
+  }
+}
+
+// Newest first
+export async function readTransactions(supabase: SupabaseClient<Database>, userId: string, range?: { from: string; to: string }): Promise<Tx[]> {
+  const rows = await readAllPages((first, last) => {
+    const query = supabase
+      .from("money_transactions")
+      .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id, trip_bookings(deleted_at), renewal_date, import_id, created_at")
+      .eq("user_id", userId)
+      .eq("outside", false)
+      .is("deleted_at", null);
+    return (range ? query.gte("date", range.from).lte("date", range.to) : query)
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(first, last);
+  });
+  return rows.map((t) => ({
+    id: t.id,
+    kind: t.kind as Tx["kind"],
+    date: t.date,
+    description: t.description,
+    amount: toCents(t.amount),
+    categoryId: t.category_id,
+    incomeOther: t.income_other,
+    accountId: t.account_id,
+    toAccountId: t.to_account_id,
+    tripId: t.trip_id,
+    ...paymentBooking(t.booking_id, t.trip_bookings?.deleted_at === null),
+    renewal: t.renewal_date !== null,
+    imported: t.import_id !== null,
+    createdAt: t.created_at,
+  }));
+}
+
 // A bad, future or too early monthParam gives the current month; a read error throws
 export async function loadMoney(supabase: SupabaseClient<Database>, userId: string, monthParam?: string): Promise<MoneyData> {
   const { data: profile, error: profileError } = await supabase
@@ -36,17 +80,6 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
   // A failed save does not block the screen: the date stays, so the next visit tries again
   const synced = await syncRenewals(supabase, userId, today, subs).catch(() => ({ ok: false }));
   if (!synced.ok) console.error("Nie udało się zapisać odnowień subskrypcji");
-
-  // PostgREST cuts a response at 1000 rows: longer lists are read in pages, always in a fixed order
-  const readAllPages = async <T>(fetchPage: (first: number, last: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
-    const rows: T[] = [];
-    for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await fetchPage(offset, offset + 999);
-      if (error) throw new Error(error.message);
-      rows.push(...(data ?? []));
-      if ((data ?? []).length < 1000) return rows;
-    }
-  };
 
   const loadTrips = async (): Promise<Pick<MoneyData, "trips" | "due">> => {
     const trips = await readAllPages((first, last) =>
@@ -153,20 +186,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
         .range(first, last),
     ),
     supabase.rpc("money_account_use"),
-    readAllPages((first, last) =>
-      supabase
-        .from("money_transactions")
-        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id, trip_bookings(deleted_at), renewal_date, import_id, created_at")
-        .eq("user_id", userId)
-        .eq("outside", false)
-        .is("deleted_at", null)
-        .gte("date", from)
-        .lte("date", to)
-        .order("date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(first, last),
-    ),
+    readTransactions(supabase, userId, { from, to }),
     loadTrips(),
   ]);
   for (const result of [settings, accountRows, balancesToday, balancesAtEnd, categoryRows, usage]) {
@@ -217,22 +237,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     categories: (categoryRows.data ?? []).map((c) => ({ id: c.id, name: c.name, color: c.color, system: c.system_key as Category["system"] })),
     limits: limitRows.map((l) => ({ categoryId: l.category_id, month: l.month.slice(0, 7), amount: l.amount === null ? null : toCents(l.amount) })),
     totals,
-    txs: transactions.map((t) => ({
-      id: t.id,
-      kind: t.kind as Tx["kind"],
-      date: t.date,
-      description: t.description,
-      amount: toCents(t.amount),
-      categoryId: t.category_id,
-      incomeOther: t.income_other,
-      accountId: t.account_id,
-      toAccountId: t.to_account_id,
-      tripId: t.trip_id,
-      ...paymentBooking(t.booking_id, t.trip_bookings?.deleted_at === null),
-      renewal: t.renewal_date !== null,
-      imported: t.import_id !== null,
-      createdAt: t.created_at,
-    })),
+    txs: transactions,
     ...tripData,
     subs,
   };

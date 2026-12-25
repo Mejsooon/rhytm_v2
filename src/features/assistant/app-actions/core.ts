@@ -7,6 +7,7 @@ import type { SportClock } from "@/features/sport/model";
 import type { Database, Json } from "@/types/database";
 import type { Db } from "../changes/change-store";
 import { refOf } from "../ref";
+import type { ResolvedOp } from "../changes/operations";
 import { Refusal, type CardRow, type Link } from "../changes/planned-change";
 import { clean } from "../context/facts";
 import type { ChangeModule, SourceKey } from "../sources";
@@ -19,6 +20,8 @@ export type Env = {
   mayUse?: (source: SourceKey) => boolean;
   // The model is about to read text that somebody else has written
   onOutsideText?: () => void;
+  // What this answer has accepted so far. It is saved only after the answer, so the database does not have it yet.
+  plannedOps?: readonly ResolvedOp[];
 };
 export type Table = keyof Database["public"]["Tables"];
 type Row = Record<string, Json>;
@@ -66,6 +69,8 @@ export type AppModule = {
   actions: Record<string, AnyAction>;
   // Things with their references (refOf), as the agent needs them to point at one. Without a filter the current ones.
   list: (env: Env, filter: Filter) => Promise<string[]>;
+  // What every read of the module begins with, whatever it was filtered by
+  always?: (env: Env) => Promise<string[]>;
 };
 
 // The operation as it is stored. input: from plan()

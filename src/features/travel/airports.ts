@@ -126,9 +126,17 @@ export const nameKey = (s: string) => s.trim().toLowerCase().normalize("NFD").re
 
 const BY_NAME = new Map(Object.entries(AIRPORTS).flatMap(([code, names]) => names.split(", ").map((n) => [nameKey(n), code])));
 
+// "Lizbona" and "Lizbona 2027" are still the same place
+export const samePlaceName = (a: string, b: string) => nameKey(a).includes(nameKey(b)) || nameKey(b).includes(nameKey(a));
 export const isKnownCity = (name: string) => BY_NAME.has(nameKey(name));
 
 // A known airport, or the first three letters ("Tatry" → TAT)
 export const cityCode = (name: string): string => BY_NAME.get(nameKey(name)) ?? (nameKey(name).replace(/[^a-z]/g, "").slice(0, 3).toUpperCase() || "CEL");
+
+// For suggestions while the name is typed
+export const citiesFrom = (start: string): string[] =>
+  Object.values(AIRPORTS)
+    .filter((names) => names.split(", ").some((name) => nameKey(name).startsWith(nameKey(start))))
+    .map((names) => names.split(", ")[0]);
 
 export const cityOfCode = (code: string): string | null => AIRPORTS[code]?.split(", ")[0] ?? null;

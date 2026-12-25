@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { addDays } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { fmt, MACRO_COLORS } from "./food-ui";
+import { fmt, MACRO_COLORS } from "./format";
 import { applyOps, canEdit, copyGaps, entryValue, mealEntries, MEALS, mealOf, type Entry, type EntryOp, type FoodData, type FoodIndex, type Meal, type Product } from "./model";
 import { PlanAdd } from "./plan-add-menu";
 import { PlanCard } from "./plan-card-menu";

@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 // Cloudflare test key that always passes, for setups without .env.local
-const TEST_SITE_KEY = "1x00000000000000000000AA";
+export const TEST_SITE_KEY = "1x00000000000000000000AA";
 
 const STATUS_TEXT = {
   running: "Weryfikacja w toku",

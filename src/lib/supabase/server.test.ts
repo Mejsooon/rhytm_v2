@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const createServerClient = vi.fn((..._args: unknown[]) => ({}));
 let userAgent: string | null = null;
+let authorization: string | null = null;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const createTokenClient = vi.fn((..._args: unknown[]) => "token client");
 
 vi.mock("@supabase/ssr", () => ({
   createServerClient: (...args: unknown[]) =>
@@ -11,9 +14,11 @@ vi.mock("@supabase/ssr", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => [], set: () => {} }),
   headers: async () => ({
-    get: (name: string) => (name === "user-agent" ? userAgent : null),
+    get: (name: string) => ({ "user-agent": userAgent, authorization })[name] ?? null,
   }),
 }));
+
+vi.mock("./token-client", () => ({ createTokenClient: (...args: unknown[]) => createTokenClient(...args) }));
 
 import { createClient } from "./server";
 
@@ -40,5 +45,14 @@ describe("createClient (server)", () => {
       global?: unknown;
     };
     expect(options.global).toBeUndefined();
+  });
+
+  it("with a token from the phone it leaves cookies aside", async () => {
+    userAgent = "rhytm";
+    authorization = "Bearer abc";
+    expect(await createClient()).toBe("token client");
+    expect(createTokenClient).toHaveBeenCalledWith("abc", "rhytm");
+    expect(createServerClient).not.toHaveBeenCalled();
+    authorization = null;
   });
 });

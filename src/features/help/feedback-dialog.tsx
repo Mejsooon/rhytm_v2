@@ -10,7 +10,8 @@ import { Button, Segment } from "@/components/controls";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { sendFeedback, type FeedbackInput } from "./actions";
+import { sendFeedback } from "./actions";
+import type { FeedbackInput } from "./feedback-schema";
 import { VERSION } from "./version";
 
 export type FeedbackKind = FeedbackInput["kind"];

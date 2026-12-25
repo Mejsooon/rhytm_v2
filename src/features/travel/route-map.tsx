@@ -8,10 +8,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
-import { BaseMap, MapMarker, useMapSize, useMapView, type MapLine } from "./base-map";
-import { dayColor, KIND_ICON } from "./day-plan";
+import { BaseMap, MapMarker, useMapSize, useMapView } from "./base-map";
+import { KIND_ICON } from "./day-plan";
 import { boundsOf, project, type MapSize } from "./map-math";
-import { dayRoute, dayText, hasMap, kmText, mapMarks, nights, placeKey, rangeText, routeCodes, timeText, tripDays, tripMoney, type LatLon, type PointKind, type TripPage } from "./model";
+import { dayColor, dayRoute, dayText, hasMap, kmText, mapMarks, nights, placeKey, rangeText, routeCodes, routeLines, timeText, tripDays, tripMoney, type LatLon, type PointKind, type TripPage } from "./model";
 import type { Travel } from "./routes";
 import { ENTRANCE, FOOT } from "./trip-ui";
 
@@ -100,14 +100,6 @@ export function RouteMap({
     });
   }
 
-  // The same leg there and back is drawn once. A road route starts and ends at the markers, not at the nearest street.
-  const lines = new Map<string, MapLine>();
-  for (const n of visibleDays) {
-    for (const l of routes.get(n)!.legs) {
-      const id = `${n}:${[l.from, l.to].map((x) => `${x.lat},${x.lon}`).sort().join("|")}:${l.travel}`;
-      lines.set(id, { id, coords: [[l.from.lon, l.from.lat], ...(l.line ?? []), [l.to.lon, l.to.lat]], color: dayColor(n), dashed: l.line === null, dotted: l.line !== null && l.travel === "walk" });
-    }
-  }
   const legs = visibleDays.flatMap((n) => routes.get(n)!.legs);
   // The mode shared by all visible legs; with mixed ones no button is pressed
   const commonTravel = legs.length && legs.every((l) => l.travel === legs[0].travel) ? legs[0].travel : "";
@@ -151,7 +143,7 @@ export function RouteMap({
     >
       {hasPoints && bounds ? (
         <div className="relative">
-          <BaseMap style="streets" look="route" interactive pageScroll bounds={bounds} padding={PADDING} lines={[...lines.values()]} label={day === null ? "Mapa trasy: wszystkie dni" : `Mapa trasy: ${dayLabel(day)}`} className="h-[440px] border-b border-black/[.07]">
+          <BaseMap style="streets" look="route" interactive pageScroll bounds={bounds} padding={PADDING} lines={routeLines(data, visibleDays)} label={day === null ? "Mapa trasy: wszystkie dni" : `Mapa trasy: ${dayLabel(day)}`} className="h-[440px] border-b border-black/[.07]">
             <Markers items={markers} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
           </BaseMap>
           {legs.length > 0 && (
