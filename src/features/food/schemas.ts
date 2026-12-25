@@ -6,7 +6,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Zła data.");
 const mealLabel = z.enum(["br", "lu", "sn", "di"], "Wybierz posiłek.");
 export const idSchema = z.uuid();
 // Product id from the database or from the library
-const productIdSchema = z.union([z.uuid(), z.string().regex(/^lib:[a-z0-9-]{1,80}$/)]);
+export const productIdSchema = z.union([z.uuid(), z.string().regex(/^lib:[a-z0-9-]{1,80}$/)]);
 const amount = z.number("Podaj ilość.").finite().min(0).max(2000);
 
 export const opsSchema = z
@@ -37,6 +37,9 @@ export const recipeUndoSchema = z.object({ id: z.uuid(), entries: z.array(row).m
 export type RecipeUndo = z.infer<typeof recipeUndoSchema>;
 
 export const shoppingSchema = z.object({ atHome: z.boolean().optional(), boughtQty: z.number().finite().min(0).max(1_000_000).optional() });
+
+// What "Cofnij" writes back
+export const shoppingStateSchema = z.object({ productId: idSchema, atHome: z.boolean(), boughtQty: z.number().finite().min(0).max(1_000_000), boughtAt: z.iso.datetime({ offset: true }).nullable() });
 
 export const recipeInputSchema = z.object({
   name: z.string().trim().min(1, "Podaj nazwę przepisu.").max(120, "Nazwa może mieć maksymalnie 120 znaków."),

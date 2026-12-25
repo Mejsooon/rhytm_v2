@@ -11,7 +11,8 @@ import { weekLabel } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { fmt, ENTRANCE } from "./food-ui";
+import { ENTRANCE } from "./food-ui";
+import { fmt } from "./format";
 import { dayTarget, dayTotals, goalOn, weekDays, type DayTarget, type DayTotals, type FoodData, type FoodIndex, type Training } from "./model";
 import { LINK, FOOTER } from "./plate";
 

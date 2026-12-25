@@ -8,9 +8,9 @@ import { calendarPatchSchema } from "@/features/calendar/settings-schema";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
 import { addDays, FIRST_DAY, LAST_DAY } from "@/features/calendar/view-range";
 import { createCategory, deleteCategory, moveCategory, setCategoryHidden, updateCategory } from "@/features/categories/actions";
-import { changeEntries } from "@/features/food/entry-actions";
+import { changeEntries, setShopping, undoEntries, undoShopping } from "@/features/food/entry-actions";
 import { saveFoodGoal } from "@/features/food/goal-actions";
-import { goalInputSchema, opsSchema } from "@/features/food/schemas";
+import { entriesUndoSchema, goalInputSchema, opsSchema, productIdSchema, shoppingSchema, shoppingStateSchema } from "@/features/food/schemas";
 import { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import { habitArchiveUndoSchema, habitInputSchema, habitUndoSchema, noteTextSchema, sleepInputSchema, timeSchema } from "@/features/habits/schemas";
 import { confirmStart, setHealthConsent } from "@/features/health/actions";
@@ -77,6 +77,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
+import { loadFoodWeek, loadPhoneFood } from "./food";
 import { loadPhoneHabits } from "./habits";
 import { changeCourseAtOnce, undoCourseAtOnce } from "./learn";
 import { loadProjectHistory, saveProjectTask, undoProjectTask } from "./projects";
@@ -309,6 +310,11 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteTripExpense: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, paymentId]) => deleteTripExpense(tripId, paymentId) },
   saveDaySummary: { stages: ["active"], args: z.tuple([saveDaySummarySchema]), run: ([input]) => saveDaySummary(input) },
   changeEntries: { stages: ["active"], args: z.tuple([opsSchema]), run: ([ops]) => changeEntries(ops) },
+  food: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneFood(supabase, userId) },
+  foodWeek: { stages: ["active"], args: z.tuple([z.number().int().min(-520).max(-1)]), run: ([week], { supabase, userId }) => loadFoodWeek(supabase, userId, week) },
+  undoEntries: { stages: ["active"], args: z.tuple([entriesUndoSchema]), run: ([undo]) => undoEntries(undo) },
+  setShopping: { stages: ["active"], args: z.tuple([productIdSchema, shoppingSchema]), run: ([productId, change]) => setShopping(productId, change) },
+  undoShopping: { stages: ["active"], args: z.tuple([shoppingStateSchema]), run: ([state]) => undoShopping(state) },
   undoMovedRest: { stages: ["active"], args: z.tuple([undoMovedRestSchema]), run: ([input]) => undoMovedRest(input) },
   notifications: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneNotifications(supabase, userId) },
   markNotificationsRead: { stages: ["active"], args: z.tuple([z.array(idSchema).min(1).max(100)]), run: ([ids]) => markRead(ids) },

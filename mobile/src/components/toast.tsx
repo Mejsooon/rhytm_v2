@@ -12,7 +12,7 @@ import { Txt } from "./text";
 export const VISIBLE_MS = 6000;
 
 // `action` is an undo, or "Ponów" for a save that failed
-// `more`: another button before it
+// `more`: another button before it. An empty message hides the current one.
 type More = { label: string; onPress: () => void };
 type Show = (message: string, action?: () => void, label?: string, more?: More) => void;
 type Current = { id: number; message: string; action?: () => void; label: string; more?: More };
@@ -30,7 +30,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const show = useCallback<Show>((message, action, label = "Cofnij", more) => {
     nextId.current += 1;
-    setCurrent({ id: nextId.current, message, action, label, more });
+    setCurrent(message ? { id: nextId.current, message, action, label, more } : null);
   }, []);
 
   useEffect(() => {

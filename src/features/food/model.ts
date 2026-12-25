@@ -343,6 +343,11 @@ export function applyOps(
       }
       put(next);
     } else {
+      // To another meal of the same day: what was eaten stays eaten
+      if (op.op === "move" && op.date === e.date) {
+        if (op.meal !== e.meal) put({ ...e, meal: op.meal, position: nextPosition(op.date, op.meal) });
+        continue;
+      }
       if (op.date < ctx.today) return { ok: false, message: NEW_DAY };
       if (!editable(op.date)) return { ok: false, message: DAY_CLOSED };
       if (op.op === "move" && e.status === "eaten") return { ok: false, message: "Zjedzonego posiłku nie da się przenieść." };

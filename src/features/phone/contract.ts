@@ -6,9 +6,10 @@ import type { BlockProject, CalendarData, CalendarProfile, PageDate, RenewalItem
 import type { Occurrence } from "@/features/calendar/occurrences";
 import type { CalendarSettings } from "@/features/calendar/settings";
 import type { saveCalendarSettings } from "@/features/calendar/settings-actions";
-import type { changeEntries } from "@/features/food/entry-actions";
+import type { changeEntries, setShopping, undoEntries, undoShopping } from "@/features/food/entry-actions";
 import type { saveFoodGoal } from "@/features/food/goal-actions";
 import type { MealToConfirm } from "@/features/food/load-food";
+import type { FoodData } from "@/features/food/model";
 import type { addHabitNote, createHabit, deleteHabit, deleteHabitNote, deleteSleepLog, discardHabit, saveSleepLog, setHabitArchived, setHabitReminder, undoHabitArchive, undoHabitEdit, updateHabit } from "@/features/habits/actions";
 import type { SleepLog } from "@/features/habits/sleep";
 import type { setHealthConsent } from "@/features/health/actions";
@@ -218,6 +219,11 @@ export type PhoneModules = {
 // The whole Sport module; empty without the consent to health data. `lastMonth` (2027-03): how far the plan reaches.
 export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "setsHistory" | "templates" | "activityKinds" | "draft"> & { hasHealth: boolean; lastMonth: string; plan: Plan | null };
 
+// The whole Food module; empty without the consent to health data. Entries from 31 days back to four weeks ahead.
+export type PhoneFood = FoodData & { hasHealth: boolean };
+// An older week, only to look at. `from`: its first day.
+export type FoodWeek = Pick<FoodData, "entries" | "trainings"> & { from: string };
+
 // Money of one month; the lists of accounts, categories, limits and month sums are always whole
 export type PhoneMoney = MoneyData & { timezone: string };
 export type PhoneMoneySearch = { txs: Tx[]; isCut: boolean };
@@ -354,6 +360,12 @@ export type PhoneFunctions = {
   saveGenre: Web<typeof saveGenre>;
   deleteGenre: Web<typeof deleteGenre>;
   restoreGenre: Web<typeof restoreGenre>;
+  food: () => PhoneFood;
+  // How many weeks from now, below zero
+  foodWeek: (week: number) => FoodWeek;
+  undoEntries: Web<typeof undoEntries>;
+  setShopping: Web<typeof setShopping>;
+  undoShopping: Web<typeof undoShopping>;
   projects: () => ProjectsData;
   // Six weeks of time and the log, newest first
   projectHistory: (id: string) => ProjectHistory;
