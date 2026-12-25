@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import type { PhoneTravel } from "@/features/phone/contract";
+import type { MapMessage, MapScene } from "@/features/phone/map-scene";
 import { gdansk, lisbon, tatras, travelData } from "@/features/travel/test-data";
 
 import { ToastProvider } from "~/components/toast";
@@ -10,6 +11,7 @@ import { BookingScreen } from "./booking";
 import { BookingsScreen } from "./bookings";
 import { BudgetScreen } from "./budget";
 import { TravelScreen } from "./index";
+import { RouteMapScreen } from "./map";
 import { PackingScreen } from "./packing";
 import { PlanScreen } from "./plan";
 import { TravelProvider } from "./provider";
@@ -21,12 +23,17 @@ const mockGo = jest.fn();
 let mockData: PhoneTravel;
 let mockParams: object = {};
 let mockPath = "/moduly/podroze";
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo, back: mockGo, canGoBack: () => false }), usePathname: () => mockPath, useLocalSearchParams: () => mockParams }));
+jest.mock("expo-router", () => ({ useIsFocused: () => true, useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo, back: mockGo, canGoBack: () => false }), usePathname: () => mockPath, useLocalSearchParams: () => mockParams }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "new-id" }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, onNetwork: () => () => {}, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+
+let mockMaps: { text: string; onMessage: (text: string) => void; onFail: () => void }[] = [];
+jest.mock("~/components/map-frame", () => ({ MapFrame: (props: (typeof mockMaps)[number]) => (mockMaps.push(props), null) }));
+const map = () => JSON.parse(mockMaps.at(-1)!.text) as MapScene;
+const fromMap = (message: MapMessage) => act(async () => mockMaps.at(-1)!.onMessage(JSON.stringify(message)));
 
 let answers: Record<string, object>;
 const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
@@ -57,6 +64,7 @@ const calls = (name: string) => mockRun.mock.calls.filter(([called]) => called =
 const LISBON = { id: "lis" };
 
 beforeEach(() => {
+  mockMaps = [];
   jest.useFakeTimers({ now: new Date("2026-11-17T15:20:00Z") });
   jest.clearAllMocks();
   mockData = { ...travelData([lisbon(), tatras(), gdansk()]), plan: "pro" };
@@ -186,4 +194,66 @@ it("opens an old expense for a change", async () => {
   expect(screen.getByLabelText("Kwota w złotych").props.value).toBe("39");
   await type("Kwota w złotych", "0");
   expect(await last("button", "Wpisz kwotę")).toBeDisabled();
+});
+
+it("opens the point of a mark on the route map, and shows one day", async () => {
+  await show(<RouteMapScreen />, { id: "lis", day: "2" });
+  const whole = map();
+  const mark = whole.marks.find(({ id }) => id !== "bed")!;
+  await fromMap({ type: "mark", id: mark.id });
+  expect(map().marks.find(({ id }) => id === mark.id)?.isOn).toBe(true);
+  await press(new RegExp(`^${mark.label}`));
+  expect(screen.getByText("Punkt planu")).toBeTruthy();
+});
+
+it("sets one way of getting around for the whole day", async () => {
+  await show(<RouteMapScreen />, { id: "lis", day: "2" });
+  await press("Pieszo", "radio");
+  const [[tripId, pointIds, travel]] = calls("setTravel");
+  expect([tripId, travel]).toEqual(["lis", "walk"]);
+  expect(pointIds.length).toBeGreaterThan(0);
+  await press("Cały wyjazd", "radio");
+  expect(screen.queryByRole("radio", { name: "Pieszo" })).toBeNull();
+});
+
+it("saves a point in a place tapped on the map", async () => {
+  await show(<PlanScreen />, { id: "lis", day: "4" });
+  await press("Dodaj punkt");
+  await type("Co planujesz", "Piknik");
+  await press(/^Dodaj miejsce/);
+  await fromMap({ type: "pick", at: { lat: 38.7, lon: -9.2 } });
+  expect(screen.getByText(/^Wskazane na mapie, .* od noclegu\.$/)).toBeTruthy();
+  await press("Wybierz to miejsce");
+  await press("Dodaj do planu");
+  expect(calls("savePoint")[0][1]).toMatchObject({ title: "Piknik", at: { lat: 38.7, lon: -9.2 } });
+});
+
+it("keeps the view of the map after a tap on it", async () => {
+  await show(<PlanScreen />, { id: "lis", day: "4" });
+  await press("Dodaj punkt");
+  await press(/^Dodaj miejsce/);
+  const { fit } = map();
+  await fromMap({ type: "pick", at: { lat: 38.79, lon: -9.39 } });
+  expect(map().fit).toEqual(fit);
+  expect(map().marks.at(-1)?.at).toEqual({ lat: 38.79, lon: -9.39 });
+});
+
+it("sends a quick second choice of getting around too", async () => {
+  await show(<RouteMapScreen />, { id: "lis", day: "2" });
+  let answer = (_: object) => {};
+  mockRun.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  await press("Pieszo", "radio");
+  await press("Samochodem", "radio");
+  expect(await last("radio", "Samochodem")).toBeChecked();
+  await act(async () => answer(saved()));
+  await settle();
+  expect(calls("setTravel").map(([, , travel]) => travel)).toEqual(["walk", "car"]);
+});
+
+it("tries again after the map failed", async () => {
+  await show(<RouteMapScreen />, { id: "lis", day: "2" });
+  await act(async () => mockMaps.at(-1)!.onFail());
+  const count = mockMaps.length;
+  await press(/Spróbuj ponownie/);
+  expect(mockMaps.length).toBeGreaterThan(count);
 });

@@ -13,6 +13,7 @@ import { isOnline } from "~/data/network";
 import { isSaved, type Reply, useSend } from "~/data/use-send";
 import { useSettle } from "~/data/use-settle";
 
+import { waysText } from "./map-model";
 import { plain, templateName } from "./model";
 
 type Snapshot = Parameters<PhoneFunctions["undoTrip"]>[0];
@@ -37,6 +38,7 @@ export function useTravelSave(refresh: () => Promise<void>, currency: string, on
   const { settle, whenFresh } = useSettle();
   const storing = useRef(new Set<string>());
   const lastId = useRef(0);
+  const lastWay = useRef(0);
   const [checks, setChecks] = useState<Check[]>([]);
 
   // `key`: a second tap on the same thing is dropped, and any other change waits for its turn. An undo brings back the
@@ -100,6 +102,10 @@ export function useTravelSave(refresh: () => Promise<void>, currency: string, on
     savePoint: (key: string, tripId: string, input: PointInput, text: string, then: Then) => now(key, () => run("savePoint", tripId, input), text, then),
     deletePoint: (tripId: string, { id, title }: TripPoint, then: Then) => now(`delete:${id}`, () => run("deletePoint", tripId, id), `Usunięto z planu: ${plain(title)}`, then),
     setTravel: (tripId: string, pointId: string, travel: Travel, text: string, then: Then) => now(`travel:${pointId}`, () => run("setTravel", tripId, [pointId], travel), text, then),
+    // null: every leg its own way
+    setDayTravel: (tripId: string, day: number, pointIds: string[], travel: Travel | null) =>
+      // The screen drops a repeated choice; a new one waits for its turn
+      store(`ways:${++lastWay.current}`, () => run("setTravel", tripId, pointIds, travel), waysText(day, travel)),
     saveBooking(key: string, trip: TripSummary, input: BookingInput, isNew: boolean, gross: number, then: Then) {
       const { mode, deposit } = input.pay;
       const paid = !isNew || mode === "due" ? 0 : mode === "deposit" ? deposit : gross;

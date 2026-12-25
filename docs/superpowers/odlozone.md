@@ -345,3 +345,7 @@ Reszta:
 
 - Gdy ten sam kurs zmieni się w międzyczasie w webie, telefon mówi „Odśwież stronę”, a otwarty formularz trzeba zamknąć i wypełnić od nowa.
 - Gdy zapis się udał, ale pobranie nowej kopii nie, formularz otwiera się ze starą. Tak samo jest w Pieniądzach.
+
+## Telefon, pakiet 25b (25.12)
+
+- Gdy dochodzi trasa po drogach, która wystaje poza widok, mapa sama wraca do całości i gubi przesunięcie palcem. Tak samo jest na webie.

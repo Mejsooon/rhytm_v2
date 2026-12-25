@@ -10,6 +10,7 @@ import type { TripSummary } from "@/features/travel/model";
 
 import { Button } from "~/components/button";
 import { Card, CardList, Row } from "~/components/card";
+import { MapView } from "~/components/map-view";
 import { Place } from "~/components/place";
 import { Press } from "~/components/press";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
@@ -21,6 +22,7 @@ import { PageRow } from "~/screens/projects";
 import { colors, fonts } from "~/theme";
 
 import { LiveRows, TodoRows, tripPath, TripRows } from "./look";
+import { tripsScene } from "./map-model";
 import { daysText, leftText, type Live, MODULE, overview, shortDay, TEMPLATE_NAMES, termText } from "./model";
 import { useTravel } from "./provider";
 
@@ -98,7 +100,7 @@ export function TravelScreen() {
           )}
           <View style={styles.pages}>
             <CardList inset={48}>
-              <PageRow key="all" Icon={Map} title="Wszystkie wyjazdy" value={String(data.trips.length)} onPress={() => router.push(`${MODULE}/wszystkie`)} />
+              <PageRow key="all" Icon={Map} title="Wszystkie na mapie" value={String(data.trips.length)} onPress={() => router.push(`${MODULE}/wszystkie`)} />
               <PageRow key="templates" Icon={Luggage} title="Szablony pakowania" value={String(TEMPLATE_NAMES.length)} onPress={() => router.push(`${MODULE}/szablony`)} />
             </CardList>
           </View>
@@ -113,12 +115,14 @@ function NearestCard({ trip }: { trip: TripSummary }) {
   const { title, start, end } = trip.trip;
   const [value, unit] = daysText(trip.daysTo).split(" ");
   const isToday = trip.daysTo <= 0;
+  const scene = tripsScene([trip], 96);
   return (
     <Press accessibilityLabel={`Otwórz wyjazd: ${title}, ${isToday ? "dziś" : `${value} ${unit} do wyjazdu`}`} onPress={() => router.push(tripPath(trip.trip.id))}>
       <Card style={styles.big}>
-        <View style={styles.count}>
-          <Txt style={styles.days}>{isToday ? "Dziś" : value}</Txt>
-          <Txt variant="bodyStrong">{isToday ? "początek wyjazdu" : `${unit} do wyjazdu`}</Txt>
+        {scene && <MapView scene={scene} height={250} />}
+        <View style={scene ? styles.over : styles.count}>
+          <Txt style={[styles.days, scene && styles.glow]}>{isToday ? "Dziś" : value}</Txt>
+          <Txt variant="bodyStrong" style={scene && styles.glow}>{isToday ? "początek wyjazdu" : `${unit} do wyjazdu`}</Txt>
         </View>
         <View style={styles.foot}>
           <View style={styles.grow}>
@@ -171,6 +175,8 @@ const styles = StyleSheet.create({
   next: { borderRadius: 28, paddingVertical: 8 },
   big: { borderRadius: 28, overflow: "hidden" },
   count: { paddingHorizontal: 16, paddingTop: 14 },
+  over: { position: "absolute", left: 16, top: 12 },
+  glow: { textShadowColor: "#ffffff", textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } },
   days: { fontFamily: fonts.bold, fontSize: 56, lineHeight: 62, letterSpacing: -1.96, fontVariant: ["tabular-nums"] },
   foot: { minHeight: 74, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   name: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, letterSpacing: -0.48 },

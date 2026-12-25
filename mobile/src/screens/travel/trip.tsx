@@ -1,13 +1,14 @@
 import CalendarIcon from "lucide-react-native/icons/calendar";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Luggage from "lucide-react-native/icons/luggage";
+import MapIcon from "lucide-react-native/icons/map";
 import Ticket from "lucide-react-native/icons/ticket";
 import Wallet from "lucide-react-native/icons/wallet";
 import type { LucideIcon } from "lucide-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { tripDays, tripMoney } from "@/features/travel/model";
+import { hasMap, tripDays, tripMoney } from "@/features/travel/model";
 
 import { Button } from "~/components/button";
 import { Card, CardList } from "~/components/card";
@@ -37,7 +38,7 @@ export function TripScreen() {
   const days = tripDays(trip.trip).length;
   const planned = plannedDays(trip, data.timezone);
   const text = (cents: number) => tripMoney(cents, data.currency);
-  const open = (page: "plan" | "rezerwacje" | "budzet" | "pakowanie" | "kalendarz") => () => router.push({ pathname: `${MODULE}/${page}/[id]`, params: { id } });
+  const open = (page: "plan" | "rezerwacje" | "budzet" | "pakowanie" | "kalendarz" | "mapa") => () => router.push({ pathname: `${MODULE}/${page}/[id]`, params: { id } });
   return (
     <ModulePage title={trip.trip.title} lead={tripLead(trip)} back={HOME} onEdit={() => openTrip(trip)}>
       <Card style={styles.head}>
@@ -81,6 +82,7 @@ export function TripScreen() {
           <PageLink key="budget" Icon={Wallet} title="Budżet" value={money.left < 0 ? `${text(-money.left)} ponad` : `zostaje ${text(money.left)}`} isBad={money.left < 0} onPress={open("budzet")} />
           <PageLink key="packing" Icon={Luggage} title="Do spakowania" value={items.length ? `${packed} z ${items.length}` : "bez listy"} onPress={open("pakowanie")} />
           <PageLink key="calendar" Icon={CalendarIcon} title="W Kalendarzu" value={trip.trip.inCalendar ? blocksText(calendarOf(trip, data).count) : "wyłączone"} onPress={open("kalendarz")} />
+          {hasMap(trip) && <PageLink key="map" Icon={MapIcon} title="Mapa trasy" value="" onPress={open("mapa")} />}
         </CardList>
       </View>
     </ModulePage>

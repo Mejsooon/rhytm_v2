@@ -10,12 +10,13 @@ import { BackPill, RoundButtons } from "./round-buttons";
 import { Txt } from "./text";
 
 // A page inside a module: a way back to the list it was opened from, and one action
-export function ModulePage({ title, lead, back, add, onEdit, editLabel = "Edytuj", children }: { title: string; lead?: string; back: { label: string; name?: string; path: Href }; add?: { Icon: LucideIcon; label: string; onPress: () => void }; onEdit?: () => void; editLabel?: string; children: ReactNode }) {
+export function ModulePage({ title, lead, back, add, onEdit, editLabel = "Edytuj", isHeld, children }: { title: string; lead?: string; back: { label: string; name?: string; path: Href }; add?: { Icon: LucideIcon; label: string; onPress: () => void }; onEdit?: () => void; editLabel?: string; isHeld?: boolean; children: ReactNode }) {
   const router = useRouter();
   return (
     <Place
       title={title}
       lead={lead}
+      isHeld={isHeld}
       left={<BackPill label={back.label} accessibilityLabel={`Wróć: ${back.name ?? back.label}`} onPress={() => router.dismissTo(back.path)} />}
       right={
         add ? (

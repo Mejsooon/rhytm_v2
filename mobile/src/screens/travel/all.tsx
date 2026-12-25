@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Card, Dot } from "~/components/card";
 import { Chip, Chips } from "~/components/choices";
+import { MapView } from "~/components/map-view";
 import { ModulePage } from "~/components/module-page";
 import { Press } from "~/components/press";
 import { SectionHead } from "~/components/section-head";
@@ -14,6 +15,7 @@ import { Empty } from "~/screens/learn/look";
 import { colors, fonts } from "~/theme";
 
 import { HOME, tripPath, TripRows } from "./look";
+import { tripsScene } from "./map-model";
 import { allTrips } from "./model";
 import { useTravel } from "./provider";
 
@@ -23,8 +25,10 @@ export function AllTripsScreen() {
   const { lead, up, past, months, numbers } = allTrips(data);
   const [isPast, setPast] = useState(up.length === 0 && past.length > 0);
   const rows = isPast ? past : up;
+  const scene = tripsScene(data.trips);
   return (
     <ModulePage title="Wszystkie wyjazdy" lead={lead} back={HOME} add={{ Icon: Plus, label: "Dodaj wyjazd", onPress: () => openTrip(null) }}>
+      {scene && <MapView scene={scene} height={300} style={styles.map} />}
       <Chips label="Które wyjazdy">
         <Chip role="radio" isWhite label="Nadchodzące" value={String(up.length)} isOn={!isPast} onPress={() => setPast(false)} />
         <Chip role="radio" isWhite label="Minione" value={String(past.length)} isOn={isPast} onPress={() => setPast(true)} />
@@ -60,6 +64,7 @@ export function AllTripsScreen() {
 const styles = StyleSheet.create({
   clipped: { overflow: "hidden" },
   gap: { height: 12 },
+  map: { borderRadius: 28, marginBottom: 14 },
   strong: { fontFamily: fonts.semibold },
   year: { flexDirection: "row", flexWrap: "wrap", overflow: "hidden" },
   month: { width: "33.333%", minHeight: 72, paddingTop: 9, paddingRight: 6, paddingBottom: 6, paddingLeft: 12, borderColor: colors.line },

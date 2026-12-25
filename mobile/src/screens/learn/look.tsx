@@ -143,9 +143,10 @@ export function Stars({ value, size, note, onChange }: { value: number; size: nu
 }
 
 // What scrolls, and one button under it, which says what is missing
-export const Form = ({ problem, label, children, onSave }: { problem: string; label: string; children: ReactNode; onSave: () => void }) => (
+// `isHeld`: a finger moves something inside, so the form must not scroll
+export const Form = ({ problem, label, isHeld = false, children, onSave }: { problem: string; label: string; isHeld?: boolean; children: ReactNode; onSave: () => void }) => (
   <>
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView scrollEnabled={!isHeld} style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
     <View style={styles.foot}>

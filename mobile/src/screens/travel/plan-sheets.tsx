@@ -3,9 +3,10 @@ import Footprints from "lucide-react-native/icons/footprints";
 import MapPin from "lucide-react-native/icons/map-pin";
 import MoveUpRight from "lucide-react-native/icons/move-up-right";
 import { useEffect, useEffectEvent, useState } from "react";
+import { StyleSheet } from "react-native";
 
 import type { Place } from "@/features/travel/geo";
-import { hoursText, kmText, type LatLon, type RouteLeg, TRAVEL_NAME, tripDays, type TripSummary } from "@/features/travel/model";
+import { hoursText, kmText, type LatLon, type RouteLeg, TRAVEL_NAME, TRIP_COLORS, tripDays, type TripSummary } from "@/features/travel/model";
 import type { Travel } from "@/features/travel/routes";
 import type { PointInput } from "@/features/travel/schemas";
 
@@ -14,6 +15,7 @@ import { CardList, Row } from "~/components/card";
 import { Chip, ChipLine, RadioMark } from "~/components/choices";
 import { Field } from "~/components/field";
 import { useFold } from "~/components/form-rows";
+import { MapView } from "~/components/map-view";
 import { SearchField } from "~/components/search-field";
 import type { SheetParts } from "~/components/sheet";
 import { Toggle } from "~/components/toggle";
@@ -23,8 +25,9 @@ import { BigField } from "~/screens/sport/look";
 import { capital } from "~/screens/today/words";
 import { colors } from "~/theme";
 
-import { foundRows, knownPlaces, type PlaceChoice, placeNote, pointCalendarNote, pointClash, type PointDraft, pointText, readPoint } from "./form-model";
+import { foundRows, knownPlaces, type PlaceChoice, placeNote, pointCalendarNote, pointClash, type PointDraft, pointText, readPoint, tappedRow, tappedText } from "./form-model";
 import { HourRow, Line } from "./look";
+import { pickScene } from "./map-model";
 import { shortDay } from "./model";
 import { useTravel } from "./provider";
 
@@ -74,6 +77,8 @@ function PlaceForm({ trip, near, where, query: first, isForStay, hasPlace, onPic
   const [isExact, setExact] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [tapped, setTapped] = useState<LatLon | null>(null);
+  const [isHeld, setHeld] = useState(false);
   const query = text.trim();
   const ask = useEffectEvent(async (isLeft: () => boolean) => {
     const reply = await run("findPlaces", query, near, isExact);
@@ -89,14 +94,18 @@ function PlaceForm({ trip, near, where, query: first, isForStay, hasPlace, onPic
     };
   }, [query, isExact]);
 
+  const stayAt = isForStay ? null : (trip?.trip.stayAt ?? null);
   const known = trip && !isForStay ? knownPlaces(trip) : [];
   const isAnswered = answer?.query === query && answer.isExact === isExact;
-  const found = isAnswered && answer.places ? foundRows(answer.places, isForStay ? null : (trip?.trip.stayAt ?? null)) : [];
+  const found = isAnswered && answer.places ? foundRows(answer.places, stayAt) : [];
   const isAsking = query.length >= 2;
   const rows = isAsking ? found : known;
-  const choice = rows.find(({ key }) => key === picked)?.choice;
+  // The best answer is chosen at once
+  const row = rows.find(({ key }) => key === picked) ?? found[0];
+  const choice = tapped ? tappedRow(tapped, query || first, stayAt).choice : row?.choice;
+  const scene = pickScene({ near, stayAt, listed: row?.choice ?? null, tapped, color: trip?.trip.color ?? TRIP_COLORS[0].value });
   return (
-    <Form problem={choice ? "" : "Wybierz miejsce"} label="Wybierz to miejsce" onSave={() => choice && onPick(choice)}>
+    <Form problem={choice ? "" : "Wybierz miejsce"} label="Wybierz to miejsce" isHeld={isHeld} onSave={() => choice && onPick(choice)}>
       <SearchField
         label="Szukaj miejsca"
         placeholder="Szukaj miejsca"
@@ -105,16 +114,23 @@ function PlaceForm({ trip, near, where, query: first, isForStay, hasPlace, onPic
           setText(next);
           setExact(false);
           setPicked(null);
+          setTapped(null);
         }}
       />
+      {scene && (
+        <>
+          <MapView scene={scene} height={200} style={styles.map} onPick={setTapped} onHold={setHeld} />
+          <Line>{tapped ? tappedText(tapped, stayAt) : "Dotknij mapy, żeby wskazać własne miejsce."}</Line>
+        </>
+      )}
       {!isAsking && known.length > 0 && <Label>W tym wyjeździe</Label>}
       {!isAsking && known.length === 0 && <Quiet>{`Wpisz nazwę albo adres, a poszukamy w: ${where || "cel wyjazdu"}.`}</Quiet>}
       {isAsking && !isAnswered && <Quiet>Szukam…</Quiet>}
-      {isAsking && isAnswered && found.length === 0 && <Quiet>{answer.places ? "Nic nie znaleźliśmy. Zmień nazwę." : "Nie udało się poszukać. Sprawdź internet i spróbuj ponownie."}</Quiet>}
+      {isAsking && isAnswered && found.length === 0 && <Quiet>{answer.places ? `Nic nie znaleźliśmy. Zmień nazwę${scene ? " albo dotknij miejsca na mapie" : ""}.` : "Nie udało się poszukać. Sprawdź internet i spróbuj ponownie."}</Quiet>}
       {rows.length > 0 && (
         <CardList>
           {rows.map(({ key, title, detail }) => (
-            <Row key={key} isPlain title={title} detail={detail} trailing={<RadioMark isOn={key === picked} />} accessibilityRole="radio" accessibilityState={{ checked: key === picked }} onPress={() => setPicked(key)} />
+            <Row key={key} isPlain title={title} detail={detail} trailing={<RadioMark isOn={!tapped && key === row?.key} />} accessibilityRole="radio" accessibilityState={{ checked: !tapped && key === row?.key }} onPress={() => (setPicked(key), setTapped(null))} />
           ))}
         </CardList>
       )}
@@ -142,3 +158,5 @@ export const legParts = ({ leg, title, onPick }: { leg: RouteLeg; title: string;
       </CardList>
   ),
 });
+
+const styles = StyleSheet.create({ map: { borderRadius: 24 } });
