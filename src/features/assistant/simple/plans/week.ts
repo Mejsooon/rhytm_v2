@@ -9,7 +9,7 @@ import type { SportClock } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
 import { hours, time } from "../../context/facts";
 import type { Item, WeekForm } from "../../changes/plan";
-import { clashText, firstClash, minuteOf, overlap, quoted } from "../../changes/planned-change";
+import { categoryNamed, clashText, firstClash, minuteOf, overlap, quoted, Refusal } from "../../changes/planned-change";
 import { HORIZON_DAYS, type Slot, type TargetList } from "../../changes/targets";
 import { withOthers } from "./other-slot";
 
@@ -28,6 +28,7 @@ export const weekSchema = z.object({
         minutes: z.number().int().min(15).max(240),
         title: z.string().min(1).max(120),
         project: z.string().max(10).nullish().describe("Numer projektu z odczytu, np. Q1"),
+        category: z.string().max(60).nullish().describe("Nazwa istniejącej kategorii z odczytu kalendarza, pasującej do bloku; \"\" = bez kategorii"),
         reason: z.string().max(80).describe("Krótko, dlaczego tu"),
       }),
     )
@@ -70,7 +71,7 @@ const takenOn = (date: IsoDate, busy: Slot[]) => {
   return busy.reduce((sum, b) => sum + Math.max(0, Math.min(minuteOf(b) + b.durationMin, start + 1440) - Math.max(minuteOf(b), start)), 0);
 };
 
-// last: a correction often leaves the projects out, so a block of the same name keeps its own
+// last: a correction often leaves the projects and categories out, so a block of the same name keeps its own
 export function buildWeek({ from, days: count, blocks }: WeekInput, list: TargetList, last: WeekForm | null = null): Built<WeekForm> {
   const { clock, busy } = list;
   const days = Array.from({ length: count }, (_, i) => addDays(from, i));
@@ -80,13 +81,21 @@ export function buildWeek({ from, days: count, blocks }: WeekInput, list: Target
     const name = oneLine(b.title);
     const label = quoted(name);
     const slot = readSlot(b.date, b.start, b.minutes);
-    const lastId = last?.items.find((i) => i.name === name)?.projectId;
+    const old = last?.items.find((i) => i.name === name);
+    const lastId = old?.projectId;
     const project = list.targets.find((t) => t.type === "project" && (b.project ? t.id === b.project : t.projectId === lastId));
     if (!name) problems.push("Blok bez nazwy.");
     if (!days.includes(slot.date)) problems.push(`${label}: ${slot.date} jest poza dniami planu (${days[0]}–${days.at(-1)}).`);
     problems.push(...slotProblems(label, slot, list));
     if (b.project && project?.type !== "project") problems.push(`${label}: nie ma projektu o numerze ${b.project}. Numery są w wyniku read.`);
-    return { name, detail: oneLine(b.reason), slots: [slot], ...(project?.type === "project" && { projectId: project.projectId }) };
+    let categoryId = b.category == null ? list.categories.find((c) => c.id === old?.categoryId)?.id : undefined;
+    try {
+      categoryId ??= categoryNamed(b.category, list.categories)?.id;
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      problems.push(`${label}: ${error.text}`);
+    }
+    return { name, detail: oneLine(b.reason), slots: [slot], ...(project?.type === "project" && { projectId: project.projectId }), ...(categoryId && { categoryId }) };
   });
   problems.push(...overlapProblems(items));
   if (count === 7 && days.every((d) => items.some((i) => i.slots[0].date === d))) problems.push("Każdy dzień tygodnia ma nowe bloki. Zostaw co najmniej jeden dzień bez nowych bloków.");

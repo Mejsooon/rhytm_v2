@@ -360,20 +360,27 @@ async function rollBack(env: Env, row: ChangeRow, saved: Undo, known: After, rea
   let after = known;
   try {
     for (const [i, op] of ops.entries()) await findCreated(env, op, undo, i);
-    const present = await readPresent(env, ops, undo);
+    let present = await readPresent(env, ops, undo);
     if (isFresh) {
       const cut = known.items.length;
       const own = new Set([...Object.keys(onlyOf(undo, ops, [cut]).blocks), undo.items[cut].id, ...(undo.items[cut].made ?? [])]);
       const look = toAfter(present);
       after = { items: [...known.items, look.items[cut]], blocks: { ...known.blocks, ...Object.fromEntries(Object.entries(look.blocks).filter(([id]) => own.has(id))) } };
     } else after = withoutCut(ops, undo, known, present);
-    const verdicts = await judgeEach(env, ops, undo, after, present);
-    const take = [...ops.keys()].filter((i) => {
-      const [op, v] = [ops[i], verdicts[i]];
-      const isOurs = (isKnown(ops, undo, after, i) && v.edits.length === 0) || (!isBlockOp(op) && isUnfinished(op, present.items[i], undo.items[i]));
-      return !v.isBack && !v.blocked && isOurs;
-    });
-    await carryBack(env, take.map((i) => ops[i]), onlyOf(undo, ops, take), { blocks: after.blocks, items: take.map((i) => after.items[i] ?? present.items[i]) }, false);
+    // Again after each round: what an operation made can go back only when the later ones no longer use it
+    const tried = new Set<number>();
+    for (;;) {
+      const verdicts = await judgeEach(env, ops, undo, after, present);
+      const take = [...ops.keys()].filter((i) => {
+        const [op, v] = [ops[i], verdicts[i]];
+        const isOurs = (isKnown(ops, undo, after, i) && v.edits.length === 0) || (!isBlockOp(op) && isUnfinished(op, present.items[i], undo.items[i]));
+        return !tried.has(i) && !v.isBack && !v.blocked && isOurs;
+      });
+      if (take.length === 0) break;
+      take.forEach((i) => tried.add(i));
+      await carryBack(env, take.map((i) => ops[i]), onlyOf(undo, ops, take), { blocks: after.blocks, items: take.map((i) => after.items[i] ?? present.items[i]) }, false);
+      present = await readPresent(env, ops, undo);
+    }
     left = await leftIn(env, ops, undo, after);
   } catch (error) {
     // Without a connection or a session; settle() tries again

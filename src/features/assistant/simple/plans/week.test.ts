@@ -69,6 +69,20 @@ describe("buildWeek", () => {
     expect(ok.form.items.flatMap((i) => i.slots).some((s) => s.date === "2026-11-23")).toBe(false);
   });
 
+  it("keeps the category of a block that a correction repeats without it, and takes it off when asked", () => {
+    const list = { ...plan(), categories: [{ id: "work", name: "Praca" }] };
+    const build = (category: string | undefined, last?: Parameters<typeof buildWeek>[2]) => {
+      const built = buildWeek(input([entry("2026-11-18", "12:00", { title: "Makieta", category })]), list, last);
+      if ("problems" in built) throw new Error(built.problems.join(" "));
+      return built.form;
+    };
+    const first = build("praca");
+    expect(first.items[0].categoryId).toBe("work");
+    expect(build(undefined, first).items[0].categoryId).toBe("work");
+    expect(build("", first).items[0].categoryId).toBeUndefined();
+    expect(buildWeek(input([entry("2026-11-18", "12:00", { category: "Zdrowie" })]), list)).toEqual({ problems: [expect.stringContaining("Nie ma kategorii „Zdrowie”. Są: Praca")] });
+  });
+
   it("does not accept more than 7 days or 14 blocks", () => {
     expect(weekSchema.safeParse(input([entry("2026-11-18", "10:00")], { days: 8 })).success).toBe(false);
     expect(weekSchema.safeParse(input(Array.from({ length: 15 }, () => entry("2026-11-18", "10:00")))).success).toBe(false);

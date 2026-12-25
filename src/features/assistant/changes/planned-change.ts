@@ -3,12 +3,13 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { isoDateSchema } from "@/features/calendar/schemas";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { describeSchedule } from "@/features/habits/text";
+import { plain } from "@/features/food/library";
 import { formatKm, type SportClock } from "@/features/sport/model";
 import { shortDay } from "@/features/sport/week-model";
-import { endTime, time } from "../context/facts";
+import { clean, endTime, time } from "../context/facts";
 import { calendarLink, sportLink } from "./links";
 import type { Operation, ResolvedOp } from "./operations";
-import { HORIZON_DAYS, type BlockTarget, type Busy, type HabitTarget, type ProjectTarget, type Schedule, type Slot, type Target, type TaskTarget, type TemplateTarget, type WorkoutTarget } from "./targets";
+import { HORIZON_DAYS, type BlockCategory, type BlockTarget, type Busy, type HabitTarget, type ProjectTarget, type Schedule, type Slot, type Target, type TaskTarget, type TemplateTarget, type WorkoutTarget } from "./targets";
 
 export type Link = { href: string; label: string };
 // [name, before, after]; an empty text = nothing to show there
@@ -44,6 +45,7 @@ export type PlannedChange = {
 
 export type Context = {
   targets: Target[];
+  categories: BlockCategory[];
   busy: Busy[];
   clock: SportClock;
   // Busy keys of the things that the other operations of the card move away
@@ -55,6 +57,14 @@ export type Context = {
 const ON_DAY = ["", "w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę", "w niedzielę"];
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const quoted = (name: string) => `„${name}”`;
+// By name; "" = without a category
+export function categoryNamed<T extends BlockCategory>(name: string | null | undefined, own: T[]): T | null {
+  if (!name?.trim()) return null;
+  const found = own.filter((c) => plain(c.name) === plain(name));
+  if (found.length > 1) throw new Refusal(`Jest więcej niż jedna kategoria ${quoted(clean(name))}. Zapytaj, o którą chodzi, i podaj jej numer #… z odczytu w polu category akcji new_block albo edit_block.`);
+  if (found.length === 0) throw new Refusal(`Nie ma kategorii ${quoted(clean(name))}. Są: ${own.map((c) => clean(c.name)).join(", ") || "żadnej"}. Nową tworzy save_block_category, a blok z nową kategorią new_block albo edit_block, w tym samym act po niej.`);
+  return found[0];
+}
 // "dziś", "jutro", "czw. 19.11"
 export const dayText = (date: IsoDate, today: IsoDate) => (date === today ? "dziś" : date === addDays(today, 1) ? "jutro" : shortDay(date));
 // After "od"
@@ -256,9 +266,10 @@ function addBlock(o: Operation, c: Context): PlannedChange {
   const { today } = c.clock;
   const name = readTitle(o.title, 120, "bloku");
   const place = newSlot(o, name, { startMin: null, durationMin: DEFAULT_MINUTES }, true, c);
-  const when = spanText(place.slot, today);
+  const category = categoryNamed(o.category, c.categories);
+  const when = [spanText(place.slot, today), category?.name].filter(Boolean).join(" · ");
   return {
-    op: { kind: "add_block", name, after: place.slot },
+    op: { kind: "add_block", name, after: place.slot, ...(category && { categoryId: category.id }) },
     title: "Blok dodany",
     openTitle: "Dodać blok?",
     row: [name, "", when],
