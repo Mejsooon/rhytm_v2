@@ -41,7 +41,7 @@ select is(
   (select string_agg(public.assistant_limit(p.name, k.name)::text, ' ' order by k.nr, p.nr)
     from unnest(array['question', 'deep', 'plan']) with ordinality as k (name, nr)
     cross join unnest(array['free', 'pro', 'ultra']) with ordinality as p (name, nr)),
-  '30 300 1000 0 30 100 1 8 30', 'the nine limits'
+  '10 100 200 0 30 100 1 8 30', 'the nine limits'
 );
 select is(public.assistant_limit('free', 'other'), 0, 'an unknown kind has no requests');
 
@@ -165,36 +165,36 @@ select throws_ok(
 );
 select is(
   pg_temp.reserve('question', 'c0000000-0000-0000-0000-00000000000a') - 'id',
-  '{"ok":true,"used":1,"max":30}'::jsonb, 'the first question'
+  '{"ok":true,"used":1,"max":10}'::jsonb, 'the first question'
 );
 select is(pg_temp.reserve('question'), '{"ok":false,"reason":"busy"}'::jsonb, 'one answer at a time');
 update public.assistant_requests set created_at = now() - interval '5 minutes'
 where user_id = '00000000-0000-0000-0000-00000000000a';
 select is(pg_temp.reserve('question') ->> 'ok', 'true', 'after 5 minutes an abandoned reservation does not block');
 
--- 2 requests so far, moved to now() in case the test runs just after midnight on the 1st; 27 more make 29, one of them at
+-- 2 requests so far, moved to now() in case the test runs just after midnight on the 1st; 7 more make 9, one of them at
 -- the very start of the Warsaw month
 select pg_temp.finish_all();
 update public.assistant_requests set created_at = now() where user_id = '00000000-0000-0000-0000-00000000000a';
 insert into public.assistant_requests (user_id, kind, status)
-select '00000000-0000-0000-0000-00000000000a', 'question', 'done' from generate_series(1, 26);
+select '00000000-0000-0000-0000-00000000000a', 'question', 'done' from generate_series(1, 6);
 insert into public.assistant_requests (user_id, kind, status, created_at)
 values ('00000000-0000-0000-0000-00000000000a', 'question', 'done',
   date_trunc('month', now(), 'Europe/Warsaw') - interval '1 second'),
   ('00000000-0000-0000-0000-00000000000a', 'question', 'done', date_trunc('month', now(), 'Europe/Warsaw'));
 select is(
-  pg_temp.reserve('question') - 'id', '{"ok":true,"used":30,"max":30}'::jsonb,
-  'the 30th question passes: last month does not count'
+  pg_temp.reserve('question') - 'id', '{"ok":true,"used":10,"max":10}'::jsonb,
+  'the 10th question passes: last month does not count'
 );
 select pg_temp.finish_all();
 select is(
-  pg_temp.reserve('question'), '{"ok":false,"reason":"limit","used":30,"max":30}'::jsonb,
-  'the 31st question on Free is over the limit'
+  pg_temp.reserve('question'), '{"ok":false,"reason":"limit","used":10,"max":10}'::jsonb,
+  'the 11th question on Free is over the limit'
 );
 update public.assistant_requests set status = 'refunded'
 where id = (select r.id from public.assistant_requests as r
   where r.user_id = '00000000-0000-0000-0000-00000000000a' and r.conversation_id is null and r.created_at = now() limit 1);
-select is(pg_temp.reserve('question') - 'id', '{"ok":true,"used":30,"max":30}'::jsonb, 'a refund frees a slot');
+select is(pg_temp.reserve('question') - 'id', '{"ok":true,"used":10,"max":10}'::jsonb, 'a refund frees a slot');
 select pg_temp.finish_all();
 select is(
   pg_temp.reserve('deep'), '{"ok":false,"reason":"limit","used":0,"max":0}'::jsonb, 'no deep analysis on Free'
@@ -205,7 +205,7 @@ reset role;
 set local role authenticated;
 delete from public.assistant_conversations where id = 'c0000000-0000-0000-0000-00000000000a';
 select is((select count(*) from public.assistant_messages), 0::bigint, 'the messages go with the conversation');
-select is(public.assistant_usage(), '{"question":30,"deep":0,"plan":0,"spent":0}'::jsonb, 'the used questions stay');
+select is(public.assistant_usage(), '{"question":10,"deep":0,"plan":0,"spent":0}'::jsonb, 'the used questions stay');
 
 -- Ultra
 reset role;

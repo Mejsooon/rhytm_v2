@@ -1557,8 +1557,8 @@ class Component extends DCLogic {
     const cur = st.cur !== undefined ? st.cur : P.thread === 'new' || one || yes(P.old) ? null : fresh ? 'pora' : (P.thread || 'ankieta'), th = ths.find((x) => x.id === cur) || null, ms = th ? th.m : [], so = st.so || {}, fb = st.fb || {}, fg = st.fg || {};
     // bez aktualnej zgody: formularz zamiast nowej rozmowy, a pod starą rozmową pasek „Wybierz”
     const start0 = (one && !st.went) || (noC && (!th || st.cf === th.id));
-    const ult = yes(P.ultra), LIMIT = ult ? 1000 : pro ? 300 : 30, USD = ult || pro ? 10 : 3;
-    const used = st.used !== undefined ? st.used : yes(P.limit) ? LIMIT : ult ? 214 : pro ? 41 : one ? 0 : fresh ? 1 : 16, usd = used * .03, busy = !!st.typing, lim = used >= LIMIT && !busy, mine = busy && !!th && st.typing === th.id;
+    const ult = yes(P.ultra), LIMIT = ult ? 200 : pro ? 100 : 10, USD = ult ? 10 : pro ? 5 : 1;
+    const used = st.used !== undefined ? st.used : yes(P.limit) ? LIMIT : ult ? 84 : pro ? 41 : one ? 0 : fresh ? 1 : 6, usd = used * .03, busy = !!st.typing, lim = used >= LIMIT && !busy, mine = busy && !!th && st.typing === th.id;
     const up = (o) => set({ ths: ths.map((x) => x === th ? Object.assign({}, x, o) : x) });
     const say = (t) => { clearTimeout(this.t2); set({ say: t }); this.t2 = setTimeout(() => this.setState({ say: '', copied: '', toast: '' }), 2500); };
     // asystent odpowiada: rozmowa idzie na górę listy, do „Dziś”

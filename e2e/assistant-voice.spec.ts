@@ -63,11 +63,11 @@ test.describe("assistant: voice messages", () => {
     await expect(message).toContainText(/^Głosówka · 0:\d\d/);
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/\/rozmowy\/[0-9a-f-]{36}$/);
-    await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 / 10", { exact: true })).toBeVisible();
 
     await page.reload();
     await expect(message).toContainText(/^Głosówka · 0:\d\d/);
-    await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 / 10", { exact: true })).toBeVisible();
     await expect.poll(async () => (await requests("question"))?.map((r) => r.status)).toEqual(["done"]);
     expect(await requests("voice")).toHaveLength(1);
   });

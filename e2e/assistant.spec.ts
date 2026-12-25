@@ -10,7 +10,7 @@ test.describe("assistant: Rozmowy", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  // Free plan: the counter shows "/ 30". The plan and the switch are set before the first login, so the screen loads
+  // Free plan: the counter shows "/ 10". The plan and the switch are set before the first login, so the screen loads
   // with them.
   async function createAccount(info: { project: { name: string } }, { enabled = true, consent = false } = {}) {
     const email = uniqueEmail(info.project.name);
@@ -80,13 +80,13 @@ test.describe("assistant: Rozmowy", () => {
     const chat = page.getByRole("region", { name: question });
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible({ timeout: 15_000 });
     await expect(chat.getByRole("button", { name: "Użyto 1 źródła danych" })).toBeVisible();
-    await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 / 10", { exact: true })).toBeVisible();
 
     await page.reload();
     await expect(chat.getByText(question, { exact: true }).last()).toBeVisible();
     await expect(chat.getByText("To jest próbna odpowiedź na podstawie Twoich danych.")).toBeVisible();
     await expect(chat.getByRole("button", { name: "Użyto 1 źródła danych" })).toBeVisible();
-    await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 / 10", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /^Ile bloków zrobiłem/ })).toBeVisible();
 
     // A provider error keeps the message, offers a retry and gives the request back
@@ -96,7 +96,7 @@ test.describe("assistant: Rozmowy", () => {
     await page.reload();
     await expect(page.getByRole("alert").filter({ hasText: "Twoja wiadomość została" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Spróbuj ponownie" })).toBeVisible();
-    await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 / 10", { exact: true })).toBeVisible();
 
     // Deleting asks first; the request stays counted
     await page.getByRole("button", { name: "Usuń rozmowę" }).click();
@@ -203,7 +203,7 @@ test.describe("assistant: Rozmowy", () => {
 
   test("the used limit turns the field off and offers the plans", async ({ page }, info) => {
     const { email, password, userId, admin } = await createAccount(info, { consent: true });
-    const used = await admin.from("assistant_requests").insert(Array.from({ length: 30 }, () => ({ user_id: userId, kind: "question", status: "done" })));
+    const used = await admin.from("assistant_requests").insert(Array.from({ length: 10 }, () => ({ user_id: userId, kind: "question", status: "done" })));
     expect(used.error).toBeNull();
     await signIn(page, email, password);
 
@@ -219,14 +219,14 @@ test.describe("assistant: Rozmowy", () => {
     await page.goto("/rozmowy");
     await expect(field(page)).toBeEnabled();
     // Reached in another window
-    expect((await admin.from("assistant_requests").insert({ user_id: userId, kind: "question", status: "refunded", cost_usd: 3.001 })).error).toBeNull();
+    expect((await admin.from("assistant_requests").insert({ user_id: userId, kind: "question", status: "refunded", cost_usd: 1.001 })).error).toBeNull();
     await ask(page, "Co mam jutro?");
     await expect(page.getByText("Limit zużycia na ten miesiąc wykorzystany")).toBeVisible({ timeout: 15_000 });
     await expect(field(page)).toBeDisabled();
     await expect(field(page)).toHaveValue("Co mam jutro?");
     expect((await admin.from("assistant_messages").select("id").eq("user_id", userId)).data).toEqual([]);
     await page.goto("/ustawienia/asystent");
-    await expect(page.getByTestId("assistant-limit-card").getByText("/ 3 USD zużycia w tym miesiącu")).toBeVisible();
+    await expect(page.getByTestId("assistant-limit-card").getByText("/ 1 USD zużycia w tym miesiącu")).toBeVisible();
   });
 
   test("another account gets the 404 screen for a conversation that is not its own", async ({ page }, info) => {

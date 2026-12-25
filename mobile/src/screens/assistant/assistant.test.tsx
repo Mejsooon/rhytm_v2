@@ -288,7 +288,7 @@ test("with an old consent the conversations can only be read", async () => {
 });
 
 test("a used up limit takes the field away", async () => {
-  const usage = { question: 300, plan: 0, spent: 0, resetsOn: "2026-12-01" } as const;
+  const usage = { question: 100, plan: 0, spent: 0, resetsOn: "2026-12-01" } as const;
   mockRequest.mockResolvedValue(reply({ conversation, usage }));
   await show({ conversation: C1 }, assistant({ usage }));
   expect(screen.getByText("Limit pytań na ten miesiąc wykorzystany")).toBeOnTheScreen();

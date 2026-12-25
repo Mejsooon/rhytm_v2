@@ -452,7 +452,7 @@ describe("a refused question", () => {
   it.each([
     [409, { code: "busy" }, "Poprzednia odpowiedź jeszcze się kończy. Spróbuj za chwilę."],
     [429, { code: "cost", spent: 3.02 }, "Limit zużycia asystenta na ten miesiąc jest wykorzystany."],
-    [429, { code: "limit", used: 30, max: 30 }, "Limit pytań na ten miesiąc jest wykorzystany."],
+    [429, { code: "limit", used: 10, max: 10 }, "Limit pytań na ten miesiąc jest wykorzystany."],
     [403, { code: "consent" }, "Najpierw wybierz, co asystent może czytać."],
     [503, { code: "off" }, "Asystent jest teraz niedostępny. Spróbuj później."],
     [500, { code: "server" }, "Nie udało się wysłać wiadomości. Spróbuj ponownie."],
@@ -464,7 +464,7 @@ describe("a refused question", () => {
     expect(hook.result.current.draft.text).toBe("Moje pytanie");
     expect(hook.result.current.running).toBeNull();
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(text);
-    expect(hook.result.current.usage.question).toBe("used" in body ? 30 : 4);
+    expect(hook.result.current.usage.question).toBe("used" in body ? 10 : 4);
     expect(refresh).toHaveBeenCalledTimes(body.code === "consent" ? 1 : 0);
   });
 

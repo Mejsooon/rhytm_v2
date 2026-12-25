@@ -216,9 +216,9 @@ select case when date_trunc('day', now(), 'Europe/Warsaw') = date_trunc('month',
   then skip('the first day of the month: today masks the month', 1)
   else is(pg_temp.reserve() ->> 'reason', 'cost', '1 USD of the month ends the returns') end;
 
--- The limit of the plan holds for returns too: the free plan has 3 USD of all answers
+-- The limit of the plan holds for returns too: the free plan has 1 USD of all answers
 delete from public.assistant_requests where user_id = '00000000-0000-0000-0000-00000000000a' and kind = 'return';
-insert into public.assistant_requests (user_id, kind, status, cost_usd) values ('00000000-0000-0000-0000-00000000000a', 'question', 'done', 3);
+insert into public.assistant_requests (user_id, kind, status, cost_usd) values ('00000000-0000-0000-0000-00000000000a', 'question', 'done', 1);
 select is(pg_temp.reserve() ->> 'reason', 'cost', 'the cost limit of the plan ends them too');
 select is(
   (select count(*) from public.assistant_requests as r where r.user_id = '00000000-0000-0000-0000-00000000000a' and r.kind = 'return'),

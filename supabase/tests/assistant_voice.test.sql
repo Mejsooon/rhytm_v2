@@ -58,24 +58,24 @@ select is(
   'true', 'a transcription in progress does not block a question'
 );
 
--- 30 a month on the free plan
+-- 10 a month on the free plan
 delete from public.assistant_requests where user_id = '00000000-0000-0000-0000-00000000000a';
 insert into public.assistant_requests (user_id, kind, status)
-select '00000000-0000-0000-0000-00000000000a', 'voice', 'done' from generate_series(1, 29);
-select is(pg_temp.reserve() ->> 'ok', 'true', 'the 30th transcription of the month starts');
+select '00000000-0000-0000-0000-00000000000a', 'voice', 'done' from generate_series(1, 9);
+select is(pg_temp.reserve() ->> 'ok', 'true', 'the 10th transcription of the month starts');
 select pg_temp.complete();
-select is(pg_temp.reserve(), '{"ok":false,"reason":"limit"}'::jsonb, 'the 31st does not');
+select is(pg_temp.reserve(), '{"ok":false,"reason":"limit"}'::jsonb, 'the 11th does not');
 delete from public.assistant_requests where user_id = '00000000-0000-0000-0000-00000000000a';
 insert into public.assistant_requests (user_id, kind, status)
-select '00000000-0000-0000-0000-00000000000a', 'question', 'done' from generate_series(1, 30);
-select is(pg_temp.reserve() ->> 'reason', 'limit', 'nor any after 30 questions');
+select '00000000-0000-0000-0000-00000000000a', 'question', 'done' from generate_series(1, 10);
+select is(pg_temp.reserve() ->> 'reason', 'limit', 'nor any after 10 questions');
 
--- 3 USD a month on the free plan
+-- 1 USD a month on the free plan
 delete from public.assistant_requests where user_id = '00000000-0000-0000-0000-00000000000a';
-insert into public.assistant_requests (user_id, kind, status, cost_usd) values ('00000000-0000-0000-0000-00000000000a', 'question', 'done', 2.999);
-select is(pg_temp.reserve() ->> 'ok', 'true', 'below 3 USD a transcription starts');
+insert into public.assistant_requests (user_id, kind, status, cost_usd) values ('00000000-0000-0000-0000-00000000000a', 'question', 'done', 0.999);
+select is(pg_temp.reserve() ->> 'ok', 'true', 'below 1 USD a transcription starts');
 select pg_temp.complete();
-select is(pg_temp.reserve(), '{"ok":false,"reason":"cost"}'::jsonb, 'at 3 USD it does not');
+select is(pg_temp.reserve(), '{"ok":false,"reason":"cost"}'::jsonb, 'at 1 USD it does not');
 select is(
   (select count(*) from public.assistant_requests as r where r.user_id = '00000000-0000-0000-0000-00000000000a' and r.status = 'reserved'),
   0::bigint, 'a refusal leaves no reservation'
