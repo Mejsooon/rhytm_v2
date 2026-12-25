@@ -40,7 +40,7 @@ import type { CalendarActions } from "./use-calendar-actions";
 const QUARTER = 15;
 const DAY_MIN = 1440;
 
-export type SheetProps = { data: LoadedCalendar; calendar: Calendar; actions: CalendarActions; onEdit: (occurrence: Occurrence) => void; onDelete: (occurrence: Occurrence) => void; notYet: (what: string) => void };
+export type SheetProps = { data: LoadedCalendar; calendar: Calendar; actions: CalendarActions; onEdit: (occurrence: Occurrence) => void; onDelete: (occurrence: Occurrence) => void; notYet: (what: string, id?: string) => void };
 type Props = SheetProps & { item: Item; onEnd: (name: "finish" | "move", block: TodayBlock) => void; onMoveWorkout: (item: Item) => void; onWorkout: (key: string) => void; onPick: (block: TodayBlock) => void };
 
 export function entryParts(id: number, { item, ...props }: Props): SheetParts {

@@ -20,7 +20,7 @@ type Props = Pick<SheetProps, "data" | "calendar" | "notYet"> & {
   onUnfold: (tripId: string) => void;
   onHide: (layer: keyof CalendarLayers) => void;
 };
-type Parts = { title?: string; subtitle: string; rows: { k: string; v: string }[]; footnote: string; go: [label: string, module: string]; more?: [label: string, onPress: () => void] };
+type Parts = { title?: string; subtitle: string; rows: { k: string; v: string }[]; footnote: string; go: [label: string, module: string, id?: string]; more?: [label: string, onPress: () => void] };
 
 export function infoParts(id: number, { info, notYet, ...props }: Props): SheetParts {
   const { title, subtitle, rows, footnote, go, more } = partsOf({ info, ...props });
@@ -29,7 +29,7 @@ export function infoParts(id: number, { info, notYet, ...props }: Props): SheetP
       <Facts rows={rows} minHeight={50} />
       <Footnote>{footnote}</Footnote>
       <CardList inset={48}>
-        <ActionRow key="go" label={go[0]} Icon={ExternalLink} hasMore onPress={() => notYet(go[1])} />
+        <ActionRow key="go" label={go[0]} Icon={ExternalLink} hasMore onPress={() => notYet(go[1], go[2])} />
         {more && <ActionRow key="more" label={more[0]} Icon={EyeOff} onPress={more[1]} />}
       </CardList>
     </Fragment>
@@ -71,7 +71,7 @@ function partsOf({ info, data, calendar, isUnfolded, onUnfold, onHide }: Omit<Pr
       subtitle: joined(when, "termin kursu"),
       rows: [{ k: "Kurs", v: term.courseTitle }, ...(term.startMin === null ? [] : [{ k: "Godzina", v: clockText(term.startMin, clock) }])],
       footnote: "Terminy pochodzą z kursów w Nauce. Tutaj tylko je widać i nie zajmują czasu.",
-      go: ["Otwórz kurs", "Nauka"],
+      go: ["Otwórz kurs", "Nauka", term.courseId],
     };
   }
   if (source.kind === "page") {

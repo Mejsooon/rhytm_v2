@@ -340,3 +340,8 @@ Reszta:
 ## Telefon, pakiet 17 (24.12)
 
 - Na Androidzie powiadomienie o końcu przerwy może się spóźnić w głębokim uśpieniu telefonu. Dokładny czas wymaga uprawnienia do dokładnych alarmów w `app.json` i nowego pliku APK.
+
+## Telefon, pakiet 21 (25.12)
+
+- Gdy ten sam kurs zmieni się w międzyczasie w webie, telefon mówi „Odśwież stronę”, a otwarty formularz trzeba zamknąć i wypełnić od nowa.
+- Gdy zapis się udał, ale pobranie nowej kopii nie, formularz otwiera się ze starą. Tak samo jest w Pieniądzach.

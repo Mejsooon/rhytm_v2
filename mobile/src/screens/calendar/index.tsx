@@ -415,10 +415,12 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
           data={data}
           calendar={calendar}
           actions={actions}
-          notYet={(what) => {
-            if (what !== "Subskrypcje") return notYet(what);
+          notYet={(what, id) => {
+            if (what !== "Subskrypcje" && what !== "Nauka") return notYet(what);
             closeSheet();
-            router.navigate("/moduly/pieniadze/subskrypcje");
+            if (what === "Subskrypcje") router.navigate("/moduly/pieniadze/subskrypcje");
+            else if (id) router.navigate({ pathname: "/moduly/nauka/kurs/[id]", params: { id } });
+            else router.navigate("/moduly/nauka");
           }}
           unfolded={unfolded}
           onUnfold={(tripId) => {

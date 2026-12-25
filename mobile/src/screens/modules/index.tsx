@@ -161,9 +161,10 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
 
   const addToday = (start: AddStart) => router.navigate({ pathname: "/dzis", params: { dodaj: start, link: String(Date.now()) } });
   const addTransaction = () => router.navigate({ pathname: "/moduly/pieniadze", params: { add: "1", link: String(Date.now()) } });
+  const addBook = () => router.navigate({ pathname: "/moduly/nauka", params: { add: "1", link: String(Date.now()) } });
   const openTile = (key: TileKey) =>
     // Sport asks for the consent itself
-    key === "sport" ? router.navigate("/moduly/sport") : key === "pieniadze" ? router.navigate("/moduly/pieniadze") : !data.hasHealth && HEALTH_TILES.includes(key) ? router.navigate("/moduly/zgoda") : notYet(labelOf(key));
+    key === "sport" ? router.navigate("/moduly/sport") : key === "pieniadze" ? router.navigate("/moduly/pieniadze") : key === "nauka" ? router.navigate("/moduly/nauka") : !data.hasHealth && HEALTH_TILES.includes(key) ? router.navigate("/moduly/zgoda") : notYet(labelOf(key));
   const openFound = (item: Found) => {
     const target = targetOf({ url: item.href }, null);
     if ("later" in target) return notYet(target.later);
@@ -242,6 +243,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
                   const { add: start, label } = TILE_ACTIONS[held.key];
                   if (start) addToday(start);
                   else if (held.key === "pieniadze") addTransaction();
+                  else if (held.key === "nauka") addBook();
                   else notYet(label);
                 }}
                 onOrder={() => show({ name: "edit" })}

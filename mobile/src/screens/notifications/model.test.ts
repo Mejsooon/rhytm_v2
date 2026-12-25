@@ -10,6 +10,9 @@ it.each([
   [`/sport/szablony/${ID}`, { path: `/moduly/sport/szablony/${ID}` }],
   [`/sport/cwiczenia/${ID}`, { path: `/moduly/sport/cwiczenia/${ID}` }],
   [`/sport/trening/${ID}`, { workout: `s:${ID}` }],
+  ["/nauka", { path: "/moduly/nauka" }],
+  ["/nauka/kursy", { path: "/moduly/nauka/kursy" }],
+  [`/nauka/kursy?kurs=${ID}`, { path: `/moduly/nauka/kurs/${ID}` }],
 ])("opens %s", (url, target) => {
   expect(targetOf({ url }, null)).toEqual(target);
 });

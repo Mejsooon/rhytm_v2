@@ -1,5 +1,5 @@
 import Check from "lucide-react-native/icons/check";
-import { useEffect, useRef, useState } from "react";
+import { Children, useEffect, useRef, useState } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { type CSSTransitionProperties } from "react-native-reanimated";
@@ -42,11 +42,11 @@ export function Segments<Value extends string>({ options, value, onChange, label
 
 // `role`: one of a group, or a button that stays pressed
 // `isWhite`: on the gray of a sheet, not on a card; `isGray`: on the background of a screen
-export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, dot, value, role, onPress, accessibilityLabel }: { label: string; dot?: string; value?: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isGreen?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
+export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, isTight, isStrong, dot, value, role, onPress, accessibilityLabel }: { label: string; dot?: string; value?: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isGreen?: boolean; isSmall?: boolean; isTight?: boolean; isStrong?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
   return (
-    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isGreen && styles.chipGreen, isWhite && styles.chipWhite, isGray && styles.chipGray, isSmall && styles.chipSmall, isOn && styles.chipOn]}>
+    <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isGreen && styles.chipGreen, isWhite && styles.chipWhite, isGray && styles.chipGray, (isSmall || isTight) && styles.chipSmall, isOn && styles.chipOn]}>
       {dot && <Dot color={dot} />}
-      <Txt color={isOn ? "#ffffff" : isGreen ? colors.greenDark : colors.text} style={[styles.chipText, isSmall && styles.smallText]}>
+      <Txt color={isOn ? "#ffffff" : isGreen ? colors.greenDark : colors.text} style={[styles.chipText, isSmall && styles.smallText, isStrong && styles.strongText]}>
         {label}
       </Txt>
       {value && (
@@ -58,17 +58,22 @@ export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, d
   );
 }
 
-export const Chips = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chips}>
+export const Chips = ({ label, isTight, children }: { label: string; isTight?: boolean; children: React.ReactNode }) => (
+  <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.chips, isTight && styles.tight]}>
     {children}
   </View>
 );
-// One line that goes to the edges of the sheet
-export const ChipLine = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityLabel={label} style={styles.chipLine} contentContainerStyle={styles.chipLineBody}>
-    {children}
-  </ScrollView>
-);
+const BEFORE_FIRST = 40;
+// One line that goes to the edges of the sheet. `first`: the chip chosen before it opened, moved into view.
+export function ChipLine({ label, first = 0, children }: { label: string; first?: number; children: React.ReactNode }) {
+  const list = useRef<ScrollViewInstance>(null);
+  const [at] = useState(first);
+  return (
+    <ScrollView ref={list} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityLabel={label} style={styles.chipLine} contentContainerStyle={styles.chipLineBody}>
+      {Children.map(children, (chip, i) => (i === at && at > 0 ? <View onLayout={(e) => list.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - BEFORE_FIRST), animated: false })}>{chip}</View> : chip))}
+    </ScrollView>
+  );
+}
 
 const ROW = 44;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -163,8 +168,10 @@ const styles = StyleSheet.create({
   chipSmall: { paddingHorizontal: 13 },
   smallText: { fontSize: 14 },
   chipText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  strongText: { fontFamily: fonts.semibold },
   chipValue: { opacity: 0.7 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tight: { gap: 6 },
   chipLine: { marginHorizontal: -16, flexGrow: 0 },
   chipLineBody: { paddingHorizontal: 16, gap: 8 },
   wheel: { height: 176, flexDirection: "row", justifyContent: "center", gap: 6 },

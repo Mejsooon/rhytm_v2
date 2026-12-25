@@ -18,6 +18,9 @@ import type { setModule, setModuleOrder } from "@/features/modules/actions";
 import type { AccountModule, TileKey } from "@/features/modules/model";
 import type { createNamedPage } from "@/features/pages/doc-actions";
 import type { SearchGroup, SearchItem } from "@/features/search/actions";
+import type { addBook, deleteBook, deleteGenre, finishBook, patchBook, restoreBook, restoreGenre, saveGenre, setBookGoal, undoBook, updateBook } from "@/features/learn/book-actions";
+import type { addCourse, deleteTerm, dropLessonTime, loadStudyBusy, restoreTerm, saveTerm, setLearnGoal, setTermDone, undoTerm } from "@/features/learn/course-actions";
+import type { LearnData } from "@/features/learn/model";
 import type { markRead } from "@/features/notifications/inbox-actions";
 import type { saveNotificationSettings, sendTestPush } from "@/features/notifications/actions";
 import type { savePhoneDevice, setDeviceEnabled } from "@/features/notifications/push-actions";
@@ -70,6 +73,7 @@ import type { SkipItem, TripContext, TripData } from "@/features/travel/model";
 import type { ActionResult } from "@/lib/action-result";
 import type { ChangeResult, PhoneChange } from "./changes";
 import type { removeForever, restoreFromTrash, undoRestore } from "./trash";
+import type { changeCourseAtOnce, undoCourseAtOnce } from "./learn";
 
 export const PHONE_PATH = "/api/telefon";
 // Before there is a session: no token and no cookies
@@ -320,6 +324,31 @@ export type PhoneFunctions = {
   undoImportSubscriptions: Web<typeof undoImportSubscriptions>;
   showRenewals: (on: boolean) => ActionResult;
   showTodayRenewals: (on: boolean) => ActionResult;
+  learn: () => LearnData;
+  addCourse: Web<typeof addCourse>;
+  // Up to three changes saved together; `undo` goes to undoCourse as it came
+  changeCourse: Web<typeof changeCourseAtOnce>;
+  undoCourse: Web<typeof undoCourseAtOnce>;
+  dropLessonTime: Web<typeof dropLessonTime>;
+  setLearnGoal: Web<typeof setLearnGoal>;
+  // What stands in the calendar in the next 14 days, without the blocks of this course
+  studyBusy: (excludeCourseId: string | null) => Awaited<ReturnType<typeof loadStudyBusy>>;
+  saveTerm: Web<typeof saveTerm>;
+  undoTerm: Web<typeof undoTerm>;
+  setTermDone: Web<typeof setTermDone>;
+  deleteTerm: Web<typeof deleteTerm>;
+  restoreTerm: Web<typeof restoreTerm>;
+  addBook: Web<typeof addBook>;
+  updateBook: Web<typeof updateBook>;
+  patchBook: Web<typeof patchBook>;
+  finishBook: Web<typeof finishBook>;
+  undoBook: Web<typeof undoBook>;
+  deleteBook: Web<typeof deleteBook>;
+  restoreBook: Web<typeof restoreBook>;
+  setBookGoal: Web<typeof setBookGoal>;
+  saveGenre: Web<typeof saveGenre>;
+  deleteGenre: Web<typeof deleteGenre>;
+  restoreGenre: Web<typeof restoreGenre>;
   markMissed: Web<typeof markMissed>;
   restoreToPlan: Web<typeof restoreToPlan>;
   extendRun: Web<typeof extendRun>;

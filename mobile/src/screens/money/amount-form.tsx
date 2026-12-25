@@ -75,7 +75,7 @@ export const ActionRow = ({ label, Icon, color = colors.text, disabled, onPress 
   </Press>
 );
 
-const Caret = () => <Animated.View style={[styles.caret, !useReducedMotion() && blink]} />;
+export const Caret = () => <Animated.View style={[styles.caret, !useReducedMotion() && blink]} />;
 // Outside StyleSheet.create, whose types do not know Reanimated's curves
 const blink = { animationName: { "0%": { opacity: 1 }, "50%": { opacity: 0 }, "100%": { opacity: 1 } }, animationDuration: "1100ms", animationIterationCount: "infinite", animationTimingFunction: steps(1) } as const;
 
