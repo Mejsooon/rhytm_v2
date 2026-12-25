@@ -6,6 +6,7 @@ import "./editor-page.css";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BlockNoteViewRaw } from "@blocknote/react";
+import { flushSync } from "react-dom";
 import { Ellipsis, FileText, ImageIcon, Link, Table2 } from "lucide-react";
 
 import { IMG, type DocBlock } from "@/features/pages/doc-model";
@@ -44,7 +45,8 @@ export function EditorPage() {
   useEffect(() => {
     const hear = ({ data }: MessageEvent) => {
       const order = orderOf(data);
-      if (order?.type === "open") setScene(order);
+      // At once: an order for it may come right after
+      if (order?.type === "open") flushSync(() => setScene(order));
       if (order?.type === "do") actRef.current(order.key, order.command);
       if (order?.type === "files") setScene((now) => now && now.key === order.key ? { ...now, files: order.files, pages: order.pages, databases: order.databases, header: { ...now.header, icon: order.icon } } : now);
     };
@@ -123,6 +125,8 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
       case "focus":
         return editor.focus();
       case "done":
+        // The title is said when its field loses the focus
+        if (isInField()) (document.activeElement as HTMLElement).blur();
         editor.blur();
         sendDoc();
         return tell({ type: "closed", key });
@@ -292,6 +296,7 @@ const NO_BLOCKS: ReadonlySet<string> = new Set();
 
 function Header({ header: { title, icon, canEdit }, files, onIcon, onTitle, onDone }: { header: EditorScene["header"]; files: EditorScene["files"]; onIcon: () => void; onTitle: (title: string) => void; onDone: () => void }) {
   const [text, setText] = useState(title);
+  const said = useRef(title);
   if (!canEdit) return <h1 className="px-title">{title}</h1>;
   return (
     <>
@@ -311,7 +316,12 @@ function Header({ header: { title, icon, canEdit }, files, onIcon, onTitle, onDo
           e.preventDefault();
           onDone();
         }}
-        onBlur={() => text.trim() !== title && onTitle(text.replace(/\s+/g, " ").trim())}
+        onBlur={() => {
+          const next = text.replace(/\s+/g, " ").trim();
+          if (next === said.current) return;
+          said.current = next;
+          onTitle(next);
+        }}
       />
     </>
   );

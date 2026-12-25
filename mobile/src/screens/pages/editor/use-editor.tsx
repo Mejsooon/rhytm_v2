@@ -6,7 +6,7 @@ import { BackHandler, StyleSheet, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { type DocBlock, docRefs, IMG } from "@/features/pages/doc-model";
+import { type DocBlock, docRefs, IMG, stamp } from "@/features/pages/doc-model";
 import type { SubpageInfo } from "@/features/pages/load-page";
 import { linkHref } from "@/features/pages/page-model";
 import type { PhoneFiles } from "@/features/phone/contract";
@@ -50,6 +50,7 @@ export type Edited = {
 };
 const NOTHING: EditorState = { block: null, styles: {}, link: null, picked: null };
 const NO_NET = "Do tego potrzebujesz internetu.";
+const OPEN_MS = 15_000;
 
 // The editor is a page of the rhytm server in a web view. It waits hidden, so that a tap on the text opens it at once.
 // The page only knows the text: files, databases and saving are here.
@@ -65,6 +66,7 @@ export function useEditor(edited: Edited) {
   const isFocused = useIsFocused();
   const frame = useRef<PageFrameHandle>(null);
   const isReady = useRef(false);
+  const isBroken = useRef(false);
   // A new one loads the page again
   const [attempt, setAttempt] = useState(0);
   // `isShown`: on the screen; otherwise it only takes orders
@@ -84,6 +86,10 @@ export function useEditor(edited: Edited) {
   const afterEnd = useRef<(() => void) | null>(null);
   const insertAt = useRef("");
   const key = scene?.key ?? 0;
+  // The same for what ends after another opening
+  const lastKey = useRef(0);
+  // What the page has. null: nothing that can still be written into.
+  const base = useRef<DocBlock[] | null>(null);
   const isWriting = scene?.isShown === true;
   useBottomBar(isWriting);
 
@@ -97,14 +103,33 @@ export function useEditor(edited: Edited) {
     if (isReady.current && frame.current) frame.current.send(JSON.stringify(order));
     else waiting.current.push(order);
   };
-  const give = (command: EditorCommand) => tell({ type: "do", key, command });
+  const give = (command: EditorCommand) => tell({ type: "do", key: lastKey.current, command });
+
+  function reload() {
+    isBroken.current = false;
+    isReady.current = false;
+    setAttempt((n) => n + 1);
+  }
+  // Loading it again and again would not help when the server is down, so the next opening does
+  function fail() {
+    isReady.current = false;
+    isBroken.current = true;
+    if (!isWriting && waiting.current.length === 0) return;
+    waiting.current = [];
+    afterEnd.current = null;
+    setScene((now) => now && { ...now, isShown: false, isDrawn: true });
+    toast("Nie udało się otworzyć edytora. Spróbuj ponownie.");
+  }
 
   function start(focus: string | null, isShown: boolean) {
     if (!isOnline()) {
       toast(NO_NET);
       return null;
     }
-    const next: EditorScene = { type: "open", key: key + 1, doc: current(), header: edited.header, files: allFiles, pages: allPages, databases, focus, isWriting: isShown };
+    if (isBroken.current) reload();
+    lastKey.current += 1;
+    base.current = current();
+    const next: EditorScene = { type: "open", key: lastKey.current, doc: base.current, header: edited.header, files: allFiles, pages: allPages, databases, focus, isWriting: isShown };
     setScene({ key: next.key, isShown, isDrawn: false });
     setState(NOTHING);
     setFormat(false);
@@ -114,6 +139,14 @@ export function useEditor(edited: Edited) {
     tell(next);
     return next.key;
   }
+
+  // Its text is older than what is saved; late words of it are dropped too
+  const drop = useCallback(() => {
+    lastKey.current += 1;
+    base.current = null;
+    const next = lastKey.current;
+    setScene((now) => now && { ...now, key: next, isShown: false, isDrawn: true });
+  }, []);
 
   const { icon } = edited.header;
   useEffect(() => {
@@ -126,10 +159,12 @@ export function useEditor(edited: Edited) {
   // Saves what is there, then `then`
   const finish = (then?: () => void) => {
     afterEnd.current = then ?? null;
-    give({ do: "done" });
+    if (isReady.current) give({ do: "done" });
+    else close();
   };
   const close = () => {
-    setScene((now) => now && { ...now, isShown: false });
+    setScene((now) => now && { ...now, isShown: false, isDrawn: true });
+    waiting.current = [];
     const then = afterEnd.current;
     afterEnd.current = null;
     then?.();
@@ -142,6 +177,7 @@ export function useEditor(edited: Edited) {
     const added = await pickPhoto(() => toast("Wgrywam zdjęcie."));
     if (!added) return;
     if (typeof added === "string") return toast(added);
+    if (!base.current || !placeOf(current(), ({ id }) => id === blockId)) return toast("Tego bloku już nie ma, więc zdjęcie nie zostało dodane.");
     setMore((now) => ({ ...now, files: { ...now.files, [added.path]: added.url } }));
     give({ do: "set", id: blockId, props: { url: IMG + added.path, name: added.name } });
     toast("Dodano zdjęcie");
@@ -191,7 +227,7 @@ export function useEditor(edited: Edited) {
     else if (what === "view") setPhoto(id);
     else if (what === "page") finish(() => router.push({ pathname: "/moduly/strony/[page]", params: { page: String(props.ref) } }));
     else if (what === "link") {
-      if (linkHref(String(props.url))) openLink(String(props.url));
+      if (linkHref(String(props.url))) finish(() => openLink(String(props.url)));
       else open(linkSheet(true, (address) => void addLink(id, address)));
     } else
       open(
@@ -212,14 +248,15 @@ export function useEditor(edited: Edited) {
     if (message.type === "ready") {
       isReady.current = true;
       // Loaded again while it was open: from what it said last
+      isBroken.current = false;
       const orders = waiting.current;
       waiting.current = [];
-      if (isWriting && !orders.some(({ type }) => type === "open")) tell({ type: "open", key, doc: current(), header: edited.header, files: allFiles, pages: allPages, databases, focus: null, isWriting });
+      if (isWriting && !orders.some(({ type }) => type === "open")) tell({ type: "open", key, doc: (base.current = current()), header: edited.header, files: allFiles, pages: allPages, databases, focus: null, isWriting });
       orders.forEach(tell);
       return;
     }
     // Said by the one closed before, but its last words still count
-    if (message.key !== key) return;
+    if (message.key !== lastKey.current) return;
     switch (message.type) {
       case "state":
         setState(message.state);
@@ -230,6 +267,12 @@ export function useEditor(edited: Edited) {
         void copies.current.then(() => {
           // The page takes this copy out and says so again
           if ([...docRefs(doc)].some((ref) => refused.current.has(ref))) return;
+          // Late words (an undo, a photo) after a newer copy came: they would take it back
+          if (!base.current || stamp(base.current) !== stamp(current())) {
+            drop();
+            return toast("Tekst zmienił się w międzyczasie. Otwórz go jeszcze raz.");
+          }
+          base.current = doc;
           change(doc);
         });
         return;
@@ -267,13 +310,23 @@ export function useEditor(edited: Edited) {
     latestFinish.current = finish;
   });
   useEffect(() => {
-    if (!isWriting) return;
+    if (!isWriting || !isFocused) return;
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       latestFinish.current();
       return true;
     });
     return () => back.remove();
-  }, [isWriting]);
+  }, [isWriting, isFocused]);
+  const latestFail = useRef(fail);
+  useEffect(() => {
+    latestFail.current = fail;
+  });
+  const isOpening = scene !== null && !scene.isDrawn;
+  useEffect(() => {
+    if (!isOpening) return;
+    const timer = setTimeout(() => latestFail.current(), OPEN_MS);
+    return () => clearTimeout(timer);
+  }, [isOpening, key]);
 
   const element = (
     <>
@@ -287,15 +340,8 @@ export function useEditor(edited: Edited) {
                 scrolls
                 path={EDITOR_PATH}
                 onMessage={hear}
-                onFail={() => {
-                  isReady.current = false;
-                  if (isWriting) {
-                    setScene((now) => now && { ...now, isShown: false });
-                    toast("Nie udało się otworzyć edytora. Spróbuj ponownie.");
-                    setAttempt((n) => n + 1);
-                  }
-                }}
-                onLink={openLink}
+                onFail={fail}
+                onLink={(url) => finish(() => openLink(url))}
               />
               <LinearGradient pointerEvents="none" colors={[colors.background, colors.background, "rgba(244,244,243,0)"]} locations={[0, 0.6, 1]} style={styles.top} />
             </View>
@@ -321,9 +367,6 @@ export function useEditor(edited: Edited) {
       {photo && <PhotoView key="photo" doc={current()} files={allFiles} at={photo} onMove={setPhoto} onClose={() => setPhoto(null)} />}
     </>
   );
-
-  // Its text is older than what is saved; late words of it are dropped too
-  const drop = useCallback(() => setScene((now) => now && { ...now, key: now.key + 1, isShown: false }), []);
 
   return {
     element,

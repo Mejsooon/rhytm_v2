@@ -8,6 +8,7 @@ import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
 import { markChanged } from "~/data/freshness";
 import type { Reply } from "~/data/use-send";
+import { isOnline, onNetwork } from "~/data/network";
 import { SAVE_ERROR } from "~/data/use-send";
 
 const SAVE_DELAY = 600;
@@ -18,11 +19,14 @@ export function usePageDoc({ page, doc, version }: PhonePageView, loadedAt: numb
   const toast = useToast();
   // `at`: when it was saved; copies asked for before that come without it
   const [own, setOwn] = useState<{ doc: DocBlock[]; at: number } | null>(null);
-  const [first] = useState(() => refTracker(doc));
+  // For the life of the screen: a removal can be taken back also after the page was loaded again
+  const [gone] = useState(() => new Set<string>());
+  const [first] = useState(() => refTracker(doc, gone));
   // `unsure`: sent without an answer, so it goes again before the next one, because the database recognizes it
   const latest = useRef({ doc, version, track: first, unsure: null as DocBlock[] | null, isChanged: false });
   const saving = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stopWaiting = useRef<(() => void) | null>(null);
   // While the editor is open, a copy loaded in the meantime does not count: a text made from the older one has to be
   // refused, not saved over what another device wrote
   const [isHeld, hold] = useState(false);
@@ -30,8 +34,8 @@ export function usePageDoc({ page, doc, version }: PhonePageView, loadedAt: numb
   const [lost, setLost] = useState(0);
   const isOwn = own !== null && loadedAt <= own.at;
   useEffect(() => {
-    if (!isOwn && !isHeld && !saving.current) latest.current = { doc, version, track: refTracker(doc), unsure: null, isChanged: false };
-  }, [isOwn, isHeld, doc, version]);
+    if (!isOwn && !isHeld && !saving.current) latest.current = { doc, version, track: refTracker(doc, gone), unsure: null, isChanged: false };
+  }, [isOwn, isHeld, doc, version, gone]);
 
   // Nothing here changes between renders but refs, so an old "Ponów" works too
   const save = async (): Promise<void> => {
@@ -56,12 +60,22 @@ export function usePageDoc({ page, doc, version }: PhonePageView, loadedAt: numb
         now.isChanged = false;
         setOwn(null);
         setLost((n) => n + 1);
-        return refresh();
+        // Before the winning copy comes, so that the next edit starts from it
+        saving.current = null;
+        return void refresh();
       } else {
         now.isChanged = true;
         if (!result || result.message === SAVE_ERROR) {
           now.unsure = sent;
           toast(SAVE_ERROR, () => void flush(), "Ponów");
+          // Also after the screen is gone.
+          // shortcut: the text waits in memory only, keep it on disk if texts get lost with a closed app
+          stopWaiting.current ??= onNetwork(() => {
+            if (!isOnline()) return;
+            stopWaiting.current?.();
+            stopWaiting.current = null;
+            if (latest.current.isChanged) void flush();
+          });
         } else if (!onRefused(result)) toast(result.message);
         return;
       }
