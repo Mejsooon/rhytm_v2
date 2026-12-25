@@ -11,6 +11,7 @@ import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, LBL, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { blockEnd, bookingMoney, dm, nextPayments, parseDay, parseTime, timeText, tripBudget, tripMoney, type BookingKind, type PayForm, type TripBooking, type TripPage } from "./model";
+import { stayEnd } from "./booking-check";
 import { bookingProblem, type BookingInput } from "./schemas";
 import { AccountChips, Field, PREVIEW, Segment } from "./trip-ui";
 import { applyBooking, type useTripSave } from "./use-trip-save";
@@ -92,6 +93,9 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
   const returnDate = isFlight ? parseDay(f.date2, trip) : null;
   const returnStart = isFlight ? parseTime(f.start2) : null;
   const returnEnd = isFlight ? parseTime(f.end2) : null;
+  // The last day of a stay is set in the phone app; here it only follows the first one
+  const isStay = existing?.kind === "stay" && f.kind === "stay";
+  const lastDay = isStay ? stayEnd(startDate ?? null, existing.date2, trip) : null;
   const paymentDay = parseDay(paidOn);
   const dueDate = parseDay(f.due);
   const badReturn = returnDate === undefined || returnStart === undefined;
@@ -108,10 +112,9 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
     date: startDate === undefined || startMin === undefined ? "0000-01-01" : startDate,
     startMin: startMin ?? null,
     endMin: endMin === undefined ? (startMin ?? 0) : endMin,
-    // The last day of a stay is set in the phone app
-    date2: badReturn ? null : existing?.kind === "stay" && f.kind === "stay" ? existing.date2 : returnDate,
+    date2: badReturn ? null : isStay ? lastDay : returnDate,
     start2: badReturn ? null : returnStart,
-    end2: existing?.kind === "stay" && f.kind === "stay" ? existing.end2 : badReturn ? 0 : returnEnd === undefined ? returnStart : returnEnd,
+    end2: isStay ? (lastDay ? existing.end2 : null) : badReturn ? 0 : returnEnd === undefined ? returnStart : returnEnd,
     inCalendar: f.cal,
     dueDate: dueDate ?? null,
     // At price zero we do not ask about the payment, so earlier ones stay (an overpayment)

@@ -93,6 +93,8 @@ import {
   saveBooking,
   savePoint,
   setBookingCalendar,
+  setTripCalendar,
+  fillPackingList,
   setPointCalendar,
   setTravel,
   toggleItem,
@@ -101,7 +103,7 @@ import {
   undoTrip,
   updateTrip,
 } from "@/features/travel/actions";
-import { bookingSchema, createUndoSchema, editTripSchema, expenseSchema, itemSchema, moveSchema, nearSchema, newTripSchema, pointSchema, querySchema, refundSchema, skipKeySchema, travelSchema } from "@/features/travel/schemas";
+import { bookingSchema, createUndoSchema, editTripSchema, expenseSchema, itemSchema, moveSchema, nearSchema, newTripSchema, packTemplateSchema, pointSchema, querySchema, refundSchema, skipKeySchema, travelSchema } from "@/features/travel/schemas";
 import type { ActionResult } from "@/lib/action-result";
 import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
@@ -318,6 +320,8 @@ export const PHONE_FUNCTIONS: PhoneList = {
   createTrip: { stages: ["active"], args: z.tuple([newTripSchema]), run: ([input]) => createTrip(input) },
   undoCreateTrip: { stages: ["active"], args: z.tuple([jsonOf(createUndoSchema)]), run: ([undo]) => undoCreateTrip(undo) },
   updateTrip: { stages: ["active"], args: z.tuple([idSchema, editTripSchema]), run: ([id, input]) => updateTrip(id, input) },
+  setTripCalendar: { stages: ["active"], args: z.tuple([idSchema, z.boolean()]), run: ([id, on]) => setTripCalendar(id, on) },
+  fillPackingList: { stages: ["active"], args: z.tuple([idSchema, packTemplateSchema]), run: ([id, template]) => fillPackingList(id, template) },
   deleteTrip: { stages: ["active"], args: z.tuple([idSchema, z.enum(["keep", "remove"]).nullable()]), run: ([id, payments]) => deleteTrip(id, payments) },
   restoreTrip: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreTrip(id) },
   savePoint: { stages: ["active"], args: z.tuple([idSchema, pointSchema]), run: ([tripId, point]) => savePoint(tripId, point) },

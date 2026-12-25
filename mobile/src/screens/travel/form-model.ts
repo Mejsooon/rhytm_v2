@@ -2,8 +2,8 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { parseAmount } from "@/features/money/model";
 import type { PhoneTravel } from "@/features/phone/contract";
-import { citiesFrom, cityCode, isKnownCity } from "@/features/travel/airports";
-import { bookingProblem } from "@/features/travel/booking-check";
+import { citiesFrom, cityCode, isKnownCity, samePlaceName } from "@/features/travel/airports";
+import { bookingProblem, stayEnd } from "@/features/travel/booking-check";
 import type { FoundCity, Place } from "@/features/travel/geo";
 import {
   bookingMoney,
@@ -74,7 +74,7 @@ export function tripDraft(summary: TripSummary): TripDraft {
 }
 // Another place: what was filled in from the old one goes with it
 export const withTitle = ({ edit }: TripDraft, title: string): Partial<TripDraft> =>
-  edit && same(title, edit.trip.title) ? { title, city: edit.trip.at, country: edit.trip.country, code: tripCode(edit.trip) } : { title, city: undefined, country: "", code: "" };
+  edit && title.trim() !== "" && samePlaceName(title, edit.trip.title) ? { title, city: edit.trip.at, country: edit.trip.country, code: tripCode(edit.trip) } : { title, city: undefined, country: "", code: "" };
 export const withCity = ({ country }: TripDraft, city: FoundCity | null): Partial<TripDraft> => ({ city: city && { lat: city.lat, lon: city.lon }, country: country || (city?.country ?? "") });
 // The length stays when the first day moves
 export function withStart({ start, end }: TripDraft, next: IsoDate): Partial<TripDraft> {
@@ -155,8 +155,8 @@ export function readTrip(draft: TripDraft, data: PhoneTravel): { problem: string
   const offered = new Set(skipsOf(draft, data)?.oneOff.map(({ id }) => id));
   const { people, template, color, inCalendar, inMoney, keep } = draft;
   const shape = { title: title.trim(), country: country.trim(), start: start ?? "", end: end ?? "", people, budget: budget ?? 0, template, color: color as EditTripInput["color"], inCalendar, inMoney, keep };
-  // Without a new place the server looks a changed address up
-  const isNewPlace = stay.at !== null && !(edit && samePlace({ at: stay.at, atStay: false }, { at: edit.trip.stayAt, atStay: false }));
+  // An unchanged place is left out: the server looks a changed address up then
+  const isNewPlace = !samePlace({ at: stay.at, atStay: false }, { at: edit?.trip.stayAt ?? null, atStay: false });
   const lodging = { stay: stay.title.trim(), stayAddress: stay.address.trim(), ...(isNewPlace && { stayAt: stay.at }) };
   return {
     problem,
@@ -179,19 +179,20 @@ export type BookingDraft = Pick<TripBooking, "id" | "kind" | "title" | "details"
   priceText: string;
   mode: "paid" | "deposit" | "due";
   depositText: string;
-  payDate: IsoDate;
-  accountId: string;
+  // null: the suggestion from payOf, until someone changes it
+  payDate: IsoDate | null;
+  accountId: string | null;
 };
 export const accountFor = (data: PhoneTravel, last?: string) => [last, data.defaultAccountId, data.accounts[0]?.id].find((id) => data.accounts.some((account) => account.id === id)) ?? "";
 const dueFor = ({ trip }: TripSummary, today: IsoDate) => (trip.start > today ? trip.start : today);
 export const newBooking = (summary: TripSummary, id: string, data: PhoneTravel, kind: BookingKind = "flight"): BookingDraft => {
   const { trip } = summary;
   const hasEnd = kind === "flight" || kind === "stay";
-  return { edit: null, id, tripId: trip.id, kind, title: "", details: "", number: "", number2: "", code: "", priceText: "", per: "group", date: trip.start, startMin: null, endMin: null, hasReturn: trip.end > trip.start, date2: hasEnd && trip.end > trip.start ? trip.end : null, start2: null, end2: null, inCalendar: true, mode: "paid", depositText: "", payDate: data.today, dueDate: dueFor(summary, data.today), accountId: accountFor(data) };
+  return { edit: null, id, tripId: trip.id, kind, title: "", details: "", number: "", number2: "", code: "", priceText: "", per: "group", date: trip.start, startMin: null, endMin: null, hasReturn: trip.end > trip.start, date2: hasEnd && trip.end > trip.start ? trip.end : null, start2: null, end2: null, inCalendar: true, mode: "paid", depositText: "", payDate: null, dueDate: dueFor(summary, data.today), accountId: null };
 };
 export function bookingDraft(booking: TripBooking, summary: TripSummary, data: PhoneTravel): BookingDraft {
   const { id, kind, title, code, per, date, startMin, endMin, date2, start2, end2, inCalendar, dueDate, price } = booking;
-  const { left, net, last } = bookingMoney(booking, summary.trip.people, summary.payments);
+  const { left, paidIn } = bookingMoney(booking, summary.trip.people, summary.payments);
   const { numbers, details } = detailsOf(booking);
   // The web keeps the hours of a stay in one day
   const hasOneDay = kind === "stay" && date2 === null;
@@ -200,32 +201,39 @@ export function bookingDraft(booking: TripBooking, summary: TripSummary, data: P
     endMin: hasOneDay ? null : endMin, date2, start2, end2: hasOneDay ? endMin : end2,
     hasReturn: kind === "flight" && date2 !== null,
     priceText: price ? amountText(price) : "",
-    mode: left === 0 ? "paid" : net > 0 ? "deposit" : "due",
-    depositText: net > 0 && left > 0 ? amountText(net) : "",
-    payDate: left === 0 || net > 0 ? (last?.date ?? data.today) : data.today,
+    mode: left === 0 ? "paid" : paidIn > 0 ? "deposit" : "due",
+    depositText: paidIn > 0 && left > 0 ? amountText(paidIn) : "",
+    payDate: null,
     dueDate: dueDate ?? dueFor(summary, data.today),
-    accountId: accountFor(data, last?.accountId),
+    accountId: null,
   };
+}
+const grossOf = ({ priceText, per }: BookingDraft, { trip }: TripSummary) => (amountOf(priceText) ?? 0) * (per === "person" ? trip.people : 1);
+// The saved payment keeps its date and account; one that is added now gets today and an active account
+export function payOf(draft: BookingDraft, summary: TripSummary, data: PhoneTravel): { payDate: IsoDate; accountId: string; paidIn: number } {
+  const { edit, mode, depositText } = draft;
+  const saved = edit ? bookingMoney(edit, summary.trip.people, summary.payments) : null;
+  const paidIn = saved?.paidIn ?? 0;
+  const addsPayment = mode !== "due" && (mode === "paid" ? grossOf(draft, summary) : (amountOf(depositText) ?? 0)) > paidIn;
+  const last = addsPayment ? null : (saved?.last ?? null);
+  return { payDate: draft.payDate ?? last?.date ?? data.today, accountId: draft.accountId ?? last?.accountId ?? accountFor(data, saved?.last?.accountId), paidIn };
 }
 export const withKind = ({ date2 }: BookingDraft, kind: BookingKind, { trip }: TripSummary): Partial<BookingDraft> => {
   const hasEnd = (kind === "stay" || kind === "flight") && trip.end > trip.start;
   return { kind, endMin: null, start2: null, end2: null, date2: hasEnd ? (date2 ?? trip.end) : null, hasReturn: kind === "flight" && hasEnd };
 };
-// The last day of a stay goes after the first one
-export const withDate = ({ kind, date2 }: BookingDraft, date: IsoDate, { trip }: TripSummary): Partial<BookingDraft> => {
-  if (kind !== "stay" || date2 === null || date2 > date) return { date };
-  return { date, date2: date < trip.end ? addDays(date, 1) : null };
-};
+export const withDate = ({ kind, date2 }: BookingDraft, date: IsoDate, { trip }: TripSummary): Partial<BookingDraft> => ({ date, ...(kind === "stay" && { date2: stayEnd(date, date2, trip) }) });
 export const hasHours = ({ kind, date, startMin, date2, end2 }: BookingDraft) => (date !== null && startMin !== null) || (kind === "stay" && date2 !== null && end2 !== null);
 
 export function readBooking(draft: BookingDraft, summary: TripSummary, data: PhoneTravel): { problem: string; input: BookingInput; gross: number } {
-  const { edit, id, kind, title, code, per, date, startMin, inCalendar, mode, payDate, accountId, hasReturn } = draft;
+  const { edit, id, kind, title, code, per, date, startMin, inCalendar, mode, hasReturn } = draft;
+  const { payDate, accountId } = payOf(draft, summary, data);
   const { trip, payments } = summary;
   const isFlight = kind === "flight";
   const isStay = kind === "stay";
   const price = amountOf(draft.priceText);
   const deposit = amountOf(draft.depositText);
-  const gross = (price ?? 0) * (per === "person" ? trip.people : 1);
+  const gross = grossOf(draft, summary);
   const back = isFlight && hasReturn;
   const stayDay = isStay ? draft.date2 : null;
   const input: BookingInput = {
@@ -234,7 +242,8 @@ export function readBooking(draft: BookingDraft, summary: TripSummary, data: Pho
     code: code.trim().toUpperCase(),
     price: price ?? 0,
     startMin,
-    endMin: isStay ? null : startMin === null ? null : draft.endMin,
+    // The web keeps the hours of a stay in one day
+    endMin: startMin === null ? null : isStay ? (stayDay ? null : draft.end2) : draft.endMin,
     date2: back ? draft.date2 : stayDay,
     start2: back ? draft.start2 : null,
     end2: back ? draft.end2 : stayDay ? draft.end2 : null,
@@ -254,7 +263,7 @@ export function readBooking(draft: BookingDraft, summary: TripSummary, data: Pho
     if (price === null) return "Popraw cenę";
     if (gross > MAX_CENTS) return TOO_MUCH;
     if (gross && mode === "deposit" && !(deposit && deposit > 0 && deposit < gross)) return "Zaliczka musi być mniejsza niż cena";
-    if (gross && mode !== "due" && !accountId) return "Najpierw dodaj konto w Pieniądzach";
+    if (gross && !accountId) return "Najpierw dodaj konto w Pieniądzach";
     return "";
   };
   const fromServer = () => {
@@ -280,10 +289,10 @@ export function budgetNote({ input, gross }: ReturnType<typeof readBooking>, sum
   const total = input.per === "person" && summary.trip.people > 1 ? `Razem ${tripMoney(gross, currency)}. ` : "";
   return { text: `${total}${left < 0 ? `Budżet przekroczony o ${tripMoney(-left, currency)}.` : `W budżecie zostanie ${tripMoney(left, currency)}.`}`, isOver: left < 0 };
 }
-export function payNote({ mode, depositText }: BookingDraft, gross: number, { inMoney, inCalendar }: Trip, currency: string): string {
+export function payNote({ mode, depositText }: BookingDraft, gross: number, paidIn: number, { inMoney, inCalendar }: Trip, currency: string): string {
   if (mode === "paid") return inMoney ? "Zapłata trafi do Pieniędzy, do kategorii Podróże." : "Zapłata zostanie tylko w tym wyjeździe.";
   const deposit = amountOf(depositText) ?? 0;
-  const money = mode === "deposit" ? (deposit > 0 && deposit < gross ? `Teraz ${tripMoney(deposit, currency)}, zostanie ${tripMoney(gross - deposit, currency)}. ` : "") : inMoney ? "W Pieniądzach pojawi się po zapłacie. " : "";
+  const money = mode === "deposit" ? (deposit > 0 && deposit < gross ? `Teraz ${tripMoney(deposit, currency)}, zostanie ${tripMoney(gross - deposit, currency)}. ` : "") : `${paidIn > 0 ? `Usunie zapisane zapłaty (${tripMoney(paidIn, currency)})${inMoney ? ", także z Pieniędzy" : ""}. ` : ""}${inMoney ? "W Pieniądzach pojawi się po zapłacie. " : ""}`;
   return `${money}${inCalendar ? "Przypomnimy w Kalendarzu dzień przed terminem." : "Ten wyjazd nie ma przypomnień w Kalendarzu."}`;
 }
 
@@ -336,7 +345,7 @@ export const foundRows = (places: Place[], stayAt: LatLon | null) => places.map(
 
 export type ExpenseDraft = { edit: TripPayment | null; id: string; tripId: string; text: string; description: string; accountId: string };
 export const newExpense = (tripId: string, id: string, data: PhoneTravel): ExpenseDraft => ({ edit: null, id, tripId, text: "", description: "", accountId: accountFor(data) });
-export const expenseDraft = (payment: TripPayment, tripId: string, data: PhoneTravel): ExpenseDraft => ({ edit: payment, id: payment.id, tripId, text: amountText(Math.abs(payment.amount)), description: payment.description, accountId: accountFor(data, payment.accountId) });
+export const expenseDraft = (payment: TripPayment, tripId: string, data: PhoneTravel): ExpenseDraft => ({ edit: payment, id: payment.id, tripId, text: amountText(Math.abs(payment.amount)), description: payment.description, accountId: payment.accountId || accountFor(data) });
 export function readExpense({ edit, id, text, description, accountId }: ExpenseDraft): { problem: string; input: ExpenseInput } {
   const amount = amountOf(text);
   const problem = !amount || amount < 0 ? "Wpisz kwotę" : amount > MAX_CENTS ? TOO_MUCH : !description.trim() ? "Wpisz, na co" : !accountId ? "Najpierw dodaj konto w Pieniądzach" : "";

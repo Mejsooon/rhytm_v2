@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 
 import type { PhoneFunctions } from "@/features/phone/contract";
-import { bookingName, tripMoney, type Trip, type TripBooking, type TripItem, type TripPayment, type TripPoint, type TripSummary } from "@/features/travel/model";
+import { bookingName, tripMoney, type TripBooking, type TripItem, type TripPayment, type TripPoint, type TripSummary } from "@/features/travel/model";
 import type { Template } from "@/features/travel/packing";
 import type { Travel } from "@/features/travel/routes";
 import type { BookingInput, EditTripInput, ExpenseInput, NewTripInput, PointInput, RefundInput } from "@/features/travel/schemas";
@@ -24,7 +24,6 @@ type Then = { onSaved?: () => void; onFresh?: (result: Done) => void };
 
 // Messages written for the web end with asking to reload the page
 const RELOAD = / Odśwież stronę.*$/;
-const inputOf = ({ title, country, start, end, people, budget, template, color, inCalendar, inMoney, keep, route, stay, stayAddress }: Trip): EditTripInput => ({ title, country, start, end, people, budget, template, color: color as EditTripInput["color"], inCalendar, inMoney, keep, route, stay, stayAddress, dropPoints: false });
 const undoTrip = (undo: Snapshot) => run("undoTrip", undo);
 
 export function useTravelSave(refresh: () => Promise<void>, currency: string, onFull: () => boolean) {
@@ -42,7 +41,7 @@ export function useTravelSave(refresh: () => Promise<void>, currency: string, on
 
   // `key`: a second tap on the same thing is dropped, and any other change waits for its turn. An undo brings back the
   // whole trip, so only the newest change has one.
-  function store(key: string, ask: () => Promise<CallResult<Saved>>, text: string, then: Then = {}, undo: ((undo: Snapshot) => Promise<CallResult<Reply>>) | null = undoTrip): Promise<boolean> {
+  function store(key: string, ask: () => Promise<CallResult<Saved>>, text: string, then: Then = {}, undo: ((undo: Snapshot) => Promise<CallResult<Reply>>) | null = undoTrip, once = false): Promise<boolean> {
     if (storing.current.has(key)) return Promise.resolve(false);
     storing.current.add(key);
     let id = 0;
@@ -60,7 +59,7 @@ export function useTravelSave(refresh: () => Promise<void>, currency: string, on
       toast(text, undo && id === lastId.current && given !== undefined ? () => void settle(send(() => undo(given), undefined, { waits: true })) : undefined);
       then.onSaved?.();
     };
-    return settle(send(own, done, { waits: true, noRetry: true, onFresh: () => then.onFresh?.(saved) })).finally(() => storing.current.delete(key));
+    return settle(send(own, done, { waits: true, noRetry: true, once, onFresh: () => then.onFresh?.(saved) })).finally(() => storing.current.delete(key));
   }
 
   const inMoney = (cents: number, trip: TripSummary, sign = "") => (cents > 0 && trip.trip.inMoney ? `, ${sign}${tripMoney(cents, currency)} w Pieniądzach` : "");
@@ -86,10 +85,10 @@ export function useTravelSave(refresh: () => Promise<void>, currency: string, on
       };
       void settle(send(own, () => isLast && toast("Wszystko spakowane"), { waits: true, noRetry: true }));
     },
-    addTrip: (key: string, input: NewTripInput, text: string, then: Then) => void store(key, () => run("createTrip", input), text, then, (undo) => run("undoCreateTrip", undo)),
+    addTrip: (key: string, input: NewTripInput, text: string, then: Then) => void store(key, () => run("createTrip", input), text, then, (undo) => run("undoCreateTrip", undo), true),
     editTrip: (key: string, tripId: string, input: EditTripInput, then: Then) => now(key, () => run("updateTrip", tripId, input), `Zapisano wyjazd: ${input.title}`, then),
-    fillList: ({ trip }: TripSummary, template: Template) => now(`template:${trip.id}`, () => run("updateTrip", trip.id, { ...inputOf(trip), template }), `Lista z szablonu: ${templateName(template)}`),
-    setTripCalendar: ({ trip }: TripSummary, inCalendar: boolean) => store(`calendar:${trip.id}`, () => run("updateTrip", trip.id, { ...inputOf(trip), inCalendar }), inCalendar ? "Wyjazd jest w Kalendarzu" : "Wyjazd zniknął z Kalendarza"),
+    fillList: ({ trip }: TripSummary, template: Template) => now(`template:${trip.id}`, () => run("fillPackingList", trip.id, template), `Lista z szablonu: ${templateName(template)}`),
+    setTripCalendar: ({ trip }: TripSummary, inCalendar: boolean) => store(`calendar:${trip.id}`, () => run("setTripCalendar", trip.id, inCalendar), inCalendar ? "Wyjazd jest w Kalendarzu" : "Wyjazd zniknął z Kalendarza"),
     // The trash gives the trip back
     deleteTrip({ trip }: TripSummary, payments: "keep" | "remove" | null, onSaved: () => void) {
       const text = `W Koszu: ${trip.title}${payments === "keep" ? `, zapłaty zostają ${trip.inMoney ? "w Pieniądzach" : "w wyjeździe"}` : payments ? ", zapłaty usunięte" : ""}`;

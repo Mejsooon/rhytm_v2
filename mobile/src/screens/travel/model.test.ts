@@ -1,7 +1,7 @@
 import { copenhagen, gdansk, lisbon, tatras, travelData } from "@/features/travel/test-data";
 import type { PhoneTravel } from "@/features/phone/contract";
 
-import { bookingDraft, budgetNote, cutPoints, newBooking, newTrip, readBooking, readPoint, newPoint, readTrip, skipsOf, tripDraft, withKind } from "./form-model";
+import { bookingDraft, budgetNote, cutPoints, newBooking, newTrip, readBooking, readPoint, newPoint, payNote, payOf, readTrip, skipsOf, tripDraft, withKind, withTitle } from "./form-model";
 import { allTrips, bookingView, budgetOf, calendarOf, dayPlan, liveOf, overview, plain, todoOf } from "./model";
 
 const phone = (trips = [lisbon(), tatras(), gdansk()], today = "2026-11-17"): PhoneTravel => ({ ...travelData(trips, { today }), plan: "pro" });
@@ -92,4 +92,71 @@ it("puts flights and points of a day in order", () => {
   expect(items[0].bookingId).toBe("lis-lot");
   expect(calendarOf(trip, data).count).toBe(5);
   expect(allTrips(data).months.filter(({ trips }) => trips.length).map(({ trips }) => plain(trips[0].trip.title))).toEqual(["Gdańsk", "Lizbona", "Tatry"]);
+});
+
+// A booking for 1000 in October: 500 paid in advance and 100 given back
+const prepaid = (accountId = "karta") => {
+  const data = phone([lisbon()]);
+  const [trip] = data.trips;
+  const booking = { ...trip.bookings[1], price: 100_000, per: "group" as const, dueDate: "2027-01-10" };
+  const payment = { id: "p1", bookingId: booking.id, amount: 50_000, date: "2026-10-05", accountId, description: booking.title, createdAt: "" };
+  const summary = { ...trip, bookings: [booking], payments: [payment, { ...payment, id: "p2", amount: -10_000, date: "2026-10-20" }] };
+  return { data, summary, booking };
+};
+
+it("keeps a deposit and its refund when only the title changes", () => {
+  const { data, summary, booking } = prepaid("archived");
+  const draft = { ...bookingDraft(booking, summary, data), title: "Nowa nazwa" };
+  expect(draft.mode).toBe("deposit");
+  const { problem, input } = readBooking(draft, summary, data);
+  expect(problem).toBe("");
+  // Also on an account that is archived by now
+  expect(input.pay).toEqual({ mode: "deposit", date: "2026-10-05", accountId: "archived", deposit: 50_000 });
+  // The rest is paid today, from an active account
+  const paid = readBooking({ ...draft, mode: "paid" }, summary, data).input.pay;
+  expect(paid.date).toBe(data.today);
+  expect(data.accounts.map(({ id }) => id)).toContain(paid.accountId);
+});
+
+it("says that paying later removes what is saved", () => {
+  const { data, summary, booking } = prepaid();
+  const { paidIn } = payOf({ ...bookingDraft(booking, summary, data), mode: "due" }, summary, data);
+  expect(clean(payNote({ ...bookingDraft(booking, summary, data), mode: "due" }, 100_000, paidIn, summary.trip, data.currency))).toContain("Usunie zapisane zapłaty (500 zł), także z Pieniędzy.");
+});
+
+it("keeps the check-out hour of a stay without a last day", () => {
+  const data = phone([lisbon()]);
+  const [trip] = data.trips;
+  const stay = { ...trip.bookings[1], kind: "stay" as const, date: "2027-02-12", startMin: 540, endMin: 660, date2: null, start2: null, end2: null };
+  expect(readBooking(bookingDraft(stay, trip, data), trip, data).input).toMatchObject({ startMin: 540, endMin: 660, date2: null, end2: null });
+});
+
+it("keeps a second number of a one-way flight in the details", () => {
+  const data = phone([lisbon()]);
+  const [trip] = data.trips;
+  const flight = { ...trip.bookings[0], details: "LO281 · BA123", date2: null, start2: null, end2: null };
+  expect(readBooking(bookingDraft(flight, trip, data), trip, data).input.details).toBe("LO281 · BA123");
+});
+
+it("keeps the country and the code of a trip under a longer name", () => {
+  const data = phone([lisbon()]);
+  const [trip] = data.trips;
+  const draft = tripDraft(trip);
+  const longer = { ...draft, ...withTitle(draft, "Lizbona 2027") };
+  expect(readTrip(longer, data).edited).toMatchObject({ title: "Lizbona 2027", country: trip.trip.country, route: trip.trip.route });
+  expect(withTitle(draft, "Porto")).toMatchObject({ country: "", code: "", city: undefined });
+});
+
+it("sends the place of the stay only when it changed, also when it was taken off", () => {
+  const data = phone([lisbon()]);
+  const draft = tripDraft(data.trips[0]);
+  expect(readTrip(draft, data).edited).not.toHaveProperty("stayAt");
+  expect(readTrip({ ...draft, stay: { ...draft.stay, at: null } }, data).edited.stayAt).toBeNull();
+});
+
+it("shows a night flight as going on until it lands on the next day", () => {
+  const trip = lisbon();
+  const [flight] = trip.bookings;
+  const [first] = liveOf(phone([trip], "2027-02-16"), new Date("2027-02-16T21:00:00Z"))!.rows.filter(({ bookingId }) => bookingId === flight.id);
+  expect(first).toMatchObject({ time: "19:40", state: "now" });
 });

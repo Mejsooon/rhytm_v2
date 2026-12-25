@@ -18,6 +18,7 @@ import {
   type FlightLeg,
   hoursText,
   kmText,
+  legInstants,
   otherExpenses,
   paymentText,
   pointNumbers,
@@ -100,7 +101,9 @@ export function liveOf(data: PhoneTravel, now: Date): Live | null {
     days: card.days,
     today: found.today,
     rows: card.rows.map((row, i) => {
-      const isOver = !row.guessedEnd && row.endMin !== null && row.endMin <= found.nowMin;
+      // A flight can land on the next day and in another time zone
+      const hasEnded = row.flight ? legInstants(row.flight).end <= now.getTime() / 60_000 : row.endMin !== null && row.endMin <= found.nowMin;
+      const isOver = !row.guessedEnd && hasEnded;
       const state = i > current || row.startMin === null ? "next" : i < current || isOver ? "past" : "now";
       const place = row.point && (row.point.atStay ? trip.trip.stay : row.point.place);
       return {
@@ -340,9 +343,9 @@ export function bookingsHead({ money, bookings }: TripSummary, currency: string)
 }
 
 const NUMBER = /\b[A-Z0-9]{2}\s?\d{2,4}\b/g;
-// The numbers of the flights stand in the details, between dots
-export function detailsOf({ kind, details }: TripBooking): { numbers: string[]; details: string } {
-  const numbers = kind === "flight" ? (details.match(NUMBER) ?? []).slice(0, 2) : [];
+// The numbers of the flights stand in the details, between dots. Without a flight home a second one is a change.
+export function detailsOf({ kind, details, date2 }: TripBooking): { numbers: string[]; details: string } {
+  const numbers = kind === "flight" ? (details.match(NUMBER) ?? []).slice(0, date2 === null ? 1 : 2) : [];
   return { numbers, details: numbers.reduce((text, number) => text.replace(number, ""), details).replace(/^(\s·\s|[\s·,])+|(\s·\s|[\s·,])+$/g, "").replace(/ · (· )+/g, " · ") };
 }
 export function bookingView(trip: TripSummary, booking: TripBooking, data: PhoneTravel) {
