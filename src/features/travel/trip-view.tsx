@@ -284,6 +284,7 @@ export function TripView({ page: serverPage, entry = null }: { page: TripPage; e
           onAdding={setAdding}
           onPoint={(pointId, place) => setDialog({ kind: "point", pointId, place })}
           onBooking={(bookingId) => setDialog({ kind: "booking", bookingId })}
+          onStay={() => setDialog({ kind: "edit" })}
         />
       </div>
 

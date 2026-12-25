@@ -336,7 +336,7 @@ function keptActivities({ schedule }: TravelData, wanted: string[]): string[] {
 }
 
 const saveTrip = action({
-  signature: `save_trip { id?: "#…", title?: dokąd, country?: kraj (podaj przy zmianie miejsca), start?: "RRRR-MM-DD", end?: "RRRR-MM-DD", budget?: zł (gdy go nie podano, oszacuj i powiedz o tym), people?: liczba osób (domyślnie 1), template?: city|mountain|beach|none gotowa lista pakowania, stay?: nazwa noclegu, stay_address?: adres noclegu, keep?: [nazwy stałych zajęć, które zostają w planie na czas wyjazdu; domyślnie jak w ostatnim wyjeździe], in_calendar?: true|false, in_money?: true|false, points?: [${POINT}], packing?: [${ITEM}], drop_points?: true } bez id tworzy wyjazd razem z planem dni i listą pakowania (wymaga title, start, end i budget), z id zmienia wyjazd, a points i packing dopisuje. Inne stałe bloki i treningi znikają z planu na czas wyjazdu. Strefę czasową aplikacja ustala z miejsca. Zmiana dat przesuwa cały plan dni; drop_points to zgoda na usunięcie punktów ze skróconych dni`,
+  signature: `save_trip { id?: "#…", title?: dokąd, country?: kraj (podaj przy zmianie miejsca), start?: "RRRR-MM-DD", end?: "RRRR-MM-DD", budget?: zł (gdy go nie podano, oszacuj i powiedz o tym), people?: liczba osób (domyślnie 1), template?: city|mountain|beach|none gotowa lista pakowania, stay?: nazwa noclegu, stay_address?: adres noclegu (ulica i numer; z obu nocleg pokazuje się w planie dnia i na mapie, więc podaj je zawsze, gdy nocleg jest znany, a gdy nie znasz adresu, powiedz o tym), keep?: [nazwy stałych zajęć, które zostają w planie na czas wyjazdu; domyślnie jak w ostatnim wyjeździe], in_calendar?: true|false, in_money?: true|false, points?: [${POINT}], packing?: [${ITEM}], drop_points?: true } bez id tworzy wyjazd razem z planem dni i listą pakowania (wymaga title, start, end i budget), z id zmienia wyjazd, a points i packing dopisuje. Inne stałe bloki i treningi znikają z planu na czas wyjazdu. Strefę czasową aplikacja ustala z miejsca. Zmiana dat przesuwa cały plan dni; drop_points to zgoda na usunięcie punktów ze skróconych dni`,
   schema: z.object({
     id: refSchema.nullish(),
     title: z.string().trim().min(1).max(60).nullish(),
@@ -399,6 +399,7 @@ const saveTrip = action({
         shape.country !== (old?.country ?? "") && onCard("kraj", shape.country),
         stay.stay !== (old?.stay ?? "") && onCard("nocleg", stay.stay),
         stay.stayAddress !== (old?.stayAddress ?? "") && onCard("adres noclegu", stay.stayAddress),
+        input.stay && !stay.stayAddress && "bez adresu noclegu (nie będzie go na mapie)",
         input.keep && `zostają zajęcia: ${shape.keep.map((k) => clean(k)).join(", ") || "żadne"}`,
         input.template && `lista pakowania: ${TEMPLATE[input.template]}`,
         shape.inCalendar !== (old?.inCalendar ?? true) && yesNo("w kalendarzu", shape.inCalendar),
@@ -508,9 +509,9 @@ const restoreActivity = action({
 // Bookings and expenses ------------------------------------------------------------------------------------------------
 
 const KIND_LABEL: Record<TripBooking["kind"], string> = { flight: "lot", stay: "nocleg", ticket: "bilet", other: "inne" };
-const whenOf = (b: Pick<TripBooking, "date" | "startMin" | "date2" | "start2">) => {
+const whenOf = (b: Pick<TripBooking, "kind" | "date" | "startMin" | "date2" | "start2" | "end2">) => {
   const part = (on: IsoDate | null, min: number | null) => on && `${on}${min === null ? "" : ` ${hhmm(min)}`}`;
-  return [part(b.date, b.startMin), part(b.date2, b.start2)].filter(Boolean).join(", powrót ");
+  return [part(b.date, b.startMin), part(b.date2, b.kind === "stay" ? b.end2 : b.start2)].filter(Boolean).join(b.kind === "stay" ? ", wymeldowanie " : ", powrót ");
 };
 
 function accountOf(data: TravelData, name: string | null | undefined): string {
@@ -521,7 +522,7 @@ function accountOf(data: TravelData, name: string | null | undefined): string {
 
 const saveBookingAction = action({
   signature:
-    'save_booking { id?: "#…", trip?: "#…" (dla nowej), kind?: flight|stay|ticket|other, title?: nazwa, details?: tekst, code?: kod rezerwacji, date?: "RRRR-MM-DD", start?: "GG:MM", end?: "GG:MM", return_date?, return_start?, return_end? (powrót, tylko flight), price?: zł, per?: person|group (cena za osobę albo za wszystkich), payment?: paid|deposit|due (opłacone, zaliczka, do zapłaty), deposit?: zł, paid_on?: "RRRR-MM-DD", account?: nazwa konta, due_date?: "RRRR-MM-DD" termin zapłaty, in_calendar?: true|false } dodaje rezerwację albo zmienia istniejącą. Z ceną podaj payment, a przy deposit i due także due_date. payment: paid przy istniejącej dopłaca brakującą resztę, a due usuwa zapisane wpłaty',
+    'save_booking { id?: "#…", trip?: "#…" (dla nowej), kind?: flight|stay|ticket|other, title?: nazwa, details?: tekst, code?: kod rezerwacji, date?: "RRRR-MM-DD", start?: "GG:MM", end?: "GG:MM", return_date?, return_start?, return_end? (powrót przy flight; przy stay return_date to dzień wymeldowania, a return_end jego godzina), price?: zł, per?: person|group (cena za osobę albo za wszystkich), payment?: paid|deposit|due (opłacone, zaliczka, do zapłaty), deposit?: zł, paid_on?: "RRRR-MM-DD", account?: nazwa konta, due_date?: "RRRR-MM-DD" termin zapłaty, in_calendar?: true|false } dodaje rezerwację albo zmienia istniejącą. Nazwę i adres noclegu zapisz też w wyjeździe przez save_trip (stay, stay_address). Z ceną podaj payment, a przy deposit i due także due_date. payment: paid przy istniejącej dopłaca brakującą resztę, a due usuwa zapisane wpłaty',
   schema: z.object({
     id: refSchema.nullish(),
     trip: refSchema.nullish(),
@@ -566,8 +567,9 @@ const saveBookingAction = action({
     const isNewPayment = mode !== "due" && (mode === "paid" ? gross : deposit) > (soFar?.paidIn ?? 0);
     const last = isNewPayment ? null : soFar?.last;
     const minute = (value: string | null | undefined, was: number | null | undefined) => (value ? minutesOf(value) : (was ?? null));
-    const stayDay = kind === "stay" ? stayEnd(input.date ?? old?.date ?? null, old?.date2 ?? null, t.trip) : null;
-    const back = kind === "flight" ? { date2: input.return_date ?? old?.date2 ?? null, start2: minute(input.return_start, old?.start2), end2: minute(input.return_end, old?.end2) } : { date2: stayDay, start2: null, end2: stayDay ? (old?.end2 ?? null) : null };
+    const stayDay = kind === "stay" ? (input.return_date ?? stayEnd(input.date ?? old?.date ?? null, old?.date2 ?? null, t.trip)) : null;
+    if (kind === "stay" && input.return_end && !stayDay) throw new Refusal("Godzina wymeldowania potrzebuje dnia: podaj return_date.");
+    const back = kind === "flight" ? { date2: input.return_date ?? old?.date2 ?? null, start2: minute(input.return_start, old?.start2), end2: minute(input.return_end, old?.end2) } : { date2: stayDay, start2: null, end2: stayDay ? minute(input.return_end, old?.end2) : null };
     const booking = {
       id: old?.id ?? crypto.randomUUID(),
       kind,
@@ -710,7 +712,7 @@ const deleteExpense = action({
 function rowsOf(t: TripSummary, currency: string): string[] {
   const { trip, points, bookings, items, payments } = t;
   const money = (value: number) => tripMoney(value, currency);
-  const facts = [trip.country && clean(trip.country), `${trip.people} os.`, `budżet ${money(trip.budget)}`, trip.stay && `nocleg: ${clean(trip.stay)}`, trip.keep.length > 0 && `zostają zajęcia: ${trip.keep.map((k) => clean(k)).join(", ")}`, !trip.inCalendar && "poza kalendarzem", !trip.inMoney && "poza Pieniędzmi"];
+  const facts = [trip.country && clean(trip.country), `${trip.people} os.`, `budżet ${money(trip.budget)}`, trip.stay && `nocleg: ${clean(trip.stay)}${trip.stayAt ? "" : trip.stayAddress ? " (adresu nie ma na mapie)" : " (bez adresu)"}`, trip.keep.length > 0 && `zostają zajęcia: ${trip.keep.map((k) => clean(k)).join(", ")}`, !trip.inCalendar && "poza kalendarzem", !trip.inMoney && "poza Pieniędzmi"];
   const things = (done: boolean) => items.filter((i) => i.done === done).map((i) => clean(i.title)).join(", ") || "nic";
   return [
     `${refOf(trip.id)} wyjazd „${clean(trip.title)}” ${trip.start} – ${trip.end}, ${facts.filter(Boolean).join(", ")}`,
