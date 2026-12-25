@@ -18,7 +18,7 @@ const SHOWN = "#6b9a78";
 const OTHER = "#c5d8ca";
 
 export function CategoryScreen() {
-  const { data, stats, notYet } = useMoney();
+  const { data, stats, openCategory } = useMoney();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const own = stats.byCategory.find(({ category }) => category.id === id);
@@ -39,7 +39,7 @@ export function CategoryScreen() {
       lead={`${monthWord(data.month)} ${data.month.slice(0, 4)}`}
       left={back}
       right={
-        <Press accessibilityLabel="Edytuj kategorię" onPress={() => notYet("Edycja kategorii")}>
+        <Press accessibilityLabel="Edytuj kategorię" onPress={() => openCategory(category)}>
           <Glass radius={22} style={styles.edit}>
             <Txt variant="bodyStrong">Edytuj</Txt>
           </Glass>
@@ -59,7 +59,7 @@ export function CategoryScreen() {
       {history.length > 0 && <History bars={history} />}
       {category.system === "fixed" && (
         <Card style={styles.link}>
-          <Row title="Subskrypcje" detail="to one zasilają tę kategorię" trailing={<Go />} onPress={() => notYet("Subskrypcje")} />
+          <Row title="Subskrypcje" detail="to one zasilają tę kategorię" trailing={<Go />} onPress={() => router.push({ pathname: "/moduly/pieniadze/subskrypcje", params: { from: category.id } })} />
         </Card>
       )}
       {txs.length > 0 ? (

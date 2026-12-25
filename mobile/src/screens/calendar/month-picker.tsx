@@ -12,11 +12,12 @@ import { colors, fonts } from "~/theme";
 import { letters, longDay, monthName } from "./look";
 import { addMonths, monthDays } from "./model";
 
-type Props = { value: IsoDate; today: IsoDate; weekStart: "mon" | "sun"; from?: IsoDate; to?: IsoDate; onChange: (day: IsoDate) => void };
+// `value`: null when none is chosen yet
+type Props = { value: IsoDate | null; today: IsoDate; weekStart: "mon" | "sun"; from?: IsoDate; to?: IsoDate; onChange: (day: IsoDate) => void };
 
 // One day in a form. `from`, `to`: the first and the last one that can be chosen.
 export function MonthPicker({ value, today, weekStart, from, to, onChange }: Props) {
-  const [month, setMonth] = useState(value);
+  const [month, setMonth] = useState(value ?? today);
   const cells = monthDays(month, weekStart);
   return (
     <View style={styles.picker}>

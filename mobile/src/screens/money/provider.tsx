@@ -1,9 +1,14 @@
+import { useRouter } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { type MonthStats, monthStats, type Tx } from "@/features/money/model";
+import { type Account, type Category, type MonthStats, monthStats, type Tx } from "@/features/money/model";
+import type { Subscription } from "@/features/money/subscriptions";
 import type { PhoneMoney } from "@/features/phone/contract";
+import { LIMIT_INFO, limitTitle } from "@/features/plan/limits";
+import { plPlural } from "@/features/sport/model";
 import { localClock } from "@/features/travel/model";
 
+import { limitParts } from "~/components/limit-sheet";
 import { Place } from "~/components/place";
 import { Sheet, type SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -15,7 +20,11 @@ import { useNow } from "~/utils/use-now";
 
 import { draftOf, newDraft, type TxDraft } from "./form-model";
 import { monthOf } from "./model";
-import { correctionParts, txParts } from "./tx-form";
+import { type AccountDraft, accountDraft, type CategoryDraft, categoryDraft, readCategory } from "./setup-model";
+import { accountParts, categoryParts } from "./setup-sheets";
+import { subParts } from "./sub-form";
+import { dueFrom, newSub, subDraftOf } from "./subs-model";
+import { correctionParts, type Entry, entryParts } from "./tx-form";
 import { type MoneyActions, useMoneyActions } from "./use-money-actions";
 
 type Value = {
@@ -31,7 +40,12 @@ type Value = {
   actions: MoneyActions;
   openAdd: (categoryId?: string) => void;
   openTx: (tx: Tx) => void;
-  notYet: (what: string) => void;
+  openFixed: () => void;
+  openSub: (sub: Subscription) => void;
+  editSub: (sub: Subscription) => void;
+  // null: a new one. `entry`: the one being typed, which comes back with the new category.
+  openCategory: (category: Category | null, entry?: TxDraft) => void;
+  openAccount: (account: Account | null) => void;
   retry: (() => void) | null;
 };
 const MoneyContext = createContext<Value | null>(null);
@@ -65,7 +79,7 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   const clock = useNow();
   const loaded = shown?.data;
   const today = loaded && localClock(loaded.timezone, clock).today;
-  const data = useMemo(() => loaded && today && { ...loaded, today }, [loaded, today]);
+  const data = useMemo(() => loaded && today && { ...loaded, today, subs: { ...loaded.subs, subs: loaded.subs.subs.map((sub) => dueFrom(sub, today)) } }, [loaded, today]);
   if (!shown || !data) return <Place title="Pieniądze">{hasFailed ? <Failed what="pieniędzy" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję pieniądze.</Txt>}</Place>;
   const now = monthOf(data.today);
   // The server answers with the current month when the asked one has nothing before it any more
@@ -77,14 +91,23 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-type NewSheet = { name: "tx"; draft: TxDraft } | { name: "correction"; tx: Tx };
+// Asked when a late answer comes: is the sheet it was sent from still the open one
+function useIsNow(openId: number) {
+  const latest = useRef(openId);
+  useEffect(() => {
+    latest.current = openId;
+  }, [openId]);
+  return useCallback((id: number) => latest.current === id, []);
+}
+
+type NewSheet = { name: "tx"; entry: Entry } | { name: "correction"; tx: Tx } | { name: "sub"; sub: Subscription } | { name: "category"; draft: CategoryDraft; entry?: TxDraft } | { name: "account"; draft: AccountDraft } | { name: "limit"; entry?: Entry };
 type ContentProps = Pick<Value, "data" | "version" | "month" | "isReady" | "setMonth" | "retry"> & { refresh: () => Promise<void>; children: React.ReactNode };
 let nextId = 1;
 
 function Content({ data, version, month, isReady, setMonth, refresh, retry, children }: ContentProps) {
   const toast = useToast();
   const stats = useMemo(() => monthStats(data), [data]);
-  const actions = useMoneyActions(data, month, refresh);
+  const router = useRouter();
   const [sheet, setSheet] = useState<(NewSheet & { id: number }) | null>(null);
   const [openId, setOpenId] = useState(0);
   const show = (next: NewSheet) => {
@@ -94,6 +117,18 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
   };
   // The one that was open when this was made: a late answer must not close a form opened since
   const close = () => setOpenId((id) => (id === sheet?.id ? 0 : id));
+  // In place of the open one, unless it was closed in the meantime
+  const swap = (from: number, next: NewSheet) => {
+    const id = nextId++;
+    setSheet((now) => (now?.id === from ? { ...next, id } : now));
+    setOpenId((now) => (now === from ? id : now));
+  };
+  const isNow = useIsNow(openId);
+  const actions = useMoneyActions(data, month, refresh, () => {
+    if (!isNow(openId)) return false;
+    show({ name: "limit", entry: openId !== 0 && sheet?.name === "tx" ? sheet.entry : undefined });
+    return true;
+  });
   const value: Value = {
     data,
     stats,
@@ -102,16 +137,55 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
     isReady,
     setMonth,
     actions,
-    openAdd: (categoryId) => show({ name: "tx", draft: newDraft(data, month, categoryId) }),
-    openTx: (tx) => show(tx.kind === "correction" ? { name: "correction", tx } : { name: "tx", draft: draftOf(tx, data) }),
-    notYet: (what) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`),
+    openAdd: (categoryId) => show({ name: "tx", entry: { draft: newDraft(data, month, categoryId), sub: null } }),
+    openTx: (tx) => show(tx.kind === "correction" ? { name: "correction", tx } : { name: "tx", entry: { draft: draftOf(tx, data), sub: null } }),
+    openFixed: () => show({ name: "tx", entry: { draft: newDraft(data, month), sub: newSub(data) } }),
+    openSub: (sub) => show({ name: "sub", sub }),
+    editSub: (sub) => show({ name: "tx", entry: { draft: newDraft(data, month), sub: subDraftOf(sub, data) } }),
+    openCategory: (category, entry) => show({ name: "category", draft: categoryDraft(category, data), entry }),
+    openAccount: (account) => show({ name: "account", draft: accountDraft(account, data) }),
     retry,
   };
   const partsOf = (current: NewSheet & { id: number }): SheetParts => {
-    if (current.name === "correction") return correctionParts(current.tx, data, () => void actions.remove(current.tx, close));
-    const { id, draft } = current;
-    const change = (next: Partial<TxDraft>) => setSheet((now) => (now?.id === id && now.name === "tx" ? { ...now, draft: { ...now.draft, ...next } } : now));
-    return txParts(id, { draft, change, close });
+    const { id } = current;
+    const patch = <Name extends NewSheet["name"]>(name: Name, change: (one: Extract<NewSheet, { name: Name }>) => NewSheet) =>
+      setSheet((now) => (now?.id === id && now.name === name ? { ...change(now as unknown as Extract<NewSheet, { name: Name }>), id } : now));
+    switch (current.name) {
+      case "correction":
+        return correctionParts(current.tx, data, () => void actions.remove(current.tx, close));
+      case "tx":
+        return entryParts(id, { entry: current.entry, update: (change) => patch("tx", (one) => ({ ...one, entry: change(one.entry) })), close });
+      case "sub":
+        return subParts(data.subs.subs.find(({ rowId }) => rowId === current.sub.rowId) ?? current.sub, close);
+      case "category": {
+        const { draft, entry } = current;
+        return categoryParts({
+          draft,
+          count: readCategory(draft, data, month).count,
+          change: (next) => patch("category", (one) => ({ ...one, draft: { ...one.draft, ...next } })),
+          close,
+          onSaved: entry && ((categoryId) => swap(id, { name: "tx", entry: { draft: { ...entry, categoryId }, sub: null } })),
+          onRemoved: () => {
+            if (!isNow(id)) return;
+            close();
+            router.dismissTo("/moduly/pieniadze");
+          },
+        });
+      }
+      case "account":
+        return accountParts({ draft: current.draft, change: (next) => patch("account", (one) => ({ ...one, draft: { ...one.draft, ...next } })), close });
+      case "limit":
+        return limitParts({
+          title: limitTitle("subscriptions"),
+          amount: plPlural(LIMIT_INFO.subscriptions.limit, "subskrypcja", "subskrypcje", "subskrypcji"),
+          advice: "Możesz też zwolnić miejsce: usuń subskrypcję, której już nie masz. Zapisane płatności zostaną.",
+          onPlans: () => {
+            close();
+            toast("Porównanie planów: jeszcze nie działa w tej wersji aplikacji.");
+          },
+          onClose: () => (current.entry ? swap(id, { name: "tx", entry: current.entry }) : close()),
+        });
+    }
   };
   const parts = sheet && partsOf(sheet);
   return (

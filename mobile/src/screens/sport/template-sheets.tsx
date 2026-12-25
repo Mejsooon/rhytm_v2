@@ -1,37 +1,12 @@
 import { StyleSheet, View } from "react-native";
 
-import { plPlural } from "@/features/sport/model";
-
 import { Button } from "~/components/button";
-import { CardList, Row } from "~/components/card";
 import type { SheetParts } from "~/components/sheet";
-import { Txt } from "~/components/text";
-import { colors } from "~/theme";
 
 import { RestRow } from "./exercise-sheets";
 import { BigField } from "./look";
 import { useSport } from "./provider";
-import { changeInTemplate, targetText, TEMPLATE_LIMIT, type TemplateDraft } from "./template-model";
-
-export const limitParts = (onPlans: () => void, onClose: () => void): SheetParts => ({
-  title: `Masz już ${TEMPLATE_LIMIT} z ${TEMPLATE_LIMIT} szablonów`,
-  subtitle: "Tyle mieści plan Free.",
-  body: (
-    <>
-      <CardList>
-        <Row isPlain title="Free" trailing={<Txt variant="bodyStrong">{plPlural(TEMPLATE_LIMIT, "szablon", "szablony", "szablonów")}</Txt>} />
-        <Row isPlain title="Pro" trailing={<Txt variant="bodyStrong">bez limitu</Txt>} />
-      </CardList>
-      <Txt variant="secondary" color={colors.secondary} style={styles.text}>
-        Możesz też zwolnić miejsce: usuń szablon, którego nie używasz. Zapisane treningi zostaną.
-      </Txt>
-      <View style={styles.buttons}>
-        <Button label="Porównaj plany" onPress={onPlans} />
-        <Button kind="quiet" label="Wróć" onPress={onClose} />
-      </View>
-    </>
-  ),
-});
+import { changeInTemplate, targetText, type TemplateDraft } from "./template-model";
 
 // Changes stay only in the draft, so leaving it asks first when it cannot be saved
 export const dropParts = (id: string | null, missing: string, onDrop: () => void, onClose: () => void): SheetParts => ({
@@ -67,4 +42,4 @@ function Target({ name }: { name: string }) {
   );
 }
 
-const styles = StyleSheet.create({ text: { paddingHorizontal: 4 }, buttons: { gap: 10 } });
+const styles = StyleSheet.create({ buttons: { gap: 10 } });

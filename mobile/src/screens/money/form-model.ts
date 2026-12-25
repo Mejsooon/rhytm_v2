@@ -8,7 +8,7 @@ import type { Key } from "~/components/keypad";
 import { isTravel, monthOf, spentIn } from "./model";
 
 export type EntryKind = "expense" | "income" | "transfer";
-export type TxDraft = { edit: Tx | null; kind: EntryKind; amount: string; description: string; categoryId: string | null; accountId: string; toAccountId: string | null; tripId: string | null; day: IsoDate };
+export type TxDraft = { edit: Tx | null; kind: EntryKind; incomeOther: boolean; amount: string; description: string; categoryId: string | null; accountId: string; toAccountId: string | null; tripId: string | null; day: IsoDate };
 
 const nearestTrip = (d: MoneyData) => d.trips.find(({ end }) => end >= d.today)?.id ?? null;
 const firstCategory = (d: MoneyData) => d.categories.find(({ system }) => system !== "fixed" && system !== "trip")?.id ?? null;
@@ -17,6 +17,7 @@ const firstCategory = (d: MoneyData) => d.categories.find(({ system }) => system
 export const newDraft = (d: MoneyData, month: string, categoryId: string | null = null): TxDraft => ({
   edit: null,
   kind: "expense",
+  incomeOther: false,
   amount: "",
   description: "",
   categoryId: categoryId ?? firstCategory(d),
@@ -29,6 +30,7 @@ export const newDraft = (d: MoneyData, month: string, categoryId: string | null 
 export const draftOf = (tx: Tx, d: MoneyData): TxDraft => ({
   edit: tx,
   kind: tx.kind === "correction" ? "expense" : tx.kind,
+  incomeOther: tx.incomeOther,
   amount: formatAmount(Math.abs(tx.amount), tx.amount % 100 === 0 ? 0 : 2),
   description: tx.description,
   categoryId: tx.categoryId ?? firstCategory(d),
@@ -117,7 +119,7 @@ export function readDraft(draft: TxDraft, d: MoneyData): ReadTx {
       // Without one the entry is called like its category
       description: isTransfer ? draft.description : draft.description.trim() || (kind === "expense" ? (category?.name ?? "Wydatek") : "Przychód"),
       categoryId: kind === "expense" ? categoryId : null,
-      incomeOther: kind === "income" && (edit?.incomeOther ?? false),
+      incomeOther: kind === "income" && draft.incomeOther,
       accountId,
       toAccountId: isTransfer ? toId : null,
       tripId: kind === "expense" && isTravel(d, categoryId) ? draft.tripId : null,

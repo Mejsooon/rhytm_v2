@@ -1,7 +1,7 @@
 import { type IsoDate, MONTHS } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import { type Account, type Category, categoryLimit, formatAmount, formatMoney, inDays, type MoneyData, type MonthStats, previousMonth, type Tx, upcomingPayments } from "@/features/money/model";
-import { renewalsBetween } from "@/features/money/subscriptions";
+import { type Account, type Category, categoryLimit, formatAmount, formatMoney, inDays, inMonth, type MoneyData, type MonthStats, previousMonth, type Tx, upcomingPayments } from "@/features/money/model";
+import { renewalsBetween, type Subscription } from "@/features/money/subscriptions";
 import { plPlural } from "@/features/sport/model";
 import { monthBounds } from "@/features/today/model";
 import { dm } from "@/features/travel/model";
@@ -57,7 +57,7 @@ export function txRow(tx: Tx, d: MoneyData, isShort = false): TxRow {
     detail: joined(kind, d.trips.find(({ id }) => id === tx.tripId)?.title, tx.cancelled && "rezerwacja usunięta", !isShort && tx.tripId === null && tx.accountId !== d.defaultAccountId && nameOf(tx.accountId), day),
     value: signed(value, d.currency),
     color: value > 0 ? "#15713a" : colors.text,
-    look: tx.kind === "income" ? { icon: "income", color: INCOME } : category ? lookOf(category) : { icon: "tag", color: GRAY },
+    look: tx.kind === "income" ? { icon: "income", color: tx.incomeOther ? GRAY : INCOME } : category ? lookOf(category) : { icon: "tag", color: GRAY },
   };
 }
 
@@ -84,15 +84,24 @@ export const isEmpty = (d: MoneyData) => d.totals.length === 0 && d.txs.length =
 export const subtitle = (d: MoneyData, s: MonthStats) => (s.past ? `${monthWord(d.month)} ${d.month.slice(0, 4)}` : `${monthWord(d.month)}, dzień ${s.day} z ${s.days}`);
 
 const LOWEST_TOP = 15_000;
-export type ChartDay = { free: number; fixed: number; isOver: boolean; isAhead: boolean };
-// Parts of the height of the chart, from 0 to 1. Trips stay outside the limit of a day.
-export function chartOf(s: MonthStats): { days: ChartDay[]; limit: number | null; most: number } {
+// The gaps between the parts of a bar take the rest
+const HIGHEST = 0.97;
+// `isCut`: the trip is higher than the chart
+export type ChartDay = { free: number; fixed: number; trips: number; isCut: boolean; isOver: boolean; isAhead: boolean };
+// Parts of the height of the chart, from 0 to 1. Trips stay outside the limit of a day and make the chart at most twice as high.
+export function chartOf(s: MonthStats): { days: ChartDay[]; limit: number | null; most: number; hasTrips: boolean } {
   const most = Math.max(0, ...s.perDay.map(({ free, fixed }) => free + fixed));
-  const top = Math.max(LOWEST_TOP, most) * 1.04;
+  const plain = Math.max(LOWEST_TOP, most);
+  const top = Math.max(plain, Math.min(plain * 2, Math.max(0, ...s.perDay.map(({ free, fixed, trips }) => free + fixed + trips)))) * 1.04;
   return {
-    days: s.perDay.map(({ day, free, fixed, noLimit }) => ({ free: Math.max(0, free) / top, fixed: Math.max(0, fixed) / top, isOver: s.dayLimit !== null && free - noLimit > s.dayLimit, isAhead: day > s.day })),
+    days: s.perDay.map(({ day, free, fixed, trips, noLimit }) => {
+      const below = (Math.max(0, free) + Math.max(0, fixed)) / top;
+      const own = Math.max(0, trips) / top;
+      return { free: Math.max(0, free) / top, fixed: Math.max(0, fixed) / top, trips: Math.min(HIGHEST - below, own), isCut: own > HIGHEST - below, isOver: s.dayLimit !== null && free - noLimit > s.dayLimit, isAhead: day > s.day };
+    }),
     limit: s.dayLimit === null ? null : Math.min(1, s.dayLimit / top),
     most,
+    hasTrips: s.perDay.some(({ trips }) => trips > 0),
   };
 }
 
@@ -125,18 +134,33 @@ export function paceText(d: MoneyData, s: MonthStats): { text: string; color: st
   return { text, color: isGood ? colors.greenDark : colors.danger };
 }
 
+// A closed month next to the one before it; null when there is nothing to compare
+export function compareText(d: MoneyData, s: MonthStats): string | null {
+  const before = previousMonth(d.month);
+  const totalOf = (kind: Tx["kind"]) => d.totals.filter((t) => t.month === before && t.kind === kind && !isTravel(d, t.categoryId)).reduce((sum, { total }) => sum + total, 0);
+  const against = (name: string, now: number, then: number, more: string, less: string) => {
+    if (then <= 0) return null;
+    const percent = Math.round((now / then - 1) * 100);
+    return `${name} ${percent === 0 ? "bez zmian" : `o ${Math.abs(percent)}% ${percent > 0 ? more : less}`}`;
+  };
+  if (!s.past) return null;
+  const parts = [against("przychody", s.income, totalOf("income"), "wyższe", "niższe"), against("wydatki bez podróży", s.spent - s.trips, totalOf("expense"), "wyższe", "niższe")].filter((part) => part !== null);
+  return parts.length === 0 ? null : `${capital(parts.join(", "))} niż ${inMonth(before)}.`;
+}
+
 export function monthNumbers(d: MoneyData, s: MonthStats): { label: string; value: string; note: string }[] {
   const money = (cents: number, decimals?: 0 | 2) => formatMoney(cents, d.currency, decimals);
   const incomes = d.txs.filter(({ kind }) => kind === "income").length;
   const savings = new Set(d.accounts.filter(({ kind }) => kind === "savings").map(({ id }) => id));
   const saved = d.txs.filter(({ kind, accountId }) => kind === "expense" && savings.has(accountId));
-  const fixed = d.txs.filter(({ kind, categoryId }) => kind === "expense" && d.categories.find(({ id }) => id === categoryId)?.system === "fixed").length;
+  const skipped = new Set(d.categories.filter(({ system }) => system === "fixed" || system === "trip").map(({ id }) => id));
+  const [biggest] = d.txs.filter(({ kind, categoryId }) => kind === "expense" && !skipped.has(categoryId ?? "")).sort((a, b) => b.amount - a.amount);
   return [
     { label: "Przychody", value: money(s.income, 0), note: plPlural(incomes, "wpływ", "wpływy", "wpływów") },
     { label: "Wydane", value: money(s.spent, 0), note: `${money((s.spent - s.trips) / s.day, 0)} dziennie${s.trips === 0 ? "" : " bez podróży"}` },
     { label: "Z oszczędności", value: money(s.fromSavings, 0), note: saved.length === 0 ? "nic nie poszło" : saved.every(({ categoryId }) => isTravel(d, categoryId)) ? "podróże" : plPlural(saved.length, "wydatek", "wydatki", "wydatków") },
     s.past
-      ? { label: "Stałe płatności", value: money(s.fixedPaid), note: plPlural(fixed, "odnowienie", "odnowienia", "odnowień") }
+      ? { label: "Największy wydatek", value: biggest ? money(biggest.amount) : "–", note: `${biggest ? `${biggest.description}, ${dm(biggest.date)}, ` : ""}bez stałych i podróży` }
       : { label: "Po odnowieniach", value: money(s.left - s.fixedLeft), note: `zostanie do ${dm(monthBounds(d.month).to)}` },
   ];
 }
@@ -175,7 +199,7 @@ export function budgetsOf(d: MoneyData, s: MonthStats): { rows: Budget[]; note: 
   };
 }
 
-export type Payment = { id: string; day: IsoDate; name: string; detail: string; amount: number; isSoon: boolean; opens: "subscription" | "trip" | null };
+export type Payment = { id: string; day: IsoDate; name: string; detail: string; amount: number; isSoon: boolean; sub: Subscription | null; isTrip: boolean };
 export function paymentsOf(d: MoneyData, s: MonthStats): Payment[] {
   if (s.past) {
     const fixedId = d.categories.find(({ system }) => system === "fixed")?.id;
@@ -183,12 +207,12 @@ export function paymentsOf(d: MoneyData, s: MonthStats): Payment[] {
     return d.txs
       .filter(({ kind, categoryId }) => kind === "expense" && categoryId === fixedId)
       .reverse()
-      .map((tx) => ({ id: tx.id, day: tx.date, name: tx.description, detail: `z konta ${accountOf(tx.accountId)}`, amount: tx.amount, isSoon: false, opens: null }));
+      .map((tx) => ({ id: tx.id, day: tx.date, name: tx.description, detail: `z konta ${accountOf(tx.accountId)}`, amount: tx.amount, isSoon: false, sub: d.subs.subs.find(({ name }) => name === tx.description) ?? null, isTrip: false }));
   }
   return upcomingPayments(d)
     // Today's renewal is a transaction already
     .filter(({ sub, days }) => !sub || days > 0)
-    .map(({ id, date, days, name, amount, sub }) => ({ id, day: date, name, detail: joined(inDays(days), !sub ? "podróż" : sub.cycle === "year" ? "rocznie" : "co miesiąc"), amount, isSoon: days <= 1, opens: sub ? "subscription" : "trip" }));
+    .map(({ id, date, days, name, amount, sub }) => ({ id, day: date, name, detail: joined(inDays(days), !sub ? "podróż" : sub.cycle === "year" ? "rocznie" : "co miesiąc"), amount, isSoon: days <= 1, sub, isTrip: !sub }));
 }
 
 const KINDS: Record<Account["kind"], string> = { own: "Osobiste", card: "Karta", cash: "Gotówka", savings: "Oszczędności" };
