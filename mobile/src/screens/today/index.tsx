@@ -118,7 +118,7 @@ export function Today() {
       onTitleLongPress={__DEV__ ? () => router.push("/podglad") : undefined}
     >
       {data && day ? (
-        <Content data={data} day={day} mode={mode} isFresh={isFresh} touchedAt={touchedAt} refresh={refresh} postpone={(key, isLater) => setPostponed((keys) => (isLater ? [...keys, key] : keys.filter((other) => other !== key)))} adding={adding} onAdd={add} onAddClose={(id) => setAdding((last) => (last?.id === id ? { ...last, isOpen: false } : last))} />
+        <Content data={data} day={day} mode={mode} isFresh={isFresh} homeToday={localClock(day.home, now).today} touchedAt={touchedAt} refresh={refresh} postpone={(key, isLater) => setPostponed((keys) => (isLater ? [...keys, key] : keys.filter((other) => other !== key)))} adding={adding} onAdd={add} onAddClose={(id) => setAdding((last) => (last?.id === id ? { ...last, isOpen: false } : last))} />
       ) : hasFailed || isOld ? (
         <Card style={{ padding: 20, gap: 14 }}>
           <Txt color={colors.secondary}>{isOld ? "Ten dzień nie jest jeszcze zapisany w telefonie. Połącz się z internetem, żeby go wczytać." : "Nie udało się wczytać dnia. Sprawdź internet i spróbuj ponownie."}</Txt>
@@ -133,9 +133,9 @@ export function Today() {
 
 type Start = "free" | "new" | null;
 type Adding = { start: AddStart; isOpen: boolean; id: number };
-type ContentProps = { data: LoadedDay; day: Day; mode: Start; isFresh: boolean; touchedAt: RefObject<number>; refresh: () => Promise<void>; postpone: (key: string, isLater: boolean) => void; adding: Adding | null; onAdd: (start: AddStart) => void; onAddClose: (id: number) => void };
+type ContentProps = { data: LoadedDay; day: Day; mode: Start; isFresh: boolean; homeToday: IsoDate; touchedAt: RefObject<number>; refresh: () => Promise<void>; postpone: (key: string, isLater: boolean) => void; adding: Adding | null; onAdd: (start: AddStart) => void; onAddClose: (id: number) => void };
 
-function Content({ data, day, mode, isFresh, touchedAt, refresh, postpone, adding, onAdd, onAddClose }: ContentProps) {
+function Content({ data, day, mode, isFresh, homeToday, touchedAt, refresh, postpone, adding, onAdd, onAddClose }: ContentProps) {
   const router = useRouter();
   const toast = useToast();
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
@@ -170,7 +170,7 @@ function Content({ data, day, mode, isFresh, touchedAt, refresh, postpone, addin
         }}
         onSummary={() => setSummary(({ id }) => ({ id: id + 1, isOpen: true }))}
       />
-      {data.returnCard?.today === day.today && <ReturnCard key={`return ${day.today}`} data={data.returnCard} touchedAt={touchedAt} refresh={refresh} />}
+      {data.returnCard?.today === homeToday && <ReturnCard key={`return ${homeToday}`} data={data.returnCard} touchedAt={touchedAt} refresh={refresh} />}
       {day.trip && <Trip data={data} day={day} actions={actions} onTrip={(place, today) => (place === "expense" ? onAdd("expense") : router.navigate({ pathname: place === "map" ? "/moduly/podroze/mapa/[id]" : "/moduly/podroze/wyjazd/[id]", params: { id: day.trip!.data.trip.id, ...(place === "map" && today && { day: String(today) }) } }))} />}
       {isOrdinary && <Numbers data={data} day={day} />}
       <ToConfirm {...parts} />

@@ -1,3 +1,4 @@
+import { useKeepAwake } from "expo-keep-awake";
 import Check from "lucide-react-native/icons/check";
 import X from "lucide-react-native/icons/x";
 import { useEffect } from "react";
@@ -28,6 +29,8 @@ function WaveBar({ levels, at }: { levels: SharedValue<number[]>; at: number }) 
 
 // The loudness of the last seconds, one bar for each STEP_MS
 function Wave({ level }: { level: () => number }) {
+  // A long message goes without a touch, and a locked screen would cut it
+  useKeepAwake();
   const reduced = useReducedMotion();
   const levels = useSharedValue(QUIET);
   useEffect(() => {

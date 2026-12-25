@@ -378,7 +378,7 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
       <Foot lift={lift} isRaised={keyboard > 0} isPlain={isHalf} bottom={bottomEdge(insets.bottom)} onHeight={setFootHeight}>
         {!consented ? (
           <ConsentCard text={isOutdated(access) ? "Zgoda ma nową treść. Żeby pytać dalej, wybierz jeszcze raz, co asystent może czytać." : "Żeby pytać dalej, wybierz, co asystent może czytać."} onPick={() => onReading(false)} />
-        ) : limited ? (
+        ) : limited && !isRecording ? (
           <LimitCard
             title={limited === "cost" ? "Limit zużycia na ten miesiąc wykorzystany" : "Limit pytań na ten miesiąc wykorzystany"}
             text={`Kolejne${limited === "cost" ? " pytania" : ""} ${fromDay(usage.resetsOn)}. Rozmowy możesz dalej czytać.`}

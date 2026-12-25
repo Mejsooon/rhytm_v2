@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -337,6 +338,30 @@ test("a cancelled recording is not sent, and the microphone is let go", async ()
   expect(mockStream.release).toHaveBeenCalledTimes(1);
   expect(questions()).toEqual([]);
   expect(field()).toBeOnTheScreen();
+});
+
+test("leaving the app turns the microphone off at once and keeps what was said", async () => {
+  const listen = jest.spyOn(AppState, "addEventListener");
+  await show();
+  await press("Nagraj głosówkę");
+  await hear(3);
+  mockRequest.mockResolvedValueOnce(reply({ text: "Przesuń bieg", seconds: 3, usd: 0.001 }));
+  await act(async () => {
+    listen.mock.calls.forEach(([, listener]) => (listener as (state: string) => void)("background"));
+    expect(mockStream.release).toHaveBeenCalledTimes(1);
+  });
+  await settle();
+  expect(field().props.value).toBe("Przesuń bieg");
+});
+
+test("a recording that went silent by itself ends, and what was heard before becomes text", async () => {
+  await show();
+  await press("Nagraj głosówkę");
+  await hear(3);
+  mockRequest.mockResolvedValueOnce(reply({ text: "Przesuń bieg", seconds: 3, usd: 0.001 }));
+  await settle(3000);
+  expect(mockStream.release).toHaveBeenCalledTimes(1);
+  expect(field().props.value).toBe("Przesuń bieg");
 });
 
 test("without a consent for the microphone there is a way to the settings of the phone", async () => {

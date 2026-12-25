@@ -67,7 +67,7 @@ export type NotificationRow = ReturnType<typeof rowsOf>[number];
 const LATER: [string, string][] = [["/hasla", "Hasła"]];
 
 // Where a notification leads: a screen of the phone, or the name of one that is not here yet
-export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { conversation: string | null } | { workout: string } | { month: string | null } | { path: "/dzis" | "/nawyki" | "/moduly/pieniadze/subskrypcje" | "/moduly/nauka" | "/moduly/nauka/kursy" | `/moduly/nauka/kurs/${string}` | "/moduly/odzywianie" | "/moduly/odzywianie/plan" | "/moduly/odzywianie/przepisy" | `/moduly/odzywianie/przepis/${string}` | "/moduly/projekty" | `/moduly/projekty/projekt/${string}` | "/moduly/strony" | `/moduly/strony/${string}` | "/moduly/podroze" | `/moduly/podroze/wyjazd/${string}` | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" | "/moduly/ustawienia/kategorie" | "/moduly/ustawienia/asystent" | "/moduly/kosz" | "/moduly/sport/szablony" } | { later: string } {
+export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { conversation: string | null } | { workout: string } | { month: string | null } | { planWeek: number } | { path: "/dzis" | "/nawyki" | "/moduly/pieniadze/subskrypcje" | "/moduly/nauka" | "/moduly/nauka/kursy" | `/moduly/nauka/kurs/${string}` | "/moduly/odzywianie" | "/moduly/odzywianie/plan" | "/moduly/odzywianie/przepisy" | `/moduly/odzywianie/przepis/${string}` | "/moduly/projekty" | `/moduly/projekty/projekt/${string}` | "/moduly/strony" | `/moduly/strony/${string}` | "/moduly/podroze" | `/moduly/podroze/wyjazd/${string}` | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" | "/moduly/ustawienia/kategorie" | "/moduly/ustawienia/asystent" | "/moduly/kosz" | "/moduly/sport/szablony" } | { later: string } {
   if (block) return { day: block.day };
   const day = url.match(/^\/kalendarz\?(?:.*&)?data=(\d{4}-\d{2}-\d{2})/)?.[1];
   if (day) return { day };
@@ -85,6 +85,8 @@ export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock |
     const recipeId = url.match(/[?&]przepis=([0-9a-f-]{36})/)?.[1];
     return { path: recipeId ? `/moduly/odzywianie/przepis/${recipeId}` : "/moduly/odzywianie/przepisy" };
   }
+  const planWeek = url.match(/^\/odzywianie\/plan\?(?:.*&)?tydzien=(-?\d{1,3})\b/)?.[1];
+  if (planWeek) return { planWeek: Number(planWeek) };
   if (url.startsWith("/odzywianie")) return { path: url.startsWith("/odzywianie/plan") ? "/moduly/odzywianie/plan" : "/moduly/odzywianie" };
   if (url.startsWith("/podroze")) {
     const tripId = url.match(/^\/podroze\/([0-9a-f-]{36})/)?.[1];

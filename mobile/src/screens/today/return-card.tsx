@@ -61,10 +61,13 @@ export function ReturnCard({ data, touchedAt, refresh }: Props) {
     setClosedId(id);
     const answer = await run(name, id).catch(() => null);
     const result = answer?.ok && "result" in answer ? (answer.result as ReturnType<PhoneFunctions[typeof name]>) : null;
-    if (result?.ok) return void (said && toast(said));
-    setClosedId(null);
-    toast(result?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
-    // It could have been closed on another device
+    if (result?.ok) {
+      if (said) toast(said);
+    } else {
+      setClosedId(null);
+      toast(result?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+    }
+    // The saved copy of the day still has the card, or it was closed on another device
     void refresh();
   }
   return (

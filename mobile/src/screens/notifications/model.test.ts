@@ -13,6 +13,8 @@ it.each([
   ["/nauka", { path: "/moduly/nauka" }],
   ["/nauka/kursy", { path: "/moduly/nauka/kursy" }],
   [`/nauka/kursy?kurs=${ID}`, { path: `/moduly/nauka/kurs/${ID}` }],
+  ["/odzywianie/plan?tydzien=1", { planWeek: 1 }],
+  ["/odzywianie/plan", { path: "/moduly/odzywianie/plan" }],
   ["/odzywianie/przepisy", { path: "/moduly/odzywianie/przepisy" }],
   [`/odzywianie/przepisy?przepis=${ID}`, { path: `/moduly/odzywianie/przepis/${ID}` }],
   ["/podroze", { path: "/moduly/podroze" }],

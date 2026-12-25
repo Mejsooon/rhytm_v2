@@ -11,6 +11,8 @@ import { request } from "~/auth/session";
 const LEVEL_GAIN = 5;
 // The microphone gives its sound in parts of 100 ms, and the last one is still on its way
 const LAST_PART_MS = 150;
+// A call, an alarm or other headphones stop the sound without a word about it
+const SILENT_MS = 2000;
 
 export const NO_PERMISSION = "Telefon nie ma zgody na mikrofon. Włącz go w ustawieniach telefonu i spróbuj jeszcze raz.";
 
@@ -40,35 +42,53 @@ export async function record(onEnded: () => void): Promise<Recording> {
   const parts: Float32Array[] = [];
   let rate = SAMPLE_RATE;
   let level = 0;
+  let heardAt = 0;
+  let watch: ReturnType<typeof setInterval> | undefined;
   let isOff = false;
   const listeners = [
     stream.addListener("audioStreamBuffer", ({ data, sampleRate }) => {
       const part = new Float32Array(data);
       parts.push(part);
+      heardAt = Date.now();
       rate = sampleRate;
       level = Math.min(1, Math.sqrt(part.reduce((sum, sample) => sum + sample * sample, 0) / part.length) * LEVEL_GAIN);
     }),
     stream.addListener("audioStreamStatus", ({ isStreaming }) => {
       if (!isStreaming && !isOff) onEnded();
     }),
+    // At once: timers stop in the background on Android, and the microphone must not stay on there
+    AppState.addEventListener("change", (state) => {
+      if (state !== "background") return;
+      off();
+      onEnded();
+    }),
   ];
-  const off = () => {
+  function off() {
     if (isOff) return;
     isOff = true;
+    clearInterval(watch);
     stream.stop();
     listeners.forEach((listener) => listener.remove());
     stream.release();
-  };
+  }
   try {
     await stream.start();
+    // The app was left in the meantime
+    if (isOff) throw new Error("background");
   } catch (error) {
     off();
     throw error;
   }
+  heardAt = Date.now();
+  watch = setInterval(() => {
+    if (Date.now() - heardAt < SILENT_MS) return;
+    clearInterval(watch);
+    onEnded();
+  }, SILENT_MS / 4);
   return {
     level: () => level,
     finish: async () => {
-      await new Promise((resolve) => setTimeout(resolve, LAST_PART_MS));
+      if (!isOff) await new Promise((resolve) => setTimeout(resolve, LAST_PART_MS));
       off();
       return encodeWav(toSpeech(parts, rate));
     },
@@ -91,11 +111,6 @@ export function useVoice({ onText, resetKey }: { onText: OnText; resetKey: numbe
   const [voice] = useState(() => createVoice(HOST, setView, setUsedUp));
   useLayoutEffect(() => voice.setOnText(onText), [voice, onText]);
   useEffect(() => voice.cancel, [voice, resetKey]);
-  // The system takes the microphone away from an app that is not on the screen
-  useEffect(() => {
-    const app = AppState.addEventListener("change", (state) => void (state === "background" && voice.finish()));
-    return () => app.remove();
-  }, [voice]);
   return { ...view, usedUp, level: voice.level, start: voice.start, finish: voice.finish, cancel: voice.cancel, retry: voice.retry };
 }
 export type Voice = ReturnType<typeof useVoice>;
