@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("./geo", () => ({ findCity, findAddress, findRoute, searchPlaces }));
 
-import { addItem, addTripExpense, createTrip, deleteBooking, deleteItem, deleteTripExpense, deleteTripForever, findPlaces, loadRoute, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
+import { addItem, addTripExpense, createTrip, deleteBooking, deleteItem, deleteTripExpense, deleteTripForever, fillPackingList, findPlaces, loadRoute, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, setTripCalendar, undoTrip, updateTrip } from "./actions";
 import type { BookingInput, EditTripInput, NewTripInput, PointInput } from "./schemas";
 
 const uuid = (n: number) => `d1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -149,6 +149,26 @@ describe("trip", () => {
     expect(await edited({ title: "Chatka" })).toMatchObject({ lat: null, lon: null, tz: null, stay_lat: null, route: "WAW → CHA" });
     expect(await edited({ stayAddress: "Inna 7" })).toMatchObject({ stay_lat: null, stay_lon: null });
     expect(await edited({ stayAddress: "" })).toMatchObject({ stay_lat: null });
+  });
+
+  it("clears the place of the stay when it was taken off, and keeps one without an address", async () => {
+    await updateTrip(TRIP, { ...edit, stayAt: null });
+    expect(argsOf("update_trip").p).toMatchObject({ stay_lat: null, stay_lon: null });
+    rpc.mockClear();
+    state.trip.stay_address = "";
+    await updateTrip(TRIP, { ...edit, stayAddress: "" });
+    expect(argsOf("update_trip").p).toMatchObject({ stay_lat: 38.71, stay_lon: -9.13 });
+  });
+
+  it("one switch of the phone changes only its field of the saved trip", async () => {
+    state.trip.title = "Changed on the web";
+    await setTripCalendar(TRIP, false);
+    expect(argsOf("update_trip")).toMatchObject({ p: { title: "Changed on the web", budget: 3000, stay_lat: 38.71, in_calendar: false }, p_items: null });
+    rpc.mockClear();
+    // The same template again, after the list was emptied
+    await fillPackingList(TRIP, "city");
+    expect(argsOf("update_trip").p.template).toBe("city");
+    expect(argsOf("update_trip").p_items).toHaveLength(9);
   });
 
   it("a trip in the trash or of another user takes no changes", async () => {

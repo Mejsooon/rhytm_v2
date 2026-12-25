@@ -92,6 +92,8 @@ import type {
   saveBooking,
   savePoint,
   setBookingCalendar,
+  setTripCalendar,
+  fillPackingList,
   setPointCalendar,
   setTravel,
   toggleItem,
@@ -411,6 +413,8 @@ export type PhoneFunctions = {
   createTrip: Web<typeof createTrip>;
   undoCreateTrip: Web<typeof undoCreateTrip>;
   updateTrip: Web<typeof updateTrip>;
+  setTripCalendar: Web<typeof setTripCalendar>;
+  fillPackingList: Web<typeof fillPackingList>;
   deleteTrip: Web<typeof deleteTrip>;
   restoreTrip: Web<typeof restoreTrip>;
   savePoint: Web<typeof savePoint>;

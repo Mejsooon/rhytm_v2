@@ -25,6 +25,7 @@ const minuteSchema = z.number().int().min(0).max(1439).nullable();
 const endMinuteSchema = z.number().int().min(0).max(1440).nullable();
 const latLonSchema = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).nullable();
 
+export const packTemplateSchema = z.enum(["city", "mountain", "beach"]);
 const tripShape = {
   title: z.string().trim().min(1, "Wpisz, dokąd jedziesz.").max(60, "Nazwa może mieć maksymalnie 60 znaków."),
   country: textSchema(60),
@@ -32,7 +33,7 @@ const tripShape = {
   end: isoDateSchema,
   people: z.number().int().min(1).max(20, "Wyjazd może mieć najwyżej 20 osób."),
   budget: z.number(BAD_BUDGET).int(BAD_BUDGET).min(100, BAD_BUDGET).max(10_000_000, BAD_BUDGET),
-  template: z.enum(["city", "mountain", "beach"]).nullable(),
+  template: packTemplateSchema.nullable(),
   color: z.enum(TRIP_COLORS.map((c) => c.value)),
   inCalendar: z.boolean(),
   inMoney: z.boolean(),
@@ -58,7 +59,7 @@ export const newTripSchema = z
 export type NewTripInput = z.infer<typeof newTripSchema>;
 
 export const editTripSchema = z.object({ ...tripShape, route: textSchema(60), stay: textSchema(120), stayAddress: textSchema(200), stayAt: latLonSchema.optional(), dropPoints: z.boolean() }).superRefine(checkTerm);
-// stayAt: the place chosen on the map; without it the address is looked up. dropPoints: consent to delete the points of the cut days
+// stayAt: the place chosen on the map, null when it was taken off; without it the address is looked up. dropPoints: consent to delete the points of the cut days
 export type EditTripInput = z.infer<typeof editTripSchema>;
 
 // A new point gets its id in the browser

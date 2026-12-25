@@ -1,3 +1,5 @@
+import { StyleSheet, View } from "react-native";
+
 import type { SheetParts } from "~/components/sheet";
 import { Button } from "~/components/button";
 import { Chip, Chips } from "~/components/choices";
@@ -6,7 +8,7 @@ import { LIMIT_INFO } from "@/features/plan/limits";
 import type { TripSummary } from "@/features/travel/model";
 import { PACK_GROUPS } from "@/features/travel/packing";
 import type { ExpenseInput } from "@/features/travel/schemas";
-import { DeleteButton, Form } from "~/screens/learn/look";
+import { DeleteButton, Form, Quiet } from "~/screens/learn/look";
 import { BigField } from "~/screens/sport/look";
 
 import { type ExpenseDraft, type ItemDraft, itemProblem, readExpense } from "./form-model";
@@ -14,8 +16,17 @@ import { Accounts } from "./look";
 import { thingsText } from "./model";
 
 type ExpenseProps = { draft: ExpenseDraft; trip: TripSummary | undefined; change: (next: Partial<ExpenseDraft>) => void; onSave: (input: ExpenseInput) => void; onDelete: () => void };
-export const expenseParts = (props: ExpenseProps): SheetParts => ({ title: props.draft.edit ? "Wydatek" : "Nowy wydatek", subtitle: props.trip?.trip.title, isTall: "fit", body: <ExpenseForm {...props} /> });
+// Left after a deleted booking. The form would save it as an expense.
+const isRefund = ({ edit }: ExpenseDraft) => edit !== null && edit.amount < 0;
+export const expenseParts = (props: ExpenseProps): SheetParts => ({ title: isRefund(props.draft) ? "Zwrot" : props.draft.edit ? "Wydatek" : "Nowy wydatek", subtitle: props.trip?.trip.title, isTall: "fit", body: <ExpenseForm {...props} /> });
 function ExpenseForm({ draft, change, onSave, onDelete }: ExpenseProps) {
+  if (isRefund(draft))
+    return (
+      <View style={styles.refund}>
+        <Quiet>{`${draft.text} zł za: ${draft.description}. Rezerwacji już nie ma, a zwrot zmniejsza koszt wyjazdu.`}</Quiet>
+        <DeleteButton label="Usuń zwrot" onPress={onDelete} />
+      </View>
+    );
   const { problem, input } = readExpense(draft);
   return (
     <Form problem={problem} label={draft.edit ? "Zapisz zmiany" : "Dodaj wydatek"} onSave={() => onSave(input)}>
@@ -46,3 +57,5 @@ function ItemForm({ draft, trip, change, onSave }: ItemProps & { trip: TripSumma
 }
 
 export const limitParts = (onPlans: () => void): SheetParts => ({ title: `Masz już ${LIMIT_INFO.trips.limit} ${LIMIT_INFO.trips.unit}`, subtitle: "Tyle mieści plan Free, minione się nie liczą. Wszystkie zostają i nadal możesz je zmieniać. W Pro nie ma limitu.", body: <Button label="Zobacz plany" onPress={onPlans} /> });
+
+const styles = StyleSheet.create({ refund: { gap: 16 } });

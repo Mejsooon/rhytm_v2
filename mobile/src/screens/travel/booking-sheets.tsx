@@ -17,7 +17,7 @@ import { Label } from "~/screens/projects/look";
 import { BigField } from "~/screens/sport/look";
 import { colors } from "~/theme";
 
-import { type BookingDraft, budgetNote, hasHours, payNote, readBooking, readRefund, type RefundDraft, withDate, withKind } from "./form-model";
+import { type BookingDraft, budgetNote, hasHours, payNote, payOf, readBooking, readRefund, type RefundDraft, withDate, withKind } from "./form-model";
 import { Accounts, DayRow, HourRow, Line } from "./look";
 import { dueText, KIND_NAME, subtitleOf } from "./model";
 import { useTravel } from "./provider";
@@ -35,7 +35,8 @@ export const bookingParts = ({ trip, ...props }: Props): SheetParts => ({ title:
 function BookingForm({ draft, trip, change, onSave, onDelete }: Props & { trip: TripSummary }) {
   const { data } = useTravel();
   const { open, toggle } = useFold();
-  const { edit, kind, title, details, number, number2, code, per, date, startMin, endMin, date2, start2, end2, hasReturn, inCalendar, mode, dueDate, payDate } = draft;
+  const { edit, kind, title, details, number, number2, code, per, date, startMin, endMin, date2, start2, end2, hasReturn, inCalendar, mode, dueDate } = draft;
+  const { payDate, accountId, paidIn } = payOf(draft, trip, data);
   const { currency, today } = data;
   const read = readBooking(draft, trip, data);
   const { problem, input, gross } = read;
@@ -93,14 +94,14 @@ function BookingForm({ draft, trip, change, onSave, onDelete }: Props & { trip: 
       {gross > 0 && (
         <>
           <Label>Płatność</Label>
-          <Segments label="Płatność" options={MODES} value={mode} onChange={(next) => change({ mode: next, ...(next === "paid" && hasPaid && { payDate: today }) })} />
+          <Segments label="Płatność" options={MODES} value={mode} onChange={(next) => change({ mode: next })} />
           {mode === "deposit" && <BigField label="Zaliczka w złotych" placeholder="0" keyboardType="decimal-pad" value={draft.depositText} onChange={(text) => change({ depositText: text })} maxLength={12} />}
           <CardList>
             {mode !== "due" && <DayRow label={mode === "paid" && hasPaid && bookingMoney(edit, people, trip.payments).left > 0 ? "Dopłata" : "Zapłacone"} value={payDate} to={today} isOpen={open === "pay"} onToggle={toggle("pay")} onChange={(day) => change({ payDate: day })} />}
             {mode !== "paid" && <DayRow label={mode === "deposit" ? "Reszta do" : "Termin płatności"} value={dueDate} from={edit?.dueDate && edit.dueDate < today ? edit.dueDate : today} isOpen={open === "due"} onToggle={toggle("due")} onChange={(day) => change({ dueDate: day })} />}
           </CardList>
-          {mode !== "due" && <Accounts label="Z konta" value={draft.accountId} onChange={(accountId) => change({ accountId })} />}
-          <Line>{payNote(draft, gross, trip.trip, currency)}</Line>
+          {mode !== "due" && <Accounts label="Z konta" value={accountId} onChange={(next) => change({ accountId: next })} />}
+          <Line>{payNote(draft, gross, paidIn, trip.trip, currency)}</Line>
         </>
       )}
       <Field label="Kod rezerwacji" placeholder="Kod rezerwacji" autoCapitalize="characters" autoCorrect={false} value={code} onChange={(text) => change({ code: text })} maxLength={60} returnKeyType="done" />

@@ -160,7 +160,7 @@ it("starts the list of things from a template", async () => {
   mockData = { ...travelData([empty]), plan: "free" };
   await show(<PackingScreen />, { id: "tat" });
   await press(/^Góry/);
-  expect(calls("updateTrip")).toEqual([["tat", expect.objectContaining({ title: "Tatry", template: "mountain" })]]);
+  expect(calls("fillPackingList")).toEqual([["tat", "mountain"]]);
 });
 
 it("saves an expense of the trip that is on", async () => {

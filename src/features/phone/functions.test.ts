@@ -637,6 +637,16 @@ it("keeps the agreement with installed apps", () => {
         "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":60},"country":{"type":"string","maxLength":60},"start":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"end":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"people":{"type":"integer","minimum":1,"maximum":20},"budget":{"type":"integer","minimum":100,"maximum":10000000},"template":{"anyOf":[{"type":"string","enum":["city","mountain","beach"]},{"type":"null"}]},"color":{"type":"string","enum":["#c2410c","#3f7350","#2f5fd0","#be185d","#3f3f46"]},"inCalendar":{"type":"boolean"},"inMoney":{"type":"boolean"},"keep":{"maxItems":200,"type":"array","items":{"type":"string","maxLength":200}},"route":{"type":"string","maxLength":60},"stay":{"type":"string","maxLength":120},"stayAddress":{"type":"string","maxLength":200},"stayAt":{"anyOf":[{"type":"object","properties":{"lat":{"type":"number","minimum":-90,"maximum":90},"lon":{"type":"number","minimum":-180,"maximum":180}},"required":["lat","lon"]},{"type":"null"}]},"dropPoints":{"type":"boolean"}},"required":["title","country","start","end","people","budget","template","color","inCalendar","inMoney","keep","route","stay","stayAddress","dropPoints"]}],"items":false,"minItems":2,"maxItems":2}",
       ],
       [
+        "setTripCalendar",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"boolean"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "fillPackingList",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"string","enum":["city","mountain","beach"]}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
         "deleteTrip",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"anyOf":[{"type":"string","enum":["keep","remove"]},{"type":"null"}]}],"items":false,"minItems":2,"maxItems":2}",

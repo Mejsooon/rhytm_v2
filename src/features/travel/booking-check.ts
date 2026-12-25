@@ -1,6 +1,11 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { addDays } from "@/features/calendar/view-range";
 import { rangeText, type Trip } from "./model";
 import type { BookingInput } from "./schemas";
+
+// The last day of a stay goes after the first one and stays within the trip, also when the first day or the trip moved
+export const stayEnd = (date: IsoDate | null, date2: IsoDate | null, { end }: Pick<Trip, "end">): IsoDate | null =>
+  date === null || date2 === null ? null : date2 > date && date2 <= end ? date2 : date < end ? addDays(date, 1) : null;
 
 // Here, not in schemas.ts, because the phone app runs this file without zod
 // null = it can be saved. oldDue: the due date before the edit, which may already have passed; refunded: the sum of its
