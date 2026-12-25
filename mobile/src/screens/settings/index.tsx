@@ -87,7 +87,7 @@ export function SettingsScreen() {
           {row("Powiadomienia", Bell, "pink", "/moduly/ustawienia/powiadomienia", { value: PUSH_TEXT[status] })}
           {row("Kalendarz", CalendarDays, "blue", "/moduly/ustawienia/kalendarz")}
           {data.assistant && row("Asystent", Sparkles, "gray", "/moduly/ustawienia/asystent", { value: data.assistant.hasConsent ? undefined : "bez zgody" })}
-          {row("Sejf", LockKeyhole, "sea", notYet("Sejf"))}
+          {row("Sejf", LockKeyhole, "sea", "/moduly/ustawienia/sejf")}
         </Group>
         <Group inset={INSET}>
           {row("Konto i bezpieczeństwo", UserRound, "green", "/moduly/ustawienia/konto")}
