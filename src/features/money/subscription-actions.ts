@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { formatDatePl, todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { normalizeValue, type CellValue } from "@/features/pages/fields";
+import { purgePageRows } from "@/features/pages/actions";
 import { SAVE_ERROR } from "@/features/pages/messages";
 import { limitResult } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
@@ -14,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database, Json } from "@/types/database";
 import { syncRenewals } from "./renewals-sync";
-import { subInputSchema, subUndoSchema } from "./schemas";
+import { importUndoSchema, subInputSchema, subUndoSchema } from "./schemas";
 import { loadSubscriptions, subscriptionFields, type Subscription, type SubscriptionsData } from "./subscriptions";
 
 const NO_SUBSCRIPTION = "Nie znaleziono subskrypcji.";
@@ -238,6 +239,29 @@ export async function undoAddSubscription(rowId: string): Promise<ActionResult> 
   if (renewalsError) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.from("page_rows").delete().eq("id", rowId).eq("block_id", loaded.data.blockId).eq("user_id", userId);
   if (error) return { ok: false, message: SAVE_ERROR };
+  refresh();
+  return { ok: true };
+}
+
+// Undo of a CSV import: its rows for good, with the renewals saved since, and the kinds it added.
+// options: ids of the new options by field
+export async function undoImportSubscriptions(rowIds: string[], options: Record<string, string[]>): Promise<ActionResult> {
+  const { supabase, userId } = await authenticate();
+  const parsed = importUndoSchema.safeParse({ rowIds, options });
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const loaded = await loadData(supabase, userId);
+  if (!loaded) return { ok: false, message: SAVE_ERROR };
+  // In parts, because the ids go in the address of the request
+  for (let offset = 0; offset < parsed.data.rowIds.length; offset += 100) {
+    const { error } = await supabase
+      .from("money_transactions")
+      .delete()
+      .eq("user_id", userId)
+      .in("subscription_row_id", parsed.data.rowIds.slice(offset, offset + 100));
+    if (error) return { ok: false, message: SAVE_ERROR };
+  }
+  const purged = await purgePageRows(loaded.data.blockId, parsed.data.rowIds, [], parsed.data.options);
+  if (!purged.ok) return { ok: false, message: purged.message };
   refresh();
   return { ok: true };
 }

@@ -205,7 +205,7 @@ function Empty() {
 }
 
 function Accounts() {
-  const { data, actions, openAccount } = useMoney();
+  const { data, actions, openAccount, openStatement } = useMoney();
   const { total, rows } = accountsOf(data);
   const archived = data.accounts.filter((account) => account.archived);
   return (
@@ -229,6 +229,7 @@ function Accounts() {
           />
         ))}
         <LinkRow label="Dodaj konto" onPress={() => openAccount(null)} />
+        <LinkRow label="Importuj wyciąg z banku" onPress={openStatement} />
       </CardList>
       {archived.length > 0 && (
         <>

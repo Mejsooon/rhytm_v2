@@ -56,7 +56,7 @@ import { docRefs, eachBlock, rowDoc, type DocBlock } from "./doc-model";
 import { fieldFromDraft, linkName, planColumnChange, readSettings, settingsAfterChange, storedSettings, type ColumnDraft, type StoredSettings } from "./page-model";
 import type { TableRow } from "./table-model";
 import { z } from "zod";
-import { limitResult, type LimitKind } from "@/features/plan/limits";
+import { LIMIT_INFO, limitResult, type LimitKind } from "@/features/plan/limits";
 
 const PAGE_NOT_FOUND = "Nie znaleziono strony.";
 const BLOCK_NOT_FOUND = "Nie znaleziono bloku.";
@@ -671,7 +671,7 @@ export async function importCsvRows(
   newFields: { name: string; type: FieldType }[],
   rows: Record<string, unknown>[],
   newOptions: Record<string, FieldOption[]> = {},
-): Promise<{ ok: true; fieldIds: string[]; count: number } | Failure> {
+): Promise<{ ok: true; fieldIds: string[]; rowIds: string[]; count: number } | Failure> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -851,11 +851,13 @@ export async function importCsvRows(
       .select("id");
     if (error || !data) {
       await rollBack();
-      return { ok: false, message: SAVE_ERROR };
+      // Without `limit`: its window says the plan is already full, and here only the file has too many rows
+      const limit = limitResult(error)?.limit;
+      return { ok: false, message: limit ? `W tym pliku jest za dużo wierszy. Twój plan mieści ${LIMIT_INFO[limit].limit} ${LIMIT_INFO[limit].many}.` : SAVE_ERROR };
     }
     for (const row of data) insertedIds.push(row.id);
   }
-  return { ok: true, fieldIds: newIds, count: toInsert.length };
+  return { ok: true, fieldIds: newIds, rowIds: insertedIds, count: toInsert.length };
 }
 
 

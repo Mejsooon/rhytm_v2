@@ -19,6 +19,8 @@ import { colors } from "~/theme";
 import { useNow } from "~/utils/use-now";
 
 import { draftOf, newDraft, type TxDraft } from "./form-model";
+import { type StatementDraft, statementDraft, SUBS_DRAFT, type SubsDraft } from "./import-model";
+import { statementParts, subsImportParts } from "./import-sheets";
 import { monthOf } from "./model";
 import { type AccountDraft, accountDraft, type CategoryDraft, categoryDraft, readCategory } from "./setup-model";
 import { accountParts, categoryParts } from "./setup-sheets";
@@ -46,6 +48,8 @@ type Value = {
   // null: a new one. `entry`: the one being typed, which comes back with the new category.
   openCategory: (category: Category | null, entry?: TxDraft) => void;
   openAccount: (account: Account | null) => void;
+  openStatement: () => void;
+  openSubsImport: () => void;
   retry: (() => void) | null;
 };
 const MoneyContext = createContext<Value | null>(null);
@@ -63,6 +67,10 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   const [last, setLast] = useState<{ data: PhoneMoney; loadedAt: number } | null>(null);
   if (fresh && fresh !== last?.data) setLast({ data: fresh, loadedAt });
   const shown = fresh ? { data: fresh, loadedAt } : last;
+  // Balances are the same in every month, and the copy of another month can be older than the last change
+  const [newest, setNewest] = useState(last);
+  if (fresh && fresh !== newest?.data && loadedAt >= (newest?.loadedAt ?? 0)) setNewest({ data: fresh, loadedAt });
+  const accounts = newest?.data.accounts;
 
   // A change can end when another month is already on the screen, and that one has to be loaded again
   const latest = useRef(refresh);
@@ -79,7 +87,7 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   const clock = useNow();
   const loaded = shown?.data;
   const today = loaded && localClock(loaded.timezone, clock).today;
-  const data = useMemo(() => loaded && today && { ...loaded, today, subs: { ...loaded.subs, subs: loaded.subs.subs.map((sub) => dueFrom(sub, today)) } }, [loaded, today]);
+  const data = useMemo(() => loaded && today && { ...loaded, today, accounts: accounts ?? loaded.accounts, subs: { ...loaded.subs, subs: loaded.subs.subs.map((sub) => dueFrom(sub, today)) } }, [loaded, today, accounts]);
   if (!shown || !data) return <Place title="Pieniądze">{hasFailed ? <Failed what="pieniędzy" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję pieniądze.</Txt>}</Place>;
   const now = monthOf(data.today);
   // The server answers with the current month when the asked one has nothing before it any more
@@ -91,16 +99,16 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Asked when a late answer comes: is the sheet it was sent from still the open one
-function useIsNow(openId: number) {
-  const latest = useRef(openId);
+// For what happens after a wait: a late answer, or a button of a message
+function useLatest<Value>(value: Value) {
+  const latest = useRef(value);
   useEffect(() => {
-    latest.current = openId;
-  }, [openId]);
-  return useCallback((id: number) => latest.current === id, []);
+    latest.current = value;
+  }, [value]);
+  return useCallback(() => latest.current, []);
 }
 
-type NewSheet = { name: "tx"; entry: Entry } | { name: "correction"; tx: Tx } | { name: "sub"; sub: Subscription } | { name: "category"; draft: CategoryDraft; entry?: TxDraft } | { name: "account"; draft: AccountDraft } | { name: "limit"; entry?: Entry };
+type NewSheet = { name: "tx"; entry: Entry } | { name: "correction"; tx: Tx } | { name: "sub"; sub: Subscription } | { name: "category"; draft: CategoryDraft; entry?: TxDraft } | { name: "account"; draft: AccountDraft } | { name: "statement"; draft: StatementDraft } | { name: "subs"; draft: SubsDraft } | { name: "limit"; entry?: Entry };
 type ContentProps = Pick<Value, "data" | "version" | "month" | "isReady" | "setMonth" | "retry"> & { refresh: () => Promise<void>; children: React.ReactNode };
 let nextId = 1;
 
@@ -123,9 +131,16 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
     setSheet((now) => (now?.id === from ? { ...next, id } : now));
     setOpenId((now) => (now === from ? id : now));
   };
-  const isNow = useIsNow(openId);
+  const latestId = useLatest(openId);
+  const latestData = useLatest(data);
+  // Changed one render later: together with the new copy of this month, that copy would never be shown nor remembered
+  const [nextMonth, setNextMonth] = useState<{ month: string } | null>(null);
+  const latestSetMonth = useLatest(setMonth);
+  useEffect(() => {
+    if (nextMonth) latestSetMonth()(nextMonth.month);
+  }, [nextMonth, latestSetMonth]);
   const actions = useMoneyActions(data, month, refresh, () => {
-    if (!isNow(openId)) return false;
+    if (latestId() !== openId) return false;
     show({ name: "limit", entry: openId !== 0 && sheet?.name === "tx" ? sheet.entry : undefined });
     return true;
   });
@@ -144,6 +159,8 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
     editSub: (sub) => show({ name: "tx", entry: { draft: newDraft(data, month), sub: subDraftOf(sub, data) } }),
     openCategory: (category, entry) => show({ name: "category", draft: categoryDraft(category, data), entry }),
     openAccount: (account) => show({ name: "account", draft: accountDraft(account, data) }),
+    openStatement: () => show({ name: "statement", draft: statementDraft(data) }),
+    openSubsImport: () => show({ name: "subs", draft: SUBS_DRAFT }),
     retry,
   };
   const partsOf = (current: NewSheet & { id: number }): SheetParts => {
@@ -166,7 +183,7 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
           close,
           onSaved: entry && ((categoryId) => swap(id, { name: "tx", entry: { draft: { ...entry, categoryId }, sub: null } })),
           onRemoved: () => {
-            if (!isNow(id)) return;
+            if (latestId() !== id) return;
             close();
             router.dismissTo("/moduly/pieniadze");
           },
@@ -174,6 +191,23 @@ function Content({ data, version, month, isReady, setMonth, refresh, retry, chil
       }
       case "account":
         return accountParts({ draft: current.draft, change: (next) => patch("account", (one) => ({ ...one, draft: { ...one.draft, ...next } })), close });
+      case "statement":
+        return statementParts({
+          draft: current.draft,
+          data,
+          change: (next) => patch("statement", (one) => ({ ...one, draft: { ...one.draft, ...next } })),
+          onSaved: (day) => {
+            close();
+            setNextMonth({ month: monthOf(day) });
+          },
+          onFixBalance: () => {
+            const now = latestData();
+            const account = now.accounts.find(({ id: accountId }) => accountId === current.draft.accountId);
+            if (account) show({ name: "account", draft: accountDraft(account, now) });
+          },
+        });
+      case "subs":
+        return subsImportParts({ draft: current.draft, change: (next) => patch("subs", (one) => ({ ...one, draft: { ...one.draft, ...next } })), close });
       case "limit":
         return limitParts({
           title: limitTitle("subscriptions"),
