@@ -604,7 +604,7 @@ const saveCategory = action({
   },
   // Moving one numbers all of them again
   scope: (c, id) => [
-    { table: "categories", column: "id", values: [c.id ?? id] },
+    { table: "categories", column: "id", values: [c.id ?? c.newId ?? id] },
     { table: "categories", column: "user_id", values: [c.userId] },
   ],
   async run({ id, newId, name, color, hidden, move }) {

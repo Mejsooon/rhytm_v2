@@ -446,4 +446,27 @@ describe("categories of blocks", () => {
     expect(await applyChange((planned.last as Done).change!.id)).toMatchObject({ ok: true });
     expect(categoryOf("Kolokwium")).toBe(uid("Studia"));
   });
+
+  // The search makes the card wait for a click
+  const waiting = async (...calls: [string, object][]) => {
+    const { last } = await ask("Zrób to", [{ ...READ, search: "x" }, { calls }, { text: "Karta czeka." }]);
+    return (last as Done).change!.id;
+  };
+
+  it("leaves no new category when a later action of the card fails", async () => {
+    const other = db.all("blocks").find((b) => b.id !== uid("Fryzjer") && b.recurrence === null)!;
+    const id = await waiting(act(["save_block_category", { name: "Dom" }], assign("Dom"), ["edit_block", { id: refOf(other.id as string), category: "Dom" }]));
+    db.tables.blocks = db.all("blocks").filter((b) => b !== other);
+    expect(await applyChange(id)).toMatchObject({ ok: false });
+    expect(categoryOf("Fryzjer")).toBeNull();
+    expect(db.all("categories").some((c) => c.name === "Dom")).toBe(false);
+  });
+
+  it("adds a block without its category when that one was deleted before the click", async () => {
+    const id = await waiting(["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30, category: "Praca" }] }]);
+    db.tables.categories = db.all("categories").filter((c) => c.name !== "Praca");
+    expect(await applyChange(id)).toMatchObject({ ok: true });
+    expect(db.all("blocks").some((b) => b.title === "Dentysta")).toBe(true);
+    expect(categoryOf("Dentysta")).toBeNull();
+  });
 });

@@ -50,7 +50,7 @@ const isoDate = isoDateSchema.describe("RRRR-MM-DD");
 const LETTERS: Partial<Record<SourceKey, string>> = { calendar: "BW", sport: "WG", habits: "R", projects: "ZQ" };
 const MAX_CHARS = 12_000;
 // One wrong thing stops the correct ones too, which the agent would otherwise take for done
-const refusedAll = (count: number, what: string, problems: string[]) => `Nic się nie zmieniło. Żadna z ${count} ${what} nie została wykonana, także te poprawne. Popraw to, co niżej, i od razu wyślij wszystkie potrzebne jeszcze raz.\n${problems.join("\n")}`;
+const refusedAll = (count: number, what: string, problems: string[]) => `Nic się nie zmieniło. Żadna z ${count} ${what} nie została wykonana, także te poprawne. Gdy niżej jest coś, o co trzeba zapytać, najpierw zapytaj. Resztę popraw i od razu wyślij wszystkie potrzebne jeszcze raz.\n${problems.join("\n")}`;
 const FOOD_OFF = "Odżywianie jest wyłączone w Ustawieniach asystenta.";
 
 export function simpleTools(deps: SimpleDeps) {

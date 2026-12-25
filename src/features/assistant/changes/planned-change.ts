@@ -61,7 +61,7 @@ export const quoted = (name: string) => `„${name}”`;
 export function categoryNamed<T extends BlockCategory>(name: string | null | undefined, own: T[]): T | null {
   if (!name?.trim()) return null;
   const found = own.filter((c) => plain(c.name) === plain(name));
-  if (found.length > 1) throw new Refusal(`Jest więcej niż jedna kategoria ${quoted(clean(name))}. Zapytaj, o którą chodzi.`);
+  if (found.length > 1) throw new Refusal(`Jest więcej niż jedna kategoria ${quoted(clean(name))}. Zapytaj, o którą chodzi, i podaj jej numer #… z odczytu w polu category akcji new_block albo edit_block.`);
   if (found.length === 0) throw new Refusal(`Nie ma kategorii ${quoted(clean(name))}. Są: ${own.map((c) => clean(c.name)).join(", ") || "żadnej"}. Nową tworzy save_block_category, a blok z nową kategorią new_block albo edit_block, w tym samym act po niej.`);
   return found[0];
 }
