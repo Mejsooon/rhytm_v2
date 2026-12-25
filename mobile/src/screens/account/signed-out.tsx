@@ -185,7 +185,7 @@ function Login({ email, setEmail, go, ask }: StepProps) {
       <Txt variant="secondary" color={colors.secondary} style={styles.or}>
         albo zaloguj się przez
       </Txt>
-      <SocialButtons />
+      <SocialButtons disabled={isBusy} />
       <View style={styles.switcher}>
         <Switcher question="Nie masz konta?" label="Załóż konto" onPress={() => go("register")} />
       </View>

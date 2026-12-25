@@ -1,4 +1,5 @@
 import { GoTrueClient, isAuthRetryableFetchError } from "@supabase/auth-js";
+import * as Crypto from "expo-crypto";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
@@ -13,6 +14,8 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "https://yazntcoocf
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? "sb_publishable_ACO0yl-Qu_-C-s5HKTPX2Q_TUEVNIHK";
 const SESSION = "session";
 const ACCOUNT = "account";
+// The half of a code from Google or Apple that never leaves this phone (PKCE)
+const VERIFIER = "sign-in";
 
 type Known = { userId: string; email: string; stage: AccountStage; deletionRequestedAt: string | null; isOnboarded: boolean };
 // Shown once before the app opens
@@ -30,7 +33,7 @@ const patientFetch: typeof fetch = async (input, init) => {
   return response.status === 429 ? new Response("{}", { status: 503 }) : response;
 };
 
-// Only refreshes the session and ends it. Signing in goes through the rhytm server.
+// Refreshes the session, ends it, and signs in with Google and Apple. An e-mail and a password go through the rhytm server.
 const auth = new GoTrueClient({
   url: `${SUPABASE_URL}/auth/v1`,
   headers: { apikey: SUPABASE_KEY, "User-Agent": AGENT },
@@ -67,7 +70,7 @@ let leaving: Promise<void> = Promise.resolve();
 async function forget(keepChanges: boolean) {
   const saved = await storage.getItem(SESSION).catch(() => null);
   removeSharedFiles();
-  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeAll("screen-"), ...(keepChanges ? [] : [storage.removeAll("changes-"), storage.removeAll("workouts-")])]);
+  await Promise.allSettled([storage.removeItem(SESSION), storage.removeItem(ACCOUNT), storage.removeItem(VERIFIER), storage.removeAll("screen-"), ...(keepChanges ? [] : [storage.removeAll("changes-"), storage.removeAll("workouts-")])]);
   // The server hears about it when it can. Nobody waits for that.
   if (saved) void auth.admin.signOut((JSON.parse(saved) as { access_token: string }).access_token, "local").catch(() => {});
 }
@@ -185,16 +188,69 @@ export async function refreshAccount(greeting: Greeting | null = null): Promise<
   set({ status: "in", ...known, greeting: known.stage === "active" ? (greeting ?? shown) : null });
 }
 
-// Returns false when the session did not open
-export async function openSession({ accessToken, refreshToken }: PhoneSession): Promise<boolean> {
+let entering: Promise<unknown> = Promise.resolve();
+
+// Returns false when the session did not open. One at a time: a late answer of Google must not replace the account that
+// was opened with an e-mail meanwhile.
+function enter(open: () => Promise<{ error: unknown }>): Promise<boolean> {
+  const turn = entering.then(() => enterNow(open));
+  entering = turn.catch(() => {});
+  return turn;
+}
+
+async function enterNow(open: () => Promise<{ error: unknown }>): Promise<boolean> {
   // The previous account clears the same files
   await leaving;
-  const opened = await auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).catch(() => null);
+  if (account.status === "in" || account.status === "unknown") return true;
+  const opened = await open().catch(() => null);
   if (!opened || opened.error) return false;
   generation += 1;
   set({ status: "unknown" });
+  void storage.removeItem(VERIFIER).catch(() => {});
   await refreshAccount("today");
   return true;
+}
+
+export const openSession = ({ accessToken, refreshToken }: PhoneSession) => enter(() => auth.setSession({ access_token: accessToken, refresh_token: refreshToken }));
+export const openWithAppleToken = (token: string, nonce: string) => enter(() => auth.signInWithIdToken({ provider: "apple", token, nonce }));
+
+const withTimeLimit = () => {
+  const abort = new AbortController();
+  setTimeout(() => abort.abort(), READ_MS);
+  return abort.signal;
+};
+
+// Where the user confirms who they are. The verifier is made here, because the library falls back to Math.random and
+// sends it openly where there is no WebCrypto, as on a phone.
+export async function providerPage(provider: "google" | "apple", redirectTo: string): Promise<string> {
+  const verifier = Array.from(Crypto.getRandomBytes(48), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  await storage.setItem(VERIFIER, verifier);
+  const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 });
+  const challenge = hash.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return `${SUPABASE_URL}/auth/v1/authorize?${new URLSearchParams({ provider, redirect_to: redirectTo, code_challenge: challenge, code_challenge_method: "s256" })}`;
+}
+
+// null: nobody on this phone is waiting for a code, so it is old or from a stranger
+export async function openWithCode(code: string): Promise<boolean | null> {
+  const verifier = await storage.getItem(VERIFIER).catch(() => null);
+  if (!verifier) return null;
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, "User-Agent": AGENT, "Content-Type": "application/json" },
+    body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+    signal: withTimeLimit(),
+  }).catch(() => null);
+  if (!response?.ok) return false;
+  await storage.removeItem(VERIFIER);
+  const { access_token: accessToken, refresh_token: refreshToken } = (await response.json()) as { access_token: string; refresh_token: string };
+  return openSession({ ok: true, accessToken, refreshToken });
+}
+
+// Throws without the internet
+export async function isProviderOn(provider: "google" | "apple"): Promise<boolean> {
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY }, signal: withTimeLimit() });
+  if (!response.ok) throw new Error("settings");
+  return ((await response.json()) as { external?: Record<string, boolean> }).external?.[provider] === true;
 }
 
 export function finishGreeting(next: Greeting | null = null) {

@@ -29,7 +29,7 @@ import { ButtonRow, Group, IconTile, SettingRow, TextAction } from "./rows";
 import { Confirm, useSheet } from "./sheets";
 
 const LOST = "Nie wiadomo, czy się udało. Sprawdź, gdy wróci internet.";
-const NO_PASSWORD = "Logujesz się przez Google. Hasło ustawisz w przeglądarce.";
+const noPassword = (hasGoogle: boolean) => `Logujesz się przez ${hasGoogle ? "Google" : "Apple"}. Hasło ustawisz w przeglądarce.`;
 
 export function AccountSettingsScreen() {
   const { data: account, hasFailed, refresh } = useScreen("accountSettings");
@@ -175,7 +175,7 @@ function Account({ account, refresh }: { account: PhoneAccountSettings; refresh:
         {account.hasPassword ? (
           <SettingRow title="Hasło" detail={account.passwordChangedAt ? `zmienione: ${monthText(new Date(account.passwordChangedAt), account.timeZone)}` : undefined} onPress={askPassword} />
         ) : (
-          <SettingRow title="Hasło" detail={NO_PASSWORD} />
+          <SettingRow title="Hasło" detail={noPassword(account.hasGoogle)} />
         )}
       </Group>
       <Group title="Urządzenia z dostępem" inset={66}>
