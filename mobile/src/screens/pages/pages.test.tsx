@@ -7,6 +7,7 @@ import type { PhonePages, PhonePageView } from "@/features/phone/contract";
 
 import { ToastProvider } from "~/components/toast";
 
+import { ColumnsScreen } from "./columns";
 import { PagesScreen } from "./index";
 import { PageScreen } from "./page";
 import { PagesProvider } from "./provider";
@@ -18,8 +19,11 @@ const mockGo = jest.fn();
 let mockCopies: Record<string, unknown>;
 let mockParams: object = {};
 let mockOnline = true;
+let mockFile = "";
+let mockSize = 100;
 const mockRouter = { push: mockGo, dismissTo: mockGo, navigate: mockGo, back: mockGo, setParams: jest.fn(), canGoBack: () => false };
-jest.mock("expo-router", () => ({ useIsFocused: () => true, useFocusEffect: () => {}, useRouter: () => mockRouter, usePathname: () => "/moduly/strony", useLocalSearchParams: () => mockParams }));
+jest.mock("expo-router", () => ({ useIsFocused: () => true, useFocusEffect: () => {}, useRouter: () => mockRouter, usePathname: () => "/moduly/strony", useLocalSearchParams: () => mockParams, Redirect: () => null }));
+jest.mock("~/utils/pick-file", () => ({ pickFile: async () => ({ name: "plik.csv", size: mockSize, read: async () => new TextEncoder().encode(mockFile).buffer }) }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "new-id" }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
@@ -57,6 +61,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date("2026-11-17T15:20:00Z") });
   jest.clearAllMocks();
   mockOnline = true;
+  mockSize = 100;
   mockCopies = { page: view(wideShoppingDatabase()) };
   answers = {};
   mockRun.mockImplementation(async (name: string) => answers[name] ?? saved({ id: "new", version: 1 }));
@@ -208,4 +213,82 @@ it("shows the saved notes again when they were changed elsewhere, and saves the 
   await check();
   expect(calls("saveRowBody")).toHaveLength(2);
   expect(screen.getByRole("checkbox", { name: /Futerał/ })).toBeChecked();
+});
+
+it("renames a column and adds one with options", async () => {
+  await show(
+    <>
+      <PageScreen />
+      <ColumnsScreen />
+    </>,
+    { page: "strona", database: wideShoppingDatabase().id },
+  );
+  await press(/^Cena/);
+  await type("Nazwa kolumny", "Koszt");
+  await press("Zapisz");
+  expect(JSON.stringify(calls("saveColumn"))).toContain('"name":"Koszt"');
+  await press("Nowa kolumna");
+  await type("Nazwa kolumny", "koszt");
+  expect(screen.getByRole("button", { name: "Taka kolumna już jest" })).toBeDisabled();
+  await type("Nazwa kolumny", "Pokój");
+  await press("Wybór", "radio");
+  await press("Dodaj kolumnę");
+  expect(JSON.stringify(calls("addColumn"))).toContain('"name":"Pokój"');
+});
+
+it("imports the rows of a file and skips those already there", async () => {
+  mockFile = "Rzecz,Cena\nLampa,129\nAparat,4 800\n";
+  await show(<PageScreen />);
+  await press("Ustawienia widoku");
+  await press("Importuj z CSV");
+  await press(/^Wybierz plik CSV/);
+  await press(/^Dodaj \d/);
+  expect(calls("importRows")).toHaveLength(1);
+  expect(JSON.stringify(calls("importRows"))).toContain("Lampa");
+});
+
+it("starts a database from a template, and opens the limit of the plan when there is no place", async () => {
+  mockCopies.page = view();
+  await show(<PageScreen />);
+  await press("Baza danych");
+  await press(/^Lista zakupów/);
+  const [[{ id }]] = calls("createDatabase") as [[{ id: string }]];
+  expect(calls("fillDatabase")[0][0]).toBe(id);
+  expect(await screen.findByText(/Dodano kolumny z szablonu/)).toBeTruthy();
+  answers.createDatabase = { ok: true, result: { ok: false, message: "Limit", limit: "pages" } };
+  await press("Baza danych");
+  await press("Pusta baza danych");
+  expect(screen.getByText(/^Masz już/)).toBeTruthy();
+  expect(calls("fillDatabase")).toHaveLength(1);
+});
+
+it("fills a database again without making another one", async () => {
+  mockCopies.page = view();
+  answers.fillDatabase = { ok: true, result: { ok: false, message: "Nie udało się." } };
+  await show(<PageScreen />);
+  await press("Baza danych");
+  await press(/^Lista zakupów/);
+  answers = {};
+  await press("Ponów");
+  expect(calls("createDatabase")).toHaveLength(1);
+  expect(calls("fillDatabase")).toHaveLength(2);
+});
+
+it("changes the icon of a page with a way back, and refuses a file that is too big", async () => {
+  mockCopies = { page: view(), pageIcons: [] };
+  await show(<PageScreen />);
+  await press(/ikon/i);
+  await press("Emoji", "radio");
+  await type("Szukaj ikony", "rower");
+  await press(/rower/i);
+  const [[, { icon }]] = calls("updatePage") as [[string, { icon: string }]];
+  expect(icon).toMatch(/^emoji:/);
+  await press("Cofnij");
+  expect(calls("updatePage")).toHaveLength(2);
+  await press(/ikon/i);
+  await press("Własna", "radio");
+  mockSize = 2_000_000;
+  await press(/^Wybierz plik/);
+  expect(screen.getByText("Plik ma ponad 1 MB. Wybierz mniejszy.")).toBeTruthy();
+  expect(calls("savePageIcon")).toHaveLength(0);
 });

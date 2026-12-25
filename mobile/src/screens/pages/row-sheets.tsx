@@ -19,6 +19,7 @@ import { isPill, optionOf, Pill } from "./cell";
 import { DayField } from "./day-field";
 import { ActionRow, GroupTitle } from "./look";
 import { type Look, type PagesSheet, useDatabase, useLook, useOpenLink, usePages } from "./provider";
+import { shareCsv } from "./share-csv";
 import { treeOf } from "./tree";
 
 type NewRow = { name?: string; values?: Record<string, CellValue>; parent?: { id: string; title: string } };
@@ -247,7 +248,8 @@ export function usePicked(databaseId: string) {
 }
 
 function PickedOptions({ databaseId }: { databaseId: string }) {
-  const { close, notYet } = usePages();
+  const { close } = usePages();
+  const toast = useToast();
   const { store, ids, withinLimit, end } = usePicked(databaseId);
   return (
     <CardList>
@@ -260,7 +262,13 @@ function PickedOptions({ databaseId }: { databaseId: string }) {
           close();
         })}
       />
-      <ActionRow key="export" label="Eksportuj zaznaczone" onPress={() => notYet("Eksport CSV")} />
+      <ActionRow
+        key="export"
+        label="Eksportuj zaznaczone"
+        onPress={withinLimit(async () => {
+          if (store && !(await shareCsv(store, ids))) toast("Nie udało się zapisać pliku.");
+        })}
+      />
     </CardList>
   );
 }

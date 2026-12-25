@@ -78,11 +78,19 @@ export const storage = {
 
 export const exportFile = () => new File(Paths.cache, "rhytm-export.json");
 
+const sharedFiles = () => new Directory(Paths.cache, "shared");
+// A file handed over to another app under its own name
+export function sharedFile(name: string) {
+  sharedFiles().create({ intermediates: true, idempotent: true });
+  return new File(sharedFiles(), name);
+}
+
 // The export holds everything, unencrypted
 export function removeExport() {
   try {
     const file = exportFile();
     if (file.exists) file.delete();
+    if (sharedFiles().exists) sharedFiles().delete();
   } catch {
     // Tried again at the next start
   }

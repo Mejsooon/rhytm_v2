@@ -29,11 +29,13 @@ import { useSaveOnLeaving } from "~/utils/use-save-on-leaving";
 import { Blocks, Missing } from "./blocks";
 import { withBlock } from "./blocks-model";
 import { COVERS, SLOPE } from "./covers";
+import { iconSheet } from "./icon-sheet";
 import { nameOf, NEW_PAGE } from "./model";
 import { PageIcon } from "./page-icon";
 import { pageSheet } from "./page-sheets";
 import { ContentContext, useLoadedDatabases, usePages } from "./provider";
 import { SelectionBar } from "./selection-bar";
+import { startSheet } from "./start-sheet";
 
 export function PageScreen() {
   const { page: id, row } = useLocalSearchParams<{ page: string; row?: string }>();
@@ -120,9 +122,21 @@ function usePageBody({ page, doc, version }: PhonePageView, loadedAt: number, re
 function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: number; refresh: () => Promise<void> }) {
   const router = useRouter();
   const { open, looks, notYet } = usePages();
+  const toast = useToast();
   const { page, files, subpages, today, databases } = data;
   const { doc, check } = usePageBody(data, loadedAt, refresh);
-  const { submit } = useSend(refresh, "Nie wiadomo, czy podstrona powstała. Sprawdź na tej stronie.");
+  const { send, submit, undoing } = useSend(refresh, "Nie wiadomo, czy podstrona powstała. Sprawdź na tej stronie.");
+  const setIcon = (icon: string) => () => run("updatePage", page.id, { icon });
+  const pickIcon = () =>
+    open(
+      iconSheet({
+        icon: page.icon,
+        onSave: (icon, isQuiet) => {
+          if (icon === page.icon && !isQuiet) return;
+          void send(setIcon(icon), () => void (!isQuiet && toast(icon ? "Zmieniono ikonę" : "Usunięto ikonę", () => undoing(setIcon(page.icon)))), { waits: true, noRetry: isQuiet });
+        },
+      }),
+    );
   const { parent } = page;
   const back = () => {
     if (!parent) router.dismissTo("/moduly/strony");
@@ -153,14 +167,14 @@ function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: n
         files={files}
         size={44}
         empty={
-          <Press onPress={() => notYet("Wybór ikony")} containerStyle={styles.iconLink} style={styles.addIcon}>
+          <Press onPress={pickIcon} containerStyle={styles.iconLink} style={styles.addIcon}>
             <Txt color={colors.link} style={styles.medium}>
               Dodaj ikonę
             </Txt>
           </Press>
         }
         wrap={(icon) => (
-          <Press accessibilityLabel="Zmień ikonę strony" onPress={() => notYet("Wybór ikony")} containerStyle={styles.iconLink} style={styles.icon}>
+          <Press accessibilityLabel="Zmień ikonę strony" onPress={pickIcon} containerStyle={styles.iconLink} style={styles.icon}>
             {icon}
           </Press>
         )}
@@ -171,7 +185,7 @@ function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: n
           <>
             <SectionHead isSmall title="Zacznij od" />
             <CardList inset={48}>
-              <Start key="database" Icon={Table2} label="Baza danych" onPress={() => notYet("Nowa baza danych")} />
+              <Start key="database" Icon={Table2} label="Baza danych" onPress={() => open(startSheet({ pageId: page.id, refresh }))} />
               <Start key="tasks" Icon={SquareCheckBig} label="Lista zadań" onPress={() => notYet("Lista zadań na stronie")} />
               <Start key="page" Icon={FileText} label="Podstrona" onPress={() => void submit(() => run("createSubpage", page.id, null), ({ id }) => router.push({ pathname: "/moduly/strony/[page]", params: { page: id } }), { once: true })} />
             </CardList>

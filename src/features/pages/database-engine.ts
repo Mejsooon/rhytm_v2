@@ -76,6 +76,12 @@ type State = Pick<LoadedDatabase, "title" | "fresh"> & { fields: PageField[]; ro
 
 export type DatabaseStart = { title: string; settings: StoredSettings; fields: PageField[]; rows: { id: string; parentId: string | null; position: number; values: Record<string, CellValue> }[]; toast: string };
 
+// What the server takes: the values of a row in the order of the columns
+export function fillInput({ title, settings, fields, rows }: Omit<DatabaseStart, "toast">) {
+  const columns = fields.map((f) => f.id);
+  return { title, settings, fields, columns, rows: rows.map(({ id, parentId, position, values }) => ({ id, parentId, position, cells: columns.map((c) => values[c] ?? null) })) };
+}
+
 // Functions returning Promise<boolean>: true = saved, false = not (the message was already shown). There is no need to
 // wait for them.
 export type DatabaseStore = State & {
@@ -442,16 +448,7 @@ export function createDatabaseEngine(data: LoadedDatabase, today: string, { serv
       return run({
         kind: "fields",
         change: () => ({ title, fresh: false, fields: inOrder(fields), rows: [...newRows].sort(byPosition), settings: readSettings(settings, fields) }),
-        action: () => {
-          const columns = fields.map((f) => f.id);
-          return server.fillDatabase(blockId, {
-            title,
-            settings,
-            fields,
-            columns,
-            rows: rows.map(({ id, parentId, position, values }) => ({ id, parentId, position, cells: columns.map((c) => values[c] ?? null) })),
-          });
-        },
+        action: () => server.fillDatabase(blockId, fillInput({ title, settings, fields, rows })),
         message,
       });
     },

@@ -34,8 +34,9 @@ export const GroupTitle = ({ children }: { children: string }) => (
     {children}
   </Txt>
 );
-export const Note = ({ children, isError }: { children: string; isError?: boolean }) => (
-  <Txt variant="secondary" color={isError ? colors.danger : colors.secondary} style={styles.note}>
+// `isTight`: a line of a form, which has its own gaps
+export const Note = ({ children, isError, isTight }: { children: string; isError?: boolean; isTight?: boolean }) => (
+  <Txt variant="secondary" color={isError ? colors.danger : colors.secondary} accessibilityRole={isError ? "alert" : undefined} style={[styles.note, isTight && styles.tight]}>
     {children}
   </Txt>
 );
@@ -70,5 +71,6 @@ const styles = StyleSheet.create({
   action: { flex: 1, fontFamily: fonts.medium },
   groupTitle: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, paddingTop: 4, paddingHorizontal: 4, marginBottom: -6 },
   note: { paddingTop: 8, paddingHorizontal: 16 },
+  tight: { paddingTop: 0 },
   textCard: { padding: 16, paddingBottom: 14 },
 });

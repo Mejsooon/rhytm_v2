@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Columns3 from "lucide-react-native/icons/columns-3";
 import LayoutGrid from "lucide-react-native/icons/layout-grid";
@@ -24,9 +25,11 @@ import { Form } from "~/screens/learn/look";
 import { colors, fonts } from "~/theme";
 
 import { isPill } from "./cell";
+import { importSheet } from "./import-sheet";
 import { ActionRow, Group, GroupTitle, NavRow, Note } from "./look";
 import { PageIcon } from "./page-icon";
 import { type PagesSheet, useDatabase, useLook, usePages } from "./provider";
+import { shareCsv } from "./share-csv";
 import { treeOf } from "./tree";
 
 export const LAYOUT_ICONS: Record<ViewLayout, LucideIcon> = { table: Table2, board: Columns3, cards: LayoutGrid, list: List, calendar: CalendarDays };
@@ -40,13 +43,13 @@ const HINTS: Record<ViewLayout, string> = {
 const NAME_LENGTH = 40;
 const currentView = ({ settings }: DatabaseStore) => settings.views.find(({ id }) => id === settings.active_view_id)!;
 
-export const viewsSheet = (databaseId: string, files: PhoneFiles): PagesSheet => ({ title: "Widoki", subtitle: "Te same dane, inny układ.", databaseId, body: <Views databaseId={databaseId} files={files} /> });
+export const viewsSheet = (databaseId: string, pageId: string, files: PhoneFiles): PagesSheet => ({ title: "Widoki", subtitle: "Te same dane, inny układ.", databaseId, body: <Views databaseId={databaseId} pageId={pageId} files={files} /> });
 const newViewSheet = (databaseId: string): PagesSheet => ({ title: "Nowy widok", databaseId, isTall: "fit", body: <NewView databaseId={databaseId} /> });
-export const settingsSheet = (databaseId: string): PagesSheet => ({ title: (store) => `Widok: ${currentView(store).name}`, databaseId, body: <Settings databaseId={databaseId} /> });
+export const settingsSheet = (databaseId: string, pageId: string): PagesSheet => ({ title: (store) => `Widok: ${currentView(store).name}`, databaseId, body: <Settings databaseId={databaseId} pageId={pageId} /> });
 const groupsSheet = (databaseId: string): PagesSheet => ({ title: "Grupy", databaseId, body: <Groups databaseId={databaseId} /> });
 const groupSheet = (databaseId: string, groupKey: string, label: string): PagesSheet => ({ title: label, databaseId, body: <OneGroup databaseId={databaseId} groupKey={groupKey} /> });
 
-function Views({ databaseId, files }: { databaseId: string; files: PhoneFiles }) {
+function Views({ databaseId, pageId, files }: { databaseId: string; pageId: string; files: PhoneFiles }) {
   const { open, close } = usePages();
   const store = useDatabase(databaseId);
   if (!store) return null;
@@ -84,7 +87,7 @@ function Views({ databaseId, files }: { databaseId: string; files: PhoneFiles })
       </CardList>
       <CardList>
         {settings.views.length < MAX_VIEWS && <ActionRow key="new" label="Nowy widok" onPress={() => open(newViewSheet(databaseId))} />}
-        <ActionRow key="settings" label="Ustawienia tego widoku" onPress={() => open(settingsSheet(databaseId))} />
+        <ActionRow key="settings" label="Ustawienia tego widoku" onPress={() => open(settingsSheet(databaseId, pageId))} />
       </CardList>
     </>
   );
@@ -140,10 +143,11 @@ function NewView({ databaseId }: { databaseId: string }) {
   );
 }
 
-function Settings({ databaseId }: { databaseId: string }) {
+function Settings({ databaseId, pageId }: { databaseId: string; pageId: string }) {
+  const router = useRouter();
   const { open, close, notYet } = usePages();
   const toast = useToast();
-  const [, change] = useLook(databaseId);
+  const [look, change] = useLook(databaseId);
   const store = useDatabase(databaseId);
   const [name, setName] = useState<string | null>(null);
   if (!store) return null;
@@ -226,7 +230,11 @@ function Settings({ databaseId }: { databaseId: string }) {
         </Group>
       )}
       <Group title="Baza danych">
-        <NavRow key="columns" label="Kolumny" value={String(fields.length)} onPress={() => notYet("Kolumny")} />
+        <NavRow key="columns" label="Kolumny" value={String(fields.length)} onPress={() => {
+            close();
+            router.push({ pathname: "/moduly/strony/[page]/columns/[database]", params: { page: pageId, database: databaseId } });
+          }}
+        />
         {lined && store.rows.length > 0 && (
           <ActionRow
             key="pick"
@@ -238,8 +246,13 @@ function Settings({ databaseId }: { databaseId: string }) {
             }}
           />
         )}
-        <ActionRow key="import" label="Importuj z CSV" onPress={() => notYet("Import z CSV")} />
-        <ActionRow key="export" label="Eksportuj CSV" onPress={() => notYet("Eksport CSV")} />
+        <ActionRow key="import" label="Importuj z CSV" onPress={() => open(importSheet(databaseId))} />
+        <ActionRow key="export" label="Eksportuj CSV" onPress={async () => {
+            // What the search and the filters leave
+            const { tree, order } = treeOf(store, look);
+            if (!(await shareCsv(store, tree.narrowed ? order : null))) toast("Nie udało się zapisać pliku.");
+          }}
+        />
         <NavRow key="place" label="Miejsce na stronie" value="kopia, kolejność, usunięcie" onPress={() => notYet("Miejsce na stronie")} />
       </Group>
       <CardList>

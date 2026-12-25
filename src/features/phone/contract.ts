@@ -446,6 +446,10 @@ export type PhoneFunctions = {
   copyRows: Web<typeof copyRows>;
   createBlankPage: Web<typeof createBlankPage>;
   createDatabase: Web<typeof createDatabase>;
+  // A picture in base64; the answer goes into `own:<path>`
+  savePageIcon: (base64: string) => { ok: true; path: string } | { ok: false; message: string };
+  // Own icons, the newest first
+  pageIcons: () => { path: string; url: string }[];
   createSubpage: Web<typeof createSubpage>;
   deleteColumn: Web<typeof deleteColumn>;
   deletePage: Web<typeof deletePage>;

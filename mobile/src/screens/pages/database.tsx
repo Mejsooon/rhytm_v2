@@ -73,7 +73,7 @@ function Database({ store }: { store: DatabaseStore }) {
       {!settings.hide_title && <Title store={store} />}
       <View style={styles.tools}>
         <View style={styles.grow}>
-          <Press accessibilityLabel={`Widok: ${current.name}`} accessibilityHint="Otwiera listę widoków" onPress={() => open(viewsSheet(store.id, files))} containerStyle={styles.pillPlace} style={styles.pill}>
+          <Press accessibilityLabel={`Widok: ${current.name}`} accessibilityHint="Otwiera listę widoków" onPress={() => open(viewsSheet(store.id, pageId, files))} containerStyle={styles.pillPlace} style={styles.pill}>
             <PageIcon icon={current.icon} files={files} size={18} empty={<Icon size={18} color={colors.text} />} />
             <Txt variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
               {current.name}
@@ -94,7 +94,7 @@ function Database({ store }: { store: DatabaseStore }) {
             </View>
           )}
         </Press>
-        <Press accessibilityLabel="Ustawienia widoku" onPress={() => open(settingsSheet(store.id))} style={styles.tool}>
+        <Press accessibilityLabel="Ustawienia widoku" onPress={() => open(settingsSheet(store.id, pageId))} style={styles.tool}>
           <Ellipsis size={20} color={colors.text} />
         </Press>
         <Press accessibilityLabel="Nowy wiersz" onPress={() => add()} style={[styles.tool, styles.add]}>

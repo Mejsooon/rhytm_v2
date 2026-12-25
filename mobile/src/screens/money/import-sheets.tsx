@@ -1,5 +1,4 @@
 import { randomUUID } from "expo-crypto";
-import FileUp from "lucide-react-native/icons/file-up";
 import { useMemo, useState } from "react";
 import { FlatList, ScrollView, StyleSheet, View } from "react-native";
 
@@ -11,13 +10,14 @@ import { Button } from "~/components/button";
 import { Card, CardList } from "~/components/card";
 import { CheckMark, Chip, ChipLine } from "~/components/choices";
 import { Press } from "~/components/press";
+import { FilePicker, FileRow, SelectRow } from "~/components/import-parts";
 import { Choices, SelectField } from "~/components/select";
 import type { SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
 import { Toggle } from "~/components/toggle";
 import { SAVE_ERROR } from "~/data/use-send";
 import { colors, fonts, radius } from "~/theme";
-import { type PickedFile, pickFile } from "~/utils/pick-file";
+import type { PickedFile } from "~/utils/pick-file";
 
 import { formStyles } from "./amount-form";
 import {
@@ -324,71 +324,13 @@ function SubsImport({ draft, change, close }: SubsProps) {
 
 // ---- Parts of both
 
-function FilePick({ limits, note, error, onPick }: { limits: string; note?: string; error: string; onPick: (file: PickedFile) => Promise<void> }) {
-  const [failed, setFailed] = useState(false);
-  const pick = async () => {
-    setFailed(false);
-    try {
-      const file = await pickFile();
-      if (file) await onPick(file);
-    } catch {
-      setFailed(true);
-    }
-  };
-  const problem = failed ? "Nie udało się odczytać pliku." : error;
-  return (
-    <View style={styles.body}>
-      <Card>
-        <Press accessibilityLabel={`Wybierz plik CSV, ${limits}`} onPress={() => void pick()} style={styles.pick}>
-          <FileUp size={26} color={colors.text} strokeWidth={1.75} />
-          <Txt variant="bodyStrong">Wybierz plik CSV</Txt>
-          <Txt variant="secondary" color={colors.secondary} style={styles.center}>
-            {limits}
-          </Txt>
-        </Press>
-      </Card>
-      {problem !== "" && <Problem text={problem} />}
-      {note && <Note>{note}</Note>}
-      <View style={styles.pickEnd} />
-    </View>
-  );
-}
-
-const FileRow = ({ name, detail, disabled, onChange }: { name: string; detail: string; disabled?: boolean; onChange: () => void }) => (
-  <Card style={styles.file}>
-    <View style={styles.grow}>
-      <Txt numberOfLines={1}>{name}</Txt>
-      <Txt variant="secondary" color={colors.secondary}>
-        {detail}
-      </Txt>
-    </View>
-    <Press disabled={disabled} onPress={onChange} style={styles.fileChange}>
-      <Txt color={colors.link} style={styles.link}>
-        Zmień plik
-      </Txt>
-    </Press>
-  </Card>
+const FilePick = ({ limits, note, error, onPick }: { limits: string; note?: string; error: string; onPick: (file: PickedFile) => Promise<void> }) => (
+  <View style={styles.body}>
+    <FilePicker height={132} title="Wybierz plik CSV" limits={limits} error={error} onPick={onPick} />
+    {note && <Note>{note}</Note>}
+    <View style={styles.pickEnd} />
+  </View>
 );
-
-type SelectRowProps<Value> = { title: string; detail?: string; label: string; width: number; options: { value: Value; label: string }[]; value: Value; none?: string; isOpen: boolean; onToggle: () => void; onPick: (value: Value) => void };
-function SelectRow<Value extends string | number>({ title, detail, label, width, options, value, none = "", isOpen, onToggle, onPick }: SelectRowProps<Value>) {
-  return (
-    <View>
-      <View style={[styles.select, detail !== undefined && styles.selectTall]}>
-        <View style={styles.grow}>
-          <Txt>{title}</Txt>
-          {detail !== undefined && (
-            <Txt variant="secondary" color={colors.secondary} numberOfLines={1}>
-              {detail}
-            </Txt>
-          )}
-        </View>
-        <SelectField label={label} value={options.find((option) => option.value === value)?.label ?? none} isOpen={isOpen} onPress={onToggle} containerStyle={{ width }} />
-      </View>
-      {isOpen && <Choices label={label} options={options} value={value} onPick={onPick} />}
-    </View>
-  );
-}
 
 const PlainRow = ({ title, detail, value, isGray }: { title: string; detail: string; value: string; isGray?: boolean }) => (
   <View accessible style={styles.plain}>
@@ -437,16 +379,9 @@ const Footer = ({ label, disabled, isWaiting, onBack, onPress }: { label: string
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   body: { paddingHorizontal: 16, paddingBottom: 12, gap: 14 },
-  center: { textAlign: "center" },
-  link: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
-  pick: { minHeight: 132, padding: 16, gap: 6, alignItems: "center", justifyContent: "center" },
   pickEnd: { height: 6 },
-  file: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, paddingLeft: 16, paddingRight: 8, paddingVertical: 9 },
-  fileChange: { height: 44, paddingHorizontal: 10, justifyContent: "center" },
   label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, paddingTop: 4, paddingHorizontal: 4, marginBottom: -6 },
   note: { paddingHorizontal: 4 },
-  select: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6, paddingRight: 8, paddingLeft: 16 },
-  selectTall: { minHeight: 60 },
   plain: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
   list: { paddingHorizontal: 16, paddingBottom: 12 },
   piece: { backgroundColor: colors.card },
