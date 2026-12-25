@@ -14,4 +14,6 @@ export const storage = {
 
 export const exportFile = () => new File(Paths.cache, "rhytm-export.json");
 export const sharedFile = (name: string) => new File(Paths.cache, name);
+export const removeFile = () => {};
 export const removeExport = () => {};
+export const removeSharedFiles = () => {};

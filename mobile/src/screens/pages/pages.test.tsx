@@ -277,7 +277,7 @@ it("fills a database again without making another one", async () => {
 it("changes the icon of a page with a way back, and refuses a file that is too big", async () => {
   mockCopies = { page: view(), pageIcons: [] };
   await show(<PageScreen />);
-  await press(/ikon/i);
+  await press("Zmień ikonę strony");
   await press("Emoji", "radio");
   await type("Szukaj ikony", "rower");
   await press(/rower/i);
@@ -285,7 +285,15 @@ it("changes the icon of a page with a way back, and refuses a file that is too b
   expect(icon).toMatch(/^emoji:/);
   await press("Cofnij");
   expect(calls("updatePage")).toHaveLength(2);
-  await press(/ikon/i);
+  await press("Zmień ikonę strony");
+  await press("Ikony", "radio");
+  await type("Szukaj ikony", "dom");
+  await press(/^dom/i);
+  await press("Zmień ikonę strony");
+  await press("Zielony", "radio");
+  await press("Zamknij");
+  expect(calls("updatePage").slice(-2).map(([, patch]) => patch)).toEqual([{ icon: "lucide:house#0" }, { icon: "lucide:house#1" }]);
+  await press("Zmień ikonę strony");
   await press("Własna", "radio");
   mockSize = 2_000_000;
   await press(/^Wybierz plik/);

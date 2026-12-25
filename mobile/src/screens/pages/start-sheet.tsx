@@ -18,9 +18,9 @@ import { useLimit } from "./page-sheets";
 import { IconTile } from "./page-icon";
 import { type PagesSheet, usePages } from "./provider";
 
-type Props = { pageId: string; refresh: () => Promise<void> };
-export const startSheet = (props: Props): PagesSheet => ({ title: "Nowa baza danych", subtitle: "Od czego zacząć?", body: <StartOptions {...props} /> });
-const csvStartSheet = (props: Props): PagesSheet => ({ title: "Import z CSV", subtitle: "Z pliku powstanie nowa baza danych.", isTall: "fit", body: <CsvStart {...props} /> });
+type Props = { add: (start?: DatabaseStart) => void };
+export const startSheet = (add: Props["add"]): PagesSheet => ({ title: "Nowa baza danych", subtitle: "Od czego zacząć?", body: <StartOptions add={add} /> });
+const csvStartSheet = (add: Props["add"]): PagesSheet => ({ title: "Import z CSV", subtitle: "Z pliku powstanie nowa baza danych.", isTall: "fit", body: <CsvStart add={add} /> });
 
 const COLUMNS: Record<PageTemplateKey, string> = {
   sites: "nazwa, adres, kategoria, ocena, koszt",
@@ -31,40 +31,46 @@ const COLUMNS: Record<PageTemplateKey, string> = {
   ideas: "pomysł, status, ocena, notatka",
 };
 
-// Makes a database at the end of the page. `start`: with these columns and rows.
-function useNewDatabase({ pageId, refresh }: Props) {
+// Makes a database at the end of the page. `start`: with these columns and rows. It lives on the screen, so that opening
+// the sheet again does not make a second one while the first is on its way.
+export function useNewDatabase({ pageId, refresh }: { pageId: string; refresh: () => Promise<void> }): Props["add"] {
   const { close } = usePages();
   const toast = useToast();
-  const { submit } = useSend(refresh, "Nie wiadomo, czy baza powstała. Sprawdź na tej stronie.", useLimit());
-  return (start?: DatabaseStart) => {
+  const onLimit = useLimit();
+  const { submit } = useSend(refresh, "Nie wiadomo, czy baza powstała. Sprawdź na tej stronie.", (result) => {
+    if (!onLimit(result)) return false;
+    toast("");
+    return true;
+  });
+  return (start) => {
     const id = crypto.randomUUID();
     const view = newView("table");
     let isMade = false;
-    return submit(
+    close();
+    toast("Dodaję bazę danych.");
+    void submit(
       async () => {
         // "Ponów" only fills what is there already
         if (!isMade) {
           const made = await run("createDatabase", { id, pageId, rowId: null, fieldId: crypto.randomUUID(), settings: { version: 2, views: [view], active_view_id: view.id, column_widths: {} } });
           if (!isSaved(made)) return made;
           isMade = true;
-          close();
         }
         return start ? run("fillDatabase", id, fillInput(start)) : run("setDatabase", id, { fresh: false });
       },
-      () => start && toast(start.toast),
+      () => toast(start ? start.toast : "Dodano bazę danych"),
       { once: true },
     );
   };
 }
 
-function StartOptions(props: Props) {
+function StartOptions({ add }: Props) {
   const { open } = usePages();
-  const add = useNewDatabase(props);
   return (
     <>
       <CardList>
-        <NavRow key="empty" label="Pusta baza danych" onPress={() => void add()} />
-        <NavRow key="csv" label="Import z CSV" onPress={() => open(csvStartSheet(props))} />
+        <NavRow key="empty" label="Pusta baza danych" onPress={() => add()} />
+        <NavRow key="csv" label="Import z CSV" onPress={() => open(csvStartSheet(add))} />
       </CardList>
       <GroupTitle>Szablony</GroupTitle>
       <CardList inset={66}>
@@ -77,7 +83,7 @@ function StartOptions(props: Props) {
             leading={<IconTile icon={`emoji:${TEMPLATE_EMOJI[key]}`} files={{}} />}
             trailing={<Go />}
             style={styles.row}
-            onPress={() => void add(startFromTemplate(key, (fields) => ["table", fields.some(isPill) ? "board" : "list"]))}
+            onPress={() => add(startFromTemplate(key, (fields) => ["table", fields.some(isPill) ? "board" : "list"]))}
           />
         ))}
       </CardList>
@@ -85,11 +91,10 @@ function StartOptions(props: Props) {
   );
 }
 
-function CsvStart(props: Props) {
-  const add = useNewDatabase(props);
+function CsvStart({ add }: Props) {
   return (
     <Form problem="Wybierz plik" label="" onSave={() => {}}>
-      <CsvPicker onFile={(file) => void add(startFromCsv(file, "table"))} />
+      <CsvPicker onFile={(file) => add(startFromCsv(file, "table"))} />
     </Form>
   );
 }

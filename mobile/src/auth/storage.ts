@@ -85,11 +85,19 @@ export function sharedFile(name: string) {
   return new File(sharedFiles(), name);
 }
 
-// The export holds everything, unencrypted
-export function removeExport() {
+// Without the encryption of the others, so they do not outlive their use
+export function removeFile(file: File) {
   try {
-    const file = exportFile();
     if (file.exists) file.delete();
+  } catch {
+    // Tried again at the next start
+  }
+}
+// The export holds everything
+export const removeExport = () => removeFile(exportFile());
+export function removeSharedFiles() {
+  removeExport();
+  try {
     if (sharedFiles().exists) sharedFiles().delete();
   } catch {
     // Tried again at the next start

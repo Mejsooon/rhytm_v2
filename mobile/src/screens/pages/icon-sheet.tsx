@@ -1,5 +1,5 @@
 import ImageUp from "lucide-react-native/icons/image-up";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
 import { formatIcon, ICON_COLORS, parseIcon } from "@/features/pages/icons";
@@ -76,7 +76,7 @@ function IconPicker({ icon: saved, onSave }: Props) {
     ) : (
       <View style={styles.line}>
         {item.ids.map((id) => (
-          <Press key={id} accessibilityLabel={tab === "own" ? "Własna ikona" : labelOf(tab, id)} onPress={() => pick(id)} containerStyle={styles.place} style={styles.icon}>
+          <Press key={id} accessibilityLabel={tab === "own" ? `Własna ikona ${Object.keys(files).indexOf(id) + 1}` : labelOf(tab, id)} accessibilityState={{ selected: icon === iconOf(id) }} onPress={() => pick(id)} containerStyle={styles.place} style={styles.icon}>
             <PageIcon icon={iconOf(id)} files={files} size={tab === "emoji" ? 28 : 26} />
           </Press>
         ))}
@@ -153,6 +153,14 @@ const Colors = ({ value, onChange }: { value: number; onChange: (color: number) 
 function OwnPicker({ onUploaded }: { onUploaded: (path: string) => void }) {
   const [error, setError] = useState("");
   const [isBusy, setBusy] = useState(false);
+  // Closing the sheet gives the upload up
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
   async function upload({ size, read }: PickedFile) {
     setError("");
     if (!isOnline()) return setError("Do tego potrzebujesz internetu.");
@@ -160,6 +168,7 @@ function OwnPicker({ onUploaded }: { onUploaded: (path: string) => void }) {
     setBusy(true);
     try {
       const answer = await run("savePageIcon", toBase64(new Uint8Array(await read())));
+      if (!isHere.current) return;
       if (!answer.ok || !("result" in answer)) return setError(SAVE_ERROR);
       if (answer.result.ok) onUploaded(answer.result.path);
       else setError(answer.result.message);

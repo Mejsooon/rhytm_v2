@@ -30,7 +30,7 @@ import { ActionRow, Group, GroupTitle, NavRow, Note } from "./look";
 import { PageIcon } from "./page-icon";
 import { type PagesSheet, useDatabase, useLook, usePages } from "./provider";
 import { shareCsv } from "./share-csv";
-import { treeOf } from "./tree";
+import { rowIds, treeOf } from "./tree";
 
 export const LAYOUT_ICONS: Record<ViewLayout, LucideIcon> = { table: Table2, board: Columns3, cards: LayoutGrid, list: List, calendar: CalendarDays };
 const HINTS: Record<ViewLayout, string> = {
@@ -247,10 +247,13 @@ function Settings({ databaseId, pageId }: { databaseId: string; pageId: string }
           />
         )}
         <ActionRow key="import" label="Importuj z CSV" onPress={() => open(importSheet(databaseId))} />
-        <ActionRow key="export" label="Eksportuj CSV" onPress={async () => {
+        <ActionRow
+          key="export"
+          label="Eksportuj CSV"
+          onPress={async () => {
             // What the search and the filters leave
-            const { tree, order } = treeOf(store, look);
-            if (!(await shareCsv(store, tree.narrowed ? order : null))) toast("Nie udało się zapisać pliku.");
+            const { tree } = treeOf(store, look);
+            if (!(await shareCsv(store, tree.narrowed ? rowIds(tree.nodes) : null))) toast("Nie udało się zapisać pliku.");
           }}
         />
         <NavRow key="place" label="Miejsce na stronie" value="kopia, kolejność, usunięcie" onPress={() => notYet("Miejsce na stronie")} />

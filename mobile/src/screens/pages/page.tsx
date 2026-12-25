@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { type DocBlock, isBlank } from "@/features/pages/doc-model";
+import { formatIcon, parseIcon } from "@/features/pages/icons";
 import type { PhonePageView } from "@/features/phone/contract";
 
 import { run } from "~/auth/session";
@@ -35,7 +36,7 @@ import { PageIcon } from "./page-icon";
 import { pageSheet } from "./page-sheets";
 import { ContentContext, useLoadedDatabases, usePages } from "./provider";
 import { SelectionBar } from "./selection-bar";
-import { startSheet } from "./start-sheet";
+import { startSheet, useNewDatabase } from "./start-sheet";
 
 export function PageScreen() {
   const { page: id, row } = useLocalSearchParams<{ page: string; row?: string }>();
@@ -127,16 +128,30 @@ function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: n
   const { doc, check } = usePageBody(data, loadedAt, refresh);
   const { send, submit, undoing } = useSend(refresh, "Nie wiadomo, czy podstrona powstała. Sprawdź na tej stronie.");
   const setIcon = (icon: string) => () => run("updatePage", page.id, { icon });
+  // The last one sent, newer than the loaded page. An old icon has the color of its page.
+  const pageIcon = formatIcon(parseIcon(page.icon, page.color));
+  const lastIcon = useRef(pageIcon);
+  useEffect(() => {
+    lastIcon.current = pageIcon;
+  }, [pageIcon]);
   const pickIcon = () =>
     open(
       iconSheet({
-        icon: page.icon,
-        onSave: (icon, isQuiet) => {
-          if (icon === page.icon && !isQuiet) return;
-          void send(setIcon(icon), () => void (!isQuiet && toast(icon ? "Zmieniono ikonę" : "Usunięto ikonę", () => undoing(setIcon(page.icon)))), { waits: true, noRetry: isQuiet });
+        icon: lastIcon.current,
+        onSave: async (icon, isQuiet) => {
+          const before = lastIcon.current;
+          if (icon === before) return;
+          lastIcon.current = icon;
+          const undo = () => {
+            lastIcon.current = before;
+            undoing(setIcon(before));
+          };
+          const isDone = await send(setIcon(icon), () => void (!isQuiet && toast(icon ? "Zmieniono ikonę" : "Usunięto ikonę", undo)), { waits: true, noRetry: true });
+          if (!isDone && lastIcon.current === icon) lastIcon.current = before;
         },
       }),
     );
+  const addDatabase = useNewDatabase({ pageId: page.id, refresh });
   const { parent } = page;
   const back = () => {
     if (!parent) router.dismissTo("/moduly/strony");
@@ -185,7 +200,7 @@ function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: n
           <>
             <SectionHead isSmall title="Zacznij od" />
             <CardList inset={48}>
-              <Start key="database" Icon={Table2} label="Baza danych" onPress={() => open(startSheet({ pageId: page.id, refresh }))} />
+              <Start key="database" Icon={Table2} label="Baza danych" onPress={() => open(startSheet(addDatabase))} />
               <Start key="tasks" Icon={SquareCheckBig} label="Lista zadań" onPress={() => notYet("Lista zadań na stronie")} />
               <Start key="page" Icon={FileText} label="Podstrona" onPress={() => void submit(() => run("createSubpage", page.id, null), ({ id }) => router.push({ pathname: "/moduly/strony/[page]", params: { page: id } }), { once: true })} />
             </CardList>

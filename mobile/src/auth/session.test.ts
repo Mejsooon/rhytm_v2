@@ -3,7 +3,7 @@ import type { PhoneSession } from "@/features/phone/contract";
 const mockValues = new Map<string, string>();
 let mockLocked = false;
 jest.mock("./storage", () => ({
-  removeExport: jest.fn(),
+  removeSharedFiles: jest.fn(),
   storage: {
     getItem: async (name: string) => {
       if (mockLocked) throw new Error("User interaction is not allowed");

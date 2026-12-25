@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import sharp from "sharp";
 
 import type { Database } from "@/types/database";
 
@@ -13,6 +12,8 @@ const WRONG_FILE = { ok: false as const, message: "Ten plik nie pasuje. Dodaj PN
 // At most 128 × 128 px with the proportions kept. Only pixels reach the storage, so the scripts of an SVG do not.
 export async function iconPngBytes(bytes: Buffer): Promise<Buffer | null> {
   try {
+    // Loaded here: a failure must not take down the other functions of the phone
+    const { default: sharp } = await import("sharp");
     const image = sharp(bytes, { limitInputPixels: 50_000_000 });
     const { format } = await image.metadata();
     if (!FORMATS.includes(format)) return null;

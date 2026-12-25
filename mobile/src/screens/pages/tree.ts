@@ -6,6 +6,8 @@ import { activeLayout, childrenOf, type PageRow, type PageTree, type TreeNode, v
 
 import type { Look } from "./provider";
 
+export const rowIds = (nodes: TreeNode[]) => nodes.flatMap(({ row, children }) => [row.id, ...children.map(({ id }) => id)]);
+
 // Rows of the open view. `order`: for the arrows on the page of a row, also those in folded rows and groups.
 export function treeOf({ fields, rows, settings, today }: DatabaseStore, { query, expanded }: Pick<Look, "query" | "expanded">) {
   const layout = activeLayout(settings, fields);
@@ -13,7 +15,7 @@ export function treeOf({ fields, rows, settings, today }: DatabaseStore, { query
   const tree = visibleTree(fields, rows, { query: query ?? "", filters, sort, expanded, today });
   const grouped = layout === "table" || layout === "list" ? groupRows(tree, fields, grouping) : null;
   const nodes = grouped ? grouped.groups.flatMap((group) => (group.shown ? group.nodes : [])) : tree.nodes;
-  return { layout, tree, grouped, visible: grouped?.tree ?? tree, order: nodes.flatMap(({ row, children }) => [row.id, ...children.map(({ id }) => id)]) };
+  return { layout, tree, grouped, visible: grouped?.tree ?? tree, order: rowIds(nodes) };
 }
 export type DatabaseTree = ReturnType<typeof treeOf>;
 
