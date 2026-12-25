@@ -64,7 +64,8 @@ export type DatabaseServer = Pick<
 export type DatabaseHost = {
   // A call without an answer from the server has to throw
   server: DatabaseServer;
-  notices: { show(id: string, message: string, onUndo?: () => void): void; dismiss(id: string): void; error(message: string): void };
+  // limit: opens the plan limit dialog, false when the failure was not about a limit
+  notices: { show(id: string, message: string, onUndo?: () => void): void; dismiss(id: string): void; error(message: string): void; limit?(result: { ok: boolean } | null): boolean };
   // Fetches data from the server
   refresh(): void;
   whenOnline(): Promise<unknown>;
@@ -246,6 +247,7 @@ export function createDatabaseEngine(data: LoadedDatabase, today: string, { serv
 
   let queue: Promise<unknown> = ready;
   let queuedCount = 0;
+  let bodyLimitShown = false;
   // Something was saved that other screens do not know about: they refresh after leaving. `urgent` = at once (page
   // name, mismatch with the database).
   let dirty = false;
@@ -328,6 +330,7 @@ export function createDatabaseEngine(data: LoadedDatabase, today: string, { serv
       if (result?.ok) {
         const succeeded = result as W & { ok: true };
         confirm(o.onSaved?.(succeeded) ?? o.change);
+        if (o.kind === "body") bodyLimitShown = false;
         urgent ||= o.urgent === true;
         // When the next action has already started, it shows its own notice
         if (notice && activeToast === notice) {
@@ -347,7 +350,9 @@ export function createDatabaseEngine(data: LoadedDatabase, today: string, { serv
         const uncertain = error.message === SAVE_ERROR;
         urgent ||= uncertain || error.code === "stale";
         o.onFailed?.(error, uncertain);
-        notices.error(error.message);
+        // A row body retries on every edit, so its dialog opens once and must not interrupt typing again
+        if ((o.kind === "body" && bodyLimitShown) || !notices.limit?.(result)) notices.error(error.message);
+        else if (o.kind === "body") bodyLimitShown = true;
       }
       recompute();
       if (queuedCount === 0 && urgent) refreshData();

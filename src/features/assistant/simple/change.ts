@@ -21,6 +21,7 @@ const changeSchema = z.object({
   start: z.string().nullish().describe("Nowa godzina początku, GG:MM"),
   minutes: z.number().nullish().describe("Nowa długość w minutach"),
   title: z.string().nullish().describe("Nazwa nowego bloku albo zadania"),
+  category: z.string().max(60).nullish().describe("Tylko add_block: nazwa istniejącej kategorii z odczytu kalendarza, pasującej do bloku"),
   km: z.number().nullish(),
   weekdays: z.array(z.number()).nullish().describe("1 = poniedziałek, 7 = niedziela"),
   timesPerWeek: z.number().nullish(),

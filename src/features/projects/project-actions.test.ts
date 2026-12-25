@@ -110,7 +110,7 @@ describe("new project", () => {
       [{ title: " " }, "Podaj nazwę projektu."], [{ title: "x".repeat(121) }], [{ areaId: "x" }, "Wybierz obszar z listy."], [{ status: "x" }],
       [{ due: "2026-11-23" }, "Termin nie może być przed startem."], [{ start: null, milestones: [], due: "2026-11-16" }, "Termin nie może być w przeszłości (dziś 17.11.2026)."],
       [{ due: "2026-02-30" }], [{ planHours: 0 }], [{ planHours: 41 }], [{ planHours: NaN }], [{ description: "x".repeat(2001) }],
-      [{ repo: "sieci lab" }, "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji."], [{ repo: "javascript:alert(1)" }],
+      [{ repo: "sieci lab" }, "Wpisz np. moj-blog, adam/moj-blog albo przyklad.pl/blog — bez spacji."], [{ repo: "javascript:alert(1)" }],
       [{ milestones: milestone({ name: " " }) }, "Każdy kamień z datą potrzebuje nazwy."], [{ milestones: milestone({ name: "x".repeat(81) }) }],
       [{ milestones: milestone({ to: "2027-01-13" }) }, "Kamienie muszą mieścić się między startem a terminem."], [{ milestones: milestone({ from: "2026-11-23" }) }],
       [{ milestones: milestone({ from: "2026-12-09" }) }], [{ milestones: milestone({ id: MILESTONE }) }],

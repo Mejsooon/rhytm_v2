@@ -180,7 +180,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
             aria-label="Nazwa projektu"
             autoComplete="off"
             maxLength={120}
-            placeholder="np. rhytm v3"
+            placeholder="np. Blog o gotowaniu"
             value={name}
             aria-invalid={invalid("name")}
             aria-describedby={invalid("name") ? "pj-name-error" : undefined}
@@ -253,7 +253,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
               id="pj-repo"
               autoComplete="off"
               maxLength={500}
-              placeholder="np. rhytm-v3"
+              placeholder="np. blog-gotowanie"
               value={repo}
               aria-invalid={invalid("repo")}
               aria-describedby={invalid("repo") ? "pj-repo-error" : undefined}
@@ -262,7 +262,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
             />
             {invalid("repo") && (
               <span id="pj-repo-error" role="alert" className={FERR}>
-                Bez spacji, np. rhytm-v3.
+                Bez spacji, np. blog-gotowanie.
               </span>
             )}
           </div>

@@ -87,10 +87,10 @@ describe("Add project", () => {
     await user.clear(field("Godzina bloków"));
     await user.type(field("Godzina bloków"), "23:45");
     await save(user);
-    expect(alerts()).toEqual(["Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.", "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji."]);
+    expect(alerts()).toEqual(["Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.", "Wpisz np. moj-blog, adam/moj-blog albo przyklad.pl/blog — bez spacji."]);
     expect(field("Godzina bloków")).toHaveFocus();
     for (const d of ["wtorek", "piątek"]) await user.click(dayButton(d));
-    expect(alerts()).toEqual(["Wybierz przynajmniej jeden dzień.", "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.", "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji."]);
+    expect(alerts()).toEqual(["Wybierz przynajmniej jeden dzień.", "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.", "Wpisz np. moj-blog, adam/moj-blog albo przyklad.pl/blog — bez spacji."]);
     expect(projectActions.addProject).not.toHaveBeenCalled();
   }, 15_000);
 

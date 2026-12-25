@@ -3,6 +3,8 @@
 // The database engine on the web: server actions, sonner notices and a refresh through Next.
 import { toast } from "sonner";
 
+import { showLimit } from "@/features/plan/limits";
+
 import * as pageActions from "./actions";
 import { createDatabaseEngine, type DatabaseHost } from "./database-engine";
 import * as docActions from "./doc-actions";
@@ -20,6 +22,7 @@ const notices: DatabaseHost["notices"] = {
   show: (id, message, onUndo) => void toast(message, { id, ...(onUndo && { action: { label: "Cofnij", onClick: onUndo } }) }),
   dismiss: (id) => void toast.dismiss(id),
   error: (message) => void toast.error(message, { id: "pages-error" }),
+  limit: showLimit,
 };
 
 export const createDatabaseStore = (data: LoadedDatabase, today: string, refresh: () => void, ready?: Promise<boolean>) =>

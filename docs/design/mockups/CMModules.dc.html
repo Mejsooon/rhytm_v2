@@ -28,9 +28,8 @@
 .md-m p{margin:0;padding:0 8px 8px;font-size:13px;color:#6b6b73}
 .md-sc{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5)}
 .md-dl{position:fixed;left:50%;top:50%;z-index:81;width:min(400px,calc(100vw - 32px));border:1px solid rgba(0,0,0,.07);border-radius:10px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);transform:translate(-50%,-50%)}
-.md-dl.w{width:min(480px,calc(100vw - 32px))}.md-db{padding:24px 24px 20px}
-.md-dl h2{margin:0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em}.md-dl p{margin:6px 0 0;color:#52525b}.md-dl p+p{margin-top:10px}.md-dl .s{margin-top:12px;font-size:12px;line-height:17px;color:#6b6b73}
-.md-dl table{width:100%;margin-top:16px;border:1px solid rgba(0,0,0,.08);border-radius:8px;border-spacing:0;font-size:13px}.md-dl th,.md-dl td{padding:8px 14px;text-align:left;font-weight:400}.md-dl thead th{font-size:12px;font-weight:500;color:#6b6b73}.md-dl tbody th,.md-dl tbody td{border-top:1px solid rgba(0,0,0,.06)}
+.md-db{padding:24px 24px 20px}
+.md-dl h2{margin:0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em}.md-dl p{margin:6px 0 0;color:#52525b}.md-dl p+p{margin-top:10px}
 .md-df{display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid rgba(0,0,0,.07);border-radius:0 0 9px 9px;background:rgba(0,0,0,.025)}
 .md-b{display:inline-flex;align-items:center;height:36px;padding:0 16px;border:0;border-radius:6px;background:none;font-size:14px;font-weight:500;color:#18181b;text-decoration:none;cursor:pointer}.md-b:hover{background:rgba(0,0,0,.05)}.md-b.p,.md-b.p:hover{background:#18181b;color:#fff}
 .md button:focus-visible,.md a:focus-visible{outline:2px solid #3f7350;outline-offset:2px}.md-m button:focus-visible{outline-offset:-2px}
@@ -47,7 +46,7 @@
     <sc-for list="{{mine}}" as="m" hint-placeholder-count="6"><div class="md-r"><sc-if value="{{m.rm}}" hint-placeholder-val="{{true}}"><button type="button" class="md-d" id="{{m.id}}" aria-label="Menu modułu {{m.t}}" aria-haspopup="menu" aria-expanded="{{m.e}}" onClick="{{m.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></sc-if><a href="{{m.h}}" class="sb-i" aria-current="{{m.cur}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.d}}"/></svg>{{m.t}}<sc-if value="{{m.hasC}}" hint-placeholder-val="{{true}}"><span class="sb-c">{{m.c}}</span></sc-if></a><sc-if value="{{m.o}}" hint-placeholder-val="{{false}}"><div class="md-m rm" role="menu" aria-label="Menu modułu {{m.t}}"><button type="button" role="menuitem" onClick="{{m.ask}}">Usuń z konta…</button></div></sc-if></div></sc-for>
   </div></div>
   <sc-if value="{{askOn}}" hint-placeholder-val="{{false}}"><div class="md-sc" onClick="{{no}}"></div><div class="md-dl" role="alertdialog" aria-modal="true" aria-labelledby="md-at" aria-describedby="md-ad"><div class="md-db"><h2 id="md-at">Usunąć moduł „{{askT}}” z konta?</h2><p id="md-ad">Zniknie z paska, szukania, Dziś i Kalendarza, a jego powiadomienia ucichną. Danych nie usuwamy: wrócą, gdy dodasz moduł ponownie.</p><sc-if value="{{over}}" hint-placeholder-val="{{true}}"><p>W planie Free dodasz go z powrotem dopiero, gdy będziesz mieć mniej niż 3 moduły. Teraz masz {{n}}.</p></sc-if></div><div class="md-df"><button type="button" class="md-b" id="md-no" onClick="{{no}}">Anuluj</button><button type="button" class="md-b p" onClick="{{yes}}">Usuń z konta</button></div></div></sc-if>
-  <sc-if value="{{limOn}}" hint-placeholder-val="{{false}}"><div class="md-sc" onClick="{{no}}"></div><div class="md-dl w" role="dialog" aria-modal="true" aria-labelledby="md-lt"><div class="md-db"><h2 id="md-lt">Masz już 3 z 3 modułów</h2><p>To limit planu Free. Pro nie ma limitów w żadnym module.</p><table><thead><tr><th>Moduły</th><th>Free</th><th>Pro</th></tr></thead><tbody><tr><th scope="row">moduły do wyboru na koncie</th><td>3</td><td>bez limitu</td></tr></tbody></table><p class="s">Możesz też zwolnić miejsce: usuń z konta moduł, którego nie używasz. Jego dane zostaną.</p></div><div class="md-df"><button type="button" class="md-b" id="md-no" onClick="{{no}}">Nie teraz</button><a class="md-b p" href="CMSettingsPlan.dc.html">Porównaj plany · 19 zł / mies.</a></div></div></sc-if>
+  <sc-if value="{{limOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMLimit" kind="modules" on-close="{{no}}" hint-size="0,0"></dc-import></sc-if>
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="md-t" role="status">{{toast}}</div></sc-if>
 </div>
 </x-dc>
@@ -72,10 +71,10 @@ class Component extends DCLogic {
   }
   componentWillUnmount() { document.removeEventListener('mousedown', this._dn, true); clearTimeout(this._t); }
   // plansza z otwartym menu albo oknem; stan użytkownika ma pierwszeństwo
-  demo(k) { const s = this.state || {}, d = (this.props || {}).demo; if (s[k] !== undefined) return s[k]; return k === 'menu' ? (d === 'add' ? '+' : d === 'menu' ? 'CMProjects' : '') : (k === 'ask' && d === 'remove' ? 'CMProjects' : ''); }
+  demo(k) { const s = this.state || {}, d = (this.props || {}).demo; if (s[k] !== undefined) return s[k]; return k === 'menu' ? (d === 'add' ? '+' : d === 'menu' ? 'CMProjects' : '') : (k === 'ask' && d === 'remove' ? 'CMProjects' : k === 'lim' && d === 'limit' ? '1' : ''); }
   focus(id) { setTimeout(() => { const e = document.getElementById(id); if (e) e.focus({ preventScroll: true }); }, 30); }
   renderVals() {
-    const P = this.props || {}, st = this.state || {}, ch = st.ch || {}, menu = this.demo('menu'), ask = this.demo('ask'), lim = !!st.lim;
+    const P = this.props || {}, st = this.state || {}, ch = st.ch || {}, menu = this.demo('menu'), ask = this.demo('ask'), lim = !!this.demo('lim');
     const has = (k) => ch[k] !== undefined ? ch[k] : !P.mods || !!P.mods[k];
     const LIMIT = P.plan === 'Free' ? 3 : Infinity;
     const n = MODS.filter((m) => m[0] !== FIXED && has(m[0])).length, full = n >= LIMIT;
@@ -87,14 +86,14 @@ class Component extends DCLogic {
     return {
       rootC: 'md' + (menu && menu !== '+' ? ' mo' : ''), open: st.shut ? 'false' : 'true', openT: st.shut ? 'Rozwiń' : 'Zwiń', tog: () => this.setState({ shut: !st.shut, menu: '' }),
       addE: menu === '+' ? 'true' : 'false', addOn: menu === '+', addGo: () => show('+'), n, full, planK: P.plan === 'Free' ? 'Plan Free · ' + n + ' z 3 modułów' : 'Dostępne moduły',
-      free: MODS.filter((m) => m[0] !== FIXED && !has(m[0])).map((m) => ({ t: m[1], a: m[2], d: m[4], add: () => { if (full) { this.setState({ menu: '', lim: true }); this.focus('md-no'); return; } say(m[1] + ': dodane do konta', { shut: false, ch: { ...ch, [m[0]]: true } }); this.focus('md-d-' + m[0]); setTimeout(() => { location.href = m[0] + '.dc.html'; }, 600); } })),
+      free: MODS.filter((m) => m[0] !== FIXED && !has(m[0])).map((m) => ({ t: m[1], a: m[2], d: m[4], add: () => { if (full) { this.setState({ menu: '', lim: true }); return; } say(m[1] + ': dodane do konta', { shut: false, ch: { ...ch, [m[0]]: true } }); this.focus('md-d-' + m[0]); setTimeout(() => { location.href = m[0] + '.dc.html'; }, 600); } })),
       none: !MODS.some((m) => m[0] !== FIXED && !has(m[0])),
       mine: MODS.filter((m) => has(m[0])).map((m) => { const c = m[0] === 'CMTravel' && P.trips != null ? P.trips : m[3]; return { t: m[1], h: m[0] + '.dc.html', d: m[4], cur: P.active === m[0] ? 'page' : undefined, c, hasC: (!P.mods || !!P.counts) && c != null, rm: m[0] !== FIXED, id: 'md-d-' + m[0], o: menu === m[0], e: menu === m[0] ? 'true' : 'false', go: () => show(m[0]), ask: () => { this.setState({ menu: '', ask: m[0] }); this.focus('md-no'); } }; }),
       askOn: !!askM, askT: askM ? askM[1] : '', over: n > LIMIT, limOn: lim, no: back, yes: () => { say(askM[1] + ': usunięte z konta. Dane czekają.', { ch: { ...ch, [ask]: false } }); this.focus('md-plus'); },
       toastOn: !!st.toast, toast: st.toast || '',
       key: (e) => {
-        if (e.key === 'Escape' && (menu || ask || lim)) { e.preventDefault(); e.stopPropagation(); if (menu) { this.setState({ menu: '' }); this.focus(menu === '+' ? 'md-plus' : 'md-d-' + menu); } else back(); return; }
-        const box = menu ? '.md-m' : ask || lim ? '.md-dl' : '', step = e.key === 'Tab' && box === '.md-dl' ? (e.shiftKey ? -1 : 1) : menu ? { ArrowDown: 1, ArrowUp: -1 }[e.key] : 0;
+        if (e.key === 'Escape' && (menu || ask)) { e.preventDefault(); e.stopPropagation(); if (menu) { this.setState({ menu: '' }); this.focus(menu === '+' ? 'md-plus' : 'md-d-' + menu); } else back(); return; }
+        const box = menu ? '.md-m' : ask ? '.md-dl' : '', step = e.key === 'Tab' && box === '.md-dl' ? (e.shiftKey ? -1 : 1) : menu ? { ArrowDown: 1, ArrowUp: -1 }[e.key] : 0;
         if (!step) return;
         e.preventDefault(); const l = Array.from(document.querySelectorAll(box + ' button,' + box + ' a')); if (l.length) l[(l.indexOf(document.activeElement) + step + l.length) % l.length].focus();
       }

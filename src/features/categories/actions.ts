@@ -21,6 +21,7 @@ const colorSchema = z
   .refine((c) => CATEGORY_COLOR_VALUES.includes(c), "Wybierz kolor z palety.");
 
 export async function createCategory(input: {
+  id?: string;
   name: string;
   color: string;
 }): Promise<ActionResult> {
@@ -31,7 +32,7 @@ export async function createCategory(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = z
-    .object({ name: nameSchema, color: colorSchema })
+    .object({ id: idSchema.optional(), name: nameSchema, color: colorSchema })
     .safeParse(input);
   if (!parsed.success) {
     return {
@@ -51,6 +52,7 @@ export async function createCategory(input: {
   const { data, error } = await supabase
     .from("categories")
     .insert({
+      ...(parsed.data.id && { id: parsed.data.id }),
       user_id: user.id,
       name: parsed.data.name,
       color: parsed.data.color,
