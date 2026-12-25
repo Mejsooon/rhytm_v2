@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -232,4 +232,12 @@ test("a deleted conversation asks first", async () => {
   expect(mockRun).not.toHaveBeenCalledWith("deleteConversation", C1);
   await press("Usuń rozmowę");
   expect(mockRun).toHaveBeenCalledWith("deleteConversation", C1);
+});
+
+test("consents and memory open in the settings, out of the assistant", async () => {
+  await show({ conversation: C1 });
+  await press("Opcje rozmowy: Bieg");
+  await press(/^Zgody i pamięć/);
+  await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith("/moduly/ustawienia/asystent"));
+  expect(mockRouter.dismissAll).toHaveBeenCalled();
 });

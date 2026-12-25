@@ -86,7 +86,7 @@ export function SettingsScreen() {
         <Group inset={INSET}>
           {row("Powiadomienia", Bell, "pink", "/moduly/ustawienia/powiadomienia", { value: PUSH_TEXT[status] })}
           {row("Kalendarz", CalendarDays, "blue", "/moduly/ustawienia/kalendarz")}
-          {data.assistant && row("Asystent", Sparkles, "gray", notYet("Ustawienia asystenta"), { value: data.assistant.hasConsent ? undefined : "bez zgody" })}
+          {data.assistant && row("Asystent", Sparkles, "gray", "/moduly/ustawienia/asystent", { value: data.assistant.hasConsent ? undefined : "bez zgody" })}
           {row("Sejf", LockKeyhole, "sea", notYet("Sejf"))}
         </Group>
         <Group inset={INSET}>

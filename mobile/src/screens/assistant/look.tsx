@@ -36,9 +36,9 @@ export const Tile = ({ look: { Icon, background, color } }: { look: Look }) => (
   </View>
 );
 
-export const Bar = ({ part }: { part: number }) => (
+export const Bar = ({ part, isFull }: { part: number; isFull?: boolean }) => (
   <View style={styles.bar}>
-    <View style={[styles.filled, { width: `${Math.min(100, Math.max(0, part * 100))}%` }]} />
+    <View style={[styles.filled, { width: `${Math.min(100, Math.max(0, part * 100))}%` }, isFull && styles.full]} />
   </View>
 );
 
@@ -51,6 +51,7 @@ export const Gray = ({ children, isLive }: { children: string; isLive?: boolean 
 const styles = StyleSheet.create({
   tile: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.track, overflow: "hidden" },
+  full: { backgroundColor: "#d97706" },
   filled: { height: 6, borderRadius: 3, backgroundColor: colors.green },
   gray: { paddingHorizontal: 4 },
 });

@@ -8,6 +8,7 @@ function counter() {
     mounted += change;
     listeners.forEach((listener) => listener());
   };
+  const howMany = () => mounted;
   const isAny = () => mounted > 0;
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
@@ -20,14 +21,14 @@ function counter() {
       return () => count(-1);
     }, [isMounted]);
   const useAny = () => useSyncExternalStore(subscribe, isAny, () => false);
-  return { isAny, useCounted, useAny };
+  return { howMany, isAny, useCounted, useAny };
 }
 
 // iOS shows only one sheet at a time, so one that opens by itself has to wait
-export const { isAny: isAnySheet, useCounted: useCountedSheet, useAny: useAnySheet } = counter();
-// ...and opens no other window until it has gone
-export function afterSheets(go: () => void) {
-  if (isAnySheet()) setTimeout(() => afterSheets(go), 50);
+export const { howMany: openSheets, isAny: isAnySheet, useCounted: useCountedSheet, useAny: useAnySheet } = counter();
+// ...and opens no other window until it has gone. `left`: how many may stay, such as the assistant, which counts as one.
+export function afterSheets(go: () => void, left = 0) {
+  if (openSheets() > left) setTimeout(() => afterSheets(go, left), 50);
   else go();
 }
 // A bar of its own at the bottom of a screen, in place of the tabs

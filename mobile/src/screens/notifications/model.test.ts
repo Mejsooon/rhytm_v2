@@ -20,6 +20,7 @@ it.each([
   ["/rozmowy", { conversation: null }],
   [`/rozmowy/${ID}`, { conversation: ID }],
   ["/ustawienia/kosz", { path: "/moduly/kosz" }],
+  ["/ustawienia/asystent", { path: "/moduly/ustawienia/asystent" }],
   ["/ustawienia/kalendarz", { path: "/moduly/ustawienia/kategorie" }],
   ["/ustawienia/konto", { path: "/moduly/ustawienia" }],
   ["/sport/szablony", { path: "/moduly/sport/szablony" }],

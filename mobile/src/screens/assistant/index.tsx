@@ -26,6 +26,7 @@ import type { PhoneAssistant } from "@/features/phone/contract";
 import { AssistantFace } from "~/components/assistant-face";
 import { Button } from "~/components/button";
 import { MenuFrame, MenuRow } from "~/components/menu";
+import { afterSheets } from "~/components/open-sheets";
 import { Press } from "~/components/press";
 import { RoundButtons } from "~/components/round-buttons";
 import { Txt } from "~/components/text";
@@ -186,8 +187,10 @@ function Loaded({ data, loadedAt, refresh, params, isAsking, isHalf, isListOpen,
     if (router.canDismiss()) router.dismissAll();
     openTarget({ url });
   };
-  // shortcut: a message until the assistant has its settings on the phone (the next part of this package)
-  const openSettings = () => toast("Ustawienia asystenta: jeszcze nie działają w tej wersji aplikacji.");
+  const openSettings = () => {
+    closeSheet();
+    afterSheets(() => leave("/ustawienia/asystent"), 1);
+  };
   const copy = (text: string) => void setStringAsync(text).then(() => toast("Skopiowano"), () => toast("Nie udało się skopiować."));
   // The server takes a place only with the first question
   const place = openId || conversation ? null : about;

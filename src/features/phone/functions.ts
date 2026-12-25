@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, saveConsent, saveAddressForm } from "@/features/assistant/actions";
+import { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, saveConsent, saveAddressForm, saveChangeModules, saveWebSearch, saveTalkSwitch, editMemory, forgetMemories, restoreMemories, deleteAllConversations, withdrawConsent } from "@/features/assistant/actions";
 import { applyChange, chooseChange, declineChange, redoChange, refreshChange, undoChange } from "@/features/assistant/changes/change-actions";
 import { changeOccurrence, createBlock, loadMoveBusy } from "@/features/calendar/actions";
 import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
@@ -109,7 +109,7 @@ import {
 } from "@/features/travel/actions";
 import { bookingSchema, createUndoSchema, editTripSchema, expenseSchema, itemSchema, moveSchema, nearSchema, newTripSchema, packTemplateSchema, pointSchema, querySchema, refundSchema, skipKeySchema, travelSchema } from "@/features/travel/schemas";
 import type { ActionResult } from "@/lib/action-result";
-import { loadPhoneAssistant } from "./assistant";
+import { loadPhoneAssistant, loadPhoneAssistantSettings } from "./assistant";
 import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
@@ -441,6 +441,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   search: { stages: ["active"], args: z.tuple([z.string().max(100)]), run: ([query], { supabase, userId }) => searchPhone(supabase, userId, query) },
   settings: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneSettings(supabase, userId) },
   assistant: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneAssistant(supabase, userId) },
+  assistantSettings: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneAssistantSettings(supabase, userId) },
   stopAnswer: pageAction([actionInput], stopAnswer),
   rateAnswer: pageAction([actionInput, actionInput], rateAnswer),
   setConversationSources: pageAction([actionInput, actionInput], setConversationSources),
@@ -452,6 +453,14 @@ export const PHONE_FUNCTIONS: PhoneList = {
   dropReturn: pageAction([actionInput], dropReturn),
   saveConsent: pageAction([actionInput, actionInput, actionInput, actionInput, actionInput], saveConsent),
   saveAddressForm: pageAction([actionInput], saveAddressForm),
+  saveChangeModules: pageAction([actionInput, actionInput], saveChangeModules),
+  saveWebSearch: pageAction([actionInput, actionInput], saveWebSearch),
+  saveTalkSwitch: pageAction([actionInput, actionInput], saveTalkSwitch),
+  editMemory: pageAction([actionInput, actionInput], editMemory),
+  forgetMemories: pageAction([actionInput], forgetMemories),
+  restoreMemories: pageAction([actionInput], restoreMemories),
+  deleteAllConversations: pageAction([], deleteAllConversations),
+  withdrawConsent: pageAction([], withdrawConsent),
   applyChange: pageAction([actionInput], applyChange),
   chooseChange: pageAction([actionInput, actionInput], chooseChange),
   declineChange: pageAction([actionInput], declineChange),

@@ -13,8 +13,11 @@ const call = (id: string, kind: CardClick) => {
   return changeCard(kind === "apply" ? "applyChange" : kind === "decline" ? "declineChange" : "redoChange", id);
 };
 
+// What a card needs from the screen it is on
+export type CardHost = Pick<Chat, "putChanges" | "reloadChanges" | "say">;
+
 // The clicks on one card, as on the web (use-change.ts there). What it shows comes only from the server.
-export function useChange(change: ChangeView, chat: Chat) {
+export function useChange(change: ChangeView, chat: CardHost) {
   const isRunning = useRef(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<{ message: string; isConflict: boolean; state: ChangeState } | null>(null);

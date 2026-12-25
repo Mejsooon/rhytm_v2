@@ -21,7 +21,7 @@ vi.mock("@/features/calendar/settings-actions", () => ({}));
 vi.mock("@/features/projects/block-tasks", () => ({}));
 vi.mock("./calendar", () => ({}));
 vi.mock("./assistant", () => ({}));
-vi.mock("@/features/assistant/actions", () => Object.fromEntries(["stopAnswer", "rateAnswer", "setConversationSources", "openConversation", "deleteConversation", "forgetMemory", "waitForData", "setReturn", "dropReturn", "saveConsent", "saveAddressForm"].map((name) => [name, vi.fn()])));
+vi.mock("@/features/assistant/actions", () => Object.fromEntries(["stopAnswer", "rateAnswer", "setConversationSources", "openConversation", "deleteConversation", "forgetMemory", "waitForData", "setReturn", "dropReturn", "saveConsent", "saveAddressForm", "saveChangeModules", "saveWebSearch", "saveTalkSwitch", "editMemory", "forgetMemories", "restoreMemories", "deleteAllConversations", "withdrawConsent"].map((name) => [name, vi.fn()])));
 vi.mock("@/features/assistant/changes/change-actions", () => Object.fromEntries(["applyChange", "chooseChange", "declineChange", "redoChange", "refreshChange", "undoChange"].map((name) => [name, vi.fn()])));
 vi.mock("./habits", () => ({}));
 vi.mock("./notifications", () => ({}));
@@ -1167,6 +1167,11 @@ it("keeps the agreement with installed apps", () => {
         "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
       ],
       [
+        "assistantSettings",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
         "stopAnswer",
         "active",
         "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
@@ -1220,6 +1225,46 @@ it("keeps the agreement with installed apps", () => {
         "saveAddressForm",
         "active",
         "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "saveChangeModules",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "saveWebSearch",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "saveTalkSwitch",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "editMemory",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "forgetMemories",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "restoreMemories",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "deleteAllConversations",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "withdrawConsent",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
       ],
       [
         "applyChange",
