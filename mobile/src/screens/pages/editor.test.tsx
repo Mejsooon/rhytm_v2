@@ -26,8 +26,17 @@ jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock("~/utils/pick-photo", () => ({ pickPhoto: async () => ({ path: "u/x.png", url: "https://pliki/x.png", name: "x.png" }) }));
 jest.mock("~/utils/pick-file", () => ({ pickFile: async () => null }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
-jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, onNetwork: () => () => {}, useNetworkNotice: () => null }));
-jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockPage, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+const mockListeners = new Set<() => void>();
+jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, onNetwork: (listener: () => void) => (mockListeners.add(listener), () => mockListeners.delete(listener)), useNetworkNotice: () => null }));
+let mockRedraw = () => {};
+let mockLoadedAt = 1;
+jest.mock("~/data/screens", () => ({
+  useScreen: () => {
+    const { useReducer } = jest.requireActual("react");
+    mockRedraw = useReducer((n: number) => n + 1, 0)[1];
+    return { data: mockPage, loadedAt: mockLoadedAt, hasFailed: false, refresh: mockRefresh };
+  },
+}));
 jest.mock("~/components/page-frame", () => ({
   PageFrame: (props: PageFrameProps) => {
     const { useImperativeHandle } = jest.requireActual("react");
@@ -75,6 +84,8 @@ async function write(text = "Pierwszy") {
 beforeEach(() => {
   jest.useFakeTimers();
   mockSent.length = 0;
+  mockRefresh.mockReset();
+  mockLoadedAt = 1;
   mockOnline = true;
   mockRun.mockReset();
   mockRun.mockImplementation(async (name: string) => ({ ok: true, result: { ok: true, ...(name === "savePageBody" && { version: 8 }), ...(name === "createSubpage" && { id: "pod" }) } }));
@@ -146,6 +157,7 @@ it("adds a subpage only after the server has made it, and opens it", async () =>
 });
 
 it("puts a chosen photo into its block", async () => {
+  mockPage.doc.push({ id: "z", type: "image", props: { url: "" }, children: [] } as unknown as DocBlock);
   await show();
   await write();
   await say({ type: "tap", key: opened().key, what: "photo", block: { ...block, id: "z", type: "image", props: { url: "" } } });
@@ -172,4 +184,80 @@ it("does not open without the internet", async () => {
   await fireEvent.press(screen.getByText("Drugi"));
   expect(await screen.findByText("Do tego potrzebujesz internetu.")).toBeTruthy();
   expect(mockSent).toHaveLength(0);
+});
+
+const database = (ref: string) => ({ id: `b-${ref}`, type: "database", props: { ref }, content: undefined, children: [] }) as unknown as DocBlock;
+const later = async (ms = 700) => {
+  await act(async () => jest.advanceTimersByTime(ms));
+  await settle();
+};
+const comes = (change: Partial<PhonePageView>) => async () => {
+  mockPage = { ...mockPage, ...change };
+  mockLoadedAt = Date.now() + 1;
+  mockRedraw();
+};
+
+it("starts the next text from the one that won, with its version", async () => {
+  await show();
+  await write();
+  mockRun.mockImplementationOnce(async () => ({ ok: true, result: { ok: false, code: "changed", message: "Zmieniono gdzie indziej" } }));
+  mockRefresh.mockImplementation(comes({ doc: [paragraph("a", "Cudzy")], version: 40 }));
+  await say({ type: "doc", key: opened().key, doc: [paragraph("a", "Raz")] });
+  await later();
+  await fireEvent.press(screen.getByText("Cudzy"));
+  expect(opened().doc).toEqual([paragraph("a", "Cudzy")]);
+  await say({ type: "doc", key: opened().key, doc: [paragraph("a", "Cudzy i mój")] });
+  await later();
+  expect(saves().at(-1)!.slice(2, 4)).toEqual([[paragraph("a", "Cudzy i mój")], 40]);
+});
+
+it("takes a removed database out of the trash also after the editor was closed", async () => {
+  mockPage.doc = [paragraph("a", "Pierwszy"), database("one")];
+  await show();
+  await write();
+  const { key } = opened();
+  await say({ type: "doc", key, doc: [paragraph("a", "Pierwszy")] });
+  mockRefresh.mockImplementation(comes({ doc: [paragraph("a", "Pierwszy")], version: 8 }));
+  await say({ type: "closed", key });
+  expect(saves().at(-1)![4]).toEqual(["one"]);
+  await later(10);
+  await say({ type: "doc", key, doc: [paragraph("a", "Pierwszy"), database("one")] });
+  await later();
+  expect(saves().at(-1)!.slice(4)).toEqual([[], ["one"]]);
+});
+
+it("does not let late words of a closed editor cover a newer text", async () => {
+  await show();
+  await write();
+  const { key } = opened();
+  mockRefresh.mockImplementation(comes({ doc: [paragraph("a", "Nowszy")], version: 40 }));
+  await say({ type: "closed", key });
+  await say({ type: "doc", key, doc: [paragraph("a", "Stary")] });
+  await later();
+  expect(saves()).toHaveLength(0);
+  expect(screen.getByText("Nowszy")).toBeTruthy();
+});
+
+it("saves by itself once the network is back", async () => {
+  await show();
+  await write();
+  mockRun.mockImplementationOnce(async () => ({ ok: false }));
+  await say({ type: "doc", key: opened().key, doc: [paragraph("a", "Raz")] });
+  await later();
+  expect(saves()).toHaveLength(1);
+  await act(async () => mockListeners.forEach((listener) => listener()));
+  await settle();
+  expect(saves().length).toBeGreaterThan(1);
+  expect(screen.getByText("Raz")).toBeTruthy();
+});
+
+it("gives the screen back when the editor does not load, and loads it again next time", async () => {
+  await show();
+  await fireEvent.press(screen.getByText("Drugi"));
+  await later(20_000);
+  expect(await screen.findByText("Nie udało się otworzyć edytora. Spróbuj ponownie.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Gotowe" })).toBeNull();
+  await fireEvent.press(screen.getByText("Drugi"));
+  await say({ type: "ready" });
+  expect(opened()).toMatchObject({ focus: "b" });
 });

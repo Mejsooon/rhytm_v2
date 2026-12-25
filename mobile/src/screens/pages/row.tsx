@@ -2,7 +2,7 @@ import ArrowDown from "lucide-react-native/icons/chevron-down";
 import ArrowUp from "lucide-react-native/icons/chevron-up";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 
 import type { DatabaseStore } from "@/features/pages/database-engine";
@@ -180,12 +180,19 @@ const NO_DATABASES: LoadedDatabase[] = [];
 // Databases inside the notes come separately, also those the text does not mention: restored from the trash
 function useNotes({ data, row, files, title, store }: { data: PhonePageView; row: PageRow; files: PhoneFiles; title: string; store: DatabaseStore }) {
   const toast = useToast();
+  const { engines } = usePages();
   const { data: loaded, loadedAt, hasFailed, refresh } = useScreen("rowContent", row.id);
   const databases = loaded?.databases ?? NO_DATABASES;
   useLoadedDatabases(databases, data.today, loadedAt, refresh);
   const allFiles = useMemo(() => ({ ...files, ...loaded?.files }), [files, loaded]);
   const titles = useMemo(() => Object.fromEntries(databases.map(({ id, title }) => [id, title])), [databases]);
-  const blocks = loaded ? withOrphans(row.body, databases.map(({ id }) => id), loaded.pages) : row.body;
+  // Taken out here, but the loaded copy may still have them
+  const [gone, setGone] = useState<string[]>([]);
+  const refs = [...databases.map(({ id }) => id), ...(loaded?.pages ?? [])];
+  // Once it does not, they count again: one may come back from the trash
+  if (gone.some((ref) => !refs.includes(ref))) setGone(gone.filter((ref) => refs.includes(ref)));
+  const isHere = (ref: string) => !gone.includes(ref);
+  const blocks = loaded ? withOrphans(row.body, databases.map(({ id }) => id).filter(isHere), loaded.pages.filter(isHere)) : row.body;
   // What has been changed since the last drawing
   const latest = useRef(blocks);
   // What the editor has
@@ -202,11 +209,17 @@ function useNotes({ data, row, files, title, store }: { data: PhonePageView; row
     databases: titles,
     current: () => latest.current,
     change: (doc) => {
+      const now = docRefs(doc);
+      const removed = [...docRefs(latest.current)].filter((ref) => !now.has(ref));
+      if (removed.length) setGone((before) => [...before, ...removed]);
       latest.current = doc;
       written.current = doc;
       store.setBody(row.id, doc);
     },
-    flush: async () => store.flushBody(),
+    flush: async () => {
+      store.flushBody();
+      await engines.find(store.id)?.idle();
+    },
     refresh,
   });
   const { isWriting, drop } = editor;

@@ -1,6 +1,6 @@
 import { File } from "expo-file-system";
 import { fetch } from "expo/fetch";
-import { launchImageLibraryAsync } from "expo-image-picker";
+import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from "expo-image-picker";
 
 import type { PhotoType } from "@/features/phone/contract";
 
@@ -16,7 +16,8 @@ export type Photo = { path: string; url: string; name: string };
 // null: nothing was chosen. A string: what went wrong.
 export async function pickPhoto(onStart: () => void): Promise<Photo | string | null> {
   try {
-    const chosen = (await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 })).assets?.[0];
+    // Compatible: the iPhone keeps photos as HEIC, which the browser of the web may not show
+    const chosen = (await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Compatible })).assets?.[0];
     if (!chosen) return null;
     const file = new File(chosen.uri);
     if (!isGoodType(chosen.mimeType)) return "Zdjęcie musi być w formacie PNG, JPG, WebP albo GIF.";

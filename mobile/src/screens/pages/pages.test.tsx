@@ -28,7 +28,8 @@ jest.mock("expo-crypto", () => ({ randomUUID: () => "new-id" }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, onNetwork: () => () => {}, useNetworkNotice: () => null }));
-jest.mock("~/components/page-frame", () => ({ PageFrame: () => null }));
+let mockFrame: { onMessage: (text: string) => void };
+jest.mock("~/components/page-frame", () => ({ PageFrame: (props: typeof mockFrame) => ((mockFrame = props), null) }));
 jest.mock("~/data/screens", () => ({ useScreen: (name: string) => ({ data: mockCopies[name] ?? null, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 let answers: Record<string, object>;
@@ -194,6 +195,18 @@ it("shows what came back from the trash to the notes of a row", async () => {
   await show(<RowScreen />, { page: "strona", row: "c" });
   expect(screen.queryByText("Nic tu jeszcze nie ma.")).toBeNull();
   expect(screen.getByLabelText("Nazwa bazy danych").props.value).toBe("Filmy");
+});
+
+it("does not bring back a database just taken out of the notes of a row", async () => {
+  mockCopies.rowContent = { databases: [{ ...filmsDatabase(), title: "Filmy" }], pages: [], files: {} };
+  await show(<RowScreen />, { page: "strona", row: "c" });
+  const say = (message: object) => act(async () => mockFrame.onMessage(JSON.stringify(message)));
+  await say({ type: "ready" });
+  await press("Pisz na końcu strony");
+  await say({ type: "doc", key: 1, doc: [task("t1", "Futerał")] });
+  await say({ type: "closed", key: 1 });
+  expect(screen.getByText("Futerał")).toBeTruthy();
+  expect(screen.queryByLabelText("Nazwa bazy danych")).toBeNull();
 });
 
 it("shows the saved notes again when they were changed elsewhere, and saves the next change", async () => {
