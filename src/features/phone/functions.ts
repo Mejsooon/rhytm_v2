@@ -18,7 +18,8 @@ import { sendFeedback } from "@/features/help/actions";
 import { feedbackSchema } from "@/features/help/feedback-schema";
 import { setModule, setModuleOrder } from "@/features/modules/actions";
 import { MODULE_KEYS, TILE_KEYS } from "@/features/modules/model";
-import { restoreRow } from "@/features/pages/actions";
+import { importCsvRows, restoreRow } from "@/features/pages/actions";
+import { importOptionsSchema, importRowsSchema as csvRowsSchema } from "@/features/pages/schemas";
 import { createNamedPage } from "@/features/pages/doc-actions";
 import { markRead } from "@/features/notifications/inbox-actions";
 import { saveNotificationSettings, sendTestPush } from "@/features/notifications/actions";
@@ -50,8 +51,9 @@ import {
   undoCategory as undoMoneyCategory,
   updateTransaction,
 } from "@/features/money/actions";
-import { accountInputSchema, categoryInputSchema, rowIdsSchema, subInputSchema, subUndoSchema, txInputSchema } from "@/features/money/schemas";
-import { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, setTodayRenewals, undoAddSubscription, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
+import { importStatement, loadKnown, undoImport } from "@/features/money/import-actions";
+import { accountInputSchema, categoryInputSchema, importRowsSchema, importUndoSchema, rowIdsSchema, subInputSchema, subUndoSchema, txInputSchema } from "@/features/money/schemas";
+import { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, setTodayRenewals, undoAddSubscription, undoImportSubscriptions, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import { saveActivity } from "@/features/sport/activity-actions";
 import { deleteExercise, saveExercise, setExerciseHidden } from "@/features/sport/exercise-actions";
@@ -222,6 +224,11 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteSubscription: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteSubscription(id) },
   // Undoes deleteSubscription
   restoreSubscription: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreRow(id) },
+  knownTransactions: { stages: ["active"], args: z.tuple([isoDateSchema, isoDateSchema]), run: ([from, to]) => loadKnown(from, to) },
+  importStatement: { stages: ["active"], args: z.tuple([idSchema, importRowsSchema, idSchema]), run: ([accountId, rows, importId]) => importStatement(accountId, rows, importId) },
+  undoImport: { stages: ["active"], args: z.tuple([idSchema]), run: ([importId]) => undoImport(importId) },
+  importSubscriptions: { stages: ["active"], args: z.tuple([idSchema, csvRowsSchema, importOptionsSchema]), run: ([blockId, rows, options]) => importCsvRows(blockId, [], rows, options) },
+  undoImportSubscriptions: { stages: ["active"], args: z.tuple([importUndoSchema.shape.rowIds, importUndoSchema.shape.options]), run: ([rowIds, options]) => undoImportSubscriptions(rowIds, options) },
   showTodayRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setTodayRenewals(on) },
   showRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on], { supabase, userId }) => showRenewals(supabase, userId, on) },
   markMissed: { stages: ["active"], args: z.tuple([sportTargetSchema, skipReasonSchema.nullable()]), run: ([target, reason]) => markMissed(target, reason) },

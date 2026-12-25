@@ -45,8 +45,10 @@ import type {
   updateTransaction,
 } from "@/features/money/actions";
 import type { MoneyData, Tx } from "@/features/money/model";
-import type { restoreRow } from "@/features/pages/actions";
-import type { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
+import type { importStatement, loadKnown, undoImport } from "@/features/money/import-actions";
+import type { importCsvRows, restoreRow } from "@/features/pages/actions";
+import type { FieldOption } from "@/features/pages/fields";
+import type { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoImportSubscriptions, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import type { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { saveActivity } from "@/features/sport/activity-actions";
@@ -309,6 +311,13 @@ export type PhoneFunctions = {
   undoAddSubscription: Web<typeof undoAddSubscription>;
   deleteSubscription: Web<typeof deleteSubscription>;
   restoreSubscription: Web<typeof restoreRow>;
+  // Saved transactions around the dates of a bank statement, to find the ones the file repeats
+  knownTransactions: Web<typeof loadKnown>;
+  importStatement: Web<typeof importStatement>;
+  undoImport: Web<typeof undoImport>;
+  // rows: values by field; options: kinds from the file that the table does not have yet
+  importSubscriptions: (blockId: string, rows: Record<string, unknown>[], options: Record<string, FieldOption[]>) => Awaited<ReturnType<typeof importCsvRows>>;
+  undoImportSubscriptions: Web<typeof undoImportSubscriptions>;
   showRenewals: (on: boolean) => ActionResult;
   showTodayRenewals: (on: boolean) => ActionResult;
   markMissed: Web<typeof markMissed>;

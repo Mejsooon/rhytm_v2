@@ -7,6 +7,7 @@ import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
 
 import { Button } from "~/components/button";
+import { CardList } from "~/components/card";
 import { Chip, Chips } from "~/components/choices";
 import { Place } from "~/components/place";
 import { BackPill, RoundButtons } from "~/components/round-buttons";
@@ -14,7 +15,7 @@ import { SearchField } from "~/components/search-field";
 import { useScreen } from "~/data/screens";
 import { Failed } from "~/screens/habits/provider";
 
-import { Quiet, TxDays } from "./look";
+import { LinkRow, Quiet, TxDays } from "./look";
 import { countBetween, countText, type Filter, fitsFilter, groupByDay, monthWord } from "./model";
 import { useMoney } from "./provider";
 import { useMoneySearch } from "./use-search";
@@ -23,7 +24,7 @@ const FILTERS: [Filter, string][] = [["all", "Wszystkie"], ["expense", "Wydatki"
 const results = (count: number) => plPlural(count, "wynik", "wyniki", "wyników");
 
 export function TransactionsScreen() {
-  const { data, version, openAdd } = useMoney();
+  const { data, version, openAdd, openStatement } = useMoney();
   const router = useRouter();
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -82,6 +83,11 @@ export function TransactionsScreen() {
           )}
         </>
       )}
+      <View style={styles.more}>
+        <CardList>
+          <LinkRow label="Importuj wyciąg z banku" onPress={openStatement} />
+        </CardList>
+      </View>
     </Place>
   );
 }

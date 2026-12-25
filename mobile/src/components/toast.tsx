@@ -12,8 +12,10 @@ import { Txt } from "./text";
 export const VISIBLE_MS = 6000;
 
 // `action` is an undo, or "Ponów" for a save that failed
-type Show = (message: string, action?: () => void, label?: string) => void;
-type Current = { id: number; message: string; action?: () => void; label: string };
+// `more`: another button before it
+type More = { label: string; onPress: () => void };
+type Show = (message: string, action?: () => void, label?: string, more?: More) => void;
+type Current = { id: number; message: string; action?: () => void; label: string; more?: More };
 
 const ToastContext = createContext<Show>(() => {});
 const CurrentContext = createContext<{ current: Current | null; hide: () => void }>({ current: null, hide: () => {} });
@@ -26,9 +28,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const nextId = useRef(0);
   const anySheet = useAnySheet();
 
-  const show = useCallback<Show>((message, action, label = "Cofnij") => {
+  const show = useCallback<Show>((message, action, label = "Cofnij", more) => {
     nextId.current += 1;
-    setCurrent({ id: nextId.current, message, action, label });
+    setCurrent({ id: nextId.current, message, action, label, more });
   }, []);
 
   useEffect(() => {
@@ -52,9 +54,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 export function ToastBar({ style }: { style: StyleProp<ViewStyle> }) {
   const { current, hide } = useContext(CurrentContext);
   if (!current) return null;
-  const act = () => {
+  const { action, label, more } = current;
+  const act = (press: () => void) => {
     hide();
-    current.action?.();
+    press();
   };
   return (
     <Animated.View key={current.id} entering={FadeInDown.duration(300)} exiting={FadeOut.duration(150)} accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.toast, style]}>
@@ -63,10 +66,17 @@ export function ToastBar({ style }: { style: StyleProp<ViewStyle> }) {
           {current.message}
         </Txt>
       </View>
-      {current.action && (
-        <Press onPress={act} style={styles.action}>
+      {more && (
+        <Press onPress={() => act(more.onPress)} style={[styles.action, styles.more]}>
           <Txt variant="bodyStrong" color={colors.greenOnDark}>
-            {current.label}
+            {more.label}
+          </Txt>
+        </Press>
+      )}
+      {action && (
+        <Press onPress={() => act(action)} style={styles.action}>
+          <Txt variant="bodyStrong" color={colors.greenOnDark}>
+            {label}
           </Txt>
         </Press>
       )}
@@ -92,4 +102,5 @@ const styles = StyleSheet.create({
   text: { flex: 1 },
   message: { fontSize: 15, lineHeight: 20 },
   action: { height: 44, paddingHorizontal: 14, justifyContent: "center" },
+  more: { paddingHorizontal: 6, marginRight: -12 },
 });

@@ -37,6 +37,7 @@ vi.mock("./sport", () => ({}));
 vi.mock("./money", () => ({}));
 vi.mock("@/features/money/actions", () => ({}));
 vi.mock("@/features/money/subscription-actions", () => ({}));
+vi.mock("@/features/money/import-actions", () => ({}));
 vi.mock("@/features/pages/actions", () => ({}));
 vi.mock("./today", () => ({}));
 vi.mock("./trash", () => ({}));
@@ -464,6 +465,31 @@ it("keeps the agreement with installed apps", () => {
         "restoreSubscription",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "knownTransactions",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"}],"items":false,"minItems":2,"maxItems":2}",
+      ],
+      [
+        "importStatement",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"minItems":1,"maxItems":2000,"type":"array","items":{"type":"object","properties":{"date":{"type":"string","pattern":"^\\\\d{4}-\\\\d{2}-\\\\d{2}$"},"amount":{"type":"integer","minimum":-999999999,"maximum":999999999},"description":{"type":"string","minLength":1,"maxLength":200},"key":{"type":"string"},"categoryId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"transferAccountId":{"anyOf":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"null"}]},"incomeOther":{"type":"boolean"}},"required":["date","amount","description","key","categoryId","transferAccountId"]}},{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "undoImport",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "importSubscriptions",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"maxItems":5000,"type":"array","items":{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{}}},{"type":"object","propertyNames":{"type":"string","maxLength":64},"additionalProperties":{"maxItems":100,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":64},"label":{"type":"string","minLength":1,"maxLength":60},"color":{"type":"string","maxLength":16,"pattern":"^(#[0-9a-fA-F]{3,8})?$"}},"required":["id","label","color"]}}}],"items":false,"minItems":3,"maxItems":3}",
+      ],
+      [
+        "undoImportSubscriptions",
+        "active",
+        "{"type":"array","prefixItems":[{"minItems":1,"maxItems":5000,"type":"array","items":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}},{"type":"object","propertyNames":{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"additionalProperties":{"maxItems":100,"type":"array","items":{"type":"string","maxLength":64}}}],"items":false,"minItems":2,"maxItems":2}",
       ],
       [
         "showTodayRenewals",

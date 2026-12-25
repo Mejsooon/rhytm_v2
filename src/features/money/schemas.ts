@@ -119,6 +119,8 @@ export const importRowsSchema = z
         key: z.string(),
         categoryId: idSchema.nullable(),
         transferAccountId: idSchema.nullable(),
+        // Income only: "Inne", outside the income of the month. The web does not ask about it.
+        incomeOther: z.boolean().optional(),
       })
       .refine((r) => r.key === rowKey(r.date, r.amount, r.description), SAVE_ERROR)
       .refine((r) => r.amount > 0 || r.categoryId !== null || r.transferAccountId !== null, "Wybierz kategorię."),
@@ -138,6 +140,8 @@ export const subInputSchema = z.object({
   remind: z.boolean(),
   accountId: idSchema.nullable(),
 });
+
+export const importUndoSchema = z.object({ rowIds: z.array(idSchema).min(1).max(5000), options: z.record(idSchema, z.array(z.string().max(64)).max(100)) });
 
 export const subUndoSchema = z.object({
   rowId: idSchema,

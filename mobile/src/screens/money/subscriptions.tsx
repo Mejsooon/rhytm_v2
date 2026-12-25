@@ -15,11 +15,12 @@ import { SavedToggle } from "~/components/toggle";
 import { Numbers } from "~/screens/habits";
 import { colors, fonts } from "~/theme";
 
+import { LinkRow } from "./look";
 import { useMoney } from "./provider";
 import { kindLook, subsPageOf } from "./subs-model";
 
 export function SubscriptionsScreen() {
-  const { data, actions, openFixed, openSub } = useMoney();
+  const { data, actions, openFixed, openSub, openSubsImport } = useMoney();
   const router = useRouter();
   // The category it was opened from
   const { from } = useLocalSearchParams<{ from?: string }>();
@@ -122,6 +123,11 @@ export function SubscriptionsScreen() {
           </View>
         </>
       )}
+      <View style={styles.csv}>
+        <CardList>
+          <LinkRow label="Importuj z CSV" onPress={openSubsImport} />
+        </CardList>
+      </View>
     </Place>
   );
 }
@@ -141,4 +147,5 @@ const styles = StyleSheet.create({
   advice: { fontSize: 15, lineHeight: 21, paddingTop: 4, paddingBottom: 14 },
   search: { marginTop: 12 },
   calendar: { marginTop: 28 },
+  csv: { marginTop: 12 },
 });

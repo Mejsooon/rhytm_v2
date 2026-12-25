@@ -8,6 +8,7 @@ import { useToast } from "~/components/toast";
 import { useSend } from "~/data/use-send";
 
 import type { ReadTx, TxDraft } from "./form-model";
+import { type ChosenRow, type ReadSubs, savedText } from "./import-model";
 import { monthOf, monthWord, txRow } from "./model";
 import type { ReadAccount, ReadCategory } from "./setup-model";
 
@@ -140,6 +141,23 @@ export function useMoneyActions(data: MoneyData, month: string, refresh: () => P
         { onFresh: onSaved },
       ),
     remindSub: ({ rowId }: Subscription, isOn: boolean) => submit(() => run("setSubscriptionRemind", rowId, isOn)),
+    // `onSaved` comes with the new balances, which the second button opens
+    importStatement: (accountId: string, rows: ChosenRow[], importId: string, onSaved: () => void, onFixBalance: () => void) =>
+      submit(() => run("importStatement", accountId, rows, importId), undefined, {
+        onFresh: () => {
+          onSaved();
+          toast(`Zaimportowano ${savedText(rows.length)}`, () => undoing(() => run("undoImport", importId)), "Cofnij", { label: "Popraw saldo", onPress: onFixBalance });
+        },
+      }),
+    importSubs: ({ toSave, newOptions }: ReadSubs, onSaved: (rowIds: string[]) => void) => submit(() => run("importSubscriptions", data.subs.blockId, toSave, newOptions), ({ rowIds }) => onSaved(rowIds), { once: true }),
+    undoSubsImport: (rowIds: string[], options: Record<string, string[]>, onSaved: () => void) =>
+      submit(
+        () => run("undoImportSubscriptions", rowIds, options),
+        () => {
+          onSaved();
+          toast("Cofnięto import");
+        },
+      ),
     showRenewals: (isOn: boolean) => submit(() => run("showRenewals", isOn)),
     showTodayRenewals: (isOn: boolean) => submit(() => run("showTodayRenewals", isOn)),
   };

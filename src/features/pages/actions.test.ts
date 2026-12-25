@@ -620,6 +620,13 @@ describe("importCsvRows", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/pieniadze");
   });
 
+  it("a full plan says how many fit", async () => {
+    tables.page_fields = fakeTable({ data: fields });
+    tables.page_rows = fakeTable({ error: { message: "limit_free:subscriptions" }, single: null });
+    tables.page_rows.maybeSingle?.mockResolvedValue({ data: null, error: null });
+    expect(await importCsvRows(BLOCK, [], [{ [TITLE_FIELD]: "Netflix" }])).toEqual({ ok: false, message: "W tym pliku jest za dużo wierszy. Twój plan mieści 15 subskrypcji." });
+  });
+
   it("refuses when the block or page is in the trash", async () => {
     tables.page_blocks = fakeTable({ single: null });
     expect(await importCsvRows(BLOCK, [], [{}])).toEqual({ ok: false, message: "Nie znaleziono bloku." });
@@ -724,7 +731,7 @@ describe("importCsvRows", () => {
         { [NUMBER_FIELD]: 5 },
       ],
     );
-    expect(result).toEqual({ ok: true, fieldIds: [NEW_FIELD], count: 2 });
+    expect(result).toEqual({ ok: true, fieldIds: [NEW_FIELD], rowIds: expect.any(Array), count: 2 });
     expect(tables.page_fields.insert).toHaveBeenCalledWith(
       expect.objectContaining({ block_id: BLOCK, user_id: "u1", name: "Uwagi", type: "text", position: 2, is_title: false }),
     );
@@ -749,7 +756,7 @@ describe("importCsvRows", () => {
       [{ [CHOICE_FIELD]: "o2" }, { [CHOICE_FIELD]: "zly" }],
       { [CHOICE_FIELD]: [{ id: "o2", label: "B", color: "#15803d" }] },
     );
-    expect(result).toEqual({ ok: true, fieldIds: [], count: 2 });
+    expect(result).toEqual({ ok: true, fieldIds: [], rowIds: expect.any(Array), count: 2 });
     expect(tables.page_fields.update).toHaveBeenCalledWith({
       config: { options: [{ id: "o1", label: "A", color: "#000" }, { id: "o2", label: "B", color: "#15803d" }] },
     });
