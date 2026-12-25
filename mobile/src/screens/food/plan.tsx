@@ -61,9 +61,11 @@ export function PlanScreen() {
 type Props = { date: IsoDate; onDate: (date: IsoDate) => void };
 function OldWeek({ week, ...props }: Props & { week: number }) {
   const { data, index } = useFood();
-  const { data: old, hasFailed, refresh } = useScreen("foodWeek", week);
+  const { data: copy, hasFailed, refresh } = useScreen("foodWeek", week);
+  // Weeks are counted from the current one, so a saved copy may be of another week
+  const old = copy?.from === weekDays(data.today, data.weekStart, week)[0] ? copy : null;
   if (!old) return hasFailed ? <Failed what="tygodnia" onRetry={() => void refresh()} /> : <Quiet>Wczytuję tydzień.</Quiet>;
-  return <Week food={{ data: { ...data, ...old, week }, index }} {...props} />;
+  return <Week food={{ data: { ...data, entries: old.entries, trainings: old.trainings, week }, index }} {...props} />;
 }
 
 function Week({ food, date, onDate }: Props & { food: Food }) {

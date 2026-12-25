@@ -66,14 +66,14 @@ export function opsOf(draft: AmountDraft, index: FoodIndex, today: IsoDate): Ent
   const { id } = entry;
   if (isMoved(draft) && draft.isCopy) return [{ op: "duplicate", newId, id, date, meal }, ...resize(newId), ...(isEatenToday ? [{ op: "status" as const, id: newId, status: "eaten" as const }] : [])];
   if (entry.date === date) {
-    return [...resize(id), ...(draft.status === entry.status ? [] : [{ op: "status" as const, id, status: draft.status }]), ...(entry.meal === meal ? [] : [{ op: "move" as const, id, date, meal }])];
+    return [...resize(id), ...(draft.status === entry.status || date > today ? [] : [{ op: "status" as const, id, status: draft.status }]), ...(entry.meal === meal ? [] : [{ op: "move" as const, id, date, meal }])];
   }
   return [...(entry.status === "eaten" ? [{ op: "status" as const, id, status: "plan" as const }] : []), { op: "move", id, date, meal }, ...resize(id), ...(isEatenToday ? [{ op: "status" as const, id, status: "eaten" as const }] : [])];
 }
 
 export function problemOf(draft: AmountDraft, product: Product | undefined): string {
   if (readAmount(draft, product)) return "";
-  return draft.recipeId ? "Od 0,5 do 10 porcji" : `Wpisz ilość do 2000 ${product?.unit ?? "g"}`;
+  return draft.recipeId ? "Od 0,5 do 10 porcji" : `Wpisz ilość od 1 do 2000 ${product?.unit ?? "g"}`;
 }
 export function saveLabel(draft: AmountDraft): string {
   if (!draft.entry) return `Dodaj na ${mealOf(draft.meal).acc}`;

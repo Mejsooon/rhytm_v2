@@ -221,8 +221,8 @@ export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "se
 
 // The whole Food module; empty without the consent to health data. Entries from 31 days back to four weeks ahead.
 export type PhoneFood = FoodData & { hasHealth: boolean };
-// An older week, only to look at
-export type FoodWeek = Pick<FoodData, "entries" | "trainings">;
+// An older week, only to look at. `from`: its first day.
+export type FoodWeek = Pick<FoodData, "entries" | "trainings"> & { from: string };
 
 // Money of one month; the lists of accounts, categories, limits and month sums are always whole
 export type PhoneMoney = MoneyData & { timezone: string };

@@ -22,8 +22,8 @@ export async function loadPhoneFood(supabase: Client, userId: string): Promise<P
 }
 
 export async function loadFoodWeek(supabase: Client, userId: string, week: number): Promise<FoodWeek> {
-  if (!(await hasConsent(supabase, userId))) return { entries: [], trainings: {} };
+  if (!(await hasConsent(supabase, userId))) return { from: "", entries: [], trainings: {} };
   const data: FoodData = await loadFood(supabase, userId, { week });
   const days = weekDays(data.today, data.weekStart, week);
-  return { entries: data.entries.filter(({ date }) => days.includes(date)), trainings: Object.fromEntries(days.flatMap((day) => (data.trainings[day] ? [[day, data.trainings[day]]] : []))) };
+  return { from: days[0], entries: data.entries.filter(({ date }) => days.includes(date)), trainings: Object.fromEntries(days.flatMap((day) => (data.trainings[day] ? [[day, data.trainings[day]]] : []))) };
 }

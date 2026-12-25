@@ -196,8 +196,7 @@ function Item({ row, close }: { row: ShoppingRow; close: () => void }) {
   const { shop } = useFood();
   const { product, atHome } = row;
   const toggle = (isOn: boolean) => {
-    shop(product.id, { atHome: isOn }, `${product.name} ${isOn ? "jest w domu" : "wraca na listę"}`);
-    close();
+    if (shop(product.id, { atHome: isOn }, `${product.name} ${isOn ? "jest w domu" : "wraca na listę"}`)) close();
   };
   return (
     <>

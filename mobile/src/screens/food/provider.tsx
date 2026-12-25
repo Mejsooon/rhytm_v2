@@ -27,9 +27,9 @@ type Value = {
   // With the whole library, also what was never used
   index: FoodIndex;
   products: Product[];
-  // False when it makes no sense any more, which the toast already said. `text`: null for what the same tap takes back.
+  // False when nothing was changed, which the toast already said. `text`: null for what the same tap takes back.
   change: (ops: EntryOp[], text: string | null) => boolean;
-  shop: (productId: string, shop: { atHome?: boolean; boughtQty?: number }, text: string | null) => void;
+  shop: (productId: string, shop: { atHome?: boolean; boughtQty?: number }, text: string | null) => boolean;
   openAdd: (date: IsoDate, meal: Meal) => void;
   openEntry: (entry: Entry) => void;
   openItem: (row: ShoppingRow, days: IsoDate[]) => void;

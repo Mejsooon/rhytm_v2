@@ -302,7 +302,7 @@ export const fullDays = ({ data, index }: Food) => `${planDays({ ...data, week: 
 
 // ---------- picker ----------
 
-const plain = (text: string) => text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
+export const plain = (text: string) => text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 export type Choice = { id: string; name: string; detail: string; value: string };
 
 // Favorites and the most cooked ones first; it also looks in the ingredients
@@ -320,7 +320,10 @@ export function recipeChoices({ data, index }: Food, query: string): Choice[] {
 export const PRODUCT_LIMIT = 50;
 export const libraryOf = (data: FoodData) => {
   const products = allProducts(data.products);
-  return { products, index: foodIndex({ ...data, products }) };
+  const index = foodIndex({ ...data, products });
+  // A library product becomes the user's own with its first use, and an open form may still know it by the old id
+  for (const product of data.products) if (product.libraryKey) index.products.set(`lib:${product.libraryKey}`, product);
+  return { products, index };
 };
 export function productChoices(products: Product[], query: string): { rows: Choice[]; note: string } {
   const wanted = plain(query);

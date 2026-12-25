@@ -61,7 +61,12 @@ describe("shopping", () => {
     const view = shoppingView(food.data, "week");
     expect(view.home.map(({ name }) => name)).toContain("Oliwa");
     expect(view.unplanned).toBe("Bez planu: nd. 22.11.");
-    expect(view.copy.split("\n")).toHaveLength(view.groups.flatMap(({ items }) => items).length);
+    const boughtAt = "2026-11-17T09:00:00Z";
+    const partly = foodOf({ shopping: [...food.data.shopping, { productId: "p-kur", atHome: false, boughtQty: 300, boughtAt }, { productId: "p-fet", atHome: false, boughtQty: 152, boughtAt }] });
+    const { copy, count } = shoppingView(partly.data, "week");
+    expect(count).toBe("1 z 17");
+    expect(plain(copy)).toContain("Pierś z kurczaka, 890 g");
+    expect(copy).not.toContain("Feta");
     const chicken = view.groups.flatMap(({ items }) => items).find(({ row }) => row.product.id === "p-kur")!;
     expect(sourcesOf(chicken.row)).toEqual([{ name: "Kurczak teriyaki z ryżem", times: "5 razy" }, { name: "Sałatka z kurczakiem i fetą", times: "2 razy" }, { name: "sam produkt", times: "" }]);
   });
@@ -78,6 +83,10 @@ describe("picker", () => {
     expect(recipeChoices(food, "losos").map(({ id }) => id)).toEqual(["bow"]);
     expect(recipeChoices(food, "feta").map(({ id }) => id)).toEqual(["sal"]);
   });
+  it("still knows a library product that has just become an own one", () => {
+    const { index } = libraryOf({ ...food.data, products: food.data.products.map((product) => (product.id === "p-ban" ? { ...product, libraryKey: "173944" } : product)) });
+    expect(index.products.get("lib:173944")?.id).toBe("p-ban");
+  });
   it("shows a part of the library and starts from the names that begin so", () => {
     const { products } = libraryOf(food.data);
     expect(productChoices(products, "").rows).toHaveLength(50);
@@ -92,7 +101,7 @@ describe("amount", () => {
     const draft = newAmount({ recipeId: null, productId: "p-ban" }, banana, TODAY, "di", "new");
     expect(opsOf(draft, food.index, TODAY)).toEqual([{ op: "add", newId: "new", date: TODAY, meal: "di", productId: "p-ban", qty: 120, measureQty: 1 }]);
     expect(inUnit(draft, banana, false)).toEqual({ text: "120", inMeasure: false });
-    expect(problemOf({ ...draft, text: "20" }, banana)).toBe("Wpisz ilość do 2000 g");
+    expect(problemOf({ ...draft, text: "20" }, banana)).toBe("Wpisz ilość od 1 do 2000 g");
     expect(opsOf({ ...draft, text: "x" }, food.index, TODAY)).toBeNull();
   });
   it("adds to a past day as eaten, and to today as eaten only when asked", () => {
@@ -110,6 +119,10 @@ describe("amount", () => {
     const moved = draftOf(eaten, { date: addDays(TODAY, 1), text: "2" });
     expect(opsOf(moved, food.index, TODAY)).toEqual([{ op: "status", id: eaten.id, status: "plan" }, { op: "move", id: eaten.id, date: "2026-11-18", meal: "br" }, { op: "qty", id: eaten.id, qty: 2, measureQty: null }]);
     expect([saveLabel(moved), savedText(moved, "Owsianka", TODAY)]).toEqual(["Przenieś", "Przeniesiono: Owsianka, jutro, śniadanie"]);
+  });
+  it("does not eat a meal of tomorrow after a look at today", () => {
+    const tomorrow = food.data.entries.find(({ date }) => date === "2026-11-18")!;
+    expect(opsOf(draftOf(tomorrow, { status: "eaten" }), food.index, TODAY)).toEqual([]);
   });
   it("leaves the old one when asked for a copy", () => {
     const lunch = find(TODAY, "kur");

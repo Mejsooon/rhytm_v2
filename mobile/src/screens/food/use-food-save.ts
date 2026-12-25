@@ -29,7 +29,7 @@ export function useFoodSave(loaded: FoodData, loadedAt: number, refresh: () => P
     toast(result.message.replace(RELOAD, ""));
     return true;
   });
-  const nextId = useRef(1);
+  const lastId = useRef(0);
   const [pending, setPending] = useState<Pending[]>([]);
   const library = useMemo(() => libraryOf(loaded), [loaded]);
 
@@ -49,8 +49,10 @@ export function useFoodSave(loaded: FoodData, loadedAt: number, refresh: () => P
 
   // `text`: null for what can be taken back with the same tap
   function save<Undo>(change: Change, ask: () => Promise<CallResult<Saved<Undo>>>, undo: (undo: Undo) => Promise<CallResult<Reply>>, text: string | null) {
-    const id = nextId.current++;
-    if (isOnline()) setPending((now) => [...now.filter(({ savedAt }) => savedAt === null || loadedAt < savedAt), { id, change, at: new Date().toISOString(), savedAt: null }]);
+    const id = ++lastId.current;
+    // An undo writes back whole rows, so one from before this change would take it away too
+    toast("");
+    setPending((now) => [...now.filter(({ savedAt }) => savedAt === null || loadedAt < savedAt), { id, change, at: new Date().toISOString(), savedAt: null }]);
     let isSaved = false;
     const settle = () => setPending((now) => (isSaved ? now.map((one) => (one.id === id ? { ...one, savedAt: Date.now() } : one)) : now.filter((one) => one.id !== id)));
     const own = async () => {
@@ -59,14 +61,21 @@ export function useFoodSave(loaded: FoodData, loadedAt: number, refresh: () => P
       settle();
       return answer;
     };
-    void send(own, (result) => text !== null && toast(text, () => undoing(() => undo(result.undo))), { waits: true, noRetry: text === null }).finally(() => !isSaved && settle());
+    void send(own, (result) => text !== null && toast(text, id === lastId.current ? () => undoing(() => undo(result.undo)) : undefined), { waits: true, once: true, noRetry: text === null }).finally(() => !isSaved && settle());
   }
+
+  const isOffline = () => {
+    if (isOnline()) return false;
+    toast("Do tego potrzebujesz internetu.");
+    return true;
+  };
 
   return {
     data,
     library,
-    // False when the change makes no sense any more, which the toast already said
+    // False when nothing was changed, which the toast already said
     change(ops: EntryOp[], text: string | null): boolean {
+      if (isOffline()) return false;
       // The same ids on the screen and on the server
       const own = ops.map((op) => (op.op === "add" || op.op === "duplicate" ? { ...op, newId: op.newId ?? randomUUID() } : op));
       const result = compute(data, own, new Date().toISOString());
@@ -78,8 +87,10 @@ export function useFoodSave(loaded: FoodData, loadedAt: number, refresh: () => P
       save({ ops: own }, () => run("changeEntries", own), (undo) => run("undoEntries", undo), text);
       return true;
     },
-    shop(productId: string, shop: Shop, text: string | null) {
+    shop(productId: string, shop: Shop, text: string | null): boolean {
+      if (isOffline()) return false;
       save({ productId, shop }, () => run("setShopping", productId, shop), (undo) => run("undoShopping", undo), text);
+      return true;
     },
   };
 }

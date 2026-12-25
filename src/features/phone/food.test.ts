@@ -25,7 +25,7 @@ beforeEach(() => {
 
 it("reads no meals without the consent", async () => {
   expect(await loadPhoneFood(refused, "u")).toMatchObject({ hasHealth: false, today: "2026-11-17", entries: [], trainings: {} });
-  expect(await loadFoodWeek(refused, "u", -5)).toEqual({ entries: [], trainings: {} });
+  expect(await loadFoodWeek(refused, "u", -5)).toEqual({ from: "", entries: [], trainings: {} });
   expect(loadFood).not.toHaveBeenCalled();
 });
 
@@ -39,7 +39,8 @@ it("reads the plan for four weeks ahead at once", async () => {
 });
 
 it("gives only the asked week", async () => {
-  const { entries, trainings } = await loadFoodWeek(agreed, "u", -5);
+  const { from, entries, trainings } = await loadFoodWeek(agreed, "u", -5);
   expect(entries.map(({ date }) => date)).toEqual(["2026-10-14"]);
   expect(trainings).toEqual({});
+  expect(from).toBe("2026-10-12");
 });

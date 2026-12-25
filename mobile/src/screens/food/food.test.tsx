@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import type { FoodData } from "@/features/food/model";
@@ -10,6 +10,7 @@ import { FoodScreen } from "./index";
 import { PlanScreen } from "./plan";
 import { FoodProvider } from "./provider";
 import { ShoppingScreen } from "./shopping";
+import { useFoodSave } from "./use-food-save";
 
 const NOW = new Date("2026-11-17T15:20:00Z");
 const TODAY = "2026-11-17";
@@ -19,6 +20,7 @@ const mockGo = jest.fn();
 let mockData: FoodData & { hasHealth: boolean };
 let mockParams: object = {};
 let mockIsOnline = true;
+let mockWeek = { from: "2026-10-05", entries: [], trainings: {} };
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo }), useLocalSearchParams: () => mockParams }));
 jest.mock("expo-crypto", () => {
   let count = 0;
@@ -27,7 +29,7 @@ jest.mock("expo-crypto", () => {
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockIsOnline, onNetwork: () => () => {}, useNetworkNotice: () => null }));
-jest.mock("~/data/screens", () => ({ useScreen: (name: string) => ({ data: name === "food" ? mockData : { entries: [], trainings: {} }, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
+jest.mock("~/data/screens", () => ({ useScreen: (name: string) => ({ data: name === "food" ? mockData : mockWeek, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 const saved = { ok: true, result: { ok: true, undo: { upsert: [], remove: ["undo"] } } };
 const settle = () => act(async () => {});
@@ -125,10 +127,55 @@ it("copies the week before into an empty one", async () => {
 it("does not let older days be changed", async () => {
   await show(<PlanScreen />);
   for (let i = 0; i < 6; i++) await press("Poprzedni tydzień");
+  expect(screen.getByText("W tym tygodniu nie było planu")).toBeOnTheScreen();
   await press("Dodaj na obiad");
   expect(await screen.findByText("Dzień poprawisz tylko przez 7 dni")).toBeOnTheScreen();
   await press("Wróć do tego tygodnia");
   expect(screen.getByText("ten tydzień")).toBeOnTheScreen();
+});
+
+it("does not show the saved copy of another week as an empty one", async () => {
+  mockWeek = { ...mockWeek, from: "2026-09-28" };
+  await show(<PlanScreen />);
+  for (let i = 0; i < 6; i++) await press("Poprzedni tydzień");
+  expect(screen.getByText("Wczytuję tydzień.")).toBeOnTheScreen();
+  expect(screen.queryByText("W tym tygodniu nie było planu")).toBeNull();
+  mockWeek = { ...mockWeek, from: "2026-10-05" };
+});
+
+it("takes the undo of an earlier change away with the next tick", async () => {
+  await show(<FoodScreen />);
+  await press(/^Zmień: Kurczak teriyaki/);
+  await press("Więcej: Porcje");
+  await press("Zapisz zmiany");
+  expect(await screen.findByText("Zapisano: Kurczak teriyaki z ryżem")).toBeOnTheScreen();
+  await act(async () => void jest.advanceTimersByTime(1000));
+  await press("Zjedzone: Kurczak teriyaki z ryżem", "checkbox");
+  expect(screen.queryByRole("button", { name: "Cofnij" })).toBeNull();
+});
+
+it("keeps the form when there is no internet", async () => {
+  await show(<FoodScreen />);
+  await press(/^Zmień: Kurczak teriyaki/);
+  await press("Więcej: Porcje");
+  mockIsOnline = false;
+  await press("Zapisz zmiany");
+  await act(async () => void jest.advanceTimersByTime(1000));
+  expect(await last("button", "Zapisz zmiany")).toBeOnTheScreen();
+  expect(mockRun).not.toHaveBeenCalled();
+});
+
+it("shows a change until a copy read after its save comes", async () => {
+  const id = mockData.entries.find(({ date, recipeId }) => date === TODAY && recipeId === "kur")!.id;
+  const { result, rerender } = await renderHook(({ loadedAt }: { loadedAt: number }) => useFoodSave(mockData, loadedAt, mockRefresh), { initialProps: { loadedAt: 1 }, wrapper: ToastProvider });
+  const statusNow = () => result.current.data.entries.find((one) => one.id === id)!.status;
+  await act(async () => void result.current.change([{ op: "status", id, status: "eaten" }], null));
+  // Read before the save ended
+  await rerender({ loadedAt: NOW.getTime() - 1 });
+  expect(statusNow()).toBe("eaten");
+  // Later the saved data decides, for example after a change on the web
+  await rerender({ loadedAt: NOW.getTime() + 60_000 });
+  expect(statusNow()).toBe("plan");
 });
 
 it("ticks off the shopping and moves an item to what is at home", async () => {
@@ -136,9 +183,11 @@ it("ticks off the shopping and moves an item to what is at home", async () => {
   await press("Kupione: Feta light", "checkbox");
   expect(calls("setShopping")).toEqual([["p-fet", { boughtQty: 152 }]]);
   expect((await last("checkbox", "Kupione: Feta light")).props.accessibilityState).toEqual({ checked: true });
+  await press("Kupione: Feta light", "checkbox");
+  expect(await screen.findByText("Niekupione: Feta light")).toBeOnTheScreen();
   await press(/^Szczegóły: Łosoś|^Szczegóły: Pierś/);
   await press("Mam w domu", "switch");
-  expect(calls("setShopping")[1][1]).toEqual({ atHome: true });
+  expect(calls("setShopping")[2][1]).toEqual({ atHome: true });
   expect(await screen.findByText("Pierś z kurczaka jest w domu")).toBeOnTheScreen();
 });
 

@@ -94,8 +94,8 @@ function ItemRow({ item: { row, name, amount }, onOpen }: { item: ShoppingItem; 
   const { product, done, reserved, need } = row;
   return (
     <View style={styles.row}>
-      {/* Together with the meals before this period. Unticking leaves what they need. */}
-      <Press accessibilityRole="checkbox" accessibilityLabel={`Kupione: ${name}`} accessibilityState={{ checked: done }} onPress={() => shop(product.id, { boughtQty: done ? reserved : reserved + need }, null)} style={styles.check}>
+      {/* Together with the meals before this period. Unticking leaves what they need, so the same tap may not bring all back. */}
+      <Press accessibilityRole="checkbox" accessibilityLabel={`Kupione: ${name}`} accessibilityState={{ checked: done }} onPress={() => shop(product.id, { boughtQty: done ? reserved : reserved + need }, done ? `Niekupione: ${name}` : null)} style={styles.check}>
         <CheckMark isOn={done} size={28} />
       </Press>
       <Press accessibilityLabel={`Szczegóły: ${name}, ${amount}`} onPress={onOpen} containerStyle={styles.grow} style={styles.item}>
