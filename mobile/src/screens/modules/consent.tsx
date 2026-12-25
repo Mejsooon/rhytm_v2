@@ -13,17 +13,10 @@ import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
 import { useSend } from "~/data/use-send";
 
-import { labelOf } from "./model";
-
 const settled = async () => {};
 
-// Sport asks in its own place
-export function ConsentScreen() {
-  const router = useRouter();
-  return <Consent label={labelOf("odzywianie")} onAllowed={() => router.dismissTo("/moduly")} />;
-}
-
-export function Consent({ label, onAllowed }: { label: string; onAllowed: () => void }) {
+// In place of a module about health, until it is allowed
+export function Consent({ label, lead, isGreen, onAllowed }: { label: string; lead?: string; isGreen?: boolean; onAllowed: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const { submit } = useSend(settled, "Nie wiadomo, czy zgoda się zapisała. Sprawdź w Modułach.");
@@ -36,7 +29,7 @@ export function Consent({ label, onAllowed }: { label: string; onAllowed: () => 
       },
     );
   return (
-    <Place title={label} left={<BackPill label="Moduły" accessibilityLabel="Wróć do modułów" onPress={() => router.dismissTo("/moduly")} />}>
+    <Place title={label} lead={lead} left={<BackPill label="Moduły" accessibilityLabel="Wróć do modułów" onPress={() => router.dismissTo("/moduly")} />}>
       <Card style={styles.card}>
         <View style={styles.icon}>
           <HeartPulse size={26} color="#b42318" />
@@ -48,7 +41,7 @@ export function Consent({ label, onAllowed }: { label: string; onAllowed: () => 
           {`To dane o zdrowiu. Dotykając „Włącz”, potwierdzasz: ${CONSENT_TEXT} Zgodę cofniesz w Ustawieniach, w zakładce Konto.`}
         </Txt>
         <View style={styles.buttons}>
-          <Button label="Włącz" onPress={() => void allow()} />
+          <Button kind={isGreen ? "green" : "primary"} label="Włącz" onPress={() => void allow()} />
           <Button kind="quiet" label="Wróć do Dziś" onPress={() => router.navigate("/dzis")} />
         </View>
       </Card>

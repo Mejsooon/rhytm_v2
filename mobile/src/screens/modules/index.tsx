@@ -163,9 +163,10 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
   const addTransaction = () => router.navigate({ pathname: "/moduly/pieniadze", params: { add: "1", link: String(Date.now()) } });
   const addBook = () => router.navigate({ pathname: "/moduly/nauka", params: { add: "1", link: String(Date.now()) } });
   const addProject = () => router.navigate({ pathname: "/moduly/projekty", params: { add: "1", link: String(Date.now()) } });
+  const addMeal = () => router.navigate({ pathname: "/moduly/odzywianie", params: { add: "1", link: String(Date.now()) } });
+  // Sport and Food ask for the consent themselves
   const openTile = (key: TileKey) =>
-    // Sport asks for the consent itself
-    key === "sport" ? router.navigate("/moduly/sport") : key === "pieniadze" ? router.navigate("/moduly/pieniadze") : key === "nauka" ? router.navigate("/moduly/nauka") : key === "projekty" ? router.navigate("/moduly/projekty") : !data.hasHealth && HEALTH_TILES.includes(key) ? router.navigate("/moduly/zgoda") : notYet(labelOf(key));
+    key === "sport" ? router.navigate("/moduly/sport") : key === "pieniadze" ? router.navigate("/moduly/pieniadze") : key === "nauka" ? router.navigate("/moduly/nauka") : key === "projekty" ? router.navigate("/moduly/projekty") : key === "odzywianie" ? router.navigate("/moduly/odzywianie") : notYet(labelOf(key));
   const openFound = (item: Found) => {
     const target = targetOf({ url: item.href }, null);
     if ("later" in target) return notYet(target.later);
@@ -228,6 +229,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
               onOpen={openFound}
               onAction={(action) => {
                 if ("add" in action) return addToday(action.add);
+                if ("needs" in action && action.needs === "odzywianie") return addMeal();
                 if (!("isPage" in action)) return notYet(action.label);
                 closeOver();
                 show({ name: "page" });
@@ -246,6 +248,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
                   else if (held.key === "pieniadze") addTransaction();
                   else if (held.key === "nauka") addBook();
                   else if (held.key === "projekty") addProject();
+                  else if (held.key === "odzywianie") addMeal();
                   else notYet(label);
                 }}
                 onOrder={() => show({ name: "edit" })}

@@ -17,8 +17,8 @@ export type ShoppingRow = {
   reserved: number;
   done: boolean;
   atHome: boolean;
-  // "Kurczak teriyaki ×2,5", "produkt 120 g"
-  sources: { name: string; qty: number; product: boolean }[];
+  // "Kurczak teriyaki ×2,5", "produkt 120 g"; meals: in how many entries
+  sources: { name: string; qty: number; product: boolean; meals: number }[];
 };
 
 // A purchase counts for at most this many days; loadFood reads entries from this period
@@ -70,8 +70,10 @@ export function shoppingRows(d: FoodData, days: IsoDate[]): ShoppingRow[] {
       const row = result.get(i.productId) ?? { product, need: 0, have: 0, reserved: 0, done: false, atHome: state.get(i.productId)?.atHome ?? false, sources: [] };
       row.need += i.grams;
       const source = row.sources.find((s) => s.name === i.source && s.product === i.product);
-      if (source) source.qty += i.qty;
-      else row.sources.push({ name: i.source, qty: i.qty, product: i.product });
+      if (source) {
+        source.qty += i.qty;
+        source.meals++;
+      } else row.sources.push({ name: i.source, qty: i.qty, product: i.product, meals: 1 });
       result.set(i.productId, row);
     }
   }

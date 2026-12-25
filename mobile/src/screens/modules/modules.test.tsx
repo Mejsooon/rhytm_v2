@@ -6,7 +6,7 @@ import type { PhoneModules } from "@/features/phone/contract";
 import { ToastProvider } from "~/components/toast";
 import { at } from "~/screens/today/sample-day";
 
-import { ConsentScreen } from "./consent";
+import { Consent } from "./consent";
 import { ModulesScreen } from "./index";
 import { sampleModules } from "./sample-modules";
 
@@ -180,10 +180,11 @@ it("opens Sport, which asks for the consent itself", async () => {
 });
 
 it("records the consent only on the button", async () => {
-  await show(<ConsentScreen />);
+  const onAllowed = jest.fn();
+  await show(<Consent label="Odżywianie" onAllowed={onAllowed} />);
   expect(mockRun).not.toHaveBeenCalled();
   await press("Włącz");
   await settle();
   expect(mockRun).toHaveBeenCalledWith("setHealthConsent", true);
-  expect(mockGo).toHaveBeenCalledWith("/moduly");
+  expect(onAllowed).toHaveBeenCalled();
 });
