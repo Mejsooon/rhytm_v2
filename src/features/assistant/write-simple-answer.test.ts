@@ -105,7 +105,7 @@ it("two calls are one card, and a deletion or a search on the web leaves it wait
   expect((deleted.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
   const web = await ask("Sprawdź godziny i przesuń", [READ, { search: "godziny otwarcia", calls: [move(now, { start: "13:00" })] }, { text: "Przesunięte." }]);
   expect((web.last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
-  expect(web.stored.text).toBe("Zmiana czeka na Twoje kliknięcie, bo przy tej odpowiedzi był przeszukiwany internet.");
+  expect(web.stored.text).toMatch(/Przesunięte\.$/);
   expect(web.stored.details).toMatchObject({ pages: [{ url: "https://a.example/x", title: "Strona" }], steps: expect.arrayContaining([expect.objectContaining({ text: "Szukam: „godziny otwarcia”" })]) });
   // What the page said is still in the conversation
   const after = await ask("To przesuń na 13", [READ, { calls: [move(now, { start: "13:00" })] }, { text: "Karta czeka." }]);
@@ -494,5 +494,22 @@ describe("tasks of blocks", () => {
     expect(tasks()).toEqual([WED, THU]);
     expect(await undoChange(change!.id)).toMatchObject({ ok: true });
     expect(tasks()).toEqual([]);
+  });
+});
+
+describe("an answer with a search and a change", () => {
+  const add: [string, object] = ["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30 }] }];
+
+  it("keeps the text when the agent knew that the card waits", async () => {
+    const ideas = "Karta czeka na kliknięcie.\n\nMożesz też dodać:\n1. światło dzienne,\n2. krótki spacer.";
+    const { stored, last } = await ask("Dodaj dentystę i poszukaj pomysłów na rano", [{ ...READ, search: "poranna rutyna" }, { calls: [add] }, { text: ideas }]);
+    expect(stored.text).toBe(ideas);
+    expect((last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
+  });
+
+  it("keeps it also when the search came after the change, under a line that nothing is saved yet", async () => {
+    const { stored, last } = await ask("Dodaj dentystę i poszukaj pomysłów na rano", [READ, { calls: [add] }, { search: "poranna rutyna", text: "Dodałem dentystę. Pomysł na rano: spacer." }]);
+    expect(stored.text).toMatch(/^Zmiana czeka na Twoje kliknięcie.*Nic się jeszcze nie zmieniło.*\n\nDodałem dentystę\. Pomysł na rano: spacer\.$/);
+    expect((last as Extract<AnswerEvent, { t: "done" }>).change).toMatchObject({ state: "open" });
   });
 });
