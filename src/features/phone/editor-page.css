@@ -1,11 +1,11 @@
 /* The phone look of the editor, over editor.css of the web */
-html:has(.px), body:has(.px) { background: #f4f4f3; }
+html:has(.px), body:has(.px) { min-width: 0; background: #f4f4f3; }
 .px { width: 100%; padding: 58px 16px 0; color: #18181b; font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 .px button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
 .px-title { display: block; width: 100%; margin: 0 0 4px; padding: 4px; border: 0; outline: 0; resize: none; background: none; field-sizing: content; font: 700 30px/36px var(--font-sans); letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .px-title::placeholder { color: #8b8b92; }
 .px .px-icon { display: grid; place-items: center start; width: 64px; height: 64px; margin-left: -2px; }
-.px .px-add { height: 44px; padding: 0 4px; color: #2643a8; font-weight: 500; font-size: 17px; }
+.px .px-add { height: 44px; padding: 0 4px; color: #2f5239; font-weight: 500; font-size: 17px; }
 
 .px .dx { font-size: 17px; line-height: 25px; }
 .px .dx .bn-editor { min-height: 25px; }
@@ -35,7 +35,7 @@ html:has(.px), body:has(.px) { background: #f4f4f3; }
 .px .dx .bn-toggle-button > svg { display: none; }
 .px .dx .bn-toggle-button::before { content: ""; width: 20px; height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2318181b' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat; transition: transform 0.2s; }
 .px .dx .bn-toggle-button[aria-expanded="true"]::before { transform: rotate(90deg); }
-.px .dx .bn-toggle-slot > .bn-block-group { margin-inline-start: -10px; }
+.px .dx .bn-toggle-slot > .bn-block-group { margin-inline-start: 34px; }
 .px .dx .bn-toggle-add-block-button { min-height: 44px; font-size: 17px; }
 .px .dx .bn-block-content[data-content-type="quote"] { margin: 8px 0 8px 4px; padding: 0; }
 .px .dx [data-content-type="quote"] blockquote { padding: 2px 0 2px 14px; }
@@ -49,6 +49,7 @@ html:has(.px), body:has(.px) { background: #f4f4f3; }
 .px .dx .bn-block-content[data-content-type="divider"] { padding: 0 4px; }
 .px .dx [data-content-type="divider"] hr { margin: 21px 0; background: #d4d4d3; }
 .px .dx .bn-block-content:is([data-content-type="image"], [data-content-type="bookmark"], [data-content-type="page"], [data-content-type="database"]) { margin: 8px 0; padding: 0; }
+.px .bsm .bn-block-outer > .bn-block { display: flex; flex-direction: column; justify-content: center; min-height: 44px; }
 .px .dx .dx-end { min-height: 45vh; }
 
 .px-card { flex: 1; min-width: 0; margin: 0; overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 0 0 0.5px rgba(24, 24, 27, 0.08); }

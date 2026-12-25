@@ -123,7 +123,7 @@ import { loadMonthTransactions, loadPhoneMoney, searchPhoneMoney, showRenewals }
 import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
-import { loadPhoneIcons, loadPhonePage, loadPhonePages, loadPhoneRow, PHOTO_TYPE, photoPlace, photoUrl } from "./pages";
+import { loadPhoneIcons, loadPhonePage, loadPhonePages, loadPhoneRow, photoPlace, photoUrl } from "./pages";
 import { loadPhoneTravel } from "./travel";
 import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
 
@@ -338,7 +338,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   createDatabase: pageAction([actionInput], createDatabase),
   cloneDatabase: pageAction([actionInput], cloneDatabase),
   linkTitles: pageAction([actionInput], fetchLinkTitles),
-  photoPlace: { stages: ["active"], args: z.tuple([PHOTO_TYPE]), run: ([type], { supabase, userId }) => photoPlace(supabase, userId, type) },
+  photoPlace: { stages: ["active"], args: z.tuple([z.enum(["image/png", "image/jpeg", "image/webp", "image/gif"])]), run: ([type], { supabase, userId }) => photoPlace(supabase, userId, type) },
   photoUrl: { stages: ["active"], args: z.tuple([z.string().max(120)]), run: ([path], { supabase }) => photoUrl(supabase, path) },
   // 1 MB in base64
   savePageIcon: { stages: ["active"], args: z.tuple([z.string().max(1_400_000)]), run: ([base64], { supabase, userId }) => saveIconBytes(supabase, userId, base64) },

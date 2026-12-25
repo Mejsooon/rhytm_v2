@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { z } from "zod";
 
 import { MOVED_PAGES } from "@/features/pages/catalog";
 import { eachBlock, docText, IMG, pageDoc, type DocBlock } from "@/features/pages/doc-model";
@@ -54,7 +53,6 @@ export async function loadPhoneIcons(supabase: Db, userId: string): Promise<{ pa
 }
 
 const PHOTO_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" } as const;
-export const PHOTO_TYPE = z.enum(Object.keys(PHOTO_TYPES) as [PhotoType]);
 const NO_PHOTO = { ok: false as const, message: "Nie udało się wgrać zdjęcia. Spróbuj ponownie." };
 // A photo is larger than what a function may get, so the phone sends it straight to this address. The storage checks
 // its size and type.

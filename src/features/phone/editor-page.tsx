@@ -21,6 +21,9 @@ import { tellPhone } from "./tell-phone";
 
 const tell = (message: EditorMessage) => tellPhone(message);
 const TELL_DELAY = 250;
+// The title, or the caption of a photo
+const isInField = () => document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement;
+const ON_TEXT: ReadonlySet<EditorCommand["do"]> = new Set(["style", "color", "link", "clear", "nest"]);
 type Act = (key: number, command: EditorCommand) => void;
 
 function orderOf(data: unknown): EditorOrder | null {
@@ -93,7 +96,8 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
     tell({ type: "doc", key, doc: editor.document as DocBlock[] });
   };
   const sendState = (now: string[] | null = picked) => {
-    const isWriting = now === null && editor.isFocused();
+    // Taps on the bar of the phone and its sheets may take the focus, but the cursor stays
+    const isWriting = now === null && !isInField();
     const { block } = editor.getTextCursorPosition();
     const state: EditorState = {
       block: isWriting ? describe(editor, block) : null,
@@ -130,6 +134,7 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
       tell({ type: "said", key, text: said.text });
     }
     if (picked && (command.do === "duplicate" || command.do === "remove")) return pick(null);
+    if (ON_TEXT.has(command.do)) editor.focus();
     if (command.do === "insert" && isTextBlock(editor.getTextCursorPosition().block.type)) editor.focus();
     sendState();
   };
@@ -176,7 +181,7 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
         case "callout":
           return (
             <button type="button" contentEditable={false} className="px-callout" aria-label="Zmień ikonę wyróżnienia" onClick={() => tap("calloutIcon", id)}>
-              <PhoneIcon icon={String(props.icon)} size={20} files={files} />
+              <PhoneIcon icon={String(props.icon)} size={23} files={files} />
             </button>
           );
         case "image": {
@@ -232,6 +237,7 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
     <BlockContext value={context}>
       <main
         className="px"
+        onFocus={() => sendState()}
         onClickCapture={(e) => {
           if (!picked) return;
           e.preventDefault();
@@ -241,7 +247,7 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
         }}
       >
         <Header header={header} files={files} onIcon={() => tap("icon", null)} onTitle={(title) => tell({ type: "title", key, title })} onDone={() => editor.focus()} />
-        {picked && <style>{picked.map((id) => `.px [data-node-type="blockOuter"][data-id="${CSS.escape(id)}"] > .bn-block{background:rgba(63,115,80,.16);border-radius:12px;box-shadow:inset 0 0 0 1.5px #3f7350}`).join("")}</style>}
+        {picked && <style>{picked.map((id) => `.px [data-node-type="blockOuter"][data-id="${CSS.escape(id)}"] > .bn-block{background:rgba(63,115,80,.16);border-radius:12px;box-shadow:inset 0 0 0 1.5px #3f7350;margin-inline:-6px;padding-inline:6px}`).join("")}</style>}
         <div className={`dx${picked ? " bsm" : ""}`}>
           <BlockNoteViewRaw
             editor={editor}
@@ -256,7 +262,6 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
             emojiPicker={false}
             comments={false}
             onSelectionChange={() => sendState()}
-            onFocus={() => sendState()}
             onBlur={() => {
               sendDoc();
               sendState();
@@ -291,7 +296,7 @@ function Header({ header: { title, icon, canEdit }, files, onIcon, onTitle, onDo
   return (
     <>
       <button type="button" className={icon ? "px-icon" : "px-add"} aria-label={icon ? "Zmień ikonę strony" : undefined} onClick={onIcon}>
-        {icon ? <PhoneIcon icon={icon} size={44} files={files} /> : "Dodaj ikonę"}
+        {icon ? <PhoneIcon icon={icon} size={52} files={files} /> : "Dodaj ikonę"}
       </button>
       <textarea
         className="px-title"

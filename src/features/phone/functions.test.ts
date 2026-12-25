@@ -31,7 +31,7 @@ vi.mock("@/features/settings/avatar-bytes", () => ({}));
 vi.mock("@/features/categories/actions", () => ({}));
 vi.mock("@/features/food/goal-actions", () => ({}));
 vi.mock("@/features/notifications/actions", () => ({}));
-vi.mock("@/features/pages/doc-actions", () => Object.fromEntries(["createBlankPage", "createDatabase", "createSubpage", "duplicatePage", "fillDatabase", "savePageBody", "setDatabase", "setRowIcon", "updatePage"].map((name) => [name, vi.fn()])));
+vi.mock("@/features/pages/doc-actions", () => Object.fromEntries(["cloneDatabase", "createBlankPage", "createDatabase", "createSubpage", "duplicatePage", "fillDatabase", "savePageBody", "setDatabase", "setRowIcon", "updatePage"].map((name) => [name, vi.fn()])));
 vi.mock("@/features/modules/actions", () => ({}));
 vi.mock("./sport", () => ({}));
 vi.mock("./money", () => ({}));
@@ -40,7 +40,7 @@ vi.mock("@/features/money/subscription-actions", () => ({}));
 vi.mock("@/features/money/import-actions", () => ({}));
 vi.mock("@/features/pages/load-page", () => ({}));
 vi.mock("./pages", () => ({}));
-vi.mock("@/features/pages/actions", () => Object.fromEntries(["addColumn", "addOption", "copyRows", "deleteColumn", "deletePage", "deletePageRows", "importRows", "insertRow", "movePageRows", "purgePageRows", "reorderFields", "reorderPages", "restoreColumn", "restorePage", "restorePageRows", "saveColumn", "saveRowBody", "saveTableSettings", "setFavorite", "setRowValues"].map((name) => [name, vi.fn()])));
+vi.mock("@/features/pages/actions", () => Object.fromEntries(["addColumn", "addOption", "copyRows", "deleteColumn", "deletePage", "deletePageRows", "fetchLinkTitles", "importRows", "insertRow", "movePageRows", "purgePageRows", "reorderFields", "reorderPages", "restoreColumn", "restorePage", "restorePageRows", "saveColumn", "saveRowBody", "saveTableSettings", "setFavorite", "setRowValues"].map((name) => [name, vi.fn()])));
 vi.mock("./today", () => ({}));
 vi.mock("./trash", () => ({}));
 vi.mock("@/features/settings/trash-actions", () => ({}));
@@ -662,6 +662,26 @@ it("keeps the agreement with installed apps", () => {
         "createDatabase",
         "active",
         "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "cloneDatabase",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "linkTitles",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "photoPlace",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","enum":["image/png","image/jpeg","image/webp","image/gif"]}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
+        "photoUrl",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","maxLength":120}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
         "savePageIcon",

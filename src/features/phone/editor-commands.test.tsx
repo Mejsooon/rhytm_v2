@@ -5,12 +5,11 @@ import { createEditor } from "@/features/pages/editor/create-editor";
 import type { EditorHost } from "@/features/pages/editor/host";
 
 import { describe as placeOf, runCommand } from "./editor-commands";
-import type { EditorCommand } from "./editor-scene";
 
 const text = (id: string, content: string): DocBlock => ({ id, type: "paragraph", props: {}, content: [{ type: "text", text: content, styles: {} }], children: [] }) as DocBlock;
 const host = { cloneDatabase: vi.fn(() => "copy"), createDatabase: () => "new", createSubpage: async () => "sub" } as unknown as EditorHost;
 let editor: ReturnType<typeof createEditor>;
-const run = (command: EditorCommand) => runCommand(editor, host, command);
+const run = (command: Parameters<typeof runCommand>[2]) => runCommand(editor, host, command);
 const ids = () => editor.document.map(({ id }) => id);
 
 beforeEach(() => {
