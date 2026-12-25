@@ -34,6 +34,12 @@ it("sends only the changed parts of a course", () => {
   expect(status).toEqual({ kind: "status", to: "plan" });
 });
 
+it("takes a finished course back to the plan before its list grows", () => {
+  const finished = { ...course, status: "fin" as const, done: course.lessons.length };
+  const draft = { ...courseDraft(finished), status: "plan" as const, count: "40" };
+  expect(courseChanges(draft, readCourse(draft, null).input).map(({ kind }) => kind)).toEqual(["status", "lessons"]);
+});
+
 it("warns when a pasted list ends the course", () => {
   expect(readList({ course, raw: "a\nb" }).warning).toContain("ukończony");
   expect(readList({ course: makeCourse(), raw: "a\nb" }).warning).toBeNull();
@@ -56,6 +62,17 @@ it("reads a book by its status", () => {
 it("keeps what an imported book does not know", () => {
   const book = makeBook({ status: "read", pages: null, page: 0, pct: 100, finishedOn: null });
   expect(readBook(bookDraft(book, learn))).toMatchObject({ problem: "", input: { pages: null, finishedOn: null } });
+});
+
+it("keeps the rating of a book that is not read any more", () => {
+  const book = makeBook({ status: "drop", rating: 4, finishedOn: "2026-03-01" });
+  expect(readBook(bookDraft(book, learn)).input).toMatchObject({ rating: 4, finishedOn: "2026-03-01" });
+});
+
+it("asks for the number of pages before a page is lost", () => {
+  const draft = bookDraft(makeBook({ status: "now", pages: null, page: 0 }), learn);
+  expect(readBook(draft).problem).toBe("");
+  expect(readBook({ ...draft, page: "50" }).problem).toBe("Podaj liczbę stron");
 });
 
 it("types a page", () => {

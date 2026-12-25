@@ -22,7 +22,8 @@ const mockGo = jest.fn();
 const mockBack = jest.fn();
 let mockData: LearnData;
 let mockParams: object = {};
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo, back: mockBack, canGoBack: () => true }), useLocalSearchParams: () => mockParams }));
+let mockPath = "/moduly/nauka";
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo, back: mockBack, canGoBack: () => true }), usePathname: () => mockPath, useLocalSearchParams: () => mockParams }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, onNetwork: () => () => {}, useNetworkNotice: () => null }));
@@ -31,15 +32,16 @@ jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedA
 let answers: Record<string, object>;
 const saved = (result: object = {}) => ({ ok: true, result: { ok: true, ...result } });
 const settle = () => act(async () => {});
+const tree = (body: React.ReactNode) => (
+  <GestureHandlerRootView>
+    <ToastProvider>
+      <LearnProvider>{body}</LearnProvider>
+    </ToastProvider>
+  </GestureHandlerRootView>
+);
 async function show(body: React.ReactNode, params: object = {}) {
   mockParams = params;
-  await render(
-    <GestureHandlerRootView>
-      <ToastProvider>
-        <LearnProvider>{body}</LearnProvider>
-      </ToastProvider>
-    </GestureHandlerRootView>,
-  );
+  await render(tree(body));
   await settle();
 }
 type Role = "button" | "radio" | "checkbox" | "switch";
@@ -55,6 +57,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
   mockData = learn;
+  mockPath = "/moduly/nauka";
   answers = { studyBusy: saved({ busy: [] }) };
   mockRun.mockImplementation(async (name: string) => answers[name] ?? saved({ id: "new" }));
 });
@@ -109,6 +112,7 @@ it("adds a course with a block at a free time", async () => {
 });
 
 it("leaves the page of a deleted course", async () => {
+  mockPath = "/moduly/nauka/kurs/jpt";
   await show(<CourseScreen />, { id: "jpt" });
   await press("Edytuj");
   await press("Usuń kurs");
@@ -131,6 +135,15 @@ it("adds a term and takes it back", async () => {
   expect(calls("deleteTerm")).toEqual([["new"]]);
 });
 
+it("changes the name of a term", async () => {
+  const { id, terms: [term] } = learn.courses.find(({ terms }) => terms.length > 0)!;
+  await show(<CourseScreen />, { id });
+  await press(new RegExp(`^Zmień termin: ${term.name}`));
+  await fireEvent.changeText(screen.getByLabelText("Nazwa terminu"), "Poprawka");
+  await press("Zapisz zmiany");
+  expect(calls("saveTerm")[0][0]).toMatchObject({ id: term.id, name: "Poprawka" });
+});
+
 it("saves the page of a book typed on the keypad", async () => {
   await show(<LearnScreen />);
   await press("Zmień stronę: Atomic Habits");
@@ -147,6 +160,32 @@ it("asks for a rating on the last page", async () => {
   await press("Zapisz jako przeczytaną");
   expect(calls("finishBook")).toEqual([["b1", { rating: 0, finishedOn: "2026-11-17", note: "" }]]);
   expect(calls("patchBook")).toEqual([]);
+});
+
+it("opens a form with the new copy after a save", async () => {
+  let free = () => {};
+  mockRefresh.mockImplementationOnce(() => new Promise<void>((resolve) => (free = resolve)));
+  await show(<BookScreen />, { id: "b1" });
+  await press("Zmień stronę");
+  for (const key of ["1", "6", "0"]) await press(key);
+  await press("Zapisz stronę");
+  await press("Edytuj");
+  expect(screen.queryByLabelText("Tytuł")).toBeNull();
+  mockData = { ...learn, books: learn.books.map((book) => (book.id === "b1" ? { ...book, page: 160 } : book)) };
+  await act(async () => free());
+  await screen.rerender(tree(<BookScreen />));
+  await press("Edytuj");
+  await press("Zapisz zmiany");
+  expect(calls("updateBook")[0][1]).toMatchObject({ page: 160 });
+});
+
+it("stays in the module after deleting a book from its first screen", async () => {
+  mockData = { ...learn, books: learn.books.map((book) => (book.id === "b1" ? { ...book, pages: null, page: 0 } : book)) };
+  await show(<LearnScreen />);
+  await press("Zmień stronę: Atomic Habits");
+  await press("Usuń książkę");
+  expect(calls("deleteBook")).toEqual([["b1"]]);
+  expect(mockBack).not.toHaveBeenCalled();
 });
 
 it("returns to the book with a new genre", async () => {
@@ -170,6 +209,8 @@ it("keeps the typed course under the message about the limit", async () => {
   await fireEvent.changeText(screen.getByLabelText("Nazwa kursu"), "Rust");
   await press("Dodaj kurs");
   expect(await screen.findByText(/w toku/)).toBeTruthy();
+  await press("Zamknij");
+  expect(screen.getByLabelText("Nazwa kursu").props.value).toBe("Rust");
 });
 
 it("saves a goal once after several taps, also when the app is left", async () => {

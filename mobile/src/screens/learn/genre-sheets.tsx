@@ -76,7 +76,7 @@ function GenreForm({ draft, change, onSaved }: GenreProps) {
 }
 
 // `ids`: the books that had none when this was opened; they stay on the list after a choice
-type FillProps = { ids: string[]; picked: Record<string, string>; onPick: (bookId: string, genreId: string) => void; close: () => void };
+type FillProps = { ids: string[]; picked: Record<string, string>; onPick: (bookId: string, genreId: string | null) => void; close: () => void };
 export const fillParts = (props: FillProps): SheetParts => ({ title: "Uzupełnij gatunki", subtitle: "Wybór zapisuje się od razu.", isTall: "fit", body: <Fill {...props} /> });
 function Fill({ ids, picked, onPick, close }: FillProps) {
   const { data, actions } = useLearn();
@@ -108,7 +108,7 @@ function Fill({ ids, picked, onPick, close }: FillProps) {
                     onPress={() => {
                       if (id === chosen) return;
                       onPick(book.id, id);
-                      void actions.setGenre(book, id);
+                      void actions.setGenre(book, id).then((isSaved) => isSaved || onPick(book.id, null));
                     }}
                   />
                 ))}

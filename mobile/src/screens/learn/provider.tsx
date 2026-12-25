@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Book, Course, Genre, LearnData, Term } from "@/features/learn/model";
@@ -110,8 +110,13 @@ function useLatest<Value>(value: Value) {
 
 let nextId = 1;
 
+const coursesOf = ({ courses }: LearnData) => courses;
+const booksOf = ({ books }: LearnData) => books;
+const termsOf = ({ courses }: LearnData) => courses.flatMap(({ terms }) => terms);
+
 function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: () => Promise<void>; children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const toast = useToast();
   const [sheet, setSheet] = useState<Open | null>(null);
   const [openId, setOpenId] = useState(0);
@@ -141,6 +146,14 @@ function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: ()
   const goal = bookGoal.value ?? loaded.bookGoal;
   const data = useMemo(() => ({ ...loaded, goalHours, bookGoal: goal }), [loaded, goalHours, goal]);
 
+  const latestData = useLatest(data);
+  // With the values from the newest copy
+  const edit = <Item extends { id: string }>(listOf: (now: LearnData) => Item[], item: Item, open: (now: Item) => void) =>
+    actions.whenFresh(() => {
+      const now = listOf(latestData()).find(({ id }) => id === item.id);
+      if (now) open(now);
+    });
+
   const value: Value = {
     data,
     actions,
@@ -148,15 +161,15 @@ function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: ()
     setBookGoal: bookGoal.change,
     sort,
     openAdd: () => show({ name: "add" }),
-    openCourse: (course) => show({ name: "course", draft: course ? courseDraft(course) : NEW_COURSE }),
-    openBlock: (course) => show({ name: "block", draft: { course, plan: course.plan } }),
-    openTerm: (term, courseId) => show({ name: "term", draft: term ? termDraft(term) : newTerm(data, courseId) }),
-    openLesson: (course, index) => show({ name: "lesson", draft: { course, index, name: course.lessons[index] } }),
-    openList: (course) => show({ name: "list", draft: listDraft(course) }),
-    openBook: (book) => show({ name: "book", draft: book ? bookDraft(book, data) : newBook(data) }),
-    openFinish: (book) => show({ name: "finish", draft: finishDraft(book, data) }),
+    openCourse: (course) => (course ? edit(coursesOf, course, (now) => show({ name: "course", draft: courseDraft(now) })) : show({ name: "course", draft: NEW_COURSE })),
+    openBlock: (course) => edit(coursesOf, course, (now) => show({ name: "block", draft: { course: now, plan: now.plan } })),
+    openTerm: (term, courseId) => (term ? edit(termsOf, term, (now) => show({ name: "term", draft: termDraft(now) })) : show({ name: "term", draft: newTerm(data, courseId) })),
+    openLesson: (course, index) => edit(coursesOf, course, (now) => index < now.lessons.length && show({ name: "lesson", draft: { course: now, index, name: now.lessons[index] } })),
+    openList: (course) => edit(coursesOf, course, (now) => show({ name: "list", draft: listDraft(now) })),
+    openBook: (book) => (book ? edit(booksOf, book, (now) => show({ name: "book", draft: bookDraft(now, latestData()) })) : show({ name: "book", draft: newBook(data) })),
+    openFinish: (book) => edit(booksOf, book, (now) => show({ name: "finish", draft: finishDraft(now, data) })),
     // Without a number of pages there is nothing to count to
-    openPage: (book) => (book.pages === null ? show({ name: "book", draft: bookDraft(book, data) }) : show({ name: "page", draft: pageDraft(book) })),
+    openPage: (book) => edit(booksOf, book, (now) => (now.pages === null ? show({ name: "book", draft: bookDraft(now, latestData()) }) : show({ name: "page", draft: pageDraft(now) }))),
     openGoal: () => show({ name: "goal" }),
     openHabit: () => show({ name: "habit", draft: READING_HABIT }),
     openGenres: () => show({ name: "genres" }),
@@ -176,6 +189,8 @@ function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: ()
     const leave = () => {
       if (latestId() !== id) return;
       close();
+      // A form can also be opened from a list
+      if (!/\/(kurs|ksiazka)\//.test(pathname)) return;
       if (router.canGoBack()) router.back();
       else router.dismissTo("/moduly/nauka");
     };
@@ -197,7 +212,7 @@ function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: ()
       case "finish":
         return finishParts({ draft: current.draft, data, change: changer("finish"), close });
       case "page":
-        return pageParts({ draft: current.draft, change: changer("page"), close, onFinish: () => swap(id, { name: "finish", draft: { ...finishDraft(current.draft.book, data), rating: 0, note: "" } }) });
+        return pageParts({ draft: current.draft, change: changer("page"), close, onFinish: () => swap(id, { name: "finish", draft: finishDraft(current.draft.book, data) }) });
       case "goal":
         return goalParts();
       case "habit":
@@ -212,7 +227,7 @@ function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: ()
         return fillParts({
           ids: current.ids,
           picked: current.picked,
-          onPick: (bookId, genreId) => setSheet((now) => (now?.id === id && now.name === "fill" ? { ...now, picked: { ...now.picked, [bookId]: genreId } } : now)),
+          onPick: (bookId, genreId) => setSheet((now) => (now?.id === id && now.name === "fill" ? { ...now, picked: genreId ? { ...now.picked, [bookId]: genreId } : Object.fromEntries(Object.entries(now.picked).filter(([one]) => one !== bookId)) } : now)),
           close,
         });
       case "sort":
@@ -246,8 +261,9 @@ function Content({ loaded, refresh, children }: { loaded: LearnData; refresh: ()
     }
   };
   const parts = sheet && partsOf(sheet);
-  // A genre belongs to a list or to a book, so closing it goes back there
+  // A genre belongs to a list or to a book, so closing it goes back there, and the message about the limit to its form
   const dismiss = () => {
+    if (sheet?.name === "limit" && sheet.back) return swap(sheet.id, sheet.back);
     if (sheet?.name !== "genre") return close();
     swap(sheet.id, sheet.entry ? { name: "book", draft: sheet.entry } : { name: "genres" });
   };

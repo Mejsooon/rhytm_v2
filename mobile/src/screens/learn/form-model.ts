@@ -47,11 +47,11 @@ export function readCourse(draft: CourseDraft, plan: BlockPlan | null): ReadCour
 export function courseChanges({ edit, status }: CourseDraft, { title, platform, lessonMin, due, lessons }: CourseInput): CourseChange[] {
   if (!edit) return [];
   const isSame = title === edit.title && platform === edit.platform && lessonMin === edit.lessonMin && due === edit.due;
-  return [
-    ...(isSame ? [] : [{ kind: "details" as const, title, platform, lessonMin, due }]),
-    ...(lessons.length === edit.lessons.length ? [] : [{ kind: "lessons" as const, lessons }]),
-    ...(status === edit.status ? [] : [{ kind: "status" as const, to: status }]),
-  ];
+  const list = lessons.length === edit.lessons.length ? [] : [{ kind: "lessons" as const, lessons }];
+  const state = status === edit.status ? [] : [{ kind: "status" as const, to: status }];
+  // A longer list would first reopen a finished course as one in progress
+  const isBackToPlan = edit.status === "fin" && status === "plan";
+  return [...(isSame ? [] : [{ kind: "details" as const, title, platform, lessonMin, due }]), ...(isBackToPlan ? [...state, ...list] : [...list, ...state])];
 }
 export function listText(lessons: string[] | null): string {
   if (!lessons?.length) return "Tu zobaczysz, ile lekcji rozpoznaliśmy.";
@@ -107,10 +107,13 @@ export function readBook(draft: BookDraft): Read<BookInput> & { badPage: boolean
   const pages = isOwn ? edit.pages : typed;
   const at = whole(draft.page);
   const badPage = status === "now" && pages !== null && pages > 0 && at > pages;
-  const problem = !title ? "Wpisz tytuł" : !isOwn && typed < 1 ? "Podaj liczbę stron" : !isOwn && typed > MAX_PAGES ? `Podaj najwyżej ${MAX_PAGES} stron` : badPage ? `Książka ma tylko ${pagesText(pages)}` : "";
+  // Without the number of pages the server keeps the old page
+  const isPageLost = status === "now" && pages === null && at !== (edit?.page ?? 0);
+  const problem = !title ? "Wpisz tytuł" : !isOwn && typed < 1 ? "Podaj liczbę stron" : !isOwn && typed > MAX_PAGES ? `Podaj najwyżej ${MAX_PAGES} stron` : isPageLost ? "Podaj liczbę stron" : badPage ? `Książka ma tylko ${pagesText(pages)}` : "";
   const page = status === "read" ? (pages ?? 0) : status === "want" ? 0 : pages === null ? (edit?.page ?? 0) : Math.min(pages, at);
+  // What this status does not show stays as it was
   const isRead = status === "read";
-  return { problem, badPage, input: { title, author: draft.author.trim(), status, pages, page, genreId: draft.genreId, rating: isRead ? draft.rating : 0, finishedOn: isRead ? draft.finishedOn : null, note: draft.note.trim() } };
+  return { problem, badPage, input: { title, author: draft.author.trim(), status, pages, page, genreId: draft.genreId, rating: isRead ? draft.rating : (edit?.rating ?? 0), finishedOn: isRead ? draft.finishedOn : (edit?.finishedOn ?? null), note: draft.note.trim() } };
 }
 
 export type FinishDraft = { book: Book; rating: number; finishedOn: IsoDate; note: string };

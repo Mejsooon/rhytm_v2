@@ -23,37 +23,48 @@ type BookPatch = Parameters<PhoneFunctions["patchBook"]>[1];
 // `onFull`: the plan has no more places; false when it could not say so
 export function useLearnActions(data: LearnData, refresh: () => Promise<void>, onFull: (kind: LimitKind) => boolean) {
   const toast = useToast();
-  const { send, submit, undoing } = useSend(refresh, "Nie wiadomo, czy to się zapisało. Sprawdź w Nauce.", (result) => "limit" in result && result.limit !== undefined && onFull(result.limit as LimitKind));
+  const { send, submit } = useSend(refresh, "Nie wiadomo, czy to się zapisało. Sprawdź w Nauce.", (result) => "limit" in result && result.limit !== undefined && onFull(result.limit as LimitKind));
+
+  // Until the new copy comes, a form would open with the old values and write them back
+  const settling = useRef<Promise<unknown> | null>(null);
+  const settle = (change: Promise<unknown>) => {
+    settling.current = change;
+    return change.finally(() => {
+      if (settling.current === change) settling.current = null;
+    });
+  };
+
+  const undoing: ReturnType<typeof useSend>["undoing"] = (ask, onUndone) => void settle(send(ask, onUndone, { waits: true }));
 
   // A change says which version of the course it was made on, so the next one waits for the new copy
   const isChanging = useRef(false);
   async function changeCourse(course: Course, changes: CourseChange[], text: string | ((result: Answer<"changeCourse">) => string), onSaved?: () => void, canDropTime = false) {
     if (isChanging.current) return;
     isChanging.current = true;
-    await submit(
+    await settle(submit(
       () => run("changeCourse", course.id, changes, course.updatedAt),
       (result) => {
         const { undo, logIds } = result;
-        onSaved?.();
         const back = undo?.length ? () => undoing(() => run("undoCourse", undo)) : undefined;
         const drop = canDropTime && logIds?.length ? { label: "Nie licz czasu", onPress: () => undoing(() => run("dropLessonTime", logIds), () => toast("Czas tych lekcji nie jest liczony", back)) } : undefined;
         toast(typeof text === "string" ? text : text(result), back, "Cofnij", drop);
       },
-    ).finally(() => {
+      { onFresh: onSaved },
+    )).finally(() => {
       isChanging.current = false;
     });
   }
 
   const changeBook = <Name extends "patchBook" | "finishBook" | "updateBook">(ask: () => Promise<CallResult<ReturnType<PhoneFunctions[Name]>>>, text: string, onSaved?: () => void) =>
-    submit(ask, (result) => {
+    settle(submit(ask, (result) => {
       const { undo } = result as Answer<"patchBook">;
-      onSaved?.();
       toast(text, undo && (() => undoing(() => run("undoBook", undo))));
-    });
+    }, { onFresh: onSaved }));
 
   return {
-    setLearnGoal: (hours: number) => send(() => run("setLearnGoal", hours), undefined, { waits: true }),
-    setBookGoal: (count: number) => send(() => run("setBookGoal", count), undefined, { waits: true }),
+    whenFresh: (open: () => void) => void (settling.current ? settling.current.finally(open) : open()),
+    setLearnGoal: (hours: number) => send(() => run("setLearnGoal", hours), undefined, { waits: true, noRetry: true }),
+    setBookGoal: (count: number) => send(() => run("setBookGoal", count), undefined, { waits: true, noRetry: true }),
 
     addCourse: (input: CourseInput, onSaved: () => void) =>
       submit(
@@ -84,15 +95,14 @@ export function useLearnActions(data: LearnData, refresh: () => Promise<void>, o
     removeCourse: (course: Course, onSaved: () => void) => changeCourse(course, [{ kind: "delete" }], `Usunięto kurs: ${course.title}`, onSaved),
 
     saveTerm: (input: Parameters<PhoneFunctions["saveTerm"]>[0], onSaved: () => void) =>
-      submit(
+      settle(submit(
         () => run("saveTerm", input),
         ({ id, before }) => {
-          onSaved();
           const undo = before ? () => undoing(() => run("undoTerm", before)) : id ? () => undoing(() => run("deleteTerm", id)) : undefined;
           toast(`${input.id ? "Zapisano" : "Dodano termin"}: ${input.name}, ${dm(input.date)}`, undo);
         },
-        { once: input.id === null },
-      ),
+        { once: input.id === null, onFresh: onSaved },
+      )),
     checkTerm: ({ id, name, done }: Term) => submit(() => run("setTermDone", id, !done), () => toast(`${done ? "Cofnięto" : "Odhaczono"}: ${name}`, () => undoing(() => run("setTermDone", id, done)))),
     removeTerm: ({ id, name }: Term, onSaved: () => void) =>
       submit(
@@ -113,7 +123,7 @@ export function useLearnActions(data: LearnData, refresh: () => Promise<void>, o
         { once: true },
       ),
     editBook: ({ id }: Book, input: BookInput, onSaved: () => void) => changeBook<"updateBook">(() => run("updateBook", id, input), `Zapisano: ${input.title}`, onSaved),
-    moveBook: ({ id, title, page }: Book, status: "now" | "want" | "drop") => changeBook<"patchBook">(() => run("patchBook", id, { status, page: status === "want" ? 0 : page }), `${title}: ${BOOK_STATUS[status].label.toLowerCase()}`),
+    moveBook: ({ id, title }: Book, status: "now" | "want" | "drop") => changeBook<"patchBook">(() => run("patchBook", id, { status }), `${title}: ${BOOK_STATUS[status].label.toLowerCase()}`),
     rateBook: ({ id, title }: Book, rating: number) => changeBook<"patchBook">(() => run("patchBook", id, { rating }), `${title}: ocena ${rating} z 5`),
     setPage: ({ id, title }: Book, page: number, onSaved: () => void) => changeBook<"patchBook">(() => run("patchBook", id, { page }), `${title}: strona ${page}`, onSaved),
     // Saved at once from a list of books, without a message for each of them

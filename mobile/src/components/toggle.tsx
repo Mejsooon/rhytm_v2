@@ -29,7 +29,7 @@ export function Toggle({ label, detail, isOn, disabled, inCard, isStrong, leadin
 }
 
 // Saved at once: shows the new state until the server answers, and then what was saved
-export function SavedToggle({ isOn, detail, onSave, ...props }: { label: string; detail: (isOn: boolean) => string; isOn: boolean; disabled?: boolean; inCard?: boolean; onSave: (isOn: boolean) => Promise<void> }) {
+export function SavedToggle({ isOn, detail, onSave, ...props }: { label: string; detail: (isOn: boolean) => string; isOn: boolean; disabled?: boolean; inCard?: boolean; onSave: (isOn: boolean) => Promise<unknown> }) {
   const [next, setNext] = useState<boolean | null>(null);
   const shown = next ?? isOn;
   const change = (value: boolean) => {
