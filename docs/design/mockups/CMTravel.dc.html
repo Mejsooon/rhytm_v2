@@ -1593,10 +1593,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           <span class="tv-pvn">{{D.pvMap}}</span>
         </div></sc-if>
       </div>
-      <div class="dlg-f"><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Utwórz wyjazd</button></sc-if></div>
+      <div class="dlg-f"><sc-if value="{{limT}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert" style="width: 100%">{{limT}}</span></sc-if><sc-if value="{{D.W.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto" onClick="{{D.W.back}}">← Wstecz</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><sc-if value="{{D.W.more}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Dalej</button></sc-if><sc-if value="{{D.W.last}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{D.W.next}}">Utwórz wyjazd</button></sc-if></div>
     </div>
   </sc-if>
 
+  <sc-if value="{{limOn}}" hint-placeholder-val="{{false}}"><dc-import name="CMLimit" kind="trips" on-close="{{limNo}}" hint-size="0,0"></dc-import></sc-if>
   <sc-if value="{{popOn}}" hint-placeholder-val="{{false}}"><div class="mx" aria-hidden="true" onClick="{{closePop}}"></div></sc-if>
   <!-- Wybór daty: shadcn Popover + Calendar, wspólny dla pól daty -->
   <sc-if value="{{dp.on}}" hint-placeholder-val="{{false}}">
@@ -1659,7 +1660,7 @@ class Component extends DCLogic {
     const anim = P.anim !== false && P.anim !== 'false';
     // okno „Nowy wyjazd” startuje otwarte przy open="add"
     const F0 = { t: 'Kopenhaga', co: '', from: '23.04.2027', to: '26.04.2027', ppl: 2, bud: '2500', tpl: 'miasto', cal: true, mon: true, tried: false };
-    const f0 = st.inited ? st.f : (P.open === 'add' ? F0 : null);
+    const f0 = st.inited ? st.f : (P.open === 'add' || P.open === 'limit' ? F0 : null);
     // funkcyjny setState: kilka zmian przed przerysowaniem nie nadpisuje się nawzajem
     const set = (o) => this.setState((s) => Object.assign({ inited: true, f: s.inited ? s.f : f0 }, o));
     const NB = ' ';
@@ -1689,7 +1690,7 @@ class Component extends DCLogic {
       { id: 'tat', t: 'Tatry', co: 'Polska', code: 'TAT', mode: 'pociąg', start: [2027, 2, 21], nights: 2, ppl: 3, budget: 1200, spent: 640, res: 640, pay: 0, due: 640, bk: 1, pack: [0, 12], tpl: 'gory', col: '#3f7350', ll: [49.2992, 19.9496], mon: true, lbl: 'l' },
       { id: 'gdn', t: 'Gdańsk', co: 'Polska', code: 'GDN', mode: 'pociąg', start: [2026, 9, 10], nights: 2, ppl: 2, budget: 900, spent: 860, res: 860, pay: 860, due: 0, bk: 2, pack: [8, 8], tpl: 'miasto', col: '#2f5fd0', ll: [54.352, 18.6466], mon: true, lbl: 'l', tx: 2 }
     ].filter((t) => P.open === 'empty' ? false : P.open === 'past' ? t.id === 'gdn' : true);
-    const added = st.added || [], gone = st.gone || {};
+    const added = st.added || (P.open === 'limit' ? [{ id: 'u3', t: 'Praga', co: 'Czechy', code: 'PRG', mode: 'pociąg', start: [2027, 4, 14], nights: 3, ppl: 2, budget: 1800, spent: 0, res: 0, pay: 0, due: 0, bk: 0, pack: null, tpl: 'brak', col: '#7c5cbf', ll: [50.0755, 14.4378], mon: true }] : []), gone = st.gone || {};
     const TR = BASE.concat(added).filter((t) => !gone[t.id]).map((t) => {
       const a = new Date(t.start[0], t.start[1], t.start[2]), b = new Date(t.start[0], t.start[1], t.start[2] + t.nights);
       const days = Math.round((a - TODAY) / 864e5), back = Math.round((TODAY - b) / 864e5);
@@ -1842,6 +1843,7 @@ class Component extends DCLogic {
         pvMap: g ? 'Na mapie: znacznik ' + code + ' · ' + fmt(dist) + ' km od Warszawy' + (dist > 600 ? ' · lot' : ' · pociąg / auto') : t ? 'Miasta nie ma w bazie mapy: wyjazd będzie w tabeli, bez znacznika.' : 'Wpisz cel, żeby zobaczyć go na mapie.',
         save: () => {
           if (!t || !okD || !bOk) return upF({ tried: true });
+          if (P.open === 'limit') return set({ limX: false });
           const id = 'u' + (st.nid || 1), zk = D.Z.sk;
           const rec = { id, t, co: co || '—', code, mode: dist && dist > 600 ? 'lot' : 'pociąg', start: [a.getFullYear(), a.getMonth(), a.getDate()], nights, ppl, budget: Math.round(bv), spent: 0, res: 0, pay: 0, due: 0, bk: 0,
             pack: fx.tpl === 'brak' ? null : [0, TPL[fx.tpl][1]], tpl: fx.tpl, col, ll: g ? [g[0], g[1]] : null, mon: !!fx.mon };
@@ -1851,11 +1853,13 @@ class Component extends DCLogic {
           // po zapisie otwiera się strona nowego wyjazdu
           window.location.href = 'CMTripNew.dc.html';
         } };
-      D.W = this._wz('wy', { big: true, c: 'dlg wide', kick: 'nowy wyjazd', set: upF, save: D.save, steps: [
+      D.W = this._wz('wy', { start: P.open === 'limit' ? 3 : 1, big: true, c: 'dlg wide', kick: 'nowy wyjazd', set: upF, save: D.save, steps: [
         { t: 'Dokąd i kiedy?', ok: () => !!t && okD, sum: t + ' · ' + D.pvTerm }, { t: 'Ile osób i za ile?', ok: () => bOk, sum: ppl + ' os. · ' + (bOk ? zl(bv) : '') }, { t: 'Co zmienić w planie?' }] });
     }
     return {
       animC: anim ? '' : 'noanim',
+      // limit planu Free: okno nad formularzem, a powód zostaje przy przyciskach
+      limOn: P.open === 'limit' && !st.limX, limNo: () => set({ limX: true }), limT: P.open === 'limit' ? 'Masz już 3 z 3 zaplanowanych podróży' : '',
       // przyciski obok tytułu; bez wyjazdów „Budżet” zostaje na miejscu, ale jest nieaktywny
       hpBOff: !TR.length, hpBTt: TR.length ? '' : 'Pojawi się przy pierwszym wyjeździe', hpSN: String(tpls.length),
       ...Object.fromEntries(['B', 'S'].flatMap((k) => [['hp' + k, st.hp === k ? 'true' : 'false'], ['hp' + k + 'On', st.hp === k], ['hp' + k + 'Go', () => set({ hp: st.hp === k ? null : k })]])), hpX: () => set({ hp: null }),

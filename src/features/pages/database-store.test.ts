@@ -211,6 +211,26 @@ it("a copy lands below the original, with its children and the suffix", async ()
   expect(actions.purgePageRows.mock.calls[0][1]).toHaveLength(5);
 });
 
+it("the plan limit opens the dialog for a copy, and only once while a row body is being written", async () => {
+  const dispatchEvent = vi.fn();
+  vi.stubGlobal("window", { dispatchEvent });
+  const limit = { ok: false, message: "Masz już 3 z 3 baz danych", limit: "pages" };
+  actions.copyRows.mockResolvedValue(limit);
+  const e = start();
+  void e.s.duplicate(["c"]);
+  await settle();
+  expect(dispatchEvent).toHaveBeenCalledTimes(1);
+  expect(toast.error).not.toHaveBeenCalled();
+
+  actions.saveRowBody.mockResolvedValue(limit);
+  e.s.setBody("a1", content("a"));
+  await pause();
+  e.s.setBody("a1", content("ab"));
+  await pause();
+  expect(dispatchEvent).toHaveBeenCalledTimes(2);
+  expect(toast.error).toHaveBeenCalled();
+});
+
 it("a new Status column gives everyone the first option, and the next notice hides the previous one", async () => {
   const e = start();
   const options = [{ id: "o1", label: "Do zrobienia", color: "#3f7350" }];
