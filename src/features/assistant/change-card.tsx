@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { isDeletion, isWorking, statusOf, titleOf } from "./changes/card-texts";
+import { isDeletion, isWorking, statusOf, titleOf, withoutNothingYet } from "./changes/card-texts";
 import type { ChangeView } from "./changes/change-store";
 import type { GapKind } from "./changes/fill";
 import { useChange, type Click } from "./changes/use-change";
@@ -19,19 +19,6 @@ import { SOURCES, type SourceKey } from "./sources";
 
 // The icon and the colour
 const GAP_SOURCES: Record<GapKind, SourceKey> = { due: "projects", blocks: "calendar", habits: "habits", nights: "sleep" };
-
-// Also in the middle: "… Najpierw ta jedna zmiana, reszta czeka." may follow
-const withoutNothingYet = (text: string) => text.replace(/\s*Nic się jeszcze nie zmieniło\.(?=\s|$)/, "").trim();
-// The sentence over a card is from before the click
-export function textOver(text: string, change: ChangeView | undefined): string {
-  if (!change || change.state === "open") return text;
-  if (change.kind === "request" && change.appliedAt !== null) {
-    // Cards from before the agent have a sentence of their own. Without one the answer stays, unless the change failed at
-    // first: then the server has put the reason in its place, which is no longer true.
-    return change.text || (text.includes("Nic się nie zmieniło.") ? "" : text);
-  }
-  return withoutNothingYet(text);
-}
 
 export const ChangeCard = (props: CardProps) => (props.change.menu ? <MenuChangeCard {...props} /> : props.change.plan ? <MadePlanCard {...props} /> : <PlanChangeCard {...props} />);
 

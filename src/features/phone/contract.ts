@@ -1,5 +1,8 @@
 // The agreement between the server and the phone app (mobile/), imported by both. Installed apps are not updated all at
 // once: functions and optional fields may be added, a breaking change gets a new name.
+import type { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, saveConsent, saveAddressForm } from "@/features/assistant/actions";
+import type { applyChange, chooseChange, declineChange, redoChange, refreshChange, undoChange } from "@/features/assistant/changes/change-actions";
+import type { ChatData } from "@/features/assistant/load-chat";
 import type { changeOccurrence, createBlock, loadMoveBusy } from "@/features/calendar/actions";
 import type { createCategory, deleteCategory, moveCategory, setCategoryHidden, updateCategory } from "@/features/categories/actions";
 import type { BlockProject, CalendarData, CalendarProfile, PageDate, RenewalItem, TermItem } from "@/features/calendar/load-calendar";
@@ -536,6 +539,24 @@ export type PhoneFunctions = {
   search: (query: string) => PhoneSearch;
   settings: () => PhoneSettings;
   accountSettings: () => PhoneAccountSettings;
+  assistant: () => PhoneAssistant | null;
+  stopAnswer: Web<typeof stopAnswer>;
+  rateAnswer: Web<typeof rateAnswer>;
+  setConversationSources: Web<typeof setConversationSources>;
+  openConversation: Web<typeof openConversation>;
+  deleteConversation: Web<typeof deleteConversation>;
+  forgetMemory: Web<typeof forgetMemory>;
+  waitForData: Web<typeof waitForData>;
+  setReturn: Web<typeof setReturn>;
+  dropReturn: Web<typeof dropReturn>;
+  saveConsent: Web<typeof saveConsent>;
+  saveAddressForm: Web<typeof saveAddressForm>;
+  applyChange: Web<typeof applyChange>;
+  chooseChange: Web<typeof chooseChange>;
+  declineChange: Web<typeof declineChange>;
+  redoChange: Web<typeof redoChange>;
+  refreshChange: Web<typeof refreshChange>;
+  undoChange: Web<typeof undoChange>;
   trash: () => PhoneTrash;
   restoreFromTrash: Web<typeof restoreFromTrash>;
   undoRestore: Web<typeof undoRestore>;
@@ -565,6 +586,9 @@ export type PhoneFunctions = {
   // Answers with a redirect to /logowanie once the account is switched off
   deleteAccount: (word: string) => ActionResult;
 };
+
+// The questions themselves go through /api/rozmowy, which streams the answer
+export type PhoneAssistant = ChatData & { hasHealth: boolean };
 
 export type PhoneSettings = Awaited<ReturnType<typeof loadGeneralSettings>> & {
   timezones: { value: string; city: string; offset: string }[];

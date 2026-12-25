@@ -20,6 +20,9 @@ vi.mock("@/features/travel/actions", () => ({}));
 vi.mock("@/features/calendar/settings-actions", () => ({}));
 vi.mock("@/features/projects/block-tasks", () => ({}));
 vi.mock("./calendar", () => ({}));
+vi.mock("./assistant", () => ({}));
+vi.mock("@/features/assistant/actions", () => Object.fromEntries(["stopAnswer", "rateAnswer", "setConversationSources", "openConversation", "deleteConversation", "forgetMemory", "waitForData", "setReturn", "dropReturn", "saveConsent", "saveAddressForm"].map((name) => [name, vi.fn()])));
+vi.mock("@/features/assistant/changes/change-actions", () => Object.fromEntries(["applyChange", "chooseChange", "declineChange", "redoChange", "refreshChange", "undoChange"].map((name) => [name, vi.fn()])));
 vi.mock("./habits", () => ({}));
 vi.mock("./notifications", () => ({}));
 vi.mock("./modules", () => ({}));
@@ -1157,6 +1160,96 @@ it("keeps the agreement with installed apps", () => {
         "settings",
         "active",
         "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "assistant",
+        "active",
+        "{"type":"array","prefixItems":[],"items":false,"maxItems":0}",
+      ],
+      [
+        "stopAnswer",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "rateAnswer",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "setConversationSources",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "openConversation",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "deleteConversation",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "forgetMemory",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "waitForData",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "setReturn",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "dropReturn",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "saveConsent",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":5,"maxItems":5,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "saveAddressForm",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "applyChange",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "chooseChange",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"},{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":2,"maxItems":2,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "declineChange",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "redoChange",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "refreshChange",
+        "active",
+        "{"type":"array","prefixItems":[{"$ref":"#/$defs/__schema0"}],"items":false,"minItems":1,"maxItems":1,"$defs":{"__schema0":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"},{"type":"array","items":{"$ref":"#/$defs/__schema0"}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"$ref":"#/$defs/__schema0"}}]}}}",
+      ],
+      [
+        "undoChange",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","format":"uuid","pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},{"type":"object","properties":{"force":{"type":"boolean"}},"required":["force"],"additionalProperties":false}],"items":false,"minItems":2,"maxItems":2}",
       ],
       [
         "accountSettings",
