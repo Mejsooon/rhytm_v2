@@ -215,7 +215,7 @@ function TripBody({ actions, event, notYet }: BodyProps & { event: TripEvent }) 
       )}
       <Footnote>{footnote}</Footnote>
       <CardList inset={48}>
-        <ActionRow key="trip" label="Otwórz wyjazd" Icon={Plane} hasMore onPress={() => notYet("Podróże")} />
+        <ActionRow key="trip" label="Otwórz wyjazd" Icon={Plane} hasMore onPress={() => notYet("Podróże", event.tripId)} />
         <ActionRow key="remove" label="Usuń z Kalendarza" Icon={Trash2} color={colors.danger} onPress={() => void actions.removeTripEntry(event)} />
       </CardList>
     </>

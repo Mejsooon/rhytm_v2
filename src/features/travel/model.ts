@@ -71,7 +71,7 @@ export type TripBooking = {
   date: IsoDate | null;
   startMin: number | null;
   endMin: number | null;
-  // the return flight
+  // the return flight, and for a stay the last day with the check-out time in end2
   date2: IsoDate | null;
   start2: number | null;
   end2: number | null;
@@ -606,13 +606,17 @@ export function tripEvents(d: TripData, from: IsoDate, to: IsoDate, c: TripConte
     if (overnight) add({ ...shared, key: `${shared.key}:b`, date: l.endDate, startMin: 0, endMin: end, time: `do ${clockText(end)}`, part: "second" });
   }
   for (const b of d.bookings) {
-    if (b.kind !== "flight" && b.inCalendar && b.date !== null && b.startMin !== null) {
-      const endMin = blockEnd(b.startMin, b.endMin);
+    const isLongStay = b.kind === "stay" && b.date2 !== null;
+    const addBooking = (key: string, title: string, date: IsoDate | null, startMin: number | null, until: number | null) => {
+      if (b.kind === "flight" || !b.inCalendar || date === null || startMin === null) return;
+      const endMin = blockEnd(startMin, until);
       add({
-        key: `booking:${b.id}`, kind: "booking", date: b.date, startMin: b.startMin, endMin, title: b.title, time: `${clockText(b.startMin)}–${clockText(endMin)}`, bookingId: b.id, guessedEnd: b.endMin === null,
+        key, kind: "booking", date, startMin, endMin, title, time: `${clockText(startMin)}–${clockText(endMin)}`, bookingId: b.id, guessedEnd: until === null,
         rows: [...(b.details ? [{ k: "Szczegóły", v: b.details }] : []), ...(b.code ? [{ k: "Kod", v: b.code }] : [])],
       });
-    }
+    };
+    addBooking(`booking:${b.id}`, isLongStay ? `Zameldowanie: ${bookingName(b.title)}` : b.title, b.date, b.startMin, b.endMin);
+    if (isLongStay) addBooking(`booking:${b.id}:out`, `Wymeldowanie: ${bookingName(b.title)}`, b.date2, b.end2 === null ? null : Math.min(1439, b.end2), null);
     const { left } = bookingMoney(b, trip.people, d.payments);
     if (b.dueDate !== null && left > 0) {
       const amount = tripMoney(left, c.currency);

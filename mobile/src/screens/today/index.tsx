@@ -163,7 +163,7 @@ function Content({ data, day, mode, isFresh, refresh, notYet, postpone, adding, 
         }}
         onSummary={() => setSummary(({ id }) => ({ id: id + 1, isOpen: true }))}
       />
-      {day.trip && <Trip data={data} day={day} actions={actions} onTrip={(place) => (place === "expense" ? onAdd("expense") : notYet(place === "map" ? "Mapa wyjazdu" : "Podróże"))} />}
+      {day.trip && <Trip data={data} day={day} actions={actions} onTrip={(place) => (place === "expense" ? onAdd("expense") : place === "map" ? notYet("Mapa wyjazdu") : router.navigate({ pathname: "/moduly/podroze/wyjazd/[id]", params: { id: day.trip!.data.trip.id } }))} />}
       {isOrdinary && <Numbers data={data} day={day} />}
       <ToConfirm {...parts} />
       <Flow {...parts} />

@@ -48,6 +48,7 @@ import {
 } from "@/features/travel/model";
 import { PACK_GROUPS } from "@/features/travel/packing";
 import { TRAVELS, type Travel } from "@/features/travel/routes";
+import { stayEnd } from "@/features/travel/booking-check";
 import { bookingProblem, itemSchema, newTripSchema, pointSchema, type BookingInput, type ExpenseInput, type NewTripInput, type PointInput } from "@/features/travel/schemas";
 import { dayText, Refusal } from "../changes/planned-change";
 import { clean, listed } from "../context/facts";
@@ -565,7 +566,8 @@ const saveBookingAction = action({
     const isNewPayment = mode !== "due" && (mode === "paid" ? gross : deposit) > (soFar?.paidIn ?? 0);
     const last = isNewPayment ? null : soFar?.last;
     const minute = (value: string | null | undefined, was: number | null | undefined) => (value ? minutesOf(value) : (was ?? null));
-    const back = kind === "flight" ? { date2: input.return_date ?? old?.date2 ?? null, start2: minute(input.return_start, old?.start2), end2: minute(input.return_end, old?.end2) } : { date2: null, start2: null, end2: null };
+    const stayDay = kind === "stay" ? stayEnd(input.date ?? old?.date ?? null, old?.date2 ?? null, t.trip) : null;
+    const back = kind === "flight" ? { date2: input.return_date ?? old?.date2 ?? null, start2: minute(input.return_start, old?.start2), end2: minute(input.return_end, old?.end2) } : { date2: stayDay, start2: null, end2: stayDay ? (old?.end2 ?? null) : null };
     const booking = {
       id: old?.id ?? crypto.randomUUID(),
       kind,

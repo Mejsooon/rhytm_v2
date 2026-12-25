@@ -73,8 +73,37 @@ import { addTask, deleteTask } from "@/features/tasks/actions";
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { extendOccurrence, finishBlock, insertFromTemplate, moveOccurrence, restoreOccurrence, saveDaySummary, undoFinishBlock, undoMovedRest } from "@/features/today/status-actions";
 import { finishBlockSchema, moveOccurrenceSchema, occurrenceKeySchema, restoreSchema, saveDaySummarySchema, templateSchema, undoFinishSchema, undoMovedRestSchema } from "@/features/today/status-schemas";
-import { addTripExpense, deleteTripExpense, movePoint, payBooking, restoreSkipped, setBookingCalendar, setPointCalendar, toggleItem, undoTrip } from "@/features/travel/actions";
-import { expenseSchema, moveSchema, skipKeySchema } from "@/features/travel/schemas";
+import {
+  addItem,
+  addTripExpense,
+  createTrip,
+  deleteBooking,
+  deleteItem,
+  deletePoint,
+  deleteTrip,
+  deleteTripExpense,
+  findPlaces,
+  loadRoute,
+  lookupCity,
+  movePoint,
+  payBooking,
+  refundBooking,
+  restoreSkipped,
+  restoreTrip,
+  saveBooking,
+  savePoint,
+  setBookingCalendar,
+  setTripCalendar,
+  fillPackingList,
+  setPointCalendar,
+  setTravel,
+  toggleItem,
+  uncheckItems,
+  undoCreateTrip,
+  undoTrip,
+  updateTrip,
+} from "@/features/travel/actions";
+import { bookingSchema, createUndoSchema, editTripSchema, expenseSchema, itemSchema, moveSchema, nearSchema, newTripSchema, packTemplateSchema, pointSchema, querySchema, refundSchema, skipKeySchema, travelSchema } from "@/features/travel/schemas";
 import type { ActionResult } from "@/lib/action-result";
 import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
@@ -92,6 +121,7 @@ import { loadMonthTransactions, loadPhoneMoney, searchPhoneMoney, showRenewals }
 import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
+import { loadPhoneTravel } from "./travel";
 import { loadPhoneTrash, removeForever, restoreFromTrash, undoRestore } from "./trash";
 
 const jsonOf = (schema: z.ZodType) => z.json().refine((value) => schema.safeParse(value).success);
@@ -198,7 +228,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
     run: ([target, date, start, end, options]) => moveSession(target, date, start, end, options),
   },
   setFirstStepsHidden: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([hidden]) => setFirstStepsHidden(hidden) },
-  payBooking: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, bookingId]) => payBooking(tripId, bookingId) },
+  payBooking: { stages: ["active"], args: z.tuple([idSchema, idSchema, idSchema.optional()]), run: ([tripId, bookingId, accountId]) => payBooking(tripId, bookingId, accountId) },
   toggleItem: { stages: ["active"], args: z.tuple([idSchema, idSchema, z.boolean()]), run: ([tripId, itemId, done]) => toggleItem(tripId, itemId, done) },
   createHabit: { stages: ["active"], args: z.tuple([habitInputSchema, z.strictObject({ fitToday: z.boolean().optional() })]), run: ([input, options]) => createHabit(input, options) },
   discardHabit: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => discardHabit(id) },
@@ -286,6 +316,26 @@ export const PHONE_FUNCTIONS: PhoneList = {
   restoreGenre: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreGenre(id) },
   showTodayRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on]) => setTodayRenewals(on) },
   showRenewals: { stages: ["active"], args: z.tuple([z.boolean()]), run: ([on], { supabase, userId }) => showRenewals(supabase, userId, on) },
+  travel: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneTravel(supabase, userId) },
+  createTrip: { stages: ["active"], args: z.tuple([newTripSchema]), run: ([input]) => createTrip(input) },
+  undoCreateTrip: { stages: ["active"], args: z.tuple([jsonOf(createUndoSchema)]), run: ([undo]) => undoCreateTrip(undo) },
+  updateTrip: { stages: ["active"], args: z.tuple([idSchema, editTripSchema]), run: ([id, input]) => updateTrip(id, input) },
+  setTripCalendar: { stages: ["active"], args: z.tuple([idSchema, z.boolean()]), run: ([id, on]) => setTripCalendar(id, on) },
+  fillPackingList: { stages: ["active"], args: z.tuple([idSchema, packTemplateSchema]), run: ([id, template]) => fillPackingList(id, template) },
+  deleteTrip: { stages: ["active"], args: z.tuple([idSchema, z.enum(["keep", "remove"]).nullable()]), run: ([id, payments]) => deleteTrip(id, payments) },
+  restoreTrip: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => restoreTrip(id) },
+  savePoint: { stages: ["active"], args: z.tuple([idSchema, pointSchema]), run: ([tripId, point]) => savePoint(tripId, point) },
+  deletePoint: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, id]) => deletePoint(tripId, id) },
+  setTravel: { stages: ["active"], args: z.tuple([idSchema, travelSchema.shape.pointIds, travelSchema.shape.travel]), run: ([tripId, pointIds, travel]) => setTravel(tripId, pointIds, travel) },
+  saveBooking: { stages: ["active"], args: z.tuple([idSchema, bookingSchema]), run: ([tripId, booking]) => saveBooking(tripId, booking) },
+  deleteBooking: { stages: ["active"], args: z.tuple([idSchema, idSchema, z.boolean()]), run: ([tripId, id, keep]) => deleteBooking(tripId, id, keep) },
+  refundBooking: { stages: ["active"], args: z.tuple([idSchema, idSchema, refundSchema]), run: ([tripId, id, refund]) => refundBooking(tripId, id, refund) },
+  addItem: { stages: ["active"], args: z.tuple([idSchema, itemSchema]), run: ([tripId, item]) => addItem(tripId, item) },
+  deleteItem: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, id]) => deleteItem(tripId, id) },
+  uncheckItems: { stages: ["active"], args: z.tuple([idSchema]), run: ([tripId]) => uncheckItems(tripId) },
+  findPlaces: { stages: ["active"], args: z.tuple([querySchema, nearSchema, z.boolean().optional()]), run: ([query, near, isExact]) => findPlaces(query, near, isExact) },
+  lookupCity: { stages: ["active"], args: z.tuple([querySchema]), run: ([query]) => lookupCity(query) },
+  loadRoute: { stages: ["active"], args: z.tuple([idSchema, idSchema]), run: ([tripId, pointId]) => loadRoute(tripId, pointId) },
   projects: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadProjects(supabase, userId) },
   projectHistory: { stages: ["active"], args: z.tuple([idSchema]), run: ([id], { supabase, userId }) => loadProjectHistory(supabase, userId, id) },
   projectBusy: { stages: ["active"], args: z.tuple([idSchema.nullable()]), run: ([id]) => loadProjectBusy(id ?? undefined) },

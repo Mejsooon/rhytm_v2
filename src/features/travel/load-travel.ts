@@ -126,6 +126,8 @@ const toPayment = (m: Row<"money_transactions">, bookingLive: boolean): TripPaym
 
 // Route lines are heavy and only the trip page needs them (loadSnapshot)
 const withoutRoute = (p: Row<"trip_points">) => ({ ...p, route: null });
+// The length and the time stay; the phone's plan of the day shows them without a map
+const withoutLine = (p: Row<"trip_points">) => ({ ...p, route: p.route && typeof p.route === "object" ? { ...p.route, line: "" } : null });
 
 type SnapshotRows = { trip: Row<"trips">; points: Row<"trip_points">[]; bookings: Row<"trip_bookings">[]; items: Row<"trip_items">[]; payments: Row<"money_transactions">[] };
 const live = <T extends { deleted_at: string | null }>(rows: T[]) => rows.filter((x) => x.deleted_at === null);
@@ -146,7 +148,7 @@ export async function loadSnapshot(supabase: Db, tripId: string): Promise<{ snap
 }
 
 // ids null = all trips outside the trash
-async function loadTrips(supabase: Db, userId: string, ids: string[] | null): Promise<TripData[]> {
+async function loadTrips(supabase: Db, userId: string, ids: string[] | null, withRoutes = false): Promise<TripData[]> {
   if (ids?.length === 0) return [];
   const [trips, points, bookings, items, payments] = await Promise.all([
     fetchAll((first, last) => {
@@ -172,7 +174,7 @@ async function loadTrips(supabase: Db, userId: string, ids: string[] | null): Pr
   ]);
   const ofTrip = <T extends { trip_id: string | null }>(rows: T[], id: string) => rows.filter((x) => x.trip_id === id);
   return trips.map((trip) =>
-    toData({ trip, points: ofTrip(points, trip.id).map(withoutRoute), bookings: ofTrip(bookings, trip.id), items: ofTrip(items, trip.id), payments: ofTrip(payments, trip.id) }),
+    toData({ trip, points: ofTrip(points, trip.id).map(withRoutes ? withoutLine : withoutRoute), bookings: ofTrip(bookings, trip.id), items: ofTrip(items, trip.id), payments: ofTrip(payments, trip.id) }),
   );
 }
 
@@ -271,9 +273,9 @@ export async function loadTripCount(supabase: Db, userId: string, today: IsoDate
   return count ?? 0;
 }
 
-export async function loadTravel(supabase: Db, userId: string, now: Date = new Date()): Promise<TravelData> {
+export async function loadTravel(supabase: Db, userId: string, now: Date = new Date(), withRoutes = false): Promise<TravelData> {
   const profile = await loadTripProfile(supabase, userId, now);
-  const [trips, accounts, schedule] = await Promise.all([loadTrips(supabase, userId, null), loadAccounts(supabase, userId), loadSchedule(supabase, userId, profile.today)]);
+  const [trips, accounts, schedule] = await Promise.all([loadTrips(supabase, userId, null, withRoutes), loadAccounts(supabase, userId), loadSchedule(supabase, userId, profile.today)]);
   const latest = [...trips].sort((a, b) => b.trip.createdAt.localeCompare(a.trip.createdAt))[0];
   return { ...profile, ...accounts, schedule, home: HOME, trips: trips.map((trip) => tripSummary(trip, profile.today)), lastKeep: latest?.trip.keep ?? [] };
 }

@@ -43,7 +43,7 @@ function partsOf({ info, data, calendar, isUnfolded, onUnfold, onHide }: Omit<Pr
   const near = dayText(day, calendar.today);
   const when = near.includes(" ") ? longDay(day) : `${near}, ${longDay(day)}`;
   if (source.kind === "due") {
-    return { title: info.title.split(", ")[0], subtitle: when, rows: source.event.rows, footnote: "Przypomnienie dzień przed terminem rezerwacji. Nie zajmuje czasu.", go: ["Otwórz wyjazd", "Podróże"] };
+    return { title: info.title.split(", ")[0], subtitle: when, rows: source.event.rows, footnote: "Przypomnienie dzień przed terminem rezerwacji. Nie zajmuje czasu.", go: ["Otwórz wyjazd", "Podróże", source.event.tripId] };
   }
   if (source.kind === "trip") {
     const { event } = source;
@@ -61,7 +61,7 @@ function partsOf({ info, data, calendar, isUnfolded, onUnfold, onHide }: Omit<Pr
         { k: "Pominięte", v: blocksText(skipped) },
       ],
       footnote: `${data.hasHealth ? "Stałe bloki i treningi" : "Stałe bloki"} pomijamy w dni wyjazdu.${found.trip.keep.length ? ` Zostaje to, co zabierasz: ${found.trip.keep.join(", ")}.` : ""}`,
-      go: ["Otwórz wyjazd", "Podróże"],
+      go: ["Otwórz wyjazd", "Podróże", event.tripId],
       more: skipped ? [isUnfolded ? "Ukryj pominięte bloki" : "Pokaż pominięte bloki", () => onUnfold(event.tripId)] : undefined,
     };
   }

@@ -416,10 +416,11 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
           calendar={calendar}
           actions={actions}
           notYet={(what, id) => {
-            if (what !== "Subskrypcje" && what !== "Nauka" && what !== "Projekty") return notYet(what);
+            if (what !== "Subskrypcje" && what !== "Nauka" && what !== "Projekty" && what !== "Podróże") return notYet(what);
             closeSheet();
             if (what === "Subskrypcje") router.navigate("/moduly/pieniadze/subskrypcje");
             else if (what === "Projekty") router.navigate({ pathname: "/moduly/projekty/projekt/[id]", params: { id: id! } });
+            else if (what === "Podróże") router.navigate({ pathname: "/moduly/podroze/wyjazd/[id]", params: { id: id! } });
             else if (id) router.navigate({ pathname: "/moduly/nauka/kurs/[id]", params: { id } });
             else router.navigate("/moduly/nauka");
           }}
