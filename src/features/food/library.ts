@@ -37,6 +37,8 @@ export function sameWord(a: string, b: string): boolean {
   return a === b || (a.length >= stem && b.length >= stem && a.slice(0, stem) === b.slice(0, stem));
 }
 
+const LIBRARY_WORDS = FOOD_LIBRARY.map(({ name, aisle }) => ({ aisle, words: words(name) }));
+
 // Aisle of an own product: as for library products with a similar name, otherwise "inne"
 export function guessAisle(name: string): Aisle {
   const search = words(name);
@@ -44,8 +46,8 @@ export function guessAisle(name: string): Aisle {
   for (const count of [1, Infinity]) {
     for (const word of search) {
       const counter = new Map<Aisle, number>();
-      for (const p of FOOD_LIBRARY) {
-        if (words(p.name).slice(0, count).some((x) => sameWord(word, x))) counter.set(p.aisle, (counter.get(p.aisle) ?? 0) + 1);
+      for (const p of LIBRARY_WORDS) {
+        if (p.words.slice(0, count).some((x) => sameWord(word, x))) counter.set(p.aisle, (counter.get(p.aisle) ?? 0) + 1);
       }
       if (counter.size) return [...counter].sort((a, b) => b[1] - a[1])[0][0];
     }

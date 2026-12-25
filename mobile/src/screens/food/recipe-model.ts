@@ -78,7 +78,7 @@ export function recipeView(recipe: Recipe, { data, index }: Food, servings: numb
 }
 
 // Not eaten yet, from today on: the server takes these away together with the recipe
-export const waitingFor = ({ entries, today }: FoodData, recipeId: string) => entries.filter((entry) => entry.recipeId === recipeId && entry.status === "plan" && entry.date >= today).length;
+export const waitingFor = ({ entries, today }: FoodData, recipeId: string) => entries.filter((entry) => entry.recipeId === recipeId && entry.status !== "eaten" && entry.date >= today).length;
 export const deleteNote = (count: number) => (count === 0 ? "" : `Z planu ${wordFor(count, "zniknie", "znikną", "zniknie")} też ${mealsText(count)}. Zjedzone zostaną.`);
 export const deletedText = (name: string, removed: number) => `W Koszu: ${name}${removed > 0 ? `, z planu ${wordFor(removed, "zniknął", "zniknęły", "zniknęło")} ${mealsText(removed)}` : ""}`;
 
@@ -133,7 +133,7 @@ export function draftMacro(draft: RecipeDraft, food: Food): Macro {
   return items.length > 0 ? recipeMacro({ items, servings: draft.servings }, food.index.products) : ZERO;
 }
 
-const minutesOf = (text: string) => (/^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 600 ? Number(text) : null);
+export const minutesOf = (text: string) => (/^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 600 ? Number(text) : null);
 const stepsOf = (text: string) =>
   text
     .split("\n")
@@ -149,7 +149,7 @@ export function recipeProblem(draft: RecipeDraft, food: Food): string {
   // Just added to the products, and the new copy did not come
   if (views.length < items.length) return "Wczytuję składniki";
   if (wrong) return `Popraw ilość: ${wrong.product.name}`;
-  if (minutesOf(time) === null) return "Wpisz czas w minutach";
+  if (minutesOf(time) === null) return time.trim() ? "Czas: od 1 do 600 minut" : "Wpisz czas w minutach";
   if (stepsOf(steps).length > 50) return "Najwyżej 50 kroków";
   return stepsOf(steps).some((step) => step.length > 1000) ? "Skróć krok do 1000 znaków" : "";
 }
@@ -181,6 +181,8 @@ export type ProductDraft = { id: string | null; name: string; unit: Product["uni
 // The aisle follows the name until it is chosen
 export const newProduct = (name = ""): ProductDraft => ({ id: null, name: capital(name.trim()), unit: "g", kcal: "", p: "", f: "", c: "", measure: null, weight: "", aisle: guessAisle(name), hasAisle: false });
 export const productDraft = ({ id, name, unit, per100, measure, weight, aisle }: Product): ProductDraft => ({ id, name, unit, kcal: input(per100.kcal), p: input(per100.p), f: input(per100.f), c: input(per100.c), measure, weight: weight === null ? "" : input(weight), aisle, hasAisle: true });
+// Whether a form still has only what is saved
+export const isUnchanged = (draft: ProductDraft, product: Product | undefined) => product !== undefined && JSON.stringify(draft) === JSON.stringify(productDraft(product));
 export const withName = (draft: ProductDraft, name: string): Partial<ProductDraft> => ({ name, ...(!draft.hasAisle && { aisle: guessAisle(name) }) });
 
 export const FIELDS = [
@@ -201,7 +203,7 @@ export function productProblem(draft: ProductDraft, products: Product[], data: F
   if (products.some((product) => product.id !== id && isSame(product.name, name))) return "Ten produkt już jest w bazie";
   if (!values) return "Uzupełnij kcal i makro";
   // Labels round, so the sum may be slightly over
-  if (values.kcal > 900 || values.p + values.f + values.c > 100.5) return `Za dużo jak na 100 ${unit}`;
+  if (values.kcal > 900 || Math.max(values.p, values.f, values.c) > 100 || values.p + values.f + values.c > 100.5) return `Za dużo jak na 100 ${unit}`;
   if (measure && (grams === null || grams < 1 || grams > 2000)) return `Wpisz, ile waży ${measureText(1, measure)}`;
   // Also in the Trash: after it comes back, the ingredient needs its weight
   const isMeasured = [...data.recipes, ...data.gone.recipes].some(({ items }) => items.some((item) => item.productId === id && item.inMeasure));

@@ -8,7 +8,8 @@ import type { CallResult } from "~/api/call";
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
 import { isOnline } from "~/data/network";
-import { type Reply, useSend } from "~/data/use-send";
+import { isSaved as wasSaved, type Reply, useSend } from "~/data/use-send";
+import { useSettle } from "~/data/use-settle";
 
 import { libraryOf } from "./model";
 
@@ -26,11 +27,13 @@ const RELOAD = / Odśwież stronę.*$/;
 // The screen changes at once and saves go one after another, as on the web
 export function useFoodSave(loaded: FoodData, loadedAt: number, refresh: () => Promise<void>) {
   const toast = useToast();
-  const { send, submit, undoing } = useSend(refresh, "Nie wiadomo, czy zmiana się zapisała. Sprawdź na liście.", (result) => {
+  const { send, undoing } = useSend(refresh, "Nie wiadomo, czy zmiana się zapisała. Sprawdź na liście.", (result) => {
     if (result.ok || !RELOAD.test(result.message)) return false;
     toast(result.message.replace(RELOAD, ""));
     return true;
   });
+  const { settle, whenFresh } = useSettle();
+  const storing = useRef(new Set<number>());
   const lastId = useRef(0);
   const [pending, setPending] = useState<Pending[]>([]);
   const library = useMemo(() => libraryOf(loaded), [loaded]);
@@ -95,24 +98,28 @@ export function useFoodSave(loaded: FoodData, loadedAt: number, refresh: () => P
     setFavorite(recipeId: string, favorite: boolean) {
       if (!isOffline()) save({ recipeId, favorite }, () => run("toggleFavorite", recipeId, favorite), async () => ({ ok: true, result: { ok: true } }), null);
     },
-    // Recipes and products: the form waits for the answer. `onFresh`: once the new copy is here.
-    store<Result extends Saved<unknown>>(ask: () => Promise<CallResult<Result>>, undo: (undo: Undo<Result>) => Promise<CallResult<Reply>>, textOf: (result: Done<Result>) => string, then: { onSaved?: () => void; onFresh?: (result: Done<Result>) => void }) {
+    whenFresh,
+    // Recipes and products: the form waits for the answer, and its button is the retry. `formId`: a second tap in the
+    // same form is dropped. `undo`: null for what an open form already uses. `onFresh`: once the new copy is here.
+    store<Result extends Saved<unknown>>(formId: number, ask: () => Promise<CallResult<Result>>, undo: ((undo: Undo<Result>) => Promise<CallResult<Reply>>) | null, textOf: (result: Done<Result>) => string, then: { onSaved?: () => void; onFresh?: (result: Done<Result>) => void }) {
+      if (storing.current.has(formId)) return;
+      storing.current.add(formId);
       let id = 0;
       let saved: Done<Result>;
-      const own = () => {
+      const own = async () => {
         id = ++lastId.current;
         toast("");
-        return ask();
+        const answer = await ask();
+        if (!wasSaved(answer)) storing.current.delete(formId);
+        return answer;
       };
-      void submit(
-        own,
-        (result) => {
-          saved = result;
-          toast(textOf(result), undoOf(id, result.undo as Undo<Result> | undefined, undo));
-          then.onSaved?.();
-        },
-        { onFresh: () => then.onFresh?.(saved) },
-      );
+      const done = (result: Done<Result>) => {
+        saved = result;
+        const given = result.undo as Undo<Result> | undefined;
+        toast(textOf(result), undo && id === lastId.current && given ? () => void settle(send(() => undo(given), undefined, { waits: true })) : undefined);
+        then.onSaved?.();
+      };
+      void settle(send(own, done, { waits: true, noRetry: true, onFresh: () => then.onFresh?.(saved) })).finally(() => storing.current.delete(formId));
     },
     shop(productId: string, shop: Shop, text: string | null): boolean {
       if (isOffline()) return false;

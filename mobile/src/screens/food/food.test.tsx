@@ -237,6 +237,8 @@ describe("recipes and products", () => {
     reply({ id: "twa" });
     await press("Dodaj do składników");
     expect(calls("saveProduct")).toEqual([[null, { name: "Serek babci", unit: "g", kcal: 133, p: 18, f: 4.7, c: 3.7, measure: null, weight: null, aisle: "nabial" }]]);
+    // An undo would take it out of this recipe
+    expect(screen.queryByRole("button", { name: "Cofnij" })).toBeNull();
     await type("Ilość: Serek babci", "250");
     await type("Czas w minutach", "5");
     reply({ id: "new" });
@@ -286,6 +288,25 @@ describe("recipes and products", () => {
     await press("Zapisz zmiany");
     expect(calls("saveProduct")[0]).toMatchObject(["p-jaj", { kcal: 150, measure: "szt.", weight: 60, aisle: "nabial" }]);
     expect(await screen.findByText("Zapisano: Jajko, przeliczone 1 przepis")).toBeOnTheScreen();
+  });
+
+  it("opens a form again only with what was being saved", async () => {
+    await show(<RecipeScreen />, { id: "kur" });
+    await press("Edytuj");
+    await type("Nazwa przepisu", "Kurczak inaczej");
+    let answer: (result: unknown) => void = () => {};
+    mockRun.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    let shown = () => {};
+    mockRefresh.mockImplementationOnce(() => {
+      load({ recipes: mockData.recipes.map((recipe) => (recipe.id === "kur" ? { ...recipe, name: "Kurczak inaczej" } : recipe)) });
+      return new Promise<void>((resolve) => (shown = resolve));
+    });
+    await press("Zapisz zmiany");
+    await press("Zamknij");
+    await press("Edytuj");
+    await act(async () => answer({ ok: true, result: { ok: true } }));
+    await act(async () => shown());
+    expect(screen.getByLabelText("Nazwa przepisu").props.value).toBe("Kurczak inaczej");
   });
 
   it("keeps the form after a failed save", async () => {

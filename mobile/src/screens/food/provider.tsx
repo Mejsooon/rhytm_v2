@@ -37,6 +37,8 @@ type Open = NewSheet & { id: number };
 
 type Value = {
   data: FoodData;
+  // The newest copy did not come
+  hasFailed: boolean;
   // With the whole library, also what was never used
   index: FoodIndex;
   products: Product[];
@@ -66,7 +68,7 @@ export function FoodProvider({ children }: { children: React.ReactNode }) {
   if (!data) return <Place title="Odżywianie">{hasFailed ? <Failed what="posiłków" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję posiłki.</Txt>}</Place>;
   if (!data.hasHealth) return <Consent isGreen label="Odżywianie" lead={`${weekdayLower(data.today)}, ${dayRange(data.today, data.today)}`} onAllowed={() => void refresh()} />;
   return (
-    <Content loaded={data} loadedAt={loadedAt} refresh={refresh}>
+    <Content loaded={data} loadedAt={loadedAt} hasFailed={hasFailed} refresh={refresh}>
       {children}
     </Content>
   );
@@ -74,11 +76,11 @@ export function FoodProvider({ children }: { children: React.ReactNode }) {
 
 const MODULE = "/moduly/odzywianie";
 let nextId = 1;
-function Content({ loaded, loadedAt, refresh, children }: { loaded: FoodData; loadedAt: number; refresh: () => Promise<void>; children: React.ReactNode }) {
+function Content({ loaded, loadedAt, hasFailed, refresh, children }: { loaded: FoodData; loadedAt: number; hasFailed: boolean; refresh: () => Promise<void>; children: React.ReactNode }) {
   const toast = useToast();
   const router = useRouter();
   const pathname = usePathname();
-  const { data, library, change, shop, setFavorite, store } = useFoodSave(loaded, loadedAt, refresh);
+  const { data, library, change, shop, setFavorite, store, whenFresh } = useFoodSave(loaded, loadedAt, refresh);
   const { index, products } = library;
   const [sheet, setSheet] = useState<Open | null>(null);
   const [openId, setOpenId] = useState(0);
@@ -89,6 +91,12 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: FoodData; lo
   };
   const latestId = useLatest(openId);
   const latestPath = useLatest(pathname);
+  const latest = useLatest({ data, index });
+  // With the values from the newest copy, unless something else was opened in the meantime
+  const fresh = (open: () => void) => {
+    const from = latestId();
+    whenFresh(() => latestId() === from && open());
+  };
   // A sheet over another one goes back to it
   const close = () => {
     const back = sheet?.name === "ingredient" ? sheet.recipe : sheet?.name === "product" && sheet.target && "recipe" in sheet.target ? sheet.target.recipe : null;
@@ -105,6 +113,7 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: FoodData; lo
   const saveRecipe = (draft: RecipeDraft, id: number) => {
     const input = recipeInput(draft);
     store(
+      id,
       () => run("saveRecipe", draft.id, input),
       (undo) => run("undoSaveRecipe", undo),
       () => `${draft.id ? "Zapisano" : "Nowy przepis"}: ${input.name}`,
@@ -120,6 +129,7 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: FoodData; lo
   const deleteRecipe = ({ id: recipeId, name }: RecipeDraft, id: number) => {
     if (!recipeId) return;
     store(
+      id,
       () => run("deleteRecipe", recipeId),
       (undo) => run("undoDeleteRecipe", undo),
       ({ undo }) => deletedText(name, undo?.entries.length ?? 0),
@@ -136,8 +146,10 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: FoodData; lo
   const saveProduct = (draft: ProductDraft, target: Target, id: number) => {
     const input = productInput(draft);
     store(
+      id,
       () => run("saveProduct", draft.id, input),
-      (undo) => run("undoSaveProduct", undo),
+      // It would take the product out of the recipe or the meal that is open
+      target ? null : (undo) => run("undoSaveProduct", undo),
       ({ recipes = 0 }) => savedProductText(!draft.id, input.name, recipes),
       {
         onFresh: (result) =>
@@ -153,18 +165,20 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: FoodData; lo
   const deleteProduct = ({ id: productId, name }: ProductDraft, id: number) => {
     if (!productId) return;
     store<{ ok: true; undo?: string } | { ok: false; message: string }>(
+      id,
       async () => {
         const answer = await run("deleteProduct", productId);
         return answer.ok && "result" in answer && answer.result.ok ? { ...answer, result: { ok: true, undo: productId } } : answer;
       },
       () => run("restoreProduct", productId),
-      () => `Usunięto: ${name}`,
+      () => (index.products.get(productId)?.libraryKey ? `Usunięto Twoją wersję: ${name}. Wraca wersja z biblioteki` : `Usunięto: ${name}`),
       { onSaved: ifStill(id, () => setOpenId(0)) },
     );
   };
 
   const value: Value = {
     data,
+    hasFailed,
     index,
     products,
     change,
@@ -173,10 +187,19 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: FoodData; lo
     openEntry: (entry) => show({ name: "amount", draft: amountDraft(entry, index, randomUUID()) }),
     setFavorite,
     openServings: ({ id, meal }, servings) => openAmount({ recipeId: id, productId: null }, data.today, meal, servings),
-    openRecipe: (recipe) => show({ name: "recipe", draft: recipe ? recipeDraft(recipe) : newRecipe() }),
+    openRecipe(recipe) {
+      if (!recipe) return show({ name: "recipe", draft: newRecipe() });
+      fresh(() => {
+        const now = latest().data.recipes.find(({ id }) => id === recipe.id);
+        if (now) show({ name: "recipe", draft: recipeDraft(now) });
+      });
+    },
     openProduct(id, name) {
-      const product = index.products.get(id ?? "");
-      show({ name: "product", target: null, draft: product ? productDraft(product) : newProduct(name) });
+      if (!id) return show({ name: "product", target: null, draft: newProduct(name) });
+      fresh(() => {
+        const product = latest().index.products.get(id);
+        if (product) show({ name: "product", target: null, draft: productDraft(product) });
+      });
     },
     openItem: (row, days) => show({ name: "item", row, days }),
     sayLocked: () => toast("Dzień poprawisz tylko przez 7 dni"),

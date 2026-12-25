@@ -24,7 +24,7 @@ import { colors, fonts } from "~/theme";
 
 import { ChoiceRow, ValueCard } from "./look";
 import { useFood } from "./provider";
-import { deleteNote, draftMacro, type DraftItem, FIELDS, ingredientRows, isWrongNumber, type ItemView, itemViews, labelWarning, MAX_SERVINGS, otherUnit, type ProductDraft, productProblem, type RecipeDraft, recipeProblem, usageOf, waitingFor, withName } from "./recipe-model";
+import { deleteNote, draftMacro, type DraftItem, FIELDS, ingredientRows, isUnchanged, isWrongNumber, type ItemView, itemViews, labelWarning, MAX_SERVINGS, minutesOf, otherUnit, type ProductDraft, productProblem, type RecipeDraft, recipeProblem, usageOf, waitingFor, withName } from "./recipe-model";
 
 // ---------- a recipe ----------
 
@@ -63,7 +63,7 @@ function RecipeForm({ draft, change, onIngredient, onSave, onDelete }: RecipePro
       <CardList>
         <StepRow title="Wystarczy na" value={portions(servings)} canLess={servings > 1} canMore={servings < MAX_SERVINGS} onLess={() => change({ servings: servings - 1 })} onMore={() => change({ servings: servings + 1 })} />
       </CardList>
-      <BigField label="Czas w minutach" placeholder="0" keyboardType="number-pad" value={time} isWrong={isWrongNumber(time)} onChange={(next) => change({ time: next })} />
+      <BigField label="Czas w minutach" placeholder="0" keyboardType="number-pad" value={time} isWrong={time.trim() !== "" && minutesOf(time) === null} onChange={(next) => change({ time: next })} />
       <TextArea label="Przygotowanie" placeholder="Przygotowanie, każdy krok w nowej linii" rows={4} value={steps} onChange={(next) => change({ steps: next })} />
       {id && <DeleteButton label="Usuń przepis" onPress={onDelete} />}
       {note !== "" && <Quiet style={styles.under}>{note}</Quiet>}
@@ -139,7 +139,8 @@ function ProductForm({ draft, isForRecipe, change, onSave, onAdd, onDelete }: Pr
   const { data, index, products } = useFood();
   const { id, name, unit, measure, weight, aisle } = draft;
   const warning = labelWarning(draft);
-  const { note, blocked, canDelete } = usageOf(index.products.get(id ?? ""), data);
+  const product = index.products.get(id ?? "");
+  const { note, blocked, canDelete } = usageOf(product, data);
   const field = ({ key, label }: (typeof FIELDS)[number]) => <BigField key={key} label={label} placeholder="0" keyboardType="decimal-pad" value={draft[key]} isWrong={isWrongNumber(draft[key])} onChange={(next) => change({ [key]: next })} />;
   return (
     <Form problem={productProblem(draft, products, data)} label={id ? "Zapisz zmiany" : isForRecipe ? "Dodaj do składników" : "Dodaj produkt"} onSave={onSave}>
@@ -176,7 +177,7 @@ function ProductForm({ draft, isForRecipe, change, onSave, onAdd, onDelete }: Pr
           <Chip key={key} role="radio" isWhite label={label} isOn={key === aisle} onPress={() => change({ aisle: key, hasAisle: true })} />
         ))}
       </ChipLine>
-      {id && <Button kind="quiet" label="Dodaj do posiłków" onPress={onAdd} />}
+      {isUnchanged(draft, product) && <Button kind="quiet" label="Dodaj do posiłków" onPress={onAdd} />}
       {canDelete && <DeleteButton label="Usuń produkt" onPress={onDelete} />}
       {blocked !== "" && <Quiet>{blocked}</Quiet>}
     </Form>
