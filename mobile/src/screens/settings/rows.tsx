@@ -50,15 +50,15 @@ export function Group({ title, note, inset, isTight, children }: { title?: strin
   );
 }
 
-type RowProps = { title: string; titleColor?: string; detail?: string; error?: string; value?: string; isWrong?: boolean; isUrgent?: boolean; label?: string; leading?: React.ReactNode; trailing?: React.ReactNode; onPress?: () => void };
+type RowProps = { title: string; titleColor?: string; isStrong?: boolean; detail?: string; error?: string; value?: string; isWrong?: boolean; isUrgent?: boolean; label?: string; leading?: React.ReactNode; trailing?: React.ReactNode; onPress?: () => void };
 
 // Goes somewhere when it can be pressed, otherwise only says something
-export function SettingRow({ title, titleColor, detail, error, value, isWrong, isUrgent, label, leading, trailing, onPress }: RowProps) {
+export function SettingRow({ title, titleColor, isStrong, detail, error, value, isWrong, isUrgent, label, leading, trailing, onPress }: RowProps) {
   const content = (
     <>
       {leading}
       <View style={styles.text}>
-        <Txt color={titleColor}>{title}</Txt>
+        <Txt variant={isStrong ? "bodyStrong" : "body"} color={titleColor}>{title}</Txt>
         {detail && (
           <Txt variant="secondary" color={colors.secondary}>
             {detail}

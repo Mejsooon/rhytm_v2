@@ -17,6 +17,13 @@ it.each([
   [`/odzywianie/przepisy?przepis=${ID}`, { path: `/moduly/odzywianie/przepis/${ID}` }],
   ["/podroze", { path: "/moduly/podroze" }],
   [`/podroze/${ID}`, { path: `/moduly/podroze/wyjazd/${ID}` }],
+  ["/rozmowy", { conversation: null }],
+  [`/rozmowy/${ID}`, { conversation: ID }],
+  ["/ustawienia/kosz", { path: "/moduly/kosz" }],
+  ["/ustawienia/asystent", { path: "/moduly/ustawienia/asystent" }],
+  ["/ustawienia/kalendarz", { path: "/moduly/ustawienia/kategorie" }],
+  ["/ustawienia/konto", { path: "/moduly/ustawienia" }],
+  ["/sport/szablony", { path: "/moduly/sport/szablony" }],
   ["/projekty", { path: "/moduly/projekty" }],
   [`/projekty/${ID}`, { path: `/moduly/projekty/projekt/${ID}` }],
 ])("opens %s", (url, target) => {

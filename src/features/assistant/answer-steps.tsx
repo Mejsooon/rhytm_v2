@@ -8,7 +8,7 @@ import { localDate } from "./chat-texts";
 import type { ChatClock } from "./conversation-groups";
 import { SOURCES, sourceLabel } from "./sources";
 import { currentText, secondsLabel, stepsLabel } from "./step-lines";
-import type { ChatMessage } from "./use-assistant-chat";
+import type { ChatMessage } from "./chat-core";
 
 // Before the first step comes, and after a reload in the middle of an answer, when its steps are not known
 export const WAITING = "Przygotowuję odpowiedź";

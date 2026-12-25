@@ -71,7 +71,7 @@ export default function RootLayout() {
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
                 <Stack.Protected guard={isOpen}>
                   <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="asystent" options={{ presentation: "fullScreenModal" }} />
+                  <Stack.Screen name="asystent" options={{ presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } }} />
                 </Stack.Protected>
                 <Stack.Protected guard={!isOpen}>
                   <Stack.Screen name="konto" options={{ animation: "fade" }} />

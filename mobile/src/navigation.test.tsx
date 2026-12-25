@@ -1,5 +1,5 @@
 import { router as expoRouter } from "expo-router";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import * as Notifications from "expo-notifications";
 import { BackHandler } from "react-native";
 
@@ -50,8 +50,8 @@ test("the face opens the assistant above the app and X goes back to the same pla
   await fireEvent.press(screen.getByRole("tab", { name: "Moduły" }));
   await fireEvent.press(screen.getByLabelText("Zapytaj asystenta"));
   expect(router.getPathname()).toBe("/asystent");
-  await fireEvent.press(screen.getByLabelText("Zamknij"));
-  expect(router.getPathname()).toBe("/moduly");
+  await fireEvent.press(screen.getByLabelText("Zamknij asystenta"));
+  await waitFor(() => expect(router.getPathname()).toBe("/moduly"));
 });
 
 test("Android's back returns to today from another place", async () => {

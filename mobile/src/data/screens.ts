@@ -21,6 +21,11 @@ type Shown<Data> = { key: string; copy: Copy<Data> | null; hasFailed: boolean };
 
 const fileOf = async (key: string) => `screen-${await digestStringAsync(CryptoDigestAlgorithm.SHA256, key)}`;
 
+// After a deletion the copy would still show what is gone
+export async function forgetScreen<Name extends keyof PhoneFunctions>(name: Name, ...args: Parameters<PhoneFunctions[Name]>) {
+  await storage.removeItem(await fileOf(JSON.stringify([accountOwner(currentAccount()), name, args])));
+}
+
 export const removeOldScreens = () => storage.removeAll("screen-", ({ lastModified }) => lastModified > Date.now() - KEPT_MS).catch(() => {});
 
 // The last copy at once, also without the internet, then one call for a new one. `loadedAt` goes to useShown().

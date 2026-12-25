@@ -19,7 +19,8 @@ vi.mock("./actions", () => ({ stopAnswer, openConversation, setConversationSourc
 
 import type { ChangeView } from "./changes/change-store";
 import type { Conversation, ConversationSummary, Message } from "./load-conversations";
-import { answerProblem, useAssistantChat, type AssistantChat } from "./use-assistant-chat";
+import { answerProblem } from "./chat-core";
+import { useAssistantChat, type AssistantChat } from "./use-assistant-chat";
 import type { SourceKey } from "./sources";
 import type { AnswerEvent } from "./answer-store";
 

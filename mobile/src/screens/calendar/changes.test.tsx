@@ -13,12 +13,12 @@ import { CalendarScreen } from ".";
 import { sampleCalendar, sampleTrip, TODAY } from "./sample-calendar";
 
 const mockRun = jest.fn();
-const mockPush = jest.fn();
+const mockNavigate = jest.fn();
 // Gestures of a test come all at once, so what they ask of the app cannot wait for its turn
 jest.mock("react-native-worklets", () => ({ ...jest.requireActual("react-native-worklets"), scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => run(...args) }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "e1" }));
 jest.mock("expo-haptics", () => ({ impactAsync: async () => {}, ImpactFeedbackStyle: { Light: "light" } }));
-jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush, navigate: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn(), useLocalSearchParams: () => ({}), useRouter: () => ({ navigate: mockNavigate }) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, useNetworkNotice: () => null }));
 let mockLoads: (range: { from: string; to: string }) => PhoneCalendar;
@@ -200,7 +200,7 @@ test("a held block that did not move has a menu", async () => {
   await show();
   await drag(18.75, 0);
   await tap(screen.getByRole("menuitem", { name: "Zapytaj o ten blok" }));
-  expect(mockPush).toHaveBeenCalledWith("/asystent");
+  expect(mockNavigate).toHaveBeenCalledWith({ pathname: "/asystent", params: { kind: "block", about: expect.stringContaining('"module":"calendar"') } });
   expect(mockRun).not.toHaveBeenCalled();
 });
 

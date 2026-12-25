@@ -16,6 +16,7 @@ export function useOpenTarget() {
     const target = targetOf({ url }, block);
     if ("later" in target) return toast(`${target.later}: jeszcze nie działa w tej wersji aplikacji.`);
     if ("day" in target) return router.navigate(calendarAt(target.day));
+    if ("conversation" in target) return router.navigate({ pathname: "/asystent", params: target.conversation ? { conversation: target.conversation } : { view: "list" } });
     if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
     if ("workout" in target) return router.navigate({ pathname: "/moduly/sport", params: { workout: target.workout, link: String(Date.now()) } });
     if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { ...(target.month && { month: target.month }), link: String(Date.now()) } });

@@ -3,10 +3,10 @@ import Ellipsis from "lucide-react-native/icons/ellipsis";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import X from "lucide-react-native/icons/x";
-import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
+import { refOf } from "@/features/assistant/ref";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { activeVersion, type Habit, weeklyRates } from "@/features/habits/model";
 import { plPlural } from "@/features/sport/model";
@@ -23,6 +23,7 @@ import { BackPill } from "~/components/round-buttons";
 import { Txt } from "~/components/text";
 import { capital, clockText, decimal, joined } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
+import { useAskAssistant } from "~/screens/assistant/places";
 
 import { Numbers } from "./index";
 import { HabitTile } from "./look";
@@ -56,7 +57,7 @@ export function HabitScreen({ id }: { id: string }) {
 
 function Details({ habit }: { habit: Habit }) {
   const { data, habits, editHabit, askDelete, archive, goToList } = useHabits();
-  const router = useRouter();
+  const ask = useAskAssistant();
   const { today } = habits;
   const { clock, weekStart } = data.profile;
   const [isMenuOpen, setMenuOpen] = useState(false);
@@ -99,7 +100,7 @@ function Details({ habit }: { habit: Habit }) {
             width={268}
             onClose={() => setMenuOpen(false)}
             items={[
-              { label: "Zapytaj o ten nawyk", Icon: MessageCircle, onPress: () => router.push("/asystent") },
+              { label: "Zapytaj o ten nawyk", Icon: MessageCircle, onPress: () => ask({ kind: "habit", module: "habits", label: habit.name, ref: refOf(habit.id) }) },
               { label: "Archiwizuj", Icon: Archive, onPress: () => archive(habit) },
               { label: "Usuń nawyk", Icon: Trash2, isDanger: true, onPress: () => askDelete(habit, false) },
             ]}

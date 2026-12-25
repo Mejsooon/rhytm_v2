@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { stopAnswer, rateAnswer, setConversationSources, openConversation, deleteConversation, forgetMemory, waitForData, setReturn, dropReturn, saveConsent, saveAddressForm, saveChangeModules, saveWebSearch, saveTalkSwitch, editMemory, forgetMemories, restoreMemories, deleteAllConversations, withdrawConsent } from "@/features/assistant/actions";
+import { applyChange, chooseChange, declineChange, redoChange, refreshChange, undoChange } from "@/features/assistant/changes/change-actions";
 import { changeOccurrence, createBlock, loadMoveBusy } from "@/features/calendar/actions";
 import { changeOccurrenceSchema, createBlockSchema, idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
 import { calendarPatchSchema } from "@/features/calendar/settings-schema";
@@ -107,6 +109,7 @@ import {
 } from "@/features/travel/actions";
 import { bookingSchema, createUndoSchema, editTripSchema, expenseSchema, itemSchema, moveSchema, nearSchema, newTripSchema, packTemplateSchema, pointSchema, querySchema, refundSchema, skipKeySchema, travelSchema } from "@/features/travel/schemas";
 import type { ActionResult } from "@/lib/action-result";
+import { loadPhoneAssistant, loadPhoneAssistantSettings } from "./assistant";
 import { loadPhoneCalendar } from "./calendar";
 import type { PhoneAccount } from "./check-phone";
 import type { AccountStage, PhoneFunctions } from "./contract";
@@ -165,7 +168,7 @@ const layersSchema = z.strictObject({ showSport: z.boolean(), showRenewals: z.bo
 const trashKindSchema = z.enum(TRASH_KINDS);
 const newBlockSchema = createBlockSchema.transform(withNote);
 
-// Every action of Pages checks its input by itself, with messages for the user
+// Every action of Pages and of the assistant checks its input by itself, with messages for the user
 const actionInput = z.json();
 const pageAction = <Args extends unknown[], Result>(args: z.ZodType[], action: (...args: Args) => Promise<Result>): PhoneFunction<Args, Result> => ({
   stages: ["active"],
@@ -437,6 +440,33 @@ export const PHONE_FUNCTIONS: PhoneList = {
   createPage: { stages: ["active"], args: z.tuple([z.object({ title: z.string().max(200), icon: z.string().max(40), kind: z.enum(["blank", "tasks", "database"]) })]), run: ([page]) => createNamedPage(page) },
   search: { stages: ["active"], args: z.tuple([z.string().max(100)]), run: ([query], { supabase, userId }) => searchPhone(supabase, userId, query) },
   settings: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneSettings(supabase, userId) },
+  assistant: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneAssistant(supabase, userId) },
+  assistantSettings: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadPhoneAssistantSettings(supabase, userId) },
+  stopAnswer: pageAction([actionInput], stopAnswer),
+  rateAnswer: pageAction([actionInput, actionInput], rateAnswer),
+  setConversationSources: pageAction([actionInput, actionInput], setConversationSources),
+  openConversation: pageAction([actionInput], openConversation),
+  deleteConversation: pageAction([actionInput], deleteConversation),
+  forgetMemory: pageAction([actionInput], forgetMemory),
+  waitForData: pageAction([actionInput], waitForData),
+  setReturn: pageAction([actionInput, actionInput], setReturn),
+  dropReturn: pageAction([actionInput], dropReturn),
+  saveConsent: pageAction([actionInput, actionInput, actionInput, actionInput.optional(), actionInput.optional()], saveConsent),
+  saveAddressForm: pageAction([actionInput], saveAddressForm),
+  saveChangeModules: pageAction([actionInput, actionInput], saveChangeModules),
+  saveWebSearch: pageAction([actionInput, actionInput], saveWebSearch),
+  saveTalkSwitch: pageAction([actionInput, actionInput], saveTalkSwitch),
+  editMemory: pageAction([actionInput, actionInput], editMemory),
+  forgetMemories: pageAction([actionInput], forgetMemories),
+  restoreMemories: pageAction([actionInput], restoreMemories),
+  deleteAllConversations: pageAction([], deleteAllConversations),
+  withdrawConsent: pageAction([], withdrawConsent),
+  applyChange: pageAction([actionInput], applyChange),
+  chooseChange: pageAction([actionInput, actionInput], chooseChange),
+  declineChange: pageAction([actionInput], declineChange),
+  redoChange: pageAction([actionInput], redoChange),
+  refreshChange: pageAction([actionInput], refreshChange),
+  undoChange: { stages: ["active"], args: z.tuple([idSchema, z.strictObject({ force: z.boolean() })]), run: ([id, options]) => undoChange(id, options) },
   accountSettings: { stages: ["active"], args: z.tuple([]), run: (_args, { supabase, userId }) => loadAccountSettings(supabase, userId) },
   // From here on the actions check the values, with their messages for the user
   saveProfile: { stages: ["active"], args: z.tuple([z.strictObject({ display_name: shortText, timezone: shortText, weight_kg: shortText, height_cm: shortText }).partial()]), run: ([patch]) => saveProfile(patch) },

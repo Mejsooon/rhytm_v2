@@ -11,6 +11,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Linking } from "react-native";
 
+import { refOf } from "@/features/assistant/ref";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { TodayBlock } from "@/features/today/status-model";
 import { dm, hoursText, localClock } from "@/features/travel/model";
@@ -27,6 +28,7 @@ import { useScreen } from "~/data/screens";
 import { askForPush } from "~/push/register";
 import { colors } from "~/theme";
 import { useNow } from "~/utils/use-now";
+import { useAskAssistant } from "~/screens/assistant/places";
 
 import { type AddStart, AddSheet } from "./add-sheet";
 import { type Day, type LoadedDay, MEALS_LATER, readDay, withChanges } from "./day";
@@ -38,7 +40,7 @@ import { FirstSteps, FreeDay, Loading } from "./starts";
 import { SummarySheet } from "./summary-sheet";
 import { Trip } from "./trip";
 import { useActions } from "./use-actions";
-import { awayText, blocksText, clockText, freeDayName, weekdayName } from "./words";
+import { awayText, blocksText, clockText, dayText, freeDayName, weekdayName } from "./words";
 
 const DAY_SKY = require("../../../assets/today/day.png");
 const DAWN_SKY = require("../../../assets/today/dawn.png");
@@ -145,6 +147,7 @@ function Content({ data, day, mode, isFresh, refresh, postpone, adding, onAdd, o
     if (answer === "on") void refresh();
     if (answer !== "refused") toast(answer === "on" ? "Przypomnienia włączone" : "Nie udało się włączyć przypomnień. Spróbuj ponownie.");
   }
+  const ask = useAskAssistant();
   const onTab = (name: "kalendarz" | "nawyki" | "moduly") => router.navigate(`/${name}`);
   const parts = { data, day, actions, onOpen: open, onTab };
   const isOrdinary = mode === null && !day.onTrip;
@@ -175,7 +178,7 @@ function Content({ data, day, mode, isFresh, refresh, postpone, adding, onAdd, o
       )}
       {adding && <AddSheet key={`add ${adding.id}`} start={adding.start} isOpen={adding.isOpen} onClose={() => onAddClose(adding.id)} data={data} day={day} actions={actions} />}
       {summary.id > 0 && <SummarySheet key={`summary ${summary.id}`} isOpen={summary.isOpen} onClose={() => setSummary({ ...summary, isOpen: false })} data={data} day={day} actions={actions} onMealsLater={(isLater) => postpone(MEALS_LATER, isLater)} />}
-      {sheet && <TodaySheet sheet={sheet} isOpen={isOpen} onClose={() => setOpen(false)} data={data} day={day} actions={actions} onOpen={open} onAsk={() => { setOpen(false); router.push("/asystent"); }} />}
+      {sheet && <TodaySheet sheet={sheet} isOpen={isOpen} onClose={() => setOpen(false)} data={data} day={day} actions={actions} onOpen={open} onAsk={(block) => { setOpen(false); ask({ kind: "block", module: "calendar", label: block.title, detail: dayText(block.day, day.today), ref: refOf(block.blockId) }); }} />}
     </>
   );
 }

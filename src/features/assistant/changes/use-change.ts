@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 
 import { applyChange, applyFill, applyMenu, applyPlan, chooseChange, declineChange, redoChange, refreshChange, undoChange, type ChangeResult } from "./change-actions";
-import { isWorking, spoken, titleOf } from "./card-texts";
+import { CLICK_SAID, isWorking, LOST, spoken, STAYS, titleOf, type CardClick } from "./card-texts";
 import type { ChangeState, ChangeView } from "./change-store";
 import type { FilledRow } from "./fill";
 import type { MenuPicks } from "./menu";
 
 const LOOK_MS = 5000;
-const LOST = "Nie udało się połączyć i nie wiadomo, czy się zapisało. Kliknij jeszcze raz.";
-const STAYS = "Zostaje tak, jak jest.";
 
 const CLICKS = {
-  apply: { call: applyChange, said: "Zastosowane" },
-  decline: { call: declineChange, said: "Nic się nie zmieniło" },
-  redo: { call: redoChange, said: "Przywrócone" },
-  undo: { call: (id: string) => undoChange(id), said: "Cofnięte" },
-  force: { call: (id: string) => undoChange(id, { force: true }), said: "Cofnięte" },
-} satisfies Record<string, { call: (id: string) => Promise<ChangeResult>; said: string }>;
+  apply: applyChange,
+  decline: declineChange,
+  redo: redoChange,
+  undo: (id: string) => undoChange(id),
+  force: (id: string) => undoChange(id, { force: true }),
+} satisfies Record<Exclude<CardClick, number>, (id: string) => Promise<ChangeResult>>;
 // A number is the option of a choice, a list the filled rows, an object the picks of a meal plan, { plan } those of a made plan
-export type Click = keyof typeof CLICKS | number | FilledRow[] | MenuPicks | { plan: MenuPicks };
+export type Click = CardClick | FilledRow[] | MenuPicks | { plan: MenuPicks };
 
 // The clicks on one card. What it shows comes only from the server: onResult gets the card from the reply, reload reads
 // it again when there is none.
@@ -38,7 +36,7 @@ export function useChange(change: ChangeView, { onResult, reload, say }: { onRes
     boxRef.current?.focus();
     setPending(true);
     setProblem(null);
-    const result = await (typeof kind === "number" ? chooseChange(id, kind) : Array.isArray(kind) ? applyFill(id, kind) : typeof kind === "object" ? ("plan" in kind ? applyPlan(id, kind.plan) : applyMenu(id, kind)) : CLICKS[kind].call(id)).catch(() => null);
+    const result = await (typeof kind === "number" ? chooseChange(id, kind) : Array.isArray(kind) ? applyFill(id, kind) : typeof kind === "object" ? ("plan" in kind ? applyPlan(id, kind.plan) : applyMenu(id, kind)) : CLICKS[kind](id)).catch(() => null);
     isRunning.current = false;
     setPending(false);
     if (!result) {
@@ -49,7 +47,7 @@ export function useChange(change: ChangeView, { onResult, reload, say }: { onRes
     if (result.change) onResult(result.change, result.ok ? result.made : undefined);
     if (!result.ok) setProblem({ message: result.message, isConflict: result.conflict !== undefined, state: result.change?.state ?? state });
     else if (typeof kind === "object") say(titleOf(result.change));
-    else say(typeof kind === "number" && card.type === "choice" ? [card.options[result.change.chosen ?? kind].text, result.made && spoken(result.made)].filter(Boolean).join(" ") : CLICKS[kind as keyof typeof CLICKS].said);
+    else say(typeof kind === "number" && card.type === "choice" ? [card.options[result.change.chosen ?? kind].text, result.made && spoken(result.made)].filter(Boolean).join(" ") : CLICK_SAID[kind as Exclude<CardClick, number>]);
     // The change that the option made is known only from the database: an earlier click made it, or it was left half done
     if (typeof kind === "number" && result.change && result.change.state !== "open" && !(result.ok && result.made)) await reload();
     return result.ok;
