@@ -18,7 +18,7 @@ export function useOpenTarget() {
     if ("day" in target) return router.navigate(calendarAt(target.day));
     if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
     if ("workout" in target) return router.navigate({ pathname: "/moduly/sport", params: { workout: target.workout, link: String(Date.now()) } });
-    if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { month: target.month, link: String(Date.now()) } });
+    if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { ...(target.month && { month: target.month }), link: String(Date.now()) } });
     router.dismissTo(target.path);
   };
 }

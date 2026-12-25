@@ -19,7 +19,7 @@ import { MonthPicker } from "~/screens/calendar/month-picker";
 import { capital } from "~/screens/today/words";
 import { colors, fonts } from "~/theme";
 
-import { accountsFor, type EntryKind, isLocked, readDraft, tripsFor, type TxDraft, typeAmount } from "./form-model";
+import { accountsFor, draftOf, type EntryKind, isLocked, readDraft, tripsFor, type TxDraft, typeAmount } from "./form-model";
 import { dayName, isTravel, signed } from "./model";
 import { useMoney } from "./provider";
 
@@ -41,10 +41,12 @@ function TxForm({ draft, change, close }: FormProps) {
   const [hasPad, setPad] = useState(edit === null);
   const [open, setOpen] = useState<Open>(null);
   const read = readDraft(draft, data);
-  const { cents, toId, sides, effect } = read;
+  const { cents, toId, sides, effect, hints } = read;
   const accounts = accountsFor(draft, data);
   const nameOf = (id: string | null) => data.accounts.find((account) => account.id === id)?.name ?? "wybierz";
   const locked = isLocked(draft);
+  // It copies the saved entry, so not the changes made here
+  const isChanged = edit !== null && JSON.stringify(draft) !== JSON.stringify(draftOf(edit, data));
   const isTransfer = kind === "transfer";
   const sign = isTransfer ? "" : kind === "income" || (edit?.kind === "expense" && edit.amount < 0) ? "+" : "−";
 
@@ -134,7 +136,7 @@ function TxForm({ draft, change, close }: FormProps) {
         )}
         {edit && (
           <CardList inset={48}>
-            <ActionRow label="Powtórz dziś" Icon={Copy} onPress={() => void actions.repeat(edit, close)} />
+            {edit.amount > 0 && <ActionRow label="Powtórz dziś" Icon={Copy} disabled={isChanged} onPress={() => void actions.repeat(edit, close)} />}
             <ActionRow label="Usuń" Icon={Trash2} color={colors.danger} onPress={() => void actions.remove(edit, close)} />
           </CardList>
         )}
@@ -143,6 +145,11 @@ function TxForm({ draft, change, close }: FormProps) {
             {effect.text}
           </Txt>
         )}
+        {hints.map((hint) => (
+          <Txt key={hint} variant="secondary" color={colors.secondary} style={styles.effect}>
+            {hint}
+          </Txt>
+        ))}
       </ScrollView>
       <View style={[styles.foot, hasPad && styles.pad]}>
         {hasPad && <Keypad onKey={(key) => change({ amount: typeAmount(amount, key) })} />}
@@ -164,8 +171,8 @@ const Accounts = ({ label, accounts, value, onPick }: { label: string; accounts:
   </View>
 );
 
-const ActionRow = ({ label, Icon, color = colors.text, onPress }: { label: string; Icon: typeof Copy; color?: string; onPress: () => void }) => (
-  <Press onPress={onPress} style={styles.action}>
+const ActionRow = ({ label, Icon, color = colors.text, disabled, onPress }: { label: string; Icon: typeof Copy; color?: string; disabled?: boolean; onPress: () => void }) => (
+  <Press onPress={onPress} disabled={disabled} style={styles.action}>
     <Icon size={20} color={color} />
     <Txt color={color}>{label}</Txt>
   </Press>

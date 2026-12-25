@@ -3,18 +3,24 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { loadMoney, readTransactions } from "@/features/money/load-money";
-import type { MoneyData } from "@/features/money/model";
+import type { Tx } from "@/features/money/model";
+import { monthBounds } from "@/features/today/model";
 import { nameKey } from "@/features/travel/airports";
+import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
-import type { PhoneMoneySearch } from "./contract";
+import type { PhoneMoney, PhoneMoneySearch } from "./contract";
 
 export const MOST_FOUND = 300;
 
-export async function loadPhoneMoney(supabase: SupabaseClient<Database>, userId: string, month: string | null): Promise<MoneyData> {
-  const data = await loadMoney(supabase, userId, month ?? undefined);
+export async function loadPhoneMoney(supabase: SupabaseClient<Database>, userId: string, month: string | null): Promise<PhoneMoney> {
+  const [data, profile] = await Promise.all([loadMoney(supabase, userId, month ?? undefined), supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle()]);
+  if (profile.error) throw new Error(profile.error.message);
   // The same rows are already read into subscriptions
-  return { ...data, subs: { ...data.subs, rows: [] } };
+  return { ...data, subs: { ...data.subs, rows: [] }, timezone: safeTimezone(profile.data?.timezone) };
 }
+
+// The list under the month on the screen needs only these
+export const loadMonthTransactions = (supabase: SupabaseClient<Database>, userId: string, month: string): Promise<Tx[]> => readTransactions(supabase, userId, monthBounds(month));
 
 // By the description, the category and the trip, also without Polish letters, which the database cannot do
 export async function searchPhoneMoney(supabase: SupabaseClient<Database>, userId: string, query: string): Promise<PhoneMoneySearch> {

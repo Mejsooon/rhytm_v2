@@ -56,7 +56,7 @@ import { searchPhone } from "./search";
 import { loadPhoneSettings } from "./settings";
 import { loadPhoneNotifications } from "./notifications";
 import { changeSchema, saveChange } from "./save-change";
-import { loadPhoneMoney, searchPhoneMoney } from "./money";
+import { loadMonthTransactions, loadPhoneMoney, searchPhoneMoney } from "./money";
 import { loadPhoneSport } from "./sport";
 import { savePhoneWorkout, workoutSchema } from "./workout";
 import { loadPhoneToday } from "./today";
@@ -180,6 +180,7 @@ export const PHONE_FUNCTIONS: PhoneList = {
   deleteTemplate: { stages: ["active"], args: z.tuple([idSchema]), run: ([id]) => deleteTemplate(id) },
   saveSessionAsTemplate: { stages: ["active"], args: z.tuple([idSchema, templateNameSchema]), run: ([sessionId, name]) => saveSessionAsTemplate(sessionId, name) },
   money: { stages: ["active"], args: z.tuple([monthSchema.nullable()]), run: ([month], { supabase, userId }) => loadPhoneMoney(supabase, userId, month) },
+  moneyMonth: { stages: ["active"], args: z.tuple([monthSchema]), run: ([month], { supabase, userId }) => loadMonthTransactions(supabase, userId, month) },
   searchMoney: { stages: ["active"], args: z.tuple([z.string().trim().min(2).max(100)]), run: ([query], { supabase, userId }) => searchPhoneMoney(supabase, userId, query) },
   addTransaction: { stages: ["active"], args: z.tuple([txInputSchema]), run: ([input]) => addTransaction(input) },
   updateTransaction: { stages: ["active"], args: z.tuple([idSchema, txInputSchema]), run: ([id, input]) => updateTransaction(id, input) },

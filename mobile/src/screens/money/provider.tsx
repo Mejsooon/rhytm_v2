@@ -1,6 +1,8 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { type MoneyData, type MonthStats, monthStats, type Tx } from "@/features/money/model";
+import { type MonthStats, monthStats, type Tx } from "@/features/money/model";
+import type { PhoneMoney } from "@/features/phone/contract";
+import { localClock } from "@/features/travel/model";
 
 import { Place } from "~/components/place";
 import { Sheet, type SheetParts } from "~/components/sheet";
@@ -9,6 +11,7 @@ import { useToast } from "~/components/toast";
 import { useScreen } from "~/data/screens";
 import { Failed } from "~/screens/habits/provider";
 import { colors } from "~/theme";
+import { useNow } from "~/utils/use-now";
 
 import { draftOf, newDraft, type TxDraft } from "./form-model";
 import { monthOf } from "./model";
@@ -17,9 +20,10 @@ import { type MoneyActions, useMoneyActions } from "./use-money-actions";
 
 type Value = {
   // Of the month on the screen; until it comes, of the one before it on the screen
-  data: MoneyData;
+  data: PhoneMoney;
   stats: MonthStats;
-  loadedAt: number;
+  // Another one after each change and each load, for lists that load on their own
+  version: string;
   month: string;
   // False until the data of `month` is here
   isReady: boolean;
@@ -42,24 +46,42 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   // null: the current one
   const [month, setMonth] = useState<string | null>(null);
   const { data: fresh, loadedAt, hasFailed, refresh } = useScreen("money", month);
-  const [last, setLast] = useState<{ data: MoneyData; loadedAt: number } | null>(null);
+  const [last, setLast] = useState<{ data: PhoneMoney; loadedAt: number } | null>(null);
   if (fresh && fresh !== last?.data) setLast({ data: fresh, loadedAt });
   const shown = fresh ? { data: fresh, loadedAt } : last;
-  if (!shown) return <Place title="Pieniądze">{hasFailed ? <Failed what="pieniędzy" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję pieniądze.</Txt>}</Place>;
-  const now = monthOf(shown.data.today);
+
+  // A change can end when another month is already on the screen, and that one has to be loaded again
+  const latest = useRef(refresh);
+  useEffect(() => {
+    latest.current = refresh;
+  }, [refresh]);
+  const [changes, setChanges] = useState(0);
+  const refreshLatest = useCallback(() => {
+    setChanges((count) => count + 1);
+    return latest.current();
+  }, []);
+
+  // The saved copy can be from another day, and a new entry must not get that one
+  const clock = useNow();
+  const loaded = shown?.data;
+  const today = loaded && localClock(loaded.timezone, clock).today;
+  const data = useMemo(() => loaded && today && { ...loaded, today }, [loaded, today]);
+  if (!shown || !data) return <Place title="Pieniądze">{hasFailed ? <Failed what="pieniędzy" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję pieniądze.</Txt>}</Place>;
+  const now = monthOf(data.today);
   // The server answers with the current month when the asked one has nothing before it any more
+  const viewed = month === null ? now : (fresh?.month ?? month);
   return (
-    <Content {...shown} month={fresh?.month ?? month ?? now} isReady={fresh !== null} setMonth={(next) => setMonth(next >= now ? null : next)} refresh={refresh} retry={hasFailed ? () => void refresh() : null}>
+    <Content data={data} version={`${shown.loadedAt} ${changes}`} month={viewed} isReady={fresh?.month === viewed} setMonth={(next) => setMonth(next >= now ? null : next)} refresh={refreshLatest} retry={hasFailed ? () => void refresh() : null}>
       {children}
     </Content>
   );
 }
 
 type NewSheet = { name: "tx"; draft: TxDraft } | { name: "correction"; tx: Tx };
-type ContentProps = Pick<Value, "data" | "loadedAt" | "month" | "isReady" | "setMonth" | "retry"> & { refresh: () => Promise<void>; children: React.ReactNode };
+type ContentProps = Pick<Value, "data" | "version" | "month" | "isReady" | "setMonth" | "retry"> & { refresh: () => Promise<void>; children: React.ReactNode };
 let nextId = 1;
 
-function Content({ data, loadedAt, month, isReady, setMonth, refresh, retry, children }: ContentProps) {
+function Content({ data, version, month, isReady, setMonth, refresh, retry, children }: ContentProps) {
   const toast = useToast();
   const stats = useMemo(() => monthStats(data), [data]);
   const actions = useMoneyActions(data, month, refresh);
@@ -75,7 +97,7 @@ function Content({ data, loadedAt, month, isReady, setMonth, refresh, retry, chi
   const value: Value = {
     data,
     stats,
-    loadedAt,
+    version,
     month,
     isReady,
     setMonth,

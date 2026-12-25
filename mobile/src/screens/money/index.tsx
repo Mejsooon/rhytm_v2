@@ -37,7 +37,7 @@ export function MoneyScreen() {
   const openLinked = useEffectEvent(() => {
     if (!link || opened.current === link) return;
     opened.current = link;
-    if (linkedMonth) setMonth(linkedMonth);
+    setMonth(linkedMonth ?? monthOf(data.today));
     if (add) openAdd();
   });
   useEffect(() => openLinked(), [link]);

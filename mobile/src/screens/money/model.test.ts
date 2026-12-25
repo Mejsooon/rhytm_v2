@@ -61,6 +61,11 @@ describe("what is sent", () => {
   });
 });
 
+it("says when an account does not count an entry yet", () => {
+  expect(readDraft(draft({ amount: "5", day: "2026-08-20" }), money).hints).toEqual(["Sprzed salda startowego konta „Karta”, więc nie zmieni jego stanu."]);
+  expect(readDraft(draft({ amount: "5" }), money).hints).toEqual([]);
+});
+
 it("keeps trips outside the limit of a day", () => {
   const { days } = chartOf(stats);
   expect(days[13]).toMatchObject({ fixed: 0, isOver: true });

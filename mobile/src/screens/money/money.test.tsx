@@ -65,6 +65,23 @@ it("saves an expense and takes it back", async () => {
   expect(calls("discardTransaction")).toEqual([["new"]]);
 });
 
+it("dates a new entry today, also over a copy from another day", async () => {
+  mockMonths.now = { ...money, today: "2026-11-14" };
+  await show(<MoneyScreen />);
+  await press("Dodaj transakcję");
+  await type("5");
+  await press("Zapisz wydatek");
+  expect(calls("addTransaction")[0][0]).toMatchObject({ date: "2026-11-17" });
+});
+
+it("does not repeat a changed entry", async () => {
+  await show(<MoneyScreen />);
+  await press(/^Biedronka/);
+  expect(await last("button", "Powtórz dziś")).toBeEnabled();
+  await press("Rozrywka", "radio");
+  expect(await last("button", "Powtórz dziś")).toBeDisabled();
+});
+
 it("swaps the accounts of a transfer when the target becomes the source", async () => {
   await show(<MoneyScreen />);
   await press("Dodaj transakcję");
@@ -139,8 +156,18 @@ it("searches all months, and filters what it found", async () => {
   expect(screen.queryByText("Biedronka")).toBeNull();
 });
 
+it("does not call other words not found before it asks", async () => {
+  answers.searchMoney = { ok: true, result: { txs: [], isCut: false } };
+  await show(<TransactionsScreen />);
+  await fireEvent.changeText(screen.getByLabelText("Szukaj transakcji"), "xy");
+  await act(async () => jest.advanceTimersByTime(400));
+  expect(screen.getByText("Nie ma transakcji „xy”.")).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText("Szukaj transakcji"), "bied");
+  expect(screen.getByText("Szukam.")).toBeOnTheScreen();
+});
+
 it("adds an earlier month with anything in it under the list", async () => {
-  mockMonths["2026-09"] = { ...money, month: "2026-09", txs: [{ ...money.txs[2], id: "s1", date: "2026-09-04", description: "Wrześniowe zakupy" }] };
+  mockMonths["2026-09"] = [{ ...money.txs[2], id: "s1", date: "2026-09-04", description: "Wrześniowe zakupy" }];
   await show(<TransactionsScreen />);
   expect(screen.getByText("6 transakcji, listopad")).toBeOnTheScreen();
   await press("Pokaż wrzesień");

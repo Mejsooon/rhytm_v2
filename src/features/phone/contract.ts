@@ -191,7 +191,7 @@ export type PhoneModules = {
 export type PhoneSport = Pick<SportData, "profile" | "items" | "exercises" | "setsHistory" | "templates" | "activityKinds" | "draft"> & { hasHealth: boolean; lastMonth: string; plan: Plan | null };
 
 // Money of one month; the lists of accounts, categories, limits and month sums are always whole
-export type PhoneMoney = MoneyData;
+export type PhoneMoney = MoneyData & { timezone: string };
 export type PhoneMoneySearch = { txs: Tx[]; isCut: boolean };
 
 export type PhoneSearchGroup = { title: SearchGroup["title"] | "Pieniądze"; items: SearchItem[] };
@@ -268,6 +268,7 @@ export type PhoneFunctions = {
   saveSessionAsTemplate: Web<typeof saveSessionAsTemplate>;
   // null: the current month
   money: (month: string | null) => PhoneMoney;
+  moneyMonth: (month: string) => Tx[];
   searchMoney: (query: string) => PhoneMoneySearch;
   addTransaction: Web<typeof addTransaction>;
   updateTransaction: Web<typeof updateTransaction>;

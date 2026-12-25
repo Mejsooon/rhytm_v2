@@ -220,7 +220,9 @@ export function historyOf(d: MoneyData, category: Category): HistoryBar[] {
   const months = recent.includes(d.month) ? recent : Array.from({ length: HISTORY - 1 }).reduce<string[]>((list) => [previousMonth(list[0]), ...list], [d.month]);
   const values = months.map((month) => {
     const spent = month === d.month ? d.txs.filter(({ kind, categoryId }) => kind === "expense" && categoryId === category.id).reduce((sum, { amount }) => sum + amount, 0) : spentIn(d, category.id, month);
-    return { month, spent, limit: categoryLimit(d, category, month, spent).limit };
+    const { limit, auto } = categoryLimit(d, category, month, spent);
+    // The automatic limit of a closed month is what was paid, so it says nothing
+    return { month, spent, limit: auto && month < now ? null : limit };
   });
   if (values.every(({ spent }) => spent === 0)) return [];
   const most = Math.max(1, ...values.map(({ spent, limit }) => Math.max(spent, limit ?? 0)));

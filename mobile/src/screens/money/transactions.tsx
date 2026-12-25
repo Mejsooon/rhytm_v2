@@ -23,13 +23,13 @@ const FILTERS: [Filter, string][] = [["all", "Wszystkie"], ["expense", "Wydatki"
 const results = (count: number) => plPlural(count, "wynik", "wyniki", "wyników");
 
 export function TransactionsScreen() {
-  const { data, loadedAt, openAdd } = useMoney();
+  const { data, version, openAdd } = useMoney();
   const router = useRouter();
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [from, setFrom] = useState(data.month);
   const query = text.trim();
-  const search = useMoneySearch(query, loadedAt);
+  const search = useMoneySearch(query, version);
   const found = search.found?.txs.filter(({ kind }) => fitsFilter(kind, filter));
 
   // Months with anything in them, newest first
@@ -87,16 +87,16 @@ export function TransactionsScreen() {
 }
 
 function EarlierMonth({ month, filter }: { month: string; filter: Filter }) {
-  const { loadedAt } = useMoney();
-  const { data, hasFailed, refresh } = useScreen("money", month);
-  // A change made here reloads the month on the main screen, and this one follows
-  const seen = useRef(loadedAt);
+  const { data, version } = useMoney();
+  const { data: txs, hasFailed, refresh } = useScreen("moneyMonth", month);
+  // It loads again together with the month on the main screen
+  const seen = useRef(version);
   useEffect(() => {
-    if (seen.current === loadedAt) return;
-    seen.current = loadedAt;
+    if (seen.current === version) return;
+    seen.current = version;
     void refresh();
-  }, [loadedAt, refresh]);
-  if (data) return <TxDays groups={groupByDay(data.txs.filter(({ kind }) => fitsFilter(kind, filter)), data)} data={data} />;
+  }, [version, refresh]);
+  if (txs) return <TxDays groups={groupByDay(txs.filter(({ kind }) => fitsFilter(kind, filter)), data)} data={data} />;
   if (!hasFailed) return <Note>{`Wczytuję ${monthWord(month)}.`}</Note>;
   return (
     <View style={styles.note}>

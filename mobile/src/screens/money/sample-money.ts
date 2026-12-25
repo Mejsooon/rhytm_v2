@@ -10,6 +10,7 @@ export const tx = (over: Partial<Tx> & Pick<Tx, "id" | "date" | "amount">): Tx =
 const account = (id: string, name: string, kind: Account["kind"], bank: string, balance: number): Account => ({ id, name, kind, bank, startDate: "2026-08-31", startSetAt: "2026-08-31T10:00:00+00:00", balance, balanceToday: balance, archived: false, hasTx: true });
 
 export const money: PhoneMoney = {
+  timezone: "Europe/Warsaw",
   today: "2026-11-17",
   month: "2026-11",
   firstMonth: "2026-09",

@@ -91,7 +91,7 @@ function sidesOf({ edit, accountId, day }: TxDraft, toId: string | null, cents: 
   return [side(d.accounts.find(({ id }) => id === accountId), -1), side(d.accounts.find(({ id }) => id === toId), 1)];
 }
 
-export type ReadTx = { cents: number; toId: string | null; sides: TransferSide[]; effect: Effect | null; input: TxInput };
+export type ReadTx = { cents: number; toId: string | null; sides: TransferSide[]; effect: Effect | null; hints: string[]; input: TxInput };
 export function readDraft(draft: TxDraft, d: MoneyData): ReadTx {
   const { edit, kind, categoryId, accountId, day } = draft;
   // A comma left at the end is still an amount
@@ -103,11 +103,13 @@ export function readDraft(draft: TxDraft, d: MoneyData): ReadTx {
   const [from] = sides;
   const isBelowZero = isTransfer && from.before !== null && from.after !== null && from.after < 0 && from.after < from.before;
   const category = d.categories.find(({ id }) => id === categoryId);
+  const untouched = d.accounts.filter((account) => (account.id === accountId || (isTransfer && account.id === toId)) && account.startDate !== null && !movesBalance(account, day, edit));
   return {
     cents,
     toId,
     sides,
     effect: isTransfer ? { text: isBelowZero ? `Na koncie „${from.name}” zejdziesz poniżej zera.` : "Budżety się nie zmienią.", isBad: isBelowZero } : kind === "expense" ? budgetEffect(draft, signed, d) : null,
+    hints: untouched.map(({ name }) => `Sprzed salda startowego konta „${name}”, więc nie zmieni jego stanu.`),
     input: {
       kind,
       amount: signed,

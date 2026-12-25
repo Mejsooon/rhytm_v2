@@ -170,7 +170,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
     if ("day" in target) return router.navigate({ pathname: "/kalendarz", params: { data: target.day, link: String(Date.now()) } });
     if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
     if ("workout" in target) return router.navigate({ pathname: "/moduly/sport", params: { workout: target.workout, link: String(Date.now()) } });
-    if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { month: target.month, link: String(Date.now()) } });
+    if ("month" in target) return router.navigate({ pathname: "/moduly/pieniadze", params: { ...(target.month && { month: target.month }), link: String(Date.now()) } });
     router.navigate(target.path);
   };
   const tile = (key: TileKey) => (key === "sport" || loaded.modules.includes(key) ? tileOf(key, data, now) : LOADING);

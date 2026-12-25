@@ -344,6 +344,11 @@ it("keeps the agreement with installed apps", () => {
         "{"type":"array","prefixItems":[{"anyOf":[{"type":"string","pattern":"^[1-9]\\\\d{3}-(0[1-9]|1[0-2])$"},{"type":"null"}]}],"items":false,"minItems":1,"maxItems":1}",
       ],
       [
+        "moneyMonth",
+        "active",
+        "{"type":"array","prefixItems":[{"type":"string","pattern":"^[1-9]\\\\d{3}-(0[1-9]|1[0-2])$"}],"items":false,"minItems":1,"maxItems":1}",
+      ],
+      [
         "searchMoney",
         "active",
         "{"type":"array","prefixItems":[{"type":"string","minLength":2,"maxLength":100}],"items":false,"minItems":1,"maxItems":1}",

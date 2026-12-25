@@ -21,9 +21,9 @@ export function useMoneyActions(data: MoneyData, month: string, refresh: () => P
         return submit(
           () => run("updateTransaction", edit.id, input),
           ({ before }) => {
-            onSaved();
             toast("Zapisano zmiany", before && (() => undoing(() => run("updateTransaction", edit.id, before))));
           },
+          { onFresh: onSaved },
         );
       const where = monthOf(input.date) === month ? "" : `, ${monthWord(input.date)}`;
       return submit(
@@ -39,9 +39,9 @@ export function useMoneyActions(data: MoneyData, month: string, refresh: () => P
       submit(
         () => run("deleteTransactions", [tx.id]),
         () => {
-          onSaved();
           toast(tx.kind === "correction" ? "Usunięto korektę" : `Usunięto: ${txRow(tx, data).title}`, () => undoing(() => run("restoreTransactions", [tx.id])));
         },
+        { onFresh: onSaved },
       ),
     repeat: (tx: Tx, onSaved: () => void) =>
       submit(
