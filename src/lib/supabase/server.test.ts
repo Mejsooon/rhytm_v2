@@ -30,6 +30,7 @@ const setHeaders = (more: Record<string, string> = {}) => {
 describe("createClient (server)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authorization = null;
     setHeaders();
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "klucz";
@@ -63,15 +64,14 @@ describe("createClient (server)", () => {
     expect(await createClient()).toBe("token client");
     expect(createTokenClient).toHaveBeenCalledWith("abc", "rhytm");
     expect(createServerClient).not.toHaveBeenCalled();
-    authorization = null;
   });
 
   describe("account state", () => {
     const profile = { onboarded_at: "2026-12-01", deletion_requested_at: null as string | null, age_confirmed_at: "2026-12-01" as string | null };
     const maybeSingle = vi.fn();
-    const signIn = (changes: Partial<typeof profile>, user: object | null = { id: "u1" }) => {
+    const signIn = (changes: Partial<typeof profile>, user: object | null = { id: "u1" }, error: object | null = null) => {
       maybeSingle.mockResolvedValue({ data: { ...profile, ...changes }, error: null });
-      createServerClient.mockReturnValue({ auth: { getUser: async () => ({ data: { user } }) }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }) });
+      createServerClient.mockReturnValue({ auth: { getUser: async () => ({ data: { user }, error }) }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }) });
     };
     const ACTIONS: Record<string, string>[] = [{ "next-action": "a1" }, { "content-type": "multipart/form-data; boundary=x" }];
 
@@ -97,6 +97,28 @@ describe("createClient (server)", () => {
       signIn({}, null);
       await createClient();
       expect(maybeSingle).toHaveBeenCalledTimes(1);
+    });
+
+    it("a closed answer belongs to its own request", async () => {
+      setHeaders({ "next-action": "a1" });
+      signIn({ deletion_requested_at: "2026-12-20" });
+      await expect(createClient()).rejects.toThrow("redirect /konto-usuniete");
+      setHeaders({ "next-action": "a1" });
+      signIn({});
+      await expect(createClient()).resolves.toBeDefined();
+    });
+
+    it("no action runs while the account cannot be read", async () => {
+      setHeaders({ "next-action": "a1" });
+      signIn({});
+      maybeSingle.mockResolvedValue({ data: null, error: { message: "timeout" } });
+      await expect(createClient()).rejects.toThrow("Account state unknown");
+      setHeaders({ "next-action": "a1" });
+      signIn({}, null, { status: 503 });
+      await expect(createClient()).rejects.toThrow("Account state unknown");
+      setHeaders({ "next-action": "a1" });
+      signIn({}, null, { status: 403 });
+      await expect(createClient()).resolves.toBeDefined();
     });
 
     it("anyState serves the actions that a closed account needs", async () => {

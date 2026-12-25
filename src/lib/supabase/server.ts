@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { isAuthSessionMissingError, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -15,8 +15,16 @@ const closedPaths = new WeakMap<object, Promise<string | null>>();
 async function readClosedPath(supabase: SupabaseClient<Database>): Promise<string | null> {
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
-  return user ? closedAccountPath(await readAccountState(supabase, user.id)) : null;
+  if (!user) {
+    // A guest or an ended session. Any other error leaves the account unknown, and then no action may run.
+    if (!error || isAuthSessionMissingError(error) || (error.status && error.status >= 400 && error.status < 429)) return null;
+    throw new Error("Account state unknown");
+  }
+  const state = await readAccountState(supabase, user.id);
+  if (state.isOnboarded === null) throw new Error("Account state unknown");
+  return closedAccountPath(state);
 }
 
 // The proxy checks the account by the address of a page, but a Server Action is chosen by a header or a form field, so

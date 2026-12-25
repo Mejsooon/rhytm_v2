@@ -38,11 +38,11 @@ test.describe("account state on the server", () => {
     expect(await pagesOf(active)).toBe(before + 1);
 
     expect((await admin.from("profiles").update({ deletion_requested_at: new Date().toISOString() }).eq("user_id", active)).error).toBeNull();
-    await repeat();
+    expect((await repeat()).headers()["x-action-redirect"]).toContain("/konto-usuniete");
     expect(await pagesOf(active)).toBe(before + 1);
 
     const notStarted = await logIn("start", false);
-    await repeat();
+    expect((await repeat()).headers()["x-action-redirect"]).toContain("/zanim-zaczniesz");
     expect(await pagesOf(notStarted)).toBe(0);
   });
 });
