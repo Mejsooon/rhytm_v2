@@ -348,3 +348,7 @@ Reszta:
 ## Telefon, pakiet 25b (25.12)
 
 - Gdy dochodzi trasa po drogach, która wystaje poza widok, mapa sama wraca do całości i gubi przesunięcie palcem. Tak samo jest na webie.
+
+## Telefon, pakiet 31 (25.12)
+
+- Starsze iPhone'y z przyciskiem (SE) mają Touch ID, a sejf mówi u nich „Face ID”.

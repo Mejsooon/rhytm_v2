@@ -1,3 +1,4 @@
+import { usePathname } from "expo-router";
 import Wifi from "lucide-react-native/icons/wifi";
 import WifiOff from "lucide-react-native/icons/wifi-off";
 import { StyleSheet } from "react-native";
@@ -16,6 +17,7 @@ export const NETWORK_BAR_SPACE = 64;
 export function NetworkBar() {
   const insets = useSafeAreaInsets();
   const notice = useNetworkNotice();
+  const isInVault = usePathname().startsWith("/moduly/hasla");
   if (!notice) return null;
   const online = notice === "back";
   const Icon = online ? Wifi : WifiOff;
@@ -30,9 +32,9 @@ export function NetworkBar() {
       pointerEvents="none"
       style={[styles.bar, { top: topEdge(insets.top) + 52, backgroundColor: background }]}
     >
-      <Icon size={20} color={color} />
+      {(online || !isInVault) && <Icon size={20} color={color} />}
       <Txt variant="secondary" color={color} style={styles.text}>
-        {online ? "Znów online." : "Jesteś offline. Zmiany nie zapiszą się, dopóki nie wróci internet."}
+        {online ? "Znów online." : `Jesteś offline. Zmiany nie zapiszą się, dopóki nie wróci internet.${isInVault ? " Hasła możesz czytać i kopiować." : ""}`}
       </Txt>
     </Animated.View>
   );

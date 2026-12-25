@@ -10,11 +10,11 @@ const PER_ENTRY = 5;
 const TOTAL = 200;
 const storageKey = (userId: string) => `rhytm-vault-log:${userId}`;
 
-// Unavailable storage, damaged JSON and a foreign shape mean an empty history
-function readLog(userId: string): Map<string, AccessEvent[]> {
+// Damaged JSON and a foreign shape mean an empty history
+function parseLog(text: string | null): Map<string, AccessEvent[]> {
   const log = new Map<string, AccessEvent[]>();
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(storageKey(userId)) ?? "{}");
+    const stored: unknown = JSON.parse(text ?? "{}");
     for (const [id, list] of Object.entries(stored ?? {})) {
       if (!Array.isArray(list)) continue;
       log.set(
@@ -31,12 +31,11 @@ function readLog(userId: string): Map<string, AccessEvent[]> {
 }
 
 // Newest first
-export function readAccessLog(userId: string, entryId: string): AccessEvent[] {
-  return (readLog(userId).get(entryId) ?? []).slice(0, PER_ENTRY);
-}
+export const entryEvents = (text: string | null, entryId: string): AccessEvent[] => (parseLog(text).get(entryId) ?? []).slice(0, PER_ENTRY);
 
-export function logAccess(userId: string, entryId: string, kind: AccessEvent["kind"], at = Date.now()): void {
-  const log = readLog(userId);
+// The saved history with one more event
+export function withEvent(text: string | null, entryId: string, { kind, at }: AccessEvent): string {
+  const log = parseLog(text);
   log.set(entryId, [{ kind, at }, ...(log.get(entryId) ?? [])].sort((a, b) => b.at - a.at).slice(0, PER_ENTRY));
   // Without a prototype, so that a forged "__proto__" key is an ordinary key
   const stored: Record<string, [AccessEvent["kind"], number][]> = Object.create(null);
@@ -45,8 +44,22 @@ export function logAccess(userId: string, entryId: string, kind: AccessEvent["ki
     .sort((a, b) => b.at - a.at)
     .slice(0, TOTAL)
     .forEach((event) => (stored[event.id] ??= []).push([event.kind, event.at]));
+  return JSON.stringify(stored);
+}
+
+function readStored(userId: string): string | null {
   try {
-    localStorage.setItem(storageKey(userId), JSON.stringify(stored));
+    return localStorage.getItem(storageKey(userId));
+  } catch {
+    return null;
+  }
+}
+
+export const readAccessLog = (userId: string, entryId: string): AccessEvent[] => entryEvents(readStored(userId), entryId);
+
+export function logAccess(userId: string, entryId: string, kind: AccessEvent["kind"], at = Date.now()): void {
+  try {
+    localStorage.setItem(storageKey(userId), withEvent(readStored(userId), entryId, { kind, at }));
   } catch {
     // Without browser storage there is simply no history
   }

@@ -64,10 +64,8 @@ export function rowsOf(items: Notification[], blocks: Blocks | null, isRead: (it
 }
 export type NotificationRow = ReturnType<typeof rowsOf>[number];
 
-const LATER: [string, string][] = [["/hasla", "Hasła"]];
-
-// Where a notification leads: a screen of the phone, or the name of one that is not here yet
-export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { conversation: string | null } | { workout: string } | { month: string | null } | { planWeek: number } | { path: "/dzis" | "/nawyki" | "/moduly/pieniadze/subskrypcje" | "/moduly/nauka" | "/moduly/nauka/kursy" | `/moduly/nauka/kurs/${string}` | "/moduly/odzywianie" | "/moduly/odzywianie/plan" | "/moduly/odzywianie/przepisy" | `/moduly/odzywianie/przepis/${string}` | "/moduly/projekty" | `/moduly/projekty/projekt/${string}` | "/moduly/strony" | `/moduly/strony/${string}` | "/moduly/podroze" | `/moduly/podroze/wyjazd/${string}` | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" | "/moduly/ustawienia/kategorie" | "/moduly/ustawienia/asystent" | "/moduly/kosz" | "/moduly/sport/szablony" } | { later: string } {
+// Where a notification leads
+export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { conversation: string | null } | { workout: string } | { month: string | null } | { planWeek: number } | { path: "/dzis" | "/nawyki" | "/moduly/pieniadze/subskrypcje" | "/moduly/nauka" | "/moduly/nauka/kursy" | `/moduly/nauka/kurs/${string}` | "/moduly/odzywianie" | "/moduly/odzywianie/plan" | "/moduly/odzywianie/przepisy" | `/moduly/odzywianie/przepis/${string}` | "/moduly/projekty" | `/moduly/projekty/projekt/${string}` | "/moduly/strony" | `/moduly/strony/${string}` | "/moduly/podroze" | `/moduly/podroze/wyjazd/${string}` | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" | "/moduly/ustawienia/kategorie" | "/moduly/ustawienia/asystent" | "/moduly/kosz" | "/moduly/sport/szablony" | "/moduly/hasla" | "/moduly/ustawienia/sejf" } {
   if (block) return { day: block.day };
   const day = url.match(/^\/kalendarz\?(?:.*&)?data=(\d{4}-\d{2}-\d{2})/)?.[1];
   if (day) return { day };
@@ -75,8 +73,8 @@ export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock |
   if (habitId) return { habitId };
   if (url.startsWith("/nawyki")) return { path: "/nawyki" };
   if (url.startsWith("/rozmowy")) return { conversation: url.match(/^\/rozmowy\/([0-9a-f-]{36})/)?.[1] ?? null };
-  const later = LATER.find(([path]) => url.startsWith(path));
-  if (later) return { later: later[1] };
+  if (url.startsWith("/hasla")) return { path: "/moduly/hasla" };
+  if (url.startsWith("/ustawienia/sejf")) return { path: "/moduly/ustawienia/sejf" };
   if (url.startsWith("/ustawienia/kosz")) return { path: "/moduly/kosz" };
   if (url.startsWith("/ustawienia/asystent")) return { path: "/moduly/ustawienia/asystent" };
   if (url.startsWith("/ustawienia/kalendarz")) return { path: "/moduly/ustawienia/kategorie" };

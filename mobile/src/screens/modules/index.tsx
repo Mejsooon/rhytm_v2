@@ -40,6 +40,7 @@ import { targetOf } from "~/screens/notifications/model";
 import type { AddStart } from "~/screens/today/add-sheet";
 import { colors } from "~/theme";
 import { useNow } from "~/utils/use-now";
+import { useVault } from "~/vault/vault";
 
 import { type Held, HeldTile } from "./held-tile";
 import { VAULT } from "./look";
@@ -119,6 +120,7 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
     show({ name: "limit" });
     return true;
   });
+  const vault = useVault();
   const notYet = (what: string) => toast(`${what}: jeszcze nie działa w tej wersji aplikacji.`);
 
   async function change(next: Changes, ask: () => Promise<CallResult<Reply>>, onSaved?: () => void) {
@@ -171,7 +173,6 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
     key === "sport" ? router.navigate("/moduly/sport") : key === "pieniadze" ? router.navigate("/moduly/pieniadze") : key === "nauka" ? router.navigate("/moduly/nauka") : key === "projekty" ? router.navigate("/moduly/projekty") : key === "odzywianie" ? router.navigate("/moduly/odzywianie") : router.navigate("/moduly/podroze");
   const openFound = (item: Found) => {
     const target = targetOf({ url: item.href }, null);
-    if ("later" in target) return notYet(target.later);
     if ("day" in target) return router.navigate({ pathname: "/kalendarz", params: { data: target.day, link: String(Date.now()) } });
     if ("conversation" in target) return;
     if ("habitId" in target) return router.navigate({ pathname: "/nawyki/[id]", params: { id: target.habitId } });
@@ -268,14 +269,14 @@ function Modules({ data: loaded, refresh }: { data: PhoneModules; refresh: () =>
           <CardListSpaced>
             <Row
               title="Hasła"
-              detail={vaultText(data.vault)}
+              detail={vaultText(data.vault, vault.status === "unlocked")}
               leading={
                 <View style={[styles.icon, { backgroundColor: VAULT.background }]}>
                   <LockKeyhole size={20} color={VAULT.color} />
                 </View>
               }
               trailing={<Chevron />}
-              onPress={() => notYet("Hasła")}
+              onPress={() => router.navigate("/moduly/hasla")}
             />
           </CardListSpaced>
         )}

@@ -17,6 +17,9 @@ jest.mock("./storage", () => ({
   },
 }));
 
+const mockForgetFaceKey = jest.fn(async () => {});
+jest.mock("~/vault/face-key", () => ({ forgetFaceKey: () => mockForgetFaceKey() }));
+
 jest.mock("expo-crypto", () => {
   const { createHash, randomBytes } = jest.requireActual("crypto");
   return { getRandomBytes: (count: number) => new Uint8Array(randomBytes(count)), digestStringAsync: async (_: string, text: string) => createHash("sha256").update(text).digest("base64"), CryptoDigestAlgorithm: {}, CryptoEncoding: {} };
