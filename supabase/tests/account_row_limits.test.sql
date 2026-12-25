@@ -5,6 +5,8 @@ select plan(26);
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-0000000117a1', 'rows-a@test.pl', '{"display_name":"A"}'),
        ('00000000-0000-0000-0000-0000000117b1', 'rows-b@test.pl', '{"display_name":"B"}');
+-- Files can be uploaded only after the age is confirmed
+update public.profiles set age_confirmed_at = now();
 update public.profiles set timezone = 'UTC' where user_id::text like '00000000-0000-0000-0000-0000000117__';
 
 select ok(not has_function_privilege('authenticated', 'public.stale_account_files(int)', 'execute')

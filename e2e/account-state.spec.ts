@@ -1,3 +1,5 @@
+import { createClient } from "@supabase/supabase-js";
+
 import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/account";
 import { expect, test } from "./helpers/test";
 
@@ -44,5 +46,34 @@ test.describe("account state on the server", () => {
     const notStarted = await logIn("start", false);
     expect((await repeat()).headers()["x-action-redirect"]).toContain("/zanim-zaczniesz");
     expect(await pagesOf(notStarted)).toBe(0);
+  });
+
+  test("the database itself saves nothing for a closed account", async ({}, info) => {
+    const admin = adminClient();
+    const email = uniqueEmail(info.project.name);
+    const password = randomPassword();
+    const userId = await createConfirmedUser(email, password, true, false);
+    const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+    // The test key of Turnstile accepts any answer
+    const { error } = await client.auth.signInWithPassword({ email: email.toLowerCase(), password, options: { captchaToken: "XXXX.DUMMY.TOKEN.XXXX" } });
+    expect(error).toBeNull();
+    const add = async () => (await client.from("pages").insert({ user_id: userId, title: "Buty" })).error?.message ?? null;
+    const upload = async () => (await client.storage.from("avatars").upload(`${userId}/${crypto.randomUUID()}.png`, new Blob(["x"], { type: "image/png" }), { contentType: "image/png" })).error;
+
+    expect(await add()).toBe("account_closed");
+    expect((await client.rpc("my_has_password")).error?.message).toBe("account_closed");
+    expect(await upload()).not.toBeNull();
+    expect((await client.from("profiles").update({ age_confirmed_at: new Date().toISOString() }).eq("user_id", userId)).error).toBeNull();
+    expect(await add()).toBeNull();
+    expect(await upload()).toBeNull();
+
+    expect((await client.from("profiles").update({ deletion_requested_at: new Date().toISOString() }).eq("user_id", userId)).error).toBeNull();
+    expect(await add()).toBe("account_closed");
+    expect((await client.from("pages").select("title")).data).toEqual([{ title: "Buty" }]);
+    expect((await client.rpc("export_health_data")).error).toBeNull();
+    expect((await client.from("push_subscriptions").delete().eq("user_id", userId)).error).toBeNull();
+    expect((await client.from("profiles").update({ deletion_requested_at: null }).eq("user_id", userId)).error).toBeNull();
+    expect(await add()).toBeNull();
+    expect((await admin.from("pages").select("id", { count: "exact", head: true }).eq("user_id", userId)).count).toBe(2);
   });
 });
