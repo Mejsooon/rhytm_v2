@@ -42,13 +42,18 @@ export function Segments<Value extends string>({ options, value, onChange, label
 
 // `role`: one of a group, or a button that stays pressed
 // `isWhite`: on the gray of a sheet, not on a card; `isGray`: on the background of a screen
-export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, dot, role, onPress, accessibilityLabel }: { label: string; dot?: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isGreen?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
+export function Chip({ label, isOn = false, isWhite, isGray, isGreen, isSmall, dot, value, role, onPress, accessibilityLabel }: { label: string; dot?: string; value?: string; isOn?: boolean; isWhite?: boolean; isGray?: boolean; isGreen?: boolean; isSmall?: boolean; role?: "radio"; onPress: () => void; accessibilityLabel?: string }) {
   return (
     <Press accessibilityLabel={accessibilityLabel} accessibilityRole={role ?? "button"} accessibilityState={role ? { checked: isOn } : { selected: isOn }} onPress={onPress} style={[styles.chip, isGreen && styles.chipGreen, isWhite && styles.chipWhite, isGray && styles.chipGray, isSmall && styles.chipSmall, isOn && styles.chipOn]}>
       {dot && <Dot color={dot} />}
       <Txt color={isOn ? "#ffffff" : isGreen ? colors.greenDark : colors.text} style={[styles.chipText, isSmall && styles.smallText]}>
         {label}
       </Txt>
+      {value && (
+        <Txt color={isOn ? "#ffffff" : colors.text} style={[styles.chipText, styles.chipValue]}>
+          {value}
+        </Txt>
+      )}
     </Press>
   );
 }
@@ -158,6 +163,7 @@ const styles = StyleSheet.create({
   chipSmall: { paddingHorizontal: 13 },
   smallText: { fontSize: 14 },
   chipText: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  chipValue: { opacity: 0.7 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chipLine: { marginHorizontal: -16, flexGrow: 0 },
   chipLineBody: { paddingHorizontal: 16, gap: 8 },

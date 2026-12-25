@@ -65,7 +65,6 @@ export function rowsOf(items: Notification[], blocks: Blocks | null, isRead: (it
 export type NotificationRow = ReturnType<typeof rowsOf>[number];
 
 const LATER: [string, string][] = [
-  ["/pieniadze/subskrypcje", "Subskrypcje"],
   ["/strony", "Strony"],
   ["/projekty", "Projekty"],
   ["/odzywianie", "Odżywianie"],
@@ -76,7 +75,7 @@ const LATER: [string, string][] = [
 ];
 
 // Where a notification leads: a screen of the phone, or the name of one that is not here yet
-export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { workout: string } | { month: string | null } | { path: "/dzis" | "/nawyki" | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" } | { later: string } {
+export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock | null): { day: IsoDate } | { habitId: string } | { workout: string } | { month: string | null } | { path: "/dzis" | "/nawyki" | "/moduly/pieniadze/subskrypcje" | "/moduly/sport" | "/moduly/sport/trwa" | `/moduly/sport/${"szablony" | "cwiczenia"}/${string}` | "/moduly/ustawienia" | "/moduly/ustawienia/powiadomienia" } | { later: string } {
   if (block) return { day: block.day };
   const day = url.match(/^\/kalendarz\?(?:.*&)?data=(\d{4}-\d{2}-\d{2})/)?.[1];
   if (day) return { day };
@@ -86,6 +85,7 @@ export function targetOf({ url }: Pick<Notification, "url">, block: TodayBlock |
   if (url.startsWith("/ustawienia")) return { path: url.startsWith("/ustawienia/powiadomienia") ? "/moduly/ustawienia/powiadomienia" : "/moduly/ustawienia" };
   const later = LATER.find(([path]) => url.startsWith(path));
   if (later) return { later: later[1] };
+  if (url.startsWith("/pieniadze/subskrypcje")) return { path: "/moduly/pieniadze/subskrypcje" };
   // null: the current one, also when Money is open on another
   if (url.startsWith("/pieniadze")) return { month: url.match(/[?&]miesiac=(\d{4}-(?:0[1-9]|1[0-2]))/)?.[1] ?? null };
   if (!url.startsWith("/sport")) return { path: "/dzis" };

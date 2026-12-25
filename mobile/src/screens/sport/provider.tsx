@@ -6,9 +6,10 @@ import { View } from "react-native";
 import type { PhoneSport } from "@/features/phone/contract";
 import type { CatalogItem } from "@/features/sport/library";
 import type { TemplateWithItems } from "@/features/sport/load-sport";
-import type { SportItem } from "@/features/sport/model";
+import { plPlural, type SportItem } from "@/features/sport/model";
 
 import { run } from "~/auth/session";
+import { limitParts } from "~/components/limit-sheet";
 import { Place } from "~/components/place";
 import { Sheet, type SheetParts } from "~/components/sheet";
 import { Txt } from "~/components/text";
@@ -31,8 +32,8 @@ import { deletionOf, type Entry, readSport, type Sport } from "./model";
 import { planParts } from "./plan-sheet";
 import { runParts } from "./run-form";
 import { addParts, nextParts, plannedParts } from "./sheets";
-import type { TemplateDraft } from "./template-model";
-import { dropParts, limitParts, targetParts } from "./template-sheets";
+import { TEMPLATE_LIMIT, type TemplateDraft } from "./template-model";
+import { dropParts, targetParts } from "./template-sheets";
 import { type SportActions, useSportActions } from "./use-sport-actions";
 import { type TemplateActions, useTemplateActions } from "./use-template-actions";
 
@@ -259,10 +260,16 @@ function Content({ data, now, refresh, retry, flush, deletions, children }: Cont
       case "target":
         return targetParts(id, current.key, template);
       case "limit":
-        return limitParts(() => {
-          close();
-          notYet("Porównanie planów");
-        }, close);
+        return limitParts({
+          title: `Masz już ${TEMPLATE_LIMIT} z ${TEMPLATE_LIMIT} szablonów`,
+          amount: plPlural(TEMPLATE_LIMIT, "szablon", "szablony", "szablonów"),
+          advice: "Możesz też zwolnić miejsce: usuń szablon, którego nie używasz. Zapisane treningi zostaną.",
+          onPlans: () => {
+            close();
+            notYet("Porównanie planów");
+          },
+          onClose: close,
+        });
       case "drop":
         return dropParts(current.template, current.missing, () => {
           close();

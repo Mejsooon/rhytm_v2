@@ -6,7 +6,7 @@ it.each([
   ["/pieniadze", { month: null }],
   ["/pieniadze?miesiac=2026-10", { month: "2026-10" }],
   ["/pieniadze?miesiac=2026-13", { month: null }],
-  ["/pieniadze/subskrypcje", { later: "Subskrypcje" }],
+  ["/pieniadze/subskrypcje", { path: "/moduly/pieniadze/subskrypcje" }],
   [`/sport/szablony/${ID}`, { path: `/moduly/sport/szablony/${ID}` }],
   [`/sport/cwiczenia/${ID}`, { path: `/moduly/sport/cwiczenia/${ID}` }],
   [`/sport/trening/${ID}`, { workout: `s:${ID}` }],

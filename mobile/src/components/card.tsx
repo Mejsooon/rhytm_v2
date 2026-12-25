@@ -1,7 +1,7 @@
 import { Children, isValidElement } from "react";
 import { type PressableProps, StyleSheet, View, type ViewProps } from "react-native";
 
-import { colors, radius, shadow } from "~/theme";
+import { colors, fonts, radius, shadow } from "~/theme";
 
 import { Press } from "./press";
 import { Txt } from "./text";
@@ -28,6 +28,7 @@ type RowProps = Pick<PressableProps, "accessibilityLabel" | "accessibilityRole" 
   title: string;
   detail?: string;
   detailColor?: string;
+  isDetailStrong?: boolean;
   // The color of a category before the detail
   dot?: string;
   // A line in the color of a warning
@@ -40,7 +41,7 @@ type RowProps = Pick<PressableProps, "accessibilityLabel" | "accessibilityRole" 
   onPress?: () => void;
 };
 
-export function Row({ title, detail, detailColor = colors.secondary, dot, note, leading, trailing, isDimmed, isPlain, onPress, ...props }: RowProps) {
+export function Row({ title, detail, detailColor = colors.secondary, isDetailStrong, dot, note, leading, trailing, isDimmed, isPlain, onPress, ...props }: RowProps) {
   const content = (
     <>
       {leading}
@@ -49,7 +50,7 @@ export function Row({ title, detail, detailColor = colors.secondary, dot, note, 
         {detail && (
           <View style={styles.detail}>
             {dot && <Dot color={dot} />}
-            <Txt variant="secondary" color={detailColor} style={styles.detailText}>
+            <Txt variant="secondary" color={detailColor} style={[styles.detailText, isDetailStrong && styles.strong]}>
               {detail}
             </Txt>
           </View>
@@ -77,6 +78,7 @@ export const Dot = ({ color }: { color: string }) => <View style={[styles.dot, {
 const styles = StyleSheet.create({
   detail: { flexDirection: "row", alignItems: "center", gap: 6 },
   detailText: { flexShrink: 1 },
+  strong: { fontFamily: fonts.semibold },
   dimmed: { opacity: 0.55 },
   dot: { width: 9, height: 9, borderRadius: 3 },
   card: { backgroundColor: colors.card, borderRadius: radius.card, boxShadow: shadow.card },

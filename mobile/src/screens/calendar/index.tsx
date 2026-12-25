@@ -415,7 +415,11 @@ function Content({ data, calendar, view, date, weeks, missing, unfolded, refresh
           data={data}
           calendar={calendar}
           actions={actions}
-          notYet={notYet}
+          notYet={(what) => {
+            if (what !== "Subskrypcje") return notYet(what);
+            closeSheet();
+            router.navigate("/moduly/pieniadze/subskrypcje");
+          }}
           unfolded={unfolded}
           onUnfold={(tripId) => {
             onUnfold(tripId);

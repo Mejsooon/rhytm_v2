@@ -67,17 +67,18 @@ export function MoneyScreen() {
 }
 
 function Month() {
-  const { data, stats, notYet } = useMoney();
+  const { data, stats, openSub, openCategory: editCategory } = useMoney();
   const router = useRouter();
   const [hasAll, setAll] = useState(false);
   const { rows, note, parts, about } = budgetsOf(data, stats);
   const payments = paymentsOf(data, stats);
   const isLong = !hasAll && !stats.past && payments.length > FIRST_PAYMENTS;
   const openCategory = (id: string) => router.push({ pathname: "/moduly/pieniadze/kategoria/[id]", params: { id } });
-  const openPayment = ({ opens }: Payment) => {
-    const trip = opens === "trip" && data.categories.find(({ system }) => system === "trip");
-    if (trip) openCategory(trip.id);
-    else notYet("Subskrypcje");
+  const openPayment = ({ sub, isTrip }: Payment) => {
+    const trip = isTrip && data.categories.find(({ system }) => system === "trip");
+    if (sub) openSub(sub);
+    else if (trip) openCategory(trip.id);
+    else router.push("/moduly/pieniadze/subskrypcje");
   };
   return (
     <>
@@ -99,12 +100,12 @@ function Month() {
         ))}
         <View>
           <View style={styles.line} />
-          <LinkRow label="Dodaj kategorię" onPress={() => notYet("Nowa kategoria")} />
+          <LinkRow label="Dodaj kategorię" onPress={() => editCategory(null)} />
         </View>
       </Card>
       <SectionHead title="Transakcje" link="Wszystkie" linkLabel="Wszystkie transakcje" onLink={() => router.push("/moduly/pieniadze/transakcje")} />
       {data.txs.length > 0 ? <TxList txs={data.txs.slice(0, LATEST)} data={data} isShort /> : <Quiet>W tym miesiącu nic jeszcze nie ma.</Quiet>}
-      <SectionHead title={stats.past ? "Opłacone płatności" : "Najbliższe płatności"} link="Subskrypcje" onLink={() => notYet("Subskrypcje")} />
+      <SectionHead title={stats.past ? "Opłacone płatności" : "Najbliższe płatności"} link="Subskrypcje" onLink={() => router.push("/moduly/pieniadze/subskrypcje")} />
       {payments.length > 0 ? (
         <CardList inset={70}>
           {(isLong ? payments.slice(0, FIRST_PAYMENTS) : payments).map((payment) => (
@@ -164,8 +165,9 @@ const START = [
 ] as const;
 
 function Empty() {
-  const { data, stats, openAdd, notYet } = useMoney();
+  const { data, stats, openAdd, openAccount, openFixed } = useMoney();
   const router = useRouter();
+  const open = [() => openAdd(), () => openAccount(data.accounts.find(({ id }) => id === data.defaultAccountId) ?? null), openFixed];
   return (
     <>
       <Card style={styles.first}>
@@ -187,7 +189,7 @@ function Empty() {
                 </View>
               }
               trailing={<Go />}
-              onPress={() => (i === 0 ? openAdd() : notYet(title))}
+              onPress={open[i]}
             />
           </View>
         ))}
@@ -203,7 +205,7 @@ function Empty() {
 }
 
 function Accounts() {
-  const { data, notYet } = useMoney();
+  const { data, actions, openAccount } = useMoney();
   const { total, rows } = accountsOf(data);
   const archived = data.accounts.filter((account) => account.archived);
   return (
@@ -223,10 +225,10 @@ function Accounts() {
               </View>
             }
             trailing={<Amount color={balance === null ? colors.link : undefined}>{balance ?? "Ustaw saldo"}</Amount>}
-            onPress={() => notYet("Edycja konta")}
+            onPress={() => openAccount(data.accounts.find((account) => account.id === id) ?? null)}
           />
         ))}
-        <LinkRow label="Dodaj konto" onPress={() => notYet("Nowe konto")} />
+        <LinkRow label="Dodaj konto" onPress={() => openAccount(null)} />
       </CardList>
       {archived.length > 0 && (
         <>
@@ -234,10 +236,10 @@ function Accounts() {
             Zarchiwizowane
           </Txt>
           <CardList>
-            {archived.map(({ id, name }) => (
-              <Press key={id} accessibilityLabel={`Przywróć konto: ${name}`} onPress={() => notYet("Przywracanie konta")} style={styles.restore}>
+            {archived.map((account) => (
+              <Press key={account.id} accessibilityLabel={`Przywróć konto: ${account.name}`} onPress={() => void actions.restoreAccount(account)} style={styles.restore}>
                 <Txt color={colors.secondary} style={styles.grow}>
-                  {name}
+                  {account.name}
                 </Txt>
                 <Txt color={colors.link} style={styles.medium}>
                   Przywróć

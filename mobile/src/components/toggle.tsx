@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 
@@ -25,6 +26,18 @@ export function Toggle({ label, detail, isOn, disabled, inCard, isStrong, leadin
       </Animated.View>
     </Press>
   );
+}
+
+// Saved at once: shows the new state until the server answers, and then what was saved
+export function SavedToggle({ isOn, detail, onSave, ...props }: { label: string; detail: (isOn: boolean) => string; isOn: boolean; disabled?: boolean; inCard?: boolean; onSave: (isOn: boolean) => Promise<void> }) {
+  const [next, setNext] = useState<boolean | null>(null);
+  const shown = next ?? isOn;
+  const change = (value: boolean) => {
+    if (next !== null) return;
+    setNext(value);
+    void onSave(value).finally(() => setNext(null));
+  };
+  return <Toggle {...props} detail={detail(shown)} isOn={shown} onChange={change} />;
 }
 
 const fade = motion({ transitionProperty: ["backgroundColor"], transitionDuration: "200ms" });
