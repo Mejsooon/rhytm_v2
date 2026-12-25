@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
+import { type Provider, signInWith } from "~/auth/provider";
 import { useToast } from "~/components/toast";
 import { colors } from "~/theme";
 
@@ -15,10 +17,15 @@ const GOOGLE = [
   ["#EA4335", "M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"],
 ];
 
-// shortcut: both only say to use the e-mail, until signing in with Google and Apple is built (package 30, before release)
 export function SocialButtons({ isWide = false }: { isWide?: boolean }) {
   const toast = useToast();
-  const wait = () => toast("Logowanie z Apple i Google jeszcze nie działa. Użyj e-maila.");
+  const [isBusy, setBusy] = useState(false);
+  const signIn = (provider: Provider) => async () => {
+    setBusy(true);
+    const problem = await signInWith(provider);
+    setBusy(false);
+    if (problem) toast(problem);
+  };
   const height = isWide ? 54 : 50;
   const size = isWide ? 20 : 18;
   return (
@@ -27,7 +34,8 @@ export function SocialButtons({ isWide = false }: { isWide?: boolean }) {
         <BigButton
           label={isWide ? "Kontynuuj z Apple" : "Apple"}
           kind={isWide ? "primary" : "outline"}
-          onPress={wait}
+          disabled={isBusy}
+          onPress={signIn("apple")}
           style={{ minHeight: height }}
           icon={
             <Svg width={size} height={size} viewBox="0 0 24 24" style={{ marginTop: -3 }}>
@@ -40,7 +48,8 @@ export function SocialButtons({ isWide = false }: { isWide?: boolean }) {
         <BigButton
           label={isWide ? "Kontynuuj z Google" : "Google"}
           kind="outline"
-          onPress={wait}
+          disabled={isBusy}
+          onPress={signIn("google")}
           style={{ minHeight: height }}
           icon={
             <Svg width={size} height={size} viewBox="0 0 24 24">

@@ -1,3 +1,5 @@
+import { createHash } from "crypto";
+
 import type { PhoneSession } from "@/features/phone/contract";
 
 const mockValues = new Map<string, string>();
@@ -14,6 +16,11 @@ jest.mock("./storage", () => ({
     removeAll: async (prefix: string) => [...mockValues.keys()].filter((name) => name.startsWith(prefix)).forEach((name) => mockValues.delete(name)),
   },
 }));
+
+jest.mock("expo-crypto", () => {
+  const { createHash, randomBytes } = jest.requireActual("crypto");
+  return { getRandomBytes: (count: number) => new Uint8Array(randomBytes(count)), digestStringAsync: async (_: string, text: string) => createHash("sha256").update(text).digest("base64"), CryptoDigestAlgorithm: {}, CryptoEncoding: {} };
+});
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const token = (id: string, seconds: number) => `${encode({ alg: "HS256" })}.${encode({ sub: "u1", id, exp: Math.floor(Date.now() / 1000) + seconds })}.${encode({ s: 1 })}`;
@@ -221,4 +228,31 @@ test("a question without a connection fails and signs nobody out", async () => {
   replies.server = [OFFLINE];
   await expect(request("/api/rozmowy")).rejects.toThrow();
   expect(currentAccount().status).toBe("in");
+});
+
+test("a code from Google opens a session only with the half kept on this phone, and only once", async () => {
+  const { providerPage, openWithCode, currentAccount } = load();
+  expect(await openWithCode("from-a-stranger")).toBe(false);
+  expect(calls).toEqual([]);
+
+  const page = new URL(await providerPage("google", "pl.rhytm.app://konto"));
+  const verifier = mockValues.get("sign-in")!;
+  expect(verifier).toMatch(/^[0-9a-f]{96}$/);
+  expect(page.href).not.toContain(verifier);
+  expect(page.searchParams.get("code_challenge")).toBe(createHash("sha256").update(verifier).digest("base64url"));
+
+  expect(await openWithCode("code")).toBe(true);
+  const sent = jest.mocked(global.fetch).mock.calls.find(([url]) => String(url).endsWith("grant_type=pkce"))!;
+  expect(JSON.parse(sent[1]!.body as string)).toEqual({ auth_code: "code", code_verifier: verifier });
+  expect(currentAccount()).toMatchObject({ status: "in", greeting: "today" });
+  expect(mockValues.has("sign-in")).toBe(false);
+});
+
+test("a refused code signs nobody in", async () => {
+  const { providerPage, openWithCode, startSession, currentAccount } = load();
+  await startSession();
+  await providerPage("google", "pl.rhytm.app://konto");
+  replies.refresh = [400, { error_code: "bad_code_verifier" }];
+  expect(await openWithCode("code")).toBe(false);
+  expect(currentAccount()).toEqual({ status: "out" });
 });

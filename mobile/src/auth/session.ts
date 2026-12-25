@@ -1,4 +1,5 @@
 import { GoTrueClient, isAuthRetryableFetchError } from "@supabase/auth-js";
+import * as Crypto from "expo-crypto";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
@@ -30,7 +31,7 @@ const patientFetch: typeof fetch = async (input, init) => {
   return response.status === 429 ? new Response("{}", { status: 503 }) : response;
 };
 
-// Only refreshes the session and ends it. Signing in goes through the rhytm server.
+// Refreshes the session, ends it, and signs in with Google and Apple. An e-mail and a password go through the rhytm server.
 const auth = new GoTrueClient({
   url: `${SUPABASE_URL}/auth/v1`,
   headers: { apikey: SUPABASE_KEY, "User-Agent": AGENT },
@@ -186,15 +187,52 @@ export async function refreshAccount(greeting: Greeting | null = null): Promise<
 }
 
 // Returns false when the session did not open
-export async function openSession({ accessToken, refreshToken }: PhoneSession): Promise<boolean> {
+async function enter(open: () => Promise<{ error: unknown }>): Promise<boolean> {
   // The previous account clears the same files
   await leaving;
-  const opened = await auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).catch(() => null);
+  const opened = await open().catch(() => null);
   if (!opened || opened.error) return false;
   generation += 1;
   set({ status: "unknown" });
   await refreshAccount("today");
   return true;
+}
+
+export const openSession = ({ accessToken, refreshToken }: PhoneSession) => enter(() => auth.setSession({ access_token: accessToken, refresh_token: refreshToken }));
+export const openWithAppleToken = (token: string, nonce: string) => enter(() => auth.signInWithIdToken({ provider: "apple", token, nonce }));
+
+// The half of the code that never leaves this phone (PKCE). Made here, because the library falls back to Math.random and
+// sends it openly where there is no WebCrypto, as on a phone.
+const VERIFIER = "sign-in";
+
+// Where the user confirms who they are
+export async function providerPage(provider: "google" | "apple", redirectTo: string): Promise<string> {
+  const verifier = Array.from(Crypto.getRandomBytes(48), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  await storage.setItem(VERIFIER, verifier);
+  const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 });
+  const challenge = hash.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return `${SUPABASE_URL}/auth/v1/authorize?${new URLSearchParams({ provider, redirect_to: redirectTo, code_challenge: challenge, code_challenge_method: "s256" })}`;
+}
+
+export async function openWithCode(code: string): Promise<boolean> {
+  const verifier = await storage.getItem(VERIFIER).catch(() => null);
+  if (!verifier) return false;
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, "User-Agent": AGENT, "Content-Type": "application/json" },
+    body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+  }).catch(() => null);
+  if (!response?.ok) return false;
+  await storage.removeItem(VERIFIER);
+  const { access_token: accessToken, refresh_token: refreshToken } = (await response.json()) as { access_token: string; refresh_token: string };
+  return openSession({ ok: true, accessToken, refreshToken });
+}
+
+// Throws without the internet
+export async function isProviderOn(provider: "google" | "apple"): Promise<boolean> {
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } });
+  if (!response.ok) throw new Error("settings");
+  return ((await response.json()) as { external?: Record<string, boolean> }).external?.[provider] === true;
 }
 
 export function finishGreeting(next: Greeting | null = null) {
