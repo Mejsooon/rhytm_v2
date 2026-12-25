@@ -24,7 +24,7 @@ export type MapScene = {
   padding: MapPadding;
   lines: MapLine[];
   marks: SceneMark[];
-  // still: a picture; route: moves, and its marks can be tapped; pick: a tap chooses a place
+  // still: a picture; route: moves, and its marks can be tapped; pick: moves, and a tap chooses a place
   use: "still" | "route" | "pick";
 };
 // What the page tells the app

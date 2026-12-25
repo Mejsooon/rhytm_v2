@@ -23,14 +23,14 @@ const mockGo = jest.fn();
 let mockData: PhoneTravel;
 let mockParams: object = {};
 let mockPath = "/moduly/podroze";
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo, back: mockGo, canGoBack: () => false }), usePathname: () => mockPath, useLocalSearchParams: () => mockParams }));
+jest.mock("expo-router", () => ({ useIsFocused: () => true, useRouter: () => ({ push: mockGo, dismissTo: mockGo, navigate: mockGo, back: mockGo, canGoBack: () => false }), usePathname: () => mockPath, useLocalSearchParams: () => mockParams }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "new-id" }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => true, onNetwork: () => () => {}, useNetworkNotice: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: () => ({ data: mockData, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
-let mockMaps: { text: string; onMessage: (text: string) => void }[] = [];
+let mockMaps: { text: string; onMessage: (text: string) => void; onFail: () => void }[] = [];
 jest.mock("~/components/map-frame", () => ({ MapFrame: (props: (typeof mockMaps)[number]) => (mockMaps.push(props), null) }));
 const map = () => JSON.parse(mockMaps.at(-1)!.text) as MapScene;
 const fromMap = (message: MapMessage) => act(async () => mockMaps.at(-1)!.onMessage(JSON.stringify(message)));
@@ -226,4 +226,34 @@ it("saves a point in a place tapped on the map", async () => {
   await press("Wybierz to miejsce");
   await press("Dodaj do planu");
   expect(calls("savePoint")[0][1]).toMatchObject({ title: "Piknik", at: { lat: 38.7, lon: -9.2 } });
+});
+
+it("keeps the view of the map after a tap on it", async () => {
+  await show(<PlanScreen />, { id: "lis", day: "4" });
+  await press("Dodaj punkt");
+  await press(/^Dodaj miejsce/);
+  const { fit } = map();
+  await fromMap({ type: "pick", at: { lat: 38.79, lon: -9.39 } });
+  expect(map().fit).toEqual(fit);
+  expect(map().marks.at(-1)?.at).toEqual({ lat: 38.79, lon: -9.39 });
+});
+
+it("sends a quick second choice of getting around too", async () => {
+  await show(<RouteMapScreen />, { id: "lis", day: "2" });
+  let answer = (_: object) => {};
+  mockRun.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  await press("Pieszo", "radio");
+  await press("Samochodem", "radio");
+  expect(await last("radio", "Samochodem")).toBeChecked();
+  await act(async () => answer(saved()));
+  await settle();
+  expect(calls("setTravel").map(([, , travel]) => travel)).toEqual(["walk", "car"]);
+});
+
+it("tries again after the map failed", async () => {
+  await show(<RouteMapScreen />, { id: "lis", day: "2" });
+  await act(async () => mockMaps.at(-1)!.onFail());
+  const count = mockMaps.length;
+  await press(/Spróbuj ponownie/);
+  expect(mockMaps.length).toBeGreaterThan(count);
 });

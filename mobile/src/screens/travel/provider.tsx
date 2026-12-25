@@ -1,9 +1,10 @@
 import { randomUUID } from "expo-crypto";
 import { type Href, usePathname, useRouter } from "expo-router";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
 import type { PhoneTravel } from "@/features/phone/contract";
 import { bookingMoney, type BookingKind, type RouteLeg, type TripBooking, type TripPayment, type TripPoint, tripSummary, type TripSummary } from "@/features/travel/model";
+import type { SavedRoute } from "@/features/travel/routes";
 
 import { Place } from "~/components/place";
 import { BackPill } from "~/components/round-buttons";
@@ -45,12 +46,16 @@ type NewSheet =
 type Open = NewSheet & { id: number };
 type WithDraft = Extract<NewSheet, { draft: object }>;
 
+type Routes = Record<string, SavedRoute | null>;
 type Value = {
   data: PhoneTravel;
   live: Live | null;
   now: Date;
   actions: TravelSave;
   tripOf: (id: string) => TripSummary | undefined;
+  // Fetched since the module was opened; null: there is none
+  routes: Routes;
+  addRoutes: (routes: Routes) => void;
   // null: a new one
   openTrip: (trip: TripSummary | null) => void;
   openBooking: (trip: TripSummary, booking: TripBooking | null, kind?: BookingKind) => void;
@@ -94,6 +99,8 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: PhoneTravel;
   const now = useNow();
   const [sheet, setSheet] = useState<Open | null>(null);
   const [openId, setOpenId] = useState(0);
+  const [routes, setRoutes] = useState<Routes>({});
+  const addRoutes = useCallback((added: Routes) => setRoutes((all) => ({ ...all, ...added })), []);
   const latestId = useLatest(openId);
   const latestPath = useLatest(pathname);
 
@@ -155,6 +162,8 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: PhoneTravel;
     now,
     actions,
     tripOf,
+    routes,
+    addRoutes,
     openTrip: (trip) => (trip ? fresh(trip, (current) => show({ name: "trip", draft: tripDraft(current) })) : show(isFull(data) ? { name: "limit" } : { name: "trip", draft: newTrip(data) })),
     openBooking: (trip, booking, kind) =>
       fresh(trip, (current, all) => {

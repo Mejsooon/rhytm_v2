@@ -38,8 +38,8 @@ export function MapPage() {
   if (!scene || !bounds) return null;
   const { look, use, label, padding, lines, marks } = scene;
   return (
-    <main className={cn("fixed inset-0 overflow-hidden [-webkit-tap-highlight-color:transparent]", use === "route" && "touch-none")}>
-      <BaseMap isPhone style={look === "trips" ? "outline" : "streets"} look={look === "trips" ? "overview" : "route"} interactive={use === "route"} bounds={bounds} padding={padding} lines={lines} label={label} onClick={use === "pick" ? (at) => tell({ type: "pick", at }) : undefined} className="size-full">
+    <main className="fixed inset-0 touch-none overflow-hidden [-webkit-tap-highlight-color:transparent]">
+      <BaseMap isPhone style={look === "trips" ? "outline" : "streets"} look={look === "trips" ? "overview" : "route"} interactive={use !== "still"} bounds={bounds} padding={padding} lines={lines} label={label} onClick={use === "pick" ? (at) => tell({ type: "pick", at }) : undefined} className="size-full">
         <Marks marks={marks} canTap={use === "route"} />
       </BaseMap>
     </main>

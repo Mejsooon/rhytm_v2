@@ -78,6 +78,7 @@ function PlaceForm({ trip, near, where, query: first, isForStay, hasPlace, onPic
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [tapped, setTapped] = useState<LatLon | null>(null);
+  const [isHeld, setHeld] = useState(false);
   const query = text.trim();
   const ask = useEffectEvent(async (isLeft: () => boolean) => {
     const reply = await run("findPlaces", query, near, isExact);
@@ -101,10 +102,10 @@ function PlaceForm({ trip, near, where, query: first, isForStay, hasPlace, onPic
   const rows = isAsking ? found : known;
   // The best answer is chosen at once
   const row = rows.find(({ key }) => key === picked) ?? found[0];
-  const choice = tapped ? tappedRow(tapped, first, stayAt).choice : row?.choice;
-  const scene = pickScene(near, stayAt, choice ?? null, trip?.trip.color ?? TRIP_COLORS[0].value);
+  const choice = tapped ? tappedRow(tapped, query || first, stayAt).choice : row?.choice;
+  const scene = pickScene({ near, stayAt, listed: row?.choice ?? null, tapped, color: trip?.trip.color ?? TRIP_COLORS[0].value });
   return (
-    <Form problem={choice ? "" : "Wybierz miejsce"} label="Wybierz to miejsce" onSave={() => choice && onPick(choice)}>
+    <Form problem={choice ? "" : "Wybierz miejsce"} label="Wybierz to miejsce" isHeld={isHeld} onSave={() => choice && onPick(choice)}>
       <SearchField
         label="Szukaj miejsca"
         placeholder="Szukaj miejsca"
@@ -118,7 +119,7 @@ function PlaceForm({ trip, near, where, query: first, isForStay, hasPlace, onPic
       />
       {scene && (
         <>
-          <MapView scene={scene} height={200} style={styles.map} onPick={setTapped} />
+          <MapView scene={scene} height={200} style={styles.map} onPick={setTapped} onHold={setHeld} />
           <Line>{tapped ? tappedText(tapped, stayAt) : "Dotknij mapy, żeby wskazać własne miejsce."}</Line>
         </>
       )}

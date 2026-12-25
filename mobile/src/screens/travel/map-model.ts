@@ -64,12 +64,13 @@ export function routeScene(trip: TripSummary, day: number | null, selected: stri
 }
 
 export type SelectedPlace = { title: string; detail: string; point: TripPoint | null; day: number };
-export function selectedPlace(trip: TripSummary, key: string | null, clock: "12" | "24"): SelectedPlace | null {
+export function selectedPlace(trip: TripSummary, key: string | null, shownDay: number | null, clock: "12" | "24"): SelectedPlace | null {
   if (!key) return null;
   const { stay, stayAddress, stayAt } = trip.trip;
   const visits = trip.points.filter((point) => placeKey(trip.trip, point) === key).sort((a, b) => a.day - b.day || (a.startMin ?? 0) - (b.startMin ?? 0));
   if (key === "bed" ? !stayAt : !visits.length) return null;
-  const [first] = visits;
+  // The same place can be in the plan of several days
+  const first = visits.find(({ day }) => day === shownDay) ?? visits[0];
   const when = visits.map(({ day, startMin }) => `dzień ${day}${startMin === null ? "" : ` o ${timeText(startMin, clock)}`}`);
   return key === "bed"
     ? { title: stay || "Nocleg", detail: joined(stayAddress, ...when) || "nocleg na cały wyjazd", point: null, day: 1 }
@@ -89,13 +90,15 @@ export function dayWays(trip: TripSummary, day: number) {
 }
 export const waysText = (day: number, travel: Travel | null) => `Trasa, dzień ${day}: ${travel === "walk" ? "pieszo" : travel === "car" ? "samochodem" : "blisko pieszo, dalej samochodem"}`;
 
-// Where the place is: the stay and the chosen one
-export function pickScene(near: LatLon | null, stayAt: LatLon | null, picked: LatLon | null, color: string): MapScene | null {
-  const center = picked ?? stayAt ?? near;
+// Where the place is: the stay and the chosen one. `listed`: the one chosen in the list; the map moves to it, and a tap
+// on the map leaves the view as it is.
+export function pickScene({ near, stayAt, listed, tapped, color }: { near: LatLon | null; stayAt: LatLon | null; listed: LatLon | null; tapped: LatLon | null; color: string }): MapScene | null {
+  const picked = tapped ?? listed;
+  const center = listed ?? stayAt ?? near;
   if (!center) return null;
   const marks = [
     ...(stayAt ? [bedMark(stayAt, "Nocleg")] : []),
     ...(picked && !(stayAt && sameSpot(picked, stayAt)) ? [{ id: "picked", at: picked, color, kind: "place", text: "", label: "Wybrane miejsce" } satisfies SceneMark] : []),
   ];
-  return { type: "map", look: "route", label: "Mapa okolicy", fit: marks.length ? marks.map(({ at }) => at) : [center], padding: WITH_BUTTONS, lines: [], marks, use: "pick" };
+  return { type: "map", look: "route", label: "Mapa okolicy", fit: [...(stayAt ? [stayAt] : []), ...(listed || !stayAt ? [center] : [])], padding: WITH_BUTTONS, lines: [], marks, use: "pick" };
 }

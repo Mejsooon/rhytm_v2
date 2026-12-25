@@ -28,6 +28,8 @@ export function RouteMapScreen() {
 
 const WAYS = [{ value: "" as const, label: "Dobierz" }, { value: "walk" as const, label: "Pieszo" }, { value: "car" as const, label: "Samochodem" }];
 
+type Way = (typeof WAYS)[number]["value"];
+
 function RouteMap({ trip: saved, asked, onHold }: { trip: TripSummary; asked: number | null; onHold: (isHeld: boolean) => void }) {
   const { data, actions, openPoint, openTrip } = useTravel();
   const trip = useRoutes(saved);
@@ -37,8 +39,17 @@ function RouteMap({ trip: saved, asked, onHold }: { trip: TripSummary; asked: nu
   // The trip can get shorter in the meantime
   const day = chosen !== null && chosen <= days.length ? chosen : null;
   const scene = routeScene(trip, day, selected);
-  const place = selectedPlace(trip, selected, data.clock);
+  const place = selectedPlace(trip, selected, day, data.clock);
   const ways = day === null ? null : dayWays(trip, day);
+  // Until the plan has the new way
+  const [asking, setAsking] = useState<{ day: number; travel: Way } | null>(null);
+  const way = asking && asking.day === day ? asking.travel : (ways?.travel as Way | null);
+  const setWay = (travel: Way) => {
+    if (day === null || !ways || travel === way) return;
+    const next = { day, travel };
+    setAsking(next);
+    void actions.setDayTravel(trip.trip.id, day, ways.pointIds, travel || null).finally(() => setAsking((now) => (now === next ? null : now)));
+  };
   const choose = (next: number | null) => {
     setChosen(next);
     setSelected(null);
@@ -64,7 +75,7 @@ function RouteMap({ trip: saved, asked, onHold }: { trip: TripSummary; asked: nu
           {day !== null && ways && ways.pointIds.length > 0 && (
             <>
               <SectionHead title="Jak się poruszasz" note={ways.note} />
-              <Segments label="Jak się poruszasz" options={WAYS} value={ways.travel as (typeof WAYS)[number]["value"]} onChange={(next) => next !== ways.travel && actions.setDayTravel(trip.trip.id, day, ways.pointIds, next || null)} />
+              <Segments label="Jak się poruszasz" options={WAYS} value={way as Way} onChange={setWay} />
               <Quiet style={styles.note}>Na mapie: kropki to pieszo, linia ciągła samochodem, a przerywana w linii prostej. Jeden odcinek zmienisz w planie dnia.</Quiet>
             </>
           )}

@@ -8,6 +8,7 @@ import { isOnline, onNetwork } from "~/data/network";
 import { colors } from "~/theme";
 
 import { MapFrame } from "./map-frame";
+import { Press } from "./press";
 import { Txt } from "./text";
 
 type Props = {
@@ -26,14 +27,23 @@ export function MapView({ scene, height, style, onMark, onPick, onHold }: Props)
   // Offline from the start; one that was drawn stays
   const [isReady, setReady] = useState(false);
   const [hasFailed, setFailed] = useState(false);
-  const isStill = scene.use === "still";
+  const [hadNetwork, setHadNetwork] = useState(hasNetwork);
+  if (hadNetwork !== hasNetwork) {
+    setHadNetwork(hasNetwork);
+    if (hasNetwork) setFailed(false);
+  }
+  const fail = () => {
+    setFailed(true);
+    setReady(false);
+  };
   const hear = (text: string) => {
     const message = JSON.parse(text) as MapMessage;
     if (message.type === "ready") setReady(true);
     else if (message.type === "mark") onMark?.(message.id);
     else if (message.type === "pick") onPick?.(message.at);
   };
-  const note = hasFailed ? "Mapa się nie wczytała." : !hasNetwork && !isReady ? "Do mapy potrzebujesz internetu." : "";
+  const isOffline = !hasNetwork && !isReady;
+  const isStill = scene.use === "still" && (isOffline || !hasFailed);
   return (
     <View
       style={[styles.box, { height, backgroundColor: scene.look === "trips" ? "#f4f4f2" : "#ebe8e1" }, style]}
@@ -44,12 +54,18 @@ export function MapView({ scene, height, style, onMark, onPick, onHold }: Props)
       onTouchEnd={onHold && (() => onHold(false))}
       onTouchCancel={onHold && (() => onHold(false))}
     >
-      {note === "" ? (
-        <MapFrame text={JSON.stringify(scene)} onMessage={hear} onFail={() => setFailed(true)} />
-      ) : (
+      {isOffline ? (
         <Txt variant="secondary" color={colors.secondary} style={styles.note}>
-          {note}
+          Do mapy potrzebujesz internetu.
         </Txt>
+      ) : hasFailed ? (
+        <Press onPress={() => setFailed(false)} style={styles.retry}>
+          <Txt variant="secondary" color={colors.secondary} style={styles.note}>
+            Mapa się nie wczytała. <Txt variant="secondary" color={colors.link}>Spróbuj ponownie</Txt>
+          </Txt>
+        </Press>
+      ) : (
+        <MapFrame text={JSON.stringify(scene)} onMessage={hear} onFail={fail} />
       )}
     </View>
   );
@@ -57,5 +73,6 @@ export function MapView({ scene, height, style, onMark, onPick, onHold }: Props)
 
 const styles = StyleSheet.create({
   box: { overflow: "hidden", justifyContent: "center" },
+  retry: { minHeight: 44, justifyContent: "center" },
   note: { textAlign: "center", paddingHorizontal: 24 },
 });

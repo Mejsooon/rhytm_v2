@@ -1,7 +1,9 @@
+import { placeKey } from "@/features/travel/model";
 import { copenhagen, gdansk, lisbon, tatras, travelData } from "@/features/travel/test-data";
 import type { PhoneTravel } from "@/features/phone/contract";
 
 import { bookingDraft, budgetNote, cutPoints, newBooking, newTrip, readBooking, readPoint, newPoint, payNote, payOf, readTrip, skipsOf, tripDraft, withKind, withTitle } from "./form-model";
+import { selectedPlace } from "./map-model";
 import { allTrips, bookingView, budgetOf, calendarOf, dayPlan, liveOf, overview, plain, todoOf } from "./model";
 
 const phone = (trips = [lisbon(), tatras(), gdansk()], today = "2026-11-17"): PhoneTravel => ({ ...travelData(trips, { today }), plan: "pro" });
@@ -159,4 +161,14 @@ it("shows a night flight as going on until it lands on the next day", () => {
   const [flight] = trip.bookings;
   const [first] = liveOf(phone([trip], "2027-02-16"), new Date("2027-02-16T21:00:00Z"))!.rows.filter(({ bookingId }) => bookingId === flight.id);
   expect(first).toMatchObject({ time: "19:40", state: "now" });
+});
+
+it("opens the point of the shown day when a place is in the plan of two days", () => {
+  const trip = phone().trips.find((one) => one.trip.id === "lis")!;
+  const first = trip.points.find((point) => point.at)!;
+  const again = { ...first, id: "again", day: first.day + 1 };
+  const twice = { ...trip, points: [...trip.points, again] };
+  const key = placeKey(trip.trip, first);
+  expect(selectedPlace(twice, key, again.day, "24")?.point?.id).toBe("again");
+  expect(selectedPlace(twice, key, null, "24")?.day).toBe(first.day);
 });

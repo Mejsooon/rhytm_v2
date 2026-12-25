@@ -231,7 +231,7 @@ export function BaseMap({
         <span data-map-overlay="" className="absolute top-2.5 right-2.5 z-10 grid gap-1.5">
           <PhoneButton label="Przybliż" Icon={Plus} onClick={() => zoomBy(1)} />
           <PhoneButton label="Oddal" Icon={Minus} onClick={() => zoomBy(-1)} />
-          {interactive && <PhoneButton label="Pokaż całość" Icon={Maximize} onClick={showAll} />}
+          {interactive && !onClick && <PhoneButton label="Pokaż całość" Icon={Maximize} onClick={showAll} />}
         </span>
       )}
       {interactive && !isPhone && (
