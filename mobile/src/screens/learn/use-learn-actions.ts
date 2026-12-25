@@ -27,6 +27,7 @@ export function useLearnActions(data: LearnData, refresh: () => Promise<void>, o
   const { send, submit } = useSend(refresh, "Nie wiadomo, czy to się zapisało. Sprawdź w Nauce.", (result) => "limit" in result && result.limit !== undefined && onFull(result.limit as LimitKind));
 
   const { settle, whenFresh } = useSettle();
+  const checking = useRef(new Set<string>());
 
   const undoing: ReturnType<typeof useSend>["undoing"] = (ask, onUndone) => void settle(send(ask, onUndone, { waits: true }));
 
@@ -97,7 +98,11 @@ export function useLearnActions(data: LearnData, refresh: () => Promise<void>, o
         },
         { once: input.id === null, onFresh: onSaved },
       )),
-    checkTerm: ({ id, name, done }: Term) => submit(() => run("setTermDone", id, !done), () => toast(`${done ? "Cofnięto" : "Odhaczono"}: ${name}`, () => undoing(() => run("setTermDone", id, done)))),
+    checkTerm({ id, name, done }: Term) {
+      if (checking.current.has(id)) return;
+      checking.current.add(id);
+      return send(() => run("setTermDone", id, !done), () => toast(`${done ? "Cofnięto" : "Odhaczono"}: ${name}`, () => undoing(() => run("setTermDone", id, done))), { waits: true }).finally(() => checking.current.delete(id));
+    },
     removeTerm: ({ id, name }: Term, onSaved: () => void) =>
       submit(
         () => run("deleteTerm", id),

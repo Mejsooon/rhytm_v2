@@ -49,6 +49,7 @@ type Value = {
   data: ProjectsData;
   // null: not known yet
   busy: BusySlot[] | null;
+  hasBusyFailed: boolean;
   filter: Filter;
   setFilter: (next: Partial<Filter>) => void;
   actions: ProjectActions;
@@ -112,6 +113,7 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
   const [openId, setOpenId] = useState(0);
   const [filter, setFilter] = useState<Filter>({ status: "wip", areaId: null, isByDue: false });
   const latestId = useLatest(openId);
+  const latestPath = useLatest(pathname);
 
   const show = (next: NewSheet) => {
     const id = nextId++;
@@ -125,6 +127,11 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
     setSheet((now) => (now?.id === from ? { ...next, id } : now));
     setOpenId((now) => (now === from ? id : now));
   };
+  // As it was, so that what is still being saved can close it
+  const giveBack = (from: number, before: Open) => {
+    setSheet((now) => (now?.id === from ? before : now));
+    setOpenId((now) => (now === from ? before.id : now));
+  };
   const back = openId !== 0 && sheet ? sheet : undefined;
   const canSay = () => latestId() === openId;
   const actions = useProjectActions(refresh, {
@@ -135,19 +142,23 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
   const data = withoutBlocks(loaded, isHidden(loadedAt));
   const latestData = useLatest(data);
   const isRisky = data.projects.some((project) => needsHelp(stateOf(project, data.today)));
-  const { busy } = useBusy("projectBusy", null, isRisky, loadedAt);
+  const asked = useBusy("projectBusy", null, isRisky, loadedAt);
+  // An unread calendar is not an empty one
+  const busy = asked.hasFailed ? null : asked.busy;
 
-  // With the values from the newest copy
-  const fresh = (project: Project, open: (now: Project) => void) =>
+  // With the values from the newest copy, unless something else was opened in the meantime
+  const fresh = (project: Project, open: (now: Project) => void) => {
+    const from = latestId();
     actions.whenFresh(() => {
-      const now = latestData().projects.find(({ id }) => id === project.id);
+      const now = latestId() === from && latestData().projects.find(({ id }) => id === project.id);
       if (now) open(now);
     });
+  };
   const unfinished = data.projects.filter(({ status }) => status !== "done");
   const changeStatus = (draft: LeaveDraft, onSaved?: () => void) => actions.changeProject(draft.project, changeOf(draft), leftText(draft), onSaved);
   // From the page of what was deleted. A form can also be opened from a list.
-  const leavePage = () => {
-    if (!pathname.startsWith(`${MODULE}/projekt/`)) return;
+  const leavePage = ({ id }: Project) => {
+    if (latestPath() !== `${MODULE}/projekt/${id}`) return;
     if (router.canGoBack()) router.back();
     else router.dismissTo(MODULE);
   };
@@ -155,6 +166,7 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
   const value: Value = {
     data,
     busy,
+    hasBusyFailed: asked.hasFailed,
     filter,
     setFilter: (next) => setFilter((now) => ({ ...now, ...next })),
     actions,
@@ -182,7 +194,7 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
         const from = latestId();
         void changeStatus(draft, () => {
           setOpenId((id) => (id === from ? 0 : id));
-          if (to === "delete") leavePage();
+          if (to === "delete") leavePage(now);
         });
       }),
     openTime: ({ id }) => show({ name: "time", projectId: id }),
@@ -237,17 +249,17 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
         const { draft } = current;
         const onSaved = () => {
           if (latestId() === id) close();
-          if (draft.to === "delete") leavePage();
+          if (draft.to === "delete") leavePage(draft.project);
         };
         return leaveParts({ draft, today: data.today, change: changer("leave"), onSave: () => void changeStatus(draft, onSaved) });
       }
       case "lost":
         return lostParts({
           count: current.count,
-          onBack: () => (current.back ? swap(id, current.back) : close()),
+          onBack: () => (current.back ? giveBack(id, current.back) : close()),
           onSave: () => {
             current.save();
-            if (current.back) swap(id, current.back);
+            if (current.back) giveBack(id, current.back);
             else close();
           },
         });
@@ -274,7 +286,7 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
             close();
             toast("Porównanie planów: jeszcze nie działa w tej wersji aplikacji.");
           },
-          onClose: () => (before ? swap(id, before) : close()),
+          onClose: () => (before ? giveBack(id, before) : close()),
         });
       }
     }
@@ -283,7 +295,7 @@ function Content({ loaded, loadedAt, refresh, children }: { loaded: ProjectsData
   // One opened from a form goes back there
   const dismiss = () => {
     if (!sheet) return;
-    if ("back" in sheet && sheet.back) return swap(sheet.id, sheet.back);
+    if ("back" in sheet && sheet.back) return giveBack(sheet.id, sheet.back);
     if (sheet.name === "milestone" || (sheet.name === "area" && sheet.entry)) return swap(sheet.id, { name: "project", draft: sheet.entry! });
     if (sheet.name === "block" && sheet.entry) return swap(sheet.id, { name: "task", draft: sheet.entry });
     if (sheet.name === "area" || sheet.name === "move") return swap(sheet.id, { name: "areas" });

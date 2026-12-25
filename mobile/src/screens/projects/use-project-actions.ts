@@ -9,7 +9,7 @@ import type { ProjectChange, ProjectInput } from "@/features/projects/project-ch
 import { run } from "~/auth/session";
 import { useToast } from "~/components/toast";
 import { useDeferred } from "~/data/use-deferred";
-import { isSaved, useSend } from "~/data/use-send";
+import { isSaved, SAVE_ERROR, useSend } from "~/data/use-send";
 import { useSettle } from "~/data/use-settle";
 import { dayName } from "~/screens/money/model";
 import { blocksText } from "~/screens/today/words";
@@ -31,42 +31,44 @@ type Handlers = { onFull: (kind: LimitKind) => boolean; onLost: (count: number, 
 export function useProjectActions(refresh: () => Promise<void>, { onFull, onLost }: Handlers) {
   const toast = useToast();
   const retry = useRef<((lost: number) => void) | null>(null);
+  // A change says which version it was made on, so the next one waits for the new copy
+  const isChanging = useRef(false);
   const { submit, send } = useSend(refresh, "Nie wiadomo, czy to się zapisało. Sprawdź w Projektach.", (result) => {
     if ("limit" in result && result.limit !== undefined) return onFull(result.limit as LimitKind);
     const lost = "confirmLost" in result ? (result.confirmLost as number) : 0;
     const save = retry.current;
-    return lost > 0 && save !== null && onLost(lost, () => save(lost));
+    const again = () => {
+      isChanging.current = false;
+      save?.(lost);
+    };
+    return lost > 0 && save !== null && onLost(lost, again);
   });
   const { settle, whenFresh } = useSettle();
   const { hiding, remove, flush } = useDeferred(removeBlock, keyOf, refresh);
   const undoing: ReturnType<typeof useSend>["undoing"] = (what, onUndone) => void settle(send(what, onUndone, { waits: true }));
   const undoProject = (undo?: Undo) => (undo === undefined ? undefined : () => undoing(() => run("undoProject", undo)));
 
-  // A change says which version it was made on, so the next one waits for the new copy
-  const isChanging = useRef(false);
+  // A block deleted a moment ago would come back with the old series, or stand in the way of a new one
+  const submitLast: typeof submit = (...change) => settle(flush().then(() => submit(...change)));
+  const checking = useRef(new Set<string>());
   async function changeProject(project: Project, change: ProjectChange, text: string, onSaved?: () => void, acceptLost?: number) {
     if (isChanging.current) return;
     isChanging.current = true;
     retry.current = (lost) => void changeProject(project, change, text, onSaved, lost);
-    // A block deleted a moment ago would come back with the old series
-    await settle(
-      flush().then(() =>
-        submit(
-          () => run("changeProject", project.id, change, project.updatedAt, acceptLost),
-          ({ undo, notice }) => toast(`${text}${noRoom(notice)}`, undoProject(undo)),
-          { onFresh: onSaved },
-        ),
-      ),
+    await submitLast(
+      () => run("changeProject", project.id, change, project.updatedAt, acceptLost),
+      ({ undo, notice }) => toast(`${text}${noRoom(notice)}`, undoProject(undo)),
+      { onFresh: onSaved },
     ).finally(() => {
       isChanging.current = false;
     });
   }
 
-  async function saveTasks(blockId: string, date: string, taskIds: string[] | null): Promise<{ hasFailed: boolean; undo: TasksUndo | null }> {
-    if (!taskIds) return { hasFailed: false, undo: null };
+  async function saveTasks(blockId: string, date: string, taskIds: string[] | null): Promise<{ hasFailed: boolean; undo: TasksUndo | null; message: string }> {
+    if (!taskIds) return { hasFailed: false, undo: null, message: "" };
     const answer = await run("setBlockTasks", { blockId, date, taskIds, mode: "set" });
     const undo = answer.ok && "result" in answer && answer.result.ok ? answer.result.undo : null;
-    return { hasFailed: undo === null, undo };
+    return { hasFailed: undo === null, undo, message: answer.ok && "result" in answer && !answer.result.ok ? answer.result.message : SAVE_ERROR };
   }
   // Moved tasks go back to their blocks first. Returns the answer only when it failed.
   async function undoTasks(pins: { undo: TasksUndo | null }) {
@@ -97,35 +99,32 @@ export function useProjectActions(refresh: () => Promise<void>, { onFull, onLost
 
     // One 2 h block for each of the first tasks
     planBlocks: ({ id }: Project, slots: { date: string; startMin: number }[], today: string, onSaved: () => void) =>
-      settle(
-        submit(
-          () => run("planAttention", id, slots.map(({ date, startMin }) => ({ date, startMin }))),
-          ({ undo }) => toast(`Dodano ${blocksText(slots.length)}: ${slots.map(({ date }) => dayName(date, today)).join(", ")}`, undoProject(undo)),
-          { once: true, onFresh: onSaved },
-        ),
+      submitLast(
+        () => run("planAttention", id, slots.map(({ date, startMin }) => ({ date, startMin }))),
+        ({ undo }) => toast(`Dodano ${blocksText(slots.length)}: ${slots.map(({ date }) => dayName(date, today)).join(", ")}`, undoProject(undo)),
+        { once: true, onFresh: onSaved },
       ),
 
     saveTask: (input: TaskInput, onSaved: () => void) =>
-      settle(
-        submit(
-          () => run("saveProjectTask", input),
-          ({ undo }) => toast(`${input.id ? "Zapisano" : "Dodano zadanie"}: ${input.task.title}`, undo && (() => undoing(() => run("undoProjectTask", undo)))),
-          { once: input.id === null, onFresh: onSaved },
-        ),
+      submitLast(
+        () => run("saveProjectTask", input),
+        ({ undo }) => toast(`${input.id ? "Zapisano" : "Dodano zadanie"}: ${input.task.title}`, undo && (() => undoing(() => run("undoProjectTask", undo)))),
+        { once: input.id === null, onFresh: onSaved },
       ),
     checkTask(task: Task, project: Project, today: string) {
       const status = task.status === "done" ? "todo" : "done";
-      return settle(submit(() => run("setProjectTaskStatus", task.id, status), ({ undo }) => toast(checkText(project, task, status, today), undoProject(undo))));
+      if (checking.current.has(task.id)) return;
+      checking.current.add(task.id);
+      return settle(send(() => run("setProjectTaskStatus", task.id, status), ({ undo }) => toast(checkText(project, task, status, today), undoProject(undo)), { waits: true })).finally(() => checking.current.delete(task.id));
     },
     removeTask: ({ id, title }: Task, onSaved: () => void) =>
-      settle(submit(() => run("deleteProjectTask", id), ({ undo }) => toast(`Usunięto zadanie: ${title}`, undoProject(undo)), { onFresh: onSaved })),
+      submitLast(() => run("deleteProjectTask", id), ({ undo }) => toast(`Usunięto zadanie: ${title}`, undoProject(undo)), { onFresh: onSaved }),
 
     addBlock(draft: BlockDraft, project: Project, data: ProjectsData, onSaved: () => void) {
       const { date, startMin, endMin } = draft;
       const { taskIds } = blockChange(draft, project);
       let pins: Awaited<ReturnType<typeof saveTasks>>;
-      return settle(
-        submit(
+      return submitLast(
           async () => {
             const answer = await run("createBlock", { title: project.title, categoryId: null, date, startMin, durationMin: endMin - startMin, recurrence: null, note: "", remind: false, project: { id: project.id, origin: "project" } });
             if (answer.ok && "result" in answer && answer.result.ok && answer.result.id) pins = await saveTasks(answer.result.id, date, taskIds);
@@ -136,7 +135,6 @@ export function useProjectActions(refresh: () => Promise<void>, { onFull, onLost
             toast(pins?.hasFailed ? TASKS_FAILED : `Dodano blok: ${blockAt(draft, data)}`, id ? () => undoing(undo) : undefined);
           },
           { once: true, onFresh: onSaved },
-        ),
       );
     },
     changeBlock(draft: BlockDraft, project: Project, data: ProjectsData, onSaved: () => void) {
@@ -148,27 +146,25 @@ export function useProjectActions(refresh: () => Promise<void>, { onFull, onLost
       let pins: Awaited<ReturnType<typeof saveTasks>>;
       // One that does not repeat has the day it is on
       let now = day;
-      return settle(
-        submit(
+      return submitLast(
           async () => {
             const answer = isMoved ? await run("changeOccurrence", { blockId, date: day, scope: "this", patch }) : null;
             if (answer && !isSaved(answer)) return answer;
             if (answer?.ok && "result" in answer && answer.result.ok) now = answer.result.date ?? day;
             pins = await saveTasks(blockId, now, taskIds);
-            return answer ?? { ok: true as const, result: pins.hasFailed ? { ok: false as const, message: TASKS_FAILED } : { ok: true as const } };
+            return answer ?? { ok: true as const, result: pins.hasFailed ? { ok: false as const, message: pins.message } : { ok: true as const } };
           },
           () => {
             const undo = async () => (await undoTasks(pins)) ?? (isMoved ? run("changeOccurrence", { blockId, date: now, scope: "this", patch: blockBefore(block, patch), undo: true }) : { ok: true as const, result: { ok: true as const } });
             toast(pins.hasFailed ? TASKS_FAILED : `Zapisano blok: ${blockAt(draft, data)}`, () => undoing(undo));
           },
           { onFresh: onSaved },
-        ),
       );
     },
     removeBlock: (block: BlockItem, project: Project, data: ProjectsData, onRemoved: () => void) => remove(block, `Usunięto blok: ${blockTitle(block, project)}, ${blockAt(block, data)}`) && onRemoved(),
 
     saveArea: ({ id, name }: { id: string | null; name: string }, onSaved: (id: string) => void) =>
-      submit(
+      submitLast(
         () => run("saveArea", { id, name }),
         ({ id: newId, before }) => {
           const saved = id ?? newId;
@@ -180,7 +176,7 @@ export function useProjectActions(refresh: () => Promise<void>, { onFull, onLost
       ),
     // `to`: where its projects go
     removeArea: ({ id, name }: Area, to: string | null, onSaved?: () => void) =>
-      submit(
+      submitLast(
         () => run("deleteArea", id, to),
         ({ undo }) => {
           onSaved?.();

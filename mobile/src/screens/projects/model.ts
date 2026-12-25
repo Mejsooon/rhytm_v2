@@ -185,7 +185,6 @@ const SLOT_MIN = 120;
 export const needsHelp = ({ key }: ProjectState) => key === "risk" || key === "late";
 
 const inProgress = ({ projects, today }: ProjectsData) => projects.filter(({ status }) => status === "wip").sort(byState(today));
-export const isFull = ({ projects }: ProjectsData, limit: number) => projects.filter(({ status }) => status !== "done").length >= limit;
 
 export function overview(data: ProjectsData, busy: BusySlot[] | null) {
   const { today } = data;
@@ -337,8 +336,6 @@ export function statsOf(p: Project, state: ProjectState, data: ProjectsData) {
 
 const isIn = (b: BlockItem) => (at: Task["future"][number]) => at.blockId === b.blockId && at.date === b.date && at.startMin === b.startMin;
 export const tasksIn = (b: BlockItem, p: Project) => p.tasks.filter((t) => t.future.some(isIn(b)));
-// The block of a task, as the project knows it; a block pinned to nothing is not there
-export const blockOfTask = (t: Task, p: Project) => (t.block ? p.future.find((b) => isIn(b)(t.block!)) : undefined);
 export const blockTitle = (b: BlockItem, p: Project) => tasksIn(b, p).map(({ title }) => title).join(", ") || b.title;
 export const blockText = (b: { date: IsoDate; startMin: number; endMin: number }, { today, clock }: Pick<ProjectsData, "today" | "clock">) =>
   `${b.date <= addDays(today, 1) ? dayName(b.date, today) : weekdayLower(b.date)}, ${spanText(b.startMin, b.endMin - b.startMin, clock)}`;
