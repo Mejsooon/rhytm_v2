@@ -7,12 +7,13 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { BlockNoteViewRaw, FormattingToolbarController, SideMenuController, SuggestionMenuController } from "@blocknote/react";
 import { toast } from "sonner";
 
+import { blocksLabel } from "../blocks-label";
 import { eachBlock, IMG, type DocBlock } from "../doc-model";
 import { DATABASE_FAILED } from "../page-event";
 import { rowImageError } from "../row-images";
 import { BlockHandle } from "./block-handle";
 import { BlockMenu } from "./block-menu";
-import { blocksLabel, duplicate, insertItem, isEmptyText, remove, setColor, turnInto } from "./commands";
+import { duplicate, insertItem, isEmptyText, remove, setColor, turnInto } from "./commands";
 import { ACTIONS, createEditor } from "./create-editor";
 import { FormatToolbar } from "./format-toolbar";
 import { BlockContext, type EditorApi, type EditorHost } from "./host";

@@ -21,6 +21,7 @@ import { tellPhone } from "./tell-phone";
 
 const tell = (message: EditorMessage) => tellPhone(message);
 const TELL_DELAY = 250;
+type Act = (key: number, command: EditorCommand) => void;
 
 function orderOf(data: unknown): EditorOrder | null {
   if (typeof data !== "string") return null;
@@ -36,12 +37,12 @@ function orderOf(data: unknown): EditorOrder | null {
 // saves it, and draws the toolbar and the sheets.
 export function EditorPage() {
   const [scene, setScene] = useState<EditorScene | null>(null);
-  const actRef = useRef<(command: EditorCommand) => void>(() => {});
+  const actRef = useRef<Act>(() => {});
   useEffect(() => {
     const hear = ({ data }: MessageEvent) => {
       const order = orderOf(data);
       if (order?.type === "open") setScene(order);
-      if (order?.type === "do") actRef.current(order.command);
+      if (order?.type === "do") actRef.current(order.key, order.command);
       if (order?.type === "files") setScene((now) => now && now.key === order.key ? { ...now, files: order.files, pages: order.pages, databases: order.databases, header: { ...now.header, icon: order.icon } } : now);
     };
     window.addEventListener("message", hear);
@@ -51,7 +52,7 @@ export function EditorPage() {
   return scene && <Writing key={scene.key} scene={scene} actRef={actRef} />;
 }
 
-function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObject<(command: EditorCommand) => void> }) {
+function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObject<Act> }) {
   const { key, header, files, pages, databases } = scene;
   const [editor] = useState(() => createEditor(scene.doc, "Treść"));
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -133,13 +134,17 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
     sendState();
   };
   useLayoutEffect(() => {
-    actRef.current = (command) => void run(command);
+    actRef.current = (of, command) => void (of === key && run(command));
   });
 
   useEffect(() => {
     const at = (scene.focus && editor.getBlock(scene.focus)) || editor.document.at(-1)!;
+    // The faded top and the bar of the phone lie over the text
+    const room = { top: 70, bottom: 100, left: 0, right: 0 };
+    editor.prosemirrorView.setProps({ scrollMargin: room, scrollThreshold: room });
     editor.setTextCursorPosition(at, "end");
-    editor.focus();
+    if (scene.isWriting) editor.focus();
+    sendState();
     // The keyboard and the toolbar take a part of the screen
     const keepCursorInView = () => editor.isFocused() && editor.prosemirrorView.dispatch(editor.prosemirrorState.tr.scrollIntoView());
     const hide = () => document.visibilityState === "hidden" && sendDoc();
@@ -236,7 +241,7 @@ function Writing({ scene, actRef }: { scene: EditorScene; actRef: React.RefObjec
         }}
       >
         <Header header={header} files={files} onIcon={() => tap("icon", null)} onTitle={(title) => tell({ type: "title", key, title })} onDone={() => editor.focus()} />
-        {picked && <style>{picked.map((id) => `.px [data-node-type="blockOuter"][data-id="${CSS.escape(id)}"] > .bn-block{background:rgba(63,115,80,.13);border-radius:10px}`).join("")}</style>}
+        {picked && <style>{picked.map((id) => `.px [data-node-type="blockOuter"][data-id="${CSS.escape(id)}"] > .bn-block{background:rgba(63,115,80,.16);border-radius:12px;box-shadow:inset 0 0 0 1.5px #3f7350}`).join("")}</style>}
         <div className={`dx${picked ? " bsm" : ""}`}>
           <BlockNoteViewRaw
             editor={editor}

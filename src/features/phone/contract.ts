@@ -19,7 +19,7 @@ import type { BlockSeries } from "@/features/habits/block-items";
 import type { HabitNoteRow } from "@/features/habits/load-habits";
 import type { setModule, setModuleOrder } from "@/features/modules/actions";
 import type { AccountModule, TileKey } from "@/features/modules/model";
-import type { createBlankPage, createDatabase, createNamedPage, createSubpage, duplicatePage, fillDatabase, savePageBody, setDatabase, setRowIcon, updatePage } from "@/features/pages/doc-actions";
+import type { cloneDatabase, createBlankPage, createDatabase, createNamedPage, createSubpage, duplicatePage, fillDatabase, savePageBody, setDatabase, setRowIcon, updatePage } from "@/features/pages/doc-actions";
 import type { LoadedDatabase, LoadedPage } from "@/features/pages/load-page";
 import type { SearchGroup, SearchItem } from "@/features/search/actions";
 import type { addBook, deleteBook, deleteGenre, finishBook, patchBook, restoreBook, restoreGenre, saveGenre, setBookGoal, undoBook, updateBook } from "@/features/learn/book-actions";
@@ -57,7 +57,7 @@ import type {
 } from "@/features/money/actions";
 import type { MoneyData, Tx } from "@/features/money/model";
 import type { importStatement, loadKnown, undoImport } from "@/features/money/import-actions";
-import type { addColumn, addOption, copyRows, deleteColumn, deletePage, deletePageRows, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues } from "@/features/pages/actions";
+import type { addColumn, addOption, copyRows, deleteColumn, deletePage, deletePageRows, fetchLinkTitles, importCsvRows, importRows, insertRow, movePageRows, purgePageRows, reorderFields, reorderPages, restoreColumn, restorePage, restorePageRows, restoreRow, saveColumn, saveRowBody, saveTableSettings, setFavorite, setRowValues } from "@/features/pages/actions";
 import type { FieldOption } from "@/features/pages/fields";
 import type { addSubscription, deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoAddSubscription, undoImportSubscriptions, undoSubscription, updateSubscription } from "@/features/money/subscription-actions";
 import type { copyWorkout, deleteTemplate, planGymSession, saveRun, saveSessionAsTemplate, saveTemplate } from "@/features/sport/actions";
@@ -257,6 +257,7 @@ export type PhoneFood = FoodData & { hasHealth: boolean };
 export type FoodWeek = Pick<FoodData, "entries" | "trainings"> & { from: string };
 
 // Addresses of private files by their path, valid for an hour
+export type PhotoType = "image/png" | "image/jpeg" | "image/webp" | "image/gif";
 export type PhoneFiles = Record<string, string>;
 export type PhonePage = {
   id: string;
@@ -446,6 +447,10 @@ export type PhoneFunctions = {
   copyRows: Web<typeof copyRows>;
   createBlankPage: Web<typeof createBlankPage>;
   createDatabase: Web<typeof createDatabase>;
+  cloneDatabase: Web<typeof cloneDatabase>;
+  linkTitles: Web<typeof fetchLinkTitles>;
+  photoPlace: (type: PhotoType) => { ok: true; path: string; address: string } | { ok: false; message: string };
+  photoUrl: (path: string) => { ok: true; url: string } | { ok: false; message: string };
   // A picture in base64; the answer goes into `own:<path>`
   savePageIcon: (base64: string) => { ok: true; path: string } | { ok: false; message: string };
   // Own icons, the newest first

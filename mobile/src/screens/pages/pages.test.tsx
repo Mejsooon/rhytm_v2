@@ -28,6 +28,7 @@ jest.mock("expo-crypto", () => ({ randomUUID: () => "new-id" }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock("~/auth/session", () => ({ run: (...args: unknown[]) => mockRun(...args) }));
 jest.mock("~/data/network", () => ({ isOnline: () => mockOnline, onNetwork: () => () => {}, useNetworkNotice: () => null }));
+jest.mock("~/components/page-frame", () => ({ PageFrame: () => null }));
 jest.mock("~/data/screens", () => ({ useScreen: (name: string) => ({ data: mockCopies[name] ?? null, loadedAt: 1, hasFailed: false, refresh: mockRefresh }) }));
 
 let answers: Record<string, object>;
@@ -94,7 +95,7 @@ it("saves checked tasks one after another, the next one with the new version", a
 
 it("shows the loaded page again when it was changed elsewhere", async () => {
   mockCopies = { page: { ...view(), doc: [task("t1", "Farba")], version: 4 } };
-  answers.savePageBody = { ok: true, result: { ok: false, message: "Strona zmieniła się w innym miejscu." } };
+  answers.savePageBody = { ok: true, result: { ok: false, code: "conflict", message: "Strona zmieniła się w innym miejscu." } };
   await show(<PageScreen />);
   await press(/Farba/, "checkbox");
   expect(await screen.findByText("Strona zmieniła się w innym miejscu.")).toBeTruthy();

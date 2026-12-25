@@ -19,24 +19,25 @@ import { BackPill, RoundButtons } from "~/components/round-buttons";
 import { SectionHead } from "~/components/section-head";
 import { Txt } from "~/components/text";
 import { useToast } from "~/components/toast";
-import { markChanged } from "~/data/freshness";
 import { isOnline } from "~/data/network";
 import { useScreen } from "~/data/screens";
-import { SAVE_ERROR, useSend } from "~/data/use-send";
+import { useSend } from "~/data/use-send";
 import { Failed } from "~/screens/habits/provider";
 import { colors, fonts } from "~/theme";
 import { useSaveOnLeaving } from "~/utils/use-save-on-leaving";
 
-import { Blocks, Missing } from "./blocks";
+import { Blocks, Missing, WriteOn } from "./blocks";
 import { withBlock } from "./blocks-model";
 import { COVERS, SLOPE } from "./covers";
+import { useEditor } from "./editor/use-editor";
 import { iconSheet } from "./icon-sheet";
 import { nameOf, NEW_PAGE } from "./model";
 import { PageIcon } from "./page-icon";
-import { pageSheet } from "./page-sheets";
+import { pageSheet, useLimit } from "./page-sheets";
 import { ContentContext, useLoadedDatabases, usePages } from "./provider";
 import { SelectionBar } from "./selection-bar";
 import { startSheet, useNewDatabase } from "./start-sheet";
+import { usePageDoc } from "./use-page-doc";
 
 export function PageScreen() {
   const { page: id, row } = useLocalSearchParams<{ page: string; row?: string }>();
@@ -78,54 +79,14 @@ function useLinkedRow(page: string, row: string | undefined, isLoaded: boolean) 
   }, [page, row, isLoaded, router, toast]);
 }
 
-// Only what can be changed without the editor: tasks. One save at a time, each with everything changed so far.
-function usePageBody({ page, doc, version }: PhonePageView, loadedAt: number, refresh: () => Promise<void>) {
-  const toast = useToast();
-  // `at`: when it was saved; copies asked for before that come without it
-  const [own, setOwn] = useState<{ doc: DocBlock[]; at: number } | null>(null);
-  const latest = useRef({ doc, version, isSaving: false, isChanged: false });
-  const isOwn = own !== null && loadedAt <= own.at;
-  useEffect(() => {
-    if (!isOwn && !latest.current.isSaving) latest.current = { ...latest.current, doc, version };
-  }, [isOwn, doc, version]);
-
-  async function save() {
-    const now = latest.current;
-    now.isSaving = true;
-    while (now.isChanged) {
-      now.isChanged = false;
-      const answer = await run("savePageBody", page.id, now.doc, now.version, [], []);
-      const result = answer.ok && "result" in answer ? answer.result : null;
-      if (!result?.ok) {
-        toast(result ? result.message : SAVE_ERROR);
-        now.isChanged = false;
-        now.isSaving = false;
-        setOwn(null);
-        return refresh();
-      }
-      now.version = result.version;
-    }
-    now.isSaving = false;
-    setOwn({ doc: now.doc, at: Date.now() });
-    markChanged();
-  }
-  const check = (blockId: string, isChecked: boolean) => {
-    if (!isOnline()) return toast("Do tego potrzebujesz internetu.");
-    const now = latest.current;
-    now.doc = withBlock(now.doc, blockId, { checked: isChecked });
-    now.isChanged = true;
-    setOwn({ doc: now.doc, at: Infinity });
-    if (!now.isSaving) void save();
-  };
-  return { doc: isOwn ? own.doc : doc, check };
-}
-
 function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: number; refresh: () => Promise<void> }) {
   const router = useRouter();
-  const { open, looks, notYet } = usePages();
+  const { open, looks } = usePages();
   const toast = useToast();
   const { page, files, subpages, today, databases } = data;
-  const { doc, check } = usePageBody(data, loadedAt, refresh);
+  const onLimit = useLimit();
+  const { doc, current, change, flush, hold, lost } = usePageDoc(data, loadedAt, refresh, onLimit);
+  const check = (blockId: string, isChecked: boolean) => (isOnline() ? change(withBlock(current(), blockId, { checked: isChecked }), 0) : toast("Do tego potrzebujesz internetu."));
   const { send, submit, undoing } = useSend(refresh, "Nie wiadomo, czy podstrona powstała. Sprawdź na tej stronie.");
   const setIcon = (icon: string) => () => run("updatePage", page.id, { icon });
   // The last one sent, newer than the loaded page. An old icon has the color of its page.
@@ -152,13 +113,25 @@ function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: n
       }),
     );
   const addDatabase = useNewDatabase({ pageId: page.id, refresh });
+  const startTasks = () => {
+    if (isOnline()) change([{ id: crypto.randomUUID(), type: "checkListItem", props: { checked: false }, content: [], children: [] } as DocBlock]);
+    editor.write(null);
+  };
   const { parent } = page;
   const back = () => {
     if (!parent) router.dismissTo("/moduly/strony");
     else if (router.canGoBack()) router.back();
     else router.dismissTo({ pathname: "/moduly/strony/[page]", params: { page: parent.id } });
   };
-  const content = useMemo(() => ({ pageId: page.id, rowId: null, today, files, subpages }), [page.id, today, files, subpages]);
+  const rename = (title: string) => submit(() => run("updatePage", page.id, { title }));
+  const titles = useMemo(() => Object.fromEntries(databases.map(({ id, title }) => [id, title])), [databases]);
+  const editor = useEditor({ pageId: page.id, rowId: null, header: { title: page.title, icon: pageIcon, canEdit: true }, files, subpages, databases: titles, current, change, flush, refresh, onTitle: (title) => void rename(title), onIcon: pickIcon });
+  const { isWriting, drop } = editor;
+  useEffect(() => hold(isWriting), [hold, isWriting]);
+  useEffect(() => {
+    if (lost) drop();
+  }, [lost, drop]);
+  const content = { pageId: page.id, rowId: null, today, files, subpages, edit: editor };
   const cover = page.cover ? COVERS[page.cover - 1] : undefined;
   const picked = databases.find(({ id }) => looks[id]?.picked);
   const label = parent ? nameOf(parent) : "Strony";
@@ -166,9 +139,10 @@ function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: n
   return (
     <Place
       shortTitle={nameOf(page)}
-      left={<BackPill label={label} accessibilityLabel={`Wróć: ${label}`} onPress={back} />}
-      right={<RoundButtons actions={[{ Icon: Ellipsis, label: "Opcje strony", onPress: () => open(pageSheet({ data, refresh, onGone: back })) }]} />}
-      overlay={picked && <SelectionBar databaseId={picked.id} />}
+      left={<BackPill label={label} accessibilityLabel={`Wróć: ${label}`} onPress={() => editor.leave(back)} />}
+      right={<RoundButtons actions={[{ Icon: Ellipsis, label: "Opcje strony", onPress: () => editor.leave(() => open(pageSheet({ data, refresh, onGone: back }))) }]} />}
+      instead={editor.element}
+      overlay={picked && !isWriting && <SelectionBar databaseId={picked.id} />}
     >
       {cover && (
         <>
@@ -194,19 +168,23 @@ function Content({ data, loadedAt, refresh }: { data: PhonePageView; loadedAt: n
           </Press>
         )}
       />
-      <BigTitle label="Tytuł strony" placeholder={NEW_PAGE} value={page.title} onSave={(title) => submit(() => run("updatePage", page.id, { title }))} />
+      <BigTitle label="Tytuł strony" placeholder={NEW_PAGE} value={page.title} onSave={rename} />
       <ContentContext value={content}>
         {isBlank(doc) ? (
           <>
+            <WriteOn>Pisz albo dodaj blok plusem</WriteOn>
             <SectionHead isSmall title="Zacznij od" />
             <CardList inset={48}>
               <Start key="database" Icon={Table2} label="Baza danych" onPress={() => open(startSheet(addDatabase))} />
-              <Start key="tasks" Icon={SquareCheckBig} label="Lista zadań" onPress={() => notYet("Lista zadań na stronie")} />
+              <Start key="tasks" Icon={SquareCheckBig} label="Lista zadań" onPress={startTasks} />
               <Start key="page" Icon={FileText} label="Podstrona" onPress={() => void submit(() => run("createSubpage", page.id, null), ({ id }) => router.push({ pathname: "/moduly/strony/[page]", params: { page: id } }), { once: true })} />
             </CardList>
           </>
         ) : (
-          <Blocks blocks={doc} onCheck={check} />
+          <>
+            <Blocks blocks={doc} onCheck={check} />
+            <WriteOn />
+          </>
         )}
       </ContentContext>
     </Place>

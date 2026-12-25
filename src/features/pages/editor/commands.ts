@@ -2,7 +2,7 @@ import type { PartialBlock } from "@blocknote/core";
 import { toast } from "sonner";
 
 import { eachBlock, type DocBlock } from "../doc-model";
-import { rowsForm } from "../rows-label";
+import { blocksLabel } from "../blocks-label";
 import type { Editor } from "./blocks";
 import type { DatabaseView, EditorHost } from "./host";
 import { isTextBlock, itemType } from "./menu";
@@ -79,7 +79,6 @@ export function rootBlocks(ed: Editor, ids: readonly string[]): Block[] {
   const collect = (blocks: Block[]): Block[] => blocks.flatMap((b) => (wanted.has(b.id) ? [b] : collect(b.children)));
   return collect(ed.document);
 }
-export const blocksLabel = (n: number): string => `${n} ${{ one: "blok", few: "bloki", many: "bloków" }[rowsForm(n)]}`;
 
 // The copies stand below the last block; returns their ids
 export function duplicate(ed: Editor, host: EditorHost, ids: readonly string[]): string[] {

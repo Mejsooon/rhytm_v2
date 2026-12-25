@@ -14,8 +14,9 @@ export type EditorScene = {
   files: Record<string, string>;
   pages: Record<string, { title: string; icon: string }>;
   databases: Record<string, string>;
-  // Where the cursor goes; null: to the end
+  // Where the cursor goes; null: to the end. Without `isWriting` only orders come, and no keyboard.
   focus: string | null;
+  isWriting: boolean;
 };
 export type StyleName = "bold" | "italic" | "underline" | "strike" | "code";
 export type ColorName = "textColor" | "backgroundColor";
@@ -35,6 +36,8 @@ export type EditorCommand =
   | { do: "remove"; ids: string[] }
   // Takes back the last removal or copy
   | { do: "undo" }
+  // The server refused to make this copy of a database
+  | { do: "dropDatabase"; ref: string }
   | { do: "set"; id: string; props: Record<string, string> }
   | { do: "pick"; ids: string[] | null }
   | { do: "focus" }

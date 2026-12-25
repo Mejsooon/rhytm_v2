@@ -1,4 +1,6 @@
-import { duplicate, insertItem, moveBlocks, removeBlocks, rootBlocks, blocksLabel, setColor, turnInto } from "@/features/pages/editor/commands";
+import { blocksLabel } from "@/features/pages/blocks-label";
+import { eachBlock, type DocBlock } from "@/features/pages/doc-model";
+import { duplicate, insertItem, moveBlocks, removeBlocks, rootBlocks, setColor, turnInto } from "@/features/pages/editor/commands";
 import type { Editor } from "@/features/pages/editor/blocks";
 import type { EditorHost } from "@/features/pages/editor/host";
 import { isTextBlock } from "@/features/pages/editor/menu";
@@ -69,6 +71,11 @@ export async function runCommand(editor: Editor, host: EditorHost, command: Excl
     }
     case "remove":
       return removeBlocks(editor, command.ids);
+    case "dropDatabase": {
+      const blocks = [...eachBlock(editor.document as DocBlock[])].filter(({ type, props }) => type === "database" && props?.ref === command.ref);
+      if (blocks.length) editor.removeBlocks(blocks.map(({ id }) => id));
+      return null;
+    }
     case "set":
       if (editor.getBlock(command.id)) editor.updateBlock(command.id, { props: command.props } as never);
       return null;

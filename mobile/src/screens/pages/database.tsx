@@ -47,7 +47,7 @@ export function DatabaseBlock({ id }: { id: string }) {
 function Database({ store }: { store: DatabaseStore }) {
   const router = useRouter();
   const { open } = usePages();
-  const { pageId, rowId: owner, files } = useContent();
+  const { pageId, rowId: owner, files, edit } = useContent();
   const [look, change] = useLook(store.id);
   const view = useTree(store, look);
   const { layout, tree, grouped } = view;
@@ -65,6 +65,7 @@ function Database({ store }: { store: DatabaseStore }) {
   };
   const day = layout === "calendar" ? dateField(store.fields, settings) : undefined;
   const add = (values?: Record<string, CellValue>) => open(newRowSheet(store.id, { values: { ...(day && look.day && { [day.id]: look.day }), ...values } }));
+  const place = () => edit?.options(({ type, props }) => type === "database" && props?.ref === store.id);
   const props: ViewProps = { store, view, onOpen: openRow, onAdd: add };
   const areHidden = grouped !== null && tree.nodes.length > 0 && !grouped.groups.some(({ shown }) => shown);
 
@@ -73,7 +74,7 @@ function Database({ store }: { store: DatabaseStore }) {
       {!settings.hide_title && <Title store={store} />}
       <View style={styles.tools}>
         <View style={styles.grow}>
-          <Press accessibilityLabel={`Widok: ${current.name}`} accessibilityHint="Otwiera listę widoków" onPress={() => open(viewsSheet(store.id, pageId, files))} containerStyle={styles.pillPlace} style={styles.pill}>
+          <Press accessibilityLabel={`Widok: ${current.name}`} accessibilityHint="Otwiera listę widoków" onPress={() => open(viewsSheet(store.id, pageId, files, place))} containerStyle={styles.pillPlace} style={styles.pill}>
             <PageIcon icon={current.icon} files={files} size={18} empty={<Icon size={18} color={colors.text} />} />
             <Txt variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
               {current.name}
@@ -94,7 +95,7 @@ function Database({ store }: { store: DatabaseStore }) {
             </View>
           )}
         </Press>
-        <Press accessibilityLabel="Ustawienia widoku" onPress={() => open(settingsSheet(store.id, pageId))} style={styles.tool}>
+        <Press accessibilityLabel="Ustawienia widoku" onPress={() => open(settingsSheet(store.id, pageId, place))} style={styles.tool}>
           <Ellipsis size={20} color={colors.text} />
         </Press>
         <Press accessibilityLabel="Nowy wiersz" onPress={() => add()} style={[styles.tool, styles.add]}>
