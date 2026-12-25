@@ -325,13 +325,18 @@ export const libraryOf = (data: FoodData) => {
   for (const product of data.products) if (product.libraryKey) index.products.set(`lib:${product.libraryKey}`, product);
   return { products, index };
 };
+// The whole library is too long to show at once
+export function firstOf<Item>(found: Item[]): { shown: Item[]; note: string } {
+  const shown = found.slice(0, PRODUCT_LIMIT);
+  return { shown, note: found.length > shown.length ? `Widać ${shown.length} z ${num(found.length)}. Wpisz nazwę, żeby zawęzić listę.` : "" };
+}
 export function productChoices(products: Product[], query: string): { rows: Choice[]; note: string } {
   const wanted = plain(query);
   const found = products.map((product) => ({ product, name: plain(product.name) })).filter(({ name }) => name.includes(wanted));
   if (wanted) found.sort((a, b) => Number(b.name.startsWith(wanted)) - Number(a.name.startsWith(wanted)));
-  const shown = found.slice(0, PRODUCT_LIMIT);
+  const { shown, note } = firstOf(found);
   return {
     rows: shown.map(({ product: { id, name, unit, per100 } }) => ({ id, name, detail: `B ${dec(per100.p)}, T ${dec(per100.f)}, W ${dec(per100.c)} w 100 ${unit}`, value: kcal(per100.kcal) })),
-    note: found.length > shown.length ? `Widać ${shown.length} z ${num(found.length)}. Wpisz nazwę, żeby zawęzić listę.` : "",
+    note,
   };
 }

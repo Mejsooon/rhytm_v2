@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from "expo-router";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 
 import type { BusySlot } from "@/features/learn/course-model";
 import { LIMIT_INFO, limitTitle } from "@/features/plan/limits";
@@ -16,6 +16,7 @@ import { useScreen } from "~/data/screens";
 import { useBusy } from "~/data/use-busy";
 import { Failed } from "~/screens/habits/provider";
 import { colors } from "~/theme";
+import { useLatest } from "~/utils/use-latest";
 import { useNow } from "~/utils/use-now";
 
 import { areaParts, areasParts, moveParts } from "./area-sheets";
@@ -91,15 +92,6 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
       {children}
     </Content>
   );
-}
-
-// For what happens after a wait: a late answer must not close a form opened since
-function useLatest<Value>(value: Value) {
-  const latest = useRef(value);
-  useEffect(() => {
-    latest.current = value;
-  }, [value]);
-  return useCallback(() => latest.current, []);
 }
 
 let nextId = 1;
