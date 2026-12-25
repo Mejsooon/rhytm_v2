@@ -19,10 +19,11 @@ vi.mock("./context/load-context", async (original) => ({
 }));
 
 import type { AnswerEvent } from "./answer-store";
-import { undoChange } from "./changes/change-actions";
+import { applyChange, undoChange } from "./changes/change-actions";
 import { seedFood } from "./changes/test-food";
 import { FRI, MON, NOW, planDb, SAT, THU, uid, USER, WED } from "./changes/test-plan";
 import type { ChangeModule, SourceKey } from "./sources";
+import { refOf } from "./ref";
 import { writeSimpleAnswer } from "./write-simple-answer";
 
 const TALK = "c0000000-0000-4000-8000-000000000001";
@@ -379,4 +380,70 @@ it("a conversation that the assistant started goes to the model whole, after a m
   const roles = (mocks.doStream.mock.calls.at(-1)![0].prompt as { role: string }[]).map((m) => m.role);
   expect(roles).toEqual(["system", "user", "assistant", "user"]);
   expect(sent()).toContain("Najsłabiej idzie Medytacja.");
+});
+
+describe("categories of blocks", () => {
+  type Done = Extract<AnswerEvent, { t: "done" }>;
+  const category = (name: string, position: number, o: object = {}) => ({ id: uid(name), user_id: USER, name, color: "#15803d", position, is_system: false, hidden: false, created_at: "2026-11-01", ...o });
+  const categoryOf = (title: string) => db.all("blocks").find((b) => b.title === title)?.category_id ?? null;
+  const act = (...actions: [action: string, input: object][]): [string, object] => ["act", { actions: actions.map(([action, input]) => ({ action, input })) }];
+  const assign = (name: string): [string, object] => ["edit_block", { id: refOf(uid("Fryzjer")), category: name }];
+  beforeEach(() => {
+    db.tables.categories = [category("Praca", 0), category("Studia", 1), category("Trening", 2, { is_system: true })];
+  });
+
+  it("the agent sees them in every read of the calendar, also of a day without blocks", async () => {
+    for (const filter of [{}, { from: FRI, to: FRI }, { from: "2027-06-01", to: "2027-06-01" }, { name: "nic takiego" }]) {
+      await ask("Co mam?", [{ calls: [["read", { module: "calendar", ...filter }]] }, { text: "Nic." }]);
+      expect(sent()).toContain("kategoria „Praca”");
+    }
+    await ask("Co mam?", [{ calls: [["read", { module: "calendar", from: FRI, to: FRI }]] }, { text: "Nic." }]);
+    expect(sent()).toMatch(/blok „Fryzjer”[^#]*bez kategorii/);
+  });
+
+  it("a category that exists already stops the whole list, and the agent is told to send the rest again", async () => {
+    const { last } = await ask("Fryzjer ma mieć kategorię Praca", [READ, { calls: [act(["save_block_category", { name: "Praca" }], assign("Praca"))] }, { text: "Nic nie zapisałem." }]);
+    expect(last).not.toHaveProperty("change");
+    expect(sent()).toMatch(/Żadna z 2 akcji.*wyślij wszystkie potrzebne jeszcze raz/);
+    expect(sent()).toMatch(/Kategoria „Praca” już jest.*przypisz/i);
+    const again = await ask("Jeszcze raz", [READ, { calls: [act(assign("Praca"))] }, { text: "Gotowe." }]);
+    expect((again.last as Done).change).toMatchObject({ state: "applied" });
+    expect(categoryOf("Fryzjer")).toBe(uid("Praca"));
+  });
+
+  it("a new category can be given to a block in the same request, in one call or in two, and undone", async () => {
+    const save: [string, object] = ["save_block_category", { name: "Dom" }];
+    for (const calls of [[act(save, assign("dom"))], [act(save), act(assign("Dom"))]]) {
+      const { last } = await ask("Dodaj kategorię Dom i daj ją fryzjerowi", [READ, ...calls.map((call) => ({ calls: [call] })), { text: "Gotowe." }]);
+      const { change } = last as Done;
+      expect(change).toMatchObject({ state: "applied" });
+      const made = db.all("categories").find((c) => c.name === "Dom")!;
+      expect(categoryOf("Fryzjer")).toBe(made.id);
+      expect(await undoChange(change!.id)).toMatchObject({ ok: true });
+      expect(categoryOf("Fryzjer")).toBeNull();
+      expect(db.all("categories").some((c) => c.name === "Dom")).toBe(false);
+    }
+  });
+
+  it("the same new category is not made twice in one answer", async () => {
+    const save = act(["save_block_category", { name: "Dom" }]);
+    await ask("Dodaj Dom", [READ, { calls: [save] }, { calls: [save] }, { text: "Gotowe." }]);
+    expect(db.all("categories").filter((c) => c.name === "Dom")).toHaveLength(1);
+  });
+
+  it("a plain new block and a drafted week take a category by its name", async () => {
+    const add = (category: string): [string, object] => ["change", { changes: [{ kind: "add_block", title: "Dentysta", date: WED, start: "07:00", minutes: 30, category }] }];
+    const { last } = await ask("Dodaj dentystę", [READ, { calls: [add("praca")] }, { text: "Gotowe." }]);
+    expect((last as Done).change).toMatchObject({ card: { rows: [["Dentysta", "", expect.stringContaining("Praca")]] } });
+    expect(categoryOf("Dentysta")).toBe(uid("Praca"));
+    await ask("Dodaj dentystę", [READ, { calls: [add("Zdrowie")] }, { text: "Nie ma takiej." }]);
+    expect(sent()).toMatch(/Nie ma kategorii „Zdrowie”. Są: Praca, Studia/);
+
+    const week: [string, object] = ["plan_week", { from: WED, days: 2, blocks: [{ date: WED, start: "13:00", minutes: 60, title: "Kolokwium", category: "Studia", reason: "nauka" }] }];
+    const usage = vi.spyOn(db.client, "rpc").mockImplementation(async () => ({ data: { question: 1, plan: 0, spent: 0 }, error: null }));
+    const planned = await ask("Ułóż", [READ, { calls: [week] }, { text: "Gotowe." }]);
+    usage.mockRestore();
+    expect(await applyChange((planned.last as Done).change!.id)).toMatchObject({ ok: true });
+    expect(categoryOf("Kolokwium")).toBe(uid("Studia"));
+  });
 });

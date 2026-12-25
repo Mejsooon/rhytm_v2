@@ -244,11 +244,11 @@ describe("refusals and the list", () => {
   it("lists blocks, their days and tasks, and categories with references", async () => {
     const lines = await calendar.list(envOf(db), {});
     const line = (start: string) => lines.find((l) => l.startsWith(start));
-    expect(line(ref("Fryzjer"))).toBe(`${ref("Fryzjer")} blok „Fryzjer”, pt. 20.11 (${FRI}) 15:30, 45 min, zadania: ${ref("Grzebień")} „Grzebień”`);
-    expect(line(ref("Nauka"))).toContain(`codziennie do 2026-12-20, 19:00, 60 min, dni: 2026-11-16 zrobiony; ${THU} zadania: ${ref("Rozdział 1")} „Rozdział 1”`);
+    expect(line(ref("Fryzjer"))).toBe(`${ref("Fryzjer")} blok „Fryzjer”, pt. 20.11 (${FRI}) 15:30, 45 min, bez kategorii, zadania: ${ref("Grzebień")} „Grzebień”`);
+    expect(line(ref("Nauka"))).toContain(`codziennie do 2026-12-20, 19:00, 60 min, bez kategorii, dni: 2026-11-16 zrobiony; ${THU} zadania: ${ref("Rozdział 1")} „Rozdział 1”`);
     expect(line(ref("Nauka"))).toContain("2026-11-25 przeniesiony na 2026-11-26 7:00, 60 min, zadania:");
     expect(line(ref("Obiad"))).toContain("kategoria „Dom”");
-    expect(line(ref("Trening"))).toContain("stała");
+    expect((await calendar.always!(envOf(db))).find((l) => l.startsWith(ref("Trening")))).toContain("stała");
     expect(await calendar.list(envOf(db), { name: "grzebien" })).toHaveLength(1);
     expect(await calendar.list(envOf(db), { from: "2026-10-01", to: "2026-10-10" })).toEqual([]);
   });

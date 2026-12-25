@@ -531,7 +531,7 @@ export async function applyOp(env: Env, op: ResolvedOp): Promise<Reply> {
   }
   switch (op.kind) {
     case "add_block": {
-      const result = await createBlock({ title: op.name, categoryId: null, date: op.after.date, startMin: op.after.startMin, durationMin: op.after.durationMin, recurrence: null, note: "", remind: false, project: op.projectId ? { id: op.projectId, origin: "calendar" } : null });
+      const result = await createBlock({ title: op.name, categoryId: op.categoryId ?? null, date: op.after.date, startMin: op.after.startMin, durationMin: op.after.durationMin, recurrence: null, note: "", remind: false, project: op.projectId ? { id: op.projectId, origin: "calendar" } : null });
       return reply(result, { id: result.ok ? result.id : undefined });
     }
     case "delete_block":

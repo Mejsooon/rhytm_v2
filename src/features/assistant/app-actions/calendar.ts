@@ -24,7 +24,7 @@ import type { TaskRow } from "@/features/tasks/model";
 import { awayClock } from "@/features/today/away-clock";
 import { moveOccurrence, setBlockStatus } from "@/features/today/status-actions";
 import { MISS_REASONS, type MissReason } from "@/features/today/status-model";
-import { clashText, dayText, firstClash, Refusal, whenText, type Link } from "../changes/planned-change";
+import { categoryNamed, clashText, dayText, firstClash, Refusal, whenText, type Link } from "../changes/planned-change";
 import type { Busy, Slot } from "../changes/targets";
 import { clean, time } from "../context/facts";
 import { action, byRef, hasRef, refOf, refSchema, type AppModule, type Env, type Part } from "./core";
@@ -73,16 +73,21 @@ async function findBlock(env: Env, ref: string, day: string | null | undefined, 
   return { block, exceptions, occurrence, date: occurrence.key.slice(-10) };
 }
 
+// The categories that this answer adds: they are not in the database yet
+const newCategories = (env: Env) =>
+  (env.plannedOps ?? []).flatMap((op) => {
+    if (op.kind !== "app" || op.action !== "save_block_category") return [];
+    const { newId, name, color } = op.input as { newId?: string; name?: string; color?: string };
+    return newId ? [{ id: newId, name: name!, color: color! }] : [];
+  });
+
 // By name or reference; "" = without a category
 async function categoryOf(env: Env, name: string): Promise<{ id: string; name: string } | null> {
   if (name.trim() === "") return null;
   const { data, error } = await env.supabase.from("categories").select("*").eq("user_id", env.userId).order("position", { ascending: true });
   check(error, "categories");
-  const own = (data ?? []).filter((c) => !c.is_system);
-  const found = own.filter((c) => plain(c.name) === plain(name) || (name.startsWith("#") && hasRef(c.id, name)));
-  if (found.length > 1) throw new Refusal(`Jest więcej niż jedna kategoria ${quoted(name)}. Podaj jej numer.`);
-  if (found.length === 0) throw new Refusal(`Nie ma kategorii ${quoted(name)}. Są: ${own.map((c) => clean(c.name)).join(", ") || "żadnej"}. Nową tworzy save_block_category.`);
-  return found[0];
+  const own = [...(data ?? []).filter((c) => !c.is_system), ...newCategories(env)];
+  return own.find((c) => name.startsWith("#") && hasRef(c.id, name)) ?? categoryNamed(name, own);
 }
 
 async function projectOf(env: Env, name: string): Promise<{ id: string; title: string } | null> {
@@ -570,10 +575,11 @@ const saveCategory = action({
     const { data, error } = await env.supabase.from("categories").select("*").eq("user_id", env.userId).order("position", { ascending: true });
     check(error, "categories");
     const all = data ?? [];
+    const taken = [...all, ...newCategories(env)];
     const { move } = input;
     const picked = input.color ? CATEGORY_COLORS.find((c) => plain(c.name) === plain(input.color!))?.hex : undefined;
     if (input.color && !picked) throw new Refusal(`Nie ma takiego koloru. Są: ${COLOR_NAMES.join(", ")}.`);
-    if (input.name && all.some((c) => c.id !== found?.id && plain(c.name) === plain(input.name!))) throw new Refusal(`Kategoria ${quoted(input.name)} już jest.`);
+    if (input.name && taken.some((c) => c.id !== found?.id && plain(c.name) === plain(input.name!))) throw new Refusal(`Kategoria ${quoted(input.name)} już jest, więc jej nie dodawaj. Blokom przypisz ją po nazwie, polem category.`);
     if (!found && !input.name) throw new Refusal("Nowa kategoria potrzebuje name, a zmiana istniejącej id.");
     if (!found && (input.hidden != null || move)) throw new Refusal("hidden i move działają tylko dla istniejącej kategorii. Najpierw ją dodaj.");
     if (found?.is_system && (input.name || picked)) throw new Refusal("Nazwy i koloru tej kategorii nie można zmienić. Można ją ukryć albo przesunąć.");
@@ -581,12 +587,13 @@ const saveCategory = action({
     if (move && place === (move === "up" ? 0 : all.length - 1)) throw new Refusal("Ta kategoria jest już na brzegu listy.");
 
     const name = input.name && input.name !== found?.name ? input.name : undefined;
-    const isFree = (hex: string) => !all.some((c) => c.color === hex);
+    const isFree = (hex: string) => !taken.some((c) => c.color === hex);
     const color = found ? (picked === found.color ? undefined : picked) : (picked ?? CATEGORY_COLORS.find((c) => isFree(c.hex))?.hex ?? CATEGORY_COLORS[0].hex);
     const hidden = input.hidden != null && input.hidden !== found?.hidden ? input.hidden : undefined;
     if (!name && !color && hidden === undefined && !move) throw new Refusal("Kategoria jest już taka, nie ma czego zmieniać.");
     return {
-      input: { id: found?.id ?? null, ...(name && { name }), ...(color && { color }), ...(hidden !== undefined && { hidden }), ...(move && { move, userId: env.userId }) },
+      // The id is known before the row, so that the next actions of the request can use it
+      input: { id: found?.id ?? null, ...(!found && { newId: crypto.randomUUID() as string }), ...(name && { name }), ...(color && { color }), ...(hidden !== undefined && { hidden }), ...(move && { move, userId: env.userId }) },
       name: clean(found?.name ?? input.name!),
       before: found ? `${colorName(found.color)}${found.hidden ? ", ukryta" : ""}` : "",
       after: [found && name && clean(name), color && colorName(color), hidden !== undefined && (hidden ? "ukryta" : "widoczna"), move && (move === "up" ? "wyżej na liście" : "niżej na liście")].filter(Boolean).join(" · "),
@@ -600,8 +607,8 @@ const saveCategory = action({
     { table: "categories", column: "id", values: [c.id ?? id] },
     { table: "categories", column: "user_id", values: [c.userId] },
   ],
-  async run({ id, name, color, hidden, move }) {
-    if (id === null) return createCategory({ name: name!, color: color! });
+  async run({ id, newId, name, color, hidden, move }) {
+    if (id === null) return createCategory({ id: newId, name: name!, color: color! });
     if (name !== undefined || color !== undefined) {
       const result = await updateCategory({ id, name, color });
       if (!result.ok) return result;
@@ -671,6 +678,11 @@ export const calendar: AppModule = {
     save_block_category: saveCategory,
     delete_block_category: removeCategory,
   },
+  async always(env) {
+    const { data, error } = await env.supabase.from("categories").select("*").eq("user_id", env.userId).order("position", { ascending: true });
+    check(error, "categories");
+    return (data ?? []).map((c) => `${refOf(c.id)} kategoria ${quoted(c.name)} (${colorName(c.color)}${c.hidden ? ", ukryta" : ""}${c.is_system ? ", stała" : ""})`);
+  },
   async list(env, { from, to, name }) {
     const { today } = env.clock;
     const first = from ?? (to ? addDays(to, -61) : addDays(today, name ? -180 : -3));
@@ -709,7 +721,7 @@ export const calendar: AppModule = {
         `${refOf(b.id)} blok ${quoted(b.title)}`,
         series ? `${repeatText(series)}${series.freq === "weekly" ? ` (${WEEKDAYS_SHORT[weekdayOf(begins)]})` : ""}, ${at}` : `${shortDay(begins)} (${begins}) ${at}`,
         `${b.duration_min} min`,
-        b.category_id && `kategoria ${quoted(names.get(b.category_id) ?? "")}`,
+        b.category_id ? `kategoria ${quoted(names.get(b.category_id) ?? "")}` : "bez kategorii",
         inProject.has(b.id) && "w projekcie",
         b.remind && "przypomnienie",
         b.note && `notatka: ${clean(b.note)}`,
@@ -720,10 +732,7 @@ export const calendar: AppModule = {
         .join(", ");
     };
     // In the order of their first occurrence
-    const lines = [
-      ...(from || to ? [] : data.categories.map((c) => `${refOf(c.id)} kategoria ${quoted(c.name)} (${colorName(c.color)}${c.hidden ? ", ukryta" : ""}${c.is_system ? ", stała" : ""})`)),
-      ...[...new Set(occurrences.map((o) => o.blockId))].map((id) => blockLine(data.blocks.find((b) => b.id === id)!, occurrences.filter((o) => o.blockId === id))),
-    ].filter((line) => plain(line).includes(plain(name ?? "")));
+    const lines = [...new Set(occurrences.map((o) => o.blockId))].map((id) => blockLine(data.blocks.find((b) => b.id === id)!, occurrences.filter((o) => o.blockId === id))).filter((line) => plain(line).includes(plain(name ?? "")));
     return lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `I jeszcze ${lines.length - MAX_LINES}. Zawęź okres albo podaj nazwę.`] : lines;
   },
 };

@@ -64,7 +64,10 @@ export type TargetType = Target["type"];
 // block, the key of SportItem of a workout
 export type Busy = Slot & { key: string; name: string | null; source: "calendar" | "sport" };
 
-export type TargetList = { targets: Target[]; lines: string[]; busy: Busy[]; clock: SportClock };
+// Of the user's own, which a block can have
+export type BlockCategory = { id: string; name: string };
+
+export type TargetList = { targets: Target[]; categories: BlockCategory[]; lines: string[]; busy: Busy[]; clock: SportClock };
 
 // Letters other than those of the facts
 const LETTER: Record<TargetType, string> = { block: "B", workout: "W", template: "G", habit: "R", task: "Z", project: "Q" };
@@ -221,7 +224,7 @@ function lineOf(t: WithoutId<Target>, today: IsoDate): string {
 }
 
 // The lines for the model, the nearest days first. What does not fit has no number, so it cannot be changed.
-export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList, "targets" | "lines"> {
+export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList, "targets" | "lines" | "categories"> {
   const dated: WithoutId<BlockTarget | WorkoutTarget>[] = [...(d.blocks ? blockTargets(d.blocks, clock) : []), ...(d.workouts ? workoutTargets(d.workouts, clock) : [])].sort(
     (a, b) => a.slot.date.localeCompare(b.slot.date) || a.slot.startMin - b.slot.startMin,
   );
@@ -250,6 +253,7 @@ export function buildTargets(d: TargetInput, clock: SportClock): Pick<TargetList
   const all = [...ahead, ...kept];
   return {
     targets: all.map((x) => x.target),
+    categories: (d.blocks?.categories ?? []).filter((c) => !c.is_system).map((c) => ({ id: c.id, name: clean(c.name) })),
     lines: [...all.map((x) => x.line), ...(missing > 0 ? [`Ta lista służy tylko do zmian i nie jest pełna (brakuje: ${missing}). Na pytania odpowiadaj z faktów.`] : [])],
   };
 }
