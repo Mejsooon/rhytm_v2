@@ -2,10 +2,10 @@ import ArrowDown from "lucide-react-native/icons/chevron-down";
 import ArrowUp from "lucide-react-native/icons/chevron-up";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { docRefs } from "@/features/pages/doc-model";
+import { docRefs, withOrphans } from "@/features/pages/doc-model";
 import { normalizeValue } from "@/features/pages/fields";
 import type { LoadedDatabase } from "@/features/pages/load-page";
 import { cellValue, childrenOf, isSummed, type PageField, type PageRow, rowTitle, titleField, watching } from "@/features/pages/page-model";
@@ -73,7 +73,16 @@ function Waiting({ pageId, isMissing, hasFailed, onRetry }: { pageId: string; is
 function OneRow(where: Where) {
   const { engines } = usePages();
   // Also a row added a moment ago, which the loaded copy does not have yet
-  const databaseId = where.databases.find(({ id }) => engines.find(id)?.get().rows.some((row) => row.id === where.rowId))?.id ?? "";
+  const { databases, rowId } = where;
+  const find = () => databases.find(({ id }) => engines.find(id)?.get().rows.some((row) => row.id === rowId))?.id ?? "";
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const stops = databases.map(({ id }) => engines.find(id)?.subscribe(listener));
+      return () => stops.forEach((stop) => stop?.());
+    },
+    [databases, engines],
+  );
+  const databaseId = useSyncExternalStore(subscribe, find, find);
   const store = useDatabase(databaseId);
   const row = store?.rows.find(({ id }) => id === where.rowId);
   if (!row) return <Waiting pageId={where.data.page.id} isMissing hasFailed={false} onRetry={() => {}} />;
@@ -82,6 +91,7 @@ function OneRow(where: Where) {
 
 function Content({ data, databaseId, row, files, backLabel }: Where & { databaseId: string; row: PageRow }) {
   const router = useRouter();
+  const { owner } = useLocalSearchParams<{ owner?: string }>();
   const toast = useToast();
   const back = useBack(data.page.id);
   const { open, looks } = usePages();
@@ -127,7 +137,7 @@ function Content({ data, databaseId, row, files, backLabel }: Where & { database
           {`W: ${rowTitle(parent, fields)}`}
         </Txt>
       )}
-      <BigTitle label="Nazwa wiersza" placeholder="Nazwa" value={String(row.values[titleField(fields)!.id] ?? "")} onSave={(text) => store.setCell(row.id, titleField(fields)!.id, text || null)} />
+      <BigTitle label="Nazwa wiersza" placeholder="Nazwa" maxLength={2000} value={String(row.values[titleField(fields)!.id] ?? "")} onSave={(text) => store.setCell(row.id, titleField(fields)!.id, text || null)} />
       {fields.length > 1 && (
         <CardList>
           {fields
@@ -148,7 +158,7 @@ function Content({ data, databaseId, row, files, backLabel }: Where & { database
           <SectionHead isSmall title="Podwiersze" count={children.length ? String(children.length) : undefined} />
           <CardList>
             {children.map((child) => (
-              <Press key={child.id} accessibilityLabel={rowTitle(child, fields)} onPress={() => router.push({ pathname: "/moduly/strony/[page]/[row]", params: { page: data.page.id, row: child.id } })} style={styles.child}>
+              <Press key={child.id} accessibilityLabel={rowTitle(child, fields)} onPress={() => router.push({ pathname: "/moduly/strony/[page]/[row]", params: { page: data.page.id, row: child.id, ...(owner && { owner }) } })} style={styles.child}>
                 <Txt style={[styles.grow, styles.medium]}>{rowTitle(child, fields)}</Txt>
                 {summary && <Cell row={child} field={summary} rows={rows} place="props" />}
               </Press>
@@ -162,39 +172,34 @@ function Content({ data, databaseId, row, files, backLabel }: Where & { database
         </>
       )}
       <SectionHead isSmall title="Notatki" />
-      {row.body.length === 0 ? (
-        <Txt color="#8b8b92" style={styles.noNotes}>
-          Nic tu jeszcze nie ma.
-        </Txt>
-      ) : docRefs(row.body).size > 0 ? (
-        <LoadedNotes data={data} row={row} files={files} onCheck={check} />
-      ) : (
-        <Notes data={data} row={row} files={files} onCheck={check} />
-      )}
+      <Notes data={data} row={row} files={files} onCheck={check} />
     </Place>
   );
 }
 
 type NotesProps = { data: PhonePageView; row: PageRow; files: PhoneFiles; onCheck: (blockId: string, isChecked: boolean) => void };
+// Databases inside the notes come separately, also those the text does not mention: restored from the trash
 function Notes({ data, row, files, onCheck }: NotesProps) {
-  const content = useMemo(() => ({ pageId: data.page.id, rowId: row.id, today: data.today, files, subpages: data.subpages }), [data, row.id, files]);
+  const { data: loaded, loadedAt, hasFailed, refresh } = useScreen("rowContent", row.id);
+  useLoadedDatabases(loaded?.databases, data.today, loadedAt, refresh);
+  const content = useMemo(() => ({ pageId: data.page.id, rowId: row.id, today: data.today, files: { ...files, ...loaded?.files }, subpages: data.subpages }), [data, row.id, files, loaded]);
+  const blocks = loaded ? withOrphans(row.body, loaded.databases.map(({ id }) => id), loaded.pages) : row.body;
+  if (loadedAt === 0 && docRefs(row.body).size > 0) return hasFailed ? <Failed what="notatek" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję notatki.</Txt>;
+  if (blocks.length === 0)
+    return (
+      <Txt color="#8b8b92" style={styles.noNotes}>
+        Nic tu jeszcze nie ma.
+      </Txt>
+    );
   return (
     <ContentContext value={content}>
-      <Blocks blocks={row.body} onCheck={onCheck} />
+      <Blocks blocks={blocks} onCheck={onCheck} />
     </ContentContext>
   );
 }
-// Databases inside the notes come separately
-function LoadedNotes(props: NotesProps) {
-  const { data, loadedAt, hasFailed, refresh } = useScreen("rowContent", props.row.id);
-  useLoadedDatabases(data?.databases, props.data.today, loadedAt, refresh);
-  const files = useMemo(() => ({ ...props.files, ...data?.files }), [props.files, data]);
-  if (!data && loadedAt === 0) return hasFailed ? <Failed what="notatek" onRetry={() => void refresh()} /> : <Txt color={colors.secondary}>Wczytuję notatki.</Txt>;
-  return <Notes {...props} files={files} />;
-}
 
 const SCORES = [1, 2, 3, 4, 5];
-function Field({ field, row, rows, onOpen, onSet }: { field: PageField; row: PageRow; rows: PageRow[]; onOpen: () => void; onSet: (value: number | boolean) => void }) {
+function Field({ field, row, rows, onOpen, onSet }: { field: PageField; row: PageRow; rows: PageRow[]; onOpen: () => void; onSet: (value: number | boolean | null) => void }) {
   const label = (
     <Txt color={colors.secondary} style={styles.label}>
       {field.name}
@@ -208,7 +213,7 @@ function Field({ field, row, rows, onOpen, onSet }: { field: PageField; row: Pag
         {label}
         <View accessibilityRole="radiogroup" accessibilityLabel={field.name} style={styles.scores}>
           {SCORES.map((score) => (
-            <Press key={score} accessibilityRole="radio" accessibilityLabel={`Ocena ${score}`} accessibilityState={{ checked: value === score }} onPress={() => onSet(value === score ? 0 : score)} style={styles.score}>
+            <Press key={score} accessibilityRole="radio" accessibilityLabel={`Ocena ${score}`} accessibilityState={{ checked: value === score }} onPress={() => onSet(value === score ? null : score)} style={styles.score}>
               <Square isOn={score <= value} size={22} />
             </Press>
           ))}

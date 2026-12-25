@@ -19,7 +19,10 @@ type Current = { id: number; message: string; action?: () => void; label: string
 
 const ToastContext = createContext<Show>(() => {});
 const CurrentContext = createContext<{ current: Current | null; hide: () => void }>({ current: null, hide: () => {} });
+const HideContext = createContext<(message: string) => void>(() => {});
 export const useToast = () => useContext(ToastContext);
+// Hides this message, unless another one has taken its place
+export const useHideToast = () => useContext(HideContext);
 
 // shortcut: on iOS hidden under the assistant; before the first undo there, draw it above
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -33,6 +36,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setCurrent(message ? { id: nextId.current, message, action, label, more } : null);
   }, []);
 
+  const hideMessage = useCallback((message: string) => setCurrent((now) => (now?.message === message ? null : now)), []);
+
   useEffect(() => {
     if (!current) return;
     const timer = setTimeout(() => setCurrent(null), VISIBLE_MS);
@@ -42,10 +47,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const shown = useMemo(() => ({ current, hide: () => setCurrent(null) }), [current]);
   return (
     <ToastContext value={show}>
-      <CurrentContext value={shown}>
-        {children}
-        {!anySheet && <ToastBar style={{ bottom: bottomEdge(insets.bottom) + TAB_BAR_HEIGHT + 12 }} />}
-      </CurrentContext>
+      <HideContext value={hideMessage}>
+        <CurrentContext value={shown}>
+          {children}
+          {!anySheet && <ToastBar style={{ bottom: bottomEdge(insets.bottom) + TAB_BAR_HEIGHT + 12 }} />}
+        </CurrentContext>
+      </HideContext>
     </ToastContext>
   );
 }

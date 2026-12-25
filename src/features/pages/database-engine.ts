@@ -68,6 +68,8 @@ export type DatabaseHost = {
   // Fetches data from the server
   refresh(): void;
   whenOnline(): Promise<unknown>;
+  // A body that lost to another device gives way to the saved one. Otherwise it stays as a draft until a reload.
+  dropsLostBodies?: boolean;
 };
 
 type State = Pick<LoadedDatabase, "title" | "fresh"> & { fields: PageField[]; rows: PageRow[]; settings: TableSettings };
@@ -226,7 +228,7 @@ function importFingerprint(plan: ImportPlan): string {
 
 // State and saves only, without React. `ready`: a database still being created
 // saves changes once it exists (false = it was not created).
-export function createDatabaseEngine(data: LoadedDatabase, today: string, { server, notices, refresh, whenOnline }: DatabaseHost, ready: Promise<boolean> = Promise.resolve(true)) {
+export function createDatabaseEngine(data: LoadedDatabase, today: string, { server, notices, refresh, whenOnline, dropsLostBodies }: DatabaseHost, ready: Promise<boolean> = Promise.resolve(true)) {
   const blockId = data.id;
 
   let source = data;
@@ -419,6 +421,12 @@ export function createDatabaseEngine(data: LoadedDatabase, today: string, { serv
         },
         onFailed: ({ code }) => {
           sending = sending.filter((x) => x !== batch);
+          if (code === "conflict" && dropsLostBodies) {
+            drafts.delete(id);
+            trackers.delete(id);
+            urgent = true;
+            return;
+          }
           if (code === "conflict") staleVersions.set(id, version);
           // The text stays on screen and is saved again with the next change or on leaving
           if (!drafts.has(id) && !sending.some((x) => x.id === id)) drafts.set(id, blocks);
@@ -776,8 +784,9 @@ export function createDatabaseEngine(data: LoadedDatabase, today: string, { serv
       return () => void listeners.delete(f);
     },
     // New server data replaces the base, while queued changes and unsent bodies stay on top
-    adopt(next: LoadedDatabase) {
+    adopt(next: LoadedDatabase, day = today) {
       if (next === source) return;
+      today = day;
       source = next;
       uncertainRows.clear();
       uncertainImport = null;

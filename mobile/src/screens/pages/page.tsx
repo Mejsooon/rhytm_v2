@@ -24,6 +24,7 @@ import { useScreen } from "~/data/screens";
 import { SAVE_ERROR, useSend } from "~/data/use-send";
 import { Failed } from "~/screens/habits/provider";
 import { colors, fonts } from "~/theme";
+import { useSaveOnLeaving } from "~/utils/use-save-on-leaving";
 
 import { Blocks, Missing } from "./blocks";
 import { withBlock } from "./blocks-model";
@@ -191,14 +192,21 @@ const Start = ({ Icon, label, onPress }: { Icon: typeof Table2; label: string; o
 );
 
 // The title of a page and of a row: saved after leaving it
-export function BigTitle({ label, placeholder, value, onSave }: { label: string; placeholder: string; value: string; onSave: (text: string) => Promise<unknown> }) {
+export function BigTitle({ label, placeholder, value, maxLength = 200, onSave }: { label: string; placeholder: string; value: string; maxLength?: number; onSave: (text: string) => Promise<unknown> }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const sent = useRef<string | null>(null);
   const save = () => {
     const text = draft?.replace(/\s+/g, " ").trim();
     if (text === undefined || text === value) return setDraft(null);
+    if (text === sent.current) return;
+    sent.current = text;
     // The new one stays until the saved copy is here
-    void onSave(text).finally(() => setDraft((now) => (now === draft ? null : now)));
+    void onSave(text).finally(() => {
+      sent.current = null;
+      setDraft((now) => (now === draft ? null : now));
+    });
   };
+  useSaveOnLeaving(save);
   return (
     <TextInput
       accessibilityLabel={label}
@@ -208,7 +216,7 @@ export function BigTitle({ label, placeholder, value, onSave }: { label: string;
       scrollEnabled={false}
       submitBehavior="blurAndSubmit"
       returnKeyType="done"
-      maxLength={200}
+      maxLength={maxLength}
       value={draft ?? value}
       onChangeText={setDraft}
       onBlur={save}

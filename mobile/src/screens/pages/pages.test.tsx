@@ -174,3 +174,38 @@ it("goes to the next episode", async () => {
   await press("+1 odcinek");
   expect(calls("setRowValues")).toHaveLength(1);
 });
+
+it("saves a name that still has the focus when the screen closes", async () => {
+  await show(<RowScreen />, { page: "strona", row: "c" });
+  await type("Nazwa wiersza", "Aparat na wakacje");
+  expect(calls("setRowValues")).toHaveLength(0);
+  await screen.unmount();
+  expect(JSON.stringify(calls("setRowValues"))).toContain("Aparat na wakacje");
+});
+
+it("shows what came back from the trash to the notes of a row", async () => {
+  mockCopies.rowContent = { databases: [{ ...filmsDatabase(), title: "Filmy" }], pages: [], files: {} };
+  await show(<RowScreen />, { page: "strona", row: "c" });
+  expect(screen.queryByText("Nic tu jeszcze nie ma.")).toBeNull();
+  expect(screen.getByLabelText("Nazwa bazy danych").props.value).toBe("Filmy");
+});
+
+it("shows the saved notes again when they were changed elsewhere, and saves the next change", async () => {
+  const shopping = wideShoppingDatabase();
+  shopping.rows = shopping.rows.map((row) => (row.id === "c" ? { ...row, body: [task("t1", "Futerał")] } : row));
+  mockCopies.page = view(shopping);
+  answers.saveRowBody = { ok: true, result: { ok: false, message: "Wiersz zmienił się w innym miejscu.", code: "conflict" } };
+  await show(<RowScreen />, { page: "strona", row: "c" });
+  const check = async () => {
+    await press(/Futerał/, "checkbox");
+    await act(async () => void jest.advanceTimersByTime(700));
+    await settle();
+  };
+  await check();
+  expect(screen.getByRole("checkbox", { name: /Futerał/ })).not.toBeChecked();
+  expect(mockRefresh).toHaveBeenCalled();
+  answers = {};
+  await check();
+  expect(calls("saveRowBody")).toHaveLength(2);
+  expect(screen.getByRole("checkbox", { name: /Futerał/ })).toBeChecked();
+});

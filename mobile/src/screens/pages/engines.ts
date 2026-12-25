@@ -18,19 +18,19 @@ type Loaded = { today: string; loadedAt: number; refresh: () => Promise<void> };
 type Entry = { engine: DatabaseEngine; loadedAt: number; refresh: () => Promise<void> };
 
 // Databases of the opened pages. A page and its rows show the same one, so a change on one screen is on the other.
-export function createEngines(toast: ReturnType<typeof useToast>) {
+export function createEngines(toast: ReturnType<typeof useToast>, hideToast: (message: string) => void) {
   const entries = new Map<string, Entry>();
-  let shownId = "";
+  let shown = { id: "", message: "" };
   const notices: DatabaseHost["notices"] = {
     show(id, message, onUndo) {
-      shownId = id;
+      shown = { id, message };
       toast(message, onUndo);
     },
     dismiss(id) {
-      if (shownId === id) toast("");
+      if (shown.id === id) hideToast(shown.message);
     },
     error(message) {
-      shownId = "";
+      shown = { id: "", message: "" };
       toast(message);
     },
   };
@@ -61,6 +61,7 @@ export function createEngines(toast: ReturnType<typeof useToast>) {
       engine: createDatabaseEngine(data, today, {
         server,
         notices,
+        dropsLostBodies: true,
         refresh: () => void entry.refresh(),
         whenOnline: () =>
           new Promise<void>((resolve) => {
@@ -84,7 +85,7 @@ export function createEngines(toast: ReturnType<typeof useToast>) {
     prepare(databases: LoadedDatabase[], loaded: Loaded) {
       for (const data of databases) if (!entries.has(data.id)) add(data, loaded);
     },
-    adopt(databases: LoadedDatabase[], { loadedAt, refresh }: Loaded) {
+    adopt(databases: LoadedDatabase[], { today, loadedAt, refresh }: Loaded) {
       for (const data of databases) {
         const entry = entries.get(data.id);
         if (!entry) continue;
@@ -92,7 +93,7 @@ export function createEngines(toast: ReturnType<typeof useToast>) {
         // A copy kept for the time without the internet can be older than what is shown
         if (loadedAt <= entry.loadedAt) continue;
         entry.loadedAt = loadedAt;
-        entry.engine.adopt(data);
+        entry.engine.adopt(data, today);
       }
     },
   };

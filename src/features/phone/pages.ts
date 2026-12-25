@@ -123,14 +123,23 @@ export async function loadPhonePages(supabase: Db, userId: string): Promise<Phon
 
 export async function loadPhonePage(supabase: Db, id: string): Promise<PhonePageView | null> {
   const loaded = await loadPage(id);
-  if (!loaded) return null;
+  if (!loaded) {
+    // loadPage() says the same about an error, and the phone would replace its good copy with "missing"
+    const { data, error } = await supabase.from("pages").select("id").eq("id", id).eq("is_system", false).is("deleted_at", null).maybeSingle();
+    if (error || data) throw new Error("Page not read");
+    return null;
+  }
   const rows = rowsOf(loaded.databases);
   return { ...loaded, files: await filesOf(supabase, [loaded.doc, ...rows.map(({ body }) => body)], [loaded.page.icon, ...loaded.subpages.map(({ icon }) => icon), ...rows.map(({ icon }) => icon)]) };
 }
 
 export async function loadPhoneRow(supabase: Db, rowId: string): Promise<PhoneRowContent | null> {
   const content = await loadRowContent(rowId);
-  if (!content) return null;
+  if (!content) {
+    const { data, error } = await supabase.from("page_rows").select("id").eq("id", rowId).maybeSingle();
+    if (error || data) throw new Error("Row not read");
+    return null;
+  }
   const rows = rowsOf(content.databases);
   return { ...content, files: await filesOf(supabase, rows.map(({ body }) => body), rows.map(({ icon }) => icon)) };
 }

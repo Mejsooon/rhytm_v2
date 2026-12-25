@@ -11,6 +11,7 @@ import type { DatabaseStore } from "@/features/pages/database-engine";
 import { toggleGroup } from "@/features/pages/group-model";
 import { activeLayout, addView, applySettings, boardField, canGroup, changeLayout, dateField, duplicateView, type Grouping, LAYOUTS, MAX_VIEWS, neededColumn, newGrouping, removeView, renameView, VIEW_NAMES, type ViewLayout, viewHits } from "@/features/pages/page-model";
 import { rowsLabel } from "@/features/pages/rows-label";
+import type { PhoneFiles } from "@/features/phone/contract";
 
 import { CardList } from "~/components/card";
 import { Chip, ChipLine, RadioMark, Segments } from "~/components/choices";
@@ -25,7 +26,7 @@ import { colors, fonts } from "~/theme";
 import { isPill } from "./cell";
 import { ActionRow, Group, GroupTitle, NavRow, Note } from "./look";
 import { PageIcon } from "./page-icon";
-import { type PagesSheet, useContent, useDatabase, useLook, usePages } from "./provider";
+import { type PagesSheet, useDatabase, useLook, usePages } from "./provider";
 import { treeOf } from "./tree";
 
 export const LAYOUT_ICONS: Record<ViewLayout, LucideIcon> = { table: Table2, board: Columns3, cards: LayoutGrid, list: List, calendar: CalendarDays };
@@ -39,15 +40,14 @@ const HINTS: Record<ViewLayout, string> = {
 const NAME_LENGTH = 40;
 const currentView = ({ settings }: DatabaseStore) => settings.views.find(({ id }) => id === settings.active_view_id)!;
 
-export const viewsSheet = (databaseId: string): PagesSheet => ({ title: "Widoki", subtitle: "Te same dane, inny układ.", databaseId, body: <Views databaseId={databaseId} /> });
+export const viewsSheet = (databaseId: string, files: PhoneFiles): PagesSheet => ({ title: "Widoki", subtitle: "Te same dane, inny układ.", databaseId, body: <Views databaseId={databaseId} files={files} /> });
 const newViewSheet = (databaseId: string): PagesSheet => ({ title: "Nowy widok", databaseId, isTall: "fit", body: <NewView databaseId={databaseId} /> });
 export const settingsSheet = (databaseId: string): PagesSheet => ({ title: (store) => `Widok: ${currentView(store).name}`, databaseId, body: <Settings databaseId={databaseId} /> });
 const groupsSheet = (databaseId: string): PagesSheet => ({ title: "Grupy", databaseId, body: <Groups databaseId={databaseId} /> });
 const groupSheet = (databaseId: string, groupKey: string, label: string): PagesSheet => ({ title: label, databaseId, body: <OneGroup databaseId={databaseId} groupKey={groupKey} /> });
 
-function Views({ databaseId }: { databaseId: string }) {
+function Views({ databaseId, files }: { databaseId: string; files: PhoneFiles }) {
   const { open, close } = usePages();
-  const { files } = useContent();
   const store = useDatabase(databaseId);
   if (!store) return null;
   const { settings, fields, rows, today } = store;

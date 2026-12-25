@@ -9,7 +9,7 @@ import type { PhoneFiles } from "@/features/phone/contract";
 
 import { ORIGIN } from "~/api/call";
 import { Sheet, type SheetParts } from "~/components/sheet";
-import { useToast } from "~/components/toast";
+import { useHideToast, useToast } from "~/components/toast";
 
 import { createEngines, type Engines } from "./engines";
 
@@ -46,7 +46,8 @@ export function usePages(): Value {
 
 export function PagesProvider({ children }: { children: React.ReactNode }) {
   const toast = useToast();
-  const [engines] = useState(() => createEngines(toast));
+  const hideToast = useHideToast();
+  const [engines] = useState(() => createEngines(toast, hideToast));
   const [looks, setLooks] = useState<Record<string, Look>>({});
   const [sheet, setSheet] = useState<{ id: number; parts: PagesSheet } | null>(null);
   const [isOpen, setOpen] = useState(false);

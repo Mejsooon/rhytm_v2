@@ -13,6 +13,7 @@ import { CardList } from "~/components/card";
 import { Press } from "~/components/press";
 import { useToast } from "~/components/toast";
 import { SavedToggle } from "~/components/toggle";
+import { tellStale } from "~/data/changes";
 import { useScreen } from "~/data/screens";
 import { type Reply, useSend } from "~/data/use-send";
 import { colors } from "~/theme";
@@ -59,12 +60,14 @@ export function useLimit() {
 }
 
 function PageOptions(props: Page) {
-  const { data, refresh } = props;
+  // What the screen passed was right when the sheet opened
+  const live = useScreen("page", props.data.page.id);
+  const data = live.data ?? props.data;
   const { page } = data;
   const { open, close } = usePages();
   const toast = useToast();
   const list = useScreen("pages");
-  const { send, submit } = useSend(async () => void (await Promise.all([refresh(), list.refresh()])), "Nie wiadomo, czy kopia powstała. Sprawdź na liście stron.", useLimit());
+  const { send, submit } = useSend(async () => void (await Promise.all([props.refresh(), live.refresh(), list.refresh()])), "Nie wiadomo, czy kopia powstała. Sprawdź na liście stron.", useLimit());
   const pages = list.data?.pages ?? [];
   const copy = () =>
     void Clipboard.setStringAsync(`${ORIGIN}/strony/${page.id}`).then(
@@ -120,7 +123,7 @@ function PageOptions(props: Page) {
             )
           }
         />
-        <ActionRow key="delete" isDanger label="Przenieś do Kosza" onPress={() => open(deleteSheet(props))} />
+        <ActionRow key="delete" isDanger label="Przenieś do Kosza" onPress={() => open(deleteSheet({ ...props, data }))} />
       </CardList>
     </>
   );
@@ -141,7 +144,7 @@ function DeletePage({ data: { page }, onGone }: Page) {
           () => {
             close();
             onGone();
-            toast(`„${nameOf(page)}” jest w Koszu`, () => undoing(() => run("restorePage", page.id)));
+            toast(`„${nameOf(page)}” jest w Koszu`, () => undoing(() => run("restorePage", page.id), tellStale));
           },
         )
       }

@@ -15,6 +15,7 @@ import { Press } from "~/components/press";
 import { SearchField } from "~/components/search-field";
 import { Txt } from "~/components/text";
 import { colors, fonts } from "~/theme";
+import { useSaveOnLeaving } from "~/utils/use-save-on-leaving";
 
 import { BoardView } from "./board";
 import { CalendarView } from "./calendar";
@@ -72,7 +73,7 @@ function Database({ store }: { store: DatabaseStore }) {
       {!settings.hide_title && <Title store={store} />}
       <View style={styles.tools}>
         <View style={styles.grow}>
-          <Press accessibilityLabel={`Widok: ${current.name}`} accessibilityHint="Otwiera listę widoków" onPress={() => open(viewsSheet(store.id))} containerStyle={styles.pillPlace} style={styles.pill}>
+          <Press accessibilityLabel={`Widok: ${current.name}`} accessibilityHint="Otwiera listę widoków" onPress={() => open(viewsSheet(store.id, files))} containerStyle={styles.pillPlace} style={styles.pill}>
             <PageIcon icon={current.icon} files={files} size={18} empty={<Icon size={18} color={colors.text} />} />
             <Txt variant="bodyStrong" numberOfLines={1} style={styles.shrink}>
               {current.name}
@@ -149,6 +150,7 @@ function Title({ store }: { store: DatabaseStore }) {
     setDraft(null);
     if (draft !== null && draft.trim() !== store.title) void store.setDatabase({ title: draft.trim() });
   };
+  useSaveOnLeaving(save);
   return <TextInput accessibilityLabel="Nazwa bazy danych" placeholder="Nazwa bazy danych" placeholderTextColor={colors.chevron} maxLength={200} returnKeyType="done" value={draft ?? store.title} onChangeText={setDraft} onEndEditing={save} style={styles.title} />;
 }
 
